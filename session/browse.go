@@ -620,7 +620,7 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 	// Detect Languages: VoiceOver's voice changes, before the speech
 	// they are for, ahead of the symbols, which split items (volanguage.go).
 	kept = voDetectLanguages(a, kept)
-	kept = speakSymbolsDicts(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, nvdaUserDicts(a.nvda), !speechDictsOff(a.nvda), kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization, a.nvda == nil || nvdaSettingsOf(a.nvda).CLDRSymbols, preset.NVDASymbolRepeatAnnounceThresholdOf(nvdaSettingsOf(a.nvda)))
+	kept = speakSymbolsDicts(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, nvdaUserDicts(a.nvda), nvdaSettingsOf(a.nvda).UserSymbols, !speechDictsOff(a.nvda), kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization, a.nvda == nil || nvdaSettingsOf(a.nvda).CLDRSymbols, preset.NVDASymbolRepeatAnnounceThresholdOf(nvdaSettingsOf(a.nvda)))
 	kept = speakVoiceOverSymbols(a.lang, kept, a.voText) // VoiceOver's punctuation level and text settings (voiceover_punctuation.go, votext.go)
 	if a.voMuteSounds {
 		// After speakVoiceOverSymbols, which splits the Play Tone tones

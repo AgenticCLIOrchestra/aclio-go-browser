@@ -1515,10 +1515,19 @@ func symbolName(loc *nvdalocale.Locale, t string) string {
 // set has the cldr dictionary off, the character itself otherwise.
 func spellName(loc *nvdalocale.Locale, set *preset.NVDASettings, t string) string {
 	if loc != nil {
-		if name, ok := nvdalocale.SymbolName(symbolLocale(loc, set), t); ok {
+		var user map[string][]preset.NVDAUserSymbol
+		if set != nil {
+			user = set.UserSymbols
+		}
+		if name, ok := nvdalocale.SymbolName(withUserSymbols(symbolLocale(loc, set), user), t); ok {
 			return name
 		}
 		return t
+	}
+	// The user's symbols first (usersymbols.go): a replacement of theirs
+	// is the symbol's.
+	if name, ok := userSymbolName(set, t); ok {
+		return name
 	}
 	if name, ok := nvdaSymbols[t]; ok {
 		return name

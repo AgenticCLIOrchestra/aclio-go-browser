@@ -167,7 +167,7 @@ func inputHelpSpeech(a *announcer, text string, level symbolLevel) string {
 	if a != nil {
 		st = a.nvda
 	}
-	items := speakSymbolsDicts(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, nvdaUserDicts(st), !speechDictsOff(st),
+	items := speakSymbolsDicts(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, nvdaUserDicts(st), nvdaSettingsOf(st).UserSymbols, !speechDictsOff(st),
 		[]preset.Announcement{{Text: text, NVDA: true}}, level,
 		st != nil && nvdaSettingsOf(st).UnicodeNormalization, st == nil || nvdaSettingsOf(st).CLDRSymbols, preset.NVDASymbolRepeatAnnounceThresholdOf(nvdaSettingsOf(st)))
 	var out []string

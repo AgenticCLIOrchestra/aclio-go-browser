@@ -42,6 +42,12 @@ import (
 // VoiceDictionaries and TemporaryDictionary): they are NVDA's .dic files, not
 // nvda.ini, so a reset keeps them (keepSpeechDictEntries); which dictionaries
 // are used (speech.speechDictionaries) is saved and reset with the rest.
+// Nor are the user symbol pronunciations (NVDASettings.UserSymbols): they
+// are NVDA's symbols-<locale>.dic files, which the symbol pronunciation
+// dialog's OK writes, and resetConfiguration only reloads
+// characterProcessing (terminate, initialize), which reads them again as
+// they are: NVDA+Control+C doesn't save them, NVDA+Control+R (factory
+// defaults too) keeps them.
 
 // nvdaConfig is NVDA's configuration as the simulation keeps it.
 type nvdaConfig struct {
@@ -94,6 +100,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	entries := st.settings
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
 	keepSpeechDictEntries(&st.settings, entries)
+	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
 	st.ring, st.audio, st.curtainConf = c.ring, c.audio, c.curtain
 	if st.ring.set {
 		st.ring.current = ringInitial

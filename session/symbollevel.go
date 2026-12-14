@@ -120,6 +120,7 @@ func singleSymbol(r rune, cldr bool) (speechSymbol, bool) {
 // complexSymbol is one of symbols.dic's complex symbols: its replacement,
 // level and preserve, and whether it matches at rs[i] (and how long).
 type complexSymbol struct {
+	id    string
 	sym   speechSymbol
 	match func(rs []rune, i int) int
 }
@@ -128,13 +129,13 @@ type complexSymbol struct {
 // that matches wins), their regular expressions (which use lookarounds)
 // written out.
 var complexSymbols = []complexSymbol{
-	{speechSymbol{"dot", symbolAll, preserveAlways}, sentenceEnding('.')},
-	{speechSymbol{"bang", symbolAll, preserveAlways}, sentenceEnding('!')},
-	{speechSymbol{"question", symbolAll, preserveAlways}, sentenceEnding('?')},
-	{speechSymbol{"semi", symbolMost, preserveAlways}, phraseEnding(';')},
-	{speechSymbol{"colon", symbolMost, preserveAlways}, phraseEnding(':')},
+	{". sentence ending", speechSymbol{"dot", symbolAll, preserveAlways}, sentenceEnding('.')},
+	{"! sentence ending", speechSymbol{"bang", symbolAll, preserveAlways}, sentenceEnding('!')},
+	{"? sentence ending", speechSymbol{"question", symbolAll, preserveAlways}, sentenceEnding('?')},
+	{"; phrase ending", speechSymbol{"semi", symbolMost, preserveAlways}, phraseEnding(';')},
+	{": phrase ending", speechSymbol{"colon", symbolMost, preserveAlways}, phraseEnding(':')},
 	// multiple .: \.{4,}
-	{speechSymbol{"multiple dots", symbolAll, preserveAlways}, func(rs []rune, i int) int {
+	{"multiple .", speechSymbol{"multiple dots", symbolAll, preserveAlways}, func(rs []rune, i int) int {
 		n := 0
 		for i+n < len(rs) && rs[i+n] == '.' {
 			n++
@@ -145,7 +146,7 @@ var complexSymbols = []complexSymbol{
 		return 0
 	}},
 	// decimal point: (?<![^\d -])\.(?=\d)
-	{speechSymbol{"", symbolNone, preserveAlways}, func(rs []rune, i int) int {
+	{"decimal point", speechSymbol{"", symbolNone, preserveAlways}, func(rs []rune, i int) int {
 		if rs[i] == '.' && i+1 < len(rs) && unicode.Is(unicode.Nd, rs[i+1]) &&
 			(i == 0 || unicode.Is(unicode.Nd, rs[i-1]) || rs[i-1] == ' ' || rs[i-1] == '-') {
 			return 1
@@ -153,14 +154,14 @@ var complexSymbols = []complexSymbol{
 		return 0
 	}},
 	// in-word ': (?<=[^\W_])['’]
-	{speechSymbol{"tick", symbolAll, preserveNorep}, func(rs []rune, i int) int {
+	{"in-word '", speechSymbol{"tick", symbolAll, preserveNorep}, func(rs []rune, i int) int {
 		if (rs[i] == '\'' || rs[i] == '’') && i > 0 && pyWord(rs[i-1]) && rs[i-1] != '_' {
 			return 1
 		}
 		return 0
 	}},
 	// negative number: (?<!\w)[-−]{1}(?=[$£€¥.]?\d)
-	{speechSymbol{"minus", symbolNone, preserveNorep}, func(rs []rune, i int) int {
+	{"negative number", speechSymbol{"minus", symbolNone, preserveNorep}, func(rs []rune, i int) int {
 		if rs[i] != '-' && rs[i] != '−' || (i > 0 && pyWord(rs[i-1])) {
 			return 0
 		}
@@ -221,6 +222,14 @@ func pyWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || 
 // lone dots no sentence ending, nor the "..." symbol). cldr.dic's symbols
 // are among them with cldr (NVDASettings.CLDRSymbols).
 func processSymbols(text string, level symbolLevel, cldr bool, threshold int) string {
+	return processUserSymbols(text, level, cldr, threshold, nil)
+}
+
+// processUserSymbols is processSymbols with the user's symbols u (nil for
+// none) ahead of the built-in ones, as SpeechSymbolProcessor's first source:
+// a symbol's fields its entry sets, and the symbols the user alone names
+// (see usersymbols.go).
+func processUserSymbols(text string, level symbolLevel, cldr bool, threshold int, u *userSymbols) string {
 	rs := []rune(text)
 	var out strings.Builder
 	replace := func(s speechSymbol, matched string) {
@@ -238,7 +247,7 @@ next:
 	for i := 0; i < len(rs); {
 		for _, c := range complexSymbols {
 			if n := c.match(rs, i); n > 0 {
-				replace(c.sym, string(rs[i:i+n]))
+				replace(u.complexSym(c), string(rs[i:i+n]))
 				i += n
 				continue next
 			}
@@ -253,7 +262,7 @@ next:
 				continue
 			}
 		}
-		if s, ok := singleSymbol(rs[i], cldr); ok {
+		if s, ok := u.single(rs[i], cldr); ok {
 			n := 1
 			for i+n < len(rs) && rs[i+n] == rs[i] {
 				n++
@@ -264,7 +273,7 @@ next:
 					// Each character on its own, without the run's
 					// context ("".join(self._regexp.sub(…, char))).
 					for _, r := range rs[i : i+n] {
-						out.WriteString(processSymbols(string(r), level, cldr, threshold))
+						out.WriteString(processUserSymbols(string(r), level, cldr, threshold, u))
 					}
 				case level >= s.level:
 					out.WriteString("  " + strconv.Itoa(n) + " " + s.replacement + " ")
@@ -277,12 +286,12 @@ next:
 				continue
 			}
 		}
-		if m, ok := matchMulti(rs, i, cldr); ok {
+		if m, ok := u.matchMulti(rs, i, cldr); ok {
 			replace(m.sym, string(m.text))
 			i += len(m.text)
 			continue
 		}
-		if s, ok := singleSymbol(rs[i], cldr); ok {
+		if s, ok := u.single(rs[i], cldr); ok {
 			replace(s, string(rs[i]))
 		} else {
 			out.WriteRune(rs[i])
@@ -305,16 +314,19 @@ next:
 // symbolRepeatAnnounceThreshold (NVDASymbolRepeatAnnounceThresholdOf; see
 // processSymbols).
 func speakSymbols(locFor func(string) *nvdalocale.Locale, userDicts func(string) string, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
-	return speakSymbolsDicts(locFor, userDicts, true, items, level, normalize, cldr, threshold)
+	return speakSymbolsDicts(locFor, userDicts, nil, true, items, level, normalize, cldr, threshold)
 }
 
 // speakSymbolsDicts is speakSymbols, with NVDA's speech dictionaries
 // applied (the user's and the builtin one) only with dicts: processText
 // leaves the text as it is while speech dictionary processing is off
 // (globalVars.speechDictionaryProcessing, off while a speech dictionary
-// dialog is open: speechDictsOff).
-func speakSymbolsDicts(locFor func(string) *nvdalocale.Locale, userDicts func(string) string, dicts bool, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
+// dialog is open: speechDictsOff), and with user, NVDA's user symbol
+// pronunciations (NVDASettings.UserSymbols, by locale; nil for none): each
+// item's locale's ahead of its built-in symbols (see usersymbols.go).
+func speakSymbolsDicts(locFor func(string) *nvdalocale.Locale, userDicts func(string) string, user map[string][]preset.NVDAUserSymbol, dicts bool, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
+	englishUser := englishUserSymbols(user["en"], cldr) // NVDA's own English's
 	for _, it := range items {
 		// An item NVDA speaks at level all whatever its setting (speakText's
 		// symbolLevel, as input help passes it).
@@ -332,6 +344,7 @@ func speakSymbolsDicts(locFor func(string) *nvdalocale.Locale, userDicts func(st
 			if !cldr {
 				loc = nvdalocale.WithoutCLDR(loc)
 			}
+			loc = withUserSymbols(loc, user)
 		}
 		// NVDA's speech dictionaries first, as processText does before the
 		// symbols: the user's (userDicts: temporary, voice, default), then
@@ -346,7 +359,7 @@ func speakSymbolsDicts(locFor func(string) *nvdalocale.Locale, userDicts func(st
 		}
 		processed, ok := nvdalocale.ProcessSymbols(loc, text, int(level), threshold)
 		if !ok {
-			processed = processSymbols(text, level, cldr, threshold)
+			processed = processUserSymbols(text, level, cldr, threshold, englishUser)
 		}
 		// Then Unicode normalization (unicodeNormalization; see
 		// normalize.go), as processText does after the symbols.

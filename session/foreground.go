@@ -408,7 +408,7 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		return windowRoot(buttons[0]), append([]*preset.FocusedElement{textObject(m.text)}, buttons...)
 	}
 	var ctls []*preset.FocusedElement
-	if d.dict == nil {
+	if !ownDialog(d) {
 		for kind := range int(panelCount) {
 			c := at(panelCategories)
 			c.kind = settingsPanelKind(kind)
@@ -420,7 +420,17 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		// A speech dictionary dialog's list, with its items (the list
 		// alone when it has none), and its entry dialog's radio buttons,
 		// the one chosen checked.
-		if ctl.kind == ctlReport && len(d.dict.entries) > 0 {
+		// The symbol pronunciation dialog's list, with the items it lists.
+		if sd := d.symbols; ctl.kind == ctlReport && sd != nil && len(sd.list()) > 0 {
+			for j := range sd.list() {
+				c := at(i)
+				c.sel = slices.Clone(d.sel)
+				c.sel[i] = j
+				ctls = append(ctls, settingsControlElement(loc, c))
+			}
+			continue
+		}
+		if ctl.kind == ctlReport && d.dict != nil && len(d.dict.entries) > 0 {
 			for j := range d.dict.entries {
 				c := at(i)
 				c.sel = slices.Clone(d.sel)

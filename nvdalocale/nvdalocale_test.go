@@ -321,3 +321,97 @@ func TestCLDRMergeOrder(t *testing.T) {
 		t.Error("WithoutCLDR of a locale without a cldr.dic (or nil) isn't itself")
 	}
 }
+
+// A locale's user symbols come first among its processor's sources, field
+// by field; its symbols list in computedSymbols' order, the user's ahead of
+// the built-in ones, with their display names; the processor's locale is
+// the first with symbols of its own.
+func TestUserSymbols(t *testing.T) {
+	l := testLocale(t)
+	if got := SymbolsLocale(l); got != "xx" {
+		t.Errorf("SymbolsLocale = %q, want xx", got)
+	}
+	if got := SymbolsLocale(nil); got != "en" {
+		t.Errorf("SymbolsLocale(nil) = %q, want en", got)
+	}
+	en, err := Load(Files{Code: "en_GB"}, Files{Code: "en", Symbols: []byte(testEnglishSymbols + "\\0\tblank\tchar\t# null\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := SymbolsLocale(en); got != "en" {
+		t.Errorf("SymbolsLocale(en_GB without symbols) = %q, want en", got)
+	}
+	user := []UserSymbol{
+		{Identifier: "&", Level: "none"},        // UND, at every level
+		{Identifier: "*", Replacement: "STERN"}, // its level (some) kept
+		{Identifier: ". sentence ending", Replacement: "PUNKT", Level: "some"},
+		{Identifier: "ʘ", Replacement: "ZIEL"}, // new, level all
+		{Identifier: "~~", Level: "none"},      // new without a replacement: dropped
+		{Identifier: "!", Level: "sometimes"},  // a line NVDA can't read: skipped
+	}
+	u := WithUserSymbols(l, user)
+	if u == l || WithUserSymbols(l, user) != u || WithUserSymbols(u, user) != u || WithUserSymbols(l, nil) != l {
+		t.Error("WithUserSymbols isn't cached by its entries, or applies them twice")
+	}
+	spoken := func(l *Locale, text string, level int) string {
+		s, _ := ProcessSymbols(l, text, level, 4)
+		return strings.Join(strings.Fields(s), " ")
+	}
+	for _, c := range []struct {
+		text  string
+		level int
+		want  string
+	}{
+		{"Q&A", SymbolNone, "Q UND A"},
+		{"a*b", SymbolSome, "a STERN b"},
+		{"a*b", SymbolNone, "a b"},
+		{"Saved.", SymbolSome, "Saved PUNKT."},
+		{"ʘ", SymbolAll, "ZIEL"},
+		{"ʘʘʘʘ", SymbolAll, "4 ZIEL"},
+		{"ʘ", SymbolMost, ""},
+		{"~~", SymbolAll, "~~"},
+		{"Wow!", SymbolAll, "Wow bang"},
+	} {
+		if got := spoken(u, c.text, c.level); got != c.want {
+			t.Errorf("%q at %d: %q, want %q", c.text, c.level, got, c.want)
+		}
+	}
+	if got := spoken(l, "Q&A", SymbolNone); got != "Q A" {
+		t.Errorf("the locale itself changed: %q", got)
+	}
+	if name, ok := SymbolName(u, "*"); !ok || name != "STERN" {
+		t.Errorf("SymbolName(*) = %q, %v", name, ok)
+	}
+	syms := Symbols(u)
+	var ids []string
+	for _, s := range syms {
+		ids = append(ids, s.Identifier)
+	}
+	if got, want := strings.Join(ids, "|"), ". sentence ending|&|*|ʘ|#| |.|...|!|$"; got != want {
+		t.Errorf("Symbols order %q, want %q", got, want)
+	}
+	for _, s := range syms {
+		switch s.Identifier {
+		case "ʘ":
+			if s.Builtin || s.Level != SymbolAll || s.Preserve != PreserveNever || s.DisplayName != "ʘ" {
+				t.Errorf("ʘ: %+v", s)
+			}
+		case ". sentence ending":
+			if !s.Complex || !s.Builtin || s.Replacement != "PUNKT" || s.Preserve != PreserveAlways {
+				t.Errorf(". sentence ending: %+v", s)
+			}
+		case "&":
+			if !s.Builtin || s.Replacement != "UND" || s.Level != SymbolNone {
+				t.Errorf("&: %+v", s)
+			}
+		}
+	}
+	for _, s := range Symbols(en) {
+		if s.Identifier == "\x00" && s.DisplayName != "null" {
+			t.Errorf("\\0's display name %q, want null", s.DisplayName)
+		}
+	}
+	if Symbols(nil) != nil || WithUserSymbols(nil, user) != nil {
+		t.Error("nil isn't nil")
+	}
+}

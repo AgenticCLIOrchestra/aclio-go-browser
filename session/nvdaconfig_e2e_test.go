@@ -157,4 +157,26 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	top("factory defaults, dictionaries", "greetings planet")
+
+	// The user symbol pronunciations are NVDA's symbols-<locale>.dic, which
+	// the symbol pronunciation dialog's OK writes, not nvda.ini:
+	// NVDA+Control+C doesn't save them, NVDA+Control+R (factory defaults
+	// too) keeps them.
+	do(t, b, js(`document.body.innerHTML = '<p>Item #1</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top("built-in #", "Item number 1")
+	user := map[string][]preset.NVDAUserSymbol{"en": {{Symbol: "#", Replacement: "hash"}}}
+	b.announcer.mu.Lock()
+	b.nvda.settings.UserSymbols = user // as the dialog's OK leaves them
+	b.announcer.mu.Unlock()
+	top("the user's #", "Item hash 1")
+	expect("NVDA+Control+R, user symbols", []string{"Configuration applied"}, press("NVDA+Control+r"))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top("NVDA+Control+R, user symbols", "Item hash 1")
+	browseStep(t, b, press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"))
+	if got := NVDASettings(b).UserSymbols; !reflect.DeepEqual(got, user) {
+		t.Errorf("factory defaults, user symbols: %+v, want %+v kept", got, user)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top("factory defaults, user symbols", "Item hash 1")
 }

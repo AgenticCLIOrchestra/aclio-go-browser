@@ -35,6 +35,8 @@ import (
 // already open, it goes back to it: SettingsDialog's MultiInstanceError),
 // Speech dictionaries' Default dictionary..., Voice dictionary... and
 // Temporary dictionary... their dictionary dialogs (speechdictdialog.go),
+// Punctuation/symbol pronunciation... the symbol pronunciation dialog
+// (symbolsdialog.go),
 // View log the Log Viewer on the simulation's log (NVDA+F1's entries;
 // logViewer.activate), Revert to saved configuration and Save configuration
 // as NVDA+Control+R and NVDA+Control+C do (onRevertToSavedConfigurationCommand,
@@ -56,14 +58,14 @@ import (
 //
 // NVDA+N is blocked while a modal message box waits for an answer
 // (blockAction.Context.MODAL_DIALOG_OPEN on script_showGui: the Find
-// dialog's "0 matches", the settings and speech dictionary dialogs' message
-// boxes, "Factory Defaults Restored"): NVDA says "Action unavailable while a
+// dialog's "0 matches", the settings, speech dictionary and symbol
+// pronunciation dialogs' message boxes, "Factory Defaults Restored"): NVDA says "Action unavailable while a
 // dialog requires a response". script_quit has no such block, but stacking
 // the Exit dialog over a message box isn't simulated: NVDA+Q says nothing
 // there and the result says so (with askToExit off NVDA exits at once, as
 // anywhere). Both work from NVDA's other windows (the Elements List, the
-// Find dialog, the settings dialog, the speech dictionary dialogs, the Log
-// Viewer and message windows), which keep their state under the menu or the
+// Find dialog, the settings dialog, the speech dictionary dialogs, the
+// symbol pronunciation dialog, the Log Viewer and message windows), which keep their state under the menu or the
 // Exit dialog. NVDA's global commands that
 // don't look at the page (windowGlobalKeys) work in them as in those, and
 // its report commands answer at their focused control (nvdawindow.go).
@@ -84,6 +86,7 @@ const (
 	menuDictDefault                       // the Default Dictionary dialog
 	menuDictVoice                         // the voice dictionary's
 	menuDictTemporary                     // the Temporary dictionary dialog
+	menuSymbols                           // the Punctuation/symbol pronunciation dialog
 )
 
 // menuItem is one of the NVDA menu's items: its label (gettext's msgid,
@@ -112,7 +115,7 @@ var nvdaMenuItems = []menuItem{
 			{label: "&Voice dictionary...", act: menuDictVoice},
 			{label: "&Temporary dictionary...", act: menuDictTemporary},
 		}},
-		notSimulatedItem("&Punctuation/symbol pronunciation...", "open its Punctuation/symbol pronunciation dialog"),
+		{label: "&Punctuation/symbol pronunciation...", act: menuSymbols},
 		notSimulatedItem("I&nput gestures...", "open its Input Gestures dialog"),
 	}},
 	{label: "&Tools", sub: []menuItem{
@@ -301,8 +304,8 @@ func nvdaWindowName(st *nvdaState) string {
 		return "its Exit dialog"
 	case st.dialog != nil:
 		return "its Elements List"
-	case st.settingsPanel != nil && st.settingsPanel.dict != nil:
-		return "its " + dictWindowTitle(nil, st.settingsPanel) + " dialog"
+	case st.settingsPanel != nil && ownDialog(st.settingsPanel):
+		return "its " + ownWindowTitle(nil, st.settingsPanel) + " dialog"
 	case st.settingsPanel != nil:
 		return "its settings dialog"
 	case st.find != nil:
@@ -520,8 +523,11 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 	case menuDictDefault, menuDictVoice, menuDictTemporary:
 		// onDefaultDictionaryCommand, …: see speechdictdialog.go.
 		return dictCommand(a, buf, map[menuAction]dictKind{menuDictDefault: dictDefault, menuDictVoice: dictVoice, menuDictTemporary: dictTemporary}[it.act])
+	case menuSymbols:
+		// onSpeechSymbolsCommand: see symbolsdialog.go.
+		return symbolsCommand(a, buf)
 	case menuSettings:
-		if st.settingsPanel != nil && st.settingsPanel.dict == nil {
+		if st.settingsPanel != nil && !ownDialog(st.settingsPanel) {
 			// SettingsDialog.MultiInstanceErrorWithDialog: the open one
 			// gets the focus.
 			returnFocus(a, buf)

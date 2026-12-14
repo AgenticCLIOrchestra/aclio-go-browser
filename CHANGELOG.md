@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.300.0] - 2026-12-14
+
+### Added
+- NVDA's user symbol pronunciations (`characterProcessing`'s user symbols, `symbols-<locale>.dic`): a new `preset.NVDASettings` field, `UserSymbols` (empty by default), by NVDA's code for the locale (`"en"` for NVDA's own English), each entry a `preset.NVDAUserSymbol`: its symbol (a character, a longer text, or a complex symbol's identifier, "! sentence ending"), and any of its replacement, level (`none`, `some`, `most`, `all`, the new `preset.NVDASymbolChar`) and preserve (the new `preset.NVDASymbolPreserve`: `never`, `always`, `norep`), a field left `""` taking the built-in symbol's. `SpeechSymbolProcessor` puts them first among its sources, field by field, ahead of the locale's `symbols.dic` and `cldr.dic` and English's, in all of NVDA's speech (browse and focus mode, say all, review, typing echo, input help, spelled characters): `{Symbol: "#", Level: "none"}` reads "#1" "number 1" at every level. A symbol only the user has is new (a character's runs are counted, a longer one matched before the built-in characters), dropped without a replacement. A locale's entries apply to its processor alone (`nvdalocale.SymbolsLocale`); English's aren't a fallback for other locales. `preset.Validate` refuses an empty locale or symbol, a symbol twice, a tab or line break the file can't hold, and an unknown level or preserve
+- NVDA's Punctuation/symbol pronunciation dialog (`SpeechSymbolsDialog`, `AddSymbolDialog`), no longer "not simulated": the NVDA menu's Preferences > Punctuation/symbol pronunciation... and the script `activateSpeechSymbolsDialog` (which `Gestures` now binds; "Shows the NVDA symbol pronunciation dialog"; blocked while a modal message box waits) open it on the symbols of the language NVDA speaks in, titled "Symbol Pronunciation (English)", on the settings dialog's controls and NVDA's window handling: its "Filter by:" edit, its "Symbols" list (columns Symbol, Replacement, Level, Preserve; every computed symbol, focus on the first), the "Change selected symbol" group's "Replacement", "Level" and "Send actual symbol to synthesizer", "Add" ("Add Symbol", "Symbol:", `Symbol "%s" is already present.` titled "Error") and "Remove" (and Delete) for a symbol the user added. OK writes the changed fields (`updateSymbol`, `deleteSymbol`) to `UserSymbols` at once; Cancel drops them. Opening it already open goes back to it
+- `nvdalocale.WithUserSymbols`, `nvdalocale.Symbols`, `nvdalocale.SymbolsLocale` and `nvdalocale.UserSymbol`: a loaded locale's symbols with user symbols ahead of them, listed as the processor computed them (with `symbols.dic`'s display names); `nvdalocale.PreserveNever`, `PreserveAlways` and `PreserveNorep`
+- NVDA+Control+C doesn't save the user symbols and NVDA+Control+R (factory defaults too) keeps them: they are NVDA's `symbols-<locale>.dic` files, which the dialog's OK writes, not `nvda.ini` (`core.resetConfiguration` only reloads `characterProcessing`)
+- Unchanged: VoiceOver, whose punctuation (`Preset.VoiceOverPunctuation`) doesn't read `NVDASettings`
+- `TestUserSymbolsPrecedence`, `TestUserSymbolsList`, `TestSymbolsDialog`, `TestE2ENVDASymbolsDialog` and nvdalocale's `TestUserSymbols` cover it; `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestSettingKeysGlobalGestures` and `TestE2ENVDAConfigurationRevert` take it; the README's symbol level, saved configuration, `Gestures` and NVDA menu paragraphs are updated
+
+### Removed
+- `preset.Validate`'s refusal of `activateSpeechSymbolsDialog`
+
 ## [0.299.0] - 2026-12-14
 
 ### Added
@@ -3831,6 +3844,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.300.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.299.0...v0.300.0
 [0.299.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.298.0...v0.299.0
 [0.298.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.297.0...v0.298.0
 [0.297.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.296.0...v0.297.0

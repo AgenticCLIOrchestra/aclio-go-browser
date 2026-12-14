@@ -313,36 +313,18 @@ func setDictPage(d *settingsPanel, p dictPage) {
 // headers on (ListItem._get_name).
 func dictRowText(loc *nvdalocale.Locale, e preset.NVDASpeechDictEntry, headers bool) string {
 	offOn := []string{nvdalocale.T(loc, "", "off"), nvdalocale.T(loc, "", "on")}
-	cols := []struct{ header, content string }{
+	return reportRowText(loc, headers, []reportColumn{
 		{"Comment", e.Comment},
 		{"Pattern", e.Pattern},
 		{"Replacement", e.Replacement},
 		{"case", offOn[boolInt(e.CaseSensitive)]},
 		{"Type", strings.ReplaceAll(nvdalocale.T(loc, "", dictTypeLabels[e.Type]), "&", "")},
-	}
-	var parts []string
-	for i, c := range cols {
-		if c.content == "" {
-			continue
-		}
-		if headers && i > 0 {
-			parts = append(parts, nvdalocale.T(loc, "", c.header)+": "+c.content)
-			continue
-		}
-		parts = append(parts, c.content)
-	}
-	return strings.Join(parts, "; ")
+	})
 }
 
 // dictListHeaders reports whether the list reads its column headers
 // (documentFormatting.reportTableHeaders rows and columns, or columns).
-func dictListHeaders(dd *dictDialog) bool {
-	h := nvdaSettingsOf(dd.st).ReportTableHeaders
-	if h == "" {
-		h = preset.NVDATableHeadersRowsAndColumns
-	}
-	return h == preset.NVDATableHeadersRowsAndColumns || h == preset.NVDATableHeadersColumns
-}
+func dictListHeaders(dd *dictDialog) bool { return listHeadersOn(dd.st) }
 
 // NodeIDs of the dictionary dialogs' objects.
 const (

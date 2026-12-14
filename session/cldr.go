@@ -30,7 +30,9 @@ var cldrDic string
 // fields it sets first: it sets a replacement and a level for every symbol
 // both have, and cldr.dic no preserve), with their fields as cldr.dic writes
 // them, a field it leaves out defaulting to level all and preserve never.
-var cldrSymbols = parseCLDR(cldrDic)
+// cldrOrder are their identifiers in cldr.dic's order, as NVDA's symbol
+// pronunciation dialog lists them after symbols.dic's.
+var cldrSymbols, cldrOrder = parseCLDR(cldrDic)
 
 // cldrLevels and cldrPreserves are symbols.dic's level and preserve names.
 var (
@@ -40,9 +42,11 @@ var (
 
 // parseCLDR reads a cldr.dic's symbols: section as SpeechSymbols.load does
 // (identifier, replacement[, level[, preserve]][, # display name]; "-" for
-// a field left out), leaving out what symbols.dic defines.
-func parseCLDR(dic string) map[string]speechSymbol {
+// a field left out), leaving out what symbols.dic defines, and their
+// identifiers in its order.
+func parseCLDR(dic string) (map[string]speechSymbol, []string) {
 	out := map[string]speechSymbol{}
+	var order []string
 	inSymbols := false
 	for _, line := range strings.Split(strings.TrimPrefix(dic, "\ufeff"), "\n") {
 		line = strings.TrimRight(line, "\r\n")
@@ -81,9 +85,12 @@ func parseCLDR(dic string) map[string]speechSymbol {
 		if inSymbolsDic(fields[0]) {
 			continue
 		}
+		if _, dup := out[fields[0]]; !dup {
+			order = append(order, fields[0])
+		}
 		out[fields[0]] = s
 	}
-	return out
+	return out, order
 }
 
 // inSymbolsDic is whether English's symbols.dic has symbol id.

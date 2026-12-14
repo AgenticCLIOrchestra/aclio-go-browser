@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
@@ -23,19 +24,22 @@ const (
 
 // Symbol preserves (characterProcessing.SYMPRES_*).
 const (
-	preserveNever = iota
-	preserveAlways
-	preserveNorep
+	PreserveNever = iota
+	PreserveAlways
+	PreserveNorep
 )
 
 // speechSymbol is a symbol as symbols.dic gives it: its pattern (a complex
-// symbol's regular expression), replacement, level and preserve; a field
-// symbols.dic leaves out (or gives as "-") is unset.
+// symbol's regular expression), replacement, level, preserve and display
+// name (its line's "# " comment); a field symbols.dic leaves out (or gives
+// as "-") is unset.
 type speechSymbol struct {
 	identifier, pattern, replacement string
+	displayName                      string
 	level, preserve                  int
 	hasReplacement                   bool
 	hasLevel, hasPreserve            bool
+	hasDisplayName                   bool
 }
 
 // symbolFile is a parsed symbols.dic, in its order.
@@ -50,7 +54,7 @@ var identifierEscapes = map[byte]string{'0': "\x00", 't': "\t", 'n': "\n", 'r': 
 
 var levelNames = map[string]int{"none": SymbolNone, "some": SymbolSome, "most": SymbolMost, "all": SymbolAll, "char": SymbolChar}
 
-var preserveNames = map[string]int{"never": preserveNever, "always": preserveAlways, "norep": preserveNorep}
+var preserveNames = map[string]int{"never": PreserveNever, "always": PreserveAlways, "norep": PreserveNorep}
 
 // parseSymbolFile reads a symbols.dic (or a cldr.dic) as SpeechSymbols.load
 // does: its complexSymbols: section, only with allowComplex (symbols.dic's
@@ -96,7 +100,10 @@ func parseSymbolFile(b []byte, allowComplex bool) symbolFile {
 // preserve]][, # display name].
 func parseSymbolLine(line string) (speechSymbol, bool) {
 	fields := strings.Split(line, "\t")
-	if strings.HasPrefix(fields[len(fields)-1], "#") {
+	displayName, hasDisplayName := "", false
+	if last := fields[len(fields)-1]; strings.HasPrefix(last, "#") {
+		// Python's lstrip: white space after the "#".
+		displayName, hasDisplayName = strings.TrimLeftFunc(last[1:], unicode.IsSpace), true
 		fields = fields[:len(fields)-1]
 	}
 	if len(fields) < 2 || fields[0] == "" {
@@ -110,7 +117,7 @@ func parseSymbolLine(line string) (speechSymbol, bool) {
 			id = id[1:]
 		}
 	}
-	s := speechSymbol{identifier: id}
+	s := speechSymbol{identifier: id, displayName: displayName, hasDisplayName: hasDisplayName}
 	if fields[1] != "-" {
 		s.replacement, s.hasReplacement = fields[1], true
 	}
@@ -132,10 +139,14 @@ func parseSymbolLine(line string) (speechSymbol, bool) {
 }
 
 // symbolProcessor is NVDA's SpeechSymbolProcessor for a locale: its symbols
-// computed from its sources (the locale's, then English's), and the regular
-// expression it processes text with.
+// computed from its sources (the user's, the locale's, then English's), in
+// their order (computedSymbols': the complex symbols first, then each
+// symbol as a source first has it), which of them the built-in sources have
+// (isBuiltin), and the regular expression it processes text with.
 type symbolProcessor struct {
 	symbols map[string]speechSymbol
+	order   []string
+	builtin map[string]bool
 	complex []speechSymbol
 	re      *regexp2.Regexp
 	// groups are the numbers of the expression's groups: each complex
@@ -153,22 +164,36 @@ type symbolSource struct {
 	allowComplex bool
 }
 
-// newSymbolProcessor merges sources, the first over the rest (NVDA's order:
-// the locale's symbols.dic and cldr.dic, then English's), as
-// SpeechSymbolProcessor does: complex symbols first, the first source's
-// winning; then each symbol's fields from the first source that sets them,
-// defaulting to level all and preserve never; a symbol with no replacement
-// dropped. A source without a file is skipped.
-func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
+// parseSources parses srcs, skipping those without a file.
+func parseSources(srcs ...symbolSource) []symbolFile {
 	var sources []symbolFile
 	for _, s := range srcs {
 		if s.file != nil {
 			sources = append(sources, parseSymbolFile(s.file, s.allowComplex))
 		}
 	}
-	p := &symbolProcessor{symbols: map[string]speechSymbol{}}
-	var complexIDs, multi []string
-	var chars []string
+	return sources
+}
+
+// newSymbolProcessor merges the user's symbols (user, nil for none) and the
+// built-in sources, the first over the rest (NVDA's order: the user's, the
+// locale's symbols.dic and cldr.dic, then English's), as
+// SpeechSymbolProcessor does: complex symbols first, the first source's
+// winning; then each symbol's fields from the first source that sets them,
+// defaulting to level all, preserve never and the identifier as display
+// name; a symbol with no replacement dropped.
+func newSymbolProcessor(user *symbolFile, builtin ...symbolFile) (*symbolProcessor, error) {
+	sources := builtin
+	if user != nil {
+		sources = append([]symbolFile{*user}, builtin...)
+	}
+	p := &symbolProcessor{symbols: map[string]speechSymbol{}, builtin: map[string]bool{}}
+	for _, src := range builtin {
+		for _, id := range src.ids {
+			p.builtin[id] = true
+		}
+	}
+	var complexIDs, multi, chars, order []string
 	for _, src := range sources {
 		for _, id := range src.complexIDs {
 			if _, ok := p.symbols[id]; ok {
@@ -176,6 +201,7 @@ func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
 			}
 			p.symbols[id] = speechSymbol{identifier: id, pattern: src.complex[id]}
 			complexIDs = append(complexIDs, id)
+			order = append(order, id)
 		}
 	}
 	for _, src := range sources {
@@ -188,6 +214,7 @@ func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
 				} else {
 					multi = append(multi, id)
 				}
+				order = append(order, id)
 			}
 			from := src.symbols[id]
 			if !sym.hasReplacement && from.hasReplacement {
@@ -198,6 +225,9 @@ func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
 			}
 			if !sym.hasPreserve && from.hasPreserve {
 				sym.preserve, sym.hasPreserve = from.preserve, true
+			}
+			if !sym.hasDisplayName && from.hasDisplayName {
+				sym.displayName, sym.hasDisplayName = from.displayName, true
 			}
 			p.symbols[id] = sym
 		}
@@ -212,7 +242,10 @@ func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
 			s.level = SymbolAll
 		}
 		if !s.hasPreserve {
-			s.preserve = preserveNever
+			s.preserve = PreserveNever
+		}
+		if !s.hasDisplayName {
+			s.displayName = s.identifier
 		}
 		p.symbols[id] = s
 		return true
@@ -222,6 +255,7 @@ func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
 	for _, id := range filter(complexIDs, keep) {
 		p.complex = append(p.complex, p.symbols[id])
 	}
+	p.order = filter(order, func(id string) bool { _, ok := p.symbols[id]; return ok })
 	if len(chars) == 0 {
 		return nil, errors.New("no symbols")
 	}
@@ -391,7 +425,7 @@ func ProcessSymbols(l *Locale, text string, level, threshold int) (string, bool)
 				return out.String()
 			case level >= sym.level:
 				return "  " + strconv.Itoa(n) + " " + sym.replacement + " "
-			case sym.preserve == preserveAlways || sym.preserve == preserveNorep:
+			case sym.preserve == PreserveAlways || sym.preserve == PreserveNorep:
 				return matched
 			default:
 				return " "
@@ -412,7 +446,7 @@ func ProcessSymbols(l *Locale, text string, level, threshold int) (string, bool)
 			}
 		}
 		suffix := " "
-		if sym.preserve == preserveAlways || (sym.preserve == preserveNorep && level < sym.level) {
+		if sym.preserve == PreserveAlways || (sym.preserve == PreserveNorep && level < sym.level) {
 			suffix = matched
 		}
 		if level >= sym.level && replacement != "" {

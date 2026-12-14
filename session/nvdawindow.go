@@ -9,8 +9,8 @@ import (
 )
 
 // NVDA's own dialogs over the page, its Elements List, its Find dialog and
-// "0 matches" message box, and its settings and speech dictionary dialogs
-// (with the message boxes they open), are ordinary wx windows in NVDA's process: NVDA's global
+// "0 matches" message box, and its settings, speech dictionary and symbol
+// pronunciation dialogs (with the message boxes they open), are ordinary wx windows in NVDA's process: NVDA's global
 // commands (globalCommands) run there as anywhere. Those that don't look at
 // the page (windowGlobalKeys) go the normal way while one is open; the
 // report commands answer at the window's focused control (nvdaWindowReport).

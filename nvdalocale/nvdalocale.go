@@ -51,6 +51,14 @@ type Locale struct {
 	// noCLDR is the locale with NVDA's cldr symbol dictionary off
 	// (WithoutCLDR); nil when it was loaded without a cldr.dic.
 	noCLDR *Locale
+	// symbolsCode is the locale of its symbol processor (SymbolsLocale),
+	// symbolSources the built-in sources it merges, users the locale with
+	// user symbols over them (WithUserSymbols), by the entries, and base
+	// the locale without them for one of those.
+	symbolsCode   string
+	symbolSources []symbolFile
+	users         *userLocales
+	base          *Locale
 }
 
 // Load loads a locale from its files and the ones NVDA falls back to, in
@@ -66,7 +74,7 @@ func Load(files ...Files) (*Locale, error) {
 	if len(files) == 0 {
 		return nil, errors.New("nvdalocale: no files")
 	}
-	l := &Locale{code: files[0].Code}
+	l := &Locale{code: files[0].Code, users: &userLocales{}}
 	var english, local, localNoCLDR *Files
 	hasCLDR := false
 	for _, f := range files {
@@ -98,14 +106,22 @@ func Load(files ...Files) (*Locale, error) {
 	}
 	// NVDA's built-in sources, reversed (_getSpeechSymbolsForLocale's
 	// builtinSlice): symbols.dic, then cldr.dic; the locale's, then English's.
+	// The processor is the locale's that has them, English's for none
+	// (processSpeechSymbols' fallback): its user symbols file is that
+	// locale's.
 	var sources []symbolSource
+	l.symbolsCode = "en"
+	if local != nil {
+		l.symbolsCode = local.Code
+	}
 	for _, f := range []*Files{local, english} {
 		if f == nil {
 			continue
 		}
 		sources = append(sources, symbolSource{f.Symbols, true}, symbolSource{f.CLDR, false})
 	}
-	sp, err := newSymbolProcessor(sources...)
+	l.symbolSources = parseSources(sources...)
+	sp, err := newSymbolProcessor(nil, l.symbolSources...)
 	if err != nil {
 		return nil, fmt.Errorf("nvdalocale: %s's symbols: %w", l.code, err)
 	}
@@ -116,16 +132,22 @@ func Load(files ...Files) (*Locale, error) {
 	// symbols for a locale with a cldr.dic alone).
 	if hasCLDR {
 		sources = nil
+		code := "en"
 		for _, f := range []*Files{localNoCLDR, english} {
 			if f != nil {
 				sources = append(sources, symbolSource{f.Symbols, true})
 			}
 		}
-		sp, err := newSymbolProcessor(sources...)
+		if localNoCLDR != nil {
+			code = localNoCLDR.Code
+		}
+		parsed := parseSources(sources...)
+		sp, err := newSymbolProcessor(nil, parsed...)
 		if err != nil {
 			return nil, fmt.Errorf("nvdalocale: %s's symbols without cldr.dic: %w", l.code, err)
 		}
-		l.noCLDR = &Locale{code: l.code, catalogues: l.catalogues, symbols: sp, descriptions: l.descriptions}
+		l.noCLDR = &Locale{code: l.code, catalogues: l.catalogues, symbols: sp, descriptions: l.descriptions,
+			symbolsCode: code, symbolSources: parsed, users: &userLocales{}}
 	}
 	return l, nil
 }
