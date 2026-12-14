@@ -63,6 +63,26 @@ func TestE2ERareQuickNav(t *testing.T) {
 	}
 	SetNVDASettings(b, nil)
 
+	// P with another "Regular expression for text paragraph navigation"
+	// (textParagraphRegex): the paragraphs it finds a match in.
+	s = preset.NVDADefaults()
+	s.TextParagraphRegex = `links and \w+`
+	SetNVDASettings(b, &s)
+	browseStep(t, b, press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"p", []string{"Plain words after the links and nothing more"}},
+		{"p", []string{"no next text paragraph"}},
+		{"Shift+P", []string{"no previous text paragraph"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s, regex %q: NVDA %q, want %q", c.key, s.TextParagraphRegex, nvda, c.want)
+		}
+	}
+	SetNVDASettings(b, nil)
+
 	// M on a frame with text: the frame, then its first line.
 	do(t, b, js(`document.body.innerHTML = '<p>Before</p><iframe title="Pay" srcdoc="<p>Inside the frame</p>"></iframe>'`))
 	browseStep(t, b, action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 500}}, press("Control+Home"))

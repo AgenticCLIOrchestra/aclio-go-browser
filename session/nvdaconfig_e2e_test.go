@@ -79,4 +79,43 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	if got := NVDASettings(b); !reflect.DeepEqual(got, changed) {
 		t.Errorf("NVDA+Control+R in a message window: settings %+v, want the saved %+v", got, changed)
 	}
+	browseStep(t, b, press("Escape"))
+
+	// The Advanced panel's expired focus speech, busy document and text
+	// paragraph settings, set in the dialog (its warning box checked, the
+	// two combo boxes moved by the keys given, the regular expression typed
+	// over its selected text): NVDA+Control+C saves them,
+	// NVDA+Control+R puts the saved ones back, three presses NVDA's
+	// defaults.
+	setAdvanced := func(expired, busy, regex string) preset.NVDASettings {
+		t.Helper()
+		browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("NVDA+Control+V"), press("Shift+Tab"), press("End"), press("Tab"), press("Space"))
+		for range 4 {
+			browseStep(t, b, press("Tab"))
+		}
+		browseStep(t, b, press(expired), press("Tab"), press("Tab"), press(busy))
+		for range 3 {
+			browseStep(t, b, press("Tab"))
+		}
+		browseStep(t, b, press(regex), press("Enter"))
+		return NVDASettings(b)
+	}
+	advanced := setAdvanced("End", "ArrowDown", "x")
+	if advanced.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusNo || advanced.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagDisabled || advanced.TextParagraphRegex != "x" {
+		t.Fatalf("the Advanced panel's OK: expired focus %d, busy %q, regex %q", advanced.CancelExpiredFocusSpeech, advanced.LoadChromiumVBufOnBusyState, advanced.TextParagraphRegex)
+	}
+	expect("NVDA+Control+C, Advanced", []string{"Configuration saved"}, press("NVDA+Control+c"))
+	if s := setAdvanced("ArrowUp", "ArrowDown", "y"); s.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusYes || s.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagEnabled || s.TextParagraphRegex != "y" {
+		t.Fatalf("the Advanced panel's OK again: expired focus %d, busy %q, regex %q", s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex)
+	}
+	expect("NVDA+Control+R, Advanced", []string{"Configuration applied"}, press("NVDA+Control+r"))
+	if got := NVDASettings(b); !reflect.DeepEqual(got, advanced) {
+		t.Errorf("NVDA+Control+R, Advanced: settings %+v, want the saved %+v", got, advanced)
+	}
+	browseStep(t, b, press("NVDA+Control+r"))
+	expect("NVDA+Control+R three times, Advanced", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"))
+	if got := NVDASettings(b); got.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusDefault || got.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagDefault ||
+		got.TextParagraphRegex != preset.NVDADefaultTextParagraphRegex {
+		t.Errorf("factory defaults, Advanced: expired focus %d, busy %q, regex %q", got.CancelExpiredFocusSpeech, got.LoadChromiumVBufOnBusyState, got.TextParagraphRegex)
+	}
 }

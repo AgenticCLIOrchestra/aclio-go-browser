@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.297.0] - 2026-12-14
+
+### Added
+- NVDA's Advanced settings panel has three more of `AdvancedPanelControls`' controls (`gui/settingsDialogs.py`), in its order, with its labels, after the Annotations group: each disabled until the warning box is checked, reset by Restore defaults and saved by `onSave`'s rule (`advancedSaves`), backed by a new `preset.NVDASettings` field with `config/configSpec.py`'s default, validated, and saved and reverted with NVDA+Control+C / NVDA+Control+R:
+  - the Speech group's "Attempt to cancel speech for expired focus events:" (Default (Yes), Yes, No; `CancelExpiredFocusSpeech`, `featureFlag.cancelExpiredFocusSpeech`, 0). With No, `speech.manager._shouldCancelExpiredFocusEvents()` is false and NVDA attaches no `FocusLossCancellableSpeechCommand`: the focus speech of elements focus passed through in one batch (the page moving focus twice, NVDA's own focus, focus lost to the document) is no longer marked cut off. Keys, Shift, menus and `event_selection` cut off as before
+  - the Virtual Buffers group's "Load Chromium virtual buffer when document busy." (a FeatureFlagCombo: Default (Enabled), Disabled, Enabled; `LoadChromiumVBufOnBusyState`, `virtualBuffers.loadChromiumVBufOnBusyState`). Disabled, `chromium.Document._get_treeInterceptorClass` adds BUSY to the states that keep a document from `ChromeVBuf`: a top document busy to NVDA as its first focus comes (`session/pageload.go`) gets no browse mode document, NVDA staying in focus mode, silently, and saying "<title> document busy". Chromium exposes `STATE_SYSTEM_BUSY` on a document only while it has no children (`ax_platform_node_win.cc`, crbug 1292018), and Blink's root web area is busy only while it loads (`aria-busy` on `<html>` or `<body>` doesn't reach it, checked through CDP), so a loaded page, or one with content, still gets browse mode
+  - last, the "Regular expression for text paragraph navigation" edit box (`TextParagraphRegex`, `virtualBuffers.textParagraphRegex`; "" or `preset.NVDADefaultTextParagraphRegex`, `configDefaults.DEFAULT_TEXT_PARAGRAPH_REGEX`, its lookahead's no-break space included), which P and Shift+P now use instead of a hard-coded pattern. The panel has a new kind of control for it, an editable single-line edit: Tab selects its text ("selected …"), typing replaces it, Backspace deletes, Up and Down arrow read it. As `AdvancedPanel.isValid` does, OK with a pattern that doesn't compile shows "Invalid configuration", "Failed to compile text paragraph regular expression: …" for that option, and keeps the dialog open; `preset.Validate` refuses it too. The pattern runs on `regexp2`, so the error after the colon is its wording, not Python's
+- Trim leading silence in speech audio (Speech group), Caret movement timeout (in ms) (Editable Text group, 0 to 2000) and Report transparent color values (Document Formatting group) as `preset.NVDAInertSettings` (`NVDATrimLeadingSilence`, `NVDACaretMoveTimeout`, `NVDAReportTransparentColor`): they hold a value but change nothing in Chrome (`colors.RGB.fromString` drops the alpha of CSS `rgba()`)
+- The edit box reads blank text as "blank" and Backspace over its selected text spells the last character, as NVDA does; Python named groups `(?P<n>…)` compile as .NET's (`\N{NAME}` is still refused, `\x{00A0}` still read)
+- Unchanged: VoiceOver, which doesn't read `NVDASettings`
+- `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestCancelsSpeechSettings`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDASettingsPanels`, `TestE2ESpeechCutOff`, `TestE2ERareQuickNav`, `TestE2EBusyState`, `TestE2EPageLoad` and `TestE2ENVDAConfigurationRevert` cover it; the README's settings, cut-off speech, P and page load paragraphs are updated
+
 ## [0.296.0] - 2026-12-14
 
 ### Added
@@ -3792,6 +3804,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.297.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.296.0...v0.297.0
 [0.296.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.1...v0.296.0
 [0.295.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.0...v0.295.1
 [0.295.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.295.0

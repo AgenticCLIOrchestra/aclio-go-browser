@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/dlclark/regexp2"
 )
 
 // NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
@@ -246,6 +248,37 @@ type NVDASettings struct {
 	// and on focus and quick navigation even with ReportObjectDescriptions
 	// off.
 	ReportAriaDescription bool
+	// CancelExpiredFocusSpeech is the Advanced panel's "Attempt to cancel
+	// speech for expired focus events:" (featureFlag.cancelExpiredFocusSpeech,
+	// integer(0, 2, default=0)): NVDAExpiredFocusDefault (0, "Default
+	// (Yes)"), NVDAExpiredFocusYes or NVDAExpiredFocusNo. With No
+	// (speech.manager's _shouldCancelExpiredFocusEvents false), NVDA attaches
+	// no FocusLossCancellableSpeechCommand to focus speech, so the focus
+	// speech of the elements focus passed through in one batch is spoken in
+	// full, not cut off as focus moves on. Keys, Shift and menus still cut it
+	// off as before.
+	CancelExpiredFocusSpeech NVDAExpiredFocusSpeech
+	// LoadChromiumVBufOnBusyState is the Advanced panel's "Load Chromium
+	// virtual buffer when document busy." (virtualBuffers.loadChromiumVBufOnBusyState,
+	// a BoolFlag feature flag whose default behaviour is enabled): "" or
+	// NVDABoolFlagDefault, NVDABoolFlagEnabled or NVDABoolFlagDisabled.
+	// Disabled, chromium.Document's treeInterceptorClass adds the BUSY state
+	// to those that keep a document from getting a browse mode document, so
+	// a top document Chromium reports busy gets none: NVDA stays in focus
+	// mode. Chromium exposes STATE_SYSTEM_BUSY on a document only while it
+	// has no children (ax_platform_node_win.cc, crbug 1292018), and Blink's
+	// root web area is busy only while it loads (aria-busy on <html> or
+	// <body> doesn't make it so). See NVDALoadChromiumVBufOnBusy.
+	LoadChromiumVBufOnBusyState NVDABoolFlag
+	// TextParagraphRegex is the Advanced panel's "Regular expression for
+	// text paragraph navigation" (virtualBuffers.textParagraphRegex): the
+	// pattern P and Shift+P look for in a paragraph (browseMode's
+	// _quickNavScript, re.search). "" is NVDA's default,
+	// NVDADefaultTextParagraphRegex (configDefaults.DEFAULT_TEXT_PARAGRAPH_REGEX).
+	// It must compile (AdvancedPanel.isValid); it is run as a .NET-style
+	// regular expression (regexp2), which reads Python's syntax for all but
+	// a few constructs. See NVDATextParagraphRegexOf.
+	TextParagraphRegex string
 	// AlertForSpellingErrors: typing a space or punctuation after a word
 	// with a spelling error marker (here: a CSS spelling-error highlight,
 	// as NVDA+F reports it) plays NVDA's error sound, "(sound: text error)"
@@ -456,6 +489,16 @@ const (
 	NVDAMathBrailleCode         NVDAInertSetting = "math.brailleCode"         // 0 Automatic, then the braille codes (see NVDAMathBrailleCodes)
 	NVDAMathBrailleNavHighlight NVDAInertSetting = "math.brailleNavHighlight" // 0 Off, 1 FirstChar, 2 EndPoints, 3 All
 	NVDAMathUseWordNativeMath   NVDAInertSetting = "math.useWordNativeMath"
+	// Advanced (AdvancedPanelControls): speech.trimLeadingSilence (the
+	// synthesizer's audio), editableText.caretMoveTimeoutMs (how long NVDA
+	// waits for a caret to move in an application's editable text; the
+	// simulation's fields report their caret at once) and
+	// documentFormatting.reportTransparentColor (colors.RGB.fromString
+	// drops the alpha of Chromium's CSS rgba(), so a color in a page is
+	// never transparent to NVDA).
+	NVDATrimLeadingSilence     NVDAInertSetting = "trimLeadingSilence"
+	NVDACaretMoveTimeout       NVDAInertSetting = "caretMoveTimeoutMs"
+	NVDAReportTransparentColor NVDAInertSetting = "reportTransparentColor"
 )
 
 // nvdaInertSettings are the NVDAInertSettings with NVDA's defaults
@@ -479,6 +522,10 @@ var nvdaInertSettings = [...]struct {
 	{NVDAReportCellBorders, 0}, {NVDADetectFormatAfterCursor, 0},
 	{NVDAWordSegmentationStandard, 0},
 	{NVDAMathDecimalSeparator, 0}, {NVDAMathBrailleCode, 0}, {NVDAMathBrailleNavHighlight, 2}, {NVDAMathUseWordNativeMath, 0},
+	// trimLeadingSilence = boolean(default=true), caretMoveTimeoutMs =
+	// integer(min=0, max=2000, default=100), reportTransparentColor =
+	// boolean(default=False).
+	{NVDATrimLeadingSilence, 1}, {NVDACaretMoveTimeout, 100}, {NVDAReportTransparentColor, 0},
 }
 
 // nvdaInertCount is how many NVDAInertSettings there are.
@@ -594,6 +641,91 @@ func NVDAFindHistory(s NVDASettings) NVDABoolFlag {
 // that isn't one of BoolFlag's values is its Default.
 func SetNVDAFindHistory(s *NVDASettings, v NVDABoolFlag) {
 	s.FindHistory, s.findHistoryEnabled = v != NVDABoolFlagDisabled, v == NVDABoolFlagEnabled
+}
+
+// NVDAExpiredFocusSpeech is featureFlag.cancelExpiredFocusSpeech, the
+// option's index in the Advanced panel's combo box.
+type NVDAExpiredFocusSpeech int
+
+const (
+	NVDAExpiredFocusDefault NVDAExpiredFocusSpeech = 0 // "Default (Yes)"
+	NVDAExpiredFocusYes     NVDAExpiredFocusSpeech = 1 // "Yes"
+	NVDAExpiredFocusNo      NVDAExpiredFocusSpeech = 2 // "No"
+)
+
+// NVDACancelsExpiredFocusSpeech reports whether NVDA cuts off the focus
+// speech of an element focus has left (speech.manager's
+// _shouldCancelExpiredFocusEvents: cancelExpiredFocusSpeech isn't 2, No).
+func NVDACancelsExpiredFocusSpeech(s NVDASettings) bool {
+	return s.CancelExpiredFocusSpeech != NVDAExpiredFocusNo
+}
+
+// NVDALoadChromiumVBufOnBusy reports whether a document Chromium reports as
+// busy still gets a browse mode document (virtualBuffers.loadChromiumVBufOnBusyState:
+// "" and Default behave as Enabled; only Disabled keeps it from one).
+func NVDALoadChromiumVBufOnBusy(s NVDASettings) bool {
+	return s.LoadChromiumVBufOnBusyState != NVDABoolFlagDisabled
+}
+
+// NVDADefaultTextParagraphRegex is NVDA's default textParagraphRegex
+// (configDefaults.DEFAULT_TEXT_PARAGRAPH_REGEX), as NVDA's Advanced panel
+// shows it: a sentence's end after a letter that isn't a digit (a full stop
+// or ellipsis, perhaps in quotes or a closing bracket, perhaps followed by
+// Wikipedia's "[3]", then a space, a no-break space, a line break or the
+// end), or a question or exclamation mark, or CJK full-width punctuation.
+const NVDADefaultTextParagraphRegex = `((?<=\w)(?<!\d)["”»)]?[.…]{1,3}["”»)]?(\[\d+\])*(?=[\r\n ` + " " + `]|$)|[?!]|[．！？：；])`
+
+// NVDATextParagraphRegexOf is s's textParagraphRegex: TextParagraphRegex,
+// "" being NVDADefaultTextParagraphRegex.
+func NVDATextParagraphRegexOf(s NVDASettings) string {
+	if s.TextParagraphRegex == "" {
+		return NVDADefaultTextParagraphRegex
+	}
+	return s.TextParagraphRegex
+}
+
+// CompileNVDATextParagraphRegex compiles pattern as P runs it (re.compile
+// in _quickNavScript; here regexp2, .NET's syntax, which reads Python's
+// lookarounds, classes and quantifiers alike). The error is what NVDA's
+// Advanced panel puts after "Failed to compile text paragraph regular
+// expression: " (str(e); regexp2's wording, not Python's).
+func CompileNVDATextParagraphRegex(pattern string) (*regexp2.Regexp, error) {
+	return regexp2.Compile(pythonNamedGroups(pattern), regexp2.None)
+}
+
+// pythonNamedGroups rewrites Python's named groups, (?P<name> and (?P=name),
+// to .NET's (?<name> and \k<name>, leaving escapes and character classes be.
+func pythonNamedGroups(p string) string {
+	var b strings.Builder
+	inClass := false
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		switch {
+		case c == '\\' && i+1 < len(p):
+			b.WriteByte(c)
+			i++
+			b.WriteByte(p[i])
+			continue
+		case inClass:
+			if c == ']' {
+				inClass = false
+			}
+		case c == '[':
+			inClass = true
+		case c == '(' && strings.HasPrefix(p[i:], "(?P<"):
+			b.WriteString("(?<")
+			i += 3
+			continue
+		case c == '(' && strings.HasPrefix(p[i:], "(?P="):
+			if j := strings.IndexByte(p[i:], ')'); j > 0 {
+				b.WriteString(`\k<` + p[i+4:i+j] + ">")
+				i += j
+				continue
+			}
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }
 
 // NVDASpellingErrorFlags is s's documentFormatting.reportSpellingErrors2
@@ -1316,6 +1448,9 @@ func NVDADefaults() NVDASettings {
 		ReportMultiSelect:                      false,
 		ReportDetails:                          true,
 		ReportAriaDescription:                  true,
+		CancelExpiredFocusSpeech:               NVDAExpiredFocusDefault,
+		LoadChromiumVBufOnBusyState:            NVDABoolFlagDefault,
+		TextParagraphRegex:                     NVDADefaultTextParagraphRegex,
 		AlertForSpellingErrors:                 true,
 		BeepForLowercaseWithCapsLock:           true,
 		SpeechInterruptForCharacters:           true,
@@ -1513,6 +1648,17 @@ func validateNVDASettings(s NVDASettings) error {
 		default:
 			errs = append(errs, fmt.Errorf("NVDASettings.%s: unknown value %q", e.name, e.v))
 		}
+	}
+	if s.CancelExpiredFocusSpeech < NVDAExpiredFocusDefault || s.CancelExpiredFocusSpeech > NVDAExpiredFocusNo {
+		errs = append(errs, fmt.Errorf("NVDASettings.CancelExpiredFocusSpeech: %d is out of range (0 Default (Yes), 1 Yes, 2 No)", s.CancelExpiredFocusSpeech))
+	}
+	switch s.LoadChromiumVBufOnBusyState {
+	case "", NVDABoolFlagDefault, NVDABoolFlagEnabled, NVDABoolFlagDisabled: // "" is the default
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.LoadChromiumVBufOnBusyState: unknown value %q (DEFAULT, ENABLED or DISABLED)", s.LoadChromiumVBufOnBusyState))
+	}
+	if _, err := CompileNVDATextParagraphRegex(NVDATextParagraphRegexOf(s)); err != nil {
+		errs = append(errs, fmt.Errorf("NVDASettings.TextParagraphRegex: Failed to compile text paragraph regular expression: %v", err))
 	}
 	if s.OCRLanguage != "" && !slices.Contains(NVDAOCRLanguages, s.OCRLanguage) {
 		errs = append(errs, fmt.Errorf("NVDASettings.OCRLanguage: unknown language %q (Windows OCR here has %q, or \"\" for NVDA's default)",

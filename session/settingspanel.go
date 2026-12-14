@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -110,6 +111,7 @@ const (
 	ctlButton                        // wx.Button, which press presses
 	ctlText                          // a read-only ExpandoTextCtrl, showing text
 	ctlSlider                        // nvdaControls.EnhancedInputSlider (a wx.Slider)
+	ctlEdit                          // a single-line wx.TextCtrl, which takes typing
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -176,7 +178,9 @@ type logonSettings struct {
 // take (page). The Math panel's labels and group names are in context
 // "math" (labelCtx, groupCtx); its Speech style combo box's options depend
 // on the language chosen (choicesOf), and choosing another language
-// changes them (changed, run as a combo box's option changes).
+// changes them (changed, run as a combo box's option changes). An edit box
+// holds text, which getText reads and setText writes (its get and set
+// unused).
 type panelCtl struct {
 	kind      panelCtlKind
 	label     string
@@ -195,6 +199,8 @@ type panelCtl struct {
 	press     func(d *settingsPanel)
 	text      string
 	advanced  bool
+	getText   func(s panelSettings) string
+	setText   func(s *panelSettings, v string)
 }
 
 // inert is a control of kind for k, one of preset.NVDAInertSettings, which
@@ -824,11 +830,23 @@ func advancedCtl(c panelCtl) panelCtl {
 	return enabledWith(c, advancedWarningChecked)
 }
 
+// textParagraphRegexLabel is the Advanced panel's text paragraph regular
+// expression edit box's label (textParagraphRegexLabelText).
+const textParagraphRegexLabel = "Regular expression for text paragraph navigation"
+
 // advancedCtls are AdvancedPanel's controls: its warning group (a group box
 // with no label, so a grouping NVDA doesn't speak) with the warning check
 // box, not a setting (unchecked whenever the panel is made), and the Restore
 // defaults button (always enabled, outside advancedControls), then
-// AdvancedPanelControls' Annotations group. Neither has an access key.
+// AdvancedPanelControls' Annotations group, its Speech group's "Attempt to
+// cancel speech for expired focus events:" (a wx.Choice) and Trim leading
+// silence (inert), its Virtual Buffers group's FeatureFlagCombo, its
+// Editable Text group's caret movement timeout and its Document Formatting
+// group's transparent colors (both inert), and last, outside the groups,
+// the text paragraph regular expression's edit box. None has an access key.
+// Left out, in between: the UI Automation, Braille, Terminal programs and
+// Debug logging controls, and the Speech group's SAPI 4 WASAPI and speech
+// dictionary regular expression combo boxes, which don't touch Chrome.
 var advancedCtls = []panelCtl{
 	{kind: ctlCheck, label: advancedWarningLabel,
 		get: func(panelSettings) int { return 0 },
@@ -839,6 +857,43 @@ var advancedCtls = []panelCtl{
 		press: restoreAdvancedDefaults},
 	advancedCtl(check("Annotations", "Report 'has details' for structured annotations", func(s *preset.NVDASettings) *bool { return &s.ReportDetails })),
 	advancedCtl(check("Annotations", "Report aria-description always", func(s *preset.NVDASettings) *bool { return &s.ReportAriaDescription })),
+	// featureFlag.cancelExpiredFocusSpeech: the option's index.
+	advancedCtl(panelCtl{kind: ctlCombo, group: "Speech", label: "Attempt to cancel speech for expired focus events:",
+		choices: []panelChoice{{id: "Default (Yes)"}, {id: "Yes"}, {id: "No"}},
+		get: func(s panelSettings) int {
+			return max(0, min(int(s.CancelExpiredFocusSpeech), int(preset.NVDAExpiredFocusNo)))
+		},
+		set: func(s *panelSettings, v int) { s.CancelExpiredFocusSpeech = preset.NVDAExpiredFocusSpeech(v) }}),
+	advancedCtl(inertCheck("Speech", "Trim leading silence in speech audio", preset.NVDATrimLeadingSilence)),
+	// A FeatureFlagCombo whose default behaviour is enabled: BoolFlag's
+	// Default, Disabled and Enabled.
+	advancedCtl(panelCtl{kind: ctlCombo, group: "Virtual Buffers", label: "Load Chromium virtual buffer when document busy.",
+		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
+		get: func(s panelSettings) int {
+			return cycleIndex(nvdaBoolFlagCycle, s.LoadChromiumVBufOnBusyState, preset.NVDABoolFlagDefault)
+		},
+		set: func(s *panelSettings, v int) { s.LoadChromiumVBufOnBusyState = nvdaBoolFlagCycle[v] }}),
+	// A SelectOnFocusSpinCtrl, 0 to 2000.
+	advancedCtl(inertSpin("Editable Text", "Caret movement timeout (in ms)", 0, 2000, preset.NVDACaretMoveTimeout)),
+	advancedCtl(inertCheck("Document Formatting", "Report transparent color values", preset.NVDAReportTransparentColor)),
+	// A wx.TextCtrl: virtualBuffers.textParagraphRegex, which isValid
+	// compiles (advancedInvalid).
+	advancedCtl(panelCtl{kind: ctlEdit, label: textParagraphRegexLabel,
+		get:     func(panelSettings) int { return 0 },
+		set:     func(*panelSettings, int) {},
+		getText: func(s panelSettings) string { return preset.NVDATextParagraphRegexOf(s.NVDASettings) },
+		setText: func(s *panelSettings, v string) { s.TextParagraphRegex = v }}),
+}
+
+// advancedInvalid is AdvancedPanel.isValid: the text paragraph regular
+// expression doesn't compile, the message naming why (str(e): the regular
+// expression engine's error, regexp2's here, not Python's re).
+func advancedInvalid(p *settingsPage) (string, string, string) {
+	i := ctlIndex(p.ctls, textParagraphRegexLabel)
+	if _, err := preset.CompileNVDATextParagraphRegex(p.texts[i]); err != nil {
+		return "Failed to compile text paragraph regular expression: %s", textParagraphRegexLabel, err.Error()
+	}
+	return "", "", ""
 }
 
 // restoreAdvancedDefaults is Restore defaults (restoreToDefaults): each of
@@ -850,6 +905,9 @@ func restoreAdvancedDefaults(d *settingsPanel) {
 	for i, c := range d.ctls {
 		if c.advanced {
 			d.vals[i] = c.get(def)
+			if c.getText != nil {
+				d.texts[i] = c.getText(def)
+			}
 		}
 	}
 	d.pages[d.kind].restored = true
@@ -868,7 +926,7 @@ func advancedSaves(p *settingsPage) bool {
 	}
 	def := panelSettings{NVDASettings: preset.NVDADefaults()}
 	for i, c := range p.ctls {
-		if c.advanced && p.vals[i] != c.get(def) {
+		if c.advanced && p.vals[i] != c.get(def) || c.advanced && c.getText != nil && p.texts[i] != c.getText(def) {
 			return false
 		}
 	}
@@ -885,7 +943,8 @@ func advancedSaves(p *settingsPage) bool {
 // whose language is written even when none was set); the others write those
 // changed. Its description is in context descriptionCtx. A panel whose
 // isValid can refuse has invalid, giving the message and option its
-// _validationErrorMessageBox names ("" when it can be saved).
+// _validationErrorMessageBox names ("" when it can be saved), and a detail
+// the message formats in, if any (its "%s").
 type settingsPanelInfo struct {
 	title, titleCtx, description string
 	descriptionCtx               string
@@ -893,7 +952,7 @@ type settingsPanelInfo struct {
 	ctls                         []panelCtl
 	saves                        func(p *settingsPage) bool
 	saveAll                      bool
-	invalid                      func(p *settingsPage) (message, option string)
+	invalid                      func(p *settingsPage) (message, option, detail string)
 }
 
 // checkedCount is how many items check list box label checks in p.
@@ -907,23 +966,23 @@ func checkedCount(p *settingsPage, label string) int {
 
 // speechInvalid is VoiceSettingsPanel.isValid: "Count repeated symbols from"
 // at 1, then fewer than two speech modes.
-func speechInvalid(p *settingsPage) (string, string) {
+func speechInvalid(p *settingsPage) (string, string, string) {
 	if p.vals[ctlIndex(p.ctls, repeatedSymbolsLabel)] == 1 {
-		return "Count repeated symbols from must be 0 (off), or 2 or more.", "Count repeated symbols from (0 = off)"
+		return "Count repeated symbols from must be 0 (off), or 2 or more.", "Count repeated symbols from (0 = off)", ""
 	}
 	if checkedCount(p, speechModesLabel) >= 2 {
-		return "", ""
+		return "", "", ""
 	}
-	return "At least two speech modes have to be checked.", "Modes available in the Cycle speech mode command"
+	return "At least two speech modes have to be checked.", "Modes available in the Cycle speech mode command", ""
 }
 
 // audioInvalid is AudioPanel.isValid: no sound split mode (sound split
 // being available).
-func audioInvalid(p *settingsPage) (string, string) {
+func audioInvalid(p *settingsPage) (string, string, string) {
 	if checkedCount(p, soundSplitModesLabel) >= 1 {
-		return "", ""
+		return "", "", ""
 	}
-	return "At least one sound split mode has to be checked.", "Modes available in the 'Cycle sound split mode' command"
+	return "At least one sound split mode has to be checked.", "Modes available in the 'Cycle sound split mode' command", ""
 }
 
 // settingsPanels are the categories, in the categories list's order.
@@ -959,7 +1018,7 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 			"Changing them may cause NVDA to function incorrectly. " +
 			"Please only change these if you know what you are doing or " +
 			"have been specifically instructed by NVDA developers.",
-		ctls: advancedCtls, saves: advancedSaves},
+		ctls: advancedCtls, saves: advancedSaves, invalid: advancedInvalid},
 }
 
 // ctlIndex is the index of the control labelled label in ctls.
@@ -984,10 +1043,12 @@ const categoriesLabel = "&Categories:"
 
 // settingsPage is a panel the dialog has shown: its controls, their values
 // (as get reads them), for a check list box the item selected, and whether
-// its defaults were restored (the Advanced panel's _defaultsRestored).
+// its defaults were restored (the Advanced panel's _defaultsRestored). texts
+// are its edit boxes' text (getText's; "" for the other controls).
 type settingsPage struct {
 	ctls     []panelCtl
 	vals     []int
+	texts    []string
 	sel      []int
 	restored bool
 }
@@ -1008,17 +1069,21 @@ type settingsPanel struct {
 	// shown are the categories pages has, in the order they were first
 	// shown (catIdToInstanceMap's), the order _validateAllPanels checks.
 	shown []settingsPanelKind
-	// ctls, vals and sel are the shown panel's (its page's).
+	// ctls, vals, texts and sel are the shown panel's (its page's).
 	ctls  []panelCtl
 	vals  []int
+	texts []string
 	sel   []int
 	base  panelSettings // the settings as the dialog opened
 	focus int           // a control's index, or panelOK / panelCancel / panelCategories
 	// spinText is what was typed into the focused spin control, nil while
 	// it shows its value (selected, as focus selects it).
 	spinText []rune
-	last     *preset.FocusedElement // the control NVDA spoke last
-	msg      *panelMessage          // a message box, while one is open
+	// editSel: the focused edit box's text is all selected, as tabbing
+	// into it selects it (typing replaces it).
+	editSel bool
+	last    *preset.FocusedElement // the control NVDA spoke last
+	msg     *panelMessage          // a message box, while one is open
 	// voiceDict is the voice's speech dictionary's file, as the Speech
 	// panel names it (see voiceDictFile).
 	voiceDict string
@@ -1087,7 +1152,7 @@ func settingsPanelOpened(kind settingsPanelKind) string {
 	if len(settingsPanels[kind].ctls) == 0 {
 		note = " (none of that panel's controls is simulated: focus is on the categories list)"
 	}
-	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel" + note + ": keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
+	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel" + note + ": keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, typing goes into an edit box, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
 }
 
 // showPanel shows category kind's panel, made from the settings the dialog
@@ -1099,12 +1164,17 @@ func showPanel(d *settingsPanel, kind settingsPanelKind) {
 		p = &settingsPage{ctls: settingsPanels[kind].ctls}
 		for _, c := range p.ctls {
 			p.vals = append(p.vals, c.get(d.base))
+			text := ""
+			if c.getText != nil {
+				text = c.getText(d.base)
+			}
+			p.texts = append(p.texts, text)
 			p.sel = append(p.sel, 0) // Select(0)
 		}
 		d.pages[kind] = p
 		d.shown = append(d.shown, kind)
 	}
-	d.kind, d.ctls, d.vals, d.sel = kind, p.ctls, p.vals, p.sel
+	d.kind, d.ctls, d.vals, d.texts, d.sel = kind, p.ctls, p.vals, p.texts, p.sel
 }
 
 // firstControl is where focus goes into the shown panel: its first enabled
@@ -1274,6 +1344,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		// text.
 		fe.Role, fe.Value = str("textbox"), str(nvdalocale.T(loc, "", c.text))
 		fe.ReadOnly, fe.Multiline = true, true
+	case ctlEdit:
+		// A single-line edit, labelled, its value the text.
+		fe.Role, fe.Value = str("textbox"), str(d.texts[d.focus])
 	case ctlSlider:
 		// A trackbar: its value the position (MSAA's).
 		fe.Role, fe.Value = str("slider"), str(strconv.Itoa(v))
@@ -1305,8 +1378,79 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 		p.Context[0] = cur.Context[0]
 		prev = &p
 	}
-	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), cur, prev)...)
+	// Focus coming to an edit box from another of the dialog's controls
+	// selects its text (Windows' dialog manager, for an edit taking
+	// DLGC_HASSETSEL), which NVDA reads "selected <text>"
+	// (getPreselectedTextSpeech) instead of its line. Back from a message
+	// box, its selection is as it was.
+	spoken := cur
+	if d.msg == nil && d.focus >= 0 && d.ctls[d.focus].kind == ctlEdit && (prev == nil || prev.NodeID != cur.NodeID) {
+		if prev == nil || !isMessageNode(prev) {
+			d.editSel = d.texts[d.focus] != ""
+		}
+		if d.editSel {
+			c := *cur
+			c.Value = nil
+			spoken = &c
+		}
+	}
+	loc := localeOf(a)
+	items := preset.AnnounceNVDA(loc, settingsOf(a), spoken, prev)
+	if spoken != cur {
+		if i := len(items) - 1; i >= 0 && items[i] == nvdalocale.T(loc, "", "blank") {
+			items = items[:i] // there is text: it's said selected
+		}
+		items = append(items, nvdalocale.TF(loc, "", "selected %s", d.texts[d.focus]))
+	}
+	sayNVDA(a, items...)
 	d.last = cur
+}
+
+// editKey handles k in edit box c, its caret at the end of its text: a
+// typed character is added (replacing the text while it is all selected;
+// echoed as NVDA echoes typing), Backspace takes the last one off (or all of
+// a selected text, spelling the last character as NVDA does), and Up and Down arrow, which can't move
+// in a single line, have NVDA say its line.
+func editKey(a *announcer, d *settingsPanel, k key, name string) string {
+	text := []rune(d.texts[d.focus])
+	switch {
+	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
+		d.editSel = false
+		if docBlank(string(text)) {
+			sayNVDA(a, nvdalocale.T(localeOf(a), "", "blank"))
+		} else {
+			sayNVDA(a, string(text))
+		}
+		return name + ": the edit box has one line, which NVDA read."
+	case k.base == "Backspace" && k.plain():
+		switch {
+		case len(text) == 0:
+			return name + ": the edit box is empty."
+		case d.editSel:
+			// NVDA spells the one character before the caret, which
+			// Tab's select-all left at the end; the selection goes.
+			sayNVDA(a, spellChar(a, []rune{text[len(text)-1]}, 0)...)
+			text, d.editSel = nil, false
+		default:
+			r := text[len(text)-1]
+			text = text[:len(text)-1]
+			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
+		}
+	case (k.plain() || k.shift) && (singleChar(k) || k.base == "Space"):
+		r, _ := typedRune(k)
+		if d.editSel {
+			text, d.editSel = nil, false
+		}
+		text = append(text, r)
+		if preset.NVDATypedCharactersOf(a.nvda.settings) != preset.NVDAEchoOff {
+			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
+		}
+	default:
+		return name + ": that key does nothing in the edit box (only typing at its end, Backspace and the Up and Down arrows are simulated)."
+	}
+	d.texts[d.focus] = string(text)
+	d.last = settingsControlElement(localeOf(a), d)
+	return name + ": edited the text (applied by OK, not saved: NVDA+Control+C saves)."
 }
 
 // commitSpin ends typing in the focused spin control: its number is what was
@@ -1500,6 +1644,8 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return sliderKey(a, d, c, k, name)
 	case ctlCheckList:
 		return checkListKey(a, d, c, k, name)
+	case ctlEdit:
+		return editKey(a, d, k, name)
 	case ctlButton:
 		if k.base == "Space" && k.plain() {
 			return pressPanelButton(d, c, name)
@@ -1655,20 +1801,25 @@ func spinKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) str
 // invalidPanel is the message box NVDA shows when a panel shown can't be
 // saved (_validateAllPanels, the first panel in the order they were shown
 // whose isValid refuses: VoiceSettingsPanel's fewer than two speech modes,
-// AudioPanel's no sound split mode), with its message in English for the
-// agent; nil when all can.
+// AudioPanel's no sound split mode, AdvancedPanel's text paragraph regular
+// expression that doesn't compile, whose message formats detail in), with its
+// message in English for the agent; nil when all can.
 func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) (*panelMessage, string) {
 	for _, kind := range d.shown {
 		invalid := settingsPanels[kind].invalid
 		if invalid == nil {
 			continue
 		}
-		msg, option := invalid(d.pages[kind])
+		msg, option, detail := invalid(d.pages[kind])
 		if msg == "" {
 			continue
 		}
+		message := nvdalocale.T(loc, "", msg)
+		if detail != "" {
+			message, msg = nvdalocale.TF(loc, "", msg, detail), fmt.Sprintf(msg, detail)
+		}
 		text := nvdalocale.TNamed(loc, "", "{message}\n\nCategory: \"{category}\"\nOption: \"{option}\"", map[string]string{
-			"message":  nvdalocale.T(loc, "", msg),
+			"message":  message,
 			"category": panelTitle(loc, kind),
 			"option":   nvdalocale.T(loc, "", option),
 		})
@@ -1693,6 +1844,9 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 		for i, c := range p.ctls {
 			if settingsPanels[kind].saveAll || c.get(s) != p.vals[i] {
 				c.set(&s, p.vals[i])
+			}
+			if c.getText != nil && (settingsPanels[kind].saveAll || c.getText(s) != p.texts[i]) {
+				c.setText(&s, p.texts[i])
 			}
 		}
 	}

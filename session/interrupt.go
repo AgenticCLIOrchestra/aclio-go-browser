@@ -583,20 +583,17 @@ func voHighPriority(a *announcer) {
 
 // noteFocusSpeech records that a.said[from:] is what focus on element node
 // (its NodeID) spoke, after cutting off the focus speech of the other
-// elements focus left in the batch (NVDA's) and all VoiceOver was still
-// saying before it (VoiceOver's); moved says focus came to it from
-// elsewhere (not a change on the element focused). Call it with a.mu held.
+// elements focus left in the batch (NVDA's, see cutExpiredFocusNVDA) and all
+// VoiceOver was still saying before it (VoiceOver's); moved says focus came
+// to it from elsewhere (not a change on the element focused). Call it with
+// a.mu held.
 func noteFocusSpeech(a *announcer, node, from int, moved bool) {
 	if !a.batching {
 		return
 	}
 	if moved {
 		cutOffVO(a, a.batchFrom, from)
-		for _, s := range a.focusSpans {
-			if s.node != node {
-				cutOffNVDA(a, s.from, s.to)
-			}
-		}
+		cutExpiredFocusNVDA(a, func(s focusSpan) bool { return s.node == node })
 	}
 	if len(a.said) > from {
 		a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: node})
@@ -610,13 +607,27 @@ func noteFocusSpeechNVDA(a *announcer, node, from int) {
 	if !a.batching {
 		return
 	}
-	for _, s := range a.focusSpans {
-		if s.node != node {
-			cutOffNVDA(a, s.from, s.to)
-		}
-	}
+	cutExpiredFocusNVDA(a, func(s focusSpan) bool { return s.node == node })
 	if len(a.said) > from {
 		a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: node})
+	}
+}
+
+// cutExpiredFocusNVDA cuts off the focus speech NVDA gave in the batch of
+// the elements focus has left (a.focusSpans, but those keep keeps), as
+// focus moving on removes the speech whose FocusLossCancellableSpeechCommand
+// is no longer valid (doPreGainFocus' removeCancelledSpeechCommands). With
+// "Attempt to cancel speech for expired focus events:" No
+// (preset.NVDACancelsExpiredFocusSpeech false), NVDA attaches no such
+// command and removes nothing: that speech is heard in full.
+func cutExpiredFocusNVDA(a *announcer, keep func(s focusSpan) bool) {
+	if a.nvda != nil && !preset.NVDACancelsExpiredFocusSpeech(a.nvda.settings) {
+		return
+	}
+	for _, s := range a.focusSpans {
+		if keep == nil || !keep(s) {
+			cutOffNVDA(a, s.from, s.to)
+		}
 	}
 }
 

@@ -124,6 +124,14 @@ func docFirstGainFocus(a *announcer, st *nvdaState, root *preset.FocusedElement,
 		}
 	}
 	set := nvdaSettingsOf(st)
+	// A busy root web area with "Load Chromium virtual buffer when document
+	// busy." Disabled: no browse mode document yet (see busyDocLoaded).
+	if root == nil && !preset.NVDALoadChromiumVBufOnBusy(set) {
+		if title, ok := busyRootWebArea(a); ok {
+			busyDocLoaded(a, st, title, focus)
+			return
+		}
+	}
 	// Reloaded, the address is the same and the cursor already where it
 	// was; a new address takes where the cursor was when it was last left.
 	moved := root == nil && a.page != nil && a.page.URL() != st.url
@@ -201,6 +209,83 @@ func docFirstGainFocus(a *announcer, st *nvdaState, root *preset.FocusedElement,
 	}
 	sayNVDA(a, object...)
 	speakLine(a, buf, st.line)
+}
+
+// A busy document. NVDA's chromium.Document.treeInterceptorClass gives no
+// ChromeVBuf to a document whose states include BUSY when
+// virtualBuffers.loadChromiumVBufOnBusyState is Disabled (Default and
+// Enabled load it anyway). Chromium exposes STATE_SYSTEM_BUSY on a platform
+// document only while it has no children (ax_platform_node_win.cc's
+// MSAAState, crbug 1292018: "if we have content, don't expose the busy
+// state"), and Blink makes the root web area busy only while the document
+// loads: aria-busy on <html> or <body> leaves the root web area as it is
+// (checked in Chrome through CDP), and a root with content is never busy to
+// NVDA. So only a top document still loading and still empty as its first
+// focus comes is busy: NVDA creates no browse mode document for it and is in
+// focus mode, silently (nothing reports pass-through outside a tree
+// interceptor), speaking the document as a focus, "<title> document busy".
+// The next focus once it isn't busy (api.setFocusObject's
+// treeInterceptorHandler.update), or NVDA+Space, gives it its browse mode
+// document; until then its first focus isn't had (docFirstFocus).
+
+// busyRootWebArea reports whether the active tab's root web area is busy to
+// NVDA: Chromium's busy state on it (CDP's "busy" property) with no child
+// on Windows (no node of the page's tree but it that isn't ignored), with
+// its name, the page's title.
+func busyRootWebArea(a *announcer) (string, bool) {
+	root, ok := rootWebAreaNode(a)
+	if !ok || !axBusy(root) {
+		return "", false
+	}
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(a.cdp, "Accessibility.getFullAXTree", map[string]any{}, &tree) != nil {
+		return "", false
+	}
+	for _, n := range tree.Nodes {
+		if n.NodeID != root.NodeID && !n.Ignored {
+			return "", false // a child: Chromium withholds the busy state
+		}
+	}
+	title := ""
+	if root.Name != nil {
+		title = strings.TrimSpace(root.Name.Value)
+	}
+	return title, true
+}
+
+// axBusy reports whether CDP gives n Chromium's busy state (its "busy"
+// property, the number 1 or true).
+func axBusy(n cdpAXNode) bool {
+	for _, p := range n.Properties {
+		if p.Name == "busy" {
+			switch v := p.Value.Value.(type) {
+			case bool:
+				return v
+			case float64:
+				return v != 0
+			}
+		}
+	}
+	return false
+}
+
+// busyDocLoaded is the first focus on a busy top document titled title with
+// no browse mode document (see above): focus mode, silently; the focus, if
+// focus isn't nil, spoken as the focus event speaks it, else, with focus on
+// the document, "<title> document busy".
+func busyDocLoaded(a *announcer, st *nvdaState, title string, focus func()) {
+	st.mode, st.auto, st.native = action.NVDAModeFocus, false, false
+	st.stack, st.sel, st.format = nil, nil, formatCache{}
+	if focus != nil {
+		focus()
+	}
+	if a.last != nil {
+		return // the page focused an element: its focus was spoken
+	}
+	loc := localeOf(a)
+	sayNVDA(a, title, nvdalocale.T(loc, "", "document"), nvdalocale.T(loc, "", "busy"))
 }
 
 // docTitle is the active tab's document title, trimmed: the name of its

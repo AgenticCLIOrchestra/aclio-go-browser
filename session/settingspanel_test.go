@@ -659,6 +659,99 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("Advanced with the warning box unchecked saved: %+v", a.nvda.settings)
 	}
 
+	// After the Annotations group, in NVDA's order: the Speech group's
+	// "Attempt to cancel speech for expired focus events:" and Trim leading
+	// silence, the Virtual Buffers group's FeatureFlagCombo, the Editable
+	// Text group's caret movement timeout, the Document Formatting group's
+	// transparent colors, then the text paragraph regular expression's edit
+	// box, its text selected as Tab lands on it.
+	d = advanced()
+	step(a, "Tab")
+	step(a, "Space")
+	for d.ctls[d.focus].label != "Report aria-description always" {
+		step(a, "Tab")
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Tab", []string{"Speech", "grouping", "Attempt to cancel speech for expired focus events:", "combo box", "Default (Yes)", "collapsed"}},
+		{"ArrowDown", []string{"Yes"}},
+		{"ArrowDown", []string{"No"}},
+		{"Tab", []string{"Trim leading silence in speech audio", "check box", "checked"}},
+		{"Tab", []string{"Virtual Buffers", "grouping", "Load Chromium virtual buffer when document busy.", "combo box", "Default (Enabled)", "collapsed"}},
+		{"ArrowDown", []string{"Disabled"}},
+		{"Tab", []string{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"}},
+		{"Tab", []string{"Document Formatting", "grouping", "Report transparent color values", "check box", "not checked"}},
+	} {
+		if got := step(a, c.key); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Advanced %s: %q, want %q", c.key, got, c.want)
+		}
+	}
+	got := step(a, "Tab")
+	if fe := settingsControlElement(nil, d); len(got) < 3 || !reflect.DeepEqual(got[:2], []string{"Regular expression for text paragraph navigation", "edit"}) ||
+		!strings.HasPrefix(got[len(got)-1], "selected ") || *fe.Value != preset.NVDADefaultTextParagraphRegex || !d.editSel {
+		t.Errorf("Tab to the regular expression: %q (value %q, selected %v), want its label, edit, its text selected", got, *fe.Value, d.editSel)
+	}
+	// Backspace over the selected text spells the last character (the caret
+	// is at the end), deleting it all; the box is then blank.
+	if got, want := step(a, "Backspace"), []string{"right paren"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Backspace over the selected text: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowDown"), []string{"blank"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown in the emptied box: %q, want %q", got, want)
+	}
+	// Typing replaces the selected text. A pattern that doesn't compile:
+	// OK shows isValid's message box, naming the option, and the dialog
+	// stays open; Enter closes the box, back in the edit box.
+	if got, want := step(a, "["), []string{"left bracket"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("typing [: %q, want %q", got, want)
+	}
+	if got := step(a, "Enter"); a.nvda.settingsPanel == nil || d.msg == nil || len(got) == 0 {
+		t.Fatalf("OK with an invalid regular expression: %q, the dialog closed (%v) or no message box", got, a.nvda.settingsPanel == nil)
+	}
+	if !strings.HasPrefix(d.msg.text, "Failed to compile text paragraph regular expression: ") ||
+		!strings.HasSuffix(d.msg.text, "\n\nCategory: \"Advanced\"\nOption: \"Regular expression for text paragraph navigation\"") || d.msg.title != "Invalid configuration" {
+		t.Errorf("the message box: %q, %q", d.msg.title, d.msg.text)
+	}
+	if got := step(a, "Enter"); d.msg != nil || !slices.Contains(got, "Regular expression for text paragraph navigation") || strings.HasPrefix(got[len(got)-1], "selected") {
+		t.Errorf("Enter on the message box: %q, want back in the edit box, its text not selected", got)
+	}
+	if got, want := step(a, "Backspace"), []string{"left bracket"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Backspace: %q, want %q", got, want)
+	}
+	for _, k := range []string{"e", "n", "d"} {
+		step(a, k)
+	}
+	if got, want := step(a, "ArrowUp"), []string{"end"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowUp in the edit box: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if want := settingsWith(func(s *preset.NVDASettings) {
+		s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex = preset.NVDAExpiredFocusNo, preset.NVDABoolFlagDisabled, "end"
+	}); !reflect.DeepEqual(a.nvda.settings, *want) {
+		t.Errorf("Advanced after OK: %+v", a.nvda.settings)
+	}
+	// Reopened, the panel shows them; Restore defaults sets them back, the
+	// edit box's text too, and OK saves NVDA's defaults.
+	d = advanced()
+	step(a, "Tab")
+	step(a, "Space")
+	if valueOf(d, "Attempt to cancel speech for expired focus events:") != 2 || valueOf(d, "Load Chromium virtual buffer when document busy.") != 1 ||
+		d.texts[ctlIndex(d.ctls, textParagraphRegexLabel)] != "end" {
+		t.Errorf("reopened: values %v, texts %q", d.vals, d.texts)
+	}
+	step(a, "Tab")
+	step(a, "Space")
+	if valueOf(d, "Attempt to cancel speech for expired focus events:") != 0 || valueOf(d, "Load Chromium virtual buffer when document busy.") != 0 ||
+		d.texts[ctlIndex(d.ctls, textParagraphRegexLabel)] != preset.NVDADefaultTextParagraphRegex || valueOf(d, "Caret movement timeout (in ms)") != 100 {
+		t.Errorf("after Restore defaults: values %v, texts %q", d.vals, d.texts)
+	}
+	saveAndClose(a)
+	if !reflect.DeepEqual(a.nvda.settings, preset.NVDADefaults()) {
+		t.Errorf("Restore defaults and OK: %+v, want NVDA's defaults", a.nvda.settings)
+	}
+
 	// Windows OCR (UwpOcrPanel): its language, the first Windows OCR has
 	// when none is set, and two check boxes, off by default. OK writes all
 	// three (onSave), the language too.
@@ -735,6 +828,8 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"Automatically zoom out of two-dimensional notation", "Navigation verbosity:", "Copy math as:", "Output code:",
 			"Highlight navigation focus with dots 7 and 8", "Use native math support in Word and Outlook"},
 		panelWindowsOCR: {"Recognition &language:", "Periodically &refresh recognized content", "Automatically say all on result"},
+		// The warning box unchecked: AdvancedPanelControls are disabled.
+		panelAdvanced: {advancedWarningLabel, "Restore defaults"},
 	} {
 		a := &announcer{nvda: nvdaOf(&Browser{})}
 		openSettingsPanel(a, kind)
@@ -747,6 +842,25 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: Tab reaches %q, want %q", settingsPanels[kind].title, got, want)
 		}
+	}
+	// The Advanced panel with its warning box checked: AdvancedPanelControls'
+	// simulated ones, in its order (Annotations, Speech, Virtual Buffers,
+	// Editable Text, Document Formatting, then the text paragraph regular
+	// expression).
+	a := &announcer{nvda: nvdaOf(&Browser{})}
+	openSettingsPanel(a, panelAdvanced)
+	d := a.nvda.settingsPanel
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	var got []string
+	for d.focus != panelOK {
+		got = append(got, d.ctls[d.focus].label)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
+	}
+	if want := []string{advancedWarningLabel, "Restore defaults", "Report 'has details' for structured annotations", "Report aria-description always",
+		"Attempt to cancel speech for expired focus events:", "Trim leading silence in speech audio", "Load Chromium virtual buffer when document busy.",
+		"Caret movement timeout (in ms)", "Report transparent color values", "Regular expression for text paragraph navigation",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Advanced, warning box checked: Tab reaches %q, want %q", got, want)
 	}
 }
 
@@ -917,6 +1031,36 @@ func TestSettingsPanelInert(t *testing.T) {
 		}
 	}
 
+	// Advanced, its warning box checked: Trim leading silence in speech
+	// audio (on), Caret movement timeout (100, 0 to 2000) and Report
+	// transparent color values (off).
+	openSettingsPanel(a, panelAdvanced)
+	step(a, "Space")
+	for d := a.nvda.settingsPanel; d.ctls[d.focus].label != "Trim leading silence in speech audio"; {
+		step(a, "Tab")
+	}
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on Trim leading silence: %q, want %q", got, want)
+	}
+	step(a, "Tab")
+	if got, want := step(a, "Tab"), []string{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the caret movement timeout: %q, want %q", got, want)
+	}
+	for _, k := range []string{"2", "5", "0", "0"} {
+		step(a, k)
+	}
+	if got, want := step(a, "Tab"), []string{"Document Formatting", "grouping", "Report transparent color values", "check box", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to transparent colors: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	saveAndClose(a)
+	for k, want := range map[preset.NVDAInertSetting]int{preset.NVDATrimLeadingSilence: 0, preset.NVDACaretMoveTimeout: 2000,
+		preset.NVDAReportTransparentColor: 1} {
+		if got := preset.NVDAInertOf(st.settings, k); got != want {
+			t.Errorf("Advanced after OK: %s %d, want %d (kept in range)", k, got, want)
+		}
+	}
+
 	// NVDA+Control+R goes back to the saved configuration (factory
 	// defaults here), the sign-in check box staying; after NVDA+Control+C
 	// it keeps them.
@@ -926,7 +1070,7 @@ func TestSettingsPanelInert(t *testing.T) {
 		t.Errorf("factory reset: inert settings kept (%v), or start after sign-in reset (%v)", !reflect.DeepEqual(st.settings, preset.NVDADefaults()), st.logon.afterLogon)
 	}
 	resetConfig(st, false)
-	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 {
+	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 || preset.NVDAInertOf(st.settings, preset.NVDACaretMoveTimeout) != 2000 {
 		t.Error("NVDA+Control+R lost the saved inert settings")
 	}
 }
