@@ -74,22 +74,26 @@ func TestVoCursorStateSpeech(t *testing.T) {
 	}
 }
 
-// A row count change says "N rows", a tone or nothing; a status's text is
-// said only when its live region doesn't say it, as a tone or nothing.
+// A row count change says "N rows added" or "N rows removed", a tone or
+// nothing; a status's text is said only when its live region doesn't say
+// it, as a tone or nothing.
 func TestVoCursorRowsAndStatusSpeech(t *testing.T) {
 	for _, c := range []struct {
-		s    voAnnounceSettings
-		rows int
-		want []string
+		s          voAnnounceSettings
+		prev, rows int
+		want       []string
 	}{
-		{voAnnounceSettings{}, 5, []string{"5 rows"}},
-		{voAnnounceSettings{}, 1, []string{"1 row"}},
-		{voAnnounceSettings{rows: preset.VoiceOverRowsSpeakUpdate}, 0, []string{"0 rows"}},
-		{voAnnounceSettings{rows: preset.VoiceOverRowsPlayTone}, 5, []string{voRowsTone}},
-		{voAnnounceSettings{rows: preset.VoiceOverRowsDoNothing}, 5, nil},
+		{voAnnounceSettings{}, 0, 5, []string{"5 rows added"}},
+		{voAnnounceSettings{}, 3, 4, []string{"1 row added"}},
+		{voAnnounceSettings{}, 5, 3, []string{"2 rows removed"}},
+		{voAnnounceSettings{}, 2, 1, []string{"1 row removed"}},
+		{voAnnounceSettings{rows: preset.VoiceOverRowsSpeakUpdate}, 4, 0, []string{"4 rows removed"}},
+		{voAnnounceSettings{}, 3, 3, nil},
+		{voAnnounceSettings{rows: preset.VoiceOverRowsPlayTone}, 3, 5, []string{voRowsTone}},
+		{voAnnounceSettings{rows: preset.VoiceOverRowsDoNothing}, 3, 5, nil},
 	} {
-		if got := voRowsSpeech(c.s, c.rows); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("rows %d, %+v: %q, want %q", c.rows, c.s, got, c.want)
+		if got := voRowsSpeech(c.s, c.prev, c.rows); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("rows %d to %d, %+v: %q, want %q", c.prev, c.rows, c.s, got, c.want)
 		}
 	}
 	for _, c := range []struct {

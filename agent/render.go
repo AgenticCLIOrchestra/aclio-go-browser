@@ -609,7 +609,7 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	}
 	switch p.VoiceOverRowChanges {
 	case preset.VoiceOverRowsPlayTone:
-		lines = append(lines, `When the number of rows of a table under the VoiceOver cursor changes, VoiceOver plays "(sound: rows tone)", not "5 rows".`)
+		lines = append(lines, `When the number of rows of a table under the VoiceOver cursor changes, VoiceOver plays "(sound: rows tone)", not "5 rows added".`)
 	case preset.VoiceOverRowsDoNothing:
 		lines = append(lines, "VoiceOver says nothing when the number of rows of a table under its cursor changes.")
 	}

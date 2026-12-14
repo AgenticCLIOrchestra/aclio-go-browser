@@ -256,8 +256,8 @@ type Preset struct {
 	// VoiceOverRowChanges is Verbosity > Announcements > "When number of
 	// rows change under VoiceOver cursor", for a preset that perceives the
 	// focused element: the zero value is Speak Update, taken as VoiceOver's
-	// default (low confidence), "5 rows" as the row count of the table the
-	// VoiceOver cursor is in changes. Play Tone says "(sound: rows tone)"
+	// default (low confidence), "5 rows added" or "2 rows removed" when the
+	// row count of the table the VoiceOver cursor is in changes. Play Tone says "(sound: rows tone)"
 	// instead; Do Nothing nothing.
 	VoiceOverRowChanges VoiceOverRowChanges
 	// VoiceOverCapsLockOff turns off VoiceOver Utility's Verbosity >

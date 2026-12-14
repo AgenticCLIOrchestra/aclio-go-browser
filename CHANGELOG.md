@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.293.2] - 2026-12-14
+
+### Fixed
+- VoiceOver's "When number of rows change under VoiceOver cursor" at Speak Update says how the row count of the table under the cursor changed, "2 rows added" or "3 rows removed", from the table's previous count, as AppleVis's verbosity guide for macOS Sequoia 15.3 gives it ("5 rows added", "2 rows removed"; medium confidence; Chromium's row count changed notification carries no text). It said the new total, "5 rows". One row is "1 row added" / "1 row removed", a guess (low confidence). The words are in `voWords`, VoiceOver's own, so the punctuation and number settings leave them alone
+- Unchanged: Play Tone ("(sound: rows tone)"), Do Nothing, and NVDA
+- `TestVoCursorRowsAndStatusSpeech` and `TestE2EVoiceOverCursorChanges` cover it ("2 rows added" there: the count VoiceOver last heard of is kept, and a row inserted without a row count change is not in it)
+
 ## [0.293.1] - 2026-12-14
 
 ### Fixed
@@ -3724,6 +3731,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.293.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.1...v0.293.2
 [0.293.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.0...v0.293.1
 [0.293.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.292.0...v0.293.0
 [0.292.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.291.0...v0.292.0

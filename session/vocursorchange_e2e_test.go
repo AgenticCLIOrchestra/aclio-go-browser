@@ -77,7 +77,9 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 	}
 	step("hidden row, no change", nil, nil, js(`var r = document.getElementById('t').insertRow(); r.hidden = true; document.getElementById('r1').setAttribute('aria-expanded', 'true')`))
 	step("insert row", nil, nil, js(`document.getElementById('t').insertRow().insertCell().textContent = 'B'`))
-	step("row expands", []string{"3 rows"}, nil, js(`document.getElementById('r2').hidden = false; document.getElementById('r1').setAttribute('aria-expanded', 'false'); document.getElementById('r1').setAttribute('aria-expanded', 'true')`))
+	// The change from the count VoiceOver last heard of, 1: the inserted row
+	// B posted none, so with A1 shown it is 2 rows added, not 1.
+	step("row expands", []string{"2 rows added"}, nil, js(`document.getElementById('r2').hidden = false; document.getElementById('r1').setAttribute('aria-expanded', 'false'); document.getElementById('r1').setAttribute('aria-expanded', 'true')`))
 	SetVoiceOverRowChanges(b, preset.VoiceOverRowsPlayTone)
 	step("rows, play tone", []string{voRowsTone}, nil, js(`document.getElementById('r2').hidden = true; document.getElementById('r1').setAttribute('aria-expanded', 'false')`))
 
