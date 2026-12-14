@@ -21,10 +21,10 @@ type BrowseField struct {
 	// ChromeRole is Chromium's internal role when Role stands in for one
 	// (Date, ColorWell, …) or there is no ARIA role (DescriptionList), as
 	// FocusedElement.ChromeRole: VoiceOver's role word (VoiceOverItem).
+	ChromeRole string
 	// HasURL is set when the element has a URL (Chromium's kLinked for an
 	// anchor with an href): a DPUB link role is a link to K only then.
 	HasURL      bool
-	ChromeRole  string
 	Name        string // accessible name
 	Value       string
 	Description string
