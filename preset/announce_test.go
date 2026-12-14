@@ -56,7 +56,7 @@ func TestAnnounceFull(t *testing.T) {
 	// keep the default order.
 	o := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
 		VoiceOverControlRadioButton: {Verbosity: VoiceOverControlLow},
-		VoiceOverControlCheckbox:    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartRole}},
+		VoiceOverControlCheckbox:    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType}},
 	}}
 	got = AnnounceWith(radioAsc(), nil, "", o)
 	want = []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}
@@ -73,8 +73,7 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		return VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
 			control: {Verbosity: VoiceOverControlCustom, Order: parts}}}
 	}
-	statusFirst := custom(VoiceOverControlCheckbox, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartRole,
-		VoiceOverPartValue, VoiceOverPartPosition, VoiceOverPartDescription)
+	statusFirst := custom(VoiceOverControlCheckbox, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartType, VoiceOverPartContent)
 	agree := func() *FocusedElement {
 		return &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, AXState: AXState{Checked: ptr("true")}}
 	}
@@ -87,30 +86,59 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		{"default", agree(), VoiceOverOptions{}, []string{"Agree", "checked", "checkbox"}},
 		{"status first", agree(), statusFirst, []string{"checked", "Agree", "checkbox"}},
 		{"status first, en-GB", agree(), statusFirst, []string{"ticked", "Agree", "tick box"}},
+		// Type off: name and status, no role word (AppleVis: "Allow VoiceOver
+		// to be controlled with AppleScript, checked").
+		{"status, name: no type", agree(), custom(VoiceOverControlCheckbox, VoiceOverPartStatus, VoiceOverPartName), []string{"checked", "Agree"}},
+		{"name, status: no type", agree(), custom(VoiceOverControlCheckbox, VoiceOverPartName, VoiceOverPartStatus), []string{"Agree", "checked"}},
+		// The old names are aliases: role for type, value for content.
+		{"aliases", agree(), custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName, VoiceOverPartValue, VoiceOverPartStatus), []string{"checkbox", "Agree", "checked"}},
 		{"another control", radioAsc(), statusFirst, []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}},
-		{"radio, position first", radioAsc(), custom(VoiceOverControlRadioButton, VoiceOverPartPosition, VoiceOverPartRole, VoiceOverPartName, VoiceOverPartStatus),
-			[]string{"main", "Prefs", "form", "Sort by", "group", "1 of 2", "radio button", "Ascending", "selected"}},
-		// A part not listed isn't said; key shortcuts stay last.
+		// The position isn't a part: always said, after the ordered parts.
+		{"radio, type first", radioAsc(), custom(VoiceOverControlRadioButton, VoiceOverPartType, VoiceOverPartName, VoiceOverPartStatus),
+			[]string{"main", "Prefs", "form", "Sort by", "group", "radio button", "Ascending", "selected", "1 of 2"}},
+		// A part not listed isn't said; the description and key shortcuts
+		// aren't parts and stay last.
 		{"left out", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, Description: ptr("Terms"),
 			AXState: AXState{Checked: ptr("false"), Required: true, KeyShortcuts: ptr("Alt+A")}},
-			custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartDescription, VoiceOverPartName),
-			[]string{"checkbox", "Terms", "Agree", "Alt+A"}},
-		// The value has the place the order gives it, not valueFirst's.
+			custom(VoiceOverControlCheckbox, VoiceOverPartType, VoiceOverPartName),
+			[]string{"checkbox", "Agree", "Terms", "Alt+A"}},
+		// "clickable" is Status: Type off keeps it, Status off drops it.
+		{"clickable, no type", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 8, VoiceOverClickable: true},
+			custom(VoiceOverControlLink, VoiceOverPartName, VoiceOverPartStatus),
+			[]string{"Home", "clickable"}},
+		{"clickable, no status", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 8, VoiceOverClickable: true},
+			custom(VoiceOverControlLink, VoiceOverPartType, VoiceOverPartName),
+			[]string{"link", "Home"}},
+		// Content applies only to links, text fields and text areas: a
+		// <select>'s value stays before its name, as by default, and Content
+		// is ignored.
 		{"select", &FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Medium"), NodeID: 2,
 			AXState: AXState{SelectElement: true, Expanded: ptr(false)}},
-			custom(VoiceOverControlPopUpButton, VoiceOverPartName, VoiceOverPartValue, VoiceOverPartRole, VoiceOverPartStatus),
-			[]string{"Size", "Medium", "button", "menu pop-up", "collapsed"}},
-		// A text field: the placeholder in the value's place, "blank" with
-		// the role.
+			custom(VoiceOverControlPopUpButton, VoiceOverPartType, VoiceOverPartName, VoiceOverPartStatus, VoiceOverPartContent),
+			[]string{"button", "Medium", "Size", "menu pop-up", "collapsed"}},
+		{"select, no name", &FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Medium"), NodeID: 2,
+			AXState: AXState{SelectElement: true, Expanded: ptr(false)}},
+			custom(VoiceOverControlPopUpButton, VoiceOverPartStatus, VoiceOverPartType),
+			[]string{"Medium", "menu pop-up", "collapsed", "button"}},
+		{"slider", &FocusedElement{Role: ptr("slider"), Name: ptr("Volume"), Value: ptr("5"), NodeID: 9},
+			custom(VoiceOverControlSlider, VoiceOverPartContent, VoiceOverPartType, VoiceOverPartName),
+			[]string{"slider", "Volume", "5"}},
+		// A text field: the placeholder is Content, "blank" with the type.
 		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), NodeID: 3, AXState: AXState{Placeholder: ptr("MM/DD"), Required: true}},
-			custom(VoiceOverControlTextField, VoiceOverPartRole, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartValue),
+			custom(VoiceOverControlTextField, VoiceOverPartType, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartContent),
 			[]string{"edit text", "required", "Birthday", "MM/DD"}},
+		{"text area, content first", &FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), NodeID: 10, AXState: AXState{Multiline: true}},
+			custom(VoiceOverControlTextField, VoiceOverPartContent, VoiceOverPartName, VoiceOverPartType),
+			[]string{"Hello", "Notes", "edit text"}},
+		{"text field, no content", &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c"), NodeID: 11},
+			custom(VoiceOverControlTextField, VoiceOverPartName, VoiceOverPartType),
+			[]string{"Email", "edit text"}},
 		{"blank", &FocusedElement{Role: ptr("textbox"), NodeID: 4},
-			custom(VoiceOverControlTextField, VoiceOverPartStatus, VoiceOverPartRole, VoiceOverPartName),
+			custom(VoiceOverControlTextField, VoiceOverPartStatus, VoiceOverPartType, VoiceOverPartName),
 			[]string{"edit text", "blank"}},
 		// A name the same as the value is said once, where the first comes.
 		{"same name and value", &FocusedElement{Role: ptr("textbox"), Name: ptr("Hi"), Value: ptr("Hi"), NodeID: 5},
-			custom(VoiceOverControlTextField, VoiceOverPartValue, VoiceOverPartRole, VoiceOverPartName),
+			custom(VoiceOverControlTextField, VoiceOverPartContent, VoiceOverPartType, VoiceOverPartName),
 			[]string{"Hi", "edit text"}},
 		// An active descendant that is a control of its own.
 		{"active descendant", &FocusedElement{Role: ptr("menu"), Name: ptr("File"), NodeID: 6,
@@ -140,7 +168,7 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		t.Errorf("change: %q, want %q", got, want)
 	}
 
-	// The rotor and Item Chooser list the name and role in the order.
+	// The rotor and Item Chooser list the name and type in the order.
 	for _, c := range []struct {
 		name string
 		f    BrowseField
@@ -148,13 +176,15 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		want string
 	}{
 		{"status first", BrowseField{Role: "checkbox", Name: "Agree"}, statusFirst, "Agree checkbox"},
-		{"role first", BrowseField{Role: "checkbox", Name: "Agree"}, custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName), "checkbox Agree"},
-		{"no role", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartName), "Home"},
-		{"no name", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartRole), "link"},
+		{"type first", BrowseField{Role: "checkbox", Name: "Agree"}, custom(VoiceOverControlCheckbox, VoiceOverPartType, VoiceOverPartName), "checkbox Agree"},
+		{"role alias first", BrowseField{Role: "checkbox", Name: "Agree"}, custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName), "checkbox Agree"},
+		{"status, name: no type", BrowseField{Role: "checkbox", Name: "Agree"}, custom(VoiceOverControlCheckbox, VoiceOverPartStatus, VoiceOverPartName), "Agree"},
+		{"no type", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartName), "Home"},
+		{"no name", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartType), "link"},
 		{"neither", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartStatus), "Home link"},
 		{"pop-up button", BrowseField{Role: "combobox", Name: "Size", AXState: AXState{SelectElement: true}},
-			custom(VoiceOverControlPopUpButton, VoiceOverPartRole, VoiceOverPartName), "pop-up button Size"},
-		{"another control", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName), "Home link"},
+			custom(VoiceOverControlPopUpButton, VoiceOverPartType, VoiceOverPartName), "pop-up button Size"},
+		{"another control", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlCheckbox, VoiceOverPartType, VoiceOverPartName), "Home link"},
 	} {
 		if got := VoiceOverItemWith("", c.f, c.o); got != c.want {
 			t.Errorf("%s: VoiceOverItemWith = %q, want %q", c.name, got, c.want)
@@ -741,6 +771,9 @@ func TestMergeFeeds(t *testing.T) {
 		// feed is its own, in its order.
 		{"custom order", []string{"checked", "Agree", "checkbox", "required"}, []string{"Agree", "check box", "checked", "required"},
 			[]Announcement{vo("checked"), both("Agree"), vo("checkbox"), nvda("check box"), nvda("checked"), both("required")}},
+		// Type off (status, name): VoiceOver says no role word at all.
+		{"custom order, no type", []string{"checked", "Agree", "1 of 2"}, []string{"Agree", "check box", "checked", "1 of 2"},
+			[]Announcement{vo("checked"), both("Agree"), nvda("check box"), nvda("checked"), both("1 of 2")}},
 		{"custom order, role first", []string{"radio button", "Ascending", "selected", "1 of 2"}, []string{"Ascending", "radio button", "checked", "1 of 2"},
 			[]Announcement{vo("radio button"), both("Ascending"), vo("selected"), nvda("radio button"), nvda("checked"), both("1 of 2")}},
 	} {

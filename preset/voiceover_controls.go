@@ -16,14 +16,18 @@ import (
 // (for example, to hear Status first), choose Custom from the control's
 // Verbosity pop-up menu". Preset's VoiceOverControlVerbosity sets it.
 //
-// Apple lists neither the controls, nor the names of the parts it reorders,
-// nor what Low and Medium leave out. So the controls are named by VoiceOver's
-// role words (VoiceOverControls, low confidence), the parts are those of
-// VoiceOver's focus speech (VoiceOverSpeechParts, low confidence), and a
-// control's Low or Medium level is kept but speaks as at High, as the default
-// level does (VoiceOverSpeechVerbosity). Custom's order is applied: to the
-// focus speech of that control alone (AnnounceWith) and to its rotor and
-// Item Chooser entry (VoiceOverItemWith). NVDA is unaffected.
+// Apple lists neither the controls nor what Low and Medium leave out. So
+// the controls are named by VoiceOver's role words (VoiceOverControls, low
+// confidence), and a control's Low or Medium level is kept but speaks as at
+// High, as the default level does (VoiceOverSpeechVerbosity). The parts
+// Custom reorders are VoiceOver's own list, as AppleVis's verbosity guide
+// for macOS Sequoia 15.3
+// (https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover)
+// gives it, reordered with Command-Up and Down Arrow: Name, Status, Content
+// and Type (VoiceOverSpeechParts; medium confidence: one user guide).
+// Custom's order is applied: to the focus speech of that control alone
+// (AnnounceWith) and to its rotor and Item Chooser entry
+// (VoiceOverItemWith). NVDA is unaffected.
 
 // VoiceOverControlLevel is a control's Verbosity pop-up menu in "Additional
 // options": Default (the default speech verbosity, VoiceOverSpeechVerbosity),
@@ -47,43 +51,89 @@ func VoiceOverControlLevels() []VoiceOverControlLevel {
 }
 
 // VoiceOverSpeechPart is one part of what VoiceOver says of a control as
-// focus reaches it (announceElement), for a Custom order.
+// focus reaches it (announceElement), for a Custom order: one of the parts
+// in VoiceOver's list (AppleVis: "Name", "Status", "Content", "Type").
 type VoiceOverSpeechPart string
 
 const (
-	// VoiceOverPartName is the control's name.
+	// VoiceOverPartName is the control's name (AppleVis: "The name of the
+	// object/item").
 	VoiceOverPartName VoiceOverSpeechPart = "name"
-	// VoiceOverPartValue is its value, or an empty field's placeholder.
-	VoiceOverPartValue VoiceOverSpeechPart = "value"
-	// VoiceOverPartStatus is its state words: "checked", "selected",
-	// "collapsed", "required", "dimmed", … (Apple's "Status").
+	// VoiceOverPartStatus is its state words: "checked"/"unchecked",
+	// "selected", "expanded"/"collapsed", "required", "invalid data",
+	// "dimmed", "visited", and "clickable" (VoiceOverClickableWord).
+	// AppleVis: "Gives a status about the item, dimmed, visited, clickable,
+	// etc." (low confidence beyond those three: every state word is taken as
+	// Status).
 	VoiceOverPartStatus VoiceOverSpeechPart = "status"
-	// VoiceOverPartRole is its role word ("checkbox", "edit text"), with
+	// VoiceOverPartContent is its value, or an empty field's placeholder.
+	// AppleVis: "This option only applies for links, text areas, and text
+	// fields" (hasContentPart); another control's value stays where
+	// VoiceOver's default speech puts it, and the part is ignored for it.
+	VoiceOverPartContent VoiceOverSpeechPart = "content"
+	// VoiceOverPartType is its role word ("checkbox", "edit text"), with
 	// what VoiceOver says right after it (an unnamed empty field's "blank").
+	// AppleVis: "the type of the element (link, button, checkbox, combobox,
+	// etc.)"; with Type off VoiceOver says "Allow VoiceOver to be controlled
+	// with AppleScript, checked".
+	VoiceOverPartType VoiceOverSpeechPart = "type"
+
+	// VoiceOverPartRole is the name this simulation first gave Type, kept
+	// as an alias of it so older presets still validate.
+	//
+	// Deprecated: use VoiceOverPartType.
 	VoiceOverPartRole VoiceOverSpeechPart = "role"
-	// VoiceOverPartPosition is its position in its set ("1 of 2").
-	VoiceOverPartPosition VoiceOverSpeechPart = "position"
-	// VoiceOverPartDescription is its description (when VoiceOver speaks it
-	// rather than giving it as the help tag).
-	VoiceOverPartDescription VoiceOverSpeechPart = "description"
+	// VoiceOverPartValue is the name this simulation first gave Content,
+	// kept as an alias of it so older presets still validate.
+	//
+	// Deprecated: use VoiceOverPartContent.
+	VoiceOverPartValue VoiceOverSpeechPart = "value"
 )
 
-// VoiceOverSpeechParts returns every VoiceOverSpeechPart, in the order
-// VoiceOver says them by default (a <select>'s, a file input's and a
-// meter's value come before the name, and a textarea's after the role).
+// VoiceOverSpeechParts returns every VoiceOverSpeechPart of VoiceOver's
+// list, in AppleVis's order: name, status, content, type. The aliases
+// (VoiceOverPartRole, VoiceOverPartValue) aren't in it. A control's position
+// in its set ("1 of 2"), its description and its key shortcuts aren't parts
+// of VoiceOver's list: they are always said, after the ordered parts, where
+// VoiceOver's default speech says them.
 func VoiceOverSpeechParts() []VoiceOverSpeechPart {
-	return []VoiceOverSpeechPart{VoiceOverPartName, VoiceOverPartValue, VoiceOverPartStatus,
-		VoiceOverPartRole, VoiceOverPartPosition, VoiceOverPartDescription}
+	return []VoiceOverSpeechPart{VoiceOverPartName, VoiceOverPartStatus, VoiceOverPartContent, VoiceOverPartType}
+}
+
+// voPartAliases are the part names this simulation first used, by the part
+// of VoiceOver's list they stand for.
+var voPartAliases = map[VoiceOverSpeechPart]VoiceOverSpeechPart{
+	VoiceOverPartRole:  VoiceOverPartType,
+	VoiceOverPartValue: VoiceOverPartContent,
+}
+
+// voDroppedParts are the parts this simulation first offered that aren't in
+// VoiceOver's list, with why Validate rejects them.
+var voDroppedParts = map[VoiceOverSpeechPart]string{
+	"position":    `the position in its set ("1 of 2") isn't a part of VoiceOver's list: it is always said, after the ordered parts`,
+	"description": "the description isn't a part of VoiceOver's list: it is always said, after the ordered parts",
+}
+
+// Canonical is p as a part of VoiceOver's list: type for its alias "role",
+// content for "value", p itself otherwise (also an unknown part).
+func (p VoiceOverSpeechPart) Canonical() VoiceOverSpeechPart {
+	if c, ok := voPartAliases[p]; ok {
+		return c
+	}
+	return p
 }
 
 // VoiceOverControlSetting is one control's setting in "Additional options".
 type VoiceOverControlSetting struct {
 	// Verbosity is its Verbosity pop-up menu, "" for Default.
 	Verbosity VoiceOverControlLevel
-	// Order is Custom's order: the parts VoiceOver says of the control, in
-	// the order it says them; a part not listed isn't said. Only with
-	// Verbosity Custom, which needs it. Its key shortcuts
-	// (aria-keyshortcuts) stay last.
+	// Order is Custom's order: the parts VoiceOver says of the control
+	// (VoiceOverSpeechParts: name, status, content, type; "role" and
+	// "value" are accepted as aliases of type and content), in the order it
+	// says them; a part not listed isn't said. Only with Verbosity Custom,
+	// which needs it. Its position in its set, description and key
+	// shortcuts (aria-keyshortcuts) are always said, after the ordered
+	// parts.
 	Order []VoiceOverSpeechPart
 }
 
@@ -150,22 +200,41 @@ func voControlOf(e element) string {
 }
 
 // customOrder is the Custom order controls set for e, nil when its control
-// has none.
+// has none, each part Canonical (an alias as the part it stands for).
 func customOrder(controls map[string]VoiceOverControlSetting, e element) []VoiceOverSpeechPart {
 	if len(controls) == 0 {
 		return nil
 	}
-	if c, ok := controls[voControlOf(e)]; ok && c.Verbosity == VoiceOverControlCustom {
-		return c.Order
+	c, ok := controls[voControlOf(e)]
+	if !ok || c.Verbosity != VoiceOverControlCustom || len(c.Order) == 0 {
+		return nil
 	}
-	return nil
+	order := make([]VoiceOverSpeechPart, len(c.Order))
+	for i, p := range c.Order {
+		order[i] = p.Canonical()
+	}
+	return order
+}
+
+// hasContentPart reports whether e has a Content part in VoiceOver's list
+// (AppleVis: "This option only applies for links, text areas, and text
+// fields"): a link, or a text field or text area (a textbox or searchbox).
+// Another control's value isn't moved by a Custom order.
+func hasContentPart(e element) bool {
+	switch voControlOf(e) {
+	case VoiceOverControlLink, VoiceOverControlTextField:
+		return true
+	}
+	return false
 }
 
 // validateVoiceOverControls reports each entry of p's
 // VoiceOverControlVerbosity that VoiceOver Utility couldn't have: an
 // unknown control or level, Custom without an order, an order without
-// Custom, an unknown part, a part listed twice, a Custom order with neither
-// name nor role.
+// Custom, an unknown part (position and description, which this simulation
+// once offered, with why they aren't parts), a part listed twice (an alias
+// counts as the part it stands for), a Custom order with neither name nor
+// type.
 func validateVoiceOverControls(p Preset) []error {
 	var errs []error
 	keys := make([]string, 0, len(p.VoiceOverControlVerbosity))
@@ -189,14 +258,21 @@ func validateVoiceOverControls(p Preset) []error {
 		case c.Verbosity != VoiceOverControlCustom && len(c.Order) > 0:
 			errs = append(errs, fmt.Errorf("%s: Order is only used with the custom verbosity, not %q", field, c.Verbosity))
 		}
-		if len(c.Order) > 0 && !slices.Contains(c.Order, VoiceOverPartName) && !slices.Contains(c.Order, VoiceOverPartRole) {
-			errs = append(errs, fmt.Errorf("%s: Order must include name or role: a control with neither says nothing (%v)", field, c.Order))
+		canon := make([]VoiceOverSpeechPart, len(c.Order))
+		for i, part := range c.Order {
+			canon[i] = part.Canonical()
+		}
+		if len(c.Order) > 0 && !slices.Contains(canon, VoiceOverPartName) && !slices.Contains(canon, VoiceOverPartType) {
+			errs = append(errs, fmt.Errorf("%s: Order must include name or type: a control with neither says nothing (%v)", field, c.Order))
 		}
 		for i, part := range c.Order {
-			if !slices.Contains(parts, part) {
-				errs = append(errs, fmt.Errorf("%s: unknown part %q in Order: it must be one of %v", field, part, parts))
-			} else if slices.Contains(c.Order[:i], part) {
-				errs = append(errs, fmt.Errorf("%s: part %q is listed twice in Order: each part has one place", field, part))
+			switch why, dropped := voDroppedParts[part]; {
+			case dropped:
+				errs = append(errs, fmt.Errorf("%s: part %q in Order is no longer accepted: %s; remove it (the parts are %v)", field, part, why, parts))
+			case !slices.Contains(parts, canon[i]):
+				errs = append(errs, fmt.Errorf("%s: unknown part %q in Order: it must be one of %v (role and value are accepted for type and content)", field, part, parts))
+			case slices.Contains(canon[:i], canon[i]):
+				errs = append(errs, fmt.Errorf("%s: part %q is listed twice in Order: each part has one place", field, canon[i]))
 			}
 		}
 	}

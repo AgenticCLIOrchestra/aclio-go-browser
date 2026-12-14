@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -264,7 +265,7 @@ CSS.highlights.set('spelling', h);
 	vo("none as before", []string{"Why? a b! Mail a b x.com"}, "VO+L")
 
 	// Verbosity > Speech > "Additional options": a checkbox set to Custom
-	// with Status first says its state first, on focus; a link's Low level
+	// with Status, name says its state first and no role word, on focus; a link's Low level
 	// is kept, its speech as at High. Another control and NVDA are
 	// unchanged. The Verbosity rotor's result names both.
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Controls</title>
@@ -285,16 +286,18 @@ CSS.highlights.set('spelling', h);
 	_, voHome := focus("#home")
 	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{
 		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
-			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}},
+			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}},
 		preset.VoiceOverControlLink: {Verbosity: preset.VoiceOverControlLow},
 	})
 	focus("#go")
 	nvda, said = focus("#agree")
-	if want := []string{"checked", "Agree", "checkbox"}; len(said) < len(want) || !reflect.DeepEqual(said[:len(want)], want) {
-		t.Errorf("status first: VoiceOver %q, want it to start %q", said, want)
+	// Status, name, Type off: no role word (AppleVis: "Allow VoiceOver to be
+	// controlled with AppleScript, checked").
+	if want := []string{"checked", "Agree"}; len(said) < len(want) || !reflect.DeepEqual(said[:len(want)], want) || slices.Contains(said, "checkbox") {
+		t.Errorf("status first, no type: VoiceOver %q, want it to start %q, without \"checkbox\"", said, want)
 	}
 	if !reflect.DeepEqual(nvda, nvdaAgree) {
-		t.Errorf("status first: NVDA %q, want %q as before", nvda, nvdaAgree)
+		t.Errorf("status first, no type: NVDA %q, want %q as before", nvda, nvdaAgree)
 	}
 	if _, got := focus("#home"); !reflect.DeepEqual(got, voHome) {
 		t.Errorf("link at Low: VoiceOver %q, want %q as at High", got, voHome)
@@ -309,7 +312,7 @@ CSS.highlights.set('spelling', h);
 	vo("open", []string{"Verbosity", "High"}, "VO+V")
 	_, _, results = browseStep(t, b, press("Space"))
 	if r := strings.Join(results, " "); !strings.Contains(r, "Per-control levels (Additional options) are kept: link low; their speech too is as at High.") ||
-		!strings.Contains(r, "Per-control custom orders (Additional options) apply, whatever this level: checkbox (status, name, role).") {
+		!strings.Contains(r, "Per-control custom orders (Additional options) apply, whatever this level: checkbox (status, name);") {
 		t.Errorf("Space on Verbosity: result %q doesn't name the per-control settings", r)
 	}
 	vo("close", nil, "Escape")

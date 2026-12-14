@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.294.0] - 2026-12-14
+
+### Changed
+- VoiceOver's per-control Custom verbosity (Verbosity > Speech > "Additional options", the preset's `VoiceOverControlVerbosity`) takes the parts of VoiceOver's own list, as AppleVis's verbosity guide for macOS Sequoia 15.3 (https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) gives them, reordered with Command-Up and Down Arrow: name, status, content and type (`preset.VoiceOverSpeechParts`; medium confidence: one user guide, Apple only says Custom lets you "customize or reorder the information"). It took invented names: name, value, status, role, position, description
+  - type (`preset.VoiceOverPartType`) is the role word ("checkbox"). With Type off a checkbox with status, name says "checked", "Agree", with no "checkbox", as AppleVis's "Allow VoiceOver to be controlled with AppleScript, checked"
+  - status is the state words (checked/unchecked, selected, expanded/collapsed, required, invalid data, dimmed, visited) and now "clickable", which went with the role (AppleVis: "dimmed, visited, clickable, etc."; low confidence beyond those three). Type off keeps "clickable"
+  - content (`preset.VoiceOverPartContent`) is the value, or an empty field's placeholder, of a link, text field or text area alone ("This option only applies for links, text areas, and text fields"). Another control's value (a `<select>`'s, a slider's) stays where VoiceOver's default speech puts it, before or after the name, and content is ignored for it; before, any control's value moved with the order
+  - the position in a set ("1 of 2"), the description and key shortcuts aren't parts of VoiceOver's list: they are always said, after the ordered parts, in VoiceOver's default order. Before, an order could move or drop them
+  - "role" and "value" are kept as aliases of type and content (`preset.VoiceOverPartRole` and `preset.VoiceOverPartValue`, deprecated; `VoiceOverSpeechPart.Canonical`), so older presets still validate and speak as their new names. "position" and "description" fail `preset.Validate`, saying they aren't parts of VoiceOver's list and are always said; `preset.VoiceOverPartPosition` and `preset.VoiceOverPartDescription` are removed
+  - validation's rule is "Order must include name or type", an alias counting as its part (also for a part listed twice), and its messages list name, status, content, type
+- The Verbosity rotor's result and the agent's prompt name the order by the new part names (an alias as its part: "checkbox (status, name, type)"), and say position, description and key shortcuts follow. The rotor and Item Chooser list name and type in the order, as before
+- Unchanged: Medium and Low are kept but speak as at High (AppleVis only says "Most output is spoken" / "Little to no unnecessary output is spoken"), and NVDA, which doesn't read these settings; the merged feed still pairs the items both say (a new `TestMergeFeeds` case without a type)
+- `TestAnnounceCustomOrder`, `TestValidateCustom`, `TestMergeFeeds`, `TestVoiceOverTextVerbosityInPrompt` and `TestE2EVoiceOverVerbosityRotor` cover it. The README (preset fields, Verbosity rotor paragraph) and the agent guide are updated
+
 ## [0.293.3] - 2026-12-14
 
 ### Fixed
@@ -3739,6 +3753,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.294.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.3...v0.294.0
 [0.293.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.2...v0.293.3
 [0.293.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.1...v0.293.2
 [0.293.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.0...v0.293.1

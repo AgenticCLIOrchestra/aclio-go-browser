@@ -167,7 +167,9 @@ func voControlVerbosity(s voTextSettings, controls map[string]preset.VoiceOverCo
 
 // voControlVerbosityNote is what the Verbosity rotor's result adds about
 // "Additional options": each control whose own level isn't Default (its
-// level kept, speech as at High below High; Custom's order), "" when none.
+// level kept, speech as at High below High; Custom's order, by the names of
+// VoiceOver's own parts: name, status, content, type, an alias "role" or
+// "value" given as the part it stands for), "" when none.
 func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOverControlSetting) string {
 	var lower, custom []string
 	for _, c := range preset.VoiceOverControls() {
@@ -179,7 +181,7 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 		case preset.VoiceOverControlCustom:
 			parts := make([]string, len(set.Order))
 			for i, p := range set.Order {
-				parts[i] = string(p)
+				parts[i] = string(p.Canonical())
 			}
 			custom = append(custom, fmt.Sprintf("%s (%s)", c, strings.Join(parts, ", ")))
 		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:
@@ -191,7 +193,7 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 		note += fmt.Sprintf(" Per-control levels (Additional options) are kept: %s; their speech too is as at High.", strings.Join(lower, ", "))
 	}
 	if len(custom) > 0 {
-		note += fmt.Sprintf(" Per-control custom orders (Additional options) apply, whatever this level: %s.", strings.Join(custom, "; "))
+		note += fmt.Sprintf(" Per-control custom orders (Additional options) apply, whatever this level: %s; a part not listed isn't said, and position, description and key shortcuts follow.", strings.Join(custom, "; "))
 	}
 	return note
 }
