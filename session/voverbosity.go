@@ -78,11 +78,14 @@ type voTextSettings struct {
 	// punctGroups are the custom punctuation groups punctuation may name
 	// (SetVoiceOverPunctuationGroups).
 	punctGroups []preset.VoiceOverPunctuationGroup
-	typing      preset.VoiceOverTypingEcho
-	capitals    preset.VoiceOverCapitals
-	deleting    preset.VoiceOverDeleting
-	links       preset.VoiceOverLinks
-	attributes  preset.VoiceOverTextAttributes
+	// pronunciations are Speech > Pronunciation's substitutions
+	// (SetVoiceOverPronunciations; voPronounce), for the page's text.
+	pronunciations []preset.VoiceOverPronunciation
+	typing         preset.VoiceOverTypingEcho
+	capitals       preset.VoiceOverCapitals
+	deleting       preset.VoiceOverDeleting
+	links          preset.VoiceOverLinks
+	attributes     preset.VoiceOverTextAttributes
 	// The settings votext.go applies.
 	repeatedPunct  preset.VoiceOverRepeatedPunctuation
 	repeatedSpaces preset.VoiceOverRepeatedSpaces
@@ -277,6 +280,16 @@ func SetVoiceOverPunctuation(b *Browser, v preset.VoiceOverPunctuation) {
 func SetVoiceOverPunctuationGroups(b *Browser, groups []preset.VoiceOverPunctuationGroup) {
 	groups = slices.Clone(groups)
 	setVoiceOverText(b, func(s *voTextSettings) { s.punctGroups = groups })
+}
+
+// SetVoiceOverPronunciations sets VoiceOver Utility's Speech >
+// Pronunciation substitutions for b (preset.Preset's
+// VoiceOverPronunciations; nil for none): the page's text VoiceOver reads
+// says each entry's Substitution for its Text (voPronounce). NVDA is
+// unaffected.
+func SetVoiceOverPronunciations(b *Browser, prons []preset.VoiceOverPronunciation) {
+	prons = slices.Clone(prons)
+	setVoiceOverText(b, func(s *voTextSettings) { s.pronunciations = prons })
 }
 
 // SetVoiceOverTypingEcho sets VoiceOver's Verbosity > Text > "While typing

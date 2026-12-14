@@ -538,6 +538,7 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	session.SetVoiceOverPageLoading(b, p.VoiceOverPageLoading)
 	session.SetVoiceOverPunctuationGroups(b, p.VoiceOverPunctuationGroups)
 	session.SetVoiceOverPunctuation(b, p.VoiceOverPunctuation)
+	session.SetVoiceOverPronunciations(b, p.VoiceOverPronunciations)
 	session.SetVoiceOverTypingEcho(b, p.VoiceOverTypingEcho)
 	session.SetVoiceOverCapitals(b, p.VoiceOverCapitals)
 	session.SetVoiceOverDeleting(b, p.VoiceOverDeleting)

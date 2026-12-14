@@ -508,6 +508,54 @@ func TestDescribeAnnouncementSpeechMode(t *testing.T) {
 	}
 }
 
+// VoiceOver's Speech > Pronunciation substitutions: a word, an acronym or a
+// symbol, by case or not; never an empty text or substitution, nor a text
+// given twice (ignoring case when either entry does).
+func TestValidateVoiceOverPronunciations(t *testing.T) {
+	p := Blind()
+	p.VoiceOverPronunciations = []VoiceOverPronunciation{
+		{Text: "FAQ", Substitution: "frequently asked questions"},
+		{Text: "faq", Substitution: "fack"}, // another case, both by case
+		{Text: "wifi", Substitution: "why fye", IgnoreCase: true},
+		{Text: "&", Substitution: "and"},
+		{Text: ":-)", Substitution: "smiley"},
+	}
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate: %v", err)
+	}
+	p.VoiceOverPronunciations = []VoiceOverPronunciation{
+		{Text: "", Substitution: "nothing"},
+		{Text: " ", Substitution: "space"},
+		{Text: "FAQ", Substitution: "frequently asked questions"},
+		{Text: "FAQ", Substitution: "fack"},
+		{Text: "WiFi", Substitution: "why fye"},
+		{Text: "wifi", Substitution: "wiffy", IgnoreCase: true},
+		{Text: "&", Substitution: " "},
+		{Text: "OK"},
+	}
+	err := Validate(p)
+	if err == nil {
+		t.Fatal("Validate should refuse bad pronunciations")
+	}
+	for _, want := range []string{
+		`VoiceOverPronunciations[0]: empty text`,
+		`VoiceOverPronunciations[1]: empty text`,
+		`VoiceOverPronunciations[3]: duplicate text "FAQ"`,
+		`VoiceOverPronunciations[5]: duplicate text "wifi"`,
+		`VoiceOverPronunciations[6]: empty substitution`,
+		`VoiceOverPronunciations[7]: empty substitution`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+	for _, unwanted := range []string{`VoiceOverPronunciations[2]`, `VoiceOverPronunciations[4]`} {
+		if strings.Contains(err.Error(), unwanted) {
+			t.Errorf("error %q names %s, a valid entry", err, unwanted)
+		}
+	}
+}
+
 func TestSaidFeeds(t *testing.T) {
 	said := []Announcement{{Text: "a", VoiceOver: true, NVDA: true}, {Text: "b", NVDA: true}, {Text: "c", VoiceOver: true}}
 	if got := VoiceOverSaid(said); !reflect.DeepEqual(got, []string{"a", "c"}) {

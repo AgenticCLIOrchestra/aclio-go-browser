@@ -509,17 +509,23 @@ func voiceOverOn(a *announcer) bool {
 
 // sayVO adds what VoiceOver alone says, one item per string. A language
 // change (langItem; see volanguage.go) marks the page's text after it as in
-// that language, for Detect Languages, and is not said.
+// that language, for Detect Languages, and is not said; voPageMark marks
+// it as the page's text too (preset.Announcement's VoiceOverText), for the
+// pronunciation substitutions (vopronunciation.go).
 func sayVO(a *announcer, items ...string) {
 	var said []preset.Announcement
-	lang := ""
+	lang, page := "", false
 	for _, t := range items {
+		if code, ok := strings.CutPrefix(t, voPageMark); ok {
+			lang, page = code, true
+			continue
+		}
 		if code, ok := strings.CutPrefix(t, langMark); ok {
-			lang = code
+			lang, page = code, false
 			continue
 		}
 		if t != "" {
-			said = append(said, preset.Announcement{Text: t, VoiceOver: true, VoiceOverLang: lang})
+			said = append(said, preset.Announcement{Text: t, VoiceOver: true, VoiceOverLang: lang, VoiceOverText: page})
 		}
 	}
 	if len(said) > 0 {
@@ -5556,7 +5562,7 @@ func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
 		// aren't speech.
 		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voVoiceMarker(it) {
 			text = append(text, it.Text)
-			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own, VoiceOverLang: it.VoiceOverLang})
+			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own, VoiceOverLang: it.VoiceOverLang, VoiceOverText: it.VoiceOverText})
 		}
 	}
 	if len(text) > 0 {

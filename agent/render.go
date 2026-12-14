@@ -149,6 +149,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverPunctuationGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverPronunciationGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := voiceOverTextDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -349,6 +352,26 @@ func voiceOverPunctuationGuide(p preset.Preset) string {
 		text += "VoiceOver's Verbosity rotor (VO+V) lists the custom punctuation groups " + strings.Join(names, ", ") + " after None."
 	}
 	return text
+}
+
+// voiceOverPronunciationGuide tells an agent whose preset sets VoiceOver's
+// Speech > Pronunciation substitutions what each one says in place of its
+// text; "" for none.
+func voiceOverPronunciationGuide(p preset.Preset) string {
+	if len(p.VoiceOverPronunciations) == 0 {
+		return ""
+	}
+	subs := make([]string, len(p.VoiceOverPronunciations))
+	for i, e := range p.VoiceOverPronunciations {
+		subs[i] = strconv.Quote(strings.TrimSpace(e.Text)) + " is said as " + strconv.Quote(strings.TrimSpace(e.Substitution))
+		if e.IgnoreCase {
+			subs[i] += " (ignoring case)"
+		}
+	}
+	return `VoiceOver has pronunciation substitutions here (VoiceOver Utility's Speech > Pronunciation): ` + strings.Join(subs, "; ") + `.
+They change the page's text VoiceOver reads (whole words, by case unless ignoring it; a symbol wherever it is), before
+its punctuation level, not its own wording (role words, hints, counts) nor a single character it names alone (VO+C,
+a typed character), so VoiceOver's feed doesn't show that text as written. NVDA reads it as written.`
 }
 
 // voiceOverPunctuationLevelGuide is voiceOverPunctuationGuide's text for a

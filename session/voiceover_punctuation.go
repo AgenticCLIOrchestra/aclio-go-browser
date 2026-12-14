@@ -333,8 +333,9 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 }
 
 // speakVoiceOverSymbols puts VoiceOver's items through its text settings s,
-// as it speaks them (voiceOverSpeech: its numbers, repeated punctuation and
-// spaces, then its punctuation level, voiceOverSymbols), after NVDA's
+// as it speaks them (voiceOverSpeech: the page's text's pronunciation
+// substitutions, vopronunciation.go, then its numbers, repeated punctuation
+// and spaces, then its punctuation level, voiceOverSymbols), after NVDA's
 // symbol processing (speakSymbols) has split off the items NVDA's changed.
 // An item VoiceOver alone speaks takes the processed text in place (a
 // sound standing in it, as votext.go's tones do, an item of its own); one
@@ -349,7 +350,7 @@ func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s 
 			out = append(out, it)
 			continue
 		}
-		processed := voiceOverSpeech(lang, it.Text, s)
+		processed := voiceOverSpeech(lang, it.Text, s, it.VoiceOverText)
 		if len(processed) == 1 && processed[0] == it.Text {
 			out = append(out, it)
 			continue

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.286.0] - 2026-12-14
+
+### Added
+- VoiceOver Utility's Speech > Pronunciation substitutions, simulated in `session/vopronunciation.go`: `preset.Preset.VoiceOverPronunciations` (`session.SetVoiceOverPronunciations`), each a `preset.VoiceOverPronunciation` with a `Text` ("Words, acronyms, or symbols for which you have specified a pronunciation"), its `Substitution` ("Pronunciations you specified") and `IgnoreCase` ("Ignore capitalization"); the Application is always Google Chrome / All Apps, so it has none. In the page's text VoiceOver reads (the VoiceOver cursor's items' name and text, VO+A, VO+L / VO+P / VO+S, VO+W's word, focus speech's name and value, live regions, a field's echoed words and text), each whole-word match of a `Text` (case-sensitive unless `IgnoreCase`; a symbol wherever it is, set off by spaces next to a word) is said as its `Substitution`, before the punctuation level (`voiceOverSpeech`). Whole-word matching is medium confidence (Apple doesn't say). VoiceOver's own wording (role words, states, hints, counts, the VO+F7 date) and a single character named alone (VO+C, VO+W's spelling, a typed character's echo) keep theirs. Apple lists none of its default entries ("certain emoticons, numbers, and abbreviations"), so none is shipped
+- `preset.Validate` refuses an empty `Text`, a duplicate `Text` (ignoring case when either entry does) and an empty `Substitution`
+- `preset.Announcement.VoiceOverText` (not in the JSON): marks the page's text in VoiceOver's items, where Detect Languages marks it (`voPageMark`), and in a field's echo
+- The agent's prompt names the substitutions when a preset sets them
+- `TestE2EVoiceOverPronunciation`, `TestVoiceOverPronounce`, `TestSpeakVoiceOverPronunciations`, `TestVoiceOverPageTextMarks`, `TestValidateVoiceOverPronunciations`, `TestVoiceOverPronunciationInPrompt`
+
+### Changed
+- NVDA's speech, symbols and dictionaries are unchanged; without substitutions VoiceOver's speech is as before. `TestVoiceOverLanguageMarks` expects `voInLang`'s page text marks
+
 ## [0.285.0] - 2026-12-14
 
 ### Added
@@ -3633,6 +3645,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.286.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.285.0...v0.286.0
 [0.285.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.284.0...v0.285.0
 [0.284.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.283.0...v0.284.0
 [0.283.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.282.0...v0.283.0

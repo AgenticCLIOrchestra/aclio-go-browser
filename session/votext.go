@@ -228,15 +228,19 @@ func voRepeatedSpaces(text string, set preset.VoiceOverRepeatedSpaces) string {
 }
 
 // voiceOverSpeech is text as VoiceOver speaks it in lang under s, as items:
-// its numbers (voDigits), repeated punctuation and spaces, then its
-// punctuation level (voiceOverSymbols), each sound one item of its own
-// (voSplitTones).
-func voiceOverSpeech(lang preset.Language, text string, s voTextSettings) []string {
+// for the page's text (page) its pronunciation substitutions first
+// (voPronounce), then its numbers (voDigits), repeated punctuation and
+// spaces, then its punctuation level (voiceOverSymbols), each sound one item
+// of its own (voSplitTones).
+func voiceOverSpeech(lang preset.Language, text string, s voTextSettings, page bool) []string {
 	var out []string
 	for _, part := range voSplitTones(text) {
 		if slices.Contains(voTones, part) {
 			out = append(out, part)
 			continue
+		}
+		if page {
+			part = voPronounce(part, s.pronunciations)
 		}
 		if s.numbers == preset.VoiceOverNumbersDigits {
 			part = voDigits(part)

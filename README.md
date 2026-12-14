@@ -203,6 +203,7 @@ type Preset struct {
     VoiceOverPageLoading preset.VoiceOverPageLoading // Web > General > "While a webpage loads": "speak progress" (default), "play tone", "do nothing"
     VoiceOverPunctuation preset.VoiceOverPunctuation // Verbosity > Text > Punctuation: "some" (default), "all", "none", or a custom group's name
     VoiceOverPunctuationGroups []preset.VoiceOverPunctuationGroup // Punctuation > Customize: named groups on a base level, entries "ignore" / "replace" / "remove"
+    VoiceOverPronunciations []preset.VoiceOverPronunciation // Speech > Pronunciation: Text said as Substitution in the page's text, whole words, IgnoreCase (none by default)
     VoiceOverTypingEcho  preset.VoiceOverTypingEcho  // "While typing speak": "characters and words" (default), "characters", "words", "nothing"
     VoiceOverCapitals    preset.VoiceOverCapitals    // "When reading a capital letter": "change pitch" (default), "play tone", "speak cap", "do nothing"
     VoiceOverDeleting    preset.VoiceOverDeleting    // "When deleting text": "change pitch" (default), "play tone", "speak", "do nothing"
@@ -3504,6 +3505,29 @@ VO+Shift+C copies the raw text. Apple's Customize is simulated as custom punctua
   runs on a Mac; low confidence). Keycaps are "keycap #", "keycap *", "keycap 1". A full stop between digits is a decimal point and stays as
   written (low confidence). VO+C, VO+W's spelling and the editing echoes name a single character from the same table
   ("at", "plus", "left paren"), whatever the level.
+- **Pronunciation substitutions** (VoiceOver Utility › Speech › Pronunciation; Apple's
+  [guide](https://support.apple.com/guide/voiceover/cpvousppronun/mac)): `Preset.VoiceOverPronunciations`
+  (`session.SetVoiceOverPronunciations`), each a `preset.VoiceOverPronunciation` with a `Text` ("Words, acronyms, or
+  symbols for which you have specified a pronunciation"), its `Substitution` ("Pronunciations you specified") and
+  `IgnoreCase` ("Ignore capitalization"). Its Application is always Google Chrome (or All Apps), so it has none. Each
+  match of a `Text` in the page's text VoiceOver reads is said as its `Substitution`, before the punctuation level, so
+  `&` substituted with "and" makes "Tom & Jerry" "Tom and Jerry" at any level. Apple doesn't say how text is matched; it
+  is taken as whole words (medium confidence: VoiceOver's own dictionary and macOS's speech dictionaries work on
+  words), case-sensitive unless `IgnoreCase`: "FAQ" matches in "(FAQ)" but not in "FAQs" or "faq". A symbol (a `Text`
+  starting or ending with one) matches wherever it is, set off by spaces where a word adjoins it ("R&D" is "R and D").
+  Where two entries start together the longer wins, and a substitution isn't matched again. The page's text is what
+  VoiceOver reads of the page, as Detect Languages marks it (`preset.Announcement.VoiceOverText`, not in the JSON):
+  the VoiceOver cursor's item's name and text (moving, VO+A, VO+B, the mouse, the trackpad), VO+L / VO+P / VO+S and
+  VO+W's word, focus speech's name and value, live regions, and the text a field echoes (a finished word, the text
+  passed, pasted or deleted, the line arrived on); VO+Z repeats it substituted. VoiceOver's own wording (role words,
+  states, hints, counts, its reports, the VO+F7 date) is left alone, as the punctuation level leaves it, and so is a
+  single character named alone (VO+C, VO+W's spelling, a typed character's echo): with "F" substituted, VO+C on
+  "FAQ" still says "F". A word VoiceOver puts inside a text command's line ("link", a list's "bullet") isn't told apart
+  from the text there (low confidence). Apple's pane has default entries ("Settings for how VoiceOver should
+  pronounce certain emoticons, numbers, and abbreviations") but doesn't list them, so none is shipped. `preset.Validate`
+  refuses an empty `Text` (white space alone too), one given twice (ignoring case when either entry does), and an
+  empty `Substitution`. The agent's prompt names the substitutions when a preset sets them. NVDA's speech, symbols and
+  speech dictionaries don't change.
 
 **VoiceOver's rotor and Item Chooser** (Apple's "Use the VoiceOver rotor on Mac" and "Use the Item Chooser"). VoiceOver's
 own keys are written with its `VO+` modifier (`VO+U`, `VO+Command+ArrowDown`, `VO+Shift+U`, `VO+I`); on a Mac VO is
