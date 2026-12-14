@@ -152,7 +152,7 @@ func cutOffForKey(b *Browser, k string) {
 		a.nvda.fieldSayAllCut = false // a modifier leaves it to the next key
 	}
 	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
-	if voiceOverOn(a) && (voCutsSpeech(pk) || (voiceOverEditing(a) || chromeFieldFocused(a.nvda)) && voiceOverKeyMoves(pk)) {
+	if voCutsSpeech(pk) || (voiceOverEditing(a) || chromeFieldFocused(a.nvda)) && voiceOverKeyMoves(pk) {
 		cutOffVO(a, a.batchFrom, len(a.said))
 	}
 	if modeOf(a.nvda) == action.NVDAModeSleep || passed {
@@ -573,9 +573,7 @@ func voCutsSpeech(k key) bool {
 // live region (VoiceOver's own reading of AXARIALive; Chromium gives a live
 // region no priority) comes, VoiceOver listening. Call it with a.mu held.
 func voHighPriority(a *announcer) {
-	if voiceOverOn(a) {
-		cutOffVO(a, a.batchFrom, len(a.said))
-	}
+	cutOffVO(a, a.batchFrom, len(a.said))
 }
 
 // noteFocusSpeech records that a.said[from:] is what focus on element node

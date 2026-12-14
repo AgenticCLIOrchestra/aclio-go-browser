@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.285.0] - 2026-12-14
+
+### Changed
+- VoiceOver is on in every NVDA mode. NVDA's modes are NVDA's own. A Mac has no browse mode: Chromium posts its Mac notifications (load complete, focus, live region, value and expanded changes, announcements) whatever a Windows screen reader does (`BrowserAccessibilityManagerMac::FireGeneratedEvent`, `FireAriaNotificationEvent`), and Apple's navigation commands have no mode either. In browse mode, native selection mode, input help, one-key pass-through, review and sleep, VoiceOver now hears what it hears in focus mode:
+  - page loads: after an ordinary `goTo` (NVDA in browse mode, saying its title and say all) VoiceOver says "<title>", "HTML content", with its load progress, summary and automatic speaking; tab returns, the web area or the focused element
+  - focus changes, including those NVDA's browse mode makes (its cursor's own focus, Enter on a link, NVDA reading a focus in its browse mode wording, a change in place, focus entering a `role="document"`): VoiceOver's share of the focus speech, measured from the element it last heard of, with its custom labels, Skip redundant labels and hint, its cursor following
+  - live regions, `ariaNotify`, changes under the VoiceOver cursor, hints, typing echo for keys that reach the page, the Caps Lock and modifier announcements, JavaScript dialogs, the file chooser, the permission prompt, notification banners, the address bar and the find bar
+  - VO keys, gestures, the rotor, the Item Chooser and VoiceOver's other menus and windows work in every mode. Where both readers would take a plain key, NVDA's browse mode still wins: in the modes where NVDA takes keys (`nvdaTakesKeys`), single-key and arrow Quick Nav, two arrows together, fast searching's Command+letter and multiple selection's stop keys wait. VoiceOver's menus, Find and label fields, keyboard help, scrolling and the VO lock keep their keys
+- Sleep: VoiceOver stays on, since NVDA's sleep means nothing to it. Asleep, VoiceOver's share of what is said is kept and NVDA's dropped, as before (no last speech, speech mode or beeps). NVDA's gainFocus on waking stays NVDA's alone (`announcer.nvdaAlone`)
+- `preset.DescribeAnnouncement` no longer starts non-Focus turns with "VoiceOver is off because NVDA's mode is set to …": both feeds are described in every mode. The agent's prompt (`agent/render.go`), `agent/SCREEN_READER.md` and the README say VoiceOver is on in every NVDA mode
+- The "VoiceOver is off because NVDA's mode is …" results for VO keys, gestures and the VO keys in JavaScript dialogs and the permission prompt are gone; `voiceOverOn` is removed
+- NVDA is unchanged: its feed, cut-offs, modes and keys are as before
+- Tests: `TestE2EVoiceOverOffInBrowseMode`, `TestE2ENVDAModeTurnsVoiceOverOff`, `TestE2EVoiceOverKeysOff`, `TestNVDAModeTurnsVoiceOverOff` and `TestDescribeAnnouncementVoiceOverOff` are now `TestE2EVoiceOverOnInBrowseMode`, `TestE2ENVDAModeKeepsVoiceOverOn`, `TestE2EVoiceOverKeysInBrowseMode`, `TestNVDAModeKeepsVoiceOverOn` and `TestDescribeAnnouncementVoiceOverInEveryMode`. `TestE2EVoiceOverTabSwitch`, `TestE2EVoiceOverPageLoad` and `TestE2ELiveRegionTabsAndFrames` run in browse mode too. VoiceOver's expectations change in the page load, hints, JavaScript dialog, sleep, review, tab, frames, notification, address bar, find bar, context menu, file chooser, same-page link, Quick Nav find, report command and Trackpad Commander tests; NVDA's are unchanged
+
 ## [0.284.0] - 2026-12-14
 
 ### Added
@@ -3622,6 +3636,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.285.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.284.0...v0.285.0
 [0.284.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.283.0...v0.284.0
 [0.283.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.282.0...v0.283.0
 [0.282.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.281.0...v0.282.0

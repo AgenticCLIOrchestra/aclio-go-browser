@@ -287,9 +287,9 @@ func rememberCaret(st *nvdaState) {
 // Only a top document that loads while the screen readers are announcing
 // does this, in the active tab, when the page didn't put focus on an element
 // (VoiceOver's cursor then follows focus there, the focus change saying the
-// element). VoiceOver speaks only while it is on (NVDA in focus mode, after
-// NVDA's own page load handling, whose browse mode turns it off); its cursor
-// starts over at the web area either way. NVDA hears none of it.
+// element). VoiceOver speaks it whatever NVDA's mode (Chromium posts
+// kAXLoadCompleteNotification whatever a Windows reader does), after NVDA's
+// own page load handling; its cursor starts over at the web area. NVDA hears none of it.
 
 // voLoadSettings are VoiceOver's "When loading a new webpage" options
 // (preset.Preset's VoiceOverSpeakSummary and VoiceOverAutoSpeak), both off
@@ -440,7 +440,7 @@ func voLoadProgress(a *announcer, js string) (from, to int) {
 	if json.Unmarshal([]byte(js), &e) != nil || e.Focused || e.Timing == nil || a.page == nil {
 		return -1, -1
 	}
-	if a.voLoad.loading == preset.VoiceOverPageLoadingDoNothing || !voiceOverOn(a) {
+	if a.voLoad.loading == preset.VoiceOverPageLoadingDoNothing {
 		return -1, -1
 	}
 	if time.UnixMilli(int64(e.Timing.Origin)).Before(a.pageSince) {
@@ -482,9 +482,6 @@ func voPageLoad(a *announcer, js string) {
 		return
 	}
 	cur.focus = 0
-	if !voiceOverOn(a) {
-		return
-	}
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return
@@ -531,8 +528,7 @@ func voPageLoad(a *announcer, js string) {
 // focus is spoken by the focus change itself (attachAnnouncer's now()).
 
 // voTabEntered handles the active tab's document gaining window focus for
-// VoiceOver, after NVDA's tab-return handling (whose mode decides whether
-// VoiceOver is on). A document still loading, or whose load entry is still
+// VoiceOver, after NVDA's tab-return handling, in every NVDA mode. A document still loading, or whose load entry is still
 // queued (it loaded while hidden), is left to voPageLoad, the one utterance.
 // A new blank tab (tabOpen) is silent: Chrome puts focus in its address bar,
 // not the web contents, so the page gets no focus event.
@@ -560,9 +556,6 @@ func voTabEntered(a *announcer) {
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
 	cur.focus = 0
-	if !voiceOverOn(a) {
-		return
-	}
 	if said, err := voWebAreaSpeech(a); err == nil {
 		sayVO(a, said...)
 	}

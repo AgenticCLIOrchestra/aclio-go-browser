@@ -47,8 +47,10 @@ func TestE2EPageLoad(t *testing.T) {
 	if want := append([]string{"(sound: browse mode)", "Doc"}, docSayAll...); !reflect.DeepEqual(nvda, want) {
 		t.Errorf("loading /doc: NVDA %q, want %q", nvda, want)
 	}
-	if len(vo) != 0 {
-		t.Errorf("VoiceOver said %q in browse mode", vo)
+	// VoiceOver, which has no browse mode, hears the load as Chromium posts it
+	// (kAXLoadCompleteNotification): the title and the web area.
+	if want := []string{"Doc", preset.VoiceOverWebArea}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VoiceOver said %q with NVDA in browse mode, want %q", vo, want)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode after loading = %q, want browse", got)
@@ -255,7 +257,8 @@ func TestE2EPageLoadEditableDocument(t *testing.T) {
 	}
 }
 
-// With NVDA kept in focus mode (a VoiceOver preset's modes), a page that
+// With NVDA kept in focus mode (a VoiceOver preset's modes), or in browse
+// mode after its own page load (the default), a page that
 // loads without focusing an element moves VoiceOver's cursor to its web
 // area, which VoiceOver says: the title, then "HTML content"; NVDA, its
 // browse mode not allowed, says nothing, as before. The cursor starts over
@@ -295,6 +298,19 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 		"bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link", "Go", "button"})
 	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "last item") {
 		t.Errorf("VO+ArrowRight after reading the page: VoiceOver %q, result %q, want the cursor on the last item", vo, results)
+	}
+	SetVoiceOverAutoSpeak(b, false)
+
+	// With NVDA free to enter browse mode on the load (the default modes),
+	// VoiceOver, which has no browse mode, says the same; NVDA does its own
+	// page load as ever: browse mode, the title and its say all.
+	SetNVDAModes(b, nil)
+	nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/"))
+	if len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"(sound: browse mode)", "Shop"}) || !reflect.DeepEqual(vo, []string{"Shop", "HTML content"}) {
+		t.Errorf("loading Shop, NVDA in browse mode: NVDA %q, VoiceOver %q, want NVDA its page load, VoiceOver Shop, HTML content", nvda, vo)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode after loading = %q, want browse", got)
 	}
 }
 
@@ -389,8 +405,8 @@ func TestE2EVoiceOverPageLoadProgress(t *testing.T) {
 	}
 
 	// With NVDA free to enter browse mode on the page load (default modes),
-	// its browse mode turns VoiceOver off at the load: the progress is still
-	// cut off, though VoiceOver says no title.
+	// VoiceOver, which has no browse mode, hears the load as before: the
+	// progress cut off, then the title and "HTML content".
 	SetVoiceOverPageLoading(b, "")
 	SetNVDAModes(b, nil)
 	do(t, b, nvdaMode(action.NVDAModeFocus))
@@ -403,10 +419,10 @@ func TestE2EVoiceOverPageLoadProgress(t *testing.T) {
 			vo = append(vo, a)
 		}
 	}
-	if len(vo) < 2 {
-		t.Fatalf("browse mode at the load: VoiceOver %+v, want at least two progress utterances", vo)
+	if len(vo) < 4 || vo[len(vo)-2].Text != "Slow" || vo[len(vo)-1].Text != "HTML content" || vo[len(vo)-2].VoiceOverCutOff || vo[len(vo)-1].VoiceOverCutOff {
+		t.Fatalf("browse mode at the load: VoiceOver %+v, want at least two progress utterances, then the title and \"HTML content\"", vo)
 	}
-	for _, a := range vo {
+	for _, a := range vo[:len(vo)-2] {
 		if !percent.MatchString(a.Text) || !a.VoiceOverCutOff {
 			t.Errorf("browse mode at the load: VoiceOver %q (cut off %v), want progress, cut off", a.Text, a.VoiceOverCutOff)
 		}
@@ -434,8 +450,8 @@ func TestE2EBrowserKeys(t *testing.T) {
 	}
 
 	nvda, vo, results := browseStep(t, b, press("Alt+ArrowLeft"))
-	if want := append([]string{"Doc"}, append([]string{"main landmark"}, docSayAll[4:]...)...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Alt+ArrowLeft: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver off", nvda, vo, want)
+	if want := append([]string{"Doc"}, append([]string{"main landmark"}, docSayAll[4:]...)...); !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, []string{"Doc", "HTML content"}) {
+		t.Errorf("Alt+ArrowLeft: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver the page load", nvda, vo, want)
 	}
 	if !strings.HasSuffix(b.active.URL(), "/doc") || len(results) != 1 || !strings.Contains(results[0], `Chrome went back to "Doc"`) {
 		t.Errorf("Alt+ArrowLeft: at %s, results %q", b.active.URL(), results)
@@ -510,8 +526,8 @@ func TestE2EBrowserKeys(t *testing.T) {
 	line, _, _ := browseStep(t, b, press("ArrowDown"))
 	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/paras"), nvdaMode(action.NVDAModeFocus))
 	nvda, vo, results = browseStep(t, b, press("Control+Tab"))
-	if want := append([]string{"(sound: browse mode)", "Doc", "document"}, line...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Control+Tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver off", nvda, vo, want)
+	if want := append([]string{"(sound: browse mode)", "Doc", "document"}, line...); !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, []string{"Doc", "HTML content"}) {
+		t.Errorf("Control+Tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver the web area", nvda, vo, want)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], `Chrome switched to tab 1 of 2, "Doc"`) {
 		t.Errorf("Control+Tab: results %q", results)

@@ -248,7 +248,8 @@ VoiceOver cursor is VoiceOver's own, apart from NVDA's: landing on a focusable i
 (Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
 key goes to VoiceOver alone: it never reaches the page, NVDA ignores it, and
 what it says is in VoiceOver's feed only, but for a focus change it makes.
-VoiceOver is off, and its keys do nothing, while NVDA's mode isn't "Focus".`
+VoiceOver is on whatever NVDA's mode: NVDA's modes are NVDA's alone, and
+VoiceOver hears every page load, focus change and live region in each.`
 
 // nvdaProgressGuide explains NVDA's progress bar updates.
 const nvdaProgressGuide = `When a progress bar's value changes, NVDA beeps, its pitch rising with the
@@ -426,9 +427,8 @@ previous occurrence", opens no window and leaves its cursor where it was.`
 // voiceOverRotorGuide explains VoiceOver's rotor and Item Chooser, for a
 // preset that allows pressing keys.
 const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+ modifier (never NVDA+ or
-CapsLock+, which are NVDA's). They work only while VoiceOver is on (NVDA in
-focus mode), only VoiceOver speaks for them, and they never reach NVDA or the
-page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
+CapsLock+, which are NVDA's). They work in every NVDA mode, only VoiceOver
+speaks for them, and they never reach NVDA or the page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
 Headings; then Links, Form Controls, Tables, Landmarks, Window Spots (the items
 VO+] / VO+[ walk), Web Spots (the web spots you created, the sweet spot first,
 then the auto web spots), and Articles, each even when the page has none of its items, unless this
@@ -971,8 +971,10 @@ Unless told below that VoiceOver always allows keyboard commands to navigate
 websites, Quick Nav leaves a key the focused widget handles itself to the page:
 the single arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group,
 slider, spin button or combo box, and every key in a role=application. In
-NVDA's other modes VoiceOver is off and letters and arrows are NVDA's as
-before.`
+NVDA's browse mode (and its other modes that take keys: native selection,
+input help, one-key pass-through, review from browse mode) both Quick Navs
+wait, and letters and arrows are NVDA's as before; VO+ keys and VoiceOver's
+menus still work.`
 
 // nvdaReviewGuide explains NVDA's review cursor and object navigation, for a
 // preset that allows pressing keys.
@@ -1051,8 +1053,8 @@ until Escape closes it.`
 // voiceOverReportGuide explains VoiceOver's report commands, for a preset
 // that allows pressing keys.
 const voiceOverReportGuide = `VoiceOver's own keys are written VO+ (Control+Option on a Mac). They reach
-neither the page nor NVDA, and VoiceOver alone speaks for them, while it is on
-(NVDA in "Focus"): VO+Z repeats the last thing VoiceOver said, VO+Shift+C copies
+neither the page nor NVDA, and VoiceOver alone speaks for them, in every NVDA
+mode: VO+Z repeats the last thing VoiceOver said, VO+Shift+C copies
 it to the clipboard silently (NVDA+C then reads it), VO+Fn+F3 describes the item
 in the VoiceOver cursor and VO+Fn+F4 the focused item, with its state (VO+Fn+F4
 again right away: where the insertion point is in a text item), VO+Fn+Command+F3
@@ -1068,8 +1070,7 @@ ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown
 // voiceOverGestureGuide explains the voGesture action (its type filled in),
 // for a preset that allows it.
 const voiceOverGestureGuide = `The %s action makes a VoiceOver trackpad gesture (VoiceOver's Trackpad
-Commander), heard by VoiceOver alone while NVDA is in "Focus" mode, as a VO+
-key: it cuts VoiceOver's speech off and reaches neither NVDA nor the page.
+Commander), heard by VoiceOver alone in every NVDA mode, as a VO+ key: it cuts VoiceOver's speech off and reaches neither NVDA nor the page.
 Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger
 rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on");
 "voTwoFingerRotateCounterclockwise" turns it off. Most gestures are a VO key's
@@ -1099,10 +1100,9 @@ func nvdaModeGuide(p preset.Preset) string {
 	for i, m := range allowed {
 		modes[i] = fmt.Sprintf("%q", m)
 	}
-	text := fmt.Sprintf(`The %s action sets NVDA's mode: %s. %q is the default. Any other mode
-turns VoiceOver off until NVDA is in %q again, and every turn VoiceOver is off
-you are told so.`,
-		action.TypeNVDAChangeMode, strings.Join(modes, ", "), action.NVDAModeFocus, action.NVDAModeFocus)
+	text := fmt.Sprintf(`The %s action sets NVDA's mode: %s. %q is the default. The modes are
+NVDA's alone: VoiceOver, which has none, stays on in every one of them.`,
+		action.TypeNVDAChangeMode, strings.Join(modes, ", "), action.NVDAModeFocus)
 	if slices.Contains(allowed, action.NVDAModeBrowse) {
 		set := preset.NVDADefaults()
 		if p.NVDASettings != nil {
@@ -1202,7 +1202,7 @@ say otherwise, and each tab keeps its own.`, action.NVDAModeNativeSelection)
 		text += fmt.Sprintf(`
 
 %q puts NVDA's review cursor in document review (NVDA says "Document
-review") with VoiceOver off; the review keys (below) work in every mode, this
+review"); the review keys (below) work in every mode, this
 just fixes the review mode. Every other key does what it did in the mode NVDA
 was in. Set another mode to leave it.`, action.NVDAModeReview)
 	}
@@ -1213,7 +1213,7 @@ was in. Set another mode to leave it.`, action.NVDAModeReview)
 on" and then ignores the page entirely, saying nothing, and every key reaches
 the page, until NVDA+Shift+S (or setting another mode) wakes it: "Sleep mode
 off", the focused element is announced again, and NVDA is back in the mode it
-was in.`, action.NVDAModeSleep)
+was in. VoiceOver isn't asleep: it goes on hearing the page meanwhile.`, action.NVDAModeSleep)
 	}
 	return text
 }

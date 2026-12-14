@@ -302,7 +302,7 @@ func exitEmbedded(a *announcer) (string, error) {
 // document as an object and the line at its cursor, then the mode's sound,
 // then the focus. It reports false when fe isn't entering such a document,
 // to be handled as any focus.
-func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer, *preset.FocusedElement)) bool {
+func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer, *preset.FocusedElement), vo bool) bool {
 	st := a.nvda
 	if a.cdp == nil || st == nil {
 		return false
@@ -363,8 +363,16 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 				say(a, fe) // in focus mode
 			case isRoot:
 				// The document itself: browse mode's gainFocus says nothing.
-			case !browseFocus(a, fe):
-				sayFocusNVDA(a, fe)
+				if vo {
+					sayFocusVO(a, fe) // VoiceOver, with no browse mode, hears the focus
+				}
+			default:
+				if !browseFocus(a, fe) {
+					sayFocusNVDA(a, fe)
+				}
+				if vo {
+					sayFocusVO(a, fe)
+				}
 			}
 		})
 		a.last = was
@@ -395,8 +403,13 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 	case pass:
 		switchMode(a, st, action.NVDAModeFocus, true) // the field's own gainFocus
 		say(a, fe)
-	case !isRoot && !browseFocus(a, fe):
-		sayFocusNVDA(a, fe)
+	default:
+		if !isRoot && !browseFocus(a, fe) {
+			sayFocusNVDA(a, fe)
+		}
+		if vo {
+			sayFocusVO(a, fe) // VoiceOver, with no browse mode, hears the focus
+		}
 	}
 	return true
 }

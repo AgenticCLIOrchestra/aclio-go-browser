@@ -53,7 +53,7 @@ document.getElementById('own').addEventListener('contextmenu', (e) => {
 // matches; Escape closes it, the match selected in the page, focus heard
 // returning to the document; Control+F again shows the last search,
 // selected, and its count. NVDA+Control+F in focus mode reaches Chrome as
-// Control+F. VoiceOver, on in focus mode, hears the find bar the Mac's
+// Control+F. VoiceOver, on in every NVDA mode, hears the find bar the Mac's
 // Command+F opens ("Find", its text, "edit text", the text selected), the
 // typing echoed and the match count as a polite announcement (not with web
 // announcements off); Command+G and Command+Shift+G go between the matches.
@@ -61,14 +61,32 @@ func TestE2EChromeFindBar(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, chromeUIServer(t), "/find")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	// VoiceOver, on in browse mode too, hears the bar as in focus mode (below):
+	// what it says for each step, nothing for the others.
+	findVO := []string{"Find", "apple", "edit text", "apple", "selected", "1 of 3"}
+	pageVO := []string{"Fruit", "HTML content"}
+	voWant := map[string][]string{
+		"Control+F":                     {"Find", "edit text"},
+		"typing apple":                  {"a", "1 of 7", "p", "1 of 3", "p", "l", "e"},
+		"F3":                            {"2 of 3"},
+		"Enter":                         {"3 of 3"},
+		"Enter, wrapping":               {"1 of 3"},
+		"Shift+F3":                      {"3 of 3"},
+		"Control+Shift+G":               {"2 of 3"},
+		"Escape":                        pageVO,
+		"Control+F again":               findVO,
+		"Control+Enter":                 pageVO,
+		"Control+F after Control+Enter": findVO,
+		"Escape again":                  pageVO,
+	}
 	step := func(what string, want []string, as ...action.Action) []string {
 		t.Helper()
 		nvda, vo, results := browseStep(t, b, as...)
 		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
 			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
 		}
-		if len(vo) != 0 {
-			t.Errorf("%s: VoiceOver heard %q", what, vo)
+		if !sameSpeech(vo, voWant[what]) {
+			t.Errorf("%s: VoiceOver heard %q, want %q", what, vo, voWant[what])
 		}
 		return results
 	}
@@ -127,8 +145,8 @@ func TestE2EChromeFindBar(t *testing.T) {
 	step("PageDown", []string{}, press("PageDown"))
 	step("Escape again", nil, press("Escape"))
 
-	// NVDA+Control+F in focus mode reaches Chrome as Control+F. VoiceOver,
-	// on in focus mode, hears the find bar too (below).
+	// NVDA+Control+F in focus mode reaches Chrome as Control+F. VoiceOver
+	// hears the find bar there too (below).
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	nvda, vo, _ := browseStep(t, b, press("NVDA+Control+f"))
 	if want := []string{"Find", "edit", "selected apple", "1 of 3"}; !reflect.DeepEqual(nvda, want) {
@@ -205,19 +223,21 @@ func TestE2EChromeFindBar(t *testing.T) {
 // it, NVDA hearing focus come back to the document, browse mode kept; the
 // Applications key and Open link in new tab open the link in a background
 // tab; a page that cancels contextmenu gets no menu, its own reaction heard.
-// VoiceOver hears none of Chrome's menu.
+// VoiceOver hears none of Chrome's menu; on in browse mode too, it hears
+// the link take focus as NVDA focuses it.
 func TestE2EChromeContextMenu(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, chromeUIServer(t), "/menu")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	voWant := map[string][]string{"Shift+F10 on the link": {"Go there", "link", onPage("link"), linkHint}}
 	step := func(what string, want []string, as ...action.Action) []string {
 		t.Helper()
 		nvda, vo, results := browseStep(t, b, as...)
 		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
 			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
 		}
-		if len(vo) != 0 && chromeMenuOpen(b) {
-			t.Errorf("%s: VoiceOver heard %q", what, vo)
+		if chromeMenuOpen(b) && !sameSpeech(vo, voWant[what]) {
+			t.Errorf("%s: VoiceOver heard %q, want %q", what, vo, voWant[what])
 		}
 		return results
 	}

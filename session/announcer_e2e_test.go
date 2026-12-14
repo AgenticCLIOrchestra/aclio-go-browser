@@ -614,8 +614,7 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 	do(t, b, js(fmt.Sprintf(status, "")))
 	do(t, b,
 		action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}},
-		action.Action{Type: action.TypeGoTo, Data: action.GoTo{URL: srv.URL + "/blank"}},
-		nvdaMode(action.NVDAModeFocus), // the page loading put NVDA in browse mode, where VoiceOver is off
+		action.Action{Type: action.TypeGoTo, Data: action.GoTo{URL: srv.URL + "/blank"}}, // NVDA in browse mode: VoiceOver hears live regions all the same
 		js(fmt.Sprintf(status, "")),
 	)
 	TakeAnnouncements(b)
@@ -795,23 +794,23 @@ func TestE2ENotSelected(t *testing.T) {
 	}
 }
 
-// Switching NVDA to any mode but Focus turns VoiceOver off; NVDA goes on
-// speaking. Back in Focus, VoiceOver speaks again.
-func TestE2ENVDAModeTurnsVoiceOverOff(t *testing.T) {
+// NVDA's mode is NVDA's alone: in any of them VoiceOver goes on speaking
+// as in Focus, and NVDA's own speech is unchanged.
+func TestE2ENVDAModeKeepsVoiceOverOn(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/form")
 	mode := func(m action.NVDAMode) action.Action {
 		return action.Action{Type: action.TypeNVDAChangeMode, Data: action.NVDAChangeMode{Mode: m}}
 	}
 	// Review from focus mode: Tab still moves focus as in focus mode and NVDA
-	// speaks it, but VoiceOver is off (Browse and Native selection switch to
+	// speaks it, and so does VoiceOver (Browse and Native selection switch to
 	// focus mode by themselves in a text field, see
 	// TestE2EBrowseModeSwitching; Sleep silences NVDA too, see
 	// TestE2ESleepMode).
 	do(t, b, press("Tab"), mode(action.NVDAModeReview), press("Tab"))
 	vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
-	if want := []string{"main", "Prefs", "form", "First", "edit text"}; !reflect.DeepEqual(vo, want) {
-		t.Errorf("VoiceOver said %q, want only what it said before Review %q", vo, want)
+	if want := []string{"main", "Prefs", "form", "First", "edit text", "Second", "edit text", onIn("edit text", "form"), fieldHint}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VoiceOver said %q, want %q, Review changing nothing for it", vo, want)
 	}
 	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "blank", "Document review", "Second", "edit", "blank"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
@@ -821,7 +820,7 @@ func TestE2ENVDAModeTurnsVoiceOverOff(t *testing.T) {
 	}
 	do(t, b, mode(action.NVDAModeFocus), press("Tab"))
 	vo, nvda = heardBoth(t, b, "", 500*time.Millisecond)
-	// VoiceOver, on again, gives the button its hint too (hints.go).
+	// VoiceOver gives the button its hint too (hints.go).
 	if want := []string{"Save", "button"}; !reflect.DeepEqual(vo, append(want, onIn("button", "form"), buttonHint)) || !reflect.DeepEqual(nvda, want) {
 		t.Errorf("back in Focus: VoiceOver %q, NVDA %q, want both %q (VoiceOver with its hint)", vo, nvda, want)
 	}

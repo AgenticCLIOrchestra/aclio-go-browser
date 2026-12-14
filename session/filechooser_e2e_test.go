@@ -198,15 +198,16 @@ for (const id of ['f', 'm']) {
 		t.Errorf("after Escape: files, cancel events %v", v)
 	}
 
-	// In browse mode, Enter on the multiple input opens it (VoiceOver, off
-	// in browse mode, hears nothing); two names in quotes pick both.
+	// In browse mode, Enter on the multiple input opens it (VoiceOver, on in
+	// every NVDA mode, reads it as in focus mode); two names in quotes pick
+	// both.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	nvda, vo, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, opened) {
 		t.Errorf("Enter in browse mode: NVDA %q", nvda)
 	}
-	if len(vo) != 0 {
-		t.Errorf("Enter in browse mode: VoiceOver, off, said %q", vo)
+	if want := append([]string{"Open", "dialog"}, voField...); !reflect.DeepEqual(vo, want) {
+		t.Errorf("Enter in browse mode: VoiceOver said %q, want %q", vo, want)
 	}
 	browseStep(t, b, typeKeys(`"cv.txt" "b.txt"`))
 	nvda, _, _ = browseStep(t, b, press("Enter"))

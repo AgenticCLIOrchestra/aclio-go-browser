@@ -49,7 +49,7 @@ import (
 // control, its global commands work as anywhere, and input help, sleep mode
 // and NVDA+F2 are as in a JavaScript dialog.
 //
-// VoiceOver, on while NVDA is in focus mode (voiceOverOn), reads the dialog
+// VoiceOver, on in every NVDA mode, reads the dialog
 // as it reads a JavaScript dialog (see jsdialog.go). On a Mac, Chrome shows
 // AppKit's NSOpenPanel (select_file_dialog_bridge.mm), whose sidebar and
 // column browser are macOS UI outside Chromium's accessibility tree; it
@@ -380,10 +380,8 @@ func closeFileChooser(b *Browser, jd *jsDialog, accept bool) error {
 				returnToDocument(a, buf)
 			}
 		}
-		if voiceOverOn(a) {
-			if items, err := voDescribeFocus(a); err == nil {
-				sayVO(a, items...)
-			}
+		if items, err := voDescribeFocus(a); err == nil {
+			sayVO(a, items...)
 		}
 	}
 	a.mu.Unlock()

@@ -125,14 +125,14 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 	if !open {
 		processLocked(a) // where focus is now, and NVDA's mode
 	}
-	if !voiceOverOn(a) || a.cdp == nil || (open && a.page.URL() != a.vo.menu.url) {
+	if a.cdp == nil {
 		if open {
-			a.vo.menu = nil // it closed with VoiceOver, or with its page
+			a.vo.menu = nil // it closed with its page
 		}
-		if a.cdp == nil {
-			return msg("VoiceOver has no page: the gesture did nothing.")
-		}
-		return msg(fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the gesture did nothing, and it reached neither NVDA nor the page.", modeOf(a.nvda)))
+		return msg("VoiceOver has no page: the gesture did nothing.")
+	}
+	if open && a.page.URL() != a.vo.menu.url {
+		a.vo.menu, open = nil, false // it closed with its page
 	}
 	if cmd.kind != voTrackpadOn && (a.vo == nil || !a.vo.trackpad) {
 		return msg(fmt.Sprintf("VoiceOver's Trackpad Commander is off: the gesture did nothing (the %s gesture, VO with a two-finger rotate clockwise, turns it on), and it reached neither NVDA nor the page.", action.VOGestureVORotateClockwise))

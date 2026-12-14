@@ -55,7 +55,7 @@ import (
 // reader (no StartAnnouncing) no handler is registered and Playwright
 // dismisses every dialog itself, as before (accepting beforeunload).
 //
-// VoiceOver, on while NVDA is in focus mode (voiceOverOn), meets the same
+// VoiceOver, on in every NVDA mode, meets the same
 // dialog on macOS: Chrome draws it with views there too, and
 // ax_platform_node_cocoa.mm hands it to VoiceOver. VoiceOver Utility ›
 // Verbosity › Announcements' "Automatically speak text in dialog boxes"
@@ -506,15 +506,12 @@ func voiceOverTracks(a *announcer) bool {
 // focus enters the dialog, its title, role word and message first
 // (Automatically speak text in dialog boxes; with it off, the focused
 // control alone, voAnnounceSettings.dialogTextOff). The VoiceOver cursor follows
-// focus. It says nothing while VoiceOver is off. The file chooser (see
+// focus, in every NVDA mode. The file chooser (see
 // filechooser.go) is said so too, its message box's text as its message.
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
 	cur := jsDialogElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
 		jd.voCursor = jsVOFocusItem(jd)
-	}
-	if !voiceOverOn(a) {
-		return
 	}
 	defer func() { jd.voLast = cur }()
 	cutOffVO(a, a.batchFrom, len(a.said))
@@ -714,7 +711,7 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return handled(msg)
 	}
 	pressed := numLockKey(st, k)
-	if voiceOverOn(a) && voCutsSpeech(pressed) {
+	if voCutsSpeech(pressed) {
 		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
 	}
 	voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
@@ -897,9 +894,6 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 	if chooser {
 		what = dialogWhat(jd)
 	}
-	if !voiceOverOn(a) {
-		return fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and %s is still open.", modeOf(a.nvda), what), false, false
-	}
 	a.hint = nil
 	cutOffVO(a, a.batchFrom, len(a.said)) // a key VoiceOver takes starts a new utterance
 	plain := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda && !k.fn
@@ -1064,9 +1058,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 			if modeOf(a.nvda) != action.NVDAModeSleep {
 				speakSelectionChange(a, jd.text, old, jsSel(jd), false)
 			}
-			if voiceOverOn(a) {
-				sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
-			}
+			sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
 		}
 		w := dialogWhat(jd)
 		return strings.ToUpper(w[:1]) + w[1:] + ": the field's text is selected.", false, false
@@ -1249,7 +1241,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 			jsFieldEchoVO(a, before, jd)
 		}
 		jd.last = jsDialogElement(jd)
-	} else if !silentVO && voiceOverOn(a) && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
+	} else if !silentVO && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
 		// The caret or the selection moved: VoiceOver echoes it as in a
 		// page's field (voiceOverEnd): the text passed, the line arrived on
 		// for a move by line (none here: the field is one line, and Control+
@@ -1270,9 +1262,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 // its typing echo has it, deleted text as its Deleting Text setting has it.
 // The field VoiceOver last heard of follows the text.
 func jsFieldEchoVO(a *announcer, before fieldCaret, jd *jsDialog) {
-	if voiceOverOn(a) {
-		sayVO(a, voiceOverEdit(voSpeechOf(a), before, jsFieldCaret(jd))...)
-	}
+	sayVO(a, voiceOverEdit(voSpeechOf(a), before, jsFieldCaret(jd))...)
 	if jd.voLast != nil && jd.focus == jsField {
 		jd.voLast = jsDialogElement(jd)
 	}
@@ -1281,7 +1271,7 @@ func jsFieldEchoVO(a *announcer, before fieldCaret, jd *jsDialog) {
 // closeJSDialog answers jd (accepting it with its field's text, or
 // dismissing it), waits for the action that opened it, and, focus back in
 // the page, has NVDA speak the page's focus again (returnToDocument), and
-// VoiceOver too while it is on (voDescribeFocus: the focused element, or
+// VoiceOver too (voDescribeFocus: the focused element, or
 // the web area with nothing focused). A beforeunload accepted leaves the
 // page instead: the new one's load is heard as any.
 func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
@@ -1328,10 +1318,8 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 		}
 		returnToDocument(a, buf)
 	}
-	if voiceOverOn(a) {
-		if items, err := voDescribeFocus(a); err == nil {
-			sayVO(a, items...)
-		}
+	if items, err := voDescribeFocus(a); err == nil {
+		sayVO(a, items...)
 	}
 	return nil
 }

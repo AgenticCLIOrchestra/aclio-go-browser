@@ -52,7 +52,7 @@ import (
 // and above the page's document (Chrome's window) the same commands work
 // over a window's object tree: see winreview.go.
 //
-// The "Review" NVDA mode is document review with VoiceOver off; its other
+// The "Review" NVDA mode is document review (VoiceOver staying on); its other
 // keys do what they did in the mode NVDA was in.
 
 // cursorState is a reading cursor in the virtual buffer.

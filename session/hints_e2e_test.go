@@ -252,10 +252,11 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	}
 	SetVoiceOverHelpTags(b, "")
 
-	// VoiceOver is off while NVDA isn't in focus mode: no hint.
+	// VoiceOver is on whatever NVDA's mode: in browse mode the focus change
+	// gets its hint, and its help tag, as in focus mode.
 	focusOn("start")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) > 0 {
+	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Save", "button", onPage("button"), buttonHint, "Saves the draft"}) {
 		t.Errorf("browse mode: VoiceOver %q", vo)
 	}
 }

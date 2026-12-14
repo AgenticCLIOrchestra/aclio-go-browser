@@ -16,7 +16,7 @@ import (
 // focus returning to the document; Escape restores the address, and again
 // goes back; Control+T opens a new tab, its empty address bar focused, and
 // Control+W closes it; Control+Shift+T reopens it, Alt+Home goes to the New
-// Tab page, its address bar focused. VoiceOver, on in focus mode, hears the
+// Tab page, its address bar focused. VoiceOver, on in every NVDA mode, hears the
 // address bar Command+L focuses (its name, address, role and selection),
 // the typing echoed, VO keys doing nothing there; Command+T opens a tab.
 func TestE2EAddressBar(t *testing.T) {
@@ -33,8 +33,12 @@ func TestE2EAddressBar(t *testing.T) {
 		return "http: slash slash " + strings.TrimPrefix(srv.URL, "http://") + " slash " + strings.TrimPrefix(path, "/")
 	}
 	nvda, vo, results := browseStep(t, b, press("Control+L"))
-	if want := []string{"Address and search bar", "edit", "selected " + spoken("/doc")}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Control+L: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	// VoiceOver, on in browse mode too, hears the bar take focus.
+	barVO := func(path string) []string {
+		return []string{"Address and search bar", spoken(path), "edit text", spoken(path), "selected"}
+	}
+	if want := []string{"Address and search bar", "edit", "selected " + spoken("/doc")}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, barVO("/doc")) {
+		t.Errorf("Control+L: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, barVO("/doc"))
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "Chrome focused its address bar") {
 		t.Errorf("Control+L: results %q", results)
@@ -64,7 +68,9 @@ func TestE2EAddressBar(t *testing.T) {
 	// The echo, a character at a time, then /spaces read from the top as
 	// goTo has it.
 	load := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}
-	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) != 0 {
+	// VoiceOver echoes the typing too, then hears the load: the title and
+	// "HTML content".
+	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) < 3 || vo[0] != "h" || !reflect.DeepEqual(vo[len(vo)-2:], []string{"Spaces", "HTML content"}) {
 		t.Errorf("typing the address and Enter: NVDA %q, VoiceOver %q, want the echo, then %q", nvda, vo, load)
 	}
 	if !strings.HasSuffix(b.active.URL(), "/spaces") || len(results) == 0 || !strings.Contains(results[len(results)-1], `Chrome went to "Spaces"`) {
@@ -98,6 +104,9 @@ func TestE2EAddressBar(t *testing.T) {
 	// address bar focused, the navigator follows it there, and goes up the
 	// same way.
 	window := "Spaces - Google Chrome"
+	// VoiceOver, on in browse mode too, hears F6 move focus: to the bar, then
+	// back to the page.
+	f6VO := [][]string{barVO("/spaces"), {"Spaces", "HTML content"}}
 	for _, s := range []struct {
 		key  string
 		want []string
@@ -121,8 +130,12 @@ func TestE2EAddressBar(t *testing.T) {
 		{"NVDA+NumpadSubtract", []string{"Move to focus", "Address and search bar", "edit", "selected " + spoken("/spaces")}},
 		{"F6", []string{"Spaces", "document", "End."}},
 	} {
-		if nvda, vo, results := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
-			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q (results %q)", s.key, nvda, vo, s.want, results)
+		var wantVO []string
+		if s.key == "F6" {
+			wantVO, f6VO = f6VO[0], f6VO[1:]
+		}
+		if nvda, vo, results := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || !sameSpeech(vo, wantVO) {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q, VoiceOver %q (results %q)", s.key, nvda, vo, s.want, wantVO, results)
 		}
 	}
 
@@ -196,8 +209,8 @@ func TestE2EAddressBar(t *testing.T) {
 	// Control+T: a new tab, its empty address bar focused; Control+W
 	// closes it, back on the first tab.
 	nvda, vo, results = browseStep(t, b, press("Control+T"))
-	if want := []string{"Address and search bar", "edit", "blank"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Control+T: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	if want := []string{"Address and search bar", "edit", "blank"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, []string{"Address and search bar", "edit text"}) {
+		t.Errorf("Control+T: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver the bar", nvda, vo, want)
 	}
 	if len(b.context.Pages()) != 2 || tabNumber(b) != 2 || len(results) != 1 || !strings.Contains(results[0], "opened a new tab, tab 2 of 2") || !omniboxFocused(b) {
 		t.Errorf("Control+T: %d tabs, on tab %d, results %q", len(b.context.Pages()), tabNumber(b), results)

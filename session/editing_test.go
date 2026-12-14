@@ -287,14 +287,14 @@ func TestCapsLockTyping(t *testing.T) {
 	if got, want := preset.VoiceOverSaid(a.said), []string{"shift", "control", "option", "command"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("modifier announcement on: %q, want %q", got, want)
 	}
-	// VoiceOver off (NVDA in browse mode): nothing.
+	// NVDA in browse mode: VoiceOver, on in every NVDA mode, says them too.
 	a.said = nil
 	a.voAnnounce.capsLockOff = false
 	a.nvda.mode = action.NVDAModeBrowse
 	voToggleKey(a, "CapsLock", true)
 	voModifierKey(a, parseKey("Shift"))
-	if len(a.said) != 0 {
-		t.Errorf("VoiceOver off: %q", preset.VoiceOverSaid(a.said))
+	if got, want := preset.VoiceOverSaid(a.said), []string{"caps lock on", "shift"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA in browse mode: %q, want %q", got, want)
 	}
 }
 

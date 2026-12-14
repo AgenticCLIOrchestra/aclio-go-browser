@@ -68,6 +68,10 @@ type announcer struct {
 	// the next focus change: the cell the VoiceOver cursor spoke last, as the
 	// cursor moves focus onto a table cell (voCellBeforeFocus).
 	voCellPrev *preset.FocusedElement
+	// nvdaAlone, while set, keeps VoiceOver's share out of what is said:
+	// NVDA's own doings that reuse both readers' speech, such as its
+	// gainFocus on waking (wakeFocus), which VoiceOver isn't told of.
+	nvdaAlone bool
 	// A batch of actions running (Perform): what NVDA said in it from
 	// a.said[batchFrom] on may be cut off, and focusSpans are the parts focus
 	// moving spoke (interrupt.go).
@@ -1025,9 +1029,9 @@ func processLocked(a *announcer) {
 				continue
 			}
 			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it, VoiceOver's cursor moves to it
-				pFrom, pTo := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's browse mode may turn VoiceOver off
+				pFrom, pTo := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's page load
 				pageLoad(a, v[1:])
-				voPageLoad(a, v[1:]) // after NVDA's, whose browse mode turns VoiceOver off
+				voPageLoad(a, v[1:]) // after NVDA's; VoiceOver hears it in every NVDA mode
 				if pFrom >= 0 {
 					cutOffVO(a, pFrom, pTo) // the load ends what VoiceOver was saying, whatever voPageLoad did
 				}
@@ -1205,7 +1209,13 @@ func processLocked(a *announcer) {
 		}
 		if enteredFocus(a, fe) {
 			// Back in a tab's browse mode document, the element NVDA last
-			// saw focused there: ignored (see tabdoc.go).
+			// saw focused there: ignored (see tabdoc.go). Not by VoiceOver,
+			// which has no browse mode: Chromium's focus event on the web
+			// contents gaining window focus is a focus change to it.
+			if moved && a.batching {
+				cutOffVO(a, a.batchFrom, len(a.said)) // as noteFocusSpeech, VoiceOver's share alone
+			}
+			sayFocusVO(a, fe)
 			if moved {
 				voFollowFocus(a, voNodeID(fe))
 			}

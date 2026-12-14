@@ -403,8 +403,8 @@ func resetCursor(st *nvdaState) {
 
 // NVDAMode is b's simulated NVDA mode: action.NVDAModeFocus until an
 // nvdaChangeMode action, NVDA+Space or NVDA itself (browse mode switching to
-// focus mode in a field, and back) sets another. VoiceOver is off while it
-// isn't Focus.
+// focus mode in a field, and back) sets another. It is NVDA's alone:
+// VoiceOver, which has no such modes, is on in every one of them.
 func NVDAMode(b *Browser) action.NVDAMode {
 	if b == nil {
 		return action.NVDAModeFocus
@@ -434,9 +434,9 @@ func modeAllowed(st *nvdaState, m action.NVDAMode) bool {
 }
 
 // appendSaid adds items, the announcements of one utterance, to what a has
-// said. While VoiceOver is off (NVDA's mode isn't Focus), only what NVDA says
-// is kept, as NVDA's alone; NVDA's share then goes through its speech mode
-// (speechFilter).
+// said. VoiceOver's share is kept in every NVDA mode (VoiceOver has none of
+// them); NVDA's goes through its speech mode (speechFilter), and asleep NVDA
+// says nothing.
 func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcement {
 	return appendUtterances(a, 1, items...)
 }
@@ -556,12 +556,58 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	}
 }
 
+// sayFocusVO adds VoiceOver's share of fe's focus speech (appendFocus's,
+// from the element VoiceOver last heard of, with its custom labels, Skip
+// redundant labels and hint) where NVDA speaks fe alone or not at all: its
+// browse mode reading fe (browseFocus), a change in place in browse mode,
+// or focus coming to the element at its own browse mode cursor. Chromium
+// posts NSAccessibilityFocusedUIElementChangedNotification (and a value or
+// state change in place) whatever any Windows screen reader does, and
+// VoiceOver has no browse mode, so it speaks focus as in NVDA's focus mode.
+func sayFocusVO(a *announcer, fe *preset.FocusedElement) {
+	if fe == nil {
+		return
+	}
+	voPrev := voHeard(a)
+	if a.voCellPrev != nil {
+		voPrev = voCellContext(a.voCellPrev, fe)
+	}
+	a.voLast, a.voFor, a.voCellPrev = nil, nil, nil
+	said := preset.AnnounceEachSinceWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+	if fe.Name != nil {
+		said = voSkipRedundantSaid(a, *fe.Name, said)
+	}
+	vo := make([]preset.Announcement, 0, len(said))
+	for _, it := range said {
+		if it.VoiceOver {
+			it.NVDA = false
+			vo = append(vo, it)
+		}
+	}
+	if len(vo) > 0 {
+		appendSaid(a, vo...)
+	}
+	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
+}
+
 // appendUtterances is appendSaid for items that NVDA speaks as n separate
 // utterances (n speak calls), which matters in beeps speech mode: one beep
 // each.
 func appendUtterances(a *announcer, n int, items ...preset.Announcement) []preset.Announcement {
 	if modeOf(a.nvda) == action.NVDAModeSleep {
-		return a.said // asleep, NVDA says nothing (and VoiceOver is off)
+		// Asleep, NVDA says nothing: no last speech, speech mode or beeps.
+		// VoiceOver, which has no sleep mode, says its share.
+		vo := make([]preset.Announcement, 0, len(items))
+		for _, it := range items {
+			if it.VoiceOver {
+				it.NVDA = false
+				vo = append(vo, it)
+			}
+		}
+		if len(vo) == 0 {
+			return a.said
+		}
+		return speakUtterances(a, n, vo...)
 	}
 	return speakUtterances(a, n, items...)
 }
@@ -573,8 +619,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 // early only with dynamic content changes off or the focus's sleepMode
 // "full", and NVDA+Shift+S sets it to True, not "full". So the text goes
 // through speech.speakText as when awake: the speech mode, symbols, and the
-// last speech NVDA+X repeats. VoiceOver is off asleep as always
-// (speakUtterances drops its items outside focus mode).
+// last speech NVDA+X repeats. VoiceOver speaks its share as in any mode.
 func appendLiveSaid(a *announcer, items ...preset.Announcement) []preset.Announcement {
 	return speakUtterances(a, 1, items...)
 }
@@ -595,13 +640,13 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 			a.nvda.lastSpeech = text
 		}
 	}
-	off := modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview)
 	// VoiceOver muted (a three-finger double-tap, votrackpad.go) says
-	// nothing; its sounds still play (low confidence).
+	// nothing; its sounds still play (low confidence). NVDA's mode doesn't
+	// matter to it: VoiceOver has no browse, review or sleep mode.
 	muted := a.vo != nil && a.vo.muted
 	kept := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if off || muted && voCuttable(it) {
+		if a.nvdaAlone || muted && voCuttable(it) {
 			if !it.NVDA {
 				continue
 			}
@@ -739,8 +784,8 @@ func docFirstFocus(a *announcer, st *nvdaState) {
 }
 
 // setNVDAMode sets b's simulated NVDA mode by hand (the zero value meaning
-// Focus), as nvdaChangeMode does. Any mode but Focus turns VoiceOver off,
-// Focus turns it back on. What was queued before the change is processed
+// Focus), as nvdaChangeMode does. VoiceOver, which has no such modes, stays on in
+// every one. What was queued before the change is processed
 // first, so it keeps who said it. Entering browse mode puts the reading
 // cursor where focus is. Entering focus mode only sets the mode: unlike
 // NVDA+Space (see focusAtCursor), it doesn't focus the element at the
@@ -841,14 +886,17 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 // operate in browse mode, and reads fe in its browse mode wording otherwise;
 // in focus mode it entered by itself, it switches back to browse mode when
 // focus moves on to something else. Manual focus mode is as before.
+// VoiceOver, which has no browse mode, speaks fe as a focus change in every
+// mode (sayFocusVO where NVDA speaks it alone).
 func announceFocus(a *announcer, fe *preset.FocusedElement) {
-	announceFocusWith(a, fe, appendFocus)
+	announceFocusWith(a, fe, appendFocus, true)
 }
 
 // announceFocusWith is announceFocus with say speaking fe as focus moved to
-// it: appendFocus for both screen readers, or sayFocusNVDA for a focus NVDA
-// alone has (menustart.go). The mode switching is the same.
-func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announcer, *preset.FocusedElement)) {
+// it: appendFocus for both screen readers (vo set: VoiceOver hears the focus
+// too where NVDA speaks it alone), or sayFocusNVDA for a focus NVDA alone
+// has (menustart.go; vo unset). The mode switching is the same.
+func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announcer, *preset.FocusedElement), vo bool) {
 	st := a.nvda
 	// Focus moving ends math interaction: NVDA's focus leaves its math
 	// object (see math.go).
@@ -868,7 +916,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		// Focus is handled as in the mode NVDA was in (which may switch
 		// between browse and focus mode), then the review cursor follows it.
 		st.mode = st.before
-		announceFocusWith(a, fe, say)
+		announceFocusWith(a, fe, say, vo)
 		st.before, st.mode = modeOf(st), action.NVDAModeReview
 		a.last = fe
 		return
@@ -922,6 +970,9 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	// the cursor, so it says nothing and stays in browse mode.
 	if moved && mode == action.NVDAModeBrowse && id != 0 && id == st.pendingFocus {
 		st.typedWord = nil
+		if vo {
+			sayFocusVO(a, fe) // VoiceOver hears the focus move as any other
+		}
 		reviewToFocus(st, fe)
 		return
 	}
@@ -949,7 +1000,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		}()
 		// Into a role="document" in an application: its own browse mode
 		// document gains focus (innerDocFocus).
-		if innerDocFocus(a, fe, say) {
+		if innerDocFocus(a, fe, say, vo) {
 			return
 		}
 	}
@@ -958,6 +1009,9 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		// The focused element changed in place (e.g. a check box ticked):
 		// NVDA says what changed.
 		sayFocusNVDA(a, fe)
+		if vo {
+			sayFocusVO(a, fe)
+		}
 	case mode == action.NVDAModeBrowse && pass:
 		switchMode(a, st, action.NVDAModeFocus, true)
 		say(a, fe)
@@ -965,6 +1019,9 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		if !browseFocus(a, fe) {
 			sayFocusNVDA(a, fe)
+		}
+		if vo {
+			sayFocusVO(a, fe)
 		}
 	default:
 		say(a, fe)
@@ -2427,7 +2484,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		// script_trapNonCommandGesture: winsound.MessageBeep(), Windows'
 		// default beep. A sound: it plays in any speech mode and isn't
-		// NVDA+X's last speech. VoiceOver is off in browse mode.
+		// NVDA+X's last speech. VoiceOver doesn't beep.
 		sayNVDA(a, nvdaDefaultBeep)
 		return handled(nvdaTrapped)
 	default:

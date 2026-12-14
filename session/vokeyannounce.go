@@ -5,8 +5,8 @@ package session
 // preset.Preset's VoiceOverCapsLockOff and VoiceOverModifierKeys):
 //
 //   - "Announce when the Caps Lock key is pressed" ("Hear when you press
-//     the key that makes all letters uppercase"): Caps Lock toggling while
-//     VoiceOver is on says "caps lock on" / "caps lock off". Apple states
+//     the key that makes all letters uppercase"): Caps Lock toggling says,
+//     in every NVDA mode, "caps lock on" / "caps lock off". Apple states
 //     neither the default nor the words: on, and these words, are what
 //     users commonly report (medium-low confidence). Num Lock and Scroll
 //     Lock, which a Mac keyboard doesn't have, say nothing.
@@ -15,7 +15,7 @@ package session
 //     says "shift", "control", "option", "command". Off by default (low
 //     confidence; the words too, kept in voWords).
 //
-// Both are VoiceOver's alone, while VoiceOver is on: NVDA's report of a
+// Both are VoiceOver's alone, in every NVDA mode: NVDA's report of a
 // toggle key (reportToggleKey) is unchanged, and NVDA says nothing for a
 // modifier. Caps Lock here is the keyboard's, never VoiceOver's modifier
 // (VO+ is written apart), so a press always toggles it unless it is one of
@@ -39,10 +39,10 @@ var voModifierWords = map[string]string{
 
 // voToggleKey is what a's VoiceOver says of toggle key base, now on or
 // off: "caps lock on" / "caps lock off" for Caps Lock, with "Announce when
-// the Caps Lock key is pressed" on and VoiceOver on; nothing otherwise.
+// the Caps Lock key is pressed" on; nothing otherwise.
 // Call it with a.mu held.
 func voToggleKey(a *announcer, base string, on bool) {
-	if base != "CapsLock" || a.voAnnounce.capsLockOff || !voiceOverOn(a) {
+	if base != "CapsLock" || a.voAnnounce.capsLockOff {
 		return
 	}
 	if on {
@@ -53,11 +53,11 @@ func voToggleKey(a *announcer, base string, on bool) {
 }
 
 // voModifierKey is what a's VoiceOver says of key k: a lone modifier's
-// name ("shift"), with "Announce when a modifier key is pressed" on and
-// VoiceOver on; nothing otherwise. Call it with a.mu held.
+// name ("shift"), with "Announce when a modifier key is pressed" on;
+// nothing otherwise. Call it with a.mu held.
 func voModifierKey(a *announcer, k key) {
 	w, ok := voModifierWords[k.base]
-	if !ok || !k.plain() || !a.voAnnounce.modifierKeys || !voiceOverOn(a) {
+	if !ok || !k.plain() || !a.voAnnounce.modifierKeys {
 		return
 	}
 	sayVOOwn(a, voWords[w])

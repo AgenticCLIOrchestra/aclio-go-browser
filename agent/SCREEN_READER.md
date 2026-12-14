@@ -100,7 +100,9 @@ radio group, slider, spin button or combo box (also when it holds the active
 descendant), and every key, letters too, in a role="application"; NVDA and
 VoiceOver then hear the page's reaction (ArrowDown in a list box: the new
 option). Elsewhere (ArrowRight on a paragraph) Quick Nav takes the key as
-usual; two arrows together and VO keys are always VoiceOver's. When this
+usual; two arrows together and VO keys are VoiceOver's. VoiceOver is on in
+every NVDA mode, but in NVDA's browse mode, which keeps letters and arrows,
+Quick Nav and two arrows together wait (VO keys still work). When this
 preset turns on VoiceOver's "Always allow keyboard commands to navigate
 websites" you are told below: Quick Nav then takes its keys in such widgets
 too. VoiceOver's rotor has its default lists
@@ -248,7 +250,7 @@ reopens the tab you closed last, and Alt+Home goes to the home page (an
 empty New Tab page, focus in the address bar). Control+N and Control+Shift+N
 (a new window) aren't simulated: the result says so. On a Mac, Meta+l
 (Command+L) focuses the address bar, Meta+t (Command+T) opens a new tab and Meta+Shift+t reopens the tab closed last,
-as Control+L and Control+T do. VoiceOver (on in focus mode) says the address
+as Control+L and Control+T do. VoiceOver (on in every NVDA mode) says the address
 bar: "Address and search bar", the address, "edit text", then the address
 and "selected"; it echoes your typing and editing there as in any field, and
 reads the page again when focus goes back to it. VoiceOver's cursor commands
@@ -269,7 +271,7 @@ search is kept). The page gets none of your other
 keys while you are in the find bar, and NVDA's browse mode keys don't work
 there. On a Mac, Meta+f (Command+F) opens it, and Meta+g / Meta+Shift+g
 (Command+G / Command+Shift+G) go to the next / previous match, as Control+F,
-F3 and Shift+F3 do. VoiceOver (on in focus mode) says "Find", your last
+F3 and Shift+F3 do. VoiceOver (on in every NVDA mode) says "Find", your last
 search, "edit text", then the search and "selected"; it echoes your typing
 and speaks the match count as it changes ("1 of 3", "No results"), unless
 VoiceOver's web announcements are off.
@@ -324,7 +326,7 @@ it appears: its title, "window", then its text ("New message", "window",
 sleep mode (it isn't Chrome's), unless its Report notifications setting is
 off.
 
-VoiceOver (on while NVDA is in focus mode) reads the prompt as a dialog too:
+VoiceOver (on in every NVDA mode) reads the prompt as a dialog too:
 the site and "wants to:" with what it asks, "dialog", the lines, then the
 focused button ("Allow", "button"), and each button Tab or Shift+Tab moves
 to. VO+ArrowRight / VO+ArrowLeft move its cursor over the title, the lines
@@ -560,7 +562,7 @@ with priority "high") comes. `interrupt` alone doesn't cut VoiceOver off.
 
 The keyboard has Caps Lock, Num Lock and Scroll Lock, all off to start with.
 Pressing one toggles it, and NVDA says its new state ("caps lock on", "num
-lock off"); that is NVDA's own message, not the page's. VoiceOver, while on,
+lock off"); that is NVDA's own message, not the page's. VoiceOver, in any NVDA mode,
 says Caps Lock's too ("caps lock on" / "caps lock off"), not Num Lock's or
 Scroll Lock's. While Caps Lock is on,
 letters type as capitals (and Shift with a letter as lowercase, for which NVDA
@@ -717,7 +719,7 @@ message, NVDA+Numpad8 goes up to the dialog ("example.com says", "dialog",
 and NVDA+Numpad6 on to its buttons; NVDA+NumpadEnter presses the button the
 navigator is on. The same works in the Open dialog below. When it
 closes NVDA speaks where focus is in the page again, then you hear what the
-page did with the answer. VoiceOver, while it is on (NVDA in focus mode),
+page did with the answer. VoiceOver, on in every NVDA mode,
 reads the dialog too: its title, "dialog", its message, then the focused
 control ("OK", "button"; for `prompt()` "Name?", "Ann", "edit text"). It
 speaks Tab and Shift+Tab and echoes typing in its own words, VO+ArrowRight /

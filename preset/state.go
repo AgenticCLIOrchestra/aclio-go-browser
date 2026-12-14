@@ -17,8 +17,8 @@ type State struct {
 	// empty when nothing was said.
 	Announcement []Announcement
 	// NVDAMode is the simulated NVDA's mode when the snapshot was taken
-	// (session.NVDAMode), filled with Announcement. VoiceOver is off, and
-	// says nothing, while it isn't action.NVDAModeFocus. "" means Focus.
+	// (session.NVDAMode), filled with Announcement. It is NVDA's alone:
+	// VoiceOver, which has no such modes, is on in every one. "" means Focus.
 	NVDAMode action.NVDAMode
 	// NVDASpeechMode is how the simulated NVDA speaks when the snapshot was
 	// taken (session.NVDASpeechMode), filled with Announcement. "" means

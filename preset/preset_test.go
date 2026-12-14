@@ -373,29 +373,26 @@ func TestDescribeAnnouncement(t *testing.T) {
 	}
 }
 
-// While NVDA's mode isn't Focus, VoiceOver is off: the agent is told so first
-// every such turn, then what VoiceOver said before, then NVDA's feed in full.
-func TestDescribeAnnouncementVoiceOverOff(t *testing.T) {
+// NVDA's mode is NVDA's alone: VoiceOver is on in every one of them, so the
+// turn is described as in focus mode, both feeds in full, whatever the mode.
+func TestDescribeAnnouncementVoiceOverInEveryMode(t *testing.T) {
 	both := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true, NVDA: true} }
 	nvda := func(text string) Announcement { return Announcement{Text: text, NVDA: true} }
-	off := `VoiceOver is off because NVDA's mode is set to "Browse", not "Focus". Set it back to "Focus" with nvdaChangeMode to hear VoiceOver again.`
-	for _, c := range []struct {
-		name string
-		said []Announcement
-		want string
-	}{
-		{"silent", nil, off + "\nNVDA said nothing this turn."},
-		{"NVDA spoke", []Announcement{nvda("Save"), nvda("button")}, off + "\nNVDA said, in order:\n- Save\n- button"},
-		{"turned off mid-turn", []Announcement{both("Agree"), nvda("Save")},
-			off + "\nBefore it was turned off, VoiceOver said, in order:\n- Agree\nNVDA said, in order:\n- Agree\n- Save"},
-	} {
-		if got := DescribeAnnouncement(State{Announcement: c.said, NVDAMode: action.NVDAModeBrowse}); got != c.want {
-			t.Errorf("%s: got\n%s\nwant\n%s", c.name, got, c.want)
-		}
-	}
-	for _, m := range []action.NVDAMode{"", action.NVDAModeFocus} {
-		if got := DescribeAnnouncement(State{NVDAMode: m}); got != "VoiceOver and NVDA said nothing this turn." {
-			t.Errorf("mode %q: got %q", m, got)
+	vo := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true} }
+	for _, m := range []action.NVDAMode{"", action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeReview, action.NVDAModeInputHelp, action.NVDAModeOneKeyPass, action.NVDAModeSleep} {
+		for _, c := range []struct {
+			name string
+			said []Announcement
+			want string
+		}{
+			{"silent", nil, "VoiceOver and NVDA said nothing this turn."},
+			{"NVDA alone", []Announcement{nvda("Save"), nvda("button")}, "VoiceOver said nothing this turn.\nNVDA said, in order:\n- Save\n- button"},
+			{"both", []Announcement{both("Agree"), nvda("Save"), vo("HTML content")},
+				"VoiceOver said, in order:\n- Agree\n- HTML content\nNVDA said, in order:\n- Agree\n- Save"},
+		} {
+			if got := DescribeAnnouncement(State{Announcement: c.said, NVDAMode: m}); got != c.want {
+				t.Errorf("mode %q, %s: got\n%s\nwant\n%s", m, c.name, got, c.want)
+			}
 		}
 	}
 }
