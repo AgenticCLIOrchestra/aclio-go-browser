@@ -155,9 +155,13 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 			// A field segment (a link) holds the text nodes inside it: the
 			// caret there is at its offset within the field's text.
 			mine := s.node == n && !s.field || s.field && s.node != n && buf.isInside(n, s.node)
-			if mine && off >= s.at && off <= s.at+c {
-				line, lineOff, found = l, pos+off-s.at, true
-				if off < s.at+c {
+			o := off
+			if mine && s.field {
+				o += fieldTextBefore(a, res.Result.ObjectID, buf.nodes[s.node].ax.BackendNodeID)
+			}
+			if mine && o >= s.at && o <= s.at+c {
+				line, lineOff, found = l, pos+o-s.at, true
+				if o < s.at+c {
 					return line, lineOff, true
 				}
 				if end && j+1 < len(ln.segs) {
@@ -170,6 +174,36 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 		}
 	}
 	return line, lineOff, found
+}
+
+// fieldTextBefore is the length, in runes, of the text inside the field
+// (backend id) before the text node (object id): the offset of the node's
+// text within the field's, whitespace collapsed and trimmed as its name is.
+func fieldTextBefore(a *announcer, nodeObj string, field int) int {
+	var r struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if field == 0 || cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": field, "objectGroup": reportGroup}, &r) != nil || r.Object.ObjectID == "" {
+		return 0
+	}
+	var res struct {
+		Result struct {
+			Value int `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": nodeObj, "returnByValue": true,
+		"functionDeclaration": `function (f) {
+  const r = this.ownerDocument.createRange(); r.setStart(f, 0); r.setEndBefore(this);
+  return [...r.toString().replace(/\s+/g, ' ').replace(/^ /, '')].length;
+}`,
+		"arguments": []map[string]any{{"objectId": r.Object.ObjectID}},
+	}, &res) != nil {
+		return 0
+	}
+	return res.Result.Value
 }
 
 // richEditSpeech says what NVDA says after a caret move of kind in the
