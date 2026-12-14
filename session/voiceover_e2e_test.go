@@ -685,8 +685,8 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	do(t, b, js(voicePage))
-	// Landmarks, an image and more controls, after the last heading.
-	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<nav aria-label="Site"><p>Menu text</p></nav>'
+	// A link, landmarks, an image and more controls, after the last heading.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<a href="/y">Read more</a><nav aria-label="Site"><p>Menu text</p></nav>'
 		+ '<img alt="Logo" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><canvas>Chart fallback</canvas>'
 		+ '<input type="checkbox" aria-label="Agree"><input type="search" aria-label="Find">'
 		+ '<footer><p>Small print</p></footer>')`))
@@ -700,6 +700,10 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 		{"!", []string{"Top", "heading level 1", onPage("heading level 1")}},
 		{"2", []string{"Mid", "heading level 2", onPage("heading level 2")}},
 		{"l", []string{"Go there", "link", onPage("link"), linkHint}},
+		// m: the next item of the cursor's kind, a link, past Cancel, Note and the
+		// End heading; Shift+M back. VO+Command+M stays heading of the same level.
+		{"m", []string{"Read more", "link", onPage("link"), linkHint}},
+		{"Shift+M", []string{"Go there", "link", onPage("link"), linkHint}},
 		{"z", nil}, // no command, kept from the page
 		{"7", nil}, // VoiceOver's heading levels stop at 6 (NVDA's browse mode goes to 9)
 	})
@@ -3222,11 +3226,11 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Q"), []string{"Single-Key Quick Nav on"}, "")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "General, Quick Nav, Orientation")
 	step(press("ArrowRight"), []string{"Quick Nav", "Find the next button, B"}, "Quick Nav list (54 items")
-	step(typeKeys("next heading"), []string{"Find the next heading, H"}, "8 items")
-	step(press("ArrowDown"), []string{"Find the next heading of the same level, M"}, "item 2 of 8")
-	step(press("ArrowDown"), []string{"Find the next heading level 1, 1"}, "item 3 of 8")
-	step(press("ArrowUp"), []string{"Find the next heading of the same level, M"}, "item 2 of 8")
-	step(press("ArrowUp"), []string{"Find the next heading, H"}, "item 1 of 8")
+	step(typeKeys("next heading"), []string{"Find the next heading, H"}, "7 items")
+	step(press("ArrowDown"), []string{"Find the next heading level 1, 1"}, "item 2 of 7")
+	step(press("ArrowDown"), []string{"Find the next heading level 2, 2"}, "item 3 of 7")
+	step(press("ArrowUp"), []string{"Find the next heading level 1, 1"}, "item 2 of 7")
+	step(press("ArrowUp"), []string{"Find the next heading, H"}, "item 1 of 7")
 	step(press("Enter"), []string{"Prices", "heading level 2", onIn("heading level 2", "main")}, "ran h (Find the next heading)")
 	if voMenuOpen(b) {
 		t.Error("the Commands menu is still open after Return")
@@ -3234,6 +3238,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
 	step(press("h"), []string{"H", "Find the next heading"}, "described this key")
 	step(press("Shift+H"), []string{"Shift-H", "Find the previous heading"}, "described this key")
+	step(press("m"), []string{"M", "Find the next item of the same type"}, "described this key")
 	step(press("ArrowDown"), []string{"Down Arrow"}, "said the key's name")
 	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
 	step(press("VO+Q"), []string{"Single-Key Quick Nav off"}, "")

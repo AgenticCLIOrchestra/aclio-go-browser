@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.295.1] - 2026-12-14
+
+### Fixed
+- VoiceOver's single-key Quick Nav (VO+Q): `m` goes to the next item of the same type as the VoiceOver cursor's, Shift+M to the previous one, matched as the find command VO+Command+S ("the same kind") matches it, and its not-found message says "item of the same type". It ran the find command's heading of the same level. Medium confidence: the community table (blindcarefoundation.org) and the California Department of Education's Quick Nav page (https://srt.csb-cde.ca.gov/voiceover/mac/mac-12.0-quicknav.html) both give M as "Item of the Same Type"; Apple prints only B and 1 as examples
+- Keyboard help and the Commands menu's Quick Nav category say "Find the next item of the same type, M" (and Shift-M, the previous)
+- Unchanged: VO+Command+M, Apple's "heading of the same level", and NVDA, which Quick Nav keys never reach
+- `TestVoiceOverQuickNavCommands` and `TestE2EVoiceOverSingleKeyQuickNav` (M from a link to the next link, past a heading) cover it; the README's Quick Nav paragraph is updated
+
 ## [0.295.0] - 2026-12-14
 
 ### Added
@@ -3765,6 +3773,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.295.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.0...v0.295.1
 [0.295.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.295.0
 [0.294.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.3...v0.294.0
 [0.293.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.2...v0.293.3

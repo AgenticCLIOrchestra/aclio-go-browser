@@ -1923,9 +1923,11 @@ func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
 }
 
 // voSingleKeyDef is one of single-key Quick Nav's own letters: what it finds,
-// and its match, a rotor list's (list) or else match.
+// and its match: a find command's (find, a voFindKeys letter), a rotor list's
+// (list) or else match.
 type voSingleKeyDef struct {
 	what  string
+	find  string
 	list  preset.VoiceOverRotorList
 	match func(preset.BrowseField) bool
 }
@@ -1933,16 +1935,20 @@ type voSingleKeyDef struct {
 // voSingleKeys are single-key Quick Nav's own letters (Shift: the previous
 // one), the one place to correct them; the heading levels 1-6 (Shift: ! @ #
 // $ % ^) are handled beside them, and every other letter is the VO-Command
-// find command's (voFindKeys: H, L, T, X, G, J, M, V, P, E, Q, D, U, K, O).
+// find command's (voFindKeys: H, L, T, X, G, J, V, P, E, Q, D, U, K, O).
 // Apple publishes only B / Shift-B, next / previous button
 // (https://support.apple.com/guide/voiceover/vo27943/mac); the rest are
 // VoiceOver Utility's Quick Nav Commander defaults, which Apple doesn't print.
 // W, landmark: the W3C APG's landmarks AT page ("W (Quick Nav): Go to next
 // landmark"), medium confidence. R text field, C form control, I image and S
 // static text: a community table (blindcarefoundation.org), low to medium
-// confidence; it gives M as "items of the same type", which conflicts with
-// the find command, so M stays heading of the same level. Each but B
-// matches with the rotor's list test of that name (voRotorGather).
+// confidence. M, item of the same type: that table and the California
+// Department of Education's Quick Nav page
+// (https://srt.csb-cde.ca.gov/voiceover/mac/mac-12.0-quicknav.html), medium
+// confidence; it matches as the find command VO-Command-S does ("the same
+// kind"; S is static text here), and VO-Command-M stays heading of the same
+// level. Each but B and M matches with the rotor's list test of that name
+// (voRotorGather).
 var voSingleKeys = map[string]voSingleKeyDef{
 	"b": {what: "button", match: roleIn("button")},
 	"w": {what: "landmark", list: preset.VoiceOverRotorLandmarks},
@@ -1950,6 +1956,7 @@ var voSingleKeys = map[string]voSingleKeyDef{
 	"c": {what: "form control", list: preset.VoiceOverRotorFormControls},
 	"i": {what: "image", list: preset.VoiceOverRotorImages},
 	"s": {what: "static text", list: preset.VoiceOverRotorStaticText},
+	"m": {what: "item of the same type", find: "s"},
 }
 
 // voSingleKey is a character key with single-key Quick Nav on.
@@ -1971,7 +1978,9 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 			return voStop(buf, n) && f.Role == "heading" && f.Level != nil && *f.Level == l
 		})
 	}
-	if def, ok := voSingleKeys[name]; ok {
+	if def, ok := voSingleKeys[name]; ok && def.find != "" {
+		return voFind(a, def.find, forward)
+	} else if ok {
 		buf, err := voFindBuf(a, false)
 		if err != nil {
 			return true, nil, err

@@ -1372,10 +1372,21 @@ func TestVoiceOverQuickNavCommands(t *testing.T) {
 	single := texts(voQuickNavCommands(false, true))
 	for _, want := range []string{"Find the next heading, H", "Find the previous heading, Shift-H", "Find the next button, B",
 		"Find the previous button, Shift-B", "Find the next landmark, W", "Find the next link, L", "Find the next color change, K",
+		"Find the next item of the same type, M", "Find the previous item of the same type, Shift-M",
 		"Find the next heading level 1, 1", "Find the previous heading level 6, Shift-6"} {
 		if !slices.Contains(single, want) {
 			t.Errorf("single-key Quick Nav lacks %q: %q", want, single)
 		}
+	}
+	// M is single-key Quick Nav's item of the same type; VO+Command+M stays
+	// the find command's heading of the same level.
+	if slices.Contains(single, "Find the next heading of the same level, M") {
+		t.Errorf("single-key Quick Nav's M is heading of the same level: %q", single)
+	}
+	if !slices.ContainsFunc(voFindCommands(), func(c voCommand) bool {
+		return c.key == "VO+Command+M" && c.desc == "Find the next heading of the same level"
+	}) {
+		t.Errorf("VO+Command+M isn't heading of the same level: %+v", voFindCommands())
 	}
 	letters := map[string]bool{}
 	for l := range voFindKeys {

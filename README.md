@@ -1172,12 +1172,15 @@ does nothing, and the action's result says VoiceOver is off.
     confidence; the [W3C APG landmarks page](https://www.w3.org/WAI/ARIA/apg/example-index/landmarks/at.html): "W
     (Quick Nav): Go to next landmark"); `r` text field, `c` form control, `i` image and `s` static text, matched as
     the rotor's Text Fields, Form Controls, Images and Static Text lists (low to medium confidence, a
-    [community table](http://www.blindcarefoundation.org/mac-voiceover-keyboard-commands)); H heading, L link, T
-    table (medium confidence;
+    [community table](http://www.blindcarefoundation.org/mac-voiceover-keyboard-commands)); `m` / `M` next /
+    previous item of the same type, matched as the find command VO+Command+S matches it (medium confidence: the
+    community table and the California Department of Education's
+    [Quick Nav page](https://srt.csb-cde.ca.gov/voiceover/mac/mac-12.0-quicknav.html)); H heading, L link, T table
+    (medium confidence;
     [AAT Solutions' VoiceOver tutorial](https://aatsolutions.uk/resources/screen-reader-tutorials/voiceover)), and
-    the find commands' other letters (X, J, G, M, V, P, E, Q, D, U, K, O; M stays heading of the same level, though
-    the community table gives it as item of the same type). They are one table in the code (`voSingleKeys`), and the
-    VO+Command find commands keep their letters. Another character key does nothing.
+    the find commands' other letters (X, J, G, V, P, E, Q, D, U, K, O). They are one table in the code
+    (`voSingleKeys`), and the VO+Command find commands keep their letters (VO+Command+M stays heading of the same
+    level). Another character key does nothing.
 - **Trackpad Commander** (Apple's [VoiceOver gestures on Mac](https://support.apple.com/guide/voiceover/vo27992/mac)
   and [trackpad commands](https://support.apple.com/guide/voiceover/cpvokys10/mac)), VoiceOver driven by trackpad
   gestures: the `voGesture` action, `{"gesture": "flickRight"}`, one of a fixed set of gesture names (validated in the
