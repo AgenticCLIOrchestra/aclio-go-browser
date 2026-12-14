@@ -192,6 +192,44 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("a literal replacement with backslashes: %v", err)
 	}
+	// The user symbol pronunciations: by locale, a field left "" for the
+	// built-in one; what NVDA's user symbols file can't hold is refused.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.UserSymbols = map[string][]NVDAUserSymbol{
+			"en":    {{Symbol: "#", Level: NVDASymbolNone}, {Symbol: "@", Replacement: "at sign", Preserve: NVDAPreserveNorep}, {Symbol: "\tx", Replacement: "tab x"}},
+			"pt_BR": {{Symbol: "! sentence ending", Level: NVDASymbolChar}},
+		}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate with user symbols: %v", err)
+	}
+	for name, c := range map[string]struct {
+		user map[string][]NVDAUserSymbol
+		want string
+	}{
+		"no locale":        {map[string][]NVDAUserSymbol{"": {{Symbol: "#"}}}, `NVDASettings.UserSymbols: "" isn't a locale`},
+		"no symbol":        {map[string][]NVDAUserSymbol{"en": {{Replacement: "x"}}}, `NVDASettings.UserSymbols["en"][0]: no symbol`},
+		"twice":            {map[string][]NVDAUserSymbol{"en": {{Symbol: "#"}, {Symbol: "#", Replacement: "hash"}}}, `UserSymbols["en"][1]: symbol "#" is already present`},
+		"tab in symbol":    {map[string][]NVDAUserSymbol{"en": {{Symbol: "a\tb"}}}, "has a tab or a line break after its first character"},
+		"line break":       {map[string][]NVDAUserSymbol{"en": {{Symbol: "#", Replacement: "a\nb"}}}, "replacement \"a\\nb\" has a tab or a line break"},
+		"unknown level":    {map[string][]NVDAUserSymbol{"en": {{Symbol: "#", Level: "character"}}}, `unknown level "character"`},
+		"unknown preserve": {map[string][]NVDAUserSymbol{"de": {{Symbol: "#", Preserve: "sometimes"}}}, `UserSymbols["de"][0]: unknown preserve "sometimes"`},
+	} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.UserSymbols = c.user })
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: Validate = %v, want %q", name, err, c.want)
+		}
+	}
+	// The symbol pronunciation dialog's script is bound like the others.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Gestures = map[string]string{"kb:NVDA+shift+j": "activateSpeechSymbolsDialog"}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(activateSpeechSymbolsDialog): %v", err)
+	}
+	if got, want := NVDAGlobalScriptDoc("activateSpeechSymbolsDialog"), "Shows the NVDA symbol pronunciation dialog"; got != want {
+		t.Errorf("NVDAGlobalScriptDoc(activateSpeechSymbolsDialog) = %q, want %q", got, want)
+	}
 	// The spelling error report, line length, lines per page and selection
 	// reporting length: 0 (or "") is NVDA's default, the rest what NVDA's
 	// settings dialog takes.
@@ -394,8 +432,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 76 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 76", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 77 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 77", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -509,7 +547,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 		// NVDA's other dialogs and tools.
-		"symbols dialog":   {map[string]string{"kb:j": "activateSpeechSymbolsDialog"}, "isn't simulated (the symbol pronunciation dialog isn't simulated)"},
 		"input gestures":   {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
 		"add-on store":     {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
 		"wx inspection":    {map[string]string{"kb:j": "startWxInspectionTool"}, "developer tools"},
@@ -578,8 +615,10 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"UseDefaultDictionary":  {d.UseDefaultDictionary, true},
 		"UseVoiceDictionary":    {d.UseVoiceDictionary, true},
 		"no dictionary entries": {d.DefaultDictionary == nil && d.VoiceDictionaries == nil && d.TemporaryDictionary == nil, true},
-		"ReportRevisions":       {d.ReportRevisions, true},
-		"CLDRSymbols":           {d.CLDRSymbols, true},
+		// No user symbols file (symbols-<locale>.dic).
+		"no user symbols": {d.UserSymbols == nil, true},
+		"ReportRevisions": {d.ReportRevisions, true},
+		"CLDRSymbols":     {d.CLDRSymbols, true},
 		// [uwpOcr] autoRefresh, autoSayAllOnResult.
 		"OCRAutoRefresh":        {d.OCRAutoRefresh, false},
 		"OCRAutoSayAllOnResult": {d.OCRAutoSayAllOnResult, false},

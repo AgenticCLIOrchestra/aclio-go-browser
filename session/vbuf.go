@@ -1490,13 +1490,24 @@ func (w *vbufWalker) markVisited(i int) {
 }
 
 // symbolName is how NVDA says a list marker's symbol: a bullet as "bullet"
-// (its symbol name, in loc), anything else (a number) as it is.
-func symbolName(loc *nvdalocale.Locale, t string) string {
+// (its symbol name, in loc, with set's user symbols ahead of it), anything
+// else (a number) as it is.
+func symbolName(loc *nvdalocale.Locale, set *preset.NVDASettings, t string) string {
+	if !strings.ContainsAny(t, "•◦▪■") {
+		return t
+	}
 	if loc != nil {
-		if name, ok := nvdalocale.SymbolName(loc, t); ok && strings.ContainsAny(t, "•◦▪■") {
+		var user map[string][]preset.NVDAUserSymbol
+		if set != nil {
+			user = set.UserSymbols
+		}
+		if name, ok := nvdalocale.SymbolName(withUserSymbols(symbolLocale(loc, set), user), t); ok {
 			return name
 		}
 		return t
+	}
+	if name, ok := userSymbolName(set, t); ok {
+		return name
 	}
 	switch t {
 	case "•":
@@ -1515,10 +1526,19 @@ func symbolName(loc *nvdalocale.Locale, t string) string {
 // set has the cldr dictionary off, the character itself otherwise.
 func spellName(loc *nvdalocale.Locale, set *preset.NVDASettings, t string) string {
 	if loc != nil {
-		if name, ok := nvdalocale.SymbolName(symbolLocale(loc, set), t); ok {
+		var user map[string][]preset.NVDAUserSymbol
+		if set != nil {
+			user = set.UserSymbols
+		}
+		if name, ok := nvdalocale.SymbolName(withUserSymbols(symbolLocale(loc, set), user), t); ok {
 			return name
 		}
 		return t
+	}
+	// The user's symbols first (usersymbols.go): a replacement of theirs
+	// is the symbol's.
+	if name, ok := userSymbolName(set, t); ok {
+		return name
 	}
 	if name, ok := nvdaSymbols[t]; ok {
 		return name

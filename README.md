@@ -2244,6 +2244,10 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
 - NVDA's speech dictionaries' entries are its `.dic` files, not `nvda.ini`: they are neither saved nor reverted, and
   factory defaults keep them. Which dictionaries are used (`speech.speechDictionaries`) is saved and reverted, factory
   defaults using both the default and the voice's.
+- NVDA's user symbol pronunciations (`NVDASettings.UserSymbols`) are its `symbols-<locale>.dic` files, which the
+  symbol pronunciation dialog's OK writes at once: NVDA+Control+C doesn't save them, NVDA+Control+R doesn't revert them,
+  and factory defaults keep them (`core.resetConfiguration` only reloads `characterProcessing`, which reads the file as
+  it is).
 
 **NVDA's speech dictionaries** (`speechDictHandler`): before its builtin dictionary, NVDA runs every utterance through
 its user speech dictionaries, in this order: the temporary one, the voice's, then the default one
@@ -2333,6 +2337,43 @@ level most").
   "Loading dot dot dot", the lone dots being neither a sentence ending nor the `...` symbol (`all`, kept), and with the
   setting at 0 "****" is "star star star star". "Hello...." is still "multiple dots" at `all`, a complex symbol, tried
   first.
+- **The user's symbol pronunciations first** (`NVDASettings.UserSymbols`, NVDA's `symbols-<locale>.dic` user files,
+  empty by default): `SpeechSymbolProcessor` puts them ahead of the locale's `symbols.dic` and `cldr.dic` (and
+  English's), field by field. An entry (`preset.NVDAUserSymbol`) names a symbol (a character, a longer text, or a
+  complex symbol by its identifier, "! sentence ending") and sets any of its replacement, level (`none`, `some`,
+  `most`, `all`, `char`) and preserve (`never`, `always`, `norep`, "only below symbol's level"); a field left `""`
+  ("-" in the file) is the built-in one's. So `{Symbol: "#", Level: "none"}` has "#1" read "number 1" at every level,
+  and `{Symbol: "@", Replacement: "at sign"}` reads "name@example.com" "name at sign example dot com" at `some`, "@"'s
+  level. A symbol only the user has is new, level `all` and preserve `never` unless set: a character joins the ones
+  whose runs are counted ("4 bullseye"), a longer one is matched before the built-in characters ("->" "arrow"); one
+  without a replacement is dropped. They are by NVDA's code for the locale of the processor they change: `"en"` for
+  NVDA's own English, another locale's (the first of its locales with symbols of its own, "de" for a "de_CH" without)
+  for text NVDA reads with it; English's aren't a fallback for other locales. They apply to all of NVDA's speech
+  (browse and focus mode, say all, review, typing echo, input help, its messages) and to a spelled or typed character
+  ("@" spelled "at sign"), not to VoiceOver. Validation refuses an empty locale or symbol, a symbol twice in a locale,
+  a tab or line break in a symbol (but as its first character) or a replacement, and an unknown level or preserve.
+- **The symbol pronunciation dialog** (`SpeechSymbolsDialog`): the NVDA menu's Preferences > Punctuation/symbol
+  pronunciation... and the script `activateSpeechSymbolsDialog` ("Shows the NVDA symbol pronunciation dialog";
+  `Gestures` binds it; "Action unavailable while a dialog requires a response" while a modal message box waits) open
+  it, a window of NVDA's own (keys go to it, not the page; VoiceOver hears none of it), on the symbols of the language
+  NVDA speaks in. Opening it already open goes back to it; alongside another of NVDA's windows isn't simulated.
+  - It is titled "Symbol Pronunciation (English)" (the language's description). Its "Filter by:" edit lists the
+    symbols whose display name or replacement holds its text, ignoring case, the selected one kept selected when it
+    still is listed. The "Symbols" list has every symbol the processor computed, complex ones first, then the user's,
+    then `symbols.dic`'s and `cldr.dic`'s, an item read as NVDA reads a report list view's ("at ; Replacement: at;
+    Level: some; Preserve: never 51 of 4772"; columns Symbol, Replacement, Level, Preserve). Focus starts on it, its
+    first symbol selected; the arrows, Home and End move the selection, Delete removes a symbol the user added; its
+    context menu and type-ahead search aren't simulated. In the "Change selected symbol" group, the "Replacement"
+    edit and the "Level" (none, some, most, all, character) and "Send actual symbol to synthesizer" (never, always,
+    only below symbol's level) combo boxes change the selected symbol; with nothing listed they are disabled. "Add"
+    opens "Add Symbol" ("Symbol:" edit, OK, Cancel): a symbol listed already is refused (`Symbol "#" is already
+    present.`, titled "Error", the symbol then selected); a new one is added last, selected, with no replacement yet.
+    "Remove" (Alt+M) is enabled for a symbol the user added only.
+  - OK (Enter) removes the removed symbols' entries and sets in each symbol's entry the fields that differ from what
+    the processor computed (all of them for one added; a symbol left without a replacement is dropped), as
+    `updateSymbol` does, and writes them at once: NVDA's next utterance goes through them. Cancel (Escape) drops it
+    all. NVDA's global commands that don't look at the page, NVDA+N, NVDA+Q, the report commands, input help and
+    sleep work there as in its settings dialog.
 
 - **Emoji and other characters by name:** under `symbols.dic`, NVDA's default `cldr` symbol dictionary
   ("Unicode Consortium data (including emoji)", `speech.symbolDictionaries`) names what the Unicode CLDR's
@@ -3080,6 +3121,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **activateDefaultDictionaryDialog, activateVoiceDictionaryDialog, activateTemporaryDictionaryDialog:** NVDA's
     speech dictionary dialog for that dictionary (see NVDA's speech dictionaries), blocked while a modal message box
     waits for an answer.
+  - **activateSpeechSymbolsDialog** ("Shows the NVDA symbol pronunciation dialog"): NVDA's Punctuation/symbol
+    pronunciation dialog (see NVDA's symbol level), blocked while a modal message box waits for an answer.
   - **mouseScrollUp, mouseScrollDown, mouseScrollLeft, mouseScrollRight** ("Scroll up at the mouse position", …,
     `SCRCAT_MOUSE`): one notch of the mouse wheel where the pointer is (`mouseHandler.scrollMouseWheel`, ±`WHEEL_DELTA`),
     the pointer the hover action and NVDA+Numpad Slash leave: a CDP `Input.dispatchMouseEvent` of type `mouseWheel`
@@ -3113,8 +3156,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer and configuration profile toggles, the Privacy and Security,
-  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the symbol pronunciation
-  dialog, the Input
+  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Input
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
   NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change.
@@ -3428,7 +3470,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     to the history while Keep search history is on) as for a match. The scripts aren't `speakOnDemand`: in on-demand
     speech mode the message is silent, in beeps mode one beep; with skim reading in say all it is still spoken.
 - **NVDA menu** (NVDA+N; globalCommands' `script_showGui`, `SysTrayIcon`), in every mode, and from NVDA's own windows
-  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the Log Viewer and message windows, which stay open under
+  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the symbol pronunciation dialog, the Log Viewer and message windows, which stay open under
   it). NVDA's own window: keys go to it, not the page, and VoiceOver hears none of it.
   - **Items,** as `SysTrayIcon.__init__` builds them for an installed copy, not in secure mode, with no pending update
     (separators passed over): Preferences (Settings..., Speech dictionaries (Default dictionary..., Voice
@@ -3450,7 +3492,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     main frame, or the window the menu is over) and NVDA+Tab the selected item.
   - **What the items do:** Settings... opens the settings dialog on its General panel (over it already open, goes back
     to it); Speech dictionaries' Default dictionary..., Voice dictionary... and Temporary dictionary... open that
-    dictionary's dialog (see NVDA's speech dictionaries; over it already open, they go back to it); View log opens the
+    dictionary's dialog (see NVDA's speech dictionaries; over it already open, they go back to it); Punctuation/symbol
+    pronunciation... opens the symbol pronunciation dialog (see NVDA's symbol level; over it already open, goes back to it); View log opens the
     Log Viewer on the simulation's log, NVDA+F1's entries (over it already open, goes back
     to it); Revert to saved configuration and Save configuration are NVDA+Control+R's and NVDA+Control+C's
     ("Configuration applied", "Configuration saved", after the focus it goes back to). Reset configuration to factory

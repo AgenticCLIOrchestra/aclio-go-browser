@@ -72,7 +72,8 @@ import (
 // speaks the document's focus again, as the Elements List's Escape does.
 //
 // NVDA's speech dictionary dialogs run on the same machinery, a settingsPanel
-// whose dict is set (see speechdictdialog.go).
+// whose dict is set (see speechdictdialog.go), and its symbol pronunciation
+// dialog, one whose symbols is set (see symbolsdialog.go).
 
 // settingsPanelKind is a category of NVDA's settings dialog, its place in
 // the categories list (NVDASettingsDialog.categoryClasses, on a Windows
@@ -1114,6 +1115,10 @@ type settingsPanel struct {
 	// dialog, while open), not the settings dialog: its controls are
 	// ctls, with no categories list (see speechdictdialog.go).
 	dict *dictDialog
+	// symbols: the dialog is the symbol pronunciation dialog (with its Add
+	// Symbol dialog, while open), not the settings dialog (see
+	// symbolsdialog.go).
+	symbols *symbolsDialog
 	// setFocus: focus was put on the control by SetFocus, not by Tab, so an
 	// edit box's text isn't selected.
 	setFocus bool
@@ -1216,8 +1221,8 @@ func firstControl(d *settingsPanel) int {
 // list, the panel's enabled controls, then OK and Cancel.
 func panelTabOrder(d *settingsPanel) []int {
 	out := []int{panelCategories}
-	if d.dict != nil {
-		out = nil // a speech dictionary dialog has no categories list
+	if ownDialog(d) {
+		out = nil // a speech dictionary dialog or the symbols one has no categories list
 	}
 	for i, c := range d.ctls {
 		if c.enabled == nil || c.enabled(d) {
@@ -1294,8 +1299,8 @@ const (
 // _getDialogTitle makes it: "NVDA Settings: <category> (normal
 // configuration)".
 func settingsDialogTitle(loc *nvdalocale.Locale, d *settingsPanel) string {
-	if d.dict != nil {
-		return dictWindowTitle(loc, d)
+	if ownDialog(d) {
+		return ownWindowTitle(loc, d)
 	}
 	return nvdalocale.T(loc, "", "NVDA Settings") + ": " + panelTitle(loc, d.kind) + " (" + nvdalocale.T(loc, "", "normal configuration") + ")"
 }
@@ -1316,6 +1321,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	if d.dict != nil {
 		return dictControlElement(loc, d)
+	}
+	if d.symbols != nil {
+		return symbolsControlElement(loc, d)
 	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
@@ -1409,7 +1417,7 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 	prev := d.last
 	// (A speech dictionary dialog's entry dialog is a window of its own,
 	// whose title is spoken.)
-	if d.dict == nil && prev != nil && !isMessageNode(prev) && !isMessageNode(cur) && len(prev.Context) > 0 && len(cur.Context) > 0 {
+	if !ownDialog(d) && prev != nil && !isMessageNode(prev) && !isMessageNode(cur) && len(prev.Context) > 0 && len(cur.Context) > 0 {
 		p := *prev
 		p.Context = slices.Clone(prev.Context)
 		p.Context[0] = cur.Context[0]
@@ -1417,7 +1425,7 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 	}
 	// From a speech dictionary dialog's list to one of its items, the list
 	// isn't new: NVDA's old focus line has the old focus too.
-	if d.dict != nil && prev != nil && prev.NodeID == nodeDictListEmpty && len(cur.Context) == 2 && cur.Context[1].Role == "list" {
+	if ownDialog(d) && prev != nil && (prev.NodeID == nodeDictListEmpty || prev.NodeID == nodeSymListEmpty) && len(cur.Context) == 2 && cur.Context[1].Role == "list" {
 		p := *prev
 		p.Context = cur.Context
 		prev = &p
@@ -1462,6 +1470,10 @@ func panelApplyNote(d *settingsPanel) string {
 		return "taken by the entry dialog's OK"
 	case d.dict != nil:
 		return "applied by OK"
+	case d.symbols != nil && d.symbols.add != nil:
+		return "taken by the Add Symbol dialog's OK"
+	case d.symbols != nil:
+		return "applied by OK, which saves it at once"
 	}
 	return "applied by OK, not saved: NVDA+Control+C saves"
 }
@@ -1509,6 +1521,9 @@ func editKey(a *announcer, d *settingsPanel, k key, name string) string {
 		return name + ": that key does nothing in the edit box (only typing at its end, Backspace and the Up and Down arrows are simulated)."
 	}
 	d.texts[d.focus] = string(text)
+	if changed := d.ctls[d.focus].changed; changed != nil {
+		changed(d) // EVT_TEXT (the symbol pronunciation dialog's filter and replacement)
+	}
 	d.last = settingsControlElement(localeOf(a), d)
 	return name + ": edited the text (" + panelApplyNote(d) + ")."
 }
@@ -1530,8 +1545,8 @@ func commitSpin(d *settingsPanel) {
 // settingsPanelName is the shown panel's name for the agent ("NVDA's
 // Document Formatting settings").
 func settingsPanelName(d *settingsPanel) string {
-	if d.dict != nil {
-		return "NVDA's " + dictWindowTitle(nil, d)
+	if ownDialog(d) {
+		return "NVDA's " + ownWindowTitle(nil, d)
 	}
 	return "NVDA's " + settingsPanels[d.kind].title + " settings"
 }
@@ -1578,6 +1593,12 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			return msg
 		}
 	}
+	if d.symbols != nil && d.symbols.add == nil && d.focus == symList {
+		// The symbol pronunciation dialog's list (see symbolsdialog.go).
+		if msg, ok := symbolsListKey(a, d, k); ok {
+			return msg
+		}
+	}
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
 		return closeSettingsPanel(a, buf, d, false)
@@ -1586,7 +1607,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	case k.alt && !k.ctrl && singleChar(k):
 		r, _ := utf8.DecodeRuneInString(strings.ToLower(k.base))
 		return accessKeyPressed(a, d, r, name)
-	case k.base == "Tab" && k.ctrl && !k.alt && d.dict != nil:
+	case k.base == "Tab" && k.ctrl && !k.alt && ownDialog(d):
 		return name + ": Control+Tab does nothing in this dialog (it has no categories), and it didn't reach the page."
 	case k.base == "Tab" && k.ctrl && !k.alt:
 		// onCharHook: the next or previous category, wrapping.
@@ -1673,7 +1694,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			c.changed(d)
 		}
 		saySettingsControl(a, d)
-		return name + ": chose another option in the combo box (applied by OK, not saved: NVDA+Control+C saves)."
+		return name + ": chose another option in the combo box (" + panelApplyNote(d) + ")."
 	case ctlSpin:
 		return spinKey(a, d, c, k, name)
 	case ctlSlider:
@@ -1836,8 +1857,8 @@ func openPanelMessage(a *announcer, d *settingsPanel, m *panelMessage) {
 func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 	m := d.msg
 	where := "its settings dialog"
-	if d.dict != nil {
-		where = "its " + dictWindowTitle(nil, d) + " dialog"
+	if ownDialog(d) {
+		where = "its " + ownWindowTitle(nil, d) + " dialog"
 	}
 	press := func(no bool) string {
 		d.msg = nil
@@ -1992,6 +2013,9 @@ func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) string {
 	if d.dict != nil {
 		return closeDictDialog(a, buf, d, ok)
+	}
+	if d.symbols != nil {
+		return closeSymbolsDialog(a, buf, d, ok)
 	}
 	st := a.nvda
 	name := settingsPanelName(d)
