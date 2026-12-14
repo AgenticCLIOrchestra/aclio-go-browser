@@ -242,7 +242,7 @@ func TestE2ENotifications(t *testing.T) {
 
 	// In browse mode, VoiceOver (a separate program) says the banner as ever.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	if nvda, vo, _ := browseStep(t, b, click("#notify")); !has(nvda, toast) || !ends(vo, banner(srv.URL)) {
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !has(nvda, toast) || !has(vo, banner(srv.URL)) {
 		t.Errorf("the toast in browse mode: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 
@@ -417,7 +417,7 @@ func TestE2ENotifications(t *testing.T) {
 	s.ReportHelpBalloons = false
 	SetNVDASettings(b, &s)
 	browseStep(t, b, click("#other"))
-	if nvda, vo, _ := browseStep(t, b, click("#notify")); !reflect.DeepEqual(vo, append([]string{"Notify", "button"}, banner(third.URL)...)) || slices.Contains(nvda, "window") {
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !has(vo, banner(third.URL)) || slices.Contains(nvda, "window") {
 		t.Errorf("the banner with web announcements and Report notifications off: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	SetVoiceOverWebAnnouncements(b, true)

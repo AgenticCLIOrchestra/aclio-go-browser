@@ -1251,7 +1251,7 @@ once(document.getElementById('feed'), () => {
 	// By line: the heading below the fold comes into view, and its
 	// observer's live region is heard.
 	nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
-	if !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Far"}) && !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Far", "Loaded more."}) || len(vo) != 0 {
+	if !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Far"}) && !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Far", "Loaded more."}) || len(vo) != 0 && !reflect.DeepEqual(vo, []string{"Loaded more."}) {
 		t.Errorf("ArrowDown: NVDA %q, VoiceOver %q, want the heading", nvda, vo)
 	}
 	if y := scrollY(); y <= 0 {

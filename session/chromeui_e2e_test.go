@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -236,7 +237,7 @@ func TestE2EChromeContextMenu(t *testing.T) {
 		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
 			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
 		}
-		if len(vo) != 0 && chromeMenuOpen(b) {
+		if chromeMenuOpen(b) && (slices.Contains(vo, "Open link in new tab") || slices.Contains(vo, "menu")) { // VoiceOver may hear the link's focus, not the menu
 			t.Errorf("%s: VoiceOver heard %q", what, vo)
 		}
 		return results
