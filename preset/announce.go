@@ -53,6 +53,9 @@ type wording struct {
 	// noBlank leaves out voBlankWord: a role's words alone (VoiceOverRoleWords)
 	// aren't an announcement of a field.
 	noBlank bool
+	// noClickable leaves out VoiceOverClickableWord: a role's words alone
+	// (VoiceOverRoleWords) aren't an announcement of an element.
+	noClickable bool
 	// controls are VoiceOver's per-control settings
 	// (VoiceOverOptions.Controls): a Custom order (customOrder) reorders
 	// that control's speech.
@@ -162,6 +165,20 @@ const (
 	// (TetraLogical lists input[search] as plain "search text field" and a
 	// textarea as name + "edit text" + value): low confidence.
 	voBlankWord = "blank"
+	// VoiceOverClickableWord is what VoiceOver says of an element Chromium
+	// gives the Press action (AXPress) only because it is clickable
+	// (FocusedElement.VoiceOverClickable: a click handler of its own, not a
+	// link, button or other control). Chromium's macOS accessibility adds
+	// Press for any node whose AXNodeData::IsClickable() is true
+	// (ax_platform_node_cocoa.mm, internalAccessibilityActionNames,
+	// HasImplicitAction); James Craig (Apple) calls VoiceOver speaking
+	// "clickable" on elements with click handlers that lack the expected
+	// roles intentional (Mozilla bug 1679991); users hear it with Chrome on
+	// macOS (AppleVis comments 184347 and 184382, axs-chrome-discuss).
+	// Apple documents neither the word nor its place: it follows the item's
+	// text and role, before its position, description and key shortcuts
+	// ("Open settings", "clickable"). Low confidence on the place.
+	VoiceOverClickableWord = "clickable"
 	// voFileUploadWord is a file input's, as TetraLogical heard it. Medium
 	// confidence.
 	voFileUploadWord = "file upload button"
@@ -595,6 +612,7 @@ func mergeFeeds(voiceOver, nvda []string) []Announcement {
 func VoiceOverRoleWords(fe *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	w := voWording(lang, o)
 	w.noBlank = true
+	w.noClickable = true
 	// A Custom order decides what is said on focus, not the role word that
 	// "out of …" names.
 	w.controls = nil
@@ -718,6 +736,9 @@ type element struct {
 	// voMath is VoiceOver's words for a <math>'s expression
 	// (FocusedElement.VoiceOverMath).
 	voMath string
+	// voClickable is set when VoiceOver says "clickable" for it
+	// (FocusedElement.VoiceOverClickable).
+	voClickable bool
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -769,6 +790,7 @@ func elementOf(fe *FocusedElement) element {
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
+		voClickable: fe.VoiceOverClickable,
 	}
 }
 
@@ -792,6 +814,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize, nvdaSelectedCells: ad.NVDASelectedCells,
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
 		nameFromContents: nameFromContents(ad.NameSources), cell: ad.TableCell,
+		voClickable: ad.VoiceOverClickable,
 	}
 }
 
@@ -862,8 +885,9 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), a header's sort direction
-// (sortSpeechVoiceOver), position, description, key shortcuts
-// (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help
+// (sortSpeechVoiceOver), "clickable" for an element clickable by a click
+// handler alone (VoiceOverClickableWord), position, description, key
+// shortcuts (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help
 // tag (helpTagOf) isn't spoken here but as the hint (VoiceOverHint). An
 // ignored element says nothing. A control set to Custom in VoiceOver's
 // "Additional options" (w.controls) says its parts in its order instead
@@ -924,6 +948,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	out = appendNonEmpty(out, tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
 	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
 	out = appendNonEmpty(out, sortSpeechVoiceOver(e))
+	if e.voClickable && !w.noClickable {
+		out = append(out, VoiceOverClickableWord)
+	}
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
@@ -982,6 +1009,9 @@ func announceInOrder(e element, w wording, before *BrowseTableCell, value string
 			out = appendNonEmpty(out, tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
 			out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
 			out = appendNonEmpty(out, sortSpeechVoiceOver(e))
+			if e.voClickable && !w.noClickable {
+				out = append(out, VoiceOverClickableWord)
+			}
 		case VoiceOverPartPosition:
 			if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 				out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))

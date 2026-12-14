@@ -341,6 +341,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Required = fe.Required || domRequired
 	fe.Current, fe.Protected, fe.Sort = current, protected, headerSort(ax.Role, sort)
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
+	// Clickable by its click handler alone: VoiceOver's "clickable" and
+	// Press (voClickable).
+	fe.VoiceOverClickable = voClickable(s, id, ax.NodeID, ax.Role, ax.ChromeRole, ax.State)
 	contextAriaDescriptions(s, fe.Context, ax.ContextIDs)
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
 	contextAttributes(s, fe.Context, ax.ContextIDs)
@@ -377,6 +380,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		}
 		ad.Role, ad.Name, ad.NameSources, ad.Value, ad.Description, ad.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
 		ad.NodeID, ad.Current, ad.ChromeRole, ad.Sort = ax.NodeID, current, ax.ChromeRole, headerSort(ax.Role, sort)
+		ad.VoiceOverClickable = voClickable(s, adID, ax.NodeID, ax.Role, ax.ChromeRole, ax.State)
 		// Its ancestors inside the focused element (a group of options, say).
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
 			contextAttributes(s, ax.Context[i+1:], ax.ContextIDs[i+1:])

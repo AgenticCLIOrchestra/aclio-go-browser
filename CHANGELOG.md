@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.290.0] - 2026-12-14
+
+### Added
+- VoiceOver says "clickable" for an element Chromium gives the Press action only because it is clickable (`AXNodeData::IsClickable()`: a click, mousedown or mouseup listener of its own, a `<div tabindex="0" onclick>`), after its text and role, before its position and description ("Open settings", "clickable"): as focus lands on it or on it as an active descendant, as the VoiceOver cursor does, with VO+Fn+F3 and VO+A. Never for a link, button, form control or `<label>`, a disabled or editable element, nor a descendant of a clickable element (Blink's `kClickAncestor`). Chromium's `internalAccessibilityActionNames` adds Press for `HasImplicitAction` (`ax_platform_node_cocoa.mm`); James Craig (Apple) calls the word intentional (Mozilla bug 1679991); AppleVis and axs-chrome-discuss users hear it with Chrome. Apple prints neither the word nor its place: low confidence on the place (`preset.VoiceOverClickableWord`)
+- VO+Command+Space's Actions menu lists Press for such an element, which clicks it as VO+Space does
+- `preset.FocusedElement.VoiceOverClickable` and `preset.ActiveDescendant.VoiceOverClickable` (not in the JSON), which the session sets from the element's own listeners (`DOMDebugger.getEventListeners`, `voClickable`) with the rule NVDA's buffer applies (`clickAction`)
+
+### Changed
+- NVDA is unchanged (its "clickable" stays browse mode's, `ReportClickable`); in the merged feed the word is VoiceOver's alone. The rotor, the Item Chooser and "out of …" leave it out. `TestAnnounceVoiceOverClickable`, `TestVoActionsOf`, `TestE2EVoiceOverCursor` and `TestE2EVoiceOverActionsMenu` cover it
+
 ## [0.289.0] - 2026-12-14
 
 ### Changed

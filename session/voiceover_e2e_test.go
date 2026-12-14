@@ -1080,6 +1080,8 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	// named <output> is its value then "status", an unnamed one its value
 	// alone; a titled <abbr> its title, "group", its text. NVDA hears none
 	// of the VO keys.
+	clickableCursor(t)
+
 	runs := openAnnouncing(t, pageServer(t, `<!doctype html><title>Runs</title>
 <p>Price <del>$10</del> <ins>$8</ins></p>
 <p>Sale <mark>today</mark> <span role="suggestion"><span role="insertion">soon</span></span> <span role="comment">Nice</span></p>
@@ -2895,6 +2897,42 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 	if keys := pageKeys(t, b); len(keys) != 1 || keys[0] != "Tab" {
 		t.Errorf("the page got keys %v, want only Tab", keys)
 	}
+
+	// A <div onclick> has Press (Chromium's IsClickable), which clicks it as
+	// VO-Space does; a span inside a clickable element (kClickAncestor) has
+	// no actions.
+	c := openAnnouncing(t, pageServer(t, `<!doctype html><title>Clickable</title>
+<div id="d" tabindex="0" onclick="document.title = 'Opened'">Open settings</div>
+<div onclick="1"><span id="in" tabindex="0">Inner</span></div>`), "/")
+	if err := c.active.Focus("#d"); err != nil {
+		t.Fatal(err)
+	}
+	if _, vo, _ := browseStep(t, c); !reflect.DeepEqual(vo, []string{"Open settings", "clickable"}) {
+		t.Errorf("focus on the div: VoiceOver %q, want \"Open settings\", \"clickable\"", vo)
+	}
+	for _, s := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Command+Space", []string{"Actions", "Press"}, "1 item"},
+		{"Enter", nil, `performed its "Press" action`},
+	} {
+		nvda, vo, results := browseStep(t, c, press(s.key))
+		if s.want != nil && (len(nvda) != 0 || !reflect.DeepEqual(vo, s.want)) || len(results) == 0 || !strings.Contains(results[len(results)-1], s.result) {
+			t.Errorf("div onclick %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", s.key, nvda, vo, results, s.want, s.result)
+		}
+	}
+	if title, _ := c.active.Title(); title != "Opened" {
+		t.Errorf("Press on the div: title %q, want it clicked", title)
+	}
+	if err := c.active.Focus("#in"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, c)
+	if nvda, vo, results := browseStep(t, c, press("VO+Command+Space")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "has no actions") {
+		t.Errorf("span in a clickable div, VO+Command+Space: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
 }
 
 // roleWordsPage has the roles Chromium describes to VoiceOver by its own
@@ -3326,5 +3364,42 @@ func TestE2EVoiceOverTabSwitch(t *testing.T) {
 	_, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
 	if want := []string{"Go", "button", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("back in the second tab, its button focused: VoiceOver %q, want %q", vo, want)
+	}
+}
+
+// clickableCursor is TestE2EVoiceOverCursor's clickable items: a focusable
+// <div onclick> is "clickable" to VoiceOver after its text (Chromium's
+// AXPress from IsClickable, not its role), as the cursor lands on it, as
+// focus does, with VO-Fn-F3 and VO-A; a button isn't (its role has the
+// action), nor a span inside a clickable element (kClickAncestor), nor an
+// element whose child alone has the handler. NVDA's speech has no
+// "clickable" from it.
+func clickableCursor(t *testing.T) {
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Clickable</title>
+<p>Start</p>
+<div tabindex="0" onclick="document.title = 'Opened'">Open settings</div>
+<button onclick="1">Go</button>
+<div onclick="1"><span tabindex="0">Inner</span></div>
+<div tabindex="0"><b onclick="1">Bold</b> child</div>`), "/")
+	buttonSaid := []string{"Go", "button", onPage("button"), buttonHint}
+	for _, c := range []struct {
+		key        string
+		nvda, want []string
+	}{
+		{"VO+ArrowRight", nil, []string{"Start"}},
+		{"VO+ArrowRight", []string{"Open settings", "section"}, []string{"Open settings", "clickable"}},
+		{"VO+ArrowRight", []string{"Go", "button"}, buttonSaid},
+		{"VO+ArrowRight", []string{"Inner", "section"}, []string{"Inner"}},
+		{"VO+ArrowRight", []string{"Bold child", "section"}, []string{"Bold child"}},
+		{"Shift+Tab", []string{"Inner", "section"}, []string{"Inner"}},
+		{"Shift+Tab", []string{"Go", "button"}, buttonSaid},
+		{"Shift+Tab", []string{"Open settings", "section"}, []string{"Open settings", "clickable"}},
+		{"VO+Fn+F3", nil, []string{"Open settings", "clickable"}},
+		{"VO+A", nil, []string{"Open settings", "clickable", "Go", "button", "Inner", "Bold child"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("clickable %s: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", c.key, nvda, vo, c.nvda, c.want)
+		}
 	}
 }

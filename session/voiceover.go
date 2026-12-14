@@ -5101,13 +5101,15 @@ var voClickableRoles = map[string]bool{
 // for a pop-up button (a button with aria-haspopup, Chromium's
 // kPopUpButton) or a <select>, AlsoUseShowMenuActionForDefaultAction.
 // A context menu's own Show menu (kShowContextMenu) isn't known from the
-// page, so it isn't listed.
+// page, so it isn't listed. An element Chromium finds clickable by its click
+// handler alone (fe.VoiceOverClickable, a <div onclick>) gets Press too:
+// Chromium adds it for HasImplicitAction, AXNodeData::IsClickable.
 func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voAction {
 	if fe != nil && fe.Ignored {
 		return nil
 	}
 	var out []voAction
-	if voClickableRoles[role] || (fe != nil && voClickableRoles[fe.ChromeRole]) {
+	if voClickableRoles[role] || (fe != nil && (voClickableRoles[fe.ChromeRole] || fe.VoiceOverClickable)) {
 		out = append(out, voPressAction)
 	}
 	if role == "slider" || role == "spinbutton" {
@@ -5119,6 +5121,46 @@ func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voActi
 		out = append(out, voShowMenuAction)
 	}
 	return out
+}
+
+// voClickableListenerTypes are the listener types that make an element
+// clickable to Blink (event_util::MouseButtonEventTypes), space-separated.
+const voClickableListenerTypes = "click mousedown mouseup DOMActivate"
+
+// voClickable reports whether Chromium gives VoiceOver the Press action
+// for the element with CDP object id id (backendDOMNodeId backend; role,
+// chromeRole and st what Chromium's tree says of it) only because it is
+// clickable (preset.FocusedElement.VoiceOverClickable): it has a mouse
+// button listener of its own (DOMSnapshot's isClickable, the fact NVDA's
+// buffer reads, comes from the same listeners: Blink's
+// HasAnyEventListeners(MouseButtonEventTypes)), and it has no action of
+// its own by its role, as NVDA's buffer's clickAction (Chromium's default
+// action "click", not a link's jump, a button's press, a form control's or
+// a <label>'s), nor any role voClickableRoles already presses (a form
+// control); a slider isn't counted either. A descendant of a clickable
+// element (Blink's kClickAncestor) has no listener of its own, so it isn't.
+func voClickable(s playwright.CDPSession, id string, backend int, role *string, chromeRole string, st preset.AXState) bool {
+	r := derefString(role)
+	f := preset.BrowseField{Role: r, Editable: st.Editable, AXState: preset.AXState{Disabled: st.Disabled}}
+	if id == "" || !clickAction(f, chromeRole) || voClickableRoles[r] || voClickableRoles[chromeRole] || r == "slider" {
+		return false
+	}
+	var res struct {
+		Listeners []struct {
+			Type          string `json:"type"`
+			BackendNodeID int    `json:"backendNodeId"`
+		} `json:"listeners"`
+	}
+	if cdpSend(s, "DOMDebugger.getEventListeners", map[string]any{"objectId": id, "depth": 0}, &res) != nil {
+		return false
+	}
+	types := strings.Fields(voClickableListenerTypes)
+	for _, l := range res.Listeners {
+		if (l.BackendNodeID == 0 || l.BackendNodeID == backend) && slices.Contains(types, l.Type) {
+			return true
+		}
+	}
+	return false
 }
 
 // voIsSelect reports whether element n is a <select> (Chromium's

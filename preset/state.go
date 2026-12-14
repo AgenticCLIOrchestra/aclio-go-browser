@@ -274,6 +274,16 @@ type FocusedElement struct {
 	// "math", then them, in place of a name. NVDA's speech doesn't use it.
 	VoiceOverMath string `json:"-"`
 
+	// VoiceOverClickable is set (by the session) when Chromium gives
+	// VoiceOver the Press action (AXPress) for the element only because it
+	// is clickable (AXNodeData::IsClickable: a click, mousedown or mouseup
+	// listener of its own), not by its role: never for a link, button, form
+	// control or <label>, nor for a descendant of a clickable element
+	// (Blink's kClickAncestor). VoiceOver then says "clickable"
+	// (VoiceOverClickableWord) and lists Press in its Actions menu. NVDA's
+	// speech doesn't use it.
+	VoiceOverClickable bool `json:"-"`
+
 	// VoiceOverGroup is set (by the session) when the VoiceOver cursor is
 	// on the element as a group it hasn't interacted with: an element with
 	// items of its own (a list, a table, a landmark). Its hint is then the
@@ -499,6 +509,8 @@ type ActiveDescendant struct {
 	NVDASelectedCells int    `json:"-"`
 	NodeID            int    `json:"-"`
 	ChromeRole        string `json:"-"`
+	// VoiceOverClickable is as FocusedElement's.
+	VoiceOverClickable bool `json:"-"`
 	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
 	LastTreeLevel  *int `json:"-"`
 	TrackTreeLevel bool `json:"-"`
