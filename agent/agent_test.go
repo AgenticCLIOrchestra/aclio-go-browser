@@ -592,7 +592,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverNumbers = preset.VoiceOverNumbersDigits
 	p.VoiceOverSpeechVerbosity = preset.VoiceOverSpeechVerbosityLow
 	p.VoiceOverControlVerbosity = map[string]preset.VoiceOverControlSetting{
-		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}},
+		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}}, // role: the alias of type
 		preset.VoiceOverControlLink:     {Verbosity: preset.VoiceOverControlMedium},
 	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
@@ -601,7 +601,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	for _, want := range []string{
 		"VoiceOver's verbosity settings here differ from its defaults.",
 		`VoiceOver's default speech verbosity is "low", but this simulation speaks as at "high"`,
-		`VoiceOver speaks a checkbox in a custom order (Additional options): status, name, role`,
+		`VoiceOver speaks a checkbox in a custom order (Additional options): status, name, type (VoiceOver's parts: name, status, content, type)`,
 		`VoiceOver's speech verbosity for a link is "medium" (Additional options), but this simulation speaks it as at "high"`,
 		"VoiceOver's punctuation level is All here",
 		`VoiceOver's typing echo is "words"`,

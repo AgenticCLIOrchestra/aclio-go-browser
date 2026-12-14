@@ -190,9 +190,11 @@ func TestValidateCustom(t *testing.T) {
 	// each part once, an Order with Custom alone.
 	ctl := ok
 	ctl.VoiceOverControlVerbosity = map[string]VoiceOverControlSetting{
-		VoiceOverControlCheckbox: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartRole}},
-		VoiceOverControlLink:     {Verbosity: VoiceOverControlLow},
-		VoiceOverControlButton:   {},
+		VoiceOverControlCheckbox: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartType}},
+		// The old names role and value are aliases of type and content.
+		VoiceOverControlTextField: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{"role", "name", "value", "status"}},
+		VoiceOverControlLink:      {Verbosity: VoiceOverControlLow},
+		VoiceOverControlButton:    {},
 	}
 	if err := Validate(ctl); err != nil {
 		t.Fatalf("valid VoiceOver control verbosity: %v", err)
@@ -201,7 +203,10 @@ func TestValidateCustom(t *testing.T) {
 		"checkbox":     {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{"status", "label", "status"}},
 		"heading":      {Verbosity: VoiceOverControlHigh},
 		"link":         {Verbosity: "Low"},
-		"menu item":    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartPosition}},
+		"menu item":    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, "position"}},
+		"slider":       {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartContent, "value"}},
+		"switch":       {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName, "description"}},
+		"tab":          {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartRole}},
 		"radio button": {Verbosity: VoiceOverControlCustom},
 		"text field":   {Verbosity: VoiceOverControlMedium, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
 	}
@@ -214,7 +219,14 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverControlVerbosity["checkbox"]: part "status" is listed twice in Order`,
 		`VoiceOverControlVerbosity["heading"]: unknown control "heading"`,
 		`VoiceOverControlVerbosity["link"]: unknown verbosity "Low"`,
-		`VoiceOverControlVerbosity["menu item"]: Order must include name or role`,
+		`VoiceOverControlVerbosity["menu item"]: Order must include name or type`,
+		`VoiceOverControlVerbosity["menu item"]: part "position" in Order is no longer accepted: the position in its set`,
+		`always said, after the ordered parts; remove it (the parts are [name status content type])`,
+		`VoiceOverControlVerbosity["slider"]: Order must include name or type`,
+		`VoiceOverControlVerbosity["slider"]: part "value" (content) is listed twice in Order`,
+		`VoiceOverControlVerbosity["switch"]: part "description" in Order is no longer accepted`,
+		`VoiceOverControlVerbosity["tab"]: part "role" (type) is listed twice in Order`,
+		`unknown part "label" in Order: it must be one of [name status content type]`,
 		`VoiceOverControlVerbosity["radio button"]: custom verbosity needs an Order`,
 		`VoiceOverControlVerbosity["text field"]: Order is only used with the custom verbosity, not "medium"`,
 	} {

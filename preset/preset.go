@@ -226,10 +226,14 @@ type Preset struct {
 	// level is kept, but speech stays as at High, as for the default level.
 	// Custom ("To customize or reorder the information VoiceOver provides
 	// (for example, to hear Status first), choose Custom") says the
-	// control's parts (VoiceOverSpeechParts: name, value, status, role,
-	// position, description) in its Order, as focus reaches it and in the
-	// rotor and Item Chooser: Order {status, name, role} says a checkbox as
-	// "checked", "Agree", "checkbox". The zero value (no entries) keeps
+	// control's parts (VoiceOverSpeechParts, VoiceOver's own list as
+	// AppleVis gives it: name, status, content, type; "role" and "value"
+	// are kept as aliases of type and content, "position" and
+	// "description" fail validation) in its Order, as focus reaches it and
+	// in the rotor and Item Chooser: Order {status, name} says a checkbox as
+	// "checked", "Agree". Content applies only to a link, text field or
+	// text area; position, description and key shortcuts are always said,
+	// after the ordered parts. The zero value (no entries) keeps
 	// VoiceOver's own order. NVDA is unaffected.
 	VoiceOverControlVerbosity map[string]VoiceOverControlSetting
 	// VoiceOverStatusChanges is VoiceOver Utility's Verbosity >
