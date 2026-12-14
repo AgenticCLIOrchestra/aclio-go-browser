@@ -69,11 +69,11 @@ func TestVoiceOverDetectLanguagesNotSpeech(t *testing.T) {
 func TestVoiceOverLanguageMarks(t *testing.T) {
 	isText := func(s string) bool { return s == "Bonjour" || s == "Salut" }
 	got := voInLang("fr", []string{"bullet", "Bonjour", "Salut", "link"}, isText)
-	want := []string{"bullet", langItem("fr"), "Bonjour", "Salut", langItem(""), "link"}
+	want := []string{"bullet", voPageMark + "fr", "Bonjour", "Salut", langItem(""), "link"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("voInLang %q, want %q", got, want)
 	}
-	if got := voInLang("", []string{"Bonjour"}, isText); !reflect.DeepEqual(got, []string{"Bonjour"}) {
+	if got := voInLang("", []string{"Bonjour"}, isText); !reflect.DeepEqual(got, []string{voPageMark, "Bonjour", langItem("")}) {
 		t.Errorf("no language: %q", got)
 	}
 

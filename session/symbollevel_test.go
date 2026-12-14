@@ -192,7 +192,7 @@ func TestVoiceOverSymbols(t *testing.T) {
 		{"", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesPlayTone}, "Name:    Ann", []string{"Name:", voSpacesTone, "Ann"}},
 		{"", voTextSettings{punctuation: all}, "misspelled " + voMisspelledTone + " teh cat.", []string{"misspelled", voMisspelledTone, "teh cat period"}},
 	} {
-		if got := voiceOverSpeech(c.lang, c.text, c.set); !reflect.DeepEqual(got, c.want) {
+		if got := voiceOverSpeech(c.lang, c.text, c.set, false); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%+v %q: got %q, want %q", c.set, c.text, got, c.want)
 		}
 	}

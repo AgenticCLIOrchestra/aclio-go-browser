@@ -269,6 +269,7 @@ func validateVoiceOverText(p Preset) []error {
 	_, group := VoiceOverPunctuationGroupOf(p.VoiceOverPunctuationGroups, p.VoiceOverPunctuation)
 	check("VoiceOverPunctuation", string(p.VoiceOverPunctuation), group || slices.Contains(VoiceOverPunctuations(), p.VoiceOverPunctuation))
 	errs = append(errs, validateVoiceOverPunctuationGroups(p)...)
+	errs = append(errs, validateVoiceOverPronunciations(p)...)
 	check("VoiceOverTypingEcho", string(p.VoiceOverTypingEcho), slices.Contains(VoiceOverTypingEchoes(), p.VoiceOverTypingEcho))
 	check("VoiceOverCapitals", string(p.VoiceOverCapitals), slices.Contains(VoiceOverCapitalsSettings(), p.VoiceOverCapitals))
 	check("VoiceOverDeleting", string(p.VoiceOverDeleting), slices.Contains(VoiceOverDeletingSettings(), p.VoiceOverDeleting))

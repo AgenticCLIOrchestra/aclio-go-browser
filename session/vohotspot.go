@@ -355,7 +355,7 @@ func voOpenHotSpotChooser(a *announcer) (bool, *string, error) {
 	a.vo.menu = m
 	voFilter(m)
 	sayVOOwn(a, name)
-	sayVO(a, voSelected(m))
+	sayVO(a, voMenuItemSaid(a, m))
 	return handled(fmt.Sprintf("VoiceOver opened its Hot Spot Chooser (%s, the page's hot spots by number): ArrowUp / ArrowDown move through it, typing filters it, Enter or Space goes to the item, Escape closes. Keys go to it, not the page.", voCount(m)))
 }
 

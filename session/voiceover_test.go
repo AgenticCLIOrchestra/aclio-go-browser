@@ -1876,3 +1876,124 @@ func TestVoSoundPhrase(t *testing.T) {
 		t.Errorf("muted: %q", got)
 	}
 }
+
+// VoiceOver's Speech > Pronunciation substitutions: whole words, by case
+// unless Ignore Case, a symbol wherever it is; the longest entry wins
+// where two start together, and a substitution isn't matched again.
+func TestVoiceOverPronounce(t *testing.T) {
+	prons := []preset.VoiceOverPronunciation{
+		{Text: "FAQ", Substitution: "frequently asked questions"},
+		{Text: "wifi", Substitution: "why fye", IgnoreCase: true},
+		{Text: "&", Substitution: "and"},
+		{Text: ":-)", Substitution: "smiley"},
+		{Text: "AI", Substitution: "A I"},
+		{Text: "AI Act", Substitution: "the A I act"},
+		{Text: "A", Substitution: "ay"}, // not matched in "A I"
+	}
+	for _, c := range []struct{ text, want string }{
+		{"Read the FAQ now.", "Read the frequently asked questions now."},
+		{"FAQs and faq", "FAQs and faq"}, // a whole word, by case
+		{"(FAQ)", "(frequently asked questions)"},
+		{"Free WiFi, wifi, WIFI", "Free why fye, why fye, why fye"},
+		{"Tom & Jerry", "Tom and Jerry"},
+		{"R&D", "R and D"}, // a symbol set off by spaces
+		{"Thanks :-)", "Thanks smiley"},
+		{"The AI Act on AI", "The the A I act on A I"},
+		{"MAIL", "MAIL"},
+		{"", ""},
+	} {
+		if got := voPronounce(c.text, prons); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
+	}
+	if got := voPronounce("Read the FAQ", nil); got != "Read the FAQ" {
+		t.Errorf("none: %q", got)
+	}
+}
+
+// The substitutions change the page's text VoiceOver reads (VoiceOverText)
+// before its punctuation level, after the sounds in it are split off; its
+// own wording (role words, hints, counts, the date), sounds and voice
+// changes stay as they are, and NVDA's items don't change.
+func TestSpeakVoiceOverPronunciations(t *testing.T) {
+	s := voTextSettings{punctuation: preset.VoiceOverPunctuationAll, pronunciations: []preset.VoiceOverPronunciation{
+		{Text: "&", Substitution: "and"},
+		{Text: "FAQ", Substitution: "frequently asked questions"},
+		{Text: "heading", Substitution: "title"},
+		{Text: "tone", Substitution: "note"},
+		{Text: "Sunday", Substitution: "Sun"},
+	}}
+	got := speakVoiceOverSymbols("", []preset.Announcement{
+		{Text: "Tom & Jerry's FAQ", VoiceOver: true, VoiceOverText: true},
+		{Text: "heading level 1", VoiceOver: true},
+		{Text: "FAQ", VoiceOver: true, NVDA: true, VoiceOverText: true},
+		{Text: voMisspelledTone + " tone deaf", VoiceOver: true, VoiceOverText: true},
+		{Text: "To read the heading, press Control-Option-Space.", VoiceOver: true, Own: true},
+		{Text: "Sunday, December 6, 2026 at 3:45 PM", VoiceOver: true},
+	}, s)
+	want := []preset.Announcement{
+		{Text: "Tom and Jerry apostrophe s frequently asked questions", VoiceOver: true},
+		{Text: "heading level 1", VoiceOver: true},
+		{Text: "frequently asked questions", VoiceOver: true},
+		{Text: "FAQ", NVDA: true, VoiceOverText: true},
+		{Text: voMisspelledTone, VoiceOver: true},
+		{Text: "note deaf", VoiceOver: true},
+		{Text: "To read the heading, press Control-Option-Space.", VoiceOver: true, Own: true},
+		{Text: "Sunday comma December 6 comma 2026 at 3 colon 45 PM", VoiceOver: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+	// Without substitutions the page's text is as before.
+	if got := speakVoiceOverSymbols("", []preset.Announcement{{Text: "FAQ", VoiceOver: true, VoiceOverText: true}}, voTextSettings{}); len(got) != 1 || got[0].Text != "FAQ" {
+		t.Errorf("none: %+v", got)
+	}
+	// NVDA alone: unchanged.
+	nvda := []preset.Announcement{{Text: "Tom & Jerry", NVDA: true}}
+	if got := speakVoiceOverSymbols("", nvda, s); !reflect.DeepEqual(got, nvda) {
+		t.Errorf("NVDA's item changed: %+v", got)
+	}
+}
+
+// The page's text is marked (voPageMark) where VoiceOver reads it: sayVO
+// sets VoiceOverText on it, in its language or none; a field's echo marks
+// its text, never a single character's name or VoiceOver's words.
+func TestVoiceOverPageTextMarks(t *testing.T) {
+	a := &announcer{voDetectLangsOff: true}
+	sayVO(a, "bullet", voPageMark, "Apples", langItem(""), "1 of 2", voPageMark+"fr", "Pommes", langItem(""), langItem("de"), "Äpfel")
+	for i, want := range []bool{false, true, false, true, false} {
+		if a.said[i].VoiceOverText != want {
+			t.Errorf("%q: VoiceOverText %v, want %v", a.said[i].Text, a.said[i].VoiceOverText, want)
+		}
+	}
+	if a.said[3].VoiceOverLang != "fr" || a.said[1].VoiceOverLang != "" {
+		t.Errorf("languages: %+v", a.said)
+	}
+
+	if voMarksText(a) {
+		t.Error("marks text without Detect Languages or substitutions")
+	}
+	if got := voEchoInText(a, []string{"hi"}, "hi "); !reflect.DeepEqual(got, []string{"hi"}) {
+		t.Errorf("echo without substitutions: %q", got)
+	}
+	a.voText.pronunciations = []preset.VoiceOverPronunciation{{Text: "hi", Substitution: "hello"}}
+	if !voMarksText(a) {
+		t.Error("doesn't mark text with substitutions")
+	}
+	for _, c := range []struct {
+		echo   []string
+		before string
+		want   []string
+	}{
+		{[]string{"hi"}, "hi ", []string{voPageMark, "hi", langItem("")}},
+		{[]string{"h"}, "h", []string{"h"}},
+		{[]string{"cap H"}, "H", []string{"cap H"}},
+		{[]string{"there", "period"}, "hi there.", []string{voPageMark, "there", langItem(""), "period"}},
+		{[]string{"hi there", "selected"}, "hi there", []string{voPageMark, "hi there", langItem(""), "selected"}},
+		{[]string{"blank"}, "blank\n\nx", []string{"blank"}},
+	} {
+		if got := voEchoInText(a, c.echo, c.before, c.before); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("echo %q in %q: %q, want %q", c.echo, c.before, got, c.want)
+		}
+	}
+}

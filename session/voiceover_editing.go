@@ -254,7 +254,7 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
 		// (voattributes.go).
 		voCaretAttrs(a)
 	}
-	sayVoiceOver(a, echo...)
+	sayVO(a, voEchoInText(a, echo, before.Text, after.Text)...)
 }
 
 // voRichSettings are the settings VoiceOver's rich text editor buffer is

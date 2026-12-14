@@ -1260,7 +1260,8 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 			v.text.phonetic = false
 		}
 		_, line := voiceOverKeyEchoes(k)
-		sayVO(a, voiceOverEcho(v, line, before, jsFieldCaret(jd))...)
+		after := jsFieldCaret(jd)
+		sayVO(a, voEchoInText(a, voiceOverEcho(v, line, before, after), before.Text, after.Text)...)
 	}
 	return msg
 }

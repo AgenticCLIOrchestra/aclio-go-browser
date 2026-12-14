@@ -136,19 +136,28 @@ func voDetectLanguages(a *announcer, items []preset.Announcement) []preset.Annou
 	return out
 }
 
-// voInLang marks the runs of items that text reports as the page's text as
-// in language code (langItem before, langItem("") after), for sayVO; the
-// others are VoiceOver's own. code "" leaves items as they are.
+// voPageMark starts a run of the page's text in VoiceOver's items, for
+// sayVO: voPageMark+"fr" in French, voPageMark alone in no known language.
+// It is a language change (langMark) to anything else that reads them.
+const voPageMark = langMark + "\x00page:"
+
+// voMarksText reports whether a's VoiceOver marks the page's text in what
+// it reads (voInLang): for Detect Languages, or for its pronunciation
+// substitutions (vopronunciation.go).
+func voMarksText(a *announcer) bool {
+	return voDetectsLanguages(a) || a != nil && voPronounces(a.voText)
+}
+
+// voInLang marks the runs of items that text reports as the page's text,
+// in language code ("" for none known): voPageMark+code before, langItem("")
+// after, for sayVO; the others are VoiceOver's own.
 func voInLang(code string, items []string, text func(string) bool) []string {
-	if code == "" {
-		return items
-	}
 	out := make([]string, 0, len(items)+2)
 	in := false
 	for _, it := range items {
 		if t := text(it); t != in {
 			if t {
-				out = append(out, langItem(code))
+				out = append(out, voPageMark+code)
 			} else {
 				out = append(out, langItem(""))
 			}
@@ -241,7 +250,7 @@ func voTreeLang(a *announcer, t *voTree, n int) string {
 // n, its text (its name, its text, a run of text) with n's language, for
 // sayVO; its role words and states stay VoiceOver's own.
 func voItemInLang(a *announcer, t *voTree, n int, items []string) []string {
-	if !voDetectsLanguages(a) || n < 0 || n >= len(t.nodes) {
+	if !voMarksText(a) || n < 0 || n >= len(t.nodes) {
 		return items
 	}
 	texts := map[string]bool{}
@@ -274,7 +283,7 @@ func voSayItem(a *announcer, t *voTree, n int, items []string) {
 // letters are VoiceOver's character names, in its own language, as VO+C's
 // are). Its tones and its "misspelled" stay as they are.
 func voCommandInLang(a *announcer, t *voTree, n int, cmd string, repeats int, items []string) []string {
-	if !voDetectsLanguages(a) {
+	if !voMarksText(a) {
 		return items
 	}
 	var isText func(string) bool
@@ -298,11 +307,12 @@ func voCommandInLang(a *announcer, t *voTree, n int, cmd string, repeats int, it
 
 // voFocusLangs marks, in said (focus speech for fe), VoiceOver's items that
 // are fe's name or value, or its active descendant's, with that element's
-// language.
+// language, and as the page's text (preset.Announcement's VoiceOverText).
 func voFocusLangs(a *announcer, fe *preset.FocusedElement, said []preset.Announcement) {
-	if !voDetectsLanguages(a) || fe == nil || !voiceOverOn(a) {
+	if !voMarksText(a) || fe == nil || !voiceOverOn(a) {
 		return
 	}
+	detect := voDetectsLanguages(a)
 	mark := func(id int, texts ...*string) {
 		want := map[string]bool{}
 		for _, p := range texts {
@@ -312,19 +322,17 @@ func voFocusLangs(a *announcer, fe *preset.FocusedElement, said []preset.Announc
 				}
 			}
 		}
-		if id == 0 || len(want) == 0 {
+		if len(want) == 0 {
 			return
 		}
-		lang, read := "", false
+		lang, read := "", !detect || id == 0
 		for i, it := range said {
 			if !it.VoiceOver || it.VoiceOverLang != "" || !want[strings.TrimSpace(it.Text)] {
 				continue
 			}
+			said[i].VoiceOverText = true
 			if !read {
 				lang, read = voBackendLang(a, id), true
-			}
-			if lang == "" {
-				return
 			}
 			said[i].VoiceOverLang = lang
 		}
@@ -355,14 +363,19 @@ func liveLangOf(b liveBatch, id int) string {
 
 // voLiveLangs gives VoiceOver's items in said, a live region batch b's
 // speech, its document's own language where no lang covers them
-// (liveSpoken's Lang), for Detect Languages.
+// (liveSpoken's Lang), for Detect Languages, and marks them as the page's
+// text (preset.Announcement's VoiceOverText).
 func voLiveLangs(a *announcer, b liveBatch, said []preset.Announcement) {
-	if !voDetectsLanguages(a) {
+	if !voMarksText(a) {
 		return
 	}
 	doc := ""
 	for i, it := range said {
-		if !it.VoiceOver || it.VoiceOverLang != "" {
+		if !it.VoiceOver {
+			continue
+		}
+		said[i].VoiceOverText = true
+		if it.VoiceOverLang != "" || !voDetectsLanguages(a) {
 			continue
 		}
 		if doc == "" {
@@ -370,4 +383,34 @@ func voLiveLangs(a *announcer, b liveBatch, said []preset.Announcement) {
 		}
 		said[i].VoiceOverLang = doc
 	}
+}
+
+// voPageItems marks, in items (what VoiceOver says of buffer node n), the
+// ones that are n's name or text as the page's text, in n's language, as
+// voItemInLang does for the tree.
+//
+// Only substitutions mark them here: VoiceOver's jumps (voMoveTo) said no
+// language before, so Detect Languages alone leaves them as they were.
+func voPageItems(a *announcer, buf *vbuf, n int, items ...string) []string {
+	if a == nil || !voPronounces(a.voText) {
+		return items
+	}
+	texts := map[string]bool{}
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			texts[s] = true
+		}
+	}
+	add(voNodeText(buf, n))
+	add(buf.nodes[n].field.Name)
+	add(buf.nodes[n].field.Content)
+	isText := func(s string) bool { return texts[strings.TrimSpace(s)] }
+	if !slices.ContainsFunc(items, isText) {
+		return items
+	}
+	lang := ""
+	if voDetectsLanguages(a) {
+		lang = voBackendLang(a, buf.nodes[n].ax.BackendNodeID)
+	}
+	return voInLang(lang, items, isText)
 }

@@ -66,6 +66,12 @@ type Announcement struct {
 	// against the page's text: VoiceOver's punctuation level leaves it as
 	// written. Set by the session as it speaks.
 	Own bool `json:"-"`
+	// VoiceOverText marks the page's text VoiceOver reads in the item (an
+	// item's name or text, a text command's line, a field's echoed words, a
+	// live region's text), as against its role words, states and counts:
+	// VoiceOver's Speech > Pronunciation substitutions apply to it alone.
+	// Set by the session as it speaks.
+	VoiceOverText bool `json:"-"`
 	// NVDASymbolsAll marks NVDA's text it speaks at symbol level "all",
 	// whatever its symbol level setting: input help's key names and
 	// characters (inputCore's _INPUT_HELP_SPEECH_SYMBOL_LEVEL). Set by the

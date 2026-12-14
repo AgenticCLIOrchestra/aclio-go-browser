@@ -943,6 +943,33 @@ func TestVoiceOverPunctuationInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt names VoiceOver's pronunciation substitutions when a preset
+// sets them, and says nothing of them otherwise.
+func TestVoiceOverPronunciationInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "pronunciation substitutions") {
+		t.Error("prompt names pronunciation substitutions without any")
+	}
+	p.VoiceOverPronunciations = []preset.VoiceOverPronunciation{
+		{Text: "FAQ", Substitution: "frequently asked questions"},
+		{Text: "wifi", Substitution: "why fye", IgnoreCase: true},
+	}
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"VoiceOver has pronunciation substitutions here",
+		`"FAQ" is said as "frequently asked questions"`, `"wifi" is said as "why fye" (ignoring case)`,
+		"NVDA reads it as written"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+}
+
 // The prompt lists VoiceOver's interaction keys where keys may be pressed.
 func TestVoiceOverInteractionKeysInPrompt(t *testing.T) {
 	p := preset.Blind()

@@ -117,6 +117,17 @@ type Preset struct {
 	// or Remove (drop) a symbol. VoiceOverPunctuation names the one in use;
 	// the Verbosity rotor's Punctuation list offers them after None.
 	VoiceOverPunctuationGroups []VoiceOverPunctuationGroup
+	// VoiceOverPronunciations are VoiceOver Utility's Speech > Pronunciation
+	// substitutions, for a preset that perceives the focused element: in
+	// the page's text VoiceOver reads (wherever its punctuation level
+	// applies), each whole-word match of an entry's Text (case-sensitive
+	// unless IgnoreCase; a symbol wherever it is) is said as its
+	// Substitution, before the punctuation level. VoiceOver's own wording
+	// and a single character named alone (VO+C, a typed character's echo)
+	// keep theirs. Apple ships some ("certain emoticons, numbers, and
+	// abbreviations") but doesn't list them, so none is simulated by
+	// default. NVDA is unaffected.
+	VoiceOverPronunciations []VoiceOverPronunciation
 	// VoiceOverTypingEcho is VoiceOver Utility's Verbosity > Text > "While
 	// typing speak", for a preset that perceives the focused element: the
 	// zero value is VoiceOver's default, Characters and Words (each typed
