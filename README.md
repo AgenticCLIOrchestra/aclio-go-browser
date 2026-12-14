@@ -2210,17 +2210,18 @@ level most").
   setting at 0 "****" is "star star star star". "Hello...." is still "multiple dots" at `all`, a complex symbol, tried
   first.
 
-- **Emoji and other characters by name:** under `symbols.dic`, NVDA's default `cldr` symbol dictionary ("Unicode
-  Consortium data (including emoji)", `speech.symbolDictionaries`) names what the Unicode CLDR's annotations name, at
-  every level, `none` included: "✅ Saved" is "check mark button Saved", an icon button "🔍" is "magnifying glass tilted
-  left button", "👍🏽" is "thumbs up medium skin tone" and "🇩🇪" is "flag Germany". A sequence (a skin tone, a flag, a
-  ZWJ sequence) is named as a whole, the longest first; a run of four or more of one emoji (by default) is
-  "4 party popper". A symbol `symbols.dic` names keeps its own name and level ("✓" is "check", dropped at `none`). Spelling (moving by
-  character, typed characters) names an emoji the same way, and a character a symbol names isn't spelled normalized
-  ("ℹ" is "information", not "i"). The variation selector (U+FE0F) after an emoji, which CLDR's names leave out, stays
-  in the text. The data is NVDA's English `cldr.dic` from its `nvda-cldr` submodule, Unicode CLDR data under the
-  Unicode License, kept apart from the code in `session/cldr/` (its `README.md` says where it comes from). With
-  `NVDASettings.CLDRSymbols` off (the dictionary left out), emoji are left as they are.
+- **Emoji and other characters by name:** under `symbols.dic`, NVDA's default `cldr` symbol dictionary
+  ("Unicode Consortium data (including emoji)", `speech.symbolDictionaries`) names what the Unicode CLDR's
+  annotations name, at every level, `none` included: "✅ Saved" is "check mark button Saved", an icon button
+  "🔍" is "magnifying glass tilted left button", "👍🏽" is "thumbs up medium skin tone" and "🇩🇪"
+  is "flag Germany". A sequence (a skin tone, a flag, a ZWJ sequence) is named as a whole, the longest first; a
+  run of four or more of one emoji (by default) is "4 party popper". A symbol `symbols.dic` names keeps its own
+  name and level ("✓" is "check", dropped at `none`). Spelling (moving by character, typed characters) names
+  an emoji the same way, and a character a symbol names isn't spelled normalized ("ℹ" is "information", not
+  "i"). The variation selector (U+FE0F) after an emoji, which CLDR's names leave out, stays in the text. The data
+  is NVDA's English `cldr.dic` from its `nvda-cldr` submodule, Unicode CLDR data under the Unicode License, kept
+  apart from the code in `session/cldr/` (its `README.md` says where it comes from). With `NVDASettings.CLDRSymbols`
+  off (the dictionary left out), emoji are left as they are.
 
 An item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text.
 
@@ -2634,8 +2635,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   off): a run of one symbol that long or longer is said as a count ("4 star"), a shorter one a symbol at a time (see
   the symbol level). NVDA+Control+C saves it, NVDA+Control+R goes back to it.
 - **Windows OCR:** `OCRLanguage` (`uwpOcr.language`: "" by default, `en-US` once NVDA+R has run, the only
-  language here), `OCRAutoRefresh` (`autoRefresh`, off) and `OCRAutoSayAllOnResult` (`autoSayAllOnResult`, off) change NVDA+R's
-  Result document (see content recognition).
+  language here), `OCRAutoRefresh` (`autoRefresh`, off) and `OCRAutoSayAllOnResult` (`autoSayAllOnResult`, off)
+  change NVDA+R's Result document (see content recognition).
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
   navigation scripts (see bindable quick navigation in the browse mode section).
 
