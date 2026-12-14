@@ -481,8 +481,12 @@ func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	s = preset.NVDADefaults()
 	s.SymbolRepeatAnnounceThreshold = 2
 	p.NVDASettings = &s
-	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `NVDA counts runs of 2 or more of one symbol (4 by default; "Count repeated symbols from")`) {
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `NVDA counts runs of 2 or more of one symbol (4 by default; "Count repeated symbols from"; a lone`) {
 		t.Errorf("repeated symbols threshold 2 not in the prompt (err %v)", err)
+	}
+	s.SymbolRepeatAnnounceThreshold = 1
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `NVDA counts runs of 2 or more of one symbol`) || !strings.Contains(got, `("2 star")`) {
+		t.Errorf("repeated symbols threshold 1 not read as 2 in the prompt (err %v)", err)
 	}
 	s.SymbolRepeatAnnounceThreshold = preset.NVDASymbolRepeatAnnounceOff
 	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `NVDA's "Count repeated symbols from" is 0 (off; 4 by default)`) {
