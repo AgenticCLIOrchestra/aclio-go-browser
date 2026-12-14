@@ -363,8 +363,8 @@ func voSoundPhrase(a *announcer, unmuted, muted string) string {
 // voMisspelledTone, voSpacesTone, voIndentTone, voProgressTone,
 // voStatusTone, voRowsTone): low confidence, as Apple doesn't say
 // whether those are sound effects the setting mutes. The help tag
-// notification (preset.VoiceOverHelpTagNotification) is speech and stays. NVDA's sounds and
-// beeps are NVDA's items, never VoiceOver's.
+// notification (preset.VoiceOverHelpTagNotification) is speech and
+// stays. NVDA's sounds and beeps are NVDA's items, never VoiceOver's.
 func voSoundEffect(it preset.Announcement) bool {
 	return it.VoiceOver && strings.HasPrefix(it.Text, "(sound: ")
 }

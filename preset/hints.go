@@ -29,9 +29,9 @@ import (
 // "You are currently on a table. To enter this table, press Control,
 // Option, Shift, Down Arrow.") and egghead's "To enter the web area, …"
 // (voiceOverLocation's comment): medium-low confidence, as both are of a
-// native table or Safari's web area, not Chrome. Apple documents only the keys: VO-Space selects or
-// clicks a control, VO-Shift-Down Arrow starts interacting with a group. A
-// group's "<role>" is its role as VoiceOver speaks it ("list", "table").
+// native table or Safari's web area, not Chrome. Apple documents only the
+// keys: VO-Space selects or clicks a control, VO-Shift-Down Arrow starts
+// interacting with a group. A group's "<role>" is its role as VoiceOver speaks it ("list", "table").
 // The stepper's and splitter's follow the slider's pattern (low
 // confidence): Apple's "Use sliders, steppers and splitters"
 // (https://support.apple.com/guide/voiceover/mchlp2700/mac) has all three
@@ -316,6 +316,11 @@ func VoiceOverHelpTagsSettings() []VoiceOverHelpTags {
 // speech in VoiceOver's own wording, not a sound: the punctuation level
 // leaves it as it is, "Mute sound effects" keeps it and VO+Z repeats it.
 const VoiceOverHelpTagNotification = "this item has a help tag"
+
+// VoiceOverHelpTagSound is the old name of VoiceOverHelpTagNotification.
+//
+// Deprecated: use VoiceOverHelpTagNotification.
+const VoiceOverHelpTagSound = VoiceOverHelpTagNotification
 
 // validateVoiceOverHints reports p's VoiceOverHelpTags when it is neither
 // empty (the default) nor one of VoiceOver's.

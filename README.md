@@ -374,9 +374,9 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   an iframe is its title then "frame" ("Checkout", "frame"), an untitled one "frame" and its 1-based number among
   the page's iframes the cursor stops at (not hidden, with content), in document order ("frame 2"; TetraLogical,
   Chrome 139 and macOS 15.5, records "'frame' + the frame number" but not how the number is said: low confidence),
-  its hint "You are currently on a frame, …" and the group's "To enter this frame,
-  …" (NVDA's frame wording is unchanged); a static text is its text; a list item or cell with no name of its
-  own is named by its text ("Apples", "1 of 2"). It starts before the first item of each document.
+  its hint "You are currently on a frame, …" and the group's "To enter this frame, …" (NVDA's frame wording is
+  unchanged); a static text is its text; a list item or cell with no name of its own is named by its text
+  ("Apples", "1 of 2"). It starts before the first item of each document.
 - **The VoiceOver cursor scrolls the item it lands on into view**, as VoiceOver asks Chrome to (`AXScrollToVisible`;
   Apple's commands say "scrolling if necessary",
   [Navigation commands](https://support.apple.com/guide/voiceover/navigation-commands-cpvokys04/mac); Chromium added it
