@@ -1416,7 +1416,7 @@ func editKey(a *announcer, d *settingsPanel, k key, name string) string {
 	switch {
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
 		d.editSel = false
-		if strings.TrimSpace(string(text)) == "" {
+		if docBlank(string(text)) {
 			sayNVDA(a, nvdalocale.T(localeOf(a), "", "blank"))
 		} else {
 			sayNVDA(a, string(text))
