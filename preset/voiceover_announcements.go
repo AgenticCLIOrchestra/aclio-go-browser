@@ -73,9 +73,9 @@ func VoiceOverRowChangesSettings() []VoiceOverRowChanges {
 	return []VoiceOverRowChanges{VoiceOverRowsPlayTone, VoiceOverRowsSpeakUpdate, VoiceOverRowsDoNothing}
 }
 
-// VoiceOverRowCount is what VoiceOver says when the number of rows of the
-// table under its cursor changes to rows: "3 rows", "1 row" (low
-// confidence; the rows part of tableSizeVoiceOver's wording).
+// VoiceOverRowCount is the rows part of the table size VoiceOver says
+// (tableSizeVoiceOver): "3 rows", "1 row" (low confidence). It is not
+// what Speak Update says when the row count changes ("2 rows added").
 func VoiceOverRowCount(rows int) string {
 	return plural(max(rows, 0), "row", "rows")
 }
