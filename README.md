@@ -2260,18 +2260,19 @@ picks the one applied, as NVDA loads `oneCore-<voice>.dic` for it) and `DefaultD
   sensitive (off, NVDA's entry dialog's default, matches ignoring case) and one of NVDA's seven types, each entry applied
   in order to what the one before left. Each type's pattern is as `SpeechDictEntry.__post_init__` builds it:
   - Anywhere (0): the pattern as it is.
-  - Regular expression (1): the pattern itself; its replacement is `re.sub`'s template (`**NVDA's symbol level.** `, `g<name>`, `g<0>`,
-    `
-`; a group that didn't match is empty).
-  - Whole word (2): `pattern`.
-  - Part of word (3): after or before a word character.
-  - Start of word (4): at a word's start, a word character after it.
-  - End of word (5): at a word's end, a word character before it.
+  - Regular expression (1): the pattern itself; its replacement is `re.sub`'s template (`\1`, `\g<name>`, `\g<0>`,
+    `\n`; a group that didn't match is empty).
+  - Whole word (2): `\bpattern\b`.
+  - Part of word (3): `(?<=\w)pattern|pattern(?=\w)`, after or before a word character.
+  - Start of word (4): `\bpattern(?=\w)`, at a word's start, a word character after it.
+  - End of word (5): `(?<=\w)pattern\b`, at a word's end, a word character before it.
   - Unix shell-style wildcards (6): `fnmatch.translate`'s, its end anchor removed (`*`, `?`, `[…]`, `[!…]`).
 
   The pattern is escaped in all but types 1 and 6, and other types' replacements are literal (NVDA escapes their
-  backslashes). The patterns run on `regexp2`, which reads Python's syntax for all but a few constructs: its `w`,
-  as the `regex` module's VERSION1 the word types use, takes combining marks.
+  backslashes). The patterns run on `regexp2`, which reads Python's syntax for all but a few constructs (numbered
+  backreferences are renumbered to match Python's). Known differences: `\Z` and a lazy pattern that could match empty or
+  non-empty at the same spot; and its `\w` takes combining marks, as the `regex` module's VERSION1 the word types use
+  does, but not as Python's `re` does for regular expressions (1) and wildcards (6).
 - **Validation** refuses what NVDA's entry dialog does: an empty pattern ("A pattern is required."), a regular expression
   that doesn't compile, a replacement whose group references the pattern hasn't; and an unknown type or voice.
 - **Not simulated:** NVDA's dictionary dialogs (Default dictionary, Voice dictionary, Temporary dictionary): the NVDA

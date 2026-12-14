@@ -167,7 +167,7 @@ func NVDASpeechDictPattern(e NVDASpeechDictEntry) string {
 // regular expression, its replacement as re.sub's template. Python's re and
 // the regex module (VERSION1, which the word types use) are run here as
 // regexp2 (.NET's syntax, reading Python's named groups), whose \w, as
-// VERSION1's, takes combining marks. Any other type's replacement is
+// VERSION1's, takes combining marks (unlike Python's re, for types 1 and 6: a known difference). Any other type's replacement is
 // literal, NVDA escaping its backslashes.
 func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
 	if e.Type < NVDADictAnywhere || e.Type > NVDADictUnix {
@@ -178,6 +178,11 @@ func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
 		opts = regexp2.IgnoreCase
 	}
 	pattern := NVDASpeechDictPattern(e)
+	var groups []pyGroup
+	if e.Type == NVDADictRegexp {
+		groups = pyGroups(pattern)
+		pattern = pyBackrefs(pattern, groups)
+	}
 	re, err := regexp2.Compile(pythonNamedGroups(pattern), opts)
 	if err != nil {
 		return nil, err
@@ -187,7 +192,7 @@ func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
 		c.template = []pyTemplatePart{{literal: e.Replacement, group: -1}}
 		return c, nil
 	}
-	c.groups = pyGroups(pattern)
+	c.groups = groups
 	if c.template, err = parsePyTemplate(e.Replacement, c.groups); err != nil {
 		return nil, err
 	}
@@ -605,4 +610,60 @@ func validateNVDASpeechDicts(s NVDASettings) []error {
 	}
 	check("TemporaryDictionary", s.TemporaryDictionary)
 	return errs
+}
+
+// pyBackrefs rewrites p's numbered backreferences (\1 to \99, outside a
+// character class) from Python's group numbers to .NET's, which numbers the
+// unnamed groups first: a named group's becomes \k<name>, an unnamed one's
+// \k<its .NET number>. Octal escapes (three octal digits) and references to
+// groups p hasn't are left as they are.
+func pyBackrefs(p string, groups []pyGroup) string {
+	var b strings.Builder
+	inClass := false
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		if c == '\\' && i+1 < len(p) {
+			if !inClass && p[i+1] >= '1' && p[i+1] <= '9' {
+				j := i + 2
+				if j < len(p) && p[j] >= '0' && p[j] <= '9' {
+					j++
+				}
+				digits := p[i+1 : j]
+				if len(p) > i+3 && strings.Trim(p[i+1:i+4], "01234567") == "" {
+					// three octal digits: a character, not a reference
+					b.WriteString(p[i : i+4])
+					i += 3
+					continue
+				}
+				n, _ := strconv.Atoi(digits)
+				if n > len(groups) && len(digits) == 2 {
+					digits, j = digits[:1], i+2
+					n, _ = strconv.Atoi(digits)
+				}
+				if n >= 1 && n <= len(groups) {
+					if g := groups[n-1]; g.name != "" {
+						b.WriteString(`\k<` + g.name + `>`)
+					} else {
+						b.WriteString(`\k<` + strconv.Itoa(g.num) + `>`)
+					}
+					i = j - 1
+					continue
+				}
+			}
+			b.WriteByte(c)
+			i++
+			b.WriteByte(p[i])
+			continue
+		}
+		switch {
+		case inClass:
+			if c == ']' {
+				inClass = false
+			}
+		case c == '[':
+			inClass = true
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }
