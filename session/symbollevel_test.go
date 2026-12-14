@@ -12,7 +12,7 @@ import (
 // feed shows it.
 func TestProcessSymbols(t *testing.T) {
 	spoken := func(text string, level symbolLevel) string {
-		return strings.Join(strings.Fields(processSymbols(text, level, true)), " ")
+		return strings.Join(strings.Fields(processSymbols(text, level, true, 4)), " ")
 	}
 	for _, c := range []struct {
 		text                  string
@@ -36,6 +36,12 @@ func TestProcessSymbols(t *testing.T) {
 		{"x ≠ y", "x not equal to y", "x not equal to y", "x not equal to y", "x not equal to y"},
 		{"Hello....", "Hello....", "Hello....", "Hello....", "Hello multiple dots...."},
 		{"****", "", "4 star", "4 star", "4 star"},
+		// A run shorter than 4 (symbolRepeatAnnounceThreshold): each symbol
+		// on its own, out of its context. The lone dots are no sentence
+		// ending, nor the "..." symbol (level all, kept).
+		{"Loading...", "Loading", "Loading dot dot dot", "Loading dot dot dot", "Loading dot dot dot"},
+		{"***", "", "star star star", "star star star", "star star star"},
+		{"Wow!!", "Wow", "Wow", "Wow", "Wow bang bang"},
 		{"1, 2 and 3", "1, 2 and 3", "1, 2 and 3", "1, 2 and 3", "1 comma, 2 and 3"},
 		{"no symbols here", "no symbols here", "no symbols here", "no symbols here", "no symbols here"},
 	} {
@@ -49,8 +55,26 @@ func TestProcessSymbols(t *testing.T) {
 		}
 	}
 	// Spaces ending the text are dropped before anything else.
-	if got := processSymbols("a  ", symbolAll, true); got != "a" {
+	if got := processSymbols("a  ", symbolAll, true, 4); got != "a" {
 		t.Errorf("trailing spaces: %q", got)
+	}
+	// symbolRepeatAnnounceThreshold: 0 never counts, 2 counts pairs.
+	for _, c := range []struct {
+		text      string
+		level     symbolLevel
+		threshold int
+		want      string
+	}{
+		{"****", symbolSome, 0, "star star star star"},
+		{"!!", symbolAll, 2, "2 bang"},
+		{"!!", symbolSome, 2, ""},
+		{"Loading...", symbolSome, 3, "Loading 3 dot"},
+		{"Hello....", symbolAll, 0, "Hello multiple dots...."},
+		{"🎉🎉", symbolSome, 2, "2 party popper"},
+	} {
+		if got := strings.Join(strings.Fields(processSymbols(c.text, c.level, true, c.threshold)), " "); got != c.want {
+			t.Errorf("%q at %d, threshold %d: %q, want %q", c.text, c.level, c.threshold, got, c.want)
+		}
 	}
 }
 
@@ -75,7 +99,8 @@ func TestSpeakSymbols(t *testing.T) {
 		{Text: "(sound: focus mode)", NVDA: true},
 		{Text: "a#", NVDA: true, NVDACutOff: true},
 		{Text: "𝐁𝐨𝐥𝐝 ﬁne", VoiceOver: true, NVDA: true},
-	}, symbolSome, true, true)
+		{Text: "Loading...", VoiceOver: true, NVDA: true},
+	}, symbolSome, true, true, 4)
 	want := []preset.Announcement{
 		{Text: "Q&A", VoiceOver: true},
 		{Text: "Q and A", NVDA: true},
@@ -84,12 +109,14 @@ func TestSpeakSymbols(t *testing.T) {
 		{Text: "a number", NVDA: true, NVDACutOff: true},
 		{Text: "𝐁𝐨𝐥𝐝 ﬁne", VoiceOver: true}, // Unicode normalization: NVDA's alone
 		{Text: "Bold fine", NVDA: true},
+		{Text: "Loading...", VoiceOver: true}, // a run shorter than the threshold: NVDA's alone
+		{Text: "Loading dot dot dot", NVDA: true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
 	}
 	// Normalization off: as it is.
-	if got := speakSymbols(nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false, true); got[0].Text != "𝐁𝐨𝐥𝐝" {
+	if got := speakSymbols(nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false, true, 4); got[0].Text != "𝐁𝐨𝐥𝐝" {
 		t.Errorf("normalization off: %q", got[0].Text)
 	}
 	// Moving onto a normalised character: what it normalises to, then
@@ -231,7 +258,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	// After NVDA's processing, as appendUtterances runs them: NVDA's feed is
 	// what speakSymbols alone gives it.
 	items := []preset.Announcement{{Text: "Q&A a+b", VoiceOver: true, NVDA: true}, {Text: "Saved 50%", VoiceOver: true, NVDA: true}}
-	nvdaOnly := speakSymbols(nil, items, symbolSome, false, true)
+	nvdaOnly := speakSymbols(nil, items, symbolSome, false, true, 4)
 	both := speakVoiceOverSymbols("", nvdaOnly, voTextSettings{punctuation: preset.VoiceOverPunctuationSome})
 	if got, want := preset.NVDASaid(both), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA's feed changed: %q, want %q", got, want)
@@ -255,7 +282,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("group: got %+v, want %+v", got, want)
 	}
-	nvdaOnly = speakSymbols(nil, items, symbolSome, false, true)
+	nvdaOnly = speakSymbols(nil, items, symbolSome, false, true, 4)
 	if got, want := preset.NVDASaid(speakVoiceOverSymbols("", nvdaOnly, email)), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
 		t.Errorf("group: NVDA's feed changed: %q, want %q", got, want)
 	}
@@ -299,7 +326,7 @@ func TestSymbolLevelKey(t *testing.T) {
 // one by the repeated-symbol rule.
 func TestCLDRSymbols(t *testing.T) {
 	spoken := func(text string, level symbolLevel) string {
-		return strings.Join(strings.Fields(processSymbols(text, level, true)), " ")
+		return strings.Join(strings.Fields(processSymbols(text, level, true, 4)), " ")
 	}
 	for _, c := range []struct {
 		text, none, some string
@@ -330,7 +357,7 @@ func TestCLDRSymbols(t *testing.T) {
 		t.Error("cldr.dic's #⃣ line read")
 	}
 	// The variation selector cldr.dic's names leave out stays in the text.
-	if got := processSymbols("❤️", symbolSome, true); got != " red heart ️" {
+	if got := processSymbols("❤️", symbolSome, true, 4); got != " red heart ️" {
 		t.Errorf("❤️: %q", got)
 	}
 	// Spelled by name, symbols.dic's first.
@@ -351,7 +378,7 @@ func TestCLDRSymbols(t *testing.T) {
 		{Text: "✅ Saved", VoiceOver: true, NVDA: true},
 		{Text: "ℹ Tip", NVDA: true},
 		{Text: "🅰 𝐁", NVDA: true},
-	}, symbolSome, true, true)
+	}, symbolSome, true, true, 4)
 	want := []preset.Announcement{
 		{Text: "✅ Saved", VoiceOver: true},
 		{Text: "check mark button Saved", NVDA: true},
@@ -370,7 +397,7 @@ func TestCLDRSymbols(t *testing.T) {
 		{"🎉🎉🎉🎉", "🎉🎉🎉🎉"},
 		{"✓ Done", "check Done"},
 	} {
-		if got := strings.Join(strings.Fields(processSymbols(c.text, symbolSome, false)), " "); got != c.want {
+		if got := strings.Join(strings.Fields(processSymbols(c.text, symbolSome, false, 4)), " "); got != c.want {
 			t.Errorf("%q without cldr: %q, want %q", c.text, got, c.want)
 		}
 	}
@@ -385,7 +412,7 @@ func TestCLDRSymbols(t *testing.T) {
 	if got, ok := normalizedChar(nil, &off, 'ℹ'); !ok || got[0] != "i" {
 		t.Errorf("normalizedChar(ℹ) without cldr = %q, %v", got, ok)
 	}
-	if got := speakSymbols(nil, []preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}, symbolSome, true, false); !reflect.DeepEqual(got,
+	if got := speakSymbols(nil, []preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}, symbolSome, true, false, 4); !reflect.DeepEqual(got,
 		[]preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}) {
 		t.Errorf("without cldr: %+v", got)
 	}

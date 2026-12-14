@@ -308,6 +308,32 @@ func TestSettingsPanel(t *testing.T) {
 	if want := []preset.NVDASpeechMode{preset.NVDASpeechTalk, preset.NVDASpeechOnDemand}; !reflect.DeepEqual(a.nvda.speechCycle, want) {
 		t.Errorf("speech modes after OK: %q, want %q", a.nvda.speechCycle, want)
 	}
+	// "Count repeated symbols from (0 = off)": 0 to 100, at 4; 1 refused
+	// (VoiceSettingsPanel.isValid, before the speech modes), 0 saved as
+	// NVDASymbolRepeatAnnounceOff.
+	open(a, panelSpeech)
+	for d := a.nvda.settingsPanel; d.ctls[d.focus].label != repeatedSymbolsLabel; {
+		step(a, "Tab")
+	}
+	for _, want := range []string{"3", "2", "1"} {
+		if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("repeated symbols ArrowDown: %q, want %q", got, want)
+		}
+	}
+	if got, want := step(a, "Enter"), []string{"Invalid configuration", "dialog",
+		// At the symbol level most, set above.
+		`Count repeated symbols from must be 0 left paren(off right paren), or 2 or more. Category colon: quote Speech quote Option colon: quote Count repeated symbols from left paren(0 equals off right paren) quote`,
+		"OK", "button"}; !reflect.DeepEqual(got, want) || a.nvda.settingsPanel == nil {
+		t.Errorf("OK at 1: %q, want %q", got, want)
+	}
+	step(a, "Enter")
+	if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, []string{"0"}) {
+		t.Errorf("repeated symbols ArrowDown to 0: %q", got)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; s.SymbolRepeatAnnounceThreshold != preset.NVDASymbolRepeatAnnounceOff {
+		t.Errorf("after OK at 0: repeated symbols %d, want %d (off)", s.SymbolRepeatAnnounceThreshold, preset.NVDASymbolRepeatAnnounceOff)
+	}
 	// Audio (NVDA+Control+U): its ducking mode and sound split state are
 	// those NVDA+Shift+D and NVDA+Alt+S cycle; an empty sound split modes
 	// list can't be saved (AudioPanel.isValid); the modes saved are those
@@ -672,7 +698,7 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"Report lan&guage changes while reading", "Report when switching to language is not s&upported by synthesizer",
 			"Punctuation/symbol &level:", "Trust voice's language when processing characters and symbols", "Unicode normali&zation",
 			"Say all reads by", "Report '&Normalized' when navigating by character", "E&xtra dictionaries for character and symbol processing:",
-			"&Delayed descriptions for characters on cursor movement", "Sp&eech dictionaries:", "Capital pitch change percentage",
+			"Count repeated symbols from (0 = off)", "&Delayed descriptions for characters on cursor movement", "Sp&eech dictionaries:", "Capital pitch change percentage",
 			"Say &cap before capitals", "&Beep for capitals", "Use &spelling functionality if supported",
 			"Speak selected &text if it has fewer characters than", speechModesLabel},
 		panelAudio: {"Audio output &device:", "Audio d&ucking mode:", "Volume of NVDA sounds follows voice volume",
@@ -766,7 +792,7 @@ func TestSettingsPanelInert(t *testing.T) {
 	if got := step(a, "Tab"); len(got) < 4 || got[0] != "Update mirror" || got[1] != "grouping" || !slices.Contains(got, "read only") || got[len(got)-1] != "No mirror" {
 		t.Errorf("the mirror's text box: %q", got)
 	}
-	if got, want := step(a, "Tab"), []string{"Change...", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := step(a, "Tab"), []string{"Change dot dot dot", "button"}; !reflect.DeepEqual(got, want) { // "..." a run of 3, each dot on its own
 		t.Errorf("Tab to Change...: %q, want %q", got, want)
 	}
 	if got := step(a, "Space"); len(got) != 0 || a.nvda.settingsPanel == nil {

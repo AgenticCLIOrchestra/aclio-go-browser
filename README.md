@@ -2201,13 +2201,20 @@ level most").
   stop ending a sentence, the colon ending a phrase, commas, brackets, dashes and a word's apostrophe are kept. So
   "Close (Esc)", "Saved." and "don't" are unchanged at `some`, and quotes are dropped.
 - **NVDA's special cases** apply too: a decimal point, a negative number's minus ("minus 2" at every level) and runs of
-  four or more of a symbol ("4 star").
+  one symbol. Any run of two or more of one character symbol (CLDR's included) is matched after the complex symbols
+  and before the multi-character and single ones; from "Count repeated symbols from"
+  (`speech.symbolRepeatAnnounceThreshold`, `NVDASettings.SymbolRepeatAnnounceThreshold`, 4) on it is a count ("4
+  star", kept or dropped below the symbol's level as before). A shorter run, or any with the setting at 0 (off), is
+  each of its characters processed on its own, without the text around it (`_regexpRepl`): at `some` "Loading..." is
+  "Loading dot dot dot", the lone dots being neither a sentence ending nor the `...` symbol (`all`, kept), and with the
+  setting at 0 "****" is "star star star star". "Hello...." is still "multiple dots" at `all`, a complex symbol, tried
+  first.
 
 - **Emoji and other characters by name:** under `symbols.dic`, NVDA's default `cldr` symbol dictionary ("Unicode
   Consortium data (including emoji)", `speech.symbolDictionaries`) names what the Unicode CLDR's annotations name, at
   every level, `none` included: "✅ Saved" is "check mark button Saved", an icon button "🔍" is "magnifying glass tilted
   left button", "👍🏽" is "thumbs up medium skin tone" and "🇩🇪" is "flag Germany". A sequence (a skin tone, a flag, a
-  ZWJ sequence) is named as a whole, the longest first; a run of four or more of one emoji is "4 party popper". A
+  ZWJ sequence) is named as a whole, the longest first; a run of four or more of one emoji (by default) is "4 party popper". A
   symbol `symbols.dic` names keeps its own name and level ("✓" is "check", dropped at `none`). Spelling (moving by
   character, typed characters) names an emoji the same way, and a character a symbol names isn't spelled normalized
   ("ℹ" is "information", not "i"). The variation selector (U+FE0F) after an emoji, which CLDR's names leave out, stays
@@ -2344,7 +2351,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     characters and symbols (inert, on), Unicode normalization (Default (Enabled) / Disabled / Enabled), Say all reads by
     (Default (Sentence where possible) / Sentence where possible / Paragraph / Line), Report 'Normalized' when
     navigating by character (enabled with normalization on), Extra dictionaries for character and symbol processing (a
-    check list: Unicode Consortium data (including emoji), `CLDRSymbols`), Delayed descriptions for characters on
+    check list: Unicode Consortium data (including emoji), `CLDRSymbols`), Count repeated symbols from (0 = off) (a
+    spin control, 0 to 100, `SymbolRepeatAnnounceThreshold`; 1 refused, "Count repeated symbols from must be 0 (off),
+    or 2 or more.", before the speech modes are checked), Delayed descriptions for characters on
     cursor movement, Speech dictionaries (inert; a check list: Default Dictionary, then the voice's, named by its file,
     "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice; both
     checked), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
@@ -2620,7 +2629,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **CLDR symbols:** `CLDRSymbols` (NVDA's `cldr` entry of `speech.symbolDictionaries`, on) off leaves emoji and the
   other characters only `cldr.dic` names as they are ("✅ Saved"), in English and a locale's `cldr.dic` alike
   (`nvdalocale.WithoutCLDR`); `symbols.dic`'s symbols are still named.
-- **Windows OCR:** `OCRLanguage` (`uwpOcr.language`: "" by default, `en-US` once NVDA+R has run, the only language
+- **Repeated symbols:** `SymbolRepeatAnnounceThreshold` (NVDA's `speech.symbolRepeatAnnounceThreshold`, "Count
+  repeated symbols from", 4; 0 is the default, else 1 to 100, or `NVDASymbolRepeatAnnounceOff` (-1) for NVDA's 0,
+  off): a run of one symbol that long or longer is said as a count ("4 star"), a shorter one a symbol at a time (see
+  the symbol level). NVDA+Control+C saves it, NVDA+Control+R goes back to it.
+- **Windows OCR:**
+ `OCRLanguage` (`uwpOcr.language`: "" by default, `en-US` once NVDA+R has run, the only language
   here), `OCRAutoRefresh` (`autoRefresh`, off) and `OCRAutoSayAllOnResult` (`autoSayAllOnResult`, off) change NVDA+R's
   Result document (see content recognition).
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick

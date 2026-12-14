@@ -169,7 +169,7 @@ func inputHelpSpeech(a *announcer, text string, level symbolLevel) string {
 	}
 	items := speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) },
 		[]preset.Announcement{{Text: text, NVDA: true}}, level,
-		st != nil && nvdaSettingsOf(st).UnicodeNormalization, st == nil || nvdaSettingsOf(st).CLDRSymbols)
+		st != nil && nvdaSettingsOf(st).UnicodeNormalization, st == nil || nvdaSettingsOf(st).CLDRSymbols, preset.NVDASymbolRepeatAnnounceThresholdOf(nvdaSettingsOf(st)))
 	var out []string
 	for _, it := range items {
 		out = append(out, it.Text)

@@ -55,7 +55,7 @@ func TestE2ENVDAMenu(t *testing.T) {
 
 	// Settings... opens the settings dialog on its General panel.
 	step("NVDA+n")
-	step("p", "Settings...", "S")
+	step("p", "Settings dot dot dot", "S") // "...", a run shorter than 4: each dot on its own
 	if got := step("Enter"); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"NVDA Settings: General (normal configuration)", "dialog"}) {
 		t.Errorf("Settings...: %q, want the settings dialog on General", got)
 	}

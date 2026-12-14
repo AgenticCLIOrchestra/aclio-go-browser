@@ -430,6 +430,7 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	d := preset.NVDADefaults()
 	d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords = "", "", ""                               // the defaults, written as ""
 	d.SpellingErrorReport, d.MaxLineLength, d.LinesPerPage, d.MaxSelectionReportingLength = "", 0, 0, 0 // and as 0
+	d.SymbolRepeatAnnounceThreshold = 0
 	p.NVDASettings = &d
 	if got, err := RenderInitial(initial(t, p)); err != nil || strings.Contains(got, "NVDA's settings here differ") {
 		t.Errorf(`"" settings said to differ (err %v)`, err)
@@ -475,6 +476,17 @@ func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	p.NVDASettings = &s
 	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "NVDA's browse mode lines aren't split by length") {
 		t.Errorf("no line length limit not in the prompt (err %v)", err)
+	}
+	// "Count repeated symbols from": another threshold, and 0 (off).
+	s = preset.NVDADefaults()
+	s.SymbolRepeatAnnounceThreshold = 2
+	p.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `NVDA counts runs of 2 or more of one symbol (4 by default; "Count repeated symbols from")`) {
+		t.Errorf("repeated symbols threshold 2 not in the prompt (err %v)", err)
+	}
+	s.SymbolRepeatAnnounceThreshold = preset.NVDASymbolRepeatAnnounceOff
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `NVDA's "Count repeated symbols from" is 0 (off; 4 by default)`) {
+		t.Errorf("repeated symbols off not in the prompt (err %v)", err)
 	}
 	s = preset.NVDADefaults()
 	s.SpellingErrorReport = preset.NVDASpellingSpeechAndSound

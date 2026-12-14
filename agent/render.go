@@ -895,6 +895,11 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.CLDRSymbols {
 		lines = append(lines, `NVDA's Unicode CLDR symbol dictionary is off: emoji and other characters it names ("✅" as "check mark button") are left as they are.`)
 	}
+	if n := preset.NVDASymbolRepeatAnnounceThresholdOf(s); n == 0 {
+		lines = append(lines, `NVDA's "Count repeated symbols from" is 0 (off; 4 by default): a run of one symbol is said one symbol at a time ("****" as "star star star star"), never as a count.`)
+	} else if n != preset.NVDASymbolRepeatAnnounceThresholdOf(d) {
+		lines = append(lines, fmt.Sprintf(`NVDA counts runs of %d or more of one symbol (4 by default; "Count repeated symbols from"): such a run is said as its count and name ("%d star"), a shorter one one symbol at a time.`, n, n))
+	}
 	if m := nvdaMathGuide(s); m != "" {
 		lines = append(lines, m)
 	}

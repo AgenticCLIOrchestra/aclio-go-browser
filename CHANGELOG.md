@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.287.0] - 2026-12-14
+
+### Added
+- NVDA's "Count repeated symbols from" setting (`speech.symbolRepeatAnnounceThreshold`, configSpec `integer(default=4, min=0, max=100)`): `preset.NVDASettings.SymbolRepeatAnnounceThreshold` (0 is NVDA's default, 4; 1 to 100; `preset.NVDASymbolRepeatAnnounceOff`, -1, is NVDA's 0, off) and `preset.NVDASymbolRepeatAnnounceThresholdOf`. `preset.Validate` takes configSpec's range; NVDA+Control+C saves it and NVDA+Control+R goes back to it with the rest of the settings; the agent is told when a preset changes it
+- The Speech panel's spin box "Count repeated symbols from (0 = off)" (0 to 100), after "E&xtra dictionaries for character and symbol processing:" and before "&Delayed descriptions for characters on cursor movement" (`_appendRepeatedSymbolsThreshold`); OK at 1 is refused with "Count repeated symbols from must be 0 (off), or 2 or more." (option "Count repeated symbols from (0 = off)"), before the speech modes are checked (`VoiceSettingsPanel.isValid`)
+
+### Fixed
+- NVDA's symbol processing (`session/symbollevel.go` `processSymbols`, `nvdalocale.ProcessSymbols` / `compileSymbols`) matches any run of two or more of one character symbol, CLDR's included, after the complex symbols and before the multi-character and single ones, as `SpeechSymbolProcessor` does: a run at or above the threshold is a count ("4 star"); a shorter one, or any with the threshold off, is each character processed on its own, without its context (`_regexpRepl`). At the default level `some`, "Loading..." is "Loading dot dot dot" (was "Loading...", the `...` symbol), and the General panel's "Change..." button "Change dot dot dot"; with the threshold 0 "****" is "star star star star", with 2 "!!" is "2 bang" at `all`. "Hello...." is still "multiple dots"
+- VoiceOver's punctuation is unchanged; an item both readers say whose NVDA text now changes is split as before, VoiceOver's text kept
+- `TestProcessSymbols` (session and nvdalocale), `TestSpeakSymbols`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert` and `TestNVDAReadingSettingsInPrompt` cover it
+
 ## [0.286.0] - 2026-12-14
 
 ### Added
@@ -3645,6 +3656,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.287.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.286.0...v0.287.0
 [0.286.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.285.0...v0.286.0
 [0.285.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.284.0...v0.285.0
 [0.284.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.283.0...v0.284.0

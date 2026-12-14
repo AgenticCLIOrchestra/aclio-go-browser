@@ -316,6 +316,10 @@ func enumCombo[T comparable](group, label string, choices []panelChoice, values 
 // speechModesLabel is the speech modes list's label.
 const speechModesLabel = "&Modes available in the Cycle speech mode command:"
 
+// repeatedSymbolsLabel is the "Count repeated symbols from" spin box's
+// label (_appendRepeatedSymbolsThreshold).
+const repeatedSymbolsLabel = "Count repeated symbols from (0 = off)"
+
 // speechCtls are SpeechSettingsPanel's controls: those of the
 // VoiceSettingsPanel it embeds, which its onSave saves.
 var speechCtls = []panelCtl{
@@ -372,6 +376,17 @@ var speechCtls = []panelCtl{
 			return 0
 		},
 		set: func(s *panelSettings, v int) { s.CLDRSymbols = v&1 != 0 }},
+	// _appendRepeatedSymbolsThreshold: configSpec's range, 0 to 100. 0 is
+	// NVDA's "off", the setting's NVDASymbolRepeatAnnounceOff (its 0 being
+	// NVDA's default); 1 the panel refuses (speechInvalid).
+	{kind: ctlSpin, label: repeatedSymbolsLabel, min: 0, max: 100,
+		get: func(s panelSettings) int { return preset.NVDASymbolRepeatAnnounceThresholdOf(s.NVDASettings) },
+		set: func(s *panelSettings, v int) {
+			if v == 0 {
+				v = preset.NVDASymbolRepeatAnnounceOff
+			}
+			s.SymbolRepeatAnnounceThreshold = v
+		}},
 	check("", "&Delayed descriptions for characters on cursor movement", func(s *preset.NVDASettings) *bool { return &s.DelayedCharacterDescriptions }),
 	// The speech dictionaries a user sees (listAvailableSpeechDictDefinitions
 	// for display, the temporary and builtin ones being mandatory, hidden),
@@ -890,8 +905,12 @@ func checkedCount(p *settingsPage, label string) int {
 	return n
 }
 
-// speechInvalid is VoiceSettingsPanel.isValid: fewer than two speech modes.
+// speechInvalid is VoiceSettingsPanel.isValid: "Count repeated symbols from"
+// at 1, then fewer than two speech modes.
 func speechInvalid(p *settingsPage) (string, string) {
+	if p.vals[ctlIndex(p.ctls, repeatedSymbolsLabel)] == 1 {
+		return "Count repeated symbols from must be 0 (off), or 2 or more.", "Count repeated symbols from (0 = off)"
+	}
 	if checkedCount(p, speechModesLabel) >= 2 {
 		return "", ""
 	}
