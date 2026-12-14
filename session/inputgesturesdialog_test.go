@@ -59,9 +59,9 @@ func TestInputGesturesDialog(t *testing.T) {
 	step("Tab", "Reset to factory defaults", "button", "Alt plus D")
 	step("Shift+Tab", "tree view", "Braille", "collapsed", "1 of 15", "level 1")
 	step("ArrowDown", "Browse mode", "collapsed", "2 of 15", "level 1")
-	step("ArrowRight", "expanded")
+	step("ArrowRight", "expanded", "28 items")
 	step("ArrowDown", "level 2", "moves to the next article", "collapsed", "1 of 28")
-	step("ArrowRight", "expanded")
+	step("ArrowRight", "expanded", "1 item")
 	step("ArrowDown", "level 3", "j (keyboard, all layouts)", "1 of 1")
 	step("ArrowLeft", "level 2", "moves to the next article", "expanded", "1 of 28")
 

@@ -643,6 +643,8 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		case k.base == "ArrowRight" && gestureChildren(n) > 0 && !gd.expanded[gestureExpander(n)]:
 			gd.expanded[gestureExpander(n)] = true
 			saySettingsControl(a, d)
+			c := gestureChildren(n)
+			sayNVDA(a, nvdalocale.TN(localeOf(a), "", "%s item", "%s items", c, strconv.Itoa(c)))
 			return name + ": expanded the item.", true
 		case k.base == "ArrowRight" && gestureChildren(n) > 0:
 			return move(at + 1)
