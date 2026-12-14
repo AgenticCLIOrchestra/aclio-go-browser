@@ -1249,7 +1249,21 @@ func TestVoiceOverKeys(t *testing.T) {
 	seen := map[string]bool{}
 	first := map[string]bool{}
 	doubles := map[string]bool{}
+	unbound := 0
 	for _, c := range voAllCommands() {
+		if c.key == "" {
+			// Apple binds no key to Toggle announcements for web region
+			// (vo27972): the Commands menu lists it under Web, by its
+			// description alone.
+			unbound++
+			if c != (voCommand{"", "Web", "Toggle announcements for web region"}) {
+				t.Errorf("unbound command %+v", c)
+			}
+			if it := voCommandItem(c); it.text != c.desc || it.key != "" {
+				t.Errorf("unbound command's item %+v", it)
+			}
+			continue
+		}
 		if _, double := voDoubleOf(c.key); double {
 			// A key pressed twice: its own command, never its single press's.
 			if c.key == "VO+H+H" && !voDoubleH(c.key) {
@@ -1277,6 +1291,9 @@ func TestVoiceOverKeys(t *testing.T) {
 		if !slices.Contains(voCommandCategories, c.category) {
 			t.Errorf("%s: category %q", c.key, c.category)
 		}
+	}
+	if unbound != 1 {
+		t.Errorf("%d commands without a key, want Toggle announcements for web region alone", unbound)
 	}
 	if len(voFindCommands()) != 2*len(voFindKeys) {
 		t.Errorf("the Find Commands menu has %d commands, want %d", len(voFindCommands()), 2*len(voFindKeys))
@@ -1554,16 +1571,21 @@ func TestVoRotorEnabled(t *testing.T) {
 		t.Errorf("default rotor %q", got)
 	}
 	for _, l := range preset.VoiceOverRotorDefault() {
-		if l == preset.VoiceOverRotorImages || l == preset.VoiceOverRotorVisitedLinks || l == preset.VoiceOverRotorFrames {
+		if l == preset.VoiceOverRotorImages || l == preset.VoiceOverRotorVisitedLinks || l == preset.VoiceOverRotorFrames || l == preset.VoiceOverRotorLiveRegions {
 			t.Errorf("%q is on by default", l)
 		}
+	}
+	// Live Regions can be chosen (Apple doesn't say whether it is on by
+	// default: left out of the default list).
+	if !slices.Contains(preset.VoiceOverRotorListsAll(), preset.VoiceOverRotorLiveRegions) {
+		t.Error("Live Regions can't be chosen")
 	}
 	set := []preset.VoiceOverRotorList{preset.VoiceOverRotorImages, preset.VoiceOverRotorHeadings}
 	if got := voRotorEnabled(&announcer{voWeb: voWebSettings{rotor: set}}); !slices.Equal(got, set) {
 		t.Errorf("rotor set to %q: %q", set, got)
 	}
 	for _, l := range preset.VoiceOverRotorListsAll() {
-		if def, ok := voRotorLists[l]; !ok || def.name != l || (def.match == nil) == !def.text {
+		if def, ok := voRotorLists[l]; !ok || def.name != l || (def.match == nil && def.node == nil) == !def.text || (def.node == nil) != (def.item == nil) {
 			t.Errorf("list %q: definition %+v", l, def)
 		}
 	}

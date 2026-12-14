@@ -108,8 +108,10 @@ func ariaNotify(a *announcer, raw string) {
 		pos, inSayAll = sayAllLiveAt(a, false) // normal priority
 	}
 	// With VoiceOver's "Enable Web Announcements" off (voweb.go) VoiceOver
-	// ignores the announcement: no cut-off, no VO-N entry, nothing said.
-	vo := voWebAnnouncements(a)
+	// ignores the announcement: no cut-off, no VO-N entry, nothing said; so
+	// too with the page silenced by "Toggle announcements for web region",
+	// an ariaNotify call being no live region's.
+	vo := voVoiceOverNotifies(a)
 	if vo && n.Priority == "high" { // NSAccessibilityPriorityHigh; interrupt isn't read on macOS
 		voHighPriority(a)
 	}

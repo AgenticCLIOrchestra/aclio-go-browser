@@ -149,8 +149,8 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			{Type: "characterData", Target: a, Old: str("")},
 			{Type: "characterData", Target: x, Old: str("")},
 		}
-		on, onPol, onBusy := liveSaid(tb.b, nil, true)
-		off, offPol, offBusy := liveSaid(tb.b, nil, false)
+		on, onPol, onBusy := liveSaid(tb.b, nil, true, nil)
+		off, offPol, offBusy := liveSaid(tb.b, nil, false, nil)
 		var nvdaOn []preset.Announcement
 		for _, it := range on {
 			if it.NVDA {
@@ -172,4 +172,62 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			t.Errorf("busy off %v, on %v, want [%d] both", offBusy, onBusy, busyRoot)
 		}
 	})
+	t.Run("a region silenced: VoiceOver leaves it out, NVDA's unchanged", func(t *testing.T) {
+		tb := newTestBatch()
+		tb.b.DocLang.URL = "https://example.com/chat?x=1#top"
+		chat := addEl(tb, 0, "DIV", "block", "aria-live", "polite", "id", "chat")
+		tb.b.Nodes[chat] = func(n liveNode) liveNode { n.Key = "#chat"; return n }(tb.b.Nodes[chat])
+		c := addText(tb, chat, "")
+		ticker := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		tk := addText(tb, ticker, "")
+		busyRoot := addEl(tb, 0, "DIV", "block", "aria-live", "polite", "aria-busy", "true")
+		x := addText(tb, busyRoot, "")
+		tb.b.Nodes[c] = func(n liveNode) liveNode { n.Data = "Hi"; return n }(tb.b.Nodes[c])
+		tb.b.Nodes[tk] = func(n liveNode) liveNode { n.Data = "Up 3"; return n }(tb.b.Nodes[tk])
+		tb.b.Nodes[x] = func(n liveNode) liveNode { n.Data = "step"; return n }(tb.b.Nodes[x])
+		tb.b.Records = []liveRecord{
+			{Type: "characterData", Target: c, Old: str("")},
+			{Type: "characterData", Target: tk, Old: str("")},
+			{Type: "characterData", Target: x, Old: str("")},
+		}
+		a := &announcer{voQuiet: map[string]*voQuietSite{"https://example.com": {regions: map[string]bool{"#chat": true}}}}
+		if !voRegionSilenced(a, tb.b, chat) || voRegionSilenced(a, tb.b, ticker) {
+			t.Fatal("voRegionSilenced: want the chat alone")
+		}
+		on, _, onBusy := liveSaid(tb.b, nil, true, nil)
+		got, pol, busy := liveSaid(tb.b, nil, true, func(root int) bool { return voRegionSilenced(a, tb.b, root) })
+		want := []preset.Announcement{{Text: "Hi", NVDA: true}, {Text: "Up 3", VoiceOver: true, NVDA: true}}
+		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(pol, []string{"", "polite"}) {
+			t.Errorf("silenced: %+v %q, want %+v", got, pol, want)
+		}
+		if !reflect.DeepEqual(preset.NVDASaid(got), preset.NVDASaid(on)) {
+			t.Errorf("NVDA said %q, want %q as unsilenced", preset.NVDASaid(got), preset.NVDASaid(on))
+		}
+		if !reflect.DeepEqual(busy, onBusy) || !reflect.DeepEqual(busy, []int{busyRoot}) {
+			t.Errorf("busy %v, want %v", busy, onBusy)
+		}
+		// A region inside a silenced one is silenced; another site's isn't.
+		inner := addEl(tb, chat, "SPAN", "inline", "role", "status")
+		if !voRegionSilenced(a, tb.b, inner) {
+			t.Error("a region inside the silenced one is spoken")
+		}
+		tb.b.DocLang.URL = "https://other.example/chat"
+		if voRegionSilenced(a, tb.b, chat) {
+			t.Error("another site's #chat is silenced")
+		}
+	})
+}
+
+// The site a silenced region or page is remembered for.
+func TestWebOrigin(t *testing.T) {
+	for u, want := range map[string]string{
+		"https://Example.com:8443/a/b?q#f": "https://example.com:8443",
+		"http://127.0.0.1:5000/chat":       "http://127.0.0.1:5000",
+		"file:///tmp/a.html":               "file://",
+		"about:blank#x":                    "about:blank",
+	} {
+		if got := webOrigin(u); got != want {
+			t.Errorf("webOrigin(%q) = %q, want %q", u, got, want)
+		}
+	}
 }

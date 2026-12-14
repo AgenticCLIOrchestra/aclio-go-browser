@@ -186,6 +186,14 @@ const (
 	VoiceOverRotorRadioGroups  VoiceOverRotorList = "Radio Groups"
 	VoiceOverRotorLists        VoiceOverRotorList = "Lists"
 	VoiceOverRotorStaticText   VoiceOverRotorList = "Static Text"
+	// VoiceOverRotorLiveRegions is the page's live regions (aria-live polite
+	// or assertive, or role alert, status, log, marquee or timer), each by
+	// its name or text and its role word. Apple: "Live Regions are one
+	// specific type of web announcement that you can access through the
+	// rotor in VoiceOver Utility" (vo34654). Whether the rotor shows it by
+	// default isn't documented: it is left out of VoiceOverRotorDefault (low
+	// confidence).
+	VoiceOverRotorLiveRegions VoiceOverRotorList = "Live Regions"
 )
 
 // VoiceOverRotorDefault returns the Web Rotor's lists on by default, in
@@ -210,7 +218,7 @@ func VoiceOverRotorListsAll() []VoiceOverRotorList {
 	return append(VoiceOverRotorDefault(),
 		VoiceOverRotorVisitedLinks, VoiceOverRotorImages, VoiceOverRotorFrames, VoiceOverRotorButtons,
 		VoiceOverRotorTextFields, VoiceOverRotorCheckboxes, VoiceOverRotorRadioGroups, VoiceOverRotorLists,
-		VoiceOverRotorStaticText)
+		VoiceOverRotorStaticText, VoiceOverRotorLiveRegions)
 }
 
 // validateVoiceOverWeb reports p's VoiceOver Web settings that are neither

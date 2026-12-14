@@ -102,6 +102,10 @@ type announcer struct {
 	// voWeb are VoiceOver's Web > Navigation and Web Rotor settings, as the
 	// preset set them (voweb.go).
 	voWeb voWebSettings
+	// voQuiet are the sites, by origin, where VoiceOver's "Toggle
+	// announcements for web region" silenced a region or the whole page,
+	// for the session (voweb.go).
+	voQuiet map[string]*voQuietSite
 	// voNav are VoiceOver's Navigation settings, as the preset set them
 	// (vonav.go); voTab is set while the action is a Tab key press, for
 	// "Automatically interact when using tab key" (voTabInteract).
@@ -331,6 +335,67 @@ const announcerJS = `(() => {
     }
     return null;
   };
+  // The live regions VoiceOver's "Toggle announcements for web region"
+  // silences (voweb.go): an element with aria-live polite or assertive, or
+  // a live role (alert, status, log, marquee, timer). regionKey names one so
+  // that the choice is remembered for the site: its id, else its path of
+  // tags from the root, each by its place among its siblings of that tag.
+  const LIVE_ROLES = ['alert', 'status', 'log', 'marquee', 'timer'];
+  const liveArea = (el) => {
+    const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
+    return live === 'polite' || live === 'assertive' || LIVE_ROLES.includes(roleOf(el));
+  };
+  // cache (optional, one per batch while the document stays as it is) holds
+  // each element's place among its siblings of its tag, found once per
+  // parent, so that many id-less siblings cost a single pass.
+  const nthOf = (x, cache) => {
+    const p = x.parentElement;
+    if (!cache || !p) {
+      let i = 1;
+      for (let s = x.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === x.tagName) i++;
+      return i;
+    }
+    let m = cache.get(p);
+    if (!m) {
+      m = new Map();
+      const seen = {};
+      for (let c = p.firstElementChild; c; c = c.nextElementSibling) { seen[c.tagName] = (seen[c.tagName] || 0) + 1; m.set(c, seen[c.tagName]); }
+      cache.set(p, m);
+    }
+    return m.get(x);
+  };
+  const regionKey = (el, cache) => {
+    if (el.id) return '#' + el.id;
+    const parts = [];
+    for (let x = el; x && x.nodeType === 1; x = x.parentElement) {
+      const i = nthOf(x, cache);
+      parts.unshift(x.tagName.toLowerCase() + ':nth-of-type(' + i + ')');
+    }
+    return parts.join(' > ');
+  };
+  // regionAt is the live region n is on or in (liveArea): its key and role,
+  // "" for none, with the document's URL.
+  // A cursor item that left the document (a live region's text is usually
+  // replaced) still reports the region it was marked in, if that lives on;
+  // else gone: true, so that Go doesn't take the cursor for the page.
+  const areaOfMarked = new WeakMap();
+  const regionAt = (n) => {
+    if (n && !n.isConnected) {
+      const w = areaOfMarked.get(n), a = w && w.deref();
+      if (a && a.isConnected) return { key: regionKey(a), role: roleOf(a), url: document.URL, gone: false };
+      return { key: '', role: '', url: document.URL, gone: true };
+    }
+    for (let el = elOf(n); el; el = el.parentElement) {
+      if (liveArea(el)) return { key: regionKey(el), role: roleOf(el), url: document.URL, gone: false };
+    }
+    return { key: '', role: '', url: document.URL, gone: false };
+  };
+  // areaKeys are the keys of the live regions el is in, innermost first.
+  const areaKeys = (el) => {
+    const keys = [];
+    for (let x = el; x; x = x.parentElement) if (liveArea(x)) keys.push(regionKey(x));
+    return keys;
+  };
   // hidden: n isn't rendered, or is left out of the accessibility tree.
   const hidden = (n) => {
     const el = elOf(n);
@@ -389,7 +454,8 @@ const announcerJS = `(() => {
   // records removed (detached, so with no styles); the ancestors of all
   // those, and of the focused element (attributes alone, "partial"); and the
   // records' other nodes. Each element has its attributes that matter to the
-  // rules (BATCH_ATTRS), its tag, editability, focusability, and, while
+  // rules (BATCH_ATTRS), its tag, editability, focusability, its key when it
+  // has aria-live or a live role (regionKey), and, while
   // attached, its computed display and visibility, whether it is rendered
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
   // node its data. Old text and attribute values are in the records; beside
@@ -430,6 +496,7 @@ const announcerJS = `(() => {
   const nodeOf = (id) => { const r = byID.get(id); return r ? r.deref() : undefined; };
   const batchOf = (ms) => {
     const roots = new Set();
+    const keyCache = new Map(); // regionKey's sibling places, for this batch
     const paths = []; // [alert, the node it was inserted or revealed with]
     const regionAt = (n) => { const r = regionOf(n); if (r) roots.add(r.root); return !!r; };
     const alertsAt = (n) => {
@@ -471,6 +538,7 @@ const announcerJS = `(() => {
         for (const a of BATCH_ATTRS) if (n.hasAttribute(a)) x.attrs[a] = n.getAttribute(a);
         x.editable = n.isContentEditable;
         x.focusable = n.matches(FOCUSABLE) && !n.matches(':disabled');
+        if (n.isConnected && (n.hasAttribute('aria-live') || LIVE_ROLES.includes(roleOf(n)))) x.key = regionKey(n, keyCache);
         if (n.isConnected) {
           const s = getComputedStyle(n);
           x.display = s.display;
@@ -720,7 +788,7 @@ const announcerJS = `(() => {
     const st = statusOf(el);
     if (st && ms.some((m) => (m.type === 'childList' || m.type === 'characterData') && st.contains(m.target))) {
       const r = regionOf(st);
-      pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off' });
+      pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off', url: document.URL, keys: areaKeys(st) });
     }
   }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: WATCH.concat(CURSOR_ATTRS) });
   // Watched hot spots (Go marks each, hotspot(), by its backendDOMNodeId;
@@ -747,7 +815,7 @@ const announcerJS = `(() => {
       const cur = cursorEl(), st = cur && statusOf(cur);
       if ((el === cur && el.nodeType === 1 && hotValue(el) !== null) || (st && st.contains(el))) continue;
       const r = regionOf(el);
-      push({ kind: 'cursor', json: JSON.stringify({ what: 'hotspot', spot, text, live: !!r && r.politeness !== 'off' }) });
+      push({ kind: 'cursor', json: JSON.stringify({ what: 'hotspot', spot, text, live: !!r && r.politeness !== 'off', url: document.URL, keys: areaKeys(elOf(el)) }) });
     }
   };
   new MutationObserver(() => { if (hotSpots.size) checkHotSpots(); })
@@ -821,6 +889,9 @@ const announcerJS = `(() => {
   window.__aclioAnnouncer = {
     q,
     now: record,
+    // regionAt is the live region a node is on or in, for VoiceOver's
+    // "Toggle announcements for web region" (voweb.go).
+    regionAt,
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
     // onlyNVDA reports whether the entry next() handed over last is a focus
@@ -867,6 +938,7 @@ const announcerJS = `(() => {
       const el = n && (n.nodeType === 1 ? n : n.parentElement);
       cursorRef = el ? new WeakRef(el) : null;
       cursorToken = token;
+      if (n) for (let x = el; x; x = x.parentElement) if (liveArea(x)) { areaOfMarked.set(n, new WeakRef(x)); break; }
       // The table, when it has rows that expand: Go notes its row count.
       const t = el && tableOf(el);
       return t && t.querySelector('[aria-expanded]') ? t : undefined;
@@ -1093,7 +1165,7 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a))
+					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
 					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}

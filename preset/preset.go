@@ -326,9 +326,11 @@ type Preset struct {
 	// nothing for a live region's change (a status under the VoiceOver
 	// cursor aside: "When status text changes under VoiceOver cursor"
 	// speaks it) or an ariaNotify call, and its
-	// Notifications menu (VO+N) doesn't list them. Apple doesn't state the
-	// default; it is taken to be on, so the zero value speaks them. NVDA is
-	// unaffected.
+	// Notifications menu (VO+N) doesn't list them. On by default (Apple:
+	// "Web Announcements are turned on by default"), so the zero value
+	// speaks them. The Commands menu's "Toggle announcements for web
+	// region" silences one live region or the whole page instead, for the
+	// site (session/voweb.go). NVDA is unaffected.
 	VoiceOverWebAnnouncementsOff bool
 	// VoiceOverRowColumnNumbersOff turns off VoiceOver Utility's Web >
 	// Navigation > "Speak column and row numbers" (on by default), for a
@@ -367,8 +369,9 @@ type Preset struct {
 	// Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); when
 	// set, it must name at least one list, each once, of
 	// VoiceOverRotorListsAll (Visited Links, Images, Frames, Buttons, Text
-	// Fields, Checkboxes, Radio Groups, Lists and Static Text are off by
-	// default). Every included list stays in the rotor even when the page
+	// Fields, Checkboxes, Radio Groups, Lists, Static Text and Live Regions
+	// are off by default; Apple doesn't say whether Live Regions is: low
+	// confidence). Every included list stays in the rotor even when the page
 	// has none of its items; the menu then says "No items in", "<Name>
 	// menu". Apple: "The items you include in the VoiceOver rotor determine
 	// the details VoiceOver speaks in the webpage summary", so the page
