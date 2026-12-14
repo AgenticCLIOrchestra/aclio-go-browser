@@ -83,6 +83,10 @@ type announcer struct {
 	// voMuteSounds is the preset's VoiceOverMuteSounds, VoiceOver Utility's
 	// "Mute sound effects" (SetVoiceOverMuteSounds, muteVoiceOverSounds).
 	voMuteSounds bool
+	// voDetectLangsOff is the preset's VoiceOverDetectLanguagesOff,
+	// VoiceOver Utility's Speech > Voices > "Detect Languages" turned off
+	// (SetVoiceOverDetectLanguages, volanguage.go).
+	voDetectLangsOff bool
 	// voLoad is what VoiceOver speaks when a page loads, after its title
 	// (pageload.go).
 	voLoad voLoadSettings
@@ -390,9 +394,22 @@ const announcerJS = `(() => {
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
   // node its data. Old text and attribute values are in the records; beside
   // them, the ids of every node the delivery added, kept records or not, the
-  // document (DOC) and the facts on the dialogs focus has moved into.
+  // document (DOC) and the facts on the dialogs focus has moved into, and
+  // the document's own language (docLangFacts: its last content-language
+  // meta's first language, its URL, the browser's accept language), which
+  // with the lang attributes gives a region's language (VoiceOver's Detect
+  // Languages, volanguage.go).
   const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
-    'aria-label', 'aria-description', 'aria-modal', 'alt', 'title'];
+    'aria-label', 'aria-description', 'aria-modal', 'alt', 'title', 'lang', 'xml:lang'];
+  const docLangFacts = () => {
+    let meta = '';
+    document.querySelectorAll('meta[http-equiv]').forEach((m) => {
+      if ((m.getAttribute('http-equiv') || '').trim().toLowerCase() !== 'content-language') return;
+      const first = (m.getAttribute('content') || '').split(',')[0].trim();
+      if (first) meta = first;
+    });
+    return { meta, url: document.URL, accept: (navigator.languages && navigator.languages[0]) || '' };
+  };
   const BATCH_NODES = 50000; // nodes recorded in one batch, at most
   // Node ids, both ways: nodeOf gives Go the node behind an id while it
   // lives, to read from the accessibility tree.
@@ -498,7 +515,7 @@ const announcerJS = `(() => {
     // one is part of the addition.
     const added = [];
     for (const m of ms) m.addedNodes.forEach((n) => added.push(idOf(n)));
-    return { doc: DOC, records, nodes, added, focus: idOf(f), dialogs: dialogFacts(null), truncated };
+    return { doc: DOC, records, nodes, added, focus: idOf(f), dialogs: dialogFacts(null), truncated, docLang: docLangFacts() };
   };
 
   const observeLive = () => new MutationObserver((ms) => {
@@ -895,7 +912,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
@@ -1077,6 +1094,7 @@ func processLocked(a *announcer) {
 						sayAlertNVDA(a, src, al)
 					}
 					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a))
+					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}
 					}

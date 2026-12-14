@@ -90,7 +90,7 @@ func TestNVDALiveSpoken(t *testing.T) {
 		addText(tb, root, "Hello")
 		w := addText(tb, root, " world")
 		tb.b.Records = []liveRecord{{Type: "childList", Target: root, Added: []int{w}, Prev: 2}}
-		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Hello world"}}; !reflect.DeepEqual(got, want) {
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Hello world"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
 		}
 	})
@@ -104,7 +104,7 @@ func TestNVDALiveSpoken(t *testing.T) {
 		addText(tb, old, "Hello")
 		tb.b.Records = []liveRecord{{Type: "childList", Target: root, Removed: []int{old}}, {Type: "childList", Target: root, Added: []int{p}}}
 		tb.b.Added = []int{p}
-		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Hello"}}; !reflect.DeepEqual(got, want) {
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Hello"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("remount: %+v, want %+v", got, want)
 		}
 		tb.b.Records, tb.b.Added = tb.b.Records[:1], nil
@@ -121,7 +121,7 @@ func TestNVDALiveSpoken(t *testing.T) {
 		three := addText(tb, span, "3")
 		addText(tb, root, " of 5")
 		tb.b.Records = []liveRecord{{Type: "characterData", Target: three, Old: str("2")}}
-		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Page 3 of 5"}}; !reflect.DeepEqual(got, want) {
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Page 3 of 5"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
 		}
 	})
@@ -156,7 +156,7 @@ func TestNVDALiveSpoken(t *testing.T) {
 			{Type: "attributes", Target: button, Attr: "aria-label", Old: str("Play")},
 			{Type: "attributes", Target: div, Attr: "aria-label", Old: str("Was")},
 		}
-		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Pause"}}; !reflect.DeepEqual(got, want) {
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Pause"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v (a generic div's name isn't spoken)", got, want)
 		}
 	})

@@ -29,6 +29,18 @@ type liveBatch struct {
 	Focus int `json:"focus"`
 	// Truncated says nodes were left out, past the page's limit for a batch.
 	Truncated bool `json:"truncated"`
+	// DocLang is what the document's own language is worked out from, for
+	// text no lang attribute covers (liveDocLang).
+	DocLang liveDocLangFacts `json:"docLang"`
+}
+
+// liveDocLangFacts are a batch's document's facts for its language: its last
+// <meta http-equiv=content-language>'s first language, its URL (for its
+// Content-Language header) and the browser's first accept language.
+type liveDocLangFacts struct {
+	Meta   string `json:"meta"`
+	URL    string `json:"url"`
+	Accept string `json:"accept"`
 }
 
 // liveRecord is one MutationRecord, its nodes by id (0 for none).

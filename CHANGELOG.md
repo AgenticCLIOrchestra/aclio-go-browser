@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.285.0] - 2026-12-14
+
+### Added
+- VoiceOver Utility's Speech > Voices > "Detect Languages" ("When VoiceOver recognizes the language of the text that it's reading, it automatically switches to a voice for that language"), simulated in `session/volanguage.go`. Chromium gives VoiceOver each element's language as `AXLanguage` (`ax_platform_node_cocoa.mm`); the text's language is found as for NVDA (its nearest `lang`, else its document's), compared by its root with VoiceOver's own (`Preset.Language`'s, English). Where VoiceOver reads the page's text (the VoiceOver cursor's items, VO+A, VO+L / VO+P / VO+S / VO+W, focus speech's name and value, live regions), its feed has, before text in another language, "(voice: French)", and "(voice: English)" as it switches back for its own wording or English text. Apple prints no words for the switch: the marker is low confidence, its wording in `voWords`. It isn't speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level leaves it, it is never cut off, a muted VoiceOver has none; "Mute sound effects" keeps it
+- `preset.Preset.VoiceOverDetectLanguagesOff` (`session.SetVoiceOverDetectLanguages`): turns it off, no markers. On by default (Apple states none; low-medium confidence); the agent is told when a preset turns it off
+- `preset.Announcement.VoiceOverLang`, the language of VoiceOver's text; live region batches carry `lang` / `xml:lang` and their document's language facts
+- `TestE2EVoiceOverDetectLanguages`, `TestVoiceOverDetectLanguagesMarkers`, `TestVoiceOverDetectLanguagesNotSpeech`, `TestVoiceOverLanguageMarks`, `TestVoiceOverDetectLanguagesInPrompt`
+
+### Changed
+- NVDA's language switching, symbols and "(not supported)" reports are unchanged; `TestNVDALiveSpoken` and `TestVoiceOverLiveSpoken` name `liveSpoken`'s fields
+
 ## [0.284.0] - 2026-12-14
 
 ### Added

@@ -1102,6 +1102,24 @@ does nothing, and the action's result says VoiceOver is off.
   sound effects, low confidence), so VO+ArrowRight past the last item says nothing. VoiceOver's speech and NVDA's
   sounds and beeps don't change; the three-finger double-tap still mutes VoiceOver's speech alone. An action's result
   words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.
+- **Voices** (VoiceOver Utility › Speech › Voices, [Detect Languages](https://support.apple.com/guide/voiceover/cpvouspvoices/mac):
+  "When VoiceOver recognizes the language of the text that it's reading, it automatically switches to a voice for that
+  language"): Chromium gives VoiceOver each element's language as `AXLanguage`, its `lang` inherited
+  (`ax_platform_node_cocoa.mm`). The text's language is found as for NVDA (its nearest non-empty `lang` or `xml:lang`,
+  else its document's own), compared by its root ("fr" for "fr-CA") with VoiceOver's own, `Preset.Language`'s
+  (English). Where VoiceOver reads the page's text (the VoiceOver cursor's items, as it moves and with VO+A, VO+B,
+  VO+Shift+W and the mouse; VO+L, VO+P, VO+S and VO+W; focus speech's name and value; live regions), its feed has, before
+  text in another language, the voice it switches to, `(voice: French)` (the language's English name), and
+  `(voice: English)` as it switches back, for its own wording (role words, states, hints, counts, its reports stay in
+  its language) or English text: "(voice: French)", "Allons-y", "(voice: English)", "heading level 2". French text
+  with no `lang` is read in the English voice, with no marker, as a real VoiceOver would, so a missing `lang` shows.
+  Apple prints no words for the switch (you hear another voice), so the marker is low confidence, its wording kept in
+  `voWords`. Like a sound it isn't speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level
+  leaves it alone, it is never marked cut off, and a muted VoiceOver (three-finger double-tap) has none; "Mute sound
+  effects" keeps it. It is VoiceOver's alone: NVDA's language switching, symbols and "(not supported)" are unchanged.
+  Apple states no default; it is taken to be on, as the checkbox commonly is (low-medium confidence). A preset's
+  `VoiceOverDetectLanguagesOff` (or `session.SetVoiceOverDetectLanguages`) turns it off: no markers, and the agent's
+  prompt says so.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
   VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
   graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
@@ -2274,6 +2292,7 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   word, and Backspace, Delete and selecting at the caret.
 - **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
   own language and symbols, with no language reported.
+- **VoiceOver** has its own switching, "Detect Languages" (see VoiceOver's **Voices** below); NVDA's is apart from it.
 
 **NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
 for what it says; nil is NVDA's own defaults (`preset.NVDADefaults()`, from its `configSpec`). To change a few, start from

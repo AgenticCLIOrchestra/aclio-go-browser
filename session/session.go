@@ -128,6 +128,9 @@ type Browser struct {
 	// voiceOverMuteSounds is VoiceOver's "Mute sound effects"
 	// (SetVoiceOverMuteSounds).
 	voiceOverMuteSounds bool
+	// voiceOverDetectLangsOff turns VoiceOver's "Detect Languages" off
+	// (SetVoiceOverDetectLanguages).
+	voiceOverDetectLangsOff bool
 	// voiceOverLoad is what VoiceOver speaks when a page loads
 	// and while it loads (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak,
 	// SetVoiceOverPageLoading).

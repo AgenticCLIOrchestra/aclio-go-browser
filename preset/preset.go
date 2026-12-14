@@ -438,6 +438,19 @@ type Preset struct {
 	// settings and "speak notification" help tags play) are left out of
 	// its feed. Its speech and NVDA's sounds and beeps are unaffected.
 	VoiceOverMuteSounds bool
+	// VoiceOverDetectLanguagesOff turns off VoiceOver Utility's Speech >
+	// Voices > "Detect Languages" ("When VoiceOver recognizes the language
+	// of the text that it's reading, it automatically switches to a voice
+	// for that language"), for a preset that perceives the focused element.
+	// Apple states no default; it is taken to be on (low-medium confidence),
+	// so the zero value has VoiceOver mark, before the page's text in a
+	// language other than its own (the text's nearest lang, else its
+	// document's, as Chromium gives it as AXLanguage), the voice it switches
+	// to, "(voice: French)", and "(voice: English)" as it switches back for
+	// its own wording or text in English. Apple prints no words for the
+	// switch, so the marker is low confidence; it isn't speech VO+Z repeats
+	// or VO+Shift+C copies. Off, no markers. NVDA is unaffected.
+	VoiceOverDetectLanguagesOff bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always

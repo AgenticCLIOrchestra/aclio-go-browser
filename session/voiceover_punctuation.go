@@ -340,12 +340,12 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 // sound standing in it, as votext.go's tones do, an item of its own); one
 // both speak that changes is split, as speakSymbols splits them:
 // VoiceOver's processed text as its own, then NVDA's item exactly as it
-// was. One left blank isn't spoken. VoiceOver's own wording (Own) and its
-// sounds stay as they are. NVDA's items don't change.
+// was. One left blank isn't spoken. VoiceOver's own wording (Own), its
+// sounds and its voice changes (voVoiceMarker) stay as they are. NVDA's items don't change.
 func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s voTextSettings) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if !it.VoiceOver || it.Own || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
+		if !it.VoiceOver || it.Own || voVoiceMarker(it) || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
 			out = append(out, it)
 			continue
 		}

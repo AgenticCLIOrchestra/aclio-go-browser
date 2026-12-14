@@ -466,7 +466,7 @@ func voInitialFirstItem(a *announcer, cur *voCursor) bool {
 	voSetItem(cur, t, all[0])
 	cur.cell = voCellPlace(a, t, all[0])
 	voGroupCrossing(a, t, -1, all[0], false)
-	sayVO(a, voSpeak(a, t, all[0])...)
+	voSayItem(a, t, all[0], voSpeak(a, t, all[0]))
 	return true
 }
 

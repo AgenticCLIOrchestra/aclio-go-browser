@@ -48,7 +48,7 @@ func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
 	var out []liveSpoken
 	say := func(root int, politeness, raw string) {
 		if text := liveNorm(raw); text != "" && !voPruned(b, root) {
-			out = append(out, liveSpoken{Politeness: politeness, Text: liveCap(text)})
+			out = append(out, liveSpoken{Politeness: politeness, Text: liveCap(text), Lang: liveLangOf(b, root)})
 		}
 	}
 	// sayInserted speaks the alerts inserted (or revealed) with n: n itself

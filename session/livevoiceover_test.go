@@ -134,7 +134,7 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 		addText(tb, status, "Already here")
 		tb.b.Records = []liveRecord{{Type: "childList", Target: body, Added: []int{alert, status}}}
 		tb.b.Added = []int{alert, status}
-		want := []liveSpoken{{"assertive", "Failed"}} // the status inserted filled is silent
+		want := []liveSpoken{{Politeness: "assertive", Text: "Failed"}} // the status inserted filled is silent
 		if got, _ := voiceOverLiveSpoken(tb.b, nil); !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
 		}

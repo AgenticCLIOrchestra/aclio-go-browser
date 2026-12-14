@@ -461,6 +461,7 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	// VoiceOver reads a copy of fe and voPrev named by their custom labels
 	// (volabel.go); NVDA reads fe as it is.
 	said := preset.AnnounceEachSinceWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+	voFocusLangs(a, fe, said) // VoiceOver's Detect Languages: the name's and value's language (volanguage.go)
 	if fe != nil && fe.Name != nil {
 		// VoiceOver's Skip redundant labels: its share of a name it has just
 		// said is dropped, NVDA's kept (vonav.go).
@@ -616,6 +617,9 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 		a.vo = &voState{}
 	}
 	rememberVoiceOverSpeech(a.vo, kept) // for VO-Z and VO-Shift-C
+	// Detect Languages: VoiceOver's voice changes, before the speech
+	// they are for, ahead of the symbols, which split items (volanguage.go).
+	kept = voDetectLanguages(a, kept)
 	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization, a.nvda == nil || nvdaSettingsOf(a.nvda).CLDRSymbols)
 	kept = speakVoiceOverSymbols(a.lang, kept, a.voText) // VoiceOver's punctuation level and text settings (voiceover_punctuation.go, votext.go)
 	if a.voMuteSounds {

@@ -188,6 +188,13 @@ found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, a text field's first or last
 line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before
 what VO+Shift+ArrowDown / VO+Shift+ArrowUp say.
+VoiceOver switches voices for text in another language (its "Detect
+Languages", on unless you're told otherwise): before the page's text whose
+language (its nearest lang, else the page's) isn't English, its feed has
+"(voice: French)", and "(voice: English)" as it switches back for its own
+words or English text. These markers aren't speech either: VO+Z doesn't repeat
+them. French text with no lang is read in the English voice, with no marker:
+that is how you find a missing lang with VoiceOver.
 VO+Shift+ArrowDown also interacts with a slider, stepper (spin button),
 splitter or text field (a text area, a contenteditable), as the slider's hint
 says; VO+Shift+ArrowUp stops ("out of slider"), as does moving the cursor

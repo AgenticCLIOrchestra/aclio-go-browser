@@ -56,6 +56,12 @@ type Announcement struct {
 	// ("de"), when it isn't NVDA's own: its symbols are that language's
 	// (NVDA's autoLanguageSwitching). Set by the session as it speaks.
 	Lang string `json:"-"`
+	// VoiceOverLang is the language of the page's text VoiceOver reads in
+	// the item (its nearest lang, else its document's language: "fr",
+	// "de-CH"), for VoiceOver's Detect Languages; "" for VoiceOver's own
+	// wording, or text whose language isn't known. NVDA never reads it. Set
+	// by the session as it speaks.
+	VoiceOverLang string `json:"-"`
 	// Own marks VoiceOver's own wording (its hints, its report phrases), as
 	// against the page's text: VoiceOver's punctuation level leaves it as
 	// written. Set by the session as it speaks.
