@@ -31,12 +31,12 @@ import (
 // (voiceOverLocation's comment): medium-low confidence, as both are of a
 // native table or Safari's web area, not Chrome. Apple documents only the
 // keys: VO-Space selects or clicks a control, VO-Shift-Down Arrow starts
-// interacting with a group. A group's "<role>" is its role as VoiceOver speaks it ("list", "table").
-// The stepper's and splitter's follow the slider's pattern (low
-// confidence): Apple's "Use sliders, steppers and splitters"
-// (https://support.apple.com/guide/voiceover/mchlp2700/mac) has all three
-// start interacting with VO-Shift-Down Arrow. A switch's follows the
-// checkbox's with its role word (low confidence): Chromium
+// interacting with a group. A group's "<role>" is its role as VoiceOver
+// speaks it ("list", "table"). The stepper's and splitter's follow the
+// slider's pattern (low confidence): Apple's "Use sliders, steppers and
+// splitters" (https://support.apple.com/guide/voiceover/mchlp2700/mac) has
+// all three start interacting with VO-Shift-Down Arrow. A switch's follows
+// the checkbox's with its role word (low confidence): Chromium
 // (ax_platform_node_cocoa.mm) gives VoiceOver a switch as an AXCheckBox
 // with the subrole AXSwitch and the role description "switch", and VO-Space
 // selects or clicks a control
