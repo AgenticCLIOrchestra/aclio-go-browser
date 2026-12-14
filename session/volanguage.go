@@ -12,16 +12,24 @@ import (
 // (https://support.apple.com/guide/voiceover/cpvouspvoices/mac): "When
 // VoiceOver recognizes the language of the text that it's reading, it
 // automatically switches to a voice for that language." Chromium gives
-// VoiceOver each element's language as AXLanguage, its lang attribute
-// inherited (ax_platform_node_cocoa.mm). Apple states no default; it is
+// VoiceOver each element's language as AXLanguage
+// (browser_accessibility_cocoa.mm's language, AXNode::GetLanguage), which is
+// Blink's AXObject::Language: the element's lang attribute, inherited (not
+// xml:lang), for the root <html lang>, the content-language, the first
+// accept language. Apple states no default; it is
 // taken to be on, as it commonly is (low-medium confidence; the preset's
 // VoiceOverDetectLanguagesOff, SetVoiceOverDetectLanguages, turns it off).
 //
-// The text's language is found as for NVDA (nodeLang): the nearest lang
-// (or xml:lang), else its document's own language (doclang.go: its
+// The text's language is found as for NVDA (nodeLang), except that only lang
+// counts, not xml:lang: the nearest lang, else its document's own language (doclang.go: its
 // content-language meta, its Content-Language header, the browser's accept
 // language). Languages compare by their root ("fr" for "fr-CA"), against
-// VoiceOver's own, Preset.Language's ("en"). VoiceOver's own wording (role
+// VoiceOver's own, Preset.Language's ("en"). The emulation follows AXLanguage
+// alone: French text with no lang is read in VoiceOver's voice, with no
+// marker. That is an assumption (low confidence): Apple says "recognizes the
+// language of the text", which may also mean recognizing it from the text
+// itself, so a missing marker isn't proof of how a real VoiceOver behaves.
+// VoiceOver's own wording (role
 // words, hints, counts, its reports) stays in its own language.
 //
 // Apple prints no words for the switch: you hear another voice. The feed
@@ -155,13 +163,13 @@ func voInLang(code string, items []string, text func(string) bool) []string {
 }
 
 // voLangJS finds an element's or text node's language: its nearest lang
-// (or xml:lang) through shadow roots, else (lang "") its document's facts,
+// (not xml:lang, which Blink's accessibility ignores) through shadow roots, else (lang "") its document's facts,
 // as pageDOMOf reads them: its last content-language meta's first
 // language, its URL, the browser's first accept language.
 const voLangJS = `function () {
   const up = (n) => n.parentElement || (n.parentNode && n.parentNode.host) || null;
   for (let e = this.nodeType === 1 ? this : up(this); e; e = up(e)) {
-    const v = ((e.getAttribute('lang') || e.getAttribute('xml:lang') || '') + '').trim();
+    const v = ((e.getAttribute('lang') || '') + '').trim();
     if (v) return { lang: v };
   }
   const doc = this.ownerDocument || document;
@@ -327,7 +335,7 @@ func voFocusLangs(a *announcer, fe *preset.FocusedElement, said []preset.Announc
 	mark(fe.NodeID, fe.Name, fe.Value)
 }
 
-// liveLangOf is the nearest lang (or xml:lang) of batch b's node id, from
+// liveLangOf is the nearest lang (not xml:lang) of batch b's node id, from
 // the attributes the batch has, normalised; "" for none.
 func liveLangOf(b liveBatch, id int) string {
 	for seen := 0; id != 0 && seen < len(b.Nodes)+1; seen++ {
@@ -336,10 +344,8 @@ func liveLangOf(b liveBatch, id int) string {
 			return ""
 		}
 		if n.Type == 1 {
-			for _, attr := range []string{"lang", "xml:lang"} {
-				if v := strings.TrimSpace(n.Attrs[attr]); v != "" {
-					return normalizeLang(v)
-				}
+			if v := strings.TrimSpace(n.Attrs["lang"]); v != "" {
+				return normalizeLang(v)
 			}
 		}
 		id = n.Parent

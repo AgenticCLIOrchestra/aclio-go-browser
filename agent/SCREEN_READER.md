@@ -193,8 +193,10 @@ Languages", on unless you're told otherwise): before the page's text whose
 language (its nearest lang, else the page's) isn't English, its feed has
 "(voice: French)", and "(voice: English)" as it switches back for its own
 words or English text. These markers aren't speech either: VO+Z doesn't repeat
-them. French text with no lang is read in the English voice, with no marker:
-that is how you find a missing lang with VoiceOver.
+them. French text with no lang (xml:lang doesn't count) is read in the English
+voice, with no marker, because the emulation follows the page's lang alone
+(low confidence: a real VoiceOver might also recognise the language from the
+text), so don't take a missing marker as proof of what real VoiceOver does.
 VO+Shift+ArrowDown also interacts with a slider, stepper (spin button),
 splitter or text field (a text area, a contenteditable), as the slider's hint
 says; VO+Shift+ArrowUp stops ("out of slider"), as does moving the cursor

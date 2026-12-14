@@ -445,7 +445,8 @@ type Preset struct {
 	// Apple states no default; it is taken to be on (low-medium confidence),
 	// so the zero value has VoiceOver mark, before the page's text in a
 	// language other than its own (the text's nearest lang, else its
-	// document's, as Chromium gives it as AXLanguage), the voice it switches
+	// document's, as Chromium gives it as AXLanguage, from Blink's
+	// AXObject::Language), the voice it switches
 	// to, "(voice: French)", and "(voice: English)" as it switches back for
 	// its own wording or text in English. Apple prints no words for the
 	// switch, so the marker is low confidence; it isn't speech VO+Z repeats

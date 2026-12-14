@@ -88,6 +88,10 @@ func TestVoiceOverLanguageMarks(t *testing.T) {
 	if got := liveLangOf(tb.b, other); got != "en" {
 		t.Errorf("an empty lang inherits: %q", got)
 	}
+	xp := addEl(tb, html, "P", "block", "xml:lang", "fr")
+	if got := liveLangOf(tb.b, xp); got != "en" {
+		t.Errorf("xml:lang is not AXLanguage: %q", got)
+	}
 	if got := liveLangOf(tb.b, 999); got != "" {
 		t.Errorf("unknown node: %q", got)
 	}

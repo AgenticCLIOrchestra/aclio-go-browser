@@ -1104,15 +1104,18 @@ does nothing, and the action's result says VoiceOver is off.
   words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.
 - **Voices** (VoiceOver Utility › Speech › Voices, [Detect Languages](https://support.apple.com/guide/voiceover/cpvouspvoices/mac):
   "When VoiceOver recognizes the language of the text that it's reading, it automatically switches to a voice for that
-  language"): Chromium gives VoiceOver each element's language as `AXLanguage`, its `lang` inherited
-  (`ax_platform_node_cocoa.mm`). The text's language is found as for NVDA (its nearest non-empty `lang` or `xml:lang`,
-  else its document's own), compared by its root ("fr" for "fr-CA") with VoiceOver's own, `Preset.Language`'s
+  language"): Chromium gives VoiceOver each element's language as `AXLanguage`
+  (`browser_accessibility_cocoa.mm`'s `language`, from Blink's `AXObject::Language`: its `lang` inherited, not `xml:lang`).
+  The text's language is found as for NVDA, except that only its nearest non-empty `lang` counts (not `xml:lang`),
+  else its document's own, compared by its root ("fr" for "fr-CA") with VoiceOver's own, `Preset.Language`'s
   (English). Where VoiceOver reads the page's text (the VoiceOver cursor's items, as it moves and with VO+A, VO+B,
   VO+Shift+W and the mouse; VO+L, VO+P, VO+S and VO+W; focus speech's name and value; live regions), its feed has, before
   text in another language, the voice it switches to, `(voice: French)` (the language's English name), and
   `(voice: English)` as it switches back, for its own wording (role words, states, hints, counts, its reports stay in
   its language) or English text: "(voice: French)", "Allons-y", "(voice: English)", "heading level 2". French text
-  with no `lang` is read in the English voice, with no marker, as a real VoiceOver would, so a missing `lang` shows.
+  with no `lang` (or only `xml:lang`) is read in the English voice, with no marker: the emulation follows `AXLanguage`
+  alone, an assumption (low confidence), as Apple's "recognizes the language of the text" may also mean recognising it
+  from the text itself, so a missing marker isn't proof of what a real VoiceOver does.
   Apple prints no words for the switch (you hear another voice), so the marker is low confidence, its wording kept in
   `voWords`. Like a sound it isn't speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level
   leaves it alone, it is never marked cut off, and a muted VoiceOver (three-finger double-tap) has none; "Mute sound
