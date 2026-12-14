@@ -4912,7 +4912,9 @@ const (
 // lists the commands, not what VoiceOver says for them); and VO-T's text
 // attributes and their changes (voattributes.go; low confidence);
 // and the counts and words of the Verbosity > Text settings votext.go
-// simulates (low confidence); the hot spots' confirmations, watching
+// simulates (low confidence); the row count changes under the cursor,
+// "5 rows added" (vocursorchange.go; medium confidence, its singular low);
+// the hot spots' confirmations, watching
 // toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
 // confirmation (low confidence); and the custom label field's name
 // (volabel.go; low confidence: Apple prints no words for the dialog); and
@@ -4988,6 +4990,16 @@ var voWords = map[string]string{
 	// words for it).
 	"groupTablesOn":  "Table item grouping on",
 	"groupTablesOff": "Table item grouping off",
+
+	// "When number of rows change under VoiceOver cursor" at Speak Update
+	// (vocursorchange.go): the change, "5 rows added", "2 rows removed"
+	// (medium confidence: AppleVis's verbosity guide for macOS Sequoia 15.3
+	// gives those two; Apple prints no words). The singular, "1 row added",
+	// "1 row removed", is a guess: low confidence.
+	"rowAdded":    "row added",
+	"rowsAdded":   "rows added",
+	"rowRemoved":  "row removed",
+	"rowsRemoved": "rows removed",
 
 	// VO-Fn-F5-F5 / VO-Fn-F5-F5-F5: where the mouse pointer is, in points
 	// (Announcements' "Speak size and position in", Points taken as set;

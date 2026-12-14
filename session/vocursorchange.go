@@ -31,9 +31,13 @@ import (
 //     progress bar instead says its new value as Chromium gives it
 //     (aria-valuetext, else its value), or "(sound: progress tone)", or
 //     nothing, per "When progress indicator changes under VoiceOver cursor".
-//   - The row count of the table the item is in changing: "5 rows" (low
-//     confidence), "(sound: rows tone)" or nothing, per "When number of rows
-//     change under VoiceOver cursor".
+//   - The row count of the table the item is in changing: the change,
+//     "5 rows added" or "2 rows removed" (medium confidence: AppleVis's
+//     verbosity guide for macOS Sequoia 15.3; "1 row added" / "1 row
+//     removed" for one row is a guess, low confidence; voWords), "(sound:
+//     rows tone)" or nothing, per "When number of rows change under
+//     VoiceOver cursor". Chromium's row count changed notification carries
+//     no text, so VoiceOver makes the words from the old and new counts.
 //   - The text of the status (role="status") the item is in changing: its
 //     text, "(sound: status tone)" or nothing, per "When status text changes
 //     under VoiceOver cursor". A status is a polite live region, whose
@@ -256,9 +260,10 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 		if fe.NodeID != w.rowsTable {
 			w.rowsTable, w.rows = fe.NodeID, fe.TableRows
 		} else if fe.TableRows != w.rows {
+			prev := w.rows
 			w.rows = fe.TableRows
 			if voiceOverOn(a) {
-				sayVOOwn(a, voRowsSpeech(a.voAnnounce, fe.TableRows)...)
+				sayVOOwn(a, voRowsSpeech(a.voAnnounce, prev, fe.TableRows)...)
 			}
 		}
 	case "state":
@@ -305,16 +310,23 @@ func voProgressSpeech(s voAnnounceSettings, value string) []string {
 }
 
 // voRowsSpeech is what VoiceOver says as the row count of the table under
-// its cursor changes to rows, per "When number of rows change under
-// VoiceOver cursor".
-func voRowsSpeech(s voAnnounceSettings, rows int) []string {
+// its cursor changes from prev to rows, per "When number of rows change
+// under VoiceOver cursor": at Speak Update the difference, "2 rows added",
+// "1 row removed" (voWords); nothing when the count is the same.
+func voRowsSpeech(s voAnnounceSettings, prev, rows int) []string {
+	if rows == prev {
+		return nil
+	}
 	switch s.rows {
 	case preset.VoiceOverRowsPlayTone:
 		return []string{voRowsTone}
 	case preset.VoiceOverRowsDoNothing:
 		return nil
 	}
-	return []string{preset.VoiceOverRowCount(rows)}
+	if rows > prev {
+		return []string{voCountOf(rows-prev, "rowAdded", "rowsAdded")}
+	}
+	return []string{voCountOf(prev-rows, "rowRemoved", "rowsRemoved")}
 }
 
 // voStatusSpeech is what VoiceOver says as the text of the status under its

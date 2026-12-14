@@ -543,9 +543,12 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   - a progress bar's new value as VoiceOver says it: its `aria-valuetext`, else its value as a percentage of its
     range, "40 percent" (as focus speech says it, see VoiceOver's wording below; "When progress indicator changes
     under VoiceOver cursor");
-  - the table's new row count when a row or tree item of the table (grid, tree grid) it is on or in expands or
-    collapses and the count changed, "3 rows" (Chromium posts no row count change for rows inserted or removed, only
-    for an expanded state change; the wording is a table size's; "When number of rows change under VoiceOver cursor");
+  - how the table's row count changed when a row or tree item of the table (grid, tree grid) it is on or in expands
+    or collapses and the count changed, "2 rows added" or "3 rows removed" (Chromium posts no row count change for
+    rows inserted or removed, only for an expanded state change; the wording is AppleVis's macOS Sequoia 15.3
+    verbosity guide's, medium confidence, and "1 row added" / "1 row removed" for one row a guess, low confidence;
+    VoiceOver's own words, which the punctuation and number settings leave alone; "When number of rows change under
+    VoiceOver cursor");
   - the text of the status (`role="status"`) it is in as it changes ("When status text changes under VoiceOver
     cursor"). A status is a polite live region, which VoiceOver's live region speech says already: the text is said
     only for one that isn't live (`aria-live="off"`), so it is never said twice.
