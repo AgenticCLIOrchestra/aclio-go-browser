@@ -714,6 +714,32 @@ func TestVoiceOverMuteSoundsInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says VoiceOver doesn't switch voices only when a preset turns
+// "Detect Languages" off; the guide tells of the markers either way.
+func TestVoiceOverDetectLanguagesInPrompt(t *testing.T) {
+	const want = `VoiceOver's "Detect Languages" is off here`
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, want) {
+		t.Error("prompt says Detect Languages is off at the default")
+	}
+	if !strings.Contains(got, `"(voice: French)"`) {
+		t.Error("prompt doesn't tell of VoiceOver's voice changes")
+	}
+	p.VoiceOverDetectLanguagesOff = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{want, `no "(voice: …)" markers`, "NVDA's language switching is unchanged"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("prompt lacks %q", w)
+		}
+	}
+}
+
 // The prompt names VoiceOver's Web > Navigation settings a preset sets to
 // something other than VoiceOver's defaults, and only those.
 func TestVoiceOverWebNavigationInPrompt(t *testing.T) {

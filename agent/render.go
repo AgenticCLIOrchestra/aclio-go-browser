@@ -158,6 +158,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverMuteSounds {
 		text += "\n\n" + voiceOverMuteSoundsGuide
 	}
+	if p.VoiceOverDetectLanguagesOff {
+		text += "\n\n" + voiceOverDetectLanguagesOffGuide
+	}
 	if g := voiceOverWebDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -315,6 +318,12 @@ effects"): VoiceOver plays none of its "(sound: …)" items, neither its sounds 
 character, …) nor the tones its "Play Tone" settings play (link, attribute, status, page loading, indentation, help
 tag, …), so VO+ArrowRight past the last item says nothing. Its speech is unchanged, and NVDA's sounds and beeps still
 play. An action's result words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.`
+
+// voiceOverDetectLanguagesOffGuide is the screen reader guide's note for a
+// preset with VoiceOver Utility's Speech > Voices > "Detect Languages" off.
+const voiceOverDetectLanguagesOffGuide = `VoiceOver's "Detect Languages" is off here: VoiceOver reads all text in its own
+(English) voice, whatever the page's lang says, so its feed has no "(voice: …)" markers and can't tell you whether
+text in another language is marked with its lang. NVDA's language switching is unchanged.`
 
 // voiceOverPunctuationGuide tells an agent whose preset sets VoiceOver's
 // punctuation level to All or None, or to one of its custom punctuation

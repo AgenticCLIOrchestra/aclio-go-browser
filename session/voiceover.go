@@ -154,6 +154,9 @@ type voState struct {
 	// lastItems are those utterances with their Own flag, so that VO-Z
 	// repeats them through the punctuation level exactly as before.
 	lastItems []preset.Announcement
+	// voice is the language root of the voice VoiceOver speaks in now, for
+	// Detect Languages: "" for its own language's (volanguage.go).
+	voice string
 	// keyHelp is on while VoiceOver's keyboard help (VO-K) has the keys,
 	// locked while its VO modifier is locked (VO-Semicolon); see vohelp.go.
 	keyHelp, locked bool
@@ -504,12 +507,19 @@ func voiceOverOn(a *announcer) bool {
 	return modeOf(a.nvda) == action.NVDAModeFocus && (a.nvda == nil || !a.nvda.inReview)
 }
 
-// sayVO adds what VoiceOver alone says, one item per string.
+// sayVO adds what VoiceOver alone says, one item per string. A language
+// change (langItem; see volanguage.go) marks the page's text after it as in
+// that language, for Detect Languages, and is not said.
 func sayVO(a *announcer, items ...string) {
 	var said []preset.Announcement
+	lang := ""
 	for _, t := range items {
+		if code, ok := strings.CutPrefix(t, langMark); ok {
+			lang = code
+			continue
+		}
 		if t != "" {
-			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
+			said = append(said, preset.Announcement{Text: t, VoiceOver: true, VoiceOverLang: lang})
 		}
 	}
 	if len(said) > 0 {
@@ -2539,6 +2549,9 @@ type voTree struct {
 	// flatGroups is set when VoiceOver's Grouping behavior isn't Standard:
 	// its cursor stops on no group but a table (voFlatGroup, vonav.go).
 	flatGroups bool
+	// langs are the languages of the nodes VoiceOver read the text of, by
+	// backendDOMNodeId, found as it reads them (voTreeLang, volanguage.go).
+	langs map[int]string
 }
 
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
@@ -3184,7 +3197,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return err
 		}
 		if !moved {
-			sayVO(a, voSkipRedundant(a, t.nodes[n].name, voSpeakAfter(a, t, n, before))...)
+			voSayItem(a, t, n, voSkipRedundant(a, t.nodes[n].name, voSpeakAfter(a, t, n, before)))
 			noteItemHint(a, voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, voElement(a, t, n))))
 		}
 		return voPointerFollow(a, t, n)
@@ -3525,7 +3538,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		scroll := voScrollReader(a, t)
 		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) {
-			sayVO(a, voSpeak(a, t, n)...)
+			voSayItem(a, t, n, voSpeak(a, t, n))
 			scroll(n) // the cursor moves onto each item as it reads it
 		})
 		if len(all) > from {
@@ -3540,7 +3553,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return msg("The VoiceOver cursor is at the top of the web page: there is nothing before it to read. " + voHandled)
 		}
 		for _, n := range voReadOnce(t, all[:to+1]) {
-			sayVO(a, voSpeak(a, t, n)...)
+			voSayItem(a, t, n, voSpeak(a, t, n))
 		}
 		return msg("VoiceOver read from the top of the web page to the VoiceOver cursor, which stayed where it was. " + voHandled)
 	case cmdOnly && (k.base == "PageDown" || k.base == "PageUp"):
@@ -3565,7 +3578,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		voSetItem(cur, t, n)
 		cur.cell = voCellPlace(a, t, n)
-		sayVO(a, voTextCommand(a, t, n, "p", 0)...)
+		sayVO(a, voCommandInLang(a, t, n, "p", 0, voTextCommand(a, t, n, "p", 0))...)
 		return msg(fmt.Sprintf("VoiceOver read the %s paragraph; its cursor is on the paragraph's first item. %s", dir, voHandled))
 	case shiftOnly && strings.EqualFold(k.base, "a"):
 		// "Select all text in the VoiceOver cursor": in a focused text field
@@ -3604,7 +3617,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if m, ok := voFieldTextCommand(a, t, item, k.base, cur); ok {
 			return msg(m)
 		}
-		sayVO(a, voTextCommand(a, t, item, k.base, cur.repeats)...)
+		sayVO(a, voCommandInLang(a, t, item, k.base, cur.repeats, voTextCommand(a, t, item, k.base, cur.repeats))...)
 		return msg(voHandled)
 	case plainMods && k.base == "t":
 		// "Speak text attributes": those of the text nearest the cursor
@@ -3697,7 +3710,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		voSetItem(cur, t, n)
 		before, place := cur.cell, voCellPlace(a, t, n)
 		cur.cell = place
-		sayVO(a, voSpeakAfter(a, t, n, before)...)
+		voSayItem(a, t, n, voSpeakAfter(a, t, n, before))
 		return msg("VoiceOver moved its cursor to the item with keyboard focus. " + voHandled)
 	case voGestureID(k) == "vo+fn+cmd+f4":
 		// "Move the keyboard focus to the VoiceOver cursor", whether cursor
@@ -3783,7 +3796,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		var visible []int
 		for _, n := range voVisibleItems(a, t, voReadOnce(t, all)) {
 			visible = append(visible, n)
-			sayVO(a, voSpeak(a, t, n)...)
+			voSayItem(a, t, n, voSpeak(a, t, n))
 		}
 		if len(visible) == 0 {
 			return msg("Nothing in the web page is in view: VoiceOver read nothing. " + voHandled)
@@ -4883,6 +4896,12 @@ var voWords = map[string]string{
 	"modifierOption":  "option",
 	"modifierCommand": "command",
 
+	// Speech > Voices' Detect Languages (volanguage.go): the voice VoiceOver
+	// switches to, by its language's English name ("(voice: French)"), a
+	// marker in its feed, not speech. Low confidence: Apple prints no words
+	// for the switch, you hear another voice.
+	"voiceChange": "(voice: %s)",
+
 	// Hot spots (vohotspot.go; low confidence: Apple names the commands and
 	// the Hot Spot Chooser but prints no words for them).
 	"hotSpotSet":      "Hot spot %d set",
@@ -5533,9 +5552,11 @@ func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
 	var text []string
 	var kept []preset.Announcement
 	for _, it := range items {
-		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") {
+		// Neither its sounds nor its voice changes (voVoiceMarker), which
+		// aren't speech.
+		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voVoiceMarker(it) {
 			text = append(text, it.Text)
-			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own})
+			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own, VoiceOverLang: it.VoiceOverLang})
 		}
 	}
 	if len(text) > 0 {
@@ -5668,7 +5689,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 			sayVO(a, said...)
 			return handled(fmt.Sprintf("No item is under the mouse pointer (at %.0f, %.0f in the page): VoiceOver described the web area"+unchanged, x, y))
 		}
-		sayVO(a, voSpeak(a, t, n)...)
+		voSayItem(a, t, n, voSpeak(a, t, n))
 		return handled(fmt.Sprintf("VoiceOver described the item under the mouse pointer (at %.0f, %.0f in the page), with its state; VO+Fn+F5 again says the pointer's position"+unchanged, x, y))
 	case "vo+fn+shift+f3":
 		// "Temporarily turn cursor tracking on or off", for this tab.

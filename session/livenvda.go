@@ -34,6 +34,9 @@ import (
 type liveSpoken struct {
 	Politeness string `json:"politeness"`
 	Text       string `json:"text"`
+	// Lang is the region's nearest lang attribute, normalised (VoiceOver's
+	// alone, for Detect Languages: liveLangOf), "" for none.
+	Lang string `json:"-"`
 }
 
 // hyperChar is one character of an object's hypertext: a character, or a
@@ -82,13 +85,13 @@ func liveMergeVO(vo, nv []liveSpoken) ([]preset.Announcement, []string) {
 			k++
 		}
 		if k == len(nv) {
-			out, polite = append(out, preset.Announcement{Text: v.Text, VoiceOver: true}), append(polite, v.Politeness)
+			out, polite = append(out, preset.Announcement{Text: v.Text, VoiceOver: true, VoiceOverLang: v.Lang}), append(polite, v.Politeness)
 			continue
 		}
 		for ; j < k; j++ {
 			out, polite = append(out, preset.Announcement{Text: nv[j].Text, NVDA: true}), append(polite, "")
 		}
-		out, polite = append(out, preset.Announcement{Text: v.Text, VoiceOver: true, NVDA: true}), append(polite, v.Politeness)
+		out, polite = append(out, preset.Announcement{Text: v.Text, VoiceOver: true, NVDA: true, VoiceOverLang: v.Lang}), append(polite, v.Politeness)
 		j = k + 1
 	}
 	for ; j < len(nv); j++ {

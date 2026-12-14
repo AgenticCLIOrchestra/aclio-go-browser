@@ -1,0 +1,98 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver's Detect Languages: a voice change before the page's text in
+// another language, and back before its own wording or English text, each
+// once; none with it off. The markers are VoiceOver's alone.
+func TestVoiceOverDetectLanguagesMarkers(t *testing.T) {
+	a := &announcer{}
+	sayVO(a, langItem("fr-FR"), "Bonjour", langItem(""), "heading level 1")
+	sayVO(a, langItem("fr"), "Merci", langItem(""))                      // still French: no change
+	sayVO(a, langItem("en-GB"), "Colour", langItem(""), "link")          // English is VoiceOver's own
+	sayVO(a, langItem("de-CH"), "Gruezi", langItem(""), voSoundBoundary) // a sound changes nothing
+	sayVOOwn(a, "caps lock on")                                          // VoiceOver's own wording
+	want := []string{"(voice: French)", "Bonjour", "(voice: English)", "heading level 1",
+		"(voice: French)", "Merci", "(voice: English)", "Colour", "link",
+		"(voice: German)", "Gruezi", voSoundBoundary, "(voice: English)", "caps lock on"}
+	if got := preset.VoiceOverSaid(a.said); !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver %q, want %q", got, want)
+	}
+	if got := preset.NVDASaid(a.said); len(got) != 0 {
+		t.Errorf("NVDA %q, want nothing", got)
+	}
+
+	off := &announcer{voDetectLangsOff: true}
+	sayVO(off, langItem("fr"), "Bonjour", langItem(""), "heading level 1")
+	if got := preset.VoiceOverSaid(off.said); !reflect.DeepEqual(got, []string{"Bonjour", "heading level 1"}) {
+		t.Errorf("off: VoiceOver %q", got)
+	}
+}
+
+// The voice changes aren't speech: VO+Z and VO+Shift+C leave them out,
+// cutting VoiceOver off doesn't cut them, its punctuation leaves them, "Mute
+// sound effects" keeps them, and a muted VoiceOver has none. A text item NVDA
+// says too gets VoiceOver's change as an item of VoiceOver's alone.
+func TestVoiceOverDetectLanguagesNotSpeech(t *testing.T) {
+	a := &announcer{voMuteSounds: true, voText: voTextSettings{punctuation: preset.VoiceOverPunctuationAll}}
+	appendSaid(a, preset.Announcement{Text: "Salut !", VoiceOver: true, NVDA: true, VoiceOverLang: "fr"})
+	if len(a.said) < 2 || a.said[0].Text != "(voice: French)" || !voVoiceMarker(a.said[0]) || a.said[0].NVDA {
+		t.Fatalf("said %+v, want VoiceOver's change first, its alone", a.said)
+	}
+	if voCuttable(a.said[0]) {
+		t.Error("the voice change is cut off as speech")
+	}
+	if !reflect.DeepEqual(a.vo.lastSpeech, []string{"Salut !"}) || len(a.vo.lastItems) != 1 || a.vo.lastItems[0].VoiceOverLang != "fr" {
+		t.Errorf("VO+Z's speech %q (%+v), want the text alone, in its language", a.vo.lastSpeech, a.vo.lastItems)
+	}
+	// VO+Z, VoiceOver still French: no change.
+	before := len(a.said)
+	appendSaid(a, a.vo.lastItems...)
+	if got := preset.VoiceOverSaid(a.said[before:]); len(got) == 0 || voVoiceMarker(a.said[before]) {
+		t.Errorf("VO+Z: VoiceOver %q, want no voice change", got)
+	}
+
+	muted := &announcer{vo: &voState{muted: true}}
+	sayVO(muted, langItem("fr"), "Bonjour", langItem(""))
+	if got := preset.VoiceOverSaid(muted.said); len(got) != 0 {
+		t.Errorf("muted: VoiceOver %q, want nothing", got)
+	}
+}
+
+// voInLang marks the runs of text alone; liveLangOf finds a live region's
+// nearest lang through its ancestors.
+func TestVoiceOverLanguageMarks(t *testing.T) {
+	isText := func(s string) bool { return s == "Bonjour" || s == "Salut" }
+	got := voInLang("fr", []string{"bullet", "Bonjour", "Salut", "link"}, isText)
+	want := []string{"bullet", langItem("fr"), "Bonjour", "Salut", langItem(""), "link"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("voInLang %q, want %q", got, want)
+	}
+	if got := voInLang("", []string{"Bonjour"}, isText); !reflect.DeepEqual(got, []string{"Bonjour"}) {
+		t.Errorf("no language: %q", got)
+	}
+
+	tb := newTestBatch()
+	html := addEl(tb, 0, "HTML", "block", "lang", "en")
+	div := addEl(tb, html, "DIV", "block", "lang", "fr-ca")
+	region := addEl(tb, div, "DIV", "block", "aria-live", "polite")
+	other := addEl(tb, html, "P", "block", "lang", " ")
+	if got := liveLangOf(tb.b, region); got != "fr_CA" {
+		t.Errorf("region in lang=fr-ca: %q", got)
+	}
+	if got := liveLangOf(tb.b, other); got != "en" {
+		t.Errorf("an empty lang inherits: %q", got)
+	}
+	xp := addEl(tb, html, "P", "block", "xml:lang", "fr")
+	if got := liveLangOf(tb.b, xp); got != "en" {
+		t.Errorf("xml:lang is not AXLanguage: %q", got)
+	}
+	if got := liveLangOf(tb.b, 999); got != "" {
+		t.Errorf("unknown node: %q", got)
+	}
+}

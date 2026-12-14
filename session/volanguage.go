@@ -1,0 +1,373 @@
+package session
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver Utility's Speech > Voices > "Detect Languages"
+// (https://support.apple.com/guide/voiceover/cpvouspvoices/mac): "When
+// VoiceOver recognizes the language of the text that it's reading, it
+// automatically switches to a voice for that language." Chromium gives
+// VoiceOver each element's language as AXLanguage
+// (browser_accessibility_cocoa.mm's language, AXNode::GetLanguage), which is
+// Blink's AXObject::Language: the element's lang attribute, inherited (not
+// xml:lang), for the root <html lang>, the content-language, the first
+// accept language. Apple states no default; it is
+// taken to be on, as it commonly is (low-medium confidence; the preset's
+// VoiceOverDetectLanguagesOff, SetVoiceOverDetectLanguages, turns it off).
+//
+// The text's language is found as for NVDA (nodeLang), except that only lang
+// counts, not xml:lang: the nearest lang, else its document's own language (doclang.go: its
+// content-language meta, its Content-Language header, the browser's accept
+// language). Languages compare by their root ("fr" for "fr-CA"), against
+// VoiceOver's own, Preset.Language's ("en"). The emulation follows AXLanguage
+// alone: French text with no lang is read in VoiceOver's voice, with no
+// marker. That is an assumption (low confidence): Apple says "recognizes the
+// language of the text", which may also mean recognizing it from the text
+// itself, so a missing marker isn't proof of how a real VoiceOver behaves.
+// VoiceOver's own wording (role
+// words, hints, counts, its reports) stays in its own language.
+//
+// Apple prints no words for the switch: you hear another voice. The feed
+// marks it, before the text, as "(voice: French)" (voWords' voiceChange,
+// the language's English name), and "(voice: English)" as VoiceOver
+// switches back to its own. The marker is low confidence. Like the
+// "(sound: …)" items it isn't speech: VO+Z doesn't repeat it, VO+Shift+C
+// doesn't copy it (rememberVoiceOverSpeech), VoiceOver's punctuation leaves
+// it as it is (speakVoiceOverSymbols), cutting VoiceOver off doesn't cut it
+// (voCuttable), and a muted VoiceOver (votrackpad.go) has none, saying
+// nothing to switch voices for. "Mute sound effects" keeps it: a voice
+// isn't a sound effect. It is VoiceOver's item alone: NVDA's language
+// switching (language.go) is apart from it.
+//
+// Where VoiceOver reads the page's text, the text is marked with its
+// language: the VoiceOver cursor's items (moving, VO+A, VO+B, VO+Shift+W,
+// the mouse, the trackpad; voSayItem), VO+L / VO+P / VO+S / VO+W
+// (voCommandInLang), focus speech's name and value (voFocusLangs) and live
+// regions (voLiveLangs).
+
+// voVoicePrefix starts each of VoiceOver's voice changes in its feed.
+var voVoicePrefix, _, _ = strings.Cut(voWords["voiceChange"], "%s")
+
+// voVoiceMarker reports whether it is one of VoiceOver's voice changes
+// ("(voice: French)"), which isn't speech.
+func voVoiceMarker(it preset.Announcement) bool {
+	return it.VoiceOver && !it.NVDA && strings.HasPrefix(it.Text, voVoicePrefix)
+}
+
+// SetVoiceOverDetectLanguages turns VoiceOver Utility's Speech > Voices >
+// "Detect Languages" on or off for b (preset.Preset's
+// VoiceOverDetectLanguagesOff; on by default). Off, VoiceOver reads all text
+// in its own voice, and its feed has no voice changes.
+func SetVoiceOverDetectLanguages(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.voDetectLangsOff = !on
+		if a.vo != nil {
+			a.vo.voice = "" // its own voice, as it starts again
+		}
+	}
+	b.voiceOverDetectLangsOff = !on
+}
+
+// voDetectsLanguages reports whether a's VoiceOver switches voices for the
+// text's language.
+func voDetectsLanguages(a *announcer) bool {
+	return a != nil && !a.voDetectLangsOff
+}
+
+// voOwnVoice is the language root of VoiceOver's own voice, its language's
+// (Preset.Language: "en").
+func voOwnVoice(a *announcer) string {
+	return langRoot(string(langOf(a)))
+}
+
+// voVoiceOf is the voice a's VoiceOver reads item it in: "" for its own
+// (its wording, or text in its language or of no known language), else the
+// text language's root.
+func voVoiceOf(a *announcer, it preset.Announcement) string {
+	code := langRoot(it.VoiceOverLang)
+	if code == "" || code == voOwnVoice(a) {
+		return ""
+	}
+	return code
+}
+
+// voVoiceChange is the marker of a's VoiceOver switching to the voice of
+// language root code ("" for its own): "(voice: French)".
+func voVoiceChange(a *announcer, code string) string {
+	if code == "" {
+		code = voOwnVoice(a)
+	}
+	return fmt.Sprintf(voWords["voiceChange"], languageName(nil, code))
+}
+
+// voDetectLanguages puts VoiceOver's voice changes in items, an utterance
+// it says: before each of its items whose voice (voVoiceOf) isn't the one
+// it speaks in now, the change to it. Its sounds change nothing. With
+// Detect Languages off, items stay as they are.
+func voDetectLanguages(a *announcer, items []preset.Announcement) []preset.Announcement {
+	if !voDetectsLanguages(a) || a.vo == nil {
+		return items
+	}
+	var out []preset.Announcement // nil until a change is put in
+	for i, it := range items {
+		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voVoiceMarker(it) {
+			if v := voVoiceOf(a, it); v != a.vo.voice {
+				if out == nil {
+					out = append(make([]preset.Announcement, 0, len(items)+2), items[:i]...)
+				}
+				out = append(out, preset.Announcement{Text: voVoiceChange(a, v), VoiceOver: true, Own: true})
+				a.vo.voice = v
+			}
+		}
+		if out != nil {
+			out = append(out, it)
+		}
+	}
+	if out == nil {
+		return items
+	}
+	return out
+}
+
+// voInLang marks the runs of items that text reports as the page's text as
+// in language code (langItem before, langItem("") after), for sayVO; the
+// others are VoiceOver's own. code "" leaves items as they are.
+func voInLang(code string, items []string, text func(string) bool) []string {
+	if code == "" {
+		return items
+	}
+	out := make([]string, 0, len(items)+2)
+	in := false
+	for _, it := range items {
+		if t := text(it); t != in {
+			if t {
+				out = append(out, langItem(code))
+			} else {
+				out = append(out, langItem(""))
+			}
+			in = t
+		}
+		out = append(out, it)
+	}
+	if in {
+		out = append(out, langItem(""))
+	}
+	return out
+}
+
+// voLangJS finds an element's or text node's language: its nearest lang
+// (not xml:lang, which Blink's accessibility ignores) through shadow roots, else (lang "") its document's facts,
+// as pageDOMOf reads them: its last content-language meta's first
+// language, its URL, the browser's first accept language.
+const voLangJS = `function () {
+  const up = (n) => n.parentElement || (n.parentNode && n.parentNode.host) || null;
+  for (let e = this.nodeType === 1 ? this : up(this); e; e = up(e)) {
+    const v = ((e.getAttribute('lang') || '') + '').trim();
+    if (v) return { lang: v };
+  }
+  const doc = this.ownerDocument || document;
+  let meta = '';
+  doc.querySelectorAll('meta[http-equiv]').forEach((m) => {
+    if ((m.getAttribute('http-equiv') || '').trim().toLowerCase() !== 'content-language') return;
+    const first = (m.getAttribute('content') || '').split(',')[0].trim();
+    if (first) meta = first;
+  });
+  return { lang: '', meta, url: doc.URL, accept: (navigator.languages && navigator.languages[0]) || '' };
+}`
+
+// voLangGroup is the object group voBackendLang reads a node's language in.
+const voLangGroup = "aclio-voiceover-lang"
+
+// voBackendLang is the language of the node with backendDOMNodeId id, as
+// nodeLang has it ("fr", "de_CH"), "" when it can't be read.
+func voBackendLang(a *announcer, id int) string {
+	if a == nil || a.cdp == nil || id == 0 {
+		return ""
+	}
+	var out struct {
+		Lang   string `json:"lang"`
+		Meta   string `json:"meta"`
+		URL    string `json:"url"`
+		Accept string `json:"accept"`
+	}
+	// An object group of its own: VoiceOver's (voGroupName) may hold
+	// objects its caller still uses.
+	obj, err := resolveBackend(a.cdp, id, voLangGroup)
+	if err != nil || obj == "" {
+		return ""
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voLangGroup}) //nolint:errcheck // best-effort cleanup
+	if callOn(a, obj, voLangJS, &out) != nil {
+		return ""
+	}
+	if out.Lang != "" {
+		return normalizeLang(out.Lang)
+	}
+	return docLanguage(out.Meta, contentLangsOf(a)(out.URL), out.Accept)
+}
+
+// voTreeLang is the language of t's node n (the nearest node with a DOM
+// node of its own), "" with Detect Languages off or when unknown.
+func voTreeLang(a *announcer, t *voTree, n int) string {
+	if !voDetectsLanguages(a) {
+		return ""
+	}
+	for n >= 0 && n < len(t.nodes) && t.nodes[n].backend == 0 {
+		n = t.nodes[n].parent
+	}
+	if n < 0 || n >= len(t.nodes) {
+		return ""
+	}
+	id := t.nodes[n].backend
+	if l, ok := t.langs[id]; ok {
+		return l
+	}
+	l := voBackendLang(a, id)
+	if t.langs == nil {
+		t.langs = map[int]string{}
+	}
+	t.langs[id] = l
+	return l
+}
+
+// voItemInLang marks, in items, what the VoiceOver cursor says of t's node
+// n, its text (its name, its text, a run of text) with n's language, for
+// sayVO; its role words and states stay VoiceOver's own.
+func voItemInLang(a *announcer, t *voTree, n int, items []string) []string {
+	if !voDetectsLanguages(a) || n < 0 || n >= len(t.nodes) {
+		return items
+	}
+	texts := map[string]bool{}
+	for _, s := range []string{collapseSpace(t.nodes[n].name), voTreeText(t, n)} {
+		if s != "" {
+			texts[s] = true
+		}
+	}
+	if t.nodes[n].role == "StaticText" {
+		if s := strings.TrimSpace(voStaticText(t, n)); s != "" {
+			texts[s] = true
+		}
+	}
+	isText := func(s string) bool { return texts[strings.TrimSpace(s)] }
+	if !slices.ContainsFunc(items, isText) {
+		return items
+	}
+	return voInLang(voTreeLang(a, t, n), items, isText)
+}
+
+// voSayItem says items, what the VoiceOver cursor says of t's node n
+// (voSpeak), its text in n's language.
+func voSayItem(a *announcer, t *voTree, n int, items []string) {
+	sayVO(a, voItemInLang(a, t, n, items)...)
+}
+
+// voCommandInLang marks, in items, what VO+L, VO+P, VO+S or VO+W (cmd "l",
+// "p", "s", "w"; repeats the presses before) read at t's node n, the text
+// in n's language: the line, paragraph or sentence, the word (spelled, its
+// letters are VoiceOver's character names, in its own language, as VO+C's
+// are). Its tones and its "misspelled" stay as they are.
+func voCommandInLang(a *announcer, t *voTree, n int, cmd string, repeats int, items []string) []string {
+	if !voDetectsLanguages(a) {
+		return items
+	}
+	var isText func(string) bool
+	switch cmd {
+	case "l", "p", "s":
+		isText = func(s string) bool { return !strings.HasPrefix(s, "(sound: ") }
+	case "w":
+		if repeats%3 != 0 {
+			return items
+		}
+		w := voFirstWord(voItemText(t, n))
+		isText = func(s string) bool { return s == w }
+	default:
+		return items
+	}
+	if !slices.ContainsFunc(items, isText) {
+		return items
+	}
+	return voInLang(voTreeLang(a, t, n), items, isText)
+}
+
+// voFocusLangs marks, in said (focus speech for fe), VoiceOver's items that
+// are fe's name or value, or its active descendant's, with that element's
+// language.
+func voFocusLangs(a *announcer, fe *preset.FocusedElement, said []preset.Announcement) {
+	if !voDetectsLanguages(a) || fe == nil || !voiceOverOn(a) {
+		return
+	}
+	mark := func(id int, texts ...*string) {
+		want := map[string]bool{}
+		for _, p := range texts {
+			if p != nil {
+				if s := strings.TrimSpace(*p); s != "" {
+					want[s] = true
+				}
+			}
+		}
+		if id == 0 || len(want) == 0 {
+			return
+		}
+		lang, read := "", false
+		for i, it := range said {
+			if !it.VoiceOver || it.VoiceOverLang != "" || !want[strings.TrimSpace(it.Text)] {
+				continue
+			}
+			if !read {
+				lang, read = voBackendLang(a, id), true
+			}
+			if lang == "" {
+				return
+			}
+			said[i].VoiceOverLang = lang
+		}
+	}
+	if ad := fe.ActiveDescendant; ad != nil {
+		mark(ad.NodeID, ad.Name, ad.Value)
+	}
+	mark(fe.NodeID, fe.Name, fe.Value)
+}
+
+// liveLangOf is the nearest lang (not xml:lang) of batch b's node id, from
+// the attributes the batch has, normalised; "" for none.
+func liveLangOf(b liveBatch, id int) string {
+	for seen := 0; id != 0 && seen < len(b.Nodes)+1; seen++ {
+		n, ok := b.Nodes[id]
+		if !ok {
+			return ""
+		}
+		if n.Type == 1 {
+			if v := strings.TrimSpace(n.Attrs["lang"]); v != "" {
+				return normalizeLang(v)
+			}
+		}
+		id = n.Parent
+	}
+	return ""
+}
+
+// voLiveLangs gives VoiceOver's items in said, a live region batch b's
+// speech, its document's own language where no lang covers them
+// (liveSpoken's Lang), for Detect Languages.
+func voLiveLangs(a *announcer, b liveBatch, said []preset.Announcement) {
+	if !voDetectsLanguages(a) {
+		return
+	}
+	doc := ""
+	for i, it := range said {
+		if !it.VoiceOver || it.VoiceOverLang != "" {
+			continue
+		}
+		if doc == "" {
+			doc = docLanguage(b.DocLang.Meta, contentLangsOf(a)(b.DocLang.URL), b.DocLang.Accept)
+		}
+		said[i].VoiceOverLang = doc
+	}
+}

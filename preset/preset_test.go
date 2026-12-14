@@ -153,7 +153,8 @@ func TestValidateCustom(t *testing.T) {
 	vo.VoiceOverMisspelled = VoiceOverMisspelledSpeak
 	vo.VoiceOverNumbers = VoiceOverNumbersDigits
 	vo.VoiceOverSpeechVerbosity = VoiceOverSpeechVerbosityLow
-	vo.VoiceOverMuteSounds = true // Sound > "Mute sound effects", a switch
+	vo.VoiceOverMuteSounds = true         // Sound > "Mute sound effects", a switch
+	vo.VoiceOverDetectLanguagesOff = true // Speech > Voices > "Detect Languages", a switch
 	if err := Validate(vo); err != nil {
 		t.Fatalf("valid VoiceOver text settings: %v", err)
 	}
