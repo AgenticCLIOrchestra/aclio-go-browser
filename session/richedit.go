@@ -152,7 +152,10 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 		pos := 0
 		for j, s := range ln.segs {
 			c := utf8.RuneCountInString(s.text)
-			if s.node == n && !s.field && off >= s.at && off <= s.at+c {
+			// A field segment (a link) holds the text nodes inside it: the
+			// caret there is at its offset within the field's text.
+			mine := s.node == n && !s.field || s.field && s.node != n && buf.isInside(n, s.node)
+			if mine && off >= s.at && off <= s.at+c {
 				line, lineOff, found = l, pos+off-s.at, true
 				if off < s.at+c {
 					return line, lineOff, true

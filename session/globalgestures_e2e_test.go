@@ -577,3 +577,33 @@ func TestE2ENVDALinePartInLink(t *testing.T) {
 		}
 	}
 }
+
+// In a rich editor a caret inside a link is found in the link's text: the
+// line is cut there, not read from the editor's first line.
+func TestE2ENVDALinePartRichLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<div contenteditable role="textbox" aria-label="Ed"><p>alpha <a href="#y">beta</a> gamma</p></div>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("[contenteditable]"); err != nil {
+		t.Fatal(err)
+	}
+	b.active.Evaluate(`() => { const t = document.querySelector('a').firstChild; getSelection().collapse(t, 2) }`)
+	browseStep(t, b)
+	resetRepeats(b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+d", []string{"alpha", "same page", "link", "be"}},
+		{"NVDA+Alt+e", []string{"same page", "link", "ta", "gamma"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q", c.key, nvda, vo, c.want)
+		}
+	}
+}
