@@ -421,8 +421,8 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		// alone when it has none), and its entry dialog's radio buttons,
 		// the one chosen checked.
 		// The symbol pronunciation dialog's list, with the items it lists.
-		if sd := d.symbols; ctl.kind == ctlReport && sd != nil && len(sd.list()) > 0 {
-			for j := range sd.list() {
+		if sd := d.symbols; ctl.kind == ctlReport && sd != nil && len(symbolsListed(sd)) > 0 {
+			for j := range symbolsListed(sd) {
 				c := at(i)
 				c.sel = slices.Clone(d.sel)
 				c.sel[i] = j

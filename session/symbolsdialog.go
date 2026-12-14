@@ -144,7 +144,7 @@ var symbolsCtls = func() []panelCtl {
 		{kind: ctlButton, label: "Re&move", get: noGet, set: noSet, act: symbolRemove,
 			enabled: func(d *settingsPanel) bool {
 				sd := d.symbols
-				return sd.editing >= 0 && !sd.list()[sd.editing].Builtin
+				return sd.editing >= 0 && !symbolsListed(sd)[sd.editing].Builtin
 			}},
 	}
 }()
@@ -152,8 +152,8 @@ var symbolsCtls = func() []panelCtl {
 // addSymbolCtls are AddSymbolDialog's controls.
 var addSymbolCtls = []panelCtl{{kind: ctlEdit, label: "&Symbol:", get: noGet, set: noSet}}
 
-// list are the symbols listed: those the filter keeps, all without one.
-func (sd *symbolsDialog) list() []*symbolItem {
+// symbolsListed are the symbols listed: those the filter keeps, all without one.
+func symbolsListed(sd *symbolsDialog) []*symbolItem {
 	if sd.filterOn {
 		return sd.filtered
 	}
@@ -254,8 +254,8 @@ func symbolsOpened(d *settingsPanel) string {
 func symbolsFilter(d *settingsPanel, text string) {
 	sd := d.symbols
 	var prev *symbolItem
-	if i := d.sel[symList]; i >= 0 && i < len(sd.list()) {
-		prev = sd.list()[i]
+	if i := d.sel[symList]; i >= 0 && i < len(symbolsListed(sd)) {
+		prev = symbolsListed(sd)[i]
 	}
 	sd.filterOn, sd.filtered = text != "", nil
 	if text != "" {
@@ -266,7 +266,7 @@ func symbolsFilter(d *settingsPanel, text string) {
 			}
 		}
 	}
-	list := sd.list()
+	list := symbolsListed(sd)
 	if len(list) == 0 {
 		sd.editing, d.sel[symList] = -1, -1
 		return
@@ -287,7 +287,7 @@ func symbolsFilterChanged(d *settingsPanel) { symbolsFilter(d, d.texts[symFilter
 // controls show its symbol, which they edit.
 func symbolFocused(d *settingsPanel, i int) {
 	sd := d.symbols
-	s := sd.list()[i]
+	s := symbolsListed(sd)[i]
 	sd.editing = i
 	d.texts[symReplacement] = s.Replacement
 	d.vals[symLevel] = max(0, slices.Index(symbolLevelOrder, s.Level))
@@ -301,7 +301,7 @@ func symbolEdited(d *settingsPanel) {
 	if sd.editing < 0 {
 		return
 	}
-	s := sd.list()[sd.editing]
+	s := symbolsListed(sd)[sd.editing]
 	s.Replacement = d.texts[symReplacement]
 	s.Level = symbolLevelOrder[d.vals[symLevel]]
 	s.Preserve = symbolPreserveOrder[d.vals[symPreserve]]
@@ -399,7 +399,7 @@ func symbolsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Foc
 		ctx = append(ctx, preset.ContextItem{Role: "group", Name: nvdalocale.T(loc, c.groupCtx, c.group)})
 	}
 	if c.kind == ctlReport {
-		list := sd.list()
+		list := symbolsListed(sd)
 		row := d.sel[d.focus]
 		if row < 0 || row >= len(list) {
 			fe := &preset.FocusedElement{Role: str("list"), Name: str(name), NodeID: nodeSymListEmpty, Context: ctx}
@@ -435,7 +435,7 @@ func symbolsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Foc
 func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 	sd := d.symbols
 	name := symbolsDialogName(d)
-	list := sd.list()
+	list := symbolsListed(sd)
 	row := d.sel[symList]
 	n := len(list)
 	move := func(to int) (string, bool) {
@@ -489,7 +489,7 @@ func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 func symbolRemove(a *announcer, d *settingsPanel) string {
 	sd := d.symbols
 	row := d.sel[symList]
-	list := sd.list()
+	list := symbolsListed(sd)
 	if row < 0 || row >= len(list) || list[row].Builtin {
 		return symbolsDialogName(d) + ": Remove did nothing: a built-in symbol can't be removed."
 	}
@@ -501,7 +501,7 @@ func symbolRemove(a *announcer, d *settingsPanel) string {
 	if sd.filterOn {
 		sd.filtered = slices.DeleteFunc(sd.filtered, func(x *symbolItem) bool { return x == s })
 	}
-	if n := len(sd.list()); n == 0 {
+	if n := len(symbolsListed(sd)); n == 0 {
 		sd.editing, d.sel[symList] = -1, -1
 	} else {
 		d.sel[symList] = min(row, n-1)

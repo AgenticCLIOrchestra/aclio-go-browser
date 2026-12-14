@@ -247,7 +247,7 @@ next:
 	for i := 0; i < len(rs); {
 		for _, c := range complexSymbols {
 			if n := c.match(rs, i); n > 0 {
-				replace(u.complexSym(c), string(rs[i:i+n]))
+				replace(userComplexSymbol(u, c), string(rs[i:i+n]))
 				i += n
 				continue next
 			}
@@ -262,7 +262,7 @@ next:
 				continue
 			}
 		}
-		if s, ok := u.single(rs[i], cldr); ok {
+		if s, ok := userSingleSymbol(u, rs[i], cldr); ok {
 			n := 1
 			for i+n < len(rs) && rs[i+n] == rs[i] {
 				n++
@@ -286,12 +286,12 @@ next:
 				continue
 			}
 		}
-		if m, ok := u.matchMulti(rs, i, cldr); ok {
+		if m, ok := userMatchMulti(u, rs, i, cldr); ok {
 			replace(m.sym, string(m.text))
 			i += len(m.text)
 			continue
 		}
-		if s, ok := u.single(rs[i], cldr); ok {
+		if s, ok := userSingleSymbol(u, rs[i], cldr); ok {
 			replace(s, string(rs[i]))
 		} else {
 			out.WriteRune(rs[i])

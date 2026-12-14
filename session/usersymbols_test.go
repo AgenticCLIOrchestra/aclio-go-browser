@@ -95,6 +95,15 @@ func TestUserSymbolsPrecedence(t *testing.T) {
 	if got := spellName(nil, nil, "@"); got != "at" {
 		t.Errorf("spellName(@) with NVDA's defaults = %q", got)
 	}
+	// A list marker: the user's replacement names it too.
+	bullet := preset.NVDADefaults()
+	bullet.UserSymbols = map[string][]preset.NVDAUserSymbol{"en": {{Symbol: "•", Replacement: "blob"}}}
+	if got := symbolName(nil, &bullet, "•"); got != "blob" {
+		t.Errorf("symbolName(•) = %q, want blob", got)
+	}
+	if got := symbolName(nil, nil, "•"); got != "bullet" {
+		t.Errorf("symbolName(•) with NVDA's defaults = %q", got)
+	}
 }
 
 // The symbol list NVDA's symbol pronunciation dialog shows for its own

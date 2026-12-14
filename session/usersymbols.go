@@ -85,7 +85,7 @@ func englishUserSymbols(entries []preset.NVDAUserSymbol, cldr bool) *userSymbols
 		if _, ok := englishSymbol(id, cldr); ok || e.Replacement == "" {
 			continue // a built-in symbol, or one dropped (no replacement)
 		}
-		s := u.overlay(id, speechSymbol{level: symbolAll, preserve: preserveNever})
+		s := userOverlay(u, id, speechSymbol{level: symbolAll, preserve: preserveNever})
 		rs := []rune(id)
 		if len(rs) == 1 {
 			u.chars[rs[0]] = s
@@ -104,9 +104,9 @@ func englishUserSymbols(entries []preset.NVDAUserSymbol, cldr bool) *userSymbols
 	return u
 }
 
-// overlay is base, symbol id's fields as the built-in sources give them,
+// userOverlay is base, symbol id's fields as the built-in sources give them,
 // with those its entry sets.
-func (u *userSymbols) overlay(id string, base speechSymbol) speechSymbol {
+func userOverlay(u *userSymbols, id string, base speechSymbol) speechSymbol {
 	if u == nil {
 		return base
 	}
@@ -126,11 +126,11 @@ func (u *userSymbols) overlay(id string, base speechSymbol) speechSymbol {
 	return base
 }
 
-// complexSym is complex symbol c with its entry's fields; a replacement of
+// userComplexSymbol is complex symbol c with its entry's fields; a replacement of
 // the user's takes _replaceGroups' escapes (English's complex symbols have
 // no groups of their own: "\\" is a backslash, a group reference nothing).
-func (u *userSymbols) complexSym(c complexSymbol) speechSymbol {
-	s := u.overlay(c.id, c.sym)
+func userComplexSymbol(u *userSymbols, c complexSymbol) speechSymbol {
+	s := userOverlay(u, c.id, c.sym)
 	if s.replacement != c.sym.replacement && strings.Contains(s.replacement, `\`) {
 		var b strings.Builder
 		for i := 0; i < len(s.replacement); i++ {
@@ -148,11 +148,11 @@ func (u *userSymbols) complexSym(c complexSymbol) speechSymbol {
 	return s
 }
 
-// single is the symbol r is (singleSymbol), with its entry's fields, or one
+// userSingleSymbol is the symbol r is (singleSymbol), with its entry's fields, or one
 // the user alone names.
-func (u *userSymbols) single(r rune, cldr bool) (speechSymbol, bool) {
+func userSingleSymbol(u *userSymbols, r rune, cldr bool) (speechSymbol, bool) {
 	if s, ok := singleSymbol(r, cldr); ok {
-		return u.overlay(string(r), s), true
+		return userOverlay(u, string(r), s), true
 	}
 	if u == nil {
 		return speechSymbol{}, false
@@ -161,13 +161,13 @@ func (u *userSymbols) single(r rune, cldr bool) (speechSymbol, bool) {
 	return s, ok
 }
 
-// matchMulti is the symbol of more than one character at rs[i]
+// userMatchMulti is the symbol of more than one character at rs[i]
 // (matchMulti), or one the user alone names, the longer first, with its
 // entry's fields.
-func (u *userSymbols) matchMulti(rs []rune, i int, cldr bool) (multiSymbol, bool) {
+func userMatchMulti(u *userSymbols, rs []rune, i int, cldr bool) (multiSymbol, bool) {
 	m, ok := matchMulti(rs, i, cldr)
 	if ok {
-		m.sym = u.overlay(string(m.text), m.sym)
+		m.sym = userOverlay(u, string(m.text), m.sym)
 	}
 	if u == nil {
 		return m, ok
@@ -229,16 +229,16 @@ func englishSymbolList(entries []preset.NVDAUserSymbol, cldr bool) []nvdalocale.
 			Level: int(s.level), Preserve: int(s.preserve), Complex: complex, Builtin: builtin})
 	}
 	for _, c := range complexSymbols {
-		add(c.id, u.overlay(c.id, c.sym), true, true)
+		add(c.id, userOverlay(u, c.id, c.sym), true, true)
 	}
 	for _, e := range entries {
 		if seen[e.Symbol] || e.Symbol == "" {
 			continue
 		}
 		if s, ok := englishSymbol(e.Symbol, cldr); ok {
-			add(e.Symbol, u.overlay(e.Symbol, s), false, true)
+			add(e.Symbol, userOverlay(u, e.Symbol, s), false, true)
 		} else if e.Replacement != "" {
-			add(e.Symbol, u.overlay(e.Symbol, speechSymbol{level: symbolAll, preserve: preserveNever}), false, false)
+			add(e.Symbol, userOverlay(u, e.Symbol, speechSymbol{level: symbolAll, preserve: preserveNever}), false, false)
 		}
 	}
 	ids := nvdaSymbolOrder

@@ -1386,7 +1386,7 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 			fields(preset.NVDABrowseEnter(loc, buf.settings, cutField(buf, s), reason))
 			out = append(out, buf.math(s.node)...) // MathCAT's speech after the math field's own
 		case buf.nodes[s.node].internal == "ListMarker":
-			fields([]string{symbolName(loc, s.text)})
+			fields([]string{symbolName(loc, buf.settings, s.text)})
 		case s.text != "" && fc != nil:
 			// Each run of text under other markers is a format field of its
 			// own, so its text is a speech item of its own.

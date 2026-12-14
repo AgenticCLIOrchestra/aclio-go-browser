@@ -65,8 +65,8 @@ func TestSymbolsDialog(t *testing.T) {
 		step(k)
 	}
 	sd := d.symbols
-	if got := sd.list()[0].Identifier; got != "negative number" || len(sd.list()) != 13 || sd.editing != 0 {
-		t.Errorf("filtered on NUMBER: first %q of %d, editing %d", got, len(sd.list()), sd.editing)
+	if got := symbolsListed(sd)[0].Identifier; got != "negative number" || len(symbolsListed(sd)) != 13 || sd.editing != 0 {
+		t.Errorf("filtered on NUMBER: first %q of %d, editing %d", got, len(symbolsListed(sd)), sd.editing)
 	}
 	step("Tab", "Symbols", "list", "Alt plus S", "negative number; Replacement: minus; Level: none; Preserve: only below symbol's level", "1 of 13")
 	step("ArrowDown", "number ; Replacement: number; Level: some; Preserve: never", "2 of 13")
@@ -81,15 +81,15 @@ func TestSymbolsDialog(t *testing.T) {
 	// "#", which stays selected.
 	step("Alt+f", "Filter by:", "edit", "Alt plus F", "selected NUMBER")
 	step("n")
-	if got := sd.list()[sd.editing].Identifier; got != "#" || d.sel[symList] != sd.editing {
+	if got := symbolsListed(sd)[sd.editing].Identifier; got != "#" || d.sel[symList] != sd.editing {
 		t.Errorf("filtered on n: editing %q, want #", got)
 	}
 	// A filter keeping nothing disables the controls changing a symbol.
 	for _, k := range []string{"q", "q", "q"} {
 		step(k)
 	}
-	if len(sd.list()) != 0 || sd.editing != -1 {
-		t.Errorf("filtered on nqqq: %d listed, editing %d", len(sd.list()), sd.editing)
+	if len(symbolsListed(sd)) != 0 || sd.editing != -1 {
+		t.Errorf("filtered on nqqq: %d listed, editing %d", len(symbolsListed(sd)), sd.editing)
 	}
 	if order := panelTabOrder(d); slices.Contains(order, symReplacement) || slices.Contains(order, symLevel) || slices.Contains(order, symRemoveButton) {
 		t.Errorf("tab order with nothing listed: %v", order)
@@ -100,8 +100,8 @@ func TestSymbolsDialog(t *testing.T) {
 	for range 4 {
 		step("Backspace")
 	}
-	if got := sd.list()[d.sel[symList]].Identifier; got != ". sentence ending" || len(sd.list()) != 4772 {
-		t.Errorf("filter cleared: %q selected of %d, want . sentence ending of 4772", got, len(sd.list()))
+	if got := symbolsListed(sd)[d.sel[symList]].Identifier; got != ". sentence ending" || len(symbolsListed(sd)) != 4772 {
+		t.Errorf("filter cleared: %q selected of %d, want . sentence ending of 4772", got, len(symbolsListed(sd)))
 	}
 
 	// Add: an identifier listed already is refused, that symbol then
@@ -167,10 +167,10 @@ func TestSymbolsDialog(t *testing.T) {
 	// ones), with their fields; Cancel drops a change.
 	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
 	d = a.nvda.settingsPanel
-	if got := d.symbols.list()[9]; got.Identifier != "#" || got.Level != 0 || !got.Builtin {
+	if got := symbolsListed(d.symbols)[9]; got.Identifier != "#" || got.Level != 0 || !got.Builtin {
 		t.Errorf("the user's # in tenth place: %+v", got.Symbol)
 	}
-	if got := d.symbols.list()[10]; got.Identifier != "ʘ" || got.Builtin {
+	if got := symbolsListed(d.symbols)[10]; got.Identifier != "ʘ" || got.Builtin {
 		t.Errorf("the user's ʘ in eleventh place: %+v", got.Symbol)
 	}
 	// symbolsCommand with it open goes back to it.

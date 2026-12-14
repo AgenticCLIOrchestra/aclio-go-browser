@@ -29,10 +29,13 @@ type Symbol struct {
 	Complex, Builtin                     bool
 }
 
-// userLocales are a locale's locales with user symbols, by entries.
+// userLocales is a locale's locale with user symbols for the last entries
+// asked for (NVDA keeps one processor per locale and drops it when the
+// dialog's OK changes the file), so editing symbols does not pile them up.
 type userLocales struct {
-	mu sync.Mutex
-	m  map[string]*Locale
+	mu  sync.Mutex
+	key string
+	loc *Locale
 }
 
 // SymbolsLocale is NVDA's code for the locale of l's symbol processor
@@ -73,7 +76,7 @@ func WithUserSymbols(l *Locale, user []UserSymbol) *Locale {
 	}
 	l.users.mu.Lock()
 	defer l.users.mu.Unlock()
-	if u, ok := l.users.m[key.String()]; ok {
+	if u := l.users.loc; u != nil && l.users.key == key.String() {
 		return u
 	}
 	f := userSymbolFile(user)
@@ -86,10 +89,7 @@ func WithUserSymbols(l *Locale, user []UserSymbol) *Locale {
 	if l.noCLDR != nil {
 		u.noCLDR = WithUserSymbols(l.noCLDR, user)
 	}
-	if l.users.m == nil {
-		l.users.m = map[string]*Locale{}
-	}
-	l.users.m[key.String()] = u
+	l.users.key, l.users.loc = key.String(), u
 	return u
 }
 
