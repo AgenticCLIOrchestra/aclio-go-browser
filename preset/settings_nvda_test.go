@@ -140,6 +140,55 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "ReportTableHeaders") {
 		t.Errorf("Validate = %v, want a ReportTableHeaders error", err)
 	}
+	// The speech dictionaries' entries: what NVDA's entry dialog takes
+	// (onOk: a pattern, one that compiles, a replacement whose group
+	// references the pattern has, tried with sub("test")), NVDA's seven
+	// types, and a voice dictionary for one of OneCore's voices.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "Q", Replacement: "queue"}, {Pattern: `(\w+)@(?P<host>\w+)`, Replacement: `\1 at \g<host>\n\g<0>`, Type: NVDADictRegexp}}
+		s.VoiceDictionaries = map[string][]NVDASpeechDictEntry{NVDAOneCoreVoices[2]: {{Pattern: "*.txt", Replacement: "text file", Type: NVDADictUnix}}}
+		s.TemporaryDictionary = []NVDASpeechDictEntry{{Pattern: "lol", Replacement: "laughing", Type: NVDADictWord, CaseSensitive: true}}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate with dictionary entries: %v", err)
+	}
+	for name, c := range map[string]struct {
+		set  func(*NVDASettings)
+		want string
+	}{
+		"no pattern":   {func(s *NVDASettings) { s.DefaultDictionary = []NVDASpeechDictEntry{{Replacement: "x"}} }, "NVDASettings.DefaultDictionary[0]: A pattern is required."},
+		"unknown type": {func(s *NVDASettings) { s.TemporaryDictionary = []NVDASpeechDictEntry{{Pattern: "a", Type: 7}} }, "NVDASettings.TemporaryDictionary[0]: unknown type 7"},
+		"bad pattern": {func(s *NVDASettings) {
+			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "a"}, {Pattern: "(a", Type: NVDADictRegexp}}
+		}, "NVDASettings.DefaultDictionary[1]: Regular Expression error"},
+		"bad group": {func(s *NVDASettings) {
+			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "(a)", Replacement: `\2`, Type: NVDADictRegexp}}
+		}, "invalid group reference 2"},
+		"bad escape": {func(s *NVDASettings) {
+			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "a", Replacement: `\q`, Type: NVDADictRegexp}}
+		}, `bad escape \\q`},
+		"unknown group name": {func(s *NVDASettings) {
+			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "(?P<x>a)", Replacement: `\g<y>`, Type: NVDADictRegexp}}
+		}, "unknown group name 'y'"},
+		"unknown voice": {func(s *NVDASettings) {
+			s.VoiceDictionaries = map[string][]NVDASpeechDictEntry{"eSpeak": {{Pattern: "a"}}}
+		}, `NVDASettings.VoiceDictionaries: unknown voice "eSpeak"`},
+		"voice entry": {func(s *NVDASettings) {
+			s.VoiceDictionaries = map[string][]NVDASpeechDictEntry{NVDAOneCoreVoices[0]: {{Pattern: ""}}}
+		}, `VoiceDictionaries["Microsoft David - English (United States)"][0]: A pattern is required.`},
+	} {
+		p.NVDASettings = with(c.set)
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: Validate = %v, want %q", name, err, c.want)
+		}
+	}
+	// A backslash in another type's replacement is itself (NVDA escapes it).
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "a", Replacement: `\q\1`}}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("a literal replacement with backslashes: %v", err)
+	}
 	// The spelling error report, line length, lines per page and selection
 	// reporting length: 0 (or "") is NVDA's default, the rest what NVDA's
 	// settings dialog takes.
@@ -457,9 +506,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 		// NVDA's other dialogs and tools.
-		"default dictionary":   {map[string]string{"kb:j": "activateDefaultDictionaryDialog"}, "isn't simulated (speech dictionaries aren't simulated)"},
-		"voice dictionary":     {map[string]string{"kb:j": "activateVoiceDictionaryDialog"}, "speech dictionaries"},
-		"temporary dictionary": {map[string]string{"kb:j": "activateTemporaryDictionaryDialog"}, "speech dictionaries"},
+		"default dictionary":   {map[string]string{"kb:j": "activateDefaultDictionaryDialog"}, "isn't simulated (the speech dictionary dialogs aren't simulated; NVDASettings' DefaultDictionary"},
+		"voice dictionary":     {map[string]string{"kb:j": "activateVoiceDictionaryDialog"}, "speech dictionary dialogs"},
+		"temporary dictionary": {map[string]string{"kb:j": "activateTemporaryDictionaryDialog"}, "TemporaryDictionary hold the entries"},
 		"symbols dialog":       {map[string]string{"kb:j": "activateSpeechSymbolsDialog"}, "isn't simulated (the symbol pronunciation dialog isn't simulated)"},
 		"input gestures":       {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
 		"add-on store":         {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
@@ -524,8 +573,13 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"SpeechInterruptForEnter":      {d.SpeechInterruptForEnter, true},
 		"SpeakCommandKeys":             {d.SpeakCommandKeys, false},
 		"NativeSelectionMode":          {d.NativeSelectionMode, false},
-		"ReportRevisions":              {d.ReportRevisions, true},
-		"CLDRSymbols":                  {d.CLDRSymbols, true},
+		// speechDictionaries = string_list(default=list("default", "voice")); the
+		// user dictionaries are empty (no .dic files).
+		"UseDefaultDictionary":  {d.UseDefaultDictionary, true},
+		"UseVoiceDictionary":    {d.UseVoiceDictionary, true},
+		"no dictionary entries": {d.DefaultDictionary == nil && d.VoiceDictionaries == nil && d.TemporaryDictionary == nil, true},
+		"ReportRevisions":       {d.ReportRevisions, true},
+		"CLDRSymbols":           {d.CLDRSymbols, true},
 		// [uwpOcr] autoRefresh, autoSayAllOnResult.
 		"OCRAutoRefresh":        {d.OCRAutoRefresh, false},
 		"OCRAutoSayAllOnResult": {d.OCRAutoSayAllOnResult, false},
@@ -668,7 +722,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	// defaults: capPitchChange 30, multiPressTimeout 500, indentToneDuration
 	// 40, reportCellBorders 0, reportPage, reportComments, reportBookmarks
 	// on, reportEmphasis, reportStyle, reportLineNumber, reportLineSpacing,
-	// reportTooltips off, both speech dictionaries on; [audio]'s outputDevice
+	// reportTooltips off; [audio]'s outputDevice
 	// the default, soundVolumeFollowsVoice off, soundVolume 100,
 	// audioAwakeTime 30. reportHelpBalloons isn't one of them: it is
 	// ReportHelpBalloons, on by default (configSpec's
@@ -683,7 +737,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDATrustVoiceLanguage: 1, NVDAUseSpellingFunctionality: 1,
 		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAAudioCoordinatesOnMouseMove: 0,
 		NVDAAudioCoordinatesBrightness: 0, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
-		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1, NVDASpeechDictionaries: 0b11,
+		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1,
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,
 		NVDAAudioOutputDevice: 0, NVDASoundVolumeFollowsVoice: 0, NVDASoundVolume: 100, NVDAAudioAwakeTime: 30,

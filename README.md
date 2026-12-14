@@ -2221,8 +2221,7 @@ Volume, starting on Rate. NVDA+Control+ArrowRight / ArrowLeft move to the next /
 ArrowDown change it by its step (5), NVDA+Control+Page Up / Page Down by 20, each saying "<setting> <value>" ("Rate
 55", "Rate boost on", "Voice Microsoft David - English (United States)"). The numbers start at 50, within 0 to 100,
 and the voices are OneCore's English (United States) ones. Nothing else changes: the transcript has no rate, pitch
-or voice. NVDA's user speech dictionaries (default, voice and temporary) are empty unless a user adds entries, so they
-change no wording and aren't simulated; its mandatory `builtin` dictionary, always on, is (see NVDA's symbol level).
+or voice. The voice picks which voice speech dictionary applies (see NVDA's speech dictionaries).
 
 **NVDA's saved configuration** (`script_saveConfiguration`, `script_revertConfiguration`): NVDA keeps a saved copy of
 its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the synth
@@ -2242,6 +2241,42 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   its Reset configuration to factory defaults resets and then offers to undo it (see the NVDA menu, under Keys).
 - NVDA's settings dialog applies its changes without saving them, as NVDA's does, so NVDA+Control+R undoes them too.
 - NVDA's language stays as it was: its factory default, "Windows", is the machine's language.
+- NVDA's speech dictionaries' entries are its `.dic` files, not `nvda.ini`: they are neither saved nor reverted, and
+  factory defaults keep them. Which dictionaries are used (`speech.speechDictionaries`) is saved and reverted, factory
+  defaults using both the default and the voice's.
+
+**NVDA's speech dictionaries** (`speechDictHandler`): before its builtin dictionary, NVDA runs every utterance through
+its user speech dictionaries, in this order: the temporary one, the voice's, then the default one
+(`speechDictHandler.processText` over `definitions._speechDictDefinitions`). Their entries are `NVDASettings`'
+`TemporaryDictionary`, `VoiceDictionaries` (by voice, one of `preset.NVDAOneCoreVoices`: the synth settings ring's voice
+picks the one applied, as NVDA loads `oneCore-<voice>.dic` for it) and `DefaultDictionary`, all empty by default.
+- **Which apply:** the temporary dictionary is mandatory, so always applied; the voice's and the default one only while
+  `UseVoiceDictionary` and `UseDefaultDictionary` are on (the Speech panel's "Speech dictionaries" check list,
+  `speech.speechDictionaries`, both by default).
+- **Everywhere NVDA speaks:** as `speech.speak` puts each string through `processText`, they reach all of NVDA's speech:
+  browse and focus mode, say all, review, typing echo, input help, its own messages and spelled characters, in every
+  speech mode NVDA speaks in. VoiceOver's speech is unchanged: its pronunciations are `Preset.VoiceOverPronunciations`.
+- **An entry** (`preset.NVDASpeechDictEntry`, NVDA's `SpeechDictEntry`) has a pattern, a replacement, a comment, case
+  sensitive (off, NVDA's entry dialog's default, matches ignoring case) and one of NVDA's seven types, each entry applied
+  in order to what the one before left. Each type's pattern is as `SpeechDictEntry.__post_init__` builds it:
+  - Anywhere (0): the pattern as it is.
+  - Regular expression (1): the pattern itself; its replacement is `re.sub`'s template (`**NVDA's symbol level.** `, `g<name>`, `g<0>`,
+    `
+`; a group that didn't match is empty).
+  - Whole word (2): `pattern`.
+  - Part of word (3): after or before a word character.
+  - Start of word (4): at a word's start, a word character after it.
+  - End of word (5): at a word's end, a word character before it.
+  - Unix shell-style wildcards (6): `fnmatch.translate`'s, its end anchor removed (`*`, `?`, `[…]`, `[!…]`).
+
+  The pattern is escaped in all but types 1 and 6, and other types' replacements are literal (NVDA escapes their
+  backslashes). The patterns run on `regexp2`, which reads Python's syntax for all but a few constructs: its `w`,
+  as the `regex` module's VERSION1 the word types use, takes combining marks.
+- **Validation** refuses what NVDA's entry dialog does: an empty pattern ("A pattern is required."), a regular expression
+  that doesn't compile, a replacement whose group references the pattern hasn't; and an unknown type or voice.
+- **Not simulated:** NVDA's dictionary dialogs (Default dictionary, Voice dictionary, Temporary dictionary): the NVDA
+  menu's items say so, and `Gestures` can't bind their scripts. The entries come from the preset. NVDA+Control+C and
+  NVDA+Control+R don't touch them (see NVDA's saved configuration).
 
 **NVDA's symbol level.** Everything NVDA says goes through its symbol processing, as NVDA's own
 (`characterProcessing`, over its English `symbols.dic`) does, at its symbol level: `NVDASettings.SymbolLevel`, `some` by default. NVDA+P cycles the
@@ -2252,8 +2287,8 @@ level most").
   ("GitHub" is "Git Hub", "iPhone" "i Phone"), between an all-caps word and a capitalised one ("HTMLElement" is "HTML
   Element") and between a letter and a digit ("Step2" is "Step 2"; in input help "NVDA+f2" is "NVDA plus f 2").
   As its regular expressions have it (Python's `re`), the letters of the first two are ASCII `A-Z` / `a-z`, and the
-  third takes any Unicode letter, a number that isn't a decimal digit or `_` before a decimal digit. Spelling is
-  unchanged: each character is its own item, which none of the rules changes.
+  third takes any Unicode letter, a number that isn't a decimal digit or `_` before a decimal digit. The builtin dictionary doesn't change a spelled
+  character, each its own item; the user's dictionaries apply to it as to any item.
 - **At or below the level:** a symbol is spoken by its name. At `some`, "Q&A #1" is "Q and A number 1",
   "name@example.com" is "name at example dot com" and "50%" is "50 percent". Input help speaks a key's name (and the
   character it types) at `all` whatever the level, as NVDA's `_handleInputHelp` does: "NVDA+t" is "NVDA plus t", "," "comma".
@@ -2415,9 +2450,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     check list: Unicode Consortium data (including emoji), `CLDRSymbols`), Count repeated symbols from (0 = off) (a
     spin control, 0 to 100, `SymbolRepeatAnnounceThreshold`; 1 refused, "Count repeated symbols from must be 0 (off),
     or 2 or more.", before the speech modes are checked), Delayed descriptions for characters on
-    cursor movement, Speech dictionaries (inert; a check list: Default Dictionary, then the voice's, named by its file,
+    cursor movement, Speech dictionaries (a check list: Default Dictionary, then the voice's, named by its file,
     "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice; both
-    checked), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
+    checked; `UseDefaultDictionary`, `UseVoiceDictionary`: see NVDA's speech dictionaries), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
     talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Audio (NVDA running as an installed
@@ -3047,7 +3082,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer and configuration profile toggles, the Privacy and Security,
   Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the default, voice and
-  temporary dictionary dialogs (speech dictionaries aren't simulated), the symbol pronunciation dialog, the Input
+  temporary dictionary dialogs (the dialogs aren't simulated; `DefaultDictionary`, `VoiceDictionaries` and
+  `TemporaryDictionary` hold the entries), the symbol pronunciation dialog, the Input
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
   NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change.

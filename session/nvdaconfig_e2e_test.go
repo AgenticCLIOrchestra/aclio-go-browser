@@ -118,4 +118,43 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 		got.TextParagraphRegex != preset.NVDADefaultTextParagraphRegex {
 		t.Errorf("factory defaults, Advanced: expired focus %d, busy %q, regex %q", got.CancelExpiredFocusSpeech, got.LoadChromiumVBufOnBusyState, got.TextParagraphRegex)
 	}
+
+	// The speech dictionaries: NVDA+Control+C and NVDA+Control+R save and
+	// revert which are used (speech.speechDictionaries), not their entries,
+	// which are NVDA's .dic files: factory defaults use both again, the
+	// entries kept.
+	ds := preset.NVDADefaults()
+	ds.TemporaryDictionary = []preset.NVDASpeechDictEntry{{Pattern: "world", Replacement: "planet", Type: preset.NVDADictWord}}
+	ds.DefaultDictionary = []preset.NVDASpeechDictEntry{{Pattern: "hello", Replacement: "greetings", Type: preset.NVDADictWord}}
+	SetNVDASettings(b, &ds)
+	do(t, b, js(`document.body.innerHTML = '<p>Hello world</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top := func(label string, want string) {
+		t.Helper()
+		expect(label, []string{want}, press("Control+Home"))
+	}
+	top("dictionaries", "greetings planet")
+	uncheckDefault := func() {
+		t.Helper()
+		browseStep(t, b, press("NVDA+Control+V"), press("Alt+e"), press("Space"), press("Enter"))
+		if NVDASettings(b).UseDefaultDictionary {
+			t.Fatal("the default dictionary still used after unchecking it")
+		}
+	}
+	uncheckDefault()
+	top("default dictionary unchecked", "Hello planet")
+	expect("NVDA+Control+R, dictionaries", []string{"Configuration applied"}, press("NVDA+Control+r"))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top("NVDA+Control+R, dictionaries", "greetings planet")
+	uncheckDefault()
+	expect("NVDA+Control+C, dictionaries", []string{"Configuration saved"}, press("NVDA+Control+c"))
+	expect("NVDA+Control+R after saving, dictionaries", []string{"Configuration applied"}, press("NVDA+Control+r"))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top("NVDA+Control+R after saving, dictionaries", "Hello planet")
+	browseStep(t, b, press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"))
+	if got := NVDASettings(b); !got.UseDefaultDictionary || !got.UseVoiceDictionary || !reflect.DeepEqual(got.DefaultDictionary, ds.DefaultDictionary) || !reflect.DeepEqual(got.TemporaryDictionary, ds.TemporaryDictionary) {
+		t.Errorf("factory defaults, dictionaries: default %v, voice %v, entries %+v, %+v; want both used, the entries kept", got.UseDefaultDictionary, got.UseVoiceDictionary, got.DefaultDictionary, got.TemporaryDictionary)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	top("factory defaults, dictionaries", "greetings planet")
 }

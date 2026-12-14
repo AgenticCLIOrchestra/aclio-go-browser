@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA's synth settings ring (synthSettingsRing, globalCommands'
@@ -33,11 +34,7 @@ type synthRing struct {
 var ringSettings = []string{"Voice", "Rate", "Rate boost", "Pitch", "Volume"}
 
 // ringVoices are OneCore's English (United States) voices.
-var ringVoices = []string{
-	"Microsoft David - English (United States)",
-	"Microsoft Mark - English (United States)",
-	"Microsoft Zira - English (United States)",
-}
+var ringVoices = preset.NVDAOneCoreVoices
 
 // ringInitial is the setting the ring starts on, Rate
 // (initialSettingsRingSetting).

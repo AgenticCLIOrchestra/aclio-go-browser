@@ -92,7 +92,7 @@ func TestSymbolGroupsNamed(t *testing.T) {
 // An item NVDA's processing changes becomes NVDA's alone, VoiceOver's kept as
 // it was; one left blank isn't spoken; sounds and beeps are left alone.
 func TestSpeakSymbols(t *testing.T) {
-	got := speakSymbols(nil, []preset.Announcement{
+	got := speakSymbols(nil, nil, []preset.Announcement{
 		{Text: "Q&A", VoiceOver: true, NVDA: true},
 		{Text: "Saved.", VoiceOver: true, NVDA: true},
 		{Text: `""`, NVDA: true},
@@ -116,8 +116,19 @@ func TestSpeakSymbols(t *testing.T) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
 	}
 	// Normalization off: as it is.
-	if got := speakSymbols(nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false, true, 4); got[0].Text != "𝐁𝐨𝐥𝐝" {
+	if got := speakSymbols(nil, nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false, true, 4); got[0].Text != "𝐁𝐨𝐥𝐝" {
 		t.Errorf("normalization off: %q", got[0].Text)
+	}
+	// The user's speech dictionaries come before the symbols: a
+	// replacement's symbols are named, at the level.
+	dicts := func(s string) string {
+		return preset.NVDAProcessSpeechDicts(preset.NVDASettings{TemporaryDictionary: []preset.NVDASpeechDictEntry{{Pattern: "and", Replacement: "&", Type: preset.NVDADictWord}}}, ringVoices[0], s)
+	}
+	if got := speakSymbols(nil, dicts, []preset.Announcement{{Text: "Q and A", NVDA: true}}, symbolSome, true, true, 4); got[0].Text != "Q and A" {
+		t.Errorf("dictionary then symbols at some: %q", got[0].Text)
+	}
+	if got := speakSymbols(nil, dicts, []preset.Announcement{{Text: "Q and A", NVDA: true}}, symbolNone, true, true, 4); got[0].Text != "Q A" {
+		t.Errorf("dictionary then symbols at none: %q", got[0].Text)
 	}
 	// Moving onto a normalised character: what it normalises to, then
 	// "normalized"; a plain one as it is.
@@ -258,7 +269,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	// After NVDA's processing, as appendUtterances runs them: NVDA's feed is
 	// what speakSymbols alone gives it.
 	items := []preset.Announcement{{Text: "Q&A a+b", VoiceOver: true, NVDA: true}, {Text: "Saved 50%", VoiceOver: true, NVDA: true}}
-	nvdaOnly := speakSymbols(nil, items, symbolSome, false, true, 4)
+	nvdaOnly := speakSymbols(nil, nil, items, symbolSome, false, true, 4)
 	both := speakVoiceOverSymbols("", nvdaOnly, voTextSettings{punctuation: preset.VoiceOverPunctuationSome})
 	if got, want := preset.NVDASaid(both), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA's feed changed: %q, want %q", got, want)
@@ -282,7 +293,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("group: got %+v, want %+v", got, want)
 	}
-	nvdaOnly = speakSymbols(nil, items, symbolSome, false, true, 4)
+	nvdaOnly = speakSymbols(nil, nil, items, symbolSome, false, true, 4)
 	if got, want := preset.NVDASaid(speakVoiceOverSymbols("", nvdaOnly, email)), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
 		t.Errorf("group: NVDA's feed changed: %q, want %q", got, want)
 	}
@@ -374,7 +385,7 @@ func TestCLDRSymbols(t *testing.T) {
 	}
 	// In speech: the symbols, then Unicode normalization; VoiceOver's text
 	// is the page's.
-	got := speakSymbols(nil, []preset.Announcement{
+	got := speakSymbols(nil, nil, []preset.Announcement{
 		{Text: "✅ Saved", VoiceOver: true, NVDA: true},
 		{Text: "ℹ Tip", NVDA: true},
 		{Text: "🅰 𝐁", NVDA: true},
@@ -412,7 +423,7 @@ func TestCLDRSymbols(t *testing.T) {
 	if got, ok := normalizedChar(nil, &off, 'ℹ'); !ok || got[0] != "i" {
 		t.Errorf("normalizedChar(ℹ) without cldr = %q, %v", got, ok)
 	}
-	if got := speakSymbols(nil, []preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}, symbolSome, true, false, 4); !reflect.DeepEqual(got,
+	if got := speakSymbols(nil, nil, []preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}, symbolSome, true, false, 4); !reflect.DeepEqual(got,
 		[]preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}) {
 		t.Errorf("without cldr: %+v", got)
 	}

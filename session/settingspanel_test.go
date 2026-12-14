@@ -446,6 +446,28 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("normalization after choosing Default: %v, %q", s.UnicodeNormalization, preset.NVDAUnicodeNormalization(s))
 	}
 
+	// The speech dictionaries check list is speech.speechDictionaries:
+	// unchecking the default dictionary saves it unused, the voice's still
+	// used; checked again, both.
+	open(a, panelSpeech)
+	if got, want := step(a, "Alt+E"), []string{"Speech dictionaries colon:", "list", "Alt plus E", "Default Dictionary", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+E: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on the default dictionary: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; s.UseDefaultDictionary || !s.UseVoiceDictionary {
+		t.Errorf("default dictionary unchecked: default %v, voice %v", s.UseDefaultDictionary, s.UseVoiceDictionary)
+	}
+	open(a, panelSpeech)
+	step(a, "Alt+E")
+	step(a, "Space")
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.UseDefaultDictionary || !s.UseVoiceDictionary {
+		t.Errorf("default dictionary checked again: default %v, voice %v", s.UseDefaultDictionary, s.UseVoiceDictionary)
+	}
+
 	// Keyboard (NVDA+Control+K): the layout, a check list of modifier keys
 	// (the Insert keys stay NVDA keys), typing echo. The symbol level just
 	// saved, most, is NVDA's at once.
@@ -986,8 +1008,8 @@ func TestSettingsPanelInert(t *testing.T) {
 		t.Errorf("Tab to capital pitch: %q, want %q", got, want)
 	}
 	saveAndClose(a)
-	if preset.NVDAInertOf(st.settings, preset.NVDASpeechDictionaries) != 0b01 {
-		t.Errorf("speech dictionaries %b, want the default one alone", preset.NVDAInertOf(st.settings, preset.NVDASpeechDictionaries))
+	if !st.settings.UseDefaultDictionary || st.settings.UseVoiceDictionary {
+		t.Errorf("speech dictionaries default %v, voice %v; want the default one alone", st.settings.UseDefaultDictionary, st.settings.UseVoiceDictionary)
 	}
 
 	// Object Presentation: Alt+T is Report tooltips' alone, so it toggles it.
@@ -1072,6 +1094,42 @@ func TestSettingsPanelInert(t *testing.T) {
 	resetConfig(st, false)
 	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 || preset.NVDAInertOf(st.settings, preset.NVDACaretMoveTimeout) != 2000 {
 		t.Error("NVDA+Control+R lost the saved inert settings")
+	}
+	// The speech dictionaries' entries are NVDA's .dic files, not its
+	// configuration: a reset keeps them, putting back only which
+	// dictionaries are used (the saved default one alone; factory defaults
+	// both).
+	entries := []preset.NVDASpeechDictEntry{{Pattern: "D", Replacement: "default", CaseSensitive: true}}
+	temp := []preset.NVDASpeechDictEntry{{Pattern: "T", Replacement: "temporary", CaseSensitive: true}}
+	voices := map[string][]preset.NVDASpeechDictEntry{ringVoices[0]: {{Pattern: "V", Replacement: "voice", CaseSensitive: true}}}
+	st.settings.DefaultDictionary, st.settings.VoiceDictionaries, st.settings.TemporaryDictionary = entries, voices, temp
+	st.settings.UseDefaultDictionary = false
+	// The temporary one always applies; the others while checked.
+	spoken := func() string { return nvdaUserDicts(st)("T V D") }
+	if got := spoken(); got != "temporary V D" {
+		t.Errorf("both dictionaries off: %q, want the temporary one alone", got)
+	}
+	kept := func(when string) {
+		t.Helper()
+		if !reflect.DeepEqual(st.settings.DefaultDictionary, entries) || !reflect.DeepEqual(st.settings.VoiceDictionaries, voices) || !reflect.DeepEqual(st.settings.TemporaryDictionary, temp) {
+			t.Errorf("%s: dictionary entries %+v, %+v, %+v; want them kept", when, st.settings.DefaultDictionary, st.settings.VoiceDictionaries, st.settings.TemporaryDictionary)
+		}
+	}
+	resetConfig(st, false)
+	if !st.settings.UseDefaultDictionary || st.settings.UseVoiceDictionary {
+		t.Errorf("NVDA+Control+R: dictionaries default %v, voice %v; want the saved default one alone", st.settings.UseDefaultDictionary, st.settings.UseVoiceDictionary)
+	}
+	kept("NVDA+Control+R")
+	if got := spoken(); got != "temporary V default" {
+		t.Errorf("the default dictionary alone: %q", got)
+	}
+	resetConfig(st, true)
+	if !st.settings.UseDefaultDictionary || !st.settings.UseVoiceDictionary {
+		t.Errorf("factory reset: dictionaries default %v, voice %v; want both", st.settings.UseDefaultDictionary, st.settings.UseVoiceDictionary)
+	}
+	kept("factory reset")
+	if got := spoken(); got != "temporary voice default" {
+		t.Errorf("both dictionaries: %q", got)
 	}
 }
 

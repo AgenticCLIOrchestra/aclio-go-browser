@@ -201,7 +201,7 @@ func TestE2EDocumentFormattingSettings(t *testing.T) {
 		preset.NVDAReportSmallCaps: 1, preset.NVDADetectFormatAfterCursor: 1, preset.NVDAReportTooltips: 1,
 		preset.NVDAGuessPositionInfo: 1, preset.NVDAIndentToneDuration: 500,
 		preset.NVDACapPitchChange: -50, preset.NVDAUseSpellingFunctionality: 0, preset.NVDATrustVoiceLanguage: 0,
-		preset.NVDASpeechDictionaries: 0, preset.NVDAWordSegmentationStandard: 3, preset.NVDAMultiPressTimeout: 100,
+		preset.NVDAWordSegmentationStandard: 3, preset.NVDAMultiPressTimeout: 100,
 	} {
 		preset.SetNVDAInert(&s, k, v)
 	}
@@ -590,5 +590,29 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	browseStep(t, b, press("Space"), press("Tab"), press("Space"), press("Enter"))
 	if s := NVDASettings(b); s.OCRLanguage != "en-US" || !s.OCRAutoRefresh || !s.OCRAutoSayAllOnResult {
 		t.Errorf("Windows OCR after OK: language %q, auto refresh %v, say all on result %v; want en-US, on, on", s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult)
+	}
+
+	// The Speech panel's "Speech dictionaries" check list is
+	// speech.speechDictionaries: with the voice's dictionary unchecked, its
+	// entries stop; the temporary dictionary's, always applied, go on.
+	ds := preset.NVDADefaults()
+	ds.TemporaryDictionary = []preset.NVDASpeechDictEntry{{Pattern: "one", Replacement: "uno", Type: preset.NVDADictWord}}
+	ds.VoiceDictionaries = map[string][]preset.NVDASpeechDictEntry{preset.NVDAOneCoreVoices[0]: {{Pattern: "two", Replacement: "dos", Type: preset.NVDADictWord}}}
+	SetNVDASettings(b, &ds)
+	do(t, b, js(`document.body.innerHTML = '<p>one two three</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"uno dos three"}) {
+		t.Errorf("both dictionaries: NVDA %q, want uno dos three", nvda)
+	}
+	browseStep(t, b, press("NVDA+Control+V"), press("Alt+e"))
+	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); len(nvda) != 3 || !strings.HasPrefix(nvda[0], "Voice dictionary (one Core-Microsoft David") || nvda[2] != "checked" || len(vo) != 0 {
+		t.Errorf("ArrowDown to the voice dictionary: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("Space"), press("Enter"))
+	if s := NVDASettings(b); !s.UseDefaultDictionary || s.UseVoiceDictionary {
+		t.Errorf("voice dictionary unchecked: default %v, voice %v", s.UseDefaultDictionary, s.UseVoiceDictionary)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"uno two three"}) {
+		t.Errorf("the voice dictionary off: NVDA %q, want uno two three", nvda)
 	}
 }

@@ -37,7 +37,11 @@ import (
 // A reset also restarts speech (speech.terminate and initialize), whose new
 // SpeechState is in talk mode, and the synthesizer, whose new settings ring
 // starts on its initial setting (Rate). NVDA's language (SetNVDALocale)
-// isn't touched: the factory default, "Windows", is the machine's.
+// isn't touched: the factory default, "Windows", is the machine's. Nor are the
+// speech dictionaries' entries (NVDASettings' DefaultDictionary,
+// VoiceDictionaries and TemporaryDictionary): they are NVDA's .dic files, not
+// nvda.ini, so a reset keeps them (keepSpeechDictEntries); which dictionaries
+// are used (speech.speechDictionaries) is saved and reset with the rest.
 
 // nvdaConfig is NVDA's configuration as the simulation keeps it.
 type nvdaConfig struct {
@@ -87,7 +91,9 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	if factoryDefaults {
 		c = factoryConfig()
 	}
+	entries := st.settings
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
+	keepSpeechDictEntries(&st.settings, entries)
 	st.ring, st.audio, st.curtainConf = c.ring, c.audio, c.curtain
 	if st.ring.set {
 		st.ring.current = ringInitial
