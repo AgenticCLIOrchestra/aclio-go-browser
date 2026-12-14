@@ -2125,8 +2125,8 @@ kept in one table (`voCommandTable`), medium to low confidence.
   The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation. While Quick
   Nav is on, a **Quick Nav** category follows General (Apple: "When Quick Nav is on, the Quick Nav arrow-key and
   single-key commands are included in the Commands menu"): with arrow-key Quick Nav the arrows, in Apple's words
-  where it gives them ("Perform the default action on the item in the VoiceOver cursor, Down Arrow-Up Arrow", "Go to the previous category, Left Arrow-Up
-  Arrow"), with single-key Quick Nav each letter and heading level, next and previous, worded as the find commands
+  where it gives them ("Perform the default action on the item in the VoiceOver cursor, Down Arrow-Up Arrow", "Go to
+  the previous category, Left Arrow-Up Arrow"), with single-key Quick Nav each letter and heading level, next and previous, worded as the find commands
   ("Find the next heading, H", "Find the previous heading, Shift-H"); Return runs one as its key does. Off, the
   category is absent; its name and items' words are low confidence. Keyboard help describes the Quick Nav keys the
   same way while Quick Nav is on.
