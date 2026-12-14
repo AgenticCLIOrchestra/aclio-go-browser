@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - VoiceOver's focus speech says an entered list's count of list items after "list" ("list", "3 items"; "1 item" for one), as the VoiceOver cursor already says a list group; "list" alone when the count isn't known. TetraLogical's VoiceOver on macOS results record `<ul>` / `<ol>` as "list, X items", though not specifically as focus enters them: medium-low confidence
-- `preset.ContextItem.ListItems` (not in the JSON): a list's count of list items, which the session fills (`listSizes`) with the list items the VoiceOver cursor counts (`voListItemCount`)
+- `preset.ContextItem.ListItems` (not in the JSON): a list's count of list items, which the session fills (`listSizes`) with the list items the VoiceOver cursor counts (`voListItemCount`); the count is kept per list until the page changes inside it (`listChanged`), so Tab within a large list does not read its subtree again
 
 ### Changed
 - NVDA's focus speech is unchanged (no list item counts). `TestAnnounceContextDiff` and `TestE2EVoiceOverNavigationFocusableGroups` expect the count

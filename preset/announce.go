@@ -1464,15 +1464,6 @@ func isSplitterControl(e element) bool {
 	return e.value != "" || e.state.ValueMin != nil || e.state.ValueMax != nil || e.state.ValueText != nil
 }
 
-// contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
-// wording's word for its role (a <details> is a plain group, see
-// voSummaryWord's comment). A deletion, insertion, comment or suggestion
-// around the focus has none: VoiceOver says its word with its text
-// (VoiceOverRunWord), not as focus enters it; nor has a figure with no name
-// (VoiceOverUnnamedFigure). Where TetraLogical heard otherwise
-// (voHeardWords) its word: none for a blockquote or an unnamed status,
-// "group" for a named <video>. A labelled <optgroup> isn't worded here
-// (announce says VoiceOverOptGroupWords for it).
 // listSizeVoiceOver is what VoiceOver says after "list" as focus enters a
 // list: its count of list items ("3 items", "1 item"), as the VoiceOver
 // cursor says it of a list group; "" for another role or an unknown count.
@@ -1487,6 +1478,15 @@ func listSizeVoiceOver(role string, items int) string {
 	return plural(items, "item", "items")
 }
 
+// contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
+// wording's word for its role (a <details> is a plain group, see
+// voSummaryWord's comment). A deletion, insertion, comment or suggestion
+// around the focus has none: VoiceOver says its word with its text
+// (VoiceOverRunWord), not as focus enters it; nor has a figure with no name
+// (VoiceOverUnnamedFigure). Where TetraLogical heard otherwise
+// (voHeardWords) its word: none for a blockquote or an unnamed status,
+// "group" for a named <video>. A labelled <optgroup> isn't worded here
+// (announce says VoiceOverOptGroupWords for it).
 func contextRoleWord(c ContextItem, w wording) string {
 	if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
 		return ""
