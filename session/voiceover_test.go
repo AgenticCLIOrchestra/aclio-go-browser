@@ -1842,6 +1842,39 @@ func TestVoFindFieldKeys(t *testing.T) {
 	if len(a.vo.findHistory) != 0 {
 		t.Errorf("history %q after deleting both", a.vo.findHistory)
 	}
+	// VO-Up / Down Arrow step through past searches as the plain arrows do
+	// (Apple: "While finding text, cycle through search item history").
+	a = &announcer{vo: &voState{findOpen: true, findAt: -1, findHistory: []string{"two", "one"}}}
+	for _, c := range []struct {
+		key   string
+		want  []string
+		field string
+	}{
+		{"VO+ArrowDown", []string{voSoundBoundary}, ""},
+		{"VO+ArrowUp", []string{"two"}, "two"},
+		{"VO+ArrowUp", []string{"one"}, "one"},
+		{"VO+ArrowUp", []string{voSoundBoundary}, "one"},
+		{"VO+ArrowDown", []string{"two"}, "two"},
+		{"ArrowUp", []string{"one"}, "one"},
+		{"VO+ArrowDown", []string{"two"}, "two"},
+		{"VO+ArrowDown", []string{voSoundBoundary}, "two"},
+		{"Command+Backspace", []string{"two"}, ""},
+	} {
+		if got := press(c.key); !slices.Equal(got, c.want) || a.vo.findField != c.field || !a.vo.findOpen {
+			t.Errorf("%s: said %q, field %q, open %v; want %q, %q", c.key, got, a.vo.findField, a.vo.findOpen, c.want, c.field)
+		}
+	}
+	if !slices.Equal(a.vo.findHistory, []string{"one"}) {
+		t.Errorf("history %q after deleting two", a.vo.findHistory)
+	}
+	for key, want := range map[string]bool{
+		"VO+ArrowUp": true, "VO+ArrowDown": true, "ArrowUp": false, "VO+Shift+ArrowUp": false,
+		"VO+Command+ArrowDown": false, "VO+Fn+ArrowUp": false, "VO+ArrowLeft": false, "CapsLock+ArrowUp": false,
+	} {
+		if got := voFindHistoryArrow(parseKey(key)); got != want {
+			t.Errorf("voFindHistoryArrow(%s) = %v, want %v", key, got, want)
+		}
+	}
 	// Command keys are the text field's own, not typing or history steps;
 	// Command-Delete on typed text clears it.
 	a = &announcer{vo: &voState{findOpen: true, findAt: -1, findHistory: []string{"two"}, findField: "ab"}}

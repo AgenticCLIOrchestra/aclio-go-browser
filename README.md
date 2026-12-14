@@ -1138,16 +1138,19 @@ does nothing, and the action's result says VoiceOver is off.
   echoes typing in it as in any text field, at the session's typing echo, capitals, punctuation and phonetics settings
   ("t", "w", "o", then "two" when a space finishes the word, by default), and Backspace says the deleted character as
   `VoiceOverDeleting` has it. VoiceOver keeps its own past searches for the session (most recent first, no duplicates
-  in any case, 20 kept; separate from NVDA's Find history): in the open field ArrowUp / ArrowDown step through them,
-  each said by its text alone and put in the field, "(sound: boundary)" past either end, Return finds the one shown, and
-  Command+Backspace (`Meta+Backspace`; Apple's Command-Delete) deletes it, leaving the field empty (the deletion is
-  echoed as `VoiceOverDeleting` has it; on typed text, with no past search shown, it clears the text the same way;
-  other Command keys and Fn keys do nothing in the field) ([Apple: Use VoiceOver to navigate by
+  in any case, 20 kept; separate from NVDA's Find history): in the open field ArrowUp / ArrowDown, and VO+ArrowUp /
+  ArrowDown alike, step through them (the VoiceOver cursor stays where it is), each said by its text alone and put in
+  the field, "(sound: boundary)" past either end, Return finds the one shown, and Command+Backspace (`Meta+Backspace`;
+  Apple's Command-Delete) deletes it, leaving the field empty (the deletion is echoed as `VoiceOverDeleting` has it; on
+  typed text, with no past search shown, it clears the text the same way; other Command keys and Fn keys do nothing in
+  the field, and other VO keys keep their own commands) ([Apple: Use VoiceOver to navigate by
   Find](https://support.apple.com/guide/voiceover/vo14100/mac): "To review past searches, press VO-F to display the
   search panel, then press the Up Arrow or Down Arrow key", "Repeat a previous search: Press Return", "Delete a search:
-  Press Command-Delete"; Apple prints no words for these, so the wording, the ends' sound, the cap of 20 and the field
-  left after a deletion are low confidence). Nothing typed in the field reaches the page or NVDA. VO+Shift+F opens the
-  Find Commands menu, which lists these commands (see VoiceOver's help and command menus below).
+  Press Command-Delete"; [Apple's navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac): "While
+  finding text, cycle through search item history", VO-Up Arrow or Down Arrow; Apple prints no words for these, so the
+  wording, the ends' sound, the cap of 20 and the field left after a deletion are low confidence). Nothing typed in the
+  field reaches the page or NVDA. VO+Shift+F opens the Find Commands menu, which lists these commands (see VoiceOver's
+  help and command menus below).
 - **Quick Nav** (Apple's [Use Quick Nav](https://support.apple.com/guide/voiceover/vo27943/mac)), both off by default,
   their toggles said ("Quick Nav on" / "off", "Single-Key Quick Nav on" / "off"):
   - **Arrow-key Quick Nav**, VO+Shift+Q (or `ArrowLeft+ArrowRight`, Left and Right together, as in older macOS):
