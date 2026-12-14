@@ -578,8 +578,7 @@ func TestE2ENVDALinePartInLink(t *testing.T) {
 	}
 }
 
-// In a rich editor a caret inside a link is found in the link's text: the
-// line is cut there, not read from the editor's first line.
+// A caret in a link's later text nodes: the link's text before it is counted.
 func TestE2ENVDALinePartRichLinkNodes(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -608,6 +607,8 @@ func TestE2ENVDALinePartRichLinkNodes(t *testing.T) {
 	}
 }
 
+// In a rich editor a caret inside a link is found in the link's text: the
+// line is cut there, not read from the editor's first line.
 func TestE2ENVDALinePartRichLink(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
