@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.288.0] - 2026-12-14
+
+### Added
+- VoiceOver's focus speech says an entered list's count of list items after "list" ("list", "3 items"; "1 item" for one), as the VoiceOver cursor already says a list group; "list" alone when the count isn't known. TetraLogical's VoiceOver on macOS results record `<ul>` / `<ol>` as "list, X items", though not specifically as focus enters them: medium-low confidence
+- `preset.ContextItem.ListItems` (not in the JSON): a list's count of list items, which the session fills (`listSizes`) with the list items the VoiceOver cursor counts (`voListItemCount`); the count is kept per list until the page changes inside it, or a list item is shown or hidden (including `visibility:hidden`) (`listChanged`), so Tab within a large list does not read its subtree again
+
+### Changed
+- NVDA's focus speech is unchanged (no list item counts). `TestAnnounceContextDiff` and `TestE2EVoiceOverNavigationFocusableGroups` expect the count
+
 ## [0.287.0] - 2026-12-14
 
 ### Added
@@ -3656,6 +3665,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.288.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.287.0...v0.288.0
 [0.287.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.286.0...v0.287.0
 [0.286.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.285.0...v0.286.0
 [0.285.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.284.0...v0.285.0

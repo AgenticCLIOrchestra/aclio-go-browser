@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -2913,6 +2914,132 @@ func voListItemCount(t *voTree, n int) int {
 	}
 	walk(n)
 	return count
+}
+
+// listSizes gives each list in ctx (with backendDOMNodeIds ids) its count of
+// list items (voListItemCount, as the VoiceOver cursor counts a list
+// group's), which VoiceOver says as focus enters it
+// (preset.ContextItem.ListItems); left 0 when it can't be read.
+func listSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	if len(ids) != len(ctx) {
+		return
+	}
+	for i := range ctx {
+		if ctx[i].Role == "list" && ids[i] != 0 {
+			ctx[i].ListItems = listItemCountOf(s, ids[i])
+		}
+	}
+}
+
+// listItemCountOf is list's (a backendDOMNodeId's) count of list items
+// (voListItemCount) from its accessibility subtree; 0 when it can't be read.
+// The count is kept until the page changes something inside the list
+// (listChanged): Chromium's query walks the whole subtree, which would cost
+// on every Tab within a large list.
+func listItemCountOf(s playwright.CDPSession, list int) int {
+	key := gridKey{s, list}
+	listCounts.mu.Lock()
+	n, ok := listCounts.m[key]
+	listCounts.mu.Unlock()
+	if changed := listChanged(s, list); ok && !changed {
+		return n
+	}
+	n = readListItemCount(s, list)
+	listCounts.mu.Lock()
+	defer listCounts.mu.Unlock()
+	if n == 0 {
+		delete(listCounts.m, key)
+		return 0
+	}
+	if len(listCounts.m) >= 256 {
+		clear(listCounts.m)
+	}
+	listCounts.m[key] = n
+	return n
+}
+
+// listCounts keeps each list's count of list items until it changes inside.
+var listCounts = struct {
+	mu sync.Mutex
+	m  map[gridKey]int
+}{m: map[gridKey]int{}}
+
+// listChangedJS watches the list it is called on for a mutation inside it
+// that can change its items (the first call starts the watch and counts as
+// a change), and says whether there was one since the last call. Items can
+// also be shown or hidden by CSS from anywhere (a class on the body, a
+// stylesheet, a media query), so each call also compares whether each item
+// is rendered and visible (a visibility:hidden item keeps its client rects
+// but leaves the accessibility tree) with the last call; class and style
+// aren't watched, so a focus class moving between items doesn't count. The
+// observer's callback marks the list dirty; takeRecords still catches a
+// mutation whose records weren't delivered yet.
+const listChangedJS = `function() {
+  const t = this;
+  const first = !t.__aclioListWatch;
+  if (first) {
+    const o = new MutationObserver(() => { t.__aclioListDirty = true; });
+    o.observe(t, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: [
+      'role', 'hidden', 'aria-hidden', 'aria-owns'] });
+    t.__aclioListWatch = o;
+    t.__aclioListRendered = new WeakMap();
+  }
+  // Whether any item's rendering changed since the last call (an item not
+  // seen before counts), keeping each item's now.
+  let toggled = false;
+  for (const r of t.querySelectorAll('li, [role=listitem]')) {
+    const shown = r.getClientRects().length > 0 && getComputedStyle(r).visibility === 'visible';
+    if (t.__aclioListRendered.get(r) !== shown) toggled = true;
+    t.__aclioListRendered.set(r, shown);
+  }
+  const changed = first || t.__aclioListWatch.takeRecords().length > 0 || t.__aclioListDirty || toggled;
+  t.__aclioListDirty = false;
+  return changed;
+}`
+
+// listChanged is whether list (a backendDOMNodeId) changed inside since it
+// was last asked about; true when that can't be told.
+func listChanged(s playwright.CDPSession, list int) bool {
+	var node struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if cdpSend(s, "DOM.resolveNode", map[string]any{"backendNodeId": list}, &node) != nil || node.Object.ObjectID == "" {
+		return true
+	}
+	defer cdpSend(s, "Runtime.releaseObject", map[string]any{"objectId": node.Object.ObjectID}, &struct{}{})
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+		ExceptionDetails json.RawMessage `json:"exceptionDetails"`
+	}
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            node.Object.ObjectID,
+		"functionDeclaration": listChangedJS,
+		"returnByValue":       true,
+	}, &res) != nil || res.ExceptionDetails != nil {
+		return true
+	}
+	return res.Result.Value
+}
+
+// readListItemCount reads list's accessibility subtree and counts its list
+// items; 0 when it can't be read.
+func readListItemCount(s playwright.CDPSession, list int) int {
+	var sub struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": list}, &sub) != nil || len(sub.Nodes) == 0 {
+		return 0
+	}
+	t := voTreeOf(sub.Nodes)
+	n, ok := t.byBackend[list]
+	if !ok {
+		return 0
+	}
+	return voListItemCount(t, n)
 }
 
 // voItemCount is how VoiceOver words a list's count after its role ("list",
