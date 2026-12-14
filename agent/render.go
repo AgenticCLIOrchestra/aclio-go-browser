@@ -581,7 +581,7 @@ func voiceOverControlDiffLines(p preset.Preset) []string {
 		case preset.VoiceOverControlCustom:
 			parts := make([]string, len(set.Order))
 			for i, part := range set.Order {
-				parts[i] = string(part.Canonical())
+				parts[i] = string(preset.CanonicalVoiceOverPart(part))
 			}
 			lines = append(lines, fmt.Sprintf(`VoiceOver speaks a %s in a custom order (Additional options): %s (VoiceOver's parts: name, status, content, type), as focus reaches it, then its position, description and key shortcuts, which aren't parts and are always said; the rotor and Item Chooser list its name and type (role word) in that order. A part not listed isn't said; content applies only to a link, text field or text area.`, c, strings.Join(parts, ", ")))
 		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:

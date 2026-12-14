@@ -181,7 +181,7 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 		case preset.VoiceOverControlCustom:
 			parts := make([]string, len(set.Order))
 			for i, p := range set.Order {
-				parts[i] = string(p.Canonical())
+				parts[i] = string(preset.CanonicalVoiceOverPart(p))
 			}
 			custom = append(custom, fmt.Sprintf("%s (%s)", c, strings.Join(parts, ", ")))
 		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:

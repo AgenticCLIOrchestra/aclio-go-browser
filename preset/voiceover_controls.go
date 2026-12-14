@@ -114,13 +114,23 @@ var voDroppedParts = map[VoiceOverSpeechPart]string{
 	"description": "the description isn't a part of VoiceOver's list: it is always said, after the ordered parts",
 }
 
-// Canonical is p as a part of VoiceOver's list: type for its alias "role",
-// content for "value", p itself otherwise (also an unknown part).
-func (p VoiceOverSpeechPart) Canonical() VoiceOverSpeechPart {
+// CanonicalVoiceOverPart is p as a part of VoiceOver's list: type for its
+// alias "role", content for "value", p itself otherwise (also an unknown
+// part).
+func CanonicalVoiceOverPart(p VoiceOverSpeechPart) VoiceOverSpeechPart {
 	if c, ok := voPartAliases[p]; ok {
 		return c
 	}
 	return p
+}
+
+// CanonicalVoiceOverOrder is order with each part as CanonicalVoiceOverPart.
+func CanonicalVoiceOverOrder(order []VoiceOverSpeechPart) []VoiceOverSpeechPart {
+	canon := make([]VoiceOverSpeechPart, len(order))
+	for i, p := range order {
+		canon[i] = CanonicalVoiceOverPart(p)
+	}
+	return canon
 }
 
 // VoiceOverControlSetting is one control's setting in "Additional options".
@@ -209,11 +219,7 @@ func customOrder(controls map[string]VoiceOverControlSetting, e element) []Voice
 	if !ok || c.Verbosity != VoiceOverControlCustom || len(c.Order) == 0 {
 		return nil
 	}
-	order := make([]VoiceOverSpeechPart, len(c.Order))
-	for i, p := range c.Order {
-		order[i] = p.Canonical()
-	}
-	return order
+	return CanonicalVoiceOverOrder(c.Order)
 }
 
 // hasContentPart reports whether e has a Content part in VoiceOver's list
@@ -258,10 +264,7 @@ func validateVoiceOverControls(p Preset) []error {
 		case c.Verbosity != VoiceOverControlCustom && len(c.Order) > 0:
 			errs = append(errs, fmt.Errorf("%s: Order is only used with the custom verbosity, not %q", field, c.Verbosity))
 		}
-		canon := make([]VoiceOverSpeechPart, len(c.Order))
-		for i, part := range c.Order {
-			canon[i] = part.Canonical()
-		}
+		canon := CanonicalVoiceOverOrder(c.Order)
 		if len(c.Order) > 0 && !slices.Contains(canon, VoiceOverPartName) && !slices.Contains(canon, VoiceOverPartType) {
 			errs = append(errs, fmt.Errorf("%s: Order must include name or type: a control with neither says nothing (%v)", field, c.Order))
 		}
@@ -272,9 +275,18 @@ func validateVoiceOverControls(p Preset) []error {
 			case !slices.Contains(parts, canon[i]):
 				errs = append(errs, fmt.Errorf("%s: unknown part %q in Order: it must be one of %v (role and value are accepted for type and content)", field, part, parts))
 			case slices.Contains(canon[:i], canon[i]):
-				errs = append(errs, fmt.Errorf("%s: part %q is listed twice in Order: each part has one place", field, canon[i]))
+				errs = append(errs, fmt.Errorf("%s: part %s is listed twice in Order: each part has one place", field, voPartLabel(part, canon[i])))
 			}
 		}
 	}
 	return errs
+}
+
+// voPartLabel names part as written in an Order, with the part it stands for
+// when that differs ("value" (content)).
+func voPartLabel(written, canon VoiceOverSpeechPart) string {
+	if written == canon {
+		return fmt.Sprintf("%q", written)
+	}
+	return fmt.Sprintf("%q (%s)", written, canon)
 }
