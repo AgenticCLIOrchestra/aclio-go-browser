@@ -3775,7 +3775,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.295.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.0...v0.295.1
 [0.295.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.295.0
-[0.294.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.294.1
 [0.294.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.3...v0.294.0
 [0.293.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.2...v0.293.3
 [0.293.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.1...v0.293.2
