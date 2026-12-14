@@ -1106,7 +1106,7 @@ type settingsPanel struct {
 	// to a button (nil otherwise), for a button that opens nothing to
 	// speak the focus move.
 	accessFrom *preset.FocusedElement
-	msg     *panelMessage          // a message box, while one is open
+	msg        *panelMessage // a message box, while one is open
 	// voiceDict is the voice's speech dictionary's file, as the Speech
 	// panel names it (see voiceDictFile).
 	voiceDict string
