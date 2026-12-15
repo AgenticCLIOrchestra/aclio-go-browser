@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.303.0] - 2026-12-15
+
+### Added
+- VoiceOver's hint for a switch (`role="switch"`), after "You are currently on a switch, inside of HTML content." as a pause on it and VO+Shift+N say it: "To select or deselect this switch, press Control-Option-Space." Chromium (`ax_platform_node_cocoa.mm`) gives VoiceOver a switch as `NSAccessibilityCheckBoxRole` with the subrole `AXSwitch` and the role description "switch", so it has the checkbox's instruction with its role word; Apple publishes no hint texts, only that VO-Space selects or clicks a control (low confidence on the wording)
+- Unchanged: NVDA, which has no hints, the location sentence, help tags, the Hints settings and `VoiceOverControlSwitch`
+- `TestVoiceOverInstructions` and `TestE2EVoiceOverHints` cover it; the README's hints paragraph lists it
+
 ## [0.302.0] - 2026-12-15
 
 ### Added
@@ -3880,6 +3887,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.303.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.301.0...v0.302.0
 [0.301.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.300.0...v0.301.0
 [0.300.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.299.0...v0.300.0
