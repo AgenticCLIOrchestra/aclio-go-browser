@@ -2643,9 +2643,9 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   default the synthesizer is OneCore with its English voices, so any language but English; `OneCoreVoiceLanguages`
   (Windows' locale names, "fr-FR", "de-DE"; validated, kept by NVDA+Control+R and factory defaults, not a profile's)
   lists the other OneCore voices Windows has installed, whose languages (and their dialects) are then supported.
-  With **eSpeak NG** chosen in the Select Synthesizer dialog, the languages are eSpeak NG's (its published list,
-  https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md: French, German, Spanish and almost every
-  other, Chinese as `cmn`, `yue` and `hak` but not `zh`), so a `lang="fr"` passage just switches voice. With **No
+  With **eSpeak NG** chosen in the Select Synthesizer dialog, the languages are eSpeak NG's (the list of the espeak-ng NVDA pins,
+  https://github.com/nvaccess/espeak-ng/blob/c6c19ba855410c788a0afbd9b517b9ae66f19986/docs/languages.md: French, German, Spanish and almost every
+  other, Chinese as `cmn`, `yue` and `hak` but not `zh`; its default language is NVDA's own "en", not OneCore's en_US), so a `lang="fr"` passage just switches voice. With **No
   speech** no language is (its voice has none): it is silent, but `beep` still beeps. The same check gives NVDA+Alt+C's
   (`reportCaretLanguage`) "(not supported)". `ReportNotSupportedLanguage` set
   to `beep` says its name then a beep ("German", "(sound: language not supported beep)"), and `off` nothing for it

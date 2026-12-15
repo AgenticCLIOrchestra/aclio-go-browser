@@ -71,6 +71,17 @@ func langKey(set preset.NVDASettings, code string) string {
 // (OneCore's English (United States) voices, see synthring.go).
 const synthLanguage = "en_US"
 
+// synthLanguageOf is st's synthesizer's default language, what
+// speech.getCurrentLanguage() returns for text without one: OneCore's
+// en_US, or NVDA's own language under eSpeak NG (its driver starts with
+// getLanguage(), "en" on an English NVDA).
+func synthLanguageOf(st *nvdaState) string {
+	if synthOf(st) == synthESpeak {
+		return "en"
+	}
+	return synthLanguage
+}
+
 // oneCoreLanguages are the languages of OneCore's English (United States)
 // voices (NVDAOneCoreVoices), which every Windows has; a preset's
 // NVDASettings.OneCoreVoiceLanguages adds the others installed.
@@ -78,8 +89,8 @@ var oneCoreLanguages = []string{synthLanguage}
 
 // eSpeakLanguages are the languages eSpeak NG has voices for, those NVDA's
 // espeak driver makes a voice of (_getAvailableVoices: one per
-// espeak_ListVoices entry, with its language), as espeak-ng's published
-// list gives them: https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md
+// espeak_ListVoices entry, with its language), as the list of the espeak-ng NVDA pins
+// (nvaccess/espeak-ng) gives them: https://github.com/nvaccess/espeak-ng/blob/c6c19ba855410c788a0afbd9b517b9ae66f19986/docs/languages.md
 // Only their roots matter (languageIsSupported compares by root), so each
 // language's dialects are here once. Chinese is cmn (Mandarin), yue
 // (Cantonese) and hak (Hakka): eSpeak NG has no voice whose language is
@@ -89,7 +100,7 @@ var eSpeakLanguages = []string{
 	"da", "de", "el", "en-GB", "en-US", "en-029", "eo", "es", "es-419", "et", "eu", "fa", "fa-Latn", "fi", "fr-FR", "fr-BE", "fr-CH",
 	"ga", "gd", "gn", "grc", "gu", "hak", "haw", "he", "hi", "hr", "ht", "hu", "hy", "hyw", "ia", "id", "io", "is", "it", "ja",
 	"jbo", "ka", "kk", "kl", "kn", "ko", "kok", "ku", "ky", "la", "lb", "lfn", "lt", "ltg", "lv", "mi", "mk", "ml", "mr", "ms",
-	"mt", "mto", "my", "nb", "nci", "ne", "nl", "nog", "om", "or", "pa", "pap", "piqd", "pl", "pt", "pt-BR", "py", "qu", "quc",
+	"mt", "my", "nb", "nci", "ne", "nl", "nog", "om", "or", "pa", "pap", "piqd", "pl", "pt", "pt-BR", "py", "qdb", "qu", "quc",
 	"qya", "ro", "ru", "ru-LV", "sd", "shn", "si", "sjn", "sk", "sl", "smj", "sq", "sr", "sv", "sw", "ta", "te", "th", "tk",
 	"tn", "tr", "tt", "ug", "uk", "ur", "uz", "vi", "yue",
 }
@@ -203,7 +214,7 @@ func textLanguage(a *announcer, code string) string {
 		return ""
 	}
 	if set.AutoDialectSwitching {
-		if code == synthLanguage {
+		if code == synthLanguageOf(a.nvda) {
 			return ""
 		}
 		return code
