@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `activatePrivacyAndSecuritySettings` ("Shows NVDA's privacy and security settings") can be bound in `NVDASettings.Gestures` and opens the dialog on this panel
 - The README covers the panel, the screen curtain, the saved configuration and the new fields
 - Unchanged: VoiceOver, which hears none of the screen curtain
-- New tests: `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestSettingKeysGlobalGestures`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDASettingsPanels`, `TestE2EGlobalInfoCommands` and `TestE2ENVDAConfigurationRevert`
+- Extended tests: `TestSettingsPanel` (new helper `testPrivacyPanel`), `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestSettingKeysGlobalGestures`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDASettingsPanels`, `TestE2EGlobalInfoCommands` and `TestE2ENVDAConfigurationRevert`
+- Not simulated: NVDA+Control+Escape while the Privacy and Security panel's warning dialog is open (NVDA opens the script's own second dialog; here the panel's is read again)
 
 ### Removed
 - `preset.Validate` no longer refuses `activatePrivacyAndSecuritySettings` ("its settings panel's settings aren't simulated")

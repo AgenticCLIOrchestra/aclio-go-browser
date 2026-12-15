@@ -138,7 +138,10 @@ func toggleScreenCurtain(a *announcer, repeats int) string {
 		d.last = nil
 		sayCurtainControl(a, d)
 		if d.panel {
-			return "NVDA's screen curtain warning dialog, which the Privacy and Security panel opened, is already open: NVDA read it again (Yes enables the screen curtain until NVDA restarts, No unchecks the panel's check box). The key didn't reach the page."
+			// NVDA would open the script's own second WarnOnLoadDialog over
+			// the panel's (_waitingOnScreenCurtainWarningDialog is set only by
+			// the script); that isn't simulated: the panel's is read again.
+			return "The Privacy and Security panel's screen curtain warning dialog is already open, and the simulation read it again (Yes enables the screen curtain until NVDA restarts, No unchecks the panel's check box). Real NVDA would open a second warning dialog of the script's own here; that isn't simulated. The key didn't reach the page."
 		}
 		if c.temp {
 			return "NVDA's screen curtain warning dialog is already open: NVDA read it again (Yes enables the screen curtain until NVDA restarts, No doesn't). The key didn't reach the page."

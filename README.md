@@ -2618,6 +2618,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     ("Setting the logging level above info may record sensitive information …"; "High risk logging level" for
     debug (unredacted)), a WARNING `MessageDialog` ("(sound: asterisk)", Yes and No, focus on Yes, its first
     button; Escape does nothing): Yes saves it, No keeps the level as it was, the other settings saved either way.
+    Not simulated: NVDA+Control+Escape while the panel's warning dialog is open. NVDA opens the script's own second
+    warning dialog over it (only the script sets `_waitingOnScreenCurtainWarningDialog`); here the panel's dialog is read again.
     VoiceOver hears none of it. Keyboard: Keyboard layout (desktop /
     laptop, `session.SetNVDAKeyboardLayout`'s), Select NVDA Modifier Keys (a check list: caps lock, `CapsLockNVDAKey`,
     and numpad insert and insert, which are always NVDA keys here: Space doesn't toggle them), Speak typed characters
