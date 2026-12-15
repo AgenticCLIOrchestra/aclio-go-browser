@@ -150,10 +150,10 @@ func applyVoiceConf(st *nvdaState, v voiceConf) {
 		st.synth = v.synth
 	}
 	if now := voiceConfOf(st); now.ring != v.ring {
-		st.ring = ringValuesFrom(st.ring, v.ring)
+		st.ring = ringValuesFrom(ringNow(st), v.ring)
 	}
 	if d := st.settingsPanel; d != nil {
-		d.ringConf = ringValuesFrom(d.ringConf, v.ring)
+		d.ringConf = ringValuesFrom(ringNow(&nvdaState{ring: d.ringConf}), v.ring)
 	}
 }
 

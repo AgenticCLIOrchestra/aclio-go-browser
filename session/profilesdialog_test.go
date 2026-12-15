@@ -412,4 +412,9 @@ func TestConfigProfilesSynth(t *testing.T) {
 	if synthSilent(st) {
 		t.Error("factory defaults: No speech")
 	}
+	// The ring is unset now: a profile with a voice key keeps it on Rate.
+	manualActivate(st, sayAll)
+	if r := ringNow(st); r.current != ringInitial {
+		t.Errorf("Say all after factory defaults: ring on %d, want %d", r.current, ringInitial)
+	}
 }
