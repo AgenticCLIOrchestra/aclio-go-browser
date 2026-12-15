@@ -335,4 +335,25 @@ func TestVOGestures(t *testing.T) {
 	if !IsScreenReader(TypeVOGesture) || RequiresTarget(TypeVOGesture) || IsArtifact(TypeVOGesture) {
 		t.Errorf("%s: a screen-reader action without target or artifacts", TypeVOGesture)
 	}
+	// A modifier, for a User command set's gesture: one of
+	// VOGestureModifiers, offered by the schema, never with the VO rotations.
+	for _, m := range VOGestureModifiers() {
+		if err := Validate(Action{Type: TypeVOGesture, Data: VOGesture{Gesture: VOGestureFlickRight, Modifier: m}}); err != nil {
+			t.Errorf("%s+flickRight: %v", m, err)
+		}
+	}
+	for _, bad := range []VOGesture{{Gesture: VOGestureFlickRight, Modifier: "Fn"}, {Gesture: VOGestureFlickRight, Modifier: "command"},
+		{Gesture: VOGestureVORotateClockwise, Modifier: VOGestureModifierCommand}} {
+		if err := Validate(Action{Type: TypeVOGesture, Data: bad}); err == nil {
+			t.Errorf("%+v: want error", bad)
+		}
+	}
+	m, _ := reflect.TypeOf(VOGesture{}).FieldByName("Modifier")
+	var mods []string
+	for _, x := range VOGestureModifiers() {
+		mods = append(mods, string(x))
+	}
+	if got := strings.Split(m.Tag.Get("enum"), ","); !slices.Equal(got, mods) {
+		t.Errorf("modifier schema enum %q, want %q", got, mods)
+	}
 }

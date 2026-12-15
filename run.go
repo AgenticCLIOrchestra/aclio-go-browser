@@ -566,6 +566,7 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	session.SetVoiceOverGroupTableItems(b, p.VoiceOverGroupTableItems)
 	session.SetVoiceOverAlwaysAllowKeyboardNav(b, p.VoiceOverAlwaysAllowKeyboardNav)
 	session.SetVoiceOverWebRotor(b, p.VoiceOverWebRotor)
+	session.SetVoiceOverCommands(b, p.VoiceOverCommands)
 	session.SetVoiceOverInitialPosition(b, p.VoiceOverInitialPosition)
 	session.SetVoiceOverGrouping(b, p.VoiceOverGrouping)
 	session.SetVoiceOverCursorTracking(b, !p.VoiceOverCursorTrackingOff)

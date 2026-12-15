@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.313.0] - 2026-12-15
+
+### Added
+- VoiceOver's User command set (Apple's "Customize key commands and trackpad gestures", vo14096: VoiceOver Utility > Commands > "Command set", "Built-in: Use the default VoiceOver commands" or "User: Use your custom VoiceOver commands"): `Preset.VoiceOverCommands` and `session.SetVoiceOverCommands` (`session/vocommands.go`). nil is Built-in. Each `preset.VoiceOverCommandAssignment` names a command by its Commands menu description (`preset.VoiceOverCommandNames`: "Open the rotor", or a find target, "Find the next heading") and gives it an input of the Command Assignments browser's kinds:
+  - `key` ("Listen for key"), a VO key (`VO+Shift+Y`): it runs its command instead of the key's default
+  - `optionKey` ("Option Key"), an Option-key command (`Option+J`), run while VO+Shift+K has turned Option-key commands on
+  - `quickNav` ("Quick Nav"), a character key for single-key Quick Nav or an arrow (or two together) for arrow-key Quick Nav: it overrides or extends `voSingleKeys`, the find letters and the arrows' commands (Apple's Quick Nav page, vo27943: "view and change the default single-key assignments, and add your own"); Left+Right stays the toggle
+  - `trackpad` ("Trackpad"), a modifier and a gesture (`Command+flickRight`); the `voGesture` action takes a `modifier` (`action.VOGestureModifiers`: Command, Option, Shift, Control) to make it. The standard gestures can't be changed; like a standard gesture, a user gesture is refused while a VoiceOver menu, the rotor, the Find or label field, keyboard help or scrolling has the keys
+  - A command runs as its built-in key does where the VoiceOver cursor is, with its words and sounds; the result names the input and the command
+- `preset.Validate` refuses an unknown command, input, key or gesture, a standard gesture reassigned (no modifier, or the VO rotations) and an input given twice (`validateVoiceOverCommands`, beside `validateVoiceOverWeb`)
+- Keyboard help (VO+K) describes the user's VO keys, Quick Nav keys and, while on, Option-key commands; the Commands menu (VO+H+H) lists the user's VO keys and Option-key commands under their commands' categories, a replaced built-in VO key left out, and its Quick Nav category the user's Quick Nav keys
+- The agent's prompt names the User command set's inputs when a preset sets it
+- `preset.VoiceOverCommandTable` (the Commands menu's commands, moved from `session/vohelp.go`'s `voCommandTable`), `preset.VoiceOverFindTargets` and `preset.VoiceOverQuickNavTargets`
+
+### Changed
+- VO+Shift+K ("Turn the option to control VoiceOver with Option keys on or off", Apple's general commands, cpvokys01) turns Option-key commands on or off for the session, saying "Option key commands on" / "Option key commands off" (Apple prints no words for it: low confidence, kept in `voWords`), instead of saying nothing and reporting that it leaves the browser: it is no longer one of `voOSKeys`, and the not-simulated message's key list names it. With no Option-key command assigned, Option keys reach the page as before
+- Unchanged: NVDA. VO keys and Quick Nav keys never reach it, an Option key reaches it as before unless an assigned Option-key command is on, and its own gestures, `NVDASettings.Gestures`, are separate
+- New tests: `TestVoiceOverUserCommands`, `TestVoiceOverCommandNames`, `TestVoiceOverCommandsInPrompt` and `TestE2EVoiceOverUserCommands`; extended tests: `TestValidateCustom`, `TestVOGestures`, `TestVoiceOverKeysOrientation` and `TestE2EVoiceOverReportCommands`
+
 ## [0.312.0] - 2026-12-15
 
 ### Changed
@@ -4046,6 +4065,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.313.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.312.0...v0.313.0
 [0.312.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.311.0...v0.312.0
 [0.311.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.310.0...v0.311.0
 [0.310.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.309.0...v0.310.0

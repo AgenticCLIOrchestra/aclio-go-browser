@@ -102,6 +102,9 @@ type announcer struct {
 	// voWeb are VoiceOver's Web > Navigation and Web Rotor settings, as the
 	// preset set them (voweb.go).
 	voWeb voWebSettings
+	// voCommands are VoiceOver's User command set, as the preset set it
+	// (vocommands.go); nil is Built-in.
+	voCommands []preset.VoiceOverCommandAssignment
 	// voQuiet are the sites, by origin, where VoiceOver's "Toggle
 	// announcements for web region" silenced a region or the whole page,
 	// for the session (voweb.go).
@@ -988,7 +991,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
-		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)

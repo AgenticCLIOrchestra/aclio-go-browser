@@ -383,6 +383,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	case action.NVDAChangeMode:
 		return nil, changeNVDAMode(b, d.Mode)
 	case action.VOGesture:
+		if d.Modifier != "" {
+			return voiceOverUserGesture(b, d.Gesture, d.Modifier) // a User command set's (vocommands.go)
+		}
 		return voiceOverGesture(b, d.Gesture) // VoiceOver's alone, as a VO key (votrackpad.go)
 	case action.ListArtifacts:
 		names, err := listArtifacts(b.artifactsDir)

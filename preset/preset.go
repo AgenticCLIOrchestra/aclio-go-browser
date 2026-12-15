@@ -381,6 +381,25 @@ type Preset struct {
 	// Nav, the find commands and VO+Command+N / F are unaffected, as is
 	// NVDA's Elements List.
 	VoiceOverWebRotor []VoiceOverRotorList
+	// VoiceOverCommands is VoiceOver Utility's Commands > "Command set" at
+	// User ("Use your custom VoiceOver commands"), for a preset that
+	// perceives the focused element: the inputs its Command Assignments
+	// browser gives commands. nil is Built-in ("Use the default VoiceOver
+	// commands"). Each assignment names a command by its description in
+	// VoiceOver's Commands menu (VoiceOverCommandNames: "Open the rotor", or
+	// a Quick Nav find target, "Find the next heading") and gives it an
+	// input: a VO key ("key", "VO+Shift+Y"), an Option-key command
+	// ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y",
+	// "Shift+Y", "ArrowLeft+ArrowDown") or a modified trackpad gesture
+	// ("trackpad", "Command+flickRight"; the standard gestures can't be
+	// changed). An input replaces what its key did by default and adds to
+	// the command's own keys, which keep working: a Quick Nav key overrides
+	// or extends single-key or arrow-key Quick Nav's, a VO key runs its
+	// command, an Option-key command runs while VO+Shift+K has turned
+	// Option-key commands on. Keyboard help (VO+K) and the Commands menu
+	// (VO+H+H) describe them. NVDA is unaffected: VO keys and Quick Nav keys
+	// never reach it, and its gestures are NVDASettings.Gestures.
+	VoiceOverCommands []VoiceOverCommandAssignment
 	// VoiceOverInitialPosition is VoiceOver Utility's Navigation > "Initial
 	// position of VoiceOver cursor", for a preset that perceives the focused
 	// element: the zero value is "keyboard focused item" (taken as the
@@ -621,6 +640,7 @@ func Validate(p Preset) error {
 	errs = append(errs, validateVoiceOverAnnouncements(p)...)
 	errs = append(errs, validateVoiceOverHints(p)...)
 	errs = append(errs, validateVoiceOverWeb(p)...)
+	errs = append(errs, validateVoiceOverCommands(p)...)
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("preset %q: %w", p.Name, err)
 	}

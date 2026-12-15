@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's help and its general commands' menus, from Apple's general
@@ -67,200 +69,33 @@ type voCommand struct {
 }
 
 // voCommandTable is every VO command the simulation performs, by category,
-// in the Commands menu's order. The find commands (VO-Command-letter) come
-// from voFindKeys (voFindCommands). A key doing another command while
-// VoiceOver interacts with a control (the VO arrows on a slider or in a text
-// field, VO-Return there; vocontrol.go) is listed again under that command's
-// category, as Apple's tables list it; keyboard help says its first.
-var voCommandTable = slices.Concat([]voCommand{
-	// General (cpvokys01).
-	{"VO+K", "General", "Start keyboard help"},
-	{"VO+H", "General", "Open the VoiceOver Help menu"},
-	{"VO+H+H", "General", "Open the Commands menu"},
-	{"VO+Shift+F", "General", "Open the Find Commands menu"},
-	{"VO+N", "General", "Open the Notifications menu"},
-	{"VO+Semicolon", "General", "Lock and unlock the VoiceOver modifier"},
-	{"VO+Tab", "General", "Tell VoiceOver to ignore the next key or key combination you press"},
-	{"VO+Shift+N", "General", "Read the VoiceOver hint for the current item"},
-	{"VO+Shift+H", "General", "Read the help tag for the current item"},
-	{"VO+Fn+F7", "General", "Read the current date and time"},
-	{"VO+Shift+Fn+F3", "General", "Temporarily turn cursor tracking on or off"},
-	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
-	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},
-	{"VO+V", "General", "Open the Verbosity rotor"},
-	// The general commands that change only what is on the screen
-	// (vovisual.go): nothing audible.
-	{"VO+Shift+Fn+F11", "General", "Turn the screen curtain on or off"},
-	{"VO+Fn+Command+F11", "General", "Temporarily hide or show the VoiceOver cursor and the caption or braille panels"},
-	{"VO+Fn+Command+F10", "General", "Hide or show the caption panel only"},
-	{"VO+Shift+Fn+F10", "General", "Resize or move the caption panel"},
-	{"VO+Fn+Command+F9", "General", "Hide or show the braille panel only"},
-	{"VO+Shift+Fn+F9", "General", "Resize or move the braille panel"},
-	{"VO+Fn+F10", "General", "Tile visuals"},
-	{"VO+Clear", "General", "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"},
-	// The general commands that leave the browser (voOSKeys), not simulated.
-	{"VO+Shift+K", "General", "Turn the option to control VoiceOver with Option keys on or off"},
-	{"VO+Fn+F8", "General", "Open VoiceOver Utility"},
-	{"VO+Fn+Command+F8", "General", "Open the VoiceOver Tutorial"},
-	{"VO+?", "General", "Open the VoiceOver User Guide"},
-	// Orientation (cpvokys03), in Apple's order (voorient.go). VO-A and
-	// VO-Shift-W are under Navigation too.
-	{"VO+Fn+F1", "Orientation", "Hear a summary of open apps"},
-	{"VO+Fn+F1+F1", "Orientation", "Open the Application Chooser"},
-	{"VO+Fn+F2", "Orientation", "Hear a summary of the current window"},
-	{"VO+Fn+F2+F2", "Orientation", "Open the Window Chooser to access open windows and system dialogs"},
-	{"VO+Fn+Command+F2", "Orientation", "Hear the dimensions of the current window and the section of the screen where it's located"},
-	{"VO+Fn+Command+F2+F2", "Orientation", "Hear the position of the current window and whether anything overlaps it"},
-	{"VO+Fn+F3", "Orientation", "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"},
-	{"VO+Fn+Command+F3", "Orientation", "Hear the dimensions of the current item and the section of the screen where it's located"},
-	{"VO+Fn+Command+F3+F3", "Orientation", "Hear the position of the current item and whether anything overlaps it"},
-	{"VO+Fn+F4", "Orientation", "Hear a description of the item that has keyboard focus, including its current state, such as whether a checkbox is selected, or the percent value of a slider"},
-	{"VO+Fn+F4+F4", "Orientation", "Hear details about the item that has keyboard focus"},
-	{"VO+Fn+F5", "Orientation", "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"},
-	{"VO+Fn+F5+F5", "Orientation", "Hear the location of the pointer as x and y coordinates on the screen, relative to the top-left corner of the screen"},
-	{"VO+Fn+F5+F5+F5", "Orientation", "Hear the location of the pointer as x and y coordinates relative to the current window"},
-	{"VO+Fn+F6", "Orientation", "Read the selected item"},
-	{"VO+A", "Orientation", "Read the contents of the VoiceOver cursor"},
-	{"VO+Shift+W", "Orientation", "Read the visible contents of the window, the Dock, or your desktop, depending on your location"},
-	{"VO+Z", "Orientation", "Repeat the last spoken phrase"},
-	{"VO+Shift+C", "Orientation", "Copy the last spoken phrase to the Clipboard (also called the Pasteboard)"},
-	{"VO+Shift+Z", "Orientation", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"},
-	// Navigation (cpvokys04).
-	{"VO+ArrowRight", "Navigation", "Move to next item"},
-	{"VO+ArrowLeft", "Navigation", "Move to previous item"},
-	{"VO+ArrowUp", "Navigation", "Move the VoiceOver cursor up"},
-	{"VO+ArrowDown", "Navigation", "Move the VoiceOver cursor down"},
-	{"VO+Shift+ArrowRight", "Navigation", "Move to next item without interacting with groups"},
-	{"VO+Shift+ArrowLeft", "Navigation", "Move to previous item without interacting with groups"},
-	{"VO+Shift+ArrowDown", "Navigation", "Start interacting with an item"},
-	{"VO+Shift+ArrowUp", "Navigation", "Stop interacting with an item"},
-	{"VO+Home", "Navigation", "Move to the top of the area, scrolling if necessary"},
-	{"VO+End", "Navigation", "Move to the bottom of the area, scrolling if necessary"},
-	{"VO+Shift+Home", "Navigation", "Move to the top of the visible area"},
-	{"VO+Shift+End", "Navigation", "Move to the bottom of the visible area"},
-	{"VO+Command+Home", "Navigation", "Move to the top of a window"},
-	{"VO+Command+End", "Navigation", "Move to the lower-right corner of a window"},
-	{"VO+J", "Navigation", "Jump to a linked item"},
-	{"VO+Shift+Fn+F4", "Navigation", "Move the VoiceOver cursor to the keyboard focus"},
-	{"VO+Fn+Command+F4", "Navigation", "Move the keyboard focus to the VoiceOver cursor"},
-	{"VO+Shift+Fn+F5", "Navigation", "Move the VoiceOver cursor to the mouse pointer"},
-	{"VO+Fn+Command+F5", "Navigation", "Move the mouse pointer to the VoiceOver cursor"},
-	{"VO+U", "Navigation", "Open the rotor"},
-	{"VO+Command+ArrowRight", "Navigation", "Move to the next rotor setting"},
-	{"VO+Command+ArrowLeft", "Navigation", "Move to the previous rotor setting"},
-	{"VO+Command+ArrowDown", "Navigation", "Move to the next item of the rotor setting"},
-	{"VO+Command+ArrowUp", "Navigation", "Move to the previous item of the rotor setting"},
-	{"VO+I", "Navigation", "Open the Item Chooser"},
-	{"VO+A", "Navigation", "Read from the VoiceOver cursor to the end"},
-	{"VO+L", "Navigation", "Read the current line"},
-	{"VO+P", "Navigation", "Read the current paragraph"},
-	{"VO+S", "Navigation", "Read the current sentence"},
-	{"VO+W", "Navigation", "Read the current word"},
-	{"VO+C", "Navigation", "Read the current character"},
-	{"VO+T", "Navigation", "Speak text attributes"},
-	{"VO+Shift+PageDown", "Navigation", "Read the next paragraph"},
-	{"VO+Shift+PageUp", "Navigation", "Read the previous paragraph"},
-	{"VO+Shift+A", "Navigation", "Select all text in the VoiceOver cursor"},
-	{"VO+Shift+W", "Navigation", "Read the visible contents of the window"},
-	{"VO+R", "Navigation", "Read the row header"},
-	{"VO+Shift+T", "Navigation", "Read the row and column numbers"},
-	{"VO+Command+Y", "Navigation", "Move to the next column"},
-	{"VO+Command+Shift+Y", "Navigation", "Move to the previous column"},
-	{"VO+|", "Navigation", "Jump to the sort button in a column header"},
-	// The window to the front (voorient.go), and the navigation commands that
-	// leave the browser (voOSKeys), not simulated.
-	{"VO+Shift+Fn+F2", "Navigation", "Move the window containing the VoiceOver cursor to the front, making it the active window"},
-	{"VO+D", "Navigation", "Move to the Dock"},
-	{"VO+Shift+D", "Navigation", "Move to the desktop"},
-	{"VO+M", "Navigation", "Move to the menu bar"},
-	{"VO+M+M", "Navigation", "Move to the status menus in the menu bar"},
-	{"VO+O", "Navigation", "Open or close Notification Center"},
-	{"VO+Shift+O", "Navigation", "Open or close Control Center"},
-	{"VO+Shift+J", "Navigation", "Jump from the current location to any displayed input method or auto correction panel, and then jump back to the original location"},
-	{"VO+Command+Backslash", "Navigation", "Jump back to a parent folder"},
-	// Hot spots and window spots (cpvokys04, vohotspot.go); the number keys'
-	// commands follow (voHotSpotCommands).
-	{"VO+Shift+X", "Navigation", "Open the Hot Spot Chooser"},
-	{"VO+}", "Navigation", "Move to the next hot spot"},
-	{"VO+{", "Navigation", "Move to the previous hot spot"},
-	{"VO+]", "Navigation", "Move to the next window spot (automatically created spots and spots you created)"},
-	{"VO+[", "Navigation", "Move to the previous window spot (automatically created spots and spots you created)"},
-}, voHotSpotCommands(), []voCommand{
-	// Interaction (cpvokys07).
-	{"VO+Space", "Interaction", "Perform the default action for the item"},
-	{"VO+Shift+Space", "Interaction", "Click the mouse"},
-	{"VO+Command+Shift+Space", "Interaction", "Perform a sticky mouse down or mouse up"},
-	{"VO+Return", "Interaction", "Select a menu or list item"},
-	// Multiple selection (cpvokys07, vo2735; vomultiselect.go).
-	{"VO+Command+Return", "Interaction", "Start multiple selection in a list or table, and select each item"},
-	{"VO+Command+F4", "Interaction", "Deselect all items except the one in the VoiceOver cursor"},
-	{"VO+Backslash", "Interaction", "Open or close a disclosure triangle"},
-	{"VO+Command+Space", "Interaction", "Open the Actions menu"},
-	{"VO+Command+Slash", "Interaction", "Read additional content, when available"},
-	{"VO+Slash", "Interaction", "Create a custom label"}, // volabel.go
-	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
-	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
-	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
-	{"VO+Shift+S", "Interaction", "Interact with scroll bars"}, // voscroll.go
-	// Interacting with a slider, stepper or splitter (mchlp2700): the VO
-	// arrows "increase or decrease the setting".
-	{"VO+ArrowUp", "Interaction", "Increase the setting of a slider or stepper"},
-	{"VO+ArrowRight", "Interaction", "Increase the setting of a slider or stepper"},
-	{"VO+ArrowDown", "Interaction", "Decrease the setting of a slider or stepper"},
-	{"VO+ArrowLeft", "Interaction", "Decrease the setting of a slider or stepper"},
-	// Text (cpvokys06), in a text field VoiceOver interacts with (VO-L to
-	// VO-C also in a focused one, at the caret: vocontrol.go).
-	{"VO+L", "Text", "Read the line in the VoiceOver cursor"},
-	{"VO+P", "Text", "Read the paragraph in the VoiceOver cursor"},
-	{"VO+S", "Text", "Read the sentence in the VoiceOver cursor"},
-	{"VO+W", "Text", "Read the word in the VoiceOver cursor"},
-	{"VO+C", "Text", "Read the character in the VoiceOver cursor"},
-	{"VO+ArrowRight", "Text", "Read the next word"},
-	{"VO+ArrowLeft", "Text", "Read the previous word"},
-	{"VO+ArrowDown", "Text", "Read the next line"},
-	{"VO+ArrowUp", "Text", "Read the previous line"},
-	{"VO+Shift+Home", "Text", "Move to the first visible word"},
-	{"VO+Shift+End", "Text", "Move to the last visible word"},
-	{"VO+Home", "Text", "Move to the beginning of text, scrolling if necessary"},
-	{"VO+End", "Text", "Move to the end of text, scrolling if necessary"},
-	{"VO+Return", "Text", "Start and stop text selection in a text field"},
-	{"VO+Fn+F3", "Text", "Read the current word and character in the VoiceOver cursor"},
-	// Finding (cpvokys08); the VO-Command-letter ones follow.
-	{"VO+F", "Find", "Find text"},
-	{"VO+G", "Find", "Find the next searched text"},
-	{"VO+Shift+G", "Find", "Find the previous searched text"},
-	// Web (vo27972).
-	{"VO+B", "Web", "Read from the beginning of the webpage to the current location"},
-	{"VO+Shift+I", "Web", "Hear webpage statistics"},
-	{"VO+Shift+U", "Web", "Read the link address"},
-	{"VO+Command+N", "Web", "Move to the next auto web spot"},
-	{"VO+Command+Shift+N", "Web", "Move to the previous auto web spot"},
-	{"VO+Command+F", "Web", "Move to the next frame"},
-	{"VO+Command+Shift+F", "Web", "Move to the previous frame"},
-	{"VO+Command+]", "Web", "Move to the next web spot"},
-	{"VO+Command+[", "Web", "Move to the previous web spot"},
-	{"VO+Command+Shift+}", "Web", "Create a web spot"},
-	{"VO+Command+Shift+{", "Web", "Remove a web spot"},
-	{"VO+Command+=", "Web", "Turn table item grouping on or off"},
-	{"VO+Command+PageDown", "Web", "Read the next sentence"},
-	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
-	// No key: Apple binds none (vo27972); the Commands menu runs it
-	// (voweb.go's voToggleWebRegion).
-	{"", "Web", voToggleRegionDesc},
-})
+// in the Commands menu's order (preset.VoiceOverCommandTable, where the list
+// is kept, so that a preset's User command set can name them). The find
+// commands (VO-Command-letter) come from voFindKeys (voFindCommands). A key
+// doing another command while VoiceOver interacts with a control (the VO
+// arrows on a slider or in a text field, VO-Return there; vocontrol.go) is
+// listed again under that command's category, as Apple's tables list it;
+// keyboard help says its first.
+var voCommandTable = voCommandsOf(preset.VoiceOverCommandTable())
+
+// voCommandsOf is cs as voCommands.
+func voCommandsOf(cs []preset.VoiceOverCommand) []voCommand {
+	out := make([]voCommand, len(cs))
+	for i, c := range cs {
+		out[i] = voCommand{key: c.Key, category: c.Category, desc: c.Desc}
+	}
+	return out
+}
 
 // voHotSpotCommands are the hot spot number keys' commands (cpvokys04,
-// vohotspot.go), for each number 1 to 9 then 0, in Apple's words with the
-// number.
+// vohotspot.go) of voCommandTable, for each number 1 to 9 then 0, in Apple's
+// words with the number.
 func voHotSpotCommands() []voCommand {
 	var out []voCommand
-	for _, d := range voHotSpotNumbers {
-		n := fmt.Sprint(d)
-		out = append(out,
-			voCommand{"VO+Shift+" + n, "Navigation", "Set or remove hot spot " + n},
-			voCommand{"VO+" + n, "Navigation", "Jump to hot spot " + n},
-			voCommand{"VO+Command+" + n, "Navigation", "Hear a description of hot spot " + n},
-			voCommand{"VO+Command+Shift+" + n, "Navigation", "Toggle watching hot spot " + n + " for changes"})
+	for _, c := range voCommandTable {
+		if c.key != "" && voIsHotSpotKey(parseKey(c.key)) {
+			out = append(out, c)
+		}
 	}
 	return out
 }
@@ -382,14 +217,14 @@ func voQuickNavDoc(a *announcer, k key, chord string) string {
 	if a.vo == nil || k.vo || k.nvda {
 		return ""
 	}
-	arrows := a.vo.arrows && (chord != "" || voQuickNavArrow(k))
+	arrows := a.vo.arrows && (chord != "" || voQuickNavArrow(k) || voShiftArrow(k))
 	single := a.vo.single && chord == "" && k.isChar() && !k.cmd && !k.fn && !inTextField(a)
-	for _, c := range voQuickNavCommands(arrows, single) {
+	for _, c := range voQuickNavCommandsFor(a, arrows, single) {
 		if cc := arrowChord(c.key); chord != "" || cc != "" {
 			if cc == chord {
 				return c.desc
 			}
-		} else if voQuickNavID(parseKey(c.key)) == voQuickNavID(k) {
+		} else if voQuickNavID(voUserBase(parseKey(c.key))) == voQuickNavID(voUserBase(k)) {
 			return c.desc
 		}
 	}
@@ -584,6 +419,11 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 	if doc == "" {
 		doc = voQuickNavDoc(a, k, "")
 	}
+	// The User command set's VO key, or Option-key command while they are
+	// on (vocommands.go), over the built-in one.
+	if u, ok := voUserDoc(a, k, ""); ok {
+		doc = u
+	}
 	if c, ok := voDoubleCommand(raw); ok {
 		// Written pressed twice (VO+H+H, VO+Fn+F2+F2): that command.
 		doc = c.desc
@@ -678,7 +518,7 @@ func voCommandsCategories(arrows, single bool) []string {
 func voOpenCommands(a *announcer) (bool, *string, error) {
 	var lists []voList
 	arrows, single := a.vo != nil && a.vo.arrows, a.vo != nil && a.vo.single
-	all := append(voAllCommands(), voQuickNavCommands(arrows, single)...)
+	all := append(voAllCommandsFor(a), voQuickNavCommandsFor(a, arrows, single)...)
 	cats := voCommandsCategories(arrows, single)
 	for _, cat := range cats {
 		l := voList{name: cat}
@@ -769,17 +609,14 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	if it.key == "" && it.name == voToggleRegionDesc {
 		return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, voToggleWebRegion(a)), nil
 	}
-	var msg *string
-	var err error
-	if voDoubleH(it.key) {
-		_, msg, err = voOpenCommands(a)
-	} else if !parseKey(it.key).vo {
-		_, msg, err = voRunQuickNav(a, it.key) // a Quick Nav command
-	} else if _, ok := voDoubleOf(it.key); ok {
-		_, msg, err = voKeyAgain(a, parseKey(it.key), voPresses(it.key)) // its last press
-	} else {
-		_, msg, err = voKey(a, parseKey(it.key))
+	c := voCommand{key: it.key, desc: it.name}
+	if u, ok := voUserCommandOfKey(a, it.key); ok && m.kind == voCommandsMenu {
+		// The User command set's input (vocommands.go): its command.
+		if uc, ok := voCommandNamed(u.Command); ok {
+			c = uc
+		}
 	}
+	msg, err := voRunCommand(a, c)
 	if err != nil || msg == nil {
 		return "", err
 	}
