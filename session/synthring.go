@@ -21,7 +21,9 @@ import (
 // nothing else: the simulation's speech has no rate, pitch or voice. They are
 // the driver's: the Speech panel's voice controls show them and change them
 // at once (settingspanel.go), and the No speech synthesizer has none, the
-// ring then saying "No settings" (synthdialog.go).
+// ring then saying "No settings" (synthdialog.go). They are config.conf's,
+// so the configuration profile being edited gets them, and a profile's are
+// loaded as it is activated (see profiles.go).
 
 // synthRing is the ring's position and OneCore's settings' values: those in
 // the ring, and "Natural pause after punctuation" (punctuationSilence, on by
@@ -64,10 +66,15 @@ func defaultRing() synthRing {
 
 // ringNow is st's ring as it is, NVDA's defaults when unset, st unchanged.
 func ringNow(st *nvdaState) synthRing {
-	if !st.ring.set {
+	return ringOrDefault(st.ring)
+}
+
+// ringOrDefault is r as it is, NVDA's defaults when unset.
+func ringOrDefault(r synthRing) synthRing {
+	if !r.set {
 		return defaultRing()
 	}
-	return st.ring
+	return r
 }
 
 // ringValuesFrom is r with from's settings' values, its position kept (the

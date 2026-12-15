@@ -131,6 +131,7 @@ func stallSayAll(a *announcer, waiting stalledSayAll) {
 	st := a.nvda
 	st.sayAllChunks = nil
 	st.sayAllWaiting = waiting
+	st.stallSilent = synthSilent(st)
 	if speechOf(st) == preset.NVDASpeechBeeps {
 		a.said = append(a.said, preset.Announcement{Text: "(beep)", NVDA: true})
 	}
@@ -143,9 +144,15 @@ func stalledResult(st *nvdaState, what string) string {
 	if speechOf(st) == preset.NVDASpeechBeeps {
 		heard = "beeped once"
 	}
+	stallSilent := st.stallSilent
+	st.stallSilent = false
 	if synthSilent(st) {
 		return "NVDA's say all " + heard + " and read nothing: its synthesizer is No speech, which speaks nothing and reaches no index, and say all moves " + what +
 			" only as each chunk's speech starts, so it didn't move. Say all waits until the next key stops it."
+	}
+	if stallSilent {
+		return "NVDA's say all " + heard + " and read nothing: its say all configuration profile's synthesizer is No speech, which speaks nothing and reaches no index, and say all moves " + what +
+			" only as each chunk's speech starts, so it didn't move. Say all waits until the next key stops it, which exits the profile (" + activeProfileNote(st) + ")."
 	}
 	return "NVDA's say all " + heard + " and read nothing: speech mode " + string(speechOf(st)) +
 		" drops its speech, and say all moves " + what + " only as each chunk's speech starts, so it didn't move. Say all waits until the next key stops it."

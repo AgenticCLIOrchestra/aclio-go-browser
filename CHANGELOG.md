@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.311.0] - 2026-12-15
+
+### Changed
+- NVDA's synthesizer and its settings are a configuration profile's, as the rest of `config.conf`'s speech section is (it isn't one of `BASE_ONLY_SECTIONS`; NVDA 2027.1's #21162): `speech.synth` and OneCore's voice, rate, rate boost, pitch, volume and natural pause after punctuation (`session/profiles.go`)
+  - NVDA+Control+arrows (the synth settings ring), the Speech panel and the Select Synthesizer dialog write them into the profile being edited, only where the value differs (`AggregatedSection.__setitem__`, the synthesizer's `saveSettings`)
+  - Activating or deactivating a profile (by hand, `app:chrome`, `sayAll`) saves the outgoing values and switches to the stack's synthesizer, or loads its settings, the ring staying on its setting (`handlePreConfigProfileSwitch`, `handlePostConfigProfileSwitch`): the voice dictionary applied (`NVDASettings.VoiceDictionaries`) follows the profile's voice, and a profile set to No speech silences NVDA while it is active
+  - Say all enters its `sayAll` trigger before it starts reading, so a say all profile set to No speech stalls it, silent (No speech reaches no index); the key that stops it finds the profile gone. Its result says it was the profile's No speech
+  - NVDA+Control+C saves the normal configuration's synthesizer and settings as nvda.ini's and each profile's to its file; NVDA+Control+R (factory defaults too) drops the profiles' unsaved ones
+  - The README's and `agent/SCREEN_READER.md`'s "unlike NVDA" exception is gone
+- Unchanged: VoiceOver, which has no profiles and doesn't hear NVDA's synthesizer
+- New tests: `TestConfigProfilesSynth` and `TestE2ENVDAProfileSynth`
+
 ## [0.310.0] - 2026-12-15
 
 ### Added
@@ -4012,6 +4024,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.311.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.310.0...v0.311.0
 [0.310.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.309.0...v0.310.0
 [0.309.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.308.0...v0.309.0
 [0.308.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.307.0...v0.308.0

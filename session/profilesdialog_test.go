@@ -279,3 +279,142 @@ func TestProfilesDialog(t *testing.T) {
 		t.Errorf("after Close: disabled %v, %d profiles, edited %q", st.profiles.disabled, len(st.profiles.stack), editedProfileName(st))
 	}
 }
+
+// The synthesizer and its settings are a profile's, as the rest of the
+// speech section is (speech isn't one of BASE_ONLY_SECTIONS): the synth
+// settings ring's keys, the Speech panel and the Select Synthesizer dialog
+// write into the profile being edited, where the value differs; activating
+// and deactivating a profile, by hand or by a trigger, switches to its
+// synthesizer and voice (handlePostConfigProfileSwitch), so the voice
+// dictionary and No speech's silence follow. NVDA+Control+C saves them per
+// profile, NVDA+Control+R drops a profile's unsaved ones.
+func TestConfigProfilesSynth(t *testing.T) {
+	b, a := profilesTestBrowser(t)
+	st := b.nvda
+	david, mark := ringVoices[0], ringVoices[1]
+	st.settings.VoiceDictionaries = map[string][]preset.NVDASpeechDictEntry{mark: {{Pattern: "hello", Replacement: "howdy", Type: preset.NVDADictWord}}}
+	ring := func(k string) {
+		t.Helper()
+		if _, ok := synthRingKey(a, gestureID(parseKey(k))); !ok {
+			t.Fatalf("%s isn't the ring's", k)
+		}
+	}
+	heard := func(what, voice, text string) {
+		t.Helper()
+		if got := ringVoice(st); got != voice {
+			t.Errorf("%s: voice %q, want %q", what, got, voice)
+		}
+		got := "hello world"
+		if f := nvdaUserDicts(st); f != nil {
+			got = f(got)
+		}
+		if got != text {
+			t.Errorf("%s: %q spoken as %q, want %q", what, "hello world", got, text)
+		}
+	}
+	sayAll := profileNamed(st, "Say all")
+	heard("start", david, "hello world")
+
+	// The ring's voice goes to Say all, activated by hand.
+	manualActivate(st, sayAll)
+	ring("NVDA+control+leftArrow") // Rate to Voice
+	ring("NVDA+control+upArrow")
+	heard("Say all, by hand", mark, "howdy world")
+	if got := voiceDictFile(st); got != "oneCore-"+mark+".dic" {
+		t.Errorf("voice dictionary %q", got)
+	}
+	manualActivate(st, nil)
+	heard("Say all deactivated", david, "hello world")
+	if st.ring.current != 0 {
+		t.Errorf("the ring moved to %d as the profile went (loadSettings keeps it)", st.ring.current)
+	}
+	if !reflect.DeepEqual(sayAll.cur.voiceKeys, []string{"speech.oneCore.voice"}) || len(profileNamed(st, "chrome").cur.voiceKeys) != 0 {
+		t.Errorf("voice keys: Say all %q, chrome %q", sayAll.cur.voiceKeys, profileNamed(st, "chrome").cur.voiceKeys)
+	}
+	// Say all's trigger.
+	exit := sayAllProfile(st)
+	heard("say all", mark, "howdy world")
+	exit()
+	heard("say all over", david, "hello world")
+
+	// Chrome's profile, edited: a value that doesn't differ isn't written.
+	ring("NVDA+control+upArrow")
+	ring("NVDA+control+downArrow")
+	manualActivate(st, nil)
+	if keys := profileNamed(st, "chrome").cur.voiceKeys; len(keys) != 0 {
+		t.Errorf("chrome's profile has %q, its voice back as it was", keys)
+	}
+
+	// The Speech panel: its voice goes to the profile edited.
+	manualActivate(st, sayAll)
+	openSettingsPanel(a, panelSpeech)
+	d := st.settingsPanel
+	d.focus = speechOwnCtls // Voice
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("ArrowDown"))
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Enter"))
+	zira := ringVoices[2]
+	manualActivate(st, nil)
+	heard("after the Speech panel", david, "hello world")
+	if sayAll.cur.voice.ring.voice != 2 {
+		t.Errorf("Say all's voice %q, want %q", ringVoices[sayAll.cur.voice.ring.voice], zira)
+	}
+
+	// NVDA+Control+C saves each profile's; NVDA+Control+R drops a
+	// profile's unsaved change.
+	configKey(a, st, gestureID(parseKey("NVDA+control+c")), 0)
+	if c := savedConfig(st); c.synth != synthOneCore || c.ring.voice != 0 {
+		t.Errorf("nvda.ini: synthesizer %v, voice %d; want the normal configuration's", c.synth, c.ring.voice)
+	}
+	if sayAll.disk.voice.ring.voice != 2 || !slices.Contains(sayAll.disk.voiceKeys, "speech.oneCore.voice") {
+		t.Errorf("Say all's file: voice %d, keys %q", sayAll.disk.voice.ring.voice, sayAll.disk.voiceKeys)
+	}
+	manualActivate(st, sayAll)
+	ring("NVDA+control+rightArrow") // Voice to Rate
+	ring("NVDA+control+upArrow")
+	configKey(a, st, gestureID(parseKey("NVDA+control+r")), 0)
+	heard("reverted", david, "hello world")
+	if r := ringNow(st); r.rate != 50 || r.current != ringInitial {
+		t.Errorf("reverted: rate %d, ring on %d", r.rate, r.current)
+	}
+	manualActivate(st, sayAll)
+	if r := ringNow(st); r.rate != 50 || ringVoice(st) != zira {
+		t.Errorf("Say all again: rate %d (its unsaved 55 dropped), voice %q", r.rate, ringVoice(st))
+	}
+
+	// The Select Synthesizer dialog: No speech in Say all silences NVDA while
+	// say all reads, and only then.
+	synthCommand(a)
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("End"))
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Enter"))
+	if !synthSilent(st) {
+		t.Fatal("No speech wasn't chosen")
+	}
+	manualActivate(st, nil)
+	if synthSilent(st) || savedConfig(st).synth != synthOneCore {
+		t.Error("No speech went beyond the Say all profile")
+	}
+	items := []preset.Announcement{{Text: "hello", NVDA: true}}
+	exit = sayAllProfile(st)
+	if !synthSilent(st) || len(synthFilter(st, items)) != 0 {
+		t.Error("say all: NVDA not silenced by its profile's No speech")
+	}
+	exit()
+	if synthSilent(st) || len(synthFilter(st, items)) != 1 {
+		t.Error("say all over: NVDA still silent")
+	}
+	if !slices.Contains(sayAll.cur.voiceKeys, "speech.synth") {
+		t.Errorf("Say all's keys %q, want speech.synth", sayAll.cur.voiceKeys)
+	}
+
+	// Factory defaults: OneCore, nothing active.
+	configKey(a, st, gestureID(parseKey("NVDA+control+r")), 2)
+	heard("factory defaults", david, "hello world")
+	if synthSilent(st) {
+		t.Error("factory defaults: No speech")
+	}
+	// The ring is unset now: a profile with a voice key keeps it on Rate.
+	manualActivate(st, sayAll)
+	if r := ringNow(st); r.current != ringInitial {
+		t.Errorf("Say all after factory defaults: ring on %d, want %d", r.current, ringInitial)
+	}
+}

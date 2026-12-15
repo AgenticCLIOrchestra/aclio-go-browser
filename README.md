@@ -2281,7 +2281,7 @@ and the voices are OneCore's English (United States) ones. Nothing else changes:
 or voice. The voice picks which voice speech dictionary applies (see NVDA's speech dictionaries). They are the
 synthesizer's settings, the ones the Speech panel's Voice, Rate, Rate boost, Pitch and Volume show and change (at once,
 Cancel putting them back; see NVDA's settings dialog), so a change in either is in the other; NVDA+Control+C and
-NVDA+Control+R save and revert them. With the No speech synthesizer (the Select Synthesizer dialog, NVDA+Control+S) the
+NVDA+Control+R save and revert them, each configuration profile its own (see NVDA's configuration profiles). With the No speech synthesizer (the Select Synthesizer dialog, NVDA+Control+S) the
 ring has no settings: each key changes nothing and says "No settings", which No speech doesn't speak; back on Windows
 OneCore voices, OneCore's values are as they were and the ring starts on Rate.
 
@@ -2326,8 +2326,13 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   setting (NVDA+2 to NVDA+7, NVDA+P, NVDA+U, …) or the settings dialog's OK writes the change into it, only where the
   value differs (`AggregatedSection.__setitem__`), and the settings dialog's title names it ("NVDA Settings: Speech
   (Reading)") except on the panels of NVDA's base-only sections (General, Magnifier, …). `session.NVDASettings` are the
-  effective settings. Unlike NVDA, the synthesizer and its settings ring (rate, pitch, volume, voice) stay the normal
-  configuration's: the keys that change them never write into a profile.
+  effective settings. The speech section isn't base-only: the synthesizer (`speech.synth`) and OneCore's settings (the
+  synth settings ring's voice, rate, rate boost, pitch and volume, and natural pause after punctuation) are a profile's
+  too. NVDA+Control+arrows, the Speech panel and the Select Synthesizer dialog write them into the profile being edited,
+  where the value differs, and a profile activated or deactivated (by hand, `"app:chrome"`, `"sayAll"`) switches to
+  the synthesizer and voice the stack has (`handlePostConfigProfileSwitch`), the ring staying on its setting: the voice
+  dictionary applied follows the voice, and a profile set to No speech silences NVDA while it is active (a `"sayAll"`
+  one: say all stalls, silent, and the key that stops it finds the profile gone).
 - **Triggers:** `"app:chrome"` is entered as the preset sets the settings, Chrome having the focus, and again as focus
   comes back to the page from NVDA's own windows, which suspend triggers while they have the focus (a profile active
   as one opened stays so). `"sayAll"` is entered as say all starts (NVDA+Down arrow, Numpad plus, the table say all

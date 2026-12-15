@@ -45,6 +45,10 @@ type nvdaState struct {
 	// mode dropped, which waits until a key stops it (see stallSayAll).
 	sayAllScript  bool
 	sayAllWaiting stalledSayAll
+	// stallSilent: the last say all stalled because its synthesizer was No
+	// speech (a say all profile's, perhaps, gone once it returned), until
+	// stalledResult reports it.
+	stallSilent bool
 	// indent is the focused field's indentation NVDA last read, browseIndent
 	// the browse mode document's (see indentation.go); sayingAll is set
 	// during say all, which reports none.
@@ -1450,11 +1454,11 @@ func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 	st := a.nvda
 	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack)}
 	st.sayAllScript, st.sayAllWaiting = fromScript, sayAllNotWaiting
+	defer sayAllProfile(st)() // its profile while it reads (see profiles.go): its synthesizer may be No speech
 	if sayAllDropped(st, fromScript) {
 		stallSayAll(a, sayAllDocWaiting)
 		return 0
 	}
-	defer sayAllProfile(st)() // its profile while it reads (see profiles.go)
 	if fromScript {
 		// Spoken in on-demand mode too (speech.speak), a skim reading
 		// resume's included.
