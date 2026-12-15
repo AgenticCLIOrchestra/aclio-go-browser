@@ -118,8 +118,8 @@ func nvdaKeySpeech(look nvdaSymbolNamer, key string) string {
 // nvdaSymbolNamer is a symbol's name, if the processor has one.
 type nvdaSymbolNamer func(symbol string) (string, bool)
 
-// LocaleUserSymbols are entries as nvdalocale takes them.
-func LocaleUserSymbols(entries []NVDAUserSymbol) []nvdalocale.UserSymbol {
+// NVDALocaleUserSymbols are entries as nvdalocale takes them.
+func NVDALocaleUserSymbols(entries []NVDAUserSymbol) []nvdalocale.UserSymbol {
 	out := make([]nvdalocale.UserSymbol, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, nvdalocale.UserSymbol{Identifier: e.Symbol, Replacement: e.Replacement, Level: string(e.Level), Preserve: string(e.Preserve)})
@@ -142,7 +142,7 @@ func newNVDASymbolNamer(loc *nvdalocale.Locale, s *NVDASettings) nvdaSymbolNamer
 		if !set.CLDRSymbols {
 			loc = nvdalocale.WithoutCLDR(loc)
 		}
-		loc = nvdalocale.WithUserSymbols(loc, LocaleUserSymbols(user))
+		loc = nvdalocale.WithUserSymbols(loc, NVDALocaleUserSymbols(user))
 		return func(symbol string) (string, bool) { return nvdalocale.SymbolName(loc, symbol) }
 	}
 	return func(symbol string) (string, bool) {

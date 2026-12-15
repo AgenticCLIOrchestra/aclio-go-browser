@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `preset.NVDAKeyboardShortcuts` (`preset/shortcutkeys_nvda.go`): a keyboard shortcut string (Chromium's `accKeyboardShortcut`, aria-keyshortcuts) as NVDA's `speech/shortcutKeys.getKeyboardShortcutsSpeech` speaks it before symbol processing. It splits the shortcuts on two spaces (`SHORTCUT_KEY_LIST_SEPARATOR`), then splits each one on ", " or " " when sequential ("Alt, F, L, Y 1", `_splitSequentialShortcut`) or on " + " or "+" (`_splitShortcut`, a trailing "+" being the last key: "Control+Shift++"). It names each one-character key by its symbol whatever the symbol level (`_getKeySpeech` and `processSpeechSymbol`: NVDA's language's symbols, the user's symbols ahead of them and cldr.dic's only with `CLDRSymbols`), keeps longer key names ("Control", "PageDown") as they are and joins the pieces with their separators again
+- `preset.NVDALocaleUserSymbols`: the user's symbol entries (`NVDAUserSymbol`) as `nvdalocale` takes them, shared by `NVDAKeyboardShortcuts` and `session`'s user symbols
 - `preset.NVDAEnglishSymbols` and `preset.NVDABrailleSymbol`: NVDA's English single-character symbol names and braille pattern names, moved from `session` (where `nvdaSymbols` and `brailleSymbol` now refer to them) so that the preset can name keys in NVDA's own English
 
 ### Changed

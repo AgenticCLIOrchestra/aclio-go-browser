@@ -41,7 +41,7 @@ func userSymbolsFor(set *preset.NVDASettings, loc *nvdalocale.Locale) []preset.N
 
 // localeUserSymbols are entries as nvdalocale takes them.
 func localeUserSymbols(entries []preset.NVDAUserSymbol) []nvdalocale.UserSymbol {
-	return preset.LocaleUserSymbols(entries)
+	return preset.NVDALocaleUserSymbols(entries)
 }
 
 // withUserSymbols is loc (a locale NVDA processes symbols with, nil for its
