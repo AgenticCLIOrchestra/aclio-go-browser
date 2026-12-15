@@ -1743,6 +1743,14 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
 		return closeSettingsPanel(a, buf, d, false)
+	case d.synth != nil && gestureID(k) == gestureID(parseKey("NVDA+control+s")):
+		// MultiInstanceErrorWithDialog: the open dialog is focused.
+		d.last = nil
+		saySettingsControl(a, d)
+		return name + " is already open: NVDA focused it."
+	case !ownDialog(d) && gestureID(k) == gestureID(parseKey("NVDA+control+s")):
+		// The settings dialog is modeless: the script opens the dialog over it.
+		return changeSynth(a, d)
 	case k.nvda || k.meta:
 		return name + " dialog is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.alt && !k.ctrl && singleChar(k):

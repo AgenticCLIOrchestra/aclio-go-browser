@@ -2531,7 +2531,6 @@ the defaults. `session.NVDASettings` reads them as they are now.
     keeps them, Cancel loads them back from the configuration (`onDiscard`'s `loadSettings`: as the dialog opened, or as
     NVDA+Control+C saved or NVDA+Control+R loaded them meanwhile), and NVDA+Control+C / NVDA+Control+R save and revert
     them with the ring. With No speech none of them is there. Then Automatic language switching, Automatic dialect switching, Report language changes while reading, Report
-
     when switching to language is not supported by synthesizer (Speech / Beep / Off; enabled with automatic language
     switching on), Punctuation/symbol level (none / some / most / all), Trust voice's language when processing
     characters and symbols (inert, on), Unicode normalization (Default (Enabled) / Disabled / Enabled), Say all reads by
@@ -2705,7 +2704,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     panel then shows the new description and its voice panel is made anew (`refreshGui`: its controls from the
     configuration, changes not yet applied dropped; the voice dictionary named for the new synthesizer), and focus goes
     back to the control that opened it, NVDA speaking the settings dialog anew; on its own, focus goes back to the page.
-    Cancel (Escape) changes nothing. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
+    Cancel (Escape) changes nothing. NVDA+Control+S inside the settings dialog opens it over the dialog, as Change... does; inside the Select Synthesizer dialog it focuses it again. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
     Simulated are Windows OneCore voices and **No speech** (`silence`): no settings (the synth settings ring says "No
     settings"; the Speech panel has no driver settings; the voice dictionary is "silence.dic"), and its `speak` drops
     everything, so nothing NVDA speaks is recorded while it is the synthesizer, but NVDA's sounds and beeps (browse and
@@ -2714,7 +2713,6 @@ the defaults. `session.NVDASettings` reads them as they are now.
     the say all waits until the next key, as when the speech mode drops it). eSpeak NG and the two SAPI 5 aren't
     simulated (eSpeak's voices and variants are the `espeak-ng-data` files NVDA ships, not in its source; SAPI 5's
     voices are the machine's): choosing one, OK keeps OneCore, the result saying so.
-
 - **Object presentation:** descriptions, positions ("2 of 5", and a focused heading's, tree item's or list item's level) and keyboard
   shortcuts can each be turned off (`reportObjectDescriptions`, `reportObjectPositionInformation`,
   `reportKeyboardShortcuts`). With descriptions off, an alert's text isn't spoken either, as NVDA takes it as the alert's
