@@ -273,7 +273,12 @@ func voRunCommand(a *announcer, c voCommand) (*string, error) {
 	case double:
 		_, msg, err = voKeyAgain(a, parseKey(c.key), voPresses(c.key)) // its last press
 	default:
+		// A single press never counts as a second one of an earlier
+		// user command on the same key, nor sets one up.
+		cur := voCursorOf(a)
+		cur.lastKey, cur.repeats = "", 0
 		_, msg, err = voKey(a, parseKey(c.key))
+		cur.lastKey, cur.repeats = "", 0
 	}
 	return msg, err
 }
