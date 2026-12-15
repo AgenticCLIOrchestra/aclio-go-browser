@@ -54,7 +54,9 @@ import (
 // has focus. Open, it takes every key (the page gets none).
 //   - The calendar of an <input type=date>: the arrows move the selected day
 //     by a day or a week, Page Up / Page Down by a month (the same day,
-//     kept within the month), Home to the first of the month (of the month
+//     kept within the month; with a min from 1970-01-02 on Chrome's own
+//     comparison of a month with it leaves them without effect, then the
+//     nearest day within max), Home to the first of the month (of the month
 //     before, from the first), End to its last day (of the month after,
 //     from the last); a day outside min / max isn't moved to. Each move puts
 //     the day into the input, firing input. Enter closes it on that day,
@@ -71,12 +73,13 @@ import (
 //     input's own fields); hours and minutes are two digits, the hours of a
 //     12-hour column 01 to 12, a minute column the step's multiples (01 to
 //     59 then 00 for a minute step; 15, 30, 45, 00 for step=900:
-//     granularityForColumn, createAndInitializeCells_). ArrowUp / ArrowDown move in the column,
+//     granularityForColumn, createAndInitializeCells_, from the step and the
+//     input's min). ArrowUp / ArrowDown move in the column,
 //     round its values, Home / End to its least and greatest, each putting
 //     the time into the input (input); ArrowLeft / ArrowRight go to the
 //     column before or after. Enter and Escape are the calendar's. It
 //     opens on the column of the input's focused field (armPickerButton
-//     passes its name), on the input's value, or the time now.
+//     passes its name, as Chrome passes focused_field_index), on the input's value, or the time now.
 // Focus leaving the input closes it (change, when the value changed). The
 // month, week and datetime-local inputs' pickers aren't simulated.
 //
@@ -244,19 +247,31 @@ const formPopupJS = `(() => {
     try { return !!new Intl.DateTimeFormat(lang(el), { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { return true; }
   };
   const two = (n) => String(n).padStart(2, '0');
-  // A time column's values in order (its options), and the value of time t
-  // in it.
-  const columnValues = (p, c) => {
-    switch (c) {
-      case 'hours12': return Array.from({ length: 12 }, (_, i) => i + 1);
-      case 'ampm': return [0, 1];
+  // A time column's cells in order, as Blink builds them
+  // (Time.granularityForColumn, createAndInitializeCells_): the column's
+  // unit and its units, the step in milliseconds and the step base (the
+  // input's min) giving the granularity, in units, between cells.
+  const SPEC = { hours24: [3600000, 24], hours12: [3600000, 12], minutes: [60000, 60], seconds: [1000, 60], millis: [1, 1000] };
+  const MILLI_GRANULARITIES = [1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100, 125, 200, 250, 500, 1000];
+  const granularityForColumn = (c, stepMs) => {
+    const [u, per] = SPEC[c], colMs = u * per;
+    if (c === 'millis') {
+      if (stepMs >= 1000) return 1000;
+      return MILLI_GRANULARITIES.find((g) => g >= stepMs) || 1000;
     }
-    // Blink's granularityForColumn: the cells are the step's multiples in
-    // the column's unit (unitsPerColumn / granularity of them), the unit's
-    // zero last.
-    const per = { hours24: 24, minutes: 60, seconds: 60, millis: 1000 }[c];
-    const g = Math.min(p.gran[c] || 1, per);
-    return Array.from({ length: Math.floor(per / g) }, (_, i) => ((i + 1) * g) % per);
+    if (stepMs % colMs === 0) return per;
+    if (colMs % stepMs !== 0) return 1;
+    return stepMs % u === 0 ? stepMs / u : 1;
+  };
+  const columnValues = (p, c) => {
+    if (c === 'ampm') return [0, 1];
+    const [u, per] = SPEC[c], g = granularityForColumn(c, p.stepMs);
+    const o = Math.floor(p.base / u) % per % g;
+    const n = Math.floor(per / g);
+    return Array.from({ length: n }, (_, i) => {
+      const v = (o === 0 ? (i + 1) * g : o + i * g) % per;
+      return c === 'hours12' && v === 0 ? 12 : v;
+    });
   };
   // columnIndex is the cell of vals holding v, or the nearest one when the
   // value is off the step.
@@ -296,21 +311,20 @@ const formPopupJS = `(() => {
       if (!(stepMs > 0)) stepMs = 60000;
       const millis = stepMs % 1000 !== 0 || time.ms !== 0;
       const seconds = millis || stepMs % 60000 !== 0 || !!(v && v.hasSeconds);
-      const gran = {};
-      const unit = (c, u, upper) => { if (stepMs % u === 0 && stepMs < upper) gran[c] = stepMs / u; };
-      unit('hours24', 3600000, 86400000);
-      unit('minutes', 60000, 3600000);
-      unit('seconds', 1000, 60000);
-      if (stepMs < 1000) gran.millis = stepMs;
+      // The step base: the input's min (HTMLInputElement::StepBase).
+      const lo = parseTime(el.min);
+      const base = lo ? lo.h * 3600000 + lo.m * 60000 + lo.s * 1000 + lo.ms : 0;
       const h12 = hour12(el);
       const cols = [h12 ? 'hours12' : 'hours24', 'minutes'];
       if (seconds) cols.push('seconds');
       if (millis) cols.push('millis');
       if (h12) cols.push('ampm');
       // Chrome opens it on the column of the input's focused field.
-      const want = { Hours: cols[0], Minutes: 'minutes', Seconds: 'seconds', Milliseconds: 'millis', 'AM/PM': 'ampm' }[hintName];
+      // The name is the field's twice ("Minutes Minutes"): its first word.
+      const want = { Hours: cols[0], Minutes: 'minutes', Seconds: 'seconds', Milliseconds: 'millis', 'AM/PM': 'ampm' }[String(hintName || '').split(' ')[0]];
+      hintName = null;
       const col = Math.max(0, cols.indexOf(want));
-      open = { kind: 'time', el, time, initial: { ...time }, cols, col, gran, seconds, millis, had: !!v, start: el.value };
+      open = { kind: 'time', el, time, initial: { ...time }, cols, col, stepMs, base, seconds, millis, had: !!v, start: el.value };
     }
     nvda();
   };
@@ -357,12 +371,12 @@ const formPopupJS = `(() => {
         case 'ArrowDown': to = p.sel + 7 * DAY; break;
         case 'PageUp':
         case 'PageDown': {
-          // Chrome changes the month first (only min and max bound it),
-          // then takes the nearest valid day in it
-          // (ensureSelectionIsWithinCurrentMonth).
+          // Chrome compares the month (months since 1970) with min (a
+          // day in milliseconds): with a min from 1970-01-02 on, it never
+          // moves. Else it changes the month, whatever max, then takes the
+          // nearest valid day (ensureSelectionIsWithinCurrentMonth).
+          if (p.min !== null && p.min >= DAY) return;
           const dm = k === 'PageUp' ? -1 : 1;
-          const first = Date.UTC(y, m + dm, 1), last = Date.UTC(y, m + dm + 1, 0);
-          if ((p.min !== null && last < p.min) || (p.max !== null && first > p.max)) return;
           to = inMonth(y, m + dm, day);
           if (p.max !== null && to > p.max) to = p.max;
           if (p.min !== null && to < p.min) to = p.min;

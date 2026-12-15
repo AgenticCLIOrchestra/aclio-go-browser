@@ -149,8 +149,9 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, nil, ""},
 		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, voMonth("1"), "input 2024-01-16"},
 		{"ArrowDown", []string{"Tuesday, January 23, 2024", "selected"}, voMonth("1"), "input 2024-01-23"},
-		{"PageDown", []string{"Friday, February 23, 2024", "selected"}, voMonth("2"), "input 2024-02-23"},
-		{"Home", []string{"Thursday, February 1, 2024", "selected"}, voMonth("2"), "input 2024-02-01"},
+		// A min from 1970 on leaves Page Down without effect in Chrome.
+		{"PageDown", nil, nil, ""},
+		{"Home", []string{"Monday, January 1, 2024", "selected"}, voMonth("1"), "input 2024-01-01"},
 		{"Escape", []string{"Monday, January 15, 2024", "selected"}, voMonth("1"), "input 2024-01-15"},
 		{"Escape", []string{"Month Month", "spin button", "1"}, nil, ""},
 		// min stops it.
@@ -177,6 +178,10 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		{"ArrowRight", []string{"AM slash PM", "list", "AM", "1 of 2"}, nil, ""},
 		{"ArrowDown", []string{"PM", "2 of 2"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 22:59"},
 		{"Enter", []string{"Hours Hours", "spin button", "10"}, nil, "change 22:59"},
+		// It opens on the column of the field that has focus.
+		{"Tab", []string{"Minutes Minutes", "spin button", "59"}, []string{"Minutes Minutes", "59", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
+		{"Space", []string{"Minutes", "list", "59", "59 of 60"}, nil, ""},
+		{"Escape", []string{"Minutes Minutes", "spin button", "59"}, nil, ""},
 	})
 	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
 		t.Errorf("Focused after the time picker closed: %+v (%v)", fe, err)
