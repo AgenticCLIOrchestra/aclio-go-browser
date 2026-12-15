@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
@@ -1584,6 +1585,34 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 	}
 	if got := voWindowCount(3); got != "3 windows" {
 		t.Errorf("voWindowCount(3) = %q", got)
+	}
+	// Lengths in "Speak size and position in": inches by default (72 points
+	// to the inch), millimetres (25.4 to the inch) or points, rounded to
+	// whole units, singular for 1.
+	for _, c := range []struct {
+		units preset.VoiceOverSizeUnits
+		pt    float64
+		want  string
+	}{
+		{"", 144, "2 inches"}, {"", 72, "1 inch"}, {"", 100, "1 inch"}, {"", 20, "0 inches"}, {"", 360, "5 inches"},
+		{preset.VoiceOverSizeInches, 216, "3 inches"},
+		{preset.VoiceOverSizeMillimeters, 200, "71 millimeters"}, {preset.VoiceOverSizeMillimeters, 3, "1 millimeter"},
+		{preset.VoiceOverSizePoints, 199.6, "200 points"}, {preset.VoiceOverSizePoints, 1, "1 point"}, {preset.VoiceOverSizePoints, 0, "0 points"},
+	} {
+		u := &announcer{voAnnounce: voAnnounceSettings{sizeUnits: c.units}}
+		if got := voLength(u, c.pt); got != c.want {
+			t.Errorf("voLength(%q, %v) = %q, want %q", c.units, c.pt, got, c.want)
+		}
+	}
+	u := &announcer{}
+	if got, want := fmt.Sprintf(voWords["itemSize"], voLength(u, 216), voLength(u, 72)), "width 3 inches, height 1 inch"; got != want {
+		t.Errorf("item size %q, want %q", got, want)
+	}
+	if got, want := fmt.Sprintf(voWords["pointerAt"], voLength(u, 144), voLength(u, 360)), "x 2 inches, y 5 inches"; got != want {
+		t.Errorf("pointer %q, want %q", got, want)
+	}
+	if got, want := fmt.Sprintf(voWords["insertionPoint"], voLength(u, 144), voLength(u, 360), "edit text"), "Insertion point is 2 inches right, 5 inches down from top-left corner of edit text"; got != want {
+		t.Errorf("insertion point %q, want Apple's %q", got, want)
 	}
 	// The Window and Application Choosers: named in results, typing filters,
 	// Return keeps the window, saying nothing.

@@ -17,7 +17,7 @@ import (
 //     activity") tied to websites ("Apps and Websites: Choose apps and
 //     websites to associate with an activity"): preset.VoiceOverActivity,
 //     set with SetVoiceOverActivities. It carries the Verbosity settings
-//     (Text, Speech, Hints), Voices' Detect Languages and Web > Navigation;
+//     (Text, Speech, Hints, Announcements' size units), Voices' Detect Languages and Web > Navigation;
 //     Apple's 10.9 appendix lists Hot Spots too, which aren't carried.
 //   - While the active tab's top document is on one of an activity's
 //     websites (checked as a page loads, the tab changes or the page
@@ -47,6 +47,7 @@ type voActivitySettings struct {
 	helpTags       preset.VoiceOverHelpTags
 	detectLangsOff bool
 	web            voWebSettings
+	sizeUnits      preset.VoiceOverSizeUnits
 }
 
 // voActivityState is the activity in force on an announcer.
@@ -105,12 +106,12 @@ func voActivityOf(a *announcer, name string) (preset.VoiceOverActivity, bool) {
 
 // voActivityGet is a's settings an activity can carry.
 func voActivityGet(a *announcer) voActivitySettings {
-	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, detectLangsOff: a.voDetectLangsOff, web: a.voWeb}
+	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, sizeUnits: a.voAnnounce.sizeUnits}
 }
 
 // voActivityPut makes s a's settings, as their setters do.
 func voActivityPut(a *announcer, s voActivitySettings) {
-	a.voText, a.helpTags, a.voWeb = s.text, s.helpTags, s.web
+	a.voText, a.helpTags, a.voWeb, a.voAnnounce.sizeUnits = s.text, s.helpTags, s.web, s.sizeUnits
 	if s.hintsOff {
 		a.hint = nil
 	}
@@ -143,6 +144,7 @@ func voActivityValues(s voActivitySettings, act preset.VoiceOverActivity) voActi
 	set(act.Misspelled != "", func() { t.misspelled = act.Misspelled })
 	set(act.Numbers != "", func() { t.numbers = act.Numbers })
 	set(act.SpeechVerbosity != "", func() { t.speech = act.SpeechVerbosity })
+	set(act.SizeUnits != "", func() { s.sizeUnits = act.SizeUnits })
 	set(act.PhoneticCharacters != nil, func() { t.phonetic = *act.PhoneticCharacters })
 	set(act.Hints != nil, func() { s.hintsOff = !*act.Hints })
 	set(act.HelpTags != "", func() { s.helpTags = act.HelpTags })
@@ -180,6 +182,7 @@ func voActivityRestore(s, base voActivitySettings, act preset.VoiceOverActivity)
 	set(act.Misspelled != "", func() { t.misspelled = bt.misspelled })
 	set(act.Numbers != "", func() { t.numbers = bt.numbers })
 	set(act.SpeechVerbosity != "", func() { t.speech = bt.speech })
+	set(act.SizeUnits != "", func() { s.sizeUnits = b.sizeUnits })
 	set(act.PhoneticCharacters != nil, func() { t.phonetic = bt.phonetic })
 	set(act.Hints != nil, func() { s.hintsOff = b.hintsOff })
 	set(act.HelpTags != "", func() { s.helpTags = b.helpTags })

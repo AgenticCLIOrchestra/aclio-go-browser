@@ -13,12 +13,13 @@ import (
 func TestVoiceOverActivitySwitch(t *testing.T) {
 	off := false
 	a := &announcer{
-		voText: voTextSettings{punctuation: preset.VoiceOverPunctuationSome, typing: preset.VoiceOverTypingWords},
-		voWeb:  voWebSettings{images: preset.VoiceOverImagesAlways},
+		voText:     voTextSettings{punctuation: preset.VoiceOverPunctuationSome, typing: preset.VoiceOverTypingWords},
+		voWeb:      voWebSettings{images: preset.VoiceOverImagesAlways},
+		voAnnounce: voAnnounceSettings{sizeUnits: preset.VoiceOverSizeMillimeters},
 		voActivities: []preset.VoiceOverActivity{
 			{Name: "Docs", Websites: []string{"http://127.0.0.1:8080"}, Punctuation: preset.VoiceOverPunctuationAll,
 				Hints: &off, DetectLanguages: &off, NavigateBy: preset.VoiceOverNavigateGrouping, HelpTags: preset.VoiceOverHelpTagsDoNothing},
-			{Name: "Quiet", TypingEcho: preset.VoiceOverTypingNothing, SpeechVerbosity: preset.VoiceOverSpeechVerbosityLow},
+			{Name: "Quiet", TypingEcho: preset.VoiceOverTypingNothing, SpeechVerbosity: preset.VoiceOverSpeechVerbosityLow, SizeUnits: preset.VoiceOverSizePoints},
 		},
 	}
 	if !voSwitchActivity(a, "Docs") || a.voAct.current != "Docs" || a.voAct.prev != "" {
@@ -36,13 +37,13 @@ func TestVoiceOverActivitySwitch(t *testing.T) {
 	// Docs to Quiet: Docs's settings come back, Quiet's apply.
 	voSwitchActivity(a, "Quiet")
 	if a.voText.punctuation != preset.VoiceOverPunctuationSome || a.hintsOff || a.voDetectLangsOff || a.voWeb.navigateBy != "" || a.helpTags != "" ||
-		a.voText.typing != preset.VoiceOverTypingNothing || a.voText.speech != preset.VoiceOverSpeechVerbosityLow || a.voAct.prev != "Docs" {
+		a.voText.typing != preset.VoiceOverTypingNothing || a.voText.speech != preset.VoiceOverSpeechVerbosityLow || a.voAnnounce.sizeUnits != preset.VoiceOverSizePoints || a.voAct.prev != "Docs" {
 		t.Errorf("in Quiet: text %+v, hints off %v, web %+v, state %+v", a.voText, a.hintsOff, a.voWeb, a.voAct)
 	}
 	// Back to VoiceOver's own settings: the rotor's typing echo is kept.
 	voSwitchActivity(a, "")
-	if a.voText.typing != preset.VoiceOverTypingCharacters || a.voText.speech != "" || a.voAct.base != nil || a.voAct.prev != "Quiet" {
-		t.Errorf("default: text %+v, state %+v", a.voText, a.voAct)
+	if a.voText.typing != preset.VoiceOverTypingCharacters || a.voText.speech != "" || a.voAnnounce.sizeUnits != preset.VoiceOverSizeMillimeters || a.voAct.base != nil || a.voAct.prev != "Quiet" {
+		t.Errorf("default: text %+v, size units %q, state %+v", a.voText, a.voAnnounce.sizeUnits, a.voAct)
 	}
 	// An unknown name is VoiceOver's own settings.
 	if voSwitchActivity(a, "Nope") || a.voAct.current != "" {

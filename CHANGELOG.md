@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.318.0] - 2026-12-15
+
+### Added
+- `Preset.VoiceOverSizeUnits` (`preset.VoiceOverSizeUnits`, `preset/voiceover_announcements.go`): VoiceOver Utility's Verbosity > Announcements > "Speak size and position in" ("Choose how you want to hear size and position: Inches, Millimetres, or Points", [Announcements tab](https://support.apple.com/guide/voiceover/announcements-tab-cpvouverbann/mac)), `"inches"`, `"millimeters"` or `"points"`, listed in VoiceOver Utility's order by `VoiceOverSizeUnitsSettings` and checked by `preset.Validate`. Apple doesn't print the default: its own example and users' reports use inches, so `""` is Inches (medium-low confidence). Set with `session.SetVoiceOverSizeUnits`; an activity carries it too (`VoiceOverActivity.SizeUnits`, a Verbosity setting). The agent's prompt names a unit other than inches
+
+### Changed
+- VO+Fn+F4 twice in a text item says Apple's sentence (VO-Fn-F4-F4, [cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac): "Insertion point is two inches right, five inches down from top-left corner of edit text"): "Insertion point is 1 inch right, 0 inches down from top-left corner of edit text", where it used to say "line 2, column 2". The distances are the caret's offset from the top left of the item's box (`insertionPointJS`: a collapsed Range's rectangle in an editable element, a mirror of the field's box and text in an `<input>` or `<textarea>`), the last words its role as VoiceOver speaks it ("edit text", "search text field", "secure edit text"). The result no longer says Apple doesn't document the words
+- VO+Fn+F5 twice and three times (the pointer), VO+Fn+Command+F3 (and F3+F3) and VO+Fn+Command+F2 (and F2+F2) say their sizes and positions with a unit, in the "Speak size and position in" unit: "width 3 inches, height 1 inch", "x 2 inches, y 5 inches" by default, "width 200 points, height 40 points" in points, "width 71 millimeters, …" in millimetres, where they used to say bare points ("width 200, height 40"). A CSS pixel is a macOS point (zoom 100%), 72 to the inch, 25.4 millimetres to the inch, rounded to whole units, singular for 1 (low confidence, kept in `voWords` and `voLength`). The screen section and overlap words are unchanged
+- Unchanged: NVDA, which VO keys never reach; its location reports (NVDA+Delete, `session/globalinfo.go`) keep their percentages
+- Extended tests: `TestValidateVoiceOverAnnouncements`, `TestValidateCustom`, `TestVoiceOverActivityFor`, `TestVoiceOverActivitySwitch`, `TestVoiceOverKeysOrientation`, `TestVoiceOverAnnounceSettingsInPrompt` and `TestE2EVoiceOverReportCommands`
+
 ## [0.317.0] - 2026-12-15
 
 ### Added
@@ -4122,6 +4133,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.318.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.317.0...v0.318.0
 [0.317.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.316.1...v0.317.0
 [0.316.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.316.0...v0.316.1
 [0.316.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.315.0...v0.316.0

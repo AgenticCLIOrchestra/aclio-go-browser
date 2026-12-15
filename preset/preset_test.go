@@ -392,7 +392,7 @@ func TestValidateCustom(t *testing.T) {
 	acts.VoiceOverActivities = []VoiceOverActivity{
 		{Name: "Docs", Websites: []string{"https://example.com", "http://127.0.0.1:8080/docs/"}, Punctuation: VoiceOverPunctuationAll,
 			TypingEcho: VoiceOverTypingNothing, Links: VoiceOverLinksPlayTone, TextAttributes: VoiceOverTextAttributesSpeak,
-			SpeechVerbosity: VoiceOverSpeechVerbosityLow, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, DetectLanguages: &off,
+			SpeechVerbosity: VoiceOverSpeechVerbosityLow, SizeUnits: VoiceOverSizePoints, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, DetectLanguages: &off,
 			NavigateBy: VoiceOverNavigateGrouping, NavigateImages: VoiceOverImagesNever, WebAnnouncements: &on},
 		{Name: "Code", Punctuation: "Code"},
 	}
@@ -403,7 +403,7 @@ func TestValidateCustom(t *testing.T) {
 		{Name: "", Websites: []string{"example.com"}, Punctuation: "most"},
 		{Name: " Docs", Websites: []string{"ftp://example.com"}, TypingEcho: "Words"},
 		{Name: "default", NavigateBy: "dom"},
-		{Name: "Mail", Websites: []string{"https://mail.example.com/"}, HelpTags: "beep", SpeechVerbosity: "Medium"},
+		{Name: "Mail", Websites: []string{"https://mail.example.com/"}, HelpTags: "beep", SpeechVerbosity: "Medium", SizeUnits: "cm"},
 		{Name: "mail", Websites: []string{"https://MAIL.example.com"}, NavigateImages: "all"},
 		{Name: "Empty", Websites: []string{"https://"}},
 	}
@@ -419,6 +419,7 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverActivities[2].NavigateBy: unknown setting "dom"`,
 		`VoiceOverActivities[3].HelpTags: unknown setting "beep"`,
 		`VoiceOverActivities[3].SpeechVerbosity: unknown setting "Medium"`,
+		`VoiceOverActivities[3].SizeUnits: unknown setting "cm"`,
 		`VoiceOverActivities[4]: name "mail" is VoiceOverActivities[3]'s already`,
 		`VoiceOverActivities[4].Websites[0]: "https://MAIL.example.com" is an activity's website already (VoiceOverActivities[3])`,
 		`VoiceOverActivities[4].NavigateImages: unknown setting "all"`,
@@ -453,7 +454,7 @@ func TestVoiceOverActivityFor(t *testing.T) {
 		}
 	}
 	on := true
-	if got := (VoiceOverActivity{Punctuation: VoiceOverPunctuationAll, Hints: &on, NavigateBy: VoiceOverNavigateGrouping}).Included(); !slices.Equal(got, []string{"Punctuation", "Hints", "NavigateBy"}) {
+	if got := (VoiceOverActivity{Punctuation: VoiceOverPunctuationAll, SizeUnits: VoiceOverSizeMillimeters, Hints: &on, NavigateBy: VoiceOverNavigateGrouping}).Included(); !slices.Equal(got, []string{"Punctuation", "SizeUnits", "Hints", "NavigateBy"}) {
 		t.Errorf("Included = %q", got)
 	}
 }

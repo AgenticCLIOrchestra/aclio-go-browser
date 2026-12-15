@@ -220,6 +220,7 @@ type Preset struct {
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
+    VoiceOverSizeUnits       preset.VoiceOverSizeUnits       // "Speak size and position in": "inches" (default; medium-low confidence), "millimeters", "points": the unit of VO+Fn+F4 twice, VO+Fn+F5 twice / three times and VO+Fn+Command+F3 / F2
     VoiceOverCapsLockOff bool // "Announce when the Caps Lock key is pressed" off: VoiceOver no longer says "caps lock on" / "caps lock off" (on by default, taken as VoiceOver's)
     VoiceOverModifierKeys bool // "Announce when a modifier key is pressed" on: a lone Shift / Control / Alt / Meta says "shift" / "control" / "option" / "command" (off by default)
     VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
@@ -607,8 +608,18 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     focused control as any focus change says it ("OK", "button"; `prompt()`'s field "Name?", "Ann", "edit text"),
     leaving out the dialog's title, "dialog" and its message. VO+ArrowRight / VO+ArrowLeft still reach them. Apple
     prints no words for off: this reading is of medium-low confidence. NVDA's dialog speech doesn't change.
+  - "Speak size and position in" ("Choose how you want to hear size and position: Inches, Millimetres, or Points"):
+    `Preset.VoiceOverSizeUnits` (`session.SetVoiceOverSizeUnits`), `"inches"`, `"millimeters"` or `"points"`, is the
+    unit of VO+Fn+F4 twice (the insertion point), VO+Fn+F5 twice and three times (the pointer) and VO+Fn+Command+F3 /
+    F2 (an item's or the window's size and position), below. Apple doesn't print the default: its own example
+    ("Insertion point is two inches right, five inches down from top-left corner of edit text") and users'
+    reports ([AppleVis](https://applevis.com/forum/macos-mac-apps/help-obtaining-positional-info-documents)) use
+    inches, so `""` is Inches (medium-low confidence). A CSS pixel is taken as a macOS point (zoom 100%), an inch as
+    72 points (the user-space point) and a millimetre as an inch / 25.4, rounded to whole units as Apple's "two
+    inches" is (low confidence, kept in `voWords` and `voLength`): "width 3 inches, height 1 inch", "width 71
+    millimeters, height 14 millimeters", "width 200 points, height 40 points".
 
-  All four are VoiceOver's alone: NVDA's toggle key report ("caps lock on", in every mode it had it), its lowercase
+  All five are VoiceOver's alone: NVDA's toggle key report ("caps lock on", in every mode it had it), its lowercase
   beep and its table speech are unchanged.
 - Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac) on the item under the cursor
   (a static text's element). None says anything itself but as noted; what the page does is heard as any change:
@@ -2136,20 +2147,30 @@ From Apple's VoiceOver guide (navigation and general commands):
   follows keyboard focus (its default), so the two are the same until VoiceOver's own keys move it. With nothing
   there, it is the web area: "<title>", "HTML content".
 - **VO+Fn+F4 twice** (the same key again, with no other action or key between, counted apart from NVDA's repeats): where
-  the insertion point is in the focused text item, from its top left, "line 2, column 2". Apple doesn't document the
-  words, so these are an approximation. In anything else, the item is described again.
+  the insertion point is in the focused text item, in Apple's words
+  ([cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac): "In text, you hear the location of the
+  insertion point relative to the top-left corner of the text item in which the insertion point is located"):
+  "Insertion point is 1 inch right, 0 inches down from top-left corner of edit text" (Apple's example: "Insertion
+  point is two inches right, five inches down from top-left corner of edit text"). The distances are the caret's
+  offset from the top left of the item's box, in the "Speak size and position in" unit (`Preset.VoiceOverSizeUnits`,
+  inches by default; singular for 1): the caret's rectangle is a collapsed Range's in an editable element, a mirror's
+  of the field's box and text in an `<input>` or `<textarea>`, less its scroll offset. The last words are the item's
+  role as VoiceOver speaks it ("edit text", "search text field", "secure edit text"). In anything else, the item is
+  described again.
 - **VO+Fn+F5** describes the item under the mouse pointer as VO+Fn+F3 describes the cursor's ("Settings", "heading
   level 1"; nothing there but the page: "<title>", "HTML content"). Twice (VO-Fn-F5-F5) it says the pointer's x and y
-  on the screen, from its top left, a third time (VO-Fn-F5-F5-F5) in the window, in points (Announcements' "Speak
-  size and position in", taken as Points): "x 120, y 340". The window's chrome is taken as above the page (a headless
+  on the screen, from its top left, a third time (VO-Fn-F5-F5-F5) in the window, in Announcements' "Speak size and
+  position in" unit (`Preset.VoiceOverSizeUnits`; inches by default): "x 2 inches, y 5 inches" ("x 120 points, y 340
+  points" in points). The window's chrome is taken as above the page (a headless
   window has none, so both are the page's); page zoom isn't counted. Apple doesn't document the words: low
   confidence, kept in `voWords`. A fourth press describes the item again.
 - **VO+Fn+Command+F3** ("Hear the dimensions of the current item and the section of the screen where it's located",
   [cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac)) says the width and height of the VoiceOver
-  cursor's item, its box in points, then the ninth of the screen the part of it on the screen is centred in ("not on the screen" when none is): "width 200, height 40", "top left of
-  the screen" ("center of the screen" in the middle). Twice (VO-Fn-Command-F3-F3, "Hear the position of the current
-  item and whether anything overlaps it") it says its box's top left on the screen as VO+Fn+F5-F5 words the pointer's,
-  "x 120, y 340", then "nothing overlaps it", or "overlapped by" and the name of each other item (up to three, not one it
+  cursor's item, its box in the "Speak size and position in" unit (inches by default), then the ninth of the screen
+  the part of it on the screen is centred in ("not on the screen" when none is): "width 3 inches, height 1 inch",
+  "top left of the screen" ("center of the screen" in the middle; "width 200 points, height 40 points" in points).
+  Twice (VO-Fn-Command-F3-F3, "Hear the position of the current item and whether anything overlaps it") it says its
+  box's top left on the screen as VO+Fn+F5-F5 words the pointer's, "x 2 inches, y 5 inches", then "nothing overlaps it", or "overlapped by" and the name of each other item (up to three, not one it
   is in or holds, nor one inside an item already listed: a dialog counts once, not with each item in it) whose box covers part of it and is painted above it (not one drawn beneath it; a
   click-through `pointer-events: none` overlay counts, and so does one below the fold: the order is the page's own
   paint order from a DOM snapshot, which the page's
@@ -2170,10 +2191,10 @@ From Apple's VoiceOver guide (navigation and general commands):
   window". Twice (VO-Fn-F1-F1, "Open the Application Chooser") it opens the **Application Chooser** ("Application
   Chooser", "Google Chrome"), which works as the Window Chooser does.
 - **VO+Fn+Command+F2** ("Hear the dimensions of the current window and the section of the screen where it's located")
-  says the browser window's width and height in points and the ninth of the screen its centre is in, worded as
-  VO+Fn+Command+F3 words an item's: "width 1280, height 720", "center of the screen". Twice (VO-Fn-Command-F2-F2, "Hear
-  the position of the current window and whether anything overlaps it") its top left on the screen, worded as
-  VO+Fn+F5-F5 words the pointer's, "x 0, y 0", then "nothing overlaps it" (the simulation has no other window).
+  says the browser window's width and height in the "Speak size and position in" unit and the ninth of the screen its
+  centre is in, worded as VO+Fn+Command+F3 words an item's: "width 18 inches, height 10 inches", "center of the
+  screen". Twice (VO-Fn-Command-F2-F2, "Hear the position of the current window and whether anything overlaps it")
+  its top left on the screen, worded as VO+Fn+F5-F5 words the pointer's, "x 0 inches, y 0 inches", then "nothing overlaps it" (the simulation has no other window).
 - **VO+Shift+Fn+F2** (bring the VoiceOver cursor's window to the front) and **VO+Shift+Z** (save the last spoken phrase
   and the crash log to a file on the desktop) say nothing: the window is in front already, and there is no desktop; the
   result says so.
@@ -2218,7 +2239,7 @@ From Apple's VoiceOver guide (navigation and general commands):
   the pages whose URL starts with it) and the settings it includes, each the plain field it names, left out when zero
   (`""` or nil): Verbosity > Text (`Punctuation`, which may name a custom group, `TypingEcho`, `Capitals`,
   `Deleting`, `Links`, `TextAttributes`, `RepeatedPunctuation`, `RepeatedSpaces`, `Indentation`, `MovingCursor`,
-  `Misspelled`, `Numbers`), Speech (`SpeechVerbosity`), Hints (`Hints`, `HelpTags`, `PhoneticCharacters`), Voices'
+  `Misspelled`, `Numbers`), Speech (`SpeechVerbosity`), Hints (`Hints`, `HelpTags`, `PhoneticCharacters`), Announcements (`SizeUnits`), Voices'
   `DetectLanguages` and Web > Navigation (`NavigateBy`, `NavigateImages`, `WebAnnouncements`, `RowColumnNumbers`,
   `GroupTableItems`, `AlwaysAllowKeyboardNav`). Hot Spots, which Apple's
   [10.9 appendix](https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html) lists too, aren't carried.

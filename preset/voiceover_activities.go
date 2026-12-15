@@ -60,6 +60,9 @@ type VoiceOverActivity struct {
 	Numbers             VoiceOverNumbers
 	// Verbosity > Speech (VoiceOverSpeechVerbosity).
 	SpeechVerbosity VoiceOverSpeechVerbosity
+	// Verbosity > Announcements > "Speak size and position in"
+	// (VoiceOverSizeUnits).
+	SizeUnits VoiceOverSizeUnits
 	// Verbosity > Hints: Hints is !VoiceOverHintsOff, HelpTags
 	// VoiceOverHelpTags, PhoneticCharacters VoiceOverPhoneticCharacters.
 	Hints              *bool
@@ -100,6 +103,7 @@ func (a VoiceOverActivity) Included() []string {
 	add("Misspelled", a.Misspelled != "")
 	add("Numbers", a.Numbers != "")
 	add("SpeechVerbosity", a.SpeechVerbosity != "")
+	add("SizeUnits", a.SizeUnits != "")
 	add("Hints", a.Hints != nil)
 	add("HelpTags", a.HelpTags != "")
 	add("PhoneticCharacters", a.PhoneticCharacters != nil)
@@ -223,6 +227,7 @@ func validateVoiceOverActivities(p Preset) []error {
 		check("Misspelled", string(a.Misspelled), slices.Contains(VoiceOverMisspelledSettings(), a.Misspelled))
 		check("Numbers", string(a.Numbers), slices.Contains(VoiceOverNumbersSettings(), a.Numbers))
 		check("SpeechVerbosity", string(a.SpeechVerbosity), slices.Contains(VoiceOverSpeechVerbositySettings(), a.SpeechVerbosity))
+		check("SizeUnits", string(a.SizeUnits), slices.Contains(VoiceOverSizeUnitsSettings(), a.SizeUnits))
 		check("HelpTags", string(a.HelpTags), slices.Contains(VoiceOverHelpTagsSettings(), a.HelpTags))
 		check("NavigateBy", string(a.NavigateBy), slices.Contains(VoiceOverNavigateBySettings(), a.NavigateBy))
 		check("NavigateImages", string(a.NavigateImages), slices.Contains(VoiceOverNavigateImagesSettings(), a.NavigateImages))
