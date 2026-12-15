@@ -1716,15 +1716,16 @@ func TestCutOffVOSkipsSounds(t *testing.T) {
 		{Text: "Apples", VoiceOver: true},
 		{Text: voSoundBoundary, VoiceOver: true},
 		{Text: "Apples", NVDA: true},
+		{Text: voSoundAlert, VoiceOver: true},
 	}}
 	cutOffVO(a, 0, len(a.said))
-	if !a.said[0].VoiceOverCutOff || a.said[1].VoiceOverCutOff || a.said[2].VoiceOverCutOff {
+	if !a.said[0].VoiceOverCutOff || a.said[1].VoiceOverCutOff || a.said[2].VoiceOverCutOff || a.said[3].VoiceOverCutOff {
 		t.Errorf("cut off %+v", a.said)
 	}
 }
 
-// "Mute sound effects" leaves VoiceOver's sounds (a boundary or not found
-// sound, a Play Tone tone, alone or standing in its text) out of the feed;
+// "Mute sound effects" leaves VoiceOver's sounds (a boundary, not found or
+// alert sound, a Play Tone tone, alone or standing in its text) out of the feed;
 // off, they stay. VoiceOver's speech and NVDA's sounds and beeps stay
 // either way.
 func TestMuteVOSounds(t *testing.T) {
@@ -1733,6 +1734,8 @@ func TestMuteVOSounds(t *testing.T) {
 			{Text: voSoundBoundary, VoiceOver: true},
 			{Text: "Apples", VoiceOver: true},
 			{Text: voSoundNotFound, VoiceOver: true},
+			{Text: voSoundAlert, VoiceOver: true},
+			{Text: "Saved", VoiceOver: true},
 			{Text: voStatusTone, VoiceOver: true},
 			{Text: voLinkTone + " Home", VoiceOver: true},
 			{Text: "(sound: progress beep 40%)", NVDA: true},
@@ -1761,7 +1764,7 @@ func TestMuteVOSounds(t *testing.T) {
 
 	a := &announcer{}
 	off := appendSaid(a, items()...)
-	if got := vo(off); !slices.Contains(got, voSoundBoundary) || !slices.Contains(got, voSoundNotFound) ||
+	if got := vo(off); !slices.Contains(got, voSoundBoundary) || !slices.Contains(got, voSoundNotFound) || !slices.Contains(got, voSoundAlert) ||
 		!slices.Contains(got, voStatusTone) || !slices.Contains(got, voLinkTone) || !slices.Contains(got, "Apples") {
 		t.Errorf("unmuted VoiceOver said %q, want its sounds and tones", got)
 	}

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -238,14 +239,15 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`x.textContent = 'Saved'`, said("Saved")},
 		{"assertive", `<div aria-live="assertive" id="x"></div>`,
 			`const p = document.createElement('p'); p.textContent = 'Error: name is required'; x.append(p)`,
-			said("Error: name is required")},
-		{"alert", `<div role="alert" id="x"></div>`, `x.textContent = 'Oops'`, said("Oops")},
+			said(voSoundAlert, "Error: name is required")},
+		{"alert", `<div role="alert" id="x"></div>`, `x.textContent = 'Oops'`, said(voSoundAlert, "Oops")},
 		{"status", `<div role="status" id="x"></div>`, `x.textContent = '3 results available'`,
 			said("3 results available")},
 		{"log", `<ul role="log" id="x"><li>one</li></ul>`,
 			`const li = document.createElement('li'); li.textContent = 'two'; x.append(li)`, said("two")},
+		{"polite beats the alert role", `<div role="alert" aria-live="polite" id="x"></div>`, `x.textContent = 'Quiet'`, said("Quiet")},
 		{"explicit aria-live beats the role", `<div role="status" aria-live="assertive" id="x"></div>`,
-			`x.textContent = 'Now'`, said("Now")},
+			`x.textContent = 'Now'`, said(voSoundAlert, "Now")},
 		{"off", `<div aria-live="off" id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"off beats the role", `<div role="status" aria-live="off" id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"not a region", `<div id="x"></div>`, `x.textContent = 'quiet'`, nil},
@@ -294,16 +296,16 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"status inserted filled is silent", `<div id="x"></div>`,
 			`x.innerHTML = '<div role="status">Already here</div>'`, nil},
 		{"alert inserted filled is spoken", `<div id="x"></div>`,
-			`x.innerHTML = '<div role="alert">Error: required</div>'`, said("Error: required")},
+			`x.innerHTML = '<div role="alert">Error: required</div>'`, said(voSoundAlert, "Error: required")},
 		{"alert inside an inserted wrapper", `<div id="x"></div>`,
-			`x.innerHTML = '<section><p role="alert">Failed</p></section>'`, said("Failed")},
+			`x.innerHTML = '<section><p role="alert">Failed</p></section>'`, said(voSoundAlert, "Failed")},
 		{"hidden alert inserted", `<div id="x"></div>`, `x.innerHTML = '<div role="alert" hidden>no</div>'`, nil},
 		{"alert revealed", `<div role="alert" hidden id="x">Shown</div>`, `x.hidden = false`,
-			said("Shown")},
+			said(voSoundAlert, "Shown")},
 		{"content revealed in a region", `<div aria-live="polite"><p hidden id="x">Revealed</p></div>`, `x.hidden = false`,
 			said("Revealed")},
 		{"role becomes alert", `<div id="x">Now an alert</div>`, `x.setAttribute('role', 'alert')`,
-			said("Now an alert")},
+			said(voSoundAlert, "Now an alert")},
 
 		{"blank", `<div aria-live="polite" id="x"></div>`, `x.textContent = '   '`, nil},
 		{"identical text node replaced", `<div role="status" id="x">Saved</div>`, `x.textContent = 'Saved'`, nil},
@@ -327,7 +329,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"NBSP alone is blank", `<div aria-live="polite" id="x"></div>`, `x.textContent = '\u00a0'`, nil},
 		{"alert in a fallback role list", `<div id="x"></div>`,
 			`x.innerHTML = '<div><p role="alert status">Failed</p><p role="status alert">Not an alert</p></div>'`,
-			said("Failed")},
+			said(voSoundAlert, "Failed")},
 		{"identical re-render with CSS-hidden text", `<style>.sr-skip{display:none}</style><div role="status" id="x"><p>Saved<span class="sr-skip"> (hidden)</span></p></div>`,
 			`x.innerHTML = '<p>Saved<span class="sr-skip"> (hidden)</span></p>'`, nil},
 		{"CSS-hidden addition is silent", `<style>.sr-skip{display:none}</style><div aria-live="polite" id="x"></div>`,
@@ -356,7 +358,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			said("3 results available")},
 		{"one entry per region", `<div role="status" id="x"></div><div role="alert" id="y"></div>`,
 			`x.textContent = 'a'; y.textContent = 'b'; x.textContent = 'c'`,
-			said("c", "b")},
+			said("c", voSoundAlert, "b")},
 		{"focus and live in order", `<input id="x"><div role="status" id="y"></div>`,
 			`x.focus(); y.textContent = 'hint'`, said("edit text", "blank", "hint")},
 		{"capped", `<div aria-live="polite" id="x"></div>`, `x.textContent = 'a'.repeat(5000)`,
@@ -376,7 +378,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"editable region", `<div aria-live="polite" contenteditable id="x"></div>`, `x.textContent = 'typed'`,
 			said("typed")},
 		{"alert with a button", `<div id="x"></div>`,
-			`x.innerHTML = '<div role="alert"><p>Saved</p><button>Undo</button></div>'`, said("Saved Undo")},
+			`x.innerHTML = '<div role="alert"><p>Saved</p><button>Undo</button></div>'`, said(voSoundAlert, "Saved Undo")},
 	}
 	run := func(code string, arg string) {
 		t.Helper()
@@ -404,7 +406,8 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			}
 			want, ok := nvdaDiffers[c.name]
 			if !ok {
-				want = c.want
+				// VoiceOver's alert earcon is its own.
+				want = slices.DeleteFunc(slices.Clone(c.want), func(s string) bool { return s == voSoundAlert })
 			}
 			if nvda := preset.NVDASaid(got); !reflect.DeepEqual(nvda, want) && !(len(nvda) == 0 && len(want) == 0) {
 				t.Errorf("NVDA said %q, want %q", nvda, want)
@@ -575,14 +578,15 @@ func TestE2ELiveRegionReactSelect(t *testing.T) {
 	}
 }
 
-// An alert the page inserts filled is heard; so are focus moves and live
-// announcements in one batch, in the order they happened.
+// An alert the page inserts filled is heard, after VoiceOver's alert
+// earcon; so are focus moves and live announcements in one batch, in the
+// order they happened.
 func TestE2ELiveRegionAlertAndOrder(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
 	b := openAnnouncing(t, srv, "/alert")
 	do(t, b, click("#go"))
-	if said := heard(t, b, "Error: name is required", 3*time.Second); said[len(said)-1] != "Error: name is required" {
+	if said := heard(t, b, "Error: name is required", 3*time.Second); len(said) < 2 || said[len(said)-2] != voSoundAlert || said[len(said)-1] != "Error: name is required" {
 		t.Errorf("alert said %q", said)
 	}
 
@@ -641,7 +645,7 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 	}
 	// An alert in a frame, which NVDA reads from the frame's document.
 	do(t, b, js(`document.querySelector('iframe').contentDocument.body.insertAdjacentHTML('beforeend', '<div role="alert"><p>Frame error</p><button>Retry</button></div>')`))
-	if vo, nvda := heardBoth(t, b, "button", 3*time.Second); !reflect.DeepEqual(vo, []string{"Frame error Retry"}) ||
+	if vo, nvda := heardBoth(t, b, "button", 3*time.Second); !reflect.DeepEqual(vo, []string{voSoundAlert, "Frame error Retry"}) ||
 		!reflect.DeepEqual(nvda, []string{"alert", "Frame error", "Retry", "button"}) {
 		t.Errorf("alert in an iframe: VoiceOver %q, NVDA %q", vo, nvda)
 	}
@@ -734,15 +738,15 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 		}
 	}
 	expect("alert", `document.body.insertAdjacentHTML('beforeend', '<div role="alert">Error: name is required</div>')`,
-		[]string{"Error: name is required"}, []string{"alert", "Error: name is required"})
+		[]string{voSoundAlert, "Error: name is required"}, []string{"alert", "Error: name is required"})
 	expect("named alert with a button", `document.body.insertAdjacentHTML('beforeend', '<div role="alert" aria-label="Upload"><p>Saved</p><button>Undo</button></div>')`,
-		[]string{"Saved Undo"}, []string{"Upload", "alert", "Saved", "Undo", "button"})
+		[]string{voSoundAlert, "Saved Undo"}, []string{"Upload", "alert", "Saved", "Undo", "button"})
 	expect("alert with a heading alone", `document.body.insertAdjacentHTML('beforeend', '<div role="alert"><h2>Failed</h2></div>')`,
-		[]string{"Failed"}, []string{"alert", "Failed", "heading", "level 2"})
+		[]string{voSoundAlert, "Failed"}, []string{"alert", "Failed", "heading", "level 2"})
 	// Focus moved into the alert as it was inserted: NVDA reports the focus
 	// (entering the alert), not the alert with its text.
 	expect("alert with focus in it", `document.body.insertAdjacentHTML('beforeend', '<div role="alert" id="fa"><p>Unsaved</p><button>Save</button></div>'); document.querySelector('#fa button').focus()`,
-		[]string{"alert", "Save", "button", "Unsaved Save"}, []string{"alert", "Save", "button"})
+		[]string{"alert", "Save", "button", voSoundAlert, "Unsaved Save"}, []string{"alert", "Save", "button"})
 	expect("region set up", `document.body.insertAdjacentHTML('beforeend', '<div aria-live="polite" id="r">Hello</div>')`, nil, nil)
 	expect("text appended", `document.getElementById('r').append(' world')`, []string{"world"}, []string{"Hello world"})
 	// One text node for two with the same text: no change to NVDA.

@@ -1110,22 +1110,25 @@ does nothing, and the action's result says VoiceOver is off.
   `preset.Announce` words it ("Mid", "heading level 2"), recorded as VoiceOver's alone, and the cursor goes on from
   there.
 - **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(sound: not found)`.
-- **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver sound
-  effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`, VoiceOver's
-  alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move past an edge
-  (the page's first or last item, a text field's first or last line, a table's edge), `(sound: interact)` and
-  `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, `(sound: secure character)` for
-  each character typed into a password field, where no character is spoken (TetraLogical, macOS 15.5 with Chrome 139:
-  "instead a noise indicates this is secure information"; none with typing echo "nothing", nor for deleting or moving
-  the caret there, low confidence). Apple names none of them, so which play, and their names, are low confidence. A
-  sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and
-  it is never marked cut off nor cuts off speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off
-  by default): every one of VoiceOver's `(sound: …)` items is left out of its feed, these and the tones the Verbosity
-  "Play Tone" options play (`(sound: link tone)`, `(sound: attribute tone)`, `(sound: status tone)`,
-  `(sound: page loading tone)`, the indentation tones, `(sound: help tag)`, …; Apple doesn't say whether those count as
-  sound effects, low confidence), so VO+ArrowRight past the last item says nothing. VoiceOver's speech and NVDA's
-  sounds and beeps don't change; the three-finger double-tap still mutes VoiceOver's speech alone. An action's result
-  words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.
+- **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver
+  sound effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`,
+  VoiceOver's alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move
+  past an edge (the page's first or last item, a text field's first or last line, a table's edge), `(sound:
+  interact)` and `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, `(sound:
+  secure character)` for each character typed into a password field, where no character is spoken (TetraLogical,
+  macOS 15.5 with Chrome 139: "instead a noise indicates this is secure information"; none with typing echo
+  "nothing", nor for deleting or moving the caret there, low confidence), `(sound: alert)`, the alert earcon,
+  just before what an assertive live region says (`role="alert"` or `aria-live="assertive"`, not a polite one;
+  Patrick H. Lauke's live region tests: "prefixed with earcon"). Apple names none of them, so which play, and their
+  names, are low confidence (medium that the alert earcon plays). A sound is not speech: VO+Z doesn't repeat it,
+  VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and it is never marked cut off nor cuts off
+  speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off by default): every one of VoiceOver's
+  `(sound: …)` items is left out of its feed, these and the tones the Verbosity "Play Tone" options play (`(sound:
+  link tone)`, `(sound: attribute tone)`, `(sound: status tone)`, `(sound: page loading tone)`, the indentation
+  tones, `(sound: help tag)`, …; Apple doesn't say whether those count as sound effects, low confidence), so
+  VO+ArrowRight past the last item says nothing. VoiceOver's speech and NVDA's sounds and beeps don't change;
+  the three-finger double-tap still mutes VoiceOver's speech alone. An action's result words it the same way:
+  where VoiceOver would play a sound, it says VoiceOver says nothing.
 - **Voices** (VoiceOver Utility › Speech › Voices, [Detect Languages](https://support.apple.com/guide/voiceover/cpvouspvoices/mac):
   "When VoiceOver recognizes the language of the text that it's reading, it automatically switches to a voice for that
   language"): Chromium gives VoiceOver each element's language as `AXLanguage`
@@ -3849,7 +3852,7 @@ Live regions are heard too, in order with the focus announcements: what the page
 
 - **What is spoken:** only changes `aria-relevant` covers (by default `additions text`: the added content and the changed text; `removals` only when listed) that change what is rendered. With `aria-atomic="true"` (the default for `alert` and `status`) such a change speaks the whole region; otherwise only the change itself. Changes in the same region from one task are spoken once, so a re-render isn't read word by word.
 - **What is silent:** hidden content (`display:none`, `visibility:hidden`, `hidden`, `aria-hidden="true"`), blank text, replacing text with identical text (compared exactly, so a repeat an app forces with an NBSP or a thin space is spoken), a region under `aria-busy="true"` (spoken once, whole, when it stops being busy), and a region inserted already filled, except an `alert`, which is spoken, as is one revealed or given the `alert` role. What the page shows while it first loads is silent too. One known limit: a removed node is already detached, so its CSS can't be read, and removing stylesheet-hidden text from a region whose `aria-relevant` lists `removals` is spoken (text hidden with `hidden` or `aria-hidden` stays silent). An extra announcement is the safer mistake than a missed one.
-- **What is heard:** the text alone, as a screen reader says it, whatever the politeness, each announcement capped at 1024 characters. Chatty regions aren't throttled: they are recorded in full, within the page queue's limit of 1000 entries (a batch of changes is one).
+- **What is heard:** the text alone, as a screen reader says it, whatever the politeness, each announcement capped at 1024 characters. VoiceOver plays its alert earcon, `(sound: alert)`, VoiceOver's alone, just before what an assertive region (`role="alert"` or `aria-live="assertive"`, the politeness VoiceOver reads) says, whether the content is inserted already filled, revealed, given the role or updated. A polite region (`aria-live="polite"`, `role="status"`, or an alert made polite with `aria-live="polite"`) gets none. When both readers say the alert it stays one item for both, the sound before it in VoiceOver's feed; NVDA's feed doesn't change. No VoiceOver speech, no sound: not with web announcements off, a region silenced, a region outside the active modal dialog, or VoiceOver off. Patrick H. Lauke's [live region tests](https://patrickhlauke.github.io/aria/tests/live-regions/results.html) (VoiceOver on macOS 14.4.1 with Chrome 124 and with Safari 17.4.1) record `aria-live="assertive"` and `role="alert"` as "prefixed with earcon" with content injected; medium confidence that it plays, and Apple doesn't name the sound (low confidence on the name). Chatty regions aren't throttled: they are recorded in full, within the page queue's limit of 1000 entries (a batch of changes is one).
 
 Only the active tab is heard, its iframes included: live regions in background tabs are silent.
 

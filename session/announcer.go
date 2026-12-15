@@ -1203,6 +1203,14 @@ func processLocked(a *announcer) {
 								continue
 							}
 						}
+						// VoiceOver prefixes an assertive region's speech
+						// (an alert, or aria-live="assertive") with its alert
+						// earcon (voSoundAlert), an item of its own: NVDA's item
+						// stays as it is.
+						var earcon []preset.Announcement
+						if it.VoiceOver && voPoliteness[i] == "assertive" {
+							earcon = []preset.Announcement{{Text: voSoundAlert, VoiceOver: true}}
+						}
 						// During a say all of this batch NVDA speaks it within
 						// the say all (see sayAllLiveAt); VoiceOver, not
 						// reading the page, at once.
@@ -1210,7 +1218,7 @@ func processLocked(a *announcer) {
 							if it.VoiceOver {
 								vo := it
 								vo.NVDA = false
-								a.said = appendSaid(a, vo)
+								a.said = appendSaid(a, append(earcon, vo)...)
 							}
 							it.VoiceOver = false
 							insertLiveSaid(a, pos, it)
@@ -1218,7 +1226,7 @@ func processLocked(a *announcer) {
 						}
 						// NVDA speaks live regions in sleep mode too, as
 						// its in-process hook does (appendLiveSaid).
-						a.said = appendLiveSaid(a, it)
+						a.said = appendLiveSaid(a, append(earcon, it)...)
 					}
 				}
 			}
