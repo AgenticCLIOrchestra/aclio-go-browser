@@ -949,14 +949,16 @@ const textParagraphRegexLabel = "Regular expression for text paragraph navigatio
 // box, not a setting (unchecked whenever the panel is made), and the Restore
 // defaults button (always enabled, outside advancedControls), then
 // AdvancedPanelControls' Annotations group, its Speech group's "Attempt to
-// cancel speech for expired focus events:" (a wx.Choice) and Trim leading
-// silence (inert), its Virtual Buffers group's FeatureFlagCombo, its
+// cancel speech for expired focus events:" (a wx.Choice), Trim leading
+// silence (inert) and "Use modern regular expression engine for speech
+// dictionary entries:" (a FeatureFlagCombo: the speech dictionaries rewrite
+// all NVDA speaks of the page), its Virtual Buffers group's FeatureFlagCombo, its
 // Editable Text group's caret movement timeout and its Document Formatting
 // group's transparent colors (both inert), and last, outside the groups,
 // the text paragraph regular expression's edit box. None has an access key.
 // Left out, in between: the UI Automation, Braille, Terminal programs and
-// Debug logging controls, and the Speech group's SAPI 4 WASAPI and speech
-// dictionary regular expression combo boxes, which don't touch Chrome.
+// Debug logging controls, and the Speech group's SAPI 4 WASAPI combo box
+// (before the speech dictionary one), which don't touch Chrome.
 var advancedCtls = []panelCtl{
 	{kind: ctlCheck, label: advancedWarningLabel,
 		get: func(panelSettings) int { return 0 },
@@ -975,6 +977,14 @@ var advancedCtls = []panelCtl{
 		},
 		set: func(s *panelSettings, v int) { s.CancelExpiredFocusSpeech = preset.NVDAExpiredFocusSpeech(v) }}),
 	advancedCtl(inertCheck("Speech", "Trim leading silence in speech audio", preset.NVDATrimLeadingSilence)),
+	// featureFlag.speechDictsUseModernRegex: a FeatureFlagCombo whose
+	// default behaviour is disabled.
+	advancedCtl(panelCtl{kind: ctlCombo, group: "Speech", label: "Use modern regular expression engine for speech dictionary entries:",
+		choices: []panelChoice{featureDefault("", "Disabled"), {id: "Disabled"}, {id: "Enabled"}},
+		get: func(s panelSettings) int {
+			return cycleIndex(nvdaBoolFlagCycle, s.SpeechDictsUseModernRegex, preset.NVDABoolFlagDefault)
+		},
+		set: func(s *panelSettings, v int) { s.SpeechDictsUseModernRegex = nvdaBoolFlagCycle[v] }}),
 	// A FeatureFlagCombo whose default behaviour is enabled: BoolFlag's
 	// Default, Disabled and Enabled.
 	advancedCtl(panelCtl{kind: ctlCombo, group: "Virtual Buffers", label: "Load Chromium virtual buffer when document busy.",

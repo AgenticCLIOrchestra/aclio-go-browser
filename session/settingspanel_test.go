@@ -702,7 +702,8 @@ func TestSettingsPanel(t *testing.T) {
 
 	// After the Annotations group, in NVDA's order: the Speech group's
 	// "Attempt to cancel speech for expired focus events:" and Trim leading
-	// silence, the Virtual Buffers group's FeatureFlagCombo, the Editable
+	// silence and "Use modern regular expression engine for speech dictionary
+	// entries:", the Virtual Buffers group's FeatureFlagCombo, the Editable
 	// Text group's caret movement timeout, the Document Formatting group's
 	// transparent colors, then the text paragraph regular expression's edit
 	// box, its text selected as Tab lands on it.
@@ -720,6 +721,9 @@ func TestSettingsPanel(t *testing.T) {
 		{"ArrowDown", []string{"Yes"}},
 		{"ArrowDown", []string{"No"}},
 		{"Tab", []string{"Trim leading silence in speech audio", "check box", "checked"}},
+		{"Tab", []string{"Use modern regular expression engine for speech dictionary entries:", "combo box", "Default (Disabled)", "collapsed"}},
+		{"ArrowDown", []string{"Disabled"}},
+		{"ArrowDown", []string{"Enabled"}},
 		{"Tab", []string{"Virtual Buffers", "grouping", "Load Chromium virtual buffer when document busy.", "combo box", "Default (Enabled)", "collapsed"}},
 		{"ArrowDown", []string{"Disabled"}},
 		{"Tab", []string{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"}},
@@ -770,6 +774,7 @@ func TestSettingsPanel(t *testing.T) {
 	saveAndClose(a)
 	if want := settingsWith(func(s *preset.NVDASettings) {
 		s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex = preset.NVDAExpiredFocusNo, preset.NVDABoolFlagDisabled, "end"
+		s.SpeechDictsUseModernRegex = preset.NVDABoolFlagEnabled
 	}); !reflect.DeepEqual(a.nvda.settings, *want) {
 		t.Errorf("Advanced after OK: %+v", a.nvda.settings)
 	}
@@ -779,12 +784,14 @@ func TestSettingsPanel(t *testing.T) {
 	step(a, "Tab")
 	step(a, "Space")
 	if valueOf(d, "Attempt to cancel speech for expired focus events:") != 2 || valueOf(d, "Load Chromium virtual buffer when document busy.") != 1 ||
+		valueOf(d, "Use modern regular expression engine for speech dictionary entries:") != 2 ||
 		d.texts[ctlIndex(d.ctls, textParagraphRegexLabel)] != "end" {
 		t.Errorf("reopened: values %v, texts %q", d.vals, d.texts)
 	}
 	step(a, "Tab")
 	step(a, "Space")
 	if valueOf(d, "Attempt to cancel speech for expired focus events:") != 0 || valueOf(d, "Load Chromium virtual buffer when document busy.") != 0 ||
+		valueOf(d, "Use modern regular expression engine for speech dictionary entries:") != 0 ||
 		d.texts[ctlIndex(d.ctls, textParagraphRegexLabel)] != preset.NVDADefaultTextParagraphRegex || valueOf(d, "Caret movement timeout (in ms)") != 100 {
 		t.Errorf("after Restore defaults: values %v, texts %q", d.vals, d.texts)
 	}
@@ -1106,7 +1113,8 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
 	}
 	if want := []string{advancedWarningLabel, "Restore defaults", "Report 'has details' for structured annotations", "Report aria-description always",
-		"Attempt to cancel speech for expired focus events:", "Trim leading silence in speech audio", "Load Chromium virtual buffer when document busy.",
+		"Attempt to cancel speech for expired focus events:", "Trim leading silence in speech audio", "Use modern regular expression engine for speech dictionary entries:",
+		"Load Chromium virtual buffer when document busy.",
 		"Caret movement timeout (in ms)", "Report transparent color values", "Regular expression for text paragraph navigation",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Advanced, warning box checked: Tab reaches %q, want %q", got, want)
@@ -1306,6 +1314,7 @@ func TestSettingsPanelInert(t *testing.T) {
 	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Space on Trim leading silence: %q, want %q", got, want)
 	}
+	step(a, "Tab")
 	step(a, "Tab")
 	if got, want := step(a, "Tab"), []string{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to the caret movement timeout: %q, want %q", got, want)

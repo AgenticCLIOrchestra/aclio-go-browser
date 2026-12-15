@@ -2492,8 +2492,25 @@ and `DefaultDictionary`, all empty by default.
   The pattern is escaped in all but types 1 and 6, and other types' replacements are literal (NVDA escapes their
   backslashes). The patterns run on `regexp2`, which reads Python's syntax for all but a few constructs (numbered
   backreferences are renumbered to match Python's). Known differences: `\Z` and a lazy pattern that could match empty or
-  non-empty at the same spot; and its `\w` takes combining marks, as the `regex` module's VERSION1 the word types use
-  does, but not as Python's `re` does for regular expressions (1) and wildcards (6).
+  non-empty at the same spot.
+- **The regular expression engines:** NVDA compiles each entry with one of two engines
+  (`speechDictHandler.types._selectRegexEngine`): the word types (2 to 5) always with the `regex` module in its VERSION1
+  mode; regular expressions (1) with Python's `re` while `NVDASettings.SpeechDictsUseModernRegex`
+  (`featureFlag.speechDictsUseModernRegex`, a BoolFlag: `""`/`DEFAULT`, `DISABLED` or `ENABLED`; Default behaves as
+  Disabled) isn't Enabled, with `regex` VERSION1 when it is; Unix shell-style wildcards (6) always with `re`. As
+  `regexp2`'s own `\w` is .NET's (letters, Mn, Nd, Pc), `\w`, `\W`, `\b` and `\B` (outside a character class, and `\w`,
+  `\W` inside one) are rewritten to the engine's word characters, `\b` and `\B` as lookarounds: for `re`, letters, Nd, Nl,
+  No ("²", "Ⅻ") and `_`, no marks; for `regex` VERSION1, Alphabetic, every mark (Mn, Mc, Me), Nd, Pc and Join_Control.
+  So a `\w+` → "X" regular expression turns "אָב" into "XָX" by default and into "X" with the flag Enabled, and a whole
+  word "रा" doesn't match in "राम" (its ा, U+093E, is a spacing mark, a word character to VERSION1). Validation and the
+  entry dialog's OK compile with the flag's engine too. Only those four escapes get `regex` behaviour: the rest of the
+  pattern is still `regexp2`'s, so VERSION1-only syntax differs, with the flag Enabled and in the word types: nested
+  sets and set operations (`[[a-z]--[aeiou]]`, `[\w&&\d]`), the property forms `regexp2` lacks (`\p{Script=Hebrew}`,
+  `\p{Alphabetic}`, which the dialog's OK and validation refuse though NVDA accepts them), and the full case folding
+  VERSION1 turns on with ignore-case ("ß" matching "SS"). NVDA picks the engine once, when an entry is created or
+  loaded, and doesn't recompile the loaded dictionaries when the flag changes (only entries added or edited afterwards,
+  and the rest after the voice dictionary reloads or NVDA restarts); here the flag is read at every utterance, so a
+  change applies at once.
 - **Validation** refuses what NVDA's entry dialog does: an empty pattern ("A pattern is required."), a regular expression
   that doesn't compile, a replacement whose group references the pattern hasn't; and an unknown type or voice.
 - **The dictionary dialogs** (`gui/speechDict.py`): the NVDA menu's Preferences > Speech dictionaries > Default
@@ -2860,7 +2877,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     controls back to `preset.NVDADefaults()`, focus staying on it, nothing said), then, in NVDA's order: the
     Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report aria-description
     always (`ReportAriaDescription`); the Speech group's "Attempt to cancel speech for expired focus events:" (Default
-    (Yes), Yes, No; `CancelExpiredFocusSpeech`) and Trim leading silence in speech audio (inert, on); the Virtual
+    (Yes), Yes, No; `CancelExpiredFocusSpeech`), Trim leading silence in speech audio (inert, on) and "Use modern regular
+    expression engine for speech dictionary entries:" (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`,
+    which picks the engine of regular expression speech dictionary entries: see NVDA's speech dictionaries); the Virtual
     Buffers group's "Load Chromium virtual buffer when document busy." (Default (Enabled), Disabled, Enabled;
     `LoadChromiumVBufOnBusyState`); the Editable Text group's Caret movement timeout (in ms) (inert, 100, 0 to 2000);
     the Document Formatting group's Report transparent color values (inert, off: `colors.RGB.fromString` drops the
@@ -2874,7 +2893,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
     warning box unchecked. Left out: the Advanced panel's other
-    controls (UI Automation, braille, terminals, SAPI 4 WASAPI, speech dictionaries' regular expressions, logging, …), and every control of the other
+    controls (UI Automation, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other
     categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
     which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.

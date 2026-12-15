@@ -284,6 +284,18 @@ type NVDASettings struct {
 	// full, not cut off as focus moves on. Keys, Shift and menus still cut it
 	// off as before.
 	CancelExpiredFocusSpeech NVDAExpiredFocusSpeech
+	// SpeechDictsUseModernRegex is the Advanced panel's "Use modern regular
+	// expression engine for speech dictionary entries:"
+	// (featureFlag.speechDictsUseModernRegex, a BoolFlag feature flag whose
+	// default behaviour is disabled): "" or NVDABoolFlagDefault,
+	// NVDABoolFlagEnabled or NVDABoolFlagDisabled. Enabled, a regular
+	// expression entry of the speech dictionaries is compiled with the regex
+	// module in its VERSION1 mode, whose \w takes every combining mark, as
+	// the word types' always are (speechDictHandler.types._selectRegexEngine);
+	// else with Python's re, whose \w takes no mark: a \w+ entry turns "אָב"
+	// into two matches around the mark, not one. Unix shell-style wildcard
+	// entries always use re. See NVDASpeechDictsUseModernRegex.
+	SpeechDictsUseModernRegex NVDABoolFlag
 	// LoadChromiumVBufOnBusyState is the Advanced panel's "Load Chromium
 	// virtual buffer when document busy." (virtualBuffers.loadChromiumVBufOnBusyState,
 	// a BoolFlag feature flag whose default behaviour is enabled): "" or
@@ -754,6 +766,14 @@ const (
 // _shouldCancelExpiredFocusEvents: cancelExpiredFocusSpeech isn't 2, No).
 func NVDACancelsExpiredFocusSpeech(s NVDASettings) bool {
 	return s.CancelExpiredFocusSpeech != NVDAExpiredFocusNo
+}
+
+// NVDASpeechDictsUseModernRegex reports whether NVDA compiles a regular
+// expression speech dictionary entry with the regex module (VERSION1), not
+// Python's re (featureFlag.speechDictsUseModernRegex: "" and Default behave
+// as Disabled; only Enabled is on).
+func NVDASpeechDictsUseModernRegex(s NVDASettings) bool {
+	return s.SpeechDictsUseModernRegex == NVDABoolFlagEnabled
 }
 
 // NVDALoadChromiumVBufOnBusy reports whether a document Chromium reports as
@@ -1633,6 +1653,7 @@ func NVDADefaults() NVDASettings {
 		ReportDetails:                          true,
 		ReportAriaDescription:                  true,
 		CancelExpiredFocusSpeech:               NVDAExpiredFocusDefault,
+		SpeechDictsUseModernRegex:              NVDABoolFlagDefault,
 		LoadChromiumVBufOnBusyState:            NVDABoolFlagDefault,
 		TextParagraphRegex:                     NVDADefaultTextParagraphRegex,
 		AlertForSpellingErrors:                 true,
@@ -1864,10 +1885,15 @@ func validateNVDASettings(s NVDASettings) error {
 	if s.CancelExpiredFocusSpeech < NVDAExpiredFocusDefault || s.CancelExpiredFocusSpeech > NVDAExpiredFocusNo {
 		errs = append(errs, fmt.Errorf("NVDASettings.CancelExpiredFocusSpeech: %d is out of range (0 Default (Yes), 1 Yes, 2 No)", s.CancelExpiredFocusSpeech))
 	}
-	switch s.LoadChromiumVBufOnBusyState {
-	case "", NVDABoolFlagDefault, NVDABoolFlagEnabled, NVDABoolFlagDisabled: // "" is the default
-	default:
-		errs = append(errs, fmt.Errorf("NVDASettings.LoadChromiumVBufOnBusyState: unknown value %q (DEFAULT, ENABLED or DISABLED)", s.LoadChromiumVBufOnBusyState))
+	for _, f := range []struct {
+		name string
+		v    NVDABoolFlag
+	}{{"SpeechDictsUseModernRegex", s.SpeechDictsUseModernRegex}, {"LoadChromiumVBufOnBusyState", s.LoadChromiumVBufOnBusyState}} {
+		switch f.v {
+		case "", NVDABoolFlagDefault, NVDABoolFlagEnabled, NVDABoolFlagDisabled: // "" is the default
+		default:
+			errs = append(errs, fmt.Errorf("NVDASettings.%s: unknown value %q (DEFAULT, ENABLED or DISABLED)", f.name, f.v))
+		}
 	}
 	if _, err := CompileNVDATextParagraphRegex(NVDATextParagraphRegexOf(s)); err != nil {
 		errs = append(errs, fmt.Errorf("NVDASettings.TextParagraphRegex: Failed to compile text paragraph regular expression: %v", err))

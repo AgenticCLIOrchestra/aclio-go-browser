@@ -81,32 +81,35 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	}
 	browseStep(t, b, press("Escape"))
 
-	// The Advanced panel's expired focus speech, busy document and text
-	// paragraph settings, set in the dialog (its warning box checked, the
-	// two combo boxes moved by the keys given, the regular expression typed
+	// The Advanced panel's expired focus speech, speech dictionary regular
+	// expression engine, busy document and text paragraph settings, set in
+	// the dialog (its warning box checked, the three combo boxes moved by the keys given, the regular expression typed
 	// over its selected text): NVDA+Control+C saves them,
 	// NVDA+Control+R puts the saved ones back, three presses NVDA's
 	// defaults.
-	setAdvanced := func(expired, busy, regex string) preset.NVDASettings {
+	setAdvanced := func(expired, dict, busy, regex string) preset.NVDASettings {
 		t.Helper()
 		browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("NVDA+Control+V"), press("Shift+Tab"), press("End"), press("Tab"), press("Space"))
 		for range 4 {
 			browseStep(t, b, press("Tab"))
 		}
-		browseStep(t, b, press(expired), press("Tab"), press("Tab"), press(busy))
+		browseStep(t, b, press(expired), press("Tab"), press("Tab"), press(dict), press("Tab"), press(busy))
 		for range 3 {
 			browseStep(t, b, press("Tab"))
 		}
 		browseStep(t, b, press(regex), press("Enter"))
 		return NVDASettings(b)
 	}
-	advanced := setAdvanced("End", "ArrowDown", "x")
+	advanced := setAdvanced("End", "End", "ArrowDown", "x")
+	if advanced.SpeechDictsUseModernRegex != preset.NVDABoolFlagEnabled {
+		t.Fatalf("the Advanced panel's OK: speech dictionary regex %q, want ENABLED", advanced.SpeechDictsUseModernRegex)
+	}
 	if advanced.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusNo || advanced.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagDisabled || advanced.TextParagraphRegex != "x" {
-		t.Fatalf("the Advanced panel's OK: expired focus %d, busy %q, regex %q", advanced.CancelExpiredFocusSpeech, advanced.LoadChromiumVBufOnBusyState, advanced.TextParagraphRegex)
+		t.Fatalf("the Advanced panel's OK: expired focus %d, busy %q, regex %q, speech dictionary regex %q", advanced.CancelExpiredFocusSpeech, advanced.LoadChromiumVBufOnBusyState, advanced.TextParagraphRegex, advanced.SpeechDictsUseModernRegex)
 	}
 	expect("NVDA+Control+C, Advanced", []string{"Configuration saved"}, press("NVDA+Control+c"))
-	if s := setAdvanced("ArrowUp", "ArrowDown", "y"); s.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusYes || s.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagEnabled || s.TextParagraphRegex != "y" {
-		t.Fatalf("the Advanced panel's OK again: expired focus %d, busy %q, regex %q", s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex)
+	if s := setAdvanced("ArrowUp", "ArrowUp", "ArrowDown", "y"); s.SpeechDictsUseModernRegex != preset.NVDABoolFlagDisabled || s.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusYes || s.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagEnabled || s.TextParagraphRegex != "y" {
+		t.Fatalf("the Advanced panel's OK again: expired focus %d, busy %q, regex %q, speech dictionary regex %q", s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex, s.SpeechDictsUseModernRegex)
 	}
 	expect("NVDA+Control+R, Advanced", []string{"Configuration applied"}, press("NVDA+Control+r"))
 	if got := NVDASettings(b); !reflect.DeepEqual(got, advanced) {
@@ -115,8 +118,8 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	browseStep(t, b, press("NVDA+Control+r"))
 	expect("NVDA+Control+R three times, Advanced", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"))
 	if got := NVDASettings(b); got.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusDefault || got.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagDefault ||
-		got.TextParagraphRegex != preset.NVDADefaultTextParagraphRegex {
-		t.Errorf("factory defaults, Advanced: expired focus %d, busy %q, regex %q", got.CancelExpiredFocusSpeech, got.LoadChromiumVBufOnBusyState, got.TextParagraphRegex)
+		got.TextParagraphRegex != preset.NVDADefaultTextParagraphRegex || got.SpeechDictsUseModernRegex != preset.NVDABoolFlagDefault {
+		t.Errorf("factory defaults, Advanced: expired focus %d, busy %q, regex %q, speech dictionary regex %q", got.CancelExpiredFocusSpeech, got.LoadChromiumVBufOnBusyState, got.TextParagraphRegex, got.SpeechDictsUseModernRegex)
 	}
 
 	// The speech dictionaries: NVDA+Control+C and NVDA+Control+R save and

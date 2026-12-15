@@ -543,7 +543,7 @@ func closeDictEntry(a *announcer, d *settingsPanel, ok bool) string {
 	if ok {
 		e := preset.NVDASpeechDictEntry{Pattern: d.texts[entryPattern], Replacement: d.texts[entryReplacement],
 			Comment: d.texts[entryComment], CaseSensitive: d.vals[entryCase] == 1, Type: dictTypeOrder[d.vals[entryType]]}
-		field, err := preset.NVDASpeechDictEntryError(e)
+		field, err := preset.NVDASpeechDictEntryError(e, preset.NVDASpeechDictsUseModernRegex(d.base.NVDASettings))
 		if field != preset.NVDADictEntryOK {
 			var text string
 			switch {
