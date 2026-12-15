@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -72,5 +73,32 @@ func TestSetVoiceOverActivities(t *testing.T) {
 	SetVoiceOverActivities(b, nil)
 	if a := b.announcer; a.voText.punctuation != "" || a.voAct.current != "" || a.voActivities != nil || VoiceOverActivity(b) != "" {
 		t.Errorf("after clearing: text %+v, state %+v", a.voText, a.voAct)
+	}
+}
+
+// A Verbosity rotor change is "for the session": made while an activity that
+// includes the setting is in force, it outlives that activity.
+func TestVoiceOverActivityRotorOutlives(t *testing.T) {
+	a := &announcer{
+		vo:     &voState{},
+		voText: voTextSettings{punctuation: preset.VoiceOverPunctuationSome},
+		voActivities: []preset.VoiceOverActivity{
+			{Name: "Mail", Punctuation: preset.VoiceOverPunctuationAll},
+		},
+	}
+	voSwitchActivity(a, "Mail")
+	list := slices.IndexFunc(voVerbosityLists, func(l voVerbosityList) bool { return l.name == "Punctuation" })
+	m := &voMenu{verbosity: true, list: list}
+	a.vo.menu = m
+	voShowVerbosity(a, m)
+	l := voVerbosityLists[list]
+	m.sel = slices.Index(l.labels, "None")
+	voVerbosityKey(a, parseKey("Space"))
+	if a.voText.punctuation != preset.VoiceOverPunctuationNone {
+		t.Fatalf("in Mail after the rotor: punctuation %q", a.voText.punctuation)
+	}
+	voSwitchActivity(a, "")
+	if a.voText.punctuation != preset.VoiceOverPunctuationNone {
+		t.Errorf("after leaving Mail: punctuation %q, want the rotor's None", a.voText.punctuation)
 	}
 }
