@@ -882,6 +882,14 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		a.last = fe
 		return
 	}
+	// NVDA's focus going into, through or out of a popup Chrome draws for
+	// the element the page's focus stays on (formpopup.go), with a change
+	// VoiceOver hears (a value the popup put in): a focus change, the mode
+	// left as it is.
+	if popupMoved(fe, a.last) {
+		say(a, fe)
+		return
+	}
 	// Focus in an application: no browse mode document, NVDA passes keys
 	// (see appFocus); its focus is spoken as any object's.
 	inApp := appFocus(st, fe)

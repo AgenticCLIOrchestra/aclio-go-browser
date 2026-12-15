@@ -204,6 +204,10 @@ func shadowKeyNVDA(a *announcer) {
 	if d := len(fe.Context) - len(now.Context); d > 0 {
 		prependContext(now, fe.Context[:d])
 	}
+	if popupMoved(now, fe) {
+		popupFocusNVDA(a, now) // a popup the key opened, moved or closed (formpopup.go)
+		return
+	}
 	if nvdaNodeID(now) != nvdaNodeID(fe) {
 		shadowFocusNVDA(a, now)
 		return

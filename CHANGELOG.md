@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.306.0] - 2026-12-15
+
+### Added
+- Chrome's browser-drawn form popups, emulated in the page with Chromium (`session/formpopup.go`) and heard by NVDA in focus mode as Chrome's own: the highlighted row is NVDA's focus, spoken as a focus change (the list or table entered, the row's name, states and position)
+  - `<datalist>` suggestions (Chrome's autofill popup): ArrowDown / ArrowUp (Alt+ArrowDown too) in a text-like `<input list>` opens it on the options its text filters, first row highlighted ("list", "Apple", "1 of 3"); the arrows move round the rows, Page Up / Page Down to the first and last; Enter fills the field (`input`, `change`) and closes it, Tab fills it and moves on, Escape closes it; rows are named as Chrome names them (value, then a differing label)
+  - The date input's calendar and the time input's time picker (Blink's `calendar_picker.js`, `time_picker.js`), opened by Alt+ArrowDown, F4, Space, or Enter / Space on the "Show date picker" / "Show time picker" button: days by the arrows, Page Up / Page Down and Home / End ("table", "Monday, January 15, 2024", "selected"), time columns Hours / Minutes / Seconds / AM/PM ("Hours", "list", "09", "9 of 12"); each move puts the value in (`input`), Enter closes it (`change`), Escape restores the first value then closes
+  - The colour input's Windows "Color" dialog (`session/colorchooser.go`), held like the file chooser: OK, Cancel and the Red:, Green:, Blue: fields, Tab order, typing echo, Enter / OK choose (`input`, `change`), Escape / Cancel leave the input alone; NVDA+T and NVDA's report commands work in it
+- `preset.FocusedElement.NVDAPopup`: the highlighted popup row, NVDA's focus over `NVDAFocus`; `VoiceOverFocus` leaves it out
+- The README's form popups paragraph, for both readers
+- Confidence: NVDA's wording comes from its focus speech (medium); row names, picker labels and the day format from Chromium's and Blink's source (medium-high); the field's focus speech after the suggestions close and the Color dialog's strings (Windows UI text) are low
+- Not simulated: the month, week and `datetime-local` pickers, refiltering suggestions as you type, the calendar's table coordinates, the Color dialog's colour boxes, matrix and Hue / Sat / Lum fields
+- Unchanged: VoiceOver, which hears none of the popups or the dialog (Chrome on a Mac shows its own, not simulated); a value a popup puts in is heard only as the value change it hears today. Firefox is left alone
+- New tests: `TestE2EDatalistSuggestions`, `TestE2EDatePickerPopup` and `TestE2EColorChooser`
+
 ## [0.305.0] - 2026-12-15
 
 ### Added

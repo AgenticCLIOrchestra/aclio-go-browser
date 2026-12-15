@@ -137,7 +137,7 @@ func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 		return
 	}
 	g.mu.Lock()
-	if g.page == nil || fc.Page() != g.page || g.dialog != nil || g.chooser != nil {
+	if g.page == nil || fc.Page() != g.page || g.dialog != nil || g.chooser != nil || g.color {
 		g.mu.Unlock()
 		dismissFileChooser(fc)
 		return
@@ -447,6 +447,8 @@ func dialogWhat(jd *jsDialog) string {
 		return "Chrome's find bar" // see chromeui.go
 	case fileChooserKind:
 		return "the Open dialog"
+	case colorChooserKind:
+		return "the Color dialog" // see colorchooser.go
 	}
 	return "the JavaScript dialog"
 }

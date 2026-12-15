@@ -662,7 +662,9 @@ func jsDialogForeground(a *announcer, jd *jsDialog) string {
 	}
 	what := dialogWhat(jd)
 	msg := readObjects(a, st, foreground{what: what, objs: jsDialogObjects(jd), tree: jsDialogTree(a, jd)})
-	if jd.kind != fileChooserKind {
+	if jd.kind == colorChooserKind {
+		msg += " Only the Color dialog's simulated controls (OK, Cancel, Red:, Green:, Blue:) are read; its other Windows controls aren't simulated."
+	} else if jd.kind != fileChooserKind {
 		msg += " In Chrome the dialog is inside the browser window, which stays the foreground window NVDA reads; the simulation has none of that window's other objects, so NVDA read the dialog's own."
 	} else {
 		msg += " Only the Open dialog's simulated controls (File name, Open, Cancel) are read; its other Windows controls aren't simulated."

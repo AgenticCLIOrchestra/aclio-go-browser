@@ -246,6 +246,9 @@ const announcerJS = `(() => {
   // states of the focus's ancestors (event_stateChange on a focus ancestor).
   const NVDA_WATCH = WATCH.concat(['aria-sort']);
   const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
+  // The form popups (formpopup.go) call it when a popup opens, moves or
+  // closes: NVDA alone has its rows as focus.
+  window[Symbol.for('aclio.announceFocusNVDA')] = recordNVDA;
   // activeOf is the focused element's active descendant, if any.
   const activeOf = (el) => {
     const id = el.getAttribute('aria-activedescendant');
@@ -1303,6 +1306,12 @@ func processLocked(a *announcer) {
 			if moved {
 				initAutoSelect(a) // _postGainFocus still runs
 			}
+			continue
+		}
+		if nvdaOnly && popupMoved(fe, a.last) {
+			// NVDA's focus went into, through or out of a popup Chrome draws
+			// for the element the page's focus stays on (formpopup.go).
+			popupFocusNVDA(a, fe)
 			continue
 		}
 		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) {

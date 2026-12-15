@@ -155,12 +155,19 @@ func behaviourKindNVDA(e element, r nvdaRole) string {
 // Chromium's focus is on inside fe's user agent shadow tree
 // (FocusedElement.NVDAFocus), with what the session tracks for fe's focus
 // speech (the tree level, table cell and ancestor states NVDA last spoke)
-// and fe's Unfocused; fe itself when there is none.
+// and fe's Unfocused; fe itself when there is none. The highlighted row of
+// a popup Chrome draws for fe (FocusedElement.NVDAPopup) comes first: it is
+// Chrome's focus while it is there.
 func nvdaFocusOf(fe *FocusedElement) *FocusedElement {
-	if fe == nil || fe.Ignored || fe.NVDAFocus == nil {
+	if fe == nil || fe.Ignored || (fe.NVDAFocus == nil && fe.NVDAPopup == nil) {
 		return fe
 	}
-	in := *fe.NVDAFocus
+	src := fe.NVDAFocus
+	if fe.NVDAPopup != nil {
+		src = fe.NVDAPopup
+	}
+	in := *src
+	in.NVDAFocus, in.NVDAPopup = nil, nil
 	in.LastTreeLevel, in.TrackTreeLevel = fe.LastTreeLevel, fe.TrackTreeLevel
 	in.LastTableCell, in.TrackTableCell = fe.LastTableCell, fe.TrackTableCell
 	in.LastAncestorStates, in.TrackAncestorStates = fe.LastAncestorStates, fe.TrackAncestorStates
@@ -174,7 +181,7 @@ func nvdaFocusOf(fe *FocusedElement) *FocusedElement {
 // focus, which api.setFocusObject counts among the old focus ancestors.
 func nvdaFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
 	c, p := nvdaFocusOf(cur), nvdaFocusOf(prev)
-	if c != cur && p == prev && prev != nil && !prev.Ignored && cur.NodeID != 0 && prev.NodeID == cur.NodeID && len(c.Context) > len(prev.Context) {
+	if c != cur && p == prev && prev != nil && !prev.Ignored && cur.NodeID != 0 && prev.NodeID == cur.NodeID && len(c.Context) > len(prev.Context) && c.Context[len(prev.Context)].Role == deref(prev.Role) {
 		was := *prev
 		was.Context = c.Context[:len(prev.Context)+1]
 		p = &was

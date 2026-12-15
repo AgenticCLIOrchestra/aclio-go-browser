@@ -2045,6 +2045,46 @@ dialog stays this one, and VoiceOver's wording for it is low confidence (Apple p
 table. NVDA's speech and keys don't change. Without a preset that announces, no listener is registered and nothing
 opens, as before.
 
+**Form popups** (`session/formpopup.go`). Chrome draws three form popups itself, outside the page, and headless
+Chromium doesn't show them. With Chromium they are emulated in the page, key for key as Chrome has them on Windows,
+and NVDA hears them in focus mode as it hears Chrome's (Chrome makes the highlighted row its focus, so NVDA speaks each
+new row as a focus change: the list or table it enters, then the row's name, states and position).
+- **`<datalist>` suggestions** (Chrome's autofill popup): ArrowDown or ArrowUp (Alt+ArrowDown too) in a text-like
+  `<input list>` opens it when the options filtered by the field's text leave any (each word typed in the option's
+  value or label; options with no value and disabled ones left out), its first row highlighted. A row is named as
+  Chrome names it for assistive technology: the value, then the label when it differs, joined by a space. NVDA says
+  "list", "Apple", "1 of 3". ArrowDown / ArrowUp move the highlight, wrapping round; Page Up / Page Down go to the first
+  and the last row; Enter fills the field with the highlighted value (firing `input` then `change`) and closes it, NVDA
+  speaking the field again with its new value; Tab fills it too and moves focus on; Escape closes it. Another key closes
+  it and goes to the page (Chrome's refiltering as you type isn't simulated); focus leaving the field closes it.
+- **The date and time pickers** (Blink's `calendar_picker.js` and `time_picker.js`): Alt+ArrowDown, F4 or Space on a
+  date or time input, or Enter or Space on its "Show date picker" / "Show time picker" button, opens it; open, it takes
+  every key. The calendar's arrows move the day by a day or a week, Page Up / Page Down by a month, Home / End to the
+  month's first and last day (min and max respected), each move putting the day into the input (`input`); Enter closes
+  it (`change` when the value changed), Escape puts the first day back, then closes it. NVDA says "table", "Monday,
+  January 15, 2024", "selected" (Intl's long date, "current date" on today). The time picker's columns (Hours, Minutes,
+  Seconds when the step or value has them, AM/PM in a 12-hour locale) are list boxes of two-digit options: ArrowUp /
+  ArrowDown move in a column, round its values, Home / End to its ends, ArrowLeft / ArrowRight to the next column, each
+  move putting the time in; NVDA says "Hours", "list", "09", "9 of 12". The month, week and `datetime-local` pickers
+  aren't simulated, nor are the calendar's table coordinates.
+- **The colour chooser** (`session/colorchooser.go`): activating an `<input type="color">` (Enter or Space in focus
+  mode, a click) opens the Windows "Color" dialog, held in the JavaScript dialogs' gate like the file chooser: keys and
+  `type` go to it, any other page action fails. NVDA says "Color", "dialog", "OK", "button". OK, Cancel and the Red:,
+  Green: and Blue: fields (0 to 255, the input's colour) are simulated, Tab and Shift+Tab going round them; tabbing
+  into a field selects its number ("Red:", "edit", "selected 255"), and typing is echoed as in a page's field. Enter, or
+  OK, gives the input the fields' colour (a number over 255 is 255, anything else 0), firing `input` and `change`;
+  Escape, or Cancel, leaves it as it was. Closing it NVDA speaks the page's focus again, then the new value. NVDA+T says
+  "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated.
+
+The wording is NVDA's own focus speech (medium confidence); the names come from Chromium's and Blink's source (the
+suggestion rows' names, the picker labels and the day format: medium-high); the field coming back after the
+suggestions close being spoken as a focus change is low confidence, as are the Color dialog's strings (Windows UI
+text, in neither source). A new `preset.FocusedElement` field, `NVDAPopup`, carries the highlighted row as NVDA's
+focus. **VoiceOver is unchanged:** on a Mac Chrome shows these as macOS popups and panels of its own, which aren't
+simulated, so VoiceOver hears none of the popups or the dialog (`VoiceOverFocus` leaves `NVDAPopup` out), and a value
+one puts into the field is heard only as the value change VoiceOver hears today (a calendar move as a script changing
+the date; a chosen suggestion as the field's new value). Firefox is left alone.
+
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
 **VoiceOver's report commands.** VoiceOver's keys are written with its own modifier, `VO+` (Control+Option on a Mac),

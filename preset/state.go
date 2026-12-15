@@ -303,6 +303,20 @@ type FocusedElement struct {
 	// follows this object as it moves or changes inside (VoiceOverFocus).
 	// Not part of the JSON.
 	NVDAFocus *FocusedElement `json:"-"`
+
+	// NVDAPopup is the highlighted row of a popup Chrome draws for the
+	// element, while one is open and has a row highlighted: a <datalist>
+	// suggestion in Chrome's autofill popup, a day in a date input's
+	// calendar, a value in a time input's picker. Chrome makes that row its
+	// focus for assistive technology (AXPlatformNode's popup focus override;
+	// for a date or time picker, Blink's focus inside the popup document,
+	// AXObjectCacheImpl::FocusedElement), so NVDA has it as its focus in the
+	// element's place, before NVDAFocus: each new row is a focus change it
+	// speaks, with its position and states, and the ancestors inside the
+	// popup (its Context) that focus enters. VoiceOver doesn't follow it:
+	// VoiceOverFocus leaves it out. Its NodeID is not a DOM node (negative),
+	// one per row. Not part of the JSON.
+	NVDAPopup *FocusedElement `json:"-"`
 }
 
 // NameSource is one source of an element's accessible name that had a value,
