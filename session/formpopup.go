@@ -276,12 +276,29 @@ const formPopupJS = `(() => {
       return c === 'hours12' && v === 0 ? 12 : v;
     });
   };
-  // columnIndex is the cell of vals holding v, or the nearest one when the
-  // value is off the step.
-  const columnIndex = (vals, v) => {
-    let best = 0;
-    vals.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(vals[best] - v)) best = i; });
-    return best;
+  // columnCells is the column's cells and the index of the selected one.
+  // As createAndInitializeCells_ does, the cell nearest the input's value,
+  // stepBase + round((value - stepBase) / g) * g wrapped to the column,
+  // holds the input's exact value, kept until the picker closes.
+  const columnCells = (p, c) => {
+    const vals = columnValues(p, c);
+    if (c === 'ampm') return { vals, i: columnOf(p, c, p.time) };
+    const [u, per] = SPEC[c], g = granularityForColumn(c, p.stepMs);
+    p.exact = p.exact || {};
+    if (!p.exact[c]) {
+      const sb = Math.floor(p.base / u) % per;
+      const cur = c === 'hours12' ? p.time.h % 12 : columnOf(p, c, p.time);
+      const near = (((sb + Math.round((cur - sb) / g) * g) % per) + per) % per;
+      let idx = vals.findIndex((x) => x % per === near);
+      if (idx < 0) idx = 0;
+      p.exact[c] = { idx, v: columnOf(p, c, p.time) };
+    }
+    const e = p.exact[c];
+    const cells = vals.slice();
+    cells[e.idx] = e.v;
+    let i = cells.indexOf(columnOf(p, c, p.time));
+    if (i < 0) i = e.idx;
+    return { vals: cells, i };
   };
   const columnOf = (p, c, t) => {
     switch (c) {
@@ -400,8 +417,7 @@ const formPopupJS = `(() => {
       return;
     }
     const c = p.cols[p.col];
-    const vals = columnValues(p, c);
-    const i = columnIndex(vals, columnOf(p, c, p.time));
+    const { vals, i } = columnCells(p, c);
     let to = -1;
     // A one-cell column wraps onto its cell, which keeps the exact value.
     if (vals.length === 1 && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return;
@@ -502,7 +518,7 @@ const formPopupJS = `(() => {
         current: p.sel === today() ? 'date' : '', context: [{ role: 'grid', name: '' }] };
     }
     const LABELS = { hours12: 'Hours', hours24: 'Hours', minutes: 'Minutes', seconds: 'Seconds', millis: 'Milliseconds', ampm: 'AM/PM' };
-    const c = p.cols[p.col], vals = columnValues(p, c), v = columnOf(p, c, p.time), i = columnIndex(vals, v);
+    const c = p.cols[p.col], { vals, i } = columnCells(p, c), v = columnOf(p, c, p.time);
     const name = c === 'ampm' ? (v ? 'PM' : 'AM') : c === 'millis' ? String(v).padStart(3, '0') : two(v);
     return { kind: 'time', id: 20000000 + p.col * 1000 + i, role: 'option', name, pos: i + 1, size: vals.length,
       context: [{ role: 'listbox', name: LABELS[c] }] };
