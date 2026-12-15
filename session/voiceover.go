@@ -6916,10 +6916,17 @@ const insertionPointJS = `function () {
 func voFocusRoleWord(a *announcer) string {
 	if fe := voFocused(a); fe != nil {
 		only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
-		only.RoleDescription, only.HasPopup, only.Autocomplete = fe.RoleDescription, fe.HasPopup, fe.Autocomplete
+		// Role only: no popup or autocomplete words (Apple's example ends
+		// "of edit text").
+		only.RoleDescription = fe.RoleDescription
 		only.Protected, only.InputType = fe.Protected, fe.InputType
-		if w := strings.Join(preset.VoiceOverRoleWords(&only, a.lang, voOptions(a)), " "); w != "" {
-			return w
+		if ws := preset.VoiceOverRoleWords(&only, a.lang, voOptions(a)); len(ws) > 0 {
+			// A combo box's implicit "list box pop-up" comes first: the sentence
+			// names the role alone.
+			if derefString(fe.Role) == "combobox" && len(ws) > 1 {
+				ws = ws[len(ws)-1:]
+			}
+			return strings.Join(ws, " ")
 		}
 	}
 	textbox := "textbox"

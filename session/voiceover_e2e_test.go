@@ -2283,10 +2283,11 @@ const voKeysPage = `<!doctype html><title>VO Keys</title>
 // voLenJS defines voLen(pt, units) in a page's script: a length of pt CSS
 // pixels as VoiceOver says it in "Speak size and position in" units
 // ("inches" when none: 72 points to the inch; "millimeters": 25.4 to the
-// inch; "points"), rounded, singular for 1, as voLength words it.
+// inch; "points"): inches to two decimals, millimeters one, points whole, singular for 1, as voLength words it.
 const voLenJS = `
 	const voLen = (pt, u) => {
-		const n = Math.round(u === 'points' ? pt : u === 'millimeters' ? pt / 72 * 25.4 : pt / 72);
+		const d = u === "points" ? 0 : u === "millimeters" ? 1 : 2, k = 10 ** d, v = u === "points" ? pt : u === "millimeters" ? pt / 72 * 25.4 : pt / 72;
+		const n = Math.round(v * k) / k;
 		const w = { points: ['point', 'points'], millimeters: ['millimeter', 'millimeters'] }[u] || ['inch', 'inches'];
 		return n + ' ' + w[n === 1 ? 0 : 1];
 	};`
@@ -2433,8 +2434,13 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	browseStep(t, b)
 	voOnly("VO+Fn+F4", []string{"Notes", "edit text", "ab\ncd"}) // a textarea's value after its role
 	// Apple's sentence: the caret's offset from the text area's top left, in
-	// inches (under one: 0), then its role.
-	voOnly("VO+Fn+F4", []string{"Insertion point is 0 inches right, 0 inches down from top-left corner of edit text"})
+	// inches to two decimals, then its role.
+	var inX, inY float64
+	if _, vo, _ := step("VO+Fn+F4"); len(vo) != 1 {
+		t.Errorf("VO+Fn+F4 twice: VoiceOver %q", vo)
+	} else if n, err := fmt.Sscanf(vo[0], "Insertion point is %f inches right, %f inches down from top-left corner of edit text", &inX, &inY); n != 2 || err != nil || inX <= 0 || inX > 0.5 || inY < 0 || inY > 1 {
+		t.Errorf("VO+Fn+F4 twice: VoiceOver %q (%v), want decimal inches", vo, err)
+	}
 	if _, _, res := step("VO+Fn+4"); len(res) != 1 || !strings.Contains(res[0], "inches") || strings.Contains(res[0], "doesn't document") {
 		t.Errorf("VO+Fn+4 twice: results %q", res)
 	}
@@ -3610,5 +3616,35 @@ func TestE2EVoiceOverClickableBlinkRule(t *testing.T) {
 		if slices.Contains(vo, "clickable") != c.clickable || len(vo) == 0 || vo[0] != c.word {
 			t.Errorf("%s: VoiceOver %q, clickable want %v", c.word, vo, c.clickable)
 		}
+	}
+}
+
+// VO-Fn-F4-F4 with the caret after an editable's last block (its own child
+// count) measures that block's end, not the editable's top left; and a
+// combobox input's sentence ends with its role alone, with no popup words.
+func TestE2EVoiceOverInsertionPointEnd(t *testing.T) {
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>End</title>
+<div contenteditable="true" aria-label="Draft"><div>first line here</div><div>second line</div><p>third</p></div>
+<input role="combobox" aria-label="Pick" value="abc">`), "/")
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizePoints)
+	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => { const e = document.querySelector('[contenteditable]'); getSelection().collapse(e, e.childNodes.length); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("VO+Fn+F4"))
+	_, vo, _ := browseStep(t, b, press("VO+Fn+F4"))
+	var x, y int
+	if len(vo) != 1 {
+		t.Fatalf("VO+Fn+F4 twice: VoiceOver %q", vo)
+	}
+	if n, err := fmt.Sscanf(vo[0], "Insertion point is %d points right, %d points down from top-left corner of", &x, &y); n != 2 || err != nil || x <= 0 || y < 20 {
+		t.Errorf("VO+Fn+F4 twice at the end of the editable: %q (%v), want a caret after the third line", vo, err)
+	}
+	browseStep(t, b, press("Tab"))
+	browseStep(t, b, press("VO+Fn+F4"))
+	_, vo, _ = browseStep(t, b, press("VO+Fn+F4"))
+	if len(vo) != 1 || !strings.HasSuffix(vo[0], "corner of combo box") {
+		t.Errorf("combobox VO+Fn+F4 twice: VoiceOver %q, want the role alone", vo)
 	}
 }

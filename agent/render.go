@@ -1156,7 +1156,7 @@ neither the page nor NVDA, and VoiceOver alone speaks for them, whatever
 NVDA's mode: VO+Z repeats the last thing VoiceOver said, VO+Shift+C copies
 it to the clipboard silently (NVDA+C then reads it), VO+Fn+F3 describes the item
 in the VoiceOver cursor and VO+Fn+F4 the focused item, with its state (VO+Fn+F4
-again right away in a text item: "Insertion point is 1 inch right, 0 inches
+again right away in a text item: "Insertion point is 1 inch right, 0.39 inches
 down from top-left corner of edit text"), VO+Fn+Command+F3
 the cursor item's width and height and the part of the screen it is in (again
 right away: its position on the screen and what overlaps it), VO+Fn+F3 in a text

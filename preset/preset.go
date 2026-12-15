@@ -272,7 +272,8 @@ type Preset struct {
 	// medium-low confidence). It words VO+Fn+F4 twice (the insertion
 	// point), VO+Fn+F5 twice and three times (the pointer) and
 	// VO+Fn+Command+F3 / F2 (an item's or the window's size and position),
-	// a CSS pixel being a point (1/72 inch), rounded to whole units:
+	// a CSS pixel being a point (1/72 inch); inches to two decimals,
+	// millimeters to one, points whole, trailing zeros dropped:
 	// "width 3 inches, height 1 inch". NVDA is unaffected.
 	VoiceOverSizeUnits VoiceOverSizeUnits
 	// VoiceOverCapsLockOff turns off VoiceOver Utility's Verbosity >

@@ -2,7 +2,7 @@ package session
 
 import (
 	"fmt"
-	"math"
+	"strconv"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -54,26 +54,34 @@ const (
 
 // voLength is a length or coordinate of pt points (CSS pixels) as a's
 // VoiceOver says it in its "Speak size and position in" unit
-// (preset.VoiceOverSizeUnits; Inches by default): rounded to a whole unit,
-// as Apple's "two inches" is (low confidence), then the unit, singular for
-// 1: "2 inches", "1 inch", "200 points", "71 millimeters".
+// (preset.VoiceOverSizeUnits; Inches by default): inches to two decimals,
+// millimeters to one, points whole, trailing zeros dropped (real VoiceOver
+// speaks decimals: "0.39 inches", "1.7 millimeters"), then the unit,
+// singular for exactly 1: "2 inches", "1 inch", "0.39 inches", "200
+// points", "70.6 millimeters".
 func voLength(a *announcer, pt float64) string {
 	var units preset.VoiceOverSizeUnits
 	if a != nil {
 		units = a.voAnnounce.sizeUnits
 	}
-	n, one, many := pt/voPointsPerInch, voWords["unitInch"], voWords["unitInches"]
+	n, dec, one, many := pt/voPointsPerInch, 2, voWords["unitInch"], voWords["unitInches"]
 	switch units {
 	case preset.VoiceOverSizePoints:
-		n, one, many = pt, voWords["unitPoint"], voWords["unitPoints"]
+		n, dec, one, many = pt, 0, voWords["unitPoint"], voWords["unitPoints"]
 	case preset.VoiceOverSizeMillimeters:
-		n, one, many = pt/voPointsPerInch*voMillimetersPerInch, voWords["unitMillimeter"], voWords["unitMillimeters"]
+		n, dec, one, many = pt/voPointsPerInch*voMillimetersPerInch, 1, voWords["unitMillimeter"], voWords["unitMillimeters"]
 	}
-	r := int(math.Round(n))
-	if r == 1 {
-		return fmt.Sprintf("%d %s", r, one)
+	num := strconv.FormatFloat(n, 'f', dec, 64)
+	if strings.Contains(num, ".") {
+		num = strings.TrimSuffix(strings.TrimRight(num, "0"), ".")
 	}
-	return fmt.Sprintf("%d %s", r, many)
+	if num == "-0" {
+		num = "0"
+	}
+	if num == "1" {
+		return num + " " + one
+	}
+	return num + " " + many
 }
 
 // voUnitsName is a's "Speak size and position in" unit for a result:

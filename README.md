@@ -615,9 +615,9 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     ("Insertion point is two inches right, five inches down from top-left corner of edit text") and users'
     reports ([AppleVis](https://applevis.com/forum/macos-mac-apps/help-obtaining-positional-info-documents)) use
     inches, so `""` is Inches (medium-low confidence). A CSS pixel is taken as a macOS point (zoom 100%), an inch as
-    72 points (the user-space point) and a millimetre as an inch / 25.4, rounded to whole units as Apple's "two
-    inches" is (low confidence, kept in `voWords` and `voLength`): "width 3 inches, height 1 inch", "width 71
-    millimeters, height 14 millimeters", "width 200 points, height 40 points".
+    72 points (the user-space point) and a millimetre as an inch / 25.4. Inches are said to two decimals, millimeters to one and points whole, trailing zeros dropped, as real VoiceOver speaks decimals ("0.39 inches", "1.7 millimeters"; Apple's "two
+    inches" is only an example), low confidence, kept in `voWords` and `voLength`: "width 3 inches, height 1 inch", "width 70.6
+    millimeters, height 14.1 millimeters", "width 200 points, height 40 points".
 
   All five are VoiceOver's alone: NVDA's toggle key report ("caps lock on", in every mode it had it), its lowercase
   beep and its table speech are unchanged.
@@ -2150,7 +2150,7 @@ From Apple's VoiceOver guide (navigation and general commands):
   the insertion point is in the focused text item, in Apple's words
   ([cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac): "In text, you hear the location of the
   insertion point relative to the top-left corner of the text item in which the insertion point is located"):
-  "Insertion point is 1 inch right, 0 inches down from top-left corner of edit text" (Apple's example: "Insertion
+  "Insertion point is 1 inch right, 0.39 inches down from top-left corner of edit text" (Apple's example: "Insertion
   point is two inches right, five inches down from top-left corner of edit text"). The distances are the caret's
   offset from the top left of the item's box, in the "Speak size and position in" unit (`Preset.VoiceOverSizeUnits`,
   inches by default; singular for 1): the caret's rectangle is a collapsed Range's in an editable element, a mirror's

@@ -1588,15 +1588,15 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 	}
 	// Lengths in "Speak size and position in": inches by default (72 points
 	// to the inch), millimetres (25.4 to the inch) or points, rounded to
-	// whole units, singular for 1.
+	// two decimals (millimeters one, points whole), zeros trimmed, singular for 1.
 	for _, c := range []struct {
 		units preset.VoiceOverSizeUnits
 		pt    float64
 		want  string
 	}{
-		{"", 144, "2 inches"}, {"", 72, "1 inch"}, {"", 100, "1 inch"}, {"", 20, "0 inches"}, {"", 360, "5 inches"},
+		{"", 144, "2 inches"}, {"", 72, "1 inch"}, {"", 100, "1.39 inches"}, {"", 28, "0.39 inches"}, {"", 20, "0.28 inches"}, {"", 0, "0 inches"}, {"", 360, "5 inches"},
 		{preset.VoiceOverSizeInches, 216, "3 inches"},
-		{preset.VoiceOverSizeMillimeters, 200, "71 millimeters"}, {preset.VoiceOverSizeMillimeters, 3, "1 millimeter"},
+		{preset.VoiceOverSizeMillimeters, 200, "70.6 millimeters"}, {preset.VoiceOverSizeMillimeters, 3, "1.1 millimeters"}, {preset.VoiceOverSizeMillimeters, 72, "25.4 millimeters"}, {preset.VoiceOverSizeMillimeters, 4.8, "1.7 millimeters"},
 		{preset.VoiceOverSizePoints, 199.6, "200 points"}, {preset.VoiceOverSizePoints, 1, "1 point"}, {preset.VoiceOverSizePoints, 0, "0 points"},
 	} {
 		u := &announcer{voAnnounce: voAnnounceSettings{sizeUnits: c.units}}
