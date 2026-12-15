@@ -66,10 +66,15 @@ func defaultRing() synthRing {
 
 // ringNow is st's ring as it is, NVDA's defaults when unset, st unchanged.
 func ringNow(st *nvdaState) synthRing {
-	if !st.ring.set {
+	return ringOrDefault(st.ring)
+}
+
+// ringOrDefault is r as it is, NVDA's defaults when unset.
+func ringOrDefault(r synthRing) synthRing {
+	if !r.set {
 		return defaultRing()
 	}
-	return st.ring
+	return r
 }
 
 // ringValuesFrom is r with from's settings' values, its position kept (the
