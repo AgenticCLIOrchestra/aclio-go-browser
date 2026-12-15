@@ -28,6 +28,7 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Return", key{base: "Return", vo: true}},
 		{"VO+Shift+L", key{base: "l", shift: true, vo: true}},
 		{"VO+Shift+Escape", key{base: "Escape", shift: true, vo: true}},
+		{"VO+Command+Escape", key{base: "Escape", cmd: true, vo: true}},
 		{"NVDA+ArrowDown", key{base: "ArrowDown", nvda: true}},
 		{"CapsLock+A", key{base: "a", nvda: true}}, // still NVDA's
 		// Apple's web commands.
@@ -824,6 +825,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Backslash", "vo+backslash", "Control+Alt+Backslash"},
 		{"VO+Shift+L", "vo+shift+l", "Control+Alt+Shift+l"},
 		{"VO+Shift+Escape", "vo+shift+escape", "Control+Alt+Shift+Escape"},
+		{"VO+Command+Escape", "vo+cmd+escape", "Control+Alt+Meta+Escape"},
 		{"VO+Command+Shift+}", "vo+shift+cmd+}", "Control+Alt+Shift+Meta+}"},
 		{"VO+Command+]", "vo+cmd+]", "Control+Alt+Meta+]"},
 		{"VO+Command+PageDown", "vo+cmd+pagedown", "Control+Alt+Meta+PageDown"},
@@ -1515,6 +1517,7 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 		{"VO+Command+Fn+2", "vo+fn+cmd+f2", "Control-Option-Command-Fn-2", "Hear the dimensions of the current window and the section of the screen where it's located"},
 		{"VO+Shift+Fn+F2", "vo+fn+shift+f2", "Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"},
 		{"VO+Shift+Z", "vo+shift+z", "Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"},
+		{"VO+Command+Escape", "vo+cmd+escape", "Control-Option-Command-Escape", "Close the current window or the selected desktop in Mission Control"},
 		{"VO+D", "vo+d", "Control-Option-D", "Move to the Dock"},
 		{"VO+Shift+D", "vo+shift+d", "Control-Option-Shift-D", "Move to the desktop"},
 		{"VO+M", "vo+m", "Control-Option-M", "Move to the menu bar"},
@@ -1575,6 +1578,12 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 		if msg, ok := voOSKey(a, parseKey(s)); ok {
 			t.Errorf("voOSKey(%s) = %q", s, msg)
 		}
+	}
+	// VO+Command+Escape would close Chrome's only window (not simulated).
+	if msg, ok, err := voOrientationKey(a, parseKey("VO+Command+Escape")); !ok || err != nil || msg == nil ||
+		!strings.Contains(*msg, `VO+Command+Escape ("Close the current window or the selected desktop in Mission Control") would close Chrome's only window, ending the session, which isn't simulated`) ||
+		!strings.Contains(*msg, "didn't reach the page or NVDA") {
+		t.Errorf("voOrientationKey(VO+Command+Escape) = %v, %v, %v", msg, ok, err)
 	}
 	if len(a.said) != 0 {
 		t.Errorf("the keys said %+v", a.said)
