@@ -19,6 +19,17 @@ import (
 //     differs from its value now (AggregatedSection.__setitem__). The
 //     simulation finds those changes as the stack changes, saves or reverts
 //     (syncProfiles), comparing the settings to what it last computed.
+//   - The speech section isn't one of BASE_ONLY_SECTIONS: the synthesizer
+//     (speech.synth) and OneCore's settings (speech.oneCore: the synth
+//     settings ring's voice, rate, rate boost, pitch, volume and natural
+//     pause after punctuation) are a profile's too, written by the ring's
+//     keys, the Speech panel and the Select Synthesizer dialog as the rest
+//     is. The synthesizer saves them to the stack it was loaded under before
+//     the stack changes (handlePreConfigProfileSwitch, saveSettings over an
+//     AggregatedSection: a value written where it differs), then switches to
+//     the new stack's synthesizer or loads its settings
+//     (handlePostConfigProfileSwitch), so the voice dictionary (keyed by the
+//     voice) and No speech's silence follow the profiles (voiceConf).
 //   - manualActivateProfile keeps one manually activated profile on top; a
 //     triggered profile goes under it (_triggerProfileEnter), else on top,
 //     and leaves as its trigger exits (_triggerProfileExit). Both do nothing
@@ -41,7 +52,8 @@ import (
 //     changes (_profileCache.clear()): the normal configuration alone is
 //     active until a trigger enters again or a profile is activated by hand.
 //
-// VoiceOver doesn't read NVDASettings: no profile changes it.
+// VoiceOver doesn't read NVDASettings, nor NVDA's synthesizer: no profile
+// changes it.
 
 // nvdaProfile is one of NVDA's configuration profiles: its name, its
 // settings in memory (cur, its _profileCache ConfigObj) and in its file
@@ -54,15 +66,95 @@ type nvdaProfile struct {
 }
 
 // profileValues are the settings a profile has: keys (preset.NVDAProfileKeys)
-// with their values in settings.
+// with their values in settings, and voiceKeys (voiceConfKeys: speech.synth
+// and OneCore's settings) with their values in voice.
 type profileValues struct {
-	settings preset.NVDASettings
-	keys     []string
+	settings  preset.NVDASettings
+	keys      []string
+	voice     voiceConf
+	voiceKeys []string
 }
 
 // clone is a copy of v that doesn't share its keys.
 func (v profileValues) clone() profileValues {
-	return profileValues{settings: v.settings, keys: slices.Clone(v.keys)}
+	return profileValues{settings: v.settings, keys: slices.Clone(v.keys), voice: v.voice, voiceKeys: slices.Clone(v.voiceKeys)}
+}
+
+// voiceConf is config.conf's speech section as far as the synthesizer goes:
+// speech.synth (synth) and OneCore's settings (speech.oneCore: the synth
+// settings ring's values, ring, its position unused). Unlike NVDASettings
+// they are the session's (see synthring.go, synthdialog.go), but a profile
+// overrides them as it does the rest of the speech section, which isn't one
+// of BASE_ONLY_SECTIONS.
+type voiceConf struct {
+	synth synthDriver
+	ring  synthRing
+}
+
+// voiceConfKeys are voiceConf's settings, by their config.conf keys.
+var voiceConfKeys = []string{"speech.synth", "speech.oneCore.voice", "speech.oneCore.rate", "speech.oneCore.rateBoost",
+	"speech.oneCore.pitch", "speech.oneCore.volume", "speech.oneCore.punctuationSilence"}
+
+// copyVoiceKey sets key k (one of voiceConfKeys) in dst to its value in src.
+func copyVoiceKey(dst *voiceConf, src voiceConf, k string) {
+	switch k {
+	case "speech.synth":
+		dst.synth = src.synth
+	case "speech.oneCore.voice":
+		dst.ring.voice = src.ring.voice
+	case "speech.oneCore.rate":
+		dst.ring.rate = src.ring.rate
+	case "speech.oneCore.rateBoost":
+		dst.ring.rateBoost = src.ring.rateBoost
+	case "speech.oneCore.pitch":
+		dst.ring.pitch = src.ring.pitch
+	case "speech.oneCore.volume":
+		dst.ring.volume = src.ring.volume
+	case "speech.oneCore.punctuationSilence":
+		dst.ring.noPunctuationPause = src.ring.noPunctuationPause
+	}
+}
+
+// voiceConfDiff are the voiceConfKeys whose values differ between a and b.
+func voiceConfDiff(a, b voiceConf) []string {
+	var out []string
+	for _, k := range voiceConfKeys {
+		c := a
+		copyVoiceKey(&c, b, k)
+		if c != a {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// voiceConfOf is st's synthesizer and OneCore's settings as they are now
+// (NVDA's defaults for a ring never used).
+func voiceConfOf(st *nvdaState) voiceConf {
+	r := ringNow(st)
+	r.current = 0 // the ring's position isn't configuration
+	return voiceConf{synth: st.synth, ring: r}
+}
+
+// applyVoiceConf makes v st's synthesizer and its settings after the
+// profile stack changed (handlePostConfigProfileSwitch): another
+// synthesizer is switched to (setSynth: No speech's ring has no settings,
+// OneCore after it starts on its initial setting); OneCore's settings that
+// differ are loaded (loadSettings(onlyChanged=True)), the ring staying where
+// it is. An open settings dialog's Cancel then loads these.
+func applyVoiceConf(st *nvdaState, v voiceConf) {
+	if v.synth != st.synth {
+		if v.synth == synthSilence && st.ring.set {
+			st.ring.current = ringInitial
+		}
+		st.synth = v.synth
+	}
+	if now := voiceConfOf(st); now.ring != v.ring {
+		st.ring = ringValuesFrom(st.ring, v.ring)
+	}
+	if d := st.settingsPanel; d != nil {
+		d.ringConf = ringValuesFrom(d.ringConf, v.ring)
+	}
 }
 
 // profileState is NVDA's configuration profiles: all of them, in
@@ -70,7 +162,8 @@ func (v profileValues) clone() profileValues {
 // the normal configuration), the triggers' profiles by spec (triggers,
 // triggersToProfiles), the profile each trigger entered (entered, its
 // _profile), whether triggers are disabled, the normal configuration's
-// settings (base) and the settings as last computed (shown).
+// settings (base, baseVoice) and the settings as last computed (shown,
+// shownVoice).
 type profileState struct {
 	list     []*nvdaProfile
 	stack    []*nvdaProfile
@@ -79,6 +172,9 @@ type profileState struct {
 	disabled bool
 	base     preset.NVDASettings
 	shown    preset.NVDASettings
+	// baseVoice and shownVoice are the same for the synthesizer and its
+	// settings (voiceConf).
+	baseVoice, shownVoice voiceConf
 }
 
 // profileNamed is st's profile named name, nil for none.
@@ -122,12 +218,16 @@ func editedProfileName(st *nvdaState) string {
 
 // syncProfiles writes what changed in st's settings since they were last
 // computed to the edited profile (the normal configuration when none is
-// active).
+// active): the synthesizer and its settings too, as the synthesizer saves
+// them (handlePreConfigProfileSwitch, saveSettings: each written where it
+// differs).
 func syncProfiles(st *nvdaState) {
 	ps := &st.profiles
 	p := editedProfile(st)
+	v := voiceConfOf(st)
 	if p == nil {
 		ps.base, ps.shown = st.settings, st.settings
+		ps.baseVoice, ps.shownVoice = v, v
 		return
 	}
 	for _, k := range preset.NVDAProfileDiff(ps.shown, st.settings) {
@@ -136,20 +236,32 @@ func syncProfiles(st *nvdaState) {
 			p.cur.keys = append(p.cur.keys, k)
 		}
 	}
-	ps.shown = st.settings
+	for _, k := range voiceConfDiff(ps.shownVoice, v) {
+		copyVoiceKey(&p.cur.voice, v, k)
+		if !slices.Contains(p.cur.voiceKeys, k) {
+			p.cur.voiceKeys = append(p.cur.voiceKeys, k)
+		}
+	}
+	ps.shown, ps.shownVoice = st.settings, v
 }
 
 // computeProfiles makes st's settings the stack's: the normal
 // configuration's, each active profile's over them, bottom to top. What
 // isn't in a profile (the base-only sections, what isn't nvda.ini) stays.
+// The synthesizer and its settings follow (applyVoiceConf).
 func computeProfiles(st *nvdaState) {
 	ps := &st.profiles
 	s := st.settings
+	v := ps.baseVoice
 	preset.ApplyNVDAProfile(&s, ps.base, preset.NVDAProfileKeys())
 	for _, p := range ps.stack {
 		preset.ApplyNVDAProfile(&s, p.cur.settings, p.cur.keys)
+		for _, k := range p.cur.voiceKeys {
+			copyVoiceKey(&v, p.cur.voice, k)
+		}
 	}
-	st.settings, ps.shown = s, s
+	applyVoiceConf(st, v)
+	st.settings, ps.shown, ps.shownVoice = s, s, v
 }
 
 // switchProfiles changes the stack with change, the settings changed so far
@@ -169,12 +281,20 @@ func normalConfig(st *nvdaState) preset.NVDASettings {
 	return s
 }
 
+// normalVoice is the normal configuration's synthesizer and its settings:
+// what nvda.ini's speech section holds of them.
+func normalVoice(st *nvdaState) voiceConf {
+	syncProfiles(st)
+	return st.profiles.baseVoice
+}
+
 // initProfiles sets st's profiles to the preset's, none active, the normal
 // configuration st's settings, then enters Chrome's trigger (Chrome has
 // the focus).
 func initProfiles(st *nvdaState, profiles []preset.NVDAProfile) {
 	st.settings.Profiles = nil
-	st.profiles = profileState{base: st.settings, shown: st.settings}
+	v := voiceConfOf(st)
+	st.profiles = profileState{base: st.settings, shown: st.settings, baseVoice: v, shownVoice: v}
 	for _, pp := range profiles {
 		v := profileValues{settings: pp.Settings, keys: slices.Clone(pp.Override)}
 		v.settings.Profiles = nil
@@ -323,6 +443,8 @@ func resetProfiles(st *nvdaState) {
 	}
 	ps.stack, ps.entered = nil, nil
 	ps.base, ps.shown = st.settings, st.settings
+	ps.baseVoice = voiceConfOf(st)
+	ps.shownVoice = ps.baseVoice
 }
 
 // createProfile creates an empty profile named name (createProfile: its

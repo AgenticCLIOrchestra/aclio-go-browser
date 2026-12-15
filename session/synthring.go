@@ -21,7 +21,9 @@ import (
 // nothing else: the simulation's speech has no rate, pitch or voice. They are
 // the driver's: the Speech panel's voice controls show them and change them
 // at once (settingspanel.go), and the No speech synthesizer has none, the
-// ring then saying "No settings" (synthdialog.go).
+// ring then saying "No settings" (synthdialog.go). They are config.conf's,
+// so the configuration profile being edited gets them, and a profile's are
+// loaded as it is activated (see profiles.go).
 
 // synthRing is the ring's position and OneCore's settings' values: those in
 // the ring, and "Natural pause after punctuation" (punctuationSilence, on by

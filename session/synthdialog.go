@@ -36,7 +36,8 @@ import (
 // outgoing one's settings: handlePreConfigProfileSwitch), at once and for
 // good: the settings dialog's Cancel doesn't undo it; config.conf's
 // speech.synth, which NVDA+Control+C saves and NVDA+Control+R reverts, is the
-// new one. Opened from Change..., the Speech panel then shows the new
+// new one, in the configuration profile being edited (see profiles.go: a
+// profile's synthesizer is switched to as it is activated). Opened from Change..., the Speech panel then shows the new
 // synthesizer's description and its voice panel is made anew (onChangeSynth,
 // onPanelActivated, refreshGui: every VoiceSettingsPanel control from the
 // configuration as it is, changes not yet applied dropped), the voice's

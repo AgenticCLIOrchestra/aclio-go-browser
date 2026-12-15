@@ -68,7 +68,8 @@ import (
 // over the normal configuration: what NVDA+Control+C saves as nvda.ini is
 // the normal configuration (normalConfig), and each profile's changes go to
 // its own file (save()'s dirty profiles, saveProfiles); the keys that change
-// a setting with a profile edited change the profile. NVDA+Control+R (and
+// a setting with a profile edited change the profile, the synthesizer and
+// its settings included (normalVoice is nvda.ini's). NVDA+Control+R (and
 // factory defaults) empties the profile stack and drops the profiles'
 // unsaved changes (config.conf.reset, resetProfiles); the profiles, their
 // saved settings and their triggers stay.
@@ -110,12 +111,13 @@ func saveConfig(st *nvdaState) {
 		// Speech panel changed too, which its Cancel then loads.
 		d.ringConf = ringNow(st)
 	}
+	voice := normalVoice(st) // nvda.ini's speech section, as the settings
 	*savedConfig(st) = nvdaConfig{
 		settings:    normalConfig(st), // nvda.ini: the profiles' files are written too (saveProfiles)
 		layout:      st.layout,
 		speechCycle: slices.Clone(st.speechCycle),
-		ring:        st.ring,
-		synth:       st.synth,
+		ring:        voice.ring,
+		synth:       voice.synth,
 		audio:       st.audio,
 		curtain:     st.curtainConf,
 		magnifier:   st.magnifierConf,
