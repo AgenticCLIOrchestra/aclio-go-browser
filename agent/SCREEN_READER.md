@@ -674,8 +674,18 @@ they apply at once (Cancel puts them back). NVDA+Control+S, Change..., or Enter 
 Synthesizer edit opens the Select Synthesizer dialog: choosing "No speech"
 there silences NVDA (its sounds and beeps still play) until you choose
 "Windows OneCore voices" again (or NVDA+Control+R reverts to the saved
-configuration); eSpeak NG and Microsoft Speech API version 5 aren't
-simulated, so choosing one keeps OneCore. Focus
+configuration). Choosing eSpeak NG switches to it for its languages: NVDA
+says "French (not supported)" (or "German (not supported)", ...) as
+reading enters text marked in another language only when its synthesizer
+has no voice for that language, and eSpeak NG has one for almost every
+language, so a lang="fr" passage then just switches voice, silently, as it
+does for most blind NVDA users; eSpeak's own voices, variants and
+Inflection aren't simulated (the ring and the voice controls stay
+OneCore's). Microsoft Speech API version 5 isn't simulated, so choosing it
+keeps the synthesizer. With Windows OneCore voices, English is all it
+supports, unless your instructions say Windows has OneCore voices for other
+languages too. A "(not supported)" is about NVDA's synthesizer, not the
+page: the page's lang markup worked. Focus
 starts on the panel's first control; Tab and Shift+Tab move between them,
 Space toggles a check box (or the selected item of a check list, whose items
 the arrows move between), the arrows change a combo box or a number.

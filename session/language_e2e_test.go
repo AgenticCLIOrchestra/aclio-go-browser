@@ -64,6 +64,64 @@ func TestE2ELanguageSwitching(t *testing.T) {
 	}
 }
 
+// "(not supported)" is the synthesizer's (languageIsSupported, by root):
+// OneCore's English alone by default; a French OneCore voice installed
+// (OneCoreVoiceLanguages) supports French and its dialects; eSpeak NG,
+// chosen in the Select Synthesizer dialog, French, but not zh (its
+// Chinese is cmn); reportLanguage still names French. No speech supports
+// nothing: with beep, the beep is heard, speech isn't.
+func TestE2ESynthLanguages(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html lang="en"><title>Synth</title>
+<p>Start</p>
+<p lang="fr">Bonjour</p>
+<p>Back</p>
+<p lang="fr-CA">Salut</p>
+<p lang="zh">Ni hao</p>
+</html>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	read := func(t *testing.T, label string, want [][]string) {
+		t.Helper()
+		browseStep(t, b, press("Control+Home"))
+		for _, w := range want {
+			if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, w) {
+				t.Errorf("%s: NVDA %q, want %q", label, nvda, w)
+			}
+		}
+	}
+	read(t, "OneCore's English", [][]string{{"French (not supported)", "Bonjour"}, {"Back"}, {"French (not supported)", "Salut"}, {"Chinese (not supported)", "Ni hao"}})
+
+	set := preset.NVDADefaults()
+	set.OneCoreVoiceLanguages = []string{"fr-FR"}
+	SetNVDASettings(b, &set)
+	read(t, "a French OneCore voice", [][]string{{"Bonjour"}, {"Back"}, {"Salut"}, {"Chinese (not supported)", "Ni hao"}})
+	set.ReportLanguage = true
+	SetNVDASettings(b, &set)
+	read(t, "a French OneCore voice, reportLanguage", [][]string{{"French", "Bonjour"}, {"English", "Back"}, {"French", "Salut"}, {"Chinese (not supported)", "Ni hao"}})
+
+	SetNVDASettings(b, nil)
+	browseStep(t, b, press("NVDA+Control+s"), press("Home"), press("Enter"))
+	if synthOf(b.nvda) != synthESpeak {
+		t.Fatalf("synthesizer %v, want eSpeak NG", synthOf(b.nvda))
+	}
+	read(t, "eSpeak NG", [][]string{{"Bonjour"}, {"Back"}, {"Salut"}, {"Chinese (not supported)", "Ni hao"}})
+	set = preset.NVDADefaults()
+	set.ReportLanguage = true
+	SetNVDASettings(b, &set)
+	read(t, "eSpeak NG, reportLanguage", [][]string{{"French", "Bonjour"}})
+
+	set = preset.NVDADefaults()
+	set.ReportNotSupportedLanguage = preset.NVDANotSupportedBeep
+	SetNVDASettings(b, &set)
+	browseStep(t, b, press("NVDA+Control+s"), press("End"), press("Enter"))
+	read(t, "No speech, beep", [][]string{{"(sound: language not supported beep)"}})
+}
+
 // Dialects (autoDialectSwitching): off, as by default, languages compare by
 // their root, so English (United Kingdom) is NVDA's own and Swiss German is
 // German, reported once; on, each dialect is a language of its own, named

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.315.0] - 2026-12-15
+
+### Added
+- `NVDASettings.OneCoreVoiceLanguages`: the languages of the Windows OneCore voices installed besides English (United States)'s, as Windows names their locales ("fr-FR", "de-DE"; OneCore's `availableLanguages`). `preset.Validate` refuses one that isn't a language's locale name, or one given twice. They are Windows', not nvda.ini: NVDA+Control+R and factory defaults keep them, and a configuration profile can't override them. The agent's prompt names them
+- eSpeak NG's languages (`session/language.go`, from the list of the espeak-ng NVDA pins, https://github.com/nvaccess/espeak-ng/blob/c6c19ba855410c788a0afbd9b517b9ae66f19986/docs/languages.md), as NVDA's espeak driver makes a voice of each
+
+### Changed
+- "<language> (not supported)" (and `beep`'s name and beep, and NVDA+Alt+C's `reportCaretLanguage`) follows the synthesizer NVDA speaks with, as `SynthDriver.languageIsSupported` compares the language's root with its voices' languages: Windows OneCore voices support English plus `OneCoreVoiceLanguages`, eSpeak NG almost every language (a `lang="fr"` passage just switches voice; Chinese is `cmn`, `yue` and `hak`, so `zh` isn't), No speech none (silent, but `beep`'s beep is heard). It used to be English whatever the synthesizer. With the defaults nothing changes: "French (not supported)" as before. `reportLanguage` still says "French"; `languageName` and the dialect handling are unchanged
+- The Select Synthesizer dialog's eSpeak NG switches NVDA's synthesizer (it used to keep OneCore, as if Cancel had been pressed): its languages and its default language ("en", NVDA's own, for dialect switching and symbol replacement) are simulated; its voices, variants and Inflection aren't, so the synth settings ring, the Speech panel's voice controls and the voice dictionary stay OneCore's, the result saying so. SAPI 5 still isn't simulated: OK keeps the synthesizer NVDA speaks with (no longer named as OneCore whatever it was)
+- Unchanged: VoiceOver, whose language handling (`session/volanguage.go`) reads no `NVDASettings`
+- New tests: `TestE2ESynthLanguages`, `TestNVDAOneCoreVoiceLanguagesInPrompt`; extended: `TestValidateNVDASettings`, `TestSettingsPanel`
+
 ## [0.314.0] - 2026-12-15
 
 ### Added
@@ -4080,6 +4092,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.315.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.314.0...v0.315.0
 [0.314.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.313.0...v0.314.0
 [0.313.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.312.0...v0.313.0
 [0.312.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.311.0...v0.312.0

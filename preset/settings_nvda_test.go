@@ -313,6 +313,32 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("Validate(OCRLanguage %q) = %v, want an OCRLanguage error", lang, err)
 		}
 	}
+	// The OneCore voices installed besides English's: locale names of
+	// languages, as Windows or NVDA writes them, none by default; not
+	// one that isn't a language, nor one twice.
+	for _, langs := range [][]string{nil, {"fr-FR"}, {"fr-FR", "de_DE", "zh-HK", "es"}} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.OneCoreVoiceLanguages = langs })
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate(OneCoreVoiceLanguages %q): %v", langs, err)
+		}
+	}
+	for _, c := range []struct {
+		langs []string
+		want  string
+	}{
+		{[]string{""}, `"" isn't a language's locale name`},
+		{[]string{"French"}, `"French" isn't a language's locale name`},
+		{[]string{"und"}, `"und" isn't a language's locale name`},
+		{[]string{"fr-FR", "fr_fr"}, `"fr_fr" given twice`},
+	} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.OneCoreVoiceLanguages = c.langs })
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "NVDASettings.OneCoreVoiceLanguages: "+c.want) {
+			t.Errorf("Validate(OneCoreVoiceLanguages %q) = %v, want %q", c.langs, err, c.want)
+		}
+	}
+	if d := NVDADefaults(); d.OneCoreVoiceLanguages != nil {
+		t.Errorf("NVDADefaults().OneCoreVoiceLanguages = %q, want none", d.OneCoreVoiceLanguages)
+	}
 	// The Advanced panel's: cancelExpiredFocusSpeech integer(0, 2),
 	// loadChromiumVBufOnBusyState's three values ("" the default) and a
 	// textParagraphRegex that compiles ("" the default).

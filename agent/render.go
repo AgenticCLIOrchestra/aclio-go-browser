@@ -852,6 +852,10 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if s.ReportTableHeaders != d.ReportTableHeaders {
 		lines = append(lines, fmt.Sprintf("NVDA's table header reporting is %q (rows and columns by default).", s.ReportTableHeaders))
 	}
+	if len(s.OneCoreVoiceLanguages) > 0 {
+		lines = append(lines, fmt.Sprintf(`Windows has OneCore voices for %s too, besides English (United States): while NVDA speaks with Windows OneCore voices, text marked in one of their languages (or a dialect of it) switches voice without "(not supported)".`,
+			strings.Join(s.OneCoreVoiceLanguages, ", ")))
+	}
 	if s.ProgressBarOutput != d.ProgressBarOutput {
 		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
 	}

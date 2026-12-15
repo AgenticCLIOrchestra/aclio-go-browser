@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/text/language"
@@ -19,9 +20,12 @@ import (
 // a language other than the one it last reported, "<language> (not
 // supported)" when the synthesizer has no voice for it
 // (reportNotSupportedLanguage, speech by default), else its name with
-// reportLanguage on. The synthesizer is OneCore with its English (United
-// States) voices, so English is all it supports (synthDriverHandler's
-// languageIsSupported compares by root). Languages compare by their root
+// reportLanguage on. What the synthesizer supports (synthDriverHandler's
+// languageIsSupported, which compares by root) is its own (synthSupports):
+// by default OneCore with its English (United States) voices, so English
+// alone, plus the languages of NVDASettings.OneCoreVoiceLanguages; eSpeak
+// NG's many languages once the Select Synthesizer dialog chooses it; none
+// for No speech. Languages compare by their root
 // ("de" for "de-CH"), as autoDialectSwitching is off by default; with it
 // on, by the whole code (getLangToReport, speak's LangChangeCommand
 // handling), the default language being the synthesizer's, en_US.
@@ -67,8 +71,72 @@ func langKey(set preset.NVDASettings, code string) string {
 // (OneCore's English (United States) voices, see synthring.go).
 const synthLanguage = "en_US"
 
-// synthLanguages are the language roots the synthesizer has voices for.
-var synthLanguages = map[string]bool{"en": true}
+// synthLanguageOf is st's synthesizer's default language, what
+// speech.getCurrentLanguage() returns for text without one: OneCore's
+// en_US, or NVDA's own language under eSpeak NG (its driver starts with
+// getLanguage(), "en" on an English NVDA).
+func synthLanguageOf(st *nvdaState) string {
+	if synthOf(st) == synthESpeak {
+		return "en"
+	}
+	return synthLanguage
+}
+
+// oneCoreLanguages are the languages of OneCore's English (United States)
+// voices (NVDAOneCoreVoices), which every Windows has; a preset's
+// NVDASettings.OneCoreVoiceLanguages adds the others installed.
+var oneCoreLanguages = []string{synthLanguage}
+
+// eSpeakLanguages are the languages eSpeak NG has voices for, those NVDA's
+// espeak driver makes a voice of (_getAvailableVoices: one per
+// espeak_ListVoices entry, with its language), as the list of the espeak-ng NVDA pins
+// (nvaccess/espeak-ng) gives them: https://github.com/nvaccess/espeak-ng/blob/c6c19ba855410c788a0afbd9b517b9ae66f19986/docs/languages.md
+// Only their roots matter (languageIsSupported compares by root), so each
+// language's dialects are here once. Chinese is cmn (Mandarin), yue
+// (Cantonese) and hak (Hakka): eSpeak NG has no voice whose language is
+// zh, so a lang="zh" passage is "Chinese (not supported)" under it.
+var eSpeakLanguages = []string{
+	"af", "am", "an", "ar", "as", "az", "ba", "be", "bg", "bn", "bpy", "bs", "ca", "chr-US-Qaaa-x-west", "cmn", "cs", "cv", "cy",
+	"da", "de", "el", "en-GB", "en-US", "en-029", "eo", "es", "es-419", "et", "eu", "fa", "fa-Latn", "fi", "fr-FR", "fr-BE", "fr-CH",
+	"ga", "gd", "gn", "grc", "gu", "hak", "haw", "he", "hi", "hr", "ht", "hu", "hy", "hyw", "ia", "id", "io", "is", "it", "ja",
+	"jbo", "ka", "kk", "kl", "kn", "ko", "kok", "ku", "ky", "la", "lb", "lfn", "lt", "ltg", "lv", "mi", "mk", "ml", "mr", "ms",
+	"mt", "my", "nb", "nci", "ne", "nl", "nog", "om", "or", "pa", "pap", "piqd", "pl", "pt", "pt-BR", "py", "qdb", "qu", "quc",
+	"qya", "ro", "ru", "ru-LV", "sd", "shn", "si", "sjn", "sk", "sl", "smj", "sq", "sr", "sv", "sw", "ta", "te", "th", "tk",
+	"tn", "tr", "tt", "ug", "uk", "ur", "uz", "vi", "yue",
+}
+
+// synthLanguagesOf are the languages st's synthesizer has voices for (its
+// availableLanguages, the languages of its availableVoices): OneCore's
+// English (United States) and those NVDASettings.OneCoreVoiceLanguages
+// adds; eSpeak NG's; none for No speech (silence's one voice has no
+// language, None, which languageIsSupported skips), which speaks nothing
+// anyway, though reportNotSupportedLanguage's beep is heard. SAPI 5 isn't
+// simulated (choosing it keeps the synthesizer, see synthdialog.go).
+func synthLanguagesOf(st *nvdaState) []string {
+	switch synthOf(st) {
+	case synthSilence:
+		return nil
+	case synthESpeak:
+		return eSpeakLanguages
+	}
+	return append(slices.Clone(oneCoreLanguages), nvdaSettingsOf(st).OneCoreVoiceLanguages...)
+}
+
+// synthSupports reports whether st's synthesizer has a voice for language
+// code (SynthDriver.languageIsSupported): its normalized code, or its root,
+// is the root of one of its languages. No language ("") is supported.
+func synthSupports(st *nvdaState, code string) bool {
+	if code == "" {
+		return true
+	}
+	root := langRoot(code)
+	for _, l := range synthLanguagesOf(st) {
+		if langRoot(l) == root {
+			return true
+		}
+	}
+	return false
+}
 
 // languageName is the name of language code in loc's language
 // (languageHandler.getLanguageDescription, which asks Windows): "German",
@@ -126,7 +194,7 @@ func languageReport(a *announcer, code string) []string {
 	name := languageName(loc, code)
 	// shouldReportNotSupported: autoLanguageSwitching, and
 	// reportNotSupportedLanguage not off.
-	notSupported := set.AutoLanguageSwitching && set.ReportNotSupportedLanguage != preset.NVDANotSupportedOff && !synthLanguages[langRoot(code)]
+	notSupported := set.AutoLanguageSwitching && set.ReportNotSupportedLanguage != preset.NVDANotSupportedOff && !synthSupports(st, code)
 	switch {
 	case notSupported && set.ReportNotSupportedLanguage == preset.NVDANotSupportedBeep:
 		return []string{name, "(sound: language not supported beep)"} // BeepCommand(500, 50)
@@ -146,7 +214,7 @@ func textLanguage(a *announcer, code string) string {
 		return ""
 	}
 	if set.AutoDialectSwitching {
-		if code == synthLanguage {
+		if code == synthLanguageOf(a.nvda) {
 			return ""
 		}
 		return code

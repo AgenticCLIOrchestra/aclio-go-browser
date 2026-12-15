@@ -372,8 +372,10 @@ const synthGroup = "Synthesizer"
 
 // oneCoreShown reports whether the synthesizer has OneCore's settings: a
 // driver setting's control is there while OneCore speaks (No speech has
-// none: updateDriverSettings makes no control for it).
-func oneCoreShown(d *settingsPanel) bool { return synthOf(d.nvda) == synthOneCore }
+// none: updateDriverSettings makes no control for it). eSpeak NG's own
+// settings (Variant, Inflection, its voices) aren't simulated: OneCore's
+// stand in for them (see synthdialog.go).
+func oneCoreShown(d *settingsPanel) bool { return !synthSilent(d.nvda) }
 
 // driverSetting is a control for one of OneCore's settings (VoiceSettingsPanel's
 // _make…SettingControl), there while OneCore speaks, applying as it changes.

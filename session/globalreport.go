@@ -305,7 +305,7 @@ func reviewCurrentSymbol(a *announcer, buf *vbuf, l, off, repeats int) (shown bo
 // again (repeats); it reports whether it did.
 func symbolReplacement(a *announcer, char, code string, repeats int) (shown bool) {
 	if code == "" {
-		code = synthLanguage // speech.getCurrentLanguage(): the synthesizer's
+		code = synthLanguageOf(a.nvda) // speech.getCurrentLanguage(): the synthesizer's
 	}
 	// processSpeechSymbol: the language's symbols, else its root's, else
 	// English's.
@@ -391,7 +391,7 @@ func reportCaretLanguage(a *announcer, browse bool, repeats int) (shown bool, er
 		msg = nvdalocale.T(loc, "reportLanguage", "Unknown language")
 	} else {
 		msg = languageName(loc, code)
-		if !synthLanguages[langRoot(code)] {
+		if !synthSupports(a.nvda, code) {
 			msg = nvdalocale.TNamed(loc, "reportLanguage", "{languageDescription} (not supported)",
 				map[string]string{"languageDescription": msg})
 		}
