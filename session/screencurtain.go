@@ -188,11 +188,10 @@ func enableCurtain(a *announcer, running bool) string {
 	case running:
 		st.curtainConf.enabled = true // settings["enabled"] = True: already on, no sound
 	default:
-		c.running = true
+		startCurtain(a, st)
 		if !c.temp {
 			st.curtainConf.enabled = true // enable(persist=True)
 		}
-		curtainSound(a, st, true)
 	}
 	c.msg = tr(a, msg)
 	sayNVDA(a, c.msg)
@@ -211,10 +210,20 @@ func curtainSound(a *announcer, st *nvdaState, on bool) {
 	}
 }
 
-// disableCurtain turns the running screen curtain off, with its sound.
+// startCurtain turns the screen curtain on, with its sound (ScreenCurtain.enable):
+// the magnifier stops first (onScreenCurtainEnabled).
+func startCurtain(a *announcer, st *nvdaState) {
+	magnifierCurtainOn(st)
+	st.curtain.running = true
+	curtainSound(a, st, true)
+}
+
+// disableCurtain turns the running screen curtain off, with its sound, and
+// starts the magnifier it stopped again (onScreenCurtainDisabled).
 func disableCurtain(a *announcer, st *nvdaState) {
 	st.curtain.running = false
 	curtainSound(a, st, false)
+	magnifierCurtainOff(st)
 }
 
 // applyCurtainConfig is ScreenCurtain._applyConfig after a configuration
@@ -223,8 +232,7 @@ func disableCurtain(a *announcer, st *nvdaState) {
 func applyCurtainConfig(a *announcer, st *nvdaState) {
 	switch c := &st.curtain; {
 	case st.curtainConf.enabled && !c.running:
-		c.running = true
-		curtainSound(a, st, true)
+		startCurtain(a, st)
 	case !st.curtainConf.enabled && c.running:
 		disableCurtain(a, st)
 	}

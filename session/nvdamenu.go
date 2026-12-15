@@ -556,20 +556,20 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 	case menuRevert:
 		where := returnFocus(a, buf)
 		resetConfig(st, false)
-		applyCurtainConfig(a, st)
+		applyResetConfig(a, st)
 		sayNVDA(a, tr(a, "Configuration applied"))
-		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk."
+		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille), and its speech mode to talk."
 	case menuSave:
 		where := returnFocus(a, buf)
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it."
+		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille): NVDA+Control+R now goes back to it."
 	case menuFactoryDefaults:
 		resetConfig(st, true)
-		applyCurtainConfig(a, st)
+		applyResetConfig(a, st)
 		st.factoryUndo = &factoryUndoBox{}
 		sayFactoryUndo(a, st.factoryUndo, true)
-		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
+		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
 	case menuExit:
 		return exitCommand(a, buf, true)
 	}
@@ -779,7 +779,7 @@ func factoryUndoKey(a *announcer, buf *vbuf, k key) string {
 		}
 		// _handleUndo: core.resetConfiguration, then the message.
 		resetConfig(st, false)
-		applyCurtainConfig(a, st)
+		applyResetConfig(a, st)
 		sayNVDA(a, tr(a, "Factory reset undone. Previous configuration restored."))
 		return "NVDA closed its \"Factory Defaults Restored\" message box (Undo), back in " + where + ", and went back to its saved configuration."
 	}

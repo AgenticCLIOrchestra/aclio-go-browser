@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.308.0] - 2026-12-15
+
+### Added
+- NVDA's magnifier, braille, touch support and reload plugins keys say NVDA's own feedback, in browse, focus and review mode and in NVDA+R's Result, instead of "NVDA command not simulated" (`session/magnifier.go`). The wording comes from NVDA's catalogue through `nvdalocale`
+  - NVDA+Shift+W (`toggleMagnifier`): "Magnifier enabled" / "Magnifier disabled"; under the screen curtain "Cannot enable magnifier. Please disable screen curtain first." (`MagnifierStartError`). The curtain turning on stops a running magnifier silently, and turning it off starts it again
+  - NVDA+Shift+= / NVDA+Shift+- (`zoom`): "2.5x" (`ZoomLevel.zoomMessage`), in steps of 50 percent from 1.0x to 50.0x. Zooming in with the magnifier off starts it
+  - NVDA+Alt+arrows and NVDA+Shift+Alt+arrows (`pan`): silent while the view moves, "left edge" and the like when it can't (`PAN_ACTION_TO_EDGE_MESSAGES`). The view is kept within the screen and centred on NVDA's system focus position until a pan
+  - NVDA+Shift+I (`toggleFilter`): "Color filter Grayscale", Inverted, Normal
+  - NVDA+Shift+L (`startSpotlight`): "Showing entire screen", "The screen overview is already active", and "Back to normal view" about 3 seconds on
+  - With the magnifier off: "Cannot pan left when Magnifier is not active." and the like (`magnifierIsActiveVerify`)
+  - NVDA+Control+T (`braille_toggleTether`): "Braille tethered to focus" and the like, blocked with the braille mode on speech output; NVDA+Alt+T (`toggleBrailleMode`): "Braille mode display speech output"; NVDA+Alt+K (`toggleBrailleAutoScroll`): "Automatic scrolling enabled", "disabled" only while the enabling call still waits (4 seconds; no display ever scrolls); NVDA+Alt+L / NVDA+Alt+J: "Scroll rate 50"
+  - NVDA+Control+Alt+T (`toggleTouchSupport`): "Touch interaction not supported" (no touch screen); NVDA+Control+F3 (`reloadPlugins`): "Plugins reloaded"
+- NVDA+Control+C and NVDA+Control+R (and the NVDA menu's save, revert and factory reset) save and revert `magnifier.enabled`, `zoom` and `filter` and `braille.tetherTo`, `mode` and `autoScrollRate`; a reset restarts the magnifier silently if the configuration has it enabled, unless the screen curtain is on
+- NVDA+Control+Z (Python console), NVDA+Alt+R and NVDA+Alt+Tab (Remote Access) and NVDA+Control+A (Select Braille Display) stay unsimulated, but each result names its key and what it would open
+- The README's magnifier, braille, touch and plugins paragraphs, and its "Bound, but not simulated" paragraph
+- Not simulated: the magnifier's mouse, review cursor and navigator object tracking; the other magnifier views; the braille display's output
+- Unchanged: VoiceOver; sleep mode passes the keys to the page, and input help only describes them
+- New tests: `TestMagnifierAndBrailleKeys` and `TestE2ENVDAMagnifierAndBrailleKeys`
+
+### Changed
+- `preset.Validate`'s reasons for refusing the magnifier's tracking toggles and the other braille scripts now say "the magnifier's tracking isn't simulated" and "braille's other settings aren't simulated"
+
 ## [0.307.0] - 2026-12-15
 
 ### Added
@@ -3955,6 +3977,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.308.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.307.0...v0.308.0
 [0.307.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.306.0...v0.307.0
 [0.306.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.305.0...v0.306.0
 [0.305.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.304.0...v0.305.0
