@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.320.1] - 2026-12-15
+
+### Fixed
+- NVDA's text paragraph regular expression (`virtualBuffers.textParagraphRegex`, P and Shift+P, the Advanced panel's "Regular expression for text paragraph navigation" and `preset.Validate`) matches as Python's `re` does (`browseMode._quickNavScript`'s `re.compile`): `preset.CompileNVDATextParagraphRegex` rewrites `\w`, `\W`, `\b` and `\B`, in and out of character classes, to `re`'s word characters (letters, Nd, Nl, No and `_`, no marks) before `regexp2` compiles it (`pyWordPattern`, `pyReWordChars`, shared with the speech dictionaries), where it used `regexp2`'s .NET word characters (L, Mn, Nd, Pc). By NVDA's default pattern (`(?<=\w)(?<!\d)…`) "كتابٌ." (ending in a vowel mark) no longer ends a sentence, and "Chapter Ⅻ." and "x²." do; a custom pattern's `\w`, `\W`, `\b` and `\B` change alike. The README names what still differs from `re` (`\N{NAME}`, `\x{…}`, `\p{…}`, `\Z`)
+- Unchanged: VoiceOver, which has no text paragraph setting
+- Extended tests: `TestNVDADefaultsConfigSpec`
+
 ## [0.320.0] - 2026-12-15
 
 ### Added
@@ -4155,6 +4162,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.320.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.320.0...v0.320.1
 [0.320.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.319.0...v0.320.0
 [0.319.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.318.0...v0.319.0
 [0.318.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.317.0...v0.318.0

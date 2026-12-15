@@ -315,7 +315,9 @@ type NVDASettings struct {
 	// NVDADefaultTextParagraphRegex (configDefaults.DEFAULT_TEXT_PARAGRAPH_REGEX).
 	// It must compile (AdvancedPanel.isValid); it is run as a .NET-style
 	// regular expression (regexp2), which reads Python's syntax for all but
-	// a few constructs. See NVDATextParagraphRegexOf.
+	// a few constructs, its \w, \W, \b and \B rewritten to re's word
+	// characters. See NVDATextParagraphRegexOf and
+	// CompileNVDATextParagraphRegex.
 	TextParagraphRegex string
 	// AlertForSpellingErrors: typing a space or punctuation after a word
 	// with a spelling error marker (here: a CSS spelling-error highlight,
@@ -802,11 +804,17 @@ func NVDATextParagraphRegexOf(s NVDASettings) string {
 
 // CompileNVDATextParagraphRegex compiles pattern as P runs it (re.compile
 // in _quickNavScript; here regexp2, .NET's syntax, which reads Python's
-// lookarounds, classes and quantifiers alike). The error is what NVDA's
+// lookarounds, classes and quantifiers alike). regexp2's \w is .NET's (L,
+// Mn, Nd, Pc; its \b also counts U+200C and U+200D), so \w, \W, \b and \B
+// are first rewritten to re's word characters (pyWordPattern,
+// pyReWordChars: letters, Nd, Nl, No and "_", no marks), as the speech
+// dictionaries' are, then Python's named groups to .NET's: the default's
+// (?<=\w) ends no sentence after "كتابٌ" (a mark) and ends one after "Ⅻ" or
+// "²". The error is what NVDA's
 // Advanced panel puts after "Failed to compile text paragraph regular
 // expression: " (str(e); regexp2's wording, not Python's).
 func CompileNVDATextParagraphRegex(pattern string) (*regexp2.Regexp, error) {
-	return regexp2.Compile(pythonNamedGroups(pattern), regexp2.None)
+	return regexp2.Compile(pythonNamedGroups(pyWordPattern(pattern, pyReWordChars)), regexp2.None)
 }
 
 // pythonNamedGroups rewrites Python's named groups, (?P<name> and (?P=name),
