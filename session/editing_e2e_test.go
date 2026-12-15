@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -277,4 +278,19 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("rich line down again", []string{"Two words"}, nil, press("ArrowDown"))
 	expect("rich select a word", []string{"Two", "selected"}, silent, press("Shift+Option+ArrowRight"))
 	expect("rich collapse", []string{"Two", "unselected"}, []string{"T", "Two unselected"}, press("ArrowLeft"))
+}
+
+// Waking NVDA (NVDA+Shift+S) on a rich text editor announces the focus and
+// reads the editor's line at the caret, as gaining focus does.
+func TestE2EWakeOnRichEditorReadsLine(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, editingServer(t), "/edit")
+	if err := b.active.Focus("#rich"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, press("NVDA+Shift+S"))
+	nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S"))
+	if !slices.Contains(nvda, "One") {
+		t.Errorf("waking on a rich editor: NVDA %q, want its line \"One\" read", nvda)
+	}
 }
