@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.316.1] - 2026-12-15
+
+### Fixed
+- NVDA treats a disabled item as not selectable, as Chromium does (`AXNodeData::IsSelectable` needs an item that isn't disabled, and `STATE_SYSTEM_SELECTABLE` follows it) and as NVDA's `processAndLabelStates` needs SELECTABLE for both rules (`statesNVDA`). A focused disabled option, tree item, row, cell or header with aria-selected="false" (or an option with none) says "Name, unavailable", no longer "…, unavailable, not selected". A disabled selected list item, tree item, menu item, row or check box keeps "selected" on focus ("unavailable, selected"), where it used to be dropped. Enabled items are unchanged
+- NVDA's browse mode (`NVDABrowseEnter` and `NVDABrowseCell`, grid cells included: by line, character or word, say all, quick navigation) reads states with the say-all reason (`nvdaSayAll`: OutputReason CARET, SAYALL or QUICKNAV), not focus's, so it never says "not selected" (`_processNegativeStates` says it only for FOCUS, or a CHANGE on the focus). An option of a read-only list box entered by character used to say "list item, not selected"; it now says "list item". Its other states are unchanged
+- Unchanged: VoiceOver, whose states come from `preset/announce.go`
+- Extended tests: `TestAnnounceNVDASilentStates`, `TestAnnounceNVDAActiveDescendant`, `TestAnnounceNVDADescendantContext`, `TestNVDAReportFocusQueryStates`, `TestAnnounceAllNotSelected`, `TestNVDABrowseEnter`, `TestNVDABrowseDetail` and `TestNVDABrowseCell`
+
 ## [0.316.0] - 2026-12-15
 
 ### Added
@@ -4104,6 +4112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.316.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.316.0...v0.316.1
 [0.316.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.315.0...v0.316.0
 [0.315.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.314.0...v0.315.0
 [0.314.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.313.0...v0.314.0

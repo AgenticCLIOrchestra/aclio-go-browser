@@ -721,6 +721,23 @@ func TestAnnounceAllNotSelected(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want no not selected", deref(fe.Name), got)
 		}
 	}
+	// A disabled option isn't selectable to Chromium: NVDA says
+	// "unavailable" alone, and "selected" for a selected one; VoiceOver is
+	// as before.
+	disabled := func(id int, name string, selected *bool) *ActiveDescendant {
+		ad := opt(id, name, selected)
+		ad.AXState.Disabled = true
+		return ad
+	}
+	if got, want := AnnounceAll(lb(disabled(13, "Cherry", ptr(false))), lb(banana), "", nil, nil), []Announcement{both("Cherry"), vo("dimmed"), nvda("unavailable"), both("3 of 3")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("disabled unselected option = %v, want %v", got, want)
+	}
+	if got, want := AnnounceAll(lb(disabled(13, "Cherry", nil)), lb(banana), "", nil, nil), []Announcement{both("Cherry"), vo("dimmed"), nvda("unavailable"), both("3 of 3")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("disabled option with no aria-selected = %v, want %v", got, want)
+	}
+	if got, want := AnnounceAll(lb(disabled(13, "Cherry", ptr(true))), lb(banana), "", nil, nil), []Announcement{both("Cherry"), nvda("unavailable"), both("selected"), vo("dimmed"), both("3 of 3")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("disabled selected option = %v, want %v", got, want)
+	}
 	// Announce stays VoiceOver's feed.
 	if got := Announce(lb(banana), lb(apple), ""); slices.Contains(got, "not selected") {
 		t.Errorf("Announce = %q, want no not selected", got)
