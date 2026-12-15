@@ -116,7 +116,7 @@ func TestE2ENotifications(t *testing.T) {
 	if !has(nvda, offPrompt) {
 		t.Errorf("the prompt, dialog text off: NVDA %q, want it to contain %q", nvda, offPrompt)
 	}
-	if !has(vo, []string{"Allow", "button"}) || slices.Contains(vo, "dialog") || slices.Contains(vo, "Show notifications") || slices.Contains(vo, site+" wants to: Show notifications") {
+	if !has(vo, voButton("Allow")) || slices.Contains(vo, "dialog") || slices.Contains(vo, "Show notifications") || slices.Contains(vo, site+" wants to: Show notifications") {
 		t.Errorf("the prompt, dialog text off: VoiceOver %q", vo)
 	}
 	for _, step := range []struct {
