@@ -199,3 +199,39 @@ type Performed struct {
 	Reason    *string `json:"reason,omitempty"`
 	Result    *string `json:"result,omitempty"`
 }
+
+// VOGestureModifier is a modifier held with a VoiceOver trackpad gesture
+// (VOGesture's Modifier), for a gesture a User command set assigns (Apple,
+// vo14096: "Trackpad: Choose a modifier key (such as Command), then choose
+// the gesture to assign to the command"). The list is low confidence: Apple
+// names only Command.
+type VOGestureModifier string
+
+// The modifiers a VoiceOver trackpad gesture can be made with.
+const (
+	VOGestureModifierCommand VOGestureModifier = "Command"
+	VOGestureModifierOption  VOGestureModifier = "Option"
+	VOGestureModifierShift   VOGestureModifier = "Shift"
+	VOGestureModifierControl VOGestureModifier = "Control"
+)
+
+// VOGestureModifiers returns every VOGestureModifier.
+func VOGestureModifiers() []VOGestureModifier {
+	return []VOGestureModifier{VOGestureModifierCommand, VOGestureModifierOption, VOGestureModifierShift, VOGestureModifierControl}
+}
+
+// ValidateVOGestureModifier reports an error for a modifier that is neither
+// empty nor one of VOGestureModifiers, or one given with the gestures that
+// turn Trackpad Commander on and off, which already have VO.
+func ValidateVOGestureModifier(g VOGestureName, m VOGestureModifier) error {
+	if m == "" {
+		return nil
+	}
+	if !slices.Contains(VOGestureModifiers(), m) {
+		return fmt.Errorf("modifier %q is not one of %q", m, VOGestureModifiers())
+	}
+	if g == VOGestureVORotateClockwise || g == VOGestureVORotateCounterclockwise {
+		return fmt.Errorf("gesture %q is made with VO and takes no other modifier", g)
+	}
+	return nil
+}

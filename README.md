@@ -157,7 +157,7 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 | Page          | `wait`, `goTo`, `javascript`                                                                                                                                                                                                                                                                                                                                        |
 | Tabs          | `tabOpen`, `tabSwitch`, `tabClose`                                                                                                                                                                                                                                                                                                                                  |
 | Artifacts     | `screenshot`, `createArtifact`, `readArtifact`, `listArtifacts`: create-only files in the artifacts directory (never edited or overwritten)                                                                                                                                                                                                                         |
-| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). VoiceOver, a separate program, stays on in every mode. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`), VoiceOver's alone, as a VO key; see Trackpad Commander below. The same rules apply to it |
+| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). VoiceOver, a separate program, stays on in every mode. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`; `modifier`, optional: `Command`, `Option`, `Shift` or `Control`, for a gesture a preset's `VoiceOverCommands` assigns), VoiceOver's alone, as a VO key; see Trackpad Commander below. The same rules apply to it |
 
 Elements are picked with a `Target`: a CSS `selector` **or** a viewport `point`, never both.
 
@@ -231,6 +231,7 @@ type Preset struct {
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
     VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
+    VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the rotor", "Find the next heading") given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
@@ -1203,10 +1204,23 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     the find commands' other letters (X, J, G, V, P, E, Q, D, U, K, O). They are one table in the code
     (`voSingleKeys`), and the VO+Command find commands keep their letters (VO+Command+M stays heading of the same
     level). Another character key does nothing.
+  - **User Quick Nav keys** (`Preset.VoiceOverCommands`, `session.SetVoiceOverCommands`; Apple's Quick Nav page: you
+    can "view and change the default single-key assignments, and add your own", and
+    [Customize key commands and trackpad gestures](https://support.apple.com/guide/voiceover/vo14096/mac): a "Quick
+    Nav" input is "one or more keys (such as a letter key with the Shift key)"): a VoiceOver User command set's
+    `quickNav` assignment gives a command a character key (with Shift at most), taken while single-key Quick Nav is
+    on outside a text field, or an arrow (Shift with it at most) or two arrows together, taken while arrow-key Quick
+    Nav is on. It overrides the key's default (`b` reassigned to "Find the next link" no longer finds buttons; `Shift+B`
+    still finds the previous one) or extends the table (`y` given "Find the next heading"); Left+Right stays the
+    toggle. The command runs as its own key does where the cursor is ("Find the next button" as `b`, "Open the rotor"
+    as VO+U), saying what that key says; keyboard help and the Quick Nav category of the Commands menu list the
+    user's keys. The key reaches neither the page nor NVDA.
 - **Trackpad Commander** (Apple's [VoiceOver gestures on Mac](https://support.apple.com/guide/voiceover/vo27992/mac)
   and [trackpad commands](https://support.apple.com/guide/voiceover/cpvokys10/mac)), VoiceOver driven by trackpad
   gestures: the `voGesture` action, `{"gesture": "flickRight"}`, one of a fixed set of gesture names (validated in the
-  `action` package, `action.VOGestures`; the blind preset allows it). Like a VO key a gesture is heard only while
+  `action` package, `action.VOGestures`; the blind preset allows it). An optional `modifier` (`Command`, `Option`,
+  `Shift` or `Control`) makes a gesture a VoiceOver User command set assigns (see VoiceOver's User command set
+  below); with none assigned it does nothing. Like a VO key a gesture is heard only while
   VoiceOver is on (NVDA in focus mode), cuts VoiceOver's speech off, and never reaches NVDA or the page: NVDA's feed is
   empty for every gesture. It is off by default: `voTwoFingerRotateClockwise` (VO with a two-finger rotate clockwise)
   turns it on, `voTwoFingerRotateCounterclockwise` off, said "Trackpad Commander on" / "Trackpad Commander off" (Apple
@@ -2164,10 +2178,37 @@ From Apple's VoiceOver guide (navigation and general commands):
   result says so.
 - **The keys that leave the browser**: VO+D (the Dock), VO+Shift+D (the desktop), VO+M and VO-M-M (the menu bar, its
   status menus), VO+O (Notification Center), VO+Shift+O (Control Center), VO+Shift+J (an input method or autocorrection
-  panel), VO+Command+Backslash (the parent folder), VO+Shift+K (Option key commander), VO+Fn+F8 (VoiceOver Utility),
+  panel), VO+Command+Backslash (the parent folder), VO+Fn+F8 (VoiceOver Utility),
   VO+Fn+Command+F8 (the VoiceOver Tutorial) and VO+Question Mark (`VO+?` or `VO+Shift+Slash`, the VoiceOver User
   Guide). VoiceOver says nothing, its cursor stays, and the result says the key leaves the browser and isn't simulated.
   Keyboard help and the Commands menu give each Apple's description.
+- **VoiceOver's User command set** (`Preset.VoiceOverCommands`, `session.SetVoiceOverCommands`; Apple's
+  [Customize key commands and trackpad gestures](https://support.apple.com/guide/voiceover/vo14096/mac): VoiceOver
+  Utility > Commands > "Command set" is "Built-in: Use the default VoiceOver commands" or "User: Use your custom
+  VoiceOver commands"). nil is Built-in. Each assignment names a command by its description in the Commands menu
+  (`preset.VoiceOverCommandNames`: "Open the rotor", or a find target, "Find the next heading", "Find the next
+  button", "Find the next heading level 2"; "Toggle announcements for web region", which has no key, can get one) and
+  gives it one input of the Command Assignments browser's four kinds:
+  - `key` ("Listen for key"): a VO key, `VO+Shift+Y`. Pressed (or with the VO lock), it runs its command instead of
+    what the key did by default; a key written pressed twice (`VO+H+H`) stays built-in.
+  - `optionKey` ("Option Key"): `Option+J` (Alt+ and Opt+ are Option too; Shift, Command and Fn may join).
+    **VO+Shift+K** ("Turn the option to control VoiceOver with Option keys on or off", Apple's general commands)
+    turns Option-key commands on or off for the session, saying "Option key commands on" / "Option key commands off"
+    (Apple prints no words for it: low confidence, kept in `voWords`). While on, an assigned Option key runs its
+    command and reaches neither the page nor NVDA; an unassigned one, and every Option key while off, reaches them
+    as before. VO+Shift+K used to be one of the keys that leave the browser.
+  - `quickNav` ("Quick Nav"): see User Quick Nav keys under Quick Nav above.
+  - `trackpad` ("Trackpad"): a modifier (`Command`, `Option`, `Shift` or `Control`) and a gesture,
+    `Command+flickRight`, made by the `voGesture` action with that `modifier` while Trackpad Commander is on. The
+    standard gestures can't be changed: a gesture with no modifier, or the VO rotations, is refused.
+
+  A command runs as its built-in key does where the VoiceOver cursor is, with that key's words and sounds; the
+  result names the input and the command. Keyboard help (VO+K) says a user's VO key's command (and an Option key's
+  while Option-key commands are on), and the Commands menu (VO+H+H) lists the user's VO keys and Option-key commands
+  under their commands' categories (a find target under Find), a built-in VO key a user's replaces left out.
+  `preset.Validate` refuses an unknown command, input, key or gesture, a standard gesture reassigned and an input
+  given twice. NVDA is unchanged: VO keys and Quick Nav keys never reach it, and its own gestures are
+  `NVDASettings.Gestures` (its Input Gestures dialog), separate from these.
 - **The screen curtain and VoiceOver's visuals** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac);
   `session/vovisual.go`): VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles VoiceOver's screen curtain
   for the session, and again turns it off, as does VoiceOver going off (NVDA leaving focus mode; [vo2726](https://support.apple.com/guide/voiceover/vo2726/mac)); the
@@ -2231,7 +2272,7 @@ kept in one table (`voCommandTable`), medium to low confidence.
   where it gives them ("Perform the default action on the item in the VoiceOver cursor, Down Arrow-Up Arrow", "Go to
   the previous category, Left Arrow-Up Arrow"), with single-key Quick Nav each letter and heading level, next and
   previous, worded as the find commands ("Find the next heading, H", "Find the previous heading, Shift-H"); Return
-  runs one as its key does. Off, the category is absent; its name and items' words are low confidence. Keyboard help
+  runs one as its key does; a User command set's Quick Nav keys replace or join these. Off, the category is absent; its name and items' words are low confidence. Keyboard help
   describes the Quick Nav keys the same way while Quick Nav is on.
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").

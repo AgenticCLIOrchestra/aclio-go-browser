@@ -2380,12 +2380,18 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		"VO+Shift+Fn+F2": "active one already", "VO+Shift+Z": "not simulated",
 		"VO+D": "to the Dock", "VO+Shift+D": "to the desktop", "VO+M": "to the menu bar", "VO+M+M": "status menus",
 		"VO+O": "Notification Center", "VO+Shift+O": "Control Center", "VO+Shift+J": "input method",
-		"VO+Command+Backslash": "parent folder", "VO+Shift+K": "Option key", "VO+Fn+F8": "VoiceOver Utility",
+		"VO+Command+Backslash": "parent folder", "VO+Fn+F8": "VoiceOver Utility",
 		"VO+Fn+Command+F8": "VoiceOver Tutorial", "VO+?": "VoiceOver User Guide",
 	} {
 		if nvda, vo, res := step(key); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], why) || voMenuOpen(b) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want nothing said, the result naming %q", key, nvda, vo, res, why)
 		}
+	}
+	// VO+Shift+K turns Option-key commands on, then off (vocommands.go): it
+	// no longer leaves the browser.
+	voOnly("VO+Shift+K", []string{"Option key commands on"})
+	if _, _, res := step("VO+Shift+K"); len(res) != 1 || !strings.Contains(res[0], "Option-key commands off") {
+		t.Errorf("VO+Shift+K again: results %q", res)
 	}
 	if keys := takePageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)

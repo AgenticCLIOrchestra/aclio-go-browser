@@ -52,7 +52,6 @@ var voOSKeys = map[string]string{
 	"VO+Shift+O":           "to Control Center (opening or closing it)",
 	"VO+Shift+J":           "to an input method or autocorrection panel",
 	"VO+Command+Backslash": "to the parent folder in the Finder",
-	"VO+Shift+K":           "to macOS's setting for controlling VoiceOver with the Option keys (Option key commander)",
 	"VO+Fn+F8":             "to VoiceOver Utility",
 	"VO+Fn+Command+F8":     "to the VoiceOver Tutorial",
 	"VO+?":                 "to the VoiceOver User Guide",

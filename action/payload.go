@@ -113,9 +113,13 @@ type NVDAChangeMode struct {
 // VOGesture makes one of VoiceOver's Trackpad Commander gestures. Like a VO
 // key it reaches VoiceOver alone (heard only while NVDA is in focus mode),
 // never NVDA or the page; every gesture but the one turning Trackpad
-// Commander on does nothing until it is on.
+// Commander on does nothing until it is on. Modifier, held with the
+// gesture (Command, Option, Shift or Control), makes a gesture a preset's
+// User command set (preset.Preset's VoiceOverCommands) assigns; the
+// standard gestures take none.
 type VOGesture struct {
-	Gesture VOGestureName `json:"gesture" enum:"voTwoFingerRotateClockwise,voTwoFingerRotateCounterclockwise,threeFingerDoubleTap,threeFingerTripleTap,flickRight,flickLeft,threeFingerFlickRight,threeFingerFlickLeft,touch,tap,drag,doubleTap,splitTap,twoFingerFlickRight,twoFingerFlickLeft,threeFingerFlickDown,threeFingerFlickUp,twoFingerScrub,flickDown,flickUp,twoFingerFlickUp,twoFingerFlickDown,threeFingerTap,twoFingerTap,tripleTap,twoFingerRotateClockwise,twoFingerRotateCounterclockwise" description:"voGesture: a VoiceOver trackpad gesture; voTwoFingerRotateClockwise (VO + two-finger rotate) turns VoiceOver's Trackpad Commander on, voTwoFingerRotateCounterclockwise off"`
+	Gesture  VOGestureName     `json:"gesture" enum:"voTwoFingerRotateClockwise,voTwoFingerRotateCounterclockwise,threeFingerDoubleTap,threeFingerTripleTap,flickRight,flickLeft,threeFingerFlickRight,threeFingerFlickLeft,touch,tap,drag,doubleTap,splitTap,twoFingerFlickRight,twoFingerFlickLeft,threeFingerFlickDown,threeFingerFlickUp,twoFingerScrub,flickDown,flickUp,twoFingerFlickUp,twoFingerFlickDown,threeFingerTap,twoFingerTap,tripleTap,twoFingerRotateClockwise,twoFingerRotateCounterclockwise" description:"voGesture: a VoiceOver trackpad gesture; voTwoFingerRotateClockwise (VO + two-finger rotate) turns VoiceOver's Trackpad Commander on, voTwoFingerRotateCounterclockwise off"`
+	Modifier VOGestureModifier `json:"modifier,omitempty" enum:"Command,Option,Shift,Control" description:"voGesture: a modifier held with the gesture, only for a gesture the preset's VoiceOver User command set assigns; omit it for the standard gestures"`
 }
 
 // Javascript evaluates Code in the active page.

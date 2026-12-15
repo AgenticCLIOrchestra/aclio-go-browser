@@ -312,6 +312,73 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(rotor); err == nil || !strings.Contains(err.Error(), "VoiceOverWebRotor must include at least one list") {
 		t.Errorf("empty Web Rotor: %v", err)
 	}
+
+	// VoiceOver's User command set: nil (Built-in) or assignments of known
+	// commands to known keys and modified gestures, each input once.
+	cmds := ok
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{}
+	if err := Validate(cmds); err != nil {
+		t.Fatalf("empty User command set: %v", err)
+	}
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
+		{Command: "Open the rotor", Input: VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Read the current line", Input: VoiceOverInputKey, Key: "VO+U"},
+		{Command: VoiceOverToggleRegionCommand, Input: VoiceOverInputKey, Key: "VO+Command+Fn+F12"},
+		{Command: "Find the next heading", Input: VoiceOverInputOptionKey, Key: "Option+Shift+H"},
+		{Command: "Find the next heading", Input: VoiceOverInputOptionKey, Key: "Option+H"},
+		{Command: "Find the next button", Input: VoiceOverInputQuickNav, Key: "y"},
+		{Command: "Find the previous button", Input: VoiceOverInputQuickNav, Key: "Shift+Y"},
+		{Command: "Find the next landmark", Input: VoiceOverInputQuickNav, Key: "b"},
+		{Command: "Find the next heading level 2", Input: VoiceOverInputQuickNav, Key: "@"},
+		{Command: "Open the Item Chooser", Input: VoiceOverInputQuickNav, Key: "ArrowLeft+ArrowDown"},
+		{Command: "Find the previous heading", Input: VoiceOverInputQuickNav, Key: "Shift+ArrowUp"},
+		{Command: "Open the Item Chooser", Input: VoiceOverInputTrackpad, Key: "Command+flickRight"},
+		{Command: "Turn the option to control VoiceOver with Option keys on or off", Input: VoiceOverInputTrackpad, Key: "Option+flickRight"},
+	}
+	if err := Validate(cmds); err != nil {
+		t.Fatalf("valid User command set: %v", err)
+	}
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
+		{Command: "Open the rotr", Input: VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Open the rotor", Input: "gesture", Key: "VO+Y"},
+		{Command: "Open the rotor", Input: VoiceOverInputKey, Key: "Shift+Y"},
+		{Command: "Open the rotor", Input: VoiceOverInputKey, Key: "VO+Banana"},
+		{Command: "Open the rotor", Input: VoiceOverInputOptionKey, Key: "J"},
+		{Command: "Open the rotor", Input: VoiceOverInputQuickNav, Key: "Control+Y"},
+		{Command: "Open the rotor", Input: VoiceOverInputQuickNav, Key: "ArrowLeft+ArrowRight"},
+		{Command: "Open the rotor", Input: VoiceOverInputTrackpad, Key: "flickRight"},
+		{Command: "Open the rotor", Input: VoiceOverInputTrackpad, Key: "Command+voTwoFingerRotateClockwise"},
+		{Command: "Open the rotor", Input: VoiceOverInputTrackpad, Key: "Command+swipe"},
+		{Command: "Open the rotor", Input: VoiceOverInputTrackpad, Key: "Fn+flickLeft"},
+		{Command: "Open the rotor", Input: VoiceOverInputQuickNav, Key: "Y"},
+		{Command: "Open the rotor", Input: VoiceOverInputQuickNav, Key: "Shift+y"},
+		{Command: "Open the rotor", Input: VoiceOverInputKey, Key: "VO+?"},
+		{Command: "Open the rotor", Input: VoiceOverInputKey, Key: "VO+Shift+Slash"},
+	}
+	err = Validate(cmds)
+	for _, want := range []string{
+		`VoiceOverCommands[0]: unknown command "Open the rotr"`,
+		`VoiceOverCommands[1]: gesture "VO+Y": unknown input "gesture"`,
+		`VoiceOverCommands[2]: key "Shift+Y": it must be pressed with vo`,
+		`VoiceOverCommands[3]: key "VO+Banana": "Banana" isn't a key`,
+		`VoiceOverCommands[4]: optionKey "J": it must be pressed with option`,
+		`VoiceOverCommands[5]: quickNav "Control+Y": modifier "Control" can't be used here`,
+		`VoiceOverCommands[6]: quickNav "ArrowLeft+ArrowRight": ArrowLeft+ArrowRight turns arrow-key Quick Nav on and off`,
+		`VoiceOverCommands[7]: trackpad "flickRight": a standard gesture can't be changed`,
+		`VoiceOverCommands[8]: trackpad "Command+voTwoFingerRotateClockwise": "voTwoFingerRotateClockwise" turns Trackpad Commander on or off, a standard gesture`,
+		`VoiceOverCommands[9]: trackpad "Command+swipe": "swipe" isn't one of action.VOGestures`,
+		`VoiceOverCommands[10]: trackpad "Fn+flickLeft": modifier "Fn" isn't one of Command, Option, Shift, Control`,
+		`VoiceOverCommands[12]: quickNav "Shift+y" is VoiceOverCommands[11]'s input already`,
+		`VoiceOverCommands[14]: key "VO+Shift+Slash" is VoiceOverCommands[13]'s input already`,
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("bad User command set: error %v lacks %q", err, want)
+		}
+	}
+	if names := VoiceOverCommandNames(); !slices.Contains(names, "Find the next static text") || !slices.Contains(names, "Find the previous heading level 6") ||
+		!slices.Contains(names, "Turn the option to control VoiceOver with Option keys on or off") || !slices.IsSorted(names) {
+		t.Errorf("VoiceOverCommandNames: %q", names)
+	}
 }
 
 func TestDescribe(t *testing.T) {

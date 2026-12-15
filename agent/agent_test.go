@@ -1065,3 +1065,29 @@ func TestNVDAMathSettingsInPrompt(t *testing.T) {
 		t.Errorf("the math rate alone said to differ (err %v)", err)
 	}
 }
+
+// The prompt names a VoiceOver User command set's inputs, and nothing for
+// the Built-in one.
+func TestVoiceOverCommandsInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver uses its User command set") {
+		t.Error("prompt names a User command set for the Built-in one")
+	}
+	p.VoiceOverCommands = []preset.VoiceOverCommandAssignment{
+		{Command: "Find the next heading", Input: preset.VoiceOverInputQuickNav, Key: "y"},
+		{Command: "Open the rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+R"},
+	}
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"VoiceOver uses its User command set", `the Quick Nav key y runs "Find the next heading"`,
+		`the Option-key command Option+R runs "Open the rotor" while VO+Shift+K has turned Option-key commands on`, "neither the page nor NVDA"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+}

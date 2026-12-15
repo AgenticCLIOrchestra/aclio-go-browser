@@ -1553,7 +1553,7 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 	// The keys that leave the browser say nothing; their result says so. VO-M
 	// pressed again goes to the status menus.
 	a := &announcer{vo: &voState{}}
-	for _, s := range []string{"VO+D", "VO+Shift+D", "VO+M", "VO+O", "VO+Shift+O", "VO+Shift+J", "VO+Command+Backslash", "VO+Shift+K", "VO+Fn+F8", "VO+Fn+8", "VO+Fn+Command+F8", "VO+?", "VO+Shift+Slash"} {
+	for _, s := range []string{"VO+D", "VO+Shift+D", "VO+M", "VO+O", "VO+Shift+O", "VO+Shift+J", "VO+Command+Backslash", "VO+Fn+F8", "VO+Fn+8", "VO+Fn+Command+F8", "VO+?", "VO+Shift+Slash"} {
 		k := parseKey(s)
 		voCountRepeat(voCursorOf(a), k)
 		msg, ok := voOSKey(a, k)
@@ -1567,7 +1567,8 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 	if msg, ok := voOSKey(a, parseKey("VO+M")); !ok || !strings.Contains(msg, "status menus") {
 		t.Errorf("VO+M twice: %q, %v", msg, ok)
 	}
-	for _, s := range []string{"VO+Fn+F2", "VO+Shift+Fn+F2", "VO+Shift+Z", "VO+Slash", "VO+Shift+M", "VO+J"} {
+	// VO+Shift+K turns Option-key commands on or off (vocommands.go).
+	for _, s := range []string{"VO+Fn+F2", "VO+Shift+Fn+F2", "VO+Shift+Z", "VO+Slash", "VO+Shift+M", "VO+J", "VO+Shift+K"} {
 		if msg, ok := voOSKey(a, parseKey(s)); ok {
 			t.Errorf("voOSKey(%s) = %q", s, msg)
 		}

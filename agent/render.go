@@ -167,6 +167,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverWebDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverCommandsGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := voiceOverNavDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -711,6 +714,30 @@ func voiceOverNavDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's navigation settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverCommandsGuide says which inputs p's VoiceOver User command set
+// (VoiceOverCommands) assigns, "" for the Built-in command set.
+func voiceOverCommandsGuide(p preset.Preset) string {
+	if p.VoiceOverCommands == nil {
+		return ""
+	}
+	if len(p.VoiceOverCommands) == 0 {
+		return `VoiceOver uses its User command set, which assigns no input of its own: its keys are the Built-in ones.`
+	}
+	kinds := map[preset.VoiceOverCommandInput]string{
+		preset.VoiceOverInputKey:       "the VO key %s runs %q",
+		preset.VoiceOverInputOptionKey: "the Option-key command %s runs %q while VO+Shift+K has turned Option-key commands on",
+		preset.VoiceOverInputQuickNav:  "the Quick Nav key %s runs %q while Quick Nav is on (single-key Quick Nav for a character, arrow-key Quick Nav for arrows)",
+		preset.VoiceOverInputTrackpad:  "the trackpad gesture %s (the voGesture action with that modifier, Trackpad Commander on) runs %q",
+	}
+	var lines []string
+	for _, c := range p.VoiceOverCommands {
+		if f, ok := kinds[c.Input]; ok {
+			lines = append(lines, fmt.Sprintf(f, c.Key, c.Command))
+		}
+	}
+	return "VoiceOver uses its User command set: " + strings.Join(lines, "; ") + ". Each replaces what its key did by default, the command's own keys still working; keyboard help (VO+K) and the Commands menu (VO+H+H) describe them. They reach neither the page nor NVDA."
 }
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its

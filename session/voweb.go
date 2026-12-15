@@ -151,7 +151,7 @@ func voWebAnnouncements(a *announcer) bool { return !voWebOf(a).announcementsOff
 
 // voToggleRegionDesc is "Toggle announcements for web region", Apple's name
 // for the command (Commands Help > Web), which has no key.
-const voToggleRegionDesc = "Toggle announcements for web region"
+const voToggleRegionDesc = preset.VoiceOverToggleRegionCommand
 
 // voQuietSite is what "Toggle announcements for web region" silenced on a
 // site: the whole page, and regions by their key (announcerJS's regionKey).

@@ -1,0 +1,88 @@
+package session
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// A preset's VoiceOver User command set: a Quick Nav letter added and one
+// reassigned, a Shift-arrow added to arrow-key Quick Nav, a VO key, and an
+// Option-key command that runs only while VO+Shift+K has turned them on;
+// keyboard help describes them. None of it reaches the page or NVDA.
+func TestE2EVoiceOverUserCommands(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(voicePage))
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: "Find the next heading", Input: preset.VoiceOverInputQuickNav, Key: "y"},
+		{Command: "Find the next link", Input: preset.VoiceOverInputQuickNav, Key: "b"},
+		{Command: "Find the previous heading", Input: preset.VoiceOverInputQuickNav, Key: "Shift+ArrowUp"},
+		{Command: "Find the next button", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Find the next heading", Input: preset.VoiceOverInputOptionKey, Key: "Option+J"},
+	})
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"y", []string{"Top", "heading level 1", onPage("heading level 1")}},
+		// b is the next link now; Shift+B stays the previous button.
+		{"b", []string{"Go there", "link", onPage("link"), linkHint}},
+		{"Shift+B", []string{"Save", "button", onPage("button"), buttonHint}},
+		{"VO+Shift+Y", []string{"Cancel", "button", onPage("button"), buttonHint}},
+		{"VO+Q", []string{"Single-Key Quick Nav off"}},
+		{"VO+Shift+Q", []string{"Quick Nav on"}},
+		{"Shift+ArrowUp", []string{"Mid", "heading level 2", onPage("heading level 2")}},
+		{"VO+Shift+Q", []string{"Quick Nav off"}},
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
+	_, _, res := browseStep(t, b, press("VO+Shift+Y"))
+	if len(res) != 1 || !strings.Contains(res[0], `VO key for "Find the next button" in VoiceOver's User command set`) {
+		t.Errorf("VO+Shift+Y: results %q", res)
+	}
+
+	// Option+J: the page's until VO+Shift+K, then VoiceOver's.
+	if _, vo, _ := browseStep(t, b, press("Option+J")); len(vo) != 0 || len(takePageKeys(t, b)) == 0 {
+		t.Errorf("Option+J with Option-key commands off: VoiceOver %q, or the page didn't get it", vo)
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+Shift+K", []string{"Option key commands on"}},
+		{"Option+J", []string{"End", "heading level 2", onPage("heading level 2")}},
+	})
+	nvda, vo, res := browseStep(t, b, press("Alt+Shift+J"))
+	if len(vo) != 0 || len(res) > 0 && strings.Contains(res[0], "User command set") {
+		t.Errorf("Alt+Shift+J, unassigned: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	takePageKeys(t, b)
+	if _, _, res := browseStep(t, b, press("Option+J")); len(res) != 1 || !strings.Contains(res[0], `Option-key command for "Find the next heading"`) {
+		t.Errorf("Option+J: results %q", res)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
+
+	// Keyboard help describes the user's keys.
+	voSteps(t, b, []voKeyStep{
+		{"VO+K", []string{"keyboard help on"}},
+		{"VO+Shift+Y", []string{"Control-Option-Shift-Y", "Find the next button"}},
+		{"Option+J", []string{"Option-J", "Find the next heading"}},
+		{"Escape", []string{"keyboard help off"}},
+		{"VO+Shift+K", []string{"Option key commands off"}},
+	})
+	if _, vo, _ := browseStep(t, b, press("Option+J")); len(vo) != 0 || len(takePageKeys(t, b)) == 0 {
+		t.Errorf("Option+J with Option-key commands off again: VoiceOver %q, or the page didn't get it", vo)
+	}
+
+	// A modified trackpad gesture with no command: nothing.
+	browseStep(t, b, action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureVORotateClockwise}})
+	_, vo, res = browseStep(t, b, action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureFlickRight, Modifier: action.VOGestureModifierShift}})
+	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "no command for this gesture with Shift") {
+		t.Errorf("Shift+flickRight: VoiceOver %q, results %q", vo, res)
+	}
+	if len(takePageKeys(t, b)) != 0 {
+		t.Error("the page got keys from the gestures")
+	}
+}
