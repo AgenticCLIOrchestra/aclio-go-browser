@@ -1530,7 +1530,16 @@ func TestSettingsPanelSynthShortcut(t *testing.T) {
 	}
 	openSettingsPanel(a, panelSpeech)
 	d := st.settingsPanel
-	d.focus = 1 // Change...
+	d.focus = -1
+	for i, c := range d.ctls {
+		if c.shown != nil && ctlShown(d, c) {
+			d.focus = i // a driver setting, gone under No speech
+			break
+		}
+	}
+	if d.focus < 0 {
+		t.Fatalf("no driver setting in the Speech panel")
+	}
 	if got := key("NVDA+control+s"); !strings.Contains(got, "modeless") || d.synth == nil || d.synth.modal {
 		t.Fatalf("NVDA+Control+S over the settings dialog: %q, dialog %v", got, d.synth)
 	}
@@ -1541,6 +1550,9 @@ func TestSettingsPanelSynthShortcut(t *testing.T) {
 	got := key("Enter")
 	if synthOf(st) != synthSilence || d.synth != nil || strings.Contains(got, "Speech panel's control") || !strings.Contains(got, "has focus there") {
 		t.Errorf("OK in the modeless dialog: synthesizer %v, result %q", synthOf(st), got)
+	}
+	if d.focus != firstControl(d) || !ctlShown(d, d.ctls[d.focus]) {
+		t.Errorf("focus after the driver setting was destroyed: %d, want the first control %d", d.focus, firstControl(d))
 	}
 	d.focus = 0
 	if fe := settingsControlElement(nil, d); *fe.Value != "Windows OneCore voices" {

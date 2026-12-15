@@ -318,6 +318,11 @@ func closeSynthDialog(a *announcer, buf *vbuf, d *settingsPanel, ok bool) string
 		setDictPage(d, *sd.under)
 		if ok && info.simulated {
 			refreshVoicePanel(st, d)
+			if d.focus < 0 || d.focus >= len(d.ctls) || !ctlShown(d, d.ctls[d.focus]) {
+				// refreshGui destroyed the focused control: wx moves focus to
+				// the dialog's first focusable control.
+				d.focus = firstControl(d)
+			}
 		}
 		d.last = nil
 		saySettingsControl(a, d)
