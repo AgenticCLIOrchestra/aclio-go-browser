@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Trackpad Commander's three-finger triple-tap toggles the same screen curtain as VO+Shift+Fn+F11, saying nothing, and its result says the curtain is now on or off (it used to only cut speech off)
 - Unchanged: NVDA, its screen curtain (NVDA+Control+Escape) and its `ScreenCurtain*` settings, which the VoiceOver curtain doesn't touch; NVDA's feed stays empty for these keys
-- Extended tests: `TestVoiceOverKeys`, `TestVOTrackpadCommands` and `TestE2EVoiceOverHelpMenus`
+- Added test: `TestVOCurtainOffWithVoiceOver`; extended tests: `TestVoiceOverKeys`, `TestVOTrackpadCommands` and `TestE2EVoiceOverHelpMenus`
 
 ## [0.309.0] - 2026-12-15
 
