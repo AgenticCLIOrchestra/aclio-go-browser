@@ -3347,13 +3347,17 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA reads as "inserted" / "deleted" fields ("old", "deleted").
   - **V / U:** a visited / unvisited link.
   - **P (text paragraph):** the next paragraph whose text ends a sentence, by NVDA's default `textParagraphRegex`: a
-    full stop or ellipsis after a letter (not a digit), perhaps in quotes or brackets or before a "[3]", then a space,
+    full stop or ellipsis after a word character that isn't a decimal digit (a letter, `_`, or a number such as "²" or
+    "Ⅻ"; not a mark, so not after "كتابٌ"), perhaps in quotes or brackets or before a "[3]", then a space,
     a no-break space, line break or the end; a question or exclamation mark; or CJK full-width punctuation. Another
     pattern (`NVDASettings.TextParagraphRegex`, the Advanced panel's "Regular expression for text paragraph navigation";
     "" for the default, `preset.NVDADefaultTextParagraphRegex`) finds the paragraphs it matches anywhere in (`re.search`).
-    It runs on `regexp2` (.NET syntax), which reads Python's lookarounds, classes and quantifiers alike; Python's named groups
-    `(?P<name>…)` and `(?P=name)` are rewritten to .NET's before compiling; `\N{NAME}` (a Unicode name escape) is refused
-    here though Python reads it, `\x{00A0}` is read here though Python refuses it, and other Python-only constructs may differ. It is read whole, as a caret
+    It runs on `regexp2` (.NET syntax), which reads Python's lookarounds, classes and quantifiers alike; before compiling,
+    `\w`, `\W`, `\b` and `\B` (in and out of character classes) are rewritten to Python `re`'s word characters (letters,
+    Nd, Nl, No and `_`, no marks; `regexp2`'s own are .NET's L, Mn, Nd and Pc) and Python's named groups
+    `(?P<name>…)` and `(?P=name)` to .NET's. What still differs: `\N{NAME}` (a Unicode name escape) is refused here
+    though Python reads it; `\x{00A0}` and `\p{…}` are read here though Python refuses them; `\Z` also matches before a
+    final line break here, at the very end only in Python; and other constructs only one of the two has. It is read whole, as a caret
     move reads it, and tested against the page's own text runs, so "new." is a sentence's end.
   - **N (past a block of links):** the text after a link that runs at least 30 characters before the next link
     (`NOT_LINK_BLOCK_MIN_LEN`), read from there to the end of its line ("no more text after a block of links").

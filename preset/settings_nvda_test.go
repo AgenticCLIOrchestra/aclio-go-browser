@@ -847,6 +847,8 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	for text, want := range map[string]bool{
 		"It ends here.": true, "Done. Next": true, `He said "wonderful."`: true, "Born in 1874.[3]": false,
 		"Churchill.[3]": true, "Why": false, "Why?": true, "Version 1.5 out": false, "a.b": false, "完了。": false, "完了．": true,
+		// re's \w: letters, Nd, Nl, No and "_", no marks.
+		"كتابٌ.": false, "לְךָ.": false, "שָׁלוֹם.": true, "كتاب.": true, "Chapter Ⅻ.": true, "x².": true, "x_.": true, "Room 12.": false,
 	} {
 		if got, _ := re.MatchString(text); got != want {
 			t.Errorf("default textParagraphRegex on %q: %v, want %v", text, got, want)
@@ -863,6 +865,26 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		}
 		if ok, _ := r.MatchString(text); !ok {
 			t.Errorf("%q doesn't match %q", pat, text)
+		}
+	}
+
+	// A custom pattern's \w, \W, \b and \B are re's too, in and out of a
+	// class (\b in a class a backspace), with named groups alongside.
+	for _, c := range []struct {
+		pat, text string
+		want      bool
+	}{
+		{`^\w+$`, "x²Ⅻ_", true}, {`^\w+$`, "كتابٌ", false}, {`\W$`, "كتابٌ", true}, {`[\W]$`, "كتابٌ", true},
+		{`^[\w]+$`, "x²", true}, {`^[^\W]+$`, "אָ", false}, {`b\b`, "bٌ", true}, {`b\B`, "b²", true},
+		{`(?P<w>\w)\.$`, "Ⅻ.", true}, {`[\b]`, "\b", true}, {`\\w`, `\w`, true},
+	} {
+		r, err := CompileNVDATextParagraphRegex(c.pat)
+		if err != nil {
+			t.Errorf("%q doesn't compile: %v", c.pat, err)
+			continue
+		}
+		if ok, _ := r.MatchString(c.text); ok != c.want {
+			t.Errorf("%q on %q: %v, want %v", c.pat, c.text, ok, c.want)
 		}
 	}
 
