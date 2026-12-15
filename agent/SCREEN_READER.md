@@ -727,7 +727,8 @@ Triggers..., the "Temporarily disable all triggers" check box and Close
 (Escape). A profile overrides some settings while it is active: by hand
 (Manual activate), as Chrome has the focus (an "app:chrome" trigger) or
 during say all (a "sayAll" trigger). The keys that change a setting change
-the profile being edited; NVDA+Control+C saves it, NVDA+Control+R drops its
+the profile being edited (except the synthesizer and its rate, pitch, volume
+and voice, which stay the normal configuration's, unlike NVDA); NVDA+Control+C saves it, NVDA+Control+R drops its
 unsaved changes and deactivates the profiles. VoiceOver has no profiles.
 
 NVDA+Control+Escape toggles NVDA's screen curtain, as many blind NVDA users

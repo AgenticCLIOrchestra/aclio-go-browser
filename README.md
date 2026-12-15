@@ -2268,7 +2268,8 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   setting (NVDA+2 to NVDA+7, NVDA+P, NVDA+U, …) or the settings dialog's OK writes the change into it, only where the
   value differs (`AggregatedSection.__setitem__`), and the settings dialog's title names it ("NVDA Settings: Speech
   (Reading)") except on the panels of NVDA's base-only sections (General, Magnifier, …). `session.NVDASettings` are the
-  effective settings.
+  effective settings. Unlike NVDA, the synthesizer and its settings ring (rate, pitch, volume, voice) stay the normal
+  configuration's: the keys that change them never write into a profile.
 - **Triggers:** `"app:chrome"` is entered as the preset sets the settings, Chrome having the focus, and again as focus
   comes back to the page from NVDA's own windows, which suspend triggers while they have the focus (a profile active
   as one opened stays so). `"sayAll"` is entered as say all starts (NVDA+Down arrow, Numpad plus, the table say all
@@ -2299,7 +2300,7 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
     renamed or deleted profile, and the triggers, are written at once, as NVDA does; a profile's settings only by
     NVDA+Control+C.
 
-**NVDA's speech dictionaries**) (`speechDictHandler`): before its builtin dictionary, NVDA runs every utterance through
+**NVDA's speech dictionaries** (`speechDictHandler`): before its builtin dictionary, NVDA runs every utterance through
 its user speech dictionaries, in this order: the temporary one, the voice's, then the default one
 (`speechDictHandler.processText` over `definitions._speechDictDefinitions`). Their entries are `NVDASettings`'
 `TemporaryDictionary`, `VoiceDictionaries` (by voice, one of `preset.NVDAOneCoreVoices`: the synth settings ring's voice

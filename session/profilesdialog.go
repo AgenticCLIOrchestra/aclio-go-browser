@@ -152,7 +152,7 @@ const (
 	profTrigUse  = 1
 )
 
-// profileStateLabels are the change state button's labels.
+// The Configuration Profiles dialogs' labels (msgids).
 const (
 	profActivateLabel   = "Manual activate"
 	profDeactivateLabel = "Manual deactivate"
@@ -223,16 +223,16 @@ func profileChoice(p *nvdaProfile) panelChoice {
 
 // NodeIDs of the dialogs' objects.
 const (
-	nodeProfClose      = 750
-	nodeNewProfOK      = 751
-	nodeNewProfCancel  = 752
-	nodeRenameOK       = 753
-	nodeRenameCancel   = 754
-	nodeTrigClose      = 755
-	nodeProfControl    = 80000   // + the window * 1000 + a control's index * 100 (+ 1 + a radio button's)
-	nodeProfListItem   = 4000000 // + the item's place
-	nodeTrigListItem   = 4100000 // + the trigger's place
-	nodeProfStateButon = nodeProfControl + profActivate*100
+	nodeProfClose       = 750
+	nodeNewProfOK       = 751
+	nodeNewProfCancel   = 752
+	nodeRenameOK        = 753
+	nodeRenameCancel    = 754
+	nodeTrigClose       = 755
+	nodeProfControl     = 80000   // + the window * 1000 + a control's index * 100 (+ 1 + a radio button's)
+	nodeProfListItem    = 4000000 // + the item's place
+	nodeTrigListItem    = 4100000 // + the trigger's place
+	nodeProfStateButton = nodeProfControl + profActivate*100
 )
 
 // profileManualAt reports whether item i of pd's list is a profile
@@ -380,7 +380,7 @@ func profilesControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	name, _ := stripAccel(label)
 	id := nodeProfControl + int(pd.sub)*1000 + d.focus*100
 	if d.focus == profDeactivate && pd.sub == profilesMain {
-		id = nodeProfStateButon // the same button, relabelled
+		id = nodeProfStateButton // the same button, relabelled
 	}
 	v := d.vals[d.focus]
 	switch c.kind {
