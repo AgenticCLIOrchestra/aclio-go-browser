@@ -238,18 +238,58 @@ func voAllCommands() []voCommand {
 }
 
 // voCommandDoc is the description of the command bound to VO key k, as
-// keyboard help says it, or "" for a key with none.
+// keyboard help says it, or "" for a key with none; off a table cell
+// (voCommandDocIn).
 func voCommandDoc(k key) string {
+	return voCommandDocIn(k, false)
+}
+
+// voTableCommands are the commands of Apple's interaction table for a table
+// (cpvokys07; votable.go), which their keys do on a table cell: keyboard
+// help says them there, and a row of the key's other command elsewhere
+// (VO-C's "Read the current character", VO-C-C's "Read the character at the
+// cursor phonetically"); a key with no other command (VO-R) is described by
+// its table command anywhere.
+var voTableCommands = map[string]bool{
+	"Read the row header in a table": true,
+	"Read the contents of a table row from the location of the VoiceOver cursor to the end of the row": true,
+	"Read the column header in a table": true,
+	"Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column": true,
+	"Read row and column numbers in a table":                          true,
+	"Read the number of columns and rows (the dimensions) in a table": true,
+}
+
+// voCommandDocIn is voCommandDoc with the VoiceOver cursor on a table cell
+// (inTable) or not: the first row of the key whose command is one of
+// voTableCommands just when inTable is set, else the key's first row.
+func voCommandDocIn(k key, inTable bool) string {
 	if !k.vo || k.nvda {
 		return ""
 	}
 	want := voCommandID(k)
+	doc := ""
 	for _, c := range voAllCommands() {
-		if _, double := voDoubleOf(c.key); !double && voCommandID(parseKey(c.key)) == want {
+		if _, double := voDoubleOf(c.key); double || voCommandID(parseKey(c.key)) != want {
+			continue
+		}
+		if voTableCommands[c.desc] == inTable {
 			return c.desc
 		}
+		if doc == "" {
+			doc = c.desc
+		}
 	}
-	return ""
+	return doc
+}
+
+// voCursorOnCell reports whether VoiceOver's cursor is on a table cell
+// (voTableOf), where the table commands' keys do them (voTableCommands).
+func voCursorOnCell(a *announcer) bool {
+	if a == nil || a.vo == nil || a.cdp == nil {
+		return false
+	}
+	t, n, err := voCursorItem(a)
+	return err == nil && n >= 0 && voTableOf(t, n) >= 0
 }
 
 // voDoubleOf is the repeated last key of s when s is a key pressed twice,
@@ -293,24 +333,40 @@ func voPressedName(name, s string) string {
 
 // voDoubleCommand is the command of the table bound to key s pressed twice
 // (VO-H-H, VO-Fn-F2-F2, VO-M-M; voDoubleOf), however s writes the key, and
-// reports whether s is one.
+// reports whether s is one; off a table cell (voDoubleCommandIn).
 func voDoubleCommand(s string) (voCommand, bool) {
+	return voDoubleCommandIn(s, false)
+}
+
+// voDoubleCommandIn is voDoubleCommand with the VoiceOver cursor on a table
+// cell (inTable) or not, choosing among the key's rows as voCommandDocIn
+// does (VO-C-C reads a table's column on a cell, spells the character
+// phonetically elsewhere).
+func voDoubleCommandIn(s string, inTable bool) (voCommand, bool) {
 	if _, ok := voDoubleOf(s); !ok {
 		return voCommand{}, false
 	}
 	want := voCommandID(parseKey(s))
+	var found voCommand
+	ok := false
 	for _, c := range voCommandTable {
-		if _, double := voDoubleOf(c.key); double && voCommandID(parseKey(c.key)) == want && voPresses(c.key) == voPresses(s) {
+		if _, double := voDoubleOf(c.key); !double || voCommandID(parseKey(c.key)) != want || voPresses(c.key) != voPresses(s) {
+			continue
+		}
+		if voTableCommands[c.desc] == inTable {
 			return c, true
 		}
+		if !ok {
+			found, ok = c, true
+		}
 	}
-	return voCommand{}, false
+	return found, ok
 }
 
 // voCommandID names VO key k for looking up its command: voGestureID, with
 // the ways of writing a key made one (Enter is Return, "/" Slash, a
-// bracket by its character, Fn with an arrow the key it stands for:
-// voFnArrow).
+// bracket by its character, Tilde Shift-Grave Accent, Fn with an arrow the
+// key it stands for: voFnArrow).
 func voCommandID(k key) string {
 	k = voFnArrow(k)
 	if b := voBracket(k); b != "" {
@@ -328,6 +384,10 @@ func voCommandID(k key) string {
 		k.base = "Backslash"
 	case "?", "QuestionMark":
 		k.base, k.shift = "Slash", true // Question Mark is Shift-Slash
+	case "~":
+		k.base, k.shift = "`", true // Tilde is Shift-Grave Accent (Apple's VO-Tilde)
+	case "Backquote":
+		k.base = "`"
 	case "Semicolon":
 		k.base = ";"
 	case "Equal":
@@ -350,7 +410,7 @@ var voKeyNames = map[string]string{
 	"[": "Left Bracket", "]": "Right Bracket", "BracketLeft": "Left Bracket", "BracketRight": "Right Bracket",
 	"{": "Left Brace", "}": "Right Brace", "|": "Vertical Line", ",": "Comma", ".": "Period",
 	"'": "Apostrophe", "-": "Hyphen", "=": "Equals", "Equal": "Equals", "`": "Grave Accent",
-	"?": "Question Mark",
+	"Backquote": "Grave Accent", "~": "Tilde", "?": "Question Mark",
 }
 
 // voKeyName is k's name as VoiceOver's keyboard help says it: its
@@ -414,8 +474,18 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 	// ("Control-Option-Fn-Left Arrow"), and described as the key it stands
 	// for (VO-Fn-Left Arrow as VO-Home: voCommandID). A Quick Nav key, while
 	// Quick Nav is on, is described as its command.
+	// On a table cell a key doing a table command there (VO-C, VO-C-C) is
+	// described as it (voTableCommands); the tree is read only for such a
+	// key.
 	name := voKeyName(k)
 	doc := voCommandDoc(k)
+	inTable := false
+	off, _ := voDoubleCommandIn(raw, false)
+	on, _ := voDoubleCommandIn(raw, true)
+	if voCommandDocIn(k, true) != doc || on.desc != off.desc {
+		inTable = voCursorOnCell(a)
+	}
+	doc = voCommandDocIn(k, inTable)
 	if doc == "" {
 		doc = voQuickNavDoc(a, k, "")
 	}
@@ -424,7 +494,7 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 	if u, ok := voUserDoc(a, k, ""); ok {
 		doc = u
 	}
-	if c, ok := voDoubleCommand(raw); ok {
+	if c, ok := voDoubleCommandIn(raw, inTable); ok {
 		// Written pressed twice (VO+H+H, VO+Fn+F2+F2): that command.
 		doc = c.desc
 		name = voPressedName(name, raw)

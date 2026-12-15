@@ -382,6 +382,40 @@ func TestValidateCustom(t *testing.T) {
 	if names := VoiceOverCommandNames(); !slices.Contains(names, "Open the Activity Chooser") || !slices.Contains(names, "Switch to the previous activity") {
 		t.Errorf("VoiceOverCommandNames lacks the Activity commands: %q", names)
 	}
+	// Apple's current words and the commands its tables list that the
+	// simulation already did are assignable, and the earlier descriptions
+	// still validate.
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
+		{Command: "Open the VoiceOver rotor", Input: VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Double-click the mouse", Input: VoiceOverInputKey, Key: "VO+Command+Fn+F12"},
+		{Command: "Spell the word at the cursor phonetically", Input: VoiceOverInputOptionKey, Key: "Option+W"},
+		{Command: "Read the column header in a table", Input: VoiceOverInputQuickNav, Key: "Shift+C"},
+		{Command: "Resize a window", Input: VoiceOverInputTrackpad, Key: "Command+flickLeft"},
+		{Command: "Read the Mac's network status", Input: VoiceOverInputOptionKey, Key: "Option+N"},
+		{Command: "Move to next item", Input: VoiceOverInputOptionKey, Key: "Option+ArrowRight"},
+		{Command: "Jump to hot spot 3", Input: VoiceOverInputOptionKey, Key: "Option+3"},
+		{Command: "Create a web spot", Input: VoiceOverInputOptionKey, Key: "Option+S"},
+	}
+	if err := Validate(cmds); err != nil {
+		t.Errorf("User command set with Apple's and earlier names: %v", err)
+	}
+	// Tilde is Shift-Grave Accent: one input.
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
+		{Command: "Move a window", Input: VoiceOverInputKey, Key: "VO+~"},
+		{Command: "Move a window", Input: VoiceOverInputKey, Key: "VO+Shift+Backquote"},
+	}
+	if err := Validate(cmds); err == nil || !strings.Contains(err.Error(), `key "VO+Shift+Backquote" is VoiceOverCommands[0]'s input already`) {
+		t.Errorf("VO+~ and VO+Shift+Backquote: %v", err)
+	}
+	// Every earlier description names a command of the table.
+	for old, c := range VoiceOverCommandAliases() {
+		if !slices.Contains(voiceOverCommandTable, c) || c.Desc == old {
+			t.Errorf("alias %q names %+v", old, c)
+		}
+		if slices.ContainsFunc(voiceOverCommandTable, func(t VoiceOverCommand) bool { return t.Desc == old }) {
+			t.Errorf("alias %q is a current description", old)
+		}
+	}
 
 	// VoiceOver's Activities: named, tied to websites (origins or URL
 	// prefixes), each including some settings, checked as the plain

@@ -98,4 +98,35 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	if len(takePageKeys(t, b)) != 0 {
 		t.Error("the page got keys from the gestures")
 	}
+
+	// A command named by its earlier description ("Open the rotor", now
+	// Apple's "Open the VoiceOver rotor") still runs, and a command Apple's
+	// tables list that the simulation already did can be assigned.
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: "Open the rotor", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Resize a window", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+		{Command: "Read the Mac's battery status", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Z"},
+	})
+	_, vo, res = browseStep(t, b, press("VO+Shift+Y"))
+	if len(vo) == 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Open the rotor"`) || !strings.Contains(res[0], "rotor") || !voMenuOpen(b) {
+		t.Errorf("VO+Shift+Y (Open the rotor): VoiceOver %q, results %q", vo, res)
+	}
+	browseStep(t, b, press("Escape"))
+	_, vo, res = browseStep(t, b, press("VO+Command+Shift+Y"))
+	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Resize a window"`) || !strings.Contains(res[0], "resizing Chrome's window by VoiceOver isn't simulated") {
+		t.Errorf("VO+Command+Shift+Y (Resize a window): VoiceOver %q, results %q", vo, res)
+	}
+	_, vo, res = browseStep(t, b, press("VO+Command+Shift+Z"))
+	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Read the Mac's battery status"`) || !strings.Contains(res[0], "battery status") {
+		t.Errorf("VO+Command+Shift+Z (Read the Mac's battery status): VoiceOver %q, results %q", vo, res)
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+K", []string{"keyboard help on"}},
+		{"VO+Shift+Y", []string{"Control-Option-Shift-Y", "Open the rotor"}},
+		{"VO+Command+Shift+Y", []string{"Control-Option-Shift-Command-Y", "Resize a window"}},
+		{"Escape", []string{"keyboard help off"}},
+	})
+	if len(takePageKeys(t, b)) != 0 {
+		t.Error("the page got the User command set's keys")
+	}
 }

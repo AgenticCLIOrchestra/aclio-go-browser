@@ -232,7 +232,7 @@ type Preset struct {
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
     VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
-    VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the rotor", "Find the next heading") given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
+    VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the VoiceOver rotor", "Find the next heading"; an earlier one, "Open the rotor", still works) given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
@@ -442,7 +442,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   screen, one overlapping the cursor's across first, in place of the rotor's list; with none that way,
   `(sound: boundary)`. VO+A, VO+B and VO+Shift+W read each group once. Apple prints nothing VoiceOver says for a group,
   nor what a group is beyond a paragraph: low confidence. NVDA is unchanged.
-- **VO+Command+=** (Apple's "Turn table item grouping on or off", VO-Command-Equals; Playwright's `Equal` works too)
+- **VO+Command+=** (Apple's "Turn the grouping of items within a table on or off", VO-Command-Equals; Playwright's `Equal` works too)
   turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), remembered for that table (by page and place, across reloads) for the session ("Hear a summary of a table and a summary of each
   cell as you navigate the table using the arrow keys"), saying "Table item grouping on" / "Table item grouping off"
   (Apple prints no words for it: low confidence). `Preset.VoiceOverGroupTableItems`
@@ -456,7 +456,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   stepped over; inside a group they stay in it (at its last or first item, the cursor stays, with the boundary sound). **VO+Home / VO+End**
   go to the first / last item at that level, **VO+Shift+Home / VO+Shift+End** to the first / last item of the web
   page ([webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)), as do
-  **VO+Command+Home / VO+Command+End** ("Move to the top of a window", "Move to the lower-right corner of a window",
+  **VO+Command+Home / VO+Command+End** ("Move to the top of a window, the first item in the Dock, or the first item
+  on your desktop, depending on your location", "Move to the lower-right corner of a window, …",
   [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)) in a web page.
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
   sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
@@ -766,7 +767,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   ArrowLeft or VO+U last chose; before any choice, the first, Headings (Apple doesn't say which: low confidence). The
   item is focused or spoken as a rotor jump does it. With none that way the cursor stays and VoiceOver plays its
   not-found sound, `(sound: not found)`, as its other jumps do (Apple doesn't say: low confidence).
-- **VO+J** ("Jump to a linked item") moves the cursor to the first of the item's linked elements, as Chromium fills
+- **VO+J** ("Jump to a linked item (for example, from a message in the Mail messages list to the message preview)") moves the cursor to the first of the item's linked elements, as Chromium fills
   `AXLinkedUIElements` (`accessibilityLinkedUIElements` in `ax_platform_node_cocoa.mm`, in its order): its
   `aria-controls` targets, its `aria-flowto` targets, a same-page link's target (an id, an anchor's name, `#top` the
   top of the page), a radio button's group (a named radio input's, by its form; an ARIA radio's radios in its
@@ -1224,8 +1225,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     on outside a text field, or an arrow (Shift with it at most) or two arrows together, taken while arrow-key Quick
     Nav is on. It overrides the key's default (`b` reassigned to "Find the next link" no longer finds buttons; `Shift+B`
     still finds the previous one) or extends the table (`y` given "Find the next heading"); Left+Right stays the
-    toggle. The command runs as its own key does where the cursor is ("Find the next button" as `b`, "Open the rotor"
-    as VO+U), saying what that key says; keyboard help and the Quick Nav category of the Commands menu list the
+    toggle. The command runs as its own key does where the cursor is ("Find the next button" as `b`, "Open the
+    VoiceOver rotor" as VO+U), saying what that key says; keyboard help and the Quick Nav category of the Commands menu list the
     user's keys. The key reaches neither the page nor NVDA.
 - **Trackpad Commander** (Apple's [VoiceOver gestures on Mac](https://support.apple.com/guide/voiceover/vo27992/mac)
   and [trackpad commands](https://support.apple.com/guide/voiceover/cpvokys10/mac)), VoiceOver driven by trackpad
@@ -2201,7 +2202,13 @@ From Apple's VoiceOver guide (navigation and general commands):
   [cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac)): it would close Chrome's only window, ending
   the session, which isn't simulated. Its cursor stays and the key reaches neither the page nor NVDA; keyboard help
   names it "Control-Option-Command-Escape" and the Commands menu lists it under Interaction. Escape alone keeps its
-  meaning.
+  meaning. Apple's window and object keys (cpvokys07) are handled the same way: **VO+~** ("Resize a window",
+  VO-Tilde, also written `VO+Shift+Backquote` or VO+Shift+`), **VO+`** ("Move a window", VO-Accent, "also called
+  Grave Accent"; `VO+Backquote` too), **VO+Command+~** ("Resize an object") and **VO+Command+`** ("Move an object").
+  VoiceOver says nothing, its cursor stays, the key reaches neither the page nor NVDA, it cuts VoiceOver's speech off
+  and drops a waiting hint, and the result says resizing or moving Chrome's window or an object by VoiceOver isn't
+  simulated. Keyboard help names them "Control-Option-Tilde", "Control-Option-Grave Accent" and so on, and the
+  Commands menu lists them under Interaction.
 - **The keys that leave the browser**: VO+D (the Dock), VO+Shift+D (the desktop), VO+M and VO-M-M (the menu bar, its
   status menus), VO+O (Notification Center), VO+Shift+O (Control Center), VO+Shift+J (an input method or autocorrection
   panel), VO+Command+Backslash (the parent folder), VO+Fn+F8 (VoiceOver Utility),
@@ -2212,9 +2219,17 @@ From Apple's VoiceOver guide (navigation and general commands):
   [Customize key commands and trackpad gestures](https://support.apple.com/guide/voiceover/vo14096/mac): VoiceOver
   Utility > Commands > "Command set" is "Built-in: Use the default VoiceOver commands" or "User: Use your custom
   VoiceOver commands"). nil is Built-in. Each assignment names a command by its description in the Commands menu
-  (`preset.VoiceOverCommandNames`: "Open the rotor", or a find target, "Find the next heading", "Find the next
-  button", "Find the next heading level 2"; "Toggle announcements for web region", which has no key, can get one) and
-  gives it one input of the Command Assignments browser's four kinds:
+  (`preset.VoiceOverCommandNames`: "Open the VoiceOver rotor", or a find target, "Find the next heading", "Find the
+  next button", "Find the next heading level 2"; "Toggle announcements for web region", which has no key, can get one)
+  and gives it one input of the Command Assignments browser's four kinds. The descriptions a command had before
+  the Commands menu took Apple's current words still name it (`preset.VoiceOverCommandAliases`: "Open the rotor",
+  "Move to next item", "Read the link address", "Create a web spot", …): such a set still validates and runs the same
+  commands. Apple's hot spot commands name no number ("Jump to a hot spot"): that name runs hot spot 1's, and the
+  earlier "Jump to hot spot 3" (likewise "Set or remove hot spot 3", "Hear a description of hot spot 3", "Toggle
+  watching hot spot 3 for changes") names one number's. Two keys sharing a description ("Navigate without
+  automatically interacting with a group on a webpage", VO+Shift+ArrowRight and VO+Shift+ArrowLeft; "Read webpage
+  statistics", VO+Shift+I and VO+Shift+|) run the first's; their earlier names ("Move to previous item without
+  interacting with groups") name each:
   - `key` ("Listen for key"): a VO key, `VO+Shift+Y`. Pressed (or with the VO lock), it runs its command instead of
     what the key did by default; a key written pressed twice (`VO+H+H`) stays built-in.
   - `optionKey` ("Option Key"): `Option+J` (Alt+ and Opt+ are Option too; Shift, Command and Fn may join).
@@ -2306,20 +2321,42 @@ confidence; the commands' descriptions follow Apple's command tables (navigation
 kept in one table (`voCommandTable`), medium to low confidence.
 - **VO+K** starts keyboard help ("keyboard help on"), as NVDA's input help does for NVDA: each key (and each character of
   a `type` action) says its name the way Apple writes keys ("Control-Option-Right Arrow", "Tab"), and a VO key also the
-  description of its command ("Move to next item", "Find the next heading"; a key written pressed twice,
-  `VO+Fn+F2+F2`, its second press's: "Control-Option-Fn-F2-F2", "Open the Window Chooser to access open windows and
-  system dialogs"), without doing it. Escape leaves it
-  ("keyboard help off").
+  description of its command ("Move the VoiceOver cursor to the right", "Find the next heading"; a key written pressed
+  twice or three times, `VO+Fn+F2+F2`, `VO+W+W+W`, that press's: "Control-Option-Fn-F2-F2", "Open the Window Chooser
+  to access open windows and system dialogs"; "Control-Option-W-W-W", "Spell the word at the cursor phonetically"),
+  without doing it. With VoiceOver's cursor on a table cell, VO+C and VO+C+C are described as Apple's interaction
+  table describes them there ("Read the column header in a table", "Read the contents of a table column from the
+  location of the VoiceOver cursor to the bottom of the column"), elsewhere as the character's ("Read the current
+  character", "Read the character at the cursor phonetically"); VO+R, VO+R+R, VO+Shift+T and VO+Shift+T+T, which do
+  nothing off a table, are always described as the table's. Escape leaves it ("keyboard help off").
 - **VO+H** opens the VoiceOver Help menu ("Help"): Commands and Keyboard Help. VO+H again (VO-H-H; `VO+H+H` as one key)
   opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Orientation
   (Apple's [orientation commands](https://support.apple.com/guide/voiceover/cpvokys03/mac), in its order: VO+Fn+F1 and
   F1-F1, VO+Fn+F2 and F2-F2, VO+Fn+Command+F2 and F2-F2, VO+Fn+F3, VO+Fn+Command+F3 and F3-F3, VO+Fn+F4 and F4-F4, VO+Fn+F5, F5-F5 and F5-F5-F5, VO+Fn+F6, VO+A,
   VO+Shift+W, VO+Z, VO+Shift+C, VO+Shift+Z; VO+Fn+F7 stays under General), Navigation, Interaction, Text (the keys a
   control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item
-  its description and key ("Move to next item, Control-Option-Right Arrow"; a key pressed twice "Open the Window
-  Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2", which Return runs as its second press).
-  A command Apple binds no key to, "Toggle announcements for web region" (Web), is listed by its description alone,
-  which Return runs.
+  its description and key ("Move the VoiceOver cursor to the right, Control-Option-Right Arrow"; a key pressed twice
+  "Open the Window Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2", which Return runs as
+  its second press). A command Apple binds no key to, "Toggle announcements for web region" (Web), is listed by its
+  description alone, which Return runs.
+  The descriptions are Apple's current ones, each under the category of Apple's table that lists it: Navigation
+  ([cpvokys04](https://support.apple.com/guide/voiceover/cpvokys04/mac)) has "Open the VoiceOver rotor", "Move to the
+  top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary" and
+  its VO+End, VO+Shift+Home and VO+Shift+End rows, VO+Command+Home / End, "Jump to a linked item (for example, …)",
+  the hot spot commands ("Set or remove a hot spot", "Jump to a hot spot", "Hear a description of a hot spot",
+  "Toggles watching a hot spot for changes") and the window spots you create (VO+Command+Shift+} / { "Create a
+  window spot" / "Remove a window spot", VO+Command+] / [ "Move to the next window spot (only spots you created)" /
+  "…previous…"; the web spots below, until now under Web). Interaction (cpvokys07) has "Double-click the mouse"
+  (VO+Shift+Space+Space), VO+Shift+ArrowLeft / ArrowRight "Navigate without automatically interacting with a group on
+  a webpage", the table commands (VO+R "Read the row header in a table", VO+R+R, VO+C "Read the column header in a
+  table", VO+C+C, VO+Shift+T "Read row and column numbers in a table", VO+Shift+T+T "Read the number of columns and
+  rows (the dimensions) in a table") and the window and object keys. Text (cpvokys06) has "Spell the word at the
+  cursor alphabetically" (VO+W+W), "…phonetically" (VO+W+W+W), "Read the character at the cursor phonetically"
+  (VO+C+C) and "Read the total number of lines and the number of visible lines" (VO+Fn+F3+F3). General has "Read the
+  Mac's battery status" (VO+Fn+F7+F7) and "Read the Mac's network status" (VO+Fn+F7+F7+F7), both saying nothing. Web
+  ([vo27972](https://support.apple.com/guide/voiceover/vo27972/mac)) has VO+A "Read from the current location on a
+  webpage to the end of the page", VO+Shift+U "Read a link address (URL)", VO+Shift+I and VO+Shift+| "Read webpage
+  statistics" and VO+Command+= "Turn the grouping of items within a table on or off".
   The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation. While Quick
   Nav is on, a **Quick Nav** category follows General (Apple: "When Quick Nav is on, the Quick Nav arrow-key and
   single-key commands are included in the Commands menu"): with arrow-key Quick Nav the arrows, in Apple's words

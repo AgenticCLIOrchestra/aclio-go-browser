@@ -222,12 +222,16 @@ func voOptionKeyCommand(a *announcer, k key, chord string) (preset.VoiceOverComm
 // voCommandNamed is the built-in command named name (a description of the
 // Commands menu's, or of a single-key Quick Nav command's), and whether
 // there is one; the first of the table's, then the find commands', then
-// single-key Quick Nav's.
+// single-key Quick Nav's, then the command an earlier description names
+// (preset.VoiceOverCommandAliases: "Open the rotor", "Jump to hot spot 3").
 func voCommandNamed(name string) (voCommand, bool) {
 	for _, c := range append(voAllCommands(), voSingleKeyCommands()...) {
 		if c.desc == name {
 			return c, true
 		}
+	}
+	if c, ok := preset.VoiceOverCommandAliases()[name]; ok {
+		return voCommand{key: c.Key, category: c.Category, desc: c.Desc}, true
 	}
 	return voCommand{}, false
 }

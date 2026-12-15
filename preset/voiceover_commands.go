@@ -63,6 +63,10 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+N", "General", "Read the VoiceOver hint for the current item"},
 	{"VO+Shift+H", "General", "Read the help tag for the current item"},
 	{"VO+Fn+F7", "General", "Read the current date and time"},
+	// Pressed again and a third time: the simulation has no battery or
+	// network, so VoiceOver says nothing (session/voiceover.go).
+	{"VO+Fn+F7+F7", "General", "Read the Mac's battery status"},
+	{"VO+Fn+F7+F7+F7", "General", "Read the Mac's network status"},
 	{"VO+Shift+Fn+F3", "General", "Temporarily turn cursor tracking on or off"},
 	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},
@@ -83,8 +87,8 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Fn+F8", "General", "Open VoiceOver Utility"},
 	{"VO+Fn+Command+F8", "General", "Open the VoiceOver Tutorial"},
 	{"VO+?", "General", "Open the VoiceOver User Guide"},
-	// Orientation (cpvokys03), in Apple's order (session/voorient.go). VO-A and
-	// VO-Shift-W are under Navigation too.
+	// Orientation (cpvokys03), in Apple's order (session/voorient.go). VO-A is
+	// under Web too, VO-Shift-W under Navigation.
 	{"VO+Fn+F1", "Orientation", "Hear a summary of open apps"},
 	{"VO+Fn+F1+F1", "Orientation", "Open the Application Chooser"},
 	{"VO+Fn+F2", "Orientation", "Hear a summary of the current window"},
@@ -105,33 +109,30 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Z", "Orientation", "Repeat the last spoken phrase"},
 	{"VO+Shift+C", "Orientation", "Copy the last spoken phrase to the Clipboard (also called the Pasteboard)"},
 	{"VO+Shift+Z", "Orientation", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"},
-	// Navigation (cpvokys04).
-	{"VO+ArrowRight", "Navigation", "Move to next item"},
-	{"VO+ArrowLeft", "Navigation", "Move to previous item"},
+	// Navigation (cpvokys04), in Apple's words.
+	{"VO+ArrowRight", "Navigation", "Move the VoiceOver cursor to the right"},
+	{"VO+ArrowLeft", "Navigation", "Move the VoiceOver cursor to the left"},
 	{"VO+ArrowUp", "Navigation", "Move the VoiceOver cursor up"},
 	{"VO+ArrowDown", "Navigation", "Move the VoiceOver cursor down"},
-	{"VO+Shift+ArrowRight", "Navigation", "Move to next item without interacting with groups"},
-	{"VO+Shift+ArrowLeft", "Navigation", "Move to previous item without interacting with groups"},
 	{"VO+Shift+ArrowDown", "Navigation", "Start interacting with an item"},
 	{"VO+Shift+ArrowUp", "Navigation", "Stop interacting with an item"},
-	{"VO+Home", "Navigation", "Move to the top of the area, scrolling if necessary"},
-	{"VO+End", "Navigation", "Move to the bottom of the area, scrolling if necessary"},
-	{"VO+Shift+Home", "Navigation", "Move to the top of the visible area"},
-	{"VO+Shift+End", "Navigation", "Move to the bottom of the visible area"},
-	{"VO+Command+Home", "Navigation", "Move to the top of a window"},
-	{"VO+Command+End", "Navigation", "Move to the lower-right corner of a window"},
-	{"VO+J", "Navigation", "Jump to a linked item"},
+	{"VO+Home", "Navigation", "Move to the top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary"},
+	{"VO+End", "Navigation", "Move to the bottom of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary"},
+	{"VO+Shift+Home", "Navigation", "Move to the top of the visible area (such as a window or text area) where the VoiceOver cursor is located"},
+	{"VO+Shift+End", "Navigation", "Move to the bottom of the visible area (such as a window or text area) where the VoiceOver cursor is located"},
+	{"VO+Command+Home", "Navigation", "Move to the top of a window, the first item in the Dock, or the first item on your desktop, depending on your location"},
+	{"VO+Command+End", "Navigation", "Move to the lower-right corner of a window, the last item in the Dock, or the last item on your desktop, depending on your location"},
+	{"VO+J", "Navigation", "Jump to a linked item (for example, from a message in the Mail messages list to the message preview)"},
 	{"VO+Shift+Fn+F4", "Navigation", "Move the VoiceOver cursor to the keyboard focus"},
 	{"VO+Fn+Command+F4", "Navigation", "Move the keyboard focus to the VoiceOver cursor"},
 	{"VO+Shift+Fn+F5", "Navigation", "Move the VoiceOver cursor to the mouse pointer"},
 	{"VO+Fn+Command+F5", "Navigation", "Move the mouse pointer to the VoiceOver cursor"},
-	{"VO+U", "Navigation", "Open the rotor"},
+	{"VO+U", "Navigation", "Open the VoiceOver rotor"},
 	{"VO+Command+ArrowRight", "Navigation", "Move to the next rotor setting"},
 	{"VO+Command+ArrowLeft", "Navigation", "Move to the previous rotor setting"},
 	{"VO+Command+ArrowDown", "Navigation", "Move to the next item of the rotor setting"},
 	{"VO+Command+ArrowUp", "Navigation", "Move to the previous item of the rotor setting"},
 	{"VO+I", "Navigation", "Open the Item Chooser"},
-	{"VO+A", "Navigation", "Read from the VoiceOver cursor to the end"},
 	{"VO+L", "Navigation", "Read the current line"},
 	{"VO+P", "Navigation", "Read the current paragraph"},
 	{"VO+S", "Navigation", "Read the current sentence"},
@@ -142,8 +143,6 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+PageUp", "Navigation", "Read the previous paragraph"},
 	{"VO+Shift+A", "Navigation", "Select all text in the VoiceOver cursor"},
 	{"VO+Shift+W", "Navigation", "Read the visible contents of the window"},
-	{"VO+R", "Navigation", "Read the row header"},
-	{"VO+Shift+T", "Navigation", "Read the row and column numbers"},
 	{"VO+Command+Y", "Navigation", "Move to the next column"},
 	{"VO+Command+Shift+Y", "Navigation", "Move to the previous column"},
 	{"VO+|", "Navigation", "Jump to the sort button in a column header"},
@@ -158,17 +157,23 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+O", "Navigation", "Open or close Control Center"},
 	{"VO+Shift+J", "Navigation", "Jump from the current location to any displayed input method or auto correction panel, and then jump back to the original location"},
 	{"VO+Command+Backslash", "Navigation", "Jump back to a parent folder"},
-	// Hot spots and window spots (cpvokys04, vohotspot.go); the number keys'
-	// commands follow (voiceOverHotSpotCommands).
+	// Hot spots and window spots (cpvokys04, vohotspot.go; the window spots
+	// you create are the web spots of session/voiceover.go's voWebSpotKey);
+	// the number keys' commands follow (voiceOverHotSpotCommands).
 	{"VO+Shift+X", "Navigation", "Open the Hot Spot Chooser"},
 	{"VO+}", "Navigation", "Move to the next hot spot"},
 	{"VO+{", "Navigation", "Move to the previous hot spot"},
+	{"VO+Command+Shift+}", "Navigation", "Create a window spot"},
+	{"VO+Command+Shift+{", "Navigation", "Remove a window spot"},
 	{"VO+]", "Navigation", "Move to the next window spot (automatically created spots and spots you created)"},
 	{"VO+[", "Navigation", "Move to the previous window spot (automatically created spots and spots you created)"},
+	{"VO+Command+]", "Navigation", "Move to the next window spot (only spots you created)"},
+	{"VO+Command+[", "Navigation", "Move to the previous window spot (only spots you created)"},
 }, voiceOverHotSpotCommands(), []VoiceOverCommand{
 	// Interaction (cpvokys07).
 	{"VO+Space", "Interaction", "Perform the default action for the item"},
 	{"VO+Shift+Space", "Interaction", "Click the mouse"},
+	{"VO+Shift+Space+Space", "Interaction", "Double-click the mouse"},
 	{"VO+Command+Shift+Space", "Interaction", "Perform a sticky mouse down or mouse up"},
 	{"VO+Return", "Interaction", "Select a menu or list item"},
 	// Multiple selection (cpvokys07, vo2735; vomultiselect.go).
@@ -178,12 +183,29 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Command+Space", "Interaction", "Open the Actions menu"},
 	{"VO+Command+Slash", "Interaction", "Read additional content, when available"},
 	{"VO+Slash", "Interaction", "Create a custom label"}, // volabel.go
-	// Closing the window isn't simulated (voorient.go).
+	// Closing, resizing and moving the window or an object aren't simulated
+	// (voorient.go). Apple's VO-Tilde is VO-Shift-Grave Accent.
 	{"VO+Command+Escape", "Interaction", "Close the current window or the selected desktop in Mission Control"},
+	{"VO+~", "Interaction", "Resize a window"},
+	{"VO+`", "Interaction", "Move a window"},
+	{"VO+Command+~", "Interaction", "Resize an object"},
+	{"VO+Command+`", "Interaction", "Move an object"},
 	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
 	{"VO+Shift+S", "Interaction", "Interact with scroll bars"}, // voscroll.go
+	// VO-Shift-Right / Left Arrow step over a group rather than into it.
+	{"VO+Shift+ArrowRight", "Interaction", "Navigate without automatically interacting with a group on a webpage"},
+	{"VO+Shift+ArrowLeft", "Interaction", "Navigate without automatically interacting with a group on a webpage"},
+	// Tables (cpvokys07; session/votable.go), on a table cell: keyboard help
+	// says these for VO-C and VO-C-C there, the Navigation and Text ones
+	// elsewhere (session/vohelp.go's voTableCommands).
+	{"VO+R", "Interaction", "Read the row header in a table"},
+	{"VO+R+R", "Interaction", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row"},
+	{"VO+C", "Interaction", "Read the column header in a table"},
+	{"VO+C+C", "Interaction", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column"},
+	{"VO+Shift+T", "Interaction", "Read row and column numbers in a table"},
+	{"VO+Shift+T+T", "Interaction", "Read the number of columns and rows (the dimensions) in a table"},
 	// Activities (cpvokys07; session/voactivity.go).
 	{"VO+X", "Interaction", "Open the Activity Chooser"},
 	{"VO+X+X", "Interaction", "Switch to the previous activity"},
@@ -199,7 +221,10 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+P", "Text", "Read the paragraph in the VoiceOver cursor"},
 	{"VO+S", "Text", "Read the sentence in the VoiceOver cursor"},
 	{"VO+W", "Text", "Read the word in the VoiceOver cursor"},
+	{"VO+W+W", "Text", "Spell the word at the cursor alphabetically"},
+	{"VO+W+W+W", "Text", "Spell the word at the cursor phonetically"},
 	{"VO+C", "Text", "Read the character in the VoiceOver cursor"},
+	{"VO+C+C", "Text", "Read the character at the cursor phonetically"},
 	{"VO+ArrowRight", "Text", "Read the next word"},
 	{"VO+ArrowLeft", "Text", "Read the previous word"},
 	{"VO+ArrowDown", "Text", "Read the next line"},
@@ -210,23 +235,22 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+End", "Text", "Move to the end of text, scrolling if necessary"},
 	{"VO+Return", "Text", "Start and stop text selection in a text field"},
 	{"VO+Fn+F3", "Text", "Read the current word and character in the VoiceOver cursor"},
+	{"VO+Fn+F3+F3", "Text", "Read the total number of lines and the number of visible lines"},
 	// Finding (cpvokys08); the VO-Command-letter ones follow.
 	{"VO+F", "Find", "Find text"},
 	{"VO+G", "Find", "Find the next searched text"},
 	{"VO+Shift+G", "Find", "Find the previous searched text"},
-	// Web (vo27972).
+	// Web (vo27972), in Apple's words.
 	{"VO+B", "Web", "Read from the beginning of the webpage to the current location"},
-	{"VO+Shift+I", "Web", "Hear webpage statistics"},
-	{"VO+Shift+U", "Web", "Read the link address"},
+	{"VO+A", "Web", "Read from the current location on a webpage to the end of the page"},
+	{"VO+Shift+I", "Web", "Read webpage statistics"},
+	{"VO+Shift+|", "Web", "Read webpage statistics"},
+	{"VO+Shift+U", "Web", "Read a link address (URL)"},
 	{"VO+Command+N", "Web", "Move to the next auto web spot"},
 	{"VO+Command+Shift+N", "Web", "Move to the previous auto web spot"},
 	{"VO+Command+F", "Web", "Move to the next frame"},
 	{"VO+Command+Shift+F", "Web", "Move to the previous frame"},
-	{"VO+Command+]", "Web", "Move to the next web spot"},
-	{"VO+Command+[", "Web", "Move to the previous web spot"},
-	{"VO+Command+Shift+}", "Web", "Create a web spot"},
-	{"VO+Command+Shift+{", "Web", "Remove a web spot"},
-	{"VO+Command+=", "Web", "Turn table item grouping on or off"},
+	{"VO+Command+=", "Web", "Turn the grouping of items within a table on or off"},
 	{"VO+Command+PageDown", "Web", "Read the next sentence"},
 	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
 	// No key: Apple binds none (vo27972); the Commands menu runs it
@@ -238,17 +262,77 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 var voiceOverHotSpotNumbers = []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 0}
 
 // voiceOverHotSpotCommands are the hot spot number keys' commands
-// (cpvokys04), for each number 1 to 9 then 0, in Apple's words with the
-// number.
+// (cpvokys04), for each number 1 to 9 then 0, in Apple's words, which name
+// no number ("Set or remove a hot spot", VO-Shift-[hot spot number]): the
+// Commands menu tells them apart by their keys. Their earlier names, with
+// the number ("Jump to hot spot 3"), stay a User command set's way to name
+// one number's (VoiceOverCommandAliases).
 func voiceOverHotSpotCommands() []VoiceOverCommand {
 	var out []VoiceOverCommand
 	for _, d := range voiceOverHotSpotNumbers {
 		n := fmt.Sprint(d)
 		out = append(out,
-			VoiceOverCommand{"VO+Shift+" + n, "Navigation", "Set or remove hot spot " + n},
-			VoiceOverCommand{"VO+" + n, "Navigation", "Jump to hot spot " + n},
-			VoiceOverCommand{"VO+Command+" + n, "Navigation", "Hear a description of hot spot " + n},
-			VoiceOverCommand{"VO+Command+Shift+" + n, "Navigation", "Toggle watching hot spot " + n + " for changes"})
+			VoiceOverCommand{"VO+Shift+" + n, "Navigation", "Set or remove a hot spot"},
+			VoiceOverCommand{"VO+" + n, "Navigation", "Jump to a hot spot"},
+			VoiceOverCommand{"VO+Command+" + n, "Navigation", "Hear a description of a hot spot"},
+			VoiceOverCommand{"VO+Command+Shift+" + n, "Navigation", "Toggles watching a hot spot for changes"})
+	}
+	return out
+}
+
+// voiceOverCommandAliases are the descriptions commands had before they
+// took Apple's current words, each with the key and category of the command
+// it names, so that a User command set naming one still validates and runs
+// it.
+var voiceOverCommandAliases = map[string][2]string{
+	"Move to next item":                                      {"VO+ArrowRight", "Navigation"},
+	"Move to previous item":                                  {"VO+ArrowLeft", "Navigation"},
+	"Move to next item without interacting with groups":      {"VO+Shift+ArrowRight", "Interaction"},
+	"Move to previous item without interacting with groups":  {"VO+Shift+ArrowLeft", "Interaction"},
+	"Move to the top of the area, scrolling if necessary":    {"VO+Home", "Navigation"},
+	"Move to the bottom of the area, scrolling if necessary": {"VO+End", "Navigation"},
+	"Move to the top of the visible area":                    {"VO+Shift+Home", "Navigation"},
+	"Move to the bottom of the visible area":                 {"VO+Shift+End", "Navigation"},
+	"Move to the top of a window":                            {"VO+Command+Home", "Navigation"},
+	"Move to the lower-right corner of a window":             {"VO+Command+End", "Navigation"},
+	"Jump to a linked item":                                  {"VO+J", "Navigation"},
+	"Open the rotor":                                         {"VO+U", "Navigation"},
+	"Read from the VoiceOver cursor to the end":              {"VO+A", "Web"},
+	"Read the row header":                                    {"VO+R", "Interaction"},
+	"Read the row and column numbers":                        {"VO+Shift+T", "Interaction"},
+	"Hear webpage statistics":                                {"VO+Shift+I", "Web"},
+	"Read the link address":                                  {"VO+Shift+U", "Web"},
+	"Move to the next web spot":                              {"VO+Command+]", "Navigation"},
+	"Move to the previous web spot":                          {"VO+Command+[", "Navigation"},
+	"Create a web spot":                                      {"VO+Command+Shift+}", "Navigation"},
+	"Remove a web spot":                                      {"VO+Command+Shift+{", "Navigation"},
+	"Turn table item grouping on or off":                     {"VO+Command+=", "Web"},
+}
+
+// VoiceOverCommandAliases returns the earlier descriptions of commands
+// whose descriptions changed to Apple's current words ("Open the rotor" is
+// now "Open the VoiceOver rotor", "Jump to hot spot 3" "Jump to a hot
+// spot"), each with the command it names: a User command set may still name
+// a command by one. The number keys' (VO+3) name one number's command.
+func VoiceOverCommandAliases() map[string]VoiceOverCommand {
+	out := map[string]VoiceOverCommand{}
+	of := func(key, category string) VoiceOverCommand {
+		for _, c := range voiceOverCommandTable {
+			if c.Key == key && c.Category == category {
+				return c
+			}
+		}
+		panic("no VoiceOver command for alias key " + key + " in " + category)
+	}
+	for old, kc := range voiceOverCommandAliases {
+		out[old] = of(kc[0], kc[1])
+	}
+	for _, d := range voiceOverHotSpotNumbers {
+		n := fmt.Sprint(d)
+		out["Set or remove hot spot "+n] = of("VO+Shift+"+n, "Navigation")
+		out["Jump to hot spot "+n] = of("VO+"+n, "Navigation")
+		out["Hear a description of hot spot "+n] = of("VO+Command+"+n, "Navigation")
+		out["Toggle watching hot spot "+n+" for changes"] = of("VO+Command+Shift+"+n, "Navigation")
 	}
 	return out
 }
@@ -281,7 +365,8 @@ func VoiceOverQuickNavTargets() map[string]string {
 }
 
 // VoiceOverCommandNames returns every command a User command set can
-// assign, each once, sorted: the descriptions of VoiceOverCommandTable, and
+// assign, each once, sorted: the descriptions of VoiceOverCommandTable, their
+// earlier descriptions (VoiceOverCommandAliases: "Open the rotor"), and
 // "Find the next …" / "Find the previous …" for each of the find commands'
 // and single-key Quick Nav's targets (VoiceOverFindTargets,
 // VoiceOverQuickNavTargets, "heading level 1" to "heading level 6").
@@ -289,6 +374,9 @@ func VoiceOverCommandNames() []string {
 	var names []string
 	for _, c := range voiceOverCommandTable {
 		names = append(names, c.Desc)
+	}
+	for old := range VoiceOverCommandAliases() {
+		names = append(names, old)
 	}
 	find := func(what string) {
 		names = append(names, "Find the next "+what, "Find the previous "+what)
@@ -343,8 +431,8 @@ func VoiceOverCommandInputs() []VoiceOverCommandInput {
 
 // VoiceOverCommandAssignment is one input of a User command set: Command,
 // the command, named by its description in VoiceOver's Commands menu
-// (one of VoiceOverCommandNames: "Open the rotor", "Find the next
-// heading"), Input the kind of input and Key the key or gesture, written as
+// (one of VoiceOverCommandNames: "Open the VoiceOver rotor", "Find the
+// next heading"; an earlier description, "Open the rotor", still names it), Input the kind of input and Key the key or gesture, written as
 // Input says.
 type VoiceOverCommandAssignment struct {
 	Command string
@@ -405,7 +493,7 @@ func voiceOverKeyBase(s string) string {
 // its modifiers (of allowed, lower case: "vo", "option", "shift",
 // "command", "fn"), sorted, then its key; a capital letter alone is Shift
 // with it, as is a shifted digit Quick Nav reads ("!" is Shift-1), and "?"
-// is Shift-Slash. need is a modifier it must have, "" for none. It reports
+// is Shift-Slash, "~" Shift-Grave Accent (Backquote). need is a modifier it must have, "" for none. It reports
 // what is wrong with s, "" for nothing.
 func voiceOverKeyID(s string, allowed []string, need string) (string, string) {
 	parts := voiceOverKeyParts(strings.ReplaceAll(s, " ", ""))
@@ -441,6 +529,9 @@ func voiceOverKeyID(s string, allowed []string, need string) (string, string) {
 	}
 	if base == "?" {
 		base, mods["shift"] = "/", true
+	}
+	if base == "~" {
+		base, mods["shift"] = "`", true // Tilde is Shift-Grave Accent
 	}
 	if need != "" && !mods[need] {
 		return "", fmt.Sprintf("it must be pressed with %s", need)
@@ -527,7 +618,7 @@ func validateVoiceOverCommands(p Preset) []error {
 	for i, c := range p.VoiceOverCommands {
 		at := fmt.Sprintf("VoiceOverCommands[%d]", i)
 		if _, ok := slices.BinarySearch(names, c.Command); !ok {
-			errs = append(errs, fmt.Errorf("%s: unknown command %q (a description from VoiceOver's Commands menu, as \"Open the rotor\", or a Quick Nav find target, as \"Find the next heading\")", at, c.Command))
+			errs = append(errs, fmt.Errorf("%s: unknown command %q (a description from VoiceOver's Commands menu, as \"Open the VoiceOver rotor\", or a Quick Nav find target, as \"Find the next heading\")", at, c.Command))
 		}
 		id, why := voiceOverInputID(c.Input, c.Key)
 		if why != "" {

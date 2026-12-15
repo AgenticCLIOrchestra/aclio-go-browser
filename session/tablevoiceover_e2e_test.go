@@ -318,6 +318,32 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 			t.Errorf("header off, %s: VoiceOver %q, want %q", c.key, vo, c.want)
 		}
 	}
+
+	// On a table cell keyboard help (VO+K) describes VO+C, VO+R and
+	// VO+Shift+T, pressed once or twice, as Apple's interaction table does
+	// (cpvokys07); VO+Shift+T+T written as one key says the dimensions.
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+K", []string{"keyboard help on"}},
+		{"VO+C", []string{"Control-Option-C", "Read the column header in a table"}},
+		{"VO+C+C", []string{"Control-Option-C-C", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column"}},
+		{"VO+R", []string{"Control-Option-R", "Read the row header in a table"}},
+		{"VO+R+R", []string{"Control-Option-R-R", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row"}},
+		{"VO+Shift+T", []string{"Control-Option-Shift-T", "Read row and column numbers in a table"}},
+		{"VO+W+W", []string{"Control-Option-W-W", "Spell the word at the cursor alphabetically"}},
+		{"Escape", []string{"keyboard help off"}},
+		{"VO+Shift+T+T", []string{"2 rows, 3 columns"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 {
+			t.Errorf("keyboard help, %s: NVDA said %q, want nothing", c.key, nvda)
+		}
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("keyboard help, %s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
 }
 
 // VO-Command-Equals affects only the table the cursor is in, and
