@@ -714,7 +714,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	// arrows and arrow chords, Escape and fast searching wait, and the key
 	// does what it does for NVDA. VO keys, and the keys VoiceOver's own
 	// windows and the VO lock take, stay VoiceOver's.
-	if !k.vo && !open && !voOwnKeys(a.vo) && nvdaModeTakesKeys(a.nvda) {
+	// An assigned Option-key command is VoiceOver's own modifier command,
+	// like a VO key, never NVDA's.
+	if !k.vo && !open && !optKey && !voOwnKeys(a.vo) && nvdaModeTakesKeys(a.nvda) {
 		return false, nil, nil
 	}
 	if !k.vo && !open && nvdaWindowHasKeys(a.nvda) {

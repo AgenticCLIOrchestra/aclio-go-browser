@@ -76,6 +76,19 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 		t.Errorf("Option+J with Option-key commands off again: VoiceOver %q, or the page didn't get it", vo)
 	}
 
+	// In NVDA's browse mode an assigned Option key is still VoiceOver's:
+	// Alt+J is not one of NVDA's browse mode keys, so it reaches neither.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, press("VO+Shift+K"))
+	if _, _, res := browseStep(t, b, press("Option+J")); len(res) != 1 || !strings.Contains(res[0], `Option-key command for "Find the next heading"`) {
+		t.Errorf("Option+J in browse mode: results %q", res)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("Option+J in browse mode: the page got %q, want nothing", got)
+	}
+	browseStep(t, b, press("VO+Shift+K"))
+	takePageKeys(t, b)
+
 	// A modified trackpad gesture with no command: nothing.
 	browseStep(t, b, action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureVORotateClockwise}})
 	_, vo, res = browseStep(t, b, action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureFlickRight, Modifier: action.VOGestureModifierShift}})

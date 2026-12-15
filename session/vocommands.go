@@ -294,7 +294,7 @@ func voToggleOptionKeys(a *announcer) string {
 	}
 	if a.vo.optionKeys {
 		sayVOOwn(a, voWords["optionKeysOn"])
-		return fmt.Sprintf("VoiceOver turned Option-key commands on (the words are low confidence: Apple prints none): while NVDA is in focus mode, an assigned Option-key command runs its VoiceOver command and reaches neither the page nor NVDA (%s); VO+Shift+K turns them off.", assigned)
+		return fmt.Sprintf("VoiceOver turned Option-key commands on (the words are low confidence: Apple prints none): in every NVDA mode, an assigned Option-key command runs its VoiceOver command and reaches neither the page nor NVDA (%s); VO+Shift+K turns them off.", assigned)
 	}
 	sayVOOwn(a, voWords["optionKeysOff"])
 	return "VoiceOver turned Option-key commands off: Option keys reach the page and NVDA again."
@@ -413,15 +413,17 @@ func voiceOverUserGesture(b *Browser, g action.VOGestureName, mod action.VOGestu
 	if a.vo == nil || !a.vo.trackpad {
 		return msg(fmt.Sprintf("VoiceOver's Trackpad Commander is off: the gesture did nothing (the %s gesture, VO with a two-finger rotate clockwise, turns it on), and it reached neither NVDA nor the page.", action.VOGestureVORotateClockwise))
 	}
+	// VoiceOver's menus, Find field, custom label field, keyboard help and
+	// scrolling take only the scrub, as a standard gesture's.
+	if open || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.scrolling {
+		return msg("VoiceOver's menu, Find field, custom label field, keyboard help or scrolling has the keys: the gesture isn't simulated there, and nothing happened (twoFingerScrub, Escape, closes it).")
+	}
 	u, ok := voUserGesture(a, mod, g)
 	if !ok {
 		return msg(fmt.Sprintf("Trackpad Commander, %s: VoiceOver has no command for this gesture with %s (a standard gesture takes no modifier; a preset's User command set, VoiceOverCommands, can assign one): nothing happened, and it reached neither NVDA nor the page.", name, mod))
 	}
 	a.hint = nil
 	voTakeKey(a)
-	if open {
-		a.vo.menu = nil // the command, as a VO key run from a menu, closes it
-	}
 	_, res, err := voRunUser(a, u, name)
 	if err != nil || res == nil {
 		return res, err
