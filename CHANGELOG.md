@@ -17,8 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Mouse panel's "Play audio coordinates when mouse moves" and "Brightness controls audio coordinates volume" check boxes set the new fields. NVDA+Control+C and NVDA+Control+R save and revert them with the other settings, and a configuration profile can override them
 - `toggleMouseAudioCoordinates` ("Toggles beeps that report mouse coordinates as the mouse moves") can be bound in `NVDASettings.Gestures`. It says "Mouse audio coordinates on" / "Mouse audio coordinates off"
 - The README's mouse settings, the mouse and the `Gestures` paragraphs are updated
+- The agent's prompt explains the beep, and the brightness volume, when a preset turns them on (two new `nvdaSettingDiffs` entries in `agent/render.go`)
 - Unchanged: VoiceOver, which reads no `NVDASettings` and hears no beep
-- Extended tests: `TestSettingKeysGlobalGestures`, `TestSettingsPanel`, `TestSettingsPanelInert`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2EMouseTracking`, `TestE2EMouseNavigator` and `TestE2ENVDASettingsPanels`
+- Extended tests: `TestSettingKeysGlobalGestures`, `TestSettingsPanel`, `TestSettingsPanelInert`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2EMouseTracking`, `TestE2EMouseNavigator` and `TestE2ENVDASettingsPanels`; new test: `TestNVDAAudioCoordinatesSettingsInPrompt`
 
 ### Removed
 - `preset.NVDAAudioCoordinatesOnMouseMove` and `preset.NVDAAudioCoordinatesBrightness`, the inert settings. Use `NVDASettings.AudioCoordinatesOnMouseMove` and `AudioCoordinatesDetectBrightness` instead
