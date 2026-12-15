@@ -117,16 +117,14 @@ func boundScript(st *nvdaState, k key) (string, bool) {
 	if len(gestures) == 0 {
 		return "", false
 	}
-	layout := "desktop"
-	if st.layout == preset.NVDAKeyboardLaptop {
-		layout = "laptop"
-	}
-	id := gestureID(k)
+	byID := make(map[string]string, len(gestures))
 	for g, script := range gestures {
-		if l := preset.NVDAGestureLayout(g); l != "" && l != layout {
-			continue
-		}
-		if gestureID(gestureKey(g)) == id {
+		byID[preset.NormalizeNVDAGesture(g)] = script
+	}
+	// scriptHandler._findScript: the layout's identifier first, then all
+	// layouts'.
+	for _, id := range gestureIDsOf(st.layout, k) {
+		if script, ok := byID[id]; ok {
 			return script, true
 		}
 	}

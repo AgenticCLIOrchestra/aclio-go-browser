@@ -205,14 +205,14 @@ func TestInputGesturesFilter(t *testing.T) {
 	for _, c := range gd.all {
 		n += len(c.scripts)
 	}
-	gd.filter("DATE current")
+	filterGestures(gd, "DATE current")
 	if len(gd.filtered) != 1 || len(gd.filtered[0].scripts) != 1 || gd.filtered[0].scripts[0].script != "dateTime" || !gd.filtered[0].expanded {
 		t.Fatalf("filtered on DATE current: %+v", gd.filtered)
 	}
-	if got, want := gd.catName(gd.filtered[0]), "System status (1 result)"; got != want {
+	if got, want := gestureCatName(gd, gd.filtered[0]), "System status (1 result)"; got != want {
 		t.Errorf("category %q, want %q", got, want)
 	}
-	gd.filter("toggles")
+	filterGestures(gd, "toggles")
 	m := 0
 	for _, c := range gd.filtered {
 		m += len(c.scripts)
@@ -223,8 +223,8 @@ func TestInputGesturesFilter(t *testing.T) {
 	if m <= 10 || m >= n {
 		t.Errorf("toggles: %d of %d scripts", m, n)
 	}
-	gd.filter("")
-	if gd.filterOn || len(gd.cats()) != len(gd.all) {
+	filterGestures(gd, "")
+	if gd.filterOn || len(gestureCats(gd)) != len(gd.all) {
 		t.Error("an empty filter doesn't list everything")
 	}
 }
@@ -246,5 +246,41 @@ func TestFormatGesture(t *testing.T) {
 		if got := formatGesture(nil, id); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)
 		}
+	}
+}
+
+// A key bound for the layout ("kb(desktop):…") wins over the same key bound
+// for all layouts ("kb:…"), as scriptHandler._findScript walks the
+// identifiers.
+func TestBoundScriptLayoutFirst(t *testing.T) {
+	st := &nvdaState{settings: preset.NVDADefaults()}
+	st.settings.Gestures = map[string]string{"kb:alt+j+nvda": "toggleReportLinks", "kb(desktop):alt+j+nvda": "dateTime"}
+	for range 50 {
+		if got, ok := boundScript(st, parseKey("nvda+alt+j")); !ok || got != "dateTime" {
+			t.Fatalf("desktop: %q, %v", got, ok)
+		}
+	}
+	st.layout = preset.NVDAKeyboardLaptop
+	if got, ok := boundScript(st, parseKey("nvda+alt+j")); !ok || got != "toggleReportLinks" {
+		t.Fatalf("laptop: %q, %v", got, ok)
+	}
+}
+
+// Removing a factory gesture from one script keeps another script's user
+// binding of the key; adding a gesture that replaces a binding says so.
+func TestCommitGesturesKeepsOtherBinding(t *testing.T) {
+	st := &nvdaState{settings: preset.NVDADefaults()}
+	st.settings.Gestures = map[string]string{"kb:h": "dateTime"}
+	gd := &gesturesDialog{st: st, all: []*gestureCat{{scripts: []*gestureScript{
+		{script: "nextHeading", removed: map[string]*gestureVM{"kb:h": {id: "kb:h"}}},
+	}}}}
+	user, dropped, _ := commitGestures(&settingsPanel{gestures: gd})
+	if user["kb:h"] != "dateTime" || len(dropped) != 0 {
+		t.Errorf("remove: %v, dropped %v", user, dropped)
+	}
+	gd.all[0].scripts = []*gestureScript{{name: "Report link", script: "toggleReportLinks", removed: map[string]*gestureVM{}, added: []*gestureVM{{id: "kb:h"}}}}
+	user, dropped, _ = commitGestures(&settingsPanel{gestures: gd})
+	if user["kb:h"] != "toggleReportLinks" || len(dropped) != 1 {
+		t.Errorf("add: %v, dropped %v", user, dropped)
 	}
 }

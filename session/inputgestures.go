@@ -258,12 +258,12 @@ func gesturesCommand(a *announcer, buf *vbuf) string {
 func newGesturesDialog(a *announcer) *gesturesDialog {
 	st := a.nvda
 	gd := &gesturesDialog{st: st, loc: localeOf(a), browse: a.cdp != nil && !st.noDoc && !nativeUIOpen(st)}
-	gd.fill()
+	fillGestures(gd)
 	return gd
 }
 
 // node is a new node number.
-func (gd *gesturesDialog) node() int {
+func gestureNode(gd *gesturesDialog) int {
 	gd.nodes++
 	return gd.nodes
 }
@@ -298,7 +298,7 @@ func gestureCatalogue(loc *nvdalocale.Locale, st *nvdaState, browse bool) []gest
 // fill makes gd's tree anew (_fillAllGestures): the scripts by category,
 // each with the user's gestures (NVDASettings.Gestures, by id) first,
 // then the factory ones the user hasn't bound or unbound.
-func (gd *gesturesDialog) fill() {
+func fillGestures(gd *gesturesDialog) {
 	gd.all, gd.filtered, gd.filterOn, gd.sel = nil, nil, false, gestureSel{}
 	catalogue := gestureCatalogue(gd.loc, gd.st, gd.browse)
 	classOf := map[string]string{}
@@ -329,20 +329,20 @@ func (gd *gesturesDialog) fill() {
 		name := nvdalocale.T(gd.loc, s.CategoryCtx, s.Category)
 		c := cats[name]
 		if c == nil {
-			c = &gestureCat{name: name, emu: s.Category == gesturesKbEmuCategory, node: gd.node()}
+			c = &gestureCat{name: name, emu: s.Category == gesturesKbEmuCategory, node: gestureNode(gd)}
 			cats[name] = c
 			gd.all = append(gd.all, c)
 		}
-		gs := &gestureScript{name: s.display, script: s.Name, class: s.Class, removed: map[string]*gestureVM{}, node: gd.node()}
+		gs := &gestureScript{name: s.display, script: s.Name, class: s.Class, removed: map[string]*gestureVM{}, node: gestureNode(gd)}
 		for _, nid := range userAdds[s.Name] {
-			gs.gestures = append(gs.gestures, &gestureVM{id: nid, node: gd.node()})
+			gs.gestures = append(gs.gestures, &gestureVM{id: nid, node: gestureNode(gd)})
 		}
 		for _, g := range s.Gestures {
 			nid := preset.NormalizeNVDAGesture(g)
 			if handled[s.Class+" "+nid] || none[nid] || slices.ContainsFunc(gs.gestures, func(x *gestureVM) bool { return x.id == nid }) {
 				continue
 			}
-			gs.gestures = append(gs.gestures, &gestureVM{id: nid, node: gd.node()})
+			gs.gestures = append(gs.gestures, &gestureVM{id: nid, node: gestureNode(gd)})
 		}
 		// A category's scripts are keyed by display name: the last wins.
 		if i := slices.IndexFunc(c.scripts, func(x *gestureScript) bool { return x.name == gs.name }); i >= 0 {
@@ -352,7 +352,7 @@ func (gd *gesturesDialog) fill() {
 		c.scripts = append(c.scripts, gs)
 	}
 	if _, ok := cats[nvdalocale.T(gd.loc, "", gesturesKbEmuCategory)]; !ok {
-		gd.all = append(gd.all, &gestureCat{name: nvdalocale.T(gd.loc, "", gesturesKbEmuCategory), emu: true, node: gd.node()})
+		gd.all = append(gd.all, &gestureCat{name: nvdalocale.T(gd.loc, "", gesturesKbEmuCategory), emu: true, node: gestureNode(gd)})
 	}
 	slices.SortStableFunc(gd.all, func(x, y *gestureCat) int { return strings.Compare(strings.ToLower(x.name), strings.ToLower(y.name)) })
 	for _, c := range gd.all {
@@ -363,14 +363,14 @@ func (gd *gesturesDialog) fill() {
 }
 
 // cats are the categories the tree shows: those the filter keeps.
-func (gd *gesturesDialog) cats() []*gestureCat {
+func gestureCats(gd *gesturesDialog) []*gestureCat {
 	if gd.filterOn {
 		return gd.filtered
 	}
 	return gd.all
 }
 
-// gestureFilterWords matches a filter's words: every one in a script's
+// gestureFilterMatch matches a filter's words: every one in a script's
 // name, in any order, ignoring case (filter's lookaheads; re.escape'd
 // text split at escaped spaces, so each space splits).
 func gestureFilterMatch(filter, name string) bool {
@@ -386,7 +386,7 @@ func gestureFilterMatch(filter, name string) bool {
 // filter is the filter edit's text changing (onFilterChange): the tree
 // unselected, the scripts matching text listed by category, the tree
 // collapsed, every category expanded when 10 scripts or fewer are listed.
-func (gd *gesturesDialog) filter(text string) {
+func filterGestures(gd *gesturesDialog, text string) {
 	gd.sel = gestureSel{}
 	gd.filterOn, gd.filtered = text != "", nil
 	if text != "" {
@@ -398,14 +398,14 @@ func (gd *gesturesDialog) filter(text string) {
 				}
 			}
 			if len(keep) > 0 {
-				gd.filtered = append(gd.filtered, &gestureCat{name: c.name, emu: c.emu, scripts: keep, orig: c, node: gd.node()})
+				gd.filtered = append(gd.filtered, &gestureCat{name: c.name, emu: c.emu, scripts: keep, orig: c, node: gestureNode(gd)})
 			}
 		}
 	}
 	// doRefresh(postFilter=True): CollapseAll, then the categories expanded
 	// with 10 results or fewer.
 	n := 0
-	for _, c := range gd.cats() {
+	for _, c := range gestureCats(gd) {
 		c.expanded = false
 		for _, s := range c.scripts {
 			s.expanded = false
@@ -420,11 +420,11 @@ func (gd *gesturesDialog) filter(text string) {
 }
 
 // gesturesFilterChanged is the filter edit's EVT_TEXT.
-func gesturesFilterChanged(d *settingsPanel) { d.gestures.filter(d.texts[igFilter]) }
+func gesturesFilterChanged(d *settingsPanel) { filterGestures(d.gestures, d.texts[igFilter]) }
 
 // catName is c's display name in the tree: with the filter on, with its
 // results.
-func (gd *gesturesDialog) catName(c *gestureCat) string {
+func gestureCatName(gd *gesturesDialog, c *gestureCat) string {
 	if !gd.filterOn {
 		return c.name
 	}
@@ -437,9 +437,9 @@ func (gd *gesturesDialog) catName(c *gestureCat) string {
 func scriptHasChildren(s *gestureScript) bool { return !s.pendingEmu && len(s.gestures) > 0 }
 
 // visible are the tree's visible items, in order.
-func (gd *gesturesDialog) visible() []gestureSel {
+func visibleGestures(gd *gesturesDialog) []gestureSel {
 	var out []gestureSel
-	for _, c := range gd.cats() {
+	for _, c := range gestureCats(gd) {
 		out = append(out, gestureSel{cat: c})
 		if !c.expanded {
 			continue
@@ -459,9 +459,9 @@ func (gd *gesturesDialog) visible() []gestureSel {
 
 // focusTree is the tree getting the focus: a tree view with no selection
 // selects its first item.
-func (gd *gesturesDialog) focusTree() {
-	if gd.sel.cat == nil && len(gd.cats()) > 0 {
-		gd.sel = gestureSel{cat: gd.cats()[0]}
+func focusGestureTree(gd *gesturesDialog) {
+	if gd.sel.cat == nil && len(gestureCats(gd)) > 0 {
+		gd.sel = gestureSel{cat: gestureCats(gd)[0]}
 	}
 }
 
@@ -699,7 +699,7 @@ func formatGesture(loc *nvdalocale.Locale, id string) string {
 }
 
 // selText is sel's item's text in the tree.
-func (gd *gesturesDialog) selText(sel gestureSel) string {
+func gestureSelText(gd *gesturesDialog, sel gestureSel) string {
 	switch {
 	case sel.gesture != nil && sel.gesture.id == "":
 		return nvdalocale.T(gd.loc, "", gesturePendingText)
@@ -710,7 +710,7 @@ func (gd *gesturesDialog) selText(sel gestureSel) string {
 	case sel.script != nil:
 		return sel.script.name
 	}
-	return gd.catName(sel.cat)
+	return gestureCatName(gd, sel.cat)
 }
 
 // selNode is sel's item's node number.
@@ -751,9 +751,9 @@ func gesturesControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		case sel.script != nil:
 			level, pos, size = 2, slices.Index(sel.cat.scripts, sel.script)+1, len(sel.cat.scripts)
 		default:
-			level, pos, size = 1, slices.Index(gd.cats(), sel.cat)+1, len(gd.cats())
+			level, pos, size = 1, slices.Index(gestureCats(gd), sel.cat)+1, len(gestureCats(gd))
 		}
-		fe := &preset.FocusedElement{Role: str("treeitem"), Name: str(gd.selText(sel)), NodeID: nodeIGItem + selNode(sel),
+		fe := &preset.FocusedElement{Role: str("treeitem"), Name: str(gestureSelText(gd, sel)), NodeID: nodeIGItem + selNode(sel),
 			PosInSet: num(pos), SetSize: num(size), NVDAPosInSet: pos, NVDASetSize: size,
 			Context: append(ctx, preset.ContextItem{Role: "tree"})}
 		switch {
@@ -832,7 +832,7 @@ func gestureTreeKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 	gd := d.gestures
 	name := gesturesDialogName
 	burst := a.nvda.typingBurst
-	vis := gd.visible()
+	vis := visibleGestures(gd)
 	at := slices.IndexFunc(vis, func(v gestureSel) bool { return v == gd.sel })
 	move := func(i int) (string, bool) {
 		if len(vis) == 0 {
@@ -949,7 +949,7 @@ func gestureTreeKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		order = order[1:]
 	}
 	for _, v := range order {
-		if strings.HasPrefix(strings.ToLower(gd.selText(v)), gd.search) {
+		if strings.HasPrefix(strings.ToLower(gestureSelText(gd, v)), gd.search) {
 			gd.sel = v
 			saySettingsControl(a, d)
 			return name + ": selected the item starting with what was typed.", true
@@ -1059,7 +1059,7 @@ func closeGestureMenu(a *announcer, d *settingsPanel, i int) string {
 
 // treeFocus puts focus on the tree, selecting sel and expanding the
 // items over it (doRefresh's focus).
-func (gd *gesturesDialog) treeFocus(d *settingsPanel, sel gestureSel) {
+func gestureTreeFocus(gd *gesturesDialog, d *settingsPanel, sel gestureSel) {
 	gd.sel = sel
 	if sel.cat != nil && sel.script != nil {
 		sel.cat.expanded = true
@@ -1088,13 +1088,13 @@ func gestureAdd(a *announcer, d *settingsPanel) string {
 	}
 	sel := gd.sel
 	if sel.script == nil {
-		pending := &gestureScript{pendingEmu: true, node: gd.node()}
+		pending := &gestureScript{pendingEmu: true, node: gestureNode(gd)}
 		sel.cat.scripts = append(sel.cat.scripts, pending)
 		if c := realCat(sel.cat); c != sel.cat {
 			c.scripts = append(c.scripts, pending)
 		}
 		gd.expectEmu, gd.capture = sel.cat, true
-		gd.treeFocus(d, gestureSel{cat: sel.cat, script: pending})
+		gestureTreeFocus(gd, d, gestureSel{cat: sel.cat, script: pending})
 		saySettingsControl(a, d)
 		return gesturesDialogName + ": waits for the key to emulate (\"Enter gesture to emulate:\" is selected): the next key pressed that isn't a modifier alone is taken, whatever it is, and does nothing else."
 	}
@@ -1106,10 +1106,10 @@ func gestureAdd(a *announcer, d *settingsPanel) string {
 func gestureStartPending(a *announcer, d *settingsPanel, sel gestureSel) string {
 	gd := d.gestures
 	s := sel.script
-	s.pending = &gestureVM{node: gd.node()}
+	s.pending = &gestureVM{node: gestureNode(gd)}
 	s.gestures = append(s.gestures, s.pending)
 	gd.expectScript, gd.expectTarget, gd.capture = s, gestureSel{cat: sel.cat, script: s}, true
-	gd.treeFocus(d, gestureSel{cat: sel.cat, script: s, gesture: s.pending})
+	gestureTreeFocus(gd, d, gestureSel{cat: sel.cat, script: s, gesture: s.pending})
 	saySettingsControl(a, d)
 	return gesturesDialogName + ": waits for the gesture (\"Enter input gesture:\" is selected under " + strconv.Quote(s.name) +
 		"): the next key pressed that isn't a modifier alone is taken, whatever it is (Tab, Escape and NVDA's commands too), and does nothing else; a menu then offers its ids for this layout and all layouts."
@@ -1173,7 +1173,7 @@ func gestureRemove(a *announcer, d *settingsPanel, byButton bool) string {
 		if i < len(sel.cat.scripts) {
 			next.script = sel.cat.scripts[i]
 		}
-		gd.treeFocus(d, next)
+		gestureTreeFocus(gd, d, next)
 		saySettingsControl(a, d)
 		return gesturesDialogName + ": removed the emulated key press."
 	}
@@ -1184,14 +1184,14 @@ func gestureRemove(a *announcer, d *settingsPanel, byButton bool) string {
 	note := " (applied by OK)."
 	if i < len(s.gestures) {
 		// The tree item stays, its text the next gesture's.
-		gd.treeFocus(d, gestureSel{cat: sel.cat, script: s, gesture: s.gestures[i]})
+		gestureTreeFocus(gd, d, gestureSel{cat: sel.cat, script: s, gesture: s.gestures[i]})
 		if !byButton {
-			sayNVDA(a, gd.selText(gd.sel)) // nameChange on the focused item
+			sayNVDA(a, gestureSelText(gd, gd.sel)) // nameChange on the focused item
 			d.last = settingsControlElement(localeOf(a), d)
 			return gesturesDialogName + ": removed " + strconv.Quote(what) + " from " + strconv.Quote(s.name) + "; the item now has the next gesture" + note
 		}
 	} else {
-		gd.treeFocus(d, gestureSel{cat: sel.cat, script: s})
+		gestureTreeFocus(gd, d, gestureSel{cat: sel.cat, script: s})
 	}
 	saySettingsControl(a, d)
 	return gesturesDialogName + ": removed " + strconv.Quote(what) + " from " + strconv.Quote(s.name) + note
@@ -1211,11 +1211,11 @@ func gestureReset(a *announcer, d *settingsPanel) string {
 			// userGestureMap.clear() and save(), at once.
 			gd.st.settings.Gestures = nil
 			gd.reset = true
-			path := gd.selPath()
-			gd.fill()
+			path := gestureSelPath(gd)
+			fillGestures(gd)
 			// doRefresh(): the tree's items anew (the filter's text left as it
 			// is, not applied), the selection at its place, the focus on it.
-			gd.sel = gd.selAt(path)
+			gd.sel = gestureSelAt(gd, path)
 			d.focus = igTree
 			d.last = nil
 			saySettingsControl(a, d)
@@ -1225,12 +1225,12 @@ func gestureReset(a *announcer, d *settingsPanel) string {
 }
 
 // selPath is the selection's place in the tree, by index.
-func (gd *gesturesDialog) selPath() []int {
+func gestureSelPath(gd *gesturesDialog) []int {
 	sel := gd.sel
 	if sel.cat == nil {
 		return nil
 	}
-	path := []int{slices.Index(gd.cats(), sel.cat)}
+	path := []int{slices.Index(gestureCats(gd), sel.cat)}
 	if sel.script != nil {
 		path = append(path, slices.Index(sel.cat.scripts, sel.script))
 		if sel.gesture != nil {
@@ -1241,8 +1241,8 @@ func (gd *gesturesDialog) selPath() []int {
 }
 
 // selAt is the item at path, as near as the tree has it.
-func (gd *gesturesDialog) selAt(path []int) gestureSel {
-	cats := gd.cats()
+func gestureSelAt(gd *gesturesDialog, path []int) gestureSel {
+	cats := gestureCats(gd)
 	if len(path) == 0 || len(cats) == 0 {
 		return gestureSel{}
 	}
@@ -1346,19 +1346,19 @@ func gestureAddChoice(a *announcer, d *settingsPanel, target gestureSel, id stri
 				after: func(bool) string {
 					// _reenterPending.
 					gd.expectScript, gd.expectTarget, gd.capture = s, target, true
-					gd.treeFocus(d, gestureSel{cat: target.cat, script: s, gesture: pending})
+					gestureTreeFocus(gd, d, gestureSel{cat: target.cat, script: s, gesture: pending})
 					saySettingsControl(a, d)
 					return "NVDA closed its \"Gesture already assigned\" message box: \"Enter input gesture:\" is selected again, and the next key pressed is taken as the gesture."
 				}})
 			return "NVDA didn't add the gesture: its \"Gesture already assigned\" message box says \"This gesture is already assigned to this script.\" (Enter closes it; the next key is then taken as the gesture again)."
 		}
-		g = &gestureVM{id: id, node: gd.node()}
+		g = &gestureVM{id: id, node: gestureNode(gd)}
 		s.added = append(s.added, g)
 	}
 	s.gestures = append(s.gestures, g)
 	s.pending = nil
 	gd.expectScript = nil
-	gd.treeFocus(d, gestureSel{cat: target.cat, script: s, gesture: g})
+	gestureTreeFocus(gd, d, gestureSel{cat: target.cat, script: s, gesture: g})
 	d.last = nil
 	saySettingsControl(a, d)
 	return gesturesDialogName + ": added " + strconv.Quote(formatGesture(nil, id)) + " (" + id + ") to " + strconv.Quote(s.name) + ", selected in the tree (applied by OK)."
@@ -1378,12 +1378,12 @@ func gestureAddEmulation(a *announcer, d *settingsPanel, id string) string {
 	}
 	_, main, _ := gestureDisplay(localeOf(a), id)
 	s := &gestureScript{name: nvdalocale.TNamed(localeOf(a), "", "Emulate key press: {emulateGesture}", map[string]string{"emulateGesture": main}),
-		script: id, class: preset.NVDAGlobalCommandsClass, emu: true, removed: map[string]*gestureVM{}, node: gd.node()}
+		script: id, class: preset.NVDAGlobalCommandsClass, emu: true, removed: map[string]*gestureVM{}, node: gestureNode(gd)}
 	c.scripts = append(c.scripts, s)
 	if r := realCat(c); r != c {
 		r.scripts = append(r.scripts, s)
 	}
-	gd.treeFocus(d, gestureSel{cat: c, script: s})
+	gestureTreeFocus(gd, d, gestureSel{cat: c, script: s})
 	saySettingsControl(a, d)
 	return gesturesDialogName + ": added " + strconv.Quote(s.name) + " to the emulated keys, selected (Add gives it the gesture that presses it)."
 }
@@ -1406,6 +1406,16 @@ func commitGestures(d *settingsPanel) (map[string]string, []string, bool) {
 			}
 		}
 	}
+	// otherHolds reports whether a user entry binds id to a script other
+	// than script (and isn't "None").
+	otherHolds := func(id, script string) bool {
+		for k, v := range user {
+			if preset.NormalizeNVDAGesture(k) == id && v != script && v != preset.NVDAGestureNone {
+				return true
+			}
+		}
+		return false
+	}
 	keyboard := func(id string) bool { return strings.HasPrefix(id, "kb") }
 	for _, c := range gd.all {
 		for _, s := range c.scripts {
@@ -1421,6 +1431,9 @@ func commitGestures(d *settingsPanel) (map[string]string, []string, bool) {
 					deleteID(id, func(v string) bool { return v == s.script })
 				case !keyboard(id):
 					dropped = append(dropped, formatGesture(nil, id)+" unbound from "+strconv.Quote(s.name)+" (a touch screen or braille keyboard gesture: not simulated)")
+				case otherHolds(id, s.script):
+					// Another script still holds the key (its class keeps its binding
+					// in NVDA): that binding already overrides the factory script.
 				default:
 					deleteID(id, func(string) bool { return true })
 					user[id] = preset.NVDAGestureNone
@@ -1439,6 +1452,11 @@ func commitGestures(d *settingsPanel) (map[string]string, []string, bool) {
 				case !preset.NVDAGestureBindable(s.script):
 					dropped = append(dropped, formatGesture(nil, g.id)+" for "+strconv.Quote(s.name)+" (it has no key of NVDA's for the simulation to run)")
 					continue
+				}
+				for k, v := range user {
+					if preset.NormalizeNVDAGesture(k) == g.id && v != s.script && v != preset.NVDAGestureNone {
+						dropped = append(dropped, formatGesture(nil, g.id)+" no longer runs "+strconv.Quote(v)+" (the simulation keeps one script per key)")
+					}
 				}
 				deleteID(g.id, func(string) bool { return true })
 				user[g.id] = s.script
@@ -1514,7 +1532,7 @@ func gesturesControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 	var ctls []*preset.FocusedElement
 	for i, ctl := range d.ctls {
 		if i == igTree {
-			vis := d.gestures.visible()
+			vis := visibleGestures(d.gestures)
 			if len(vis) == 0 {
 				c := at(i)
 				c.gestures.sel = gestureSel{}

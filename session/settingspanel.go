@@ -1606,7 +1606,7 @@ func isMessageNode(fe *preset.FocusedElement) bool {
 // spoken.
 func saySettingsControl(a *announcer, d *settingsPanel) {
 	if d.gestures != nil && d.focus == igTree && d.msg == nil {
-		d.gestures.focusTree() // a tree view getting the focus selects an item
+		focusGestureTree(d.gestures) // a tree view getting the focus selects an item
 	}
 	cur := settingsControlElement(localeOf(a), d)
 	prev := d.last
