@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA's global information commands (globalCommands), in any mode NVDA
@@ -70,11 +71,12 @@ func sayDateTime(a *announcer, repeats int) {
 	sayNVDA(a, clock().Format("Monday, January 2, 2006"))
 }
 
-// sayShortcutKey says the focused element's keyboard shortcut, or "No
-// shortcut key".
+// sayShortcutKey says the focused element's keyboard shortcut as NVDA
+// speaks it (shortcutKeys.speakKeyboardShortcuts,
+// preset.NVDAKeyboardShortcuts), or "No shortcut key".
 func sayShortcutKey(a *announcer) {
 	if fe := a.last; fe != nil && !fe.Ignored && fe.KeyShortcuts != nil && *fe.KeyShortcuts != "" {
-		sayNVDA(a, *fe.KeyShortcuts)
+		sayNVDA(a, preset.NVDAKeyboardShortcuts(localeOf(a), settingsOf(a), *fe.KeyShortcuts))
 		return
 	}
 	sayNVDA(a, tr(a, "No shortcut key"))
