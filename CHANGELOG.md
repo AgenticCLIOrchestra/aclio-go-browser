@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - VoiceOver's screen curtain and visual-panel general commands, from Apple's general commands table (cpvokys01), before "VoiceOver command not simulated" (`session/vovisual.go`):
-  - VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles a per-session screen-curtain flag; the key again turns it off (Apple's screen curtain page, vo2726). The result says the curtain is now on or off and has no audible effect; the page is untouched
+  - VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles a per-session screen-curtain flag; the key again turns it off, as does VoiceOver going off, i.e. NVDA leaving focus mode (Apple's screen curtain page, vo2726). The result says the curtain is now on or off and has no audible effect; the page is untouched
   - VO+Fn+Command+F11 ("Temporarily hide or show the VoiceOver cursor and the caption or braille panels"), VO+Fn+Command+F10 ("Hide or show the caption panel only"), VO+Shift+Fn+F10 ("Resize or move the caption panel"), VO+Fn+Command+F9 ("Hide or show the braille panel only"), VO+Shift+Fn+F9 ("Resize or move the braille panel") and VO+Fn+F10 ("Tile visuals"): the result says they change only what is shown on the screen
   - VO+Clear ("Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"), also written `VO+NumLock` (the Mac keypad Clear key's code): the result says NumPad Commander needs a keyboard with a Clear key and isn't simulated
   - Fn with a number key stands in for F9 and F10 (`VO+Fn+0` is VO+Fn+F10), as for the other function keys

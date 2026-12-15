@@ -57,9 +57,18 @@ func voVisualKey(a *announcer, k key) (string, bool) {
 func voToggleCurtain(a *announcer) string {
 	a.vo.curtain = !a.vo.curtain
 	if a.vo.curtain {
-		return "VoiceOver's screen curtain is on now (the display is dimmed; VO+Shift+Fn+F11 or a three-finger triple-tap again turns it off). It has no audible effect, and the page is untouched."
+		return "VoiceOver's screen curtain is on now (the display is dimmed; VO+Shift+Fn+F11 or a three-finger triple-tap again turns it off, and so does VoiceOver going off). It has no audible effect, and the page is untouched."
 	}
 	return "VoiceOver's screen curtain is off now (the display shows again). It has no audible effect, and the page is untouched."
+}
+
+// voCurtainOff turns the screen curtain off when VoiceOver is off (NVDA left
+// focus mode). Apple, "Use the screen curtain": "If you turn off VoiceOver
+// while the screen curtain is on, the screen curtain is also turned off."
+func voCurtainOff(a *announcer) {
+	if a.vo != nil && !voiceOverOn(a) {
+		a.vo.curtain = false
+	}
 }
 
 // voKeyWritten is the command table's way of writing the key with

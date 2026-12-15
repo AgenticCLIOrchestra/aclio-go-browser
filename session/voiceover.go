@@ -132,7 +132,8 @@ type voState struct {
 	trackpad bool
 	// curtain is on while VoiceOver's screen curtain is (VO-Shift-Fn-F11,
 	// the three-finger triple-tap; vovisual.go), for the session. NVDA's
-	// screen curtain (screencurtain.go) is apart.
+	// screen curtain (screencurtain.go) is apart. It goes off with VoiceOver,
+	// as Apple has it (voCurtainOff).
 	curtain bool
 	// find is the text VoiceOver searched last (VO-G finds it again);
 	// findField is the text of its Find field while it is open (findOpen).
@@ -689,6 +690,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		if open {
 			a.vo.menu = nil // it closed with VoiceOver, or with its page
 		}
+		voCurtainOff(a)
 		if !k.vo {
 			return false, nil, nil // NVDA's key, as it always was
 		}

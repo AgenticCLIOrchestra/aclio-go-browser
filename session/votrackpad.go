@@ -125,6 +125,7 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 		if open {
 			a.vo.menu = nil // it closed with VoiceOver, or with its page
 		}
+		voCurtainOff(a)
 		if a.cdp == nil {
 			return msg("VoiceOver has no page: the gesture did nothing.")
 		}

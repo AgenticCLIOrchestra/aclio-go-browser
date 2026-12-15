@@ -2164,7 +2164,7 @@ From Apple's VoiceOver guide (navigation and general commands):
   Keyboard help and the Commands menu give each Apple's description.
 - **The screen curtain and VoiceOver's visuals** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac);
   `session/vovisual.go`): VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles VoiceOver's screen curtain
-  for the session, and again turns it off ([vo2726](https://support.apple.com/guide/voiceover/vo2726/mac)); the
+  for the session, and again turns it off, as does VoiceOver going off (NVDA leaving focus mode; [vo2726](https://support.apple.com/guide/voiceover/vo2726/mac)); the
   three-finger triple-tap of Trackpad Commander toggles the same curtain. The result says it is now on or off and has
   no audible effect; the page is untouched. VO+Fn+Command+F11 (hide or show the VoiceOver cursor and the caption or
   braille panels), VO+Fn+Command+F10 / VO+Shift+Fn+F10 (hide or show / resize or move the caption panel),
