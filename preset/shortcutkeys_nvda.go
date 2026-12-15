@@ -33,9 +33,10 @@ func NVDAKeyboardShortcuts(loc *nvdalocale.Locale, s *NVDASettings, shortcuts st
 	if shortcuts == "" {
 		return ""
 	}
+	look := newNVDASymbolNamer(loc, s)
 	parts := strings.Split(shortcuts, nvdaShortcutListSeparator)
 	for i, p := range parts {
-		parts[i] = nvdaKeyboardShortcut(loc, s, p)
+		parts[i] = nvdaKeyboardShortcut(look, p)
 	}
 	return strings.Join(parts, nvdaShortcutListSeparator)
 }
@@ -44,7 +45,7 @@ func NVDAKeyboardShortcuts(loc *nvdalocale.Locale, s *NVDASettings, shortcuts st
 // (_getKeyboardShortcutSpeech): a sequential one ("Alt, F") split on ", "
 // and " ", a combination ("Control+S", "NVDA + R") on its "+", each key
 // named (nvdaKeySpeech) and the separators kept.
-func nvdaKeyboardShortcut(loc *nvdalocale.Locale, s *NVDASettings, shortcut string) string {
+func nvdaKeyboardShortcut(look nvdaSymbolNamer, shortcut string) string {
 	var keys, seps []string
 	switch {
 	case strings.Contains(shortcut, ", "):
@@ -56,14 +57,14 @@ func nvdaKeyboardShortcut(loc *nvdalocale.Locale, s *NVDASettings, shortcut stri
 			seps = append(seps, sep)
 		}
 	default:
-		return nvdaKeySpeech(loc, s, shortcut)
+		return nvdaKeySpeech(look, shortcut)
 	}
 	var out strings.Builder
 	for i, k := range keys[:len(keys)-1] {
-		out.WriteString(nvdaKeySpeech(loc, s, k))
+		out.WriteString(nvdaKeySpeech(look, k))
 		out.WriteString(seps[i])
 	}
-	out.WriteString(nvdaKeySpeech(loc, s, keys[len(keys)-1]))
+	out.WriteString(nvdaKeySpeech(look, keys[len(keys)-1]))
 	return out.String()
 }
 
@@ -104,48 +105,60 @@ func nvdaSplitSequentialShortcut(shortcut string) ([]string, []string) {
 // than one character as it is; one character by its symbol name
 // (processSpeechSymbol, whatever the symbol's level), or as it is when it
 // has none.
-func nvdaKeySpeech(loc *nvdalocale.Locale, s *NVDASettings, key string) string {
+func nvdaKeySpeech(look nvdaSymbolNamer, key string) string {
 	if utf8.RuneCountInString(key) > 1 {
 		return key
 	}
-	if name, ok := nvdaSymbolName(loc, s, key); ok {
+	if name, ok := look(key); ok {
 		return name
 	}
 	return key
 }
 
-// nvdaSymbolName is symbol's name in loc under s, as processSpeechSymbol
-// gives it from the symbol processor's computed symbols: the user's
+// nvdaSymbolNamer is a symbol's name, if the processor has one.
+type nvdaSymbolNamer func(symbol string) (string, bool)
+
+// LocaleUserSymbols are entries as nvdalocale takes them.
+func LocaleUserSymbols(entries []NVDAUserSymbol) []nvdalocale.UserSymbol {
+	out := make([]nvdalocale.UserSymbol, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, nvdalocale.UserSymbol{Identifier: e.Symbol, Replacement: e.Replacement, Level: string(e.Level), Preserve: string(e.Preserve)})
+	}
+	return out
+}
+
+// newNVDASymbolNamer is the symbol names of loc under s, as processSpeechSymbol
+// gives them from the symbol processor's computed symbols: the user's
 // symbols (s.UserSymbols for the processor's locale) ahead of the built-in
-// ones, cldr.dic's among them only with s.CLDRSymbols. For NVDA's own
-// English (nil) the built-in ones are symbols.dic's single characters
-// (NVDAEnglishSymbols, NVDABrailleSymbol); its cldr.dic's, at level none,
-// are named by symbol processing anyway.
-func nvdaSymbolName(loc *nvdalocale.Locale, s *NVDASettings, symbol string) (string, bool) {
+// ones, cldr.dic's among them only with s.CLDRSymbols. The locale and the
+// user's entries are worked out once. For NVDA's own English (nil) the
+// built-in ones are symbols.dic's single characters (NVDAEnglishSymbols,
+// NVDABrailleSymbol); its cldr.dic's, at level none, are named by symbol
+// processing anyway.
+func newNVDASymbolNamer(loc *nvdalocale.Locale, s *NVDASettings) nvdaSymbolNamer {
 	set := settingsOrDefaults(s)
 	user := set.UserSymbols[nvdalocale.SymbolsLocale(loc)]
 	if loc != nil {
 		if !set.CLDRSymbols {
 			loc = nvdalocale.WithoutCLDR(loc)
 		}
-		entries := make([]nvdalocale.UserSymbol, 0, len(user))
+		loc = nvdalocale.WithUserSymbols(loc, LocaleUserSymbols(user))
+		return func(symbol string) (string, bool) { return nvdalocale.SymbolName(loc, symbol) }
+	}
+	return func(symbol string) (string, bool) {
 		for _, e := range user {
-			entries = append(entries, nvdalocale.UserSymbol{Identifier: e.Symbol, Replacement: e.Replacement, Level: string(e.Level), Preserve: string(e.Preserve)})
+			if e.Symbol == symbol && e.Replacement != "" {
+				return e.Replacement, true
+			}
 		}
-		return nvdalocale.SymbolName(nvdalocale.WithUserSymbols(loc, entries), symbol)
-	}
-	for _, e := range user {
-		if e.Symbol == symbol && e.Replacement != "" {
-			return e.Replacement, true
-		}
-	}
-	if name, ok := NVDAEnglishSymbols[symbol]; ok {
-		return name, true
-	}
-	if r, _ := utf8.DecodeRuneInString(symbol); utf8.RuneCountInString(symbol) == 1 {
-		if name := NVDABrailleSymbol(r); name != "" {
+		if name, ok := NVDAEnglishSymbols[symbol]; ok {
 			return name, true
 		}
+		if r, _ := utf8.DecodeRuneInString(symbol); utf8.RuneCountInString(symbol) == 1 {
+			if name := NVDABrailleSymbol(r); name != "" {
+				return name, true
+			}
+		}
+		return "", false
 	}
-	return "", false
 }
