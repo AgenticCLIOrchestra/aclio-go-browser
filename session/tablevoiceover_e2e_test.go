@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver on a grid: tabbing into it says the table's name, "table" and
@@ -463,5 +464,37 @@ func TestE2EVoiceOverSpaceOnCellWithFocusedButton(t *testing.T) {
 	}
 	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "cell" {
 		t.Errorf("VO+Space on the cell: title %v (%v), want the cell clicked", title, err)
+	}
+}
+
+// TestE2EVoiceOverUserCommandsTable: a User command set's table command runs
+// only on a table cell (off one it says nothing), and its Text row for VO+C
+// reads the character even on a cell.
+func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, voTablePage), "/")
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: "Read the column header in a table", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Read the character at the cursor phonetically", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+	})
+	_, vo, res := browseStep(t, b, press("VO+Shift+Y"))
+	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "isn't on a table cell") {
+		t.Errorf("table command off a table: VoiceOver %q, results %q", vo, res)
+	}
+	for _, k := range []string{"VO+ArrowRight", "VO+Shift+ArrowDown", "VO+ArrowRight", "VO+ArrowDown"} {
+		browseStep(t, b, press(k))
+	}
+	_, vo, res = browseStep(t, b, press("VO+Command+Shift+Y"))
+	if len(res) != 1 || strings.Contains(res[0], "column") && strings.Contains(res[0], "from the VoiceOver cursor down") {
+		t.Errorf("Text row on a cell: VoiceOver %q, results %q", vo, res)
+	}
+	for _, s := range vo {
+		if s == "70" {
+			t.Errorf("Text row on a cell read the column: %q", vo)
+		}
+	}
+	_, vo, _ = browseStep(t, b, press("VO+Shift+Y"))
+	if len(vo) == 0 || vo[0] != "Math" {
+		t.Errorf("table command on a cell: VoiceOver %q, want the column header", vo)
 	}
 }

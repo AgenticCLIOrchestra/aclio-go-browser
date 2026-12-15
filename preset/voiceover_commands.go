@@ -65,8 +65,8 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Fn+F7", "General", "Read the current date and time"},
 	// Pressed again and a third time: the simulation has no battery or
 	// network, so VoiceOver says nothing (session/voiceover.go).
-	{"VO+Fn+F7+F7", "General", "Read the Mac's battery status"},
-	{"VO+Fn+F7+F7+F7", "General", "Read the Mac's network status"},
+	{"VO+Fn+F7+F7", "General", "Read the battery status of your Mac"},
+	{"VO+Fn+F7+F7+F7", "General", "Read the network status of your Mac"},
 	{"VO+Shift+Fn+F3", "General", "Temporarily turn cursor tracking on or off"},
 	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},

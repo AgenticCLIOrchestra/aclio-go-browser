@@ -1119,8 +1119,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+`", "Interaction", "Move a window"},
 		{"VO+Command+~", "Interaction", "Resize an object"},
 		{"VO+Command+`", "Interaction", "Move an object"},
-		{"VO+Fn+F7+F7", "General", "Read the Mac's battery status"},
-		{"VO+Fn+F7+F7+F7", "General", "Read the Mac's network status"},
+		{"VO+Fn+F7+F7", "General", "Read the battery status of your Mac"},
+		{"VO+Fn+F7+F7+F7", "General", "Read the network status of your Mac"},
 		{"VO+Command+Shift+}", "Navigation", "Create a window spot"},
 		{"VO+Command+Shift+{", "Navigation", "Remove a window spot"},
 		{"VO+Command+]", "Navigation", "Move to the next window spot (only spots you created)"},
@@ -1178,8 +1178,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Fn+F3+F3":          "Read the total number of lines and the number of visible lines",
 		"VO+Fn+3+3":            "Read the total number of lines and the number of visible lines",
 		"VO+Shift+Space+Space": "Double-click the mouse",
-		"VO+Fn+F7+F7":          "Read the Mac's battery status",
-		"VO+Fn+7+7+7":          "Read the Mac's network status",
+		"VO+Fn+F7+F7":          "Read the battery status of your Mac",
+		"VO+Fn+7+7+7":          "Read the network status of your Mac",
 	} {
 		if c, ok := voDoubleCommand(s); !ok || c.desc != want {
 			t.Errorf("voDoubleCommand(%s) = %+v, %v; want %q", s, c, ok, want)

@@ -105,7 +105,7 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
 		{Command: "Open the rotor", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
 		{Command: "Resize a window", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
-		{Command: "Read the Mac's battery status", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Z"},
+		{Command: "Read the battery status of your Mac", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Z"},
 	})
 	_, vo, res = browseStep(t, b, press("VO+Shift+Y"))
 	if len(vo) == 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Open the rotor"`) || !strings.Contains(res[0], "rotor") || !voMenuOpen(b) {
@@ -117,8 +117,8 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 		t.Errorf("VO+Command+Shift+Y (Resize a window): VoiceOver %q, results %q", vo, res)
 	}
 	_, vo, res = browseStep(t, b, press("VO+Command+Shift+Z"))
-	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Read the Mac's battery status"`) || !strings.Contains(res[0], "battery status") {
-		t.Errorf("VO+Command+Shift+Z (Read the Mac's battery status): VoiceOver %q, results %q", vo, res)
+	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Read the battery status of your Mac"`) || !strings.Contains(res[0], "battery status") {
+		t.Errorf("VO+Command+Shift+Z (Read the battery status of your Mac): VoiceOver %q, results %q", vo, res)
 	}
 	voSteps(t, b, []voKeyStep{
 		{"VO+K", []string{"keyboard help on"}},

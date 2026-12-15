@@ -251,6 +251,19 @@ func voRunCommand(a *announcer, c voCommand) (*string, error) {
 	}
 	var msg *string
 	var err error
+	if parseKey(c.key).vo {
+		// A table command runs only on a table cell (VO+R off a table does
+		// nothing); the Text row of VO+C / VO+C+C reads the character even
+		// on a cell.
+		if voTableCommands[c.desc] && !voCursorOnCell(a) {
+			s := "The VoiceOver cursor isn't on a table cell: this table command did nothing (" + c.desc + "). " + voHandled
+			return &s, nil
+		}
+		if c.category == "Text" && a.vo != nil {
+			a.vo.textCommand = true
+			defer func() { a.vo.textCommand = false }()
+		}
+	}
 	_, double := voDoubleOf(c.key)
 	switch {
 	case voDoubleH(c.key):

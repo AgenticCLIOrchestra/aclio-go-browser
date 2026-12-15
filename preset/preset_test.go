@@ -391,7 +391,7 @@ func TestValidateCustom(t *testing.T) {
 		{Command: "Spell the word at the cursor phonetically", Input: VoiceOverInputOptionKey, Key: "Option+W"},
 		{Command: "Read the column header in a table", Input: VoiceOverInputQuickNav, Key: "Shift+C"},
 		{Command: "Resize a window", Input: VoiceOverInputTrackpad, Key: "Command+flickLeft"},
-		{Command: "Read the Mac's network status", Input: VoiceOverInputOptionKey, Key: "Option+N"},
+		{Command: "Read the network status of your Mac", Input: VoiceOverInputOptionKey, Key: "Option+N"},
 		{Command: "Move to next item", Input: VoiceOverInputOptionKey, Key: "Option+ArrowRight"},
 		{Command: "Jump to hot spot 3", Input: VoiceOverInputOptionKey, Key: "Option+3"},
 		{Command: "Create a web spot", Input: VoiceOverInputOptionKey, Key: "Option+S"},

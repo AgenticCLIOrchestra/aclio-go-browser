@@ -354,6 +354,9 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		return handled("VoiceOver is interacting with the table, on its first cell: VO+ArrowRight / VO+ArrowLeft move along the row, VO+ArrowDown / VO+ArrowUp down and up the column, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	}
 
+	if a.vo != nil && a.vo.textCommand && plain && k.base == "c" {
+		return nil, false, nil
+	}
 	table := voTableOf(t, item)
 	if cur.table != "" && (table < 0 || t.nodes[table].id != cur.table) {
 		cur.table = "" // the cursor has left the table it interacted with

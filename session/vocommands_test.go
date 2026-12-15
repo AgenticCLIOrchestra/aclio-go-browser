@@ -46,7 +46,7 @@ func TestVoiceOverCommandNames(t *testing.T) {
 	}
 	// The commands Apple's tables list that the simulation already did.
 	for _, n := range []string{"Double-click the mouse", "Spell the word at the cursor phonetically", "Read the column header in a table",
-		"Read the Mac's network status", "Resize a window", "Move an object", "Read webpage statistics"} {
+		"Read the network status of your Mac", "Resize a window", "Move an object", "Read webpage statistics"} {
 		if !slices.Contains(names, n) {
 			t.Errorf("preset.VoiceOverCommandNames lacks %q", n)
 		}
