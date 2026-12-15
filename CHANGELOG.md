@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.309.0] - 2026-12-15
+
+### Added
+- NVDA's Input Gestures dialog (`InputGesturesDialog`, `session/gesturesdialog.go`): the NVDA menu's Preferences > Input gestures... and the `activateInputGesturesDialog` script open it instead of saying it isn't simulated, so the agent can bind a key mid-session as a blind user does. Its behaviour and wording come from `gui/inputGestures.py`
+  - "Input Gestures": the "Filter by:" edit, the tree (focused as it opens), "Add", "Change", "Remove", "Reset to factory defaults", OK and Cancel. The tree lists the scripts `NVDASettings.Gestures` binds, browse mode's unbound quick navigation and `preset.NVDAGlobalScripts`, under NVDA's categories ("Browse mode", "Document formatting", …), each script by its description ("moves to the next article"), its gestures as "j (keyboard, all layouts)"; read as NVDA reads a tree view item
+  - The filter: an AND of words, ignoring case, a category read "Browse mode (1 result)", the categories expanded when 10 or fewer scripts are listed. Add, Change and Remove are enabled as `_refreshButtonState` enables them
+  - NVDA 2026.3's Delete (removes a gesture) and context menu (Enter, the Applications key, Shift+F10: "Add", "Change", "Remove")
+  - Add waits for the next key that isn't a modifier on its own, before any of NVDA's commands, then pops up the menu of its ids ("j (desktop keyboard)", "j (keyboard, all layouts)"; Escape takes the first). A key the script has already: "Gesture already assigned", and NVDA waits again
+  - Reset to factory defaults asks ("Reset gestures", No the default) and clears the gestures at once
+  - OK saves the changes to `NVDASettings.Gestures`, read from the next key on as a preset's bindings are; Cancel drops them
+- A layout's gesture the dialog writes (`kb(desktop):j`) works in that keyboard layout only, before an every-layout one; ids normalized as NVDA writes them (`kb:alt+j+nvda`) are read too. A preset still gives `kb:` ids only
+- `preset.NVDAScriptCategory`: a bindable script's category in the dialog
+- Unchanged: VoiceOver, which reads no `NVDASettings`
+- New tests: `TestInputGesturesDialog` and `TestE2EInputGesturesDialog`
+
+### Changed
+- `activateInputGesturesDialog` ("Shows the NVDA input gestures dialog") is one of `preset.NVDAGlobalScripts`, bindable with `NVDASettings.Gestures`; `preset.Validate` no longer refuses it
+- NVDA+Control+R and factory defaults keep `NVDASettings.Gestures`, as NVDA reloads `gestures.ini` as it is (`loadUserGestureMap`); they used to put back the saved configuration's
+
 ## [0.308.0] - 2026-12-15
 
 ### Added

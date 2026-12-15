@@ -47,6 +47,8 @@ import (
 //     message box waits (blockAction.when(MODAL_DIALOG_OPEN)).
 //   - activateSpeechSymbolsDialog: NVDA's Punctuation/symbol pronunciation
 //     dialog (symbolsdialog.go), blocked the same way.
+//   - activateInputGesturesDialog: NVDA's Input Gestures dialog
+//     (gesturesdialog.go), blocked the same way.
 //   - reportActiveConfigurationProfile: the profile being edited, the one
 //     on top of config.conf's stack (profiles[-1]): "{profileName}
 //     configuration profile active", or "normal configuration profile
@@ -186,6 +188,17 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 			return "", err
 		}
 		return symbolsCommand(a, buf), nil
+	case "activateInputGesturesDialog":
+		if modalBoxOpen(st) {
+			// blockAction.when(MODAL_DIALOG_OPEN).
+			sayNVDA(a, tr(a, modalBlocked))
+			return "NVDA did nothing: one of its message boxes waits for an answer first. The key didn't reach the page.", nil
+		}
+		buf, err := vbufFor(a)
+		if err != nil {
+			return "", err
+		}
+		return gesturesCommand(a, buf), nil
 	case "reportCaretLanguage":
 		shown, err := reportCaretLanguage(a, browse, repeats)
 		if err != nil {

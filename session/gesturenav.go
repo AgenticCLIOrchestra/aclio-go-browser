@@ -110,30 +110,80 @@ func boundGesture(st *nvdaState, k key) (item string, forward, ok bool) {
 }
 
 // boundScript is the script k is bound to in st's settings (Gestures), if
-// any.
+// any. As inputCore looks a gesture's identifiers up in turn, an id for the
+// keyboard layout NVDA runs with ("kb(laptop):j", which NVDA's Input
+// Gestures dialog writes) comes before one for every layout ("kb:j").
 func boundScript(st *nvdaState, k key) (string, bool) {
 	gestures := nvdaSettingsOf(st).Gestures
 	if len(gestures) == 0 {
 		return "", false
 	}
 	id := gestureID(k)
+	layout := string(st.layout)
+	if layout == "" {
+		layout = string(preset.NVDAKeyboardDesktop)
+	}
+	generic, found := "", false
 	for g, script := range gestures {
-		if gestureID(gestureKey(g)) == id {
+		l, gk := parseGestureID(g)
+		if gestureID(gk) != id {
+			continue
+		}
+		switch l {
+		case layout:
 			return script, true
+		case "":
+			generic, found = script, true
 		}
 	}
-	return "", false
+	return generic, found
 }
 
 // gestureKey is a Gestures key ("kb:windows+shift+j") as a key.
 func gestureKey(g string) key {
-	parts := strings.Split(preset.NVDAGestureKey(g), "+")
-	for i := range len(parts) - 1 {
-		if parts[i] == "windows" {
-			parts[i] = "meta"
+	_, k := parseGestureID(g)
+	return k
+}
+
+// parseGestureID is a Gestures key's keyboard layout ("" for every layout:
+// "kb:" or no source) and its key. The modifiers may come in any order and
+// the key among them, as NVDA's normalized ids have them
+// ("kb(desktop):alt+j+nvda", normalizeGestureIdentifier sorting every
+// part); "control" is "ctrl", "windows" Meta.
+func parseGestureID(g string) (string, key) {
+	g = strings.ToLower(strings.TrimSpace(g))
+	layout := ""
+	if rest, ok := strings.CutPrefix(g, "kb("); ok {
+		if i := strings.Index(rest, "):"); i >= 0 {
+			layout, g = rest[:i], rest[i+2:]
 		}
 	}
-	return parseKey(strings.Join(parts, "+"))
+	g = preset.NVDAGestureKey(g)
+	parts := strings.Split(g, "+")
+	if strings.HasSuffix(g, "++") || g == "+" {
+		parts = append(strings.Split(strings.TrimSuffix(g, "++"), "+"), "+")
+	}
+	var mods, mains []string
+	for _, p := range parts {
+		switch p {
+		case "nvda", "ctrl", "control", "alt", "shift":
+			mods = append(mods, p)
+		case "windows":
+			mods = append(mods, "meta")
+		default:
+			mains = append(mains, p)
+		}
+	}
+	if len(mains) != 1 {
+		// Not one key and its modifiers: read as written, the key last.
+		mods, mains = parts[:len(parts)-1], parts[len(parts)-1:]
+		for i, p := range mods {
+			if p == "windows" {
+				mods[i] = "meta"
+			}
+		}
+	}
+	return layout, parseKey(strings.Join(append(mods, mains[0]), "+"))
 }
 
 // gestureQuickNav runs the quick navigation script for item: it moves to

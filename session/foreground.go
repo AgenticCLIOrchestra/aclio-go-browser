@@ -410,6 +410,9 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 	if d.profiles != nil {
 		return profilesControls(loc, d) // see profilesdialog.go
 	}
+	if d.gestures != nil {
+		return gesturesControls(loc, d) // see gesturesdialog.go
+	}
 	var ctls []*preset.FocusedElement
 	if !ownDialog(d) {
 		for kind := range int(panelCount) {
