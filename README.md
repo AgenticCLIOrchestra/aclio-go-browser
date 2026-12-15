@@ -862,7 +862,7 @@ the previous heading", and Shift+Z "shift plus z". Last comes the description of
 from NVDA's source ("moves to the next heading", "Activates the current object in the document"; the cursor movement
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
-the simulation doesn't perform (NVDA's other settings dialogs, such as its synthesizer selection, NVDA+Control+S, ...). In the laptop layout it
+the simulation doesn't perform (NVDA's other settings dialogs, such as its braille display selection, NVDA+Control+A, ...). In the laptop layout it
 describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("num Lock numpad 8", its label "numLock numpad 8" through the builtin dictionary, then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
 `nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
 below) in document review, with VoiceOver off (NVDA says "Document review"); other keys do what they did in the mode
@@ -2221,11 +2221,17 @@ Volume, starting on Rate. NVDA+Control+ArrowRight / ArrowLeft move to the next /
 ArrowDown change it by its step (5), NVDA+Control+Page Up / Page Down by 20, each saying "<setting> <value>" ("Rate
 55", "Rate boost on", "Voice Microsoft David - English (United States)"). The numbers start at 50, within 0 to 100,
 and the voices are OneCore's English (United States) ones. Nothing else changes: the transcript has no rate, pitch
-or voice. The voice picks which voice speech dictionary applies (see NVDA's speech dictionaries).
+or voice. The voice picks which voice speech dictionary applies (see NVDA's speech dictionaries). They are the
+synthesizer's settings, the ones the Speech panel's Voice, Rate, Rate boost, Pitch and Volume show and change (at once,
+Cancel putting them back; see NVDA's settings dialog), so a change in either is in the other; NVDA+Control+C and
+NVDA+Control+R save and revert them. With the No speech synthesizer (the Select Synthesizer dialog, NVDA+Control+S) the
+ring has no settings: each key changes nothing and says "No settings", which No speech doesn't speak; back on Windows
+OneCore voices, OneCore's values are as they were and the ring starts on Rate.
 
 **NVDA's saved configuration** (`script_saveConfiguration`, `script_revertConfiguration`): NVDA keeps a saved copy of
-its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the synth
-settings ring's values, the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle, and the screen
+its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the
+synthesizer (`speech.synth`, which the Select Synthesizer dialog switches) and the synth settings ring's values (with
+OneCore's Natural pause after punctuation), the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle, and the screen
 curtain's `enabled` and `warnOnLoad` (see the screen curtain, under Keys; a reset turns off a curtain it doesn't have
 enabled). It starts
 as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNVDAKeyboardLayout`,
@@ -2233,13 +2239,15 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
 - **NVDA+Control+C** saves the current configuration into it: "Configuration saved".
 - **NVDA+Control+R** puts the saved configuration back: "Configuration applied". Pressed three times
   (`getLastScriptRepeatCount() == 2`), it puts back NVDA's factory defaults (`preset.NVDADefaults()`, the desktop
-  layout, every speech mode in the cycle, the ring's defaults) instead: "Configuration restored to factory defaults".
+  layout, every speech mode in the cycle, OneCore and the ring's defaults) instead: "Configuration restored to factory defaults".
   The saved copy stays as it was. The second press, and the fourth and later ones, do nothing.
 - Either reset restarts speech, as NVDA's `core.resetConfiguration` does, so the speech mode goes back to talk and the
   ring back to Rate before the message is spoken.
 - The NVDA menu's (NVDA+N) Save configuration and Revert to saved configuration do as NVDA+Control+C and NVDA+Control+R;
   its Reset configuration to factory defaults resets and then offers to undo it (see the NVDA menu, under Keys).
 - NVDA's settings dialog applies its changes without saving them, as NVDA's does, so NVDA+Control+R undoes them too.
+  The Speech panel's driver settings apply as they change, and NVDA+Control+C pressed with the dialog open saves them
+  (`pre_configSave`), so its Cancel then keeps them.
 - NVDA's language stays as it was: its factory default, "Windows", is the machine's language.
 - NVDA's speech dictionaries' entries are its `.dic` files, not `nvda.ini`: they are neither saved nor reverted, and
   factory defaults keep them. Which dictionaries are used (`speech.speechDictionaries`) is saved and reverted, factory
@@ -2253,7 +2261,9 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
 its user speech dictionaries, in this order: the temporary one, the voice's, then the default one
 (`speechDictHandler.processText` over `definitions._speechDictDefinitions`). Their entries are `NVDASettings`'
 `TemporaryDictionary`, `VoiceDictionaries` (by voice, one of `preset.NVDAOneCoreVoices`: the synth settings ring's voice
-picks the one applied, as NVDA loads `oneCore-<voice>.dic` for it) and `DefaultDictionary`, all empty by default.
+picks the one applied, as NVDA loads `oneCore-<voice>.dic` for it; with the No speech synthesizer, which has no voice
+setting, its voice dictionary is `silence.dic`, which the Voice dictionary dialog then edits under the key `"silence"`)
+and `DefaultDictionary`, all empty by default.
 - **Which apply:** the temporary dictionary is mandatory, so always applied; the voice's and the default one only while
   `UseVoiceDictionary` and `UseDefaultDictionary` are on (the Speech panel's "Speech dictionaries" check list,
   `speech.speechDictionaries`, both by default).
@@ -2484,12 +2494,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   changes these settings mid-session as an NVDA user does. The Magnifier panel has none of its controls here (the
   magnifier isn't simulated), so focus starts on the categories list, as for the other panels without controls. Its categories
   list reaches the others, the Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
-  NVDA+Control+S (`activateSynthesizerDialog`, NVDA's Select Synthesizer dialog) isn't simulated: the dialog lists the
-  synthesizer drivers installed (`getSynthList`) and its OK switches NVDA's synthesizer, and the simulation knows no
-  drivers but the OneCore voices it speaks with. The key does nothing, and its result says why.
-  NVDA's own window, as the Elements List is: keys go to it, not the page (NVDA's global commands run there, see
-  Keys below), and VoiceOver hears none of it (its
-  settings and feed are unchanged).
+  NVDA+Control+S (`activateSynthesizerDialog`, gui's `onSelectSynthesizerCommand`) opens NVDA's Select Synthesizer
+  dialog (`SynthesizerSelectionDialog`), on the settings dialog's machinery (see the Select Synthesizer dialog below).
+  The settings dialog is NVDA's own window, as the Elements List is: keys go to it, not the page (NVDA's global
+  commands run there, see Keys below), and VoiceOver hears none of it (its settings and feed are unchanged).
   - **Controls:** each panel's from `gui/settingsDialogs.py` (`GeneralSettingsPanel`, `SpeechSettingsPanel` with the
     `VoiceSettingsPanel` it embeds, `AudioPanel`, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
     `ObjectPresentationPanel`, `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`,
@@ -2511,7 +2519,19 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Automatically check for updates to NVDA, Notify for pending update on startup (inert, on), the Update mirror
     group's read-only text box ("No mirror") and Change... button, Prevent display from turning off during say all or
     reading with braille (inert, on). The two buttons open windows that aren't simulated: pressing one does nothing.
-    Speech: Automatic language switching, Automatic dialect switching, Report language changes while reading, Report
+    Speech: the Synthesizer group (a group box) with a read-only edit showing the synthesizer's description
+    (`getSynth().description`: "Windows OneCore voices", read "Windows One Core voices" through NVDA's builtin
+    dictionary; Enter in it opens the Select Synthesizer dialog, `_enterTriggersOnChangeSynth`) and its Change... button
+    (Alt+H, the same); then the synthesizer's own settings (`VoiceSettingsPanel.updateDriverSettings`), OneCore's
+    `supportedSettings` on a Windows 11 (prosody options and punctuation silence supported): Voice (a combo box of
+    OneCore's English (United States) voices), Rate, Pitch and Volume (sliders, 0 to 100, "Rate:"; the arrows step 1,
+    Page Up / Page Down 10, Home 100, End 0), Rate boost and Natural pause after punctuation (check boxes; the latter
+    on, not in the ring, changing nothing said). They are the synth settings ring's values: the panel shows what the
+    ring left, and a change applies at once (`DriverSettingChanger`), so the ring has it while the dialog is open; OK
+    keeps them, Cancel loads them back from the configuration (`onDiscard`'s `loadSettings`: as the dialog opened, or as
+    NVDA+Control+C saved or NVDA+Control+R loaded them meanwhile), and NVDA+Control+C / NVDA+Control+R save and revert
+    them with the ring. With No speech none of them is there. Then Automatic language switching, Automatic dialect switching, Report language changes while reading, Report
+
     when switching to language is not supported by synthesizer (Speech / Beep / Off; enabled with automatic language
     switching on), Punctuation/symbol level (none / some / most / all), Trust voice's language when processing
     characters and symbols (inert, on), Unicode normalization (Default (Enabled) / Disabled / Enabled), Say all reads by
@@ -2521,8 +2541,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     spin control, 0 to 100, `SymbolRepeatAnnounceThreshold`; 1 refused, "Count repeated symbols from must be 0 (off),
     or 2 or more.", before the speech modes are checked), Delayed descriptions for characters on
     cursor movement, Speech dictionaries (a check list: Default Dictionary, then the voice's, named by its file,
-    "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice; both
-    checked; `UseDefaultDictionary`, `UseVoiceDictionary`: see NVDA's speech dictionaries), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
+    "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice as
+    the panel is made, "Voice dictionary (silence.dic)" with No speech; both checked; `UseDefaultDictionary`, `UseVoiceDictionary`: see NVDA's speech dictionaries), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
     talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Audio (NVDA running as an installed
@@ -2618,8 +2638,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     open. As `AdvancedPanel.onSave` has
     it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
-    warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
-    voice's own settings (voice, rate, pitch, …), the Advanced panel's other
+    warning box unchecked. Left out: the Advanced panel's other
     controls (UI Automation, braille, terminals, SAPI 4 WASAPI, speech dictionaries' regular expressions, logging, …), and every control of the other
     categories (Braille, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
     which the categories list still names. The Apply button is left out too: Tab goes from Cancel
@@ -2662,7 +2681,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     as focus enters them: "NVDA Settings: Document Formatting (normal configuration) dialog Document Formatting
     property page The following options control the types of document formatting reported by NVDA. Font grouping
     Font name check box not checked Alt plus F", "NVDA Settings: Speech (normal configuration) dialog Speech property
-    page Automatic language switching (when supported) check box checked", "Articles check box not checked Alt plus
+    page Synthesizer grouping edit read only multi line Windows One Core voices", "Rate: slider 50 Alt plus R", "Articles check box not checked Alt plus
     C", "Progress bar output: combo box Beep collapsed Alt plus B"; Space says "checked", an arrow the new option or
     number. A check list is a list named by its label, with its access key, its items check boxes: "Select NVDA
     Modifier Keys list Alt plus S caps lock check box not checked". The categories list's items say their place:
@@ -2671,6 +2690,31 @@ the defaults. `session.NVDASettings` reads them as they are now.
     "Punctuation slash symbol level:" at the default level. A spin control is read as a spin button (medium
     confidence: NVDA reads wx's spin control through its window, which the reference doesn't show). The dialog's
     static text (Dialog's `getDialogText`) isn't read.
+  - **Select Synthesizer dialog** (`SynthesizerSelectionDialog`, titled "Select Synthesizer"): NVDA+Control+S opens it
+    on its own (`popupSettingsDialog`; "Action unavailable while a dialog requires a response" while a modal message box
+    waits, the box keeping its focus), the Speech panel's Change... button and Enter in its Synthesizer edit modal over
+    the settings dialog (`onChangeSynth`). Its one control, focused (`postInit`), is the "Synthesizer:" combo box
+    ("Select Synthesizer dialog Synthesizer: combo box Windows One Core voices collapsed Alt plus S"), listing
+    `getSynthList`'s drivers on a stock 64-bit Windows 11, sorted by description (case-folded here, strxfrm in NVDA),
+    No speech last: eSpeak NG, Microsoft Speech API version 5 (32 bit) (the 32-bit synth driver host NVDA ships, and
+    Windows' WOW64 `sapi.spVoice`), Microsoft Speech API version 5 (64 bit), Windows OneCore voices, No speech
+    (Microsoft Speech Platform and SAPI 4 need runtimes Windows doesn't have); then OK and Cancel. OK (`onOk`,
+    `setSynth`) switches NVDA's synthesizer at once, saving the outgoing one's settings first
+    (`handlePreConfigProfileSwitch`): the settings dialog's Cancel doesn't undo it, and it is `speech.synth`, which
+    NVDA+Control+C saves and NVDA+Control+R reverts (factory defaults: OneCore). Over the settings dialog, the Speech
+    panel then shows the new description and its voice panel is made anew (`refreshGui`: its controls from the
+    configuration, changes not yet applied dropped; the voice dictionary named for the new synthesizer), and focus goes
+    back to the control that opened it, NVDA speaking the settings dialog anew; on its own, focus goes back to the page.
+    Cancel (Escape) changes nothing. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
+    Simulated are Windows OneCore voices and **No speech** (`silence`): no settings (the synth settings ring says "No
+    settings"; the Speech panel has no driver settings; the voice dictionary is "silence.dic"), and its `speak` drops
+    everything, so nothing NVDA speaks is recorded while it is the synthesizer, but NVDA's sounds and beeps (browse and
+    focus mode sounds, beeps mode, progress beeps, …, which don't go through it) still are, and VoiceOver is unaffected;
+    a say all stalls (No speech reaches no index, so say all's `CallbackCommand`s never run: the cursor doesn't move,
+    the say all waits until the next key, as when the speech mode drops it). eSpeak NG and the two SAPI 5 aren't
+    simulated (eSpeak's voices and variants are the `espeak-ng-data` files NVDA ships, not in its source; SAPI 5's
+    voices are the machine's): choosing one, OK keeps OneCore, the result saying so.
+
 - **Object presentation:** descriptions, positions ("2 of 5", and a focused heading's, tree item's or list item's level) and keyboard
   shortcuts can each be turned off (`reportObjectDescriptions`, `reportObjectPositionInformation`,
   `reportKeyboardShortcuts`). With descriptions off, an alert's text isn't spoken either, as NVDA takes it as the alert's
@@ -3561,8 +3605,7 @@ description, NVDA+Control+F2):
   All the global information keys are simulated (see above). Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
   simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
-  (see above). Of the configuration keys, NVDA+Control+S (Select Synthesizer) isn't simulated, its result saying why
-  (see NVDA's settings above). NVDA+N and NVDA+Q
+  (see above). NVDA+Control+S opens the Select Synthesizer dialog (see NVDA's settings above). NVDA+N and NVDA+Q
   open the NVDA menu and the Exit dialog (see above); of the menu's items only Settings..., View log, Revert to saved
   configuration, Reset configuration to factory defaults, Save configuration and Exit are simulated, and the Exit
   dialog's OK doesn't exit or restart: the result says so.

@@ -41,8 +41,14 @@ import (
 // those for preset.NVDAInertSettings (Report tooltips, Small Caps, Cell
 // borders, the General panel's, the Audio panel's output device, volume
 // and awake time, …), which hold their value and are saved but
-// change nothing said in a page. Left out are the Speech panel's Synthesizer
-// group and the voice's own settings, the Advanced panel's other controls
+// change nothing said in a page. The Speech panel starts with its
+// Synthesizer group (the synthesizer's description in a read-only edit, Enter
+// there or its Change... button opening the Select Synthesizer dialog, see
+// synthdialog.go) and the synthesizer's own settings, OneCore's (Voice, Rate,
+// Rate boost, Pitch, Volume, Natural pause after punctuation; none with No
+// speech): the synth settings ring's values, which they change at once, as
+// NVDA's DriverSettingChanger does, Cancel loading them back from the
+// configuration. Left out are the Advanced panel's other controls
 // (UI Automation, …) and every control of the other categories (Braille,
 // Magnifier, …), which the categories list still names (NVDA+Control+W
 // opens the Magnifier panel with none). The Apply button is left
@@ -151,14 +157,16 @@ func featureDefault(ctx, id string) panelChoice {
 // panelSettings are the settings the panels read and write: NVDA's
 // verbosity settings, its keyboard layout ("" is desktop), the speech
 // modes NVDA+S cycles through (nil: all of them; excludedSpeechModes),
-// whether NVDA starts after and during sign-in, and its audio ducking mode,
-// sound split state and the sound split states NVDA+Alt+S cycles through.
+// whether NVDA starts after and during sign-in, its audio ducking mode,
+// sound split state and the sound split states NVDA+Alt+S cycles through,
+// and OneCore's settings (the synth settings ring's values).
 type panelSettings struct {
 	preset.NVDASettings
 	layout      preset.NVDAKeyboardLayout
 	speechModes []preset.NVDASpeechMode
 	logon       logonSettings
 	audio       audioState
+	ring        synthRing
 }
 
 // logonSettings are whether NVDA starts after sign-in and during sign-in
@@ -208,8 +216,22 @@ type panelCtl struct {
 	getText   func(s panelSettings) string
 	setText   func(s *panelSettings, v string)
 	// act is what a speech dictionary dialog's button does, giving the
-	// result (see speechdictdialog.go).
+	// result (see speechdictdialog.go); for the Speech panel's Change...
+	// button, and its Synthesizer edit (Enter), opening the Select
+	// Synthesizer dialog.
 	act func(a *announcer, d *settingsPanel) string
+	// labelSuffix follows the label's message (a driver setting's ":").
+	labelSuffix string
+	// textOf is a read-only text box's text in loc, when it isn't text's
+	// message (the Synthesizer edit's synthesizer).
+	textOf func(loc *nvdalocale.Locale, d *settingsPanel) string
+	// shown, when set, says whether the control is there at all (a driver
+	// setting the synthesizer has): one that isn't, Tab, its access key and
+	// the window's objects don't reach.
+	shown func(d *settingsPanel) bool
+	// live: a driver setting, which applies as it changes
+	// (DriverSettingChanger), not by OK (see applyLive).
+	live bool
 }
 
 // inert is a control of kind for k, one of preset.NVDAInertSettings, which
@@ -335,9 +357,67 @@ const speechModesLabel = "&Modes available in the Cycle speech mode command:"
 // label (_appendRepeatedSymbolsThreshold).
 const repeatedSymbolsLabel = "Count repeated symbols from (0 = off)"
 
-// speechCtls are SpeechSettingsPanel's controls: those of the
-// VoiceSettingsPanel it embeds, which its onSave saves.
+// synthGroup is the Speech panel's Synthesizer group box.
+const synthGroup = "Synthesizer"
+
+// oneCoreShown reports whether the synthesizer has OneCore's settings: a
+// driver setting's control is there while OneCore speaks (No speech has
+// none: updateDriverSettings makes no control for it).
+func oneCoreShown(d *settingsPanel) bool { return synthOf(d.nvda) == synthOneCore }
+
+// driverSetting is a control for one of OneCore's settings (VoiceSettingsPanel's
+// _make…SettingControl), there while OneCore speaks, applying as it changes.
+func driverSetting(c panelCtl) panelCtl {
+	c.shown, c.live = oneCoreShown, true
+	return c
+}
+
+// driverSlider is a numeric driver setting's EnhancedInputSlider, labelled
+// "{displayNameWithAccelerator}:", 0 to 100, its line step minStep (1) and
+// page largeStep (10).
+func driverSlider(label string, field func(r *synthRing) *int) panelCtl {
+	return driverSetting(panelCtl{kind: ctlSlider, label: label, labelSuffix: ":", min: 0, max: 100, page: 10,
+		get: func(s panelSettings) int { return *field(&s.ring) },
+		set: func(s *panelSettings, v int) { *field(&s.ring) = v }})
+}
+
+// driverCheck is a boolean driver setting's check box, labelled
+// displayNameWithAccelerator (no colon); on is true unless inverted.
+func driverCheck(label string, field func(r *synthRing) *bool, inverted bool) panelCtl {
+	return driverSetting(panelCtl{kind: ctlCheck, label: label,
+		get: func(s panelSettings) int { return boolInt(*field(&s.ring) != inverted) },
+		set: func(s *panelSettings, v int) { *field(&s.ring) = (v == 1) != inverted }})
+}
+
+// speechCtls are SpeechSettingsPanel's controls: its Synthesizer group (a
+// read-only ExpandoTextCtrl showing the synthesizer's description, Enter
+// opening the Select Synthesizer dialog as its C&hange... button does), then
+// those of the VoiceSettingsPanel it embeds, which its onSave saves: first
+// the synthesizer's own settings (updateDriverSettings), OneCore's
+// supportedSettings with prosody options and punctuation silence (a Windows
+// 11 has UniversalApiContract 6): Voice, Rate, Rate boost, Pitch, Volume,
+// Natural pause after punctuation; they are the driver's, the synth settings
+// ring's values (see synthring.go), changed as their control changes.
 var speechCtls = []panelCtl{
+	{kind: ctlText, group: synthGroup, get: noGet, set: noSet,
+		textOf: func(loc *nvdalocale.Locale, d *settingsPanel) string { return synthDescription(loc, synthOf(d.nvda)) }},
+	{kind: ctlButton, group: synthGroup, label: "C&hange...", get: noGet, set: noSet},
+	// availableVoices' displayNames, Windows' names, not NVDA's messages.
+	driverSetting(panelCtl{kind: ctlCombo, label: "&Voice", labelSuffix: ":",
+		choices: func() []panelChoice {
+			var out []panelChoice
+			for _, v := range ringVoices {
+				out = append(out, panelChoice{id: v, raw: true})
+			}
+			return out
+		}(),
+		get: func(s panelSettings) int { return s.ring.voice },
+		set: func(s *panelSettings, v int) { s.ring.voice = v }}),
+	driverSlider("&Rate", func(r *synthRing) *int { return &r.rate }),
+	driverCheck("Rate boos&t", func(r *synthRing) *bool { return &r.rateBoost }, false),
+	driverSlider("&Pitch", func(r *synthRing) *int { return &r.pitch }),
+	driverSlider("V&olume", func(r *synthRing) *int { return &r.volume }),
+	driverCheck("Natural pause after punctuation", func(r *synthRing) *bool { return &r.noPunctuationPause }, true),
 	check("", "Automatic language switching (when supported)", func(s *preset.NVDASettings) *bool { return &s.AutoLanguageSwitching }),
 	check("", "Automatic dialect switching (when supported)", func(s *preset.NVDASettings) *bool { return &s.AutoDialectSwitching }),
 	func() panelCtl {
@@ -1122,6 +1202,18 @@ type settingsPanel struct {
 	// setFocus: focus was put on the control by SetFocus, not by Tab, so an
 	// edit box's text isn't selected.
 	setFocus bool
+	// synth: the Select Synthesizer dialog is open, on its own or over the
+	// settings dialog (see synthdialog.go).
+	synth *synthDialog
+	// nvda is the NVDA whose settings dialog or Select Synthesizer dialog
+	// this is (nil for the others): the synthesizer it shows, and the one
+	// whose settings the Speech panel's driver settings change at once.
+	nvda *nvdaState
+	// ringConf are the synthesizer's settings as the configuration has
+	// them (config.conf's, which Cancel loads back: onDiscard's
+	// loadSettings): as the dialog opened, or as NVDA+Control+C saved,
+	// NVDA+Control+R loaded or a synthesizer switch saved them since.
+	ringConf synthRing
 }
 
 // settingsPanelKey is the panel key k opens (NVDA+Control+G, V, U, W, K, M,
@@ -1156,20 +1248,35 @@ func settingsPanelKey(k key) (settingsPanelKind, bool) {
 // panelSettingsOf are NVDA's settings now, as the panels read them.
 func panelSettingsOf(st *nvdaState) panelSettings {
 	return panelSettings{NVDASettings: st.settings, layout: st.layout, speechModes: slices.Clone(st.speechCycle), logon: st.logon,
-		audio: st.audio}
+		audio: st.audio, ring: ringNow(st)}
 }
 
 // voiceDictFile is the voice's speech dictionary's file name, as the Speech
 // panel names it: OneCore's, for the synth settings ring's voice
-// (createVoiceDictFileName's "{synth}-{voice}.dic").
+// (createVoiceDictFileName's "{synth}-{voice}.dic"), or with No speech,
+// which has no voice setting, "silence.dic" (VoiceSpeechDictDefinition.load's
+// "{synth}.dic").
 func voiceDictFile(st *nvdaState) string {
+	if synthSilent(st) {
+		return synthDrivers[synthSilence].name + ".dic"
+	}
 	return "oneCore-" + ringVoice(st) + ".dic"
+}
+
+// voiceDictKey is the voice dictionary's key in NVDASettings.VoiceDictionaries:
+// the ring's voice, or "silence" for No speech's silence.dic.
+func voiceDictKey(st *nvdaState) string {
+	if synthSilent(st) {
+		return synthDrivers[synthSilence].name
+	}
+	return ringVoice(st)
 }
 
 // openSettingsPanel opens NVDA's settings dialog on panel kind, focus on its
 // first control, its values the settings as they are now.
 func openSettingsPanel(a *announcer, kind settingsPanelKind) {
-	d := &settingsPanel{pages: map[settingsPanelKind]*settingsPage{}, base: panelSettingsOf(a.nvda), voiceDict: voiceDictFile(a.nvda)}
+	d := &settingsPanel{pages: map[settingsPanelKind]*settingsPage{}, base: panelSettingsOf(a.nvda), voiceDict: voiceDictFile(a.nvda),
+		nvda: a.nvda, ringConf: ringNow(a.nvda)}
 	showPanel(d, kind)
 	d.focus = firstControl(d)
 	a.nvda.settingsPanel = d
@@ -1217,6 +1324,31 @@ func firstControl(d *settingsPanel) int {
 	return panelCategories
 }
 
+// ctlShown reports whether control c is there in d (see panelCtl's shown).
+func ctlShown(d *settingsPanel, c panelCtl) bool { return c.shown == nil || c.shown(d) }
+
+// applyLive applies control i of d's shown panel, a driver setting, to the
+// synthesizer as it changes (DriverSettingChanger: OneCore's settings, the
+// synth settings ring's values, at once).
+func applyLive(d *settingsPanel, i int) {
+	c := d.ctls[i]
+	if !c.live || d.nvda == nil {
+		return
+	}
+	s := panelSettingsOf(d.nvda)
+	c.set(&s, d.vals[i])
+	d.nvda.ring = s.ring
+}
+
+// ctlApplyNote is when a change in control c of d takes effect, for the
+// agent.
+func ctlApplyNote(d *settingsPanel, c panelCtl) string {
+	if c.live {
+		return "applied at once, as NVDA's synthesizer settings are (the synth settings ring has it); Cancel puts it back, NVDA+Control+C saves"
+	}
+	return panelApplyNote(d)
+}
+
 // panelTabOrder is the controls focus reaches, in order: the categories
 // list, the panel's enabled controls, then OK and Cancel.
 func panelTabOrder(d *settingsPanel) []int {
@@ -1225,7 +1357,7 @@ func panelTabOrder(d *settingsPanel) []int {
 		out = nil // a speech dictionary dialog or the symbols one has no categories list
 	}
 	for i, c := range d.ctls {
-		if c.enabled == nil || c.enabled(d) {
+		if ctlShown(d, c) && (c.enabled == nil || c.enabled(d)) {
 			out = append(out, i)
 		}
 	}
@@ -1277,7 +1409,7 @@ func ctlLabel(loc *nvdalocale.Locale, c panelCtl) string {
 	if c.label == "" {
 		return "" // a read-only text box: not gettext's header
 	}
-	return nvdalocale.T(loc, c.labelCtx, c.label)
+	return nvdalocale.T(loc, c.labelCtx, c.label) + c.labelSuffix
 }
 
 // NodeIDs of the dialog's objects, to tell whether focus moved: each
@@ -1324,6 +1456,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	if d.symbols != nil {
 		return symbolsControlElement(loc, d)
+	}
+	if d.synth != nil {
+		return synthControlElement(loc, d)
 	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
@@ -1385,7 +1520,11 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	case ctlText:
 		// A read-only multi-line edit with no label of its own, showing its
 		// text.
-		fe.Role, fe.Value = str("textbox"), str(nvdalocale.T(loc, "", c.text))
+		text := nvdalocale.T(loc, "", c.text)
+		if c.textOf != nil {
+			text = c.textOf(loc, d)
+		}
+		fe.Role, fe.Value = str("textbox"), str(text)
 		fe.ReadOnly, fe.Multiline = true, true
 	case ctlEdit:
 		// A single-line edit, labelled, its value the text.
@@ -1474,6 +1613,8 @@ func panelApplyNote(d *settingsPanel) string {
 		return "taken by the Add Symbol dialog's OK"
 	case d.symbols != nil:
 		return "applied by OK, which saves it at once"
+	case d.synth != nil:
+		return "OK switches NVDA's synthesizer to it"
 	}
 	return "applied by OK, not saved: NVDA+Control+C saves"
 }
@@ -1631,6 +1772,10 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	case k.base == "Enter" && !k.ctrl && !k.alt && d.focus >= 0 && d.ctls[d.focus].kind == ctlButton:
 		// A focused button takes Enter, not the dialog's default one.
 		return pressPanelButton(a, d, d.ctls[d.focus], name)
+	case k.base == "Enter" && !k.ctrl && !k.alt && d.focus >= 0 && d.ctls[d.focus].kind == ctlText && d.ctls[d.focus].act != nil:
+		// The Speech panel's Synthesizer edit: Enter is Change...
+		// (_enterTriggersOnChangeSynth), not OK.
+		return d.ctls[d.focus].act(a, d)
 	case k.base == "Enter" && !k.ctrl && !k.alt:
 		commitSpin(d)
 		return closeSettingsPanel(a, buf, d, d.focus != panelCancel)
@@ -1669,8 +1814,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	case ctlCheck:
 		if k.base == "Space" && k.plain() {
 			d.vals[d.focus] = 1 - d.vals[d.focus]
+			applyLive(d, d.focus)
 			saySettingsControl(a, d)
-			return name + ": toggled the check box (" + panelApplyNote(d) + ")."
+			return name + ": toggled the check box (" + ctlApplyNote(d, c) + ")."
 		}
 	case ctlCombo:
 		choices := ctlChoices(d, c)
@@ -1693,8 +1839,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		if c.changed != nil && d.vals[d.focus] != old {
 			c.changed(d)
 		}
+		applyLive(d, d.focus)
 		saySettingsControl(a, d)
-		return name + ": chose another option in the combo box (" + panelApplyNote(d) + ")."
+		return name + ": chose another option in the combo box (" + ctlApplyNote(d, c) + ")."
 	case ctlSpin:
 		return spinKey(a, d, c, k, name)
 	case ctlSlider:
@@ -1770,8 +1917,9 @@ func accessKeyPressed(a *announcer, d *settingsPanel, r rune, name string) strin
 		return name + ": chose that radio button (" + panelApplyNote(d) + ")."
 	case len(hits) == 1 && h.ctl >= 0 && d.ctls[h.ctl].kind == ctlCheck:
 		d.vals[h.ctl] = 1 - d.vals[h.ctl]
+		applyLive(d, h.ctl)
 		saySettingsControl(a, d)
-		return name + ": toggled that check box (" + panelApplyNote(d) + ")."
+		return name + ": toggled that check box (" + ctlApplyNote(d, d.ctls[h.ctl]) + ")."
 	case len(hits) == 1 && h.ctl >= 0 && d.ctls[h.ctl].act != nil:
 		// BM_CLICK: the button takes focus as it is pressed; what it
 		// opens or focuses is spoken.
@@ -1983,6 +2131,9 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 			continue
 		}
 		for i, c := range p.ctls {
+			if c.live {
+				continue // the driver's, applied as it changed (onSave's saveSettings saves the driver as it is)
+			}
 			if settingsPanels[kind].saveAll || c.get(s) != p.vals[i] {
 				c.set(&s, p.vals[i])
 			}
@@ -2017,6 +2168,9 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	if d.symbols != nil {
 		return closeSymbolsDialog(a, buf, d, ok)
 	}
+	if d.synth != nil {
+		return closeSynthDialog(a, buf, d, ok)
+	}
 	st := a.nvda
 	name := settingsPanelName(d)
 	if ok {
@@ -2026,6 +2180,11 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 			return "NVDA didn't save: its \"" + m.title + "\" message box says " + why + " (Enter closes it, back in the dialog)."
 		}
 		saveSettingsPanel(st, d)
+	} else if _, shown := d.pages[panelSpeech]; shown {
+		// VoiceSettingsPanel.onDiscard: the synthesizer loads its settings
+		// back from the configuration (loadSettings), dropping what the
+		// Speech panel's driver settings changed.
+		st.ring = ringValuesFrom(st.ring, d.ringConf)
 	}
 	st.settingsPanel = nil
 	returnToDocument(a, buf)
@@ -2065,6 +2224,7 @@ func sliderKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) s
 		return name + ": the slider is at its limit."
 	}
 	d.vals[d.focus] = v
+	applyLive(d, d.focus)
 	saySettingsControl(a, d)
-	return name + ": moved the slider (applied by OK, not saved: NVDA+Control+C saves)."
+	return name + ": moved the slider (" + ctlApplyNote(d, c) + ")."
 }

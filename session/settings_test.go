@@ -310,6 +310,13 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	if got := press("toggleSimpleReviewMode"); !reflect.DeepEqual(got, []string{"Simple review mode on"}) {
 		t.Errorf("talk: toggleSimpleReviewMode said %q", got)
 	}
+	// With the No speech synthesizer, a script changes its setting and
+	// NVDA's message isn't heard.
+	setSynth(b.nvda, synthSilence)
+	if got := press("toggleSimpleReviewMode"); len(got) != 0 || NVDASettings(b).SimpleReviewMode {
+		t.Errorf("No speech: toggleSimpleReviewMode said %q, simple review mode %v", got, NVDASettings(b).SimpleReviewMode)
+	}
+	setSynth(b.nvda, synthOneCore)
 	// A key bound to a quick navigation script isn't a global one.
 	if _, ok := boundGlobalScript(b.nvda, parseKey("NVDA+Alt+F1")); !ok {
 		t.Error("NVDA+Alt+F1 isn't bound to a global script")
@@ -603,5 +610,42 @@ func TestNVDAConfigurationKeys(t *testing.T) {
 	press("NVDA+control+r")
 	if !reflect.DeepEqual(st.settings, saved) || st.layout != preset.NVDAKeyboardLaptop {
 		t.Errorf("NVDA+Control+R after the reset: settings %+v, layout %q, want the saved ones", st.settings, st.layout)
+	}
+
+	// The Speech panel's driver settings are the ring's values, applied at
+	// once; the synthesizer is speech.synth. NVDA+Control+C saves both,
+	// NVDA+Control+R reverts both, factory defaults being OneCore's.
+	a := b.announcer
+	a.last = &preset.FocusedElement{} // focus mode: closing needs no page
+	panelKey := func(k string) { settingsPanelKeyPressed(a, &vbuf{}, parseKey(k)) }
+	openSettingsPanel(a, panelSpeech)
+	panelKey("Alt+o") // Volume
+	panelKey("Home")  // 100
+	panelKey("Enter")
+	setSynth(st, synthSilence)
+	if got := press("NVDA+control+c"); len(got) != 0 {
+		t.Errorf("NVDA+Control+C with No speech said %q, want nothing", got)
+	}
+	setSynth(st, synthOneCore)
+	press("NVDA+Shift+Control+ArrowDown") // the ring on Rate (the laptop layout)
+	press("NVDA+control+r")
+	if r := ringOf(st); synthOf(st) != synthSilence || r.volume != 100 || r.rate != 55 {
+		t.Errorf("NVDA+Control+R: synthesizer %v, ring %+v, want No speech, volume 100, rate 55", synthOf(st), *r)
+	}
+	press("NVDA+control+r")
+	press("NVDA+control+r")
+	if r := ringOf(st); synthOf(st) != synthOneCore || r.volume != 50 {
+		t.Errorf("factory defaults: synthesizer %v, ring %+v, want OneCore, volume 50", synthOf(st), *r)
+	}
+	// NVDA+Control+C with the panel open saves what it changed (the
+	// driver's settings, pre_configSave), which Cancel then keeps.
+	openSettingsPanel(a, panelSpeech)
+	panelKey("Alt+o")
+	panelKey("End") // 0
+	saveConfig(st)
+	panelKey("PageUp") // 10
+	panelKey("Escape")
+	if st.ring.volume != 0 || savedConfig(st).ring.volume != 0 {
+		t.Errorf("Cancel after NVDA+Control+C: volume %d (saved %d), want 0", st.ring.volume, savedConfig(st).ring.volume)
 	}
 }

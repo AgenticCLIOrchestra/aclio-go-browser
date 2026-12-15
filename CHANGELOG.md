@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.301.0] - 2026-12-15
+
+### Added
+- The Speech panel's Synthesizer group and the synthesizer's own settings (`SpeechSettingsPanel`, `VoiceSettingsPanel.updateDriverSettings`), no longer left out: NVDA+Control+V opens on the Synthesizer group's read-only edit ("Synthesizer grouping edit read only multi line Windows One Core voices", `getSynth().description`; Enter in it opens the Select Synthesizer dialog, `_enterTriggersOnChangeSynth`), then its "Change..." button (Alt+H), then OneCore's settings on a Windows 11: "Voice:" (a combo box of its voices), "Rate:", "Pitch:" and "Volume:" (sliders, 0 to 100, step 1, page 10), "Rate boost" and "Natural pause after punctuation" (check boxes; the latter on, not in the ring, changing nothing said), before Automatic language switching. They are the synth settings ring's values: the panel shows what the ring left and a change applies at once (`DriverSettingChanger`), OK keeping it, Cancel loading it back from the configuration (`onDiscard`'s `loadSettings`, with what NVDA+Control+C saved or NVDA+Control+R loaded while the dialog was open); NVDA+Control+C and NVDA+Control+R save and revert them with the ring
+- NVDA's Select Synthesizer dialog (`SynthesizerSelectionDialog`), no longer "not simulated": NVDA+Control+S (`activateSynthesizerDialog`; blocked while a modal message box waits) opens it on its own, the Speech panel's Change... and Enter in its edit modal over the settings dialog. Titled "Select Synthesizer", its focused "Synthesizer:" combo box lists `getSynthList`'s drivers on a stock install (eSpeak NG, Microsoft Speech API version 5 (32 bit), Microsoft Speech API version 5 (64 bit), Windows OneCore voices, No speech), on the one NVDA speaks with. OK switches NVDA's synthesizer at once (`setSynth`; the settings dialog's Cancel doesn't undo it), which NVDA+Control+C saves and NVDA+Control+R reverts (`speech.synth`; factory defaults OneCore); over the settings dialog the Speech panel then shows the new description and its voice panel is made anew (`refreshGui`), focus back on the control that opened it. It runs on the settings dialog's machinery: NVDA's global commands, report commands, input help and sleep work there
+- The No speech synthesizer (`silence`): nothing NVDA speaks is recorded while it is chosen, its sounds and beeps still are, and VoiceOver is unchanged; the synth settings ring has no settings ("No settings", unheard), the Speech panel no driver settings, the voice dictionary is "silence.dic"; say all stalls, as No speech reaches no index. eSpeak NG and the two SAPI 5 drivers aren't simulated: choosing one, OK keeps OneCore and the result says so
+- Unchanged: VoiceOver, which doesn't read `NVDASettings` or NVDA's synthesizer
+- `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestNVDAConfigurationKeys`, `TestSettingKeysGlobalGestures`, `TestE2ENVDASettingsPanels`, `TestE2ESynthSettingsRing`, `TestE2EGlobalInfoCommands` and the new `TestE2ENVDAConfigurationRevertSynth` cover it; the README's input help, synth ring, saved configuration, speech dictionaries, settings dialog and "Bound, but not simulated" paragraphs and `agent/SCREEN_READER.md` are updated
+
+### Removed
+- NVDA+Control+S's "NVDA command not simulated" result
+
 ## [0.300.0] - 2026-12-14
 
 ### Added
@@ -3844,6 +3856,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.301.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.300.0...v0.301.0
 [0.300.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.299.0...v0.300.0
 [0.299.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.298.0...v0.299.0
 [0.298.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.297.0...v0.298.0

@@ -280,7 +280,7 @@ func dictCommand(a *announcer, buf *vbuf, kind dictKind) string {
 // openDictDialog opens the dictionary dialog for kind, focus on its list.
 func openDictDialog(a *announcer, kind dictKind) {
 	st := a.nvda
-	dd := &dictDialog{kind: kind, voice: ringVoice(st), file: voiceDictFile(st), st: st}
+	dd := &dictDialog{kind: kind, voice: voiceDictKey(st), file: voiceDictFile(st), st: st}
 	dd.orig = slices.Clone(dictEntriesOf(st, kind, dd.voice))
 	dd.entries = slices.Clone(dd.orig)
 	for range dd.entries {

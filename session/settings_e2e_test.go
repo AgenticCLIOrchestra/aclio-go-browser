@@ -467,6 +467,34 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		}
 		browseStep(t, b, press("Escape"))
 	}
+	// The Speech panel starts with its Synthesizer group (the synthesizer's
+	// description in a read-only edit, then Change...), then OneCore's
+	// settings, then the voice panel's others, in NVDA's order.
+	for i, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Control+V", []string{"NVDA Settings: Speech (normal configuration)", "dialog", "Speech", "property page",
+			"Synthesizer", "grouping", "edit", "read only", "multi line", "Windows One Core voices"}},
+		{"Tab", []string{"Change dot dot dot", "button", "Alt plus H"}},
+		{"Tab", []string{"Voice:", "combo box", "Microsoft David - English (United States)", "collapsed", "Alt plus V"}},
+		{"Tab", []string{"Rate:", "slider", "50", "Alt plus R"}},
+		{"Tab", []string{"Rate boost", "check box", "not checked", "Alt plus T"}},
+		{"Tab", []string{"Pitch:", "slider", "50", "Alt plus P"}},
+		{"Tab", []string{"Volume:", "slider", "50", "Alt plus O"}},
+		{"Tab", []string{"Natural pause after punctuation", "check box", "checked"}},
+		{"Tab", []string{"Automatic language switching (when supported)", "check box", "checked"}},
+		// Change... (Alt+H) opens the Select Synthesizer dialog over it.
+		{"Alt+h", []string{"Select Synthesizer", "dialog", "Synthesizer:", "combo box", "Windows One Core voices", "collapsed", "Alt plus S"}},
+		{"ArrowUp", []string{"Microsoft Speech API version 5 (64 bit)"}},
+		{"Escape", []string{"NVDA Settings: Speech (normal configuration)", "dialog", "Speech", "property page",
+			"Synthesizer", "grouping", "Change dot dot dot", "button", "Alt plus H"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("Speech panel %d %s: NVDA %q (VoiceOver %q), want %q", i, s.key, nvda, vo, s.want)
+		}
+	}
+	browseStep(t, b, press("Escape"))
 
 	// Speak typed characters Off (Keyboard) silences typing echo; Escape
 	// first leaves it on.

@@ -239,9 +239,12 @@ func TestSettingsPanel(t *testing.T) {
 	// Speech (NVDA+Control+V): the voice panel's controls, the dialog and
 	// the property page as the other panels have them.
 	a = &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}} // focus mode: closing needs no page
+	// It opens on the Synthesizer group's read-only edit (the synthesizer's
+	// description, "OneCore" read "One Core" through NVDA's builtin
+	// dictionary).
 	if got, want := open(a, panelSpeech), []string{
 		"NVDA Settings: Speech (normal configuration)", "dialog", "Speech", "property page",
-		"Automatic language switching (when supported)", "check box", "checked",
+		"Synthesizer", "grouping", "edit", "read only", "multi line", "Windows One Core voices",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("speech open: %q, want %q", got, want)
 	}
@@ -797,6 +800,195 @@ func TestSettingsPanel(t *testing.T) {
 	}); !reflect.DeepEqual(a.nvda.settings, *want) {
 		t.Errorf("Windows OCR after OK: %+v", a.nvda.settings)
 	}
+
+	testSpeechPanelSynth(t)
+}
+
+// testSpeechPanelSynth: the Speech panel's Synthesizer group and OneCore's
+// settings (VoiceSettingsPanel's driver settings), which are the synth
+// settings ring's values and change it at once, Cancel loading them back;
+// the Select Synthesizer dialog over it (Enter in the edit, Change...) and on
+// its own (NVDA+Control+S); No speech silencing NVDA.
+func testSpeechPanelSynth(t *testing.T) {
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}} // focus mode: closing needs no page
+	step := func(k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	st := a.nvda
+	ringOf(st).rate = 60 // NVDA+Control+ArrowUp twice
+	openSettingsPanel(a, panelSpeech)
+	d := st.settingsPanel
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Tab", []string{"Change dot dot dot", "button", "Alt plus H"}},
+		{"Tab", []string{"Voice:", "combo box", "Microsoft David - English (United States)", "collapsed", "Alt plus V"}},
+		{"ArrowDown", []string{"Microsoft Mark - English (United States)"}},
+		{"Tab", []string{"Rate:", "slider", "60", "Alt plus R"}},
+		{"PageUp", []string{"70"}},
+		{"Tab", []string{"Rate boost", "check box", "not checked", "Alt plus T"}},
+		{"Space", []string{"checked"}},
+		{"Tab", []string{"Pitch:", "slider", "50", "Alt plus P"}},
+		{"ArrowUp", []string{"51"}},
+		{"Tab", []string{"Volume:", "slider", "50", "Alt plus O"}},
+		{"Tab", []string{"Natural pause after punctuation", "check box", "checked"}},
+		{"Space", []string{"not checked"}},
+		{"Tab", []string{"Automatic language switching (when supported)", "check box", "checked"}},
+	} {
+		if got := step(c.key); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Speech panel %s: %q, want %q", c.key, got, c.want)
+		}
+	}
+	// Applied at once: the ring has them while the dialog is open.
+	want := synthRing{set: true, current: ringInitial, voice: 1, rate: 70, rateBoost: true, pitch: 51, volume: 50, noPunctuationPause: true}
+	if st.ring != want {
+		t.Errorf("ring with the dialog open: %+v, want %+v", st.ring, want)
+	}
+	// The voice dictionary follows the voice at once (loadVoiceDict); the
+	// panel's check list keeps the name it was made with.
+	if got := voiceDictFile(st); got != "oneCore-Microsoft Mark - English (United States).dic" || d.voiceDict != "oneCore-Microsoft David - English (United States).dic" {
+		t.Errorf("voice dictionary %q, the panel's %q", got, d.voiceDict)
+	}
+	// Cancel loads them back (onDiscard's loadSettings).
+	step("Escape")
+	if want := (synthRing{set: true, current: ringInitial, rate: 60, pitch: 50, volume: 50}); st.ring != want {
+		t.Errorf("ring after Cancel: %+v, want %+v", st.ring, want)
+	}
+	// OK keeps them; the ring then says them.
+	openSettingsPanel(a, panelSpeech)
+	step("Alt+r")
+	step("End")
+	step("Enter")
+	if st.settingsPanel != nil || st.ring.rate != 0 {
+		t.Fatalf("after OK: dialog open %v, rate %d, want closed at 0", st.settingsPanel != nil, st.ring.rate)
+	}
+	from := len(a.said)
+	synthRingKey(a, gestureID(parseKey("NVDA+control+upArrow")))
+	if got := preset.NVDASaid(a.said[from:]); !reflect.DeepEqual(got, []string{"Rate 5"}) {
+		t.Errorf("the ring after OK: %q, want Rate 5", got)
+	}
+	// Reopened, the panel shows the ring's values.
+	openSettingsPanel(a, panelSpeech)
+	d = st.settingsPanel
+	if v := valueOf(d, "&Rate"); v != 5 {
+		t.Errorf("Rate reopened: %d, want 5", v)
+	}
+
+	// Enter in the Synthesizer edit opens the Select Synthesizer dialog,
+	// modal over the settings dialog, on its choice, the drivers
+	// getSynthList finds, the synthesizer NVDA speaks with chosen.
+	d.focus = 0
+	if got, want := step("Enter"), []string{"Select Synthesizer", "dialog", "Synthesizer:", "combo box", "Windows One Core voices", "collapsed", "Alt plus S"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Enter in the Synthesizer edit: %q, want %q", got, want)
+	}
+	var names []string
+	for _, ch := range ctlChoices(d, d.ctls[0]) {
+		names = append(names, choiceLabel(nil, d, ch))
+	}
+	if want := []string{"eSpeak NG", "Microsoft Speech API version 5 (32 bit)", "Microsoft Speech API version 5 (64 bit)", "Windows OneCore voices", "No speech"}; !reflect.DeepEqual(names, want) {
+		t.Errorf("the dialog's synthesizers: %q, want %q", names, want)
+	}
+	if got, want := step("NVDA+t"), []string{"Select Synthesizer"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+T in the dialog: %q, want %q", got, want)
+	}
+	if got, want := step("Tab"), []string{"OK", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab in the dialog: %q, want %q", got, want)
+	}
+	// Cancel: back in the edit, NVDA speaking the settings dialog anew.
+	if got, want := step("Escape"), []string{"NVDA Settings: Speech (normal configuration)", "dialog", "Speech", "property page",
+		"Synthesizer", "grouping", "edit", "read only", "multi line", "Windows One Core voices"}; !reflect.DeepEqual(got, want) || st.settingsPanel != d || d.synth != nil {
+		t.Errorf("Cancel in the dialog: %q, want %q, the settings dialog open", got, want)
+	}
+	// eSpeak NG isn't simulated: OK keeps OneCore. Change... opens the
+	// dialog too, focus going back to it.
+	step("Tab")
+	step("Space")
+	step("Home")
+	if step("Enter"); synthOf(st) != synthOneCore || d.synth != nil || d.ctls[d.focus].label != "C&hange..." {
+		t.Errorf("eSpeak NG chosen: synthesizer %v, dialog %v, want OneCore, back on Change...", synthOf(st), d.synth)
+	}
+	// A change not yet applied is dropped as the voice panel is made anew.
+	step("Alt+l")
+	step("ArrowDown")
+	// No speech: OK switches to it at once; NVDA says nothing from then on.
+	step("Alt+h")
+	step("End")
+	if got := step("Enter"); len(got) != 0 || synthOf(st) != synthSilence || d.ctls[d.focus].label != "C&hange..." {
+		t.Errorf("No speech chosen: said %q, synthesizer %v, focus %q", got, synthOf(st), d.ctls[d.focus].label)
+	}
+	if v := valueOf(d, "Punctuation/symbol &level:"); v != 1 {
+		t.Errorf("symbol level after the synthesizer changed: %d, want some again (refreshGui)", v)
+	}
+	// The panel: the edit says No speech, no driver setting is there, the
+	// voice dictionary is silence.dic.
+	d.focus = 0
+	if fe := settingsControlElement(nil, d); *fe.Value != "No speech" {
+		t.Errorf("the Synthesizer edit: %q, want No speech", *fe.Value)
+	}
+	var tabs []string
+	for _, i := range panelTabOrder(d)[1:4] {
+		tabs = append(tabs, d.ctls[i].label)
+	}
+	if want := []string{"", "C&hange...", "Automatic language switching (when supported)"}; !reflect.DeepEqual(tabs, want) {
+		t.Errorf("Tab order with No speech: %q, want %q", tabs, want)
+	}
+	if got := choiceLabel(nil, d, d.ctls[ctlIndex(d.ctls, "Sp&eech dictionaries:")].choices[1]); got != "Voice dictionary (silence.dic)" {
+		t.Errorf("the voice dictionary with No speech: %q", got)
+	}
+	if got := step("Tab"); len(got) != 0 {
+		t.Errorf("Tab with No speech: said %q, want nothing", got)
+	}
+	// The settings dialog's Cancel doesn't undo the switch.
+	step("Escape")
+	if synthOf(st) != synthSilence || st.ring.rate != 5 {
+		t.Errorf("after Cancel: synthesizer %v, ring %+v, want No speech, OneCore's rate kept", synthOf(st), st.ring)
+	}
+	// The ring has no settings; sounds and beeps still play, VoiceOver
+	// still speaks.
+	from = len(a.said)
+	if msg, _ := synthRingKey(a, gestureID(parseKey("NVDA+control+upArrow"))); len(a.said) != from || st.ring.rate != 5 || !strings.Contains(msg, "No speech") {
+		t.Errorf("the ring with No speech: said %+v, rate %d, result %q", a.said[from:], st.ring.rate, msg)
+	}
+	items := []preset.Announcement{{Text: "link", NVDA: true}, {Text: "(sound: browse mode)", NVDA: true}, {Text: "(beep)", NVDA: true},
+		{Text: "Home", NVDA: true, VoiceOver: true}, {Text: "heading", VoiceOver: true}}
+	if got, want := synthFilter(st, items), []preset.Announcement{{Text: "(sound: browse mode)", NVDA: true}, {Text: "(beep)", NVDA: true},
+		{Text: "Home", VoiceOver: true}, {Text: "heading", VoiceOver: true}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("No speech's filter: %+v, want %+v", got, want)
+	}
+	if !sayAllDropped(st, true) {
+		t.Error("say all with No speech isn't stalled")
+	}
+
+	// NVDA+Control+S: the dialog on its own, focus on its choice (No
+	// speech); NVDA says nothing until Windows OneCore voices is back.
+	synthCommand(a)
+	d = st.settingsPanel
+	if d == nil || d.synth == nil || d.vals[0] != 4 {
+		t.Fatalf("NVDA+Control+S: %+v", d)
+	}
+	from = len(a.said)
+	sayNVDA(a, "unheard")
+	step("ArrowUp")
+	if step("Enter"); synthOf(st) != synthOneCore || st.settingsPanel != nil || st.ring.current != ringInitial || len(a.said) != from {
+		t.Errorf("Windows OneCore voices chosen: said %+v, synthesizer %v, dialog %v, ring %+v", a.said[from:], synthOf(st), st.settingsPanel, st.ring)
+	}
+	sayNVDA(a, "heard")
+	if got := preset.NVDASaid(a.said[from:]); !reflect.DeepEqual(got, []string{"heard"}) {
+		t.Errorf("speech with OneCore back: %q", got)
+	}
+	from = len(a.said)
+	synthCommand(a)
+	if got, want := preset.NVDASaid(a.said[from:]), []string{"Select Synthesizer", "dialog", "Synthesizer:", "combo box", "Windows One Core voices", "collapsed", "Alt plus S"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Control+S: %q, want %q", got, want)
+	}
+	step("Escape")
+	if st.settingsPanel != nil || synthOf(st) != synthOneCore {
+		t.Errorf("Escape: dialog %v, synthesizer %v", st.settingsPanel, synthOf(st))
+	}
 }
 
 // Each panel's controls Tab reaches with NVDA's defaults, in
@@ -809,7 +1001,10 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"Use currently saved settings during sign-in and on secure screens (requires administrator privileges)",
 			"Automatically check for &updates to NVDA", "Notify for &pending update on startup", "", "Change...",
 			"Prevent &display from turning off during say all or reading with braille"},
-		panelSpeech: {"Automatic language switching (when supported)", "Automatic dialect switching (when supported)",
+		// The Synthesizer group (its edit has no label), then OneCore's
+		// settings.
+		panelSpeech: {"", "C&hange...", "&Voice", "&Rate", "Rate boos&t", "&Pitch", "V&olume", "Natural pause after punctuation",
+			"Automatic language switching (when supported)", "Automatic dialect switching (when supported)",
 			"Report lan&guage changes while reading", "Report when switching to language is not s&upported by synthesizer",
 			"Punctuation/symbol &level:", "Trust voice's language when processing characters and symbols", "Unicode normali&zation",
 			"Say all reads by", "Report '&Normalized' when navigating by character", "E&xtra dictionaries for character and symbol processing:",
@@ -1130,6 +1325,29 @@ func TestSettingsPanelInert(t *testing.T) {
 	kept("factory reset")
 	if got := spoken(); got != "temporary voice default" {
 		t.Errorf("both dictionaries: %q", got)
+	}
+	// Natural pause after punctuation is OneCore's, changing nothing said:
+	// unchecked, it holds at once, NVDA+Control+C saves it with the ring's
+	// values, NVDA+Control+R reverts to it, factory defaults check it.
+	a.last = &preset.FocusedElement{}
+	openSettingsPanel(a, panelSpeech)
+	for d := st.settingsPanel; d.ctls[d.focus].label != "Natural pause after punctuation"; {
+		step(a, "Tab")
+	}
+	step(a, "Space")
+	saveAndClose(a)
+	if !st.ring.noPunctuationPause {
+		t.Error("Natural pause after punctuation still on after Space and OK")
+	}
+	saveConfig(st)
+	st.ring.noPunctuationPause = false
+	resetConfig(st, false)
+	if !st.ring.noPunctuationPause {
+		t.Error("NVDA+Control+R lost the saved Natural pause after punctuation")
+	}
+	resetConfig(st, true)
+	if ringOf(st).noPunctuationPause {
+		t.Error("factory defaults: Natural pause after punctuation off")
 	}
 }
 

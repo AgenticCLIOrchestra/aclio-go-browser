@@ -144,6 +144,8 @@ type nvdaState struct {
 	fieldKey bool
 	// ring is the synth settings ring (see synthring.go).
 	ring synthRing
+	// synth is the synthesizer NVDA speaks with (see synthdialog.go).
+	synth synthDriver
 	// audio is NVDA's audio ducking mode and sound split state (see
 	// globalinfo.go).
 	audio audioState
@@ -629,6 +631,7 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 	}
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
+		kept = synthFilter(a.nvda, kept) // the No speech synthesizer (see synthdialog.go)
 	}
 	a.said = append(a.said, kept...)
 	return a.said
@@ -1740,6 +1743,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// NVDA's other windows, but for the global commands that don't look at
 	// the page; NVDA+N and NVDA+Q work from those windows too (see
 	// nvdamenu.go).
+	// NVDA+Control+S's script is blocked while one of NVDA's modal message
+	// boxes waits (blockAction.when(MODAL_DIALOG_OPEN)), the box keeping
+	// its focus (see synthdialog.go).
+	if gestureID(k) == gestureID(parseKey("NVDA+control+s")) && a.cdp != nil && modalBoxOpen(st) {
+		sayNVDA(a, tr(a, modalBlocked))
+		return handled("NVDA did nothing: one of its message boxes waits for an answer first (Enter or Escape closes it). The key didn't reach the page.")
+	}
 	if msg, ok, err := nvdaGuiKey(a, k); err != nil {
 		return true, nil, err
 	} else if ok {
@@ -2066,11 +2076,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(settingsPanelOpened(kind))
 	}
 	// NVDA+Control+S (activateSynthesizerDialog) opens the Select
-	// Synthesizer dialog, whose list is the synth drivers installed
-	// (getSynthList) and whose OK switches NVDA's synthesizer: neither is
-	// simulated (NVDA speaks as OneCore), so it isn't.
+	// Synthesizer dialog, in every mode (see synthdialog.go).
 	if gestureID(k) == gestureID(parseKey("NVDA+control+s")) {
-		return handled("NVDA command not simulated: NVDA+Control+S opens NVDA's Select Synthesizer dialog, which lists the synthesizer drivers installed on the machine and switches NVDA to the one chosen; the simulation knows no drivers but the OneCore voices it speaks with, and doesn't switch synthesizers. Nothing happened, and the key didn't reach the page.")
+		return handled(synthCommand(a))
 	}
 	// NVDA+Alt+M, math interaction, in every mode (see math.go).
 	if k.nvda && k.alt && !k.shift && !k.ctrl && !k.meta && strings.EqualFold(k.base, "m") {
