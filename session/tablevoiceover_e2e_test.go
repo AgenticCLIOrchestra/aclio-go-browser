@@ -476,6 +476,7 @@ func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
 	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
 		{Command: "Read the column header in a table", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
 		{Command: "Read the character at the cursor phonetically", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+		{Command: "Read the character in the VoiceOver cursor", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Z"},
 	})
 	_, vo, res := browseStep(t, b, press("VO+Shift+Y"))
 	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "isn't on a table cell") {
@@ -496,5 +497,13 @@ func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
 	_, vo, _ = browseStep(t, b, press("VO+Shift+Y"))
 	if len(vo) == 0 || vo[0] != "Math" {
 		t.Errorf("table command on a cell: VoiceOver %q, want the column header", vo)
+	}
+	// Two User commands on the same VO key must not share a press count.
+	browseStep(t, b, press("VO+Command+Shift+Z"))
+	for i := 1; i <= 2; i++ {
+		_, vo, _ = browseStep(t, b, press("VO+Shift+Y"))
+		if len(vo) == 0 || vo[0] != "Math" {
+			t.Errorf("header command press %d after the character command: VoiceOver %q, want the column header", i, vo)
+		}
 	}
 }
