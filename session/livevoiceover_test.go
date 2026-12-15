@@ -149,8 +149,8 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			{Type: "characterData", Target: a, Old: str("")},
 			{Type: "characterData", Target: x, Old: str("")},
 		}
-		on, onPol, onBusy := liveSaid(tb.b, nil, true, nil)
-		off, offPol, offBusy := liveSaid(tb.b, nil, false, nil)
+		on, onPol, _, onBusy := liveSaid(tb.b, nil, true, nil)
+		off, offPol, offAlert, offBusy := liveSaid(tb.b, nil, false, nil)
 		var nvdaOn []preset.Announcement
 		for _, it := range on {
 			if it.NVDA {
@@ -165,11 +165,60 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 				t.Errorf("off: item %d has VoiceOver's politeness %q", i, p)
 			}
 		}
+		if slices.Contains(offAlert, true) || len(offAlert) != len(off) {
+			t.Errorf("off: alert earcons %v, want none for %d items", offAlert, len(off))
+		}
 		if !slices.Contains(onPol, "assertive") {
 			t.Errorf("on: politeness %q, want the alert's", onPol)
 		}
 		if !reflect.DeepEqual(offBusy, onBusy) || !reflect.DeepEqual(offBusy, []int{busyRoot}) {
 			t.Errorf("busy off %v, on %v, want [%d] both", offBusy, onBusy, busyRoot)
+		}
+	})
+	t.Run("alert earcon: role=alert alone, item for item", func(t *testing.T) {
+		tb := newTestBatch()
+		body := addEl(tb, 0, "BODY", "block")
+		updated := addEl(tb, body, "DIV", "block", "role", "alert", "id", "updated")
+		u := addText(tb, updated, "Saved")
+		assertive := addEl(tb, body, "DIV", "block", "aria-live", "assertive")
+		as := addText(tb, assertive, "Hurry")
+		polite := addEl(tb, body, "DIV", "block", "aria-live", "polite")
+		p := addText(tb, polite, "3 results")
+		inserted := addEl(tb, body, "DIV", "block", "role", "alert")
+		addText(tb, inserted, "Failed")
+		tb.b.Records = []liveRecord{
+			{Type: "characterData", Target: u, Old: str("")},
+			{Type: "characterData", Target: as, Old: str("")},
+			{Type: "characterData", Target: p, Old: str("")},
+			{Type: "childList", Target: body, Added: []int{inserted}},
+		}
+		tb.b.Added = []int{inserted}
+		said, _, alert, _ := liveSaid(tb.b, nil, true, nil)
+		var vo []bool
+		var texts []string
+		for i, it := range said {
+			if it.VoiceOver {
+				vo, texts = append(vo, alert[i]), append(texts, it.Text)
+			} else if alert[i] {
+				t.Errorf("NVDA's alone %q marked an alert", it.Text)
+			}
+		}
+		if want := []string{"Failed", "Saved", "Hurry", "3 results"}; !reflect.DeepEqual(texts, want) {
+			t.Fatalf("VoiceOver said %q, want %q", texts, want)
+		}
+		if want := []bool{true, true, false, false}; !reflect.DeepEqual(vo, want) {
+			t.Errorf("alerts %v, want %v", vo, want)
+		}
+		// A silenced alert has none; the others keep theirs.
+		said, _, alert, _ = liveSaid(tb.b, nil, true, func(root int) bool { return root == updated })
+		vo = nil
+		for i, it := range said {
+			if it.VoiceOver {
+				vo = append(vo, alert[i])
+			}
+		}
+		if want := []bool{true, false, false}; !reflect.DeepEqual(vo, want) {
+			t.Errorf("with the first silenced: alerts %v, want %v", vo, want)
 		}
 	})
 	t.Run("a region silenced: VoiceOver leaves it out, NVDA's unchanged", func(t *testing.T) {
@@ -194,11 +243,11 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 		if !voRegionSilenced(a, tb.b, chat) || voRegionSilenced(a, tb.b, ticker) {
 			t.Fatal("voRegionSilenced: want the chat alone")
 		}
-		on, _, onBusy := liveSaid(tb.b, nil, true, nil)
-		got, pol, busy := liveSaid(tb.b, nil, true, func(root int) bool { return voRegionSilenced(a, tb.b, root) })
+		on, _, _, onBusy := liveSaid(tb.b, nil, true, nil)
+		got, pol, alert, busy := liveSaid(tb.b, nil, true, func(root int) bool { return voRegionSilenced(a, tb.b, root) })
 		want := []preset.Announcement{{Text: "Hi", NVDA: true}, {Text: "Up 3", VoiceOver: true, NVDA: true}}
-		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(pol, []string{"", "polite"}) {
-			t.Errorf("silenced: %+v %q, want %+v", got, pol, want)
+		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(pol, []string{"", "polite"}) || !reflect.DeepEqual(alert, []bool{false, false}) {
+			t.Errorf("silenced: %+v %q %v, want %+v", got, pol, alert, want)
 		}
 		if !reflect.DeepEqual(preset.NVDASaid(got), preset.NVDASaid(on)) {
 			t.Errorf("NVDA said %q, want %q as unsilenced", preset.NVDASaid(got), preset.NVDASaid(on))

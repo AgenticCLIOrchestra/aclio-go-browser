@@ -306,6 +306,12 @@ const (
 	// this is secure information"; VoiceOver on macOS 15.5 with Chrome
 	// 139).
 	voSoundSecureCharacter = "(sound: secure character)"
+	// voSoundAlert is played before what a role="alert" region says, the
+	// alert inserted already filled, revealed or updated; an aria-live
+	// region that isn't an alert gets none (Patrick H. Lauke's live-region
+	// tests, VoiceOver on macOS 14.4.1 with Chrome 124 and Safari 17.4.1:
+	// "prefixed with earcon"; medium confidence that it plays).
+	voSoundAlert = "(sound: alert)"
 )
 
 // SetVoiceOverMuteSounds turns VoiceOver Utility's Sound > "Mute sound

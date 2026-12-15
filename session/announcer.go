@@ -1168,7 +1168,7 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
+					said, voPoliteness, voAlert, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
 					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}
@@ -1203,6 +1203,13 @@ func processLocked(a *announcer) {
 								continue
 							}
 						}
+						// VoiceOver prefixes a role="alert" region's speech
+						// with its alert earcon (voSoundAlert), an item of
+						// its own: NVDA's item stays as it is.
+						var earcon []preset.Announcement
+						if it.VoiceOver && voAlert[i] {
+							earcon = []preset.Announcement{{Text: voSoundAlert, VoiceOver: true}}
+						}
 						// During a say all of this batch NVDA speaks it within
 						// the say all (see sayAllLiveAt); VoiceOver, not
 						// reading the page, at once.
@@ -1210,7 +1217,7 @@ func processLocked(a *announcer) {
 							if it.VoiceOver {
 								vo := it
 								vo.NVDA = false
-								a.said = appendSaid(a, vo)
+								a.said = appendSaid(a, append(earcon, vo)...)
 							}
 							it.VoiceOver = false
 							insertLiveSaid(a, pos, it)
@@ -1218,7 +1225,7 @@ func processLocked(a *announcer) {
 						}
 						// NVDA speaks live regions in sleep mode too, as
 						// its in-process hook does (appendLiveSaid).
-						a.said = appendLiveSaid(a, it)
+						a.said = appendLiveSaid(a, append(earcon, it)...)
 					}
 				}
 			}
