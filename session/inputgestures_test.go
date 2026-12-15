@@ -264,6 +264,11 @@ func TestBoundScriptLayoutFirst(t *testing.T) {
 	if got, ok := boundScript(st, parseKey("nvda+alt+j")); !ok || got != "toggleReportLinks" {
 		t.Fatalf("laptop: %q, %v", got, ok)
 	}
+	// Keys parseKey canonicalizes still resolve.
+	st.settings.Gestures = map[string]string{"kb:control+shift++": "dateTime"}
+	if got, ok := boundScript(st, parseKey("ctrl+shift++")); !ok || got != "dateTime" {
+		t.Fatalf("plus: %q, %v", got, ok)
+	}
 }
 
 // Removing a factory gesture from one script keeps another script's user

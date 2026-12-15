@@ -1258,19 +1258,25 @@ func gestureSelAt(gd *gesturesDialog, path []int) gestureSel {
 	return sel
 }
 
-// gestureIDsOf are the normalized ids of key k pressed in layout
-// (KeyboardInputGesture.identifiers: the layout's, then all layouts').
-func gestureIDsOf(layout preset.NVDAKeyboardLayout, k key) []string {
-	parts := strings.Split(gestureID(k), "+")
-	if strings.HasSuffix(gestureID(k), "++") {
-		parts = append(strings.Split(strings.TrimSuffix(gestureID(k), "++"), "+"), "+")
+// gestureKeysOf is the key part of k's gesture id, "ctrl" as "control".
+func gestureKeysOf(k key) string {
+	id := gestureID(k)
+	parts := strings.Split(id, "+")
+	if strings.HasSuffix(id, "++") {
+		parts = append(strings.Split(strings.TrimSuffix(id, "++"), "+"), "+")
 	}
 	for i, p := range parts {
 		if p == "ctrl" {
 			parts[i] = "control"
 		}
 	}
-	keys := strings.Join(parts, "+")
+	return strings.Join(parts, "+")
+}
+
+// gestureIDsOf are the normalized ids of key k pressed in layout
+// (KeyboardInputGesture.identifiers: the layout's, then all layouts').
+func gestureIDsOf(layout preset.NVDAKeyboardLayout, k key) []string {
+	keys := gestureKeysOf(k)
 	name := "desktop"
 	if layout == preset.NVDAKeyboardLaptop {
 		name = "laptop"

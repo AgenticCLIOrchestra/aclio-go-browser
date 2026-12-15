@@ -119,7 +119,16 @@ func boundScript(st *nvdaState, k key) (string, bool) {
 	}
 	byID := make(map[string]string, len(gestures))
 	for g, script := range gestures {
-		byID[preset.NormalizeNVDAGesture(g)] = script
+		id := preset.NormalizeNVDAGesture(g)
+		if strings.HasPrefix(id, "kb") {
+			// Canonicalize the keys as the pressed key's id is.
+			src := "kb:"
+			if l := preset.NVDAGestureLayout(id); l != "" {
+				src = "kb(" + l + "):"
+			}
+			id = preset.NormalizeNVDAGesture(src + gestureKeysOf(gestureKey(g)))
+		}
+		byID[id] = script
 	}
 	// scriptHandler._findScript: the layout's identifier first, then all
 	// layouts'.
