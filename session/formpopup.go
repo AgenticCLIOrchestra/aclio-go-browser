@@ -252,12 +252,15 @@ const formPopupJS = `(() => {
   // unit and its units, the step in milliseconds and the step base (the
   // input's min) giving the granularity, in units, between cells.
   const SPEC = { hours24: [3600000, 24], hours12: [3600000, 12], minutes: [60000, 60], seconds: [1000, 60], millis: [1, 1000] };
-  const MILLI_GRANULARITIES = [1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100, 125, 200, 250, 500, 1000];
+  // MILLISECOND_GRANULARITY and MILLISECOND_GRANULARITIES (time_picker.js).
+  const MILLI_DEFAULT = 100;
+  const MILLI_GRANULARITIES = [100, 125, 200, 250, 500, 1000];
   const granularityForColumn = (c, stepMs) => {
     const [u, per] = SPEC[c], colMs = u * per;
     if (c === 'millis') {
-      if (stepMs >= 1000) return 1000;
-      return MILLI_GRANULARITIES.find((g) => g >= stepMs) || 1000;
+      if (stepMs % colMs === 0) return per;
+      if (colMs % stepMs !== 0) return MILLI_DEFAULT;
+      return MILLI_GRANULARITIES.find((g) => g % stepMs === 0) || MILLI_DEFAULT;
     }
     if (stepMs % colMs === 0) return per;
     if (colMs % stepMs !== 0) return 1;
@@ -400,6 +403,8 @@ const formPopupJS = `(() => {
     const vals = columnValues(p, c);
     const i = columnIndex(vals, columnOf(p, c, p.time));
     let to = -1;
+    // A one-cell column wraps onto its cell, which keeps the exact value.
+    if (vals.length === 1 && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return;
     switch (k) {
       case 'ArrowLeft': if (p.col > 0) { p.col--; nvda(); } return;
       case 'ArrowRight': if (p.col < p.cols.length - 1) { p.col++; nvda(); } return;
