@@ -62,7 +62,9 @@ import (
 // (NVDASettings.Gestures): they are gestures.ini, which the Input Gestures
 // dialog's OK writes (see gesturesdialog.go), and resetConfiguration
 // reloads it as it is (inputCore.manager.loadUserGestureMap), so
-// NVDA+Control+R and factory defaults keep them.
+// NVDA+Control+R and factory defaults keep them. So do they the languages
+// of the OneCore voices installed (NVDASettings.OneCoreVoiceLanguages),
+// which are Windows', not NVDA's configuration.
 //
 // The configuration profiles (NVDASettings.Profiles; see profiles.go) stack
 // over the normal configuration: what NVDA+Control+C saves as nvda.ini is
@@ -140,6 +142,8 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	keepSpeechDictEntries(&st.settings, entries)
 	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
 	st.settings.Gestures = entries.Gestures       // gestures.ini, which loadUserGestureMap reloads as it is
+	// The OneCore voices Windows has installed, not nvda.ini.
+	st.settings.OneCoreVoiceLanguages = entries.OneCoreVoiceLanguages
 	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
 	st.magnifierConf, st.brailleConf = c.magnifier, c.braille
 	resetProfiles(st) // the stack emptied, the profiles' unsaved changes dropped

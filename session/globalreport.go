@@ -391,7 +391,7 @@ func reportCaretLanguage(a *announcer, browse bool, repeats int) (shown bool, er
 		msg = nvdalocale.T(loc, "reportLanguage", "Unknown language")
 	} else {
 		msg = languageName(loc, code)
-		if !synthLanguages[langRoot(code)] {
+		if !synthSupports(a.nvda, code) {
 			msg = nvdalocale.TNamed(loc, "reportLanguage", "{languageDescription} (not supported)",
 				map[string]string{"languageDescription": msg})
 		}

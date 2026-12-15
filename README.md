@@ -2638,8 +2638,16 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   and English (United Kingdom) is not NVDA's own English (United States), but supported, so said only with
   `ReportLanguage`. A dialect without locale symbols of its own takes its language's.
 - **"(not supported)":** as reading switches to a language other than the one NVDA last reported, NVDA says "German
-  (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
-  the synthesizer is OneCore with its English voices, so any language but English. `ReportNotSupportedLanguage` set
+  (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default;
+  NVDA's `SynthDriver.languageIsSupported`, comparing the language's root with its voices' languages' roots). By
+  default the synthesizer is OneCore with its English voices, so any language but English; `OneCoreVoiceLanguages`
+  (Windows' locale names, "fr-FR", "de-DE"; validated, kept by NVDA+Control+R and factory defaults, not a profile's)
+  lists the other OneCore voices Windows has installed, whose languages (and their dialects) are then supported.
+  With **eSpeak NG** chosen in the Select Synthesizer dialog, the languages are eSpeak NG's (its published list,
+  https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md: French, German, Spanish and almost every
+  other, Chinese as `cmn`, `yue` and `hak` but not `zh`), so a `lang="fr"` passage just switches voice. With **No
+  speech** no language is (its voice has none): it is silent, but `beep` still beeps. The same check gives NVDA+Alt+C's
+  (`reportCaretLanguage`) "(not supported)". `ReportNotSupportedLanguage` set
   to `beep` says its name then a beep ("German", "(sound: language not supported beep)"), and `off` nothing for it
   (its name only with `ReportLanguage`). With `ReportLanguage` on (NVDA's
   `reportLanguage`, off), a supported language's name is said instead ("English"). Names are in NVDA's language.
@@ -2913,9 +2921,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
     everything, so nothing NVDA speaks is recorded while it is the synthesizer, but NVDA's sounds and beeps (browse and
     focus mode sounds, beeps mode, progress beeps, …, which don't go through it) still are, and VoiceOver is unaffected;
     a say all stalls (No speech reaches no index, so say all's `CallbackCommand`s never run: the cursor doesn't move,
-    the say all waits until the next key, as when the speech mode drops it). eSpeak NG and the two SAPI 5 aren't
-    simulated (eSpeak's voices and variants are the `espeak-ng-data` files NVDA ships, not in its source; SAPI 5's
-    voices are the machine's): choosing one, OK keeps OneCore, the result saying so.
+    the say all waits until the next key, as when the speech mode drops it). **eSpeak NG** is simulated for its
+    languages: OK switches to it, and the languages it supports are eSpeak NG's (see "(not supported)" above), but
+    its voices, variants and Inflection are the `espeak-ng-data` files NVDA ships, not in its source, so the synth
+    settings ring, the Speech panel's voice controls and the voice dictionary stay OneCore's, the result saying so.
+    The two SAPI 5 aren't simulated (their voices are the machine's): choosing one, OK keeps the synthesizer, the
+    result saying so.
 - **Object presentation:** descriptions, positions ("2 of 5", and a focused heading's, tree item's or list item's level) and keyboard
   shortcuts can each be turned off (`reportObjectDescriptions`, `reportObjectPositionInformation`,
   `reportKeyboardShortcuts`). With descriptions off, an alert's text isn't spoken either, as NVDA takes it as the alert's
@@ -3421,7 +3432,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **reportCaretLanguage:** the language of the character at the caret, browse mode's or the focused element's, as
     Chromium gives NVDA a text's language (its lang attribute, else its document's), named as
     `getLanguageDescription` names it: "English (United States)", or "German (not supported)" for a language the
-    OneCore synthesizer (English only) has no voice for, whatever `ReportNotSupportedLanguage` is; "Unknown language"
+    synthesizer has no voice for (OneCore: English and `OneCoreVoiceLanguages`; eSpeak NG: its languages; No speech:
+    none), whatever `ReportNotSupportedLanguage` is; "Unknown language"
     for none. Pressed twice, a browseable message titled "Language at caret position". Its strings are in pgettext's
     "reportLanguage" context.
   - **Formatting:** reportFormattingAtCaret / showFormattingAtCaret speak, or show in a browseable message, NVDA+F's

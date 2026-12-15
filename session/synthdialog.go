@@ -53,10 +53,14 @@ import (
 // beeps (tones and wave files, which don't go through the synthesizer), and a
 // say all, whose chunks move the cursor only as the synthesizer reaches their
 // index (No speech reaches none), stalls. Its voice dictionary is
-// "silence.dic" (no voice setting). eSpeak NG and SAPI 5 can't be simulated
-// faithfully (eSpeak's voices and variants are its espeak-ng-data files, not
-// in NVDA's source; SAPI 5's voices are the machine's): choosing one, OK
-// keeps OneCore, the result saying so.
+// "silence.dic" (no voice setting). eSpeak NG is simulated for the languages
+// it has voices for (eSpeakLanguages, see language.go), so text in French or
+// German switches voice without "(not supported)"; its voices, variants and
+// settings (Variant, Inflection) are its espeak-ng-data files, not in NVDA's
+// source, so OneCore's stand in for them: the synth settings ring, the
+// Speech panel's voice controls and the voice dictionary stay OneCore's.
+// SAPI 5 can't be simulated faithfully (its voices are the machine's):
+// choosing one, OK keeps the synthesizer, the result saying so.
 //
 // VoiceOver hears none of it, and No speech doesn't silence it.
 
@@ -83,7 +87,7 @@ type synthDriverInfo struct {
 var synthDrivers = map[synthDriver]synthDriverInfo{
 	synthOneCore:  {name: "oneCore", description: "Windows OneCore voices", simulated: true},
 	synthSilence:  {name: "silence", description: "No speech", simulated: true},
-	synthESpeak:   {name: "espeak", description: "eSpeak NG", raw: true},
+	synthESpeak:   {name: "espeak", description: "eSpeak NG", raw: true, simulated: true}, // its languages; OneCore's settings stand in for its own
 	synthSAPI5x86: {name: "sapi5_32", description: "Microsoft Speech API version 5 (32 bit)"},
 	synthSAPI5:    {name: "sapi5", description: "Microsoft Speech API version 5 (64 bit)"},
 }
@@ -241,7 +245,7 @@ func synthCommand(a *announcer) string {
 // synthDialogOpened is the result for the agent of opening the dialog.
 func synthDialogOpened() string {
 	return synthDialogName + " is open: keys go to it (its Synthesizer combo box, focused, lists eSpeak NG, the two Microsoft Speech API version 5, Windows OneCore voices and No speech: " +
-		"the arrows choose one; Tab to OK and Cancel; Enter is OK, switching NVDA's synthesizer, Escape is Cancel). Only Windows OneCore voices and No speech are simulated."
+		"the arrows choose one; Tab to OK and Cancel; Enter is OK, switching NVDA's synthesizer, Escape is Cancel). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
 }
 
 // changeSynth is the Speech panel's Change... button, and Enter in its
@@ -261,9 +265,9 @@ func openSynthOverPanel(a *announcer, d *settingsPanel, modal bool) string {
 	setDictPage(d, synthDialogPage(a.nvda, sd))
 	saySettingsControl(a, d)
 	if !modal {
-		return synthDialogName + " is open over the settings dialog (modeless): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once and rebuilding the Speech panel's voice controls, but not its Synthesizer edit; Escape is Cancel; either goes back to the settings dialog's focused control). Only Windows OneCore voices and No speech are simulated."
+		return synthDialogName + " is open over the settings dialog (modeless): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once and rebuilding the Speech panel's voice controls, but not its Synthesizer edit; Escape is Cancel; either goes back to the settings dialog's focused control). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
 	}
-	return synthDialogName + " is open over the settings dialog (modal): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once, Escape is Cancel; either goes back to the control that opened it). Only Windows OneCore voices and No speech are simulated."
+	return synthDialogName + " is open over the settings dialog (modal): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once, Escape is Cancel; either goes back to the control that opened it). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
 }
 
 // speechOwnCtls is how many of the Speech panel's controls are
@@ -307,12 +311,15 @@ func closeSynthDialog(a *announcer, buf *vbuf, d *settingsPanel, ok bool) string
 		what = "NVDA closed its Select Synthesizer dialog without changing its synthesizer (Cancel)"
 	case !info.simulated:
 		what = "NVDA would now speak with " + info.description + ", which the simulation can't do faithfully (" + synthUnsimulated(chosen) +
-			"): it kept Windows OneCore voices, as if Cancel had been pressed"
+			"): it kept " + synthDrivers[synthOf(st)].description + ", as if Cancel had been pressed"
 	default:
 		setSynth(st, chosen)
 		what = "NVDA switched its synthesizer to " + info.description + " (OK: applied at once, kept by the settings dialog's Cancel; NVDA+Control+C saves it, NVDA+Control+R reverts it)"
-		if chosen == synthSilence {
+		switch chosen {
+		case synthSilence:
 			what += ": NVDA's speech is silent from now on, its sounds and beeps still heard, until the synthesizer is changed back (NVDA+Control+S, or NVDA+Control+R to the saved configuration)"
+		case synthESpeak:
+			what += ": text in a language eSpeak NG has a voice for (French, German, Spanish and most others) is now read in it without \"(not supported)\"; " + synthUnsimulated(chosen)
 		}
 	}
 	if sd.under != nil {
@@ -340,10 +347,12 @@ func closeSynthDialog(a *announcer, buf *vbuf, d *settingsPanel, ok bool) string
 	return what + "; back in the document."
 }
 
-// synthUnsimulated says why driver s isn't simulated.
+// synthUnsimulated says what of driver s isn't simulated, and why: eSpeak
+// NG's voices and settings (its languages are), SAPI 5 whole.
 func synthUnsimulated(s synthDriver) string {
 	if s == synthESpeak {
-		return "its voices and variants are the espeak-ng-data files NVDA ships, which its source doesn't have"
+		return "its voices, variants and Inflection aren't simulated (they are the espeak-ng-data files NVDA ships, which its source doesn't have): " +
+			"the synth settings ring, the Speech panel's voice controls and the voice dictionary stay Windows OneCore voices' (Voice, Rate, Rate boost, Pitch, Volume)"
 	}
 	return "its voices are the ones installed on the machine"
 }

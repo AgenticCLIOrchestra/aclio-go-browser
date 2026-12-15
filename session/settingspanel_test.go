@@ -920,13 +920,25 @@ func testSpeechPanelSynth(t *testing.T) {
 		"Synthesizer", "grouping", "edit", "read only", "multi line", "Windows One Core voices"}; !reflect.DeepEqual(got, want) || st.settingsPanel != d || d.synth != nil {
 		t.Errorf("Cancel in the dialog: %q, want %q, the settings dialog open", got, want)
 	}
-	// eSpeak NG isn't simulated: OK keeps OneCore. Change... opens the
-	// dialog too, focus going back to it.
+	// eSpeak NG is simulated for its languages: OK switches to it, its
+	// voice controls OneCore's still. Change... opens the dialog too, focus
+	// going back to it.
 	step("Tab")
 	step("Space")
 	step("Home")
-	if step("Enter"); synthOf(st) != synthOneCore || d.synth != nil || d.ctls[d.focus].label != "C&hange..." {
-		t.Errorf("eSpeak NG chosen: synthesizer %v, dialog %v, want OneCore, back on Change...", synthOf(st), d.synth)
+	if step("Enter"); synthOf(st) != synthESpeak || d.synth != nil || d.ctls[d.focus].label != "C&hange..." {
+		t.Errorf("eSpeak NG chosen: synthesizer %v, dialog %v, want eSpeak NG, back on Change...", synthOf(st), d.synth)
+	}
+	if !synthSupports(st, "fr") || !synthSupports(st, "de-CH") || synthSupports(st, "zh") || !ctlShown(d, d.ctls[ctlIndex(d.ctls, "&Voice")]) {
+		t.Errorf("eSpeak NG chosen: French %v, Swiss German %v, Chinese (zh) %v; want French and German alone, the Voice control there",
+			synthSupports(st, "fr"), synthSupports(st, "de-CH"), synthSupports(st, "zh"))
+	}
+	// SAPI 5 isn't simulated: OK keeps eSpeak NG, the result saying so.
+	step("Space")
+	step("Home")
+	step("ArrowDown")
+	if got := closeSynthDialog(a, nil, d, true); synthOf(st) != synthESpeak || !strings.Contains(got, "it kept eSpeak NG, as if Cancel had been pressed") {
+		t.Errorf("SAPI 5 chosen: synthesizer %v, result %q; want eSpeak NG kept", synthOf(st), got)
 	}
 	// A change not yet applied is dropped as the voice panel is made anew.
 	step("Alt+l")

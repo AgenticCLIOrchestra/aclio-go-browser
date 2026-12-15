@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
+	"golang.org/x/text/language"
 )
 
 // NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
@@ -134,11 +135,22 @@ type NVDASettings struct {
 	SayCapForCapitals                bool // "cap" with it: "cap", "A" (sayCapForCapitals)
 	BeepForCapitals                  bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
 	// AutoLanguageSwitching: text in another language (its lang attribute)
-	// is read in it: with its symbols, and, as the synthesizer (OneCore's
-	// English voices) has no voice for it, "German (not supported)" first
+	// is read in it: with its symbols, and, when the synthesizer has no
+	// voice for it (OneCore's English voices, without
+	// OneCoreVoiceLanguages), "German (not supported)" first
 	// (autoLanguageSwitching with reportNotSupportedLanguage's speech, on
-	// by default).
+	// by default). eSpeak NG has a voice for almost every language.
 	AutoLanguageSwitching bool
+	// OneCoreVoiceLanguages are the languages of the Windows OneCore voices
+	// installed besides English (United States)'s, as Windows names their
+	// locales ("fr-FR", "de-DE"): OneCore's availableLanguages, which
+	// languageIsSupported compares by root, so with "fr-FR" a lang="fr" or
+	// lang="fr-CA" passage switches voice without "French (not
+	// supported)". None by default. They are the machine's, not nvda.ini:
+	// NVDA+Control+R and factory defaults keep them, and a profile can't
+	// override them. The synth settings ring's voices stay
+	// NVDAOneCoreVoices.
+	OneCoreVoiceLanguages []string
 	// ReportNotSupportedLanguage: how AutoLanguageSwitching reports a
 	// language the synthesizer has no voice for
 	// (speech.reportNotSupportedLanguage): "" or speech, "German (not
@@ -1649,6 +1661,30 @@ func NVDADefaults() NVDASettings {
 // (United States) alone, as on an English Windows.
 var NVDAOCRLanguages = []string{"en-US"}
 
+// validateNVDAOneCoreVoiceLanguages refuses a OneCore voice language that
+// isn't a locale name ("fr-FR", "de", NVDA's "fr_FR" too) of a known
+// language, and one given twice (languageHandler.normalizeLanguage makes
+// "fr-fr" and "fr_FR" the same).
+func validateNVDAOneCoreVoiceLanguages(langs []string) []error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, l := range langs {
+		code := strings.ReplaceAll(strings.TrimSpace(l), "_", "-")
+		tag, err := language.Parse(code)
+		base, conf := tag.Base()
+		if code == "" || err != nil || conf != language.Exact || base.String() == "und" {
+			errs = append(errs, fmt.Errorf("NVDASettings.OneCoreVoiceLanguages: %q isn't a language's locale name (\"fr-FR\", \"de-DE\")", l))
+			continue
+		}
+		if key := strings.ToLower(code); seen[key] {
+			errs = append(errs, fmt.Errorf("NVDASettings.OneCoreVoiceLanguages: %q given twice", l))
+		} else {
+			seen[key] = true
+		}
+	}
+	return errs
+}
+
 // NVDASymbolLevelOf is s's symbol level, "" being "some".
 func NVDASymbolLevelOf(s NVDASettings) NVDASymbolLevel {
 	if s.SymbolLevel == "" {
@@ -1840,6 +1876,7 @@ func validateNVDASettings(s NVDASettings) error {
 		errs = append(errs, fmt.Errorf("NVDASettings.OCRLanguage: unknown language %q (Windows OCR here has %q, or \"\" for NVDA's default)",
 			s.OCRLanguage, NVDAOCRLanguages))
 	}
+	errs = append(errs, validateNVDAOneCoreVoiceLanguages(s.OneCoreVoiceLanguages)...)
 	errs = append(errs, validateNVDASpeechDicts(s)...)
 	errs = append(errs, validateNVDAUserSymbols(s)...)
 	errs = append(errs, validateNVDAProfiles(s)...)

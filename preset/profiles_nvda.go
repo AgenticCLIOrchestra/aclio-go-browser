@@ -27,7 +27,7 @@ type NVDAProfile struct {
 	// "ReportLinks"), or one of NVDAInertSettings ("reportEmphasis"). The
 	// settings of NVDA's base-only sections (BASE_ONLY_SECTIONS: General's,
 	// Math's, the screen curtain's) can't be, nor what isn't nvda.ini (the speech dictionaries'
-	// entries, UserSymbols, Gestures).
+	// entries, UserSymbols, Gestures, OneCoreVoiceLanguages).
 	Override []string
 	// Triggers activate the profile by themselves: NVDATriggerSayAll while
 	// say all reads, NVDATriggerChrome while Chrome has the focus (NVDA's
@@ -61,11 +61,11 @@ var nvdaProfileCompanions = map[string]string{
 
 // nvdaNotProfileFields are NVDASettings' fields a profile can't override:
 // what isn't nvda.ini (the speech dictionaries' .dic files, the user symbols
-// files, gestures.ini, the profiles themselves) and the base-only math and
-// screen curtain sections.
+// files, gestures.ini, the profiles themselves, the OneCore voices Windows
+// has installed) and the base-only math and screen curtain sections.
 var nvdaNotProfileFields = map[string]bool{
 	"DefaultDictionary": true, "VoiceDictionaries": true, "TemporaryDictionary": true,
-	"UserSymbols": true, "Gestures": true, "Math": true, "Profiles": true,
+	"UserSymbols": true, "Gestures": true, "Math": true, "Profiles": true, "OneCoreVoiceLanguages": true,
 	"ScreenCurtainWarnOnLoad": true, "ScreenCurtainPlayToggleSounds": true,
 }
 

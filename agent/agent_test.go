@@ -458,6 +458,29 @@ func TestNVDAAudioCoordinatesSettingsInPrompt(t *testing.T) {
 	}
 }
 
+// The OneCore voices installed besides English's are in the prompt; none
+// (the default), nothing is said of them.
+func TestNVDAOneCoreVoiceLanguagesInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.Name = "tuned"
+	s := preset.NVDADefaults()
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "besides English (United States): while NVDA speaks") {
+		t.Errorf("default settings: the prompt names OneCore voice languages")
+	}
+	s.OneCoreVoiceLanguages = []string{"fr-FR", "de-DE"}
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if want := `Windows has OneCore voices for fr-FR, de-DE too, besides English (United States)`; !strings.Contains(got, want) {
+		t.Errorf("prompt doesn't say %q", want)
+	}
+}
+
 // reportRevisions, reportSpellingErrors2's sound, the line length, lines per page, selection reporting length, the
 // cldr dictionary and simple review mode, off their defaults, are in the prompt; the browse mode guide gives the page
 // size and selection length in effect.
