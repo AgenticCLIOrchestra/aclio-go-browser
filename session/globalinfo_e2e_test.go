@@ -123,6 +123,19 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Shift+Numpad2")); !reflect.DeepEqual(nvda, []string{"Alt plus Q"}) {
 		t.Errorf("Shift+Numpad2 on the field: NVDA %q", nvda)
 	}
+	// As NVDA speaks it on focus (getKeyboardShortcutsSpeech): a key of one
+	// character by its symbol name, whatever the symbol level. Focus leaves
+	// and comes back for it to be the focused element's.
+	do(t, b, js(`document.getElementById('q').setAttribute('aria-keyshortcuts', 'Alt+?')`))
+	for _, sel := range []string{"#go", "#q"} {
+		if err := b.active.Focus(sel); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Numpad2")); !reflect.DeepEqual(nvda, []string{"Alt plus question"}) {
+		t.Errorf("Shift+Numpad2 on the field, Alt+?: NVDA %q", nvda)
+	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadDecimal")); len(nvda) != 1 || !strings.HasPrefix(nvda[0], "Positioned at ") {
 		t.Errorf("NVDA+NumpadDecimal in focus mode: NVDA %q", nvda)
 	}

@@ -18,6 +18,7 @@ const fieldsPage = `<!doctype html><title>Fields</title><main>
 <label for="n">Notes</label> <textarea id="n"></textarea>
 <label for="c">Code</label> <input id="c" aria-invalid="true" aria-errormessage="err" value="12"> <span id="err">Code must be 6 digits</span>
 <button aria-details="note" aria-keyshortcuts="Control+S">Save</button> <div role="comment" id="note">Check first</div>
+<p><button aria-keyshortcuts="Shift+?">Help</button></p>
 <p id="end">End</p>
 </main>`
 
@@ -61,6 +62,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", onIn("edit text", "main"), fieldHint}},
 		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", onIn("edit text", "main"), fieldHint}}, // Tab selects its text; NVDA reads it last
 		{[]string{"Save", "button", "Control plus S", "has comment"}, []string{"Save", "button", "Control plus S", onIn("button", "main"), buttonHint}},                                // the shortcut's "+" said by both readers' symbol levels
+		{[]string{"Help", "button", "Shift plus question"}, []string{"Help", "button", "Shift plus?", onIn("button", "main"), buttonHint}},                                             // NVDA names the "?" (getKeyboardShortcutsSpeech); VoiceOver reads the string as written
 	} {
 		if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
 			t.Errorf("Tab: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", nvda, vo, c.nvda, c.vo)
@@ -106,6 +108,8 @@ func TestE2EFieldProperties(t *testing.T) {
 		{"ArrowDown", []string{"Email", "edit", "name at example dot com", "Password", "edit", "protected", "Notes"}},
 		{"ArrowDown", []string{"edit", "multi line"}}, // its visible <label> was read as text, on the line before
 		{"ArrowDown", []string{"Code", "edit", "invalid entry", "12", "Code must be 6 digits", "Code must be 6 digits", "button", "has comment", "Control plus S", "Save"}},
+		{"ArrowDown", []string{"Check first"}},
+		{"ArrowDown", []string{"button", "Shift plus question", "Help"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)

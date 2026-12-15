@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.316.0] - 2026-12-15
+
+### Added
+- `preset.NVDAKeyboardShortcuts` (`preset/shortcutkeys_nvda.go`): a keyboard shortcut string (Chromium's `accKeyboardShortcut`, aria-keyshortcuts) as NVDA's `speech/shortcutKeys.getKeyboardShortcutsSpeech` speaks it before symbol processing. It splits the shortcuts on two spaces (`SHORTCUT_KEY_LIST_SEPARATOR`), then splits each one on ", " or " " when sequential ("Alt, F, L, Y 1", `_splitSequentialShortcut`) or on " + " or "+" (`_splitShortcut`, a trailing "+" being the last key: "Control+Shift++"). It names each one-character key by its symbol whatever the symbol level (`_getKeySpeech` and `processSpeechSymbol`: NVDA's language's symbols, the user's symbols ahead of them and cldr.dic's only with `CLDRSymbols`), keeps longer key names ("Control", "PageDown") as they are and joins the pieces with their separators again
+- `preset.NVDAEnglishSymbols` and `preset.NVDABrailleSymbol`: NVDA's English single-character symbol names and braille pattern names, moved from `session` (where `nvdaSymbols` and `brailleSymbol` now refer to them) so that the preset can name keys in NVDA's own English
+
+### Changed
+- NVDA speaks an element's keyboard shortcut through `NVDAKeyboardShortcuts` on focus and NVDA+Tab (`announceElementNVDAWith`), for a list focus enters (FOCUSENTERED: still only lists), in browse mode (`NVDABrowseEnter`) and on Shift+Numpad2 (`reportFocusObjectAccelerator`, `speakKeyboardShortcuts`). `aria-keyshortcuts="Shift+?"` used to be heard as "Shift plus" at the default symbol level ("?", "," and "!" are level all) and "?" alone not at all. They are now "Shift plus question" and "question". "Control+S" is unchanged. `ReportKeyboardShortcuts` still turns them off
+- Unchanged: VoiceOver, which reads `AXKeyShortcutsValue` as written (`appendKeyShortcutsVoiceOver`)
+- New test: `TestNVDAKeyboardShortcuts`. Extended tests: `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDAReportFocus`, `TestNVDABrowseEnter`, `TestE2EFieldProperties` and `TestE2EGlobalInfoCommands`
+
 ## [0.315.0] - 2026-12-15
 
 ### Added

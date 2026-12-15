@@ -309,7 +309,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	if f.Level != nil && r.kind == "HEADING" {
 		level = levelNVDA(loc, *f.Level)
 	}
-	shortcut := deref(f.KeyShortcuts)
+	shortcut := NVDAKeyboardShortcuts(loc, &set, deref(f.KeyShortcuts))
 	if !set.ReportKeyboardShortcuts {
 		shortcut = ""
 	}

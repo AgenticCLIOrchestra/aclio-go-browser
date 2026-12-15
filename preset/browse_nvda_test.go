@@ -71,6 +71,9 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"link by line", BrowseField{Role: "link", Name: "terms", Content: "terms"}, BrowseCaret, []string{"link", "terms"}},
 		{"link by K", BrowseField{Role: "link", Name: "terms", Content: "terms"}, BrowseQuickNav, []string{"terms", "link"}},
 		{"edit by E", BrowseField{Role: "textbox", Name: "Query", Value: "cats"}, BrowseQuickNav, []string{"Query", "edit", "cats"}},
+		// A keyboard shortcut as getKeyboardShortcutsSpeech speaks it.
+		{"button with a shortcut by B", BrowseField{Role: "button", Name: "Help", Content: "Help", AXState: AXState{KeyShortcuts: ptr("Shift+?")}}, BrowseQuickNav, []string{"Help", "button", "Shift+question"}},
+		{"button with two shortcuts by line", BrowseField{Role: "button", Name: "Help", Content: "Help", AXState: AXState{KeyShortcuts: ptr("?  Control+S")}}, BrowseCaret, []string{"button", "question  Control+S", "Help"}},
 		// By line, a name only when it isn't met as text: an aria-label (on a
 		// check box, its text), not a visible <label>.
 		{"check box, aria-label", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, AXState: AXState{Checked: ptr("false")}}, BrowseCaret, []string{"check box", "not checked", "Agree"}},

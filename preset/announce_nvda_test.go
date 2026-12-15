@@ -36,6 +36,15 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Italic"), AXState: AXState{Pressed: ptr("false")}}, []string{"Italic", "toggle button", "not pressed"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Next"), AXState: AXState{RoleDescription: ptr("slide"), Disabled: true}}, []string{"Next", "slide", "unavailable"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{KeyShortcuts: ptr("Control+S")}}, []string{"Save", "button", "Control+S"}},
+		// The keyboard shortcut as getKeyboardShortcutsSpeech speaks it: a
+		// key of one character by its symbol name, whatever its level ("?"
+		// and "," are level all), each of the shortcuts two spaces separate;
+		// key names and separators as they are.
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Help"), AXState: AXState{KeyShortcuts: ptr("Shift+?")}}, []string{"Help", "button", "Shift+question"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Help"), AXState: AXState{KeyShortcuts: ptr("?")}}, []string{"Help", "button", "question"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Help"), AXState: AXState{KeyShortcuts: ptr("?  Shift+/")}}, []string{"Help", "button", "question  Shift+slash"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Next"), AXState: AXState{KeyShortcuts: ptr("Control + ,  Alt, F, N 1")}}, []string{"Next", "button", "Control + comma  Alt, F, N 1"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Zoom"), AXState: AXState{KeyShortcuts: ptr("Control+Shift++  Control+PageDown")}}, []string{"Zoom", "button", "Control+Shift+plus  Control+PageDown"}},
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("true")}}, []string{"Wi-Fi", "switch", "on"}},
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("false")}}, []string{"Wi-Fi", "switch", "off"}},
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), Value: ptr("30"), Aria: map[string]string{"aria-valuetext": "30 percent"}}, []string{"Vol", "slider", "30 percent"}},
@@ -366,6 +375,8 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		{ContextItem{Role: "radiogroup", Name: "Size", State: AXState{Required: true, Invalid: ptr("true"), KeyShortcuts: ptr("Alt+S")}}, []string{"Size", "grouping", "required", "invalid entry"}},
 		{ContextItem{Role: "region", Name: "News", State: AXState{Current: ptr("page"), Details: []string{"*", "comment"}}}, []string{"News", "region", "current page", "has details", "has comment"}},
 		{ContextItem{Role: "list", State: AXState{Level: ptr(2), KeyShortcuts: ptr("Alt+L")}}, []string{"list", "Alt+L"}},
+		{ContextItem{Role: "list", State: AXState{KeyShortcuts: ptr("Alt+!")}}, []string{"list", "Alt+bang"}},
+		{ContextItem{Role: "radiogroup", Name: "Size", State: AXState{KeyShortcuts: ptr("?")}}, []string{"Size", "grouping"}},
 		{ContextItem{Role: "group", State: AXState{RoleDescription: ptr("carousel")}}, []string{"carousel"}},
 		{ContextItem{Role: "group", Description: "Pick one"}, []string{"grouping", "Pick one"}},
 		{ContextItem{Role: "tabpanel"}, nil},
@@ -800,6 +811,14 @@ func TestNVDAReportFocus(t *testing.T) {
 	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: []ContextItem{{Role: "menu", Name: "File"}}}
 	if got, want := NVDAReportFocus(nil, nil, item), []string{"Open", "menu item", "focused"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu item = %q, want %q", got, want)
+	}
+	// Its keyboard shortcut, as getKeyboardShortcutsSpeech speaks it.
+	help := &FocusedElement{Role: ptr("button"), Name: ptr("Help"), AXState: AXState{KeyShortcuts: ptr("Shift+?")}}
+	if got, want := NVDAReportFocus(nil, nil, help), []string{"Help", "button", "focused", "Shift+question"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("keyboard shortcut = %q, want %q", got, want)
+	}
+	if got := NVDAReportFocus(nil, &NVDASettings{}, help); slices.Contains(got, "Shift+question") {
+		t.Errorf("keyboard shortcut with ReportKeyboardShortcuts off = %q", got)
 	}
 	if got := NVDAReportFocus(nil, nil, nil); got != nil {
 		t.Errorf("nil = %q", got)

@@ -905,7 +905,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 		out = appendNonEmpty(out, c.Description)
 	}
 	if r.kind == "LIST" && s.ReportKeyboardShortcuts {
-		out = appendNonEmpty(out, deref(c.State.KeyShortcuts))
+		out = appendNonEmpty(out, NVDAKeyboardShortcuts(loc, &s, deref(c.State.KeyShortcuts)))
 	}
 	out = append(out, place...)
 	out = appendNonEmpty(out, currentNVDA(loc, c.State.Current))
@@ -1101,7 +1101,7 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 		out = appendNonEmpty(out, e.description)
 	}
 	if s.ReportKeyboardShortcuts {
-		out = appendNonEmpty(out, deref(e.state.KeyShortcuts))
+		out = appendNonEmpty(out, NVDAKeyboardShortcuts(loc, &s, deref(e.state.KeyShortcuts)))
 	}
 	out = append(out, place...)
 	// A table's size, which only a query allows (rowCount and columnCount).
