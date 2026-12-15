@@ -304,7 +304,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	r := roleOfNVDA(e)
 	role := browseRoleWordNVDA(loc, e, r, f)
 	kind := behaviourKindNVDA(e, r) // a colour input behaves as the session's button
-	states := stateWordsNVDA(loc, set, e, r, nvdaFocus)
+	states := stateWordsNVDA(loc, set, e, r, nvdaBrowse)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
 		level = levelNVDA(loc, *f.Level)

@@ -601,6 +601,47 @@ func TestAnnounceNVDASilentStates(t *testing.T) {
 	if !reflect.DeepEqual(st, NVDAAncestorStates{}) {
 		t.Errorf("after focus moved: %v, want none", st)
 	}
+	// A disabled item isn't selectable to Chromium (AXNodeData::IsSelectable,
+	// no STATE_SYSTEM_SELECTABLE): on focus NVDA says no "not selected" for
+	// it, and doesn't silence its "selected" as it does a selectable item's.
+	for _, c := range []struct {
+		role     string
+		selected *bool
+		want     []string
+	}{
+		{"option", nil, []string{"Pear", "unavailable"}},
+		{"option", ptr(false), []string{"Pear", "unavailable"}},
+		{"option", ptr(true), []string{"Pear", "unavailable", "selected"}},
+		{"treeitem", ptr(false), []string{"Pear", "unavailable"}},
+		{"treeitem", ptr(true), []string{"Pear", "unavailable", "selected"}},
+		{"row", ptr(false), []string{"Pear", "row", "unavailable"}},
+		{"row", ptr(true), []string{"Pear", "row", "unavailable", "selected"}},
+		{"gridcell", ptr(false), []string{"Pear", "unavailable"}},
+		{"columnheader", ptr(false), []string{"Pear", "column header", "unavailable"}},
+		{"rowheader", ptr(false), []string{"Pear", "row header", "unavailable"}},
+	} {
+		fe := &FocusedElement{Role: ptr(c.role), Name: ptr("Pear"), NodeID: 30, AXState: AXState{Disabled: true, Selected: c.selected}}
+		if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("disabled %s, selected %v: %q, want %q", c.role, c.selected != nil && *c.selected, got, c.want)
+		}
+	}
+	// Enabled, they are as before.
+	for _, c := range []struct {
+		role     string
+		selected *bool
+		want     []string
+	}{
+		{"option", nil, []string{"Pear", "not selected"}},
+		{"option", ptr(true), []string{"Pear"}},
+		{"treeitem", ptr(false), []string{"Pear", "not selected"}},
+		{"row", ptr(true), []string{"Pear", "row"}},
+		{"gridcell", ptr(false), []string{"Pear", "not selected"}},
+	} {
+		fe := &FocusedElement{Role: ptr(c.role), Name: ptr("Pear"), NodeID: 31, AXState: AXState{Selected: c.selected}}
+		if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("enabled %s, selected %v: %q, want %q", c.role, c.selected != nil && *c.selected, got, c.want)
+		}
+	}
 }
 
 // Groups around an active descendant (inside the focused element) are
@@ -646,6 +687,13 @@ func TestAnnounceNVDADescendantContext(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, nil, lb(inMenu), lb(sized)), []string{"Cut", "not selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu = %q, want %q", got, want)
 	}
+	// A disabled option in a group: "unavailable", no "not selected" (not
+	// selectable to Chromium).
+	off := opt(16, "Plum", "Fruit")
+	off.AXState = AXState{Disabled: true}
+	if got, want := AnnounceNVDA(nil, nil, lb(off), lb(opt(13, "Leek", "Vegetables"))), []string{"Fruit", "grouping", "Plum", "unavailable"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("disabled option in a group = %q, want %q", got, want)
+	}
 	if _, ok := NVDAFocusCancel(nil, lb(inMenu), lb(sized)); !ok {
 		t.Error("menu: NVDA didn't cancel its speech")
 	}
@@ -669,6 +717,19 @@ func TestAnnounceNVDAActiveDescendant(t *testing.T) {
 	}
 	if got, want := AnnounceNVDA(nil, nil, lb(opt(12, "Banana", true, 2)), lb(b)), []string{"selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("select = %q, want %q", got, want)
+	}
+	// A disabled option isn't selectable to Chromium: no "not selected",
+	// and "selected" said on arrival.
+	disabled := func(id int, name string, selected bool, pos int) *ActiveDescendant {
+		ad := opt(id, name, selected, pos)
+		ad.AXState.Disabled = true
+		return ad
+	}
+	if got, want := AnnounceNVDA(nil, nil, lb(disabled(14, "Cherry", false, 3)), lb(b)), []string{"Cherry", "unavailable", "3 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrow to a disabled option = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, lb(disabled(14, "Cherry", true, 3)), lb(b)), []string{"Cherry", "unavailable", "selected", "3 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrow to a disabled selected option = %q, want %q", got, want)
 	}
 	hidden := &ActiveDescendant{NodeID: 13, AXState: AXState{Ignored: true}}
 	if got := AnnounceNVDA(nil, nil, lb(hidden), lb(a)); len(got) != 0 {
@@ -961,6 +1022,12 @@ func TestNVDAReportFocusQueryStates(t *testing.T) {
 		// (getObjectPropertiesSpeech), a query keeps it.
 		{"only selected cell", &FocusedElement{Role: ptr("gridcell"), Name: ptr("Ann"), NVDASelectedCells: 1, AXState: AXState{Selected: ptr(true)}},
 			[]string{"Ann", "cell", "focused", "selected"}},
+		// Disabled (not selectable to Chromium): a query keeps "selected",
+		// never says "not selected".
+		{"disabled selected option", &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), AXState: AXState{Disabled: true, Selected: ptr(true)}},
+			[]string{"Pear", "list item", "unavailable", "focused", "selected"}},
+		{"disabled unselected option", &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), AXState: AXState{Disabled: true, Selected: ptr(false)}},
+			[]string{"Pear", "list item", "unavailable", "focused"}},
 		{"table, rows only", &FocusedElement{Role: ptr("table"), Name: ptr("Log"), Unfocused: true, TableRows: 1},
 			[]string{"Log", "table", "with 1 row"}},
 		// An image is read-only by default to Chromium; role="math" on an
@@ -978,6 +1045,10 @@ func TestNVDAReportFocusQueryStates(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), NodeID: 1, AXState: AXState{Selected: ptr(false)}}, nil),
 		[]string{"Pear", "not selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("option on focus = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), NodeID: 1, AXState: AXState{Disabled: true, Selected: ptr(false)}}, nil),
+		[]string{"Pear", "unavailable"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("disabled option on focus = %q, want %q", got, want)
 	}
 	if got, want := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 2}, nil), []string{"Home", "link"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("link on focus = %q, want %q", got, want)

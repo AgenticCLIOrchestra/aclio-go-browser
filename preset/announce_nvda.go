@@ -1389,6 +1389,12 @@ const (
 	// NVDA+B): focus's rules, but no "not selected", which only focus (or
 	// a change on the focus) says.
 	nvdaSayAll
+	// nvdaBrowse: browse mode reads a field of its buffer, by line,
+	// character or word, say all or quick navigation (OutputReason.CARET,
+	// SAYALL or QUICKNAV, through getControlFieldSpeech): focus's rules, but
+	// no "not selected", which _processNegativeStates leaves out "for
+	// things like caret movement in browse mode".
+	nvdaBrowse
 )
 
 // stateWordsNVDA are e's states as NVDA speaks them for reason, ordered by
@@ -1427,9 +1433,13 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		add(1, "focused")
 	}
 	// An option with no aria-selected is selectable and not selected to NVDA
-	// too (Chrome exposes every option as selectable).
+	// too (Chrome exposes every option as selectable). A disabled one isn't
+	// selectable (AXNodeData::IsSelectable: no STATE_SYSTEM_SELECTABLE) but
+	// keeps STATE_SYSTEM_SELECTED, so NVDA neither says "not selected" for
+	// it nor drops its "selected", both needing SELECTABLE.
 	if st.Selected != nil || e.role == "option" {
 		selected := st.Selected != nil && *st.Selected
+		selectable := !st.Disabled
 		silentWhenSelected := []string{"LISTITEM", "TREEVIEWITEM", "MENUITEM", "TABLEROW", "CHECKBOX"}
 		negativeWhenNot := []string{"LISTITEM", "TREEVIEWITEM", "TABLEROW", "TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER", "CHECKBOX"}
 		// getObjectPropertiesSpeech, for focus only: a selectable, focusable,
@@ -1442,9 +1452,9 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 			slices.Contains([]string{"TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER"}, r.kind)
 		switch {
 		case selected && onlySelected:
-		case selected && (change || query || !slices.Contains(silentWhenSelected, r.kind)):
+		case selected && (change || query || !selectable || !slices.Contains(silentWhenSelected, r.kind)):
 			add(2, "selected")
-		case !selected && (reason == nvdaFocus || change) && slices.Contains(negativeWhenNot, r.kind):
+		case !selected && selectable && (reason == nvdaFocus || change) && slices.Contains(negativeWhenNot, r.kind):
 			add(2, "not selected")
 		}
 	}

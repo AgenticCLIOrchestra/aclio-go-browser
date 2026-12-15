@@ -32,6 +32,13 @@ func TestNVDABrowseDetail(t *testing.T) {
 		{"list", BrowseField{Role: "list", Items: 2}, []string{"list", "with 2 items"}},
 		{"edit with a label", BrowseField{Role: "textbox", Name: "Query", NameExplicit: true, LabelVisible: true}, []string{"edit"}},
 		{"unnamed form", BrowseField{Role: "form"}, []string{"section"}},
+		// An option of a read-only list box, entered by character (CARET):
+		// never "not selected", which only focus says; a disabled selected
+		// one, not selectable to Chromium, keeps "selected".
+		{"unselected option", BrowseField{Role: "option", Name: "Pear", Content: "Pear", AXState: AXState{Selected: ptr(false)}}, []string{"list item"}},
+		{"option, no aria-selected", BrowseField{Role: "option", Name: "Pear", Content: "Pear"}, []string{"list item"}},
+		{"selected option", BrowseField{Role: "option", Name: "Pear", Content: "Pear", AXState: AXState{Selected: ptr(true)}}, []string{"list item"}},
+		{"disabled selected option", BrowseField{Role: "option", Name: "Pear", Content: "Pear", AXState: AXState{Selected: ptr(true), Disabled: true}}, []string{"list item", "unavailable", "selected"}},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, BrowseDetail); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("enter %s: %q, want %q", c.name, got, c.want)
@@ -79,6 +86,14 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"check box, aria-label", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, AXState: AXState{Checked: ptr("false")}}, BrowseCaret, []string{"check box", "not checked", "Agree"}},
 		{"check box, label", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("false")}}, BrowseCaret, []string{"check box", "not checked"}},
 		{"check box, label, by X", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("false")}}, BrowseQuickNav, []string{"Agree", "check box", "not checked"}},
+		// Browse mode reads with CARET, SAYALL or QUICKNAV, never FOCUS:
+		// no "not selected" (_processNegativeStates), and "selected" dropped
+		// on a selectable check box but kept on a disabled one, which
+		// Chromium doesn't make selectable.
+		{"unselected check box by line", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("false"), Selected: ptr(false)}}, BrowseCaret, []string{"check box", "not checked"}},
+		{"unselected check box by X", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("false"), Selected: ptr(false)}}, BrowseQuickNav, []string{"Agree", "check box", "not checked"}},
+		{"selected check box by line", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("false"), Selected: ptr(true)}}, BrowseCaret, []string{"check box", "not checked"}},
+		{"disabled selected check box by line", BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("false"), Selected: ptr(true), Disabled: true}}, BrowseCaret, []string{"check box", "unavailable", "selected", "not checked"}},
 		{"edit, aria-label", BrowseField{Role: "textbox", Name: "Query", NameExplicit: true, Value: "cats"}, BrowseCaret, []string{"Query", "edit", "cats"}},
 		{"edit, label", BrowseField{Role: "textbox", Name: "Query", NameExplicit: true, LabelVisible: true, Value: "cats"}, BrowseCaret, []string{"edit", "cats"}},
 		{"link, aria-label", BrowseField{Role: "link", Name: "Close", NameExplicit: true, Content: "X"}, BrowseCaret, []string{"link", "X"}},
