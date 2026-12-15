@@ -1,0 +1,517 @@
+package session
+
+import (
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+)
+
+// NVDA's magnifier (globalCommands' magnifier scripts, _magnifier's
+// commands), braille's tether, mode and automatic scroll keys, touch
+// support's key and the reload plugins key, in every mode NVDA takes keys
+// in. The simulation shows no screen and has no braille display, so nothing
+// visible changes: what is simulated is what NVDA says, and the state it
+// keeps for the next press.
+//
+// The magnifier (full-screen, NVDA's default view):
+//   - NVDA+Shift+W (toggleMagnifier) starts it ("Magnifier enabled") or
+//     stops it ("Magnifier disabled"); start and stop keep magnifier.enabled
+//     in the configuration in step. While the screen curtain is on it can't
+//     start: NVDA says MagnifierStartError's "Cannot enable magnifier. Please
+//     disable screen curtain first." and magnifier.enabled goes off.
+//   - NVDA+Shift+= and NVDA+Shift+- (zoom) move the zoom by STEP_FACTOR (50)
+//     within 100 and 5000 (it stays put past either) and say
+//     ZoomLevel.zoomMessage ("2.5x"); magnifier.zoom keeps it. With the
+//     magnifier off, zooming in starts it (toggleMagnifier, the zoom as it
+//     was) and zooming out says magnifierIsActiveVerify's "Cannot zoom out
+//     when Magnifier is not active.".
+//   - NVDA+Alt+arrows and NVDA+Shift+Alt+arrows (pan) move the magnified
+//     view by panStep (10) percent of the width it shows, or to the screen's
+//     edge, silently; a pan that can't move says PAN_ACTION_TO_EDGE_MESSAGES
+//     ("left edge"). The view is kept within the screen
+//     (_getScreenLimits, centre mode). It is centred on what it tracks, NVDA's
+//     system focus position (the caret, browse mode's cursor in browse mode,
+//     as NVDA+Numpad Delete places it), until a pan; it follows that position
+//     again once it moves (_managePanning). Mouse, review cursor and navigator
+//     object tracking aren't simulated.
+//   - NVDA+Shift+I (toggleFilter) cycles the color filter (Normal, Grayscale,
+//     Inverted; magnifier.filter) and says "Color filter Grayscale".
+//   - NVDA+Shift+L (startSpotlight) shows the entire screen: "Showing entire
+//     screen", or "The screen overview is already active" while it shows. The
+//     overview zooms out (40 steps of 12 ms), waits 2 seconds for the mouse,
+//     which doesn't move here, and zooms back, then NVDA says "Back to normal
+//     view": that is said with what comes next once the time has passed.
+//   - With the magnifier off, a key that needs it says "Cannot {action} when
+//     Magnifier is not active." ("pan left", "cycle color filters", "show
+//     screen overview").
+//   - The screen curtain turning on stops a running magnifier silently
+//     (onScreenCurtainEnabled), magnifier.enabled unchanged; turning it off
+//     starts it again (onScreenCurtainDisabled).
+//
+// NVDA+Control+C saves magnifier.enabled, zoom and filter with the rest of
+// the configuration; NVDA+Control+R (and factory defaults) stops the
+// magnifier (terminate, not persisted), loads them and starts it again,
+// silently, if the configuration has it enabled (initialize), unless the
+// screen curtain is on, when magnifier.enabled goes off instead.
+//
+// Braille, with no braille display (braille.handler isn't enabled):
+//   - NVDA+Control+T (braille_toggleTether) cycles braille.tetherTo
+//     (automatically, to focus, to review) and says "Braille tethered to
+//     focus"; with the braille mode on speech output it is blocked: "Action
+//     unavailable while the braille mode is set to speech output".
+//   - NVDA+Alt+T (toggleBrailleMode) cycles braille.mode and says "Braille
+//     mode display speech output" / "Braille mode follow cursors".
+//   - NVDA+Alt+K (toggleBrailleAutoScroll) says "Automatic scrolling enabled",
+//     and schedules braille.handler.autoScroll messageTimeout (4) seconds on
+//     (at once with the braille mode on speech output); with no display it
+//     never scrolls, so a press says "Automatic scrolling disabled" only while
+//     an enabling one is still pending, then "enabled" again.
+//   - NVDA+Alt+L and NVDA+Alt+J move braille.autoScrollRate by 0.5 within 1
+//     and 20 and say "Scroll rate 50", the rate as a percentage of its range
+//     (valueToPercentage).
+//
+// NVDA+Control+C saves braille.tetherTo, mode and autoScrollRate;
+// NVDA+Control+R reverts them.
+//
+// NVDA+Control+Alt+T (toggleTouchSupport) says "Touch interaction not
+// supported": the simulated desktop has no touch screen
+// (touchHandler.setTouchSupport raises NotImplementedError), so touch.enabled
+// stays as it was. NVDA+Control+F3 (reloadPlugins) says "Plugins reloaded".
+//
+// NVDA+Control+Z (the Python console), NVDA+Alt+R and NVDA+Alt+Tab (Remote
+// Access) and NVDA+Control+A (the braille display selection dialog) open
+// windows the simulation doesn't have: each says so. VoiceOver hears none of
+// it.
+
+// magnifierConfig is NVDA's [magnifier] configuration section, as far as the
+// simulation keeps it; its zero value is NVDA's defaults.
+type magnifierConfig struct {
+	enabled bool
+	zoom    int // percent; 0 is the default, 200
+	filter  magnifierFilter
+}
+
+// zoomLevel is c's zoom, in percent.
+func (c magnifierConfig) zoomLevel() int {
+	if c.zoom == 0 {
+		return magnifierDefaultZoom
+	}
+	return c.zoom
+}
+
+// magnifierFilter is a magnifier color filter (_magnifier's Filter), in
+// NVDA's order.
+type magnifierFilter int
+
+const (
+	filterNormal magnifierFilter = iota
+	filterGrayscale
+	filterInverted
+	filterCount
+)
+
+// label is f's display string (pgettext "magnifier").
+func (f magnifierFilter) label() string {
+	return [...]string{"Normal", "Grayscale", "Inverted"}[f]
+}
+
+const (
+	magnifierDefaultZoom = 200  // configSpec's magnifier.zoom
+	magnifierMinZoom     = 100  // ZoomLevel.MIN_ZOOM
+	magnifierMaxZoom     = 5000 // ZoomLevel.MAX_ZOOM
+	magnifierZoomStep    = 50   // ZoomLevel.STEP_FACTOR
+	magnifierPanStep     = 10   // configSpec's magnifier.panStep
+	// overviewDuration is how long the screen overview shows (SpotlightManager):
+	// 40 animation steps of 12 ms out, the 2 second mouse idle check, and 40
+	// back.
+	overviewDuration = 2*40*12*time.Millisecond + 2*time.Second
+)
+
+// magnifierState is the running magnifier (a FullScreenMagnifier).
+type magnifierState struct {
+	running bool // _isActive
+	// curtainStopped is _screenCurtainIsActive: the screen curtain stopped
+	// it, and starts it again when it goes off.
+	curtainStopped bool
+	// x, y are the magnified view's centre (currentCoordinates), in screen
+	// pixels; placed is false until it was placed on what it tracks.
+	x, y   int
+	placed bool
+	// manual is _isManualPanning: a pan moved the view off what it tracks.
+	manual bool
+	// tracked is the system focus position it tracked last, trackedSet
+	// whether there is one.
+	tracked    [2]int
+	trackedSet bool
+	// overviewEnd is when the screen overview (NVDA+Shift+L) ends, saying
+	// "Back to normal view", while overviewOn.
+	overviewEnd time.Time
+	overviewOn  bool
+}
+
+// brailleConfig is NVDA's [braille] configuration section, as far as the
+// simulation keeps it; its zero value is NVDA's defaults.
+type brailleConfig struct {
+	speechOutput bool // mode: speechOutput, not followCursors
+	tether       brailleTether
+	scrollRate   float64 // autoScrollRate; 0 is the default, 10
+}
+
+// autoScrollRate is c's braille.autoScrollRate.
+func (c brailleConfig) autoScrollRate() float64 {
+	if c.scrollRate == 0 {
+		return brailleDefaultScrollRate
+	}
+	return c.scrollRate
+}
+
+// brailleTether is braille.tetherTo (TetherTo), in NVDA's order.
+type brailleTether int
+
+const (
+	tetherAuto brailleTether = iota
+	tetherFocus
+	tetherReview
+	tetherCount
+)
+
+// label is t's display string.
+func (t brailleTether) label() string {
+	return [...]string{"automatically", "to focus", "to review"}[t]
+}
+
+const (
+	brailleDefaultScrollRate = 10.0 // configSpec's braille.autoScrollRate
+	brailleMinScrollRate     = 1.0
+	brailleMaxScrollRate     = 20.0
+	brailleScrollRateStep    = 0.5
+	// brailleMessageTimeout is braille.messageTimeout's default (4 seconds).
+	brailleMessageTimeout = 4 * time.Second
+)
+
+// panActions are the pan keys (desktop gesture ids): the action as
+// magnifierIsActiveVerify names it (MagnifierAction's display string,
+// pgettext "magnifier action"), its PAN_ACTION_TO_EDGE_MESSAGES message, its
+// direction, and whether it goes to the edge.
+var panActions = func() map[string]panAction {
+	m := map[string]panAction{}
+	for g, p := range map[string]panAction{
+		"nvda+alt+leftarrow":        {"pan left", "left edge", -1, 0, false},
+		"nvda+alt+rightarrow":       {"pan right", "right edge", 1, 0, false},
+		"nvda+alt+uparrow":          {"pan up", "top edge", 0, -1, false},
+		"nvda+alt+downarrow":        {"pan down", "bottom edge", 0, 1, false},
+		"nvda+shift+alt+leftarrow":  {"pan to left edge", "left edge", -1, 0, true},
+		"nvda+shift+alt+rightarrow": {"pan to right edge", "right edge", 1, 0, true},
+		"nvda+shift+alt+uparrow":    {"pan to top edge", "top edge", 0, -1, true},
+		"nvda+shift+alt+downarrow":  {"pan to bottom edge", "bottom edge", 0, 1, true},
+	} {
+		m[gestureID(parseKey(g))] = p
+	}
+	return m
+}()
+
+// panAction is one of panActions.
+type panAction struct {
+	action, edge string
+	dx, dy       int
+	toEdge       bool
+}
+
+// magnifierBrailleKey handles the magnifier's, braille's, touch support's
+// and reload plugins' keys, and the keys of windows the simulation doesn't
+// have, k being the desktop gesture; it reports what to report back, false
+// for any other key.
+func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMode) (string, bool, error) {
+	id := gestureID(k)
+	is := func(g string) bool { return id == gestureID(parseKey(g)) }
+	const kept = " The key didn't reach the page."
+	if p, ok := panActions[id]; ok {
+		if a.cdp == nil {
+			return "", false, nil
+		}
+		if !magnifierActive(a, st, p.action) {
+			return "NVDA's magnifier is off, so it couldn't pan (NVDA+Shift+W turns it on)." + kept, true, nil
+		}
+		moved, err := panMagnifier(a, st, p.dx, p.dy, p.toEdge, mode)
+		if err != nil {
+			return "", true, err
+		}
+		if !moved {
+			sayNVDA(a, nvdalocale.T(localeOf(a), "magnifier", p.edge))
+			return "NVDA's magnified view is already at the screen's " + p.edge + ", so it didn't move." + kept, true, nil
+		}
+		return "NVDA panned its magnified view (silently; nothing on the page changes)." + kept, true, nil
+	}
+	switch {
+	case is("NVDA+shift+w"):
+		return toggleMagnifier(a, st) + kept, true, nil
+	case is("NVDA+shift+="), is("NVDA+shift+-"):
+		in := is("NVDA+shift+=")
+		m := &st.magnifier
+		if !m.running {
+			if in {
+				return toggleMagnifier(a, st) + kept, true, nil
+			}
+			magnifierActive(a, st, "zoom out")
+			return "NVDA's magnifier is off, so it couldn't zoom out (NVDA+Shift+W or NVDA+Shift+= turns it on)." + kept, true, nil
+		}
+		z := st.magnifierConf.zoomLevel()
+		if in && z+magnifierZoomStep <= magnifierMaxZoom {
+			z += magnifierZoomStep
+		} else if !in && z-magnifierZoomStep >= magnifierMinZoom {
+			z -= magnifierZoomStep
+		}
+		st.magnifierConf.zoom = z
+		sayNVDA(a, zoomMessage(a, z))
+		return fmt.Sprintf("NVDA's magnifier now zooms %s (magnifier.zoom %d percent, from 1.0x to 50.0x); nothing on the page changes.", zoomMessage(nil, z), z) + kept, true, nil
+	case is("NVDA+shift+i"):
+		if !magnifierActive(a, st, "cycle color filters") {
+			return "NVDA's magnifier is off, so its color filter didn't change (NVDA+Shift+W turns it on)." + kept, true, nil
+		}
+		c := &st.magnifierConf
+		c.filter = (c.filter + 1) % filterCount
+		loc := localeOf(a)
+		sayNVDA(a, nvdalocale.TNamed(loc, "magnifier", "Color filter {filter}", map[string]string{"filter": nvdalocale.T(loc, "magnifier", c.filter.label())}))
+		return "NVDA's magnifier now shows the screen with its " + c.filter.label() + " color filter; nothing on the page changes." + kept, true, nil
+	case is("NVDA+shift+l"):
+		if !magnifierActive(a, st, "show screen overview") {
+			return "NVDA's magnifier is off, so it showed no screen overview (NVDA+Shift+W turns it on)." + kept, true, nil
+		}
+		m := &st.magnifier
+		if m.overviewOn && clock().Before(m.overviewEnd) {
+			sayNVDA(a, nvdalocale.T(localeOf(a), "magnifier", "The screen overview is already active"))
+			return "NVDA's magnifier is still showing the entire screen; nothing changed." + kept, true, nil
+		}
+		overviewEnded(a)
+		m.overviewOn, m.overviewEnd = true, clock().Add(overviewDuration)
+		sayNVDA(a, nvdalocale.T(localeOf(a), "magnifier", "Showing entire screen"))
+		return "NVDA's magnifier zoomed out to show the entire screen for about 3 seconds, then zooms back and says \"Back to normal view\" (with what comes next); nothing on the page changes." + kept, true, nil
+	case is("NVDA+control+t"):
+		c := &st.brailleConf
+		if c.speechOutput {
+			// blockAction.when(BRAILLE_MODE_SPEECH_OUTPUT)
+			sayNVDA(a, tr(a, "Action unavailable while the braille mode is set to speech output"))
+			return "NVDA left braille's tether as it was: the braille mode is set to speech output (NVDA+Alt+T changes it)." + kept, true, nil
+		}
+		c.tether = (c.tether + 1) % tetherCount
+		sayNVDA(a, nvdalocale.TF(localeOf(a), "", "Braille tethered %s", tr(a, c.tether.label())))
+		return "NVDA tethered braille " + c.tether.label() + " (braille.tetherTo); there is no braille display, so nothing else changes." + kept, true, nil
+	case is("NVDA+alt+t"):
+		c := &st.brailleConf
+		c.speechOutput = !c.speechOutput
+		label := map[bool]string{false: "follow cursors", true: "display speech output"}[c.speechOutput]
+		sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Braille mode {brailleMode}", map[string]string{"brailleMode": tr(a, label)}))
+		return "NVDA set its braille mode to " + label + " (braille.mode); there is no braille display, so nothing else changes." + kept, true, nil
+	case is("NVDA+alt+k"):
+		now := clock()
+		if st.brailleScrollPending.IsZero() || !now.Before(st.brailleScrollPending) {
+			sayNVDA(a, tr(a, "Automatic scrolling enabled"))
+			st.brailleScrollPending = now
+			if !st.brailleConf.speechOutput {
+				st.brailleScrollPending = now.Add(brailleMessageTimeout)
+			}
+			return "NVDA would start braille's automatic scrolling, but there is no braille display, so nothing scrolls (pressed again within its message timeout, 4 seconds, it says it disabled it)." + kept, true, nil
+		}
+		sayNVDA(a, tr(a, "Automatic scrolling disabled"))
+		st.brailleScrollPending = time.Time{}
+		return "NVDA cancelled braille's automatic scrolling before it began; there is no braille display, so nothing changes." + kept, true, nil
+	case is("NVDA+alt+l"), is("NVDA+alt+j"):
+		step := brailleScrollRateStep
+		if is("NVDA+alt+j") {
+			step = -step
+		}
+		c := &st.brailleConf
+		c.scrollRate = min(max(c.autoScrollRate()+step, brailleMinScrollRate), brailleMaxScrollRate)
+		// valueToPercentage, Python's round (to even).
+		pct := int(math.RoundToEven((c.scrollRate - brailleMinScrollRate) / (brailleMaxScrollRate - brailleMinScrollRate) * 100))
+		sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Scroll rate {rate}", map[string]string{"rate": fmt.Sprint(pct)}))
+		return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); there is no braille display, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
+	case is("NVDA+control+alt+t"):
+		sayNVDA(a, tr(a, "Touch interaction not supported"))
+		return "NVDA found no touch screen on the simulated desktop, so touch interaction stays as it was." + kept, true, nil
+	case is("NVDA+control+f3"):
+		sayNVDA(a, tr(a, "Plugins reloaded"))
+		return "NVDA reloaded its app modules and global plugins; the simulation has none of its own, so nothing else changes." + kept, true, nil
+	case is("NVDA+control+z"):
+		return "NVDA command not simulated: NVDA+Control+Z opens NVDA's Python console, a developer's window the simulation doesn't have. Nothing happened, and the key didn't reach the page.", true, nil
+	case is("NVDA+alt+r"):
+		return "NVDA command not simulated: NVDA+Alt+R connects to or disconnects from Remote Access (another computer running NVDA), which the simulation doesn't have. Nothing happened, and the key didn't reach the page.", true, nil
+	case is("NVDA+alt+tab"):
+		return "NVDA command not simulated: NVDA+Alt+Tab switches the keyboard between this computer and the one Remote Access controls, which the simulation doesn't have. Nothing happened, and the key didn't reach the page.", true, nil
+	case is("NVDA+control+a"):
+		return "NVDA command not simulated: NVDA+Control+A opens NVDA's Select Braille Display dialog, which the simulation doesn't have (it has no braille display). Nothing happened, and the key didn't reach the page.", true, nil
+	}
+	return "", false, nil
+}
+
+// zoomMessage is ZoomLevel.zoomMessage for zoom (percent), in a's locale
+// (English for nil).
+func zoomMessage(a *announcer, zoom int) string {
+	return nvdalocale.TNamed(localeOf(a), "magnifier", "{zoomLevel}x", map[string]string{"zoomLevel": fmt.Sprintf("%.1f", float64(zoom)/100)})
+}
+
+// magnifierActive is magnifierIsActiveVerify: whether the magnifier runs,
+// saying that it can't do action when it doesn't.
+func magnifierActive(a *announcer, st *nvdaState, action string) bool {
+	if st.magnifier.running {
+		return true
+	}
+	loc := localeOf(a)
+	sayNVDA(a, nvdalocale.TNamed(loc, "magnifier", "Cannot {action} when Magnifier is not active.", map[string]string{"action": nvdalocale.T(loc, "magnifier action", action)}))
+	return false
+}
+
+// toggleMagnifier is _magnifier.commands.toggleMagnifier; it returns what
+// to report back.
+func toggleMagnifier(a *announcer, st *nvdaState) string {
+	m := &st.magnifier
+	loc := localeOf(a)
+	if m.running {
+		m.running = false
+		st.magnifierConf.enabled = false // stop(): setEnabled
+		sayNVDA(a, nvdalocale.T(loc, "magnifier", "Magnifier disabled"))
+		return "NVDA turned its magnifier off (magnifier.enabled off); nothing on the page changes."
+	}
+	if st.curtain.running {
+		// _isBlockedByScreenCurtain: MagnifierStartError; start()'s finally
+		// setEnabled(isActive()).
+		st.magnifierConf.enabled = false
+		sayNVDA(a, nvdalocale.T(loc, "magnifier", "Cannot enable magnifier. Please disable screen curtain first."))
+		return "NVDA couldn't turn its magnifier on while the screen curtain is on (NVDA+Control+Escape turns the curtain off)."
+	}
+	startMagnifier(st)
+	st.magnifierConf.enabled = true
+	sayNVDA(a, nvdalocale.T(loc, "magnifier", "Magnifier enabled"))
+	return "NVDA turned its full-screen magnifier on (magnifier.enabled on), zoomed " + zoomMessage(nil, st.magnifierConf.zoomLevel()) +
+		" with its " + st.magnifierConf.filter.label() + " color filter: the screen would be magnified around NVDA's focus, but nothing on the page changes. NVDA+Shift+= and NVDA+Shift+- zoom, NVDA+Alt+arrows pan, NVDA+Shift+I changes the color filter."
+}
+
+// startMagnifier is _startMagnifier: the view goes to what it tracks.
+func startMagnifier(st *nvdaState) {
+	st.magnifier.running = true
+	st.magnifier.placed = false
+}
+
+// magnifierCurtainOn is onScreenCurtainEnabled, as the screen curtain
+// turns on.
+func magnifierCurtainOn(st *nvdaState) {
+	m := &st.magnifier
+	m.curtainStopped = m.running
+	m.running = false
+}
+
+// magnifierCurtainOff is onScreenCurtainDisabled, as the screen curtain
+// turns off: a magnifier it stopped starts again, magnifier.enabled with it.
+func magnifierCurtainOff(st *nvdaState) {
+	m := &st.magnifier
+	if !m.curtainStopped {
+		return
+	}
+	m.curtainStopped = false
+	startMagnifier(st)
+	st.magnifierConf.enabled = true
+}
+
+// applyResetConfig applies what core.resetConfiguration does after
+// resetConfig changed st's configuration: the magnifier stops (terminate,
+// not persisted), the screen curtain goes as the configuration has it
+// (post_configReset), then the magnifier starts again if the configuration
+// has it enabled (initialize), which the screen curtain prevents.
+func applyResetConfig(a *announcer, st *nvdaState) {
+	st.magnifier.running, st.magnifier.curtainStopped, st.magnifier.manual = false, false, false
+	applyCurtainConfig(a, st)
+	if st.magnifierConf.enabled {
+		if st.curtain.running {
+			st.magnifierConf.enabled = false // start()'s finally: setEnabled(False)
+		} else {
+			startMagnifier(st)
+		}
+	}
+}
+
+// overviewEnded says "Back to normal view" once the screen overview has
+// ended (SpotlightManager._stopSpotlight).
+func overviewEnded(a *announcer) {
+	if a == nil || a.nvda == nil {
+		return
+	}
+	m := &a.nvda.magnifier
+	if m.overviewOn && !clock().Before(m.overviewEnd) {
+		m.overviewOn = false
+		sayNVDA(a, nvdalocale.T(localeOf(a), "magnifier", "Back to normal view"))
+	}
+}
+
+// magnifierGeometryJS is the screen's size in screen pixels.
+const magnifierGeometryJS = `(() => {
+  const dpr = window.devicePixelRatio || 1;
+  return { W: window.screen.width * dpr, H: window.screen.height * dpr };
+})()`
+
+// panMagnifier is Magnifier._pan, after the view follows what it tracks
+// (_managePanning, getCurrentFocusCoordinates): it moves the view by dx, dy
+// steps, or to the edge dx, dy points to, and reports whether it moved.
+func panMagnifier(a *announcer, st *nvdaState, dx, dy int, toEdge bool, mode action.NVDAMode) (bool, error) {
+	m := &st.magnifier
+	var g struct{ W, H float64 }
+	if err := evalValue(a, magnifierGeometryJS, &g); err != nil {
+		return false, err
+	}
+	if g.W <= 0 || g.H <= 0 {
+		return false, nil
+	}
+	// The system focus position: the caret's (browse mode's cursor's)
+	// place, as NVDA+Numpad Delete gives it; the last one without one.
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	id, err := caretObject(a, mode == action.NVDAModeBrowse)
+	if err != nil {
+		return false, err
+	}
+	r, err := rectOf(a, id)
+	if err != nil {
+		return false, err
+	}
+	p := m.tracked
+	if r.OK && (int(r.X) != 0 || int(r.Y) != 0) {
+		p = [2]int{int(r.X), int(r.Y)}
+	}
+	ratio := float64(st.magnifierConf.zoomLevel()) / 100
+	visW, visH := g.W/ratio, g.H/ratio
+	minX, minY := int(visW/2), int(visH/2)
+	maxX, maxY := int(g.W-visW/2), int(g.H-visH/2)
+	clamp := func(x, y int) (int, int) { return max(minX, min(x, maxX)), max(minY, min(y, maxY)) }
+	if !m.trackedSet || p != m.tracked {
+		m.tracked, m.trackedSet, m.manual = p, true, false
+	}
+	if !m.manual || !m.placed {
+		m.x, m.y = clamp(p[0], p[1])
+		m.placed = true
+	}
+	x, y := m.x, m.y
+	step := int(visW * magnifierPanStep / 100)
+	switch {
+	case toEdge && dx < 0:
+		x = minX
+	case toEdge && dx > 0:
+		x = maxX
+	case toEdge && dy < 0:
+		y = minY
+	case toEdge && dy > 0:
+		y = maxY
+	case dx < 0:
+		x = max(minX, x-step)
+	case dx > 0:
+		x = min(maxX, x+step)
+	case dy < 0:
+		y = max(minY, y-step)
+	default:
+		y = min(maxY, y+step)
+	}
+	m.manual = true
+	moved := x != m.x || y != m.y
+	m.x, m.y = clamp(x, y)
+	return moved, nil
+}

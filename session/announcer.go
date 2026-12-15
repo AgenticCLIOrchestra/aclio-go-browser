@@ -1076,6 +1076,8 @@ func processAnnouncements(a *announcer) {
 // mid-navigation, a closed tab) end the round; what is still queued is read
 // next time, and a queue lost with its document is lost with it.
 func processLocked(a *announcer) {
+	// The magnifier's screen overview zoomed back meanwhile (see magnifier.go).
+	overviewEnded(a)
 	if a.cdp == nil || dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil) {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}

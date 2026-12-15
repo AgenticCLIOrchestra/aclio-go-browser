@@ -135,8 +135,7 @@ func toggleCurtainCheck(a *announcer, d *settingsPanel) string {
 		sayCurtainControl(a, w)
 		return name + ": checked Make screen black; NVDA opened its screen curtain warning dialog (\"Warning\") over the settings dialog, on its No button: keys go to it (Tab moves between its \"Always show a warning when enabling Screen Curtain\" check box, Yes and No; Space toggles the check box or presses a button; Alt+Y is Yes, Alt+N No; Escape does nothing). Yes enables the screen curtain until NVDA restarts, No unchecks the box."
 	case on && !st.curtain.running:
-		st.curtain.running = true // enable(persist=False)
-		curtainSound(a, st, true)
+		startCurtain(a, st) // enable(persist=False)
 		d.privacy.changed = true
 		saySettingsControl(a, d)
 		return name + ": checked Make screen black: NVDA turned its screen curtain on at once, until NVDA restarts (the screen would be black; nothing on the page changes). OK writes it to NVDA's configuration (NVDA+Control+C then saves it); Cancel turns it off again."
@@ -166,8 +165,7 @@ func panelCurtainAnswer(a *announcer, buf *vbuf, yes bool) string {
 	what := "No: the Make screen black box is unchecked again, the screen curtain stays off"
 	if yes {
 		if !st.curtain.running {
-			st.curtain.running = true
-			curtainSound(a, st, true)
+			startCurtain(a, st)
 		}
 		d.privacy.changed = true
 		what = "Yes: NVDA turned its screen curtain on, until NVDA restarts (OK writes it to NVDA's configuration, Cancel turns it off again)"
@@ -187,8 +185,7 @@ func discardPrivacy(a *announcer, st *nvdaState, d *settingsPanel) {
 	}
 	if st.curtain.running != pr.running {
 		if pr.running {
-			st.curtain.running = true
-			curtainSound(a, st, true)
+			startCurtain(a, st)
 		} else {
 			disableCurtain(a, st)
 		}

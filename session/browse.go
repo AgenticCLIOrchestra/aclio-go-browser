@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -180,6 +181,14 @@ type nvdaState struct {
 	// configuration (see screencurtain.go).
 	curtain     screenCurtain
 	curtainConf curtainConfig
+	// magnifier is NVDA's magnifier, magnifierConf its section of NVDA's
+	// configuration, brailleConf braille's, and brailleScrollPending when
+	// braille's pending automatic scroll call runs (NVDA+Alt+K; see
+	// magnifier.go).
+	magnifier            magnifierState
+	magnifierConf        magnifierConfig
+	brailleConf          brailleConfig
+	brailleScrollPending time.Time
 	// logText is NVDA's log as the simulation keeps it: NVDA+F1's entries
 	// (see devinfo.go), which the menu's View log shows.
 	logText string
@@ -1981,6 +1990,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// Saving and reverting the configuration (see nvdaconfig.go).
 	if msg, ok := configKey(a, st, gestureID(k), repeats); ok {
+		return handled(msg)
+	}
+	// The magnifier, braille, touch support and reload plugins keys, and
+	// those of windows the simulation doesn't have (see magnifier.go).
+	if msg, ok, err := magnifierBrailleKey(a, st, k, mode); err != nil {
+		return true, nil, err
+	} else if ok {
 		return handled(msg)
 	}
 	// The global information commands (see globalinfo.go).

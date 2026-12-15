@@ -31,7 +31,10 @@ import (
 // cycle (audioDuckingMode, soundSplitState), and the screen curtain's section
 // (screenCurtain's enabled here, its warnOnLoad and playToggleSounds with the
 // settings; see screencurtain.go), which a reset
-// applies again: a curtain the configuration doesn't have enabled goes off. The saved copy starts as the
+// applies again: a curtain the configuration doesn't have enabled goes off,
+// and the magnifier's (enabled, zoom, filter) and braille's (mode, tetherTo,
+// autoScrollRate) sections (see magnifier.go): a reset stops the magnifier
+// and starts it again if the configuration has it enabled. The saved copy starts as the
 // preset's, as Run and Loop set them. NVDA's settings dialog applies its
 // settings without saving them (only NVDA+Control+C, or
 // saveConfigurationOnExit at exit, saves), so NVDA+Control+R undoes its
@@ -75,6 +78,8 @@ type nvdaConfig struct {
 	synth       synthDriver // speech.synth
 	audio       audioState
 	curtain     curtainConfig
+	magnifier   magnifierConfig
+	braille     brailleConfig
 }
 
 // factoryConfig is NVDA's factory default configuration (its configSpec):
@@ -109,6 +114,8 @@ func saveConfig(st *nvdaState) {
 		synth:       st.synth,
 		audio:       st.audio,
 		curtain:     st.curtainConf,
+		magnifier:   st.magnifierConf,
+		braille:     st.brailleConf,
 	}
 	saveProfiles(st)
 }
@@ -127,6 +134,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	keepSpeechDictEntries(&st.settings, entries)
 	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
 	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
+	st.magnifierConf, st.brailleConf = c.magnifier, c.braille
 	resetProfiles(st) // the stack emptied, the profiles' unsaved changes dropped
 	if st.ring.set {
 		st.ring.current = ringInitial
@@ -145,19 +153,19 @@ func configKey(a *announcer, st *nvdaState, id string, repeats int) (string, boo
 	case gestureID(parseKey("NVDA+control+c")):
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
+		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split, screen curtain, magnifier and braille): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
 	case gestureID(parseKey("NVDA+control+r")):
 		switch repeats {
 		case 0:
 			resetConfig(st, false)
-			applyCurtainConfig(a, st)
+			applyResetConfig(a, st)
 			sayNVDA(a, tr(a, "Configuration applied"))
-			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the key didn't reach the page.", true
+			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split, screen curtain, magnifier and braille), and its speech mode to talk; the key didn't reach the page.", true
 		case 2:
 			resetConfig(st, true)
-			applyCurtainConfig(a, st)
+			applyResetConfig(a, st)
 			sayNVDA(a, tr(a, "Configuration restored to factory defaults"))
-			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
+			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split, screen curtain, magnifier and braille), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
 		}
 		return "NVDA did nothing more (NVDA+Control+R pressed three times resets to factory defaults); the key didn't reach the page.", true
 	}

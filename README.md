@@ -2579,7 +2579,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   with a page: NVDA's settings dialog opens on its General, Speech, Audio, Magnifier, Keyboard, Mouse, Object
   Presentation, Browse Mode or Document Formatting panel ("NVDA Settings: Audio (normal configuration)"), so a tester
   changes these settings mid-session as an NVDA user does. The Magnifier panel has none of its controls here (the
-  magnifier isn't simulated), so focus starts on the categories list, as for the other panels without controls. Its categories
+  magnifier's settings aren't simulated; its keys are, see Keys), so focus starts on the categories list, as for the other panels without controls. Its categories
   list reaches the others, the Privacy and Security, Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
   NVDA+Control+S (`activateSynthesizerDialog`, gui's `onSelectSynthesizerCommand`) opens NVDA's Select Synthesizer
   dialog (`SynthesizerSelectionDialog`), on the settings dialog's machinery (see the Select Synthesizer dialog below).
@@ -3334,7 +3334,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
   Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit,
   toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
-  magnifier's other toggles, Remote Access, braille
+  magnifier's other tracking toggles, Remote Access, braille's other settings
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer toggle, the
   Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Input
@@ -3729,6 +3729,40 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     (NVDA+Control+R, the NVDA menu's revert and factory reset) applies them again, so a curtain the configuration
     doesn't have enabled goes off, with its sound, before "Configuration applied". The NVDA menu, NVDA+N, is blocked
     while the dialog waits for an answer. VoiceOver hears none of it.
+- **Magnifier** (globalCommands' magnifier scripts, `_magnifier/commands.py`), in browse, focus and review mode and
+  in NVDA+R's Result: the simulation shows no screen, so only what NVDA says and the state it keeps change.
+  - **NVDA+Shift+W** (`toggleMagnifier`): "Magnifier enabled" / "Magnifier disabled", `magnifier.enabled` kept in
+    step. While the screen curtain is on it can't start: "Cannot enable magnifier. Please disable screen curtain
+    first." (`MagnifierStartError`), and `magnifier.enabled` goes off. The curtain turning on stops a running
+    magnifier silently; turning it off starts it again.
+  - **NVDA+Shift+= / NVDA+Shift+-** (`zoom`): `ZoomLevel.zoomMessage`, "2.5x", "2.0x", in steps of 50 percent from
+    1.0x to 50.0x (past either the zoom stays, the message still said; `magnifier.zoom`). With the magnifier off,
+    zooming in starts it ("Magnifier enabled") and zooming out says "Cannot zoom out when Magnifier is not active.".
+  - **NVDA+Alt+arrows, NVDA+Shift+Alt+arrows** (`pan`): silent while the view moves (`panStep`, 10 percent of the
+    width it shows, or to the screen's edge); "left edge", "right edge", "top edge", "bottom edge" when it can't
+    (`PAN_ACTION_TO_EDGE_MESSAGES`). The view is kept within the screen and centred on NVDA's system focus position
+    (the caret, browse mode's cursor in browse mode, where NVDA+Numpad Delete places it) until a pan, and again once
+    that position moves. Mouse, review cursor and navigator object tracking aren't simulated.
+  - **NVDA+Shift+I** (`toggleFilter`): "Color filter Grayscale", then Inverted, Normal (`magnifier.filter`).
+  - **NVDA+Shift+L** (`startSpotlight`): "Showing entire screen", or "The screen overview is already active" while it
+    shows; about 3 seconds on (the zoom out, the 2 second mouse idle check, the zoom back) NVDA says "Back to normal
+    view", heard with whatever comes then.
+  - **With the magnifier off,** a key that needs it says "Cannot pan left when Magnifier is not active." (and "pan to
+    left edge", "cycle color filters", "show screen overview", …).
+  - **Configuration:** NVDA+Control+C saves `magnifier.enabled`, `zoom` and `filter`; a configuration reset stops the
+    magnifier and starts it again, silently, if the configuration has it enabled (not under the screen curtain,
+    which turns `magnifier.enabled` off instead).
+- **Braille** (no braille display is connected): NVDA+Control+T (`braille_toggleTether`) says "Braille tethered to
+  focus", "to review", "automatically" (`braille.tetherTo`), and with the braille mode on speech output "Action
+  unavailable while the braille mode is set to speech output"; NVDA+Alt+T (`toggleBrailleMode`) says "Braille mode
+  display speech output" / "Braille mode follow cursors"; NVDA+Alt+K (`toggleBrailleAutoScroll`) says "Automatic
+  scrolling enabled", and "Automatic scrolling disabled" only when pressed again within the 4 seconds its call waits
+  (`messageTimeout`; at once with the mode on speech output), as no display ever scrolls; NVDA+Alt+L / NVDA+Alt+J move
+  `autoScrollRate` by 0.5 within 1 and 20 and say "Scroll rate 50" (the rate as a percentage of its range, 47 by
+  default). NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate.
+- **Touch and plugins:** NVDA+Control+Alt+T (`toggleTouchSupport`) says "Touch interaction not supported": the
+  simulated desktop has no touch screen, so `touch.enabled` is left as it was. NVDA+Control+F3 (`reloadPlugins`) says
+  "Plugins reloaded".
 - **Blocked by a message box:** NVDA+N (`blockAction.when(MODAL_DIALOG_OPEN)` on `script_showGui`) says "Action
   unavailable while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's
   "0 matches", a settings dialog's message box, "Factory Defaults Restored", the screen curtain's warning dialog),
@@ -3746,8 +3780,12 @@ description, NVDA+Control+F2):
 - **Bound, but not simulated:** nothing happens, and the key doesn't reach the page ("NVDA command not simulated").
   All the global information keys are simulated (see above). Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
-  simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
-  (see above). NVDA+Control+S opens the Select Synthesizer dialog (see NVDA's settings above). NVDA+N and NVDA+Q
+  simulation keeps no log but NVDA+F1's entry, and NVDA+Control+Z (the Python console) isn't either. NVDA+Alt+R and
+  NVDA+Alt+Tab (Remote Access) and NVDA+Control+A (the Select Braille Display dialog) aren't simulated: each result
+  names its key and what it would open. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
+  (see above). The magnifier keys (NVDA+Shift+W, NVDA+Shift+=, NVDA+Shift+-, NVDA+Alt+arrows,
+  NVDA+Shift+Alt+arrows, NVDA+Shift+I, NVDA+Shift+L), the braille keys (NVDA+Control+T, NVDA+Alt+T, NVDA+Alt+K,
+  NVDA+Alt+L, NVDA+Alt+J), NVDA+Control+Alt+T and NVDA+Control+F3 say what NVDA says (see above). NVDA+Control+S opens the Select Synthesizer dialog (see NVDA's settings above). NVDA+N and NVDA+Q
   open the NVDA menu and the Exit dialog (see above); of the menu's items only Settings..., View log, Revert to saved
   configuration, Reset configuration to factory defaults, Save configuration and Exit are simulated, and the Exit
   dialog's OK doesn't exit or restart: the result says so.

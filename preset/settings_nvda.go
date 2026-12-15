@@ -1076,11 +1076,11 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		},
 		// toggleFollowMouse is the magnifier's mouse tracking, not the review
 		// cursor's FollowMouse.
-		"it is the magnifier's, which isn't simulated": {
+		"the magnifier's tracking isn't simulated": {
 			"toggleFollowMouse", "toggleFollowSystemFocus", "toggleFollowReview", "toggleFollowNavigatorObject",
 			"toggleAllFollow", "cycleTrackingModes",
 		},
-		"braille isn't simulated": {
+		"braille's other settings aren't simulated": {
 			"toggleReportSpellingErrorsInBraille", "toggleBrailleViewer",
 			"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_cycleShowSelection",
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
