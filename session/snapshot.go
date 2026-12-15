@@ -411,7 +411,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 // position NVDA reads for it, through p: Chromium's groupPosition, which
 // NVDA says as focus enters an article of a feed, a comment or a tab
 // (preset.ContextItem.NVDAPosInSet). The ancestors NVDA never presents as
-// focus enters them (a list item, an option, a tree item, a row:
+// focus enters them (a list item, an option, a tree item, a row, a term:
 // isPresentableFocusAncestor; a menu item, whose speech focusEntered
 // cancels) are left at 0, 0, sparing their sets' lookups.
 func contextPositions(p *nvdaPositions, ctx []preset.ContextItem, ids []int) {
@@ -420,7 +420,7 @@ func contextPositions(p *nvdaPositions, ctx []preset.ContextItem, ids []int) {
 			return
 		}
 		switch ctx[i].Role {
-		case "listitem", "option", "treeitem", "menuitem", "menuitemcheckbox", "menuitemradio", "row":
+		case "listitem", "option", "treeitem", "menuitem", "menuitemcheckbox", "menuitemradio", "row", "term":
 			continue
 		}
 		role := ctx[i].Role
