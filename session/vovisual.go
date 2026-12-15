@@ -71,6 +71,17 @@ func voCurtainOff(a *announcer) {
 	}
 }
 
+// voCurtainOffAfter is voCurtainOff for b's announcer, run once an action
+// is done, so NVDA leaving focus mode (NVDA+Space, and so on) turns the
+// curtain off then, not when the next VO key arrives.
+func voCurtainOffAfter(b *Browser) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		voCurtainOff(a)
+	}
+}
+
 // voKeyWritten is the command table's way of writing the key with
 // voCommandID id, for results.
 func voKeyWritten(id string) string {
