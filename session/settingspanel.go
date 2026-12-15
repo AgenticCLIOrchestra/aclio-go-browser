@@ -400,7 +400,7 @@ func driverCheck(label string, field func(r *synthRing) *bool, inverted bool) pa
 // ring's values (see synthring.go), changed as their control changes.
 var speechCtls = []panelCtl{
 	{kind: ctlText, group: synthGroup, get: noGet, set: noSet,
-		textOf: func(loc *nvdalocale.Locale, d *settingsPanel) string { return synthDescription(loc, synthOf(d.nvda)) }},
+		textOf: func(loc *nvdalocale.Locale, d *settingsPanel) string { return synthDescription(loc, d.shownSynth) }},
 	{kind: ctlButton, group: synthGroup, label: "C&hange...", get: noGet, set: noSet},
 	// availableVoices' displayNames, Windows' names, not NVDA's messages.
 	driverSetting(panelCtl{kind: ctlCombo, label: "&Voice", labelSuffix: ":",
@@ -1209,6 +1209,11 @@ type settingsPanel struct {
 	// this is (nil for the others): the synthesizer it shows, and the one
 	// whose settings the Speech panel's driver settings change at once.
 	nvda *nvdaState
+	// shownSynth is the synthesizer the Speech panel's Synthesizer edit
+	// shows: the one when the panel opened, refreshed by OK in the modal
+	// dialog (updateCurrentSynth), not by the modeless one NVDA+Control+S
+	// opens.
+	shownSynth synthDriver
 	// ringConf are the synthesizer's settings as the configuration has
 	// them (config.conf's, which Cancel loads back: onDiscard's
 	// loadSettings): as the dialog opened, or as NVDA+Control+C saved,
@@ -1276,7 +1281,7 @@ func voiceDictKey(st *nvdaState) string {
 // first control, its values the settings as they are now.
 func openSettingsPanel(a *announcer, kind settingsPanelKind) {
 	d := &settingsPanel{pages: map[settingsPanelKind]*settingsPage{}, base: panelSettingsOf(a.nvda), voiceDict: voiceDictFile(a.nvda),
-		nvda: a.nvda, ringConf: ringNow(a.nvda)}
+		nvda: a.nvda, shownSynth: synthOf(a.nvda), ringConf: ringNow(a.nvda)}
 	showPanel(d, kind)
 	d.focus = firstControl(d)
 	a.nvda.settingsPanel = d
@@ -1750,7 +1755,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return name + " is already open: NVDA focused it."
 	case !ownDialog(d) && gestureID(k) == gestureID(parseKey("NVDA+control+s")):
 		// The settings dialog is modeless: the script opens the dialog over it.
-		return changeSynth(a, d)
+		return openSynthOverPanel(a, d, false)
 	case k.nvda || k.meta:
 		return name + " dialog is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.alt && !k.ctrl && singleChar(k):

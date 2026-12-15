@@ -160,6 +160,8 @@ func setSynth(st *nvdaState, s synthDriver) {
 type synthDialog struct {
 	drivers []synthDriver
 	under   *dictPage
+	// modal: opened by Change... (ShowModal), not NVDA+Control+S (Show).
+	modal bool
 }
 
 // synthDialogLabel is the dialog's choice's label.
@@ -245,10 +247,21 @@ func synthDialogOpened() string {
 // Synthesizer edit (onChangeSynth): the dialog, modal over the settings
 // dialog.
 func changeSynth(a *announcer, d *settingsPanel) string {
-	sd := &synthDialog{drivers: synthList(localeOf(a)), under: &dictPage{ctls: d.ctls, vals: d.vals, texts: d.texts, sel: d.sel, focus: d.focus}}
+	return openSynthOverPanel(a, d, true)
+}
+
+// openSynthOverPanel opens the dialog over the settings dialog: modal from
+// Change..., modeless from NVDA+Control+S (popupSettingsDialog's Show), where
+// OK doesn't refresh the Synthesizer edit and focus goes back to whichever
+// settings dialog control has it.
+func openSynthOverPanel(a *announcer, d *settingsPanel, modal bool) string {
+	sd := &synthDialog{drivers: synthList(localeOf(a)), modal: modal, under: &dictPage{ctls: d.ctls, vals: d.vals, texts: d.texts, sel: d.sel, focus: d.focus}}
 	d.synth = sd
 	setDictPage(d, synthDialogPage(a.nvda, sd))
 	saySettingsControl(a, d)
+	if !modal {
+		return synthDialogName + " is open over the settings dialog (modeless): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once and rebuilding the Speech panel's voice controls, but not its Synthesizer edit; Escape is Cancel; either goes back to the settings dialog's focused control). Only Windows OneCore voices and No speech are simulated."
+	}
 	return synthDialogName + " is open over the settings dialog (modal): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once, Escape is Cancel; either goes back to the control that opened it). Only Windows OneCore voices and No speech are simulated."
 }
 
@@ -308,6 +321,12 @@ func closeSynthDialog(a *announcer, buf *vbuf, d *settingsPanel, ok bool) string
 		}
 		d.last = nil
 		saySettingsControl(a, d)
+		if !sd.modal {
+			return what + "; back in its settings dialog, on the control that has focus there."
+		}
+		if ok {
+			d.shownSynth = synthOf(st)
+		}
 		return what + "; back in its settings dialog, on the Speech panel's control that opened it."
 	}
 	st.settingsPanel = nil

@@ -2704,7 +2704,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     panel then shows the new description and its voice panel is made anew (`refreshGui`: its controls from the
     configuration, changes not yet applied dropped; the voice dictionary named for the new synthesizer), and focus goes
     back to the control that opened it, NVDA speaking the settings dialog anew; on its own, focus goes back to the page.
-    Cancel (Escape) changes nothing. NVDA+Control+S inside the settings dialog opens it over the dialog, as Change... does; inside the Select Synthesizer dialog it focuses it again. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
+    Cancel (Escape) changes nothing. NVDA+Control+S inside the settings dialog opens it over the dialog, modeless as in NVDA (OK rebuilds the voice controls but not the Synthesizer edit, which Change... refreshes, and focus goes back to the control that has it); inside the Select Synthesizer dialog it focuses it again. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
     Simulated are Windows OneCore voices and **No speech** (`silence`): no settings (the synth settings ring says "No
     settings"; the Speech panel has no driver settings; the voice dictionary is "silence.dic"), and its `speak` drops
     everything, so nothing NVDA speaks is recorded while it is the synthesizer, but NVDA's sounds and beeps (browse and

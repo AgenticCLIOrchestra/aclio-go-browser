@@ -1515,3 +1515,50 @@ func TestSettingsPanelMath(t *testing.T) {
 		t.Errorf("slider 7, 5, 0: pause factor %d, %d, %d; want 100, 51, 0", mathPauseFactor(7), mathPauseFactor(5), mathPauseFactor(0))
 	}
 }
+
+// TestSettingsPanelSynthShortcut: NVDA+Control+S in the settings dialog opens
+// the Select Synthesizer dialog modeless (popupSettingsDialog's Show): OK
+// rebuilds the voice controls but not the Speech panel's Synthesizer edit,
+// and focus goes back to the control that has it; in the dialog itself the key
+// focuses it again.
+func TestSettingsPanelSynthShortcut(t *testing.T) {
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	st := a.nvda
+	key := func(k string) string {
+		t.Helper()
+		return settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+	}
+	openSettingsPanel(a, panelSpeech)
+	d := st.settingsPanel
+	d.focus = 1 // Change...
+	if got := key("NVDA+control+s"); !strings.Contains(got, "modeless") || d.synth == nil || d.synth.modal {
+		t.Fatalf("NVDA+Control+S over the settings dialog: %q, dialog %v", got, d.synth)
+	}
+	if got := key("NVDA+control+s"); !strings.Contains(got, "already open") {
+		t.Errorf("NVDA+Control+S in the dialog: %q, want it focused again", got)
+	}
+	key("End") // No speech
+	got := key("Enter")
+	if synthOf(st) != synthSilence || d.synth != nil || strings.Contains(got, "Speech panel's control") || !strings.Contains(got, "has focus there") {
+		t.Errorf("OK in the modeless dialog: synthesizer %v, result %q", synthOf(st), got)
+	}
+	d.focus = 0
+	if fe := settingsControlElement(nil, d); *fe.Value != "Windows OneCore voices" {
+		t.Errorf("the Synthesizer edit after the modeless dialog: %q, want the old description", *fe.Value)
+	}
+	// Change... is modal: OK refreshes the edit.
+	d.focus = 1
+	key("Enter")
+	if !d.synth.modal {
+		t.Fatalf("Change... opened a modeless dialog")
+	}
+	key("End")
+	got = key("Enter")
+	if !strings.Contains(got, "Speech panel's control that opened it") {
+		t.Errorf("OK in the modal dialog: %q", got)
+	}
+	d.focus = 0
+	if fe := settingsControlElement(nil, d); *fe.Value != "No speech" {
+		t.Errorf("the Synthesizer edit after Change...: %q", *fe.Value)
+	}
+}
