@@ -874,7 +874,9 @@ func contextElement(c ContextItem) element {
 // its states, its description (not one equal to its name, which
 // getObjectPropertiesSpeech drops), and for a table cell its place (its row's
 // header text and number, its column's, as they changed since the cell
-// NVDA spoke last, cell, which is updated), then aria-current and details.
+// NVDA spoke last, cell, which is updated), then aria-current and details,
+// then its position (Chromium's groupPosition: an article of a feed, a
+// comment, a tab) with reportObjectPositionInformation.
 func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cell *NVDATableCellState) (items []string, cancel bool) {
 	r := contextRoleNVDA(c)
 	if slices.Contains(nvdaCancelRoles, r.kind) {
@@ -909,7 +911,15 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 	}
 	out = append(out, place...)
 	out = appendNonEmpty(out, currentNVDA(loc, c.State.Current))
-	return append(out, detailsOfNVDA(loc, s, c.State.Details)...), false
+	out = append(out, detailsOfNVDA(loc, s, c.State.Details)...)
+	// Its position, which FOCUSENTERED keeps (only positionInfo_level
+	// goes), when it makes sense (getPropertiesSpeech: 0 < indexInGroup <=
+	// similarItemsInGroup).
+	if s.ReportPositionInfo && 0 < c.NVDAPosInSet && c.NVDAPosInSet <= c.NVDASetSize {
+		out = append(out, nvdalocale.TNamed(loc, "", "{number} of {total}",
+			map[string]string{"number": strconv.Itoa(c.NVDAPosInSet), "total": strconv.Itoa(c.NVDASetSize)}))
+	}
+	return out, false
 }
 
 // nvdaCancelRoles are the roles NVDA cancels its speech for as focus enters

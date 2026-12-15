@@ -368,6 +368,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	// The position NVDA reads: Chromium's (see orderedset.go).
 	positions := &nvdaPositions{s: s}
 	fe.NVDAPosInSet, fe.NVDASetSize = nvdaPositionOf(positions, fe.NodeID, fe.Role, fe.ChromeRole)
+	contextPositions(positions, fe.Context, ax.ContextIDs)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
@@ -390,6 +391,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 			contextExtras(s, ax.Context, ax.ContextIDs, ax.ContextDetails, i+1)
 			ad.Context = slices.Clone(ax.Context[i+1:])
 			contextAriaDescriptions(s, ad.Context, ax.ContextIDs[i+1:])
+			contextPositions(positions, ad.Context, ax.ContextIDs[i+1:])
 		}
 		axExtras(s, ax, &ad.AXState)
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
@@ -403,6 +405,27 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		ad.NVDAPosInSet, ad.NVDASetSize = nvdaPositionOf(positions, ad.NodeID, ad.Role, ad.ChromeRole)
 	}
 	return nil
+}
+
+// contextPositions gives each item of ctx (with backendDOMNodeIds ids) the
+// position NVDA reads for it, through p: Chromium's groupPosition, which
+// NVDA says as focus enters an article of a feed, a comment or a tab
+// (preset.ContextItem.NVDAPosInSet). The ancestors NVDA never presents as
+// focus enters them (a list item, an option, a tree item, a row, a term:
+// isPresentableFocusAncestor; a menu item, whose speech focusEntered
+// cancels) are left at 0, 0, sparing their sets' lookups.
+func contextPositions(p *nvdaPositions, ctx []preset.ContextItem, ids []int) {
+	for i := range ctx {
+		if i >= len(ids) {
+			return
+		}
+		switch ctx[i].Role {
+		case "listitem", "option", "treeitem", "menuitem", "menuitemcheckbox", "menuitemradio", "row", "term":
+			continue
+		}
+		role := ctx[i].Role
+		ctx[i].NVDAPosInSet, ctx[i].NVDASetSize = nvdaPositionOf(p, ids[i], &role, ctx[i].ChromeRole)
+	}
 }
 
 // selectedState reports whether st is selected (Chromium's selected state,
