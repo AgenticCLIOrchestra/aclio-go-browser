@@ -1046,8 +1046,8 @@ func TestE2ESleepMode(t *testing.T) {
 	}
 	live(empty)
 	sleep()
-	if asleep, vo := live(update); !reflect.DeepEqual(asleep, awake) || !reflect.DeepEqual(vo, []string{"Saved", "Error"}) {
-		t.Errorf("asleep, live regions: NVDA %+v, VoiceOver %q; want NVDA %+v as awake, VoiceOver Saved, Error", asleep, vo, awake)
+	if asleep, vo := live(update); !reflect.DeepEqual(asleep, awake) || !reflect.DeepEqual(vo, []string{"Saved", voSoundAlert, "Error"}) {
+		t.Errorf("asleep, live regions: NVDA %+v, VoiceOver %q; want NVDA %+v as awake, VoiceOver Saved, the alert sound, Error", asleep, vo, awake)
 	}
 	live(empty)
 	if nvda, vo := live(`document.getElementById('q').focus(); if (document.ariaNotify) document.ariaNotify('Done', { priority: 'high' })`); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Query", "xy", "edit text", "Done"}) {
@@ -1061,8 +1061,8 @@ func TestE2ESleepMode(t *testing.T) {
 	}
 	sleep()
 	// VoiceOver doesn't read NVDA's settings: it still speaks them.
-	if nvda, vo := live(update); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Saved", "Error"}) {
-		t.Errorf("asleep, dynamic content changes off: NVDA %+v, VoiceOver %q; want NVDA silent, VoiceOver Saved, Error", nvda, vo)
+	if nvda, vo := live(update); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Saved", voSoundAlert, "Error"}) {
+		t.Errorf("asleep, dynamic content changes off: NVDA %+v, VoiceOver %q; want NVDA silent, VoiceOver Saved, the alert sound, Error", nvda, vo)
 	}
 
 	// A page that loads while asleep has NVDA's page load on waking, after
