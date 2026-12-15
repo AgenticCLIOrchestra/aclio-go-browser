@@ -222,12 +222,16 @@ func voOptionKeyCommand(a *announcer, k key, chord string) (preset.VoiceOverComm
 // voCommandNamed is the built-in command named name (a description of the
 // Commands menu's, or of a single-key Quick Nav command's), and whether
 // there is one; the first of the table's, then the find commands', then
-// single-key Quick Nav's.
+// single-key Quick Nav's, then the command an earlier description names
+// (preset.VoiceOverCommandAliases: "Open the rotor", "Jump to hot spot 3").
 func voCommandNamed(name string) (voCommand, bool) {
 	for _, c := range append(voAllCommands(), voSingleKeyCommands()...) {
 		if c.desc == name {
 			return c, true
 		}
+	}
+	if c, ok := preset.VoiceOverCommandAliases()[name]; ok {
+		return voCommand{key: c.Key, category: c.Category, desc: c.Desc}, true
 	}
 	return voCommand{}, false
 }
@@ -247,6 +251,19 @@ func voRunCommand(a *announcer, c voCommand) (*string, error) {
 	}
 	var msg *string
 	var err error
+	if parseKey(c.key).vo {
+		// A table command runs only on a table cell (VO+R off a table does
+		// nothing); the Text row of VO+C / VO+C+C reads the character even
+		// on a cell.
+		if voTableCommands[c.desc] && !voCursorOnCell(a) {
+			s := "The VoiceOver cursor isn't on a table cell: this table command did nothing (" + c.desc + "). " + voHandled
+			return &s, nil
+		}
+		if c.category == "Text" && a.vo != nil {
+			a.vo.textCommand = true
+			defer func() { a.vo.textCommand = false }()
+		}
+	}
 	_, double := voDoubleOf(c.key)
 	switch {
 	case voDoubleH(c.key):
@@ -256,7 +273,12 @@ func voRunCommand(a *announcer, c voCommand) (*string, error) {
 	case double:
 		_, msg, err = voKeyAgain(a, parseKey(c.key), voPresses(c.key)) // its last press
 	default:
+		// A single press never counts as a second one of an earlier
+		// user command on the same key, nor sets one up.
+		cur := voCursorOf(a)
+		cur.lastKey, cur.repeats = "", 0
 		_, msg, err = voKey(a, parseKey(c.key))
+		cur.lastKey, cur.repeats = "", 0
 	}
 	return msg, err
 }

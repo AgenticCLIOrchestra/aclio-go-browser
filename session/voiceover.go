@@ -117,6 +117,9 @@ import (
 
 // voState is VoiceOver's own state, on the announcer.
 type voState struct {
+	// textCommand is set while a User command runs a Text row (VO+C, VO+C+C
+	// as the character): the table commands of those keys stand aside.
+	textCommand bool
 	// cursors are the VoiceOver cursors, one per tab (by its
 	// playwright.Page).
 	cursors map[any]*voCursor

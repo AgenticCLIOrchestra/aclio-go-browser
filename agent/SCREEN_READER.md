@@ -460,11 +460,12 @@ shortcuts aren't parts: they are always said, after the ordered parts. Your prom
 names the controls a preset sets so.
 
 VO+K starts VoiceOver's keyboard help: each key then says its name and, for a
-VO key, what its command does ("Move to next item"), without doing it, until
-Escape. VO+H opens VoiceOver's Help menu, VO+H twice (or VO+H+H) its Commands
-menu, VO+Shift+F its Find Commands menu (the VO+Command+letter find commands)
-and VO+N its Notifications menu (the notification banners still shown, then
-recent live announcements, newest first).
+VO key, what its command does ("Move the VoiceOver cursor to the right"),
+without doing it, until Escape. VO+H opens VoiceOver's Help menu, VO+H twice
+(or VO+H+H) its Commands menu, VO+Shift+F its Find Commands menu (the
+VO+Command+letter find commands) and VO+N its Notifications menu (the
+notification banners still shown, then recent live announcements, newest
+first).
 In these menus ArrowUp / ArrowDown move, typing filters, Return runs the
 command or reads the notification again and Escape closes. The Commands
 menu's Web category (ArrowLeft from its first category) has "Toggle

@@ -2405,7 +2405,10 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// said, the result says why.
 	for key, why := range map[string]string{
 		"VO+Shift+Fn+F2": "active one already", "VO+Shift+Z": "not simulated", "VO+Command+Escape": "close Chrome's only window",
-		"VO+D": "to the Dock", "VO+Shift+D": "to the desktop", "VO+M": "to the menu bar", "VO+M+M": "status menus",
+		"VO+~": "resizing Chrome's window by VoiceOver isn't simulated", "VO+Shift+`": "resizing Chrome's window by VoiceOver isn't simulated",
+		"VO+`": "moving Chrome's window by VoiceOver isn't simulated", "VO+Command+~": "resizing an object by VoiceOver isn't simulated",
+		"VO+Command+`": "moving an object by VoiceOver isn't simulated",
+		"VO+D":         "to the Dock", "VO+Shift+D": "to the desktop", "VO+M": "to the menu bar", "VO+M+M": "status menus",
 		"VO+O": "Notification Center", "VO+Shift+O": "Control Center", "VO+Shift+J": "input method",
 		"VO+Command+Backslash": "parent folder", "VO+Fn+F8": "VoiceOver Utility",
 		"VO+Fn+Command+F8": "VoiceOver Tutorial", "VO+?": "VoiceOver User Guide",
@@ -3251,7 +3254,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// doing nothing; Escape leaves.
 	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
 	before := cursor()
-	step(press("VO+ArrowRight"), []string{"Control-Option-Right Arrow", "Move to next item"}, "Move to next item")
+	step(press("VO+ArrowRight"), []string{"Control-Option-Right Arrow", "Move the VoiceOver cursor to the right"}, "Move the VoiceOver cursor to the right")
 	step(press("Tab"), []string{"Tab"}, "said the key's name")
 	step(press("VO+Shift+F"), []string{"Control-Option-Shift-F", "Open the Find Commands menu"}, "described this key")
 	step(typeKeys("x"), []string{"X"}, "took 1 of the typed characters")
@@ -3261,18 +3264,34 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Fn+Command+F5"), []string{"Control-Option-Command-Fn-F5", "Move the mouse pointer to the VoiceOver cursor"}, "described this key")
 	step(press("VO+Fn+Command+F3"), []string{"Control-Option-Command-Fn-F3", "Hear the dimensions of the current item and the section of the screen where it's located"}, "described this key")
 	// VO+Home and VO+Shift+Home in Apple's words (cpvokys04).
-	step(press("VO+Home"), []string{"Control-Option-Home", "Move to the top of the area, scrolling if necessary"}, "described this key")
-	step(press("VO+Shift+Home"), []string{"Control-Option-Shift-Home", "Move to the top of the visible area"}, "described this key")
+	step(press("VO+Home"), []string{"Control-Option-Home", "Move to the top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary"}, "described this key")
+	step(press("VO+Shift+Home"), []string{"Control-Option-Shift-Home", "Move to the top of the visible area (such as a window or text area) where the VoiceOver cursor is located"}, "described this key")
 	// Apple's Fn spellings of them, named as written, described as the key
 	// they stand for: "VO-Fn-Left Arrow" for VO-Home, Fn-Down Arrow Page Down.
-	step(press("VO+Fn+ArrowLeft"), []string{"Control-Option-Fn-Left Arrow", "Move to the top of the area, scrolling if necessary"}, "described this key")
-	step(press("VO+Shift+Fn+ArrowLeft"), []string{"Control-Option-Shift-Fn-Left Arrow", "Move to the top of the visible area"}, "described this key")
-	step(press("VO+Command+Fn+ArrowRight"), []string{"Control-Option-Command-Fn-Right Arrow", "Move to the lower-right corner of a window"}, "described this key")
+	step(press("VO+Fn+ArrowLeft"), []string{"Control-Option-Fn-Left Arrow", "Move to the top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary"}, "described this key")
+	step(press("VO+Shift+Fn+ArrowLeft"), []string{"Control-Option-Shift-Fn-Left Arrow", "Move to the top of the visible area (such as a window or text area) where the VoiceOver cursor is located"}, "described this key")
+	step(press("VO+Command+Fn+ArrowRight"), []string{"Control-Option-Command-Fn-Right Arrow", "Move to the lower-right corner of a window, the last item in the Dock, or the last item on your desktop, depending on your location"}, "described this key")
 	step(press("VO+Shift+Fn+ArrowDown"), []string{"Control-Option-Shift-Fn-Down Arrow", "Read the next paragraph"}, "described this key")
 	// The hot spot and window spot keys, described, not done.
-	step(press("VO+Shift+1"), []string{"Control-Option-Shift-1", "Set or remove hot spot 1"}, "described this key")
-	step(press("VO+3"), []string{"Control-Option-3", "Jump to hot spot 3"}, "described this key")
-	step(press("VO+Command+Shift+0"), []string{"Control-Option-Shift-Command-0", "Toggle watching hot spot 0 for changes"}, "described this key")
+	step(press("VO+Shift+1"), []string{"Control-Option-Shift-1", "Set or remove a hot spot"}, "described this key")
+	step(press("VO+3"), []string{"Control-Option-3", "Jump to a hot spot"}, "described this key")
+	step(press("VO+Command+Shift+0"), []string{"Control-Option-Shift-Command-0", "Toggles watching a hot spot for changes"}, "described this key")
+	step(press("VO+Command+Shift+}"), []string{"Control-Option-Shift-Command-Right Brace", "Create a window spot"}, "described this key")
+	step(press("VO+Command+]"), []string{"Control-Option-Command-Right Bracket", "Move to the next window spot (only spots you created)"}, "described this key")
+	// The commands Apple's tables list that the simulation already did,
+	// pressed twice or three times written as one key, in Apple's words; off
+	// a table VO+C is the character's.
+	step(press("VO+W+W"), []string{"Control-Option-W-W", "Spell the word at the cursor alphabetically"}, "described this key")
+	step(press("VO+W+W+W"), []string{"Control-Option-W-W-W", "Spell the word at the cursor phonetically"}, "described this key")
+	step(press("VO+C"), []string{"Control-Option-C", "Read the current character"}, "described this key")
+	step(press("VO+C+C"), []string{"Control-Option-C-C", "Read the character at the cursor phonetically"}, "described this key")
+	step(press("VO+Shift+Space+Space"), []string{"Control-Option-Shift-Space-Space", "Double-click the mouse"}, "described this key")
+	step(press("VO+Fn+F7+F7"), []string{"Control-Option-Fn-F7-F7", "Read the battery status of your Mac"}, "described this key")
+	step(press("VO+Fn+F7+F7+F7"), []string{"Control-Option-Fn-F7-F7-F7", "Read the network status of your Mac"}, "described this key")
+	step(press("VO+R"), []string{"Control-Option-R", "Read the row header in a table"}, "described this key")
+	step(press("VO+Shift+T+T"), []string{"Control-Option-Shift-T-T", "Read the number of columns and rows (the dimensions) in a table"}, "described this key")
+	step(press("VO+Shift+|"), []string{"Control-Option-Shift-Vertical Line", "Read webpage statistics"}, "described this key")
+	step(press("VO+U"), []string{"Control-Option-U", "Open the VoiceOver rotor"}, "described this key")
 	step(press("VO+Shift+X"), []string{"Control-Option-Shift-X", "Open the Hot Spot Chooser"}, "described this key")
 	// The Activity commands (cpvokys07), described, not done.
 	step(press("VO+X"), []string{"Control-Option-X", "Open the Activity Chooser"}, "described this key")
@@ -3301,6 +3320,10 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Shift+Fn+F2"), []string{"Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"}, "described this key")
 	step(press("VO+Shift+Z"), []string{"Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"}, "described this key")
 	step(press("VO+Command+Escape"), []string{"Control-Option-Command-Escape", "Close the current window or the selected desktop in Mission Control"}, "described this key")
+	step(press("VO+~"), []string{"Control-Option-Tilde", "Resize a window"}, "described this key")
+	step(press("VO+`"), []string{"Control-Option-Grave Accent", "Move a window"}, "described this key")
+	step(press("VO+Command+Shift+`"), []string{"Control-Option-Shift-Command-Grave Accent", "Resize an object"}, "described this key")
+	step(press("VO+Command+`"), []string{"Control-Option-Command-Grave Accent", "Move an object"}, "described this key")
 	step(press("VO+D"), []string{"Control-Option-D", "Move to the Dock"}, "described this key")
 	step(press("VO+M+M"), []string{"Control-Option-M-M", "Move to the status menus in the menu bar"}, "described this key")
 	step(press("VO+Shift+O"), []string{"Control-Option-Shift-O", "Open or close Control Center"}, "described this key")
@@ -3403,11 +3426,11 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	// Orientation, Apple's grouping (cpvokys03), after General.
 	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list (20 items")
-	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
+	step(press("ArrowRight"), []string{"Navigation", "Move the VoiceOver cursor to the right, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (21 items")
-	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (34 items")
+	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (19 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	// A command pressed twice runs as its second press: the Window Chooser.

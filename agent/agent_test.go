@@ -1131,13 +1131,13 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 	}
 	p.VoiceOverCommands = []preset.VoiceOverCommandAssignment{
 		{Command: "Find the next heading", Input: preset.VoiceOverInputQuickNav, Key: "y"},
-		{Command: "Open the rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+R"},
+		{Command: "Open the VoiceOver rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+R"},
 	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"VoiceOver uses its User command set", `the Quick Nav key y runs "Find the next heading"`,
-		`the Option-key command Option+R runs "Open the rotor" while VO+Shift+K has turned Option-key commands on`, "neither the page nor NVDA"} {
+		`the Option-key command Option+R runs "Open the VoiceOver rotor" while VO+Shift+K has turned Option-key commands on`, "neither the page nor NVDA"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt lacks %q", want)
 		}

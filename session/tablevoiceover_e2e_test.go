@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver on a grid: tabbing into it says the table's name, "table" and
@@ -318,6 +319,32 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 			t.Errorf("header off, %s: VoiceOver %q, want %q", c.key, vo, c.want)
 		}
 	}
+
+	// On a table cell keyboard help (VO+K) describes VO+C, VO+R and
+	// VO+Shift+T, pressed once or twice, as Apple's interaction table does
+	// (cpvokys07); VO+Shift+T+T written as one key says the dimensions.
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+K", []string{"keyboard help on"}},
+		{"VO+C", []string{"Control-Option-C", "Read the column header in a table"}},
+		{"VO+C+C", []string{"Control-Option-C-C", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column"}},
+		{"VO+R", []string{"Control-Option-R", "Read the row header in a table"}},
+		{"VO+R+R", []string{"Control-Option-R-R", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row"}},
+		{"VO+Shift+T", []string{"Control-Option-Shift-T", "Read row and column numbers in a table"}},
+		{"VO+W+W", []string{"Control-Option-W-W", "Spell the word at the cursor alphabetically"}},
+		{"Escape", []string{"keyboard help off"}},
+		{"VO+Shift+T+T", []string{"2 rows, 3 columns"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 {
+			t.Errorf("keyboard help, %s: NVDA said %q, want nothing", c.key, nvda)
+		}
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("keyboard help, %s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
 }
 
 // VO-Command-Equals affects only the table the cursor is in, and
@@ -437,5 +464,46 @@ func TestE2EVoiceOverSpaceOnCellWithFocusedButton(t *testing.T) {
 	}
 	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "cell" {
 		t.Errorf("VO+Space on the cell: title %v (%v), want the cell clicked", title, err)
+	}
+}
+
+// TestE2EVoiceOverUserCommandsTable: a User command set's table command runs
+// only on a table cell (off one it says nothing), and its Text row for VO+C
+// reads the character even on a cell.
+func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, voTablePage), "/")
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: "Read the column header in a table", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: "Read the character at the cursor phonetically", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+		{Command: "Read the character in the VoiceOver cursor", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Z"},
+	})
+	_, vo, res := browseStep(t, b, press("VO+Shift+Y"))
+	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "isn't on a table cell") {
+		t.Errorf("table command off a table: VoiceOver %q, results %q", vo, res)
+	}
+	for _, k := range []string{"VO+ArrowRight", "VO+Shift+ArrowDown", "VO+ArrowRight", "VO+ArrowDown"} {
+		browseStep(t, b, press(k))
+	}
+	_, vo, res = browseStep(t, b, press("VO+Command+Shift+Y"))
+	if len(res) != 1 || strings.Contains(res[0], "column") && strings.Contains(res[0], "from the VoiceOver cursor down") {
+		t.Errorf("Text row on a cell: VoiceOver %q, results %q", vo, res)
+	}
+	for _, s := range vo {
+		if s == "70" {
+			t.Errorf("Text row on a cell read the column: %q", vo)
+		}
+	}
+	_, vo, _ = browseStep(t, b, press("VO+Shift+Y"))
+	if len(vo) == 0 || vo[0] != "Math" {
+		t.Errorf("table command on a cell: VoiceOver %q, want the column header", vo)
+	}
+	// Two User commands on the same VO key must not share a press count.
+	browseStep(t, b, press("VO+Command+Shift+Z"))
+	for i := 1; i <= 2; i++ {
+		_, vo, _ = browseStep(t, b, press("VO+Shift+Y"))
+		if len(vo) == 0 || vo[0] != "Math" {
+			t.Errorf("header command press %d after the character command: VoiceOver %q, want the column header", i, vo)
+		}
 	}
 }

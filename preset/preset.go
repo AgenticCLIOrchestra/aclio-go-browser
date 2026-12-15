@@ -398,8 +398,9 @@ type Preset struct {
 	// perceives the focused element: the inputs its Command Assignments
 	// browser gives commands. nil is Built-in ("Use the default VoiceOver
 	// commands"). Each assignment names a command by its description in
-	// VoiceOver's Commands menu (VoiceOverCommandNames: "Open the rotor", or
-	// a Quick Nav find target, "Find the next heading") and gives it an
+	// VoiceOver's Commands menu (VoiceOverCommandNames: "Open the VoiceOver
+	// rotor", its earlier "Open the rotor" too, or a Quick Nav find target,
+	// "Find the next heading") and gives it an
 	// input: a VO key ("key", "VO+Shift+Y"), an Option-key command
 	// ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y",
 	// "Shift+Y", "ArrowLeft+ArrowDown") or a modified trackpad gesture

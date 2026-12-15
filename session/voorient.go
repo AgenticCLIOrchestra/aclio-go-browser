@@ -32,6 +32,10 @@ import (
 //     VO-Shift-Z (save the last phrase and the crash log to the desktop) do
 //     nothing audible: the window is in front already, and there is no
 //     desktop to save to.
+//   - VO-Command-Escape (close the window) and Apple's window and object keys
+//     (cpvokys07: VO-Tilde and VO-Accent resize and move the window,
+//     VO-Command-Tilde and VO-Command-Accent an object; voWindowObjectKeys)
+//     aren't simulated: nothing is said, and the cursor stays.
 //   - The keys of voOSKeys (the Dock, the desktop, the menu bar, Notification
 //     Center, Control Center, VoiceOver Utility, …) leave the browser, which
 //     the simulation doesn't follow: nothing is said.
@@ -128,8 +132,9 @@ func voOSKey(a *announcer, k key) (string, bool) {
 
 // voOrientationKey handles VO key k when it is one of the window and app
 // orientation commands (VO-Fn-F1, VO-Fn-F2-F2, VO-Fn-Command-F2,
-// VO-Shift-Fn-F2, VO-Shift-Z, VO-Command-Escape) or a voOSKeys key, with
-// VoiceOver on and a's lock held, as voReportKey does.
+// VO-Shift-Fn-F2, VO-Shift-Z, VO-Command-Escape), a window or object key
+// (voWindowObjectKeys) or a voOSKeys key, with VoiceOver on and a's lock
+// held, as voReportKey does.
 func voOrientationKey(a *announcer, k key) (*string, bool, error) {
 	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
 	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
@@ -155,10 +160,29 @@ func voOrientationKey(a *announcer, k key) (*string, bool, error) {
 	case "vo+cmd+escape":
 		return handled(`VO+Command+Escape ("Close the current window or the selected desktop in Mission Control") would close Chrome's only window, ending the session, which isn't simulated: VoiceOver said nothing` + unchanged)
 	}
+	for _, w := range voWindowObjectKeys {
+		if voCommandID(parseKey(w.key)) == voCommandID(k) {
+			return handled(fmt.Sprintf("%s (%q): %s by VoiceOver isn't simulated, so VoiceOver said nothing and its cursor stayed", w.key, voCommandDoc(k), w.what) + unchanged)
+		}
+	}
 	if msg, ok := voOSKey(a, k); ok {
 		return handled(msg)
 	}
 	return nil, false, nil
+}
+
+// voWindowObjectKeys are Apple's keys for resizing and moving the window or
+// an object (cpvokys07: "Resize a window" VO-Tilde, "Move a window"
+// VO-Accent, "also called Grave Accent", "Resize an object" VO-Command-Tilde,
+// "Move an object" VO-Command-Accent), as the command table writes them
+// (voCommandID makes VO+~ and VO+Shift+` one key), with what each does, for
+// the result. None is simulated: VoiceOver says nothing, as for
+// VO-Command-Escape.
+var voWindowObjectKeys = []struct{ key, what string }{
+	{"VO+~", "resizing Chrome's window"},
+	{"VO+`", "moving Chrome's window"},
+	{"VO+Command+~", "resizing an object"},
+	{"VO+Command+`", "moving an object"},
 }
 
 // voChooserReport is a chooser's opening result as voReportKey reports it.

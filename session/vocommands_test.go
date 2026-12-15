@@ -24,6 +24,33 @@ func TestVoiceOverCommandNames(t *testing.T) {
 			t.Errorf("%s (%q) isn't one of preset.VoiceOverCommandNames", c.key, c.desc)
 		}
 	}
+	// The descriptions commands had before Apple's current words still name
+	// them, a hot spot number's its own number's.
+	for old, want := range map[string]voCommand{
+		"Open the rotor":    {"VO+U", "Navigation", "Open the VoiceOver rotor"},
+		"Move to next item": {"VO+ArrowRight", "Navigation", "Move the VoiceOver cursor to the right"},
+		"Move to previous item without interacting with groups": {"VO+Shift+ArrowLeft", "Interaction", "Navigate without automatically interacting with a group on a webpage"},
+		"Read from the VoiceOver cursor to the end":             {"VO+A", "Web", "Read from the current location on a webpage to the end of the page"},
+		"Read the row header":                                   {"VO+R", "Interaction", "Read the row header in a table"},
+		"Create a web spot":                                     {"VO+Command+Shift+}", "Navigation", "Create a window spot"},
+		"Hear webpage statistics":                               {"VO+Shift+I", "Web", "Read webpage statistics"},
+		"Jump to hot spot 3":                                    {"VO+3", "Navigation", "Jump to a hot spot"},
+		"Toggle watching hot spot 0 for changes":                {"VO+Command+Shift+0", "Navigation", "Toggles watching a hot spot for changes"},
+	} {
+		if !slices.Contains(names, old) {
+			t.Errorf("preset.VoiceOverCommandNames lacks the earlier %q", old)
+		}
+		if got, ok := voCommandNamed(old); !ok || got != want {
+			t.Errorf("voCommandNamed(%q) = %+v, %v; want %+v", old, got, ok, want)
+		}
+	}
+	// The commands Apple's tables list that the simulation already did.
+	for _, n := range []string{"Double-click the mouse", "Spell the word at the cursor phonetically", "Read the column header in a table",
+		"Read the network status of your Mac", "Resize a window", "Move an object", "Read webpage statistics"} {
+		if !slices.Contains(names, n) {
+			t.Errorf("preset.VoiceOverCommandNames lacks %q", n)
+		}
+	}
 	for l, f := range voFindKeys {
 		what := strings.Replace(f.what, "colour", "color", 1)
 		if got := preset.VoiceOverFindTargets()[l]; got != what {

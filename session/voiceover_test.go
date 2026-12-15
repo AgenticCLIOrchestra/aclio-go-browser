@@ -29,6 +29,11 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+L", key{base: "l", shift: true, vo: true}},
 		{"VO+Shift+Escape", key{base: "Escape", shift: true, vo: true}},
 		{"VO+Command+Escape", key{base: "Escape", cmd: true, vo: true}},
+		// Apple's window and object keys: VO-Tilde, VO-Accent (Grave Accent).
+		{"VO+~", key{base: "~", vo: true}},
+		{"VO+`", key{base: "`", vo: true}},
+		{"VO+Command+~", key{base: "~", cmd: true, vo: true}},
+		{"VO+Command+Shift+`", key{base: "`", shift: true, cmd: true, vo: true}},
 		{"NVDA+ArrowDown", key{base: "ArrowDown", nvda: true}},
 		{"CapsLock+A", key{base: "a", nvda: true}}, // still NVDA's
 		// Apple's web commands.
@@ -981,12 +986,12 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Fn+Command+F4":  "Move the keyboard focus to the VoiceOver cursor",
 		"VO+Shift+PageDown": "Read the next paragraph", "VO+Shift+PageUp": "Read the previous paragraph",
 		"VO+Shift+A":      "Select all text in the VoiceOver cursor",
-		"VO+Command+Home": "Move to the top of a window", "VO+Command+End": "Move to the lower-right corner of a window",
-		"VO+Home": "Move to the top of the area, scrolling if necessary", "VO+End": "Move to the bottom of the area, scrolling if necessary",
-		"VO+Shift+Home": "Move to the top of the visible area", "VO+Shift+End": "Move to the bottom of the visible area",
+		"VO+Command+Home": "Move to the top of a window, the first item in the Dock, or the first item on your desktop, depending on your location", "VO+Command+End": "Move to the lower-right corner of a window, the last item in the Dock, or the last item on your desktop, depending on your location",
+		"VO+Home": "Move to the top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary", "VO+End": "Move to the bottom of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary",
+		"VO+Shift+Home": "Move to the top of the visible area (such as a window or text area) where the VoiceOver cursor is located", "VO+Shift+End": "Move to the bottom of the visible area (such as a window or text area) where the VoiceOver cursor is located",
 		"VO+Fn+Command+F3": "Hear the dimensions of the current item and the section of the screen where it's located",
 		"VO+Command+Fn+3":  "Hear the dimensions of the current item and the section of the screen where it's located",
-		"VO+Command+=":     "Turn table item grouping on or off", "VO+Command+Equal": "Turn table item grouping on or off",
+		"VO+Command+=":     "Turn the grouping of items within a table on or off", "VO+Command+Equal": "Turn the grouping of items within a table on or off",
 		"VO+Fn+F5": "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider", "VO+Fn+5": "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider",
 		"VO+Shift+Fn+F5":         "Move the VoiceOver cursor to the mouse pointer",
 		"VO+Fn+Command+F5":       "Move the mouse pointer to the VoiceOver cursor",
@@ -995,17 +1000,17 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Slash":               "Create a custom label", "VO+/": "Create a custom label",
 		// Hot spots, in any of the ways a caller may write the number key,
 		// and the window spot keys.
-		"VO+Shift+1": "Set or remove hot spot 1", "VO+!": "Set or remove hot spot 1", "VO+Shift+Digit1": "Set or remove hot spot 1",
-		"VO+0": "Jump to hot spot 0", "VO+Digit9": "Jump to hot spot 9",
-		"VO+Command+5":       "Hear a description of hot spot 5",
-		"VO+Command+Shift+7": "Toggle watching hot spot 7 for changes", "VO+Command+&": "Toggle watching hot spot 7 for changes",
+		"VO+Shift+1": "Set or remove a hot spot", "VO+!": "Set or remove a hot spot", "VO+Shift+Digit1": "Set or remove a hot spot",
+		"VO+0": "Jump to a hot spot", "VO+Digit9": "Jump to a hot spot",
+		"VO+Command+5":       "Hear a description of a hot spot",
+		"VO+Command+Shift+7": "Toggles watching a hot spot for changes", "VO+Command+&": "Toggles watching a hot spot for changes",
 		"VO+Shift+X": "Open the Hot Spot Chooser",
 		// Activities (cpvokys07); VO-X-X is the double press's.
 		"VO+X": "Open the Activity Chooser", "VO+x": "Open the Activity Chooser",
 		"VO+}": "Move to the next hot spot", "VO+Shift+]": "Move to the next hot spot", "VO+Shift+BracketLeft": "Move to the previous hot spot",
 		"VO+]":           "Move to the next window spot (automatically created spots and spots you created)",
 		"VO+BracketLeft": "Move to the previous window spot (automatically created spots and spots you created)",
-		"VO+Command+]":   "Move to the next web spot",
+		"VO+Command+]":   "Move to the next window spot (only spots you created)",
 		"VO+Fn+3":        "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider",
 		// The general commands that change only the screen, and VO-Clear
 		// (a Mac keypad's Clear key, whose code is NumLock).
@@ -1096,6 +1101,32 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Shift+End", "Text", "Move to the last visible word"},
 		{"VO+Home", "Text", "Move to the beginning of text, scrolling if necessary"},
 		{"VO+End", "Text", "Move to the end of text, scrolling if necessary"},
+		// The commands Apple's tables list that the simulation already did,
+		// and the keys moved to Apple's categories, in Apple's words.
+		{"VO+W+W", "Text", "Spell the word at the cursor alphabetically"},
+		{"VO+W+W+W", "Text", "Spell the word at the cursor phonetically"},
+		{"VO+C+C", "Text", "Read the character at the cursor phonetically"},
+		{"VO+Fn+F3+F3", "Text", "Read the total number of lines and the number of visible lines"},
+		{"VO+Shift+Space+Space", "Interaction", "Double-click the mouse"},
+		{"VO+R", "Interaction", "Read the row header in a table"},
+		{"VO+R+R", "Interaction", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row"},
+		{"VO+C", "Interaction", "Read the column header in a table"},
+		{"VO+C+C", "Interaction", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column"},
+		{"VO+Shift+T", "Interaction", "Read row and column numbers in a table"},
+		{"VO+Shift+T+T", "Interaction", "Read the number of columns and rows (the dimensions) in a table"},
+		{"VO+Shift+ArrowRight", "Interaction", "Navigate without automatically interacting with a group on a webpage"},
+		{"VO+~", "Interaction", "Resize a window"},
+		{"VO+`", "Interaction", "Move a window"},
+		{"VO+Command+~", "Interaction", "Resize an object"},
+		{"VO+Command+`", "Interaction", "Move an object"},
+		{"VO+Fn+F7+F7", "General", "Read the battery status of your Mac"},
+		{"VO+Fn+F7+F7+F7", "General", "Read the network status of your Mac"},
+		{"VO+Command+Shift+}", "Navigation", "Create a window spot"},
+		{"VO+Command+Shift+{", "Navigation", "Remove a window spot"},
+		{"VO+Command+]", "Navigation", "Move to the next window spot (only spots you created)"},
+		{"VO+Command+[", "Navigation", "Move to the previous window spot (only spots you created)"},
+		{"VO+A", "Web", "Read from the current location on a webpage to the end of the page"},
+		{"VO+Shift+|", "Web", "Read webpage statistics"},
 	} {
 		if !slices.Contains(voAllCommands(), want) {
 			t.Errorf("the Commands menu lacks %+v", want)
@@ -1104,11 +1135,71 @@ func TestVoiceOverKeys(t *testing.T) {
 	if got := voCommandDoc(parseKey("VO+ArrowDown")); got != "Move the VoiceOver cursor down" {
 		t.Errorf("voCommandDoc(VO+ArrowDown) = %q, want its navigation command", got)
 	}
-	if got := voCommandDoc(parseKey("VO+Home")); got != "Move to the top of the area, scrolling if necessary" {
+	if got := voCommandDoc(parseKey("VO+Home")); got != "Move to the top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary" {
 		t.Errorf("voCommandDoc(VO+Home) = %q, want its navigation command", got)
 	}
 	if got := voCommandDoc(parseKey("VO+W")); got != "Read the current word" {
 		t.Errorf("voCommandDoc(VO+W) = %q, want its navigation command", got)
+	}
+	// On a table cell VO-C, VO-R and VO-Shift-T (and pressed twice) are
+	// Apple's interaction table's commands; off one VO-C and VO-C-C are the
+	// character's, VO-R and VO-Shift-T, which do nothing else, still the
+	// table's.
+	for _, c := range []struct {
+		key          string
+		in, off      string
+		pressedTwice bool
+	}{
+		{"VO+C", "Read the column header in a table", "Read the current character", false},
+		{"VO+R", "Read the row header in a table", "Read the row header in a table", false},
+		{"VO+Shift+T", "Read row and column numbers in a table", "Read row and column numbers in a table", false},
+		{"VO+C+C", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column", "Read the character at the cursor phonetically", true},
+		{"VO+R+R", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row", true},
+		{"VO+Shift+T+T", "Read the number of columns and rows (the dimensions) in a table", "Read the number of columns and rows (the dimensions) in a table", true},
+	} {
+		in, off := voCommandDocIn(parseKey(c.key), true), voCommandDocIn(parseKey(c.key), false)
+		if c.pressedTwice {
+			ic, iok := voDoubleCommandIn(c.key, true)
+			oc, ook := voDoubleCommandIn(c.key, false)
+			in, off = ic.desc, oc.desc
+			if !iok || !ook {
+				t.Errorf("%s: no double command", c.key)
+			}
+		}
+		if in != c.in || off != c.off {
+			t.Errorf("%s: on a cell %q, off %q; want %q, %q", c.key, in, off, c.in, c.off)
+		}
+	}
+	// The commands Apple's tables list the simulation already did, pressed
+	// once, twice or three times however written.
+	for s, want := range map[string]string{
+		"VO+W+W":               "Spell the word at the cursor alphabetically",
+		"VO+w+w+w":             "Spell the word at the cursor phonetically",
+		"VO+Fn+F3+F3":          "Read the total number of lines and the number of visible lines",
+		"VO+Fn+3+3":            "Read the total number of lines and the number of visible lines",
+		"VO+Shift+Space+Space": "Double-click the mouse",
+		"VO+Fn+F7+F7":          "Read the battery status of your Mac",
+		"VO+Fn+7+7+7":          "Read the network status of your Mac",
+	} {
+		if c, ok := voDoubleCommand(s); !ok || c.desc != want {
+			t.Errorf("voDoubleCommand(%s) = %+v, %v; want %q", s, c, ok, want)
+		}
+	}
+	if c, _ := voDoubleCommand("VO+Fn+F7+F7+F7"); voPresses(c.key) != 3 {
+		t.Errorf("VO+Fn+F7+F7+F7 is %+v", c)
+	}
+	for s, want := range map[string]string{
+		"VO+Shift+I": "Read webpage statistics", "VO+Shift+|": "Read webpage statistics",
+		"VO+Shift+U": "Read a link address (URL)", "VO+U": "Open the VoiceOver rotor",
+		"VO+Shift+ArrowRight": "Navigate without automatically interacting with a group on a webpage",
+		"VO+Shift+ArrowLeft":  "Navigate without automatically interacting with a group on a webpage",
+		"VO+J":                "Jump to a linked item (for example, from a message in the Mail messages list to the message preview)",
+		"VO+Command+[":        "Move to the previous window spot (only spots you created)",
+		"VO+Command+Shift+{":  "Remove a window spot",
+	} {
+		if got := voCommandDoc(parseKey(s)); got != want {
+			t.Errorf("voCommandDoc(%s) = %q, want %q", s, got, want)
+		}
 	}
 	// The words a text field is read by: word segments with a letter or
 	// digit, as VO+W finds them.
@@ -1290,21 +1381,21 @@ func TestVoiceOverKeys(t *testing.T) {
 	// Keyboard help (VO+K): each key's name, and a VO key's command, in
 	// any of the ways a caller may write the key.
 	for _, c := range []struct{ key, name, doc string }{
-		{"VO+ArrowRight", "Control-Option-Right Arrow", "Move to next item"},
+		{"VO+ArrowRight", "Control-Option-Right Arrow", "Move the VoiceOver cursor to the right"},
 		{"VO+Shift+ArrowDown", "Control-Option-Shift-Down Arrow", "Start interacting with an item"},
 		{"VO+Enter", "Control-Option-Return", "Select a menu or list item"},
 		{"VO+Command+Enter", "Control-Option-Command-Return", "Start multiple selection in a list or table, and select each item"},
 		{"VO+Command+F4", "Control-Option-Command-F4", "Deselect all items except the one in the VoiceOver cursor"},
 		{"VO+Command+H", "Control-Option-Command-H", "Find the next heading"},
 		{"VO+Command+Shift+K", "Control-Option-Shift-Command-K", "Find the previous color change"},
-		{"VO+Command+}", "Control-Option-Command-Right Brace", "Create a web spot"},
+		{"VO+Command+}", "Control-Option-Command-Right Brace", "Create a window spot"},
 		{"VO+Command+/", "Control-Option-Command-Slash", "Read additional content, when available"},
 		{"VO+T", "Control-Option-T", "Speak text attributes"},
-		{"VO+Shift+T", "Control-Option-Shift-T", "Read the row and column numbers"},
+		{"VO+Shift+T", "Control-Option-Shift-T", "Read row and column numbers in a table"},
 		{"VO+Fn+3", "Control-Option-Fn-3", "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"},
-		{"VO+Fn+ArrowLeft", "Control-Option-Fn-Left Arrow", "Move to the top of the area, scrolling if necessary"},
-		{"VO+Shift+Fn+ArrowRight", "Control-Option-Shift-Fn-Right Arrow", "Move to the bottom of the visible area"},
-		{"VO+Command+Fn+ArrowLeft", "Control-Option-Command-Fn-Left Arrow", "Move to the top of a window"},
+		{"VO+Fn+ArrowLeft", "Control-Option-Fn-Left Arrow", "Move to the top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary"},
+		{"VO+Shift+Fn+ArrowRight", "Control-Option-Shift-Fn-Right Arrow", "Move to the bottom of the visible area (such as a window or text area) where the VoiceOver cursor is located"},
+		{"VO+Command+Fn+ArrowLeft", "Control-Option-Command-Fn-Left Arrow", "Move to the top of a window, the first item in the Dock, or the first item on your desktop, depending on your location"},
 		{"VO+Shift+Fn+ArrowDown", "Control-Option-Shift-Fn-Down Arrow", "Read the next paragraph"},
 		{"VO+K", "Control-Option-K", "Start keyboard help"},
 		{"VO+H", "Control-Option-H", "Open the VoiceOver Help menu"},
@@ -1351,7 +1442,8 @@ func TestVoiceOverKeys(t *testing.T) {
 			if c.key == "VO+H+H" && !voDoubleH(c.key) {
 				t.Error("VO+H+H isn't VO-H-H")
 			}
-			if got, ok := voDoubleCommand(c.key); !ok || got != c {
+			// A table command (VO-C-C) is the key's on a table cell.
+			if got, ok := voDoubleCommandIn(c.key, voTableCommands[c.desc]); !ok || got != c {
 				t.Errorf("voDoubleCommand(%s) = %+v, %v", c.key, got, ok)
 			}
 			if voCommandDoc(parseKey(c.key)) == c.desc {
@@ -1383,7 +1475,8 @@ func TestVoiceOverKeys(t *testing.T) {
 	if !voDoubleH("vo+h+h") || voDoubleH("VO+H") {
 		t.Error("voDoubleH")
 	}
-	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+Fn+Command+F3+F3", "VO+Fn+F4+F4", "VO+Fn+F5+F5", "VO+Fn+F5+F5+F5", "VO+M+M", "VO+X+X"} {
+	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+Fn+Command+F3+F3", "VO+Fn+F4+F4", "VO+Fn+F5+F5", "VO+Fn+F5+F5+F5", "VO+M+M", "VO+X+X",
+		"VO+Fn+F7+F7", "VO+Fn+F7+F7+F7", "VO+W+W", "VO+W+W+W", "VO+C+C", "VO+Fn+F3+F3", "VO+Shift+Space+Space", "VO+R+R", "VO+Shift+T+T"} {
 		if !doubles[k] {
 			t.Errorf("the Commands menu lacks %s", k)
 		}
@@ -1393,7 +1486,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	if c, ok := voDoubleCommand("VO+Command+Fn+2+2"); !ok || c.key != "VO+Fn+Command+F2+F2" {
 		t.Errorf("voDoubleCommand(VO+Command+Fn+2+2) = %+v, %v", c, ok)
 	}
-	for _, s := range []string{"VO+Fn+F2", "VO+Fn+F3+F3", "VO+Fn+F5+F5+F5+F5", "VO+Fn+F4+F4+F4", "VO+Command++", "VO+M"} {
+	for _, s := range []string{"VO+Fn+F2", "VO+Fn+F6+F6", "VO+Fn+F5+F5+F5+F5", "VO+Fn+F4+F4+F4", "VO+Command++", "VO+M"} {
 		if c, ok := voDoubleCommand(s); ok {
 			t.Errorf("voDoubleCommand(%s) = %+v", s, c)
 		}
@@ -1518,6 +1611,15 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 		{"VO+Shift+Fn+F2", "vo+fn+shift+f2", "Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"},
 		{"VO+Shift+Z", "vo+shift+z", "Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"},
 		{"VO+Command+Escape", "vo+cmd+escape", "Control-Option-Command-Escape", "Close the current window or the selected desktop in Mission Control"},
+		// The window and object keys (cpvokys07): Tilde is Shift-Grave Accent.
+		{"VO+~", "vo+~", "Control-Option-Tilde", "Resize a window"},
+		{"VO+Shift+`", "vo+shift+`", "Control-Option-Shift-Grave Accent", "Resize a window"},
+		{"VO+Shift+Backquote", "vo+shift+backquote", "Control-Option-Shift-Grave Accent", "Resize a window"},
+		{"VO+`", "vo+`", "Control-Option-Grave Accent", "Move a window"},
+		{"VO+Backquote", "vo+backquote", "Control-Option-Grave Accent", "Move a window"},
+		{"VO+Command+~", "vo+cmd+~", "Control-Option-Command-Tilde", "Resize an object"},
+		{"VO+Command+Shift+`", "vo+shift+cmd+`", "Control-Option-Shift-Command-Grave Accent", "Resize an object"},
+		{"VO+Command+`", "vo+cmd+`", "Control-Option-Command-Grave Accent", "Move an object"},
 		{"VO+D", "vo+d", "Control-Option-D", "Move to the Dock"},
 		{"VO+Shift+D", "vo+shift+d", "Control-Option-Shift-D", "Move to the desktop"},
 		{"VO+M", "vo+m", "Control-Option-M", "Move to the menu bar"},
@@ -1584,6 +1686,20 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 		!strings.Contains(*msg, `VO+Command+Escape ("Close the current window or the selected desktop in Mission Control") would close Chrome's only window, ending the session, which isn't simulated`) ||
 		!strings.Contains(*msg, "didn't reach the page or NVDA") {
 		t.Errorf("voOrientationKey(VO+Command+Escape) = %v, %v, %v", msg, ok, err)
+	}
+	// Resizing or moving the window or an object isn't simulated either,
+	// however the key is written.
+	for in, want := range map[string]string{
+		"VO+~":               `VO+~ ("Resize a window"): resizing Chrome's window by VoiceOver isn't simulated, so VoiceOver said nothing and its cursor stayed`,
+		"VO+Shift+Backquote": `VO+~ ("Resize a window"): resizing Chrome's window by VoiceOver isn't simulated`,
+		"VO+`":               `VO+` + "`" + ` ("Move a window"): moving Chrome's window by VoiceOver isn't simulated`,
+		"VO+Command+~":       `VO+Command+~ ("Resize an object"): resizing an object by VoiceOver isn't simulated`,
+		"VO+Command+`":       `VO+Command+` + "`" + ` ("Move an object"): moving an object by VoiceOver isn't simulated`,
+	} {
+		if msg, ok, err := voOrientationKey(a, parseKey(in)); !ok || err != nil || msg == nil ||
+			!strings.Contains(*msg, want) || !strings.Contains(*msg, "didn't reach the page or NVDA") {
+			t.Errorf("voOrientationKey(%s) = %v, %v, %v", in, msg, ok, err)
+		}
 	}
 	if len(a.said) != 0 {
 		t.Errorf("the keys said %+v", a.said)
