@@ -3623,6 +3623,7 @@ func TestE2EVoiceOverClickableBlinkRule(t *testing.T) {
 // count) measures that block's end, not the editable's top left; and a
 // combobox input's sentence ends with its role alone, with no popup words.
 func TestE2EVoiceOverInsertionPointEnd(t *testing.T) {
+	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>End</title>
 <div contenteditable="true" aria-label="Draft"><div>first line here</div><div>second line</div><p>third</p></div>
 <input role="combobox" aria-label="Pick" value="abc">`), "/")
