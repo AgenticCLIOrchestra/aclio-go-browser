@@ -6846,6 +6846,26 @@ const insertionPointJS = `function () {
       r.setStart(n, o);
       r.collapse(true);
       let rect = r.getClientRects()[0];
+      if (!rect && n.nodeType === 1 && o > 0 && !n.childNodes[o]) {
+        // A caret after an element's last child (an editable's own child
+        // count): the end of the deepest last descendant before it.
+        let p = n.childNodes[o - 1];
+        while (p.nodeType === 1 && p.lastChild) p = p.lastChild;
+        if (p.nodeType === 3) {
+          r.setStart(p, p.length);
+          r.collapse(true);
+          const rs = r.getClientRects();
+          rect = rs[rs.length - 1];
+        } else if (p.nodeType === 1) {
+          rect = p.getBoundingClientRect();
+          if (p.localName !== 'br') rect = { left: rect.right, top: rect.top };
+        }
+        if (rect) {
+          x = rect.left - box.left;
+          y = rect.top - box.top;
+          return { X: Math.max(0, x), Y: Math.max(0, y) };
+        }
+      }
       if (!rect) {
         const el = n.nodeType === 1 ? (n.childNodes[o] && n.childNodes[o].nodeType === 1 ? n.childNodes[o] : n) : n.parentElement;
         if (!el) return null;
