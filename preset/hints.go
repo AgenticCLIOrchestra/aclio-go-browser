@@ -336,8 +336,8 @@ func validateVoiceOverHints(p Preset) []error {
 // link, inside of HTML content."), its instructions, its access key
 // (accessKeyOf: "Access key available: S"), then its help tag as tags
 // ("When an item has a help tag") has it: the help tag itself (Speak Help,
-// the default), VoiceOverHelpTagNotification in its place (Speak Notification) or
-// nothing (Do Nothing). With instructions false ("Speak instructions for
+// the default), VoiceOverHelpTagNotification in its place (Speak Notification)
+// or nothing (Do Nothing). With instructions false ("Speak instructions for
 // using the item in the VoiceOver cursor" off) it is the help tag alone:
 // the location, instructions and access key are taken for instructions (low
 // confidence for the location and the access key: Apple doesn't say).
