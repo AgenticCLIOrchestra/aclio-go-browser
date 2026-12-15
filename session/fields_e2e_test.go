@@ -342,7 +342,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		{`[aria-label="At"]`, []string{"At", "grouping", "Hours Hours", "spin button", "0"}, []string{"At", "time field", onPage("time field"), fieldHint}},
 		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}, nil},
 		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer", onPage("timer")}},
-		{`[role="comment"] button`, []string{"comment", "Reply", "button"}, []string{"Reply", "button", onPage("button"), buttonHint}},
+		{`[role="comment"] button`, []string{"comment", "1 of 1", "Reply", "button"}, []string{"Reply", "button", onPage("button"), buttonHint}}, // a comment needs no set (ComputeSetSizePosInSetAndCache)
 		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", onPage("button"), buttonHint}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {

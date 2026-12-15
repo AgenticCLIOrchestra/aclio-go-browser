@@ -2,11 +2,13 @@ package session
 
 import (
 	"reflect"
+	"regexp"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Tabbing into a menu bar's item: NVDA says nothing for the menu bar
@@ -195,6 +197,45 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
 	}
+
+	// The position of an article of a feed (aria-posinset / aria-setsize)
+	// and of a comment in a group (Chromium's own set), Chromium's
+	// groupPosition, which NVDA says as focus enters them, with
+	// reportObjectPositionInformation; a list item's isn't (not presented).
+	// VoiceOver says neither.
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<div role="feed" aria-label="News"><article aria-label="Post" aria-posinset="3" aria-setsize="10"><a href="#p">Read</a></article></div>'
+		+ '<div role="group" aria-label="Thread"><div role="comment" aria-label="Ann">Hi</div><div role="comment" aria-label="Bo"><button>Reply</button></div></div>'
+		+ '<ul><li><a href="#l">Item</a></li><li>Two</li></ul>'`))
+	do(t, b, js(`document.getElementById('start').focus()`))
+	TakeAnnouncements(b)
+	steps := []struct {
+		last string
+		nvda []string
+	}{
+		{"link", []string{"News", "grouping", "Post", "article", "3 of 10", "Read", "link"}},
+		{"button", []string{"Thread", "grouping", "Bo", "comment", "2 of 2", "Reply", "button"}},
+		{"link", []string{"list", "Item", "link"}},
+	}
+	for _, c := range steps {
+		do(t, b, press("Tab"))
+		vo, nvda := heardBoth(t, b, c.last, 2*time.Second)
+		if !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("NVDA %q, want %q", nvda, c.nvda)
+		}
+		if slices.ContainsFunc(vo, func(s string) bool { return positionWords.MatchString(s) }) {
+			t.Errorf("VoiceOver %q, want no position", vo)
+		}
+	}
+	noPosition := preset.NVDADefaults()
+	noPosition.ReportPositionInfo = false
+	SetNVDASettings(b, &noPosition)
+	do(t, b, js(`document.getElementById('start').focus()`))
+	TakeAnnouncements(b)
+	do(t, b, press("Tab"))
+	if _, nvda := heardBoth(t, b, "link", 2*time.Second); !reflect.DeepEqual(nvda, []string{"News", "grouping", "Post", "article", "Read", "link"}) {
+		t.Errorf("reportObjectPositionInformation off: NVDA %q, want no position", nvda)
+	}
 }
 
 // NVDA's roles where Chromium's Windows mapping differs from the ARIA role:
@@ -292,3 +333,6 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		}
 	}
 }
+
+// positionWords matches a position ("3 of 10").
+var positionWords = regexp.MustCompile(`\d+ of \d+`)

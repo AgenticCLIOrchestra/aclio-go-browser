@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.317.0] - 2026-12-15
+
+### Added
+- `preset.ContextItem.NVDAPosInSet` / `NVDASetSize` (not in the JSON): an ancestor's position as Chromium gives it to NVDA (IA2 `groupPosition`: `GetPosInSet` / `GetSetSize`, non-zero for an item-like role, `IsItemLike`). The session fills it in for the focused element's and the active descendant's ancestors (`contextPositions` in `session/snapshot.go`, Chromium's set computation of `session/orderedset.go`), leaving out the ones NVDA never presents (list items, options, tree items, menu items, rows)
+
+### Changed
+- NVDA says the position of an ancestor it presents as focus enters it ("3 of 10"), as `getObjectSpeech` with OutputReason.FOCUSENTERED keeps `positionInfo_indexInGroup` and `positionInfo_similarItemsInGroup` (`_objectSpeech_calculateAllowedProps` removes only the level) and `getPropertiesSpeech` says them after `aria-current` and details when 0 < index <= total, with `ReportPositionInfo` (reportObjectPositionInformation) alone: tabbing to a link in an article with aria-posinset="3" aria-setsize="10" in a feed says "News, grouping, Post, article, 3 of 10, Read, link", where it used to say no position; a comment in a group says its place among the group's comments, and a lone comment "1 of 1" (Chromium's `ComputeSetSizePosInSetAndCache` needs no set for a comment). `ReportArticles` doesn't matter (NVDA uses it only for browse mode). Ancestors NVDA doesn't present (list items, tree items, rows) stay silent
+- Unchanged: VoiceOver, whose context speech (`preset/announce.go`) doesn't read the new fields
+- Extended tests: `TestAnnounceNVDAContext`, `TestE2EFocusEnteredStates` and `TestE2ENVDAWindowsRoles`
+
 ## [0.316.1] - 2026-12-15
 
 ### Fixed

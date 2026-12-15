@@ -270,6 +270,43 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		t.Errorf("link in paragraph with roledescription = %q, want %q", got, want)
 	}
 
+	// An ancestor's position, Chromium's groupPosition, which FOCUSENTERED
+	// keeps: after aria-current and details (getPropertiesSpeech), with
+	// reportObjectPositionInformation alone (not reportArticles). A feed is
+	// a grouping to NVDA (ROLE_SYSTEM_GROUPING).
+	art := &FocusedElement{Role: ptr("link"), Name: ptr("Read"), NodeID: 5, Context: []ContextItem{{Role: "feed", Name: "News"},
+		{Role: "article", Name: "Post", NVDAPosInSet: 3, NVDASetSize: 10, State: AXState{Current: ptr("true"), Details: []string{"comment"}}}}}
+	if got, want := AnnounceNVDA(nil, nil, art, nil), []string{"News", "grouping", "Post", "article", "current", "has comment", "3 of 10", "Read", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into third article = %q, want %q", got, want)
+	}
+	noArticles := NVDADefaults()
+	noArticles.ReportArticles = false
+	if got, want := AnnounceNVDA(nil, &noArticles, art, nil), []string{"News", "grouping", "Post", "article", "current", "has comment", "3 of 10", "Read", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into third article, reportArticles off = %q, want %q", got, want)
+	}
+	noPosition := NVDADefaults()
+	noPosition.ReportPositionInfo = false
+	if got, want := AnnounceNVDA(nil, &noPosition, art, nil), []string{"News", "grouping", "Post", "article", "current", "has comment", "Read", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into third article, reportObjectPositionInformation off = %q, want %q", got, want)
+	}
+	reply := &FocusedElement{Role: ptr("button"), Name: ptr("Reply"), NodeID: 6, Context: []ContextItem{{Role: "comment", Name: "Ann", NVDAPosInSet: 2, NVDASetSize: 2}}}
+	if got, want := AnnounceNVDA(nil, nil, reply, nil), []string{"Ann", "comment", "2 of 2", "Reply", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into second comment = %q, want %q", got, want)
+	}
+	// A nonsensical one (no index, or past the total) isn't said.
+	for _, p := range [][2]int{{0, 10}, {11, 10}} {
+		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Reply"), NodeID: 6, Context: []ContextItem{{Role: "comment", Name: "Ann", NVDAPosInSet: p[0], NVDASetSize: p[1]}}}
+		if got, want := AnnounceNVDA(nil, nil, fe, nil), []string{"Ann", "comment", "Reply", "button"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("into comment at %v = %q, want %q", p, got, want)
+		}
+	}
+	// The ancestors NVDA doesn't present stay silent, position and all.
+	tree := &FocusedElement{Role: ptr("link"), Name: ptr("Leaf"), NodeID: 7, Context: []ContextItem{{Role: "list"},
+		{Role: "listitem", NVDAPosInSet: 2, NVDASetSize: 4}, {Role: "tree", Name: "Files"}, {Role: "treeitem", Name: "src", NVDAPosInSet: 1, NVDASetSize: 3}}}
+	if got, want := AnnounceNVDA(nil, nil, tree, nil), []string{"list", "Files", "tree view", "Leaf", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into list item and tree item = %q, want %q", got, want)
+	}
+
 	// Tab from a control in a plain paragraph into a link in one with an
 	// aria-roledescription enters it: the roledescription tells them apart.
 	prevP := &FocusedElement{Role: ptr("textbox"), Name: ptr("q"), NodeID: 1, Context: []ContextItem{{Role: "paragraph"}}}

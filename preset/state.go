@@ -463,6 +463,12 @@ type ContextItem struct {
 	// TableCell is where it is in its table when it is a table cell, as
 	// FocusedElement's: NVDA says it as focus enters the cell.
 	TableCell *BrowseTableCell `json:"-"`
+	// NVDAPosInSet and NVDASetSize are its position in its set as Chromium
+	// gives it to NVDA (IA2 groupPosition, as FocusedElement's): NVDA says
+	// "3 of 10" for an article of a feed, a comment or a tab as focus
+	// enters it (getPropertiesSpeech with OutputReason.FOCUSENTERED). 0 for
+	// none. VoiceOver's speech doesn't use them. Not part of the JSON.
+	NVDAPosInSet, NVDASetSize int `json:"-"`
 	// DescriptionFromAria is as AXState's: the description is its
 	// aria-description. Not part of the JSON.
 	DescriptionFromAria bool `json:"-"`
