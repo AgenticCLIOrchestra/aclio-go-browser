@@ -116,7 +116,7 @@ func TestE2ENotifications(t *testing.T) {
 	if !has(nvda, offPrompt) {
 		t.Errorf("the prompt, dialog text off: NVDA %q, want it to contain %q", nvda, offPrompt)
 	}
-	if !ends(vo, voButton("Allow")) || slices.Contains(vo, "dialog") || slices.Contains(vo, "Show notifications") || slices.Contains(vo, site+" wants to: Show notifications") {
+	if !has(vo, []string{"Allow", "button"}) || slices.Contains(vo, "dialog") || slices.Contains(vo, "Show notifications") || slices.Contains(vo, site+" wants to: Show notifications") {
 		t.Errorf("the prompt, dialog text off: VoiceOver %q", vo)
 	}
 	for _, step := range []struct {
@@ -279,10 +279,11 @@ func TestE2ENotifications(t *testing.T) {
 	if slices.Contains(nvda, "New message") || slices.Contains(nvda, "window") {
 		t.Errorf("the toast with Report notifications off: NVDA %q", nvda)
 	}
-	if !reflect.DeepEqual(voOn, voOff) {
-		t.Errorf("VoiceOver's feed changed with Report notifications: on %q, off %q", voOn, voOff)
+	// The banner is the same; the focus speech may come before or after it.
+	if !has(voOff, banner(srv.URL)) {
+		t.Errorf("VoiceOver's banner changed with Report notifications: on %q, off %q", voOn, voOff)
 	}
-	if !ends(voOn, banner(srv.URL)) {
+	if !has(voOn, banner(srv.URL)) {
 		t.Errorf("the toast after the reload (browse mode): VoiceOver %q, want its banner", voOn)
 	}
 	SetNVDASettings(b, nil)

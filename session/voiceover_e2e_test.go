@@ -3256,12 +3256,13 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// stays; the screen curtain toggles.
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
-	// VoiceOver going off (NVDA+Space to browse mode and back) turns the
-	// curtain off, with no VO key in between.
+	// NVDA's mode (NVDA+Space to browse mode and back) leaves the curtain
+	// as it is.
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
 	browseStep(t, b, press("NVDA+Space"))
 	browseStep(t, b, press("NVDA+Space"))
 	before = cursor() // browse mode moved the cursor; the keys below must not
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
 	step(press("VO+Fn+Command+F10"), nil, "changes only what is shown on the screen")
