@@ -157,6 +157,10 @@ var nvdaOnOffScripts = map[string]struct {
 	// reviewCursor.simpleReviewMode: object navigation walks the plain tree
 	// with it off (review.go).
 	"toggleSimpleReviewMode": {func(s *preset.NVDASettings) *bool { return &s.SimpleReviewMode }, "Simple review mode on", "Simple review mode off"},
+	// mouse.audioCoordinatesOnMouseMove: the beep as the pointer moves
+	// (mouse.go).
+	"toggleMouseAudioCoordinates": {func(s *preset.NVDASettings) *bool { return &s.AudioCoordinatesOnMouseMove },
+		"Mouse audio coordinates on", "Mouse audio coordinates off"},
 }
 
 // nvdaInertOnOffScripts are NVDAGlobalScripts that toggle one of

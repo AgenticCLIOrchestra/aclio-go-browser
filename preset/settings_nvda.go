@@ -116,9 +116,23 @@ type NVDASettings struct {
 	// says its role and states first (mouse.reportObjectRoleOnMouseEnter,
 	// off by default).
 	ReportObjectRoleOnMouseEnter bool
-	IgnoreBlankLinesForRLI       bool
-	SayCapForCapitals            bool // "cap" with it: "cap", "A" (sayCapForCapitals)
-	BeepForCapitals              bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
+	// AudioCoordinatesOnMouseMove: as the pointer moves, NVDA beeps before
+	// it speaks (mouseHandler.playAudioCoordinates), a 40 ms tone whose
+	// pitch tells the pointer's height on the screen (220 Hz at the bottom
+	// to 880 Hz at the top) and whose left and right volumes its place
+	// across, recorded as "(sound: audio coordinates 550 Hz, left 42, right
+	// 42)" in every speech mode, never cut off; not while NVDA sleeps
+	// (mouse.audioCoordinatesOnMouseMove, off by default;
+	// toggleMouseAudioCoordinates toggles it).
+	AudioCoordinatesOnMouseMove bool
+	// AudioCoordinatesDetectBrightness: the beep's volume follows the
+	// brightness of the screen at the pointer, from a tenth for black to
+	// whole for white (mouse.audioCoordinates_detectBrightness, off by
+	// default).
+	AudioCoordinatesDetectBrightness bool
+	IgnoreBlankLinesForRLI           bool
+	SayCapForCapitals                bool // "cap" with it: "cap", "A" (sayCapForCapitals)
+	BeepForCapitals                  bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
 	// AutoLanguageSwitching: text in another language (its lang attribute)
 	// is read in it: with its symbols, and, as the synthesizer (OneCore's
 	// English voices) has no voice for it, "German (not supported)" first
@@ -523,10 +537,8 @@ const (
 	NVDAHandleInjectedKeys NVDAInertSetting = "handleInjectedKeys"
 	NVDAMultiPressTimeout  NVDAInertSetting = "multiPressTimeout"
 	// Mouse.
-	NVDAReportMouseShapeChanges     NVDAInertSetting = "reportMouseShapeChanges"
-	NVDAAudioCoordinatesOnMouseMove NVDAInertSetting = "audioCoordinatesOnMouseMove"
-	NVDAAudioCoordinatesBrightness  NVDAInertSetting = "audioCoordinates_detectBrightness"
-	NVDAIgnoreInjectedMouseInput    NVDAInertSetting = "ignoreInjectedMouseInput"
+	NVDAReportMouseShapeChanges  NVDAInertSetting = "reportMouseShapeChanges"
+	NVDAIgnoreInjectedMouseInput NVDAInertSetting = "ignoreInjectedMouseInput"
 	// Object Presentation.
 	NVDAReportTooltips                 NVDAInertSetting = "reportTooltips"
 	NVDAGuessPositionInfo              NVDAInertSetting = "guessObjectPositionInformationWhenUnavailable"
@@ -578,8 +590,7 @@ var nvdaInertSettings = [...]struct {
 	// boolean(default=false).
 	{NVDALoggingLevel, 1}, {NVDAAllowUsageStats, 0},
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
-	{NVDAReportMouseShapeChanges, 0}, {NVDAAudioCoordinatesOnMouseMove, 0}, {NVDAAudioCoordinatesBrightness, 0},
-	{NVDAIgnoreInjectedMouseInput, 0},
+	{NVDAReportMouseShapeChanges, 0}, {NVDAIgnoreInjectedMouseInput, 0},
 	{NVDAReportTooltips, 0}, {NVDAGuessPositionInfo, 0}, {NVDAReportBackgroundProgressBars, 0},
 	{NVDAReportAutoSuggestionsWithSound, 1},
 	{NVDAReportSmallCaps, 0}, {NVDAReportEmphasis, 0}, {NVDAReportStyle, 0}, {NVDAReportComments, 1}, {NVDAReportBookmarks, 1},
@@ -881,7 +892,7 @@ var NVDAGlobalScripts = []string{
 	"review_readFromLineStart", "review_readToLineEnd", "review_currentSymbol",
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
-	"toggleMouseTextResolution", "activateBrailleSettingsDialog", "activatePrivacyAndSecuritySettings", "activateReviewCursorDialog",
+	"toggleMouseAudioCoordinates", "toggleMouseTextResolution", "activateBrailleSettingsDialog", "activatePrivacyAndSecuritySettings", "activateReviewCursorDialog",
 	"activateInputCompositionDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
@@ -994,6 +1005,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"cycleSpeechAutomaticLanguageSwitching":          "Cycles through the possible choices for automatic language switching: off, language only and language and dialect.",
 	"toggleDelayedCharacterDescriptions":             "Toggles on and off delayed descriptions for characters on cursor movement",
 	"toggleMouseTextResolution":                      "Toggles how much text will be spoken when the mouse moves",
+	"toggleMouseAudioCoordinates":                    "Toggles beeps that report mouse coordinates as the mouse moves",
 	"toggleReportCLDR":                               "Toggles on and off the reporting of CLDR characters, such as emojis",
 	"speech_cycleUnicodeNormalization":               "Cycle through the speech Unicode normalization states",
 	"cycleParagraphStyle":                            "Cycles through paragraph navigation styles",
@@ -1060,7 +1072,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 	m := map[string]string{}
 	for why, scripts := range map[string][]string{
 		"its setting isn't simulated": {
-			"toggleSpeakingOnNavigatingByUnit", "toggleMouseAudioCoordinates",
+			"toggleSpeakingOnNavigatingByUnit",
 		},
 		// toggleFollowMouse is the magnifier's mouse tracking, not the review
 		// cursor's FollowMouse.

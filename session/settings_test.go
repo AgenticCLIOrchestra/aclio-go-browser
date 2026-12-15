@@ -165,6 +165,9 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		{"toggleMouseTextResolution", "Mouse text unit resolution word", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseWord }},
 		{"toggleMouseTextResolution", "Mouse text unit resolution line", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseLine }},
 		{"toggleMouseTextResolution", "Mouse text unit resolution paragraph", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseParagraph }},
+		// mouse.audioCoordinatesOnMouseMove, off by default.
+		{"toggleMouseAudioCoordinates", "Mouse audio coordinates on", func(s preset.NVDASettings) bool { return s.AudioCoordinatesOnMouseMove }},
+		{"toggleMouseAudioCoordinates", "Mouse audio coordinates off", func(s preset.NVDASettings) bool { return !s.AudioCoordinatesOnMouseMove }},
 		// paragraphStyle: application (the default), single, multi, and
 		// back, never the default.
 		{"cycleParagraphStyle", "Single line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphSingleLineBreak }},

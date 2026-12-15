@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.305.0] - 2026-12-15
+
+### Added
+- NVDA's mouse audio coordinates (`mouseHandler.playAudioCoordinates`), as two new `preset.NVDASettings` fields, both off by default as in NVDA's `[mouse]` section: `AudioCoordinatesOnMouseMove` (`audioCoordinatesOnMouseMove`) and `AudioCoordinatesDetectBrightness` (`audioCoordinates_detectBrightness`)
+  - With `AudioCoordinatesOnMouseMove` on, a pointer move beeps before NVDA's mouse speech (`executeMouseMoveEvent` plays it before `event_mouseMove`): a 40 ms `tones.beep`, recorded as "(sound: audio coordinates 697 Hz, left 80, right 4)"
+  - The pitch comes from the pointer's height on the screen: 220 Hz (`audioCoordinates_minPitch`) at the bottom up to 880 Hz (`maxPitch`) at the top. The left and right volumes (`int(85 * …)`) come from its place across. Both use screen pixels, kept on the screen, from the page's place on the simulated screen, its frame and its device pixel ratio
+  - With `AudioCoordinatesDetectBrightness` on, the volumes are scaled by the grey of the page's pixel `blurFactor` (3) up and left of the pointer. The grey uses `screenBitmap.rgbPixelBrightness`'s weights. A black pixel gives `minVolume` (0.1) and a white one `maxVolume` (1.0). The pixel comes from Playwright's screenshot, and one outside the viewport is taken at the viewport's nearest edge
+  - The beep is a tone, not speech: it plays in every speech mode, and the mouse speech's `cancelSpeech` doesn't cut it off (`cancellable`). It doesn't play while NVDA sleeps
+  - It plays on the hover action with mouse tracking on, and on NVDA+Numpad Slash (`moveMouseToNavigatorObject`) even with tracking off, because that script runs `executeMouseMoveEvent` itself. The clicks and NVDA+Numpad Star don't move the pointer, so they don't beep
+- The Mouse panel's "Play audio coordinates when mouse moves" and "Brightness controls audio coordinates volume" check boxes set the new fields. NVDA+Control+C and NVDA+Control+R save and revert them with the other settings, and a configuration profile can override them
+- `toggleMouseAudioCoordinates` ("Toggles beeps that report mouse coordinates as the mouse moves") can be bound in `NVDASettings.Gestures`. It says "Mouse audio coordinates on" / "Mouse audio coordinates off"
+- The README's mouse settings, the mouse and the `Gestures` paragraphs are updated
+- The agent's prompt explains the beep, and the brightness volume, when a preset turns them on (two new `nvdaSettingDiffs` entries in `agent/render.go`)
+- Unchanged: VoiceOver, which reads no `NVDASettings` and hears no beep
+- Extended tests: `TestSettingKeysGlobalGestures`, `TestSettingsPanel`, `TestSettingsPanelInert`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2EMouseTracking`, `TestE2EMouseNavigator` and `TestE2ENVDASettingsPanels`; new test: `TestNVDAAudioCoordinatesSettingsInPrompt`
+
+### Removed
+- `preset.NVDAAudioCoordinatesOnMouseMove` and `preset.NVDAAudioCoordinatesBrightness`, the inert settings. Use `NVDASettings.AudioCoordinatesOnMouseMove` and `AudioCoordinatesDetectBrightness` instead
+- `preset.Validate` no longer refuses `toggleMouseAudioCoordinates` ("its setting isn't simulated")
+
 ## [0.304.0] - 2026-12-15
 
 ### Added
@@ -3910,6 +3930,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.305.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.304.0...v0.305.0
 [0.304.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.303.0...v0.304.0
 [0.303.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.301.0...v0.302.0

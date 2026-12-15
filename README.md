@@ -2628,8 +2628,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     command keys, Play sound for spelling errors while typing (disabled with `ReportSpellingErrors` off), Handle keys
     from other applications (inert, on), Multiple key press timeout (ms) (inert; a spin control, 100 to 20000, 500).
     Mouse: Report mouse shape changes (inert, off), Enable mouse tracking, Text unit resolution (character / word /
-    line / paragraph), Report object when mouse enters it, Play audio coordinates when mouse moves, Brightness controls
-    audio coordinates volume, Ignore mouse input from other applications (inert, off). Review Cursor: Follow system
+    line / paragraph), Report object when mouse enters it, Play audio coordinates when mouse moves
+    (`AudioCoordinatesOnMouseMove`), Brightness controls audio coordinates volume (`AudioCoordinatesDetectBrightness`), Ignore mouse input from other applications (inert, off). Review Cursor: Follow system
     focus, Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: the
     Font group's Font name, Font size, Font attributes (Off / Speech / Braille / Speech and braille; on is Speech),
     Superscripts and subscripts, Small Caps, Emphasis (inert, off), Highlighted (marked) text, Style (inert, off),
@@ -2845,7 +2845,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `ReportObjectRoleOnMouseEnter` (off): an object the pointer enters says its role first; `MouseTextUnit` (NVDA's
   `mouseTextUnit`: `paragraph`, the default, `line`, `word` or `character`) is how much of the text under the pointer it
   speaks: over "Read the terms first." by word "Read", then "the", by character "R". A line is the characters drawn on
-  the pointer's line in that text.
+  the pointer's line in that text. `AudioCoordinatesOnMouseMove` (NVDA's `audioCoordinatesOnMouseMove`, off) beeps as
+  the pointer moves; `AudioCoordinatesDetectBrightness` (`audioCoordinates_detectBrightness`, off) sets the beep's
+  volume by the brightness under the pointer (see the mouse below).
 - **Capitals:** `SayCapForCapitals` and `BeepForCapitals` (NVDA's synthesizer settings `sayCapForCapitals` and
   `beepForCapitals`, both off) spell a capital letter, wherever NVDA spells (moving by character, typing echo, review
   and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as
@@ -2959,7 +2961,17 @@ the review cursor is in), which mouse tracking then hears; NVDA+Numpad Star (lap
 `moveNavigatorObjectToMouse`) says "Move navigator object to mouse" and makes the object under the pointer the navigator
 object, speaking it. With `ReportObjectRoleOnMouseEnter` on (NVDA's `reportObjectRoleOnMouseEnter`, off by default), an
 object the pointer enters says its role and states first, without its name, value or level (`OutputReason.MOUSE`):
-"heading", "Search".
+"heading", "Search". With `AudioCoordinatesOnMouseMove` on ("Play audio coordinates when mouse moves"; the unbound
+toggleMouseAudioCoordinates script toggles it), NVDA beeps first (`mouseHandler.playAudioCoordinates`), before
+anything it says of the move: a 40 ms tone, recorded as "(sound: audio coordinates 697 Hz, left 80, right 4)". Its
+pitch is the pointer's height on the screen, from 220 Hz at the bottom to 880 Hz at the top, and its left and right
+volumes, 85 between them, its place across, in screen pixels (the page's place on the simulated screen, its frame and
+device pixel ratio, as Chromium gives NVDA locations). With `AudioCoordinatesDetectBrightness` on, both volumes are
+scaled by the grey of the pixel 3 up and left of the pointer, from a tenth on black to whole on white (a pixel
+outside the page's viewport is taken at its nearest edge). The beep is a tone, not speech: it plays in every speech
+mode and nothing cuts it off. It plays as the hover moves the pointer with mouse tracking on, and on NVDA+Numpad Slash
+even with tracking off (the script runs `executeMouseMoveEvent` itself); never asleep, and never for the clicks or
+NVDA+Numpad Star, which don't move the pointer. VoiceOver hears none of it.
 
 In browse mode only (they're browse mode scripts), NVDA+V toggles `UseScreenLayout` ("Use screen layout off" / "on"),
 and NVDA+F5 refreshes the buffer (`refreshBuffer`): "Refreshed", then the top line, the cursor there.
@@ -3171,7 +3183,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     toggleignoreBlankLinesForReportLineIndentation ("Ignore blank lines for line indentation reporting on"),
     toggleDelayedCharacterDescriptions ("delayed character descriptions on"), toggleReportCLDR ("report CLDR
     characters on", `CLDRSymbols`), toggleSimpleReviewMode ("Simple review mode off" / "Simple review mode on",
-    `SimpleReviewMode`). toggleReportLinkType says "Report link type on" / "off", and with report links off "The report
+    `SimpleReviewMode`), toggleMouseAudioCoordinates ("Mouse audio coordinates on" / "Mouse audio coordinates off",
+    `AudioCoordinatesOnMouseMove`). toggleReportLinkType says "Report link type on" / "off", and with report links off "The report
     links setting must be enabled to toggle report link type", changing nothing.
   - **Inert on / off** (`preset.NVDAInertSettings`, changing nothing said in a page: only the message is heard):
     toggleReportEmphasis ("report emphasis on" / "report emphasis off"), toggleReportStyle ("report style"),
@@ -3277,7 +3290,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   keys (arrows, Home, Backspace, …) keep their scripts, and the key doesn't reach the page. Input help says the
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
   Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit,
-  toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
+  toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer toggle, the

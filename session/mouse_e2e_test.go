@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -132,6 +133,106 @@ func TestE2EMouseTracking(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, hover("h1")); len(nvda) != 0 {
 		t.Errorf("tracking off: NVDA %q", nvda)
 	}
+
+	// Mouse audio coordinates (audioCoordinatesOnMouseMove): a beep before
+	// the speech, in every speech mode, never cut off; nothing with tracking
+	// off (internal_mouseEvent drops the move) or asleep.
+	set := NVDASettings(b)
+	set.AudioCoordinatesOnMouseMove = true
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, hover("#go")); len(nvda) != 0 {
+		t.Errorf("audio coordinates with tracking off: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+m"))
+	set.MouseTracking = true
+	beep := audioCoordinatesAt(t, b, "h1", 1)
+	Perform(b, []action.Action{hover("h1")})
+	time.Sleep(200 * time.Millisecond)
+	said := TakeAnnouncements(b)
+	if got, want := preset.NVDASaid(said), []string{beep, "Welcome"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("audio coordinates on h1: NVDA %q, want %q", got, want)
+	}
+	if len(said) > 0 && said[0].NVDACutOff {
+		t.Error("the speech after the beep cut it off")
+	}
+	if nvda, _, _ := browseStep(t, b, hover("h2")); !reflect.DeepEqual(nvda, []string{audioCoordinatesAt(t, b, "h2", 1), "Search"}) {
+		t.Errorf("audio coordinates on h2: NVDA %q", nvda)
+	}
+	// The same chunk: the beep alone.
+	if nvda, _, _ := browseStep(t, b, hover("h2")); !reflect.DeepEqual(nvda, []string{audioCoordinatesAt(t, b, "h2", 1)}) {
+		t.Errorf("audio coordinates on h2 again: NVDA %q", nvda)
+	}
+	// With speech off the beep still plays (tones.beep isn't speech).
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s")) // on-demand, off
+	if NVDASpeechMode(b) != preset.NVDASpeechOff {
+		t.Fatalf("speech mode %q, want off", NVDASpeechMode(b))
+	}
+	if nvda, _, _ := browseStep(t, b, hover("h1")); !reflect.DeepEqual(nvda, []string{beep}) {
+		t.Errorf("audio coordinates with speech off: NVDA %q, want %q", nvda, beep)
+	}
+	for i := 0; i < 4 && NVDASpeechMode(b) != preset.NVDASpeechTalk; i++ {
+		browseStep(t, b, press("NVDA+s"))
+	}
+	// Brightness: the volume follows the grey of the pixel 3 up and left of
+	// the pointer, a tenth on black.
+	set.AudioCoordinatesDetectBrightness = true
+	SetNVDASettings(b, &set)
+	if _, err := b.active.Evaluate(`() => document.body.insertAdjacentHTML('beforeend', '<div id="dark" style="position:fixed;left:20px;top:150px;width:100px;height:100px;background:#000"></div>')`); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, _, _ := browseStep(t, b, hover("#dark")); len(nvda) == 0 || nvda[0] != audioCoordinatesAt(t, b, "#dark", 0.1) {
+		t.Errorf("audio coordinates on black: NVDA %q, want %q first", nvda, audioCoordinatesAt(t, b, "#dark", 0.1))
+	}
+	// Taking the pixel leaves the page's screen as Playwright emulates it.
+	if v, err := b.active.Evaluate(`() => [screen.width, screen.height].join('x')`); err != nil || v != "1280x720" {
+		t.Errorf("after the brightness capture the screen is %v (%v), want 1280x720", v, err)
+	}
+	// Asleep, nothing.
+	browseStep(t, b, nvdaMode(action.NVDAModeSleep))
+	if nvda, _, _ := browseStep(t, b, hover("h1")); len(nvda) != 0 {
+		t.Errorf("audio coordinates asleep: NVDA %q", nvda)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	// Off again: the speech alone.
+	set.AudioCoordinatesOnMouseMove = false
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, hover("h2")); !reflect.DeepEqual(nvda, []string{"Search"}) {
+		t.Errorf("audio coordinates off: NVDA %q", nvda)
+	}
+}
+
+// audioCoordinatesAt is NVDA's beep for the pointer at the middle of sel
+// with brightness at volume (mouseHandler.playAudioCoordinates).
+func audioCoordinatesAt(t *testing.T, b *Browser, sel string, volume float64) string {
+	t.Helper()
+	v, err := b.active.Evaluate(`(sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }`, sel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := v.([]any)
+	return audioCoordinatesAtPoint(t, b, toFloat(pt[0]), toFloat(pt[1]), volume)
+}
+
+// audioCoordinatesAtPoint is NVDA's beep for the pointer at (x, y), the
+// viewport's CSS pixels, with brightness at volume: the point in screen
+// pixels, kept on the screen; its pitch from 220 Hz at the bottom to 880 Hz
+// at the top; 85 between left and right by its place across.
+func audioCoordinatesAtPoint(t *testing.T, b *Browser, x, y, volume float64) string {
+	t.Helper()
+	v, err := b.active.Evaluate(`([x, y, volume]) => {
+	  const dpr = window.devicePixelRatio || 1;
+	  const fx = Math.max(0, (outerWidth - innerWidth) / 2), fy = Math.max(0, outerHeight - innerHeight - fx);
+	  const W = screen.width * dpr, H = screen.height * dpr;
+	  const sx = Math.floor(Math.min(Math.max((screenX + fx) * dpr + x * dpr, 0), W));
+	  const sy = Math.floor(Math.min(Math.max((screenY + fy) * dpr + y * dpr, 0), H));
+	  return [220 + (880 - 220) * ((H - sy) / H), Math.trunc(85 * ((W - sx) / W) * volume), Math.trunc(85 * (sx / W) * volume)];
+
+	}`, []any{x, y, volume})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := v.([]any)
+	return fmt.Sprintf("(sound: audio coordinates %.0f Hz, left %d, right %d)", toFloat(g[0]), int(toFloat(g[1])), int(toFloat(g[2])))
 }
 
 // NVDA+Numpad Star makes the object under the pointer the navigator object
@@ -176,6 +277,35 @@ func TestE2EMouseNavigator(t *testing.T) {
 		if nvda, _, _ := browseStep(t, b, hover(s.sel)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("hover %s: NVDA %q, want %q", s.sel, nvda, s.want)
 		}
+	}
+	// Mouse audio coordinates: NVDA+Numpad Slash beeps at the review
+	// position's top left before the mouse speech, and even with mouse
+	// tracking off (the script runs executeMouseMoveEvent itself); NVDA+Numpad
+	// Star and the clicks don't move the pointer, so they don't beep.
+	set.ReportObjectRoleOnMouseEnter = false
+	set.AudioCoordinatesOnMouseMove = true
+	SetNVDASettings(b, &set)
+	browseStep(t, b, press("Control+Home"))
+	v, err := b.active.Evaluate(`() => { const r = document.querySelector('h1').getBoundingClientRect(); return [r.left + 1, r.top + 1]; }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := v.([]any)
+	beep := audioCoordinatesAtPoint(t, b, toFloat(pt[0]), toFloat(pt[1]), 1)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadDivide")); len(nvda) == 0 || nvda[0] != beep {
+		t.Errorf("NVDA+NumpadDivide with audio coordinates: NVDA %q, want %q first", nvda, beep)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadMultiply")); len(nvda) == 0 || strings.HasPrefix(nvda[0], audioCoordinatesSound) {
+		t.Errorf("NVDA+NumpadMultiply with audio coordinates: NVDA %q, want no beep", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+m")); !reflect.DeepEqual(nvda, []string{"Mouse tracking off"}) {
+		t.Errorf("NVDA+M: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadDivide")); len(nvda) == 0 || nvda[0] != beep {
+		t.Errorf("NVDA+NumpadDivide with tracking off: NVDA %q, want %q first", nvda, beep)
+	}
+	if nvda, _, _ := browseStep(t, b, hover("h2")); len(nvda) != 0 {
+		t.Errorf("hover with tracking off: NVDA %q, want nothing", nvda)
 	}
 }
 
