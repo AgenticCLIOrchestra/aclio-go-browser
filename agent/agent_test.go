@@ -437,6 +437,27 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	}
 }
 
+// The mouse audio coordinates settings are explained when a preset turns them on.
+func TestNVDAAudioCoordinatesSettingsInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.Name = "tuned"
+	s := preset.NVDADefaults()
+	s.AudioCoordinatesOnMouseMove, s.AudioCoordinatesDetectBrightness = true, true
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`a beep as the mouse pointer moves ("(sound: audio coordinates 550 Hz, left 42, right 42)"`,
+		"volume following the brightness under the mouse pointer",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+}
+
 // reportRevisions, reportSpellingErrors2's sound, the line length, lines per page, selection reporting length, the
 // cldr dictionary and simple review mode, off their defaults, are in the prompt; the browse mode guide gives the page
 // size and selection length in effect.
