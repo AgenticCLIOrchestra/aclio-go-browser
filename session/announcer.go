@@ -1078,6 +1078,7 @@ func processAnnouncements(a *announcer) {
 func processLocked(a *announcer) {
 	// The magnifier's screen overview zoomed back meanwhile (see magnifier.go).
 	overviewEnded(a)
+	defer voCurtainOff(a) // NVDA's mode may have left Focus (the page's own change)
 	if a.cdp == nil || dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil) {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}

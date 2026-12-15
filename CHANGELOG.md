@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.310.0] - 2026-12-15
+
+### Added
+- VoiceOver's screen curtain and visual-panel general commands, from Apple's general commands table (cpvokys01), before "VoiceOver command not simulated" (`session/vovisual.go`):
+  - VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles a per-session screen-curtain flag; the key again turns it off, as does VoiceOver going off, i.e. NVDA leaving focus mode (Apple's screen curtain page, vo2726). The result says the curtain is now on or off and has no audible effect; the page is untouched
+  - VO+Fn+Command+F11 ("Temporarily hide or show the VoiceOver cursor and the caption or braille panels"), VO+Fn+Command+F10 ("Hide or show the caption panel only"), VO+Shift+Fn+F10 ("Resize or move the caption panel"), VO+Fn+Command+F9 ("Hide or show the braille panel only"), VO+Shift+Fn+F9 ("Resize or move the braille panel") and VO+Fn+F10 ("Tile visuals"): the result says they change only what is shown on the screen
+  - VO+Clear ("Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"), also written `VO+NumLock` (the Mac keypad Clear key's code): the result says NumPad Commander needs a keyboard with a Clear key and isn't simulated
+  - Fn with a number key stands in for F9 and F10 (`VO+Fn+0` is VO+Fn+F10), as for the other function keys
+  - Apple prints no words VoiceOver speaks for them, so VoiceOver says nothing (low confidence). Like every VO key they cut VoiceOver's speech off, drop a waiting hint, and reach neither the page nor NVDA
+- Keyboard help (VO+K) describes each in Apple's words, and the Commands menu (VO+H+H) lists them under General; the not-simulated message's key list, and the README's VoiceOver keys and Trackpad Commander paragraphs, name them
+
+### Changed
+- Trackpad Commander's three-finger triple-tap toggles the same screen curtain as VO+Shift+Fn+F11, saying nothing, and its result says the curtain is now on or off (it used to only cut speech off)
+- Unchanged: NVDA, its screen curtain (NVDA+Control+Escape) and its `ScreenCurtain*` settings, which the VoiceOver curtain doesn't touch; NVDA's feed stays empty for these keys
+- Added test: `TestVOCurtainOffWithVoiceOver`; extended tests: `TestVoiceOverKeys`, `TestVOTrackpadCommands` and `TestE2EVoiceOverHelpMenus`
+
 ## [0.309.0] - 2026-12-15
 
 ### Added
@@ -3996,6 +4012,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.310.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.309.0...v0.310.0
 [0.309.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.308.0...v0.309.0
 [0.308.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.307.0...v0.308.0
 [0.307.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.306.0...v0.307.0

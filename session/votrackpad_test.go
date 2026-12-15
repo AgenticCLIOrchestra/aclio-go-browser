@@ -23,12 +23,11 @@ func TestVOTrackpadCommands(t *testing.T) {
 		if cmd.what == "" {
 			t.Errorf("%s: no description", g)
 		}
-		_, why := voTrackpadNotSimulated[g]
-		if (cmd.kind == voTrackpadNone) != why {
-			t.Errorf("%s: kind %d, reason given %v", g, cmd.kind, why)
+		if (cmd.kind == voTrackpadCurtain) != (g == action.VOGestureThreeFingerTripleTap) {
+			t.Errorf("%s: kind %d; only the three-finger triple-tap is the screen curtain", g, cmd.kind)
 		}
 		switch cmd.kind {
-		case voTrackpadOn, voTrackpadOff, voTrackpadNone, voTrackpadSpeakItem, voTrackpadScroll, voTrackpadScrollPage, voTrackpadPause, voTrackpadMute:
+		case voTrackpadOn, voTrackpadOff, voTrackpadCurtain, voTrackpadSpeakItem, voTrackpadScroll, voTrackpadScrollPage, voTrackpadPause, voTrackpadMute:
 			if cmd.key != "" {
 				t.Errorf("%s: key %q, want none", g, cmd.key)
 			}
@@ -75,7 +74,7 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureTouch:                    voTrackpadSpeakItem,
 		action.VOGestureTwoFingerFlickDown:       voTrackpadKey,
 		action.VOGestureThreeFingerDoubleTap:     voTrackpadMute,
-		action.VOGestureThreeFingerTripleTap:     voTrackpadNone, // screen curtain
+		action.VOGestureThreeFingerTripleTap:     voTrackpadCurtain,
 		action.VOGestureTwoFingerTap:             voTrackpadPause,
 		action.VOGestureThreeFingerFlickDown:     voTrackpadScroll,
 		action.VOGestureThreeFingerFlickUp:       voTrackpadScroll,

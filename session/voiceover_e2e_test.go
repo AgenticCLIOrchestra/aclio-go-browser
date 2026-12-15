@@ -3201,6 +3201,15 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Command+Backslash"), []string{"Control-Option-Command-Backslash", "Jump back to a parent folder"}, "described this key")
 	step(press("VO+Fn+F8"), []string{"Control-Option-Fn-F8", "Open VoiceOver Utility"}, "described this key")
 	step(press("VO+?"), []string{"Control-Option-Question Mark", "Open the VoiceOver User Guide"}, "described this key")
+	// The screen curtain, the visual panels and VO-Clear (cpvokys01).
+	step(press("VO+Shift+Fn+F11"), []string{"Control-Option-Shift-Fn-F11", "Turn the screen curtain on or off"}, "described this key")
+	step(press("VO+Fn+Command+F11"), []string{"Control-Option-Command-Fn-F11", "Temporarily hide or show the VoiceOver cursor and the caption or braille panels"}, "described this key")
+	step(press("VO+Fn+Command+F10"), []string{"Control-Option-Command-Fn-F10", "Hide or show the caption panel only"}, "described this key")
+	step(press("VO+Shift+Fn+F10"), []string{"Control-Option-Shift-Fn-F10", "Resize or move the caption panel"}, "described this key")
+	step(press("VO+Fn+Command+F9"), []string{"Control-Option-Command-Fn-F9", "Hide or show the braille panel only"}, "described this key")
+	step(press("VO+Shift+Fn+F9"), []string{"Control-Option-Shift-Fn-F9", "Resize or move the braille panel"}, "described this key")
+	step(press("VO+Fn+F10"), []string{"Control-Option-Fn-F10", "Tile visuals"}, "described this key")
+	step(press("VO+Clear"), []string{"Control-Option-Clear", "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"}, "described this key")
 	if after := cursor(); after != before {
 		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)
 	}
@@ -3208,6 +3217,25 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 		t.Error("keyboard help opened a menu")
 	}
 	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+
+	// Done, they say nothing, neither reader hears them, and the cursor
+	// stays; the screen curtain toggles.
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
+	// VoiceOver going off (NVDA+Space to browse mode and back) turns the
+	// curtain off, with no VO key in between.
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
+	browseStep(t, b, press("NVDA+Space"))
+	browseStep(t, b, press("NVDA+Space"))
+	before = cursor() // browse mode moved the cursor; the keys below must not
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
+	step(press("VO+Fn+Command+F10"), nil, "changes only what is shown on the screen")
+	step(press("VO+Fn+0"), nil, "changes only what is shown on the screen")
+	step(press("VO+Clear"), nil, "NumPad Commander, which isn't simulated")
+	if after := cursor(); after != before {
+		t.Errorf("the screen curtain and panel keys moved the VoiceOver cursor from %d to %d", before, after)
+	}
 
 	// Find Commands: typing filters, Return finds as VO+Command+H does.
 	step(press("VO+Shift+F"), []string{"Find Commands", "Find the next bold text, Control-Option-Command-B"}, "40 items")

@@ -35,7 +35,9 @@ import (
 // VoiceOver's sound effects too (VoiceOver Utility mutes them with a
 // separate setting); here they still play (low confidence). Apple prints no
 // words for either: VoiceOver says nothing, and the action's result says
-// what changed.
+// what changed. A three-finger triple-tap, "turn the screen curtain on or
+// off", is VO-Shift-Fn-F11's command (voToggleCurtain, vovisual.go): one
+// flag for both, saying nothing.
 
 // voTrackpadKind is what a gesture does.
 type voTrackpadKind int
@@ -47,7 +49,7 @@ const (
 	voTrackpadRotorStep                        // the rotor's next / previous item; a slider's or stepper's VO-Up / VO-Down
 	voTrackpadReadTop                          // the page from the top, as VO-A reads
 	voTrackpadEscape                           // Escape
-	voTrackpadNone                             // no simulated effect beyond cutting speech off
+	voTrackpadCurtain                          // VoiceOver's screen curtain on or off (voToggleCurtain)
 	voTrackpadSpeakItem                        // the item in the VoiceOver cursor, or the blank-area sound
 	voTrackpadScroll                           // the page scrolled a page (voscroll.go)
 	voTrackpadScrollPage                       // the page's scroll page said (voscroll.go)
@@ -71,7 +73,7 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureVORotateClockwise:        {voTrackpadOn, "", "turn on the option to control VoiceOver with trackpad gestures"},
 	action.VOGestureVORotateCounterclockwise: {voTrackpadOff, "", "turn off the option to control VoiceOver with trackpad gestures"},
 	action.VOGestureThreeFingerDoubleTap:     {voTrackpadMute, "", "mute or unmute VoiceOver"},
-	action.VOGestureThreeFingerTripleTap:     {voTrackpadNone, "", "turn the screen curtain on or off"},
+	action.VOGestureThreeFingerTripleTap:     {voTrackpadCurtain, "", "turn the screen curtain on or off"},
 	// Navigation.
 	action.VOGestureFlickRight:            {voTrackpadKey, "VO+ArrowRight", "move to the next item"},
 	action.VOGestureFlickLeft:             {voTrackpadKey, "VO+ArrowLeft", "move to the previous item"},
@@ -101,12 +103,6 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureRotateCounterclockwise: {voTrackpadKey, "VO+Command+ArrowLeft", "change the rotor settings"},
 }
 
-// voTrackpadNotSimulated is why a voTrackpadNone gesture does nothing
-// more than cut VoiceOver's speech off.
-var voTrackpadNotSimulated = map[action.VOGestureName]string{
-	action.VOGestureThreeFingerTripleTap: "the screen curtain has no audible effect",
-}
-
 // voiceOverGesture makes gesture g, as VoiceOver's Trackpad Commander, and
 // reports what happened. It reaches neither NVDA nor the page.
 func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
@@ -129,6 +125,7 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 		if open {
 			a.vo.menu = nil // it closed with VoiceOver, or with its page
 		}
+		voCurtainOff(a)
 		if a.cdp == nil {
 			return msg("VoiceOver has no page: the gesture did nothing.")
 		}
@@ -212,8 +209,10 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 			return msg("VoiceOver's speech is muted: VoiceOver says nothing (its sound effects still play) until a second three-finger double-tap unmutes it. Nothing was said, and the gesture reached neither NVDA nor the page.")
 		}
 		return msg("VoiceOver's speech is unmuted: VoiceOver speaks again. Nothing was said, and the gesture reached neither NVDA nor the page.")
-	case voTrackpadNone:
-		return msg(voTrackpadNotSimulated[g] + ". Nothing else happened, and the gesture reached neither NVDA nor the page.")
+	case voTrackpadCurtain:
+		// VO-Shift-Fn-F11's command (vovisual.go), one flag for both;
+		// Apple prints no words for it: VoiceOver says nothing.
+		return msg(voToggleCurtain(a) + " Nothing was said, and the gesture reached neither NVDA nor the page.")
 	case voTrackpadEscape:
 		if voStopMultiSelect(voCursorOf(a)) {
 			// As Escape stops it (vomultiselect.go), saying nothing.
