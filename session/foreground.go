@@ -407,6 +407,9 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		}
 		return windowRoot(buttons[0]), append([]*preset.FocusedElement{textObject(m.text)}, buttons...)
 	}
+	if d.profiles != nil {
+		return profilesControls(loc, d) // see profilesdialog.go
+	}
 	var ctls []*preset.FocusedElement
 	if !ownDialog(d) {
 		for kind := range int(panelCount) {

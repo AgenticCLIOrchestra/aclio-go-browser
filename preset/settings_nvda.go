@@ -385,6 +385,19 @@ type NVDASettings struct {
 	// menu's item, the activateSpeechSymbolsDialog script) edits them in a
 	// session.
 	UserSymbols map[string][]NVDAUserSymbol
+	// Profiles are NVDA's configuration profiles (empty, nil, by default;
+	// see NVDAProfile): each a name, the settings it overrides and its
+	// triggers. These settings are the normal configuration; an active
+	// profile's override them, as config.conf stacks them: one activated by
+	// hand (its Configuration Profiles dialog's Manual activate) on top, a
+	// triggered one under it (Chrome's while Chrome has the focus, Say
+	// all's while say all reads). Changing a setting (a key, the settings
+	// dialog) changes it in the profile on top, the one being edited, and
+	// NVDA+Control+C saves the normal configuration and the profiles.
+	// They are only read as the preset sets the settings: the session
+	// keeps them from there (the dialog creates, renames and deletes them).
+	// A profile has no Profiles of its own.
+	Profiles []NVDAProfile
 	// Gestures are keys the user gave browse mode's unbound quick
 	// navigation scripts in NVDA's Input Gestures dialog (gestures.ini's
 	// [browseMode.BrowseModeTreeInterceptor] section): a key, as NVDA's
@@ -827,7 +840,8 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // (NVDA+Control+Escape toggles it). So are readLineStartToCaret and
 // readCaretToLineEnd (NVDA 2027.2), which read the caret's line cut at the
 // caret, and review_readFromLineStart and review_readToLineEnd, the review
-// cursor's.
+// cursor's. So is toggleConfigProfileTriggers, which disables and enables
+// the configuration profiles' triggers (see NVDAProfile).
 var NVDAGlobalScripts = []string{
 	"readLineStartToCaret", "readCaretToLineEnd",
 	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
@@ -851,13 +865,14 @@ var NVDAGlobalScripts = []string{
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
 	"activateSpeechSymbolsDialog",
-	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
+	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "toggleConfigProfileTriggers", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
 }
 
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
-// they report something, open a settings panel or turn the mouse wheel.
+// they report something, open a settings panel, turn the mouse wheel or
+// toggle the configuration profiles' triggers.
 var nvdaGlobalReportScripts = map[string]bool{
 	"readLineStartToCaret": true, "readCaretToLineEnd": true,
 	"review_readFromLineStart": true, "review_readToLineEnd": true,
@@ -872,7 +887,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"activateDefaultDictionaryDialog": true, "activateVoiceDictionaryDialog": true, "activateTemporaryDictionaryDialog": true,
 	"activateSpeechSymbolsDialog":      true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
-	"reportScreenCurtainState": true,
+	"reportScreenCurtainState": true, "toggleConfigProfileTriggers": true,
 }
 
 // IsNVDAGlobalSettingScript reports whether script is one of
@@ -988,7 +1003,9 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"activateTemporaryDictionaryDialog": "Shows the NVDA temporary dictionary dialog",
 	"activateSpeechSymbolsDialog":       "Shows the NVDA symbol pronunciation dialog",
 	"reportActiveConfigurationProfile":  "Reports the name of the current NVDA configuration profile",
-	"reportScreenCurtainState":          "Reports the state of the screen curtain.",
+	"toggleConfigProfileTriggers": "Toggles disabling of all configuration profile triggers. " +
+		"Disabling remains in effect until NVDA is restarted",
+	"reportScreenCurtainState": "Reports the state of the screen curtain.",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
 		"instead of just speaking it. May be preferred by braille users.",
 	"cycleOcrLanguage":                    "Cycles through the available languages for Windows OCR",
@@ -1037,7 +1054,6 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		},
 		"Remote Access isn't simulated":             {"toggleRemoteMute"},
 		"the Speech Viewer isn't simulated":         {"toggleSpeechViewer"},
-		"configuration profiles aren't simulated":   {"toggleConfigProfileTriggers"},
 		"the Input Gestures dialog isn't simulated": {"activateInputGesturesDialog"},
 		"the Add-on Store isn't simulated":          {"activateAddonsManager"},
 		"NVDA's developer tools aren't simulated":   {"startWxInspectionTool", "openUserConfigurationDirectory"},
@@ -1704,6 +1720,7 @@ func validateNVDASettings(s NVDASettings) error {
 	}
 	errs = append(errs, validateNVDASpeechDicts(s)...)
 	errs = append(errs, validateNVDAUserSymbols(s)...)
+	errs = append(errs, validateNVDAProfiles(s)...)
 	errs = append(errs, validateNVDAGestures(s.Gestures)...)
 	errs = append(errs, validateNVDAMath(s.Math)...)
 	return errors.Join(errs...)

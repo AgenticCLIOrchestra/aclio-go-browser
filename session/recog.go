@@ -602,6 +602,7 @@ func recogGainFocus(a *announcer, d *recogDoc) int {
 // to its end (sayAll.SayAllHandler.readText(CURSOR.CARET)), the caret
 // moving along, and returns how many lines it read.
 func recogSayAll(a *announcer, d *recogDoc) int {
+	defer sayAllProfile(a.nvda)() // its profile while it reads (see profiles.go)
 	s, _ := d.res.unitAt(recogLine, d.start)
 	n := 0
 	for i, e := range d.res.lines {

@@ -46,8 +46,14 @@ import (
 //     message box waits (blockAction.when(MODAL_DIALOG_OPEN)).
 //   - activateSpeechSymbolsDialog: NVDA's Punctuation/symbol pronunciation
 //     dialog (symbolsdialog.go), blocked the same way.
-//   - reportActiveConfigurationProfile: configuration profiles aren't
-//     simulated, so the normal configuration is always the active one.
+//   - reportActiveConfigurationProfile: the profile being edited, the one
+//     on top of config.conf's stack (profiles[-1]): "{profileName}
+//     configuration profile active", or "normal configuration profile
+//     active" (see profiles.go).
+//   - toggleConfigProfileTriggers: "Configuration profile triggers disabled"
+//     (disableProfileTriggers, the triggered profiles taken off) or
+//     "Configuration profile triggers enabled" (Chrome's trigger entered
+//     anew); see profiles.go.
 //   - reportScreenCurtainState: "Temporary Screen curtain, enabled until
 //     next restart", "Screen curtain enabled" or "Screen curtain disabled"
 //     (see screencurtain.go).
@@ -66,8 +72,16 @@ import (
 func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVDAMode, repeats int) (string, error) {
 	const reported = "NVDA reported this; nothing changed, and the key didn't reach the page."
 	if script == "reportActiveConfigurationProfile" {
-		sayNVDA(a, tr(a, "normal configuration profile active"))
+		// config.conf.profiles[-1].name: the profile being edited.
+		if name := editedProfileName(st); name != "" {
+			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "{profileName} configuration profile active", map[string]string{"profileName": name}))
+		} else {
+			sayNVDA(a, tr(a, "normal configuration profile active"))
+		}
 		return reported, nil
+	}
+	if script == "toggleConfigProfileTriggers" {
+		return toggleProfileTriggers(a, st), nil
 	}
 	if script == "reportScreenCurtainState" {
 		reportScreenCurtainState(a) // see screencurtain.go

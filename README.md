@@ -2256,6 +2256,49 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   symbol pronunciation dialog's OK writes at once: NVDA+Control+C doesn't save them, NVDA+Control+R doesn't revert them,
   and factory defaults keep them (`core.resetConfiguration` only reloads `characterProcessing`, which reads the file as
   it is).
+- With configuration profiles (`NVDASettings.Profiles`), NVDA+Control+C saves the normal configuration and each
+  profile's changes to its own file; NVDA+Control+R (factory defaults too) deactivates every profile and drops their
+  unsaved changes (`config.conf.reset`), the profiles and their triggers staying: see NVDA's configuration profiles.
+
+**NVDA's configuration profiles** (`config.conf`'s profile stack, `gui/configProfiles.py`), from
+`NVDASettings.Profiles`; VoiceOver doesn't read them and is unchanged:
+- **The stack:** the normal configuration at the bottom, the active profiles over it; a setting is the topmost active
+  profile's that overrides it, else the normal configuration's. A profile activated by hand stays on top (one at a
+  time); a triggered one goes under it, else on top. The profile on top is the one being edited: a key that changes a
+  setting (NVDA+2 to NVDA+7, NVDA+P, NVDA+U, …) or the settings dialog's OK writes the change into it, only where the
+  value differs (`AggregatedSection.__setitem__`), and the settings dialog's title names it ("NVDA Settings: Speech
+  (Reading)") except on the panels of NVDA's base-only sections (General, Magnifier, …). `session.NVDASettings` are the
+  effective settings. Unlike NVDA, the synthesizer and its settings ring (rate, pitch, volume, voice) stay the normal
+  configuration's: the keys that change them never write into a profile.
+- **Triggers:** `"app:chrome"` is entered as the preset sets the settings, Chrome having the focus, and again as focus
+  comes back to the page from NVDA's own windows, which suspend triggers while they have the focus (a profile active
+  as one opened stays so). `"sayAll"` is entered as say all starts (NVDA+Down arrow, Numpad plus, the table say all
+  keys, say all in a field and on a recognition result, `AutoSayAllOnPageLoad`) and exited as it stops, so the reading
+  is in its settings and the keys after it aren't. **toggleConfigProfileTriggers** (unbound; see `Gestures`) disables
+  the triggers, taking the triggered profiles off ("Configuration profile triggers disabled"), and enables them again
+  ("Configuration profile triggers enabled"); enabling applies none by itself.
+- **The Configuration Profiles dialog** (NVDA+Control+P, or the NVDA menu's Configuration profiles...), a window of
+  NVDA's own like the settings dialog (global commands work in it; the profile stays as it opened): titled
+  "Configuration Profiles", focus on its unnamed profile list, "(normal configuration)" then the profiles' names
+  (sorted ignoring case), each with its states ("Reading (editing, manual)", "Web (triggered)"), the edited one
+  selected. The arrows, Home and End choose, F2 renames and Delete deletes (its context menu isn't simulated). Then
+  Manual activate / Manual deactivate (the default button: Enter on the list), &New, &Rename, &Delete, &Triggers...,
+  the "Temporarily d&isable all triggers" check box and Close (Escape too), which disables or enables the triggers as
+  the check box says and goes back to the page. Rename, Delete and Manual activate are disabled on the normal
+  configuration.
+  - **New** opens "New Profile": "Profile name:", "Use this profile for:" (Manual activation, "Current application
+    (chrome)", Say all; a trigger fills in the name while it holds the last one's), OK and Cancel. A trigger another
+    profile has asks first ("Warning", Yes / No); an empty name says "You must choose a name for this profile.", one
+    that exists (ignoring case) "That profile already exists. Please choose a different name." ("Error" boxes). For
+    manual activation and say all, "Manual Activation" asks whether to activate it now (Yes closes the dialogs with it
+    active by hand); for the current application both dialogs close and the trigger enters back on the page.
+  - **Rename** opens "Rename Profile" ("New name:"; "A profile cannot have an empty name.", or the exists error);
+    **Delete** asks "Confirm Deletion" ("The profile {name} will be permanently deleted. This action cannot be
+    undone.", OK / Cancel, Cancel the default); **Triggers...** opens "Profile Triggers": the triggers list, the
+    "Profile" choice of the selected trigger's profile ("(normal configuration)" for none) and Close.
+  - Opening it while it is open says so; opening it alongside another of NVDA's windows isn't simulated. A created,
+    renamed or deleted profile, and the triggers, are written at once, as NVDA does; a profile's settings only by
+    NVDA+Control+C.
 
 **NVDA's speech dictionaries** (`speechDictHandler`): before its builtin dictionary, NVDA runs every utterance through
 its user speech dictionaries, in this order: the temporary one, the voice's, then the default one
@@ -2857,6 +2900,15 @@ the defaults. `session.NVDASettings` reads them as they are now.
   change NVDA+R's Result document (see content recognition).
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
   navigation scripts (see bindable quick navigation in the browse mode section).
+- **Configuration profiles:** `Profiles` (NVDA's `profiles/*.ini` with `profileTriggers.ini`, none by default) are
+  NVDA's configuration profiles: each `preset.NVDAProfile` has a `Name`, its `Settings` and the settings it overrides,
+  `Override` (by field name, or an inert setting's key; `preset.NVDAProfileKeys` lists those a profile can have:
+  not the speech dictionaries, user symbols, gestures, math or NVDA's base-only sections such as General's language),
+  and `Triggers`, `"app:chrome"` (`preset.NVDATriggerChrome`, the current application) or `"sayAll"`
+  (`preset.NVDATriggerSayAll`). Validation refuses an empty name, one with a character a file name can't have
+  (`\/:*?"<>|`), a name twice (ignoring case), an unknown or repeated key, an unknown trigger or one two profiles share,
+  a profile with profiles of its own, and settings that, over the normal configuration, wouldn't be valid. See NVDA's
+  configuration profiles (after NVDA's saved configuration).
 
 Five keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+5:** live regions ("report dynamic content changes off").
@@ -3174,8 +3226,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     page does with it (a scroll listener loading more, a live region) is heard as any page change. The result says
     whether the page scrolled there, or that nothing did (nothing to scroll that way, or the page cancelled the wheel
     event). An agent can trigger scroll-driven loading this way, as an NVDA user with such a binding would.
-  - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
-    simulated).
+  - **reportActiveConfigurationProfile:** "{profileName} configuration profile active" for the profile being edited
+    (the one on top of the stack), else "normal configuration profile active" (see NVDA's configuration profiles).
+  - **toggleConfigProfileTriggers** ("Toggles disabling of all configuration profile triggers. Disabling remains in
+    effect until NVDA is restarted"): "Configuration profile triggers disabled" / "Configuration profile triggers
+    enabled" (see NVDA's configuration profiles).
   - **reportScreenCurtainState:** "Temporary Screen curtain, enabled until next restart", "Screen curtain enabled" or
     "Screen curtain disabled" (see the screen curtain, under Keys).
 
@@ -3197,7 +3252,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
-  and Unicode normalization scripts), Speech Viewer and configuration profile toggles, the Privacy and Security,
+  and Unicode normalization scripts), Speech Viewer toggle, the Privacy and Security,
   Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Input
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
@@ -3512,7 +3567,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     to the history while Keep search history is on) as for a match. The scripts aren't `speakOnDemand`: in on-demand
     speech mode the message is silent, in beeps mode one beep; with skim reading in say all it is still spoken.
 - **NVDA menu** (NVDA+N; globalCommands' `script_showGui`, `SysTrayIcon`), in every mode, and from NVDA's own windows
-  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the symbol pronunciation dialog, the Log Viewer and message windows, which stay open under
+  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the symbol pronunciation dialog, the Configuration Profiles dialog, the Log Viewer and message windows, which stay open under
   it). NVDA's own window: keys go to it, not the page, and VoiceOver hears none of it.
   - **Items,** as `SysTrayIcon.__init__` builds them for an installed copy, not in secure mode, with no pending update
     (separators passed over): Preferences (Settings..., Speech dictionaries (Default dictionary..., Voice
@@ -3535,7 +3590,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **What the items do:** Settings... opens the settings dialog on its General panel (over it already open, goes back
     to it); Speech dictionaries' Default dictionary..., Voice dictionary... and Temporary dictionary... open that
     dictionary's dialog (see NVDA's speech dictionaries; over it already open, they go back to it); Punctuation/symbol
-    pronunciation... opens the symbol pronunciation dialog (see NVDA's symbol level; over it already open, goes back to it); View log opens the
+    pronunciation... opens the symbol pronunciation dialog (see NVDA's symbol level; over it already open, goes back to it); Configuration profiles... opens the Configuration Profiles dialog (see NVDA's configuration
+    profiles; over it already open, says so); View log opens the
     Log Viewer on the simulation's log, NVDA+F1's entries (over it already open, goes back
     to it); Revert to saved configuration and Save configuration are NVDA+Control+R's and NVDA+Control+C's
     ("Configuration applied", "Configuration saved", after the focus it goes back to). Reset configuration to factory

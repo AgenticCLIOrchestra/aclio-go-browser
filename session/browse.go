@@ -167,6 +167,8 @@ type nvdaState struct {
 	// settingsPanel is NVDA's settings dialog while it is open on one of
 	// its panels (see settingspanel.go).
 	settingsPanel *settingsPanel
+	// profiles are NVDA's configuration profiles (see profiles.go).
+	profiles profileState
 	// nvdaMenu is NVDA's menu while it is open (NVDA+N), exitDialog its
 	// Exit dialog (NVDA+Q) and factoryUndo its "Factory Defaults Restored"
 	// message box (see nvdamenu.go).
@@ -1435,6 +1437,7 @@ func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 		stallSayAll(a, sayAllDocWaiting)
 		return 0
 	}
+	defer sayAllProfile(st)() // its profile while it reads (see profiles.go)
 	if fromScript {
 		// Spoken in on-demand mode too (speech.speak), a skim reading
 		// resume's included.
@@ -2074,6 +2077,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if kind, ok := settingsPanelKey(k); ok {
 		openSettingsPanel(a, kind)
 		return handled(settingsPanelOpened(kind))
+	}
+	// NVDA+Control+P (activateConfigProfilesDialog) opens the Configuration
+	// Profiles dialog, in every mode (see profilesdialog.go).
+	if gestureID(k) == gestureID(parseKey("NVDA+control+p")) {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(profilesCommand(a, buf))
 	}
 	// NVDA+Control+S (activateSynthesizerDialog) opens the Select
 	// Synthesizer dialog, in every mode (see synthdialog.go).

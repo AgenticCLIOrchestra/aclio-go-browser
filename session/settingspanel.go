@@ -79,7 +79,9 @@ import (
 //
 // NVDA's speech dictionary dialogs run on the same machinery, a settingsPanel
 // whose dict is set (see speechdictdialog.go), and its symbol pronunciation
-// dialog, one whose symbols is set (see symbolsdialog.go).
+// dialog, one whose symbols is set (see symbolsdialog.go), and its
+// Configuration Profiles dialog, one whose profiles is set (see
+// profilesdialog.go).
 
 // settingsPanelKind is a category of NVDA's settings dialog, its place in
 // the categories list (NVDASettingsDialog.categoryClasses, on a Windows
@@ -124,6 +126,7 @@ const (
 	ctlEdit                          // a single-line wx.TextCtrl, which takes typing
 	ctlReport                        // a report wx.ListCtrl (a speech dictionary dialog's entries)
 	ctlRadioBox                      // a wx.RadioBox, focus on its chosen radio button
+	ctlListBox                       // a wx.ListBox (the Configuration Profiles dialogs')
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -1154,12 +1157,18 @@ type settingsPage struct {
 // panelMessage is a message box over the dialog (gui.messageBox): its
 // title and text, and its buttons, Yes and No (focus on No when no) or OK;
 // onNo is what No does, onYes what Yes does and onOK what OK does (each
-// before focus goes back to the dialog).
+// before focus goes back to the dialog). okCancel makes the two buttons
+// OK and Cancel (Escape is Cancel; no: focus on Cancel, wx.CANCEL_DEFAULT),
+// Yes and No's places. after, when set, is what pressing a button does
+// instead (cancel: No, Cancel), the box closed: it says what NVDA says and
+// gives the result (the Configuration Profiles dialogs', which may close).
 type panelMessage struct {
 	title, text string
 	yesNo, no   bool
 	onNo, onYes func()
 	onOK        func()
+	okCancel    bool
+	after       func(cancel bool) string
 }
 
 // settingsPanel is the open settings dialog.
@@ -1205,6 +1214,9 @@ type settingsPanel struct {
 	// synth: the Select Synthesizer dialog is open, on its own or over the
 	// settings dialog (see synthdialog.go).
 	synth *synthDialog
+	// profiles: the Configuration Profiles dialog is open, with the window
+	// it opened (see profilesdialog.go).
+	profiles *profilesDialog
 	// nvda is the NVDA whose settings dialog or Select Synthesizer dialog
 	// this is (nil for the others): the synthesizer it shows, and the one
 	// whose settings the Speech panel's driver settings change at once.
@@ -1366,6 +1378,9 @@ func panelTabOrder(d *settingsPanel) []int {
 			out = append(out, i)
 		}
 	}
+	if d.profiles != nil && !profilesHasOK(d) {
+		return append(out, panelCancel) // Close alone
+	}
 	return append(out, panelOK, panelCancel)
 }
 
@@ -1433,13 +1448,23 @@ const (
 )
 
 // settingsDialogTitle is d's title in loc, as NVDASettingsDialog's
-// _getDialogTitle makes it: "NVDA Settings: <category> (normal
-// configuration)".
+// _getDialogTitle makes it: "NVDA Settings: <category> (<profile>)", the
+// profile being edited (config.conf.profiles[-1]) or, with none, or on a
+// panel of a base-only section (General, Magnifier, Remote Access, Math,
+// Add-on Store, Privacy and Security), "normal configuration".
 func settingsDialogTitle(loc *nvdalocale.Locale, d *settingsPanel) string {
 	if ownDialog(d) {
 		return ownWindowTitle(loc, d)
 	}
-	return nvdalocale.T(loc, "", "NVDA Settings") + ": " + panelTitle(loc, d.kind) + " (" + nvdalocale.T(loc, "", "normal configuration") + ")"
+	profile := nvdalocale.T(loc, "", "normal configuration")
+	switch d.kind {
+	case panelGeneral, panelMagnifier, panelAddonStore, panelRemote, panelMath, panelPrivacy:
+	default:
+		if d.nvda != nil && editedProfileName(d.nvda) != "" {
+			profile = editedProfileName(d.nvda)
+		}
+	}
+	return nvdalocale.T(loc, "", "NVDA Settings") + ": " + panelTitle(loc, d.kind) + " (" + profile + ")"
 }
 
 // settingsControlElement is d's focused control as NVDA sees it, in loc.
@@ -1448,13 +1473,17 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	num := func(n int) *int { return &n }
 	if m := d.msg; m != nil {
 		ctx := []preset.ContextItem{{Role: "dialog", Name: m.title, Description: m.text}}
+		yes, no := "Yes", "No"
+		if m.okCancel {
+			yes, no = "OK", "Cancel"
+		}
 		switch {
 		case !m.yesNo:
 			return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "OK")), NodeID: nodeMsgOK, Context: ctx}
 		case m.no:
-			return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "No")), NodeID: nodeMsgNo, Context: ctx}
+			return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", no)), NodeID: nodeMsgNo, Context: ctx}
 		}
-		return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "Yes")), NodeID: nodeMsgYes, Context: ctx}
+		return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", yes)), NodeID: nodeMsgYes, Context: ctx}
 	}
 	if d.dict != nil {
 		return dictControlElement(loc, d)
@@ -1464,6 +1493,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	if d.synth != nil {
 		return synthControlElement(loc, d)
+	}
+	if d.profiles != nil {
+		return profilesControlElement(loc, d)
 	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
@@ -1620,6 +1652,8 @@ func panelApplyNote(d *settingsPanel) string {
 		return "applied by OK, which saves it at once"
 	case d.synth != nil:
 		return "OK switches NVDA's synthesizer to it"
+	case d.profiles != nil:
+		return profilesApplyNote(d)
 	}
 	return "applied by OK, not saved: NVDA+Control+C saves"
 }
@@ -1745,6 +1779,14 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			return msg
 		}
 	}
+	if d.profiles != nil {
+		// The Configuration Profiles dialog's lists and default button (see
+		// profilesdialog.go).
+		d.profiles.buf = buf // the document focus goes back to as it closes
+		if msg, ok := profilesKey(a, d, k); ok {
+			return msg
+		}
+	}
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
 		return closeSettingsPanel(a, buf, d, false)
@@ -1753,6 +1795,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		d.last = nil
 		saySettingsControl(a, d)
 		return name + " is already open: NVDA focused it."
+	case d.profiles == nil && gestureID(k) == gestureID(parseKey("NVDA+control+p")):
+		// activateConfigProfilesDialog (see profilesdialog.go).
+		return profilesCommand(a, buf)
 	case !ownDialog(d) && gestureID(k) == gestureID(parseKey("NVDA+control+s")):
 		// The settings dialog is modeless: the script opens the dialog over it.
 		return openSynthOverPanel(a, d, false)
@@ -2012,8 +2057,9 @@ func openPanelMessage(a *announcer, d *settingsPanel, m *panelMessage) {
 
 // panelMessageKey handles k while a message box is open over d: Enter or
 // Space presses the focused button (Yes, No or OK), Y and N (with Alt or
-// not) Yes and No, Escape OK (a Yes/No box has no Cancel); Tab, Shift+Tab
-// and the arrows move between Yes and No. Closing it, focus goes back to
+// not) Yes and No, Escape OK (a Yes/No box has no Cancel; an OK/Cancel box's
+// Escape is Cancel, and Y and N do nothing); Tab, Shift+Tab and the arrows
+// move between its two buttons. Closing it, focus goes back to
 // the control it had.
 func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 	m := d.msg
@@ -2023,6 +2069,9 @@ func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 	}
 	press := func(no bool) string {
 		d.msg = nil
+		if m.after != nil {
+			return m.after(m.yesNo && no)
+		}
 		switch {
 		case m.yesNo && no && m.onNo != nil:
 			m.onNo()
@@ -2046,7 +2095,9 @@ func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 		return press(m.no)
 	case !m.yesNo && k.base == "Escape" && plain && !k.alt:
 		return press(false)
-	case m.yesNo && plain && (strings.EqualFold(k.base, "y") || strings.EqualFold(k.base, "n")):
+	case m.okCancel && k.base == "Escape" && plain && !k.alt:
+		return press(true) // Cancel
+	case m.yesNo && !m.okCancel && plain && (strings.EqualFold(k.base, "y") || strings.EqualFold(k.base, "n")):
 		return press(strings.EqualFold(k.base, "n"))
 	case m.yesNo && plain && !k.alt && slices.Contains([]string{"Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"}, k.base):
 		m.no = !m.no
@@ -2183,6 +2234,9 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	}
 	if d.synth != nil {
 		return closeSynthDialog(a, buf, d, ok)
+	}
+	if d.profiles != nil {
+		return closeProfilesDialog(a, d, ok)
 	}
 	st := a.nvda
 	name := settingsPanelName(d)

@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.302.0] - 2026-12-15
+
+### Added
+- NVDA's configuration profiles (`config.conf`'s profile stack): a new `preset.NVDASettings` field, `Profiles` (none by default), each a `preset.NVDAProfile` with a `Name`, its `Settings`, the settings it overrides (`Override`, by field name or inert setting key; `preset.NVDAProfileKeys`, `preset.IsNVDAProfileKey`) and its `Triggers` (`preset.NVDATriggerChrome`, "app:chrome", the current application; `preset.NVDATriggerSayAll`, "sayAll"). `preset.Validate` refuses an empty name ("You must choose a name for this profile."), a character a file name can't have, a name twice ignoring case ("That profile already exists. Please choose a different name."), an unknown or repeated key (the speech dictionaries, user symbols, gestures, math and NVDA's base-only sections, such as General's language, can't be in a profile), an unknown trigger or one two profiles share, nested profiles, and settings that wouldn't be valid over the normal configuration. Also `preset.ApplyNVDAProfile`, `preset.NVDAProfileDiff`, `preset.NVDAFilterFileName` (`api.filterFileName`) and `preset.SortNVDAProfileNames`
+- The profile stack, as `ConfigManager` builds it: the normal configuration at the bottom, a manually activated profile on top, a triggered one under it (else on top); a setting is the topmost active profile's. A key that changes a setting (NVDA+2 to NVDA+7, NVDA+P, NVDA+U, …) or the settings dialog's OK writes into the profile on top (the synthesizer and its settings ring, unlike NVDA, stay the normal configuration's), only where the value differs (`AggregatedSection.__setitem__`), and the settings dialog's title names it ("NVDA Settings: Speech (Reading)"), except on the panels of base-only sections (General, Magnifier, Add-on Store, Remote Access, Math, Privacy and Security). `session.NVDASettings` are the effective settings; `session.SetNVDASettings` takes the profiles and enters Chrome's trigger
+- The triggers: "app:chrome" is entered as the preset sets the settings and again as focus comes back to the page from NVDA's own windows, which suspend triggers while they have the focus (`shouldConfigProfileTriggersBeSuspended`); "sayAll" is entered as say all starts and exited as it stops: NVDA+Down arrow and Numpad plus, the table say all keys, say all in a field and on a recognition result, `AutoSayAllOnPageLoad`, and the review cursor's say all
+- NVDA's Configuration Profiles dialog (`gui/configProfiles.py`'s `ProfilesDialog`), no longer "not simulated": NVDA+Control+P (`activateConfigProfilesDialog`) and the NVDA menu's Configuration profiles... open it, a singleton window of NVDA's own on the settings dialog's machinery (global commands work in it):
+  - "Configuration Profiles": the profile list, "(normal configuration)" then the profiles sorted ignoring case, with their states ("Reading (editing, manual)", `getProfileDisplay`), the edited one selected; the arrows, Home and End choose, F2 renames, Delete deletes
+  - Manual activate / Manual deactivate (the default button), &New, &Rename, &Delete, &Triggers..., the "Temporarily d&isable all triggers" check box and Close (Escape), which disables or enables the triggers as the check box says
+  - `NewProfileDialog`, "New Profile": "Profile name:" and "Use this profile for:" (Manual activation, "Current application (chrome)", Say all, filling in the name), with its "Warning" (trigger already used), "Error" (empty or existing name) and "Manual Activation" boxes
+  - "Rename Profile" ("A profile cannot have an empty name."), "Confirm Deletion" ("The profile {name} will be permanently deleted. This action cannot be undone.", OK and Cancel, Cancel the default) and `TriggersDialog`, "Profile Triggers" (the "Triggers" list, the "Profile" choice, Close)
+  - The settings dialog's machinery has an unlabelled list box, OK/Cancel message boxes (Escape is Cancel) and a radio box that acts as its choice changes
+- NVDA+Control+C saves the normal configuration and each profile's changes to its file (`save()`'s dirty profiles); NVDA+Control+R (factory defaults too) empties the stack and drops the profiles' unsaved changes (`config.conf.reset`), the profiles and their triggers staying
+- `reportActiveConfigurationProfile` says "{profileName} configuration profile active" for the profile being edited, "normal configuration profile active" otherwise
+- `toggleConfigProfileTriggers` ("Toggles disabling of all configuration profile triggers. Disabling remains in effect until NVDA is restarted") can be bound in `NVDASettings.Gestures`: "Configuration profile triggers disabled" takes the triggered profiles off, "Configuration profile triggers enabled" applies none by itself
+- README (settings, NVDA's saved configuration, NVDA's configuration profiles, the NVDA menu, `Gestures`) and the agent's screen reader guide describe them
+- Unchanged: VoiceOver, which doesn't read `NVDASettings`
+- `TestConfigProfilesStack` and `TestProfilesDialog` cover it; `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestSettingKeysGlobalGestures`, `TestNVDAConfigurationKeys`, `TestSayAllSpeechMode`, `TestE2ENVDAMenu` and `TestE2ENVDACustomGlobalGesturesReports` check more
+
+### Removed
+- `preset.Validate`'s refusal of `toggleConfigProfileTriggers` ("configuration profiles aren't simulated")
+- NVDA+Control+P's and the NVDA menu's Configuration profiles... "not simulated" results
+- `reportActiveConfigurationProfile`'s fixed "normal configuration profile active"
+
 ## [0.301.0] - 2026-12-15
 
 ### Added
@@ -3856,6 +3880,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.302.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.301.0...v0.302.0
 [0.301.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.300.0...v0.301.0
 [0.300.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.299.0...v0.300.0
 [0.299.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.298.0...v0.299.0

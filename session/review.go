@@ -413,6 +413,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 				result = stalledResult(st, "its review cursor")
 				break
 			}
+			defer sayAllProfile(st)() // its profile while it reads (see profiles.go)
 			n := 0
 			for _, c := range readingChunks(buf, st.line, max(st.offset, 0), last) {
 				sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)

@@ -680,6 +680,40 @@ func TestSayAllSpeechMode(t *testing.T) {
 			t.Errorf("%s: after a key, waiting %v, sayAllCut %v", c.mode, st.sayAllWaiting, st.sayAllCut)
 		}
 	}
+	// A profile triggered by say all (SayAllProfileTrigger) applies while it
+	// reads, and is left as it stops: its symbol level, all, for say all,
+	// the normal configuration's, some, by line.
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+		t.Fatal(err)
+	}
+	s := preset.NVDADefaults()
+	p := preset.NVDAProfile{Name: "Say all", Override: []string{"SymbolLevel"}, Triggers: []preset.NVDAProfileTrigger{preset.NVDATriggerSayAll}}
+	p.Settings.SymbolLevel = preset.NVDASymbolAll
+	s.Profiles = []preset.NVDAProfile{p}
+	SetNVDASettings(b, &s)
+	a, st := b.announcer, b.nvda
+	punctNodes := []cdpAXNode{axn("1", "", "RootWebArea", true, "", "2"), axn("2", "1", "StaticText", true, "Hi, you.")}
+	for i := range punctNodes {
+		punctNodes[i].BackendNodeID = i + 1
+	}
+	punct := vbufFromNodes(punctNodes, pageDOM{}, &st.settings)
+	a.said = nil
+	if n := sayAll(a, punct, true); n != 1 {
+		t.Errorf("say all with its profile: read %d chunks", n)
+	}
+	if got, want := preset.NVDASaid(a.said), []string{"Hi comma, you dot."}; !reflect.DeepEqual(got, want) {
+		t.Errorf("say all with its profile said %q, want %q", got, want)
+	}
+	if got := NVDASettings(b).SymbolLevel; got != preset.NVDASymbolSome || editedProfile(st) != nil {
+		t.Errorf("after say all: symbol level %q, profile %v active", got, editedProfile(st))
+	}
+	a.said = nil
+	speakLine(a, punct, 0)
+	if got, want := preset.NVDASaid(a.said), []string{"Hi, you."}; !reflect.DeepEqual(got, want) {
+		t.Errorf("by line, the normal configuration's symbol level: said %q, want %q", got, want)
+	}
 }
 
 // NVDA speaks a focus change as separate utterances, as its focusEntered

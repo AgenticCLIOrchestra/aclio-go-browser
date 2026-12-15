@@ -141,6 +141,7 @@ func fieldSayAll(a *announcer, fromScript bool) int {
 		st.onDemand = true
 		defer func() { st.onDemand = was }()
 	}
+	defer sayAllProfile(st)() // its profile while it reads (see profiles.go)
 	c := caretOf(a)
 	if c.Rich {
 		return richSayAll(a)

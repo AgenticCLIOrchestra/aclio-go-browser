@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -190,8 +191,11 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		{"cycleOcrLanguage", "English (United States)", func(s preset.NVDASettings) bool { return s.OCRLanguage == "en-US" }},
 		{"toggleAutomaticRefreshOfRecogResult", "Automatic refresh enabled", func(s preset.NVDASettings) bool { return s.OCRAutoRefresh }},
 		{"toggleAutomaticRefreshOfRecogResult", "Automatic refresh disabled", func(s preset.NVDASettings) bool { return !s.OCRAutoRefresh }},
-		// Configuration profiles aren't simulated: the normal one is active.
+		// No profile is active: the normal configuration is being edited.
 		{"reportActiveConfigurationProfile", "normal configuration profile active", func(s preset.NVDASettings) bool { return true }},
+		// Triggers are enabled at start: disabled, then enabled again.
+		{"toggleConfigProfileTriggers", "Configuration profile triggers disabled", func(s preset.NVDASettings) bool { return b.nvda.profiles.disabled }},
+		{"toggleConfigProfileTriggers", "Configuration profile triggers enabled", func(s preset.NVDASettings) bool { return !b.nvda.profiles.disabled }},
 		// The screen curtain is off to start with (NVDA+Control+Escape turns
 		// it on; TestE2EGlobalInfoCommands).
 		{"reportScreenCurtainState", "Screen curtain disabled", func(s preset.NVDASettings) bool { return true }},
@@ -647,5 +651,30 @@ func TestNVDAConfigurationKeys(t *testing.T) {
 	panelKey("Escape")
 	if st.ring.volume != 0 || savedConfig(st).ring.volume != 0 {
 		t.Errorf("Cancel after NVDA+Control+C: volume %d (saved %d), want 0", st.ring.volume, savedConfig(st).ring.volume)
+	}
+
+	// With a configuration profile activated by hand, NVDA+P changes its
+	// symbol level, not the normal configuration's; NVDA+Control+C saves
+	// both, NVDA+Control+R drops the profile's unsaved change and leaves no
+	// profile active (reset()).
+	set := preset.NVDADefaults()
+	set.Profiles = []preset.NVDAProfile{{Name: "Reading"}}
+	SetNVDASettings(b, &set)
+	manualActivate(st, profileNamed(st, "Reading"))
+	press("NVDA+p") // most
+	press("NVDA+control+c")
+	if got := savedConfig(st).settings.SymbolLevel; got != preset.NVDASymbolSome {
+		t.Errorf("NVDA+Control+C with a profile edited: nvda.ini's symbol level %q, want some", got)
+	}
+	if r := profileNamed(st, "Reading"); r.disk.settings.SymbolLevel != preset.NVDASymbolMost || !slices.Contains(r.disk.keys, "SymbolLevel") {
+		t.Errorf("NVDA+Control+C: the profile's file has %q, symbol level %q", r.disk.keys, r.disk.settings.SymbolLevel)
+	}
+	press("NVDA+p") // all, unsaved
+	if got := press("NVDA+control+r"); !reflect.DeepEqual(got, []string{"Configuration applied"}) || editedProfile(st) != nil || st.settings.SymbolLevel != preset.NVDASymbolSome {
+		t.Errorf("NVDA+Control+R with a profile edited said %q: profile %v, symbol level %q", got, editedProfile(st), st.settings.SymbolLevel)
+	}
+	manualActivate(st, profileNamed(st, "Reading"))
+	if got := st.settings.SymbolLevel; got != preset.NVDASymbolMost {
+		t.Errorf("the profile activated again: symbol level %q, want its saved most", got)
 	}
 }

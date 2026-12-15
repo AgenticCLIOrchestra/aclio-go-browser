@@ -165,7 +165,7 @@ func symbolsListed(sd *symbolsDialog) []*symbolItem {
 // dialog, the Select Synthesizer dialog, on its own or over the settings
 // dialog), not the settings dialog: it has no categories list.
 func ownDialog(d *settingsPanel) bool {
-	return d.dict != nil || d.symbols != nil || d.synth != nil
+	return d.dict != nil || d.symbols != nil || d.synth != nil || d.profiles != nil
 }
 
 // symbolsTitle is the dialog's title in loc.
@@ -184,6 +184,9 @@ func symbolsWindowTitle(loc *nvdalocale.Locale, d *settingsPanel) string {
 
 // ownWindowTitle is the title of own dialog d's foreground window.
 func ownWindowTitle(loc *nvdalocale.Locale, d *settingsPanel) string {
+	if d.profiles != nil {
+		return profilesTitle(loc, d.profiles)
+	}
 	if d.synth != nil {
 		return synthDialogTitle(loc)
 	}

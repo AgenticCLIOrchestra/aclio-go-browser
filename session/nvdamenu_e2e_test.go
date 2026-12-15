@@ -14,7 +14,8 @@ import (
 // items, read as NVDA reads a focused menu item, Right arrow opens a
 // submenu, an access letter chooses an item; Settings... opens the settings
 // dialog on General, View log the Log Viewer, Save configuration and Reset
-// configuration to factory defaults (with its undo box) run, the other
+// configuration to factory defaults (with its undo box) run, Configuration
+// profiles... opens the Configuration Profiles dialog, the other
 // items aren't simulated; Escape goes back to the page. NVDA+Q opens the
 // Exit dialog, whose OK doesn't end the session. VoiceOver hears none of
 // it, and no key reaches the page.
@@ -78,6 +79,19 @@ func TestE2ENVDAMenu(t *testing.T) {
 	step("NVDA+n")
 	if got := step("d"); !slices.Contains(got, "document") || !strings.Contains(got[len(got)-1], "isn't simulated") {
 		t.Errorf("Donate: %q", got)
+	}
+	// Configuration profiles... opens the Configuration Profiles dialog on
+	// the normal configuration; NVDA+Control+P over it says it's open;
+	// Escape (Close) goes back to the page.
+	step("NVDA+n")
+	if got := step("c"); len(got) < 4 || !reflect.DeepEqual(got[:4], []string{"Configuration Profiles", "dialog", "list", "(normal configuration) (editing)"}) {
+		t.Errorf("Configuration profiles...: %q", got)
+	}
+	if b.nvda.settingsPanel == nil || b.nvda.settingsPanel.profiles == nil {
+		t.Fatal("the Configuration Profiles dialog isn't open")
+	}
+	if got := step("Escape"); !slices.Contains(got, "document") || b.nvda.settingsPanel != nil {
+		t.Errorf("Close: %q, want the document again", got)
 	}
 	// Save configuration, and Reset configuration to factory defaults with
 	// its undo box: Escape is Undo.
