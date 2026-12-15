@@ -1386,15 +1386,12 @@ const (
 	// (OutputReason.QUERY).
 	nvdaQuery
 	// nvdaSayAll: say all over objects reads it (OutputReason.SAYALL,
-	// NVDA+B): focus's rules, but no "not selected", which only focus (or
-	// a change on the focus) says.
+	// NVDA+B), and so does browse mode reading its buffer, by line,
+	// character or word, say all, table navigation or quick navigation
+	// (CARET, SAYALL or QUICKNAV): focus's rules, but no "not selected",
+	// which only focus (or a change on the focus) says
+	// (_processNegativeStates leaves it out for caret movement).
 	nvdaSayAll
-	// nvdaBrowse: browse mode reads a field of its buffer, by line,
-	// character or word, say all or quick navigation (OutputReason.CARET,
-	// SAYALL or QUICKNAV, through getControlFieldSpeech): focus's rules, but
-	// no "not selected", which _processNegativeStates leaves out "for
-	// things like caret movement in browse mode".
-	nvdaBrowse
 )
 
 // stateWordsNVDA are e's states as NVDA speaks them for reason, ordered by

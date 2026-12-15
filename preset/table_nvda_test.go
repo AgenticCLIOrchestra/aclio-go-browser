@@ -62,6 +62,13 @@ func TestNVDABrowseCell(t *testing.T) {
 			t.Errorf("%s category = %v, want %v", c.f.Role, got, c.want)
 		}
 	}
+	// Reading a cell by line never says "not selected" (CARET).
+	ns := cell(2, 2, 1, 1)
+	ns.Role = "gridcell"
+	ns.AXState = AXState{Selected: ptr(false)}
+	if got, _ := NVDABrowseCell(nil, nil, ns, NVDATableCellState{}); !reflect.DeepEqual(got, []string{"Ann", "row 2", "Score", "column 2"}) {
+		t.Errorf("unselected grid cell: %q", got)
+	}
 	// A cell with no place in a table is layout.
 	if got := NVDABrowseCategory(nil, BrowseField{Role: "cell"}); got != BrowseLayout {
 		t.Errorf("cell outside a table = %v, want layout", got)
