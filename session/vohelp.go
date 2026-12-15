@@ -88,6 +88,16 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},
 	{"VO+V", "General", "Open the Verbosity rotor"},
+	// The general commands that change only what is on the screen
+	// (vovisual.go): nothing audible.
+	{"VO+Shift+Fn+F11", "General", "Turn the screen curtain on or off"},
+	{"VO+Fn+Command+F11", "General", "Temporarily hide or show the VoiceOver cursor and the caption or braille panels"},
+	{"VO+Fn+Command+F10", "General", "Hide or show the caption panel only"},
+	{"VO+Shift+Fn+F10", "General", "Resize or move the caption panel"},
+	{"VO+Fn+Command+F9", "General", "Hide or show the braille panel only"},
+	{"VO+Shift+Fn+F9", "General", "Resize or move the braille panel"},
+	{"VO+Fn+F10", "General", "Tile visuals"},
+	{"VO+Clear", "General", "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"},
 	// The general commands that leave the browser (voOSKeys), not simulated.
 	{"VO+Shift+K", "General", "Turn the option to control VoiceOver with Option keys on or off"},
 	{"VO+Fn+F8", "General", "Open VoiceOver Utility"},
@@ -487,6 +497,8 @@ func voCommandID(k key) string {
 		k.base = ";"
 	case "Equal":
 		k.base = "="
+	case "NumLock":
+		k.base = "Clear" // a Mac keypad's Clear key, by its code
 	}
 	return voGestureID(k)
 }

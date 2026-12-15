@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -884,6 +885,16 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+]", "vo+]", "Control+Alt+]"},
 		{"VO+[", "vo+[", "Control+Alt+["},
 		{"VO+|", "vo+|", "Control+Alt+|"},
+		{"VO+Shift+Fn+F11", "vo+fn+shift+f11", "Control+Alt+Shift+F11"},
+		{"VO+Fn+Command+F11", "vo+fn+cmd+f11", "Control+Alt+Meta+F11"},
+		{"VO+Fn+Command+F10", "vo+fn+cmd+f10", "Control+Alt+Meta+F10"},
+		{"VO+Command+Fn+0", "vo+fn+cmd+f10", "Control+Alt+Meta+0"},
+		{"VO+Shift+Fn+F10", "vo+fn+shift+f10", "Control+Alt+Shift+F10"},
+		{"VO+Fn+Command+F9", "vo+fn+cmd+f9", "Control+Alt+Meta+F9"},
+		{"VO+Shift+Fn+9", "vo+fn+shift+f9", "Control+Alt+Shift+9"},
+		{"VO+Fn+F10", "vo+fn+f10", "Control+Alt+F10"},
+		{"VO+Fn+0", "vo+fn+f10", "Control+Alt+0"},
+		{"VO+Clear", "vo+clear", "Control+Alt+Clear"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -991,10 +1002,76 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+BracketLeft": "Move to the previous window spot (automatically created spots and spots you created)",
 		"VO+Command+]":   "Move to the next web spot",
 		"VO+Fn+3":        "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider",
+		// The general commands that change only the screen, and VO-Clear
+		// (a Mac keypad's Clear key, whose code is NumLock).
+		"VO+Shift+Fn+F11":   "Turn the screen curtain on or off",
+		"VO+Fn+Command+F11": "Temporarily hide or show the VoiceOver cursor and the caption or braille panels",
+		"VO+Fn+Command+F10": "Hide or show the caption panel only", "VO+Command+Fn+0": "Hide or show the caption panel only",
+		"VO+Shift+Fn+F10":  "Resize or move the caption panel",
+		"VO+Fn+Command+F9": "Hide or show the braille panel only",
+		"VO+Shift+Fn+F9":   "Resize or move the braille panel", "VO+Shift+Fn+9": "Resize or move the braille panel",
+		"VO+Fn+F10": "Tile visuals", "VO+Fn+0": "Tile visuals",
+		"VO+Clear":   "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)",
+		"VO+NumLock": "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)",
 	} {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)
 		}
+	}
+	// Each of those is in the Commands menu under General, and does its
+	// command: VoiceOver says nothing, the result says what changed. The
+	// screen curtain key and the three-finger triple-tap share one flag,
+	// apart from NVDA's screen curtain.
+	general := map[string]bool{}
+	for _, c := range voAllCommands() {
+		if c.category == "General" {
+			general[c.key] = true
+		}
+	}
+	va := &announcer{vo: &voState{}}
+	for s, want := range map[string]string{
+		"VO+Fn+Command+F11": "changes only what is shown on the screen",
+		"VO+Fn+Command+F10": "changes only what is shown on the screen",
+		"VO+Shift+Fn+F10":   "changes only what is shown on the screen",
+		"VO+Fn+Command+F9":  "changes only what is shown on the screen",
+		"VO+Shift+Fn+F9":    "changes only what is shown on the screen",
+		"VO+Fn+F10":         "changes only what is shown on the screen",
+		"VO+Fn+0":           "changes only what is shown on the screen",
+		"VO+Clear":          "NumPad Commander, which isn't simulated",
+		"VO+NumLock":        "NumPad Commander, which isn't simulated",
+	} {
+		msg, ok := voVisualKey(va, parseKey(s))
+		if !ok || !strings.Contains(msg, want) || !strings.Contains(msg, voCommandDoc(parseKey(s))) || !strings.Contains(msg, "VoiceOver said nothing") {
+			t.Errorf("voVisualKey(%s) = %q, %v", s, msg, ok)
+		}
+		if strings.HasPrefix(s, "VO+Fn") && !strings.Contains(s, "+0") && !strings.HasPrefix(msg, s+" (") {
+			t.Errorf("voVisualKey(%s) names the key as %q", s, msg)
+		}
+	}
+	for _, s := range []string{"VO+Shift+Fn+F11", "VO+Fn+Command+F11", "VO+Fn+Command+F10", "VO+Shift+Fn+F10", "VO+Fn+Command+F9", "VO+Shift+Fn+F9", "VO+Fn+F10", "VO+Clear"} {
+		if !general[s] {
+			t.Errorf("%s isn't in the Commands menu under General", s)
+		}
+	}
+	if msg, ok := voVisualKey(va, parseKey("VO+Shift+Fn+F11")); !ok || !va.vo.curtain || !strings.Contains(msg, "screen curtain is on now") || !strings.Contains(msg, "no audible effect") {
+		t.Errorf("VO+Shift+Fn+F11: %q, %v, curtain %v", msg, ok, va.vo.curtain)
+	}
+	if msg, err := voTrackpadDo(va, action.VOGestureThreeFingerTripleTap, voTrackpadCommands[action.VOGestureThreeFingerTripleTap], false, voPauseTap{}); err != nil || msg == nil || va.vo.curtain || !strings.Contains(*msg, "screen curtain is off now") {
+		t.Errorf("the three-finger triple-tap after VO+Shift+Fn+F11: %v, %v, curtain %v", msg, err, va.vo.curtain)
+	}
+	if msg, ok := voVisualKey(va, parseKey("VO+Shift+Fn+F11")); !ok || !va.vo.curtain || !strings.Contains(msg, "on now") {
+		t.Errorf("VO+Shift+Fn+F11 again: %q, %v", msg, ok)
+	}
+	if msg, ok := voVisualKey(va, parseKey("VO+Shift+Fn+F11")); !ok || va.vo.curtain || !strings.Contains(msg, "off now") {
+		t.Errorf("VO+Shift+Fn+F11 a third time: %q, %v", msg, ok)
+	}
+	for _, s := range []string{"VO+Shift+F11", "VO+Fn+F11", "VO+Fn+F9", "VO+Fn+Command+F7", "VO+Shift+Fn+F3", "NVDA+Control+Escape"} {
+		if msg, ok := voVisualKey(va, parseKey(s)); ok {
+			t.Errorf("voVisualKey(%s) = %q", s, msg)
+		}
+	}
+	if len(va.said) != 0 || va.nvda != nil {
+		t.Errorf("the keys said %+v, NVDA %+v", va.said, va.nvda)
 	}
 	// The keys a slider or text field VoiceOver interacts with takes are in
 	// the Commands menu under Interaction and Text too (Apple's words);

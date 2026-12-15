@@ -1242,8 +1242,9 @@ does nothing, and the action's result says VoiceOver is off.
     this is low confidence.
   - Apple prints no words for the pause or the mute: VoiceOver says nothing, and the action's result says what
     changed ("VoiceOver's speech is paused" / "resumed", "muted" / "unmuted").
-  - No simulated effect beyond cutting speech off, said so in the action's result: `threeFingerTripleTap` (the screen
-    curtain, with no audible effect). With a menu, Find, the label field, keyboard help or
+  - `threeFingerTripleTap` ("Turn the screen curtain on or off") toggles VoiceOver's screen curtain, the one
+    VO+Shift+Fn+F11 toggles: VoiceOver says nothing, and the action's result says it is now on or off and has no
+    audible effect. With a menu, Find, the label field, keyboard help or
     scrolling open, gestures other than the scrub do nothing. Two-finger double-taps near the
     trackpad's edges (menu bar, Dock, choosers) and Command-drag (granularity) are outside the browser and left out.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
@@ -2161,6 +2162,19 @@ From Apple's VoiceOver guide (navigation and general commands):
   VO+Fn+Command+F8 (the VoiceOver Tutorial) and VO+Question Mark (`VO+?` or `VO+Shift+Slash`, the VoiceOver User
   Guide). VoiceOver says nothing, its cursor stays, and the result says the key leaves the browser and isn't simulated.
   Keyboard help and the Commands menu give each Apple's description.
+- **The screen curtain and VoiceOver's visuals** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac);
+  `session/vovisual.go`): VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles VoiceOver's screen curtain
+  for the session, and again turns it off ([vo2726](https://support.apple.com/guide/voiceover/vo2726/mac)); the
+  three-finger triple-tap of Trackpad Commander toggles the same curtain. The result says it is now on or off and has
+  no audible effect; the page is untouched. VO+Fn+Command+F11 (hide or show the VoiceOver cursor and the caption or
+  braille panels), VO+Fn+Command+F10 / VO+Shift+Fn+F10 (hide or show / resize or move the caption panel),
+  VO+Fn+Command+F9 / VO+Shift+Fn+F9 (the braille panel's) and VO+Fn+F10 (tile visuals) change only what is shown on
+  the screen, and the result says so. VO+Clear (`VO+NumLock` too, the Clear key's code on a Mac keypad) turns
+  NumPad Commander on or off, which needs a keyboard with a Clear key and isn't simulated. Fn with a number key stands
+  in for F9 and F10 (`VO+Fn+0` is VO+Fn+F10); F11 is written `F11`. Apple prints no words VoiceOver speaks for any
+  of them, so it says nothing (low confidence); each cuts its speech off, drops a waiting hint and reaches neither the
+  page nor NVDA. Keyboard help and the Commands menu (under General) give each Apple's description. NVDA's own screen
+  curtain (NVDA+Control+Escape) is separate and unchanged.
 - Keys pressed twice can be written as one key, Apple's way, as `VO+H+H` is: `VO+Fn+F2+F2`, `VO+Fn+F1+F1`,
   `VO+Fn+Command+F2+F2`, `VO+Fn+Command+F3+F3`, `VO+Fn+F4+F4`, `VO+Fn+F5+F5`, `VO+Fn+F5+F5+F5`, `VO+M+M` (the
   doubles and the triple the table lists). Apple prints none of the words VoiceOver speaks for the window and app commands: the
