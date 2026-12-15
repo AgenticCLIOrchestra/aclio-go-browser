@@ -304,6 +304,26 @@ func TestInputHelp(t *testing.T) {
 			t.Errorf("%s: mode %q, want input help still", c.key, NVDAMode(b))
 		}
 	}
+	// Keys the Input Gestures dialog bound to another script describe it;
+	// one it unbound (None) has none: browse mode traps the character key.
+	b.nvda.settings.Gestures = map[string]string{"kb:j": "nextHeading", "kb:h": "None", "kb:j+nvda+shift": "dateTime"}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"j", []string{"j", "moves to the next heading"}},
+		{"h", []string{"h"}},
+		{"NVDA+Shift+j", []string{"NVDA plus shift plus j", "If pressed once, reports the current time. If pressed twice, reports the current date"}},
+	} {
+		b.announcer.said = nil
+		if handled, _, err := nvdaKey(b, c.key); err != nil || !handled {
+			t.Errorf("%s: handled %v, err %v", c.key, handled, err)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s bound in Gestures: NVDA said %q, want %q", c.key, got, c.want)
+		}
+	}
+	b.nvda.settings.Gestures = nil
 	// Caps Lock as an NVDA key, alone: "NVDA", and it doesn't toggle.
 	b.nvda.settings.CapsLockNVDAKey = true
 	b.announcer.said = nil

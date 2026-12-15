@@ -378,3 +378,60 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 	}
 	return done
 }
+
+// gestureOverride is what the user's binding of pressed (Gestures, as NVDA's
+// Input Gestures dialog writes it) does beyond the scripts the simulation
+// runs by name (global scripts, quick navigation; boundScript): k the key
+// as the layout reads it.
+//   - A key bound to another of NVDA's scripts with a key of its own by
+//     default (preset.NVDAScripts: "kb:j" = "dateTime") runs that script as
+//     its factory key does: alias is that key, as the layout reads it. Only
+//     where NVDA asks the script's class: globalCommands' as a bound global
+//     script runs (globalScriptRuns), the browse mode document's in browse
+//     mode, with its document (browse).
+//   - A key the user unbound ("None") whose factory script (preset.NVDAScripts)
+//     would run has none: none is set (an NVDA+ key then reaches the page
+//     without its NVDA key, a character key in browse mode is trapped with
+//     trapNonCommandGestures and single letter navigation on, any other key
+//     reaches the page).
+func gestureOverride(a *announcer, st *nvdaState, pressed, k key, mode action.NVDAMode, browse bool) (alias key, aliased, none bool) {
+	script, ok := boundScript(st, pressed)
+	if !ok {
+		return key{}, false, false
+	}
+	char := !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")
+	// runs reports whether NVDA asks a script of s's class for the key.
+	runs := func(s preset.NVDAScript, key key) bool {
+		if preset.NVDAScriptIsBrowseMode(s) {
+			return browse && !(st.letterNavOff && char)
+		}
+		return globalScriptRuns(a, st, pressed, key, mode)
+	}
+	if script == preset.NVDAGestureNone {
+		for _, id := range gestureIDsOf(st.layout, pressed) {
+			if s, ok := preset.NVDAFactoryScriptFor(id); ok && runs(s, k) {
+				return key{}, false, true
+			}
+		}
+		return key{}, false, false
+	}
+	if preset.IsNVDAGlobalScript(script) {
+		return key{}, false, false
+	}
+	if _, _, ok := preset.NVDAGestureScript(script); ok {
+		return key{}, false, false
+	}
+	s, ok := preset.NVDAScriptNamed(script)
+	if !ok {
+		return key{}, false, false
+	}
+	factory, laptop, ok := preset.NVDAScriptFactoryKey(s)
+	if !ok || !runs(s, k) {
+		return key{}, false, false
+	}
+	alias = gestureKey(factory)
+	if laptop {
+		alias, _ = layoutKey(preset.NVDAKeyboardLaptop, alias)
+	}
+	return alias, true, false
+}

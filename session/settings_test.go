@@ -215,7 +215,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
 		"activateBrailleSettingsDialog", "activateInputCompositionDialog", "activatePrivacyAndSecuritySettings",
 		"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
-		"activateSpeechSymbolsDialog",
+		"activateSpeechSymbolsDialog", "activateInputGesturesDialog",
 		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	} {
 		if got := press(script); len(got) != 0 {
@@ -275,6 +275,37 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		if !covered[script] {
 			t.Errorf("%s isn't covered", script)
 		}
+	}
+
+	// As NVDA's Input Gestures dialog writes them: a key bound to a script
+	// with a key of its own runs it as that key does, a key unbound (None)
+	// has no script (NVDA+F12 then reaches the page without its NVDA key),
+	// a binding for one layout works only in it.
+	{
+		set := NVDASettings(b)
+		saved := set.Gestures
+		set.Gestures = map[string]string{"kb:j+nvda+shift": "dateTime", "kb:f12+nvda": "None", "kb(laptop):k+nvda+shift": "dateTime"}
+		SetNVDASettings(b, &set)
+		for _, c := range []struct {
+			key     string
+			handled bool
+			result  string
+		}{
+			{"NVDA+Shift+j", true, "NVDA said the time"},
+			{"NVDA+F12", false, nvdaUnbound},
+			{"NVDA+Shift+k", false, ""},
+		} {
+			b.announcer.said = nil
+			handled, result, err := nvdaKey(b, c.key)
+			if err != nil || handled != c.handled || c.result != "" && (result == nil || !strings.Contains(*result, c.result)) {
+				t.Errorf("%s: handled %v, result %v, err %v", c.key, handled, result, err)
+			}
+			if said := preset.NVDASaid(b.announcer.said); c.handled != (len(said) == 1) {
+				t.Errorf("%s said %q", c.key, said)
+			}
+		}
+		set.Gestures = saved
+		SetNVDASettings(b, &set)
 	}
 
 	// The braille bit of reportSpellingErrors2 is kept: braille alone, then
@@ -391,6 +422,37 @@ func TestGlobalScriptRuns(t *testing.T) {
 		k := parseKey(c.key)
 		if got := globalScriptRuns(a, st, k, k, c.mode); got != c.want {
 			t.Errorf("%s in %s (trap off %v, letters off %v, editable %v) = %v, want %v", c.key, c.mode, c.trapOff, c.letterOff, c.editable, got, c.want)
+		}
+	}
+	// gestureOverride: a key bound to another script stands for its factory
+	// key where NVDA asks that script's class (the browse mode document's
+	// in browse mode alone); one unbound (None) has none where its factory
+	// script would run.
+	st.settings.TrapNonCommandGestures, st.letterNavOff, st.before, a.last = true, false, "", nil
+	st.settings.Gestures = map[string]string{"kb:j": "nextHeading", "kb:h": "None", "kb:j+nvda+shift": "dateTime", "kb:f12+nvda": "None"}
+	for _, c := range []struct {
+		key       string
+		mode      action.NVDAMode
+		letterOff bool
+		alias     string // "" for none
+		none      bool
+	}{
+		{key: "j", mode: browse, alias: "h"},
+		{key: "j", mode: browse, letterOff: true},
+		{key: "j", mode: action.NVDAModeFocus},
+		{key: "h", mode: browse, none: true},
+		{key: "h", mode: action.NVDAModeFocus},
+		{key: "NVDA+Shift+j", mode: browse, alias: "NVDA+f12"},
+		{key: "NVDA+Shift+j", mode: action.NVDAModeFocus, alias: "NVDA+f12"},
+		{key: "NVDA+F12", mode: action.NVDAModeFocus, none: true},
+		{key: "NVDA+F11", mode: browse},
+	} {
+		st.letterNavOff = c.letterOff
+		k := parseKey(c.key)
+		inBrowse := c.mode == browse
+		alias, aliased, none := gestureOverride(a, st, k, k, c.mode, inBrowse)
+		if aliased != (c.alias != "") || aliased && gestureID(alias) != gestureID(parseKey(c.alias)) || none != c.none {
+			t.Errorf("%s in %s (letters off %v): alias %q %v, none %v; want %q, %v", c.key, c.mode, c.letterOff, gestureID(alias), aliased, none, c.alias, c.none)
 		}
 	}
 }

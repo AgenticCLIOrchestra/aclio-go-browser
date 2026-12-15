@@ -923,7 +923,7 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var binds, globals, reports []string
+	var binds, globals, reports, aliases, unbound []string
 	for _, id := range ids {
 		parts := strings.Split(preset.NVDAGestureKey(id), "+")
 		for i, p := range parts[:len(parts)-1] {
@@ -946,8 +946,17 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 			reports = append(reports, fmt.Sprintf("%s: %s (%s)", name, preset.NVDAGlobalScriptDoc(script), script))
 			continue
 		}
+		if gestures[id] == preset.NVDAGestureNone {
+			unbound = append(unbound, name)
+			continue
+		}
 		item, forward, ok := preset.NVDAGestureScript(gestures[id])
 		if !ok {
+			if s, ok := preset.NVDAScriptNamed(gestures[id]); ok {
+				if key, _, ok := preset.NVDAScriptFactoryKey(s); ok {
+					aliases = append(aliases, fmt.Sprintf("%s does what %s does (%s)", name, key, gestures[id]))
+				}
+			}
 			continue
 		}
 		binds = append(binds, fmt.Sprintf("%s %s", name, preset.NVDAGestureDoc(item, forward)))
@@ -964,6 +973,13 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 	if len(reports) > 0 {
 		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that report something or open its settings dialog, in any mode, changing nothing (pressed twice, some show what they report in a window): "+
 			strings.Join(reports, "; ")+".")
+	}
+	if len(aliases) > 0 {
+		out = append(out, "Keys bound in NVDA's Input Gestures run another of NVDA's commands, as its own key does (browse mode's only in browse mode): "+
+			strings.Join(aliases, "; ")+".")
+	}
+	if len(unbound) > 0 {
+		out = append(out, "Keys unbound in NVDA's Input Gestures no longer run NVDA's command for them: "+strings.Join(unbound, ", ")+".")
 	}
 	if len(globals) > 0 || len(reports) > 0 {
 		out = append(out, "In browse mode a key the document has a command for (a quick navigation letter, an arrow) keeps it, and a character key with no command is kept from the page with a beep while non-command keys are trapped; in a text field its caret keys keep theirs.")

@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.306.0] - 2026-12-15
+
+### Added
+- NVDA's Input Gestures dialog (`gui/inputGestures.py`'s `InputGesturesDialog`, "Input Gestures"), one of NVDA's own windows on the settings dialog's machinery (focus, Tab order, access keys, message boxes, NVDA's global commands and input help). It opens from the NVDA menu's Preferences > "I&nput gestures..." and from the `activateInputGesturesDialog` script ("Shows the NVDA input gestures dialog"), which a modal message box blocks. Opened again, it goes back to itself; opening it alongside another of NVDA's windows isn't simulated
+  - Its controls: "&Filter by:" (pgettext "inputGestures"), the tree, "&Add", "C&hange", "&Remove", "Reset to factory &defaults", then OK and Cancel. Add, Change and Remove follow the selection and are disabled while a gesture is being entered
+  - The tree lists, by category (NVDA's `SCRCAT_*` names, sorted), the scripts of the window focused before: globalCommands', one per configuration profile, and with the page's browse mode document its classes' (quick navigation, table navigation, find, …). Each script is named by its description, and each gesture under it as NVDA names it ("NVDA+f12 (keyboard, all layouts)", "NVDA+l (laptop keyboard)", touch screen and braille keyboard gestures too), the user's first. Its items are spoken as a tree view's (level, "1 of 21", expanded / collapsed, "26 items" when expanding); the arrows, Home, End and letters move in it; Delete removes a gesture; Enter, Applications and Shift+F10 open its context menu
+  - The filter lists the scripts with every word typed, in any order, ignoring case; each category reads "{category} ({nbResults} result)", and all are expanded for 10 scripts or fewer
+  - Add puts "Enter input gesture:" under the script and captures the next key that isn't a modifier alone, before any script, input help and Escape included. A context menu then offers the key's ids for the keyboard layout and all layouts (closing it takes the first). A gesture the script has already opens "Gesture already assigned" ("This gesture is already assigned to this script."). On "Emulated system keyboard keys" Add makes an "Emulate key press: {emulateGesture}" script
+  - Reset to factory defaults asks "Reset gestures" (Yes / No, No the default); Yes empties the user's gestures at once
+  - OK writes `NVDASettings.Gestures` as NVDA writes `gestures.ini` (an added gesture bound to its script, a removed user gesture deleted, a removed factory gesture `None`), working from the next key. What the simulation can't run (emulated key presses, touch and braille keyboard gestures, profile scripts, scripts with no key of their own) isn't kept, and the result says so. Cancel drops the changes
+- `preset.NVDAScripts`: NVDA's scripts as the dialog lists them, generated from `globalCommands.py`, `browseMode.py`, `cursorManager.py`, `documentBase.py` and `virtualBuffers/__init__.py`, with `NVDAScript`, `NVDAScriptNamed`, `NVDAScriptIsBrowseMode`, `NVDAScriptFactoryKey`, `NVDAFactoryScriptFor`, `NormalizeNVDAGesture`, `NVDAGestureLayout`, `NVDAGestureBindable` and `NVDAGestureNone`
+- `NVDASettings.Gestures` takes what the dialog writes:
+  - A key bound to a listed script with a key of its own (`"kb:nvda+shift+j": "dateTime"`) runs it as that key does, where NVDA asks the script's class; input help says its description
+  - `"None"` unbinds a key from its factory script: an NVDA+ key then reaches the page without its NVDA key, and a browse mode letter is trapped
+  - Ids in `gestures.ini`'s form, in any case and order; `kb(desktop):` and `kb(laptop):` bind a key in that layout only
+- The agent's prompt names keys bound to another script and keys unbound
+- The README's NVDA menu, global scripts and `Gestures` paragraphs are updated
+- Unchanged: VoiceOver, which reads no `NVDASettings` and hears none of the dialog
+- Extended tests: `TestSettingKeysGlobalGestures`, `TestGlobalScriptRuns`, `TestInputHelp`, `TestValidateNVDASettings`, `TestE2ENVDAMenu`, `TestE2ENVDACustomGlobalGestures` and `TestScreenReaderGuideFollowsPreset`; new tests: `TestInputGesturesDialog`, `TestInputGesturesFilter`, `TestFormatGesture` and `TestNVDAScripts`
+
+### Changed
+- `preset.NVDAGestureKey` strips any source and puts the main key last
+- NVDA+Control+C and NVDA+Control+R no longer save or revert `NVDASettings.Gestures`: NVDA reloads `gestures.ini` as it is
+
+### Removed
+- `preset.Validate` no longer refuses `activateInputGesturesDialog`, `kb(desktop):` / `kb(laptop):` ids, or keys bound to listed scripts with a key of their own
+
 ## [0.305.0] - 2026-12-15
 
 ### Added
@@ -3930,6 +3957,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.306.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.305.0...v0.306.0
 [0.305.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.304.0...v0.305.0
 [0.304.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.303.0...v0.304.0
 [0.303.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.302.0...v0.303.0

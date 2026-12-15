@@ -15,7 +15,8 @@ import (
 // submenu, an access letter chooses an item; Settings... opens the settings
 // dialog on General, View log the Log Viewer, Save configuration and Reset
 // configuration to factory defaults (with its undo box) run, Configuration
-// profiles... opens the Configuration Profiles dialog, the other
+// profiles... opens the Configuration Profiles dialog, Input gestures... the
+// Input Gestures dialog, the other
 // items aren't simulated; Escape goes back to the page. NVDA+Q opens the
 // Exit dialog, whose OK doesn't end the session. VoiceOver hears none of
 // it, and no key reaches the page.
@@ -92,6 +93,26 @@ func TestE2ENVDAMenu(t *testing.T) {
 	}
 	if got := step("Escape"); !slices.Contains(got, "document") || b.nvda.settingsPanel != nil {
 		t.Errorf("Close: %q, want the document again", got)
+	}
+	// Preferences' Input gestures... opens the Input Gestures dialog on its
+	// tree; again over it, it goes back to it; Escape (Cancel) goes back
+	// to the page.
+	step("NVDA+n")
+	step("p")
+	if got := step("n"); len(got) < 7 || !reflect.DeepEqual(got[:7], []string{"Input Gestures", "dialog", "tree view", "level 1", "Audio", "collapsed", "1 of 21"}) {
+		t.Errorf("Input gestures...: %q", got)
+	}
+	if !gesturesOpen(b.nvda) {
+		t.Fatal("the Input Gestures dialog isn't open")
+	}
+	checkNVDAWindowGlobals(t, b, "Input Gestures", []string{"Audio", "tree view item", "focused", "collapsed", "1 of 21", "level 1"})
+	step("NVDA+n")
+	step("p")
+	if got := step("n"); !strings.Contains(got[len(got)-1], "already open") || got[0] != "Input Gestures" {
+		t.Errorf("Input gestures... over the dialog: %q", got)
+	}
+	if got := step("Escape"); !slices.Contains(got, "document") || b.nvda.settingsPanel != nil {
+		t.Errorf("Cancel: %q, want the document again", got)
 	}
 	// Save configuration, and Reset configuration to factory defaults with
 	// its undo box: Escape is Undo.

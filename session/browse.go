@@ -1646,6 +1646,37 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return false, nil, nil
 	}
+	// NVDA's Input Gestures dialog waiting for a gesture (inputCore's
+	// captureFunc) takes the key before any script, input help's too (see
+	// inputgestures.go).
+	if msg, ok := gesturesCapture(a, st, pressed); ok {
+		if toggle {
+			flipToggle(&st.keys, pressed.base) // the keyboard's toggle; NVDA's script doesn't run
+		}
+		return handled(msg)
+	}
+	// A key the user bound to another of NVDA's scripts runs it as its
+	// factory key does; one the user unbound (None) has no script (see
+	// globalgestures.go). Input help describes them (inputhelp.go).
+	physical := pressed // the key pressed, as speak command keys names it
+	if mode != action.NVDAModeInputHelp && !toggle {
+		browse := (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+			st.recog == nil && !nvdaWindowOpen(st) && st.message == nil
+		if alias, aliased, none := gestureOverride(a, st, pressed, k, mode, browse); none {
+			speakCommandKey(a, pressed)
+			char := !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")
+			switch {
+			case k.nvda:
+				return unboundNVDAKey()
+			case browse && char && !st.letterNavOff && nvdaSettingsOf(st).TrapNonCommandGestures:
+				sayNVDA(a, nvdaDefaultBeep) // script_trapNonCommandGesture
+				return handled(nvdaTrapped)
+			}
+			return false, nil, nil
+		} else if aliased {
+			k, unbound, pressed = alias, false, alias
+		}
+	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
 		if !modeAllowed(st, action.NVDAModeSleep) {
 			return handled("NVDA's sleep mode isn't available: nothing happened, and the key didn't reach the page.")
@@ -1663,10 +1694,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// Speak command keys (NVDA+4): a command key's name, before it does
 	// anything.
-	speakCommandKey(a, pressed)
+	speakCommandKey(a, physical)
 	// VoiceOver names a lone modifier key, with "Announce when a modifier
 	// key is pressed" on (vokeyannounce.go).
-	voModifierKey(a, pressed)
+	voModifierKey(a, physical)
 	// A toggle key toggles and reaches the page; NVDA says its new state
 	// (reportExtra), in any mode, its own dialogs open or not, and
 	// VoiceOver Caps Lock's (vokeyannounce.go).

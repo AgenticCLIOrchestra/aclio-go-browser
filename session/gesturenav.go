@@ -110,14 +110,22 @@ func boundGesture(st *nvdaState, k key) (item string, forward, ok bool) {
 }
 
 // boundScript is the script k is bound to in st's settings (Gestures), if
-// any.
+// any ("None" for a key the user unbound): a binding for one layout
+// ("kb(laptop):…") only in that layout.
 func boundScript(st *nvdaState, k key) (string, bool) {
 	gestures := nvdaSettingsOf(st).Gestures
 	if len(gestures) == 0 {
 		return "", false
 	}
+	layout := "desktop"
+	if st.layout == preset.NVDAKeyboardLaptop {
+		layout = "laptop"
+	}
 	id := gestureID(k)
 	for g, script := range gestures {
+		if l := preset.NVDAGestureLayout(g); l != "" && l != layout {
+			continue
+		}
 		if gestureID(gestureKey(g)) == id {
 			return script, true
 		}

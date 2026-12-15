@@ -1222,6 +1222,8 @@ type settingsPanel struct {
 	// profiles: the Configuration Profiles dialog is open, with the window
 	// it opened (see profilesdialog.go).
 	profiles *profilesDialog
+	// gestures: the Input Gestures dialog is open (see inputgestures.go).
+	gestures *gesturesDialog
 	// nvda is the NVDA whose settings dialog or Select Synthesizer dialog
 	// this is (nil for the others): the synthesizer it shows, and the one
 	// whose settings the Speech panel's driver settings change at once.
@@ -1508,6 +1510,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	if d.profiles != nil {
 		return profilesControlElement(loc, d)
 	}
+	if d.gestures != nil {
+		return gesturesControlElement(loc, d)
+	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
 	ctx := []preset.ContextItem{{Role: "dialog", Name: settingsDialogTitle(loc, d)}}
@@ -1600,6 +1605,9 @@ func isMessageNode(fe *preset.FocusedElement) bool {
 // the same window whichever panel it shows: its title changing isn't
 // spoken.
 func saySettingsControl(a *announcer, d *settingsPanel) {
+	if d.gestures != nil && d.focus == igTree && d.msg == nil {
+		d.gestures.focusTree() // a tree view getting the focus selects an item
+	}
 	cur := settingsControlElement(localeOf(a), d)
 	prev := d.last
 	// (A speech dictionary dialog's entry dialog is a window of its own,
@@ -1646,6 +1654,9 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 		items = append(items, nvdalocale.TF(loc, "", "selected %s", d.texts[d.focus]))
 	}
 	sayNVDA(a, items...)
+	if cur.TrackTreeLevel && (prev == nil || prev.NodeID != cur.NodeID) {
+		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), cur, a.nvda.treeLevel)
+	}
 	d.last = cur
 	d.setFocus = false
 }
@@ -1653,6 +1664,8 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 // panelApplyNote is when a change in d takes effect, for the agent.
 func panelApplyNote(d *settingsPanel) string {
 	switch {
+	case d.gestures != nil:
+		return "applied by OK"
 	case d.dict != nil && d.dict.entry != nil:
 		return "taken by the entry dialog's OK"
 	case d.dict != nil:
@@ -1796,6 +1809,18 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		d.profiles.buf = buf // the document focus goes back to as it closes
 		if msg, ok := profilesKey(a, d, k); ok {
 			return msg
+		}
+	}
+	if d.gestures != nil {
+		// The Input Gestures dialog's context menu and tree (see
+		// inputgestures.go).
+		if d.gestures.menu != nil {
+			return gestureMenuKey(a, d, k)
+		}
+		if d.focus == igTree {
+			if msg, ok := gestureTreeKey(a, d, k); ok {
+				return msg
+			}
 		}
 	}
 	switch {
@@ -2255,6 +2280,9 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	}
 	if d.profiles != nil {
 		return closeProfilesDialog(a, d, ok)
+	}
+	if d.gestures != nil {
+		return closeGesturesDialog(a, buf, d, ok)
 	}
 	st := a.nvda
 	name := settingsPanelName(d)

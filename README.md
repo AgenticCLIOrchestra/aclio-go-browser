@@ -2927,7 +2927,37 @@ the defaults. `session.NVDASettings` reads them as they are now.
   disabling it play its sounds), so a test can start with the warning or the sounds off (see the screen curtain, under
   Keys). Base-only, as NVDA's `[screenCurtain]` section is: no profile overrides them. VoiceOver hears none of it.
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
-  navigation scripts (see bindable quick navigation in the browse mode section).
+  navigation scripts (see bindable quick navigation in the browse mode section) and globalCommands' unbound scripts.
+  A key bound to another script NVDA's Input Gestures dialog lists that has a key of its own by default
+  (`preset.NVDAScripts`: `"kb:nvda+shift+j": "dateTime"`, `"kb:j": "nextHeading"`) runs it as that key does, where NVDA
+  asks the script's class (globalCommands' anywhere a bound global script runs, the browse mode document's in browse
+  mode); `"None"` unbinds a key from its factory script (an NVDA+ key then reaches the page without its NVDA key, a
+  browse mode letter is trapped). Ids are as `gestures.ini` has them, any case and order (`"kb:f12+nvda"`), `kb:` for
+  every layout, `kb(desktop):` or `kb(laptop):` for one; a key is bound once. NVDA+Control+C and NVDA+Control+R
+  neither save nor revert them (NVDA reloads `gestures.ini` as it is).
+  - **The Input Gestures dialog** (Preferences > Input gestures... in the NVDA menu, the `activateInputGesturesDialog`
+    script; `gui/inputGestures.py`'s `InputGesturesDialog`, "Input Gestures"), NVDA's own window: "&Filter by:",
+    the tree, "&Add", "C&hange", "&Remove", "Reset to factory &defaults", OK and Cancel. The tree lists the scripts of
+    the window focused before it (globalCommands', a script for each configuration profile, and with the page's
+    browse mode document its classes') by category (NVDA's `SCRCAT_*` names, sorted), each script by its description,
+    each gesture under it as NVDA names it ("NVDA+f12 (keyboard, all layouts)", "NVDA+l (laptop keyboard)", touch and
+    braille keyboard gestures too), the user's first. Focus starts on its first category, spoken as a tree view item
+    ("Input Gestures dialog tree view level 1 Audio collapsed 1 of 21"); the arrows, Home, End and letters move as in
+    a tree view, Right expanding ("expanded", "26 items") and Left collapsing. Typing in the filter lists the scripts
+    with every word typed, in any order, ignoring case, each category reading "System status (1 result)", all of them
+    expanded for 10 scripts or fewer. Add, Change and Remove follow the selection (disabled on a category, but Add on
+    "Emulated system keyboard keys"); Enter, Applications or Shift+F10 open the tree's context menu with those that
+    apply. Add puts "Enter input gesture:" under the script and takes the next key that isn't a modifier alone, whatever
+    it is (Tab, Escape, NVDA's commands, input help's key), then a context menu offers its ids for the layout and
+    all layouts ("NVDA+alt+j (desktop keyboard)", "NVDA+alt+j (keyboard, all layouts)"; Escape takes the first); a
+    gesture the script has opens "Gesture already assigned" ("This gesture is already assigned to this script.").
+    On the emulation category Add makes an "Emulate key press: …" script from the next key. Delete or Remove takes
+    the selected gesture away; Change replaces it. Reset to factory defaults asks "Reset gestures" (Yes / No, No the
+    default) and, Yes, empties `Gestures` at once. OK writes `Gestures` as NVDA writes `gestures.ini` (a gesture added
+    bound to its script, a user's gesture removed deleted, a factory one removed `None`), working from the next key;
+    what the simulation can't run (emulated key presses, touch and braille keyboard gestures, profile scripts and
+    scripts with no key of their own) isn't kept, and the result says so. Cancel drops the changes (not a reset).
+    Its keys, its context menu's and its message boxes' are NVDA's only: VoiceOver hears none of it.
 - **Configuration profiles:** `Profiles` (NVDA's `profiles/*.ini` with `profileTriggers.ini`, none by default) are
   NVDA's configuration profiles: each `preset.NVDAProfile` has a `Name`, its `Settings` and the settings it overrides,
   `Override` (by field name, or an inert setting's key; `preset.NVDAProfileKeys` lists those a profile can have:
@@ -3127,7 +3157,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   dialog gives them: a key, as NVDA's gesture id names it (`"kb:j"`, `"kb:shift+j"`, `"kb:nvda+alt+a"`; `kb:` may be
   left out, modifiers are `nvda`, `ctrl` / `control`, `alt`, `shift`, `windows`), to a script, `next` or `previous`
   and the item type capitalised (`"nextArticle"`, `"previousToggleButton"`). Validation rejects anything else, and
-  keys for other devices or one keyboard layout only (`kb(laptop):`). In browse mode such a key runs its script before
+  keys for other devices (`kb(desktop):` and `kb(laptop):` bind a key in that keyboard layout only). In browse mode such a key runs its script before
   anything else does: a letter's own quick navigation, or an NVDA command (NVDA asks the browse mode document first;
   the sleep mode key and input help come before it);
   with single letter navigation off, a bound character key reaches the page; in focus mode the bindings don't apply.
@@ -3258,6 +3288,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     waits for an answer.
   - **activateSpeechSymbolsDialog** ("Shows the NVDA symbol pronunciation dialog"): NVDA's Punctuation/symbol
     pronunciation dialog (see NVDA's symbol level), blocked while a modal message box waits for an answer.
+  - **activateInputGesturesDialog** ("Shows the NVDA input gestures dialog"): NVDA's Input Gestures dialog (see
+    input gestures, under NVDA's settings), blocked while a modal message box waits for an answer.
   - **mouseScrollUp, mouseScrollDown, mouseScrollLeft, mouseScrollRight** ("Scroll up at the mouse position", …,
     `SCRCAT_MOUSE`): one notch of the mouse wheel where the pointer is (`mouseHandler.scrollMouseWheel`, ±`WHEEL_DELTA`),
     the pointer the hover action and NVDA+Numpad Slash leave: a CDP `Input.dispatchMouseEvent` of type `mouseWheel`
@@ -3294,8 +3326,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer toggle, the
-  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Input
-  Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
+  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
   NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
@@ -3608,7 +3639,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     to the history while Keep search history is on) as for a match. The scripts aren't `speakOnDemand`: in on-demand
     speech mode the message is silent, in beeps mode one beep; with skim reading in say all it is still spoken.
 - **NVDA menu** (NVDA+N; globalCommands' `script_showGui`, `SysTrayIcon`), in every mode, and from NVDA's own windows
-  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the symbol pronunciation dialog, the Configuration Profiles dialog, the Log Viewer and message windows, which stay open under
+  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the symbol pronunciation dialog, the Input Gestures dialog, the Configuration Profiles dialog, the Log Viewer and message windows, which stay open under
   it). NVDA's own window: keys go to it, not the page, and VoiceOver hears none of it.
   - **Items,** as `SysTrayIcon.__init__` builds them for an installed copy, not in secure mode, with no pending update
     (separators passed over): Preferences (Settings..., Speech dictionaries (Default dictionary..., Voice
@@ -3631,7 +3662,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **What the items do:** Settings... opens the settings dialog on its General panel (over it already open, goes back
     to it); Speech dictionaries' Default dictionary..., Voice dictionary... and Temporary dictionary... open that
     dictionary's dialog (see NVDA's speech dictionaries; over it already open, they go back to it); Punctuation/symbol
-    pronunciation... opens the symbol pronunciation dialog (see NVDA's symbol level; over it already open, goes back to it); Configuration profiles... opens the Configuration Profiles dialog (see NVDA's configuration
+    pronunciation... opens the symbol pronunciation dialog (see NVDA's symbol level; over it already open, goes back to it); Input gestures... opens the Input Gestures dialog (see input gestures, under NVDA's settings; over it already open, goes back to it); Configuration profiles... opens the Configuration Profiles dialog (see NVDA's configuration
     profiles; over it already open, says so); View log opens the
     Log Viewer on the simulation's log, NVDA+F1's entries (over it already open, goes back
     to it); Revert to saved configuration and Save configuration are NVDA+Control+R's and NVDA+Control+C's
@@ -3641,7 +3672,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     factory defaults, or Undo to restore your previous configuration.", OK focused, then Undo): OK keeps the
     defaults, Undo (Alt+U, or Escape, its fallback action) goes back to the saved configuration, "Factory reset
     undone. Previous configuration restored." Exit is NVDA+Q's. Every other item closes the menu, back where focus
-    was, and the result says it isn't simulated (and what NVDA would do). Settings..., View log and the dictionaries over another of
+    was, and the result says it isn't simulated (and what NVDA would do). Settings..., View log, the dictionaries and Input gestures... over another of
     NVDA's windows would open a second window beside it, which isn't simulated: they say so and go back to it.
 - **Exit dialog** (NVDA+Q, the menu's Exit; globalCommands' `script_quit`, `gui.MainFrame.onExitCommand`,
   `gui/exit.py`'s `ExitDialog`), in every mode, from NVDA's own windows too, with "Show exit options when exiting

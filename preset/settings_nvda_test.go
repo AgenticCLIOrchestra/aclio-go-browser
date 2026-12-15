@@ -414,6 +414,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"activatePrivacyAndSecuritySettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage", "reportScreenCurtainState",
+		// The Input Gestures dialog (inputgestures.go).
+		"activateInputGesturesDialog",
 		// The line cut at the caret or the review cursor (NVDA 2027.2).
 		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
 		// The Braille and Input Composition panels, with no simulated
@@ -434,8 +436,35 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 80 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 80", len(NVDAGlobalScripts))
+	// What NVDA's Input Gestures dialog writes: normalized ids, for one
+	// layout or all, to any script it lists with a key of its own (a bound
+	// quick navigation or global one too), and None unbinding a key.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Gestures = map[string]string{
+			"kb(desktop):alt+l+nvda": "toggleReportLinks", "kb(laptop):alt+l+nvda": "toggleReportHeadings",
+			"kb:j": "nextHeading", "kb:alt+nvda+t": "dateTime", "kb:nvda+f12": "None", "kb:h": "None",
+			"kb:alt+control+nvda+r": "toggleReportDynamicContentChanges", "kb:nvda+alt+f": "find",
+			"kb:nvda+alt+1": "nextHeading1", "kb:nvda+alt+v": "toggleCurrentAppSleepMode",
+		}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(the dialog's Gestures %v): %v", p.NVDASettings.Gestures, err)
+	}
+	for id, want := range map[string]string{
+		"kb:NVDA+alt+L": "kb:alt+l+nvda", "J": "kb:j", "kb(Laptop):ctrl+nvda+j": "kb(laptop):control+j+nvda",
+		"ts(object):2finger_flickUp": "ts(object):2finger_flickup",
+	} {
+		if got := NormalizeNVDAGesture(id); got != want {
+			t.Errorf("NormalizeNVDAGesture(%q) = %q, want %q", id, got, want)
+		}
+	}
+	for id, want := range map[string]string{"kb(desktop):alt+l+nvda": "alt+nvda+l", "kb:shift+j": "shift+j", "kb:nvda": "nvda", "kb:control+shift++": "control+shift++"} {
+		if got := NVDAGestureKey(id); got != want {
+			t.Errorf("NVDAGestureKey(%q) = %q, want %q", id, got, want)
+		}
+	}
+	if len(NVDAGlobalScripts) != 81 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 81", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -514,11 +543,12 @@ func TestValidateNVDASettings(t *testing.T) {
 		"unknown script":   {map[string]string{"kb:j": "nextBanana"}, "unknown script"},
 		"no direction":     {map[string]string{"kb:j": "article"}, "unknown script"},
 		"lower case item":  {map[string]string{"kb:j": "nextarticle"}, "unknown script"},
-		"a bound item":     {map[string]string{"kb:j": "nextHeading"}, "unknown script"},
 		"lower case style": {map[string]string{"kb:j": "nextsameStyle"}, "unknown script"},
 		"no paragraph":     {map[string]string{"kb:j": "previousVertical"}, "unknown script"},
 		"braille":          {map[string]string{"br(freedomScientific):leftWizWheelUp": "nextArticle"}, "only keyboard gestures"},
-		"laptop layout":    {map[string]string{"kb(laptop):j": "nextArticle"}, "only keyboard gestures"},
+		"another layout":   {map[string]string{"kb(braille):j": "nextArticle"}, "only keyboard gestures"},
+		"touch":            {map[string]string{"ts(object):flickright": "nextArticle"}, "only keyboard gestures"},
+		"same normalized":  {map[string]string{"kb(laptop):j+nvda": "nextArticle", "kb(laptop):NVDA+j": "nextTab"}, "the same key"},
 		"modifier alone":   {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
 		"unknown modifier": {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
 		"unknown key":      {map[string]string{"kb:banana": "nextArticle"}, "isn't a key"},
@@ -533,10 +563,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		"same key twice":   {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
 		// globalCommands' scripts: unknown ones, NVDA's bound ones, and
 		// unbound ones whose setting isn't simulated.
-		"unknown toggle":         {map[string]string{"kb:j": "toggleReportBananas"}, "unknown script"},
-		"lower case toggle":      {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
-		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
-		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
+		"unknown toggle":    {map[string]string{"kb:j": "toggleReportBananas"}, "unknown script"},
+		"lower case toggle": {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
+		"script_ prefix":    {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
+		// Listed in the Input Gestures dialog with no key of their own.
+		"profile":                {map[string]string{"kb:j": "profile_x"}, "unknown script"},
+		"restart":                {map[string]string{"kb:j": "restart"}, "no key of its own"},
+		"emulation":              {map[string]string{"kb:j": "kb:downArrow"}, "emulated key presses"},
 		"speaking by unit":       {map[string]string{"kb:j": "toggleSpeakingOnNavigatingByUnit"}, "isn't simulated"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
@@ -549,7 +582,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		// NVDA's other dialogs and tools.
-		"input gestures":   {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
 		"add-on store":     {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
 		"wx inspection":    {map[string]string{"kb:j": "startWxInspectionTool"}, "developer tools"},
 		"config directory": {map[string]string{"kb:j": "openUserConfigurationDirectory"}, "developer tools"},

@@ -36,7 +36,8 @@ import (
 // Speech dictionaries' Default dictionary..., Voice dictionary... and
 // Temporary dictionary... their dictionary dialogs (speechdictdialog.go),
 // Punctuation/symbol pronunciation... the symbol pronunciation dialog
-// (symbolsdialog.go), Configuration profiles... the Configuration Profiles
+// (symbolsdialog.go), Input gestures... the Input Gestures dialog
+// (onInputGesturesCommand; inputgestures.go), Configuration profiles... the Configuration Profiles
 // dialog (onConfigProfilesCommand; profilesdialog.go),
 // View log the Log Viewer on the simulation's log (NVDA+F1's entries;
 // logViewer.activate), Revert to saved configuration and Save configuration
@@ -66,7 +67,7 @@ import (
 // there and the result says so (with askToExit off NVDA exits at once, as
 // anywhere). Both work from NVDA's other windows (the Elements List, the
 // Find dialog, the settings dialog, the speech dictionary dialogs, the
-// symbol pronunciation dialog, the Log Viewer and message windows), which keep their state under the menu or the
+// symbol pronunciation dialog, the Input Gestures dialog, the Log Viewer and message windows), which keep their state under the menu or the
 // Exit dialog. NVDA's global commands that
 // don't look at the page (windowGlobalKeys) work in them as in those, and
 // its report commands answer at their focused control (nvdawindow.go).
@@ -89,6 +90,7 @@ const (
 	menuDictTemporary                     // the Temporary dictionary dialog
 	menuSymbols                           // the Punctuation/symbol pronunciation dialog
 	menuProfiles                          // the Configuration Profiles dialog
+	menuInputGestures                     // the Input Gestures dialog
 )
 
 // menuItem is one of the NVDA menu's items: its label (gettext's msgid,
@@ -118,7 +120,7 @@ var nvdaMenuItems = []menuItem{
 			{label: "&Temporary dictionary...", act: menuDictTemporary},
 		}},
 		{label: "&Punctuation/symbol pronunciation...", act: menuSymbols},
-		notSimulatedItem("I&nput gestures...", "open its Input Gestures dialog"),
+		{label: "I&nput gestures...", act: menuInputGestures},
 	}},
 	{label: "&Tools", sub: []menuItem{
 		{label: "View &log", act: menuViewLog},
@@ -528,6 +530,9 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 	case menuSymbols:
 		// onSpeechSymbolsCommand: see symbolsdialog.go.
 		return symbolsCommand(a, buf)
+	case menuInputGestures:
+		// onInputGesturesCommand: see inputgestures.go.
+		return gesturesCommand(a, buf)
 	case menuProfiles:
 		// onConfigProfilesCommand: see profilesdialog.go.
 		return profilesCommand(a, buf)

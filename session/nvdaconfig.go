@@ -126,6 +126,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
 	keepSpeechDictEntries(&st.settings, entries)
 	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
+	st.settings.Gestures = entries.Gestures       // gestures.ini, which NVDA reloads as it is (loadUserGestureMap)
 	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
 	resetProfiles(st) // the stack emptied, the profiles' unsaved changes dropped
 	if st.ring.set {

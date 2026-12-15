@@ -434,7 +434,27 @@ type NVDASettings struct {
 	// key kept from the page with TrapNonCommandGestures) or the focused text
 	// field (its caret keys) has a script of its own for it, as NVDA asks
 	// them first; it says the script's own message ("report links off",
-	// "English (United States)"). Nil (NVDA's default): none are bound.
+	// "English (United States)").
+	//
+	// A key may also be given any other of the scripts NVDA's Input
+	// Gestures dialog lists (NVDAScripts) that has a key of its own by
+	// default ("dateTime", "nextHeading", "reportCurrentFocus"): such a key
+	// runs it as its own key does (NVDA+F12's, H's, NVDA+Tab's), where that
+	// script's class is asked (in browse mode for the browse mode
+	// document's scripts). A gesture id may be for one keyboard layout
+	// ("kb(desktop):alt+l+nvda", "kb(laptop):…": it works only in that
+	// layout) or for all ("kb:"), its keys in any order, as gestures.ini
+	// normalizes them. The script "None" unbinds a key NVDA binds by
+	// default, as gestures.ini's None does ("kb:nvda+f12": "None"): it then
+	// does nothing in NVDA, an NVDA+ key reaching the page without the NVDA
+	// key, another key reaching the page (a character key in browse mode is
+	// kept from it while non-command keys are trapped). A key holds one
+	// binding. NVDA's Input Gestures dialog (its menu's Preferences > Input
+	// gestures..., the activateInputGesturesDialog script) edits them in a
+	// session, its OK writing them at once as NVDA writes gestures.ini.
+	// They are gestures.ini, not nvda.ini: NVDA+Control+C and NVDA+Control+R
+	// (factory defaults too) neither save nor revert them. Nil (NVDA's
+	// default): none are bound.
 	Gestures map[string]string
 
 	// Math are NVDA's math settings (config.conf["math"], its Math
@@ -896,7 +916,7 @@ var NVDAGlobalScripts = []string{
 	"activateInputCompositionDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
-	"activateSpeechSymbolsDialog",
+	"activateSpeechSymbolsDialog", "activateInputGesturesDialog",
 	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "toggleConfigProfileTriggers", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
@@ -917,7 +937,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"activateInputCompositionDialog": true, "activateDocumentNavigationDialog": true,
 	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
 	"activateDefaultDictionaryDialog": true, "activateVoiceDictionaryDialog": true, "activateTemporaryDictionaryDialog": true,
-	"activateSpeechSymbolsDialog":      true,
+	"activateSpeechSymbolsDialog": true, "activateInputGesturesDialog": true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 	"reportScreenCurtainState": true, "toggleConfigProfileTriggers": true,
 }
@@ -1036,6 +1056,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"activateVoiceDictionaryDialog":      "Shows the NVDA voice-specific dictionary dialog",
 	"activateTemporaryDictionaryDialog":  "Shows the NVDA temporary dictionary dialog",
 	"activateSpeechSymbolsDialog":        "Shows the NVDA symbol pronunciation dialog",
+	"activateInputGesturesDialog":        "Shows the NVDA input gestures dialog",
 	"reportActiveConfigurationProfile":   "Reports the name of the current NVDA configuration profile",
 	"toggleConfigProfileTriggers": "Toggles disabling of all configuration profile triggers. " +
 		"Disabling remains in effect until NVDA is restarted",
@@ -1086,11 +1107,10 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
-		"Remote Access isn't simulated":             {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":         {"toggleSpeechViewer"},
-		"the Input Gestures dialog isn't simulated": {"activateInputGesturesDialog"},
-		"the Add-on Store isn't simulated":          {"activateAddonsManager"},
-		"NVDA's developer tools aren't simulated":   {"startWxInspectionTool", "openUserConfigurationDirectory"},
+		"Remote Access isn't simulated":           {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
+		"the Add-on Store isn't simulated":        {"activateAddonsManager"},
+		"NVDA's developer tools aren't simulated": {"startWxInspectionTool", "openUserConfigurationDirectory"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activateVisionSettingsDialog", "activateRemoteAccessSettings",
@@ -1211,34 +1231,44 @@ func NVDAGestureScript(script string) (item string, forward bool, ok bool) {
 	return "", false, false
 }
 
-// NVDAGestureKey is a Gestures key without its "kb:" prefix, lower case:
-// what a key parser reads ("shift+j").
+// NVDAGestureKey is a Gestures key without its source ("kb:",
+// "kb(laptop):"), lower case, its modifiers first and its key last: what a
+// key parser reads ("shift+j" for "kb:j+shift").
 func NVDAGestureKey(id string) string {
 	id = strings.ToLower(strings.TrimSpace(id))
-	id, _ = strings.CutPrefix(id, "kb:")
-	return id
-}
-
-// normalizedNVDAGestureKey is NVDAGestureKey with NVDA's normalization
-// (inputCore.normalizeGestureIdentifier): "control" is "ctrl", the modifiers
-// are sorted and the key comes last.
-func normalizedNVDAGestureKey(id string) string {
-	k := NVDAGestureKey(id)
-	parts := strings.Split(k, "+")
-	if strings.HasSuffix(k, "++") || k == "+" {
-		parts = append(strings.Split(strings.TrimSuffix(k, "++"), "+"), "+")
-	}
-	if len(parts) < 2 {
-		return k
-	}
-	mods := parts[:len(parts)-1]
-	for i, m := range mods {
-		if m == "control" {
-			mods[i] = "ctrl"
+	id = id[len(gestureSource.FindString(id)):]
+	parts := splitGestureParts(id)
+	main := len(parts) - 1
+	for i, p := range parts {
+		if !slices.Contains(nvdaGestureModifiers, p) {
+			main = i
+			break
 		}
 	}
-	slices.Sort(mods)
-	return strings.Join(mods, "+") + "+" + parts[len(parts)-1]
+	key := parts[main]
+	return strings.Join(append(slices.Delete(slices.Clone(parts), main, main+1), key), "+")
+}
+
+// NVDAGestureNone is the script that unbinds a key in Gestures (gestures.ini's
+// None).
+const NVDAGestureNone = "None"
+
+// NVDAGestureBindable reports whether Gestures can bind a key to script:
+// one of NVDAGlobalScripts, a quick navigation script of NVDAGestureItems,
+// or one of NVDAScripts with a key of its own by default.
+func NVDAGestureBindable(script string) bool {
+	if IsNVDAGlobalScript(script) {
+		return true
+	}
+	if _, _, ok := NVDAGestureScript(script); ok {
+		return true
+	}
+	s, ok := NVDAScriptNamed(script)
+	if !ok {
+		return false
+	}
+	_, _, ok = NVDAScriptFactoryKey(s)
+	return ok
 }
 
 // validateNVDAGestures is what is wrong with gestures, nil when nothing is.
@@ -1254,14 +1284,11 @@ func validateNVDAGestures(gestures map[string]string) []error {
 		script := gestures[id]
 		k := NVDAGestureKey(id)
 		lower := strings.ToLower(strings.TrimSpace(id))
-		if src := gestureSource.FindString(lower); src != "" && src != "kb:" {
-			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: only keyboard gestures (\"kb:\"), for every keyboard layout, are simulated", id))
+		if src := gestureSource.FindString(lower); src != "" && src != "kb:" && src != "kb(desktop):" && src != "kb(laptop):" {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: only keyboard gestures (\"kb:\" for every keyboard layout, \"kb(desktop):\" or \"kb(laptop):\" for one) are simulated", id))
 			continue
 		}
-		parts := strings.Split(k, "+")
-		if strings.HasSuffix(k, "++") || k == "+" {
-			parts = append(strings.Split(strings.TrimSuffix(k, "++"), "+"), "+")
-		}
+		parts := splitGestureParts(k)
 		bad := false
 		for i, p := range parts {
 			if p == "" || strings.ContainsAny(p, " \t") {
@@ -1280,22 +1307,28 @@ func validateNVDAGestures(gestures map[string]string) []error {
 			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q isn't a key: modifiers (%s) then a key, joined with \"+\", as NVDA's gesture ids are (\"kb:shift+j\")", id, strings.Join(nvdaGestureModifiers, ", ")))
 			continue
 		}
-		nk := normalizedNVDAGestureKey(id)
+		nk := NormalizeNVDAGesture(id)
 		if other, ok := seen[nk]; ok {
 			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q and %q are the same key", other, id))
 			continue
 		}
 		seen[nk] = id
-		if IsNVDAGlobalScript(script) {
+		if script == NVDAGestureNone || NVDAGestureBindable(script) {
 			continue
 		}
 		if why, ok := nvdaUnsimulatedGlobalScripts[script]; ok {
 			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q isn't simulated (%s)", id, script, why))
 			continue
 		}
-		if _, _, ok := NVDAGestureScript(script); !ok {
-			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; or one of %s)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", ")))
+		if _, ok := NVDAScriptNamed(script); ok {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q isn't simulated (NVDA gives it no key of its own, so a key bound to it has nothing here to run)", id, script))
+			continue
 		}
+		if strings.HasPrefix(strings.ToLower(script), "kb:") {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q: emulated key presses (the Input Gestures dialog's \"Emulated system keyboard keys\") aren't simulated", id, script))
+			continue
+		}
+		errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; one of %s; one of the scripts NVDA's Input Gestures dialog lists that has a key of its own, \"dateTime\"; or \"None\", unbinding the key)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", ")))
 	}
 	return errs
 }

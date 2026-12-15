@@ -107,6 +107,15 @@ func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (st
 		// A globalCommands script bound in Gestures: its description.
 		return globalScriptDoc(loc, script), true
 	}
+	// Another script bound in Gestures, which runs as its factory key does,
+	// or a key the user unbound (None), which has no script.
+	if _, aliased, none := gestureOverride(a, st, pressed, k, st.before, browse); aliased {
+		script, _ := boundScript(st, pressed)
+		s, _ := preset.NVDAScriptNamed(script)
+		return nvdaScriptDisplay(loc, s), true
+	} else if none {
+		return "", browse && character && !st.letterNavOff && nvdaSettingsOf(st).TrapNonCommandGestures
+	}
 	mode := st.before
 	if nativeUIOpen(st) && mode == action.NVDAModeBrowse {
 		mode = action.NVDAModeFocus

@@ -188,6 +188,13 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 		!strings.Contains(got, "run NVDA commands that report something") || strings.Contains(got, "change NVDA settings NVDA has no key for") {
 		t.Errorf("a preset binding reporting global scripts should name them as reports (err %v)", err)
 	}
+	// What the Input Gestures dialog writes: a key standing for another
+	// script's, and a key unbound.
+	bound.Gestures = map[string]string{"kb:j+nvda+shift": "dateTime", "kb:f12+nvda": "None"}
+	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "NVDA+Shift+j does what NVDA+f12 does (dateTime)") ||
+		!strings.Contains(got, "no longer run NVDA's command for them: NVDA+f12.") {
+		t.Errorf("a preset rebinding and unbinding NVDA's keys should name them (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

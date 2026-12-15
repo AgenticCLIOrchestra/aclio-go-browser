@@ -260,6 +260,77 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	if r := strings.Join(results, " "); !strings.Contains(r, "the page scrolled there") {
 		t.Errorf("mouseScrollDown over an iframe: result %q", r)
 	}
+
+	// NVDA's Input Gestures dialog, opened by its script: a gesture added
+	// to dateTime there runs it after OK, not after Cancel; one removed
+	// there (None) no longer runs its script.
+	do(t, b, js(`document.body.innerHTML = '<h1>Top</h1><p>Text</p>'`))
+	s.Gestures = map[string]string{"kb:nvda+alt+i": "activateInputGesturesDialog"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	addDateTime := func() {
+		t.Helper()
+		if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+i")); !reflect.DeepEqual(nvda, []string{"Input Gestures", "dialog", "tree view", "level 1", "Audio", "collapsed", "1 of 21"}) {
+			t.Errorf("NVDA+Alt+I: NVDA %q", nvda)
+		}
+		browseStep(t, b, press("Shift+Tab"))
+		for _, c := range "current date" {
+			k := string(c)
+			if c == ' ' {
+				k = "Space"
+			}
+			browseStep(t, b, press(k))
+		}
+		if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"tree view", "System status (1 result)", "expanded", "1 of 1", "level 1"}) {
+			t.Errorf("filtered tree: NVDA %q", nvda)
+		}
+		browseStep(t, b, press("ArrowDown"), press("Alt+a"))
+		if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+j")); !reflect.DeepEqual(nvda, []string{"Context", "menu"}) {
+			t.Errorf("the gesture captured: NVDA %q", nvda)
+		}
+		// Closing the menu takes its first id, the desktop layout's.
+		if nvda, _, _ := browseStep(t, b, press("Escape")); !slices.Contains(nvda, "NVDA plus alt plus j (desktop keyboard)") {
+			t.Errorf("the gesture added: NVDA %q", nvda)
+		}
+	}
+	addDateTime()
+	browseStep(t, b, press("Escape")) // Cancel
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+j")); len(nvda) != 0 {
+		t.Errorf("NVDA+Alt+J after Cancel: NVDA %q", nvda)
+	}
+	addDateTime()
+	browseStep(t, b, press("Tab"), press("Tab"), press("Tab"), press("Tab"))
+	if _, _, results := browseStep(t, b, press("Enter")); !strings.Contains(strings.Join(results, " "), "saved its Input Gestures dialog") {
+		t.Errorf("OK: %q", results)
+	}
+	if got := NVDASettings(b).Gestures["kb(desktop):alt+j+nvda"]; got != "dateTime" {
+		t.Errorf("Gestures after OK: %v", NVDASettings(b).Gestures)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+j")); len(nvda) != 1 || !strings.Contains(nvda[0], ":") {
+		t.Errorf("NVDA+Alt+J after OK: NVDA %q, want the time", nvda)
+	}
+	// The NVDA key's own NVDA+F12 removed: None, NVDA+F12 then has no script.
+	browseStep(t, b, press("NVDA+Alt+i"), press("Shift+Tab"))
+	for _, c := range "current date" {
+		k := string(c)
+		if c == ' ' {
+			k = "Space"
+		}
+		browseStep(t, b, press(k))
+	}
+	browseStep(t, b, press("Tab"), press("ArrowDown"), press("ArrowRight"), press("ArrowDown"), press("ArrowDown"))
+	// It was last: its script is selected (Add, Reset to factory defaults,
+	// then OK).
+	if nvda, _, _ := browseStep(t, b, press("Delete")); !reflect.DeepEqual(nvda, []string{"level 2", "If pressed once, reports the current time. If pressed twice, reports the current date", "expanded", "1 of 1"}) {
+		t.Errorf("Delete on NVDA+F12: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Tab"), press("Tab"), press("Tab"), press("Enter"))
+	if got := NVDASettings(b).Gestures["kb:f12+nvda"]; got != "None" {
+		t.Errorf("Gestures after removing NVDA+F12: %v", NVDASettings(b).Gestures)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+F12")); len(nvda) != 0 {
+		t.Errorf("NVDA+F12 unbound: NVDA %q", nvda)
+	}
 }
 
 // Keys a preset binds to globalCommands' unbound scripts that report
