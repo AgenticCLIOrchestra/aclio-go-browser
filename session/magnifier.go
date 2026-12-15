@@ -456,13 +456,6 @@ const magnifierGeometryJS = `(() => {
 // steps, or to the edge dx, dy points to, and reports whether it moved.
 func panMagnifier(a *announcer, st *nvdaState, dx, dy int, toEdge bool, mode action.NVDAMode) (bool, error) {
 	m := &st.magnifier
-	var g struct{ W, H float64 }
-	if err := evalValue(a, magnifierGeometryJS, &g); err != nil {
-		return false, err
-	}
-	if g.W <= 0 || g.H <= 0 {
-		return false, nil
-	}
 	// The system focus position: the caret's (browse mode's cursor's)
 	// place, as NVDA+Numpad Delete gives it; the last one without one.
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
@@ -473,6 +466,16 @@ func panMagnifier(a *announcer, st *nvdaState, dx, dy int, toEdge bool, mode act
 	r, err := rectOf(a, id)
 	if err != nil {
 		return false, err
+	}
+	// The screen's size comes with the rect; only without one is it asked.
+	g := struct{ W, H float64 }{r.ScreenW, r.ScreenH}
+	if !r.OK {
+		if err := evalValue(a, magnifierGeometryJS, &g); err != nil {
+			return false, err
+		}
+	}
+	if g.W <= 0 || g.H <= 0 {
+		return false, nil
 	}
 	p := m.tracked
 	if r.OK && (int(r.X) != 0 || int(r.Y) != 0) {
