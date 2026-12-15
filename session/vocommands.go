@@ -86,10 +86,19 @@ func voUserKeyText(s string) string {
 	return strings.Join(parts, "+")
 }
 
+// voPunctuationNames are the punctuation keys an assignment can name, with
+// the character each stands for.
+var voPunctuationNames = map[string]string{
+	"slash": "/", "comma": ",", "period": ".", "quote": "'", "minus": "-",
+	"backquote": "`", "bracketleft": "[", "bracketright": "]",
+}
+
 // voUserBase is k with its key named as a character where it is one
-// ("KeyY" is "y", "Digit1" "1").
+// ("KeyY" is "y", "Digit1" "1", "Comma" ",").
 func voUserBase(k key) key {
-	if c, ok := strings.CutPrefix(k.base, "Key"); ok && len(c) == 1 {
+	if ch, ok := voPunctuationNames[strings.ToLower(k.base)]; ok {
+		k.base = ch
+	} else if c, ok := strings.CutPrefix(k.base, "Key"); ok && len(c) == 1 {
 		k.base = strings.ToLower(c)
 	} else if d, ok := strings.CutPrefix(k.base, "Digit"); ok && len(d) == 1 {
 		k.base = d

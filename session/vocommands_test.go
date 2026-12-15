@@ -179,3 +179,27 @@ func TestVoiceOverUserCommands(t *testing.T) {
 		t.Error("Built-in: the Commands menu changed")
 	}
 }
+
+func TestVoiceOverUserPunctuationNames(t *testing.T) {
+	a := &announcer{vo: &voState{single: true, arrows: true, optionKeys: true}, voCommands: []preset.VoiceOverCommandAssignment{
+		{Command: "Find the next heading", Input: preset.VoiceOverInputQuickNav, Key: "Comma"},
+		{Command: "Find the next link", Input: preset.VoiceOverInputQuickNav, Key: "Slash"},
+		{Command: "Find the next button", Input: preset.VoiceOverInputQuickNav, Key: "Period"},
+		{Command: "Read the current line", Input: preset.VoiceOverInputKey, Key: "VO+Quote"},
+		{Command: "Open the rotor", Input: preset.VoiceOverInputKey, Key: "VO+Minus"},
+		{Command: "Open the Item Chooser", Input: preset.VoiceOverInputOptionKey, Key: "Option+Comma"},
+	}}
+	for _, k := range []string{",", "/", "."} {
+		if _, ok := voQuickNavUserCommand(a, parseKey(k), ""); !ok {
+			t.Errorf("Quick Nav %q not matched", k)
+		}
+	}
+	for _, k := range []string{"VO+'", "VO+-"} {
+		if _, ok := voUserCommand(a, preset.VoiceOverInputKey, parseKey(k), ""); !ok {
+			t.Errorf("VO key %q not matched", k)
+		}
+	}
+	if _, ok := voOptionKeyCommand(a, parseKey("Option+,"), ""); !ok {
+		t.Error("Option+, not matched")
+	}
+}
