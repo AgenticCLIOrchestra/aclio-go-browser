@@ -1168,7 +1168,7 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, voPoliteness, voAlert, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
+					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
 					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}
@@ -1203,11 +1203,12 @@ func processLocked(a *announcer) {
 								continue
 							}
 						}
-						// VoiceOver prefixes a role="alert" region's speech
-						// with its alert earcon (voSoundAlert), an item of
-						// its own: NVDA's item stays as it is.
+						// VoiceOver prefixes an assertive region's speech
+						// (an alert, or aria-live="assertive") with its alert
+						// earcon (voSoundAlert), an item of its own: NVDA's item
+						// stays as it is.
 						var earcon []preset.Announcement
-						if it.VoiceOver && voAlert[i] {
+						if it.VoiceOver && voPoliteness[i] == "assertive" {
 							earcon = []preset.Announcement{{Text: voSoundAlert, VoiceOver: true}}
 						}
 						// During a say all of this batch NVDA speaks it within

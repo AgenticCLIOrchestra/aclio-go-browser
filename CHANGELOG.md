@@ -8,14 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.307.0] - 2026-12-15
 
 ### Added
-- VoiceOver's alert earcon: just before what a `role="alert"` live region says (inserted already filled, revealed, given the role or updated), VoiceOver plays "(sound: alert)", a new `voSoundAlert` item in its feed alone. An `aria-live` region, polite or assertive, that isn't an alert gets none. Patrick H. Lauke's live-region tests (VoiceOver on macOS 14.4.1 with Chrome 124 and with Safari 17.4.1) record alerts as "prefixed with earcon"; medium confidence that it plays, low on its name, which Apple doesn't give
+- VoiceOver's alert earcon: just before what an assertive live region says (`role="alert"` or `aria-live="assertive"`, the politeness VoiceOver reads; content inserted already filled, revealed, given the role or updated), VoiceOver plays "(sound: alert)", a new `voSoundAlert` item in its feed alone. A polite region, even a `role="alert"` one made polite with `aria-live="polite"`, gets none. Patrick H. Lauke's live-region tests (VoiceOver on macOS 14.4.1 with Chrome 124 and with Safari 17.4.1) record `aria-live="assertive"` and `role="alert"` as "prefixed with earcon"; medium confidence that it plays, low on its name, which Apple doesn't give
   - It is a sound like VoiceOver's others: not speech, so VO+Z doesn't repeat it and VO-N doesn't list it, never marked cut off and cuts nothing off; `VoiceOverMuteSounds` ("Mute sound effects") drops it
   - It plays only when VoiceOver speaks the alert: not with web announcements off, a region silenced by "Toggle announcements for web region", a region outside the active `aria-modal` dialog, or VoiceOver off (NVDA not in focus mode)
   - When both readers say the alert it stays one item for both, the sound VoiceOver's alone before it; during a say all it comes before VoiceOver's copy
-  - `liveSaid` returns, item for item, whether VoiceOver's entry comes from an alert
 - The README's live-region and Sounds paragraphs and the agent's prompt (`agent/SCREEN_READER.md`) describe the earcon
 - Unchanged: NVDA's live speech, its order and its feed
-- Extended tests: `TestVoiceOverLiveSpoken` (new subtest "alert earcon"), `TestMuteVOSounds`, `TestCutOffVOSkipsSounds`, `TestE2ELiveRegionRules`, `TestE2ELiveRegionAlertAndOrder`, `TestE2ELiveRegionTabsAndFrames` and `TestE2ELiveRegionNVDARules`
+- Extended tests: `TestMuteVOSounds`, `TestCutOffVOSkipsSounds`, `TestE2ELiveRegionRules`, `TestE2ELiveRegionAlertAndOrder`, `TestE2ELiveRegionTabsAndFrames` and `TestE2ELiveRegionNVDARules`
 
 ## [0.306.0] - 2026-12-15
 

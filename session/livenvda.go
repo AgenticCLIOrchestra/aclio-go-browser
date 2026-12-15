@@ -57,34 +57,23 @@ type hyperChar struct {
 // as with it on. voSilenced, when not nil, reports whether VoiceOver's
 // "Toggle announcements for web region" silenced the region with that root
 // (voweb.go): VoiceOver leaves out that region's entries alone, NVDA's
-// staying as they are. voAlert is, item for item, whether VoiceOver says
-// the item for a role="alert" region, which it prefixes with its alert
-// earcon (voSoundAlert); false for NVDA's alone.
-func liveSaid(b liveBatch, busy []int, voAnnounces bool, voSilenced func(root int) bool) (said []preset.Announcement, voPoliteness []string, voAlert []bool, _ []int) {
+// staying as they are.
+func liveSaid(b liveBatch, busy []int, voAnnounces bool, voSilenced func(root int) bool) (said []preset.Announcement, voPoliteness []string, _ []int) {
 	vo, roots, busy := voiceOverLiveRegions(b, busy)
 	if !voAnnounces {
-		vo, roots = nil, nil
+		vo = nil
 	}
 	if voSilenced != nil && len(vo) > 0 {
-		kept, keptRoots := vo[:0:0], roots[:0:0]
+		kept := vo[:0:0]
 		for i, v := range vo {
 			if !voSilenced(roots[i]) {
-				kept, keptRoots = append(kept, v), append(keptRoots, roots[i])
+				kept = append(kept, v)
 			}
 		}
-		vo, roots = kept, keptRoots
+		vo = kept
 	}
 	said, voPoliteness = liveMergeVO(vo, nvdaLiveSpoken(b))
-	// liveMergeVO keeps VoiceOver's entries in order, one item each.
-	voAlert = make([]bool, len(said))
-	k := 0
-	for i, it := range said {
-		if it.VoiceOver && k < len(roots) {
-			voAlert[i] = liveRoleOf(b, roots[k]) == "alert"
-			k++
-		}
-	}
-	return said, voPoliteness, voAlert, busy
+	return said, voPoliteness, busy
 }
 
 // liveMerge puts VoiceOver's entries vo and NVDA's nv in one order: each of

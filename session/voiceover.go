@@ -306,11 +306,12 @@ const (
 	// this is secure information"; VoiceOver on macOS 15.5 with Chrome
 	// 139).
 	voSoundSecureCharacter = "(sound: secure character)"
-	// voSoundAlert is played before what a role="alert" region says, the
-	// alert inserted already filled, revealed or updated; an aria-live
-	// region that isn't an alert gets none (Patrick H. Lauke's live-region
-	// tests, VoiceOver on macOS 14.4.1 with Chrome 124 and Safari 17.4.1:
-	// "prefixed with earcon"; medium confidence that it plays).
+	// voSoundAlert is played before what an assertive live region says
+	// (role="alert", or aria-live="assertive"), VoiceOver reading the
+	// region's AXARIALive; a polite one gets none (Patrick H. Lauke's
+	// live-region tests, VoiceOver on macOS 14.4.1 with Chrome 124 and
+	// Safari 17.4.1: "All announced (aria-live=assertive and role=alert
+	// prefixed with earcon)"; medium confidence that it plays).
 	voSoundAlert = "(sound: alert)"
 )
 

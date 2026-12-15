@@ -188,8 +188,8 @@ found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, a text field's first or last
 line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before
 what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, "(sound: alert)" just before
-what a role="alert" live region says (its alert earcon; an aria-live region
-gets none, so the sound tells you the page raised an alert).
+what an assertive live region says (role="alert" or aria-live="assertive"; a
+polite one gets none, so the sound tells you the page raised an alert).
 VoiceOver switches voices for text in another language (its "Detect
 Languages", on unless you're told otherwise): before the page's text whose
 language (its nearest lang, else the page's) isn't English, its feed has
