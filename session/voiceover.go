@@ -6849,8 +6849,31 @@ const insertionPointJS = `function () {
       if (!rect && n.nodeType === 1 && o > 0 && !n.childNodes[o]) {
         // A caret after an element's last child (an editable's own child
         // count): the end of the deepest last descendant before it.
-        let p = n.childNodes[o - 1];
-        while (p.nodeType === 1 && p.lastChild) p = p.lastChild;
+        // Source whitespace that renders nothing (a text node with no
+        // rectangles) is skipped.
+        const last = (e) => {
+          for (let c = e.lastChild; c; c = c.previousSibling) {
+            if (c.nodeType === 3) {
+              const t = doc.createRange();
+              t.selectNodeContents(c);
+              if (t.getClientRects().length) return c;
+            } else if (c.nodeType === 1) {
+              return last(c) || c;
+            }
+          }
+          return null;
+        };
+        let p = null;
+        for (let c = n.childNodes[o - 1]; c && !p; c = c.previousSibling) {
+          if (c.nodeType === 3) {
+            const t = doc.createRange();
+            t.selectNodeContents(c);
+            if (t.getClientRects().length) p = c;
+          } else if (c.nodeType === 1) {
+            p = last(c) || c;
+          }
+        }
+        if (!p) p = n;
         if (p.nodeType === 3) {
           r.setStart(p, p.length);
           r.collapse(true);

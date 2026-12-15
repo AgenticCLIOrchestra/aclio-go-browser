@@ -3641,6 +3641,19 @@ func TestE2EVoiceOverInsertionPointEnd(t *testing.T) {
 	if n, err := fmt.Sscanf(vo[0], "Insertion point is %d points right, %d points down from top-left corner of", &x, &y); n != 2 || err != nil || x <= 0 || y < 20 {
 		t.Errorf("VO+Fn+F4 twice at the end of the editable: %q (%v), want a caret after the third line", vo, err)
 	}
+	// The same blocks with source whitespace between them.
+	if _, err := b.active.Evaluate(`() => { const e = document.querySelector('[contenteditable]'); e.innerHTML = '\n  <p>first</p>\n  <p>third</p>\n'; e.focus(); getSelection().collapse(e, e.childNodes.length); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("VO+Fn+F4"))
+	_, vo, _ = browseStep(t, b, press("VO+Fn+F4"))
+	if len(vo) != 1 {
+		t.Fatalf("whitespace-separated blocks: VoiceOver %q", vo)
+	}
+	if n, err := fmt.Sscanf(vo[0], "Insertion point is %d points right, %d points down from top-left corner of", &x, &y); n != 2 || err != nil || x <= 0 || y < 20 {
+		t.Errorf("whitespace-separated blocks: %q (%v), want a caret after the last paragraph", vo, err)
+	}
 	browseStep(t, b, press("Tab"))
 	browseStep(t, b, press("VO+Fn+F4"))
 	_, vo, _ = browseStep(t, b, press("VO+Fn+F4"))
