@@ -323,8 +323,11 @@ func validateVoiceOverHints(p Preset) []error {
 // (accessKeyOf: "Access key available: S"), then its help tag as tags
 // ("When an item has a help tag") has it: the help tag itself (Speak Help,
 // the default), VoiceOverHelpTagSound in its place (Speak Notification) or
-// nothing (Do Nothing).
-func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags) []string {
+// nothing (Do Nothing). With instructions false ("Speak instructions for
+// using the item in the VoiceOver cursor" off) it is the help tag alone:
+// the location, instructions and access key are taken for instructions (low
+// confidence for the location and the access key: Apple doesn't say).
+func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions bool) []string {
 	if e.ignored {
 		return nil
 	}
@@ -344,6 +347,9 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags) []string {
 		case VoiceOverHelpTagsSpeakNotification:
 			tag = VoiceOverHelpTagSound
 		}
+	}
+	if !instructions {
+		return appendNonEmpty(nil, tag)
 	}
 	return appendNonEmpty(nil, locationOf(e, ctx), instructionsOf(e), accessKeyOf(e), tag)
 }
@@ -375,29 +381,44 @@ func accessKeyOf(e element) string {
 // hint of the item the cursor is on with cur focused. The session speaks it
 // only if nothing else is said in the meantime.
 func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
+	return voiceOverHint(cur, prev, tags, true)
+}
+
+// VoiceOverInstructionlessHint is VoiceOverHint with VoiceOver Utility's
+// "Speak instructions for using the item in the VoiceOver cursor" off
+// (Preset.VoiceOverInstructionsOff): the item's help tag alone, as tags has
+// it (the help tag, or VoiceOverHelpTagSound; nil for Do Nothing), without
+// where the item is, its instructions and its access key.
+func VoiceOverInstructionlessHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
+	return voiceOverHint(cur, prev, tags, false)
+}
+
+// voiceOverHint is VoiceOverHint, with or without the instructions.
+func voiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags, instructions bool) []string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
 	cur, prev = voFocusPair(cur, prev) // VoiceOver's focus inside a date, time or media element
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
-		return hintOf(itemOf(cur), itemContextOf(cur), tags)
+		return hintOf(itemOf(cur), itemContextOf(cur), tags, instructions)
 	}
 	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
 	if ad != nil && (pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID) {
-		return hintOf(descendantIn(cur, ad), itemContextOf(cur), tags)
+		return hintOf(descendantIn(cur, ad), itemContextOf(cur), tags, instructions)
 	}
 	return nil
 }
 
 // VoiceOverItemHint is the hint of the item the VoiceOver cursor is on with
 // fe focused, as VO-Shift-N reads it: where it is, its instructions, its
-// access key, then its help tag, whatever "When an item has a help tag" is.
-// nil when fe is nil or the item has none.
+// access key, then its help tag, whatever "Speak instructions for using the
+// item in the VoiceOver cursor" and "When an item has a help tag" are. nil
+// when fe is nil or the item has none.
 func VoiceOverItemHint(fe *FocusedElement) []string {
 	if fe == nil || fe.Ignored {
 		return nil
 	}
-	return hintOf(itemOf(fe), itemContextOf(fe), VoiceOverHelpTagsSpeakHelp)
+	return hintOf(itemOf(fe), itemContextOf(fe), VoiceOverHelpTagsSpeakHelp, true)
 }
 
 // VoiceOverHelpTag is the help tag of the item the VoiceOver cursor is on

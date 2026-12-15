@@ -123,6 +123,9 @@ type Browser struct {
 	contentLangs *sync.Map
 	// voiceOverHintsOff turns VoiceOver's hints off (SetVoiceOverHints).
 	voiceOverHintsOff bool
+	// voiceOverInstructionsOff turns VoiceOver's "Speak instructions for
+	// using the item in the VoiceOver cursor" off (SetVoiceOverInstructions).
+	voiceOverInstructionsOff bool
 	// voiceOverHelpTags is VoiceOver's "When an item has a help tag"
 	// (SetVoiceOverHelpTags).
 	voiceOverHelpTags preset.VoiceOverHelpTags

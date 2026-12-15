@@ -47,6 +47,52 @@ func TestVoiceOverHintKeys(t *testing.T) {
 	}
 }
 
+// "Speak instructions for using the item in the VoiceOver cursor" off leaves
+// the help tag alone in the hint after a pause, as "When an item has a help
+// tag" has it; hints off (both off) leaves nothing. A group need not be
+// marked for a help tag alone.
+func TestVoiceOverInstructionsOff(t *testing.T) {
+	b := &Browser{announcer: &announcer{}}
+	a := b.announcer
+	// <button title="Saves the draft">Save</button>
+	save := &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Save"), NodeID: 3, Description: ptrStr("Saves the draft"),
+		AXState: preset.AXState{DescriptionFrom: "title"}}
+	full := []string{"You are currently on a button, inside of HTML content.", "To click this button, press Control-Option-Space.", "Saves the draft"}
+	if got := voHintOf(a, save, nil); !reflect.DeepEqual(got, full) || !voHintNeedsGroup(a) || !VoiceOverInstructions(b) {
+		t.Errorf("default: hint %q, needs group %v", got, voHintNeedsGroup(a))
+	}
+	SetVoiceOverInstructions(b, false)
+	if VoiceOverInstructions(b) || !a.instructionsOff || voHintNeedsGroup(a) {
+		t.Errorf("instructions off: VoiceOverInstructions %v, announcer %v, needs group %v", VoiceOverInstructions(b), a.instructionsOff, voHintNeedsGroup(a))
+	}
+	for tags, want := range map[preset.VoiceOverHelpTags][]string{
+		"":                                {"Saves the draft"},
+		preset.VoiceOverHelpTagsSpeakHelp: {"Saves the draft"},
+		preset.VoiceOverHelpTagsSpeakNotification: {preset.VoiceOverHelpTagSound},
+		preset.VoiceOverHelpTagsDoNothing:         nil,
+	} {
+		SetVoiceOverHelpTags(b, tags)
+		if got := voHintOf(a, save, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("instructions off, help tags %q: hint %q, want %q", tags, got, want)
+		}
+		a.hint = nil
+		noteItemHint(a, save)
+		if !reflect.DeepEqual(a.hint, want) {
+			t.Errorf("instructions off, help tags %q: noted %q, want %q", tags, a.hint, want)
+		}
+	}
+	SetVoiceOverHelpTags(b, "")
+	SetVoiceOverHints(b, false)
+	if got := voHintOf(a, save, nil); got != nil {
+		t.Errorf("hints off: hint %q, want none", got)
+	}
+	SetVoiceOverHints(b, true)
+	SetVoiceOverInstructions(b, true)
+	if got := voHintOf(a, save, nil); !reflect.DeepEqual(got, full) {
+		t.Errorf("instructions back on: hint %q, want %q", got, full)
+	}
+}
+
 // The VoiceOver cursor on a group it hasn't interacted with (a list with
 // items) marks it, so its hint is the instructions to interact with it; an
 // empty list (an item of its own) and a leaf aren't marked, and the element

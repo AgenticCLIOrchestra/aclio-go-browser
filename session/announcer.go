@@ -76,10 +76,12 @@ type announcer struct {
 	focusSpans []focusSpan
 	// hint is VoiceOver's hint for the item its cursor landed on last, waiting
 	// for VoiceOver's pause (hints.go); hintsOff is the preset's
-	// VoiceOverHintsOff, helpTags its VoiceOverHelpTags.
-	hint     []string
-	hintsOff bool
-	helpTags preset.VoiceOverHelpTags
+	// VoiceOverHintsOff, instructionsOff its VoiceOverInstructionsOff,
+	// helpTags its VoiceOverHelpTags.
+	hint            []string
+	hintsOff        bool
+	instructionsOff bool
+	helpTags        preset.VoiceOverHelpTags
 	// voMuteSounds is the preset's VoiceOverMuteSounds, VoiceOver Utility's
 	// "Mute sound effects" (SetVoiceOverMuteSounds, muteVoiceOverSounds).
 	voMuteSounds bool
@@ -994,7 +996,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {

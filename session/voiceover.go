@@ -6259,7 +6259,7 @@ func voAsGroup(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedEleme
 // (voAsGroup). It reads the cursor's tree only for a group role, and only
 // when the hint would be spoken.
 func voLandedGroup(a *announcer, id int, fe *preset.FocusedElement) *preset.FocusedElement {
-	if fe == nil || id == 0 || a.hintsOff {
+	if fe == nil || id == 0 || !voHintNeedsGroup(a) {
 		return fe
 	}
 	if (fe.Role == nil || !voGroupRoles[*fe.Role]) && !voGroupRoles[fe.ChromeRole] {
@@ -6280,10 +6280,7 @@ func voLandedGroup(a *announcer, id int, fe *preset.FocusedElement) *preset.Focu
 // without moving focus, the one waiting for VoiceOver's pause. Call it after
 // saying the item.
 func noteItemHint(a *announcer, fe *preset.FocusedElement) {
-	if a.hintsOff {
-		return
-	}
-	if h := preset.VoiceOverHint(fe, nil, a.helpTags); h != nil {
+	if h := voHintOf(a, fe, nil); h != nil {
 		a.hint = h
 	}
 }
