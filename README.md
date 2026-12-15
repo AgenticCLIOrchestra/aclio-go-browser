@@ -2503,7 +2503,14 @@ and `DefaultDictionary`, all empty by default.
   No ("²", "Ⅻ") and `_`, no marks; for `regex` VERSION1, Alphabetic, every mark (Mn, Mc, Me), Nd, Pc and Join_Control.
   So a `\w+` → "X" regular expression turns "אָב" into "XָX" by default and into "X" with the flag Enabled, and a whole
   word "रा" doesn't match in "राम" (its ा, U+093E, is a spacing mark, a word character to VERSION1). Validation and the
-  entry dialog's OK compile with the flag's engine too.
+  entry dialog's OK compile with the flag's engine too. Only those four escapes get `regex` behaviour: the rest of the
+  pattern is still `regexp2`'s, so VERSION1-only syntax differs, with the flag Enabled and in the word types: nested
+  sets and set operations (`[[a-z]--[aeiou]]`, `[\w&&\d]`), the property forms `regexp2` lacks (`\p{Script=Hebrew}`,
+  `\p{Alphabetic}`, which the dialog's OK and validation refuse though NVDA accepts them), and the full case folding
+  VERSION1 turns on with ignore-case ("ß" matching "SS"). NVDA picks the engine once, when an entry is created or
+  loaded, and doesn't recompile the loaded dictionaries when the flag changes (only entries added or edited afterwards,
+  and the rest after the voice dictionary reloads or NVDA restarts); here the flag is read at every utterance, so a
+  change applies at once.
 - **Validation** refuses what NVDA's entry dialog does: an empty pattern ("A pattern is required."), a regular expression
   that doesn't compile, a replacement whose group references the pattern hasn't; and an unknown type or voice.
 - **The dictionary dialogs** (`gui/speechDict.py`): the NVDA menu's Preferences > Speech dictionaries > Default
