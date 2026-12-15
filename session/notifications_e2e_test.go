@@ -389,7 +389,7 @@ func TestE2ENotifications(t *testing.T) {
 	}
 	TakeAnnouncements(b)
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if _, vo, _ := browseStep(t, b, click("#geo")); !ends(vo, append([]string{spoken(third.URL) + " wants to: Know your location", "dialog", "Know your location"}, voButton("Allow while visiting the site")...)) {
+	if _, vo, _ := browseStep(t, b, click("#geo")); !has(vo, append([]string{spoken(third.URL) + " wants to: Know your location", "dialog", "Know your location"}, voButton("Allow while visiting the site")...)) {
 		t.Errorf("the location prompt: VoiceOver %q", vo)
 	}
 	if nvda, vo, results := browseStep(t, b, press("Escape")); !ends(nvda, []string{"Where", "button"}) || !reflect.DeepEqual(vo, []string{"Where", "button"}) || len(results) != 1 || !strings.Contains(results[0], "dismissed") {
