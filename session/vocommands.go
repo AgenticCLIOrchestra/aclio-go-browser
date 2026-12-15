@@ -91,6 +91,7 @@ func voUserKeyText(s string) string {
 var voPunctuationNames = map[string]string{
 	"slash": "/", "comma": ",", "period": ".", "quote": "'", "minus": "-",
 	"backquote": "`", "bracketleft": "[", "bracketright": "]",
+	"semicolon": ";", "equal": "=", "backslash": "\\",
 }
 
 // voUserBase is k with its key named as a character where it is one

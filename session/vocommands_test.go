@@ -185,11 +185,14 @@ func TestVoiceOverUserPunctuationNames(t *testing.T) {
 		{Command: "Find the next heading", Input: preset.VoiceOverInputQuickNav, Key: "Comma"},
 		{Command: "Find the next link", Input: preset.VoiceOverInputQuickNav, Key: "Slash"},
 		{Command: "Find the next button", Input: preset.VoiceOverInputQuickNav, Key: "Period"},
+		{Command: "Find the next list", Input: preset.VoiceOverInputQuickNav, Key: "Semicolon"},
+		{Command: "Find the next table", Input: preset.VoiceOverInputQuickNav, Key: "Equal"},
+		{Command: "Find the next image", Input: preset.VoiceOverInputQuickNav, Key: "Backslash"},
 		{Command: "Read the current line", Input: preset.VoiceOverInputKey, Key: "VO+Quote"},
 		{Command: "Open the rotor", Input: preset.VoiceOverInputKey, Key: "VO+Minus"},
 		{Command: "Open the Item Chooser", Input: preset.VoiceOverInputOptionKey, Key: "Option+Comma"},
 	}}
-	for _, k := range []string{",", "/", "."} {
+	for _, k := range []string{",", "/", ".", ";", "=", "\\"} {
 		if _, ok := voQuickNavUserCommand(a, parseKey(k), ""); !ok {
 			t.Errorf("Quick Nav %q not matched", k)
 		}
