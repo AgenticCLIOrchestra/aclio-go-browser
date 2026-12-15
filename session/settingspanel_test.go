@@ -802,6 +802,7 @@ func TestSettingsPanel(t *testing.T) {
 	}
 
 	testSpeechPanelSynth(t)
+	testPrivacyPanel(t)
 }
 
 // testSpeechPanelSynth: the Speech panel's Synthesizer group and OneCore's
@@ -1045,6 +1046,9 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"Automatically zoom out of two-dimensional notation", "Navigation verbosity:", "Copy math as:", "Output code:",
 			"Highlight navigation focus with dots 7 and 8", "Use native math support in Word and Outlook"},
 		panelWindowsOCR: {"Recognition &language:", "Periodically &refresh recognized content", "Automatically say all on result"},
+		// The Screen Curtain group, then the General group.
+		panelPrivacy: {"Make screen black (immediate effect)", "Always &show a warning when enabling Screen Curtain",
+			"&Play sound when toggling Screen Curtain", "L&ogging level:", "Allow NV Access to gather NVDA usage statistics"},
 		// The warning box unchecked: AdvancedPanelControls are disabled.
 		panelAdvanced: {advancedWarningLabel, "Restore defaults"},
 	} {
@@ -1278,6 +1282,53 @@ func TestSettingsPanelInert(t *testing.T) {
 		}
 	}
 
+	// Privacy and Security: the logging level (info) and usage statistics
+	// (off). A new level above info asks first, as OK saves: "Warning",
+	// focus on Yes (the first button); No keeps the level, the rest saved.
+	// debug (unredacted) asks with "High risk logging level"; disabled,
+	// below info, doesn't ask.
+	openSettingsPanel(a, panelPrivacy)
+	if got, want := step(a, "Alt+O"), []string{"General", "grouping", "Logging level:", "combo box", "info", "collapsed", "Alt plus O"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+O: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowDown"), []string{"debug warning"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("logging level ArrowDown: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Allow NV Access to gather NVDA usage statistics", "check box", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to usage statistics: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	if got, want := step(a, "Enter"), []string{"(sound: asterisk)", "Warning", "dialog", logWarnText, "Yes", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("OK with debug warning: %q, want %q", got, want)
+	}
+	if st.settingsPanel == nil || st.settingsPanel.msg == nil {
+		t.Fatal("OK with debug warning: no message box")
+	}
+	if step(a, "Tab"); st.settingsPanel.msg == nil || !st.settingsPanel.msg.no {
+		t.Error("Tab in the message box: focus not on No")
+	}
+	step(a, "Enter")
+	if st.settingsPanel != nil || preset.NVDAInertOf(st.settings, preset.NVDALoggingLevel) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats) != 1 {
+		t.Errorf("No: dialog %v, logging level %d, usage statistics %d; want closed, info kept, statistics allowed", st.settingsPanel,
+			preset.NVDAInertOf(st.settings, preset.NVDALoggingLevel), preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats))
+	}
+	openSettingsPanel(a, panelPrivacy)
+	step(a, "Alt+O")
+	step(a, "End")
+	if got := step(a, "Enter"); len(got) < 4 || got[1] != "High risk logging level" || got[3] != strings.ReplaceAll(logUnredactedWarning, `"`, "") { // quotes unspoken at symbol level some
+		t.Errorf("OK with debug (unredacted): %q", got)
+	}
+	step(a, "y")
+	if st.settingsPanel != nil || preset.NVDAInertOf(st.settings, preset.NVDALoggingLevel) != 5 {
+		t.Errorf("Yes: dialog %v, logging level %d; want closed, debug (unredacted)", st.settingsPanel, preset.NVDAInertOf(st.settings, preset.NVDALoggingLevel))
+	}
+	openSettingsPanel(a, panelPrivacy)
+	step(a, "Alt+O")
+	step(a, "Home")
+	if step(a, "Enter"); st.settingsPanel != nil || preset.NVDAInertOf(st.settings, preset.NVDALoggingLevel) != 0 {
+		t.Errorf("OK with disabled: dialog %v, logging level %d; want closed, disabled", st.settingsPanel, preset.NVDAInertOf(st.settings, preset.NVDALoggingLevel))
+	}
+
 	// NVDA+Control+R goes back to the saved configuration (factory
 	// defaults here), the sign-in check box staying; after NVDA+Control+C
 	// it keeps them.
@@ -1287,7 +1338,8 @@ func TestSettingsPanelInert(t *testing.T) {
 		t.Errorf("factory reset: inert settings kept (%v), or start after sign-in reset (%v)", !reflect.DeepEqual(st.settings, preset.NVDADefaults()), st.logon.afterLogon)
 	}
 	resetConfig(st, false)
-	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 || preset.NVDAInertOf(st.settings, preset.NVDACaretMoveTimeout) != 2000 {
+	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 || preset.NVDAInertOf(st.settings, preset.NVDACaretMoveTimeout) != 2000 ||
+		preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats) != 1 {
 		t.Error("NVDA+Control+R lost the saved inert settings")
 	}
 	// The speech dictionaries' entries are NVDA's .dic files, not its
@@ -1572,5 +1624,126 @@ func TestSettingsPanelSynthShortcut(t *testing.T) {
 	d.focus = 0
 	if fe := settingsControlElement(nil, d); *fe.Value != "No speech" {
 		t.Errorf("the Synthesizer edit after Change...: %q", *fe.Value)
+	}
+}
+
+// testPrivacyPanel: the Privacy and Security panel's Screen Curtain group.
+// "Make screen black (immediate effect)" toggles the curtain at once, as
+// _ensureScreenCurtainEnableState does: through the warning dialog with
+// warnOnLoad on (Yes stores its check box, which the panel's own box then
+// shows; No unchecks the box), with the curtain's sounds while
+// playToggleSounds is on and none while it is off, temporarily (OK writes
+// screenCurtain.enabled only for a toggled box); Cancel puts the curtain
+// back (onDiscard).
+func testPrivacyPanel(t *testing.T) {
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	st := a.nvda
+	said := func(f func()) []string {
+		from := len(a.said)
+		f()
+		return preset.NVDASaid(a.said[from:])
+	}
+	step := func(k string) []string {
+		return said(func() { settingsPanelKeyPressed(a, &vbuf{}, parseKey(k)) })
+	}
+	dialogKey := func(k string) []string {
+		return said(func() { curtainDialogKey(a, &vbuf{}, parseKey(k)) })
+	}
+	const (
+		warning = "Enabling Screen Curtain will make the screen of your computer completely black. Ensure you will be able to navigate without any use of your screen before continuing."
+		title   = "NVDA Settings: Privacy and Security (normal configuration)"
+	)
+	warned := func(what string, got []string) {
+		t.Helper()
+		if len(got) < 7 || !reflect.DeepEqual(got[:4], []string{"(sound: asterisk)", "checked", "Warning", "dialog"}) ||
+			!strings.HasPrefix(got[4], warning) || !strings.HasSuffix(got[4], "Do you wish to continue?") ||
+			!reflect.DeepEqual(got[5:], []string{"No", "button", "Alt plus N"}) {
+			t.Errorf("%s: NVDA %q, want the warning dialog's sound, the box checked, then the dialog on No", what, got)
+		}
+	}
+	back := func(state string) []string {
+		return []string{title, "dialog", "Privacy and Security", "property page", "Screen Curtain", "grouping",
+			"Make screen black (immediate effect)", "check box", state}
+	}
+
+	if got, want := said(func() { openSettingsPanel(a, panelPrivacy) }), back("not checked"); !reflect.DeepEqual(got, want) {
+		t.Errorf("open: %q, want %q", got, want)
+	}
+	// Checked: the warning dialog over the settings dialog; No unchecks
+	// the box, the curtain staying off.
+	warned("Space", step("Space"))
+	if st.curtain.dialog == nil || !st.curtain.dialog.panel || st.curtain.running {
+		t.Fatalf("Space: dialog %+v, running %v", st.curtain.dialog, st.curtain.running)
+	}
+	if got, want := dialogKey("Alt+n"), back("not checked"); !reflect.DeepEqual(got, want) {
+		t.Errorf("No: %q, want %q", got, want)
+	}
+	d := st.settingsPanel
+	if st.curtain.dialog != nil || st.curtain.running || valueOf(d, curtainBlackLabel) != 0 || d.privacy.changed {
+		t.Errorf("after No: dialog %v, running %v, box %d, changed %v", st.curtain.dialog, st.curtain.running, valueOf(d, curtainBlackLabel), d.privacy.changed)
+	}
+	// Checked again, the warning unticked in the dialog, Yes: the curtain's
+	// sound, then focus back on the box; warnOnLoad is off at once, and
+	// the panel's warning box shows it.
+	warned("Space again", step("Space"))
+	dialogKey("Alt+s")
+	if got, want := dialogKey("Alt+y"), append([]string{"(sound: screen curtain on)"}, back("checked")...); !reflect.DeepEqual(got, want) {
+		t.Errorf("Yes: %q, want %q", got, want)
+	}
+	if !st.curtain.running || st.curtainConf.enabled || st.settings.ScreenCurtainWarnOnLoad || valueOf(d, curtainCheckLabel) != 0 || !d.privacy.changed {
+		t.Errorf("after Yes: running %v, enabled %v, warnOnLoad %v, warning box %d, changed %v",
+			st.curtain.running, st.curtainConf.enabled, st.settings.ScreenCurtainWarnOnLoad, valueOf(d, curtainCheckLabel), d.privacy.changed)
+	}
+	// Cancel turns it off again (onDiscard), with its sound; warnOnLoad,
+	// which the dialog stored, stays off.
+	if got := step("Escape"); len(got) == 0 || got[0] != "(sound: screen curtain off)" {
+		t.Errorf("Cancel: %q, want the curtain's off sound first", got)
+	}
+	if st.settingsPanel != nil || st.curtain.running || st.curtainConf.enabled || st.settings.ScreenCurtainWarnOnLoad {
+		t.Errorf("after Cancel: dialog %v, running %v, enabled %v, warnOnLoad %v", st.settingsPanel, st.curtain.running, st.curtainConf.enabled, st.settings.ScreenCurtainWarnOnLoad)
+	}
+
+	// warnOnLoad off: checked, the curtain goes on at once, its sound
+	// before the box's state, with no message; OK writes enabled.
+	openSettingsPanel(a, panelPrivacy)
+	if got, want := step("Space"), []string{"(sound: screen curtain on)", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space, no warning: %q, want %q", got, want)
+	}
+	if !st.curtain.running || st.curtainConf.enabled {
+		t.Errorf("Space, no warning: running %v, enabled %v; want a temporary curtain", st.curtain.running, st.curtainConf.enabled)
+	}
+	saveAndClose(a)
+	if !st.curtain.running || !st.curtainConf.enabled {
+		t.Errorf("OK: running %v, enabled %v; want the curtain enabled", st.curtain.running, st.curtainConf.enabled)
+	}
+	// Opened with the curtain on, the box is checked; OK with it untouched
+	// writes nothing of it. The sounds unchecked, toggling is silent.
+	openSettingsPanel(a, panelPrivacy)
+	d = st.settingsPanel
+	if valueOf(d, curtainBlackLabel) != 1 || valueOf(d, curtainSoundsLabel) != 1 {
+		t.Errorf("reopened: box %d, sounds %d, want both checked", valueOf(d, curtainBlackLabel), valueOf(d, curtainSoundsLabel))
+	}
+	if got, want := step("Alt+P"), []string{"Play sound when toggling Screen Curtain", "check box", "not checked", "Alt plus P"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+P: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if st.settings.ScreenCurtainPlayToggleSounds || !st.curtainConf.enabled {
+		t.Errorf("OK: playToggleSounds %v, enabled %v", st.settings.ScreenCurtainPlayToggleSounds, st.curtainConf.enabled)
+	}
+	openSettingsPanel(a, panelPrivacy)
+	if got, want := step("Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space with the sounds off: %q, want %q", got, want)
+	}
+	if got := step("Escape"); slices.Contains(got, "(sound: screen curtain on)") || !st.curtain.running {
+		t.Errorf("Cancel with the sounds off: %q, running %v; want the curtain back on silently", got, st.curtain.running)
+	}
+	if got := said(func() { toggleScreenCurtain(a, 0) }); !reflect.DeepEqual(got, []string{"Screen curtain disabled"}) {
+		t.Errorf("NVDA+Control+Escape with the sounds off: %q", got)
+	}
+	// NVDA+Control+R puts the saved settings back (factory defaults here):
+	// the warning and the sounds on.
+	resetConfig(st, false)
+	if !st.settings.ScreenCurtainWarnOnLoad || !st.settings.ScreenCurtainPlayToggleSounds {
+		t.Errorf("NVDA+Control+R: warnOnLoad %v, playToggleSounds %v, want both on", st.settings.ScreenCurtainWarnOnLoad, st.settings.ScreenCurtainPlayToggleSounds)
 	}
 }

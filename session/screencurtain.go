@@ -38,10 +38,15 @@ import (
 //     while a temporary curtain runs only sets screenCurtain.enabled, saying
 //     "Screen curtain enabled" with no sound.
 //
-// Enabling and disabling play screenCurtainOn.wav and screenCurtainOff.wav
-// (playToggleSounds, on by default; its check box, in the Privacy and
-// Security panel, isn't simulated), recorded as "(sound: screen curtain
-// on)" and "(sound: screen curtain off)": sounds play in every speech mode.
+// warnOnLoad is preset.NVDASettings.ScreenCurtainWarnOnLoad. Enabling and
+// disabling play screenCurtainOn.wav and screenCurtainOff.wav while
+// playToggleSounds is on (ScreenCurtainPlayToggleSounds, on by default;
+// ScreenCurtain.enable and disable check it as they play), recorded as
+// "(sound: screen curtain on)" and "(sound: screen curtain off)": sounds
+// play in every speech mode. Off, the curtain toggles silently, its
+// messages still said. The Privacy and Security panel's Screen Curtain group
+// has check boxes for both, and one that toggles the curtain at once (see
+// privacyCtls).
 // toggleScreenCurtain isn't speakOnDemand, so its messages are silent in
 // on-demand speech mode; reportScreenCurtainState is.
 //
@@ -53,16 +58,18 @@ import (
 // refuses here.
 //
 // The curtain's state is kept in NVDA's configuration only as NVDA keeps it
-// (screenCurtain.enabled, warnOnLoad): NVDA+Control+C saves it, and a
+// (screenCurtain.enabled; warnOnLoad and playToggleSounds with the rest of
+// the settings): NVDA+Control+C saves it, and a
 // configuration reset applies it again (post_configReset's _applyConfig),
 // turning a temporary curtain, or one enabled since the last save, off.
 // VoiceOver hears none of it.
 
 // curtainConfig is the screen curtain's section of NVDA's configuration
-// ([screenCurtain]).
+// ([screenCurtain]) but for warnOnLoad and playToggleSounds, which are
+// preset.NVDASettings' (ScreenCurtainWarnOnLoad,
+// ScreenCurtainPlayToggleSounds).
 type curtainConfig struct {
 	enabled bool // enabled: the curtain is on at start (persisted)
-	noWarn  bool // warnOnLoad off (it is on by default)
 }
 
 // screenCurtain is the screen curtain's running state.
@@ -81,6 +88,10 @@ type curtainDialog struct {
 	// (alreadyRunning, which _enableScreenCurtain keeps).
 	running bool
 	last    *preset.FocusedElement
+	// panel: the Privacy and Security panel's "Make screen black" check box
+	// opened it (_confirmEnableScreenCurtainWithUser), over the settings
+	// dialog, not NVDA+Control+Escape.
+	panel bool
 }
 
 // curtainControl is a control of the warning dialog, in tab order.
@@ -126,6 +137,12 @@ func toggleScreenCurtain(a *announcer, repeats int) string {
 		// a focus change.
 		d.last = nil
 		sayCurtainControl(a, d)
+		if d.panel {
+			// NVDA would open the script's own second WarnOnLoadDialog over
+			// the panel's (_waitingOnScreenCurtainWarningDialog is set only by
+			// the script); that isn't simulated: the panel's is read again.
+			return "The Privacy and Security panel's screen curtain warning dialog is already open, and the simulation read it again (Yes enables the screen curtain until NVDA restarts, No unchecks the panel's check box). Real NVDA would open a second warning dialog of the script's own here; that isn't simulated. The key didn't reach the page."
+		}
 		if c.temp {
 			return "NVDA's screen curtain warning dialog is already open: NVDA read it again (Yes enables the screen curtain until NVDA restarts, No doesn't). The key didn't reach the page."
 		}
@@ -145,7 +162,7 @@ func toggleScreenCurtain(a *announcer, repeats int) string {
 	if repeats > 1 {
 		return "NVDA did nothing: a third press and later only repeat the screen curtain's last outcome, and there is none. The key didn't reach the page."
 	}
-	if st.curtainConf.noWarn {
+	if !st.settings.ScreenCurtainWarnOnLoad {
 		return enableCurtain(a, running)
 	}
 	d := &curtainDialog{focus: curtainNo, warn: true, running: running}
@@ -175,17 +192,29 @@ func enableCurtain(a *announcer, running bool) string {
 		if !c.temp {
 			st.curtainConf.enabled = true // enable(persist=True)
 		}
-		sayNVDA(a, curtainOnSound)
+		curtainSound(a, st, true)
 	}
 	c.msg = tr(a, msg)
 	sayNVDA(a, c.msg)
 	return "NVDA turned its screen curtain " + what + "; the screen would be black, but nothing on the page changes. The key didn't reach the page."
 }
 
+// curtainSound plays the screen curtain's on or off sound, while
+// playToggleSounds is on (ScreenCurtain.enable and disable).
+func curtainSound(a *announcer, st *nvdaState, on bool) {
+	switch {
+	case !st.settings.ScreenCurtainPlayToggleSounds:
+	case on:
+		sayNVDA(a, curtainOnSound)
+	default:
+		sayNVDA(a, curtainOffSound)
+	}
+}
+
 // disableCurtain turns the running screen curtain off, with its sound.
 func disableCurtain(a *announcer, st *nvdaState) {
 	st.curtain.running = false
-	sayNVDA(a, curtainOffSound)
+	curtainSound(a, st, false)
 }
 
 // applyCurtainConfig is ScreenCurtain._applyConfig after a configuration
@@ -195,7 +224,7 @@ func applyCurtainConfig(a *announcer, st *nvdaState) {
 	switch c := &st.curtain; {
 	case st.curtainConf.enabled && !c.running:
 		c.running = true
-		sayNVDA(a, curtainOnSound)
+		curtainSound(a, st, true)
 	case !st.curtainConf.enabled && c.running:
 		disableCurtain(a, st)
 	}
@@ -257,10 +286,15 @@ func curtainDialogKey(a *announcer, buf *vbuf, k key) string {
 	}
 	answer := func(yes bool) string {
 		st.curtain.dialog = nil
+		if yes {
+			st.settings.ScreenCurtainWarnOnLoad = d.warn // _exitDialog: warnOnLoad from the check box
+		}
+		if d.panel {
+			return panelCurtainAnswer(a, buf, yes)
+		}
 		if !yes {
 			return "NVDA closed its screen curtain warning dialog (No), back in " + returnFocus(a, buf) + ": the screen curtain stays off, and NVDA said nothing more."
 		}
-		st.curtainConf.noWarn = !d.warn // _exitDialog: warnOnLoad from the check box
 		where := returnFocus(a, buf)
 		return "NVDA closed its screen curtain warning dialog (Yes), back in " + where + ". " + enableCurtain(a, d.running)
 	}

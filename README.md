@@ -2232,7 +2232,8 @@ OneCore voices, OneCore's values are as they were and the ring starts on Rate.
 its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the
 synthesizer (`speech.synth`, which the Select Synthesizer dialog switches) and the synth settings ring's values (with
 OneCore's Natural pause after punctuation), the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle, and the screen
-curtain's `enabled` and `warnOnLoad` (see the screen curtain, under Keys; a reset turns off a curtain it doesn't have
+curtain's `enabled` (its `warnOnLoad` and `playToggleSounds` are `NVDASettings`' `ScreenCurtainWarnOnLoad` and
+`ScreenCurtainPlayToggleSounds`; see the screen curtain, under Keys; a reset turns off a curtain it doesn't have
 enabled). It starts
 as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNVDAKeyboardLayout`,
 `SetNVDASpeechModes`). In every mode, and in NVDA's message windows, its own dialogs and a JavaScript dialog:
@@ -2536,13 +2537,13 @@ the defaults. `session.NVDASettings` reads them as they are now.
   Presentation, Browse Mode or Document Formatting panel ("NVDA Settings: Audio (normal configuration)"), so a tester
   changes these settings mid-session as an NVDA user does. The Magnifier panel has none of its controls here (the
   magnifier isn't simulated), so focus starts on the categories list, as for the other panels without controls. Its categories
-  list reaches the others, the Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
+  list reaches the others, the Privacy and Security, Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
   NVDA+Control+S (`activateSynthesizerDialog`, gui's `onSelectSynthesizerCommand`) opens NVDA's Select Synthesizer
   dialog (`SynthesizerSelectionDialog`), on the settings dialog's machinery (see the Select Synthesizer dialog below).
   The settings dialog is NVDA's own window, as the Elements List is: keys go to it, not the page (NVDA's global
   commands run there, see Keys below), and VoiceOver hears none of it (its settings and feed are unchanged).
   - **Controls:** each panel's from `gui/settingsDialogs.py` (`GeneralSettingsPanel`, `SpeechSettingsPanel` with the
-    `VoiceSettingsPanel` it embeds, `AudioPanel`, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
+    `VoiceSettingsPanel` it embeds, `AudioPanel`, `PrivacyAndSecuritySettingsPanel`, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
     `ObjectPresentationPanel`, `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`,
     `MathSettingsPanel`, `AdvancedPanel` with its `AdvancedPanelControls`), in NVDA's order and with its labels, access keys and defaults (`configSpec`'s;
     through NVDA's catalogue in its language). Those marked *inert* are `preset.NVDAInertSettings`
@@ -2598,7 +2599,28 @@ the defaults. `session.NVDASettings` reads them as they are now.
     `includedSoundSplitModes`, by default Sound split disabled, NVDA on the left and applications on the right, NVDA on
     the left and applications in both channels), Time to keep audio device awake after speech (seconds) (inert; a spin
     control, 0 to 3600, 30). As `AudioPanel.onSave` does, OK writes every one of its controls, changed or not, so the
-    panel opened after NVDA+Shift+D or NVDA+Alt+S shows their new value. Keyboard: Keyboard layout (desktop /
+    panel opened after NVDA+Shift+D or NVDA+Alt+S shows their new value. Privacy and Security (the screen curtain
+    available, the logging level not forced, the update check there, so all are enabled; base-only, so the dialog's
+    title never names a profile): the Screen Curtain group's Make screen black (immediate effect) (ticked from the
+    running curtain), Always show a warning when enabling Screen Curtain (`ScreenCurtainWarnOnLoad`, on) and Play
+    sound when toggling Screen Curtain (`ScreenCurtainPlayToggleSounds`, on), then the General group's Logging level
+    (inert; disabled / info / debug warning / input/output / debug / debug (unredacted), info) and Allow NV Access to
+    gather NVDA usage statistics (inert, off). Make screen black acts as it is toggled
+    (`_ensureScreenCurtainEnableState`): checked with the curtain off, with `warnOnLoad` on (the configuration's)
+    it opens the screen curtain's warning dialog over the settings dialog ("(sound: asterisk)", "checked", then the
+    dialog on No, as NVDA+Control+Escape does; see the screen curtain, under Keys), whose Yes stores its check box in
+    `warnOnLoad` (the panel's own box reloaded from it) and enables the curtain and whose No unchecks the box; with
+    `warnOnLoad` off it enables at once. Enabling is temporary (`enable(persist=False)`): "(sound: screen curtain
+    on)" while `playToggleSounds` is on, and no message. Unchecked with the curtain on, it disables it ("(sound:
+    screen curtain off)"). OK writes `screenCurtain.enabled` only if the box was toggled (`onSave`), so a temporary
+    curtain isn't made lasting by an untouched box; Cancel puts the curtain back as it was when the panel was made
+    (`onDiscard`), with its sound. OK writes a new logging level above info only after NVDA's "Warning" message box
+    ("Setting the logging level above info may record sensitive information …"; "High risk logging level" for
+    debug (unredacted)), a WARNING `MessageDialog` ("(sound: asterisk)", Yes and No, focus on Yes, its first
+    button; Escape does nothing): Yes saves it, No keeps the level as it was, the other settings saved either way.
+    Not simulated: NVDA+Control+Escape while the panel's warning dialog is open. NVDA opens the script's own second
+    warning dialog over it (only the script sets `_waitingOnScreenCurtainWarningDialog`); here the panel's dialog is read again.
+    VoiceOver hears none of it. Keyboard: Keyboard layout (desktop /
     laptop, `session.SetNVDAKeyboardLayout`'s), Select NVDA Modifier Keys (a check list: caps lock, `CapsLockNVDAKey`,
     and numpad insert and insert, which are always NVDA keys here: Space doesn't toggle them), Speak typed characters
     and Speak typed words (Off / Only in edit controls / Always), Speech interrupt for typed characters, Speech
@@ -2682,7 +2704,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
     warning box unchecked. Left out: the Advanced panel's other
     controls (UI Automation, braille, terminals, SAPI 4 WASAPI, speech dictionaries' regular expressions, logging, …), and every control of the other
-    categories (Braille, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
+    categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
     which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
@@ -2898,12 +2920,17 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Windows OCR:** `OCRLanguage` (`uwpOcr.language`: "" by default, `en-US` once NVDA+R has run, the only
   language here), `OCRAutoRefresh` (`autoRefresh`, off) and `OCRAutoSayAllOnResult` (`autoSayAllOnResult`, off)
   change NVDA+R's Result document (see content recognition).
+- **Screen curtain:** `ScreenCurtainWarnOnLoad` (`screenCurtain.warnOnLoad`, on: enabling the curtain asks first with
+  NVDA's warning dialog) and `ScreenCurtainPlayToggleSounds` (`screenCurtain.playToggleSounds`, on: enabling and
+  disabling it play its sounds), so a test can start with the warning or the sounds off (see the screen curtain, under
+  Keys). Base-only, as NVDA's `[screenCurtain]` section is: no profile overrides them. VoiceOver hears none of it.
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
   navigation scripts (see bindable quick navigation in the browse mode section).
 - **Configuration profiles:** `Profiles` (NVDA's `profiles/*.ini` with `profileTriggers.ini`, none by default) are
   NVDA's configuration profiles: each `preset.NVDAProfile` has a `Name`, its `Settings` and the settings it overrides,
   `Override` (by field name, or an inert setting's key; `preset.NVDAProfileKeys` lists those a profile can have:
-  not the speech dictionaries, user symbols, gestures, math or NVDA's base-only sections such as General's language),
+  not the speech dictionaries, user symbols, gestures, math or NVDA's base-only sections such as General's language
+  and the screen curtain's),
   and `Triggers`, `"app:chrome"` (`preset.NVDATriggerChrome`, the current application) or `"sayAll"`
   (`preset.NVDATriggerSayAll`). Validation refuses an empty name, one with a character a file name can't have
   (`\/:*?"<>|`), a name twice (ignoring case), an unknown or repeated key, an unknown trigger or one two profiles share,
@@ -3205,13 +3232,14 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA+Shift+F's own script (spoken, shown when pressed twice), on another key.
   - **reportLinkDestinationInWindow:** NVDA+K's link destination, in a browseable message at the first press ("Not a
     link." and "Link has no apparent destination" are still spoken).
-  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateWindowsOCRSettings,
-    activateAdvancedSettings:** NVDA's settings dialog on its Review Cursor, Document Navigation, Math, Windows OCR or
-    Advanced panel, spoken as NVDA+Control+V's panels are. activateBrailleSettingsDialog ("Shows NVDA's braille
+  - **activatePrivacyAndSecuritySettings, activateReviewCursorDialog, activateDocumentNavigationDialog,
+    activateMathSettings, activateWindowsOCRSettings, activateAdvancedSettings:** NVDA's settings dialog on its Privacy
+    and Security ("Shows NVDA's privacy and security settings"), Review Cursor, Document Navigation, Math, Windows OCR
+    or Advanced panel, spoken as NVDA+Control+V's panels are. activateBrailleSettingsDialog ("Shows NVDA's braille
     settings") and activateInputCompositionDialog ("Shows NVDA's input composition settings") open it on the Braille
     or Input Composition panel, none of whose controls is simulated: focus starts on the categories list, as
-    NVDA+Control+W's Magnifier panel. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on
-    Store) are refused: their settings aren't simulated.
+    NVDA+Control+W's Magnifier panel. The other panels' commands (Vision, Remote Access, Add-on Store) are refused:
+    their settings aren't simulated.
   - **activateDefaultDictionaryDialog, activateVoiceDictionaryDialog, activateTemporaryDictionaryDialog:** NVDA's
     speech dictionary dialog for that dictionary (see NVDA's speech dictionaries), blocked while a modal message box
     waits for an answer.
@@ -3252,7 +3280,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
-  and Unicode normalization scripts), Speech Viewer toggle, the Privacy and Security,
+  and Unicode normalization scripts), Speech Viewer toggle, the
   Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Input
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
@@ -3613,8 +3641,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   it as it is. NVDA+N opens the menu over it.
 - **Screen curtain** (NVDA+Control+Escape; globalCommands' `script_toggleScreenCurtain`, `screenCurtain`'s
   `WarnOnLoadDialog`), in browse, focus and review mode, in NVDA+R's Result and in NVDA's other windows (the Elements List, menus, message boxes; Yes and No give the focus back to the window). Nothing visible changes (the
-  simulation shows no screen): NVDA says and plays what it would.
-  - **Enabling,** with the curtain off, on the first or second press: with `screenCurtain.warnOnLoad` on (its default)
+  simulation shows no screen): NVDA says and plays what it would. The Privacy and Security panel's Make screen black
+  (immediate effect) toggles it too, through the same dialog (see NVDA's settings).
+  - **Enabling,** with the curtain off, on the first or second press: with `screenCurtain.warnOnLoad` on (`NVDASettings.ScreenCurtainWarnOnLoad`, on by default)
     NVDA opens its modal warning dialog, a window of its own: Windows' asterisk sound (a WARNING dialog's
     `MessageBeep(MB_ICONASTERISK)`, "(sound: asterisk)"), then "Warning dialog Enabling Screen Curtain will make the
     screen of your computer completely black. Ensure you will be able to navigate without any use of your screen
@@ -3628,6 +3657,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     quick second press over a temporary curtain only makes it persist: "Screen curtain enabled", no sound.
   - **Pressed again with the dialog open,** NVDA reads it again (its title, message and focused control).
   - **With the curtain on,** a first press disables it: "(sound: screen curtain off)", "Screen curtain disabled".
+  - **Sounds:** "(sound: screen curtain on)" and "(sound: screen curtain off)" play only while
+    `screenCurtain.playToggleSounds` is on (`NVDASettings.ScreenCurtainPlayToggleSounds`, on by default; `enable` and
+    `disable` check it): off, the curtain toggles silently, its messages still said.
   - **A third or later press** says the last outcome again.
   - **Content recognition:** NVDA refuses to enable it ("Cannot enable screen curtain while performing content
     recognition") only for a result that refreshes itself (`uwpOcr.autoRefresh` on) where Windows
@@ -3637,7 +3669,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     mode drops them. The unbound `reportScreenCurtainState` script (`NVDASettings.Gestures`, see Gestures) says the
     state, in on-demand mode too.
   - **Configuration:** the curtain is kept in NVDA's configuration as NVDA keeps it: a temporary curtain isn't in it,
-    a persisted one is (`screenCurtain.enabled`), with `warnOnLoad`. NVDA+Control+C saves both; a configuration reset
+    a persisted one is (`screenCurtain.enabled`), with `warnOnLoad` and `playToggleSounds`. NVDA+Control+C saves them; a configuration reset
     (NVDA+Control+R, the NVDA menu's revert and factory reset) applies them again, so a curtain the configuration
     doesn't have enabled goes off, with its sound, before "Configuration applied". The NVDA menu, NVDA+N, is blocked
     while the dialog waits for an answer. VoiceOver hears none of it.

@@ -620,6 +620,54 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		t.Errorf("Windows OCR after OK: language %q, auto refresh %v, say all on result %v; want en-US, on, on", s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult)
 	}
 
+	// Privacy and Security (activatePrivacyAndSecuritySettings, bound
+	// here): the Screen Curtain group, then General, in NVDA's order. Make
+	// screen black asks with the screen curtain's warning dialog; its Yes
+	// turns the curtain on at once (its sound, then focus back on the box,
+	// checked); Cancel turns it off again (onDiscard), with its sound.
+	ps := NVDASettings(b)
+	ps.Gestures = map[string]string{"kb:nvda+alt+f9": "activatePrivacyAndSecuritySettings"}
+	SetNVDASettings(b, &ps)
+	const privacyTitle = "NVDA Settings: Privacy and Security (normal configuration)"
+	blackBox := []string{"Screen Curtain", "grouping", "Make screen black (immediate effect)", "check box"}
+	for i, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+F9", append([]string{privacyTitle, "dialog", "Privacy and Security", "property page"}, append(blackBox, "not checked")...)},
+		{"Tab", []string{"Always show a warning when enabling Screen Curtain", "check box", "checked", "Alt plus S"}},
+		{"Tab", []string{"Play sound when toggling Screen Curtain", "check box", "checked", "Alt plus P"}},
+		{"Tab", []string{"General", "grouping", "Logging level:", "combo box", "info", "collapsed", "Alt plus O"}},
+		{"Tab", []string{"Allow NV Access to gather NVDA usage statistics", "check box", "not checked"}},
+		{"Tab", []string{"OK", "button"}},
+		{"Shift+Tab", []string{"Privacy and Security", "property page", "General", "grouping", "Allow NV Access to gather NVDA usage statistics", "check box", "not checked"}},
+	} {
+		if nvda, vo, results := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 || strings.Contains(strings.Join(results, " "), "not simulated") {
+			t.Errorf("Privacy and Security %d %s: NVDA %q (VoiceOver %q, %q), want %q", i, s.key, nvda, vo, results, s.want)
+		}
+	}
+	for range 4 {
+		browseStep(t, b, press("Shift+Tab"))
+	}
+	nvda, vo, _ = browseStep(t, b, press("Space"))
+	if len(nvda) < 7 || !reflect.DeepEqual(nvda[:4], []string{"(sound: asterisk)", "checked", "Warning", "dialog"}) ||
+		!reflect.DeepEqual(nvda[len(nvda)-3:], []string{"No", "button", "Alt plus N"}) || len(vo) != 0 {
+		t.Errorf("Space on Make screen black: NVDA %q (VoiceOver %q), want the warning dialog", nvda, vo)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("Alt+y")); !reflect.DeepEqual(nvda, append([]string{"(sound: screen curtain on)", privacyTitle, "dialog", "Privacy and Security", "property page"}, append(blackBox, "checked")...)) || len(vo) != 0 {
+		t.Errorf("Yes: NVDA %q (VoiceOver %q), want the curtain's sound, then the box checked", nvda, vo)
+	}
+	if !b.nvda.curtain.running || b.nvda.curtainConf.enabled {
+		t.Errorf("Yes: curtain running %v, enabled %v; want a temporary curtain", b.nvda.curtain.running, b.nvda.curtainConf.enabled)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("Escape")); len(nvda) < 2 || nvda[0] != "(sound: screen curtain off)" || len(vo) != 0 {
+		t.Errorf("Cancel: NVDA %q (VoiceOver %q), want the curtain's off sound, then the document", nvda, vo)
+	}
+	if b.nvda.curtain.running || b.nvda.settingsPanel != nil {
+		t.Errorf("Cancel: curtain running %v, dialog %v", b.nvda.curtain.running, b.nvda.settingsPanel)
+	}
+	SetNVDASettings(b, nil)
+
 	// The Speech panel's "Speech dictionaries" check list is
 	// speech.speechDictionaries: with the voice's dictionary unchecked, its
 	// entries stop; the temporary dictionary's, always applied, go on.

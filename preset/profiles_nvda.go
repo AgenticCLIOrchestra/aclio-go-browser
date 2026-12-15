@@ -26,7 +26,7 @@ type NVDAProfile struct {
 	// NVDAProfileKeys names them: an NVDASettings field ("SymbolLevel",
 	// "ReportLinks"), or one of NVDAInertSettings ("reportEmphasis"). The
 	// settings of NVDA's base-only sections (BASE_ONLY_SECTIONS: General's,
-	// Math's) can't be, nor what isn't nvda.ini (the speech dictionaries'
+	// Math's, the screen curtain's) can't be, nor what isn't nvda.ini (the speech dictionaries'
 	// entries, UserSymbols, Gestures).
 	Override []string
 	// Triggers activate the profile by themselves: NVDATriggerSayAll while
@@ -61,11 +61,12 @@ var nvdaProfileCompanions = map[string]string{
 
 // nvdaNotProfileFields are NVDASettings' fields a profile can't override:
 // what isn't nvda.ini (the speech dictionaries' .dic files, the user symbols
-// files, gestures.ini, the profiles themselves) and the base-only math
-// section.
+// files, gestures.ini, the profiles themselves) and the base-only math and
+// screen curtain sections.
 var nvdaNotProfileFields = map[string]bool{
 	"DefaultDictionary": true, "VoiceDictionaries": true, "TemporaryDictionary": true,
 	"UserSymbols": true, "Gestures": true, "Math": true, "Profiles": true,
+	"ScreenCurtainWarnOnLoad": true, "ScreenCurtainPlayToggleSounds": true,
 }
 
 // nvdaBaseOnlyInert are the NVDAInertSettings of NVDA's base-only sections
@@ -73,6 +74,7 @@ var nvdaNotProfileFields = map[string]bool{
 var nvdaBaseOnlyInert = map[NVDAInertSetting]bool{
 	NVDALanguage: true, NVDASaveConfigurationOnExit: true, NVDAAskToExit: true, NVDAPlayStartAndExitSounds: true,
 	NVDAAutoCheckForUpdates: true, NVDAUpdateStartupNotify: true, NVDAPreventDisplayTurningOff: true,
+	NVDALoggingLevel: true, NVDAAllowUsageStats: true,
 	NVDAMathDecimalSeparator: true, NVDAMathBrailleCode: true, NVDAMathBrailleNavHighlight: true, NVDAMathUseWordNativeMath: true,
 }
 

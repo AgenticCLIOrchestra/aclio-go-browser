@@ -29,7 +29,8 @@ import (
 // boost, with its natural pause after punctuation, which the Speech panel
 // changes too) and the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
 // cycle (audioDuckingMode, soundSplitState), and the screen curtain's section
-// (screenCurtain's enabled and warnOnLoad; see screencurtain.go), which a reset
+// (screenCurtain's enabled here, its warnOnLoad and playToggleSounds with the
+// settings; see screencurtain.go), which a reset
 // applies again: a curtain the configuration doesn't have enabled goes off. The saved copy starts as the
 // preset's, as Run and Loop set them. NVDA's settings dialog applies its
 // settings without saving them (only NVDA+Control+C, or
