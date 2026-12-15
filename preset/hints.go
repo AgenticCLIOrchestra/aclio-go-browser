@@ -29,11 +29,17 @@ import (
 // The stepper's and splitter's follow the slider's pattern (low
 // confidence): Apple's "Use sliders, steppers and splitters"
 // (https://support.apple.com/guide/voiceover/mchlp2700/mac) has all three
-// start interacting with VO-Shift-Down Arrow.
+// start interacting with VO-Shift-Down Arrow. A switch's follows the
+// checkbox's with its role word (low confidence): Chromium
+// (ax_platform_node_cocoa.mm) gives VoiceOver a switch as an AXCheckBox
+// with the subrole AXSwitch and the role description "switch", and VO-Space
+// selects or clicks a control
+// (https://support.apple.com/guide/voiceover/cpvokys07/mac).
 var voiceOverInstructions = map[string]string{
 	"link":                "To click this link, press Control-Option-Space.",
 	"button":              "To click this button, press Control-Option-Space.",
 	"checkbox":            "To select or deselect this checkbox, press Control-Option-Space.",
+	"switch":              "To select or deselect this switch, press Control-Option-Space.",
 	"radio button":        "To select this radio button, press Control-Option-Space.",
 	"text field":          "To enter text in this field, type.",
 	"button with a popup": "To display a list of options, press Control-Option-Space.",
@@ -174,13 +180,14 @@ func locationOf(e element, ctx []ContextItem) string {
 // NSAccessibilityIncrementorRole, native or ARIA, so it has a stepper's
 // instructions, not a text field's; a separator with a value
 // (isSplitterControl: the splitter VO-Shift-Down Arrow interacts with,
-// AXSplitter) a splitter; "" for an item with no instructions.
+// AXSplitter) a splitter; a switch (AXCheckBox, subrole AXSwitch) a switch;
+// "" for an item with no instructions.
 func instructionKind(e element) string {
 	if e.group {
 		return "group"
 	}
 	switch e.role {
-	case "link", "checkbox", "slider", "tab":
+	case "link", "checkbox", "switch", "slider", "tab":
 		return e.role
 	case "radio":
 		return "radio button"

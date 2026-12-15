@@ -127,6 +127,7 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("link"), Name: ptr("Home")}, []string{"To click this link, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Go")}, []string{"To click this button, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree")}, []string{"To select or deselect this checkbox, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("false")}}, []string{"To select or deselect this switch, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email")}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Search")}, []string{"To enter text in this field, type."}},
 		// Worded by input type ("email", "telephone", "url"), still text fields.

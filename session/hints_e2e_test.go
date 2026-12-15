@@ -48,6 +48,7 @@ const hintsPage = `<!doctype html><title>Hints</title>
 <input type="number" aria-label="Age" value="3">
 <div id="panes" role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>
 <p><a href="#h" id="home" accesskey="s">Home</a></p>
+<p><button role="switch" id="wifi" aria-checked="false">Wi-Fi</button></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 func hintsServer(t *testing.T) *httptest.Server {
@@ -201,6 +202,15 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		[]string{"Panes", "separator", "50", "Home", "link", "Alt plus s"},
 		[]string{"Panes", "50", "splitter", "Home", "link", "Alt plus s"})
 	SetVoiceOverHints(b, true)
+
+	// A switch (Chromium's AXCheckBox with the subrole AXSwitch) has the
+	// checkbox's kind of instructions; VO+Shift+N reads them. NVDA reads it
+	// as before.
+	switchHint := []string{onPage("switch"), "To select or deselect this switch, press Control-Option-Space."}
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("switch", nvda, vo, []string{"Wi-Fi", "switch", "off"}, append([]string{"Wi-Fi", "off", "switch"}, switchHint...))
+	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+	check("switch VO+Shift+N", nvda, vo, []string{}, switchHint)
 
 	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
 	// reaches NVDA or the page.
