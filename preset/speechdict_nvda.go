@@ -71,22 +71,25 @@ var NVDAOneCoreVoices = []string{
 // VoiceDictionaries entries) with UseVoiceDictionary, then the default one
 // with UseDefaultDictionary. Each dictionary's entries are applied in order,
 // each to the text the one before left; an entry that fails is left out, as
-// SpeechDict.sub drops it.
+// SpeechDict.sub drops it. A regular expression entry runs in the engine
+// s's SpeechDictsUseModernRegex picks (NVDASpeechDictsUseModernRegex).
 func NVDAProcessSpeechDicts(s NVDASettings, voice, text string) string {
-	text = nvdaSpeechDictSub(s.TemporaryDictionary, text)
+	modern := NVDASpeechDictsUseModernRegex(s)
+	text = nvdaSpeechDictSub(s.TemporaryDictionary, modern, text)
 	if s.UseVoiceDictionary {
-		text = nvdaSpeechDictSub(s.VoiceDictionaries[voice], text)
+		text = nvdaSpeechDictSub(s.VoiceDictionaries[voice], modern, text)
 	}
 	if s.UseDefaultDictionary {
-		text = nvdaSpeechDictSub(s.DefaultDictionary, text)
+		text = nvdaSpeechDictSub(s.DefaultDictionary, modern, text)
 	}
 	return text
 }
 
-// nvdaSpeechDictSub is text through entries, in order.
-func nvdaSpeechDictSub(entries []NVDASpeechDictEntry, text string) string {
+// nvdaSpeechDictSub is text through entries, in order, modern being
+// featureFlag.speechDictsUseModernRegex.
+func nvdaSpeechDictSub(entries []NVDASpeechDictEntry, modern bool, text string) string {
 	for _, e := range entries {
-		c, err := compiledSpeechDictEntry(e)
+		c, err := compiledSpeechDictEntry(e, modern)
 		if err != nil {
 			continue
 		}
@@ -106,21 +109,29 @@ type compiledDictEntry struct {
 	template []pyTemplatePart
 }
 
-// speechDictCache are the entries compiled so far, by entry.
-var speechDictCache sync.Map // NVDASpeechDictEntry -> compiledDictResult
+// speechDictCache are the entries compiled so far, by entry and
+// featureFlag.speechDictsUseModernRegex, which changes how a regular
+// expression entry compiles.
+var speechDictCache sync.Map // speechDictCacheKey -> compiledDictResult
+
+type speechDictCacheKey struct {
+	e      NVDASpeechDictEntry
+	modern bool
+}
 
 type compiledDictResult struct {
 	c   *compiledDictEntry
 	err error
 }
 
-func compiledSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
-	if r, ok := speechDictCache.Load(e); ok {
+func compiledSpeechDictEntry(e NVDASpeechDictEntry, modern bool) (*compiledDictEntry, error) {
+	k := speechDictCacheKey{e, modern}
+	if r, ok := speechDictCache.Load(k); ok {
 		r := r.(compiledDictResult)
 		return r.c, r.err
 	}
-	c, err := compileSpeechDictEntry(e)
-	speechDictCache.Store(e, compiledDictResult{c, err})
+	c, err := compileSpeechDictEntry(e, modern)
+	speechDictCache.Store(k, compiledDictResult{c, err})
 	return c, err
 }
 
@@ -164,12 +175,17 @@ func NVDASpeechDictPattern(e NVDASpeechDictEntry) string {
 
 // compileSpeechDictEntry compiles e as SpeechDictEntry does: its pattern
 // (NVDASpeechDictPattern) with IGNORECASE unless CaseSensitive, and, for a
-// regular expression, its replacement as re.sub's template. Python's re and
-// the regex module (VERSION1, which the word types use) are run here as
-// regexp2 (.NET's syntax, reading Python's named groups), whose \w, as
-// VERSION1's, takes combining marks (unlike Python's re, for types 1 and 6: a known difference). Any other type's replacement is
-// literal, NVDA escaping its backslashes.
-func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
+// regular expression, its replacement as re.sub's template. NVDA picks the
+// engine by type (_selectRegexEngine): the regex module in its VERSION1
+// mode for the word types, and for a regular expression with
+// featureFlag.speechDictsUseModernRegex Enabled (modern); Python's re for
+// the others (a regular expression with the flag Default or Disabled, Unix
+// shell-style wildcards). Both are run here as regexp2 (.NET's syntax,
+// reading Python's named groups), with \w, \W, \b and \B rewritten to the
+// engine's word characters (speechDictWordChars, pyWordPattern), as
+// regexp2's own (.NET's: L, Mn, Nd, Pc) are neither engine's. Any other
+// type's replacement is literal, NVDA escaping its backslashes.
+func compileSpeechDictEntry(e NVDASpeechDictEntry, modern bool) (*compiledDictEntry, error) {
 	if e.Type < NVDADictAnywhere || e.Type > NVDADictUnix {
 		return nil, fmt.Errorf("unknown type %d", e.Type)
 	}
@@ -186,6 +202,7 @@ func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
 			return nil, err
 		}
 	}
+	pattern = pyWordPattern(pattern, speechDictWordChars(e.Type, modern))
 	re, err := regexp2.Compile(pythonNamedGroups(pattern), opts)
 	if err != nil {
 		return nil, err
@@ -224,12 +241,14 @@ const (
 // from its sub("test")). The error's words are regexp2's or this package's,
 // not Python's. NVDA shows its message box only for a regular expression;
 // any other type's error (which escaping makes all but impossible) it
-// raises, logged, the dialog staying as it is.
-func NVDASpeechDictEntryError(e NVDASpeechDictEntry) (NVDASpeechDictEntryField, error) {
+// raises, logged, the dialog staying as it is. modern is
+// featureFlag.speechDictsUseModernRegex (NVDASpeechDictsUseModernRegex),
+// which picks a regular expression's engine.
+func NVDASpeechDictEntryError(e NVDASpeechDictEntry, modern bool) (NVDASpeechDictEntryField, error) {
 	if e.Pattern == "" {
 		return NVDADictEntryPattern, nil
 	}
-	_, err := compileSpeechDictEntry(e)
+	_, err := compiledSpeechDictEntry(e, modern)
 	if err == nil {
 		return NVDADictEntryOK, nil
 	}
@@ -621,6 +640,7 @@ func fnmatchTranslate(pat string) string {
 // hasn't, and a voice dictionary for a voice OneCore hasn't.
 func validateNVDASpeechDicts(s NVDASettings) []error {
 	var errs []error
+	modern := NVDASpeechDictsUseModernRegex(s)
 	check := func(field string, entries []NVDASpeechDictEntry) {
 		for i, e := range entries {
 			if e.Pattern == "" {
@@ -631,7 +651,7 @@ func validateNVDASpeechDicts(s NVDASettings) []error {
 				errs = append(errs, fmt.Errorf("NVDASettings.%s[%d]: unknown type %d (0 anywhere, 1 regular expression, 2 whole word, 3 part of word, 4 start of word, 5 end of word, 6 Unix shell-style wildcards)", field, i, e.Type))
 				continue
 			}
-			if _, err := compileSpeechDictEntry(e); err != nil {
+			if _, err := compiledSpeechDictEntry(e, modern); err != nil {
 				errs = append(errs, fmt.Errorf("NVDASettings.%s[%d]: Regular Expression error: %q", field, i, err.Error()))
 			}
 		}

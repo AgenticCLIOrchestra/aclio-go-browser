@@ -340,7 +340,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		t.Errorf("NVDADefaults().OneCoreVoiceLanguages = %q, want none", d.OneCoreVoiceLanguages)
 	}
 	// The Advanced panel's: cancelExpiredFocusSpeech integer(0, 2),
-	// loadChromiumVBufOnBusyState's three values ("" the default) and a
+	// speechDictsUseModernRegex's and loadChromiumVBufOnBusyState's three values ("" the default) and a
 	// textParagraphRegex that compiles ("" the default).
 	for _, set := range []func(*NVDASettings){
 		func(s *NVDASettings) { s.CancelExpiredFocusSpeech = NVDAExpiredFocusDefault },
@@ -349,6 +349,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = "" },
 		func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = NVDABoolFlagEnabled },
 		func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = NVDABoolFlagDisabled },
+		func(s *NVDASettings) { s.SpeechDictsUseModernRegex = "" },
+		func(s *NVDASettings) { s.SpeechDictsUseModernRegex = NVDABoolFlagEnabled },
+		func(s *NVDASettings) { s.SpeechDictsUseModernRegex = NVDABoolFlagDisabled },
 		func(s *NVDASettings) { s.TextParagraphRegex = "" },
 		func(s *NVDASettings) { s.TextParagraphRegex = `[;:]` },
 		func(s *NVDASettings) { s.TextParagraphRegex = `(?<=\w)\.(?=\s|$)` },
@@ -363,6 +366,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"CancelExpiredFocusSpeech":      func(s *NVDASettings) { s.CancelExpiredFocusSpeech = 3 },
 		"CancelExpiredFocusSpeech (-1)": func(s *NVDASettings) { s.CancelExpiredFocusSpeech = -1 },
 		"LoadChromiumVBufOnBusyState":   func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = "yes" },
+		"SpeechDictsUseModernRegex":     func(s *NVDASettings) { s.SpeechDictsUseModernRegex = "on" },
 		"TextParagraphRegex":            func(s *NVDASettings) { s.TextParagraphRegex = `([.!?]` },
 		"TextParagraphRegex (bracket)":  func(s *NVDASettings) { s.TextParagraphRegex = `[.` },
 	} {
@@ -815,6 +819,17 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	for v, want := range map[NVDABoolFlag]bool{"": true, NVDABoolFlagDefault: true, NVDABoolFlagEnabled: true, NVDABoolFlagDisabled: false} {
 		if got := NVDALoadChromiumVBufOnBusy(NVDASettings{LoadChromiumVBufOnBusyState: v}); got != want {
 			t.Errorf("loadChromiumVBufOnBusyState %q loads %v, want %v", v, got, want)
+		}
+	}
+	// featureFlag.speechDictsUseModernRegex = featureFlag(BoolFlag,
+	// behaviorOfDefault="disabled"), DEFAULT: regular expression entries use
+	// re; only ENABLED picks the regex module.
+	if d.SpeechDictsUseModernRegex != NVDABoolFlagDefault || NVDASpeechDictsUseModernRegex(d) {
+		t.Errorf("NVDADefaults() speechDictsUseModernRegex %q, want DEFAULT", d.SpeechDictsUseModernRegex)
+	}
+	for v, want := range map[NVDABoolFlag]bool{"": false, NVDABoolFlagDefault: false, NVDABoolFlagEnabled: true, NVDABoolFlagDisabled: false} {
+		if got := NVDASpeechDictsUseModernRegex(NVDASettings{SpeechDictsUseModernRegex: v}); got != want {
+			t.Errorf("speechDictsUseModernRegex %q is modern %v, want %v", v, got, want)
 		}
 	}
 	// virtualBuffers.textParagraphRegex = string(default=

@@ -594,7 +594,8 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	}
 
 	// Its Speech, Virtual Buffers and text paragraph controls, with NVDA's
-	// labels and defaults: No for expired focus speech, the busy document's
+	// labels and defaults: No for expired focus speech, the speech
+	// dictionaries' modern regular expression engine Enabled, the busy document's
 	// buffer Disabled, and a regular expression typed into its edit box
 	// (its text selected as Tab lands on it, so typing replaces it). OK
 	// applies them: P then finds the paragraph the expression finds.
@@ -604,12 +605,22 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		t.Errorf("End on expired focus speech: NVDA %q, want No", nvda)
 	}
 	nvda, _, _ = browseStep(t, b, press("Tab"), press("Tab"))
+	if want := []string{"Use modern regular expression engine for speech dictionary entries:", "combo box", "Default (Disabled)", "collapsed"}; len(nvda) < len(want) || !reflect.DeepEqual(nvda[len(nvda)-len(want):], want) {
+		t.Errorf("Tab to the speech dictionary regular expression engine: NVDA %q, want %q last", nvda, want)
+	}
+	if nvda, _, _ := browseStep(t, b, press("End")); !reflect.DeepEqual(nvda, []string{"Enabled"}) {
+		t.Errorf("End on the speech dictionary regular expression engine: NVDA %q, want Enabled", nvda)
+	}
+	nvda, _, _ = browseStep(t, b, press("Tab"))
 	if want := []string{"Virtual Buffers", "grouping", "Load Chromium virtual buffer when document busy.", "combo box", "Default (Enabled)", "collapsed"}; len(nvda) < len(want) || !reflect.DeepEqual(nvda[len(nvda)-len(want):], want) {
 		t.Errorf("Tab to the Virtual Buffers group: NVDA %q, want %q last", nvda, want)
 	}
 	browseStep(t, b, press("ArrowDown"))
 	tabTo("Regular expression for text paragraph navigation")
 	browseStep(t, b, press("t"), press("w"), press("o"), press("Enter"))
+	if s := NVDASettings(b); s.SpeechDictsUseModernRegex != preset.NVDABoolFlagEnabled {
+		t.Errorf("Advanced after OK: speech dictionary regex %q, want ENABLED", s.SpeechDictsUseModernRegex)
+	}
 	if s := NVDASettings(b); s.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusNo || s.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagDisabled || s.TextParagraphRegex != "two" {
 		t.Errorf("Advanced after OK: expired focus %d, busy %q, regex %q", s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex)
 	}

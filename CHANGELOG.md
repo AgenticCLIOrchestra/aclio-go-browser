@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.320.0] - 2026-12-15
+
+### Added
+- `NVDASettings.SpeechDictsUseModernRegex` (`preset/settings_nvda.go`): NVDA's `featureFlag.speechDictsUseModernRegex` (`featureFlag(optionsEnum="BoolFlag", behaviorOfDefault="disabled")`), `""`/`DEFAULT`, `DISABLED` or `ENABLED`, Default in `preset.NVDADefaults()` and behaving as Disabled (`preset.NVDASpeechDictsUseModernRegex`), checked by `preset.Validate`. NVDA+Control+C saves it, NVDA+Control+R reverts it, and a configuration profile can override it, as the Advanced panel's other settings
+- The Advanced panel's Speech group has NVDA's "Use modern regular expression engine for speech dictionary entries:" FeatureFlagCombo (Default (Disabled), Disabled, Enabled) after "Trim leading silence in speech audio" (NVDA's SAPI 4 WASAPI combo before it is still left out); Restore defaults sets it back to Default and OK saves it
+
+### Changed
+- NVDA's user speech dictionaries match text in the regular expression engine NVDA picks per entry type (`speechDictHandler.types._selectRegexEngine`): the word types (Whole word, Part of word, Start of word, End of word) in the `regex` module's VERSION1, regular expressions in Python's `re` unless the flag is Enabled (then VERSION1), Unix shell-style wildcards always in `re`. `regexp2`'s own `\w` is .NET's (L, Mn, Nd, Pc, its `\b` also counting U+200C and U+200D), so `\w`, `\W`, `\b` and `\B` are rewritten before compiling (`pyWordPattern`, `preset/speechdict_word_nvda.go`): `re`'s word characters are letters, Nd, Nl, No and `_` (no marks); VERSION1's Alphabetic, every mark (Mn, Mc, Me), Nd, Pc and Join_Control. A `\w+` → "X" regular expression entry turns "אָב" into "XָX" by default and into "X" with the flag Enabled, where it always gave "X"; a whole word entry "रा" no longer matches inside "राम" (ा, U+093E, a spacing mark, is a word character to VERSION1), and "x²" is one word to a regular expression by default. The entry dialog's OK and `preset.Validate` compile with the flag's engine; the compiled-entry cache (`speechDictCache`) is keyed on the entry and the flag. `preset.NVDASpeechDictEntryError` takes the flag. The dictionaries rewrite all NVDA speaks of the page (focus, browse mode, say all, typing echo, review)
+- Unchanged: VoiceOver, which never applies NVDA's speech dictionaries (its pronunciations are `Preset.VoiceOverPronunciations`)
+- Extended tests: `TestNVDASpeechDicts`, `TestNVDADefaultsConfigSpec`, `TestValidateNVDASettings`, `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestE2ENVDASettingsPanels` and `TestE2ENVDAConfigurationRevert`
+
 ## [0.319.0] - 2026-12-15
 
 ### Added
