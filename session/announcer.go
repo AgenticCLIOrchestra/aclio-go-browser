@@ -1078,7 +1078,6 @@ func processAnnouncements(a *announcer) {
 func processLocked(a *announcer) {
 	// The magnifier's screen overview zoomed back meanwhile (see magnifier.go).
 	overviewEnded(a)
-	defer voCurtainOff(a) // NVDA's mode may have left Focus (the page's own change)
 	if a.cdp == nil || dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil) {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}
@@ -1120,9 +1119,9 @@ func processLocked(a *announcer) {
 				continue
 			}
 			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it, VoiceOver's cursor moves to it
-				pFrom, pTo := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's browse mode may turn VoiceOver off
+				pFrom, pTo := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's page load
 				pageLoad(a, v[1:])
-				voPageLoad(a, v[1:]) // after NVDA's, whose browse mode turns VoiceOver off
+				voPageLoad(a, v[1:]) // after NVDA's, whatever mode NVDA's is left in
 				if pFrom >= 0 {
 					cutOffVO(a, pFrom, pTo) // the load ends what VoiceOver was saying, whatever voPageLoad did
 				}

@@ -466,27 +466,54 @@ func labelUnnamedButton(t *testing.T, b *Browser, label string) {
 	}
 }
 
-// VoiceOver is off outside focus mode: a VO key does nothing, reaching
-// neither NVDA nor the page, and NVDA's own keys go on as before.
-func TestE2EVoiceOverKeysOff(t *testing.T) {
+// VoiceOver is a separate program: in NVDA's browse mode its keys work as in
+// focus mode, reaching neither NVDA nor the page. Its open menus and
+// keyboard help take their keys first; once closed, NVDA's own keys go on as
+// before, its browse cursor where it was.
+func TestE2EVoiceOverKeysInBrowseMode(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, rotorServer(t), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	nvda, vo, results := browseStep(t, b, press("VO+U"))
-	if len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
-		t.Errorf("VO+U in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	if len(nvda) != 0 || len(vo) == 0 || !voMenuOpen(b) || slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "VoiceOver is off") }) {
+		t.Errorf("VO+U in browse mode: NVDA %q, VoiceOver %q, results %q, rotor open %v", nvda, vo, results, voMenuOpen(b))
 	}
-	for _, key := range []string{"VO+Command+Space", "VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Shift+Escape", "VO+K", "VO+H", "VO+H+H", "VO+Shift+F", "VO+N", "VO+Semicolon",
-		"VO+Fn+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2", "VO+Shift+Fn+F2", "VO+Shift+Z", "VO+D", "VO+M+M", "VO+Shift+K", "VO+?"} {
-		if nvda, vo, results := browseStep(t, b, press(key)); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
-			t.Errorf("%s in browse mode: NVDA %q, VoiceOver %q, results %q", key, nvda, vo, results)
+	// The rotor has the keys, in browse mode too: ArrowDown moves in it, not
+	// NVDA's cursor; Escape closes it.
+	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); len(nvda) != 0 || len(vo) == 0 {
+		t.Errorf("ArrowDown in the rotor: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) != 0 || voMenuOpen(b) {
+		t.Errorf("Escape in the rotor: NVDA %q, rotor open %v", nvda, voMenuOpen(b))
+	}
+	// Keyboard help takes every key first, in any mode.
+	if nvda, vo, _ := browseStep(t, b, press("VO+K")); len(nvda) != 0 || len(vo) == 0 {
+		t.Errorf("VO+K in browse mode: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, _, _ := browseStep(t, b, press("h"), press("Escape")); len(nvda) != 0 {
+		t.Errorf("h in keyboard help: NVDA %q", nvda)
+	}
+	// The VoiceOver cursor moves and speaks over items that take no focus,
+	// NVDA saying nothing.
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Command+H", []string{"Welcome", "heading level 1", onIn("heading level 1", "main")}},
+		{"VO+ArrowRight", []string{"Intro text."}},
+		{"VO+ArrowRight", []string{"Products", "heading level 2", onIn("heading level 2", "main")}},
+		{"VO+ArrowLeft", []string{"Intro text."}},
+	} {
+		if nvda, vo, results := browseStep(t, b, press(s.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, s.want) || slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "VoiceOver is off") }) {
+			t.Errorf("%s in browse mode: NVDA %q, VoiceOver %q (want %q), results %q", s.key, nvda, vo, s.want, results)
 		}
 	}
-	if voMenuOpen(b) {
-		t.Error("VO+Command+Space opened the Actions menu while VoiceOver is off")
-	}
+	// NVDA's browse cursor stayed at the top: h finds the first heading.
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"main landmark", "Welcome", "heading", "level 1"}) {
-		t.Errorf("h after VO+U: NVDA %q", nvda)
+		t.Errorf("h after the VO keys: NVDA %q", nvda)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode = %q, want Browse", got)
 	}
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
@@ -583,8 +610,8 @@ func withoutVOHint(vo []string) []string {
 // previous one) from the VoiceOver cursor, said as VoiceOver words an item;
 // nothing found is voSoundNotFound. VO-F finds typed text (echoed as typed),
 // VO-G again; in the Find field ArrowUp (or VO-ArrowUp) recalls a past
-// search. VO keys reach neither NVDA nor the page, and in browse mode
-// VoiceOver is off.
+// search. VO keys reach neither NVDA nor the page, and work in browse mode
+// too.
 func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -665,11 +692,11 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		t.Errorf("the page got %q, want nothing", got)
 	}
 
-	// In browse mode VoiceOver is off: its keys do nothing, NVDA's letters
-	// are as they were.
+	// In browse mode VoiceOver's keys work as in focus mode, NVDA saying
+	// nothing for them, and NVDA's letters are as they were.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	nvda, vo, results := browseStep(t, b, press("VO+Command+H"))
-	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver is off") {
+	if len(nvda) != 0 || len(vo) == 0 || vo[0] != "Mid" || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("VO+Command+H in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Mid", "heading", "level 2"}) {
@@ -2217,21 +2244,27 @@ d4</textarea>
 	}
 }
 
-// VoiceOver is off while NVDA isn't in Focus mode: its keys do nothing, and
-// still don't reach the page or NVDA's browse mode cursor.
-func TestE2EVoiceOverOffInBrowseMode(t *testing.T) {
+// VoiceOver is a separate program: in NVDA's browse mode VO+ArrowRight moves
+// and speaks VoiceOver's cursor as in focus mode, NVDA saying nothing, and
+// the key reaches neither the page nor NVDA's browse mode cursor.
+func TestE2EVoiceOverOnInBrowseMode(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, voServer(t), "/")
-	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	nvda, vo, results := browseStep(t, b, press("VO+ArrowRight"))
-	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver is off") {
-		t.Errorf("browse mode VO+ArrowRight: NVDA %q, VoiceOver %q, result %q", nvda, vo, results)
+	if want := []string{"Welcome", "heading level 1", onPage("heading level 1")}; len(nvda) != 0 || !reflect.DeepEqual(vo, want) || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
+		t.Errorf("browse mode VO+ArrowRight: NVDA %q, VoiceOver %q (want %q), result %q", nvda, vo, want, results)
 	}
-	// NVDA's cursor didn't move: ArrowDown reads the second line.
-	browseStep(t, b, press("Control+Home"))
-	browseStep(t, b, press("VO+ArrowRight"))
-	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Fresh fruit daily. Order today."}) {
-		t.Errorf("ArrowDown after VO keys: NVDA %q", nvda)
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Fresh fruit daily. Order today."}) {
+		t.Errorf("browse mode VO+ArrowRight again: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	// NVDA's cursor didn't move: ArrowDown reads the second line, and
+	// VoiceOver says nothing for NVDA's key.
+	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Fresh fruit daily. Order today."}) || len(vo) != 0 {
+		t.Errorf("ArrowDown after VO keys: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode = %q, want Browse", got)
 	}
 }
 
@@ -2831,9 +2864,10 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("NVDA+T again after a VO key: NVDA %q, want it spelled", nvda)
 	}
 
-	// VoiceOver is off outside focus mode: a VO key does nothing.
+	// VoiceOver is a separate program: in browse mode VO+Z repeats its last
+	// phrase as in focus mode, NVDA saying nothing.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	if nvda, vo, res := step("VO+z"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "VoiceOver is off") {
+	if nvda, vo, res := step("VO+z"); len(nvda) != 0 || len(vo) == 0 || len(res) != 1 || strings.Contains(res[0], "VoiceOver is off") {
 		t.Errorf("VO+Z in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
 	}
 }
@@ -3222,12 +3256,13 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// stays; the screen curtain toggles.
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
-	// VoiceOver going off (NVDA+Space to browse mode and back) turns the
-	// curtain off, with no VO key in between.
+	// NVDA's mode (NVDA+Space to browse mode and back) leaves the curtain
+	// as it is.
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
 	browseStep(t, b, press("NVDA+Space"))
 	browseStep(t, b, press("NVDA+Space"))
 	before = cursor() // browse mode moved the cursor; the keys below must not
+	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is on now")
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
 	step(press("VO+Fn+Command+F10"), nil, "changes only what is shown on the screen")

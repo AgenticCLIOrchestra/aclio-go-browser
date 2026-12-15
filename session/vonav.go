@@ -310,7 +310,7 @@ func voPointerFollow(a *announcer, t *voTree, n int) error {
 // goes to the item there and says it, as VO-Shift-Fn-F5 does, unless it is
 // on that item already. NVDA's mouse tracking heard the move as ever.
 func voPointerMovesCursor(a *announcer, x, y float64) error {
-	if voNavOf(a).pointer != preset.VoiceOverPointerMoves || a.cdp == nil || a.page == nil || !voiceOverOn(a) {
+	if voNavOf(a).pointer != preset.VoiceOverPointerMoves || a.cdp == nil || a.page == nil {
 		return nil
 	}
 	cur := voCursorOf(a)
@@ -475,7 +475,7 @@ func voInitialFirstItem(a *announcer, cur *voCursor) bool {
 // on: a slider, stepper, splitter or text field, as VO-Shift-Down does, its
 // interact sound played. Anything else is left as focus speech says it.
 func voTabInteract(a *announcer, id int) {
-	if !voNavOf(a).tabInteract || id == 0 || a.page == nil || !voiceOverOn(a) {
+	if !voNavOf(a).tabInteract || id == 0 || a.page == nil {
 		return
 	}
 	cur := voCursorOf(a)

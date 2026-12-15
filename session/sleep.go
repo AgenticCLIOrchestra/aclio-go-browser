@@ -1,7 +1,10 @@
 package session
 
 import (
+	"strings"
+
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // The simulated NVDA's sleep mode (NVDA+Shift+S, or the laptop layout's
@@ -57,11 +60,12 @@ func leaveSleep(a *announcer, st *nvdaState) {
 }
 
 // wakeFocus announces the focused element again, in full, as NVDA's
-// gainFocus on waking does.
+// gainFocus on waking does: NVDA's speech alone, VoiceOver (not told when
+// NVDA wakes) having heard the focus while NVDA slept.
 func wakeFocus(a *announcer) {
 	if fe := a.last; fe != nil {
 		a.last = nil // a full announcement, as on gaining focus
-		announceFocus(a, fe)
+		announceFocusWith(a, fe, wakeSayNVDA, nil)
 		a.last = fe
 	}
 }
@@ -71,4 +75,14 @@ func wakeFocus(a *announcer) {
 // laptop.go).
 func isSleepKey(k key) bool {
 	return k.nvda && k.shift && !k.ctrl && !k.alt && !k.meta && (k.base == "s" || k.base == "S")
+}
+
+// wakeSayNVDA speaks fe for NVDA alone as appendFocus does for both: the
+// focus, then a rich text editor's line at the caret (NVDA's getObjectSpeech
+// reads it by line).
+func wakeSayNVDA(a *announcer, fe *preset.FocusedElement) {
+	sayFocusNVDA(a, fe)
+	if c := fe.Caret; c != nil && c.Rich && c.Selected == "" && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
+		richFocusLine(a, fe)
+	}
 }

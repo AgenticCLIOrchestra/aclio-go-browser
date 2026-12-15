@@ -309,7 +309,7 @@ func voCommandInLang(a *announcer, t *voTree, n int, cmd string, repeats int, it
 // are fe's name or value, or its active descendant's, with that element's
 // language, and as the page's text (preset.Announcement's VoiceOverText).
 func voFocusLangs(a *announcer, fe *preset.FocusedElement, said []preset.Announcement) {
-	if !voMarksText(a) || fe == nil || !voiceOverOn(a) {
+	if !voMarksText(a) || fe == nil {
 		return
 	}
 	detect := voDetectsLanguages(a)

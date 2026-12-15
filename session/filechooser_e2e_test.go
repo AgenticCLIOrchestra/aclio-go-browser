@@ -17,8 +17,8 @@ import (
 // "Open", "dialog", then its File name field. Typing is echoed; Enter picks
 // the artifact named there, and the page's reaction to the change is heard
 // once NVDA is back on the page's focus. A name that isn't there opens
-// Windows' "File not found" message box; Escape cancels. VoiceOver, on in
-// focus mode, reads the same dialog as it reads a JavaScript dialog: its
+// Windows' "File not found" message box; Escape cancels. VoiceOver, in any
+// NVDA mode, reads the same dialog as it reads a JavaScript dialog: its
 // title, "dialog", the focused control in its words, its typing echo, the
 // message box with its text, the page's focus again as it closes; its
 // cursor goes over the dialog and VO+Space presses a button.
@@ -198,16 +198,15 @@ for (const id of ['f', 'm']) {
 		t.Errorf("after Escape: files, cancel events %v", v)
 	}
 
-	// In browse mode, Enter on the multiple input opens it (VoiceOver, off
-	// in browse mode, hears nothing); two names in quotes pick both.
+	// In browse mode, Enter on the multiple input opens it (VoiceOver, a
+	// separate program, reads it as in focus mode); two names in quotes
+	// pick both.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	nvda, vo, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, opened) {
 		t.Errorf("Enter in browse mode: NVDA %q", nvda)
 	}
-	if len(vo) != 0 {
-		t.Errorf("Enter in browse mode: VoiceOver, off, said %q", vo)
-	}
+	voOpen("Enter in browse mode", vo)
 	browseStep(t, b, typeKeys(`"cv.txt" "b.txt"`))
 	nvda, _, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, []string{"Chosen: cv dot txt (5), b dot txt (2)"}) {

@@ -311,7 +311,7 @@ func voHotSpotWatched(a *announcer, id int) bool {
 // announcements on), the change under the cursor (the page leaves those
 // out, covered).
 func voHotSpotChange(a *announcer, spot int, text string, live bool) {
-	if !voiceOverOn(a) || !voHotSpotWatched(a, spot) || voFocusedNode(a, spot) {
+	if !voHotSpotWatched(a, spot) || voFocusedNode(a, spot) {
 		return
 	}
 	if live && voWebAnnouncements(a) {

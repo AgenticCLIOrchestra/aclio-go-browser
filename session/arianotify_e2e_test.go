@@ -128,9 +128,11 @@ func testAriaNotifySayAll(t *testing.T) {
 			if it.NVDACutOff {
 				t.Errorf("%s during say all: cut off %+v", c.name, it)
 			}
-			if it.VoiceOver {
-				t.Errorf("%s during say all: VoiceOver, off in browse mode, said %+v", c.name, it)
-			}
+		}
+		// VoiceOver, a separate program, speaks the announcement in NVDA's
+		// browse mode too, and nothing of NVDA's say all.
+		if vo := preset.VoiceOverSaid(got); !reflect.DeepEqual(vo, []string{"Saved"}) {
+			t.Errorf("%s during say all: VoiceOver %q, want Saved", c.name, vo)
 		}
 	}
 }

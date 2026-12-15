@@ -56,7 +56,7 @@ func SetVoiceOverHelpTags(b *Browser, v preset.VoiceOverHelpTags) {
 // prev, the one waiting for VoiceOver's pause, when VoiceOver's cursor landed
 // on an item with one. Call it after appending what VoiceOver said for fe.
 func noteHint(a *announcer, fe, prev *preset.FocusedElement) {
-	if a.hintsOff || !voiceOverOn(a) {
+	if a.hintsOff {
 		return
 	}
 	if h := preset.VoiceOverHint(fe, prev, a.helpTags); h != nil {

@@ -17,7 +17,7 @@ import (
 // no key plays; read from the top is its own too, and so are the three-finger
 // flicks, which scroll the page a page, and the three-finger tap, which says
 // its scroll page (voscroll.go). Like a VO key a gesture reaches
-// VoiceOver alone (heard only while NVDA is in focus mode), cuts its speech
+// VoiceOver alone (in any of NVDA's modes), cuts its speech
 // off, and never reaches NVDA or the page.
 //
 // VO with a two-finger rotate clockwise turns gesture control on,
@@ -121,15 +121,11 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 	if !open {
 		processLocked(a) // where focus is now, and NVDA's mode
 	}
-	if !voiceOverOn(a) || a.cdp == nil || (open && a.page.URL() != a.vo.menu.url) {
-		if open {
-			a.vo.menu = nil // it closed with VoiceOver, or with its page
-		}
-		voCurtainOff(a)
-		if a.cdp == nil {
-			return msg("VoiceOver has no page: the gesture did nothing.")
-		}
-		return msg(fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the gesture did nothing, and it reached neither NVDA nor the page.", modeOf(a.nvda)))
+	if open && (a.cdp == nil || a.page.URL() != a.vo.menu.url) {
+		a.vo.menu, open = nil, false // it closed with its page
+	}
+	if a.cdp == nil {
+		return msg("VoiceOver has no page: the gesture did nothing.")
 	}
 	if cmd.kind != voTrackpadOn && (a.vo == nil || !a.vo.trackpad) {
 		return msg(fmt.Sprintf("VoiceOver's Trackpad Commander is off: the gesture did nothing (the %s gesture, VO with a two-finger rotate clockwise, turns it on), and it reached neither NVDA nor the page.", action.VOGestureVORotateClockwise))

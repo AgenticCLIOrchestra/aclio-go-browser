@@ -533,7 +533,7 @@ func findCountChanged(a *announcer, fb *findBar) {
 	if name != "" && modeOf(a.nvda) != action.NVDAModeSleep {
 		sayNVDA(a, name)
 	}
-	if name != "" && voiceOverOn(a) && voWebAnnouncements(a) {
+	if name != "" && voWebAnnouncements(a) {
 		voRecordNotification(a, name)
 		sayVO(a, name)
 	}
@@ -1369,7 +1369,7 @@ func voChromeMenuOpen(b *Browser) bool {
 }
 
 // voChromeMenuKey handles key in the Mac's context menu VO+Shift+M opened,
-// if it is open (with VoiceOver on, on its page; otherwise it closes), and
+// if it is open (on its page; otherwise it closes), and
 // reports whether it did (typing: how a letter goes on the type-select
 // prefix): every key goes to the menu, reaching neither NVDA
 // nor the page.
@@ -1379,8 +1379,8 @@ func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, er
 	}
 	a, unlock := omniboxLock(b)
 	m := a.vo.chromeMenu
-	if m == nil || !voiceOverOn(a) || a.cdp == nil || a.page.URL() != m.url {
-		a.vo.chromeMenu = nil // it closed with VoiceOver, or with its page
+	if m == nil || a.cdp == nil || a.page.URL() != m.url {
+		a.vo.chromeMenu = nil // it closed with its page
 		unlock()
 		return false, nil, nil
 	}

@@ -2219,23 +2219,3 @@ func TestVoiceOverPageTextMarks(t *testing.T) {
 		}
 	}
 }
-
-// VoiceOver's screen curtain goes off with VoiceOver (Apple, "Use the screen
-// curtain"): when NVDA leaves focus mode.
-func TestVOCurtainOffWithVoiceOver(t *testing.T) {
-	va := &announcer{vo: &voState{}}
-	voToggleCurtain(va)
-	voCurtainOff(va) // NVDA is in focus mode: VoiceOver is on
-	if !va.vo.curtain {
-		t.Fatal("the curtain went off while VoiceOver is on")
-	}
-	va.nvda = &nvdaState{mode: action.NVDAModeBrowse}
-	voCurtainOff(va)
-	if va.vo.curtain {
-		t.Fatal("the curtain stayed on after VoiceOver went off")
-	}
-	va.nvda.mode = action.NVDAModeFocus
-	if msg := voToggleCurtain(va); !strings.Contains(msg, "on now") {
-		t.Errorf("the first toggle after VoiceOver came back: %q", msg)
-	}
-}

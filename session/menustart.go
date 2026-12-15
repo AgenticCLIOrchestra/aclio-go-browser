@@ -157,7 +157,7 @@ func focusNVDA(a *announcer, fe *preset.FocusedElement) {
 		a.voLast = a.last
 	}
 	from := len(a.said)
-	announceFocusWith(a, fe, sayFocusNVDA)
+	announceFocusWith(a, fe, sayFocusNVDA, nil)
 	noteFocusSpeechNVDA(a, fe.NodeID, from)
 	a.voFor, a.last = fe, fe
 	initAutoSelect(a) // _postGainFocus

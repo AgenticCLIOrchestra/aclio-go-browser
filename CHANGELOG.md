@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.312.0] - 2026-12-15
+
+### Changed
+- The simulated VoiceOver stays on whatever mode the simulated NVDA is in. VoiceOver is a separate program, and a Mac has no NVDA: on a page load Chromium posts `kAXLoadCompleteNotification`, and VoiceOver "responds to this notification by changing focus" ([`browser_accessibility_manager_mac.mm`](https://source.chromium.org/chromium/chromium/src/+/main:ui/accessibility/platform/browser_accessibility_manager_mac.mm)). Before this change, every mode but `Focus` turned VoiceOver off. The Blind preset's page load puts NVDA in browse mode, so VoiceOver was silent after every `goTo`, link or reload, and each VO key answered "VoiceOver is off". Now, in `Browse`, `Native selection`, `Review`, `One-key pass-through`, `Input help` and `Sleep`:
+  - VoiceOver's focus speech, live regions, `ariaNotify`, hints and help tags, dialogs (JavaScript, file chooser, permission prompt), notifications, Caps Lock and modifier announcements, cursor-item changes and hot spots are recorded, as in focus mode
+  - its page load is recorded too: "<title>", "HTML content", the `VoiceOverPageLoading` progress, `VoiceOverSpeakSummary` and `VoiceOverAutoSpeak`
+  - in browse mode, a focus change NVDA speaks in its browse mode wording is also said by VoiceOver in its own words, including one NVDA makes itself (`sayFocusVO`)
+  - VO keys and Trackpad Commander gestures work in every mode, still reaching neither NVDA nor the page: in browse mode VO+ArrowRight moves and speaks VoiceOver's cursor, and NVDA's browse cursor stays where it was
+  - VoiceOver's editing echo works wherever keys reach the field (focus mode, sleep, review from focus mode), for `type` as for `press`
+- Asleep, NVDA still says nothing: `NVDAModeSleep` silences NVDA alone, and VoiceOver says its share
+- Waking NVDA (NVDA+Shift+S) announces the focus for NVDA alone: VoiceOver is not told when NVDA wakes, and heard the focus while NVDA slept; on a rich text editor it also reads the line at the caret, as gaining focus does
+- Where a key is both NVDA's and VoiceOver's, NVDA still wins. While NVDA's mode looks at the keys itself (browse mode, native selection, input help, one-key pass-through, review from browse mode: the new `nvdaModeTakesKeys`), Quick Nav's letters, arrows and arrow chords, fast searching and Escape wait, and do what they do for NVDA. VO keys, and the keys VoiceOver's open menus, rotor, Find field, label field, keyboard help, scrolling and VO lock take, go to VoiceOver first in every mode
+- Unchanged: NVDA. Its feed, cut-offs, modes, browse mode keys, page load, `NVDA+X` last speech and repeat counts are as before; only VoiceOver's feed gains items, with one caveat: in browse mode, when VoiceOver's cursor lands on something focusable (a Trackpad Commander gesture or a VO key), it focuses it, and NVDA speaks that focus change (e.g. flickLeft in browse mode now gives NVDA `(sound: focus mode)`, `Note`, `edit`, `blank`; before, NVDA said nothing for it)
+- `preset.DescribeAnnouncement` no longer opens with "VoiceOver is off because NVDA's mode is set to …"; it is the same in every mode
+- The `nvdaChangeMode` schema description, the `action.NVDAMode` docs, the agent's prompt (`agent/render.go`, `agent/SCREEN_READER.md`) and the README (VoiceOver's keys, page load, NVDA's mode, sleep mode, key precedence, rotor) say VoiceOver stays on in every mode
+- `preset.Blind()` still leaves out `Sleep`, for a different reason: it would leave the persona's NVDA feed empty until NVDA wakes. The old reason, that it would leave no speech at all, no longer holds
+- Tests: `TestNVDAModeTurnsVoiceOverOff` became `TestNVDAModeKeepsVoiceOverOn`, `TestE2ENVDAModeTurnsVoiceOverOff` became `TestE2ENVDAModeKeepsVoiceOverOn`, `TestE2EVoiceOverOffInBrowseMode` became `TestE2EVoiceOverOnInBrowseMode` and `TestE2EVoiceOverKeysOff` became `TestE2EVoiceOverKeysInBrowseMode`. These tests now assert the new behaviour: `TestDescribeAnnouncementEveryNVDAMode`, `TestReviewMode`, `TestSleepMode`, `TestCapsLockTyping`, `TestE2EVoiceOverHints`, `TestE2EJavaScriptDialogs`, `TestE2EAriaNotify`, `TestE2EFileChooser`, `TestE2EFrames`, `TestE2EVoiceOverTrackpadCommander`, `TestE2ENotifications`, `TestE2EPageLoad`, `TestE2EVoiceOverPageLoadProgress`, `TestE2EBrowserKeys`, `TestE2EBrowseModeSwitching`, `TestE2ETabSwitchNVDA`, `TestE2ESleepMode`, `TestE2EChromeFindBar`, `TestE2EAddressBar`, `TestE2EBrowseSamePageLink`, `TestE2EVoiceOverFindCommands`, `TestE2EVoiceOverReportCommands`, `TestE2EChromeContextMenu`, `TestE2EBrowseCursorScrollsIntoView` and `TestE2EVoiceOverHelpMenus`. New test: `TestE2EWakeOnRichEditorReadsLine`
+
+### Removed
+- The result strings "VoiceOver is off because NVDA's mode is … : the VO key did nothing" (VO keys, the JavaScript dialog's and the permission prompt's VO keys, Trackpad Commander gestures) and `session`'s `voiceOverOn`
+- VoiceOver's screen curtain no longer goes off "with VoiceOver" (`voCurtainOff`, `voCurtainOffAfter`, `TestVOCurtainOffWithVoiceOver`): VoiceOver is never off now
+
 ## [0.311.0] - 2026-12-15
 
 ### Changed
@@ -4024,6 +4046,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.312.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.311.0...v0.312.0
 [0.311.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.310.0...v0.311.0
 [0.310.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.309.0...v0.310.0
 [0.309.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.308.0...v0.309.0

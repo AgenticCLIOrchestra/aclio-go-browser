@@ -47,8 +47,8 @@ const (
 )
 
 // NVDAMode is a mode of the simulated NVDA screen reader, set with
-// TypeNVDAChangeMode. Only NVDAModeFocus keeps VoiceOver on: VoiceOver has no
-// such modes, so any other mode turns it off. How NVDA speaks (its speech
+// TypeNVDAChangeMode. VoiceOver is a separate program: it stays on in every
+// mode, NVDA's mode not touching it. How NVDA speaks (its speech
 // mode, cycled with NVDA+S) isn't a mode: it applies in all of them.
 type NVDAMode string
 

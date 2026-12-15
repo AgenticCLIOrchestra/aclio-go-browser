@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,7 +54,7 @@ document.getElementById('own').addEventListener('contextmenu', (e) => {
 // matches; Escape closes it, the match selected in the page, focus heard
 // returning to the document; Control+F again shows the last search,
 // selected, and its count. NVDA+Control+F in focus mode reaches Chrome as
-// Control+F. VoiceOver, on in focus mode, hears the find bar the Mac's
+// Control+F. VoiceOver, on in any NVDA mode, hears the find bar the Mac's
 // Command+F opens ("Find", its text, "edit text", the text selected), the
 // typing echoed and the match count as a polite announcement (not with web
 // announcements off); Command+G and Command+Shift+G go between the matches.
@@ -61,14 +62,34 @@ func TestE2EChromeFindBar(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, chromeUIServer(t), "/find")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	// VoiceOver, a separate program, hears the find bar in NVDA's browse
+	// mode as in focus mode (see below): the field, the typing echo and
+	// the counts, and the page's web area as focus goes back to it; nothing
+	// for the keys that only scroll the page or NVDA's review keys.
+	findVO := []string{"Find", "apple", "edit text", "apple", "selected", "1 of 3"}
+	page := []string{"Fruit", "HTML content"}
+	voWant := map[string][]string{
+		"Control+F":                     {"Find", "edit text"},
+		"typing apple":                  {"a", "1 of 7", "p", "1 of 3", "p", "l", "e"},
+		"F3":                            {"2 of 3"},
+		"Enter":                         {"3 of 3"},
+		"Enter, wrapping":               {"1 of 3"},
+		"Shift+F3":                      {"3 of 3"},
+		"Control+Shift+G":               {"2 of 3"},
+		"Escape":                        page,
+		"Control+F again":               findVO,
+		"Control+Enter":                 page,
+		"Control+F after Control+Enter": findVO,
+		"Escape again":                  page,
+	}
 	step := func(what string, want []string, as ...action.Action) []string {
 		t.Helper()
 		nvda, vo, results := browseStep(t, b, as...)
 		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
 			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
 		}
-		if len(vo) != 0 {
-			t.Errorf("%s: VoiceOver heard %q", what, vo)
+		if strings.Join(vo, "|") != strings.Join(voWant[what], "|") {
+			t.Errorf("%s: VoiceOver heard %q, want %q", what, vo, voWant[what])
 		}
 		return results
 	}
@@ -128,7 +149,7 @@ func TestE2EChromeFindBar(t *testing.T) {
 	step("Escape again", nil, press("Escape"))
 
 	// NVDA+Control+F in focus mode reaches Chrome as Control+F. VoiceOver,
-	// on in focus mode, hears the find bar too (below).
+	// on in any NVDA mode, hears the find bar too (below).
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	nvda, vo, _ := browseStep(t, b, press("NVDA+Control+f"))
 	if want := []string{"Find", "edit", "selected apple", "1 of 3"}; !reflect.DeepEqual(nvda, want) {
@@ -216,7 +237,7 @@ func TestE2EChromeContextMenu(t *testing.T) {
 		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
 			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
 		}
-		if len(vo) != 0 && chromeMenuOpen(b) {
+		if chromeMenuOpen(b) && (slices.Contains(vo, "Open link in new tab") || slices.Contains(vo, "menu")) { // VoiceOver may hear the link's focus, not the menu
 			t.Errorf("%s: VoiceOver heard %q", what, vo)
 		}
 		return results

@@ -109,9 +109,9 @@ func TestE2EFrames(t *testing.T) {
 		t.Errorf("mode %q, want Browse", got)
 	}
 	// Enter activates the frame's button; its live region speaks in browse
-	// mode too (NVDA only, as VoiceOver is off).
-	if nvda, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Clicked same"}) || len(vo) != 0 {
-		t.Errorf("browse mode Enter: NVDA %q VoiceOver %q, want NVDA Clicked same", nvda, vo)
+	// mode too, for both readers (VoiceOver is a separate program).
+	if nvda, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Clicked same"}) || !reflect.DeepEqual(vo, []string{"Clicked same"}) {
+		t.Errorf("browse mode Enter: NVDA %q VoiceOver %q, want both Clicked same", nvda, vo)
 	}
 
 	// Native selection mode selects inside the frame's own document.

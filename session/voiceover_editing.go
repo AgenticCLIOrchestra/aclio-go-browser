@@ -5,7 +5,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -87,10 +86,12 @@ const voiceOverCaretJS = `function () {
 }`
 
 // voiceOverEditing reports whether VoiceOver hears keys in a's focused
-// field: an editable field (preset.VoiceOverEditable), keys reaching the page with
-// VoiceOver on (NVDA in focus mode, not reviewing).
+// field: an editable field (preset.VoiceOverEditable), keys reaching the page
+// (NVDA in a mode that hands them to it: focus mode, sleep, review mode from
+// focus mode; browse mode keeps them, nvdaModeTakesKeys). VoiceOver itself
+// is on whatever NVDA's mode.
 func voiceOverEditing(a *announcer) bool {
-	if a == nil || a.cdp == nil || modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview) {
+	if a == nil || a.cdp == nil || nvdaModeTakesKeys(a.nvda) {
 		return false
 	}
 	return preset.VoiceOverEditable(voFocused(a))

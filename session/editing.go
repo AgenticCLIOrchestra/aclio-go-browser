@@ -730,6 +730,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	}
 	a.mu.Lock()
 	typing, hears := nvdaTyping(a), nvdaHears(a)
+	voEdit := !typing && !hears && voiceOverEditing(a)
 	a.mu.Unlock()
 	// A key that opens a JavaScript dialog returns at once (see jsdialog.go),
 	// with a.mu held or not.
@@ -762,6 +763,35 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 			typedCharacter(a, typed)
 			a.mu.Unlock()
 			if err := keyboard.Type(string(r)); err != nil {
+				return err
+			}
+			processAnnouncements(a)
+		}
+		return nil
+	}
+	if voEdit {
+		// NVDA not listening (asleep, say) with keys reaching a field
+		// VoiceOver hears: its echo for each character alone.
+		for _, r := range text {
+			cut(r)
+			a.mu.Lock()
+			var vo *voiceOverCaret
+			if r != '\t' {
+				vo = voiceOverStart(a, false)
+			}
+			var err error
+			if vo == nil {
+				a.mu.Unlock()
+				err = keyboard.Type(string(r))
+				a.mu.Lock()
+			} else {
+				err = keyboard.Type(string(r))
+				if err == nil {
+					voiceOverEnd(a, vo, false, false)
+				}
+			}
+			a.mu.Unlock()
+			if err != nil {
 				return err
 			}
 			processAnnouncements(a)
