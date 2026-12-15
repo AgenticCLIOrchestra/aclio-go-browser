@@ -646,6 +646,9 @@ func radioKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) (s
 		return "", false
 	}
 	d.vals[d.focus] = (d.vals[d.focus] + s + len(c.choices)) % len(c.choices)
+	if c.changed != nil {
+		c.changed(d) // EVT_RADIOBOX (the New Profile dialog's onTriggerChoice)
+	}
 	saySettingsControl(a, d)
 	return name + ": chose another radio button (" + panelApplyNote(d) + ").", true
 }

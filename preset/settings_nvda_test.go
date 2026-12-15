@@ -432,8 +432,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 77 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 77", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 78 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 78", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -588,6 +588,69 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("NVDAGestureError(%s, %v) = %q, want %q", c.item, c.forward, got, c.err)
 		}
 	}
+	// The configuration profiles: a name, the settings it overrides (Override
+	// names them, see NVDAProfileKeys) and its triggers.
+	most := NVDADefaults()
+	most.SymbolLevel = NVDASymbolMost
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Profiles = []NVDAProfile{
+			{Name: "Reading", Settings: most, Override: []string{"SymbolLevel"}, Triggers: []NVDAProfileTrigger{NVDATriggerSayAll}},
+			{Name: "Chrome", Triggers: []NVDAProfileTrigger{NVDATriggerChrome}},
+		}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate with profiles: %v", err)
+	}
+	bad := NVDADefaults()
+	bad.SymbolLevel = "lots"
+	inner := NVDADefaults()
+	inner.Profiles = []NVDAProfile{{Name: "x"}}
+	for name, c := range map[string]struct {
+		profiles []NVDAProfile
+		want     string
+	}{
+		"no name":         {[]NVDAProfile{{Name: ""}}, "Profiles[0]: You must choose a name for this profile."},
+		"file character":  {[]NVDAProfile{{Name: "a/b"}}, `the name "a/b" has a character a file name can't`},
+		"twice":           {[]NVDAProfile{{Name: "Reading"}, {Name: "reading"}}, "Profiles[1]: \"reading\": That profile already exists"},
+		"unknown key":     {[]NVDAProfile{{Name: "a", Override: []string{"Gestures"}}}, `"Gestures" isn't a setting a profile overrides`},
+		"base only key":   {[]NVDAProfile{{Name: "a", Override: []string{"language"}}}, `"language" isn't a setting a profile overrides`},
+		"key twice":       {[]NVDAProfile{{Name: "a", Override: []string{"SymbolLevel", "SymbolLevel"}}}, `"SymbolLevel" is there twice`},
+		"unknown trigger": {[]NVDAProfile{{Name: "a", Triggers: []NVDAProfileTrigger{"app:firefox"}}}, `unknown trigger "app:firefox"`},
+		"trigger taken":   {[]NVDAProfile{{Name: "a", Triggers: []NVDAProfileTrigger{NVDATriggerSayAll}}, {Name: "b", Triggers: []NVDAProfileTrigger{NVDATriggerSayAll}}}, `"sayAll" is already the trigger of profile "a"`},
+		"nested":          {[]NVDAProfile{{Name: "a", Settings: inner}}, "a profile has no profiles of its own"},
+		"invalid setting": {[]NVDAProfile{{Name: "a", Settings: bad, Override: []string{"SymbolLevel"}}}, "Profiles[0] (a).Settings: NVDASettings.SymbolLevel"},
+	} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.Profiles = c.profiles })
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: Validate = %v, want %q", name, err, c.want)
+		}
+	}
+	// A setting not in Override stays the normal configuration's.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Profiles = []NVDAProfile{{Name: "a", Settings: bad}}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate with an unused invalid profile setting: %v", err)
+	}
+	keys := NVDAProfileKeys()
+	for _, k := range []string{"SymbolLevel", "SayAllReadingUnit", "AutoSayAllOnPageLoad"} {
+		if !IsNVDAProfileKey(k) {
+			t.Errorf("IsNVDAProfileKey(%q) = false, want true (%d keys)", k, len(keys))
+		}
+	}
+	for _, k := range []string{"language", "Gestures", "Profiles", "UserSymbols", "DefaultDictionary"} {
+		if IsNVDAProfileKey(k) {
+			t.Errorf("IsNVDAProfileKey(%q) = true, want false", k)
+		}
+	}
+	if got := NVDAProfileDiff(NVDADefaults(), most); len(got) != 1 || got[0] != "SymbolLevel" {
+		t.Errorf("NVDAProfileDiff(defaults, most) = %q, want [SymbolLevel]", got)
+	}
+	dst := NVDADefaults()
+	ApplyNVDAProfile(&dst, most, []string{"SymbolLevel"})
+	if dst.SymbolLevel != NVDASymbolMost {
+		t.Errorf("ApplyNVDAProfile: SymbolLevel = %q, want most", dst.SymbolLevel)
+	}
 }
 
 // NVDA's defaults for the settings added with reportLinkType and the rest,
@@ -617,6 +680,8 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"no dictionary entries": {d.DefaultDictionary == nil && d.VoiceDictionaries == nil && d.TemporaryDictionary == nil, true},
 		// No user symbols file (symbols-<locale>.dic).
 		"no user symbols": {d.UserSymbols == nil, true},
+		// No profiles directory: the normal configuration alone.
+		"no profiles":     {d.Profiles == nil, true},
 		"ReportRevisions": {d.ReportRevisions, true},
 		"CLDRSymbols":     {d.CLDRSymbols, true},
 		// [uwpOcr] autoRefresh, autoSayAllOnResult.

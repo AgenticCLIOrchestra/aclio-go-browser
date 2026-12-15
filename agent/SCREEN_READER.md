@@ -709,7 +709,9 @@ the menu closes it, back where you were. Settings... (under Preferences)
 opens the settings dialog on its General panel, View log (under Tools)
 NVDA's Log Viewer, Save and Revert do as NVDA+Control+C and NVDA+Control+R,
 and Reset configuration to factory defaults resets, then offers OK (keep)
-or Undo ("Factory Defaults Restored"). The other items aren't simulated:
+or Undo ("Factory Defaults Restored"). Configuration profiles... opens the
+Configuration Profiles dialog, as NVDA+Control+P does. The other items
+aren't simulated:
 the menu closes and the action's result says so. NVDA+Q, or Exit, opens the
 "Exit NVDA" dialog: a combo box of what to do (Exit, Restart, …), then OK
 and Cancel; Escape cancels. OK doesn't end anything: the dialog closes and
@@ -717,6 +719,16 @@ the result says NVDA would have exited (or restarted). While one of NVDA's
 message boxes waits for an answer, NVDA+N only says "Action unavailable
 while a dialog requires a response"; NVDA+Q would open the Exit dialog over
 it, which isn't simulated, so it says nothing. VoiceOver hears none of it.
+
+NVDA+Control+P opens NVDA's "Configuration Profiles" dialog: a list of
+"(normal configuration)" and the preset's profiles, each with its states
+("Reading (editing, manual)"), then Manual activate, New, Rename, Delete,
+Triggers..., the "Temporarily disable all triggers" check box and Close
+(Escape). A profile overrides some settings while it is active: by hand
+(Manual activate), as Chrome has the focus (an "app:chrome" trigger) or
+during say all (a "sayAll" trigger). The keys that change a setting change
+the profile being edited; NVDA+Control+C saves it, NVDA+Control+R drops its
+unsaved changes and deactivates the profiles. VoiceOver has no profiles.
 
 NVDA+Control+Escape toggles NVDA's screen curtain, as many blind NVDA users
 keep it on (nothing on the page changes). With the curtain off, NVDA first

@@ -583,6 +583,9 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // chromeui.go).
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
+	// Chrome has the focus again: its trigger exits and enters anew, the
+	// triggers NVDA's window suspended resumed (see profiles.go).
+	returnToChrome(st)
 	if st.omnibox != nil {
 		// Focus goes back to Chrome's address bar, outside the document
 		// (see omnibox.go).

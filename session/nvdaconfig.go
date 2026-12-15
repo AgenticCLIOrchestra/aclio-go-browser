@@ -55,6 +55,15 @@ import (
 // characterProcessing (terminate, initialize), which reads them again as
 // they are: NVDA+Control+C doesn't save them, NVDA+Control+R (factory
 // defaults too) keeps them.
+//
+// The configuration profiles (NVDASettings.Profiles; see profiles.go) stack
+// over the normal configuration: what NVDA+Control+C saves as nvda.ini is
+// the normal configuration (normalConfig), and each profile's changes go to
+// its own file (save()'s dirty profiles, saveProfiles); the keys that change
+// a setting with a profile edited change the profile. NVDA+Control+R (and
+// factory defaults) empties the profile stack and drops the profiles'
+// unsaved changes (config.conf.reset, resetProfiles); the profiles, their
+// saved settings and their triggers stay.
 
 // nvdaConfig is NVDA's configuration as the simulation keeps it.
 type nvdaConfig struct {
@@ -92,7 +101,7 @@ func saveConfig(st *nvdaState) {
 		d.ringConf = ringNow(st)
 	}
 	*savedConfig(st) = nvdaConfig{
-		settings:    st.settings,
+		settings:    normalConfig(st), // nvda.ini: the profiles' files are written too (saveProfiles)
 		layout:      st.layout,
 		speechCycle: slices.Clone(st.speechCycle),
 		ring:        st.ring,
@@ -100,6 +109,7 @@ func saveConfig(st *nvdaState) {
 		audio:       st.audio,
 		curtain:     st.curtainConf,
 	}
+	saveProfiles(st)
 }
 
 // resetConfig puts back the saved configuration in st, or with
@@ -116,6 +126,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	keepSpeechDictEntries(&st.settings, entries)
 	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
 	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
+	resetProfiles(st) // the stack emptied, the profiles' unsaved changes dropped
 	if st.ring.set {
 		st.ring.current = ringInitial
 	}

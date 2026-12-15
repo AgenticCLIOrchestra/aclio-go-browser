@@ -169,7 +169,9 @@ func SetNVDATextLocales(b *Browser, m map[string]*nvdalocale.Locale) {
 // configuration (which NVDA+Control+R goes back to, see nvdaconfig.go), as the
 // preset does at start (Run and Loop); nil puts back NVDA's defaults
 // (preset.NVDADefaults). NVDA's settings dialog only applies, see settingspanel.go.
-// NVDA's MathCAT gets its math settings anew (applyMathSettings).
+// NVDA's MathCAT gets its math settings anew (applyMathSettings). The
+// settings are the normal configuration; their Profiles become NVDA's
+// configuration profiles (see profiles.go), Chrome's trigger entered.
 func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	st := nvdaOf(b)
 	if a := b.announcer; a != nil {
@@ -181,13 +183,20 @@ func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	} else {
 		st.settings = *s
 	}
+	var profiles []preset.NVDAProfile
+	if s != nil {
+		profiles = s.Profiles
+	}
+	st.settings.Profiles = nil // the session keeps them (see profiles.go)
 	savedConfig(st).settings = st.settings
+	initProfiles(st, profiles)
 	applyMathSettings(st)
 }
 
 // NVDASettings are b's simulated NVDA's verbosity settings now, the changes of
 // the keys that toggle or cycle them (NVDA+2 to NVDA+7, NVDA+M, NVDA+P,
-// NVDA+U, NVDA+V) included.
+// NVDA+U, NVDA+V) included, as the active configuration profiles have them
+// (see profiles.go).
 func NVDASettings(b *Browser) preset.NVDASettings {
 	if b == nil || b.nvda == nil {
 		return preset.NVDADefaults()

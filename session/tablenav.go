@@ -335,6 +335,7 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 		stallSayAll(a, sayAllNotWaiting) // a table say all: no caret skim reading resumes it
 		return stalledResult(st, "its reading cursor")
 	}
+	defer sayAllProfile(st)() // its profile while it reads (see profiles.go)
 	line, offset := st.line, st.offset
 	n := 0
 	onDemand(st, func() {

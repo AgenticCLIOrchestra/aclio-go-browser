@@ -267,7 +267,9 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 // page's own, the browser's en-US, "English (United States)"), the symbol
 // at the review cursor ("and"; pressed twice, in a window), the link's
 // destination in a window, the caret's, focus's and navigator object's
-// locations, the configuration profile, simple review mode's toggle and the
+// locations, the configuration profile (the normal configuration, then a
+// profile Chrome's trigger activates, its triggers toggled), simple review
+// mode's toggle and the
 // Review Cursor, Advanced, Braille and Input Composition panels, in
 // browse and focus mode; in
 // on-demand speech mode only those marked speakOnDemand speak.
@@ -316,6 +318,33 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 	if NVDASettings(b).SimpleReviewMode != true {
 		t.Error("simple review mode left off")
 	}
+	// With a profile Chrome's trigger activates, reportActiveConfigurationProfile
+	// names it; toggleConfigProfileTriggers takes the triggered profile off
+	// the stack and puts it back.
+	s = NVDASettings(b)
+	s.Gestures["kb:nvda+alt+t"] = "toggleConfigProfileTriggers"
+	s.Profiles = []preset.NVDAProfile{{Name: "Web", Triggers: []preset.NVDAProfileTrigger{preset.NVDATriggerChrome}}}
+	SetNVDASettings(b, &s)
+	for i, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+p", []string{"Web configuration profile active"}},
+		{"NVDA+Alt+t", []string{"Configuration profile triggers disabled"}},
+		{"NVDA+Alt+p", []string{"normal configuration profile active"}},
+		{"NVDA+Alt+t", []string{"Configuration profile triggers enabled"}},
+		{"NVDA+Alt+p", []string{"Web configuration profile active"}},
+	} {
+		nvda, _, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("profile %d: %s: NVDA %q, want %q", i, c.key, nvda, c.want)
+		}
+		if len(results) != 1 {
+			t.Errorf("profile %d: %s: results %q", i, c.key, results)
+		}
+	}
+	s.Profiles = nil // the settings dialog's title back to (normal configuration)
+	SetNVDASettings(b, &s)
 	// Pressed twice, the symbol and its replacement in a window.
 	browseStep(t, b, press("NVDA+Alt+y"))
 	if b.nvda.message != nil {
