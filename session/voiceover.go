@@ -5164,16 +5164,34 @@ var voWords = map[string]string{
 	"rowRemoved":  "row removed",
 	"rowsRemoved": "rows removed",
 
-	// VO-Fn-F5-F5 / VO-Fn-F5-F5-F5: where the mouse pointer is, in points
-	// (Announcements' "Speak size and position in", Points taken as set;
-	// low confidence: Apple publishes no words for it).
-	"pointerAt": "x %d, y %d",
+	// Lengths in Announcements' "Speak size and position in" unit
+	// (voLength): a number, then the unit, singular for 1 ("1 inch",
+	// "2 inches"), as Apple's VO-Fn-F4-F4 example words them ("two inches
+	// right, five inches down"). Apple prints only "inches"; the others
+	// follow it (medium-low confidence).
+	"unitInch":        "inch",
+	"unitInches":      "inches",
+	"unitMillimeter":  "millimeter",
+	"unitMillimeters": "millimeters",
+	"unitPoint":       "point",
+	"unitPoints":      "points",
 
-	// VO-Fn-Command-F3: the item's width and height in points and the part
+	// VO-Fn-F4-F4 in text: where the insertion point is from the top left
+	// of the text item it is in, then the item's role word. Apple's own
+	// example (cpvokys03): "Insertion point is two inches right, five inches
+	// down from top-left corner of edit text".
+	"insertionPoint": "Insertion point is %s right, %s down from top-left corner of %s",
+
+	// VO-Fn-F5-F5 / VO-Fn-F5-F5-F5: where the mouse pointer is, in
+	// Announcements' "Speak size and position in" unit (voLength; low
+	// confidence: Apple publishes no words for it).
+	"pointerAt": "x %s, y %s",
+
+	// VO-Fn-Command-F3: the item's width and height (voLength) and the part
 	// of the screen it is in; pressed again its top left ("pointerAt") and
 	// what overlaps it. VO-Fn-F3-F3 in a text field VoiceOver interacts with:
 	// its line counts. Low confidence: Apple publishes no words for them.
-	"itemSize":      "width %d, height %d",
+	"itemSize":      "width %s, height %s",
 	"screenSection": "%s of the screen",
 	"screenTop":     "top",
 	"screenBottom":  "bottom",
@@ -6017,13 +6035,13 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 	case "vo+fn+f4":
 		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 		if voCursorOf(a).repeats > 0 {
-			var at *struct{ Line, Column int }
+			var at *struct{ X, Y float64 }
 			if err := callOnFocus(a, insertionPointJS, &at); err != nil {
 				return nil, true, err
 			}
 			if at != nil {
-				sayVOOwn(a, fmt.Sprintf("line %d, column %d", at.Line, at.Column))
-				return handled("VoiceOver said where the insertion point is in the focused text item, from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
+				sayVOOwn(a, fmt.Sprintf(voWords["insertionPoint"], voLength(a, at.X), voLength(a, at.Y), voFocusRoleWord(a)))
+				return handled("VoiceOver said where the insertion point is in the focused text item, right and down from its top-left corner in " + voUnitsName(a) + " (Apple's words, VO-Fn-F4-F4: \"Insertion point is two inches right, five inches down from top-left corner of edit text\"), then the item's role" + unchanged)
 			}
 		}
 		said, err := voDescribeFocus(a)
@@ -6044,11 +6062,11 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 			}
 			wx, wy := x+win[0], y+win[1]
 			if voCursorOf(a).repeats%3 == 1 {
-				sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(x+screen[0])), int(math.Round(y+screen[1]))))
-				return handled("VoiceOver said where the mouse pointer is on the screen, in points from its top left (the words are an approximation: Apple doesn't document them; VO+Fn+F5 a third time says it in the window)" + unchanged)
+				sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], voLength(a, x+screen[0]), voLength(a, y+screen[1])))
+				return handled("VoiceOver said where the mouse pointer is on the screen, in " + voUnitsName(a) + " from its top left (the words are an approximation: Apple doesn't document them; VO+Fn+F5 a third time says it in the window)" + unchanged)
 			}
-			sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(wx)), int(math.Round(wy))))
-			return handled("VoiceOver said where the mouse pointer is in the window, in points from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
+			sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], voLength(a, wx), voLength(a, wy)))
+			return handled("VoiceOver said where the mouse pointer is in the window, in " + voUnitsName(a) + " from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
 		}
 		t, err := buildVoTree(a)
 		if err != nil {
@@ -6319,10 +6337,11 @@ func voPageOrigin(a *announcer) (win, screen [2]float64, err error) {
 
 // voItemPlaceReport is VO-Fn-Command-F3 (cpvokys03): "Hear the dimensions of
 // the current item and the section of the screen where it's located", its
-// box's width and height in points then the ninth of the screen its centre
-// is in; pressed again (again true) "Hear the position of the current item
-// and whether anything overlaps it", its box's top left on the screen in
-// points (as VO-Fn-F5-F5 words the pointer's) then the items whose boxes
+// box's width and height (in the "Speak size and position in" unit,
+// voLength) then the ninth of the screen its centre is in; pressed again
+// (again true) "Hear the position of the current item and whether anything
+// overlaps it", its box's top left on the screen (as VO-Fn-F5-F5 words the
+// pointer's) then the items whose boxes
 // cover part of it and are painted above it (any other item's but those it is
 // in or holds). Apple prints no words for either (voWords, low confidence).
 func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
@@ -6365,15 +6384,15 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 				section = voScreenSection(((l+r)/2+screen[0])/size[0], ((tp+bt)/2+screen[1])/size[1])
 			}
 		}
-		sayVOOwn(a, fmt.Sprintf(voWords["itemSize"], int(math.Round(box.right-box.left)), int(math.Round(box.bottom-box.top))))
+		sayVOOwn(a, fmt.Sprintf(voWords["itemSize"], voLength(a, box.right-box.left), voLength(a, box.bottom-box.top)))
 		if offScreen {
 			sayVOOwn(a, voWords["offScreen"])
 		} else if section != "" {
 			sayVOOwn(a, fmt.Sprintf(voWords["screenSection"], section))
 		}
-		return handled("VoiceOver said the width and height of the item in the VoiceOver cursor, in points, and the part of the screen it is in (the words are low confidence: Apple doesn't document them; VO+Fn+Command+F3 again says its position and what overlaps it)" + unchanged)
+		return handled("VoiceOver said the width and height of the item in the VoiceOver cursor, in " + voUnitsName(a) + ", and the part of the screen it is in (the words are low confidence: Apple doesn't document them; VO+Fn+Command+F3 again says its position and what overlaps it)" + unchanged)
 	}
-	sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(box.left+screen[0])), int(math.Round(box.top+screen[1]))))
+	sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], voLength(a, box.left+screen[0]), voLength(a, box.top+screen[1])))
 	var over []string
 	var counted []int // items already listed; what is inside one is part of that overlap
 	snap := voCapture(a, []string{"z-index", "position", "display"})
@@ -6411,12 +6430,12 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	}
 	if len(over) == 0 {
 		sayVOOwn(a, voWords["noOverlap"])
-		return handled("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and that no other item's box overlaps it (the words are low confidence: Apple doesn't document them)" + unchanged)
+		return handled("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in " + voUnitsName(a) + ", and that no other item's box overlaps it (the words are low confidence: Apple doesn't document them)" + unchanged)
 	}
 	for _, o := range over {
 		sayVOOwn(a, fmt.Sprintf(voWords["overlappedBy"], o))
 	}
-	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
+	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in %s, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", voUnitsName(a), len(over)) + unchanged)
 }
 
 // voPaint is the page's stacking structure from one DOMSnapshot, by node
@@ -6802,31 +6821,140 @@ func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text
-// field's value, an editable element's text), as its line and column from
-// the top left, both from 1; null for no text item or no caret in it.
+// field's value, an editable element's text), as its offset right (X) and
+// down (Y) from the top-left corner of the item's box, in CSS pixels; null
+// for no text item or no caret in it. In an editable element the caret is a
+// collapsed Range's rectangle (getClientRects, its node's box where an empty
+// line gives none); in an <input> or <textarea>, whose text has no Range,
+// it is that of a mirror: a hidden copy of the field's box and text styles
+// holding its value up to the caret, then a marker (as a password field
+// shows its value, in bullets), less the field's scroll offset.
 const insertionPointJS = `function () {
-  let text, pos;
+  const box = this.getBoundingClientRect();
+  let x, y;
   try {
+    const doc = this.ownerDocument;
     if (this.isContentEditable) {
-      const doc = this.ownerDocument, s = doc.getSelection();
+      const s = doc.getSelection();
       if (!s || !s.rangeCount || !this.contains(s.focusNode)) return null;
+      let n = s.focusNode, o = s.focusOffset;
+      if (n.nodeType === 1 && n.childNodes[o] && n.childNodes[o].nodeType === 3) {
+        n = n.childNodes[o];
+        o = 0;
+      }
       const r = doc.createRange();
-      r.selectNodeContents(this);
-      r.setEnd(s.focusNode, s.focusOffset);
-      text = r.toString();
-      pos = text.length;
+      r.setStart(n, o);
+      r.collapse(true);
+      let rect = r.getClientRects()[0];
+      if (!rect && n.nodeType === 1 && o > 0 && !n.childNodes[o]) {
+        // A caret after an element's last child (an editable's own child
+        // count): the end of the deepest last descendant before it.
+        // Source whitespace that renders nothing (a text node with no
+        // rectangles) is skipped.
+        const last = (e) => {
+          for (let c = e.lastChild; c; c = c.previousSibling) {
+            if (c.nodeType === 3) {
+              const t = doc.createRange();
+              t.selectNodeContents(c);
+              if (t.getClientRects().length) return c;
+            } else if (c.nodeType === 1) {
+              return last(c) || c;
+            }
+          }
+          return null;
+        };
+        let p = null;
+        for (let c = n.childNodes[o - 1]; c && !p; c = c.previousSibling) {
+          if (c.nodeType === 3) {
+            const t = doc.createRange();
+            t.selectNodeContents(c);
+            if (t.getClientRects().length) p = c;
+          } else if (c.nodeType === 1) {
+            p = last(c) || c;
+          }
+        }
+        if (!p) p = n;
+        if (p.nodeType === 3) {
+          r.setStart(p, p.length);
+          r.collapse(true);
+          const rs = r.getClientRects();
+          rect = rs[rs.length - 1];
+        } else if (p.nodeType === 1) {
+          rect = p.getBoundingClientRect();
+          if (p.localName !== 'br') rect = { left: rect.right, top: rect.top };
+        }
+        if (rect) {
+          x = rect.left - box.left;
+          y = rect.top - box.top;
+          return { X: Math.max(0, x), Y: Math.max(0, y) };
+        }
+      }
+      if (!rect) {
+        const el = n.nodeType === 1 ? (n.childNodes[o] && n.childNodes[o].nodeType === 1 ? n.childNodes[o] : n) : n.parentElement;
+        if (!el) return null;
+        rect = el.getBoundingClientRect();
+      }
+      x = rect.left - box.left;
+      y = rect.top - box.top;
     } else if (typeof this.value === 'string' && typeof this.selectionStart === 'number') {
-      text = this.value;
-      pos = this.selectionDirection === 'backward' ? this.selectionStart : this.selectionEnd;
+      const pos = this.selectionDirection === 'backward' ? this.selectionStart : this.selectionEnd;
+      const cs = doc.defaultView.getComputedStyle(this);
+      const input = this.localName === 'input';
+      const m = doc.createElement('div');
+      for (const p of ['direction', 'boxSizing', 'width', 'height', 'borderTopWidth', 'borderRightWidth',
+        'borderBottomWidth', 'borderLeftWidth', 'borderStyle', 'paddingTop', 'paddingRight', 'paddingBottom',
+        'paddingLeft', 'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'fontFamily',
+        'lineHeight', 'textAlign', 'textTransform', 'textIndent', 'letterSpacing', 'wordSpacing', 'tabSize']) {
+        m.style[p] = cs[p];
+      }
+      Object.assign(m.style, { position: 'absolute', left: '0', top: '0', visibility: 'hidden', overflow: 'hidden',
+        whiteSpace: input ? 'pre' : 'pre-wrap', overflowWrap: input ? 'normal' : 'break-word' });
+      const value = this.type === 'password' ? '•'.repeat(this.value.length) : this.value;
+      m.textContent = value.slice(0, pos);
+      const mark = doc.createElement('span');
+      mark.textContent = value.slice(pos) || '.';
+      m.appendChild(mark);
+      (doc.body || doc.documentElement).appendChild(m);
+      try {
+        const mr = m.getBoundingClientRect(), sr = mark.getClientRects()[0] || mark.getBoundingClientRect();
+        x = sr.left - mr.left - this.scrollLeft;
+        // A one-line field centres its line in its content box.
+        y = input ? this.clientTop + (this.clientHeight - sr.height) / 2 : sr.top - mr.top - this.scrollTop;
+      } finally {
+        m.remove();
+      }
     } else {
       return null;
     }
   } catch (e) {
     return null;
   }
-  const lines = text.slice(0, pos).split('\n');
-  return { Line: lines.length, Column: lines[lines.length - 1].length + 1 };
+  return { X: Math.max(0, x), Y: Math.max(0, y) };
 }`
+
+// voFocusRoleWord is the focused text item's role as VoiceOver speaks it
+// (preset.VoiceOverRoleWords: "edit text", "search text field", "secure
+// edit text"), for VO-Fn-F4-F4's "top-left corner of edit text"; "edit
+// text" when VoiceOver has none for it (an editable element without a role).
+func voFocusRoleWord(a *announcer) string {
+	if fe := voFocused(a); fe != nil {
+		only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
+		// Role only: no popup or autocomplete words (Apple's example ends
+		// "of edit text").
+		only.RoleDescription = fe.RoleDescription
+		only.Protected, only.InputType = fe.Protected, fe.InputType
+		if ws := preset.VoiceOverRoleWords(&only, a.lang, voOptions(a)); len(ws) > 0 {
+			// A combo box's implicit "list box pop-up" comes first: the sentence
+			// names the role alone.
+			if derefString(fe.Role) == "combobox" && len(ws) > 1 {
+				ws = ws[len(ws)-1:]
+			}
+			return strings.Join(ws, " ")
+		}
+	}
+	textbox := "textbox"
+	return strings.Join(preset.VoiceOverRoleWords(&preset.FocusedElement{Role: &textbox}, a.lang, voOptions(a)), " ")
+}
 
 // langOf is the language a's VoiceOver speaks in, US English with no a.
 func langOf(a *announcer) preset.Language {

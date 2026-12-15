@@ -599,8 +599,8 @@ func voiceOverControlDiffLines(p preset.Preset) []string {
 
 // voiceOverAnnounceDiffGuide says which of VoiceOver's Verbosity >
 // Announcements settings (changes under its cursor, Caps Lock, modifier
-// keys, a table row's header, text in dialog boxes) p sets to something other than
-// VoiceOver's default, "" when none.
+// keys, a table row's header, text in dialog boxes, size and position units)
+// p sets to something other than VoiceOver's default, "" when none.
 func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverStatusChanges {
@@ -620,6 +620,10 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 		lines = append(lines, `When the number of rows of a table under the VoiceOver cursor changes, VoiceOver plays "(sound: rows tone)", not "5 rows added".`)
 	case preset.VoiceOverRowsDoNothing:
 		lines = append(lines, "VoiceOver says nothing when the number of rows of a table under its cursor changes.")
+	}
+	switch p.VoiceOverSizeUnits {
+	case preset.VoiceOverSizeMillimeters, preset.VoiceOverSizePoints:
+		lines = append(lines, fmt.Sprintf(`VoiceOver speaks size and position in %s, not inches: VO+Fn+F4 twice in a text field ("Insertion point is 50 %s right, 5 %s down from top-left corner of edit text"), VO+Fn+F5 twice and three times (the pointer's x and y) and VO+Fn+Command+F3 / F2 (an item's or the window's width, height and position), a CSS pixel being a point (1/72 inch).`, p.VoiceOverSizeUnits, p.VoiceOverSizeUnits, p.VoiceOverSizeUnits))
 	}
 	if p.VoiceOverTableRowHeaderOff {
 		lines = append(lines, `VoiceOver doesn't speak a cell's column header as it moves across a table row (to another cell of the same row); VO+C still says it.`)
@@ -1152,7 +1156,8 @@ neither the page nor NVDA, and VoiceOver alone speaks for them, whatever
 NVDA's mode: VO+Z repeats the last thing VoiceOver said, VO+Shift+C copies
 it to the clipboard silently (NVDA+C then reads it), VO+Fn+F3 describes the item
 in the VoiceOver cursor and VO+Fn+F4 the focused item, with its state (VO+Fn+F4
-again right away: where the insertion point is in a text item), VO+Fn+Command+F3
+again right away in a text item: "Insertion point is 1 inch right, 0.39 inches
+down from top-left corner of edit text"), VO+Fn+Command+F3
 the cursor item's width and height and the part of the screen it is in (again
 right away: its position on the screen and what overlaps it), VO+Fn+F3 in a text
 field VoiceOver interacts with the word and character there (again: its total

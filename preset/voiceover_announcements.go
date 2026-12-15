@@ -9,7 +9,8 @@ import (
 // the VoiceOver cursor
 // (https://support.apple.com/en-au/guide/voiceover/cpvouverbann/10/mac/27),
 // as Preset's VoiceOverStatusChanges, VoiceOverProgressChanges and
-// VoiceOverRowChanges set them. Chromium on macOS posts a value changed
+// VoiceOverRowChanges set them (VoiceOverSizeUnits, below, is the tab's
+// "Speak size and position in"). Chromium on macOS posts a value changed
 // notification for an element's checked state, range value, selected value
 // and text field value, a row count changed notification for a table's rows
 // and an expanded changed notification for its expanded state
@@ -73,6 +74,30 @@ func VoiceOverRowChangesSettings() []VoiceOverRowChanges {
 	return []VoiceOverRowChanges{VoiceOverRowsPlayTone, VoiceOverRowsSpeakUpdate, VoiceOverRowsDoNothing}
 }
 
+// VoiceOverSizeUnits is VoiceOver Utility's Verbosity > Announcements >
+// "Speak size and position in" ("Choose how you want to hear size and
+// position: Inches, Millimetres, or Points",
+// https://support.apple.com/guide/voiceover/announcements-tab-cpvouverbann/mac),
+// the unit of VO-Fn-F4-F4's insertion point, VO-Fn-F5-F5's pointer and
+// VO-Fn-Command-F3's and VO-Fn-Command-F2's size and position. Apple doesn't
+// print the default: its own example ("Insertion point is two inches right,
+// five inches down from top-left corner of edit text", cpvokys03) and users'
+// reports (AppleVis) use inches, so Inches is taken as it (medium-low
+// confidence); the empty string is Inches.
+type VoiceOverSizeUnits string
+
+const (
+	VoiceOverSizeInches      VoiceOverSizeUnits = "inches" // the default (medium-low confidence)
+	VoiceOverSizeMillimeters VoiceOverSizeUnits = "millimeters"
+	VoiceOverSizePoints      VoiceOverSizeUnits = "points"
+)
+
+// VoiceOverSizeUnitsSettings returns every VoiceOverSizeUnits, in VoiceOver
+// Utility's order.
+func VoiceOverSizeUnitsSettings() []VoiceOverSizeUnits {
+	return []VoiceOverSizeUnits{VoiceOverSizeInches, VoiceOverSizeMillimeters, VoiceOverSizePoints}
+}
+
 // VoiceOverRowCount is the rows part of the table size VoiceOver says
 // (tableSizeVoiceOver): "3 rows", "1 row" (low confidence). It is not
 // what Speak Update says when the row count changes ("2 rows added").
@@ -103,5 +128,6 @@ func validateVoiceOverAnnouncements(p Preset) []error {
 	check("VoiceOverStatusChanges", string(p.VoiceOverStatusChanges), slices.Contains(VoiceOverStatusChangesSettings(), p.VoiceOverStatusChanges))
 	check("VoiceOverProgressChanges", string(p.VoiceOverProgressChanges), slices.Contains(VoiceOverProgressChangesSettings(), p.VoiceOverProgressChanges))
 	check("VoiceOverRowChanges", string(p.VoiceOverRowChanges), slices.Contains(VoiceOverRowChangesSettings(), p.VoiceOverRowChanges))
+	check("VoiceOverSizeUnits", string(p.VoiceOverSizeUnits), slices.Contains(VoiceOverSizeUnitsSettings(), p.VoiceOverSizeUnits))
 	return errs
 }

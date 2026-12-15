@@ -30,18 +30,30 @@ func TestValidateVoiceOverAnnouncements(t *testing.T) {
 			t.Errorf("VoiceOverRowChanges %q: %v", s, err)
 		}
 	}
+	for _, s := range VoiceOverSizeUnitsSettings() {
+		p.VoiceOverSizeUnits = s
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverSizeUnits %q: %v", s, err)
+		}
+	}
 	if got := VoiceOverStatusChangesSettings(); len(got) != 3 || got[0] != VoiceOverStatusPlayTone || got[1] != VoiceOverStatusSpeakText || got[2] != VoiceOverStatusDoNothing {
 		t.Errorf("status settings %q, want VoiceOver Utility's order", got)
+	}
+	// "Speak size and position in": Inches, Millimetres, or Points.
+	if got := VoiceOverSizeUnitsSettings(); len(got) != 3 || got[0] != VoiceOverSizeInches || got[1] != VoiceOverSizeMillimeters || got[2] != VoiceOverSizePoints {
+		t.Errorf("size unit settings %q, want VoiceOver Utility's order", got)
 	}
 	p.VoiceOverStatusChanges = "speak"
 	p.VoiceOverProgressChanges = "Speak Update"
 	p.VoiceOverRowChanges = "beep"
+	p.VoiceOverSizeUnits = "Inches"
 	err := Validate(p)
 	if err == nil {
 		t.Fatal("want error for unknown VoiceOver announcement settings")
 	}
 	for _, want := range []string{`VoiceOverStatusChanges: unknown setting "speak"`,
-		`VoiceOverProgressChanges: unknown setting "Speak Update"`, `VoiceOverRowChanges: unknown setting "beep"`} {
+		`VoiceOverProgressChanges: unknown setting "Speak Update"`, `VoiceOverRowChanges: unknown setting "beep"`,
+		`VoiceOverSizeUnits: unknown setting "Inches"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}

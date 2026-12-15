@@ -2280,6 +2280,18 @@ const voKeysPage = `<!doctype html><title>VO Keys</title>
 </main>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push((e.ctrlKey ? 'Control+' : '') + (e.altKey ? 'Alt+' : '') + e.key), true);</script>`
 
+// voLenJS defines voLen(pt, units) in a page's script: a length of pt CSS
+// pixels as VoiceOver says it in "Speak size and position in" units
+// ("inches" when none: 72 points to the inch; "millimeters": 25.4 to the
+// inch; "points"): inches to two decimals, millimeters one, points whole, singular for 1, as voLength words it.
+const voLenJS = `
+	const voLen = (pt, u) => {
+		const d = u === "points" ? 0 : u === "millimeters" ? 1 : 2, k = 10 ** d, v = u === "points" ? pt : u === "millimeters" ? pt / 72 * 25.4 : pt / 72;
+		const n = Math.round(v * k) / k;
+		const w = { points: ['point', 'points'], millimeters: ['millimeter', 'millimeters'] }[u] || ['inch', 'inches'];
+		return n + ' ' + w[n === 1 ? 0 : 1];
+	};`
+
 // VoiceOver's report commands: VO-Z repeats its last phrase, VO-Shift-C
 // copies it (NVDA+C reads it), VO-Fn-F3 / F4 describe the focused item in
 // full, VO-Fn-F4-F4 the insertion point, VO-Fn-F2 the window's title (no
@@ -2364,21 +2376,31 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("Escape in the Application Chooser: results %q", res)
 	}
 	// VO+Fn+Command+F2: the window's size and ninth of the screen; again its
-	// top left and that nothing overlaps it.
-	wv, werr := b.active.Evaluate(`() => {
+	// top left and that nothing overlaps it. In inches by default, in
+	// points or millimetres as "Speak size and position in" says.
+	wv, werr := b.active.Evaluate(`() => {` + voLenJS + `
 		const w = outerWidth || innerWidth, h = outerHeight || innerHeight;
 		const third = (f) => Math.min(Math.max(Math.floor(f * 3), 0), 2);
 		const row = ['top', '', 'bottom'][third((screenY + h / 2) / screen.height)];
 		const col = ['left', '', 'right'][third((screenX + w / 2) / screen.width)];
-		return ['width ' + w + ', height ' + h, ((row + ' ' + col).trim() || 'center') + ' of the screen', 'x ' + screenX + ', y ' + screenY];
+		return ['width ' + voLen(w) + ', height ' + voLen(h), ((row + ' ' + col).trim() || 'center') + ' of the screen', 'x ' + voLen(screenX) + ', y ' + voLen(screenY),
+			'width ' + voLen(w, 'points') + ', height ' + voLen(h, 'points'), 'x ' + voLen(screenX, 'millimeters') + ', y ' + voLen(screenY, 'millimeters')];
 	}`)
 	if werr != nil {
 		t.Fatal(werr)
 	}
 	win := wv.([]any)
+	if !strings.Contains(win[0].(string), " inches") {
+		t.Errorf("the window's size in inches: %q", win[0])
+	}
 	voOnly("VO+Fn+Command+F2", []string{win[0].(string), win[1].(string)})
 	voOnly("VO+Command+Fn+2", []string{win[2].(string), "nothing overlaps it"})
 	voOnly("VO+Fn+Command+F2+F2", []string{win[2].(string), "nothing overlaps it"})
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizePoints)
+	voOnly("VO+Fn+Command+F2", []string{win[3].(string), win[1].(string)})
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizeMillimeters)
+	voOnly("VO+Fn+Command+F2+F2", []string{win[4].(string), "nothing overlaps it"})
+	SetVoiceOverSizeUnits(b, "")
 	// The keys with nothing to do, and those that leave the browser: nothing
 	// said, the result says why.
 	for key, why := range map[string]string{
@@ -2411,8 +2433,29 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	do(t, b, typeText("#t", "ab\ncd"), press("ArrowLeft"))
 	browseStep(t, b)
 	voOnly("VO+Fn+F4", []string{"Notes", "edit text", "ab\ncd"}) // a textarea's value after its role
-	voOnly("VO+Fn+F4", []string{"line 2, column 2"})
-	voOnly("VO+Fn+4", []string{"line 2, column 2"})
+	// Apple's sentence: the caret's offset from the text area's top left, in
+	// inches to two decimals, then its role.
+	var inX, inY float64
+	if _, vo, _ := step("VO+Fn+F4"); len(vo) != 1 {
+		t.Errorf("VO+Fn+F4 twice: VoiceOver %q", vo)
+	} else if n, err := fmt.Sscanf(vo[0], "Insertion point is %f inches right, %f inches down from top-left corner of edit text", &inX, &inY); n != 2 || err != nil || inX <= 0 || inX > 0.5 || inY < 0 || inY > 1 {
+		t.Errorf("VO+Fn+F4 twice: VoiceOver %q (%v), want decimal inches", vo, err)
+	}
+	if _, _, res := step("VO+Fn+4"); len(res) != 1 || !strings.Contains(res[0], "inches") || strings.Contains(res[0], "doesn't document") {
+		t.Errorf("VO+Fn+4 twice: results %q", res)
+	}
+	// In points: after the "c" of the second line, right of the box's
+	// padding and down a line.
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizePoints)
+	step("VO+Fn+F4")
+	_, ipVO, _ := step("VO+Fn+F4")
+	var ipX, ipY int
+	if len(ipVO) != 1 {
+		t.Errorf("VO+Fn+F4 twice in points: VoiceOver %q", ipVO)
+	} else if n, err := fmt.Sscanf(ipVO[0], "Insertion point is %d points right, %d points down from top-left corner of edit text", &ipX, &ipY); n != 2 || err != nil || ipX < 6 || ipX > 30 || ipY < 12 || ipY > 40 {
+		t.Errorf("VO+Fn+F4 twice in points: VoiceOver %q (%v), want the second line's second character", ipVO, err)
+	}
+	SetVoiceOverSizeUnits(b, "")
 	step("ArrowLeft")
 	if _, vo, _ := step("VO+Fn+F4"); len(vo) == 0 || vo[0] != "Notes" {
 		t.Errorf("VO+Fn+F4 after another key: VoiceOver %q, want the item again", vo)
@@ -2576,14 +2619,15 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	step("Tab")
 
 	// VO+Fn+F5 describes the item under the mouse pointer; again, the
-	// pointer's x and y on the screen, a third time in the window (points
-	// from the top left, the window's chrome above the page).
+	// pointer's x and y on the screen, a third time in the window (inches
+	// from the top left by default, the window's chrome above the page).
 	browseStep(t, b, hover("h1"))
-	v, err := b.active.Evaluate(`() => {
+	v, err := b.active.Evaluate(`() => {` + voLenJS + `
 		const r = document.querySelector('h1').getBoundingClientRect();
 		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
 		const x = r.x + r.width / 2 + dw / 2, y = r.y + r.height / 2 + dh - dw / 2;
-		return ['x ' + Math.round(x + screenX) + ', y ' + Math.round(y + screenY), 'x ' + Math.round(x) + ', y ' + Math.round(y)];
+		return ['x ' + voLen(x + screenX) + ', y ' + voLen(y + screenY), 'x ' + voLen(x) + ', y ' + voLen(y),
+			'x ' + voLen(x + screenX, 'points') + ', y ' + voLen(y + screenY, 'points'), 'x ' + voLen(x, 'millimeters') + ', y ' + voLen(y, 'millimeters')];
 	}`)
 	if err != nil {
 		t.Fatal(err)
@@ -2596,6 +2640,12 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// Written as one key: Apple's VO-Fn-F5-F5 and VO-Fn-F5-F5-F5.
 	voOnly("VO+Fn+F5+F5", []string{at[0].(string)})
 	voOnly("VO+Fn+F5+F5+F5", []string{at[1].(string)})
+	// In points, then millimetres ("Speak size and position in").
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizePoints)
+	voOnly("VO+Fn+F5+F5", []string{at[2].(string)})
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizeMillimeters)
+	voOnly("VO+Fn+F5+F5+F5", []string{at[3].(string)})
+	SetVoiceOverSizeUnits(b, "")
 	// VO+Shift+Fn+F5 brings the VoiceOver cursor to the pointer's item,
 	// focus staying (a heading takes none).
 	voOnly("VO+Shift+Fn+F5", []string{"Settings", "heading level 1", onIn("heading level 1", "main")})
@@ -2604,10 +2654,10 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("VO+Shift+Fn+F5: focus on %q, want it on the text area still", activeID())
 	}
 
-	// VO+Fn+Command+F3 on the heading: its size in points and the ninth of
-	// the screen it is in; twice its top left on the screen and what
-	// overlaps it.
-	v, err = b.active.Evaluate(`() => {
+	// VO+Fn+Command+F3 on the heading: its size (in inches by default) and
+	// the ninth of the screen it is in; twice its top left on the screen and
+	// what overlaps it.
+	v, err = b.active.Evaluate(`() => {` + voLenJS + `
 		const r = document.querySelector('h1').getBoundingClientRect();
 		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
 		const ox = dw / 2 + screenX, oy = dh - dw / 2 + screenY;
@@ -2615,8 +2665,10 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		const row = ['top', '', 'bottom'][third((r.y + r.height / 2 + oy) / screen.height)];
 		const col = ['left', '', 'right'][third((r.x + r.width / 2 + ox) / screen.width)];
 		const section = (row + ' ' + col).trim() || 'center';
-		return ['width ' + Math.round(r.width) + ', height ' + Math.round(r.height), section + ' of the screen',
-			'x ' + Math.round(r.x + ox) + ', y ' + Math.round(r.y + oy)];
+		return ['width ' + voLen(r.width) + ', height ' + voLen(r.height), section + ' of the screen',
+			'x ' + voLen(r.x + ox) + ', y ' + voLen(r.y + oy),
+			'width ' + voLen(r.width, 'millimeters') + ', height ' + voLen(r.height, 'millimeters'),
+			'x ' + voLen(r.x + ox, 'points') + ', y ' + voLen(r.y + oy, 'points')];
 	}`)
 	if err != nil {
 		t.Fatal(err)
@@ -2624,6 +2676,11 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	place := v.([]any)
 	voOnly("VO+Fn+Command+F3", []string{place[0].(string), place[1].(string)})
 	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizeMillimeters)
+	voOnly("VO+Fn+Command+F3", []string{place[3].(string), place[1].(string)})
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizePoints)
+	voOnly("VO+Fn+Command+F3", []string{place[4].(string), "nothing overlaps it"})
+	SetVoiceOverSizeUnits(b, "")
 	do(t, b, js(`(() => {
 		const d = document.createElement('div');
 		d.id = 'over';
@@ -2787,7 +2844,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		document.body.appendChild(d);
 	})()`))
 	browseStep(t, b)
-	v, err = b.active.Evaluate(`() => {
+	v, err = b.active.Evaluate(`() => {` + voLenJS + `
 		const r = document.querySelector('h1').getBoundingClientRect();
 		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
 		const ox = dw / 2 + screenX, oy = dh - dw / 2 + screenY;
@@ -2796,7 +2853,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		const row = ['top', '', 'bottom'][third(((tp + bt) / 2 + oy) / screen.height)];
 		const col = ['left', '', 'right'][third(((l + rt) / 2 + ox) / screen.width)];
 		const section = (row + ' ' + col).trim() || 'center';
-		return ['width ' + Math.round(r.width) + ', height 3000', section + ' of the screen', 'x ' + Math.round(r.x + ox) + ', y ' + Math.round(r.y + oy)];
+		return ['width ' + voLen(r.width) + ', height ' + voLen(3000), section + ' of the screen', 'x ' + voLen(r.x + ox) + ', y ' + voLen(r.y + oy)];
 	}`)
 	if err != nil {
 		t.Fatal(err)
@@ -3559,5 +3616,49 @@ func TestE2EVoiceOverClickableBlinkRule(t *testing.T) {
 		if slices.Contains(vo, "clickable") != c.clickable || len(vo) == 0 || vo[0] != c.word {
 			t.Errorf("%s: VoiceOver %q, clickable want %v", c.word, vo, c.clickable)
 		}
+	}
+}
+
+// VO-Fn-F4-F4 with the caret after an editable's last block (its own child
+// count) measures that block's end, not the editable's top left; and a
+// combobox input's sentence ends with its role alone, with no popup words.
+func TestE2EVoiceOverInsertionPointEnd(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>End</title>
+<div contenteditable="true" aria-label="Draft"><div>first line here</div><div>second line</div><p>third</p></div>
+<input role="combobox" aria-label="Pick" value="abc">`), "/")
+	SetVoiceOverSizeUnits(b, preset.VoiceOverSizePoints)
+	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => { const e = document.querySelector('[contenteditable]'); getSelection().collapse(e, e.childNodes.length); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("VO+Fn+F4"))
+	_, vo, _ := browseStep(t, b, press("VO+Fn+F4"))
+	var x, y int
+	if len(vo) != 1 {
+		t.Fatalf("VO+Fn+F4 twice: VoiceOver %q", vo)
+	}
+	if n, err := fmt.Sscanf(vo[0], "Insertion point is %d points right, %d points down from top-left corner of", &x, &y); n != 2 || err != nil || x <= 0 || y < 20 {
+		t.Errorf("VO+Fn+F4 twice at the end of the editable: %q (%v), want a caret after the third line", vo, err)
+	}
+	// The same blocks with source whitespace between them.
+	if _, err := b.active.Evaluate(`() => { const e = document.querySelector('[contenteditable]'); e.innerHTML = '\n  <p>first</p>\n  <p>third</p>\n'; e.focus(); getSelection().collapse(e, e.childNodes.length); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("VO+Fn+F4"))
+	_, vo, _ = browseStep(t, b, press("VO+Fn+F4"))
+	if len(vo) != 1 {
+		t.Fatalf("whitespace-separated blocks: VoiceOver %q", vo)
+	}
+	if n, err := fmt.Sscanf(vo[0], "Insertion point is %d points right, %d points down from top-left corner of", &x, &y); n != 2 || err != nil || x <= 0 || y < 20 {
+		t.Errorf("whitespace-separated blocks: %q (%v), want a caret after the last paragraph", vo, err)
+	}
+	browseStep(t, b, press("Tab"))
+	browseStep(t, b, press("VO+Fn+F4"))
+	_, vo, _ = browseStep(t, b, press("VO+Fn+F4"))
+	if len(vo) != 1 || !strings.HasSuffix(vo[0], "corner of combo box") {
+		t.Errorf("combobox VO+Fn+F4 twice: VoiceOver %q, want the role alone", vo)
 	}
 }

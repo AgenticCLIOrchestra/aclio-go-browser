@@ -2,8 +2,10 @@ package session
 
 import (
 	"fmt"
-	"math"
+	"strconv"
 	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's orientation commands for the window and the app, from Apple's
@@ -21,8 +23,8 @@ import (
 //     the active one.
 //   - VO-Fn-Command-F2, "Hear the dimensions of the current window and the
 //     section of the screen where it's located": the browser window's width
-//     and height in points and the ninth of the screen its centre is in,
-//     worded as VO-Fn-Command-F3 words an item's. Pressed twice, "Hear the
+//     and height (in the "Speak size and position in" unit, voLength) and
+//     the ninth of the screen its centre is in, worded as VO-Fn-Command-F3 words an item's. Pressed twice, "Hear the
 //     position of the current window and whether anything overlaps it": its
 //     top left on the screen, worded as VO-Fn-F5-F5 words the pointer's, and
 //     "nothing overlaps it" (the simulation has no other window).
@@ -41,6 +43,55 @@ import (
 // voChromeWindows is how many windows the simulated Chrome has: one, the
 // page's.
 const voChromeWindows = 1
+
+// The units of Announcements' "Speak size and position in" (voLength): a
+// CSS pixel at zoom 100% is a macOS point, the user-space point of 1/72
+// inch, and an inch 25.4 millimetres.
+const (
+	voPointsPerInch      = 72.0
+	voMillimetersPerInch = 25.4
+)
+
+// voLength is a length or coordinate of pt points (CSS pixels) as a's
+// VoiceOver says it in its "Speak size and position in" unit
+// (preset.VoiceOverSizeUnits; Inches by default): inches to two decimals,
+// millimeters to one, points whole, trailing zeros dropped (real VoiceOver
+// speaks decimals: "0.39 inches", "1.7 millimeters"), then the unit,
+// singular for exactly 1: "2 inches", "1 inch", "0.39 inches", "200
+// points", "70.6 millimeters".
+func voLength(a *announcer, pt float64) string {
+	var units preset.VoiceOverSizeUnits
+	if a != nil {
+		units = a.voAnnounce.sizeUnits
+	}
+	n, dec, one, many := pt/voPointsPerInch, 2, voWords["unitInch"], voWords["unitInches"]
+	switch units {
+	case preset.VoiceOverSizePoints:
+		n, dec, one, many = pt, 0, voWords["unitPoint"], voWords["unitPoints"]
+	case preset.VoiceOverSizeMillimeters:
+		n, dec, one, many = pt/voPointsPerInch*voMillimetersPerInch, 1, voWords["unitMillimeter"], voWords["unitMillimeters"]
+	}
+	num := strconv.FormatFloat(n, 'f', dec, 64)
+	if strings.Contains(num, ".") {
+		num = strings.TrimSuffix(strings.TrimRight(num, "0"), ".")
+	}
+	if num == "-0" {
+		num = "0"
+	}
+	if num == "1" {
+		return num + " " + one
+	}
+	return num + " " + many
+}
+
+// voUnitsName is a's "Speak size and position in" unit for a result:
+// "inches", "millimeters" or "points".
+func voUnitsName(a *announcer) string {
+	if a == nil || a.voAnnounce.sizeUnits == "" {
+		return string(preset.VoiceOverSizeInches)
+	}
+	return string(a.voAnnounce.sizeUnits)
+}
 
 // voOSKeys are the VO keys that take VoiceOver out of the browser, by key as
 // the command table writes it: where each goes, for the result.
@@ -160,7 +211,7 @@ func voOpenAppChooser(a *announcer) (bool, *string, error) {
 const voWindowFrame = `[window.screenX, window.screenY, window.outerWidth || window.innerWidth, window.outerHeight || window.innerHeight, screen.width, screen.height]`
 
 // voWindowPlaceReport is VO-Fn-Command-F2 (cpvokys03): the browser window's
-// width and height in points and the ninth of the screen its centre is in,
+// width and height (voLength) and the ninth of the screen its centre is in,
 // as voItemPlaceReport words an item's; pressed again (again true) its top
 // left on the screen ("pointerAt") and that nothing overlaps it.
 func voWindowPlaceReport(a *announcer, again bool) (*string, bool, error) {
@@ -174,14 +225,14 @@ func voWindowPlaceReport(a *announcer, again bool) (*string, bool, error) {
 		w = make([]float64, 6)
 	}
 	if again {
-		sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(w[0])), int(math.Round(w[1]))), voWords["noOverlap"])
-		return handled("VoiceOver said where the browser's window is on the screen, its top left in points, and that nothing overlaps it (the simulation has no other window; the words are low confidence: Apple doesn't document them)" + unchanged)
+		sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], voLength(a, w[0]), voLength(a, w[1])), voWords["noOverlap"])
+		return handled("VoiceOver said where the browser's window is on the screen, its top left in " + voUnitsName(a) + ", and that nothing overlaps it (the simulation has no other window; the words are low confidence: Apple doesn't document them)" + unchanged)
 	}
-	sayVOOwn(a, fmt.Sprintf(voWords["itemSize"], int(math.Round(w[2])), int(math.Round(w[3]))))
+	sayVOOwn(a, fmt.Sprintf(voWords["itemSize"], voLength(a, w[2]), voLength(a, w[3])))
 	if w[4] > 0 && w[5] > 0 {
 		sayVOOwn(a, fmt.Sprintf(voWords["screenSection"], voScreenSection((w[0]+w[2]/2)/w[4], (w[1]+w[3]/2)/w[5])))
 	}
-	return handled("VoiceOver said the width and height of the browser's window, in points, and the part of the screen it is in (the words are low confidence: Apple doesn't document them; VO+Fn+Command+F2 again says its position and whether anything overlaps it)" + unchanged)
+	return handled("VoiceOver said the width and height of the browser's window, in " + voUnitsName(a) + ", and the part of the screen it is in (the words are low confidence: Apple doesn't document them; VO+Fn+Command+F2 again says its position and whether anything overlaps it)" + unchanged)
 }
 
 // voSystemChooserKept is the result of Return or Space in the Window or

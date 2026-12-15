@@ -80,6 +80,8 @@ type voAnnounceSettings struct {
 	// dialogTextOff is "Automatically speak text in dialog boxes" off (see
 	// jsdialog.go).
 	dialogTextOff bool
+	// sizeUnits is "Speak size and position in" (see voLength).
+	sizeUnits preset.VoiceOverSizeUnits
 }
 
 // Sounds VoiceOver plays for the Play Tone settings (the names are low
@@ -375,4 +377,13 @@ func SetVoiceOverProgressChanges(b *Browser, v preset.VoiceOverProgressChanges) 
 // VoiceOverRowChanges; "" is Speak Update, the default).
 func SetVoiceOverRowChanges(b *Browser, v preset.VoiceOverRowChanges) {
 	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.rows = v })
+}
+
+// SetVoiceOverSizeUnits sets VoiceOver's Verbosity > Announcements > "Speak
+// size and position in" for b (preset.Preset's VoiceOverSizeUnits; "" is
+// Inches, taken as the default): the unit of its insertion point, pointer,
+// size and position reports (VO+Fn+F4 twice, VO+Fn+F5 twice and three times,
+// VO+Fn+Command+F3 and F2). NVDA is unaffected.
+func SetVoiceOverSizeUnits(b *Browser, v preset.VoiceOverSizeUnits) {
+	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.sizeUnits = v })
 }

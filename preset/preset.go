@@ -264,6 +264,18 @@ type Preset struct {
 	// row count of the table the VoiceOver cursor is in changes. Play Tone says "(sound: rows tone)"
 	// instead; Do Nothing nothing.
 	VoiceOverRowChanges VoiceOverRowChanges
+	// VoiceOverSizeUnits is Verbosity > Announcements > "Speak size and
+	// position in": Inches, Millimeters or Points, for a preset that
+	// perceives the focused element. The zero value is Inches, taken as
+	// VoiceOver's default (Apple's own example, "Insertion point is two
+	// inches right, five inches down from top-left corner of edit text";
+	// medium-low confidence). It words VO+Fn+F4 twice (the insertion
+	// point), VO+Fn+F5 twice and three times (the pointer) and
+	// VO+Fn+Command+F3 / F2 (an item's or the window's size and position),
+	// a CSS pixel being a point (1/72 inch); inches to two decimals,
+	// millimeters to one, points whole, trailing zeros dropped:
+	// "width 3 inches, height 1 inch". NVDA is unaffected.
+	VoiceOverSizeUnits VoiceOverSizeUnits
 	// VoiceOverCapsLockOff turns off VoiceOver Utility's Verbosity >
 	// Announcements > "Announce when the Caps Lock key is pressed" ("Hear
 	// when you press the key that makes all letters uppercase"), for a
