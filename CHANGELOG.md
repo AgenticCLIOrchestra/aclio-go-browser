@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.314.0] - 2026-12-15
+
+### Added
+- VoiceOver's Activities (Apple's Activities category of VoiceOver Utility, cpvouactivities: "Select the checkbox for the settings (such as Verbosity or Voices) you want to include in the activity", "Apps and Websites: Choose apps and websites to associate with an activity"): `Preset.VoiceOverActivities` and `session.SetVoiceOverActivities` (`session/voactivity.go`). Each `preset.VoiceOverActivity` has a name, its websites (an origin matches every page of it, a URL with a path or query is a prefix) and the settings it includes, each the plain field it names, left out when zero: Verbosity > Text (punctuation, a custom group allowed, typing echo, capitals, deleting, links, text attributes and the rest), Speech (speech verbosity), Hints (hints, help tags, phonetic characters), Voices' Detect Languages and Web > Navigation
+  - While the active tab's top document is on an activity's website (as a page loads, the page navigates or the tab changes), its settings apply over the session's own, saying nothing; leaving the site gives them back. `session.VoiceOverActivity` names the one in force
+  - VO+X ("Open the Activity Chooser", Apple's interaction commands, cpvokys07) opens a menu like the Hot Spot Chooser: "Default" (VoiceOver's own settings) and the activities; Enter or Space uses one until the page changes (another URL or a reload). VO+X+X ("Switch to the previous activity"), X again with the chooser open or written as one key, goes back to the activity in force before. Apple prints no words for them: "Activity Chooser", "Default" and the activity's name are low confidence, kept in `voWords`
+  - Keyboard help (VO+K) and the Commands menu (Interaction) give Apple's descriptions; the agent's prompt says which activity is in force on which sites when a preset defines activities
+- `preset.Validate` refuses an empty, padded, duplicate or "Default" activity name, a website that isn't an http(s) or file URL with a host or is given twice, an activity including no setting and an unknown setting (`validateVoiceOverActivities`)
+- `preset.VoiceOverActivityFor`, `preset.VoiceOverActivityWebsiteMatches`, `VoiceOverActivity.Included` and `preset.VoiceOverActivityDefault`
+
+### Changed
+- VO+X opens the Activity Chooser instead of answering that VoiceOver has no command for it
+- Unchanged: NVDA. VO keys never reach it, and its configuration profiles (`session/profiles.go`, `NVDASettings.Profiles`) are separate from VoiceOver's activities
+- New tests: `TestE2EVoiceOverActivities`, `TestVoiceOverActivitySwitch`, `TestSetVoiceOverActivities`, `TestVoiceOverActivityFor` and `TestVoiceOverActivitiesInPrompt`; extended tests: `TestValidateCustom`, `TestVoiceOverKeys`, `TestE2EVoiceOverActivate` and `TestE2EVoiceOverHelpMenus`
+
 ## [0.313.0] - 2026-12-15
 
 ### Added
@@ -4065,6 +4080,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.314.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.313.0...v0.314.0
 [0.313.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.312.0...v0.313.0
 [0.312.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.311.0...v0.312.0
 [0.311.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.310.0...v0.311.0

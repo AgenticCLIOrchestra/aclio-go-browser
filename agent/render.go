@@ -170,6 +170,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverCommandsGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverActivitiesGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := voiceOverNavDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -738,6 +741,25 @@ func voiceOverCommandsGuide(p preset.Preset) string {
 		}
 	}
 	return "VoiceOver uses its User command set: " + strings.Join(lines, "; ") + ". Each replaces what its key did by default, the command's own keys still working; keyboard help (VO+K) and the Commands menu (VO+H+H) describe them. They reach neither the page nor NVDA."
+}
+
+// voiceOverActivitiesGuide says which of p's VoiceOver Activities
+// (VoiceOverActivities) is in force where, and what each sets; "" for none.
+func voiceOverActivitiesGuide(p preset.Preset) string {
+	if len(p.VoiceOverActivities) == 0 {
+		return ""
+	}
+	var lines []string
+	for _, a := range p.VoiceOverActivities {
+		where := "no website (VO+X chooses it)"
+		if len(a.Websites) > 0 {
+			where = strings.Join(a.Websites, ", ")
+		}
+		lines = append(lines, fmt.Sprintf("%q is in force on %s and sets %s", a.Name, where, strings.Join(a.Included(), ", ")))
+	}
+	def := preset.VoiceOverActivityDefault
+	return "VoiceOver has activities, sets of its settings tied to websites: " + strings.Join(lines, "; ") +
+		fmt.Sprintf(`. On any other page VoiceOver's own settings above (%q) are in force. The activity follows the active tab's page as it loads or navigates and as the tab changes, saying nothing as it switches. VO+X opens the Activity Chooser (%s and the activities; Enter uses one until the page changes), VO+X+X switches to the previous activity, each saying the activity's name. NVDA is unaffected.`, def, def)
 }
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its

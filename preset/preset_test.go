@@ -379,6 +379,83 @@ func TestValidateCustom(t *testing.T) {
 		!slices.Contains(names, "Turn the option to control VoiceOver with Option keys on or off") || !slices.IsSorted(names) {
 		t.Errorf("VoiceOverCommandNames: %q", names)
 	}
+	if names := VoiceOverCommandNames(); !slices.Contains(names, "Open the Activity Chooser") || !slices.Contains(names, "Switch to the previous activity") {
+		t.Errorf("VoiceOverCommandNames lacks the Activity commands: %q", names)
+	}
+
+	// VoiceOver's Activities: named, tied to websites (origins or URL
+	// prefixes), each including some settings, checked as the plain
+	// fields are; a punctuation group of the preset's may be named.
+	on, off := true, false
+	acts := ok
+	acts.VoiceOverPunctuationGroups = []VoiceOverPunctuationGroup{{Name: "Code", Base: VoiceOverPunctuationAll}}
+	acts.VoiceOverActivities = []VoiceOverActivity{
+		{Name: "Docs", Websites: []string{"https://example.com", "http://127.0.0.1:8080/docs/"}, Punctuation: VoiceOverPunctuationAll,
+			TypingEcho: VoiceOverTypingNothing, Links: VoiceOverLinksPlayTone, TextAttributes: VoiceOverTextAttributesSpeak,
+			SpeechVerbosity: VoiceOverSpeechVerbosityLow, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, DetectLanguages: &off,
+			NavigateBy: VoiceOverNavigateGrouping, NavigateImages: VoiceOverImagesNever, WebAnnouncements: &on},
+		{Name: "Code", Punctuation: "Code"},
+	}
+	if err := Validate(acts); err != nil {
+		t.Fatalf("valid VoiceOver activities: %v", err)
+	}
+	acts.VoiceOverActivities = []VoiceOverActivity{
+		{Name: "", Websites: []string{"example.com"}, Punctuation: "most"},
+		{Name: " Docs", Websites: []string{"ftp://example.com"}, TypingEcho: "Words"},
+		{Name: "default", NavigateBy: "dom"},
+		{Name: "Mail", Websites: []string{"https://mail.example.com/"}, HelpTags: "beep", SpeechVerbosity: "Medium"},
+		{Name: "mail", Websites: []string{"https://MAIL.example.com"}, NavigateImages: "all"},
+		{Name: "Empty", Websites: []string{"https://"}},
+	}
+	err = Validate(acts)
+	for _, want := range []string{
+		`VoiceOverActivities[0]: empty name`,
+		`VoiceOverActivities[0].Websites[0]: "example.com" is not an http, https or file URL`,
+		`VoiceOverActivities[0].Punctuation: unknown setting "most"`,
+		`VoiceOverActivities[1]: name " Docs" has leading or trailing white space`,
+		`VoiceOverActivities[1].Websites[0]: "ftp://example.com" is not an http, https or file URL`,
+		`VoiceOverActivities[1].TypingEcho: unknown setting "Words"`,
+		`VoiceOverActivities[2]: name "default" is the Activity Chooser's name for VoiceOver's own settings`,
+		`VoiceOverActivities[2].NavigateBy: unknown setting "dom"`,
+		`VoiceOverActivities[3].HelpTags: unknown setting "beep"`,
+		`VoiceOverActivities[3].SpeechVerbosity: unknown setting "Medium"`,
+		`VoiceOverActivities[4]: name "mail" is VoiceOverActivities[3]'s already`,
+		`VoiceOverActivities[4].Websites[0]: "https://MAIL.example.com" is an activity's website already (VoiceOverActivities[3])`,
+		`VoiceOverActivities[4].NavigateImages: unknown setting "all"`,
+		`VoiceOverActivities[5].Websites[0]: "https://" has no host`,
+		`VoiceOverActivities[5]: includes no setting`,
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("bad VoiceOver activities: error %v lacks %q", err, want)
+		}
+	}
+}
+
+// An activity's website is an origin (every page of it) or a URL prefix;
+// the first activity matching the page is used.
+func TestVoiceOverActivityFor(t *testing.T) {
+	acts := []VoiceOverActivity{
+		{Name: "Docs", Websites: []string{"http://127.0.0.1:8080/docs/"}},
+		{Name: "Site", Websites: []string{"http://127.0.0.1:8080", "https://Example.com/"}},
+	}
+	for page, want := range map[string]int{
+		"http://127.0.0.1:8080/docs/a.html#top": 0,
+		"http://127.0.0.1:8080/docs/":           0,
+		"http://127.0.0.1:8080/doc":             1,
+		"http://127.0.0.1:8080/":                1,
+		"https://example.com/x?y=1":             1,
+		"http://example.com/":                   -1, // another scheme, another origin
+		"http://127.0.0.1:8081/docs/":           -1, // another port
+		"about:blank":                           -1,
+	} {
+		if got := VoiceOverActivityFor(acts, page); got != want {
+			t.Errorf("VoiceOverActivityFor(%s) = %d, want %d", page, got, want)
+		}
+	}
+	on := true
+	if got := (VoiceOverActivity{Punctuation: VoiceOverPunctuationAll, Hints: &on, NavigateBy: VoiceOverNavigateGrouping}).Included(); !slices.Equal(got, []string{"Punctuation", "Hints", "NavigateBy"}) {
+		t.Errorf("Included = %q", got)
+	}
 }
 
 func TestDescribe(t *testing.T) {

@@ -1068,6 +1068,32 @@ func TestNVDAMathSettingsInPrompt(t *testing.T) {
 
 // The prompt names a VoiceOver User command set's inputs, and nothing for
 // the Built-in one.
+func TestVoiceOverActivitiesInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver has activities") {
+		t.Error("prompt names activities for a preset with none")
+	}
+	off := false
+	p.VoiceOverActivities = []preset.VoiceOverActivity{
+		{Name: "Docs", Websites: []string{"https://example.com"}, Punctuation: preset.VoiceOverPunctuationAll, Hints: &off},
+		{Name: "Quiet", TypingEcho: preset.VoiceOverTypingNothing},
+	}
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"VoiceOver has activities", `"Docs" is in force on https://example.com and sets Punctuation, Hints`,
+		`"Quiet" is in force on no website (VO+X chooses it) and sets TypingEcho`, `VoiceOver's own settings above ("Default")`,
+		"VO+X opens the Activity Chooser", "VO+X+X switches to the previous activity", "NVDA is unaffected"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+}
+
 func TestVoiceOverCommandsInPrompt(t *testing.T) {
 	p := preset.Blind()
 	got, err := RenderInitial(initial(t, p))

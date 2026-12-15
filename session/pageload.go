@@ -555,6 +555,9 @@ func voPageLoad(a *announcer, js string) {
 	if json.Unmarshal([]byte(js), &e) != nil || a.cdp == nil || a.page == nil {
 		return
 	}
+	// A new document: its site's activity is used, one chosen by hand
+	// (VO-X) ending with the old one (voactivity.go).
+	voPageActivity(a)
 	// A new document: the cursor starts over, at the web area, or follows
 	// focus to the element the page focused; the menus, Find field and label field close
 	// with the old document.

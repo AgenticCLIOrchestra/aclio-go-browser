@@ -489,6 +489,18 @@ type Preset struct {
 	// switch, so the marker is low confidence; it isn't speech VO+Z repeats
 	// or VO+Shift+C copies. Off, no markers. NVDA is unaffected.
 	VoiceOverDetectLanguagesOff bool
+	// VoiceOverActivities are VoiceOver Utility's Activities, for a preset
+	// that perceives the focused element: each a named set of settings
+	// ("Select the checkbox for the settings (such as Verbosity or Voices)
+	// you want to include in the activity") tied to websites ("Apps and
+	// Websites: Choose apps and websites to associate with an activity").
+	// While the active tab's top document is on one of an activity's
+	// websites, its settings apply over the session's own; leaving the site
+	// restores them. VO+X opens the Activity Chooser (the activities and the
+	// default), VO+X+X switches to the previous activity. See
+	// VoiceOverActivity. nil for none. NVDA is unaffected: its configuration
+	// profiles (NVDASettings.Profiles) are separate.
+	VoiceOverActivities []VoiceOverActivity
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
@@ -641,6 +653,7 @@ func Validate(p Preset) error {
 	errs = append(errs, validateVoiceOverHints(p)...)
 	errs = append(errs, validateVoiceOverWeb(p)...)
 	errs = append(errs, validateVoiceOverCommands(p)...)
+	errs = append(errs, validateVoiceOverActivities(p)...)
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("preset %q: %w", p.Name, err)
 	}

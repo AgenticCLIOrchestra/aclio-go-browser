@@ -152,6 +152,9 @@ type Browser struct {
 	// voiceOverCommands are VoiceOver's User command set
 	// (SetVoiceOverCommands; see vocommands.go), nil for Built-in.
 	voiceOverCommands []preset.VoiceOverCommandAssignment
+	// voiceOverActivities are VoiceOver's Activities
+	// (SetVoiceOverActivities; see voactivity.go), nil for none.
+	voiceOverActivities []preset.VoiceOverActivity
 	// voiceOverNav are VoiceOver's Navigation settings (SetVoiceOverGrouping
 	// and the others; see vonav.go).
 	voiceOverNav voNavSettings

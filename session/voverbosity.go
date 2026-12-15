@@ -541,6 +541,11 @@ func voVerbosityKey(a *announcer, k key) string {
 		return fmt.Sprintf("%s says %s's value %q (Space selects it; it isn't selected yet).", voVerbosityName, l.name, l.labels[m.sel])
 	case (k.base == "Space" || k.base == "Enter" || k.base == "NumpadEnter") && !mods:
 		l.set(&a.voText, m.sel)
+		if a.voAct.base != nil {
+			// "For the session": it outlives the activity in force, which
+			// restores the session's own settings on leaving.
+			l.set(&a.voAct.base.text, m.sel)
+		}
 		if l.name == "Text Attributes" {
 			voSeedAttrs(a)
 		}

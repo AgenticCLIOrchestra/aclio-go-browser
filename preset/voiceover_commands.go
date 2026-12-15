@@ -182,6 +182,9 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
 	{"VO+Shift+S", "Interaction", "Interact with scroll bars"}, // voscroll.go
+	// Activities (cpvokys07; session/voactivity.go).
+	{"VO+X", "Interaction", "Open the Activity Chooser"},
+	{"VO+X+X", "Interaction", "Switch to the previous activity"},
 	// Interacting with a slider, stepper or splitter (mchlp2700): the VO
 	// arrows "increase or decrease the setting".
 	{"VO+ArrowUp", "Interaction", "Increase the setting of a slider or stepper"},
