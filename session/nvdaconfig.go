@@ -58,7 +58,11 @@ import (
 // dialog's OK writes, and resetConfiguration only reloads
 // characterProcessing (terminate, initialize), which reads them again as
 // they are: NVDA+Control+C doesn't save them, NVDA+Control+R (factory
-// defaults too) keeps them.
+// defaults too) keeps them. Nor are the user's input gestures
+// (NVDASettings.Gestures): they are gestures.ini, which the Input Gestures
+// dialog's OK writes (see gesturesdialog.go), and resetConfiguration
+// reloads it as it is (inputCore.manager.loadUserGestureMap), so
+// NVDA+Control+R and factory defaults keep them.
 //
 // The configuration profiles (NVDASettings.Profiles; see profiles.go) stack
 // over the normal configuration: what NVDA+Control+C saves as nvda.ini is
@@ -133,6 +137,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
 	keepSpeechDictEntries(&st.settings, entries)
 	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
+	st.settings.Gestures = entries.Gestures       // gestures.ini, which loadUserGestureMap reloads as it is
 	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
 	st.magnifierConf, st.brailleConf = c.magnifier, c.braille
 	resetProfiles(st) // the stack emptied, the profiles' unsaved changes dropped

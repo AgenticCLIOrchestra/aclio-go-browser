@@ -230,6 +230,28 @@ func TestValidateNVDASettings(t *testing.T) {
 	if got, want := NVDAGlobalScriptDoc("activateSpeechSymbolsDialog"), "Shows the NVDA symbol pronunciation dialog"; got != want {
 		t.Errorf("NVDAGlobalScriptDoc(activateSpeechSymbolsDialog) = %q, want %q", got, want)
 	}
+	// So is the Input Gestures dialog's, now that the dialog is simulated.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Gestures = map[string]string{"kb:NVDA+shift+g": "activateInputGesturesDialog"}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(activateInputGesturesDialog): %v", err)
+	}
+	if got, want := NVDAGlobalScriptDoc("activateInputGesturesDialog"), "Shows the NVDA input gestures dialog"; got != want {
+		t.Errorf("NVDAGlobalScriptDoc(activateInputGesturesDialog) = %q, want %q", got, want)
+	}
+	// Every bindable script has its Input Gestures dialog category.
+	for _, script := range NVDAGlobalScripts {
+		if cat, _ := NVDAScriptCategory(script); cat == "" {
+			t.Errorf("NVDAScriptCategory(%s) is empty", script)
+		}
+	}
+	for script, want := range map[string]string{"nextArticle": "Browse mode", "toggleReportLinks": "Document formatting",
+		"cycleOcrLanguage": "Miscellaneous", "reportLinkDestinationInWindow": "Tools", "toggleFollowMouse": ""} {
+		if got, _ := NVDAScriptCategory(script); got != want {
+			t.Errorf("NVDAScriptCategory(%s) = %q, want %q", script, got, want)
+		}
+	}
 	// The spelling error report, line length, lines per page and selection
 	// reporting length: 0 (or "") is NVDA's default, the rest what NVDA's
 	// settings dialog takes.
@@ -434,8 +456,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 80 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 80", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 81 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 81", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -549,7 +571,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		// NVDA's other dialogs and tools.
-		"input gestures":   {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
 		"add-on store":     {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
 		"wx inspection":    {map[string]string{"kb:j": "startWxInspectionTool"}, "developer tools"},
 		"config directory": {map[string]string{"kb:j": "openUserConfigurationDirectory"}, "developer tools"},

@@ -1663,6 +1663,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return false, nil, nil
 	}
+	// NVDA's Input Gestures dialog waiting for a gesture takes the next key
+	// before any of NVDA's commands, input help's and the sleep key's too
+	// (inputCore's captureFunc; see gesturesdialog.go).
+	if gesturesCapturing(st) && a.cdp != nil {
+		return handled(gestureCaptured(a, pressed))
+	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
 		if !modeAllowed(st, action.NVDAModeSleep) {
 			return handled("NVDA's sleep mode isn't available: nothing happened, and the key didn't reach the page.")

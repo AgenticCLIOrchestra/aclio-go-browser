@@ -38,6 +38,8 @@ import (
 // Punctuation/symbol pronunciation... the symbol pronunciation dialog
 // (symbolsdialog.go), Configuration profiles... the Configuration Profiles
 // dialog (onConfigProfilesCommand; profilesdialog.go),
+// Input gestures... the Input Gestures dialog (onInputGesturesCommand;
+// gesturesdialog.go),
 // View log the Log Viewer on the simulation's log (NVDA+F1's entries;
 // logViewer.activate), Revert to saved configuration and Save configuration
 // as NVDA+Control+R and NVDA+Control+C do (onRevertToSavedConfigurationCommand,
@@ -89,6 +91,7 @@ const (
 	menuDictTemporary                     // the Temporary dictionary dialog
 	menuSymbols                           // the Punctuation/symbol pronunciation dialog
 	menuProfiles                          // the Configuration Profiles dialog
+	menuGestures                          // the Input Gestures dialog
 )
 
 // menuItem is one of the NVDA menu's items: its label (gettext's msgid,
@@ -118,7 +121,7 @@ var nvdaMenuItems = []menuItem{
 			{label: "&Temporary dictionary...", act: menuDictTemporary},
 		}},
 		{label: "&Punctuation/symbol pronunciation...", act: menuSymbols},
-		notSimulatedItem("I&nput gestures...", "open its Input Gestures dialog"),
+		{label: "I&nput gestures...", act: menuGestures},
 	}},
 	{label: "&Tools", sub: []menuItem{
 		{label: "View &log", act: menuViewLog},
@@ -531,6 +534,9 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 	case menuProfiles:
 		// onConfigProfilesCommand: see profilesdialog.go.
 		return profilesCommand(a, buf)
+	case menuGestures:
+		// onInputGesturesCommand: see gesturesdialog.go.
+		return gesturesCommand(a, buf)
 	case menuSettings:
 		if st.settingsPanel != nil && !ownDialog(st.settingsPanel) {
 			// SettingsDialog.MultiInstanceErrorWithDialog: the open one

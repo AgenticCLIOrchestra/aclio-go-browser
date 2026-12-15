@@ -81,7 +81,8 @@ import (
 // whose dict is set (see speechdictdialog.go), and its symbol pronunciation
 // dialog, one whose symbols is set (see symbolsdialog.go), and its
 // Configuration Profiles dialog, one whose profiles is set (see
-// profilesdialog.go).
+// profilesdialog.go), and its Input Gestures dialog, one whose
+// gestures is set (see gesturesdialog.go).
 
 // settingsPanelKind is a category of NVDA's settings dialog, its place in
 // the categories list (NVDASettingsDialog.categoryClasses, on a Windows
@@ -127,6 +128,7 @@ const (
 	ctlReport                        // a report wx.ListCtrl (a speech dictionary dialog's entries)
 	ctlRadioBox                      // a wx.RadioBox, focus on its chosen radio button
 	ctlListBox                       // a wx.ListBox (the Configuration Profiles dialogs')
+	ctlTreeView                      // a wx.TreeCtrl (the Input Gestures dialog's, see gesturesdialog.go)
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -1222,6 +1224,9 @@ type settingsPanel struct {
 	// profiles: the Configuration Profiles dialog is open, with the window
 	// it opened (see profilesdialog.go).
 	profiles *profilesDialog
+	// gestures: the Input Gestures dialog is open, with its popup menu
+	// (see gesturesdialog.go).
+	gestures *gesturesDialog
 	// nvda is the NVDA whose settings dialog or Select Synthesizer dialog
 	// this is (nil for the others): the synthesizer it shows, and the one
 	// whose settings the Speech panel's driver settings change at once.
@@ -1508,6 +1513,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	if d.profiles != nil {
 		return profilesControlElement(loc, d)
 	}
+	if d.gestures != nil {
+		return gesturesControlElement(loc, d)
+	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
 	ctx := []preset.ContextItem{{Role: "dialog", Name: settingsDialogTitle(loc, d)}}
@@ -1600,8 +1608,21 @@ func isMessageNode(fe *preset.FocusedElement) bool {
 // the same window whichever panel it shows: its title changing isn't
 // spoken.
 func saySettingsControl(a *announcer, d *settingsPanel) {
+	if d.gestures != nil {
+		gesturesFocusTree(d) // see gesturesdialog.go
+	}
 	cur := settingsControlElement(localeOf(a), d)
 	prev := d.last
+	if d.gestures != nil {
+		// A tree view item: NVDA's last tree level (oldTreeLevel) is kept
+		// across all its speech.
+		cur.TrackTreeLevel, cur.LastTreeLevel = true, a.nvda.treeLevel
+		defer func() {
+			if prev == nil || prev.NodeID != cur.NodeID {
+				a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), cur, a.nvda.treeLevel)
+			}
+		}()
+	}
 	// (A speech dictionary dialog's entry dialog is a window of its own,
 	// whose title is spoken.)
 	if !ownDialog(d) && prev != nil && !isMessageNode(prev) && !isMessageNode(cur) && len(prev.Context) > 0 && len(cur.Context) > 0 {
@@ -1665,6 +1686,8 @@ func panelApplyNote(d *settingsPanel) string {
 		return "OK switches NVDA's synthesizer to it"
 	case d.profiles != nil:
 		return profilesApplyNote(d)
+	case d.gestures != nil:
+		return "saved by OK"
 	}
 	return "applied by OK, not saved: NVDA+Control+C saves"
 }
@@ -1795,6 +1818,13 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		// profilesdialog.go).
 		d.profiles.buf = buf // the document focus goes back to as it closes
 		if msg, ok := profilesKey(a, d, k); ok {
+			return msg
+		}
+	}
+	if d.gestures != nil {
+		// The Input Gestures dialog's popup menu and tree (see
+		// gesturesdialog.go).
+		if msg, ok := gesturesKey(a, d, k); ok {
 			return msg
 		}
 	}
@@ -2255,6 +2285,9 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	}
 	if d.profiles != nil {
 		return closeProfilesDialog(a, d, ok)
+	}
+	if d.gestures != nil {
+		return closeGesturesDialog(a, buf, d, ok)
 	}
 	st := a.nvda
 	name := settingsPanelName(d)

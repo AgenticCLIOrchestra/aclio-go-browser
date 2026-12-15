@@ -435,6 +435,14 @@ type NVDASettings struct {
 	// field (its caret keys) has a script of its own for it, as NVDA asks
 	// them first; it says the script's own message ("report links off",
 	// "English (United States)"). Nil (NVDA's default): none are bound.
+	//
+	// They are only read as the preset sets the settings: NVDA's Input
+	// Gestures dialog (its menu's Preferences > Input gestures..., the
+	// activateInputGesturesDialog script) changes them in a session, as NVDA
+	// normalizes its ids ("kb:j+nvda+shift"), a key for the keyboard layout
+	// NVDA runs with too ("kb(desktop):j", which works in that layout only).
+	// NVDA+Control+R and factory defaults keep them (gestures.ini isn't
+	// nvda.ini), and configuration profiles don't hold them.
 	Gestures map[string]string
 
 	// Math are NVDA's math settings (config.conf["math"], its Math
@@ -873,7 +881,8 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // readCaretToLineEnd (NVDA 2027.2), which read the caret's line cut at the
 // caret, and review_readFromLineStart and review_readToLineEnd, the review
 // cursor's. So is toggleConfigProfileTriggers, which disables and enables
-// the configuration profiles' triggers (see NVDAProfile).
+// the configuration profiles' triggers (see NVDAProfile). So is
+// activateInputGesturesDialog, which opens NVDA's Input Gestures dialog.
 var NVDAGlobalScripts = []string{
 	"readLineStartToCaret", "readCaretToLineEnd",
 	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
@@ -897,6 +906,7 @@ var NVDAGlobalScripts = []string{
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
 	"activateSpeechSymbolsDialog",
+	"activateInputGesturesDialog",
 	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "toggleConfigProfileTriggers", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
@@ -918,6 +928,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
 	"activateDefaultDictionaryDialog": true, "activateVoiceDictionaryDialog": true, "activateTemporaryDictionaryDialog": true,
 	"activateSpeechSymbolsDialog":      true,
+	"activateInputGesturesDialog":      true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 	"reportScreenCurtainState": true, "toggleConfigProfileTriggers": true,
 }
@@ -1036,6 +1047,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"activateVoiceDictionaryDialog":      "Shows the NVDA voice-specific dictionary dialog",
 	"activateTemporaryDictionaryDialog":  "Shows the NVDA temporary dictionary dialog",
 	"activateSpeechSymbolsDialog":        "Shows the NVDA symbol pronunciation dialog",
+	"activateInputGesturesDialog":        "Shows the NVDA input gestures dialog",
 	"reportActiveConfigurationProfile":   "Reports the name of the current NVDA configuration profile",
 	"toggleConfigProfileTriggers": "Toggles disabling of all configuration profile triggers. " +
 		"Disabling remains in effect until NVDA is restarted",
@@ -1063,6 +1075,81 @@ func NVDAGlobalScriptDocContext(script string) string {
 // NVDAGlobalScripts, in English: "Toggles on and off the reporting of links".
 func NVDAGlobalScriptDoc(script string) string { return nvdaGlobalScriptDocs[script] }
 
+// NVDA's script categories (globalCommands' and inputCore's SCRCAT_*), as
+// its Input Gestures dialog groups the scripts under them, in English.
+const (
+	NVDAScriptCategoryBrowseMode         = "Browse mode"         // inputCore.SCRCAT_BROWSEMODE: browse mode's quick navigation
+	NVDAScriptCategoryConfig             = "Configuration"       // SCRCAT_CONFIG
+	NVDAScriptCategoryDocumentFormatting = "Document formatting" // SCRCAT_DOCUMENTFORMATTING
+	NVDAScriptCategoryFocus              = "System focus"        // SCRCAT_FOCUS
+	NVDAScriptCategoryInput              = "Input"               // SCRCAT_INPUT
+	NVDAScriptCategoryMisc               = "Miscellaneous"       // inputCore.SCRCAT_MISC: a script with no category
+	NVDAScriptCategoryMouse              = "Mouse"               // SCRCAT_MOUSE
+	NVDAScriptCategoryObjectNavigation   = "Object navigation"   // SCRCAT_OBJECTNAVIGATION
+	NVDAScriptCategorySpeech             = "Speech"              // SCRCAT_SPEECH
+	NVDAScriptCategorySystemCaret        = "System caret"        // SCRCAT_SYSTEMCARET
+	NVDAScriptCategoryTextReview         = "Text review"         // SCRCAT_TEXTREVIEW
+	NVDAScriptCategoryTools              = "Tools"               // SCRCAT_TOOLS, in context "script category"
+)
+
+// nvdaGlobalScriptCategories are NVDAGlobalScripts' categories (their
+// @script category; Miscellaneous for those that have none:
+// getScriptCategory, GlobalCommands having no scriptCategory).
+var nvdaGlobalScriptCategories = func() map[string]string {
+	m := map[string]string{}
+	for cat, scripts := range map[string][]string{
+		NVDAScriptCategoryConfig: {"activateAdvancedSettings", "activateBrailleSettingsDialog", "activateDefaultDictionaryDialog",
+			"activateDocumentNavigationDialog", "activateInputCompositionDialog", "activateInputGesturesDialog", "activateMathSettings",
+			"activatePrivacyAndSecuritySettings", "activateReviewCursorDialog", "activateSpeechSymbolsDialog",
+			"activateTemporaryDictionaryDialog", "activateVoiceDictionaryDialog", "activateWindowsOCRSettings",
+			"reportActiveConfigurationProfile", "toggleConfigProfileTriggers"},
+		NVDAScriptCategoryDocumentFormatting: {"toggleReportAlignment", "toggleReportArticles", "toggleReportBlockQuotes",
+			"toggleReportCellBorders", "toggleReportClickable", "toggleReportColor", "toggleReportComments", "toggleReportEmphasis",
+			"toggleReportFigures", "toggleReportFontAttributes", "toggleReportFontName", "toggleReportFontSize", "toggleReportFrames",
+			"toggleReportGraphics", "toggleReportGroupings", "toggleReportHeadings", "toggleReportHighlightedText",
+			"toggleReportLandmarks", "toggleReportLineIndentation", "toggleReportLineNumber", "toggleReportLineSpacing",
+			"toggleReportLinkType", "toggleReportLinks", "toggleReportLists", "toggleReportPage", "toggleReportParagraphIndentation",
+			"toggleReportRevisions", "toggleReportSpellingErrors", "toggleReportStyle", "toggleReportSuperscriptsAndSubscripts",
+			"toggleReportTableCellCoords", "toggleReportTableHeaders", "toggleReportTables",
+			"toggleignoreBlankLinesForReportLineIndentation"},
+		NVDAScriptCategoryFocus: {"reportFocusObjectLocation"},
+		NVDAScriptCategoryInput: {"toggleKeyboardLayout"},
+		NVDAScriptCategoryMisc:  {"cycleOcrLanguage", "reportScreenCurtainState", "toggleAutomaticRefreshOfRecogResult"},
+		NVDAScriptCategoryMouse: {"mouseScrollDown", "mouseScrollLeft", "mouseScrollRight", "mouseScrollUp",
+			"toggleMouseAudioCoordinates", "toggleMouseTextResolution"},
+		NVDAScriptCategoryObjectNavigation: {"reportCurrentNavigatorObjectLocation", "reportReviewCursorLocation", "toggleSimpleReviewMode"},
+		NVDAScriptCategorySpeech: {"cycleSpeechAutomaticLanguageSwitching", "speech_cycleUnicodeNormalization",
+			"toggleDelayedCharacterDescriptions", "toggleReportCLDR"},
+		NVDAScriptCategorySystemCaret: {"cycleParagraphStyle", "readCaretToLineEnd", "readLineStartToCaret", "reportCaretLanguage",
+			"reportCaretLocation", "reportFormattingAtCaret", "showFormattingAtCaret"},
+		NVDAScriptCategoryTextReview: {"reportFormatting", "reportFormattingAtReview", "review_currentSymbol",
+			"review_readFromLineStart", "review_readToLineEnd", "showFormattingAtReview"},
+		NVDAScriptCategoryTools: {"reportLinkDestinationInWindow"},
+	} {
+		for _, s := range scripts {
+			m[s] = cat
+		}
+	}
+	return m
+}()
+
+// NVDAScriptCategory is the category NVDA's Input Gestures dialog lists
+// script, one NVDASettings.Gestures binds, under (one of the
+// NVDAScriptCategory constants, in English), and the category's translation
+// context ("script category" for Tools, "" for the others): Browse mode for
+// a quick navigation script (browseMode's scriptCategory). It is "" for a
+// script Gestures doesn't bind.
+func NVDAScriptCategory(script string) (category, ctx string) {
+	if _, _, ok := NVDAGestureScript(script); ok {
+		return NVDAScriptCategoryBrowseMode, ""
+	}
+	category = nvdaGlobalScriptCategories[script]
+	if category == NVDAScriptCategoryTools {
+		ctx = "script category"
+	}
+	return category, ctx
+}
+
 // IsNVDAGlobalScript reports whether script is one of NVDAGlobalScripts.
 func IsNVDAGlobalScript(script string) bool { return slices.Contains(NVDAGlobalScripts, script) }
 
@@ -1086,11 +1173,10 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
-		"Remote Access isn't simulated":             {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":         {"toggleSpeechViewer"},
-		"the Input Gestures dialog isn't simulated": {"activateInputGesturesDialog"},
-		"the Add-on Store isn't simulated":          {"activateAddonsManager"},
-		"NVDA's developer tools aren't simulated":   {"startWxInspectionTool", "openUserConfigurationDirectory"},
+		"Remote Access isn't simulated":           {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
+		"the Add-on Store isn't simulated":        {"activateAddonsManager"},
+		"NVDA's developer tools aren't simulated": {"startWxInspectionTool", "openUserConfigurationDirectory"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activateVisionSettingsDialog", "activateRemoteAccessSettings",
