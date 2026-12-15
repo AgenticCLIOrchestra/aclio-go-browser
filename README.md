@@ -2197,7 +2197,11 @@ From Apple's VoiceOver guide (navigation and general commands):
   its top left on the screen, worded as VO+Fn+F5-F5 words the pointer's, "x 0 inches, y 0 inches", then "nothing overlaps it" (the simulation has no other window).
 - **VO+Shift+Fn+F2** (bring the VoiceOver cursor's window to the front) and **VO+Shift+Z** (save the last spoken phrase
   and the crash log to a file on the desktop) say nothing: the window is in front already, and there is no desktop; the
-  result says so.
+  result says so. So does **VO+Command+Escape** ("Close the current window or the selected desktop in Mission Control",
+  [cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac)): it would close Chrome's only window, ending
+  the session, which isn't simulated. Its cursor stays and the key reaches neither the page nor NVDA; keyboard help
+  names it "Control-Option-Command-Escape" and the Commands menu lists it under Interaction. Escape alone keeps its
+  meaning.
 - **The keys that leave the browser**: VO+D (the Dock), VO+Shift+D (the desktop), VO+M and VO-M-M (the menu bar, its
   status menus), VO+O (Notification Center), VO+Shift+O (Control Center), VO+Shift+J (an input method or autocorrection
   panel), VO+Command+Backslash (the parent folder), VO+Fn+F8 (VoiceOver Utility),

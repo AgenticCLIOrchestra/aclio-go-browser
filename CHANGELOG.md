@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.319.0] - 2026-12-15
+
+### Added
+- VO+Command+Escape ("Close the current window or the selected desktop in Mission Control", [cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac), after "Create a custom label" in Apple's order) in `voiceOverCommandTable` (`preset/voiceover_commands.go`): keyboard help (VO+K) says "Control-Option-Command-Escape", "Close the current window or the selected desktop in Mission Control", the Commands menu (VO+H+H) lists it under Interaction (21 items), and a User command set (`Preset.VoiceOverCommands`) can name it
+
+### Changed
+- Pressing VO+Command+Escape (`voOrientationKey`, `session/voorient.go`, beside VO+Shift+Fn+F2 and VO+Shift+Z) says nothing; VoiceOver's cursor stays, and the key reaches neither the page nor NVDA. The result says it would close Chrome's only window, ending the session, which isn't simulated, where it used to fall through to the generic "isn't simulated" path. It cuts VoiceOver's speech off and drops a waiting hint, as any VO key does. Escape alone (closing VoiceOver's menus, the find field, scrolling) is unchanged
+- Unchanged: NVDA, which VO keys never reach
+- Extended tests: `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestVoiceOverKeysOrientation`, `TestE2EVoiceOverHelpMenus` and `TestE2EVoiceOverReportCommands`
+
 ## [0.318.0] - 2026-12-15
 
 ### Added
@@ -4133,6 +4143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.319.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.318.0...v0.319.0
 [0.318.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.317.0...v0.318.0
 [0.317.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.316.1...v0.317.0
 [0.316.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.316.0...v0.316.1

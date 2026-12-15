@@ -2404,7 +2404,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// The keys with nothing to do, and those that leave the browser: nothing
 	// said, the result says why.
 	for key, why := range map[string]string{
-		"VO+Shift+Fn+F2": "active one already", "VO+Shift+Z": "not simulated",
+		"VO+Shift+Fn+F2": "active one already", "VO+Shift+Z": "not simulated", "VO+Command+Escape": "close Chrome's only window",
 		"VO+D": "to the Dock", "VO+Shift+D": "to the desktop", "VO+M": "to the menu bar", "VO+M+M": "status menus",
 		"VO+O": "Notification Center", "VO+Shift+O": "Control Center", "VO+Shift+J": "input method",
 		"VO+Command+Backslash": "parent folder", "VO+Fn+F8": "VoiceOver Utility",
@@ -3300,6 +3300,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Fn+F5+F5+F5"), []string{"Control-Option-Fn-F5-F5-F5", "Hear the location of the pointer as x and y coordinates relative to the current window"}, "described this key")
 	step(press("VO+Shift+Fn+F2"), []string{"Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"}, "described this key")
 	step(press("VO+Shift+Z"), []string{"Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"}, "described this key")
+	step(press("VO+Command+Escape"), []string{"Control-Option-Command-Escape", "Close the current window or the selected desktop in Mission Control"}, "described this key")
 	step(press("VO+D"), []string{"Control-Option-D", "Move to the Dock"}, "described this key")
 	step(press("VO+M+M"), []string{"Control-Option-M-M", "Move to the status menus in the menu bar"}, "described this key")
 	step(press("VO+Shift+O"), []string{"Control-Option-Shift-O", "Open or close Control Center"}, "described this key")
@@ -3405,7 +3406,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (20 items")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (21 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")

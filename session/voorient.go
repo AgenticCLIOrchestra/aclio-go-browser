@@ -128,8 +128,8 @@ func voOSKey(a *announcer, k key) (string, bool) {
 
 // voOrientationKey handles VO key k when it is one of the window and app
 // orientation commands (VO-Fn-F1, VO-Fn-F2-F2, VO-Fn-Command-F2,
-// VO-Shift-Fn-F2, VO-Shift-Z) or a voOSKeys key, with VoiceOver on and a's
-// lock held, as voReportKey does.
+// VO-Shift-Fn-F2, VO-Shift-Z, VO-Command-Escape) or a voOSKeys key, with
+// VoiceOver on and a's lock held, as voReportKey does.
 func voOrientationKey(a *announcer, k key) (*string, bool, error) {
 	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
 	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
@@ -152,6 +152,8 @@ func voOrientationKey(a *announcer, k key) (*string, bool, error) {
 		return handled("VO+Shift+Fn+F2 brings the window holding the VoiceOver cursor to the front, and the browser's window is the active one already: VoiceOver said nothing" + unchanged)
 	case "vo+shift+z":
 		return handled("VO+Shift+Z saves VoiceOver's last spoken phrase and its crash log to a file on the desktop, which the simulation has none of (not simulated): VoiceOver said nothing" + unchanged)
+	case "vo+cmd+escape":
+		return handled(`VO+Command+Escape ("Close the current window or the selected desktop in Mission Control") would close Chrome's only window, ending the session, which isn't simulated: VoiceOver said nothing` + unchanged)
 	}
 	if msg, ok := voOSKey(a, k); ok {
 		return handled(msg)

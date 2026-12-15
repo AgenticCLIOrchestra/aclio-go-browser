@@ -178,6 +178,8 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Command+Space", "Interaction", "Open the Actions menu"},
 	{"VO+Command+Slash", "Interaction", "Read additional content, when available"},
 	{"VO+Slash", "Interaction", "Create a custom label"}, // volabel.go
+	// Closing the window isn't simulated (voorient.go).
+	{"VO+Command+Escape", "Interaction", "Close the current window or the selected desktop in Mission Control"},
 	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
