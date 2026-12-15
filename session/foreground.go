@@ -416,6 +416,9 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		}
 	}
 	for i, ctl := range d.ctls {
+		if !ctlShown(d, ctl) {
+			continue // a driver setting the synthesizer hasn't: no control
+		}
 		disabled := ctl.enabled != nil && !ctl.enabled(d)
 		// A speech dictionary dialog's list, with its items (the list
 		// alone when it has none), and its entry dialog's radio buttons,

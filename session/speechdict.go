@@ -16,7 +16,7 @@ func nvdaUserDicts(st *nvdaState) func(string) string {
 	if len(s.TemporaryDictionary) == 0 && len(s.VoiceDictionaries) == 0 && len(s.DefaultDictionary) == 0 {
 		return nil
 	}
-	voice := ringVoice(st)
+	voice := voiceDictKey(st)
 	return func(text string) string { return preset.NVDAProcessSpeechDicts(s, voice, text) }
 }
 

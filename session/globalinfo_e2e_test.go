@@ -63,9 +63,15 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 		t.Errorf("the Audio panel's sound split mode: NVDA %q (VoiceOver %q)", nvda, vo)
 	}
 	browseStep(t, b, press("Escape"), press("NVDA+Shift+D"), press("NVDA+Shift+D"), press("NVDA+Alt+S"), press("NVDA+Alt+S"))
-	// NVDA+Control+S, the Select Synthesizer dialog, isn't simulated.
-	if nvda, _, results := browseStep(t, b, press("NVDA+Control+s")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "not simulated") || !strings.Contains(results[0], "Select Synthesizer") {
-		t.Errorf("NVDA+Control+S: NVDA %q, results %q", nvda, results)
+	// NVDA+Control+S opens the Select Synthesizer dialog on its choice
+	// (VoiceOver hears none of it); Escape closes it, nothing changed.
+	if nvda, vo, results := browseStep(t, b, press("NVDA+Control+s")); !reflect.DeepEqual(nvda, []string{"Select Synthesizer", "dialog",
+		"Synthesizer:", "combo box", "Windows One Core voices", "collapsed", "Alt plus S"}) || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "Select Synthesizer dialog is open") {
+		t.Errorf("NVDA+Control+S: NVDA %q (VoiceOver %q), results %q", nvda, vo, results)
+	}
+	browseStep(t, b, press("Escape"))
+	if b.nvda.settingsPanel != nil || synthOf(b.nvda) != synthOneCore {
+		t.Errorf("Escape in the Select Synthesizer dialog: still open %v, synthesizer %v", b.nvda.settingsPanel != nil, synthOf(b.nvda))
 	}
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)

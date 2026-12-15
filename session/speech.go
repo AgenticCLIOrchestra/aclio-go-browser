@@ -102,8 +102,14 @@ const (
 // the caret or the review cursor only from a CallbackCommand at the start
 // of each chunk's speech (say-all:lineReached), which asks for the next
 // chunk too, so a say all whose speech is dropped moves nothing and stalls
-// (see stallSayAll).
+// (see stallSayAll). With the No speech synthesizer the speech reaches it,
+// but it reaches no index (silence's speak notifies nothing), so no
+// CallbackCommand runs either: say all stalls the same way, whatever the
+// speech mode (see synthdialog.go).
 func sayAllDropped(st *nvdaState, fromScript bool) bool {
+	if synthSilent(st) {
+		return true
+	}
 	switch speechOf(st) {
 	case preset.NVDASpeechOff, preset.NVDASpeechBeeps:
 		return true
@@ -136,6 +142,10 @@ func stalledResult(st *nvdaState, what string) string {
 	heard := "said nothing"
 	if speechOf(st) == preset.NVDASpeechBeeps {
 		heard = "beeped once"
+	}
+	if synthSilent(st) {
+		return "NVDA's say all " + heard + " and read nothing: its synthesizer is No speech, which speaks nothing and reaches no index, and say all moves " + what +
+			" only as each chunk's speech starts, so it didn't move. Say all waits until the next key stops it."
 	}
 	return "NVDA's say all " + heard + " and read nothing: speech mode " + string(speechOf(st)) +
 		" drops its speech, and say all moves " + what + " only as each chunk's speech starts, so it didn't move. Say all waits until the next key stops it."

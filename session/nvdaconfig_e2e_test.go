@@ -180,3 +180,52 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	top("factory defaults, user symbols", "Item hash 1")
 }
+
+// NVDA's synthesizer is speech.synth: chosen in the Select Synthesizer
+// dialog (NVDA+Control+S), No speech silences NVDA (its sounds and
+// VoiceOver still heard) until NVDA+Control+R goes back to the saved
+// OneCore; saved with NVDA+Control+C, NVDA+Control+R keeps No speech, and
+// factory defaults are OneCore's.
+func TestE2ENVDAConfigurationRevertSynth(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Hello</p><button>Go</button>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	expect := func(label string, want []string, as ...action.Action) {
+		t.Helper()
+		if nvda, _, _ := browseStep(t, b, as...); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s: NVDA %q, want %q", label, nvda, want)
+		}
+	}
+	noSpeech := func() {
+		t.Helper()
+		browseStep(t, b, press("NVDA+Control+s"), press("End"))
+		expect("No speech chosen", []string{}, press("Enter"))
+		if synthOf(b.nvda) != synthSilence {
+			t.Fatalf("synthesizer %v, want No speech", synthOf(b.nvda))
+		}
+	}
+	noSpeech()
+	expect("the top line with No speech", []string{}, press("Control+Home"))
+	expect("NVDA+Control+R", []string{"Configuration applied"}, press("NVDA+Control+r"))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	expect("the top line, OneCore again", []string{"Hello"}, press("Control+Home"))
+
+	// VoiceOver isn't silenced: in focus mode it says what NVDA doesn't.
+	noSpeech()
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); len(nvda) != 0 || len(vo) == 0 {
+		t.Errorf("Tab with No speech: NVDA %q, VoiceOver %q; want VoiceOver alone", nvda, vo)
+	}
+	expect("NVDA+Control+C with No speech", []string{}, press("NVDA+Control+c"))
+	expect("NVDA+Control+R with No speech saved", []string{}, press("NVDA+Control+r"))
+	if synthOf(b.nvda) != synthSilence {
+		t.Errorf("after NVDA+Control+R: synthesizer %v, want the saved No speech", synthOf(b.nvda))
+	}
+	browseStep(t, b, press("NVDA+Control+r"))
+	expect("factory defaults", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"))
+	if synthOf(b.nvda) != synthOneCore {
+		t.Errorf("factory defaults: synthesizer %v, want OneCore", synthOf(b.nvda))
+	}
+}

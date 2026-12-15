@@ -23,20 +23,27 @@ import (
 // The configuration here is what the simulation keeps of it: the settings
 // (SetNVDASettings, NVDA+2 to NVDA+7, NVDA+P, NVDA+U, NVDA+M, NVDA+V, the
 // settings dialog), the keyboard layout (keyboardLayout), the speech modes
-// NVDA+S cycles through (excludedSpeechModes), the synth settings ring's
-// values (the synthesizer's rate, pitch, volume, voice and rate boost) and
-// the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
+// NVDA+S cycles through (excludedSpeechModes), the synthesizer (speech.synth,
+// which the Select Synthesizer dialog changes; see synthdialog.go), the synth
+// settings ring's values (OneCore's rate, pitch, volume, voice and rate
+// boost, with its natural pause after punctuation, which the Speech panel
+// changes too) and the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
 // cycle (audioDuckingMode, soundSplitState), and the screen curtain's section
 // (screenCurtain's enabled and warnOnLoad; see screencurtain.go), which a reset
 // applies again: a curtain the configuration doesn't have enabled goes off. The saved copy starts as the
 // preset's, as Run and Loop set them. NVDA's settings dialog applies its
 // settings without saving them (only NVDA+Control+C, or
 // saveConfigurationOnExit at exit, saves), so NVDA+Control+R undoes its
-// changes too.
+// changes too. The synthesizer's settings the Speech panel changes apply at
+// once (DriverSettingChanger) and an open settings dialog's Cancel loads them
+// back from the configuration (loadSettings): from what NVDA+Control+C saved
+// or NVDA+Control+R loaded while it was open, if either was pressed
+// (settingsPanel's ringConf).
 //
 // A reset also restarts speech (speech.terminate and initialize), whose new
-// SpeechState is in talk mode, and the synthesizer, whose new settings ring
-// starts on its initial setting (Rate). NVDA's language (SetNVDALocale)
+// SpeechState is in talk mode, and the synthesizer (the configuration's,
+// OneCore for factory defaults), whose new settings ring starts on its
+// initial setting (Rate). NVDA's language (SetNVDALocale)
 // isn't touched: the factory default, "Windows", is the machine's. Nor are the
 // speech dictionaries' entries (NVDASettings' DefaultDictionary,
 // VoiceDictionaries and TemporaryDictionary): they are NVDA's .dic files, not
@@ -55,13 +62,14 @@ type nvdaConfig struct {
 	layout      preset.NVDAKeyboardLayout
 	speechCycle []preset.NVDASpeechMode
 	ring        synthRing
+	synth       synthDriver // speech.synth
 	audio       audioState
 	curtain     curtainConfig
 }
 
 // factoryConfig is NVDA's factory default configuration (its configSpec):
 // its default settings, the desktop layout, no speech mode excluded from
-// the cycle and the synthesizer's default settings.
+// the cycle and the synthesizer's default settings ("auto": OneCore).
 func factoryConfig() nvdaConfig {
 	return nvdaConfig{settings: preset.NVDADefaults()}
 }
@@ -78,11 +86,17 @@ func savedConfig(st *nvdaState) *nvdaConfig {
 
 // saveConfig saves st's configuration (NVDA+Control+C).
 func saveConfig(st *nvdaState) {
+	if d := st.settingsPanel; d != nil {
+		// pre_configSave: the synthesizer saves its settings, those an open
+		// Speech panel changed too, which its Cancel then loads.
+		d.ringConf = ringNow(st)
+	}
 	*savedConfig(st) = nvdaConfig{
 		settings:    st.settings,
 		layout:      st.layout,
 		speechCycle: slices.Clone(st.speechCycle),
 		ring:        st.ring,
+		synth:       st.synth,
 		audio:       st.audio,
 		curtain:     st.curtainConf,
 	}
@@ -101,9 +115,12 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
 	keepSpeechDictEntries(&st.settings, entries)
 	st.settings.UserSymbols = entries.UserSymbols // NVDA's symbols-<locale>.dic files, not nvda.ini
-	st.ring, st.audio, st.curtainConf = c.ring, c.audio, c.curtain
+	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
 	if st.ring.set {
 		st.ring.current = ringInitial
+	}
+	if d := st.settingsPanel; d != nil {
+		d.ringConf = ringNow(st) // the synthesizer's settings as loaded
 	}
 	st.speech = preset.NVDASpeechTalk
 }
@@ -116,19 +133,19 @@ func configKey(a *announcer, st *nvdaState, id string, repeats int) (string, boo
 	case gestureID(parseKey("NVDA+control+c")):
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
+		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
 	case gestureID(parseKey("NVDA+control+r")):
 		switch repeats {
 		case 0:
 			resetConfig(st, false)
 			applyCurtainConfig(a, st)
 			sayNVDA(a, tr(a, "Configuration applied"))
-			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the key didn't reach the page.", true
+			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the key didn't reach the page.", true
 		case 2:
 			resetConfig(st, true)
 			applyCurtainConfig(a, st)
 			sayNVDA(a, tr(a, "Configuration restored to factory defaults"))
-			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
+			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
 		}
 		return "NVDA did nothing more (NVDA+Control+R pressed three times resets to factory defaults); the key didn't reach the page.", true
 	}

@@ -18,15 +18,23 @@ import (
 // saying "<setting> <value>" ("Rate 55"). The numbers start at 50 (the
 // settings' default), between 0 and 100; Rate boost is on or off; the
 // voices are OneCore's English (United States) ones. The settings change
-// nothing else: the simulation's speech has no rate, pitch or voice.
+// nothing else: the simulation's speech has no rate, pitch or voice. They are
+// the driver's: the Speech panel's voice controls show them and change them
+// at once (settingspanel.go), and the No speech synthesizer has none, the
+// ring then saying "No settings" (synthdialog.go).
 
-// synthRing is the ring's position and its settings' values.
+// synthRing is the ring's position and OneCore's settings' values: those in
+// the ring, and "Natural pause after punctuation" (punctuationSilence, on by
+// default; availableInSettingsRing False), which the Speech panel shows.
+// They are OneCore's (config.conf's speech.oneCore section), kept while
+// another synthesizer speaks (see synthdialog.go).
 type synthRing struct {
 	current             int // index into ringSettings
 	voice               int // index into ringVoices
 	rate, pitch, volume int
 	set                 bool // initialised (the zero value isn't NVDA's)
 	rateBoost           bool
+	noPunctuationPause  bool // Natural pause after punctuation off
 }
 
 // ringSettings are the ring's settings, in OneCore's order, by display
@@ -44,9 +52,34 @@ const ringInitial = 1
 func ringOf(st *nvdaState) *synthRing {
 	r := &st.ring
 	if !r.set {
-		*r = synthRing{set: true, current: ringInitial, rate: 50, pitch: 50, volume: 50}
+		*r = defaultRing()
 	}
 	return r
+}
+
+// defaultRing is the ring as NVDA starts it: OneCore's defaults, on Rate.
+func defaultRing() synthRing {
+	return synthRing{set: true, current: ringInitial, rate: 50, pitch: 50, volume: 50}
+}
+
+// ringNow is st's ring as it is, NVDA's defaults when unset, st unchanged.
+func ringNow(st *nvdaState) synthRing {
+	if !st.ring.set {
+		return defaultRing()
+	}
+	return st.ring
+}
+
+// ringValuesFrom is r with from's settings' values, its position kept (the
+// driver's loadSettings, which leaves the ring where it is).
+func ringValuesFrom(r, from synthRing) synthRing {
+	if !from.set {
+		from = defaultRing()
+	}
+	if r.set {
+		from.current = r.current
+	}
+	return from
 }
 
 // ringValue is the current setting's value as NVDA reports it, in loc.
@@ -110,13 +143,19 @@ func synthRingKey(a *announcer, id string) (string, bool) {
 	if !found {
 		return "", false
 	}
+	loc := localeOf(a)
+	if synthOf(a.nvda) == synthSilence {
+		// No speech has no settings: the ring has none (its settings None),
+		// so each key says NO_SETTINGS_MSG, which No speech doesn't speak.
+		sayNVDA(a, nvdalocale.T(loc, "", "No settings"))
+		return "NVDA's synth settings ring has no settings: NVDA's synthesizer is No speech, which has none, so nothing changed (and NVDA's \"No settings\" wasn't heard); the key didn't reach the page.", true
+	}
 	r := ringOf(a.nvda)
 	if move != 0 {
 		r.current = (r.current + move + len(ringSettings)) % len(ringSettings)
 	} else {
 		ringChange(r, step)
 	}
-	loc := localeOf(a)
 	sayNVDA(a, nvdalocale.T(loc, "synth setting", ringSettings[r.current])+" "+ringValue(loc, r))
 	return "NVDA's synth settings ring: the setting changed (the simulation's speech has no rate, pitch or voice, so nothing else did); the key didn't reach the page.", true
 }

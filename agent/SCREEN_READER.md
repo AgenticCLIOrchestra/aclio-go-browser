@@ -664,7 +664,16 @@ NVDA reads none of them in a Chrome page, so they change nothing you hear
 there. The Audio panel's "Audio ducking mode" and "Sound split mode" are
 what NVDA+Shift+D and NVDA+Alt+S cycle, and its "Modes available in the
 'Cycle sound split mode' command" lists the modes NVDA+Alt+S goes through.
-NVDA+Control+S (Select Synthesizer) isn't simulated. Focus
+The Speech panel starts with its Synthesizer group (the synthesizer
+NVDA speaks with, in a read-only edit, and its Change... button), then
+the voice's Voice, Rate, Rate boost, Pitch, Volume and Natural pause after
+punctuation: all but the last are what NVDA+Control+arrows change, and
+they apply at once (Cancel puts them back). NVDA+Control+S, Change..., or Enter in the
+Synthesizer edit opens the Select Synthesizer dialog: choosing "No speech"
+there silences NVDA (its sounds and beeps still play) until you choose
+"Windows OneCore voices" again (or NVDA+Control+R reverts to the saved
+configuration); eSpeak NG and Microsoft Speech API version 5 aren't
+simulated, so choosing one keeps OneCore. Focus
 starts on the panel's first control; Tab and Shift+Tab move between them,
 Space toggles a check box (or the selected item of a check list, whose items
 the arrows move between), the arrows change a combo box or a number.
