@@ -1110,25 +1110,25 @@ does nothing, and the action's result says VoiceOver is off.
   `preset.Announce` words it ("Mid", "heading level 2"), recorded as VoiceOver's alone, and the cursor goes on from
   there.
 - **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(sound: not found)`.
-- **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver sound
-  effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`, VoiceOver's
-  alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move past an edge
-  (the page's first or last item, a text field's first or last line, a table's edge), `(sound: interact)` and
-  `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, `(sound: secure character)` for
-  each character typed into a password field, where no character is spoken (TetraLogical, macOS 15.5 with Chrome 139:
-  "instead a noise indicates this is secure information"; none with typing echo "nothing", nor for deleting or moving
-  the caret there, low confidence), `(sound: alert)`, the alert earcon, just before what an assertive live region says
-  (`role="alert"` or `aria-live="assertive"`, not a polite one; Patrick H. Lauke's live region tests: "prefixed with
-  earcon"). Apple names none of them, so which play, and their names, are low confidence (medium that the alert earcon
-  plays). A
-  sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and
-  it is never marked cut off nor cuts off speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off
-  by default): every one of VoiceOver's `(sound: …)` items is left out of its feed, these and the tones the Verbosity
-  "Play Tone" options play (`(sound: link tone)`, `(sound: attribute tone)`, `(sound: status tone)`,
-  `(sound: page loading tone)`, the indentation tones, `(sound: help tag)`, …; Apple doesn't say whether those count as
-  sound effects, low confidence), so VO+ArrowRight past the last item says nothing. VoiceOver's speech and NVDA's
-  sounds and beeps don't change; the three-finger double-tap still mutes VoiceOver's speech alone. An action's result
-  words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.
+- **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver
+  sound effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`,
+  VoiceOver's alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move
+  past an edge (the page's first or last item, a text field's first or last line, a table's edge), `(sound:
+  interact)` and `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, `(sound:
+  secure character)` for each character typed into a password field, where no character is spoken (TetraLogical,
+  macOS 15.5 with Chrome 139: "instead a noise indicates this is secure information"; none with typing echo
+  "nothing", nor for deleting or moving the caret there, low confidence), `(sound: alert)`, the alert earcon,
+  just before what an assertive live region says (`role="alert"` or `aria-live="assertive"`, not a polite one;
+  Patrick H. Lauke's live region tests: "prefixed with earcon"). Apple names none of them, so which play, and their
+  names, are low confidence (medium that the alert earcon plays). A sound is not speech: VO+Z doesn't repeat it,
+  VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and it is never marked cut off nor cuts off
+  speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off by default): every one of VoiceOver's
+  `(sound: …)` items is left out of its feed, these and the tones the Verbosity "Play Tone" options play (`(sound:
+  link tone)`, `(sound: attribute tone)`, `(sound: status tone)`, `(sound: page loading tone)`, the indentation
+  tones, `(sound: help tag)`, …; Apple doesn't say whether those count as sound effects, low confidence), so
+  VO+ArrowRight past the last item says nothing. VoiceOver's speech and NVDA's sounds and beeps don't change;
+  the three-finger double-tap still mutes VoiceOver's speech alone. An action's result words it the same way:
+  where VoiceOver would play a sound, it says VoiceOver says nothing.
 - **Voices** (VoiceOver Utility › Speech › Voices, [Detect Languages](https://support.apple.com/guide/voiceover/cpvouspvoices/mac):
   "When VoiceOver recognizes the language of the text that it's reading, it automatically switches to a voice for that
   language"): Chromium gives VoiceOver each element's language as `AXLanguage`
