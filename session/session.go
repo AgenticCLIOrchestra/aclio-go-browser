@@ -117,6 +117,7 @@ type Browser struct {
 	artifactsDir string
 	closed       bool
 	selectMenus  bool // native <select> menus behave as on Linux (see selectmenu.go)
+	formPopups   bool // Chrome's datalist, date and time popups are emulated (see formpopup.go)
 	// contentLangs are the documents' Content-Language headers (their first
 	// language) by URL, from every response since Open (see doclang.go).
 	contentLangs *sync.Map
@@ -197,6 +198,10 @@ func Open(opts Opts) (*Browser, error) {
 	if err := installSelectMenus(b, opts); err != nil {
 		_ = Close(b)
 		return nil, fmt.Errorf("session: installing the <select> menus: %w", err)
+	}
+	if err := installFormPopups(b); err != nil {
+		_ = Close(b)
+		return nil, fmt.Errorf("session: installing the form popups: %w", err)
 	}
 
 	// A persistent context opens with a page already; reuse it.

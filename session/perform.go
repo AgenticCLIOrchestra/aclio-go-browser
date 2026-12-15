@@ -70,6 +70,16 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				result = msg
 			}
 		}
+		// So is the Color dialog a colour input asked for (see colorchooser.go).
+		if err == nil {
+			if msg := colorChooserOpened(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		// A permission prompt the action opened has Chrome's keys now: say so
 		// (see notifications.go).
 		if err == nil {
@@ -334,6 +344,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if omniboxFocused(b) {
 			return omniboxKey(b, echoKey, result)
 		}
+		// Enter on a date or time input's picker button opens its picker (see
+		// formpopup.go).
+		armPickerButton(b, echoKey)
 		return result, pressInField(b, echoKey, func() error { return pressOnPage(page, pressed) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))

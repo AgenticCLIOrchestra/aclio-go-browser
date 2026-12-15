@@ -507,6 +507,8 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	press = func() error { return gateRun(a.gate, ungated) }
 	processAnnouncements(a)
 	a.mu.Lock()
+	// The popup row NVDA's focus is on before the key (formpopup.go).
+	popupBefore := popupNodeID(a.last)
 	k := numLockKey(a.nvda, parseKey(key))
 	kind := editNone
 	if nvdaEditing(a) && (a.nvda == nil || !a.nvda.keySent) {
@@ -660,6 +662,13 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
+	// A key that opened, moved or closed a popup Chrome draws for the field
+	// (formpopup.go) gave NVDA a focus event, which its caret script waits
+	// for: it speaks no line then (EditableText._hasCaretMoved).
+	if popupNodeID(a.last) != popupBefore {
+		a.mu.Unlock()
+		return nil
+	}
 	if kind == editMoveSentence {
 		if before.Rich {
 			moveRichSentence(a, richBefore, k.base == "ArrowDown", skim)

@@ -118,7 +118,9 @@ type dialogGate struct {
 	dialog playwright.Dialog // the open dialog, nil for none
 	// chooser is the open file chooser, nil for none (see filechooser.go);
 	// unreported is set until an action has reported it.
-	chooser    playwright.FileChooser
+	chooser playwright.FileChooser
+	// color is set while the Color dialog is open (see colorchooser.go).
+	color      bool
 	unreported bool
 	opened     chan struct{} // closed when a dialog opens; a new one after it closes
 	shown      chan struct{} // closed once NVDA has spoken the open dialog (or it was let go)
@@ -138,7 +140,7 @@ func dialogOpen(g *dialogGate) bool {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.dialog != nil || g.chooser != nil
+	return g.dialog != nil || g.chooser != nil || g.color
 }
 
 // setDialogPage makes p the tab whose dialogs are held.
@@ -157,7 +159,7 @@ func releaseDialog(g *dialogGate) chan struct{} {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	pending := g.pending
-	g.dialog, g.chooser, g.unreported, g.pending, g.shown = nil, nil, false, nil, nil
+	g.dialog, g.chooser, g.color, g.unreported, g.pending, g.shown = nil, nil, false, false, nil, nil
 	g.opened = make(chan struct{})
 	return pending
 }
@@ -171,7 +173,7 @@ func gateCall[T any](g *dialogGate, f func() (T, error)) (T, error) {
 		return f()
 	}
 	g.mu.Lock()
-	open, opened := g.dialog != nil || g.chooser != nil, g.opened
+	open, opened := g.dialog != nil || g.chooser != nil || g.color, g.opened
 	g.mu.Unlock()
 	if open {
 		return zero, errDialogOpen
@@ -246,7 +248,7 @@ func lockWithin(mu *sync.Mutex, d time.Duration) bool {
 func holdDialog(a *announcer, d playwright.Dialog) {
 	g := a.gate
 	g.mu.Lock()
-	if g.page == nil || d.Page() != g.page || g.dialog != nil || g.chooser != nil {
+	if g.page == nil || d.Page() != g.page || g.dialog != nil || g.chooser != nil || g.color {
 		g.mu.Unlock()
 		letGo(d)
 		return
@@ -300,6 +302,11 @@ type jsDialog struct {
 	dir      string
 	files    []playwright.InputFile
 	errorBox string
+	// The Color dialog's (kind colorChooserKind, see colorchooser.go): its
+	// Red:, Green: and Blue: fields' text, and which of them jd.text and its
+	// selection are (0 red, 1 green, 2 blue).
+	colors  [3]string
+	colorAt int
 }
 
 // jsDialogTitleFor is Chrome's title for a dialog from the page at pageURL:
@@ -367,6 +374,9 @@ func jsFieldCaret(jd *jsDialog) fieldCaret {
 // jsDialogControls are jd's controls in tab order: in the file chooser with
 // its "File not found" message box open, the box's OK button alone.
 func jsDialogControls(jd *jsDialog) []jsControl {
+	if jd.kind == colorChooserKind {
+		return colorChooserControls // see colorchooser.go
+	}
 	if jd.kind == fileChooserKind && jd.errorBox != "" {
 		return []jsControl{jsMessageOK}
 	}
@@ -392,6 +402,9 @@ func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 	}
 	if jd.kind == fileChooserKind {
 		return fileChooserElement(jd)
+	}
+	if jd.kind == colorChooserKind {
+		return colorChooserElement(jd) // see colorchooser.go
 	}
 	if jd.kind == findBarKind {
 		return findBarElement(jd) // Chrome's find bar (see chromeui.go)
@@ -550,6 +563,9 @@ func jsDialogResult(jd *jsDialog) string {
 	if jd.kind == fileChooserKind {
 		return fileChooserResult(jd)
 	}
+	if jd.kind == colorChooserKind {
+		return colorChooserResult(jd)
+	}
 	keys := "Enter or Space presses OK, Escape dismisses it"
 	switch jd.kind {
 	case "confirm":
@@ -676,6 +692,9 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 	case action.CreateArtifact, action.ReadArtifact, action.ListArtifacts:
 		return perform(b, act)
 	}
+	if jd := openDialogOf(b); jd != nil && jd.kind == colorChooserKind {
+		return nil, fmt.Errorf("the page's colour input opened Windows' Color dialog, and keys go to it, so %s can't act on the page: close the dialog first (Enter presses OK, choosing the colour, Escape cancels)", act.Type)
+	}
 	if fileChooserShown(b) {
 		return nil, fmt.Errorf("the page's file input opened Windows' Open dialog, and keys go to it, so %s can't act on the page: close the dialog first (type an artifact's name and press Enter to upload it, or Escape to cancel)", act.Type)
 	}
@@ -714,7 +733,7 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return handled(msg)
 	}
 	pressed := numLockKey(st, k)
-	if voiceOverOn(a) && voCutsSpeech(pressed) {
+	if voiceOverOn(a) && voCutsSpeech(pressed) && jd.kind != colorChooserKind {
 		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
 	}
 	voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
@@ -831,6 +850,9 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 			if jd.focus == jsField {
 				line = string(jd.text)
 			}
+			if i := colorField(jd.focus); i >= 0 {
+				line = jd.colors[i] // a Color dialog field's number (colorchooser.go)
+			}
 			switch {
 			case repeats > 0:
 				saySpelling(a, line, repeats > 1)
@@ -892,6 +914,10 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 // (fileChooserOpen), and on the "File not found" message box's OK closes
 // the box.
 func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
+	if jd.kind == colorChooserKind {
+		// VoiceOver hears nothing of Windows' Color dialog (colorchooser.go).
+		return "Windows' Color dialog is open, which VoiceOver doesn't hear (on a Mac Chrome opens its own colour panel, not simulated): the VO key did nothing, and the dialog is still open.", false, false
+	}
 	what := "the JavaScript dialog"
 	chooser := jd.kind == fileChooserKind
 	if chooser {
@@ -990,7 +1016,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	// In the field, the character a key types reaches NVDA's typing echo
 	// (event_typedCharacter: the word being typed, then the character),
 	// after a caret key forgot the word, as in a page's field (editing.go).
-	if st := a.nvda; jd.focus == jsField && modeOf(st) != action.NVDAModeSleep {
+	if st := a.nvda; (jd.focus == jsField || colorField(jd.focus) >= 0) && modeOf(st) != action.NVDAModeSleep {
 		if movesCaret(editKindOf(k)) {
 			st.typedWord = nil
 		}
@@ -1000,6 +1026,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 			}
 			typedCharacterIn(a, r, true, false)
 		}
+	}
+	if jd.kind == colorChooserKind {
+		return colorChooserKeyLocked(a, jd, k) // see colorchooser.go
 	}
 	press := func(c jsControl) (string, bool, bool) {
 		if c == jsCancel {
@@ -1124,6 +1153,10 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	if jd.kind == findBarKind {
 		what, field = "Chrome's find bar", "it"
 		typed, empty = what+": typed into it.", what+" is empty."
+	}
+	if jd.kind == colorChooserKind {
+		what, field = "The Color dialog", "its "+strings.TrimSuffix(colorFieldLabels[jd.colorAt], ":")+" field"
+		typed, empty = what+": typed into "+field+"; Enter presses OK with that colour.", what+"'s "+strings.TrimSuffix(colorFieldLabels[jd.colorAt], ":")+" field is empty."
 	}
 	kind := editKindOf(k)
 	before, old, text := jsFieldCaret(jd), jsSel(jd), jd.text
@@ -1288,6 +1321,9 @@ func jsFieldEchoVO(a *announcer, before fieldCaret, jd *jsDialog) {
 func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	if jd.kind == fileChooserKind {
 		return closeFileChooser(b, jd, accept) // see filechooser.go
+	}
+	if jd.kind == colorChooserKind {
+		return closeColorChooser(b, jd, accept) // see colorchooser.go
 	}
 	a := b.announcer
 	g := a.gate
