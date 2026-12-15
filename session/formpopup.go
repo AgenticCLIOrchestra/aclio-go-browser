@@ -1,6 +1,8 @@
 package session
 
 import (
+	"encoding/json"
+
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -63,16 +65,18 @@ import (
 //     language), selected, and aria-current="date" on today. It starts on
 //     the input's value, or today.
 //   - The time picker of an <input type=time>: columns of list box options,
-//     Hours, Minutes, then Seconds when the step is under a minute or the
-//     value has seconds, and AM/PM in a 12-hour locale (TimeColumn, labelled
+//     Hours, Minutes, then Seconds when the step isn't a whole minute or the
+//     value has seconds, Milliseconds when the step or value has them, and AM/PM in a 12-hour locale (TimeColumn, labelled
 //     with IDS_AX_HOUR_FIELD_TEXT and the others, the names Chrome gives the
 //     input's own fields); hours and minutes are two digits, the hours of a
-//     12-hour column 01 to 12, a minute column 01 to 59 then 00
-//     (createAndInitializeCells_). ArrowUp / ArrowDown move in the column,
+//     12-hour column 01 to 12, a minute column the step's multiples (01 to
+//     59 then 00 for a minute step; 15, 30, 45, 00 for step=900:
+//     granularityForColumn, createAndInitializeCells_). ArrowUp / ArrowDown move in the column,
 //     round its values, Home / End to its least and greatest, each putting
 //     the time into the input (input); ArrowLeft / ArrowRight go to the
 //     column before or after. Enter and Escape are the calendar's. It
-//     starts in the Hours column, on the input's value, or the time now.
+//     opens on the column of the input's focused field (armPickerButton
+//     passes its name), on the input's value, or the time now.
 // Focus leaving the input closes it (change, when the value changed). The
 // month, week and datetime-local inputs' pickers aren't simulated.
 //
@@ -117,14 +121,23 @@ const formPopupJS = `(() => {
   const fireInput = (el) => el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   const fireChange = (el) => el.dispatchEvent(new Event('change', { bubbles: true }));
   const mods = (e) => e.ctrlKey || e.altKey || e.metaKey || e.shiftKey;
-  const lang = () => document.documentElement.lang || navigator.language || 'en-US';
+  // lang is el's language, as Blink gives the picker its locale
+  // (HTMLInputElement::SetupDateTimeChooserParameters): the inherited lang
+  // attribute, else the browser's.
+  const lang = (el) => {
+    for (let n = el; n; n = n.parentElement) {
+      const l = n.getAttribute && n.getAttribute('lang');
+      if (l) return l;
+    }
+    return navigator.language || 'en-US';
+  };
 
   // The open popup: { kind: 'datalist' | 'date' | 'time', el, ... }.
   let open = null;
   // armed is the input whose picker button has focus as Enter is pressed
   // (armPickerButton); colorEl the colour input that asked for its chooser,
   // colorFor the one whose chooser is open.
-  let armed = null, colorEl = null, colorFor = null;
+  let armed = null, hintName = null, colorEl = null, colorFor = null;
   // focused reports whether el has focus: a date or time input whose picker
   // button has it matches :focus-within, not :focus.
   const focused = (el) => el.matches(':focus-within');
@@ -225,21 +238,32 @@ const formPopupJS = `(() => {
   const validDay = (p, t) => (p.min === null || t >= p.min) && (p.max === null || t <= p.max);
   const parseTime = (s) => {
     const m = /^(\d\d):(\d\d)(?::(\d\d)(?:\.(\d+))?)?$/.exec(s || '');
-    return m ? { h: +m[1], m: +m[2], s: m[3] ? +m[3] : 0, hasSeconds: !!m[3] } : null;
+    return m ? { h: +m[1], m: +m[2], s: m[3] ? +m[3] : 0, ms: m[4] ? Math.round(+('0.' + m[4]) * 1000) : 0, hasSeconds: !!m[3] } : null;
   };
-  const hour12 = () => {
-    try { return !!new Intl.DateTimeFormat(lang(), { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { return true; }
+  const hour12 = (el) => {
+    try { return !!new Intl.DateTimeFormat(lang(el), { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { return true; }
   };
   const two = (n) => String(n).padStart(2, '0');
   // A time column's values in order (its options), and the value of time t
   // in it.
-  const columnValues = (c) => {
+  const columnValues = (p, c) => {
     switch (c) {
       case 'hours12': return Array.from({ length: 12 }, (_, i) => i + 1);
-      case 'hours24': return Array.from({ length: 24 }, (_, i) => (i + 1) % 24);
       case 'ampm': return [0, 1];
     }
-    return Array.from({ length: 60 }, (_, i) => (i + 1) % 60);
+    // Blink's granularityForColumn: the cells are the step's multiples in
+    // the column's unit (unitsPerColumn / granularity of them), the unit's
+    // zero last.
+    const per = { hours24: 24, minutes: 60, seconds: 60, millis: 1000 }[c];
+    const g = Math.min(p.gran[c] || 1, per);
+    return Array.from({ length: Math.floor(per / g) }, (_, i) => ((i + 1) * g) % per);
+  };
+  // columnIndex is the cell of vals holding v, or the nearest one when the
+  // value is off the step.
+  const columnIndex = (vals, v) => {
+    let best = 0;
+    vals.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(vals[best] - v)) best = i; });
+    return best;
   };
   const columnOf = (p, c, t) => {
     switch (c) {
@@ -247,12 +271,13 @@ const formPopupJS = `(() => {
       case 'hours24': return t.h;
       case 'minutes': return t.m;
       case 'seconds': return t.s;
+      case 'millis': return t.ms;
     }
     return t.h >= 12 ? 1 : 0;
   };
   const timeString = (p) => {
     const t = p.time;
-    return two(t.h) + ':' + two(t.m) + (p.seconds ? ':' + two(t.s) : '');
+    return two(t.h) + ':' + two(t.m) + (p.seconds ? ':' + two(t.s) + (p.millis ? '.' + String(t.ms).padStart(3, '0') : '') : '');
   };
   const openPicker = (el) => {
     if (el.type === 'date') {
@@ -265,13 +290,27 @@ const formPopupJS = `(() => {
     } else {
       const v = parseTime(el.value);
       const now = new Date();
-      const time = v ? { h: v.h, m: v.m, s: v.s } : { h: now.getHours(), m: now.getMinutes(), s: 0 };
-      const step = parseFloat(el.step);
-      const seconds = (v && v.hasSeconds) || (step > 0 && step < 60);
-      const cols = [hour12() ? 'hours12' : 'hours24', 'minutes'];
+      const time = v ? { h: v.h, m: v.m, s: v.s, ms: v.ms } : { h: now.getHours(), m: now.getMinutes(), s: 0, ms: 0 };
+      // The step in milliseconds (a minute by default).
+      let stepMs = Math.round(parseFloat(el.step) * 1000);
+      if (!(stepMs > 0)) stepMs = 60000;
+      const millis = stepMs % 1000 !== 0 || time.ms !== 0;
+      const seconds = millis || stepMs % 60000 !== 0 || !!(v && v.hasSeconds);
+      const gran = {};
+      const unit = (c, u, upper) => { if (stepMs % u === 0 && stepMs < upper) gran[c] = stepMs / u; };
+      unit('hours24', 3600000, 86400000);
+      unit('minutes', 60000, 3600000);
+      unit('seconds', 1000, 60000);
+      if (stepMs < 1000) gran.millis = stepMs;
+      const h12 = hour12(el);
+      const cols = [h12 ? 'hours12' : 'hours24', 'minutes'];
       if (seconds) cols.push('seconds');
-      if (cols[0] === 'hours12') cols.push('ampm');
-      open = { kind: 'time', el, time, initial: { ...time }, cols, col: 0, seconds, had: !!v, start: el.value };
+      if (millis) cols.push('millis');
+      if (h12) cols.push('ampm');
+      // Chrome opens it on the column of the input's focused field.
+      const want = { Hours: cols[0], Minutes: 'minutes', Seconds: 'seconds', Milliseconds: 'millis', 'AM/PM': 'ampm' }[hintName];
+      const col = Math.max(0, cols.indexOf(want));
+      open = { kind: 'time', el, time, initial: { ...time }, cols, col, gran, seconds, millis, had: !!v, start: el.value };
     }
     nvda();
   };
@@ -292,7 +331,7 @@ const formPopupJS = `(() => {
     if (p.el.value !== p.start) fireChange(p.el);
     else nvda();
   };
-  const sameTime = (a, b) => a.h === b.h && a.m === b.m && a.s === b.s;
+  const sameTime = (a, b) => a.h === b.h && a.m === b.m && a.s === b.s && a.ms === b.ms;
   const pickerKey = (e) => {
     const p = open, k = e.key;
     if (k === 'Enter') {
@@ -316,8 +355,19 @@ const formPopupJS = `(() => {
         case 'ArrowRight': to = p.sel + DAY; break;
         case 'ArrowUp': to = p.sel - 7 * DAY; break;
         case 'ArrowDown': to = p.sel + 7 * DAY; break;
-        case 'PageUp': to = inMonth(y, m - 1, day); break;
-        case 'PageDown': to = inMonth(y, m + 1, day); break;
+        case 'PageUp':
+        case 'PageDown': {
+          // Chrome changes the month first (only min and max bound it),
+          // then takes the nearest valid day in it
+          // (ensureSelectionIsWithinCurrentMonth).
+          const dm = k === 'PageUp' ? -1 : 1;
+          const first = Date.UTC(y, m + dm, 1), last = Date.UTC(y, m + dm + 1, 0);
+          if ((p.min !== null && last < p.min) || (p.max !== null && first > p.max)) return;
+          to = inMonth(y, m + dm, day);
+          if (p.max !== null && to > p.max) to = p.max;
+          if (p.min !== null && to < p.min) to = p.min;
+          break;
+        }
         case 'Home': to = day !== 1 ? Date.UTC(y, m, 1) : Date.UTC(y, m - 1, 1); break;
         case 'End': {
           const last = Date.UTC(y, m + 1, 0);
@@ -333,8 +383,8 @@ const formPopupJS = `(() => {
       return;
     }
     const c = p.cols[p.col];
-    const vals = columnValues(c);
-    const i = vals.indexOf(columnOf(p, c, p.time));
+    const vals = columnValues(p, c);
+    const i = columnIndex(vals, columnOf(p, c, p.time));
     let to = -1;
     switch (k) {
       case 'ArrowLeft': if (p.col > 0) { p.col--; nvda(); } return;
@@ -351,6 +401,7 @@ const formPopupJS = `(() => {
       case 'hours24': t.h = v; break;
       case 'minutes': t.m = v; break;
       case 'seconds': t.s = v; break;
+      case 'millis': t.ms = v; break;
       default: t.h = (t.h % 12) + (v ? 12 : 0);
     }
     setValue(p, pickerValue(p));
@@ -392,7 +443,7 @@ const formPopupJS = `(() => {
       openPicker(el);
     }
   });
-  window.addEventListener('keyup', () => { armed = null; }, true);
+  window.addEventListener('keyup', () => { armed = null; hintName = null; }, true);
   window.addEventListener('focusout', (e) => {
     if (!open || e.composedPath()[0] !== open.el) return;
     if (open.kind === 'datalist') open = null;
@@ -424,22 +475,24 @@ const formPopupJS = `(() => {
     if (p.kind === 'date') {
       let name;
       try {
-        name = new Intl.DateTimeFormat(lang(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(p.sel));
+        name = new Intl.DateTimeFormat(lang(el), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(p.sel));
       } catch (e) {
         name = dateString(p.sel);
       }
       return { kind: 'date', id: 10000000 + Math.floor(p.sel / DAY) + 1000000, role: 'gridcell', name,
         current: p.sel === today() ? 'date' : '', context: [{ role: 'grid', name: '' }] };
     }
-    const LABELS = { hours12: 'Hours', hours24: 'Hours', minutes: 'Minutes', seconds: 'Seconds', ampm: 'AM/PM' };
-    const c = p.cols[p.col], vals = columnValues(c), v = columnOf(p, c, p.time), i = vals.indexOf(v);
-    const name = c === 'ampm' ? (v ? 'PM' : 'AM') : two(v);
+    const LABELS = { hours12: 'Hours', hours24: 'Hours', minutes: 'Minutes', seconds: 'Seconds', millis: 'Milliseconds', ampm: 'AM/PM' };
+    const c = p.cols[p.col], vals = columnValues(p, c), v = columnOf(p, c, p.time), i = columnIndex(vals, v);
+    const name = c === 'ampm' ? (v ? 'PM' : 'AM') : c === 'millis' ? String(v).padStart(3, '0') : two(v);
     return { kind: 'time', id: 20000000 + p.col * 1000 + i, role: 'option', name, pos: i + 1, size: vals.length,
       context: [{ role: 'listbox', name: LABELS[c] }] };
   };
   window[KEY] = {
     view,
     // arm has the focused input's picker button take the next Enter.
+    // hint names the field of the focused input that has focus (Hours, ...).
+    hint: (name) => { hintName = name; },
     arm: () => { const el = document.activeElement; armed = pickerOf(el) ? el : null; return !!armed; },
     // takeColor is the colour input that asked for its chooser since last
     // asked, its value, and forgets it; null for none.
@@ -585,24 +638,38 @@ func pickerButtonFocused(fe *preset.FocusedElement) bool {
 	return in.Role != nil && *in.Role == "button" && in.HasPopup != nil
 }
 
-// armPickerButton has the page open the picker of the focused date or time
-// input on the Enter key about to reach it, when Chromium's focus is on the
-// input's picker button: the page can't see which part of the input has
-// focus (see formPopupJS).
+// armPickerButton prepares the page for the key about to reach the focused
+// date or time input. Enter, when Chromium's focus is on the input's picker
+// button, opens the picker (the page can't see which part of the input has
+// focus: see formPopupJS). A key that opens a time picker tells the page the
+// field that has focus, for the column the picker opens on
+// (focused_field_index in Chrome).
 func armPickerButton(b *Browser, key string) {
 	a := b.announcer
 	if a == nil || !b.formPopups {
 		return
 	}
-	if k := parseKey(key); k.base != "Enter" || k.ctrl || k.alt || k.meta || k.shift || k.nvda {
+	k := parseKey(key)
+	enter := k.base == "Enter" && !k.ctrl && !k.alt && !k.meta && !k.shift && !k.nvda
+	opens := !k.ctrl && !k.meta && !k.nvda &&
+		((k.base == "ArrowDown" && k.alt && !k.shift) || (!k.alt && (k.base == "F4" || k.base == "Space" || k.base == " ")))
+	if !enter && !opens {
 		return
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.cdp == nil || !pickerButtonFocused(a.last) {
+	if a.cdp == nil || a.last == nil {
 		return
 	}
-	var ok bool
-	_ = evalValue(a, `(() => { const p = window[Symbol.for('aclio.formPopup')]; return p ? p.arm() : false; })()`, &ok)
+	if enter && pickerButtonFocused(a.last) {
+		var ok bool
+		_ = evalValue(a, `(() => { const p = window[Symbol.for('aclio.formPopup')]; return p ? p.arm() : false; })()`, &ok)
+		return
+	}
+	if opens && a.last.NVDAPopup == nil && a.last.ChromeRole == "InputTime" && a.last.NVDAFocus != nil && a.last.NVDAFocus.Name != nil {
+		name, _ := json.Marshal(*a.last.NVDAFocus.Name)
+		var ok bool
+		_ = evalValue(a, `(() => { const p = window[Symbol.for('aclio.formPopup')]; if (p) p.hint(`+string(name)+`); return true; })()`, &ok)
+	}
 }

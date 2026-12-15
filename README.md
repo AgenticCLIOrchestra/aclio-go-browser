@@ -2059,11 +2059,11 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   it and goes to the page (Chrome's refiltering as you type isn't simulated); focus leaving the field closes it.
 - **The date and time pickers** (Blink's `calendar_picker.js` and `time_picker.js`): Alt+ArrowDown, F4 or Space on a
   date or time input, or Enter or Space on its "Show date picker" / "Show time picker" button, opens it; open, it takes
-  every key. The calendar's arrows move the day by a day or a week, Page Up / Page Down by a month, Home / End to the
+  every key. The calendar's arrows move the day by a day or a week, Page Up / Page Down by a month (then the nearest day within min and max), Home / End to the
   month's first and last day (min and max respected), each move putting the day into the input (`input`); Enter closes
   it (`change` when the value changed), Escape puts the first day back, then closes it. NVDA says "table", "Monday,
   January 15, 2024", "selected" (Intl's long date, "current date" on today). The time picker's columns (Hours, Minutes,
-  Seconds when the step or value has them, AM/PM in a 12-hour locale) are list boxes of two-digit options: ArrowUp /
+  Seconds when the step isn't a whole minute or the value has them, Milliseconds when the step or value has them, AM/PM in a 12-hour language, the input's own) are list boxes of two-digit options, the step's multiples (step="900" gives 15, 30, 45, 00 in Minutes), opening on the column of the input's focused field: ArrowUp /
   ArrowDown move in a column, round its values, Home / End to its ends, ArrowLeft / ArrowRight to the next column, each
   move putting the time in; NVDA says "Hours", "list", "09", "9 of 12". The month, week and `datetime-local` pickers
   aren't simulated, nor are the calendar's table coordinates.
