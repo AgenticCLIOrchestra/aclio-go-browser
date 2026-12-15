@@ -240,6 +240,7 @@ type Preset struct {
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
     VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
+    VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one; VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
     BrowserSpellcheckOff bool // Chrome's own spell checker off: NVDA hears no spelling errors in editable fields but the page's own (on by default, as in Chrome)
 }
 ```
@@ -2209,6 +2210,34 @@ From Apple's VoiceOver guide (navigation and general commands):
   `preset.Validate` refuses an unknown command, input, key or gesture, a standard gesture reassigned and an input
   given twice. NVDA is unchanged: VO keys and Quick Nav keys never reach it, and its own gestures are
   `NVDASettings.Gestures` (its Input Gestures dialog), separate from these.
+- **VoiceOver's Activities** (`Preset.VoiceOverActivities`, `session.SetVoiceOverActivities`,
+  `session/voactivity.go`; Apple's [Activities category](https://support.apple.com/guide/voiceover/activities-category-cpvouactivities/mac):
+  "Select the checkbox for the settings (such as Verbosity or Voices) you want to include in the activity", "Apps and
+  Websites: Choose apps and websites to associate with an activity"). Each `preset.VoiceOverActivity` has a `Name`,
+  its `Websites` (an origin, `https://example.com`, matches every page of it; a URL with a path or query, a prefix,
+  the pages whose URL starts with it) and the settings it includes, each the plain field it names, left out when zero
+  (`""` or nil): Verbosity > Text (`Punctuation`, which may name a custom group, `TypingEcho`, `Capitals`,
+  `Deleting`, `Links`, `TextAttributes`, `RepeatedPunctuation`, `RepeatedSpaces`, `Indentation`, `MovingCursor`,
+  `Misspelled`, `Numbers`), Speech (`SpeechVerbosity`), Hints (`Hints`, `HelpTags`, `PhoneticCharacters`), Voices'
+  `DetectLanguages` and Web > Navigation (`NavigateBy`, `NavigateImages`, `WebAnnouncements`, `RowColumnNumbers`,
+  `GroupTableItems`, `AlwaysAllowKeyboardNav`). Hot Spots, which Apple's
+  [10.9 appendix](https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html) lists too, aren't carried.
+  - While the active tab's top document is on an activity's website (the first activity matching; checked as a page
+    loads, the page navigates or the tab changes), the settings it includes apply over the session's own, saying
+    nothing; leaving the site gives them back. A setting it leaves out stays the session's, as changed meanwhile (by
+    the Verbosity rotor too). `session.VoiceOverActivity` names the one in force.
+  - **VO+X** ("Open the Activity Chooser", Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac))
+    opens a menu like the Hot Spot Chooser: "Default" (VoiceOver's own settings) and the activities, the one in force
+    selected; "Activity Chooser" and the selected one are said. Enter or Space uses the selected one, saying its name,
+    until the page changes (another URL, or a reload), when the site's own is used again.
+  - **VO+X+X** ("Switch to the previous activity"): X again with the chooser open, or `VO+X+X` written as one key,
+    goes back to the activity in force before the current one, saying its name, until the page changes.
+  - Apple prints no words for the chooser or a switch: "Activity Chooser", "Default" and the name are low
+    confidence (`voWords`). Keyboard help and the Commands menu (Interaction) give Apple's descriptions; the agent's
+    prompt says which activity is in force on which sites. `preset.Validate` refuses an empty, padded, duplicate or
+    "Default" name, a website that isn't an http(s) or file URL with a host or is given twice, an activity including
+    no setting, and an unknown setting. NVDA is unchanged: its configuration profiles (`session/profiles.go`,
+    `NVDASettings.Profiles`) are separate, and VO keys never reach it.
 - **The screen curtain and VoiceOver's visuals** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac);
   `session/vovisual.go`): VO+Shift+Fn+F11 ("Turn the screen curtain on or off") toggles VoiceOver's screen curtain
   for the session, and again turns it off, as does VoiceOver going off (NVDA leaving focus mode; [vo2726](https://support.apple.com/guide/voiceover/vo2726/mac)); the

@@ -1592,9 +1592,14 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
 		}
 	}
+	// VO-X opens the Activity Chooser: with no activities, VoiceOver's own
+	// settings alone ("Default"); Escape closes it.
 	nvda, vo, results := browseStep(t, b, press("VO+X"))
-	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no command") {
+	if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Activity Chooser", "Default"}) || len(results) != 1 || !strings.Contains(results[0], "opened its Activity Chooser (1 item") {
 		t.Errorf("VO+X: NVDA %q, VoiceOver %q, result %q", nvda, vo, results)
+	}
+	if nvda, vo, results = browseStep(t, b, press("Escape")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "Activity Chooser closed") {
+		t.Errorf("Escape in the Activity Chooser: NVDA %q, VoiceOver %q, result %q", nvda, vo, results)
 	}
 
 	// VO-J jumps to the first of Chromium's linked elements: an
@@ -3212,6 +3217,9 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+3"), []string{"Control-Option-3", "Jump to hot spot 3"}, "described this key")
 	step(press("VO+Command+Shift+0"), []string{"Control-Option-Shift-Command-0", "Toggle watching hot spot 0 for changes"}, "described this key")
 	step(press("VO+Shift+X"), []string{"Control-Option-Shift-X", "Open the Hot Spot Chooser"}, "described this key")
+	// The Activity commands (cpvokys07), described, not done.
+	step(press("VO+X"), []string{"Control-Option-X", "Open the Activity Chooser"}, "described this key")
+	step(press("VO+X+X"), []string{"Control-Option-X-X", "Switch to the previous activity"}, "described this key")
 	step(press("VO+Shift+S"), []string{"Control-Option-Shift-S", "Interact with scroll bars"}, "described this key")
 	step(press("VO+}"), []string{"Control-Option-Right Brace", "Move to the next hot spot"}, "described this key")
 	step(press("VO+["), []string{"Control-Option-Left Bracket", "Move to the previous window spot (automatically created spots and spots you created)"}, "described this key")
@@ -3340,7 +3348,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (18 items")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (20 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")

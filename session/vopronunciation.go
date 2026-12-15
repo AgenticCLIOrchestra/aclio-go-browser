@@ -153,7 +153,7 @@ func voEchoInText(a *announcer, echo []string, texts ...string) []string {
 // are left as they are.
 func voMenuItemSaid(a *announcer, m *voMenu) string {
 	text := voSelected(m)
-	if text == "" || a == nil || m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.system || m.verbosity || m.actions != nil {
+	if text == "" || a == nil || m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.system || m.activities || m.verbosity || m.actions != nil {
 		return text
 	}
 	if !voPronounces(a.voText) {

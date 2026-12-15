@@ -997,7 +997,9 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Command+5":       "Hear a description of hot spot 5",
 		"VO+Command+Shift+7": "Toggle watching hot spot 7 for changes", "VO+Command+&": "Toggle watching hot spot 7 for changes",
 		"VO+Shift+X": "Open the Hot Spot Chooser",
-		"VO+}":       "Move to the next hot spot", "VO+Shift+]": "Move to the next hot spot", "VO+Shift+BracketLeft": "Move to the previous hot spot",
+		// Activities (cpvokys07); VO-X-X is the double press's.
+		"VO+X": "Open the Activity Chooser", "VO+x": "Open the Activity Chooser",
+		"VO+}": "Move to the next hot spot", "VO+Shift+]": "Move to the next hot spot", "VO+Shift+BracketLeft": "Move to the previous hot spot",
 		"VO+]":           "Move to the next window spot (automatically created spots and spots you created)",
 		"VO+BracketLeft": "Move to the previous window spot (automatically created spots and spots you created)",
 		"VO+Command+]":   "Move to the next web spot",
@@ -1378,7 +1380,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	if !voDoubleH("vo+h+h") || voDoubleH("VO+H") {
 		t.Error("voDoubleH")
 	}
-	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+Fn+Command+F3+F3", "VO+Fn+F4+F4", "VO+Fn+F5+F5", "VO+Fn+F5+F5+F5", "VO+M+M"} {
+	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+Fn+Command+F3+F3", "VO+Fn+F4+F4", "VO+Fn+F5+F5", "VO+Fn+F5+F5+F5", "VO+M+M", "VO+X+X"} {
 		if !doubles[k] {
 			t.Errorf("the Commands menu lacks %s", k)
 		}

@@ -105,6 +105,10 @@ type announcer struct {
 	// voCommands are VoiceOver's User command set, as the preset set it
 	// (vocommands.go); nil is Built-in.
 	voCommands []preset.VoiceOverCommandAssignment
+	// voActivities are VoiceOver's Activities, as the preset set them, and
+	// voAct the one in force (voactivity.go).
+	voActivities []preset.VoiceOverActivity
+	voAct        voActivityState
 	// voQuiet are the sites, by origin, where VoiceOver's "Toggle
 	// announcements for web region" silenced a region or the whole page,
 	// for the session (voweb.go).
@@ -991,7 +995,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
-		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -1085,6 +1089,8 @@ func processLocked(a *announcer) {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup
+	// The site's VoiceOver activity, as the page navigated (voactivity.go).
+	voSyncActivity(a)
 	// The page watches the item the VoiceOver cursor is on by then.
 	defer voWatchCursor(a)
 	// The queues: the top document's, then each iframe's (see frames.go).
@@ -1621,6 +1627,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			docLoaded(a, a.nvda, false)
 		}
 	}
+	voSyncActivity(a) // the tab's site's activity (voactivity.go)
 	if a.vo != nil {
 		// And VoiceOver's cursor in this tab starts over (it follows focus
 		// there); its menus, Find field, label field and scrolling close with the document.
