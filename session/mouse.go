@@ -1,8 +1,11 @@
 package session
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"image/png"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -77,15 +80,20 @@ func mouseMoved(b *Browser, x, y float64) error {
 	return voPointerMovesCursor(a, x, y)
 }
 
-// mouseMovedLocked is mouseMoved with a.mu held: with reportObjectRoleOnMouseEnter
-// on, an object the pointer enters is said first (its role and states,
-// preset.NVDAMouseObject), then the chunk under the pointer when it
-// changed, each cutting off what NVDA was saying.
+// mouseMovedLocked is mouseMoved with a.mu held: with mouse audio
+// coordinates on, NVDA beeps first (playAudioCoordinates); with
+// reportObjectRoleOnMouseEnter on, an object the pointer enters is said
+// next (its role and states, preset.NVDAMouseObject), then the chunk under
+// the pointer when it changed, each cutting off what NVDA was saying (not
+// the beep).
 func mouseMovedLocked(a *announcer, x, y float64) error {
 	st := a.nvda
 	st.mouseX, st.mouseY = x, y
 	if !nvdaSettingsOf(st).MouseTracking || modeOf(st) == action.NVDAModeSleep || a.cdp == nil {
 		return nil
+	}
+	if err := playAudioCoordinates(a, x, y); err != nil {
+		return err
 	}
 	m, err := mouseChunk(a, x, y)
 	if err != nil || m.buf == nil {
@@ -115,6 +123,115 @@ func mouseMovedLocked(a *announcer, x, y float64) error {
 	}
 	sayNVDA(a, m.text)
 	return nil
+}
+
+// audioCoordinatesSound starts the beep NVDA plays as the pointer moves with
+// mouse audio coordinates on (AudioCoordinatesOnMouseMove), recorded with
+// its pitch and its left and right volumes: "(sound: audio coordinates 550
+// Hz, left 42, right 42)". tones.beep is a tone, not speech: it plays in
+// every speech mode, and cancelSpeech doesn't stop it (cancellable).
+const audioCoordinatesSound = "(sound: audio coordinates "
+
+// NVDA's [mouse] audio coordinates settings no dialog shows (configSpec's
+// defaults): the pitch from the bottom of the screens to their top, the
+// volume from black to white, and how far up and left of the pointer the
+// pixel whose brightness counts is (blurFactor).
+const (
+	audioCoordinatesMinPitch  = 220.0
+	audioCoordinatesMaxPitch  = 880.0
+	audioCoordinatesMinVolume = 0.1
+	audioCoordinatesMaxVolume = 1.0
+	audioCoordinatesBlur      = 3.0
+)
+
+// screenGeometryJS is how the page's viewport sits on the screen, in screen
+// pixels as Chromium gives NVDA locations (screenRectJS): the viewport's top
+// left (OX, OY), the screen's size (W, H), the device pixel ratio and the
+// viewport's size in CSS pixels (VW, VH).
+const screenGeometryJS = `(() => {
+  const dpr = window.devicePixelRatio || 1;
+  const frameX = Math.max(0, (window.outerWidth - window.innerWidth) / 2);
+  const frameY = Math.max(0, window.outerHeight - window.innerHeight - frameX);
+  return {
+    OX: (window.screenX + frameX) * dpr, OY: (window.screenY + frameY) * dpr,
+    W: window.screen.width * dpr, H: window.screen.height * dpr, DPR: dpr,
+    VW: window.innerWidth, VH: window.innerHeight,
+  };
+})()`
+
+// playAudioCoordinates is NVDA's beep as the pointer moves to (x, y), the
+// page's viewport's CSS pixels, with mouse audio coordinates on and NVDA
+// awake (mouseHandler.executeMouseMoveEvent and playAudioCoordinates): the
+// point kept on the screen, its pitch from its height (minPitch at the
+// bottom, maxPitch at the top), its left and right volumes from its place
+// across, 85 between them, times the brightness: maxVolume, or with
+// audioCoordinates_detectBrightness on the grey of the screen's pixel
+// blurFactor up and left of it (screenBitmap.rgbPixelBrightness, blue and
+// red weighed as NVDA weighs them), from minVolume to maxVolume. The pixel
+// is the page's screenshot's: one outside the page's viewport (the
+// browser's own window, the desktop) is taken at the viewport's nearest
+// edge. VoiceOver hears none of it.
+func playAudioCoordinates(a *announcer, x, y float64) error {
+	st := a.nvda
+	s := nvdaSettingsOf(st)
+	if !s.AudioCoordinatesOnMouseMove || modeOf(st) == action.NVDAModeSleep || a.cdp == nil {
+		return nil
+	}
+	var res struct {
+		Result struct {
+			Value struct {
+				OX, OY, W, H, DPR, VW, VH float64
+			} `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{"expression": screenGeometryJS, "returnByValue": true}, &res); err != nil {
+		return err
+	}
+	g := res.Result.Value
+	if g.W <= 0 || g.H <= 0 || g.DPR <= 0 {
+		return nil
+	}
+	// getMouseRestrictedToScreens: on the screen, whole pixels.
+	sx := math.Floor(min(max(g.OX+x*g.DPR, 0), g.W))
+	sy := math.Floor(min(max(g.OY+y*g.DPR, 0), g.H))
+	pitch := audioCoordinatesMinPitch + (audioCoordinatesMaxPitch-audioCoordinatesMinPitch)*((g.H-sy)/g.H)
+	brightness := audioCoordinatesMaxVolume
+	if s.AudioCoordinatesDetectBrightness {
+		startX := min(max(sx-audioCoordinatesBlur, 0), g.W)
+		startY := min(max(sy-audioCoordinatesBlur, 0), g.H)
+		cx := min(max((startX-g.OX)/g.DPR, 0), max(g.VW-1, 0))
+		cy := min(max((startY-g.OY)/g.DPR, 0), max(g.VH-1, 0))
+		grey, err := pixelGrey(a, cx, cy)
+		if err != nil {
+			return err
+		}
+		brightness = float64(grey)/255*(audioCoordinatesMaxVolume-audioCoordinatesMinVolume) + audioCoordinatesMinVolume
+	}
+	left := int(85 * ((g.W - sx) / g.W) * brightness)
+	right := int(85 * (sx / g.W) * brightness)
+	sayNVDA(a, fmt.Sprintf("%s%.0f Hz, left %d, right %d)", audioCoordinatesSound, pitch, left, right))
+	return nil
+}
+
+// pixelGrey is the brightness of the page's pixel at (x, y), the viewport's
+// CSS pixels, as screenBitmap.rgbPixelBrightness has it: 0.3 blue, 0.59
+// green and 0.11 red, 0 to 255. It is Playwright's screenshot, through its
+// own session: a clipped Page.captureScreenshot on another session resets
+// the screen size Playwright emulates.
+func pixelGrey(a *announcer, x, y float64) (int, error) {
+	raw, err := a.page.Screenshot(playwright.PageScreenshotOptions{
+		Type: playwright.ScreenshotTypePng, Caret: playwright.ScreenshotCaretInitial,
+		Clip: &playwright.Rect{X: x, Y: y, Width: 1, Height: 1},
+	})
+	if err != nil {
+		return 0, err
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return 0, err
+	}
+	r, g, b, _ := img.At(img.Bounds().Min.X, img.Bounds().Min.Y).RGBA()
+	return int(0.3*float64(b>>8) + 0.59*float64(g>>8) + 0.11*float64(r>>8)), nil
 }
 
 // mouseAt is what is under the pointer: the buffer, the object there (the
@@ -378,6 +495,13 @@ func mouseToNavigator(a *announcer) (string, error) {
 	x, y := r[0]+1, r[1]+1
 	if err := a.page.Mouse().Move(x, y); err != nil {
 		return "", err
+	}
+	if !nvdaSettingsOf(st).MouseTracking {
+		// The script runs executeMouseMoveEvent itself, so its beep plays
+		// with mouse tracking off too.
+		if err := playAudioCoordinates(a, x, y); err != nil {
+			return "", err
+		}
 	}
 	return "NVDA moved the mouse pointer to its review position.", mouseMovedLocked(a, x, y)
 }

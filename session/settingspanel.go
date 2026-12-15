@@ -649,8 +649,8 @@ var mouseCtls = []panelCtl{
 	enumCombo("", "Text &unit resolution:", []panelChoice{{id: "character"}, {id: "word"}, {id: "line"}, {id: "paragraph"}},
 		mouseTextUnitValues, preset.NVDAMouseParagraph, func(s *preset.NVDASettings) *preset.NVDAMouseTextUnit { return &s.MouseTextUnit }),
 	check("", "Report &object when mouse enters it", func(s *preset.NVDASettings) *bool { return &s.ReportObjectRoleOnMouseEnter }),
-	inertCheck("", "&Play audio coordinates when mouse moves", preset.NVDAAudioCoordinatesOnMouseMove),
-	inertCheck("", "&Brightness controls audio coordinates volume", preset.NVDAAudioCoordinatesBrightness),
+	check("", "&Play audio coordinates when mouse moves", func(s *preset.NVDASettings) *bool { return &s.AudioCoordinatesOnMouseMove }),
+	check("", "&Brightness controls audio coordinates volume", func(s *preset.NVDASettings) *bool { return &s.AudioCoordinatesDetectBrightness }),
 	inertCheck("", "Ignore mouse input from other &applications", preset.NVDAIgnoreInjectedMouseInput),
 }
 

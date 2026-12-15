@@ -101,6 +101,22 @@ func TestSettingsPanel(t *testing.T) {
 	}
 	a.nvda.settings.ReportHelpBalloons = true
 
+	// The Mouse panel's audio coordinates check boxes are
+	// AudioCoordinatesOnMouseMove and AudioCoordinatesDetectBrightness
+	// (mouse.go), off by default: Alt+P and Alt+B check them, OK saves them.
+	open(a, panelMouse)
+	if got, want := step(a, "Alt+P"), []string{"Play audio coordinates when mouse moves", "check box", "checked", "Alt plus P"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+P: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Alt+B"), []string{"Brightness controls audio coordinates volume", "check box", "checked", "Alt plus B"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+B: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.AudioCoordinatesOnMouseMove || !s.AudioCoordinatesDetectBrightness {
+		t.Errorf("after Alt+P, Alt+B and OK: audio coordinates %v, brightness %v; want both on", s.AudioCoordinatesOnMouseMove, s.AudioCoordinatesDetectBrightness)
+	}
+	a.nvda.settings.AudioCoordinatesOnMouseMove, a.nvda.settings.AudioCoordinatesDetectBrightness = false, false
+
 	// A shared access key moves focus from control to control, the
 	// categories list ("&Categories:") included.
 	open(a, panelDocumentFormatting)
@@ -1220,6 +1236,21 @@ func TestSettingsPanelInert(t *testing.T) {
 	saveAndClose(a)
 	if preset.NVDAInertOf(st.settings, preset.NVDAReportTooltips) != 1 {
 		t.Error("Report tooltips off after Alt+T and OK")
+	}
+
+	// Mouse: Report mouse shape changes and Ignore mouse input from other
+	// applications stay inert; the audio coordinates check boxes between
+	// them are NVDASettings' fields now.
+	openSettingsPanel(a, panelMouse)
+	step(a, "Space")
+	step(a, "Alt+P")
+	step(a, "Alt+A")
+	saveAndClose(a)
+	if preset.NVDAInertOf(st.settings, preset.NVDAReportMouseShapeChanges) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAIgnoreInjectedMouseInput) != 1 ||
+		!st.settings.AudioCoordinatesOnMouseMove || st.settings.AudioCoordinatesDetectBrightness {
+		t.Errorf("Mouse after OK: shape changes %d, ignore injected %d, audio coordinates %v, brightness %v; want 1, 1, on, off",
+			preset.NVDAInertOf(st.settings, preset.NVDAReportMouseShapeChanges), preset.NVDAInertOf(st.settings, preset.NVDAIgnoreInjectedMouseInput),
+			st.settings.AudioCoordinatesOnMouseMove, st.settings.AudioCoordinatesDetectBrightness)
 	}
 
 	// Audio: the sound volume slider is disabled while it follows the

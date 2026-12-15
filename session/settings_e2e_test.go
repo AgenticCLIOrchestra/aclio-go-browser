@@ -467,6 +467,26 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		}
 		browseStep(t, b, press("Escape"))
 	}
+	// The Mouse panel's "Play audio coordinates when mouse moves" (Alt+P):
+	// OK turns it on, and a hover beeps before NVDA's mouse speech;
+	// VoiceOver hears no beep. Alt+P and OK again turn it off.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+M"), press("Alt+p")); len(nvda) < 4 ||
+		!reflect.DeepEqual(nvda[len(nvda)-4:], []string{"Play audio coordinates when mouse moves", "check box", "checked", "Alt plus P"}) {
+		t.Errorf("Mouse panel Alt+P: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Enter"))
+	if !NVDASettings(b).AudioCoordinatesOnMouseMove {
+		t.Error("Play audio coordinates when mouse moves off after Alt+P and OK")
+	}
+	nvda, vo, _ = browseStep(t, b, hover("article p"))
+	if len(nvda) != 2 || !strings.HasPrefix(nvda[0], audioCoordinatesSound) || nvda[1] != "Hello" ||
+		strings.Contains(strings.Join(vo, " "), "audio coordinates") {
+		t.Errorf("hover with audio coordinates: NVDA %q (VoiceOver %q), want the beep, then Hello", nvda, vo)
+	}
+	browseStep(t, b, press("NVDA+Control+M"), press("Alt+p"), press("Enter"))
+	if NVDASettings(b).AudioCoordinatesOnMouseMove {
+		t.Error("Play audio coordinates when mouse moves still on after Alt+P and OK again")
+	}
 	// The Speech panel starts with its Synthesizer group (the synthesizer's
 	// description in a read-only edit, then Change...), then OneCore's
 	// settings, then the voice panel's others, in NVDA's order.

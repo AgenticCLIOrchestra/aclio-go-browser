@@ -396,6 +396,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
 		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
 		"toggleMouseTextResolution", "cycleParagraphStyle", "speech_cycleUnicodeNormalization",
+		// Mouse audio coordinates (AudioCoordinatesOnMouseMove).
+		"toggleMouseAudioCoordinates",
 		// Windows OCR's settings (OCRLanguage, OCRAutoRefresh).
 		"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 		// Settings that change nothing said in a page (NVDAInertSettings).
@@ -432,8 +434,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 79 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 79", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 80 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 80", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -443,6 +445,7 @@ func TestValidateNVDASettings(t *testing.T) {
 	}{
 		{"toggleReportLinks", "Toggles on and off the reporting of links", "", true, false},
 		{"toggleSimpleReviewMode", "Toggles simple review mode on and off", "", true, false},
+		{"toggleMouseAudioCoordinates", "Toggles beeps that report mouse coordinates as the mouse moves", "", true, false},
 		{"toggleKeyboardLayout", "Toggles between desktop and laptop keyboard layout", "", true, false},
 		{"toggleReportEmphasis", "Toggles on and off the reporting of emphasis", "", true, false},
 		{"toggleReportStyle", "Toggles on and off the reporting of style changes", "", true, false},
@@ -535,7 +538,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
 		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
 		"speaking by unit":       {map[string]string{"kb:j": "toggleSpeakingOnNavigatingByUnit"}, "isn't simulated"},
-		"mouse audio":            {map[string]string{"kb:j": "toggleMouseAudioCoordinates"}, "isn't simulated"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
 		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
@@ -697,6 +699,10 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		// allowUsageStats = boolean(default=false).
 		"loggingLevel info":   {NVDAInertOf(d, NVDALoggingLevel) == 1, true},
 		"allowUsageStats off": {NVDAInertOf(d, NVDAAllowUsageStats) == 1, false},
+		// [mouse] audioCoordinatesOnMouseMove = boolean(default=False),
+		// audioCoordinates_detectBrightness = boolean(default=False).
+		"AudioCoordinatesOnMouseMove":      {d.AudioCoordinatesOnMouseMove, false},
+		"AudioCoordinatesDetectBrightness": {d.AudioCoordinatesDetectBrightness, false},
 	} {
 		if c.got != c.want {
 			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)
@@ -849,8 +855,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1,
 		NVDAReportEmphasis: 0, NVDAReportStyle: 0, NVDAReportLineNumber: 0, NVDAReportLineSpacing: 0, NVDAReportTooltips: 0,
 		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDATrustVoiceLanguage: 1, NVDAUseSpellingFunctionality: 1,
-		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAAudioCoordinatesOnMouseMove: 0,
-		NVDAAudioCoordinatesBrightness: 0, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
+		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
 		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1,
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,

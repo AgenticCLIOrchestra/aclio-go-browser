@@ -508,9 +508,10 @@ var uncuttableSounds = map[string]bool{
 
 // cancellable reports whether NVDA's speech cancel or pause can cut off it:
 // NVDA's speech, not the sound of the default beep or of a warning
-// dialog's MessageBeep (curtainWarnBeep).
+// dialog's MessageBeep (curtainWarnBeep), nor mouse audio coordinates'
+// tones.beep (audioCoordinatesSound).
 func cancellable(it preset.Announcement) bool {
-	return it.NVDA && !uncuttableSounds[it.Text]
+	return it.NVDA && !uncuttableSounds[it.Text] && !strings.HasPrefix(it.Text, audioCoordinatesSound)
 }
 
 // cutOffNVDA marks NVDA's items in a.said[from:to] as cut off, in a batch.
