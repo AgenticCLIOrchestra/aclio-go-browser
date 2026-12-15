@@ -299,6 +299,16 @@ func checkScreenCurtain(t *testing.T, b *Browser) {
 	step("NVDA+s")
 	step("NVDA+s") // off, beeps, talk
 	expect("NVDA+Alt+F9", temporary)
+
+	// A preset with the toggle sounds and the warning off: the curtain
+	// toggles at once and silently, its messages still said.
+	s = NVDASettings(b)
+	s.ScreenCurtainPlayToggleSounds, s.ScreenCurtainWarnOnLoad = false, false
+	SetNVDASettings(b, &s)
+	expect("NVDA+Control+Escape", "Screen curtain disabled")
+	expect("NVDA+Alt+F9", "Screen curtain disabled")
+	expect("NVDA+Control+Escape", temporary)
+	expect("NVDA+Control+Escape", "Screen curtain enabled")
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)
 	}

@@ -179,6 +179,29 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	top("factory defaults, user symbols", "Item hash 1")
+
+	// The screen curtain's warnOnLoad and playToggleSounds are the preset's
+	// (both off here): the curtain goes on at once and silently. The
+	// Privacy and Security panel turns the sounds on (OK); NVDA+Control+R
+	// puts the preset's back, the temporary curtain going off silently.
+	cs := preset.NVDADefaults()
+	cs.ScreenCurtainWarnOnLoad, cs.ScreenCurtainPlayToggleSounds = false, false
+	cs.Gestures = map[string]string{"kb:nvda+alt+f9": "activatePrivacyAndSecuritySettings"}
+	SetNVDASettings(b, &cs)
+	expect("NVDA+Control+Escape, silent", []string{"Temporary Screen curtain, enabled until next restart"}, press("NVDA+Control+Escape"))
+	browseStep(t, b, press("NVDA+Alt+F9"), press("Tab"))
+	expect("Play sound when toggling Screen Curtain", []string{"Play sound when toggling Screen Curtain", "check box", "not checked", "Alt plus P"}, press("Tab"))
+	browseStep(t, b, press("Space"), press("Enter"))
+	if got := NVDASettings(b); !got.ScreenCurtainPlayToggleSounds || got.ScreenCurtainWarnOnLoad {
+		t.Errorf("the panel's OK: playToggleSounds %v, warnOnLoad %v; want on, off", got.ScreenCurtainPlayToggleSounds, got.ScreenCurtainWarnOnLoad)
+	}
+	expect("NVDA+Control+Escape, with sound", []string{"(sound: screen curtain off)", "Screen curtain disabled"}, press("NVDA+Control+Escape"))
+	expect("NVDA+Control+Escape again, with sound", []string{"(sound: screen curtain on)", "Screen curtain enabled"}, press("NVDA+Control+Escape"))
+	expect("NVDA+Control+R, screen curtain", []string{"Configuration applied"}, press("NVDA+Control+r"))
+	if got := NVDASettings(b); got.ScreenCurtainPlayToggleSounds || got.ScreenCurtainWarnOnLoad || b.nvda.curtain.running {
+		t.Errorf("NVDA+Control+R, screen curtain: playToggleSounds %v, warnOnLoad %v, running %v; want the preset's, the curtain off",
+			got.ScreenCurtainPlayToggleSounds, got.ScreenCurtainWarnOnLoad, b.nvda.curtain.running)
+	}
 }
 
 // NVDA's synthesizer is speech.synth: chosen in the Select Synthesizer

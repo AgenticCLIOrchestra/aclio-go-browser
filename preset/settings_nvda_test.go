@@ -410,7 +410,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
-		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+		"activatePrivacyAndSecuritySettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage", "reportScreenCurtainState",
 		// The line cut at the caret or the review cursor (NVDA 2027.2).
 		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
@@ -432,8 +432,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 78 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 78", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 79 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 79", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -466,6 +466,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"activateDocumentNavigationDialog", "Shows NVDA's document navigation settings", "", false, false},
 		{"activateMathSettings", "Shows NVDA's math settings", "", false, false},
 		{"activateWindowsOCRSettings", "Shows NVDA's Windows OCR settings", "", false, false},
+		{"activatePrivacyAndSecuritySettings", "Shows NVDA's privacy and security settings", "", false, false},
 		{"cycleOcrLanguage", "Cycles through the available languages for Windows OCR", "", true, false},
 		{"toggleAutomaticRefreshOfRecogResult", "Toggle periodical refresh of a Windows OCR result", "", true, false},
 		{"activateAdvancedSettings", "Shows NVDA's Advanced settings", "", false, false},
@@ -545,7 +546,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
-		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 		// NVDA's other dialogs and tools.
 		"input gestures":   {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
 		"add-on store":     {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
@@ -638,7 +638,9 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("IsNVDAProfileKey(%q) = false, want true (%d keys)", k, len(keys))
 		}
 	}
-	for _, k := range []string{"language", "Gestures", "Profiles", "UserSymbols", "DefaultDictionary"} {
+	for _, k := range []string{"language", "Gestures", "Profiles", "UserSymbols", "DefaultDictionary",
+		// The screen curtain's section, General's and update's are base-only.
+		"ScreenCurtainWarnOnLoad", "ScreenCurtainPlayToggleSounds", "loggingLevel", "allowUsageStats"} {
 		if IsNVDAProfileKey(k) {
 			t.Errorf("IsNVDAProfileKey(%q) = true, want false", k)
 		}
@@ -687,6 +689,14 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		// [uwpOcr] autoRefresh, autoSayAllOnResult.
 		"OCRAutoRefresh":        {d.OCRAutoRefresh, false},
 		"OCRAutoSayAllOnResult": {d.OCRAutoSayAllOnResult, false},
+		// [screenCurtain] warnOnLoad = boolean(default=true), playToggleSounds
+		// = boolean(default=true).
+		"ScreenCurtainWarnOnLoad":       {d.ScreenCurtainWarnOnLoad, true},
+		"ScreenCurtainPlayToggleSounds": {d.ScreenCurtainPlayToggleSounds, true},
+		// [general] loggingLevel = string(default="INFO"), [update]
+		// allowUsageStats = boolean(default=false).
+		"loggingLevel info":   {NVDAInertOf(d, NVDALoggingLevel) == 1, true},
+		"allowUsageStats off": {NVDAInertOf(d, NVDAAllowUsageStats) == 1, false},
 	} {
 		if c.got != c.want {
 			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)

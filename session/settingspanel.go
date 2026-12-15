@@ -31,7 +31,7 @@ import (
 //
 // The panels' controls are gui/settingsDialogs.py's (GeneralSettingsPanel,
 // SpeechSettingsPanel with the VoiceSettingsPanel it embeds, AudioPanel,
-// KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
+// PrivacyAndSecuritySettingsPanel (see privacypanel.go), KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
 // ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
 // DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go), UwpOcrPanel,
 // AdvancedPanel with the AdvancedPanelControls it holds), in their order,
@@ -235,6 +235,11 @@ type panelCtl struct {
 	// live: a driver setting, which applies as it changes
 	// (DriverSettingChanger), not by OK (see applyLive).
 	live bool
+	// toggled, for a check box whose EVT_CHECKBOX acts at once (the
+	// Privacy and Security panel's Make screen black), runs as Space or its
+	// access key toggles it, its new value set: it speaks what NVDA says
+	// and gives the result.
+	toggled func(a *announcer, d *settingsPanel) string
 }
 
 // inert is a control of kind for k, one of preset.NVDAInertSettings, which
@@ -1094,7 +1099,7 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 	// AudioPanel.onSave writes the sound split and ducking settings, changed
 	// or not.
 	panelAudio:            {title: "Audio", ctls: audioCtls, saveAll: true, invalid: audioInvalid},
-	panelPrivacy:          {title: "Privacy and Security"},
+	panelPrivacy:          {title: "Privacy and Security", ctls: privacyCtls},
 	panelVision:           {title: "Vision", description: "Configure visual aids."},
 	panelMagnifier:        {title: "Magnifier"},
 	panelKeyboard:         {title: "Keyboard", ctls: keyboardCtls},
@@ -1231,6 +1236,9 @@ type settingsPanel struct {
 	// loadSettings): as the dialog opened, or as NVDA+Control+C saved,
 	// NVDA+Control+R loaded or a synthesizer switch saved them since.
 	ringConf synthRing
+	// privacy is what the Privacy and Security panel keeps beside its
+	// controls, once it is made (see privacypanel.go).
+	privacy *privacyPage
 }
 
 // settingsPanelKey is the panel key k opens (NVDA+Control+G, V, U, W, K, M,
@@ -1328,6 +1336,9 @@ func showPanel(d *settingsPanel, kind settingsPanelKind) {
 		}
 		d.pages[kind] = p
 		d.shown = append(d.shown, kind)
+		if kind == panelPrivacy {
+			makePrivacyPage(d, p)
+		}
 	}
 	d.kind, d.ctls, d.vals, d.texts, d.sel = kind, p.ctls, p.vals, p.texts, p.sel
 }
@@ -1872,6 +1883,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	case ctlCheck:
 		if k.base == "Space" && k.plain() {
 			d.vals[d.focus] = 1 - d.vals[d.focus]
+			if c.toggled != nil {
+				return c.toggled(a, d)
+			}
 			applyLive(d, d.focus)
 			saySettingsControl(a, d)
 			return name + ": toggled the check box (" + ctlApplyNote(d, c) + ")."
@@ -1975,6 +1989,9 @@ func accessKeyPressed(a *announcer, d *settingsPanel, r rune, name string) strin
 		return name + ": chose that radio button (" + panelApplyNote(d) + ")."
 	case len(hits) == 1 && h.ctl >= 0 && d.ctls[h.ctl].kind == ctlCheck:
 		d.vals[h.ctl] = 1 - d.vals[h.ctl]
+		if t := d.ctls[h.ctl].toggled; t != nil {
+			return t(a, d)
+		}
 		applyLive(d, h.ctl)
 		saySettingsControl(a, d)
 		return name + ": toggled that check box (" + ctlApplyNote(d, d.ctls[h.ctl]) + ")."
@@ -2215,6 +2232,7 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 // MathCATUserPreferences.fromNVDAConfig().apply()).
 func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	s := savedSettings(panelSettingsOf(st), d)
+	savePrivacy(st, d, &s)
 	st.settings, st.layout, st.speechCycle, st.logon, st.audio = s.NVDASettings, s.layout, s.speechModes, s.logon, s.audio
 	if _, ok := d.pages[panelMath]; ok {
 		applyMathSettings(st)
@@ -2246,12 +2264,18 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 			why = strings.ToLower(why[:1]) + strings.TrimSuffix(why[1:], ".")
 			return "NVDA didn't save: its \"" + m.title + "\" message box says " + why + " (Enter closes it, back in the dialog)."
 		}
+		if msg := confirmLogLevel(a, buf, d); msg != "" {
+			return msg
+		}
 		saveSettingsPanel(st, d)
 	} else if _, shown := d.pages[panelSpeech]; shown {
 		// VoiceSettingsPanel.onDiscard: the synthesizer loads its settings
 		// back from the configuration (loadSettings), dropping what the
 		// Speech panel's driver settings changed.
 		st.ring = ringValuesFrom(st.ring, d.ringConf)
+	}
+	if !ok {
+		discardPrivacy(a, st, d) // PrivacyAndSecuritySettingsPanel.onDiscard
 	}
 	st.settingsPanel = nil
 	returnToDocument(a, buf)

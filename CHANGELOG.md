@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.304.0] - 2026-12-15
+
+### Added
+- Two new `preset.NVDASettings` fields for NVDA's `[screenCurtain]` section, both on by default and base-only (no profile overrides them). `ScreenCurtainWarnOnLoad` (`warnOnLoad`): enabling the curtain asks first with the warning dialog. `ScreenCurtainPlayToggleSounds` (`playToggleSounds`): enabling and disabling it play "(sound: screen curtain on)" / "(sound: screen curtain off)". The screen curtain reads them, the warning dialog's Yes stores its check box in `ScreenCurtainWarnOnLoad`, and NVDA+Control+C / NVDA+Control+R save and revert both with the other settings. A preset can now start with the warning or the sounds off; with the sounds off, the curtain toggles silently and still says its messages
+- Two new `preset.NVDAInertSettings`, both base-only: `NVDALoggingLevel` (`general.loggingLevel`, the `LoggingLevel` index, info by default) and `NVDAAllowUsageStats` (`update.allowUsageStats`, off)
+- The controls of NVDA's Privacy and Security settings panel (`PrivacyAndSecuritySettingsPanel`), in NVDA's order and with its labels:
+  - The "Screen Curtain" group: "Make screen black (immediate effect)", "Always show a warning when enabling Screen Curtain" and "Play sound when toggling Screen Curtain"
+  - The "General" group: "Logging level:" (disabled, info, debug warning, input/output, debug, debug (unredacted)) and "Allow NV Access to gather NVDA usage statistics"
+- "Make screen black" acts at once when toggled (`_ensureScreenCurtainEnableState`):
+  - Checked with `warnOnLoad` on, it opens the warning dialog over the settings dialog, as NVDA+Control+Escape does. Yes stores the dialog's check box, reloads the panel's own check box and turns the curtain on; No unchecks the box
+  - Otherwise it turns the curtain on or off straight away, temporarily, with its sound (when the sounds are on) and no message
+  - OK writes `screenCurtain.enabled` only if the box was toggled. Cancel puts the curtain back as it was (`onDiscard`)
+- OK asks before setting the logging level above info: a "Warning" message box, or "High risk logging level" for debug (unredacted), with the asterisk sound and focus on Yes. No keeps the old level and still saves the other settings
+- `activatePrivacyAndSecuritySettings` ("Shows NVDA's privacy and security settings") can be bound in `NVDASettings.Gestures` and opens the dialog on this panel
+- The README covers the panel, the screen curtain, the saved configuration and the new fields
+- Unchanged: VoiceOver, which hears none of the screen curtain
+- New tests: `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestSettingKeysGlobalGestures`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDASettingsPanels`, `TestE2EGlobalInfoCommands` and `TestE2ENVDAConfigurationRevert`
+
+### Removed
+- `preset.Validate` no longer refuses `activatePrivacyAndSecuritySettings` ("its settings panel's settings aren't simulated")
+- The screen curtain's session-only `warnOnLoad`, now `ScreenCurtainWarnOnLoad`
+
 ## [0.303.0] - 2026-12-15
 
 ### Added
@@ -3887,6 +3909,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.304.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.303.0...v0.304.0
 [0.303.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.301.0...v0.302.0
 [0.301.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.300.0...v0.301.0

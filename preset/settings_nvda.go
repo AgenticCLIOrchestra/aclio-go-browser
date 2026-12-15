@@ -445,6 +445,20 @@ type NVDASettings struct {
 	// off by default).
 	OCRAutoSayAllOnResult bool
 
+	// ScreenCurtainWarnOnLoad: enabling the screen curtain (NVDA+Control+Escape,
+	// the Privacy and Security panel's "Make screen black (immediate effect)")
+	// first asks with NVDA's warning dialog, WarnOnLoadDialog, whose "Always
+	// show a warning when enabling Screen Curtain" check box, which its Yes
+	// stores here, is ticked from it (screenCurtain.warnOnLoad, on by
+	// default). Off, NVDA enables the curtain at once.
+	ScreenCurtainWarnOnLoad bool
+	// ScreenCurtainPlayToggleSounds: enabling and disabling the screen curtain
+	// play screenCurtainOn.wav and screenCurtainOff.wav
+	// (screenCurtain.playToggleSounds, on by default). Both are of the
+	// screen curtain's section, base-only: no profile overrides them.
+	// VoiceOver hears none of the screen curtain.
+	ScreenCurtainPlayToggleSounds bool
+
 	// fontAttributesBraille and spellingErrorsBraille are the braille bit of
 	// fontAttributeReporting and reportSpellingErrors2, which a bound
 	// toggleReportFontAttributes or toggleReportSpellingErrors sets, and the
@@ -502,6 +516,9 @@ const (
 	NVDASoundVolumeFollowsVoice NVDAInertSetting = "soundVolumeFollowsVoice"
 	NVDASoundVolume             NVDAInertSetting = "soundVolume"
 	NVDAAudioAwakeTime          NVDAInertSetting = "audioAwakeTime"
+	// Privacy and Security (general.loggingLevel, update.allowUsageStats).
+	NVDALoggingLevel    NVDAInertSetting = "loggingLevel" // LoggingLevel's index: 0 disabled, 1 info, 2 debug warning, 3 input/output, 4 debug, 5 debug (unredacted)
+	NVDAAllowUsageStats NVDAInertSetting = "allowUsageStats"
 	// Keyboard.
 	NVDAHandleInjectedKeys NVDAInertSetting = "handleInjectedKeys"
 	NVDAMultiPressTimeout  NVDAInertSetting = "multiPressTimeout"
@@ -557,6 +574,9 @@ var nvdaInertSettings = [...]struct {
 	{NVDAAutoCheckForUpdates, 1}, {NVDAUpdateStartupNotify, 1}, {NVDAPreventDisplayTurningOff, 1},
 	{NVDATrustVoiceLanguage, 1}, {NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
 	{NVDAAudioOutputDevice, 0}, {NVDASoundVolumeFollowsVoice, 0}, {NVDASoundVolume, 100}, {NVDAAudioAwakeTime, 30},
+	// loggingLevel = string(default="INFO"), allowUsageStats =
+	// boolean(default=false).
+	{NVDALoggingLevel, 1}, {NVDAAllowUsageStats, 0},
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
 	{NVDAReportMouseShapeChanges, 0}, {NVDAAudioCoordinatesOnMouseMove, 0}, {NVDAAudioCoordinatesBrightness, 0},
 	{NVDAIgnoreInjectedMouseInput, 0},
@@ -825,7 +845,8 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // (IsNVDAGlobalSettingScript), and those that report something or open a
 // settings panel (reportCaretLocation, review_currentSymbol,
 // reportCaretLanguage, activateReviewCursorDialog, activateMathSettings,
-// activateWindowsOCRSettings, activateBrailleSettingsDialog, …). The
+// activateWindowsOCRSettings, activateBrailleSettingsDialog,
+// activatePrivacyAndSecuritySettings, …). The
 // mouseScroll scripts turn the mouse wheel where the pointer is
 // (mouseHandler.scrollMouseWheel), saying nothing themselves. cycleOcrLanguage and
 // toggleAutomaticRefreshOfRecogResult change Windows OCR's settings
@@ -860,7 +881,7 @@ var NVDAGlobalScripts = []string{
 	"review_readFromLineStart", "review_readToLineEnd", "review_currentSymbol",
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
-	"toggleMouseTextResolution", "activateBrailleSettingsDialog", "activateReviewCursorDialog",
+	"toggleMouseTextResolution", "activateBrailleSettingsDialog", "activatePrivacyAndSecuritySettings", "activateReviewCursorDialog",
 	"activateInputCompositionDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
@@ -881,7 +902,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
 	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
-	"activateBrailleSettingsDialog": true, "activateReviewCursorDialog": true,
+	"activateBrailleSettingsDialog": true, "activatePrivacyAndSecuritySettings": true, "activateReviewCursorDialog": true,
 	"activateInputCompositionDialog": true, "activateDocumentNavigationDialog": true,
 	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
 	"activateDefaultDictionaryDialog": true, "activateVoiceDictionaryDialog": true, "activateTemporaryDictionaryDialog": true,
@@ -989,20 +1010,21 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"showFormattingAtReview":   "Presents, in browse mode, formatting info for the current review cursor position.",
 	"reportFormatting": "Reports formatting info for the current review cursor position." +
 		" If pressed twice, presents the information in browse mode",
-	"reportFormattingAtCaret":           "Reports formatting info for the text under the caret.",
-	"showFormattingAtCaret":             "Presents, in browse mode, formatting info for the text under the caret.",
-	"activateBrailleSettingsDialog":     "Shows NVDA's braille settings",
-	"activateReviewCursorDialog":        "Shows NVDA's review cursor settings",
-	"activateInputCompositionDialog":    "Shows NVDA's input composition settings",
-	"activateDocumentNavigationDialog":  "Shows NVDA's document navigation settings",
-	"activateMathSettings":              "Shows NVDA's math settings",
-	"activateWindowsOCRSettings":        "Shows NVDA's Windows OCR settings",
-	"activateAdvancedSettings":          "Shows NVDA's Advanced settings",
-	"activateDefaultDictionaryDialog":   "Shows the NVDA default dictionary dialog",
-	"activateVoiceDictionaryDialog":     "Shows the NVDA voice-specific dictionary dialog",
-	"activateTemporaryDictionaryDialog": "Shows the NVDA temporary dictionary dialog",
-	"activateSpeechSymbolsDialog":       "Shows the NVDA symbol pronunciation dialog",
-	"reportActiveConfigurationProfile":  "Reports the name of the current NVDA configuration profile",
+	"reportFormattingAtCaret":            "Reports formatting info for the text under the caret.",
+	"showFormattingAtCaret":              "Presents, in browse mode, formatting info for the text under the caret.",
+	"activateBrailleSettingsDialog":      "Shows NVDA's braille settings",
+	"activatePrivacyAndSecuritySettings": "Shows NVDA's privacy and security settings",
+	"activateReviewCursorDialog":         "Shows NVDA's review cursor settings",
+	"activateInputCompositionDialog":     "Shows NVDA's input composition settings",
+	"activateDocumentNavigationDialog":   "Shows NVDA's document navigation settings",
+	"activateMathSettings":               "Shows NVDA's math settings",
+	"activateWindowsOCRSettings":         "Shows NVDA's Windows OCR settings",
+	"activateAdvancedSettings":           "Shows NVDA's Advanced settings",
+	"activateDefaultDictionaryDialog":    "Shows the NVDA default dictionary dialog",
+	"activateVoiceDictionaryDialog":      "Shows the NVDA voice-specific dictionary dialog",
+	"activateTemporaryDictionaryDialog":  "Shows the NVDA temporary dictionary dialog",
+	"activateSpeechSymbolsDialog":        "Shows the NVDA symbol pronunciation dialog",
+	"reportActiveConfigurationProfile":   "Reports the name of the current NVDA configuration profile",
 	"toggleConfigProfileTriggers": "Toggles disabling of all configuration profile triggers. " +
 		"Disabling remains in effect until NVDA is restarted",
 	"reportScreenCurtainState": "Reports the state of the screen curtain.",
@@ -1059,7 +1081,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		"NVDA's developer tools aren't simulated":   {"startWxInspectionTool", "openUserConfigurationDirectory"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
-			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",
+			"activateVisionSettingsDialog", "activateRemoteAccessSettings",
 			"activateAddonStoreSettings",
 		},
 	} {
@@ -1519,6 +1541,8 @@ func NVDADefaults() NVDASettings {
 		UseDefaultDictionary:                   true,
 		UseVoiceDictionary:                     true,
 		Math:                                   NVDAMathDefaults(),
+		ScreenCurtainWarnOnLoad:                true,
+		ScreenCurtainPlayToggleSounds:          true,
 	}
 }
 

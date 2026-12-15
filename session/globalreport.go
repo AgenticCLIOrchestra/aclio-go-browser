@@ -33,7 +33,8 @@ import (
 //     "Link has no apparent destination" still spoken).
 //   - mouseScrollUp / Down / Left / Right: the mouse wheel turned one notch
 //     where the pointer is, NVDA saying nothing (see mouseWheel).
-//   - activateBrailleSettingsDialog, activateReviewCursorDialog,
+//   - activateBrailleSettingsDialog, activatePrivacyAndSecuritySettings,
+//     activateReviewCursorDialog,
 //     activateInputCompositionDialog, activateDocumentNavigationDialog,
 //     activateMathSettings, activateWindowsOCRSettings,
 //     activateAdvancedSettings: NVDA's settings dialog on that panel
@@ -142,6 +143,9 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	case "activateBrailleSettingsDialog":
 		openSettingsPanel(a, panelBraille)
 		return settingsPanelOpened(panelBraille), nil
+	case "activatePrivacyAndSecuritySettings":
+		openSettingsPanel(a, panelPrivacy)
+		return settingsPanelOpened(panelPrivacy), nil
 	case "activateInputCompositionDialog":
 		openSettingsPanel(a, panelInputComposition)
 		return settingsPanelOpened(panelInputComposition), nil

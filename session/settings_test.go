@@ -210,7 +210,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportLinkDestinationInWindow", "reportCaretLanguage",
 		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
-		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
+		"activateBrailleSettingsDialog", "activateInputCompositionDialog", "activatePrivacyAndSecuritySettings",
 		"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
 		"activateSpeechSymbolsDialog",
 		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
