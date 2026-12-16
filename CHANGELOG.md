@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.324.1] - 2026-12-16
+
+### Fixed
+- VoiceOver's hint after a pause, and VO+Shift+N, now use the wording heard in recordings of VoiceOver itself (`preset/hints.go`; each string's source and confidence is in its comment):
+  - A toggle button (`aria-pressed`) says "To select or deselect this checkbox, press Control-Option-Space." ("You are currently on a toggle button. To select or deselect this checkbox, …": VoiceOver 12.4 with Chrome 111 in [w3c/aria-at#925](https://github.com/w3c/aria-at/issues/925), [ARIA-AT's toggle button report](https://aria-at.w3.org/report/2424/targets/162), Safari in [Adrian Roselli](http://adrianroselli.com/2021/10/switch-role-support.html); high confidence). It was "To click this button, …"
+  - A disabled item says "This item is dimmed." in place of its instructions ("You are currently on a button. This item is dimmed.": aria-at#925, Chrome 111). Recorded for a button; any other item that would have instructions has it too, a group excepted (low confidence). It had the instructions
+  - A menu item, a menu item checkbox or radio (all said "menu item") says "To choose this menu item, press Control-Option-Space." ([ARIA-AT's navigation menu button report](https://aria-at.w3.org/report/1205/targets/187), Safari's [transcript](https://op.europa.eu/en/web/accessibility/transcript-screen-readers-macos)). A "submenu" has the same instructions: it is still an AXMenuItem, but no source has it (low confidence). Menu items had none
+  - A radio button says its place after its role, "You are currently on a radio button, 1 of 3, …", and "To select this option, press Control-Option-Space." ([w3c/aria#1404](https://github.com/w3c/aria/issues/1404), [ARIA-AT](https://aria-at.w3.org/report/2346/targets/183); Safari, medium confidence for Chrome). It was "To select this radio button, …", with no place. No other role says its place: none is recorded
+  - The article is "an" before a vowel sound: "You are currently on an image, …", "an edit text" ([Kevin Yank](https://kevinyank.com/posts/test-screen-reader-accessibility-with-voiceover-on-mac/), Safari). It was always "a"
+  - A group container takes an article: "inside of a list", "inside of a table", "inside of a menu bar" ([EPUBLib #412](https://github.com/vocaro/EPUBLib/pull/412), [#508](https://github.com/vocaro/EPUBLib/pull/508)). The web area stays "inside of HTML content", Chrome's role description for it (Safari's is "web content"). The Chrome 111 recordings above have no ", inside of …" clause at all: it is kept, with medium-low confidence, in one constant (`voiceOverInside`)
+  - An item whose container is the web area ends its instructions with "To exit this web area, press Control-Option-Shift-Up Arrow.", as an item of its own, also when it has no instructions (Kevin Yank, Safari: "You are currently on an image, inside of web content. To exit this web area, …"; medium-low confidence for Chrome). It comes before the access key and the help tag (low confidence)
+  - A switch says the checkbox's sentence, "To select or deselect this checkbox, press Control-Option-Space." (Roselli; [Ionic](https://github.com/ionic-team/ionic-framework/wiki/Accessibility)). The "…this switch…" it said had no source
+- With "Speak instructions for using the item in the VoiceOver cursor" off (`Preset.VoiceOverInstructionsOff`) the web area's exit is left out with the instructions; the hint is still the help tag alone
+- The agent's prompt (`agent/SCREEN_READER.md`) and the README give the new wording
+- NVDA is unchanged: it has no hints
+- Updated tests: `TestVoiceOverInstructions`, `TestVoiceOverHintLocation`, `TestVoiceOverHintOnlyOnLanding`, `TestVoiceOverHelpTagDescriptions`, `TestVoiceOverHintAccessKey`, `TestVoiceOverInstructionsOff`, `TestVoAsGroupHint`, `TestVoiceOverHintsInPrompt`, the native `<select>` golden files, and the browser tests that build hints with `onIn` / `onPage`
+
 ## [0.324.0] - 2026-12-16
 
 ### Fixed
@@ -4222,6 +4239,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.324.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.0...v0.324.1
 [0.324.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.323.0...v0.324.0
 [0.323.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.322.0...v0.323.0
 [0.322.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.2...v0.322.0

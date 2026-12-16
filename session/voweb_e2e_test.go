@@ -28,9 +28,9 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"Logo", "image", onPage("image")}, {"End"}}},
-		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"image", onPage("image")}, {"red apple.png", "image", onPage("image")}, {"Logo", "image", onPage("image")}, {"End"}}},
+		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {"Logo", "image", onPage("image"), exitHint}, {"End"}}},
+		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {"image", onPage("image"), exitHint}, {"red apple.png", "image", onPage("image"), exitHint}, {"Logo", "image", onPage("image"), exitHint}, {"End"}}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -67,15 +67,15 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 <svg aria-hidden="true" width="10" height="10"><title>Hidden</title><path d="M0 0h10v10z"/></svg>
 <svg width="100" height="20"><a href="#go"><text x="0" y="15">Go</text></a></svg>
 <p>End</p>`)
-	logo, chart, mapImg := []string{"Logo", "image", onPage("image")}, []string{"Chart", "image", onPage("image")}, []string{"Map", "graphic", onPage("graphic")}
-	heading, link, end := []string{"Shop", "heading level 1", onPage("heading level 1")}, []string{"Go", "link", onPage("link"), linkHint}, []string{"End"}
+	logo, chart, mapImg := []string{"Logo", "image", onPage("image"), exitHint}, []string{"Chart", "image", onPage("image"), exitHint}, []string{"Map", "graphic", onPage("graphic"), exitHint}
+	heading, link, end := []string{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, []string{"Go", "link", onPage("link"), linkHint, exitHint}, []string{"End"}
 	for _, c := range []struct {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
 		{"", [][]string{heading, logo, chart, mapImg, link, end}},
 		{preset.VoiceOverImagesNever, [][]string{heading, link, end}},
-		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"graphic", onPage("graphic")}, {"graphic", onPage("graphic"), "To enter this graphic, press Control-Option-Shift-Down Arrow."}, link, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image"), exitHint}, mapImg, {"graphic", onPage("graphic"), exitHint}, {"graphic", onPage("graphic"), "To enter this graphic, press Control-Option-Shift-Down Arrow.", exitHint}, link, end}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -113,10 +113,10 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 		{"VO+Command+G", logo},
 		{"VO+Command+G", chart},
 		{"VO+Shift+L", []string{"Chart"}},
-		{"VO+Command+G", []string{"image", onPage("image")}},
+		{"VO+Command+G", []string{"image", onPage("image"), exitHint}},
 		{"VO+Command+G", mapImg},
 		{"VO+Shift+L", []string{"Map"}},
-		{"VO+Command+Shift+G", []string{"image", onPage("image")}},
+		{"VO+Command+Shift+G", []string{"image", onPage("image"), exitHint}},
 		{"VO+Command+Shift+G", chart},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
@@ -132,7 +132,7 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 	}{
 		{"g", logo},
 		{"i", chart},
-		{"g", []string{"image", onPage("image")}},
+		{"g", []string{"image", onPage("image"), exitHint}},
 		{"i", mapImg},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
@@ -310,7 +310,7 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		t.Errorf("VO+Shift+I: VoiceOver %q, want the headings alone", vo)
 	}
 	// The frame is a group: its hint is a frame's.
-	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow."}
+	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow.", exitHint}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); !reflect.DeepEqual(vo, frame) {
 		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame %q", vo, frame)
 	}

@@ -74,12 +74,12 @@ func TestE2EFrames(t *testing.T) {
 		nvda, vo  []string
 		frameName string // Focused's frame afterwards
 	}{
-		{"Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint}, "Same"},
-		{"Tab", []string{"Cross", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint}, "Cross"},
+		{"Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint, exitHint}, "Same"},
+		{"Tab", []string{"Cross", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint, exitHint}, "Cross"},
 		{"Enter", []string{"Clicked cross"}, []string{"Clicked cross"}, "Cross"}, // its live region
 		{"NVDA+Tab", []string{"Inner button", "button", "focused"}, nil, "Cross"},
 		{"NVDA+ArrowUp", []string{"Inner button"}, nil, "Cross"},
-		{"Shift+Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint}, "Same"},
+		{"Shift+Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint, exitHint}, "Same"},
 		{"Shift+Tab", []string{"Before", "button"}, []string{"Before", "button", onIn("button", "main"), buttonHint}, ""},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))

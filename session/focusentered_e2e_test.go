@@ -58,7 +58,7 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 	TakeAnnouncements(b)
 	do(t, b, js(`document.getElementById('facts').focus()`))
 	vo, nvda = heardBoth(t, b, "Facts", 2*time.Second)
-	if want := []string{"menu", "Facts", "collapsed", "submenu", "2 of 2", onIn("submenu", "menu")}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"menu", "Facts", "collapsed", "submenu", "2 of 2", onIn("submenu", "menu"), menuItemHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("submenu item: VoiceOver %q, want %q", vo, want)
 	}
 	if want := []string{"Facts", "sub Menu", "2 of 2"}; !reflect.DeepEqual(nvda, want) {
@@ -69,7 +69,7 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 	TakeAnnouncements(b)
 	do(t, b, js(`document.getElementById('view').focus()`))
 	vo, _ = heardBoth(t, b, "View", 2*time.Second)
-	if want := []string{"Main", "menu bar", "View", "collapsed", "menu item", "3 of 3", onIn("menu item", "menu bar")}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Main", "menu bar", "View", "collapsed", "menu item", "3 of 3", onIn("menu item", "menu bar"), menuItemHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("menu bar item with a popup: VoiceOver %q, want %q", vo, want)
 	}
 }
@@ -190,11 +190,11 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 		t.Errorf("VoiceOver %q, want the group's name and role alone first, no shortcut", vo)
 	}
 	do(t, b, press("Tab"))
-	vo, nvda = heardBoth(t, b, buttonHint, 2*time.Second)
+	vo, nvda = heardBoth(t, b, exitHint, 2*time.Second)
 	if want := []string{"Save", "button", "Control plus S"}; !reflect.DeepEqual(nvda, want) { // NVDA's symbol level, "some"
 		t.Errorf("Save: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint, exitHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
 	}
 

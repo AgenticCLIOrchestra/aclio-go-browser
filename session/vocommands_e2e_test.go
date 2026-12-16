@@ -26,14 +26,14 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	TakeAnnouncements(b)
 	voSteps(t, b, []voKeyStep{
 		{"VO+Q", []string{"Single-Key Quick Nav on"}},
-		{"y", []string{"Top", "heading level 1", onPage("heading level 1")}},
+		{"y", []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}},
 		// b is the next link now; Shift+B stays the previous button.
-		{"b", []string{"Go there", "link", onPage("link"), linkHint}},
-		{"Shift+B", []string{"Save", "button", onPage("button"), buttonHint}},
-		{"VO+Shift+Y", []string{"Cancel", "button", onPage("button"), buttonHint}},
+		{"b", []string{"Go there", "link", onPage("link"), linkHint, exitHint}},
+		{"Shift+B", []string{"Save", "button", onPage("button"), buttonHint, exitHint}},
+		{"VO+Shift+Y", []string{"Cancel", "button", onPage("button"), buttonHint, exitHint}},
 		{"VO+Q", []string{"Single-Key Quick Nav off"}},
 		{"VO+Shift+Q", []string{"Quick Nav on"}},
-		{"Shift+ArrowUp", []string{"Mid", "heading level 2", onPage("heading level 2")}},
+		{"Shift+ArrowUp", []string{"Mid", "heading level 2", onPage("heading level 2"), exitHint}},
 		{"VO+Shift+Q", []string{"Quick Nav off"}},
 	})
 	if got := takePageKeys(t, b); len(got) != 0 {
@@ -50,7 +50,7 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	}
 	voSteps(t, b, []voKeyStep{
 		{"VO+Shift+K", []string{"Option key commands on"}},
-		{"Option+J", []string{"End", "heading level 2", onPage("heading level 2")}},
+		{"Option+J", []string{"End", "heading level 2", onPage("heading level 2"), exitHint}},
 	})
 	nvda, vo, res := browseStep(t, b, press("Alt+Shift+J"))
 	if len(vo) != 0 || len(res) > 0 && strings.Contains(res[0], "User command set") {
