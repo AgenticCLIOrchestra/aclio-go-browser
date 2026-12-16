@@ -612,7 +612,17 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 		if got, err = RenderInitial(initial(t, p)); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(got, noInstructions) || !strings.Contains(got, "only the item's help tag") {
+		if tags == preset.VoiceOverHelpTagsDoNothing {
+			// No instructions and no help tag: one line, no contradiction.
+			if !strings.Contains(got, "VoiceOver speaks no hint after a pause here") ||
+				strings.Contains(got, noInstructions) || strings.Contains(got, "only the item's help tag") ||
+				strings.Contains(got, "leaves out the item's help tag") {
+				t.Errorf("instructions off, help tags %q: prompt doesn't give the single no-hint line", tags)
+			}
+			continue
+		}
+		if !strings.Contains(got, noInstructions) || !strings.Contains(got, "only the item's help tag") ||
+			strings.Contains(got, "speaks no hint after a pause") {
 			t.Errorf("instructions off, help tags %q: prompt doesn't say so", tags)
 		}
 	}

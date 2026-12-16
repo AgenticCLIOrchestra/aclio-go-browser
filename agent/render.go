@@ -286,7 +286,9 @@ pause on an item. VO+Shift+N and VO+Shift+H still read them.`
 // altogether.
 func voiceOverHintsDiffGuide(p preset.Preset) string {
 	var lines []string
-	if !p.VoiceOverHintsOff {
+	if !p.VoiceOverHintsOff && p.VoiceOverInstructionsOff && p.VoiceOverHelpTags == preset.VoiceOverHelpTagsDoNothing {
+		lines = append(lines, "VoiceOver speaks no hint after a pause here (no instructions, no help tag): VO+Shift+N and VO+Shift+H still read them.")
+	} else if !p.VoiceOverHintsOff {
 		if p.VoiceOverInstructionsOff {
 			lines = append(lines, "VoiceOver speaks no instructions here: its hint after a pause on an item has only the item's help tag (a title), not where the item is, how to use it or its access key. VO+Shift+N still reads the whole hint.")
 		}
