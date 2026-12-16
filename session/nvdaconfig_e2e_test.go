@@ -48,14 +48,15 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 		t.Errorf("after saving and NVDA+Control+R: settings %+v, want the saved %+v", got, changed)
 	}
 
-	// The second press does nothing, the third resets to factory defaults,
-	// the fourth does nothing.
-	expect("NVDA+Control+R twice", []string{}, press("NVDA+Control+r"))
-	expect("NVDA+Control+R three times", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"))
+	// Within one batch the first press applies the saved configuration, the
+	// second does nothing, the third resets to factory defaults, the fourth
+	// does nothing.
+	wantReset := []string{"Configuration applied", "Configuration restored to factory defaults"}
+	expect("NVDA+Control+R three times", wantReset, press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"))
 	if got := NVDASettings(b); !reflect.DeepEqual(got, preset.NVDADefaults()) {
 		t.Errorf("after NVDA+Control+R three times: settings %+v, want NVDA's defaults", got)
 	}
-	expect("NVDA+Control+R four times", []string{}, press("NVDA+Control+r"))
+	expect("NVDA+Control+R four times", wantReset, press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"))
 	if got := NVDASettings(b); !reflect.DeepEqual(got, preset.NVDADefaults()) {
 		t.Errorf("after NVDA+Control+R four times: settings %+v, want NVDA's defaults", got)
 	}
@@ -115,8 +116,7 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	if got := NVDASettings(b); !reflect.DeepEqual(got, advanced) {
 		t.Errorf("NVDA+Control+R, Advanced: settings %+v, want the saved %+v", got, advanced)
 	}
-	browseStep(t, b, press("NVDA+Control+r"))
-	expect("NVDA+Control+R three times, Advanced", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"))
+	expect("NVDA+Control+R three times, Advanced", []string{"Configuration applied", "Configuration restored to factory defaults"}, press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"))
 	if got := NVDASettings(b); got.CancelExpiredFocusSpeech != preset.NVDAExpiredFocusDefault || got.LoadChromiumVBufOnBusyState != preset.NVDABoolFlagDefault ||
 		got.TextParagraphRegex != preset.NVDADefaultTextParagraphRegex || got.SpeechDictsUseModernRegex != preset.NVDABoolFlagDefault {
 		t.Errorf("factory defaults, Advanced: expired focus %d, busy %q, regex %q, speech dictionary regex %q", got.CancelExpiredFocusSpeech, got.LoadChromiumVBufOnBusyState, got.TextParagraphRegex, got.SpeechDictsUseModernRegex)
@@ -198,8 +198,8 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	if got := NVDASettings(b); !got.ScreenCurtainPlayToggleSounds || got.ScreenCurtainWarnOnLoad {
 		t.Errorf("the panel's OK: playToggleSounds %v, warnOnLoad %v; want on, off", got.ScreenCurtainPlayToggleSounds, got.ScreenCurtainWarnOnLoad)
 	}
-	expect("NVDA+Control+Escape, with sound", []string{"(sound: screen curtain off)", "Screen curtain disabled"}, press("NVDA+Control+Escape"))
-	expect("NVDA+Control+Escape again, with sound", []string{"(sound: screen curtain on)", "Screen curtain enabled"}, press("NVDA+Control+Escape"))
+	// Both presses in one batch: the second counts as a repeat.
+	expect("NVDA+Control+Escape twice, with sound", []string{"(sound: screen curtain off)", "Screen curtain disabled", "(sound: screen curtain on)", "Screen curtain enabled"}, press("NVDA+Control+Escape"), press("NVDA+Control+Escape"))
 	expect("NVDA+Control+R, screen curtain", []string{"Configuration applied"}, press("NVDA+Control+r"))
 	if got := NVDASettings(b); got.ScreenCurtainPlayToggleSounds || got.ScreenCurtainWarnOnLoad || b.nvda.curtain.running {
 		t.Errorf("NVDA+Control+R, screen curtain: playToggleSounds %v, warnOnLoad %v, running %v; want the preset's, the curtain off",
@@ -249,8 +249,9 @@ func TestE2ENVDAConfigurationRevertSynth(t *testing.T) {
 	if synthOf(b.nvda) != synthSilence {
 		t.Errorf("after NVDA+Control+R: synthesizer %v, want the saved No speech", synthOf(b.nvda))
 	}
-	browseStep(t, b, press("NVDA+Control+r"))
-	expect("factory defaults", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"))
+	// Repeats count only within one batch: the first press reverts to the saved
+	// configuration silently, the third restores the factory defaults.
+	expect("factory defaults", []string{"Configuration restored to factory defaults"}, press("NVDA+Control+r"), press("NVDA+Control+r"), press("NVDA+Control+r"))
 	if synthOf(b.nvda) != synthOneCore {
 		t.Errorf("factory defaults: synthesizer %v, want OneCore", synthOf(b.nvda))
 	}
