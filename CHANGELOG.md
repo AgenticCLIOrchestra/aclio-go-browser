@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.321.2] - 2026-12-16
+
+### Fixed
+- VoiceOver names the activity a website puts in force, as Apple's "Use VoiceOver activities on Mac" (vo35752) says: "If you switch to or open an app or website that you associated an activity with, VoiceOver identifies the activity (if verbosity is set to Medium or High)" (the 10.8 and 10.7 guides alike), where the switch said nothing. When the active tab's page moves onto one of an activity's websites (a page load, a navigation, a tab switch, or a reload ending a VO+X choice; `voSyncActivity`, `voPageActivity`), VoiceOver alone says the activity's `Name` with its own wording (`sayVOOwn`): `goTo` onto a "Mail" activity's site says "Mail", "<title>", "HTML content". The name before the title is low confidence (Apple gives no order); the name as the wording is medium confidence, as for VO+X
+- Leaving the site for VoiceOver's own settings, the same activity staying in force, a VO+X choice still in force on its page, and `session.SetVoiceOverActivities` (configuration) still say nothing
+- The speech verbosity is read through `voSpeechVerbosity` (`voSiteActivitySaid`): the name is said at High (the default) and Medium, not at Low. The level in force after the switch counts, so an activity that sets `SpeechVerbosity: low` itself isn't named (low confidence). Low now differs from High in this alone: the result of selecting Low or Medium on the Verbosity rotor (`voSpeechVerbosityNote`), `session/voverbosity.go`'s comments, the preset's `VoiceOverSpeechVerbosity` docs, the README's Verbosity rotor and Activities paragraphs and the agent's prompt (`agent/render.go`, `agent/SCREEN_READER.md`, `voiceOverTextDiffGuide` for a Low preset, `voiceOverActivitiesGuide`) say so, where they said the switch is silent
+- Unchanged: NVDA, whose configuration profiles (`session/profiles.go`) stay silent and separate; the name goes in VoiceOver's feed only
+- Extended tests: `TestE2EVoiceOverActivities` (the name said entering the site and on the reload, nothing extra leaving it, nothing at Low, the name at Medium, NVDA's speech the same on and off the site), `TestVoiceOverActivitySwitch`, `TestSetVoiceOverActivities`, `TestVoiceOverActivityRotorOutlives` and `TestVoiceOverActivitiesInPrompt`
+
 ## [0.321.1] - 2026-12-16
 
 ### Fixed
@@ -4185,6 +4194,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.321.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.1...v0.321.2
 [0.321.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.0...v0.321.1
 [0.321.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.320.1...v0.321.0
 [0.320.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.320.0...v0.320.1

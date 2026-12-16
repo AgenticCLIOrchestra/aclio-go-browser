@@ -243,9 +243,13 @@ func VoiceOverNumbersSettings() []VoiceOverNumbers {
 // "Default Speech Verbosity" (https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac):
 // "Choose the default verbosity level—High, Medium, or Low—for items on the
 // screen." "By default, VoiceOver provides a high level of detail"
-// (https://support.apple.com/guide/voiceover/vo27984/mac). Apple doesn't
-// say what Medium or Low leave out, so the simulation speaks at High for
-// each (the session keeps the setting, for when that is known).
+// (https://support.apple.com/guide/voiceover/vo27984/mac). Apple documents
+// one thing Low leaves out: VoiceOver "identifies the activity" a website
+// switches to only "if verbosity is set to Medium or High"
+// (https://support.apple.com/guide/voiceover/use-voiceover-activities-vo35752/mac).
+// Otherwise it doesn't say what Medium or Low leave out, so the simulation
+// speaks at High for each (the session keeps the setting, for when that is
+// known).
 type VoiceOverSpeechVerbosity string
 
 const (

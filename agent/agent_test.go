@@ -1113,10 +1113,15 @@ func TestVoiceOverActivitiesInPrompt(t *testing.T) {
 	}
 	for _, want := range []string{"VoiceOver has activities", `"Docs" is in force on https://example.com and sets Punctuation, Hints`,
 		`"Quiet" is in force on no website (VO+X chooses it) and sets TypingEcho`, `VoiceOver's own settings above ("Default")`,
+		"switching to a website's activity, VoiceOver says the activity's name", "not at Low speech verbosity",
+		"leaving the site for its own settings says nothing",
 		"VO+X opens the Activity Chooser", "VO+X+X switches to the previous activity", "NVDA is unaffected"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt lacks %q", want)
 		}
+	}
+	if strings.Contains(got, "saying nothing as it switches") {
+		t.Error("prompt says a switch to a website's activity is silent")
 	}
 }
 

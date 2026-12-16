@@ -215,7 +215,7 @@ type Preset struct {
     VoiceOverMovingCursor   preset.VoiceOverMovingCursor   // "When moving the cursor": "speak text the cursor passes" (default), "speak text to the right of the cursor"
     VoiceOverMisspelled     preset.VoiceOverMisspelled     // "When encountering a misspelled word": "do nothing" (default), "play tone", "speak attributes", "change pitch"
     VoiceOverNumbers        preset.VoiceOverNumbers        // "Read numbers as": "words" (default), "digits"
-    VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High)
+    VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High, but Low doesn't name an activity as a website switches to it)
     VoiceOverControlVerbosity map[string]preset.VoiceOverControlSetting // Speech > "Additional options", by control ("checkbox", "radio button", "button", "link", "text field", "pop-up button", …): Verbosity "default" (default), "low", "medium", "high" (kept; speech stays as at High) or "custom" with an Order of VoiceOver's parts "name", "status", "content", "type" ("role" and "value" accepted as aliases of type and content)
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -241,7 +241,7 @@ type Preset struct {
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
     VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
-    VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one; VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
+    VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one (VoiceOver says its name as a site switches to it, but at Low verbosity); VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
     BrowserSpellcheckOff bool // Chrome's own spell checker off: NVDA hears no spelling errors in editable fields but the page's own (on by default, as in Chrome)
 }
 ```
@@ -1288,9 +1288,11 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   ([Speech](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac): "Choose the default verbosity level—High,
   Medium, or Low—for items on the screen", and "To use the Verbosity rotor to change the default verbosity level while
   working, press VO-V"); High is the default ("By default, VoiceOver provides a high level of detail",
-  [vo27984](https://support.apple.com/guide/voiceover/vo27984/mac)). Apple doesn't say what Medium or Low leave out, so
-  the level is kept (`voSpeechVerbosity`, the one place to add the omissions from evidence) but speech stays as at
-  High; the result of selecting Medium or Low says so, as does the agent's prompt. The preset sets it as
+  [vo27984](https://support.apple.com/guide/voiceover/vo27984/mac)). The one thing Apple documents Low leaving out is
+  the activity's name as a website switches to it (VoiceOver "identifies the activity (if verbosity is set to Medium
+  or High)"; see VoiceOver's Activities). Apple doesn't say what else Medium or Low leave out, so the level is kept
+  (`voSpeechVerbosity`, the one place to add the omissions from evidence) but speech stays as at High otherwise; the
+  result of selecting Medium or Low says so, as does the agent's prompt. The preset sets it as
   `VoiceOverSpeechVerbosity` (`session.SetVoiceOverSpeechVerbosity`). Its "Additional options" ("Display a list of
   controls for which you can individually set a verbosity level ... (Default, Low, Medium, or High)") are the preset's
   `VoiceOverControlVerbosity` (`session.SetVoiceOverControlVerbosity`), keyed by control: `preset.VoiceOverControls`,
@@ -2267,8 +2269,15 @@ From Apple's VoiceOver guide (navigation and general commands):
   `GroupTableItems`, `AlwaysAllowKeyboardNav`). Hot Spots, which Apple's
   [10.9 appendix](https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html) lists too, aren't carried.
   - While the active tab's top document is on an activity's website (the first activity matching; checked as a page
-    loads, the page navigates or the tab changes), the settings it includes apply over the session's own, saying
-    nothing; leaving the site gives them back. A setting it leaves out stays the session's, as changed meanwhile (by
+    loads, the page navigates or the tab changes), the settings it includes apply over the session's own, and
+    VoiceOver says the activity's name ("If you switch to or open an app or website that you associated an activity
+    with, VoiceOver identifies the activity (if verbosity is set to Medium or High)",
+    [Use VoiceOver activities](https://support.apple.com/guide/voiceover/use-voiceover-activities-vo35752/mac)): on a
+    page load before the page's title and "HTML content" (Apple gives no order: low confidence), and not when the
+    speech verbosity in force after the switch is Low (so an activity setting `SpeechVerbosity: low` itself isn't
+    named; low confidence). Leaving the site gives the settings back, saying nothing (Apple describes switching to an
+    activity alone); so does the same activity staying in force, a VO+X choice still in force, or
+    `session.SetVoiceOverActivities`. NVDA hears none of it. A setting it leaves out stays the session's, as changed meanwhile (by
     the Verbosity rotor too). `session.VoiceOverActivity` names the one in force.
   - **VO+X** ("Open the Activity Chooser", Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac))
     opens a menu like the Hot Spot Chooser: "Default" (VoiceOver's own settings) and the activities, the one in force

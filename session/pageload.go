@@ -556,7 +556,9 @@ func voPageLoad(a *announcer, js string) {
 		return
 	}
 	// A new document: its site's activity is used, one chosen by hand
-	// (VO-X) ending with the old one (voactivity.go).
+	// (VO-X) ending with the old one (voactivity.go). A switch to the
+	// site's activity says its name, here before the title and "HTML
+	// content" (Apple gives no order: low confidence).
 	voPageActivity(a)
 	// A new document: the cursor starts over, at the web area, or follows
 	// focus to the element the page focused; the menus, Find field and label field close

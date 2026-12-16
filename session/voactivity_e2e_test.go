@@ -12,10 +12,12 @@ import (
 // level (All) is VoiceOver's on that site's pages, the session's own (Some)
 // elsewhere. VO+X opens the Activity Chooser (the default and the
 // activities), choosing one uses it until the page changes, and VO+X+X
-// switches to the previous activity. NVDA hears none of it.
+// switches to the previous activity. Going onto the site names the activity
+// (but at Low speech verbosity); leaving it says nothing more. NVDA hears
+// none of it.
 func TestE2EVoiceOverActivities(t *testing.T) {
 	e2e(t)
-	const page = `<!doctype html><title>Mail</title>
+	const page = `<!doctype html><title>Inbox</title>
 <p>Mail me at a+b@x.com</p>`
 	site, other := pageServer(t, page), pageServer(t, page)
 	b := openAnnouncing(t, other, "/")
@@ -39,8 +41,22 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 		}
 	}
 	line("another site", some, "")
-	// Entering the activity's site: its punctuation level, said nothing.
-	browseStep(t, b, goTo(site.URL+"/"))
+	// Entering the activity's site: its punctuation level, and VoiceOver
+	// "identifies the activity" by its name before the page's title and
+	// "HTML content" (the order is low confidence); NVDA says what it says
+	// on any page load.
+	load := func(what, url string, want []string, activity string) []string {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, goTo(url))
+		if !reflect.DeepEqual(vo, want) {
+			t.Errorf("%s: VoiceOver %q, want %q", what, vo, want)
+		}
+		if got := VoiceOverActivity(b); got != activity {
+			t.Errorf("%s: activity %q, want %q", what, got, activity)
+		}
+		return nvda
+	}
+	load("onto the activity's site", site.URL+"/", []string{"Mail", "Inbox", "HTML content"}, "Mail")
 	line("the activity's site", all, "Mail")
 	// The Activity Chooser, on the activity in force; Enter on Default
 	// uses VoiceOver's own settings on this page.
@@ -61,9 +77,22 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	step("VO+X", []string{"Activity Chooser", "Default"}, "Activity Chooser")
 	step("Escape", nil, "Activity Chooser closed")
 	// A choice lasts until the page changes: a reload uses the site's
-	// activity again, and leaving the site the session's own settings.
-	browseStep(t, b, goTo(site.URL+"/"))
+	// activity again, naming it, and leaving the site the session's own
+	// settings, saying nothing more than the page.
+	load("reloaded", site.URL+"/", []string{"Mail", "Inbox", "HTML content"}, "Mail")
 	line("reloaded", all, "Mail")
-	browseStep(t, b, goTo(other.URL+"/"))
+	nvdaOff := load("left the site", other.URL+"/", []string{"Inbox", "HTML content"}, "")
 	line("left the site", some, "")
+	// At Low speech verbosity VoiceOver doesn't name it ("if verbosity is
+	// set to Medium or High"); at Medium it does.
+	SetVoiceOverSpeechVerbosity(b, preset.VoiceOverSpeechVerbosityLow)
+	nvdaLow := load("onto the site at Low", site.URL+"/", []string{"Inbox", "HTML content"}, "Mail")
+	load("left the site at Low", other.URL+"/", []string{"Inbox", "HTML content"}, "")
+	SetVoiceOverSpeechVerbosity(b, preset.VoiceOverSpeechVerbosityMedium)
+	nvdaMedium := load("onto the site at Medium", site.URL+"/", []string{"Mail", "Inbox", "HTML content"}, "Mail")
+	// NVDA, whose configuration profiles are separate, says the same on
+	// and off the site.
+	if !reflect.DeepEqual(nvdaMedium, nvdaOff) || !reflect.DeepEqual(nvdaLow, nvdaOff) || len(nvdaOff) == 0 {
+		t.Errorf("NVDA on the site %q, at Low %q, off it %q; want the same", nvdaMedium, nvdaLow, nvdaOff)
+	}
 }
