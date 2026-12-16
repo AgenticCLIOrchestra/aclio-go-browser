@@ -90,6 +90,33 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 			t.Errorf("help tags %q: VoiceOverItemHint = %q", tags, got)
 		}
 	}
+	// "Speak instructions for using the item in the VoiceOver cursor" off:
+	// the hint is the help tag alone, as "When an item has a help tag" has
+	// it; nothing with Do Nothing or no help tag. VO+Shift+N and VO+Shift+H
+	// don't change.
+	for tags, want := range map[VoiceOverHelpTags][]string{
+		"":                                 {"Saves the draft"},
+		VoiceOverHelpTagsSpeakHelp:         {"Saves the draft"},
+		VoiceOverHelpTagsSpeakNotification: {"(sound: help tag)"},
+		VoiceOverHelpTagsDoNothing:         nil,
+	} {
+		fe := button("title", false)
+		if got := VoiceOverInstructionlessHint(fe, nil, tags); !reflect.DeepEqual(got, want) {
+			t.Errorf("instructions off, help tags %q: VoiceOverInstructionlessHint = %q, want %q", tags, got, want)
+		}
+		if got := VoiceOverInstructionlessHint(button("aria-describedby", false), nil, tags); got != nil {
+			t.Errorf("instructions off, help tags %q, no help tag: VoiceOverInstructionlessHint = %q, want none", tags, got)
+		}
+		if got := VoiceOverInstructionlessHint(fe, fe, tags); got != nil {
+			t.Errorf("instructions off, help tags %q, focus stayed: VoiceOverInstructionlessHint = %q, want none", tags, got)
+		}
+		if got := VoiceOverItemHint(fe); !reflect.DeepEqual(got, []string{here, hint, "Saves the draft"}) {
+			t.Errorf("instructions off, help tags %q: VoiceOverItemHint = %q", tags, got)
+		}
+		if got := VoiceOverHelpTag(fe); got != "Saves the draft" {
+			t.Errorf("instructions off, help tags %q: VoiceOverHelpTag = %q", tags, got)
+		}
+	}
 	if got := VoiceOverHint(&FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), NodeID: 4, Description: ptr("About"),
 		AXState: AXState{DescriptionFrom: "title"}}, nil, VoiceOverHelpTagsDoNothing); !reflect.DeepEqual(got, []string{"You are currently on a heading, inside of HTML content."}) {
 		t.Errorf("help tag alone, do nothing: VoiceOverHint = %q, want where it is alone", got)
@@ -288,6 +315,13 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		if got := VoiceOverItemHint(c.fe); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: VoiceOverItemHint = %q, want %q", c.what, got, c.want)
 		}
+		// Instructions off: where it is is left out with them (low
+		// confidence), each help tag setting alike.
+		for _, tags := range VoiceOverHelpTagsSettings() {
+			if got := VoiceOverInstructionlessHint(c.fe, nil, tags); got != nil {
+				t.Errorf("%s, instructions off, help tags %q: VoiceOverInstructionlessHint = %q, want none", c.what, tags, got)
+			}
+		}
 		before := AnnounceNVDA(nil, nil, c.fe, nil)
 		if slices.ContainsFunc(before, func(s string) bool { return strings.HasPrefix(s, "You are currently") }) {
 			t.Errorf("%s: AnnounceNVDA = %q, want no hint", c.what, before)
@@ -326,6 +360,13 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	}
 	if got := VoiceOverHint(opt(2), opt(2), ""); got != nil {
 		t.Errorf("active descendant stayed: VoiceOverHint = %q", got)
+	}
+	// Instructions off: the help tag, only on landing too.
+	if got := VoiceOverInstructionlessHint(opt(2), opt(1), VoiceOverHelpTagsSpeakHelp); !reflect.DeepEqual(got, []string{"Red"}) {
+		t.Errorf("instructions off, active descendant moved: VoiceOverInstructionlessHint = %q", got)
+	}
+	if got := VoiceOverInstructionlessHint(opt(2), opt(2), VoiceOverHelpTagsSpeakHelp); got != nil {
+		t.Errorf("instructions off, active descendant stayed: VoiceOverInstructionlessHint = %q", got)
 	}
 	if got := Announce(opt(2), opt(1), ""); !reflect.DeepEqual(got, []string{"Apple"}) {
 		t.Errorf("active descendant moved: Announce = %q, want its help tag left for the hint", got)
@@ -400,6 +441,20 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 	titled.Description, titled.DescriptionFrom = ptr("Go home"), "title"
 	if got := VoiceOverItemHint(titled); !reflect.DeepEqual(got, append(slices.Clone(want), "Go home")) {
 		t.Errorf("with a help tag: VoiceOverItemHint = %q", got)
+	}
+	// Instructions off: the access key goes with them (low confidence), the
+	// help tag stays as "When an item has a help tag" has it.
+	for tags, want := range map[VoiceOverHelpTags][]string{
+		VoiceOverHelpTagsSpeakHelp:         {"Go home"},
+		VoiceOverHelpTagsSpeakNotification: {VoiceOverHelpTagSound},
+		VoiceOverHelpTagsDoNothing:         nil,
+	} {
+		if got := VoiceOverInstructionlessHint(titled, nil, tags); !reflect.DeepEqual(got, want) {
+			t.Errorf("instructions off, help tags %q: VoiceOverInstructionlessHint = %q, want %q", tags, got, want)
+		}
+		if got := VoiceOverInstructionlessHint(link("s"), nil, tags); got != nil {
+			t.Errorf("instructions off, help tags %q, no help tag: VoiceOverInstructionlessHint = %q, want none", tags, got)
+		}
 	}
 	// An item with no instructions still has it.
 	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2), AccessKey: "1"}}

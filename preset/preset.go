@@ -46,11 +46,26 @@ type Preset struct {
 	// VoiceOverHintsOff turns VoiceOver's hints off, for a preset that
 	// perceives the focused element: VoiceOver Utility's Verbosity > Hints
 	// with "Speak instructions for using the item in the VoiceOver cursor"
-	// off and "When an item has a help tag" set to Do Nothing. VoiceOver
-	// then no longer speaks an item's instructions and help tag after a
-	// pause on it (VoiceOverHint); VO+Shift+N and VO+Shift+H still read
-	// them. The zero value is VoiceOver's default: hints on.
+	// off and "When an item has a help tag" set to Do Nothing, both at once
+	// (VoiceOverInstructionsOff turns the first off alone). VoiceOver then
+	// no longer speaks an item's instructions and help tag after a pause on
+	// it (VoiceOverHint); VO+Shift+N and VO+Shift+H still read them. The
+	// zero value is VoiceOver's default: hints on.
 	VoiceOverHintsOff bool
+	// VoiceOverInstructionsOff turns off VoiceOver Utility's Verbosity >
+	// Hints > "Speak instructions for using the item in the VoiceOver
+	// cursor" ("Have VoiceOver automatically read instructions, if
+	// available, for the item") alone, for a preset that perceives the
+	// focused element: the hint after a pause on an item then holds only
+	// its help tag as VoiceOverHelpTags has it
+	// (VoiceOverInstructionlessHint), nothing with Do Nothing. Where the
+	// item is ("You are currently on a button, inside of HTML content.")
+	// and its access key ("Access key available: S") are taken for
+	// instructions and left out too (low confidence: Apple doesn't say).
+	// VO+Shift+N and VO+Shift+H still read the whole hint and the help tag.
+	// The zero value is VoiceOver's default: instructions on.
+	// VoiceOverHintsOff turns them off as well.
+	VoiceOverInstructionsOff bool
 	// VoiceOverHelpTags is VoiceOver Utility's Verbosity > Hints > "When an
 	// item has a help tag", for a preset that perceives the focused element:
 	// what VoiceOver's hint after a pause has for an item's help tag
@@ -59,7 +74,8 @@ type Preset struct {
 	// VoiceOverHelpTagSound, "(sound: help tag)", in its place (Apple doesn't
 	// print what VoiceOver says: low confidence); "do nothing" leaves it out.
 	// VO+Shift+N and VO+Shift+H read it either way; VoiceOverHintsOff
-	// silences the whole hint.
+	// silences the whole hint, VoiceOverInstructionsOff leaves the help tag
+	// alone in it.
 	VoiceOverHelpTags VoiceOverHelpTags
 	// VoiceOverPhoneticCharacters turns on VoiceOver Utility's Verbosity >
 	// Hints > "Append phonetic pronunciation to single characters", for a

@@ -52,16 +52,58 @@ func SetVoiceOverHelpTags(b *Browser, v preset.VoiceOverHelpTags) {
 	b.voiceOverHelpTags = v
 }
 
+// SetVoiceOverInstructions sets VoiceOver Utility's Verbosity > Hints >
+// "Speak instructions for using the item in the VoiceOver cursor" for b
+// (preset.Preset's VoiceOverInstructionsOff turns it off): off, the hint
+// after a pause holds only the item's help tag as SetVoiceOverHelpTags has
+// it (preset.VoiceOverInstructionlessHint), without where the item is, its
+// instructions and its access key. SetVoiceOverHints off still silences the
+// whole hint. VO+Shift+N and VO+Shift+H read it either way. A hint already
+// waiting for VoiceOver's pause keeps what it had.
+func SetVoiceOverInstructions(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.instructionsOff = !on
+	}
+	b.voiceOverInstructionsOff = !on
+}
+
+// VoiceOverInstructions reports whether b's VoiceOver speaks an item's
+// instructions in its hint ("Speak instructions for using the item in the
+// VoiceOver cursor").
+func VoiceOverInstructions(b *Browser) bool {
+	return b == nil || !b.voiceOverInstructionsOff
+}
+
 // noteHint makes the hint for fe, focused now after VoiceOver last heard of
 // prev, the one waiting for VoiceOver's pause, when VoiceOver's cursor landed
 // on an item with one. Call it after appending what VoiceOver said for fe.
 func noteHint(a *announcer, fe, prev *preset.FocusedElement) {
-	if a.hintsOff {
-		return
-	}
-	if h := preset.VoiceOverHint(fe, prev, a.helpTags); h != nil {
+	if h := voHintOf(a, fe, prev); h != nil {
 		a.hint = h
 	}
+}
+
+// voHintOf is the hint VoiceOver speaks after a pause for fe, focused now
+// after VoiceOver last heard of prev (nil: the item its cursor landed on),
+// as a's Verbosity > Hints settings have it: nil with hints off, the help
+// tag alone with instructions off.
+func voHintOf(a *announcer, fe, prev *preset.FocusedElement) []string {
+	switch {
+	case a.hintsOff:
+		return nil
+	case a.instructionsOff:
+		return preset.VoiceOverInstructionlessHint(fe, prev, a.helpTags)
+	}
+	return preset.VoiceOverHint(fe, prev, a.helpTags)
+}
+
+// voHintNeedsGroup reports whether the hint a speaks after a pause depends
+// on whether the item is a group (its location and instructions do, its
+// help tag doesn't).
+func voHintNeedsGroup(a *announcer) bool {
+	return !a.hintsOff && !a.instructionsOff
 }
 
 // speakHint says the hint waiting for VoiceOver's pause, if any: the pause

@@ -262,6 +262,44 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	}
 	SetVoiceOverHelpTags(b, "")
 
+	// "Speak instructions for using the item in the VoiceOver cursor" off:
+	// the hint after a pause is the help tag alone, as "When an item has a
+	// help tag" has it, without where the item is, its instructions (and
+	// access key); an item with no help tag has none. VO+Shift+N and
+	// VO+Shift+H still read the whole hint and the help tag; NVDA's feed
+	// doesn't change.
+	SetVoiceOverInstructions(b, false)
+	for _, c := range []struct {
+		tags preset.VoiceOverHelpTags
+		want []string
+	}{
+		{"", []string{"Save", "button", "Saves the draft"}},
+		{preset.VoiceOverHelpTagsSpeakHelp, []string{"Save", "button", "Saves the draft"}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", preset.VoiceOverHelpTagSound}},
+		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button"}},
+	} {
+		what := "instructions off, help tags " + string(c.tags)
+		SetVoiceOverHelpTags(b, c.tags)
+		focusOn("start")
+		nvda, vo, _ = browseStep(t, b, press("Tab"))
+		check(what, nvda, vo, []string{"Save", "button", "Saves the draft"}, c.want)
+		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+		check("VO+Shift+N, "+what, nvda, vo, []string{}, []string{onPage("button"), buttonHint, "Saves the draft"})
+		nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
+		check("VO+Shift+H, "+what, nvda, vo, []string{}, []string{"Saves the draft"})
+		nvda, vo, _ = browseStep(t, b, press("Tab"))
+		check("link, "+what, nvda, vo, []string{"First", "link"}, []string{"First", "link"})
+	}
+	// Hints off as well: nothing, the help tag spoken or not.
+	SetVoiceOverHelpTags(b, preset.VoiceOverHelpTagsSpeakHelp)
+	SetVoiceOverHints(b, false)
+	focusOn("start")
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("instructions and hints off", nvda, vo, []string{"Save", "button", "Saves the draft"}, []string{"Save", "button"})
+	SetVoiceOverHints(b, true)
+	SetVoiceOverInstructions(b, true)
+	SetVoiceOverHelpTags(b, "")
+
 	// VoiceOver, a separate program, is on whatever NVDA's mode: in browse
 	// mode a focus change gets its hint (and help tag) as in focus mode.
 	focusOn("start")
@@ -342,6 +380,39 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("help tags do nothing, %s: VoiceOver %q, want %q", s.key, vo, s.want)
+		}
+	}
+	// Instructions off: the cursor landing on an item has the help tag
+	// alone after the pause, as "When an item has a help tag" has it; no
+	// location, instructions or access key. VO+Shift+N and VO+Shift+H still
+	// read them.
+	SetVoiceOverInstructions(b, false)
+	for _, c := range []struct {
+		tags preset.VoiceOverHelpTags
+		help []string // the help button's hint
+	}{
+		{preset.VoiceOverHelpTagsSpeakHelp, []string{"Opens help"}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{preset.VoiceOverHelpTagSound}},
+		{preset.VoiceOverHelpTagsDoNothing, nil},
+	} {
+		SetVoiceOverHelpTags(b, c.tags)
+		for _, s := range []struct {
+			key  string
+			want []string
+		}{
+			{"VO+ArrowLeft", []string{"Panes", "50", "splitter"}},
+			{"VO+ArrowLeft", []string{"Seats", "2", "stepper"}},
+			{"VO+ArrowLeft", append([]string{"Help", "button"}, c.help...)},
+			{"VO+Shift+N", []string{onPage("button"), buttonHint, "Opens help"}},
+			{"VO+Shift+H", []string{"Opens help"}},
+			{"VO+ArrowRight", []string{"Seats", "2", "stepper"}},
+			{"VO+ArrowRight", []string{"Panes", "50", "splitter"}},
+			{"VO+ArrowRight", []string{"Keyed", "link", "Alt plus k"}},
+			{"VO+Shift+N", []string{onPage("link"), linkHint, "Access key available: K"}},
+		} {
+			if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
+				t.Errorf("instructions off, help tags %q, %s: VoiceOver %q, want %q", c.tags, s.key, vo, s.want)
+			}
 		}
 	}
 }

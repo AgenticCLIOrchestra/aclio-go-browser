@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.322.0] - 2026-12-16
+
+### Added
+- VoiceOver's "Speak instructions for using the item in the VoiceOver cursor" on its own (Apple's Hints tab, cpvouverbhint: "Have VoiceOver automatically read instructions, if available, for the item", separate from "When an item has a help tag"): `Preset.VoiceOverInstructionsOff` and `session.SetVoiceOverInstructions` / `session.VoiceOverInstructions` (`session/hints.go`). Off, the hint after the pause holds only the item's help tag as `Preset.VoiceOverHelpTags` has it: `<button title="Saves the draft">Save</button>` gives `Save · button · Saves the draft` with Speak Help, `Save · button · (sound: help tag)` with Speak Notification and `Save · button` with Do Nothing; an item with no help tag has no hint. The location sentence ("You are currently on a button, inside of HTML content."), the instructions and "Access key available: S" are left out with the instructions (Apple doesn't say the location and the access key are instructions: low confidence)
+- `preset.VoiceOverInstructionlessHint`, `preset.VoiceOverHint` without the instructions
+- The agent's prompt says when the instructions are off (`voiceOverHintsDiffGuide`)
+
+### Changed
+- `Preset.VoiceOverHintsOff` is documented as both options off at once, as before: older presets behave the same. VO+Shift+N still reads the whole hint and VO+Shift+H the help tag whatever the setting
+- Unchanged: NVDA, which has no hints. VoiceOver Activities' `Hints` is still `!VoiceOverHintsOff`
+- New test: `TestVoiceOverInstructionsOff`; extended tests: `TestVoiceOverHelpTagDescriptions`, `TestVoiceOverHintLocation`, `TestVoiceOverHintOnlyOnLanding`, `TestVoiceOverHintAccessKey`, `TestVoiceOverHintsInPrompt`, `TestValidateCustom`, `TestE2EVoiceOverHints` and `TestE2EVoiceOverCursorHints`
+
 ## [0.321.2] - 2026-12-16
 
 ### Fixed
@@ -4194,6 +4206,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.322.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.2...v0.322.0
 [0.321.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.1...v0.321.2
 [0.321.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.0...v0.321.1
 [0.321.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.320.1...v0.321.0

@@ -599,6 +599,41 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 		}
 	}
 	p.VoiceOverHelpTags = ""
+
+	// "Speak instructions for using the item in the VoiceOver cursor" off,
+	// only then, and not with the hints off altogether.
+	const noInstructions = "VoiceOver speaks no instructions here"
+	if strings.Contains(got, noInstructions) {
+		t.Error("prompt says instructions are off with them on")
+	}
+	p.VoiceOverInstructionsOff = true
+	for _, tags := range preset.VoiceOverHelpTagsSettings() {
+		p.VoiceOverHelpTags = tags
+		if got, err = RenderInitial(initial(t, p)); err != nil {
+			t.Fatal(err)
+		}
+		if tags == preset.VoiceOverHelpTagsDoNothing {
+			// No instructions and no help tag: one line, no contradiction.
+			if !strings.Contains(got, "VoiceOver speaks no hint after a pause here") ||
+				strings.Contains(got, noInstructions) || strings.Contains(got, "only the item's help tag") ||
+				strings.Contains(got, "leaves out the item's help tag") {
+				t.Errorf("instructions off, help tags %q: prompt doesn't give the single no-hint line", tags)
+			}
+			continue
+		}
+		if !strings.Contains(got, noInstructions) || !strings.Contains(got, "only the item's help tag") ||
+			strings.Contains(got, "speaks no hint after a pause") {
+			t.Errorf("instructions off, help tags %q: prompt doesn't say so", tags)
+		}
+	}
+	p.VoiceOverHintsOff = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, noInstructions) || !strings.Contains(got, "VoiceOver's hints are off here") {
+		t.Error("hints off: prompt names instructions off instead of the hints off")
+	}
+	p.VoiceOverHintsOff, p.VoiceOverInstructionsOff, p.VoiceOverHelpTags = false, false, ""
 	p.VoiceOverPhoneticCharacters = true
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
