@@ -60,8 +60,9 @@ type Preset struct {
 	// its help tag as VoiceOverHelpTags has it
 	// (VoiceOverInstructionlessHint), nothing with Do Nothing. Where the
 	// item is ("You are currently on a button, inside of HTML content."),
-	// the web area's "To exit this web area, …" and its access key ("Access key available: S") are taken for
-	// instructions and left out too (low confidence: Apple doesn't say).
+	// the web area's "To exit this web area, …" and its access key
+	// ("Access key available: S") are taken for instructions and left out
+	// too (low confidence: Apple doesn't say).
 	// VO+Shift+N and VO+Shift+H still read the whole hint and the help tag.
 	// The zero value is VoiceOver's default: instructions on.
 	// VoiceOverHintsOff turns them off as well.
