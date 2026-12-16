@@ -340,8 +340,8 @@ type Preset struct {
 	// as VO+Fn+F5 does ("Settings", "heading level 1"), the VoiceOver cursor
 	// and focus staying put; the same item again, or only the web area
 	// there, says nothing (low confidence). With "moves" the hover already
-	// says the item. Set to true, a hover is silent for VoiceOver unless the pointer
-	// moves its cursor. NVDA's mouse tracking is unaffected.
+	// says the item. Set to true, a hover is silent for VoiceOver unless the
+	// pointer moves its cursor. NVDA's mouse tracking is unaffected.
 	VoiceOverSpeakUnderMouseOff bool
 	// VoiceOverNavigateBy is VoiceOver Utility's Web > Navigation >
 	// "Navigate webpages by", for a preset that perceives the focused
