@@ -1670,7 +1670,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	toggle := toggleKeys[pressed.base]
 	// Caps Lock as an NVDA key: on its own, a modifier NVDA keeps, which
 	// does nothing (NVDA passes the key through when it is pressed twice within
-	// multiPressTimeout, keyboardHandler's _lastNVDAModifierReleaseTime; that
+	// multiPressTimeout, keyboardHandler's lastNVDAModifierReleaseTime; that
 	// double press isn't simulated, even for two presses in one batch).
 	if pressed.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey {
 		// In input help NVDA still names it, "NVDA" (executeGesture runs
