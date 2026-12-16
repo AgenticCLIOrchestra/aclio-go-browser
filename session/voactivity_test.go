@@ -54,8 +54,70 @@ func TestVoiceOverActivitySwitch(t *testing.T) {
 	}
 	// No page: nothing to match, nothing changes.
 	voSyncActivity(a)
-	if a.voAct.current != "" {
-		t.Errorf("no page: activity %q", a.voAct.current)
+	if a.voAct.current != "" || len(a.said) != 0 {
+		t.Errorf("no page: activity %q, said %q", a.voAct.current, voSaid(a))
+	}
+	// A page moving onto the activity's site: VoiceOver "identifies the
+	// activity" by its name, VoiceOver's own, NVDA saying nothing.
+	page := &fakePage{url: "http://127.0.0.1:8080/a"}
+	a.page = page
+	voSyncActivity(a)
+	if a.voAct.current != "Docs" || !slices.Equal(voSaid(a), []string{"Docs"}) || len(a.said) != 1 || !a.said[0].Own {
+		t.Errorf("onto Docs's site: activity %q, said %+v", a.voAct.current, a.said)
+	}
+	// Another page of the site: the same activity, nothing said.
+	a.said = nil
+	page.url = "http://127.0.0.1:8080/b"
+	voSyncActivity(a)
+	if a.voAct.current != "Docs" || len(a.said) != 0 {
+		t.Errorf("same site: activity %q, said %q", a.voAct.current, voSaid(a))
+	}
+	// A choice by hand still in force on the same page: nothing said, the
+	// choice kept.
+	voUseActivity(a, "", "chosen")
+	a.said = nil
+	voSyncActivity(a)
+	if a.voAct.current != "" || !a.voAct.chosen || len(a.said) != 0 {
+		t.Errorf("choice in force: state %+v, said %q", a.voAct, voSaid(a))
+	}
+	// A reload ends it: the site's activity again, named.
+	voPageActivity(a)
+	if a.voAct.current != "Docs" || !slices.Equal(voSaid(a), []string{"Docs"}) {
+		t.Errorf("reloaded: activity %q, said %q", a.voAct.current, voSaid(a))
+	}
+	// Leaving the site for VoiceOver's own settings says nothing.
+	a.said = nil
+	page.url = "http://other/"
+	voSyncActivity(a)
+	if a.voAct.current != "" || len(a.said) != 0 {
+		t.Errorf("left the site: activity %q, said %q", a.voAct.current, voSaid(a))
+	}
+	// At Low speech verbosity the switch is silent; at Medium it is named.
+	for _, c := range []struct {
+		level preset.VoiceOverSpeechVerbosity
+		want  []string
+	}{{preset.VoiceOverSpeechVerbosityLow, nil}, {preset.VoiceOverSpeechVerbosityMedium, []string{"Docs"}}, {"", []string{"Docs"}}} {
+		a.voText.speech, a.said = c.level, nil
+		page.url = "http://127.0.0.1:8080/c"
+		voSyncActivity(a)
+		if a.voAct.current != "Docs" || !slices.Equal(voSaid(a), c.want) {
+			t.Errorf("speech verbosity %q: activity %q, said %q, want %q", c.level, a.voAct.current, voSaid(a), c.want)
+		}
+		page.url = "http://other/"
+		voSyncActivity(a)
+	}
+	// An activity setting Low itself: the level in force after the switch
+	// counts, so it isn't named.
+	a.voText.speech, a.said = "", nil
+	a.voActivities[1].Websites = []string{"http://quiet"}
+	page.url = "http://quiet/"
+	voSyncActivity(a)
+	if a.voAct.current != "Quiet" || len(a.said) != 0 {
+		t.Errorf("onto Quiet's site: activity %q, said %q", a.voAct.current, voSaid(a))
+	}
+	if voSiteActivitySaid(voTextSettings{speech: preset.VoiceOverSpeechVerbosityLow}) || !voSiteActivitySaid(voTextSettings{}) ||
+		!voSiteActivitySaid(voTextSettings{speech: preset.VoiceOverSpeechVerbosityMedium}) {
+		t.Error("voSiteActivitySaid")
 	}
 }
 
@@ -74,6 +136,13 @@ func TestSetVoiceOverActivities(t *testing.T) {
 	SetVoiceOverActivities(b, nil)
 	if a := b.announcer; a.voText.punctuation != "" || a.voAct.current != "" || a.voActivities != nil || VoiceOverActivity(b) != "" {
 		t.Errorf("after clearing: text %+v, state %+v", a.voText, a.voAct)
+	}
+	// Setting activities while the page is on one's site puts it in force
+	// silently: configuration, not the user opening the site.
+	b.announcer.page = &fakePage{url: "http://site/"}
+	SetVoiceOverActivities(b, []preset.VoiceOverActivity{{Name: "Docs", Websites: []string{"http://site"}, Punctuation: preset.VoiceOverPunctuationNone}})
+	if a := b.announcer; VoiceOverActivity(b) != "Docs" || len(a.said) != 0 {
+		t.Errorf("set on the site: activity %q, said %q", VoiceOverActivity(b), voSaid(a))
 	}
 }
 
@@ -102,4 +171,39 @@ func TestVoiceOverActivityRotorOutlives(t *testing.T) {
 	if a.voText.punctuation != preset.VoiceOverPunctuationNone {
 		t.Errorf("after leaving Mail: punctuation %q, want the rotor's None", a.voText.punctuation)
 	}
+	// The rotor's Verbosity Low, for the session, outlives Mail too: going
+	// back onto Mail's site then names nothing; Medium names it.
+	a.voActivities[0].Websites = []string{"http://mail"}
+	page := &fakePage{url: "http://mail/"}
+	a.page = page
+	for _, c := range []struct {
+		label string
+		want  []string
+	}{{"Low", nil}, {"Medium", []string{"Mail"}}} {
+		list := slices.IndexFunc(voVerbosityLists, func(l voVerbosityList) bool { return l.name == "Verbosity" })
+		m := &voMenu{verbosity: true, list: list}
+		a.vo.menu = m
+		voShowVerbosity(a, m)
+		m.sel = slices.Index(voVerbosityLists[list].labels, c.label)
+		r := voVerbosityKey(a, parseKey("Space"))
+		a.vo.menu, a.said = nil, nil
+		page.url = "http://mail/" + c.label
+		voSyncActivity(a)
+		if a.voAct.current != "Mail" || !slices.Equal(voSaid(a), c.want) {
+			t.Errorf("Verbosity %s: activity %q, said %q, want %q (rotor %q)", c.label, a.voAct.current, voSaid(a), c.want, r)
+		}
+		page.url = "http://other/"
+		voSyncActivity(a)
+	}
+}
+
+// voSaid is what VoiceOver alone said on a, its own wording, as text.
+func voSaid(a *announcer) []string {
+	var said []string
+	for _, s := range a.said {
+		if s.VoiceOver && !s.NVDA {
+			said = append(said, s.Text)
+		}
+	}
+	return said
 }

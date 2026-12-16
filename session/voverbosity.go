@@ -52,8 +52,11 @@ import (
 // With them it keeps Verbosity > Speech > "Default Speech Verbosity"
 // (https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac: "High,
 // Medium, or Low"; High by default), which the preset's
-// VoiceOverSpeechVerbosity sets. Apple doesn't say what Medium or Low leave
-// out, so speech stays as at High (voSpeechVerbosity). Its "Additional
+// VoiceOverSpeechVerbosity sets. The one thing Apple documents Low leaving
+// out is the activity's name as a website switches to it (voactivity.go:
+// "VoiceOver identifies the activity (if verbosity is set to Medium or
+// High)"); otherwise Apple doesn't say what Medium or Low leave out, so
+// speech stays as at High (voSpeechVerbosity). Its "Additional
 // options" set a level per control (SetVoiceOverControlVerbosity,
 // voControlVerbosity), kept the same way; a control's Custom order is
 // applied to its focus speech and its rotor and Item Chooser entry.
@@ -104,9 +107,12 @@ type voTextSettings struct {
 }
 
 // voSpeechVerbosity is VoiceOver's default speech verbosity in s, High when
-// unset. It is the one place that reads the setting: Apple doesn't say what
-// Medium or Low leave out ("Choose the default verbosity level—High, Medium,
-// or Low—for items on the screen"), so nothing speaks otherwise for them
+// unset. It is the one place that reads the setting. Apple documents one
+// thing Low leaves out: the activity's name as a website switches to it
+// ("VoiceOver identifies the activity (if verbosity is set to Medium or
+// High)": voSiteActivitySaid). Otherwise Apple doesn't say what Medium or
+// Low leave out ("Choose the default verbosity level—High, Medium, or
+// Low—for items on the screen"), so nothing else speaks otherwise for them
 // yet. What they omit, once documented, goes through here.
 func voSpeechVerbosity(s voTextSettings) preset.VoiceOverSpeechVerbosity {
 	if s.speech == "" {
@@ -116,18 +122,23 @@ func voSpeechVerbosity(s voTextSettings) preset.VoiceOverSpeechVerbosity {
 }
 
 // voSpeechVerbosityNote is what a result adds when the speech verbosity is
-// set below High: the level is kept, but speech is as at High.
+// set below High: the level is kept, but speech is as at High, but for Low
+// leaving out the activity's name as a website switches to it.
 func voSpeechVerbosityNote(s voTextSettings) string {
-	if voSpeechVerbosity(s) == preset.VoiceOverSpeechVerbosityHigh {
+	switch voSpeechVerbosity(s) {
+	case preset.VoiceOverSpeechVerbosityHigh:
 		return ""
+	case preset.VoiceOverSpeechVerbosityLow:
+		return " The level is set; this simulation speaks as at High but for one thing Apple documents: at Low, VoiceOver doesn't name a VoiceOver activity as a website switches to it. Apple doesn't document what else Low leaves out, so otherwise unchanged speech is not a defect of the page."
 	}
-	return " The level is set, but this simulation still speaks as at High: Apple doesn't document what Medium or Low leave out, so unchanged speech is not a defect of the page."
+	return " The level is set, but this simulation still speaks as at High: Apple doesn't document what Medium leaves out (it still names a VoiceOver activity as a website switches to it, as High does), so unchanged speech is not a defect of the page."
 }
 
 // SetVoiceOverSpeechVerbosity sets VoiceOver Utility's Verbosity > Speech >
 // "Default Speech Verbosity" for b (preset.Preset's VoiceOverSpeechVerbosity;
 // "" is High, the default). Speech stays as at High for each level
-// (voSpeechVerbosity). NVDA is unaffected.
+// (voSpeechVerbosity), but for Low leaving out the activity's name as a
+// website switches to it (voSiteActivitySaid). NVDA is unaffected.
 func SetVoiceOverSpeechVerbosity(b *Browser, v preset.VoiceOverSpeechVerbosity) {
 	setVoiceOverText(b, func(s *voTextSettings) { s.speech = v })
 }

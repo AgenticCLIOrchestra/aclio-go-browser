@@ -491,7 +491,9 @@ Words, Numbers), ArrowUp / ArrowDown say each value, Space (or Return) selects
 the one said, for the rest of the session, and Escape closes it. Keys go to
 it, not the page, until it closes. Verbosity Medium or Low is kept, but this
 simulation still speaks as at High (Apple doesn't document what they leave
-out), so unchanged speech after it is not a defect of the page.`
+out), so unchanged speech after it is not a defect of the page; the one
+difference is that at Low VoiceOver doesn't name an activity as a website
+switches to it.`
 
 // voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings
 // and its default speech verbosity p sets to something other than
@@ -499,8 +501,10 @@ out), so unchanged speech after it is not a defect of the page.`
 func voiceOverTextDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverSpeechVerbosity {
-	case preset.VoiceOverSpeechVerbosityMedium, preset.VoiceOverSpeechVerbosityLow:
+	case preset.VoiceOverSpeechVerbosityMedium:
 		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
+	case preset.VoiceOverSpeechVerbosityLow:
+		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (Apple doesn't document what the lower levels leave out) but for one thing: VoiceOver doesn't name an activity as a website switches to it. Unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
 	}
 	lines = append(lines, voiceOverControlDiffLines(p)...)
 	switch p.VoiceOverTypingEcho {
@@ -763,7 +767,7 @@ func voiceOverActivitiesGuide(p preset.Preset) string {
 	}
 	def := preset.VoiceOverActivityDefault
 	return "VoiceOver has activities, sets of its settings tied to websites: " + strings.Join(lines, "; ") +
-		fmt.Sprintf(`. On any other page VoiceOver's own settings above (%q) are in force. The activity follows the active tab's page as it loads or navigates and as the tab changes, saying nothing as it switches. VO+X opens the Activity Chooser (%s and the activities; Enter uses one until the page changes), VO+X+X switches to the previous activity, each saying the activity's name. NVDA is unaffected.`, def, def)
+		fmt.Sprintf(`. On any other page VoiceOver's own settings above (%q) are in force. The activity follows the active tab's page as it loads or navigates and as the tab changes: switching to a website's activity, VoiceOver says the activity's name (before the page's title on a page load; not at Low speech verbosity), and leaving the site for its own settings says nothing. VO+X opens the Activity Chooser (%s and the activities; Enter uses one until the page changes), VO+X+X switches to the previous activity, each saying the activity's name. NVDA is unaffected.`, def, def)
 }
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its

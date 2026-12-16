@@ -449,7 +449,9 @@ The rotor's first list, Verbosity, is VoiceOver's default speech verbosity
 (High, the default, Medium or Low). Medium and Low are kept, but this
 simulation still speaks as at High, because Apple doesn't document what the
 lower levels leave out: speech unchanged after selecting one is not a defect
-of the page. A preset may also set a verbosity per control (VoiceOver
+of the page. The one difference: at Low, VoiceOver doesn't name an activity
+as a website switches to it (at High and Medium it says the activity's name
+first). A preset may also set a verbosity per control (VoiceOver
 Utility's "Additional options"): a Low or Medium level there is kept but
 spoken as at High too; a Custom order says that control's parts (VoiceOver's
 own list: name, status, content, type) in its order, leaving out those not

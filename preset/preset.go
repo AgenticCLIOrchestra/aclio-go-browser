@@ -213,9 +213,11 @@ type Preset struct {
 	// "Default Speech Verbosity", for a preset that perceives the focused
 	// element: "Choose the default verbosity level—High, Medium, or Low—for
 	// items on the screen." The zero value is High, VoiceOver's default ("By
-	// default, VoiceOver provides a high level of detail"). Apple doesn't
-	// say what Medium or Low leave out, so VoiceOver still speaks as at High
-	// for them here; the setting is kept, and the Verbosity rotor (VO+V)
+	// default, VoiceOver provides a high level of detail"). Apple documents
+	// one thing Low leaves out, the activity's name as a website switches
+	// to it (VoiceOverActivities); otherwise it doesn't say what Medium or
+	// Low leave out, so VoiceOver still speaks as at High for them here; the
+	// setting is kept, and the Verbosity rotor (VO+V)
 	// shows and changes it. NVDA is unaffected.
 	VoiceOverSpeechVerbosity VoiceOverSpeechVerbosity
 	// VoiceOverControlVerbosity is VoiceOver Utility's Verbosity > Speech >

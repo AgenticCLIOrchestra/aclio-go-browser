@@ -36,8 +36,14 @@ import (
 //
 // Apple prints no words for the chooser or a switch: "Activity Chooser",
 // the activity's name (and "Default") said on switching are low confidence
-// (voWords). A switch by site says nothing. NVDA hears none of it, and its
-// own configuration profiles (profiles.go) are separate.
+// (voWords). A switch by site to an activity says its name: VoiceOver
+// "identifies the activity" as you "switch to or open an app or website
+// that you associated an activity with", "if verbosity is set to Medium or
+// High" (voSiteActivitySaid). On a page load it comes before the page's
+// title and "HTML content" (Apple gives no order: low confidence). Leaving
+// the site, the same activity staying in force, a choice by hand still in
+// force and SetVoiceOverActivities say nothing. NVDA hears none of it, and
+// its own configuration profiles (profiles.go) are separate and silent.
 
 // voActivitySettings are the settings an activity can carry, as the
 // announcer holds them.
@@ -77,7 +83,7 @@ func SetVoiceOverActivities(b *Browser, acts []preset.VoiceOverActivity) {
 		voSwitchActivity(a, "") // back to the session's own settings
 		a.voActivities = acts
 		a.voAct = voActivityState{}
-		voSyncActivity(a)
+		voSiteActivity(a, false) // configuration: nothing is said
 		a.mu.Unlock()
 	}
 	b.voiceOverActivities = acts
@@ -236,20 +242,45 @@ func voActivityURL(a *announcer) string {
 // voSyncActivity puts the activity of the active tab's page's site in
 // force, with a's lock held, once the page (its URL without fragment) has
 // changed since it was last checked: one chosen by hand ends with its page.
+// A switch to a site's activity says its name (voSiteActivitySaid).
 func voSyncActivity(a *announcer) {
+	voSiteActivity(a, true)
+}
+
+// voSiteActivity is voSyncActivity, saying the activity's name only when
+// say is set (SetVoiceOverActivities doesn't: it is configuration, not the
+// user opening a site).
+func voSiteActivity(a *announcer, say bool) {
 	if len(a.voActivities) == 0 && a.voAct.current == "" {
 		return
 	}
 	u := voActivityURL(a)
 	if u == a.voAct.url {
-		return
+		return // the same page: the activity in force (perhaps chosen by hand) stays
 	}
 	a.voAct.url, a.voAct.chosen = u, false
 	name := ""
 	if i := preset.VoiceOverActivityFor(a.voActivities, u); i >= 0 {
 		name = a.voActivities[i].Name
 	}
-	voSwitchActivity(a, name)
+	if voSwitchActivity(a, name) && say && name != "" && voSiteActivitySaid(a.voText) {
+		// "If you switch to or open an app or website that you associated
+		// an activity with, VoiceOver identifies the activity (if verbosity
+		// is set to Medium or High)" (Apple): by its name, as VO-X says it
+		// (medium confidence: Apple prints no words). Leaving the site for
+		// VoiceOver's own settings says nothing: Apple describes switching
+		// to an activity alone.
+		sayVOOwn(a, name)
+	}
+}
+
+// voSiteActivitySaid reports whether VoiceOver names the activity a site
+// put in force, under the text settings s in force after the switch: at
+// High or Medium speech verbosity, not at Low. Reading the level in force
+// after the switch (an activity setting Low itself is not named) is low
+// confidence: Apple doesn't say which level counts.
+func voSiteActivitySaid(s voTextSettings) bool {
+	return voSpeechVerbosity(s) != preset.VoiceOverSpeechVerbosityLow
 }
 
 // voPageActivity is voSyncActivity for a new document (voPageLoad): a
