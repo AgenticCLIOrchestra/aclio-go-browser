@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.324.2] - 2026-12-16
+
+### Fixed
+- VoiceOver's focus speech entering a `role="menu"` says the item first, then the menu: its role, its name if any and its count of menu items (`menuitem`, `menuitemcheckbox` and `menuitemradio`, its nested menus' apart: "6 items", "1 item"), and leaves out the item's "N of M". ARIA-AT's [VoiceOver with Chrome navigation menu button report](https://aria-at.w3.org/report/1205/targets/187) records opening the menu as "W3C Home Page menu item menu WAI-ARIA Quick Links 6 items You are currently on a menu item."; Safari says the menu first ([report](https://aria-at.w3.org/report/163639/targets/364)), so the order is Chrome's. Medium-low confidence (one Chrome recording). It was "menu", the item, then its position ("menu, Facts, collapsed, submenu, 2 of 2"), with no count
+- A `role="menubar"` entered follows the same rule ("View, collapsed, menu item, menu bar, Main, 3 items"; low confidence: no recording of one). A menu and a menu bar entered at once are said the innermost first. The rule is in one place, `voMenuAfterItem` in `preset/announce.go`; the session counts the menu items (`ContextItem.MenuItems`, not in the JSON)
+- Every other container entered (lists, landmarks, tables, groups, dialogs) is still said before the item: there is no Chrome recording of one. The rotor, the Item Chooser and the VoiceOver cursor are unchanged
+- NVDA's speech is unchanged
+- The README and the agent's prompt (`agent/SCREEN_READER.md`) describe the order
+- Updated tests: `TestAnnounceRoles`, `TestAnnounceContextDiff` (new menu cases), `TestE2EFocusEnteredMenuBar` (VoiceOver's expectations; NVDA's as they were), `TestE2ENVDAPosition` (VoiceOver's menu item)
+
 ## [0.324.1] - 2026-12-16
 
 ### Fixed
@@ -4239,6 +4249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.324.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.1...v0.324.2
 [0.324.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.0...v0.324.1
 [0.324.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.323.0...v0.324.0
 [0.323.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.322.0...v0.323.0

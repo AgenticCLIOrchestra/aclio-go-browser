@@ -364,6 +364,25 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voListItemCount(tr, list); got != 2 {
 		t.Errorf("list item count %d, want 2", got)
 	}
+	// A menu's count takes items inside groups, and leaves out a nested
+	// menu's items and ignored ones.
+	hidden := voAXNode("8", "menuitem", false, "Hidden")
+	hidden.Ignored = true
+	mt := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Menus", "2"),
+		voAXNode("2", "menu", false, "", "3", "6", "8"),
+		voAXNode("3", "menuitem", false, "File", "4"),
+		voAXNode("4", "menu", false, "", "5", "5b"),
+		voAXNode("5", "menuitem", false, "New"),
+		voAXNode("5b", "menuitem", false, "Open"),
+		voAXNode("6", "group", false, "", "7", "9"),
+		voAXNode("7", "menuitemradio", false, "Wrap"),
+		voAXNode("9", "separator", false, ""),
+		hidden,
+	})
+	if got := voMenuItemCount(mt, mt.byID["2"]); got != 2 {
+		t.Errorf("menu item count %d, want 2", got)
+	}
 	if got := voItemCount(2); got != "2 items" {
 		t.Errorf("count %q", got)
 	}

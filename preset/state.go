@@ -482,6 +482,12 @@ type ContextItem struct {
 	// items"). 0 when it isn't known (or the list has none): "list" alone.
 	// Not part of the JSON.
 	ListItems int `json:"-"`
+	// MenuItems is its count of menu items (menuitem, menuitemcheckbox and
+	// menuitemradio, its nested menus' apart) when it is a menu or a menu
+	// bar: VoiceOver with Chrome says it after the menu's role and name as
+	// focus enters it (voMenuAfterItem). 0 when it isn't known (or the menu
+	// has none). Not part of the JSON.
+	MenuItems int `json:"-"`
 	// ChromeRole is Chromium's internal role when Role stands in for one,
 	// as FocusedElement's: set on the date, time or media element an
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.

@@ -52,13 +52,16 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 	// "submenu" (preset.voSubmenuWord), its expanded state kept; NVDA's words
 	// are its own: in focus mode, no role for a menu item, and its submenu
 	// state. A menu bar's item that opens a menu stays a "menu item".
+	// VoiceOver with Chrome says the menu or menu bar entered after the
+	// item, with its name and count of menu items, and no "N of M"
+	// (preset.voMenuAfterItem); NVDA is unchanged.
 	do(t, b, js(`document.getElementById('before').insertAdjacentHTML('afterend',
 		'<div role="menu" id="more"><div role="menuitem" tabindex="-1">Cut</div>'
 		+ '<div role="menuitem" id="facts" aria-haspopup="menu" aria-expanded="false" tabindex="-1">Facts</div></div>')`))
 	TakeAnnouncements(b)
 	do(t, b, js(`document.getElementById('facts').focus()`))
 	vo, nvda = heardBoth(t, b, "Facts", 2*time.Second)
-	if want := []string{"menu", "Facts", "collapsed", "submenu", "2 of 2", onIn("submenu", "menu"), menuItemHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Facts", "collapsed", "submenu", "menu", "2 items", onIn("submenu", "menu"), menuItemHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("submenu item: VoiceOver %q, want %q", vo, want)
 	}
 	if want := []string{"Facts", "sub Menu", "2 of 2"}; !reflect.DeepEqual(nvda, want) {
@@ -69,7 +72,7 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 	TakeAnnouncements(b)
 	do(t, b, js(`document.getElementById('view').focus()`))
 	vo, _ = heardBoth(t, b, "View", 2*time.Second)
-	if want := []string{"Main", "menu bar", "View", "collapsed", "menu item", "3 of 3", onIn("menu item", "menu bar"), menuItemHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"View", "collapsed", "menu item", "menu bar", "Main", "3 items", onIn("menu item", "menu bar"), menuItemHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("menu bar item with a popup: VoiceOver %q, want %q", vo, want)
 	}
 }
