@@ -3,16 +3,17 @@ package preset
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
-// VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a short
-// pause on an item, VoiceOver says where it is ("You are currently on a
-// link, inside of HTML content.", voiceOverLocation), then speaks the
-// instructions for using it ("Speak
-// instructions for using the item in the VoiceOver cursor", on by default)
-// and its help tag ("When an item has a help tag": Speak Help). VO-Shift-N
-// reads the hint again, VO-Shift-H the help tag.
+// VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a
+// short pause on an item, VoiceOver says where it is ("You are currently
+// on a link, inside of HTML content.", voiceOverLocation), then speaks the
+// instructions for using it ("Speak instructions for using the item in the
+// VoiceOver cursor", on by default; and, in the web area, how to leave it:
+// voiceOverExitWebArea) and its help tag ("When an item has a help tag":
+// Speak Help). VO-Shift-N reads the hint again, VO-Shift-H the help tag.
 //
 // Chromium (ax_platform_node_cocoa.mm's AXHelp) gives VoiceOver an element's
 // description as the help tag unless it is from aria-describedby or
@@ -35,18 +36,44 @@ import (
 // speaks it ("list", "table"). The stepper's and splitter's follow the
 // slider's pattern (low confidence): Apple's "Use sliders, steppers and
 // splitters" (https://support.apple.com/guide/voiceover/mchlp2700/mac) has
-// all three start interacting with VO-Shift-Down Arrow. A switch's follows
-// the checkbox's with its role word (low confidence): Chromium
-// (ax_platform_node_cocoa.mm) gives VoiceOver a switch as an AXCheckBox
-// with the subrole AXSwitch and the role description "switch", and VO-Space
-// selects or clicks a control
-// (https://support.apple.com/guide/voiceover/cpvokys07/mac).
+// all three start interacting with VO-Shift-Down Arrow.
+//
+// Recorded with VoiceOver itself:
+//   - "toggle button" (aria-pressed, Chromium's ToggleButton, an AXCheckBox
+//     to VoiceOver with the role description "toggle button"): "You are
+//     currently on a toggle button. To select or deselect this checkbox,
+//     press Control-Option-Space." VoiceOver 12.4 with Chrome 111 in
+//     https://github.com/w3c/aria-at/issues/925 and the ARIA-AT
+//     VoiceOver+Chrome Toggle Button report
+//     (https://aria-at.w3.org/report/2424/targets/162); Safari's the same in
+//     http://adrianroselli.com/2021/10/switch-role-support.html. High
+//     confidence for Chrome.
+//   - "switch" (Chromium gives VoiceOver an AXCheckBox with the subrole
+//     AXSwitch): the checkbox's sentence, the only one recorded (Roselli,
+//     above, and https://github.com/ionic-team/ionic-framework/wiki/Accessibility).
+//     No source has "this switch". Medium-low confidence for Chrome.
+//   - "menu item" (a menuitem, menuitemcheckbox or menuitemradio, all
+//     spoken "menu item"): "You are currently on a menu item. To choose
+//     this menu item, press Control-Option-Space." ARIA-AT VoiceOver+Chrome
+//     Navigation Menu Button (https://aria-at.w3.org/report/1205/targets/187);
+//     Safari's the same in
+//     https://op.europa.eu/en/web/accessibility/transcript-screen-readers-macos.
+//     Medium-high confidence. A "submenu" (voSubmenuWord) keeps them, being
+//     an AXMenuItem still: no source, low confidence.
+//   - "radio button": "To select this option, press Control-Option-Space."
+//     (https://github.com/w3c/aria/issues/1404 and
+//     https://aria-at.w3.org/report/2346/targets/183, Safari: VoiceOver's
+//     own wording for AXRadioButton). Medium confidence for Chrome.
+//
+// A disabled item has voiceOverDimmed in their place.
 var voiceOverInstructions = map[string]string{
 	"link":                "To click this link, press Control-Option-Space.",
 	"button":              "To click this button, press Control-Option-Space.",
+	"toggle button":       "To select or deselect this checkbox, press Control-Option-Space.",
 	"checkbox":            "To select or deselect this checkbox, press Control-Option-Space.",
-	"switch":              "To select or deselect this switch, press Control-Option-Space.",
-	"radio button":        "To select this radio button, press Control-Option-Space.",
+	"switch":              "To select or deselect this checkbox, press Control-Option-Space.",
+	"radio button":        "To select this option, press Control-Option-Space.",
+	"menu item":           "To choose this menu item, press Control-Option-Space.",
 	"text field":          "To enter text in this field, type.",
 	"button with a popup": "To display a list of options, press Control-Option-Space.",
 	"slider":              "To begin interacting with this slider, press Control-Option-Shift-Down Arrow.",
@@ -56,6 +83,15 @@ var voiceOverInstructions = map[string]string{
 	"disclosure triangle": "To expand or collapse this disclosure triangle, press Control-Option-Space.",
 	"group":               "To enter this <role>, press Control-Option-Shift-Down Arrow.",
 }
+
+// voiceOverDimmed is what a hint has in place of the instructions of a
+// disabled item (AXState.Disabled). VoiceOver 12.4 with Chrome 111
+// (https://github.com/w3c/aria-at/issues/925): "You are currently on a
+// button. This item is dimmed.", with no instructions. Recorded for a
+// button (high confidence there); taken to hold for every item that would
+// have instructions, a group excepted (it can still be entered, and none is
+// recorded): low confidence beyond buttons.
+const voiceOverDimmed = "This item is dimmed."
 
 // VoiceOverGroupRoles are the roles VoiceOver reads as a group: an item of
 // its own that VO-Right then goes into (on a web page VoiceOver interacts
@@ -96,8 +132,8 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 	return role == "figure" && !hasFigcaption && strings.TrimSpace(name) == ""
 }
 
-// VoiceOver's hint starts with where its cursor is: "You are currently on a
-// <role>, inside of <container>." The Gymnasium's transcript
+// VoiceOver's hint starts with where its cursor is: "You are currently on
+// <a> <role><position><inside>." The Gymnasium's transcript
 // (https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover)
 // has "You are currently on a content information, inside of web content."
 // for a footer reached from the rotor, and egghead's
@@ -106,16 +142,66 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 // Control-Option-Shift-Down Arrow.": the sentence comes before the
 // instructions, as an item of its own. Medium confidence. Both are Safari,
 // whose web area is "web content"; Chrome's is "HTML content"
-// (IDS_AX_ROLE_WEB_AREA, its AXRoleDescription), VoiceOverWebArea. The
-// article is always "a", the only one recorded ("a content information", "a
-// group"): taken to be a fixed template, so "a image" too (low confidence).
-// The transcript's other form, "You are currently in a group." with no
-// container, is left out: when VoiceOver uses it isn't known (Safari exposed
-// that <aside> as a group).
+// (IDS_AX_ROLE_WEB_AREA, its AXRoleDescription), VoiceOverWebArea.
+//
+// <a> is the article, "an" before a role word starting with a vowel sound
+// (voiceOverArticle): Kevin Yank's Safari recording
+// (https://kevinyank.com/posts/test-screen-reader-accessibility-with-voiceover-on-mac/)
+// has "You are currently on an image, inside of web content." Medium-high
+// confidence. <position> is a radio button's place in its group, ", 1 of
+// 3" (posInSet of setSize): "You are currently on a radio button, 1 of 3."
+// (https://github.com/w3c/aria/issues/1404,
+// https://aria-at.w3.org/report/2346/targets/183; Safari, medium confidence
+// for Chrome). No recording has it for another role: the menu item's
+// (voiceOverInstructions) has none, so it is a radio button's alone.
+// <inside> is voiceOverInside. The transcript's other form, "You are
+// currently in a group." with no container, is left out: when VoiceOver
+// uses it isn't known (Safari exposed that <aside> as a group).
 const (
-	voiceOverLocation = "You are currently on a <role>, inside of <container>."
+	voiceOverLocation = "You are currently on <a> <role><position><inside>."
 	VoiceOverWebArea  = "HTML content"
 )
+
+// voiceOverInside is the location sentence's container clause: ", inside of
+// <container>", the container (voiceOverContainer) a group role with its
+// article ("inside of a group", "inside of a table", as recorded in
+// https://github.com/vocaro/EPUBLib/pull/412 and
+// https://github.com/vocaro/EPUBLib/pull/508), the web area as Chrome names
+// it, with none ("inside of HTML content"; Safari's "inside of web content",
+// The Gymnasium and Kevin Yank above). The recordings of VoiceOver with
+// Chrome 111 on macOS 12–13 (https://github.com/w3c/aria-at/issues/925,
+// ARIA-AT's toggle button and menu item reports, voiceOverInstructions)
+// have no such clause at all ("You are currently on a toggle button."): it
+// is kept, as it tells where the item is, with medium-low confidence that
+// Chrome's VoiceOver still says it. Drop it here to follow those
+// recordings.
+const voiceOverInside = ", inside of <container>"
+
+// voiceOverExitWebArea ends the hint of an item whose container is the web
+// area (VoiceOverWebArea), after its instructions or in their place: Kevin
+// Yank's Safari recording (above): "You are currently on an image, inside
+// of web content. To exit this web area, press Control-Option-Shift-Up
+// Arrow." Medium-low confidence for Chrome: its recordings say no container.
+const voiceOverExitWebArea = "To exit this web area, press Control-Option-Shift-Up Arrow."
+
+// voiceOverArticle is the indefinite article VoiceOver says before word:
+// "an" before a vowel sound ("an image", "an outline", "an edit text"),
+// else "a" ("a button", "a heading level 2", "a Q&A"). A word whose first
+// vowel letter is said with a consonant ("unit", "url", "user", "one",
+// "euro") takes "a". Taken to be spoken English's rule (Kevin Yank's "an
+// image"; voiceOverLocation): medium confidence beyond that word.
+func voiceOverArticle(word string) string {
+	w := strings.ToLower(word)
+	for _, p := range []string{"uni", "url", "use", "usu", "uti", "eu", "one", "once"} {
+		if strings.HasPrefix(w, p) {
+			return "a"
+		}
+	}
+	if w != "" && strings.ContainsRune("aeiou", rune(w[0])) {
+		return "an"
+	}
+	return "a"
+}
 
 // voiceOverContainer is the role, as VoiceOver speaks it, of the container
 // an item with ancestors ctx (outermost first) is in, for its hint: the
@@ -126,7 +212,7 @@ const (
 // <abbr> is a "group", heardGroup), else the web area
 // (VoiceOverWebArea), which a frame's document is too. Which ancestor
 // VoiceOver names is a guess (low confidence), kept here alone so it can be
-// corrected.
+// corrected. The word is bare: locationOf gives a group's its article.
 func voiceOverContainer(ctx []ContextItem) string {
 	for i := len(ctx) - 1; i >= 0; i-- {
 		c := ctx[i]
@@ -155,18 +241,31 @@ func voiceOverContainer(ctx []ContextItem) string {
 // in its instructions), and its container. "" when VoiceOver speaks no role
 // for e (static text, a run of marked text such as a deletion or a mark, a
 // list item, a cell, an option): what it says for them isn't recorded.
-func locationOf(e element, ctx []ContextItem) string {
+// The role and a group container take their article (voiceOverArticle), a
+// radio button its position. inWebArea reports that the container is the
+// web area (voiceOverExitWebArea).
+func locationOf(e element, ctx []ContextItem) (location string, inWebArea bool) {
 	if voRunRoles[e.role] {
-		return ""
+		return "", false
 	}
 	role := roleWord(e, wordings[DefaultLanguage])
 	if role == "" && instructionKind(e) == "group" {
 		role = "group"
 	}
 	if role == "" {
-		return ""
+		return "", false
 	}
-	return strings.NewReplacer("<role>", role, "<container>", voiceOverContainer(ctx)).Replace(voiceOverLocation)
+	position := ""
+	if e.role == "radio" && e.posInSet > 0 && e.setSize > 0 {
+		position = ", " + strconv.Itoa(e.posInSet) + " of " + strconv.Itoa(e.setSize)
+	}
+	container := voiceOverContainer(ctx)
+	inWebArea = container == VoiceOverWebArea
+	if !inWebArea {
+		container = voiceOverArticle(container) + " " + container
+	}
+	inside := strings.Replace(voiceOverInside, "<container>", container, 1)
+	return strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role, "<position>", position, "<inside>", inside).Replace(voiceOverLocation), inWebArea
 }
 
 // instructionKind is the kind of item e is for voiceOverInstructions: a
@@ -175,7 +274,8 @@ func locationOf(e element, ctx []ContextItem) string {
 // DisclosureTriangle, AXDisclosureTriangle to VoiceOver) a disclosure
 // triangle, whose instructions keep that word though VoiceOver with Chrome
 // speaks its role as "summary" (roleWord, voSummaryWord); a toggle button
-// (aria-pressed) a button, as roleWord has it ahead of a popup; a button
+// (aria-pressed) a toggle button, as roleWord has it ahead of a popup; a
+// menu item, a menu item checkbox or radio and a submenu a menu item; a button
 // that opens a popup, a native <select> (VoiceOver's "menu pop-up, button",
 // popupWord) and a select-only ARIA combo box a button with a popup; an
 // editable combo box a text field; a file input ("file upload button") a
@@ -197,6 +297,8 @@ func instructionKind(e element) string {
 		return e.role
 	case "radio":
 		return "radio button"
+	case "menuitem", "menuitemcheckbox", "menuitemradio":
+		return "menu item"
 	case "spinbutton":
 		return "stepper"
 	case "separator":
@@ -208,7 +310,7 @@ func instructionKind(e element) string {
 		case isDisclosureTriangle(e):
 			return "disclosure triangle"
 		case e.state.Pressed != nil:
-			return "button"
+			return "toggle button"
 		case e.state.HasPopup != nil && !isFileInput(e):
 			return "button with a popup"
 		}
@@ -237,11 +339,15 @@ func instructionKind(e element) string {
 }
 
 // instructionsOf is e's instructions (voiceOverInstructions), a group's
-// with its role as VoiceOver speaks it ("group" when it speaks none); ""
-// for none.
+// with its role as VoiceOver speaks it ("group" when it speaks none);
+// voiceOverDimmed in their place for a disabled item other than a group;
+// "" for none.
 func instructionsOf(e element) string {
 	kind := instructionKind(e)
 	s := voiceOverInstructions[kind]
+	if s != "" && kind != "group" && e.state.Disabled {
+		return voiceOverDimmed
+	}
 	if kind == "group" {
 		role := roleWord(e, wordings[DefaultLanguage])
 		if role == "" {
@@ -331,16 +437,20 @@ func validateVoiceOverHints(p Preset) []error {
 	return nil
 }
 
-// hintOf is e's hint, e in ctx (its ancestors, outermost first), each part
-// an item of its own: where it is (locationOf: "You are currently on a
-// link, inside of HTML content."), its instructions, its access key
-// (accessKeyOf: "Access key available: S"), then its help tag as tags
-// ("When an item has a help tag") has it: the help tag itself (Speak Help,
-// the default), VoiceOverHelpTagNotification in its place (Speak Notification)
-// or nothing (Do Nothing). With instructions false ("Speak instructions for
+// hintOf is e's hint, e in ctx (its ancestors, outermost first),
+// each part an item of its own: where it is (locationOf: "You are
+// currently on a link, inside of HTML content."), its instructions
+// (or voiceOverDimmed), voiceOverExitWebArea when its container is the
+// web area (after the instructions, which the recording has none of:
+// low confidence for the order), its access key (accessKeyOf: "Access
+// key available: S"), then its help tag as tags ("When an item has a
+// help tag") has it: the help tag itself (Speak Help, the default),
+// VoiceOverHelpTagNotification in its place (Speak Notification) or
+// nothing (Do Nothing). With instructions false ("Speak instructions for
 // using the item in the VoiceOver cursor" off) it is the help tag alone:
-// the location, instructions and access key are taken for instructions (low
-// confidence for the location and the access key: Apple doesn't say).
+// the location, instructions, the web area's exit and access key are taken
+// for instructions (low confidence for the location and the access key:
+// Apple doesn't say).
 func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions bool) []string {
 	if e.ignored {
 		return nil
@@ -365,7 +475,12 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions b
 	if !instructions {
 		return appendNonEmpty(nil, tag)
 	}
-	return appendNonEmpty(nil, locationOf(e, ctx), instructionsOf(e), accessKeyOf(e), tag)
+	location, inWebArea := locationOf(e, ctx)
+	exit := ""
+	if location != "" && inWebArea {
+		exit = voiceOverExitWebArea
+	}
+	return appendNonEmpty(nil, location, instructionsOf(e), exit, accessKeyOf(e), tag)
 }
 
 // VoiceOverAccessKey is how VoiceOver's hint announces an item's HTML

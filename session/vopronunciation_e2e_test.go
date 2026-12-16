@@ -32,7 +32,7 @@ func TestE2EVoiceOverPronunciation(t *testing.T) {
 		want []string
 	}{
 		// The heading's text, not its role words.
-		{"VO+ArrowRight", []string{"frequently asked questions", "heading level 1", onPage("heading level 1")}},
+		{"VO+ArrowRight", []string{"frequently asked questions", "heading level 1", onPage("heading level 1"), exitHint}},
 		{"VO+C", []string{"F"}}, // a single character keeps its name
 		{"VO+ArrowRight", []string{"Read the frequently asked questions and title tips period title out question mark"}},
 		{"VO+L", []string{"Read the frequently asked questions and title tips period title out question mark"}},

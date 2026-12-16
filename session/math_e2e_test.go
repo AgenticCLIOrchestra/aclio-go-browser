@@ -53,14 +53,14 @@ func TestE2EMath(t *testing.T) {
 	}{
 		{"VO+ArrowRight", []string{"Before"}},
 		{"VO+ArrowRight", []string{"Area"}},
-		{"VO+ArrowRight", []string{"math", "x squared", onPage("math"), mathHint}},
+		{"VO+ArrowRight", []string{"math", "x squared", onPage("math"), mathHint, exitHint}},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "x"}},
 		{"VO+ArrowRight", []string{"squared"}},
 		{"VO+ArrowRight", []string{voSoundBoundary}},
 		{"VO+ArrowLeft", []string{"x"}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of math"}},
 		{"VO+ArrowRight", []string{"here"}},
-		{"VO+ArrowLeft", []string{"math", "x squared", onPage("math"), mathHint}},
+		{"VO+ArrowLeft", []string{"math", "x squared", onPage("math"), mathHint, exitHint}},
 	} {
 		if nvda, vo, _ := browseStep(t, b, press(s.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("%s: VoiceOver %q (NVDA %q), want %q", s.key, vo, nvda, s.want)
@@ -75,8 +75,8 @@ func TestE2EMath(t *testing.T) {
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"here"}},
-		{"VO+ArrowRight", []string{"math", "a over b plus 1", onPage("math"), mathHint}},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a over b", "You are currently on a group, inside of math.", "To enter this group, press Control-Option-Shift-Down Arrow."}},
+		{"VO+ArrowRight", []string{"math", "a over b plus 1", onPage("math"), mathHint, exitHint}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a over b", "You are currently on a group, inside of a math.", "To enter this group, press Control-Option-Shift-Down Arrow."}},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a"}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of group"}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of math"}},
@@ -144,7 +144,7 @@ func TestE2EMath(t *testing.T) {
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend',
 		'<div role="math" tabindex="0" id="frac" data-mathml="<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>"></div>')`))
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('frac').focus()`)); !reflect.DeepEqual(nvda, []string{"math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"math", onPage("math")}) {
+	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('frac').focus()`)); !reflect.DeepEqual(nvda, []string{"math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"math", onPage("math"), exitHint}) {
 		t.Errorf("focus on math: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	step("NVDA+Tab on math", []string{"math", "focused", "a", "over", "b"}, press("NVDA+Tab"))
@@ -157,11 +157,11 @@ func TestE2EMath(t *testing.T) {
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend',
 		'<p><img role="math" tabindex="0" id="emc" alt="E equals m c squared" src="`+gif1x1+`"></p>'
 		+ '<p><img role="math" tabindex="0" id="ab" alt="a over b" data-mathml="<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>" src="`+gif1x1+`"></p>')`))
-	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('emc').focus()`)); !reflect.DeepEqual(nvda, []string{"E equals m c squared", "graphic"}) || !reflect.DeepEqual(vo, []string{"E equals m c squared", "math", onPage("math")}) {
+	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('emc').focus()`)); !reflect.DeepEqual(nvda, []string{"E equals m c squared", "graphic"}) || !reflect.DeepEqual(vo, []string{"E equals m c squared", "math", onPage("math"), exitHint}) {
 		t.Errorf(`focus on <img role="math">: NVDA %q, VoiceOver %q`, nvda, vo)
 	}
 	step(`NVDA+Tab on <img role="math">`, []string{"E equals m c squared", "graphic", "focused"}, press("NVDA+Tab"))
-	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('ab').focus()`)); !reflect.DeepEqual(nvda, []string{"a over b", "math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"a over b", "math", onPage("math")}) {
+	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('ab').focus()`)); !reflect.DeepEqual(nvda, []string{"a over b", "math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"a over b", "math", onPage("math"), exitHint}) {
 		t.Errorf(`focus on <img role="math" data-mathml>: NVDA %q, VoiceOver %q`, nvda, vo)
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))

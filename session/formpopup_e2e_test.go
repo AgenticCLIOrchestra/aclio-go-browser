@@ -87,7 +87,7 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 		return []string{"main landmark", "Fruit", "combo box", "has auto complete", value}
 	}
 	runPopupSteps(t, b, "datalist", []popupStep{
-		{"Tab", []string{"Fruit", "combo box", "has auto complete", "blank"}, []string{"Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of main.", "To enter text in this field, type."}, ""},
+		{"Tab", []string{"Fruit", "combo box", "has auto complete", "blank"}, []string{"Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, ""},
 		// No value, disabled: left out. A label is said after the value.
 		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, nil, ""},
 		{"ArrowDown", []string{"Banana Yellow", "2 of 3"}, nil, ""},
@@ -142,10 +142,10 @@ func TestE2EDatePickerPopup(t *testing.T) {
 	b := formPopupBrowser(t, "")
 	browseStep(t, b, js(`document.getElementById('f').focus()`))
 	voMonth := func(v string) []string {
-		return []string{"Month Month", v, "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
+		return []string{"Month Month", v, "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
 	}
 	runPopupSteps(t, b, "date picker", []popupStep{
-		{"Tab", []string{"Born", "date edit", "Month Month", "spin button", "1"}, []string{"Born", "2024-01-15", "date picker", "You are currently on a date picker, inside of main.", "To enter text in this field, type."}, ""},
+		{"Tab", []string{"Born", "date edit", "Month Month", "spin button", "1"}, []string{"Born", "2024-01-15", "date picker", "You are currently on a date picker, inside of a main.", "To enter text in this field, type."}, ""},
 		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, nil, ""},
 		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, voMonth("1"), "input 2024-01-16"},
 		{"ArrowDown", []string{"Tuesday, January 23, 2024", "selected"}, voMonth("1"), "input 2024-01-23"},
@@ -160,9 +160,9 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		{"ArrowUp", []string{"Monday, January 8, 2024", "selected"}, voMonth("1"), "input 2024-01-08"},
 		{"Enter", []string{"Month Month", "spin button", "1"}, nil, "change 2024-01-08"},
 		// The picker button: Enter opens it.
-		{"Tab", []string{"01", "Day Day", "spin button", "8"}, []string{"Day Day", "8", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
-		{"Tab", []string{"08", "Year Year", "spin button", "2024"}, []string{"Year Year", "2024", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
-		{"Tab", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, []string{"Show date picker Show date picker", "menu pop-up", "button", "You are currently on a button, inside of main.", "To display a list of options, press Control-Option-Space."}, ""},
+		{"Tab", []string{"01", "Day Day", "spin button", "8"}, []string{"Day Day", "8", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
+		{"Tab", []string{"08", "Year Year", "spin button", "2024"}, []string{"Year Year", "2024", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
+		{"Tab", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, []string{"Show date picker Show date picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
 		{"Enter", []string{"table", "Monday, January 8, 2024", "selected"}, nil, ""},
 		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, nil, ""},
 		{"Space", []string{"table", "Monday, January 8, 2024", "selected"}, nil, ""},
@@ -170,16 +170,16 @@ func TestE2EDatePickerPopup(t *testing.T) {
 	})
 	// The time input's picker: its columns are list boxes.
 	runPopupSteps(t, b, "time picker", []popupStep{
-		{"Tab", []string{"Alarm", "grouping", "Hours Hours", "spin button", "9"}, []string{"Alarm", "09:30", "time field", "You are currently on a time field, inside of main.", "To enter text in this field, type."}, ""},
+		{"Tab", []string{"Alarm", "grouping", "Hours Hours", "spin button", "9"}, []string{"Alarm", "09:30", "time field", "You are currently on a time field, inside of a main.", "To enter text in this field, type."}, ""},
 		{"Space", []string{"Hours", "list", "09", "9 of 12"}, nil, ""},
-		{"ArrowDown", []string{"10", "10 of 12"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 10:30"},
+		{"ArrowDown", []string{"10", "10 of 12"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 10:30"},
 		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, nil, ""},
-		{"End", []string{"59", "59 of 60"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 10:59"},
+		{"End", []string{"59", "59 of 60"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 10:59"},
 		{"ArrowRight", []string{"AM slash PM", "list", "AM", "1 of 2"}, nil, ""},
-		{"ArrowDown", []string{"PM", "2 of 2"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 22:59"},
+		{"ArrowDown", []string{"PM", "2 of 2"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 22:59"},
 		{"Enter", []string{"Hours Hours", "spin button", "10"}, nil, "change 22:59"},
 		// It opens on the column of the field that has focus.
-		{"Tab", []string{"Minutes Minutes", "spin button", "59"}, []string{"Minutes Minutes", "59", "stepper", "You are currently on a stepper, inside of main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
+		{"Tab", []string{"Minutes Minutes", "spin button", "59"}, []string{"Minutes Minutes", "59", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
 		{"Space", []string{"Minutes", "list", "59", "59 of 60"}, nil, ""},
 		{"Escape", []string{"Minutes Minutes", "spin button", "59"}, nil, ""},
 	})

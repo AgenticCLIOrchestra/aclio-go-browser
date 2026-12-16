@@ -408,16 +408,22 @@ name-change event for the document, so a title change alone is not announced.
 To have it heard, the page needs a live region. VoiceOver says nothing either.
 
 After a pause on an item, VoiceOver speaks its hint: where the item is ("You
-are currently on a button, inside of HTML content.", the container the list,
-table or landmark the item is in, else the page), how to use it ("To click
-this button, press Control-Option-Space.") and then its help tag, a
-description that isn't from aria-describedby or aria-description (a title),
-which VoiceOver doesn't speak with the element. An item with nothing to do
-(a heading, a landmark, an image) has where it is alone. A group its cursor
-is on without interacting (a list, a table, a landmark) has the hint to
-interact with it ("To enter this list, press Control-Option-Shift-Down
-Arrow."), as a slider does. It skips the hint when something else is said,
-or a key pressed, in the same batch of actions.
+are currently on a button, inside of HTML content.", "You are currently on
+an image, inside of a list.": the container the list, table or landmark the
+item is in, else the page; a radio button with its place, "a radio button,
+1 of 3"), how to use it ("To click this button, press Control-Option-Space.";
+a toggle button, checkbox or switch "To select or deselect this checkbox,
+…", a radio button "To select this option, …", a menu item "To choose this
+menu item, …"), or "This item is dimmed." in place of that for a disabled
+one, then, for an item on the page itself, "To exit this web area, press
+Control-Option-Shift-Up Arrow.", and then its help tag, a description that
+isn't from aria-describedby or aria-description (a title), which VoiceOver
+doesn't speak with the element. An item with nothing to do (a heading, a
+landmark, an image) has no instructions. A group its cursor is on without
+interacting (a list, a table, a landmark) has the hint to interact with it
+("To enter this list, press Control-Option-Shift-Down Arrow."), as a slider
+does. It skips the hint when something else is said, or a key pressed, in
+the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
 VoiceOver's keys, which NVDA and the page don't get. When this preset has the
 hint leave out the help tag, or say a notification in its place, or has

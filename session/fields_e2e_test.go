@@ -149,7 +149,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
-	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of HTML content.", buttonHint}) {
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of HTML content.", buttonHint, exitHint}) {
 		t.Errorf("before, focus: NVDA %q VoiceOver %q", nvda, vo)
 	}
 }
@@ -286,7 +286,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	if want := []string{"Born", "date edit", month.name, "spin button", month.value}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Tab to the date input: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Born", "date picker", onPage("date picker"), fieldHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Born", "date picker", onPage("date picker"), fieldHint, exitHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Tab to the date input: VoiceOver %q, want %q", vo, want)
 	}
 	voOnField := func(when, field string) {
@@ -310,7 +310,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	// VoiceOver.
 	nvda, vo, _ = browseStep(t, b, press("ArrowRight"))
 	day := chromeFocus(t, b, "Date")
-	if want, wantVO := []string{day.name, "spin button", "0"}, []string{day.name, "0", "stepper", onPage("stepper"), stepperHint}; !strings.HasPrefix(day.name, "Day") || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+	if want, wantVO := []string{day.name, "spin button", "0"}, []string{day.name, "0", "stepper", onPage("stepper"), stepperHint, exitHint}; !strings.HasPrefix(day.name, "Day") || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
 		t.Errorf("ArrowRight: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 	voOnField("ArrowRight", "Day")
@@ -328,7 +328,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	}
 	nvda, vo, _ = browseStep(t, b, press("5"))
 	year := chromeFocus(t, b, "Date")
-	if want, wantVO := []string{"25", year.name, "spin button", "0"}, []string{year.name, "0", "stepper", onPage("stepper"), stepperHint}; !strings.HasPrefix(year.name, "Year") || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+	if want, wantVO := []string{"25", year.name, "spin button", "0"}, []string{year.name, "0", "stepper", onPage("stepper"), stepperHint, exitHint}; !strings.HasPrefix(year.name, "Year") || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
 		t.Errorf("a digit completing the day: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 	voOnField("a digit completing the day", "Year")
@@ -339,11 +339,11 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		sel      string
 		nvda, vo []string
 	}{
-		{`[aria-label="At"]`, []string{"At", "grouping", "Hours Hours", "spin button", "0"}, []string{"At", "time field", onPage("time field"), fieldHint}},
+		{`[aria-label="At"]`, []string{"At", "grouping", "Hours Hours", "spin button", "0"}, []string{"At", "time field", onPage("time field"), fieldHint, exitHint}},
 		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}, nil},
-		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer", onPage("timer")}},
-		{`[role="comment"] button`, []string{"comment", "1 of 1", "Reply", "button"}, []string{"Reply", "button", onPage("button"), buttonHint}}, // a comment needs no set (ComputeSetSizePosInSetAndCache)
-		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", onPage("button"), buttonHint}},
+		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer", onPage("timer"), exitHint}},
+		{`[role="comment"] button`, []string{"comment", "1 of 1", "Reply", "button"}, []string{"Reply", "button", onPage("button"), buttonHint, exitHint}}, // a comment needs no set (ComputeSetSizePosInSetAndCache)
+		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", onPage("button"), buttonHint, exitHint}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)

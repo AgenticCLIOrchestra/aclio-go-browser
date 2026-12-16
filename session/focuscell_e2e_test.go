@@ -81,7 +81,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<button id="close" aria-label="Close" aria-describedby="tip">×</button><span id="tip">Close</span>')`))
 	TakeAnnouncements(b)
 	focus("close")
-	wantVO := []string{"Close", "button", "Close", "You are currently on a button, inside of HTML content.", "To click this button, press Control-Option-Space."}
+	wantVO := []string{"Close", "button", "Close", "You are currently on a button, inside of HTML content.", "To click this button, press Control-Option-Space.", exitHint}
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, wantVO) || !reflect.DeepEqual(nvda, []string{"Close", "button"}) {
 		t.Errorf("description equal to the name: VoiceOver %q, NVDA %q, want %q and \"Close\", \"button\"", vo, nvda, wantVO)
 	}
