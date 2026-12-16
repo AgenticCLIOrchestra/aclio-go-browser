@@ -374,12 +374,12 @@ func TestE2EGlobalInfoFrameEdges(t *testing.T) {
 	if !reflect.DeepEqual(nvda, []string{"document"}) {
 		t.Fatalf("NVDA+Numpad8: NVDA %q, want the frame's document", nvda)
 	}
-	if got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal")); len(got) != 1 || !strings.HasPrefix(got[0], "Positioned at ") {
-		t.Fatalf("NVDA+Shift+NumpadDecimal: NVDA %q", got)
+	got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal"), press("NVDA+Shift+NumpadDecimal"))
+	if len(got) != 2 || !strings.HasPrefix(got[0], "Positioned at ") {
+		t.Fatalf("NVDA+Shift+NumpadDecimal twice: NVDA %q", got)
 	}
-	got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal"))
-	if want := []string{edgesOf(t, b, "#box")}; !reflect.DeepEqual(got, want) {
-		t.Errorf("edges of the frame's document: NVDA %q, want its content box, %q", got, want)
+	if want := []string{edgesOf(t, b, "#box")}; !reflect.DeepEqual(got[1:], want) {
+		t.Errorf("edges of the frame's document: NVDA %q, want its content box, %q", got[1:], want)
 	}
 }
 
