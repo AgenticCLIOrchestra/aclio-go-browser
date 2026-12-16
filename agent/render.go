@@ -1093,7 +1093,7 @@ child / previous / next object (layout objects are skipped), NVDA+Numpad5
 says it, NVDA+NumpadSubtract moves it back to focus, NVDA+Shift+NumpadSubtract
 moves focus to it, and NVDA+NumpadEnter activates what is at the review
 cursor. NVDA+F9 marks the start of text to copy, NVDA+F10 selects from there to
-the review cursor and, pressed again right after, copies it; NVDA+Shift+F
+the review cursor and, pressed again right after in the same list of actions, copies it; NVDA+Shift+F
 reports the formatting at the review cursor; NVDA+Alt+Home / NVDA+Alt+End
 move it to the first / last character of the selection. Pressed again right away in the same list of actions,
 Numpad8 and Numpad5 spell the line or word (a third time with character
