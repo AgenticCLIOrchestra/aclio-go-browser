@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.324.0] - 2026-12-16
+
+### Fixed
+- VoiceOver's hint for a group says "To enter this <role>, press Control-Option-Shift-Down Arrow." ("To enter this table", "To enter this list", "To enter this navigation", "To enter this frame", …), as AppleVis recorded it on macOS Sequoia 15.3 ("You are currently on a table. To enter this table, press Control, Option, Shift, Down Arrow.") and egghead for Safari ("To enter the web area, press Control-Option-Shift-Down Arrow."). It was "To start interacting with the items in this <role>, …", which no source has. Medium-low confidence: the recordings are of a native table and Safari's web area, not Chrome. The location sentence and the slider's, stepper's and splitter's "To begin interacting with this …" are unchanged
+- With `VoiceOverHelpTags` set to "speak notification" the hint says "this item has a help tag" in place of the help tag (AppleVis), as speech: VoiceOver's own wording, which the punctuation level leaves as it is; "Mute sound effects" (`VoiceOverMuteSounds`) keeps it and VO+Z repeats it. It was the guessed sound `(sound: help tag)`. `preset.VoiceOverHelpTagSound` is now `preset.VoiceOverHelpTagNotification` (the old name stays as a deprecated alias), and the agent prompt names the new words
+- NVDA is unchanged (it has no hints)
+
 ## [0.323.0] - 2026-12-16
 
 ### Added
@@ -4215,6 +4222,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.324.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.323.0...v0.324.0
 [0.323.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.322.0...v0.323.0
 [0.322.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.2...v0.322.0
 [0.321.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.1...v0.321.2

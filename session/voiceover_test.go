@@ -2024,6 +2024,11 @@ func TestMuteVOSounds(t *testing.T) {
 	if got := muteVoiceOverSounds([]preset.Announcement{{Text: "(sound: x)", VoiceOver: true, NVDA: true}}); len(got) != 1 || got[0].VoiceOver || !got[0].NVDA {
 		t.Errorf("shared sound muted to %+v", got)
 	}
+	// The help tag notification is speech, not a sound: muting keeps it.
+	tag := preset.Announcement{Text: preset.VoiceOverHelpTagNotification, VoiceOver: true, Own: true}
+	if got := muteVoiceOverSounds([]preset.Announcement{tag}); !slices.Equal(got, []preset.Announcement{tag}) {
+		t.Errorf("help tag notification muted to %+v", got)
+	}
 }
 
 // voTreeIDs are the ids of tr's nodes ns.

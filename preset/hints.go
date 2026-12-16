@@ -23,14 +23,20 @@ import (
 // voiceOverInstructions are the instructions VoiceOver speaks in a hint, by
 // the kind of item (instructionKind). Apple doesn't publish them: these are
 // the ones commonly heard (low to medium confidence), kept here alone so
-// they can be corrected. Apple documents only the keys: VO-Space selects or
-// clicks a control, VO-Shift-Down Arrow starts interacting with a group. A
-// group's "<role>" is its role as VoiceOver speaks it ("list", "table").
-// The stepper's and splitter's follow the slider's pattern (low
-// confidence): Apple's "Use sliders, steppers and splitters"
-// (https://support.apple.com/guide/voiceover/mchlp2700/mac) has all three
-// start interacting with VO-Shift-Down Arrow. A switch's follows the
-// checkbox's with its role word (low confidence): Chromium
+// they can be corrected. The group's "To enter this <role>, …" is the
+// sentence AppleVis recorded (macOS Sequoia 15.3,
+// https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover:
+// "You are currently on a table. To enter this table, press Control,
+// Option, Shift, Down Arrow.") and egghead's "To enter the web area, …"
+// (voiceOverLocation's comment): medium-low confidence, as both are of a
+// native table or Safari's web area, not Chrome. Apple documents only the
+// keys: VO-Space selects or clicks a control, VO-Shift-Down Arrow starts
+// interacting with a group. A group's "<role>" is its role as VoiceOver
+// speaks it ("list", "table"). The stepper's and splitter's follow the
+// slider's pattern (low confidence): Apple's "Use sliders, steppers and
+// splitters" (https://support.apple.com/guide/voiceover/mchlp2700/mac) has
+// all three start interacting with VO-Shift-Down Arrow. A switch's follows
+// the checkbox's with its role word (low confidence): Chromium
 // (ax_platform_node_cocoa.mm) gives VoiceOver a switch as an AXCheckBox
 // with the subrole AXSwitch and the role description "switch", and VO-Space
 // selects or clicks a control
@@ -48,7 +54,7 @@ var voiceOverInstructions = map[string]string{
 	"splitter":            "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow.",
 	"tab":                 "To select this tab, press Control-Option-Space.",
 	"disclosure triangle": "To expand or collapse this disclosure triangle, press Control-Option-Space.",
-	"group":               "To start interacting with the items in this <role>, press Control-Option-Shift-Down Arrow.",
+	"group":               "To enter this <role>, press Control-Option-Shift-Down Arrow.",
 }
 
 // VoiceOverGroupRoles are the roles VoiceOver reads as a group: an item of
@@ -302,11 +308,19 @@ func VoiceOverHelpTagsSettings() []VoiceOverHelpTags {
 	return []VoiceOverHelpTags{VoiceOverHelpTagsDoNothing, VoiceOverHelpTagsSpeakNotification, VoiceOverHelpTagsSpeakHelp}
 }
 
-// VoiceOverHelpTagSound is what VoiceOver's hint after a pause has in place
-// of an item's help tag with "When an item has a help tag" set to Speak
-// Notification. Apple doesn't print what VoiceOver then says: a sound item
-// is a guess (low confidence), kept here alone so it can be corrected.
-const VoiceOverHelpTagSound = "(sound: help tag)"
+// VoiceOverHelpTagNotification is what VoiceOver's hint after a pause has in
+// place of an item's help tag with "When an item has a help tag" set to
+// Speak Notification. Apple doesn't print it; AppleVis's verbosity guide
+// (https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover)
+// has VoiceOver say "this item has a help tag" (medium confidence). It is
+// speech in VoiceOver's own wording, not a sound: the punctuation level
+// leaves it as it is, "Mute sound effects" keeps it and VO+Z repeats it.
+const VoiceOverHelpTagNotification = "this item has a help tag"
+
+// VoiceOverHelpTagSound is the old name of VoiceOverHelpTagNotification.
+//
+// Deprecated: use VoiceOverHelpTagNotification.
+const VoiceOverHelpTagSound = VoiceOverHelpTagNotification
 
 // validateVoiceOverHints reports p's VoiceOverHelpTags when it is neither
 // empty (the default) nor one of VoiceOver's.
@@ -322,8 +336,8 @@ func validateVoiceOverHints(p Preset) []error {
 // link, inside of HTML content."), its instructions, its access key
 // (accessKeyOf: "Access key available: S"), then its help tag as tags
 // ("When an item has a help tag") has it: the help tag itself (Speak Help,
-// the default), VoiceOverHelpTagSound in its place (Speak Notification) or
-// nothing (Do Nothing). With instructions false ("Speak instructions for
+// the default), VoiceOverHelpTagNotification in its place (Speak Notification)
+// or nothing (Do Nothing). With instructions false ("Speak instructions for
 // using the item in the VoiceOver cursor" off) it is the help tag alone:
 // the location, instructions and access key are taken for instructions (low
 // confidence for the location and the access key: Apple doesn't say).
@@ -345,7 +359,7 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions b
 		case VoiceOverHelpTagsDoNothing:
 			tag = ""
 		case VoiceOverHelpTagsSpeakNotification:
-			tag = VoiceOverHelpTagSound
+			tag = VoiceOverHelpTagNotification
 		}
 	}
 	if !instructions {
@@ -387,7 +401,7 @@ func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 // VoiceOverInstructionlessHint is VoiceOverHint with VoiceOver Utility's
 // "Speak instructions for using the item in the VoiceOver cursor" off
 // (Preset.VoiceOverInstructionsOff): the item's help tag alone, as tags has
-// it (the help tag, or VoiceOverHelpTagSound; nil for Do Nothing), without
+// it (the help tag, or VoiceOverHelpTagNotification; nil for Do Nothing), without
 // where the item is, its instructions and its access key.
 func VoiceOverInstructionlessHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 	return voiceOverHint(cur, prev, tags, false)

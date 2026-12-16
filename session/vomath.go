@@ -27,8 +27,8 @@ import (
 //     expression in words (voMathExpr): x² is "x squared", a fraction "a over
 //     b", a square root "square root of y", a subscript "z sub 1". So say
 //     the VoiceOver cursor, focus speech, VO-A and the Item Chooser
-//     ("math x squared"). Its hint is the group's: "To start interacting
-//     with the items in this math, press Control-Option-Shift-Down Arrow."
+//     ("math x squared"). Its hint is the group's: "To enter this math,
+//     press Control-Option-Shift-Down Arrow."
 //   - VO-Shift-Down interacts with it: its top-level parts are the items
 //     (a <math> or row with one child is that child's parts: x²'s are its
 //     base and exponent), VO-Right / VO-Left step through them, staying in

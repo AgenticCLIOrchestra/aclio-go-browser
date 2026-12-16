@@ -46,7 +46,7 @@ func TestE2EMath(t *testing.T) {
 	// interacts with its parts (x²'s base and exponent), VO+ArrowRight /
 	// VO+ArrowLeft step through them without leaving it, VO+Shift+ArrowUp
 	// stops interacting. NVDA hears none of it.
-	mathHint := "To start interacting with the items in this math, press Control-Option-Shift-Down Arrow."
+	mathHint := "To enter this math, press Control-Option-Shift-Down Arrow."
 	for _, s := range []struct {
 		key  string
 		want []string
@@ -76,7 +76,7 @@ func TestE2EMath(t *testing.T) {
 	}{
 		{"VO+ArrowRight", []string{"here"}},
 		{"VO+ArrowRight", []string{"math", "a over b plus 1", onPage("math"), mathHint}},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a over b", "You are currently on a group, inside of math.", "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a over b", "You are currently on a group, inside of math.", "To enter this group, press Control-Option-Shift-Down Arrow."}},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a"}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of group"}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of math"}},

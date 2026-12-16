@@ -76,7 +76,7 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 	for tags, want := range map[VoiceOverHelpTags][]string{
 		"":                                 {here, hint, "Saves the draft"},
 		VoiceOverHelpTagsSpeakHelp:         {here, hint, "Saves the draft"},
-		VoiceOverHelpTagsSpeakNotification: {here, hint, "(sound: help tag)"},
+		VoiceOverHelpTagsSpeakNotification: {here, hint, "this item has a help tag"},
 		VoiceOverHelpTagsDoNothing:         {here, hint},
 	} {
 		fe := button("title", false)
@@ -97,7 +97,7 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 	for tags, want := range map[VoiceOverHelpTags][]string{
 		"":                                 {"Saves the draft"},
 		VoiceOverHelpTagsSpeakHelp:         {"Saves the draft"},
-		VoiceOverHelpTagsSpeakNotification: {"(sound: help tag)"},
+		VoiceOverHelpTagsSpeakNotification: {"this item has a help tag"},
 		VoiceOverHelpTagsDoNothing:         nil,
 	} {
 		fe := button("title", false)
@@ -193,10 +193,10 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("false")}}, []string{"To click this button, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Mode"), AXState: AXState{Pressed: ptr("true"), HasPopup: ptr("menu")}}, []string{"To click this button, press Control-Option-Space."}},
 		// A group the cursor is on, not interacting: its role in the hint.
-		{&FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), VoiceOverGroup: true}, []string{"To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}},
-		{&FocusedElement{Role: ptr("navigation"), Name: ptr("Main"), VoiceOverGroup: true}, []string{"To start interacting with the items in this navigation, press Control-Option-Shift-Down Arrow."}},
-		{&FocusedElement{Role: ptr("table"), Name: ptr("People"), VoiceOverGroup: true}, []string{"To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}},
-		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), VoiceOverGroup: true}, []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), VoiceOverGroup: true}, []string{"To enter this list, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("navigation"), Name: ptr("Main"), VoiceOverGroup: true}, []string{"To enter this navigation, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("table"), Name: ptr("People"), VoiceOverGroup: true}, []string{"To enter this table, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), VoiceOverGroup: true}, []string{"To enter this group, press Control-Option-Shift-Down Arrow."}},
 		{&FocusedElement{Role: ptr("list"), Name: ptr("Fruit")}, nil},
 	} {
 		// Every hint here starts with where the item is
@@ -272,10 +272,10 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// A group keeps its instructions after it, its container the group
 		// around it.
 		{"list group", &FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), VoiceOverGroup: true, Context: []ContextItem{{Role: "complementary"}}},
-			[]string{on("list", "complementary"), "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}},
+			[]string{on("list", "complementary"), "To enter this list, press Control-Option-Shift-Down Arrow."}},
 		// An iframe the VoiceOver cursor is on is a frame, a group.
 		{"frame", &FocusedElement{Role: ptr("generic"), ChromeRole: "Iframe", Name: ptr("Checkout"), VoiceOverGroup: true, Context: []ContextItem{{Role: "main"}}},
-			[]string{on("frame", "main"), "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."}},
+			[]string{on("frame", "main"), "To enter this frame, press Control-Option-Shift-Down Arrow."}},
 		// TetraLogical's words (voHeardWords): a blockquote is no group, so
 		// its container is named; a named video is a "group", around its
 		// controls too, an unnamed one isn't; a named status is a "status",
@@ -284,7 +284,7 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{on("link", "main"), "To click this link, press Control-Option-Space."}},
 		{"blockquote", &FocusedElement{Role: ptr("blockquote"), Name: ptr("")}, nil},
 		{"named video", &FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro"), VoiceOverGroup: true, Context: []ContextItem{{Role: "main"}}},
-			[]string{on("group", "main"), "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+			[]string{on("group", "main"), "To enter this group, press Control-Option-Shift-Down Arrow."}},
 		{"button in a named video", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Video", Name: "Intro"}}},
 			[]string{on("button", "group"), "To click this button, press Control-Option-Space."}},
 		{"button in an unnamed video", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Video"}}},
@@ -305,9 +305,9 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// interacts with its parts (preset/hints.go's group instructions); a
 		// part with parts of its own is a group inside the math.
 		{"math", &FocusedElement{ChromeRole: "MathMLMath", Name: ptr(""), VoiceOverGroup: true, VoiceOverMath: "x squared", Context: []ContextItem{{Role: "paragraph"}}},
-			[]string{on("math", "HTML content"), "To start interacting with the items in this math, press Control-Option-Shift-Down Arrow."}},
+			[]string{on("math", "HTML content"), "To enter this math, press Control-Option-Shift-Down Arrow."}},
 		{"fraction in math", &FocusedElement{ChromeRole: "MathMLFraction", Name: ptr(""), VoiceOverGroup: true, Context: []ContextItem{{ChromeRole: "MathMLMath"}}},
-			[]string{on("group", "math"), "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+			[]string{on("group", "math"), "To enter this group, press Control-Option-Shift-Down Arrow."}},
 	} {
 		if got := VoiceOverHint(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: VoiceOverHint = %q, want %q", c.what, got, c.want)
@@ -410,7 +410,7 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	// interact with it, then its help tag; VO-Shift-N reads the same.
 	list := &FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), NodeID: 8, VoiceOverGroup: true,
 		Description: ptr("Picked today"), AXState: AXState{DescriptionFrom: "title"}}
-	want := []string{"You are currently on a list, inside of HTML content.", "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow.", "Picked today"}
+	want := []string{"You are currently on a list, inside of HTML content.", "To enter this list, press Control-Option-Shift-Down Arrow.", "Picked today"}
 	if got := VoiceOverItemHint(list); !reflect.DeepEqual(got, want) {
 		t.Errorf("group: VoiceOverItemHint = %q, want %q", got, want)
 	}
@@ -446,7 +446,7 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 	// help tag stays as "When an item has a help tag" has it.
 	for tags, want := range map[VoiceOverHelpTags][]string{
 		VoiceOverHelpTagsSpeakHelp:         {"Go home"},
-		VoiceOverHelpTagsSpeakNotification: {VoiceOverHelpTagSound},
+		VoiceOverHelpTagsSpeakNotification: {VoiceOverHelpTagNotification},
 		VoiceOverHelpTagsDoNothing:         nil,
 	} {
 		if got := VoiceOverInstructionlessHint(titled, nil, tags); !reflect.DeepEqual(got, want) {

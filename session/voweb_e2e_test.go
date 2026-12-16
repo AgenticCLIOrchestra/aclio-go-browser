@@ -75,7 +75,7 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 	}{
 		{"", [][]string{heading, logo, chart, mapImg, link, end}},
 		{preset.VoiceOverImagesNever, [][]string{heading, link, end}},
-		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"graphic", onPage("graphic")}, {"graphic", onPage("graphic"), "To start interacting with the items in this graphic, press Control-Option-Shift-Down Arrow."}, link, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"graphic", onPage("graphic")}, {"graphic", onPage("graphic"), "To enter this graphic, press Control-Option-Shift-Down Arrow."}, link, end}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -310,7 +310,7 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		t.Errorf("VO+Shift+I: VoiceOver %q, want the headings alone", vo)
 	}
 	// The frame is a group: its hint is a frame's.
-	frame := []string{"Ad frame", onPage("frame"), "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."}
+	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow."}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); !reflect.DeepEqual(vo, frame) {
 		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame %q", vo, frame)
 	}

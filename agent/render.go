@@ -296,7 +296,7 @@ func voiceOverHintsDiffGuide(p preset.Preset) string {
 		case preset.VoiceOverHelpTagsDoNothing:
 			lines = append(lines, "VoiceOver's hint after a pause leaves out the item's help tag (a title) here: VO+Shift+H still reads it.")
 		case preset.VoiceOverHelpTagsSpeakNotification:
-			lines = append(lines, `VoiceOver's hint after a pause has "`+preset.VoiceOverHelpTagSound+`" in place of the item's help tag (a title) here: VO+Shift+H reads it.`)
+			lines = append(lines, `VoiceOver's hint after a pause has "`+preset.VoiceOverHelpTagNotification+`" in place of the item's help tag (a title) here: VO+Shift+H reads it.`)
 		}
 	}
 	if p.VoiceOverPhoneticCharacters {

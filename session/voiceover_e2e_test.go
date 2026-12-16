@@ -741,7 +741,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	// c form control, r text field (not the find commands' blockquote,
 	// item of the same type, italic text and style change).
 	landmarkHint := func(role string) string {
-		return "To start interacting with the items in this " + role + ", press Control-Option-Shift-Down Arrow."
+		return "To enter this " + role + ", press Control-Option-Shift-Down Arrow."
 	}
 	voSteps(t, b, []voKeyStep{
 		{"w", []string{"Site", "navigation", onPage("navigation"), landmarkHint("navigation")}},
@@ -1175,7 +1175,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"Food", "list box", onPage("list box")},
 		{"Fruit", "dimmed"},
 		{"Apple", "1 of 1"},
-		{"Veg", "group", onIn("group", "list box"), "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."},
+		{"Veg", "group", onIn("group", "list box"), "To enter this group, press Control-Option-Shift-Down Arrow."},
 	} {
 		if _, vo, _ := browseStep(t, opts, press("VO+ArrowRight")); !reflect.DeepEqual(vo, want) {
 			t.Errorf("options VO+ArrowRight: VoiceOver %q, want %q", vo, want)
@@ -1301,7 +1301,7 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 	// VoiceOver with Chrome). One named, or with a figcaption (a direct child
 	// only, not through a wrapper), is a group, said "figure" (the caption isn't
 	// its name), the container its items' hints name.
-	figureHint := "To start interacting with the items in this figure, press Control-Option-Shift-Down Arrow."
+	figureHint := "To enter this figure, press Control-Option-Shift-Down Arrow."
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Figures</title>
 <p>Before</p>
 <figure><img alt="Cat" src="c.png"></figure>
@@ -1464,7 +1464,7 @@ func TestE2EVoiceOverFrames(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
-	const frameHint = "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."
+	const frameHint = "To enter this frame, press Control-Option-Shift-Down Arrow."
 	checkout := []string{"Checkout", "frame", onPage("frame"), frameHint}
 	untitled := []string{"frame 2", onPage("frame"), frameHint}
 	for _, c := range []struct {
@@ -1728,7 +1728,7 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 // "vertical splitter". VO-P reads the marker with the item's text. NVDA
 // hears none of it.
 func TestE2EVoiceOverListMarkers(t *testing.T) {
-	const dlHint = "To start interacting with the items in this definition list, press Control-Option-Shift-Down Arrow."
+	const dlHint = "To enter this definition list, press Control-Option-Shift-Down Arrow."
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Lists</title>
 <ul><li>Apples</li><li>Pears</li></ul>
