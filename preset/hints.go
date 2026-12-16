@@ -7,13 +7,13 @@ import (
 	"strings"
 )
 
-// VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a short
-// pause on an item, VoiceOver says where it is ("You are currently on a
-// link, inside of HTML content.", voiceOverLocation), then speaks the
+// VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a
+// short pause on an item, VoiceOver says where it is ("You are currently
+// on a link, inside of HTML content.", voiceOverLocation), then speaks the
 // instructions for using it ("Speak instructions for using the item in the
 // VoiceOver cursor", on by default; and, in the web area, how to leave it:
-// voiceOverExitWebArea) and its help tag ("When an item has a help tag": Speak Help). VO-Shift-N
-// reads the hint again, VO-Shift-H the help tag.
+// voiceOverExitWebArea) and its help tag ("When an item has a help tag":
+// Speak Help). VO-Shift-N reads the hint again, VO-Shift-H the help tag.
 //
 // Chromium (ax_platform_node_cocoa.mm's AXHelp) gives VoiceOver an element's
 // description as the help tag unless it is from aria-describedby or
@@ -437,15 +437,16 @@ func validateVoiceOverHints(p Preset) []error {
 	return nil
 }
 
-// hintOf is e's hint, e in ctx (its ancestors, outermost first), each part
-// an item of its own: where it is (locationOf: "You are currently on a
-// link, inside of HTML content."), its instructions (or voiceOverDimmed),
-// voiceOverExitWebArea when its container is the web area (after the
-// instructions, which the recording has none of: low confidence for the
-// order), its access key (accessKeyOf: "Access key available: S"), then
-// its help tag as tags ("When an item has a help tag") has it: the help
-// tag itself (Speak Help, the default), VoiceOverHelpTagNotification in
-// its place (Speak Notification) or nothing (Do Nothing). With instructions false ("Speak instructions for
+// hintOf is e's hint, e in ctx (its ancestors, outermost first),
+// each part an item of its own: where it is (locationOf: "You are
+// currently on a link, inside of HTML content."), its instructions
+// (or voiceOverDimmed), voiceOverExitWebArea when its container is the
+// web area (after the instructions, which the recording has none of:
+// low confidence for the order), its access key (accessKeyOf: "Access
+// key available: S"), then its help tag as tags ("When an item has a
+// help tag") has it: the help tag itself (Speak Help, the default),
+// VoiceOverHelpTagNotification in its place (Speak Notification) or
+// nothing (Do Nothing). With instructions false ("Speak instructions for
 // using the item in the VoiceOver cursor" off) it is the help tag alone:
 // the location, instructions, the web area's exit and access key are taken
 // for instructions (low confidence for the location and the access key:
