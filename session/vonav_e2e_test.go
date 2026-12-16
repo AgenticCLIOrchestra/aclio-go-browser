@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
@@ -191,9 +192,61 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 	})
 
 	t.Run("pointer ignored by default", func(t *testing.T) {
+		// With Mouse pointer Ignores (the default), "Speak text under mouse
+		// after delay" (on by default) says the item under the pointer as
+		// VO+Fn+F5 does, the VoiceOver cursor staying; the same item again
+		// says nothing, and NVDA's mouse tracking speaks as ever.
 		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		nvda, vo, _ := browseStep(t, b, hover("h1"))
+		if !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
+			t.Errorf("hover with Mouse pointer Ignores: VoiceOver %q, want the heading said", vo)
+		}
+		if !slices.Contains(nvda, "Top") {
+			t.Errorf("hover with Mouse pointer Ignores: NVDA %q, want its mouse tracking's Top", nvda)
+		}
 		if _, vo, _ := browseStep(t, b, hover("h1")); len(vo) != 0 {
-			t.Errorf("hover with Mouse pointer Ignores: VoiceOver %q, want nothing", vo)
+			t.Errorf("hover over the heading again: VoiceOver %q, want nothing", vo)
+		}
+		if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
+			t.Errorf("VO+ArrowRight after the hover: VoiceOver %q, want the first item (the cursor stayed)", vo)
+		}
+		if _, vo, _ := browseStep(t, b, hover("label")); !reflect.DeepEqual(vo, []string{"Email"}) {
+			t.Errorf("hover over the label: VoiceOver %q, want Email", vo)
+		}
+		// A key after the hover in one batch cuts its speech off.
+		Perform(b, []action.Action{hover("h1"), press("VO+ArrowRight")})
+		time.Sleep(200 * time.Millisecond)
+		said := TakeAnnouncements(b)
+		cut := false
+		for _, it := range said {
+			if it.VoiceOver && it.Text == "heading level 1" {
+				cut = it.VoiceOverCutOff
+			}
+		}
+		if vo := preset.VoiceOverSaid(said); len(vo) < 3 || !reflect.DeepEqual(vo[:2], []string{"Top", "heading level 1"}) || !cut {
+			t.Errorf("hover, then VO+ArrowRight: VoiceOver %q (heading cut off %v), want the heading said and cut off by the key", vo, cut)
+		}
+	})
+
+	t.Run("speak text under mouse with pointer follows", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverMousePointer(b, preset.VoiceOverPointerFollows)
+		if _, vo, _ := browseStep(t, b, hover("h1")); !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
+			t.Errorf("hover with Mouse pointer Follows: VoiceOver %q, want the heading said", vo)
+		}
+	})
+
+	t.Run("speak text under mouse off", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverSpeakUnderMouse(b, false)
+		nvda, vo, _ := browseStep(t, b, hover("h1"))
+		if len(vo) != 0 {
+			t.Errorf("hover with Speak text under mouse after delay off: VoiceOver %q, want nothing", vo)
+		}
+		if !slices.Contains(nvda, "Top") {
+			t.Errorf("hover with Speak text under mouse after delay off: NVDA %q, want its mouse tracking's Top", nvda)
 		}
 	})
 

@@ -195,7 +195,12 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		t.Fatalf("Validate(kb:j = mouseScrollDown): %v", err)
 	}
 	SetNVDASettings(b, &s)
-	browseStep(t, b, nvdaMode(action.NVDAModeFocus), hover("#top"))
+	// The pointer rests at the paragraph's centre, past its text: only the
+	// web area is there, so VoiceOver's "Speak text under mouse after
+	// delay" says nothing (as VO+Fn+F5 would describe the web area).
+	if _, vo, _ := browseStep(t, b, nvdaMode(action.NVDAModeFocus), hover("#top")); len(vo) != 0 {
+		t.Errorf("hover past the feed's text: VoiceOver %q, want nothing", vo)
+	}
 	scrollY := func() float64 {
 		t.Helper()
 		v, err := b.active.Evaluate(`() => scrollY`)
@@ -252,7 +257,11 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	})`); err != nil {
 		t.Fatal(err)
 	}
-	browseStep(t, b, hover("#frame"))
+	// Over the frame's blank part (its centre, below "Inner") VoiceOver
+	// says nothing: only the frame's web area is there.
+	if _, vo, _ := browseStep(t, b, hover("#frame")); len(vo) != 0 {
+		t.Errorf("hover over the frame's blank part: VoiceOver %q, want nothing", vo)
+	}
 	_, _, results = browseStep(t, b, press("j"))
 	if v, _ := b.active.Evaluate(`() => document.getElementById('frame').contentWindow.scrollY`); toFloat(v) != 100 {
 		t.Errorf("mouseScrollDown over an iframe: the frame's scrollY %v, want 100", v)

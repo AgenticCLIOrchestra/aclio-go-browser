@@ -648,6 +648,9 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	if p.VoiceOverModifierKeys {
 		lines = append(lines, `VoiceOver names a modifier key pressed on its own: "shift", "control", "option" (Alt), "command" (Meta).`)
 	}
+	if p.VoiceOverSpeakUnderMouseOff {
+		lines = append(lines, `VoiceOver doesn't speak the text under the mouse: a hover says nothing in its feed unless its mouse pointer moves its cursor (NVDA's mouse tracking still speaks).`)
+	}
 	if len(lines) == 0 {
 		return ""
 	}

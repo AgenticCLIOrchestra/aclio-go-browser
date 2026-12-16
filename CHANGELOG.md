@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.323.0] - 2026-12-16
+
+### Added
+- VoiceOver Utility's Verbosity > Announcements > "Speak text under mouse after delay" (Apple, [cpvouverbann](https://support.apple.com/guide/voiceover/cpvouverbann/mac): "Have VoiceOver wait for several seconds before speaking the text that's under the pointer"): a `hover` that leaves the pointer on an item, with the Mouse pointer setting "ignores" (the default) or "follows", makes VoiceOver say the item as VO+Fn+F5 describes it (`voSpeakUnderMouse`, `voPointerItem`, `voSpeak`): `hover("h1")` says "<heading text>", "heading level 1", in every NVDA mode, where a hover said nothing for VoiceOver. The VoiceOver cursor and keyboard focus stay where they were; "moves" already says the item, moving the cursor. Apple states no default: it is taken as on, since a High Sierra setup guide has users uncheck it so VoiceOver stays quiet as the mouse moves (medium-low confidence)
+- The item said last under the mouse in the tab, hovered again, says nothing, and so does a hover over only a web area (the page's, or a child frame's blank part), which forgets the last item (both low confidence). Apple's delay is no timer: the speech is cut off by VoiceOver's own rules, as any of its speech (a VoiceOver key, a cursor move)
+- `Preset.VoiceOverSpeakUnderMouseOff` and `session.SetVoiceOverSpeakUnderMouse` turn it off, a hover then silent for VoiceOver as before. The README (the preset block, the Announcements list and the Mouse pointer setting), the agent's prompt (`agent/SCREEN_READER.md`, and `voiceOverAnnounceDiffGuide` with the setting off) describe it
+- Unchanged: NVDA, whose mouse tracking (`mouseMovedLocked`), `reportObjectRoleOnMouseEnter` and audio coordinates hear the hover as before; VoiceOver's hover speech cuts off only VoiceOver's
+- Extended tests: `TestE2EVoiceOverNavigationSettings` (the hover with Mouse pointer Ignores and Follows, again, after a key, and with the setting off), `TestE2EVoiceOverReportCommands`, `TestE2ENVDASettingsPanels`, `TestE2ENVDACustomGlobalGestures`, `TestValidateCustom` and `TestVoiceOverAnnounceSettingsInPrompt`
+
 ## [0.322.0] - 2026-12-16
 
 ### Added
@@ -4206,6 +4215,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.323.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.322.0...v0.323.0
 [0.322.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.2...v0.322.0
 [0.321.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.1...v0.321.2
 [0.321.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.0...v0.321.1

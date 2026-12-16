@@ -2624,7 +2624,14 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// VO+Fn+F5 describes the item under the mouse pointer; again, the
 	// pointer's x and y on the screen, a third time in the window (inches
 	// from the top left by default, the window's chrome above the page).
-	browseStep(t, b, hover("h1"))
+	// The hover itself says the heading ("Speak text under mouse after
+	// delay", on by default), the VoiceOver cursor staying; again, nothing.
+	if _, vo, _ := browseStep(t, b, hover("h1")); !reflect.DeepEqual(vo, []string{"Settings", "heading level 1"}) {
+		t.Errorf("hover over the heading: VoiceOver %q, want the heading said (Speak text under mouse after delay)", vo)
+	}
+	if _, vo, _ := browseStep(t, b, hover("h1")); len(vo) != 0 {
+		t.Errorf("hover over the heading again: VoiceOver %q, want nothing", vo)
+	}
 	v, err := b.active.Evaluate(`() => {` + voLenJS + `
 		const r = document.querySelector('h1').getBoundingClientRect();
 		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
@@ -2878,12 +2885,19 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		return new Promise(r => { f.onload = () => r(1); });
 	})()`))
 	browseStep(t, b)
-	browseStep(t, b, hover("#pf"))
+	// Speak text under mouse after delay says nothing over only a web area.
+	if _, vo, _ := browseStep(t, b, hover("#pf")); len(vo) != 0 {
+		t.Errorf("hover over the frame's empty part: VoiceOver %q, want nothing", vo)
+	}
 	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
 	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
 	voOnly("VO+Fn+F3", []string{"Inner", "HTML content"})
-	// VO+Fn+Command+F5 from the frame's web area puts the pointer over the iframe.
-	browseStep(t, b, hover("h1"))
+	// VO+Fn+Command+F5 from the frame's web area puts the pointer over the
+	// iframe. The hover over the heading says it again: the frame's web
+	// area between forgot the item said last under the mouse.
+	if _, vo, _ := browseStep(t, b, hover("h1")); !reflect.DeepEqual(vo, []string{"Settings", "heading level 1"}) {
+		t.Errorf("hover over the heading after the frame: VoiceOver %q, want the heading said", vo)
+	}
 	if _, _, res := step("VO+Fn+Command+F5"); len(res) == 0 || !strings.Contains(res[0], "moved the mouse pointer") {
 		t.Errorf("VO+Fn+Command+F5 on the frame's web area: results %q, want the pointer moved", res)
 	}

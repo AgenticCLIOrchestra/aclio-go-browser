@@ -226,6 +226,7 @@ type Preset struct {
     VoiceOverModifierKeys bool // "Announce when a modifier key is pressed" on: a lone Shift / Control / Alt / Meta says "shift" / "control" / "option" / "command" (off by default)
     VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
     VoiceOverDialogTextOff bool // "Automatically speak text in dialog boxes" off: a dialog opening says only its focused control, not its title, "dialog" or message (on by default; medium-low confidence)
+    VoiceOverSpeakUnderMouseOff bool // "Speak text under mouse after delay" off: a hover is silent for VoiceOver unless VoiceOverMousePointer is "moves" (on by default, medium-low confidence: a hover says the item under the pointer as VO+Fn+F5 does, the VoiceOver cursor staying)
     VoiceOverNavigateBy preset.VoiceOverNavigateBy // Web > Navigation > "Navigate webpages by": "dom order" (default), "grouping items" (VO+ArrowRight / VO+ArrowLeft by paragraph-level groups read whole; low confidence)
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default: Apple, "Web Announcements are turned on by default"; the Commands menu's "Toggle announcements for web region" silences one region or the page)
@@ -488,7 +489,9 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   - **Mouse pointer** (`Preset.VoiceOverMousePointer`): "ignores" (the default); "follows" moves the real pointer to
     each item the VoiceOver cursor moves to (mouseover, no click), as VO+Fn+Command+F5 does; "moves" has a hover move
     the VoiceOver cursor to the item under the pointer and say it, as VO+Shift+Fn+F5 does (nothing when the cursor is
-    on that item already). NVDA's mouse tracking hears the hover as ever, not VoiceOver's pointer moves.
+    on that item already). With "ignores" or "follows" a hover still says the item under the pointer, the cursor
+    staying, by Verbosity > Announcements > "Speak text under mouse after delay" (below). NVDA's mouse tracking hears
+    the hover as ever, not VoiceOver's pointer moves.
   - **Skip redundant labels** (`Preset.VoiceOverSkipRedundantLabels`, off by default): a control whose name VoiceOver
     has just said (its label's text, read by the VoiceOver cursor) is said without it ("edit text", not "Email",
     "edit text"), on focus as from the cursor; NVDA still says it. Low confidence.
@@ -595,6 +598,16 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     Apple states neither the default nor the words: on, and these words, are what users commonly report
     (medium-low confidence). Num Lock and Scroll Lock, which a Mac keyboard lacks, say nothing in VoiceOver's feed.
     `Preset.VoiceOverCapsLockOff` (`session.SetVoiceOverCapsLock(b, false)`) turns it off.
+  - "Speak text under mouse after delay" ("Have VoiceOver wait for several seconds before speaking the text that's
+    under the pointer"): a `hover` that leaves the pointer on an item, with the Mouse pointer setting "ignores" (the
+    default) or "follows", makes VoiceOver say the item as VO+Fn+F5 describes it ("Settings", "heading level 1"), in
+    any NVDA mode, the VoiceOver cursor and keyboard focus staying where they were ("moves" already says it, moving
+    the cursor). Apple states no default; it is taken as on, since a High Sierra setup guide has users uncheck it so
+    VoiceOver stays quiet as the mouse moves (medium-low confidence). The item said last under the mouse in the tab,
+    hovered again, and a hover over only the web area (the page's, or a frame's blank part) say nothing (both low
+    confidence). The delay is no timer: the speech is cut off as any of VoiceOver's is (a VoiceOver key, a cursor
+    move). NVDA's mouse tracking is unchanged, and neither screen reader cuts the other off.
+    `Preset.VoiceOverSpeakUnderMouseOff` (`session.SetVoiceOverSpeakUnderMouse(b, false)`) turns it off.
   - "Announce when a modifier key is pressed" ("Hear when you press a modifier key"): with
     `Preset.VoiceOverModifierKeys` (`session.SetVoiceOverModifierKeys(b, true)`; off by default, low confidence),
     a `press` of `Shift`, `Control`, `Alt` (Option) or `Meta` (Command) alone says "shift", "control", "option",

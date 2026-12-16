@@ -782,6 +782,7 @@ func TestVoiceOverAnnounceSettingsInPrompt(t *testing.T) {
 		{func(p *preset.Preset) { p.VoiceOverCapsLockOff = true }, `doesn't say "caps lock on"`},
 		{func(p *preset.Preset) { p.VoiceOverDialogTextOff = true }, `doesn't automatically speak text in dialog boxes`},
 		{func(p *preset.Preset) { p.VoiceOverModifierKeys = true }, `"shift", "control", "option" (Alt), "command" (Meta)`},
+		{func(p *preset.Preset) { p.VoiceOverSpeakUnderMouseOff = true }, `doesn't speak the text under the mouse`},
 		{func(p *preset.Preset) { p.VoiceOverSizeUnits = preset.VoiceOverSizePoints }, `speaks size and position in points, not inches`},
 		{func(p *preset.Preset) { p.VoiceOverSizeUnits = preset.VoiceOverSizeMillimeters }, `"Insertion point is 50 millimeters right`},
 	} {
