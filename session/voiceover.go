@@ -3103,7 +3103,7 @@ func listItemCountOf(s playwright.CDPSession, list int) int {
 	listCounts.mu.Lock()
 	n, ok := listCounts.m[key]
 	listCounts.mu.Unlock()
-	if changed := listChanged(s, list); ok && !changed {
+	if changed := elementChanged(s, list, listChangedJS); ok && !changed {
 		return n
 	}
 	n = readListItemCount(s, list)
@@ -3159,9 +3159,18 @@ const listChangedJS = `function() {
   return changed;
 }`
 
-// listChanged is whether list (a backendDOMNodeId) changed inside since it
-// was last asked about; true when that can't be told.
-func listChanged(s playwright.CDPSession, list int) bool {
+// menuChangedJS is listChangedJS for a menu or menu bar: it watches the
+// menu items (role menuitem, menuitemcheckbox, menuitemradio) for being
+// shown or hidden, under its own property names.
+var menuChangedJS = strings.NewReplacer(
+	"li, [role=listitem]", "[role^=menuitem]",
+	"__aclioList", "__aclioMenu",
+).Replace(listChangedJS)
+
+// elementChanged is whether el (a backendDOMNodeId) changed inside since it
+// was last asked about, by watch (listChangedJS or menuChangedJS); true when
+// that can't be told.
+func elementChanged(s playwright.CDPSession, list int, watch string) bool {
 	var node struct {
 		Object struct {
 			ObjectID string `json:"objectId"`
@@ -3179,7 +3188,7 @@ func listChanged(s playwright.CDPSession, list int) bool {
 	}
 	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            node.Object.ObjectID,
-		"functionDeclaration": listChangedJS,
+		"functionDeclaration": watch,
 		"returnByValue":       true,
 	}, &res) != nil || res.ExceptionDetails != nil {
 		return true
@@ -3232,18 +3241,49 @@ func voMenuItemCount(t *voTree, n int) int {
 // menuSizes gives each menu and menu bar in ctx (with backendDOMNodeIds
 // ids) its count of menu items (voMenuItemCount), which VoiceOver with
 // Chrome says after it as focus enters it (preset.ContextItem.MenuItems);
-// left 0 when it can't be read. Menus are small, and change as they open,
-// so the count isn't kept as a list's is.
+// left 0 when it can't be read. As a list's is, the count is kept until the
+// page changes something inside the menu (elementChanged), so moving within
+// a large menu doesn't query its whole subtree each time.
 func menuSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	if len(ids) != len(ctx) {
 		return
 	}
 	for i := range ctx {
 		if (ctx[i].Role == "menu" || ctx[i].Role == "menubar") && ids[i] != 0 {
-			ctx[i].MenuItems = readMenuItemCount(s, ids[i])
+			ctx[i].MenuItems = menuItemCountOf(s, ids[i])
 		}
 	}
 }
+
+// menuItemCountOf is menu's count of menu items, kept in menuCounts until
+// the menu changes inside; 0 when it can't be read.
+func menuItemCountOf(s playwright.CDPSession, menu int) int {
+	key := gridKey{s, menu}
+	menuCounts.mu.Lock()
+	n, ok := menuCounts.m[key]
+	menuCounts.mu.Unlock()
+	if changed := elementChanged(s, menu, menuChangedJS); ok && !changed {
+		return n
+	}
+	n = readMenuItemCount(s, menu)
+	menuCounts.mu.Lock()
+	defer menuCounts.mu.Unlock()
+	if n == 0 {
+		delete(menuCounts.m, key)
+		return 0
+	}
+	if len(menuCounts.m) >= 256 {
+		clear(menuCounts.m)
+	}
+	menuCounts.m[key] = n
+	return n
+}
+
+// menuCounts keeps each menu's count of menu items until it changes inside.
+var menuCounts = struct {
+	mu sync.Mutex
+	m  map[gridKey]int
+}{m: map[gridKey]int{}}
 
 // readMenuItemCount reads menu's (a backendDOMNodeId's) accessibility
 // subtree and counts its menu items; 0 when it can't be read.
