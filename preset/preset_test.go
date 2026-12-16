@@ -256,6 +256,16 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(keys); err != nil {
 		t.Fatalf("valid VoiceOver announcement switches: %v", err)
 	}
+	// "Speak text under mouse after delay" is on by default (the zero
+	// value), and off validates too.
+	if (Preset{}).VoiceOverSpeakUnderMouseOff || Blind().VoiceOverSpeakUnderMouseOff {
+		t.Error("Speak text under mouse after delay off by default, want on")
+	}
+	under := ok
+	under.VoiceOverSpeakUnderMouseOff = true
+	if err := Validate(under); err != nil {
+		t.Fatalf("valid Speak text under mouse after delay off: %v", err)
+	}
 	// Navigate webpages by is "" (DOM order, the default) or one of
 	// VoiceOver Utility's.
 	for _, v := range VoiceOverNavigateBySettings() {

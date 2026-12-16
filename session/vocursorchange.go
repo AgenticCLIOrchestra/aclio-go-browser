@@ -80,6 +80,9 @@ type voAnnounceSettings struct {
 	// dialogTextOff is "Automatically speak text in dialog boxes" off (see
 	// jsdialog.go).
 	dialogTextOff bool
+	// underMouseOff is "Speak text under mouse after delay" off (see
+	// vokeyannounce.go, voSpeakUnderMouse).
+	underMouseOff bool
 	// sizeUnits is "Speak size and position in" (see voLength).
 	sizeUnits preset.VoiceOverSizeUnits
 }

@@ -329,6 +329,20 @@ type Preset struct {
 	// Apple prints no words for off: medium-low confidence. NVDA's dialog
 	// speech is unaffected.
 	VoiceOverDialogTextOff bool
+	// VoiceOverSpeakUnderMouseOff turns off Verbosity > Announcements >
+	// "Speak text under mouse after delay" ("Have VoiceOver wait for several
+	// seconds before speaking the text that's under the pointer"), for a
+	// preset that perceives the focused element. Apple doesn't state the
+	// default; it is taken to be on (medium-low confidence: a High Sierra
+	// setup guide has users uncheck it so VoiceOver stays quiet as the mouse
+	// moves), so the zero value has a hover, with VoiceOverMousePointer
+	// "ignores" (the default) or "follows", say the item under the pointer
+	// as VO+Fn+F5 does ("Settings", "heading level 1"), the VoiceOver cursor
+	// and focus staying put; the same item again, or only the web area
+	// there, says nothing (low confidence). With "moves" the hover already
+	// says the item. Set to true, a hover is silent for VoiceOver unless the
+	// pointer moves its cursor. NVDA's mouse tracking is unaffected.
+	VoiceOverSpeakUnderMouseOff bool
 	// VoiceOverNavigateBy is VoiceOver Utility's Web > Navigation >
 	// "Navigate webpages by", for a preset that perceives the focused
 	// element: the zero value is VoiceOver's default, DOM order. Grouping

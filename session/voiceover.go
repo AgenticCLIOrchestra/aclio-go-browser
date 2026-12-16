@@ -290,6 +290,10 @@ type voCursor struct {
 	// hoverSet whether it was.
 	hoverAt  [2]float64
 	hoverSet bool
+	// mouseItem is the item (its accessibility node id) "Speak text under
+	// mouse after delay" said last in the tab (voSpeakUnderMouse), "" for
+	// none or once a hover found only a web area there.
+	mouseItem string
 	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
 	// the button down in the tab, until it is pressed again (mouse up).
 	stickyDown bool

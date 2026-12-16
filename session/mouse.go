@@ -76,8 +76,13 @@ func mouseMoved(b *Browser, x, y float64) error {
 	if err := mouseMovedLocked(a, x, y); err != nil {
 		return err
 	}
-	// VoiceOver's Mouse pointer "Moves VoiceOver cursor" (vonav.go).
-	return voPointerMovesCursor(a, x, y)
+	// VoiceOver's Mouse pointer "Moves VoiceOver cursor" (vonav.go), and
+	// its "Speak text under mouse after delay" (vokeyannounce.go) in the
+	// other modes; VoiceOver's alone, after NVDA's tracking.
+	if err := voPointerMovesCursor(a, x, y); err != nil {
+		return err
+	}
+	return voSpeakUnderMouse(a, x, y)
 }
 
 // mouseMovedLocked is mouseMoved with a.mu held: with mouse audio

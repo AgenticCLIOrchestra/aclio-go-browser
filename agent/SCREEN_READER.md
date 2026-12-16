@@ -129,6 +129,10 @@ its cursor without clicking (mouseover: a hover menu or tooltip opens),
 VO+Shift+Fn+F5 moves its cursor to the item under the pointer and says it,
 and VO+Fn+F5 describes the item under the pointer (twice, the pointer's
 place on the screen, "x 2 inches, y 5 inches"; three times, in the window).
+A hover makes VoiceOver say the item under the pointer as VO+Fn+F5 does
+("Settings", "heading level 1"; "Speak text under mouse after delay"), its
+cursor and focus staying where they were; the same item again, or only the
+web area there, says nothing, and a VoiceOver key pressed next cuts it off.
 VO+Fn+Command+F3 says the width and height of the item under its cursor
 and the part of the screen it is in ("width 3 inches, height 1 inch", "top
 left of the screen"); twice, its top left on the screen and what overlaps it

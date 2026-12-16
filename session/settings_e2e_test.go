@@ -478,10 +478,13 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if !NVDASettings(b).AudioCoordinatesOnMouseMove {
 		t.Error("Play audio coordinates when mouse moves off after Alt+P and OK")
 	}
+	// VoiceOver says the item under the pointer itself ("Speak text under
+	// mouse after delay"), as VO+Fn+F5 does: the paragraph's centre, past
+	// its text, is the article's. No beep.
 	nvda, vo, _ = browseStep(t, b, hover("article p"))
 	if len(nvda) != 2 || !strings.HasPrefix(nvda[0], audioCoordinatesSound) || nvda[1] != "Hello" ||
-		strings.Contains(strings.Join(vo, " "), "audio coordinates") {
-		t.Errorf("hover with audio coordinates: NVDA %q (VoiceOver %q), want the beep, then Hello", nvda, vo)
+		!reflect.DeepEqual(vo, []string{"article"}) {
+		t.Errorf("hover with audio coordinates: NVDA %q (VoiceOver %q), want the beep, then Hello (VoiceOver article alone)", nvda, vo)
 	}
 	browseStep(t, b, press("NVDA+Control+M"), press("Alt+p"), press("Enter"))
 	if NVDASettings(b).AudioCoordinatesOnMouseMove {
