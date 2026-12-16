@@ -3096,7 +3096,7 @@ func listSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 // listItemCountOf is list's (a backendDOMNodeId's) count of list items
 // (voListItemCount) from its accessibility subtree; 0 when it can't be read.
 // The count is kept until the page changes something inside the list
-// (listChanged): Chromium's query walks the whole subtree, which would cost
+// (elementChanged): Chromium's query walks the whole subtree, which would cost
 // on every Tab within a large list.
 func listItemCountOf(s playwright.CDPSession, list int) int {
 	key := gridKey{s, list}
@@ -3170,13 +3170,13 @@ var menuChangedJS = strings.NewReplacer(
 // elementChanged is whether el (a backendDOMNodeId) changed inside since it
 // was last asked about, by watch (listChangedJS or menuChangedJS); true when
 // that can't be told.
-func elementChanged(s playwright.CDPSession, list int, watch string) bool {
+func elementChanged(s playwright.CDPSession, el int, watch string) bool {
 	var node struct {
 		Object struct {
 			ObjectID string `json:"objectId"`
 		} `json:"object"`
 	}
-	if cdpSend(s, "DOM.resolveNode", map[string]any{"backendNodeId": list}, &node) != nil || node.Object.ObjectID == "" {
+	if cdpSend(s, "DOM.resolveNode", map[string]any{"backendNodeId": el}, &node) != nil || node.Object.ObjectID == "" {
 		return true
 	}
 	defer cdpSend(s, "Runtime.releaseObject", map[string]any{"objectId": node.Object.ObjectID}, &struct{}{})
