@@ -55,11 +55,14 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 		if nvda, _, _ := browseStep(t, b, presses...); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("%s ×%d: NVDA %q, want %q", steps[i].key, j-i, nvda, want)
 		}
+		if steps[i].key == "NVDA+F12" {
+			// NVDA+F12 in the agent's next turn, straight after the batch
+			// above: a first press again, the time.
+			if nvda, _, _ := browseStep(t, b, press("NVDA+F12")); !reflect.DeepEqual(nvda, []string{"3:04 PM"}) {
+				t.Errorf("NVDA+F12 in the next turn: NVDA %q, want the time", nvda)
+			}
+		}
 		i = j
-	}
-	// NVDA+F12 in the agent's next turn, seconds later: the time again.
-	if nvda, _, _ := browseStep(t, b, press("NVDA+F12")); !reflect.DeepEqual(nvda, []string{"3:04 PM"}) {
-		t.Errorf("NVDA+F12 in the next turn: NVDA %q, want the time", nvda)
 	}
 	// NVDA's Audio panel (NVDA+Control+U) shows the ducking mode and sound
 	// split state the keys left; VoiceOver hears none of it. Cycled on
