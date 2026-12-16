@@ -1019,7 +1019,7 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 			strings.Join(globals, "; ")+".")
 	}
 	if len(reports) > 0 {
-		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that report something or open its settings dialog, in any mode, changing nothing (pressed twice, some show what they report in a window): "+
+		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that report something or open its settings dialog, in any mode, changing nothing (pressed twice in the same list of actions, some show what they report in a window): "+
 			strings.Join(reports, "; ")+".")
 	}
 	if len(globals) > 0 || len(reports) > 0 {
@@ -1095,7 +1095,7 @@ moves focus to it, and NVDA+NumpadEnter activates what is at the review
 cursor. NVDA+F9 marks the start of text to copy, NVDA+F10 selects from there to
 the review cursor and, pressed again right after, copies it; NVDA+Shift+F
 reports the formatting at the review cursor; NVDA+Alt+Home / NVDA+Alt+End
-move it to the first / last character of the selection. Pressed again right away,
+move it to the first / last character of the selection. Pressed again right away in the same list of actions,
 Numpad8 and Numpad5 spell the line or word (a third time with character
 descriptions), and Numpad2 gives the character's description, then its value;
 NVDA+Numpad5 spells the navigator object's text, then copies it to the
@@ -1140,11 +1140,11 @@ the link at the cursor ("Not a link."), NVDA+F the formatting (font, size,
 colors, bold, …), NVDA+D the details (aria-details) of the element at the
 cursor ("No additional details"; pressed again on the same element, its next
 details target), and NVDA+C the text on the clipboard. Press
-one again right away (no other action between) and NVDA+ArrowUp, NVDA+Shift+ArrowUp,
+one again right away, in the same list of actions (no other action between; in a later turn it is a first press) and NVDA+ArrowUp, NVDA+Shift+ArrowUp,
 NVDA+Tab, NVDA+T and NVDA+C spell it, character by character ("D", "o",
 "space"); a third time with character descriptions ("Delta", "Oscar"), except
 NVDA+T, which then copies the title. NVDA+X repeats the last thing NVDA said,
-and NVDA+Control+X copies it ("Copied to clipboard: …"). Pressed twice, NVDA+X,
+and NVDA+Control+X copies it ("Copied to clipboard: …"). Pressed twice in the same list of actions, NVDA+X,
 NVDA+F and NVDA+K (NVDA+Shift+ArrowUp four times) open a window of NVDA's own
 that it reads aloud; it takes your keys (arrows read its lines, Alt+C copies)
 until Escape closes it.`
