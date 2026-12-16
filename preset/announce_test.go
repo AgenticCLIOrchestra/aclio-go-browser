@@ -245,12 +245,13 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), AXState: AXState{HasPopup: ptr("true")}}, []string{"More", "menu pop-up", "button"}},
 		// A menuitem in a menu that opens a submenu is VoiceOver's "submenu"
 		// (voSubmenuWord), with no popup state; one without, one in a menu bar
-		// and a menuitemcheckbox stay as they were.
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}, []string{"menu", "Facts", "collapsed", "submenu"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("true"), Expanded: ptr(true)}}, []string{"menu", "Facts", "expanded", "submenu"}},
-		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Ruler"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu")}}, []string{"menu", "Ruler", "menu item"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("View"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("menu")}}, []string{"menu bar", "View", "menu item"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"menu", "Open", "menu item"}},
+		// and a menuitemcheckbox stay as they were. The menu or menu bar focus
+		// enters is said after the item (voMenuAfterItem).
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}, []string{"Facts", "collapsed", "submenu", "menu"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("true"), Expanded: ptr(true)}}, []string{"Facts", "expanded", "submenu", "menu"}},
+		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Ruler"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu")}}, []string{"Ruler", "menu item", "menu"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("View"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("menu")}}, []string{"View", "menu item", "menu bar"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"Open", "menu item", "menu"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{"Open", "menu item"}},
 		// An active-descendant item with no context of its own is inside the focused menu.
 		{&FocusedElement{Role: ptr("menu"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}}, []string{"More", "menu", "Facts", "collapsed", "submenu"}},
@@ -444,6 +445,27 @@ func TestAnnounceContextDiff(t *testing.T) {
 	nav.Context[1].ListItems = 3
 	if got := AnnounceNVDA(nil, nil, nav, prev); !reflect.DeepEqual(got, nvdaBefore) {
 		t.Errorf("NVDA into nav = %q, want %q (no count)", got, nvdaBefore)
+	}
+
+	// Into a menu, VoiceOver with Chrome says the item first, then the menu's
+	// role, name and count of menu items, and no "N of M" (ARIA-AT's
+	// navigation menu button report): "W3C Home Page menu item menu WAI-ARIA
+	// Quick Links 6 items". Other containers entered are still said first.
+	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("W3C Home Page"), NodeID: 20, PosInSet: ptr(1), SetSize: ptr(6),
+		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "menu", Name: "WAI-ARIA Quick Links", MenuItems: 6}}}
+	if got, want := Announce(item, prev, ""), []string{"Primary", "navigation", "W3C Home Page", "menu item", "menu", "WAI-ARIA Quick Links", "6 items"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into menu = %q, want %q", got, want)
+	}
+	// A menu bar and its menu, entered at once: the innermost first.
+	sub := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), NodeID: 21, PosInSet: ptr(1), SetSize: ptr(1),
+		Context: []ContextItem{{Role: "menubar", Name: "Main", MenuItems: 3}, {Role: "menu", MenuItems: 1}}}
+	if got, want := Announce(sub, prev, ""), []string{"Open", "menu item", "menu", "1 item", "menu bar", "Main", "3 items"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into menu bar and menu = %q, want %q", got, want)
+	}
+	// Moving within the menu says no menu, and the item's position.
+	next2 := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Tutorials"), NodeID: 22, PosInSet: ptr(2), SetSize: ptr(6), Context: item.Context}
+	if got, want := Announce(next2, item, ""), []string{"Tutorials", "menu item", "2 of 6"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("within menu = %q, want %q", got, want)
 	}
 }
 

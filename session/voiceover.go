@@ -3204,6 +3204,64 @@ func readListItemCount(s playwright.CDPSession, list int) int {
 	return voListItemCount(t, n)
 }
 
+// voMenuItemRoles are the roles counted as a menu's items
+// (voMenuItemCount).
+var voMenuItemRoles = map[string]bool{"menuitem": true, "menuitemcheckbox": true, "menuitemradio": true}
+
+// voMenuItemCount is how many menu items (menuitem, menuitemcheckbox,
+// menuitemradio) menu or menu bar n has, its nested menus' apart: a
+// group's or a separator's children count, an item's own submenu doesn't.
+func voMenuItemCount(t *voTree, n int) int {
+	count := 0
+	var walk func(int)
+	walk = func(i int) {
+		for _, c := range t.nodes[i].children {
+			switch nd := t.nodes[c]; {
+			case voMenuItemRoles[nd.role] && !nd.ignored:
+				count++
+			case (nd.role == "menu" || nd.role == "menubar") && !nd.ignored:
+			default:
+				walk(c)
+			}
+		}
+	}
+	walk(n)
+	return count
+}
+
+// menuSizes gives each menu and menu bar in ctx (with backendDOMNodeIds
+// ids) its count of menu items (voMenuItemCount), which VoiceOver with
+// Chrome says after it as focus enters it (preset.ContextItem.MenuItems);
+// left 0 when it can't be read. Menus are small, and change as they open,
+// so the count isn't kept as a list's is.
+func menuSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	if len(ids) != len(ctx) {
+		return
+	}
+	for i := range ctx {
+		if (ctx[i].Role == "menu" || ctx[i].Role == "menubar") && ids[i] != 0 {
+			ctx[i].MenuItems = readMenuItemCount(s, ids[i])
+		}
+	}
+}
+
+// readMenuItemCount reads menu's (a backendDOMNodeId's) accessibility
+// subtree and counts its menu items; 0 when it can't be read.
+func readMenuItemCount(s playwright.CDPSession, menu int) int {
+	var sub struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": menu}, &sub) != nil || len(sub.Nodes) == 0 {
+		return 0
+	}
+	t := voTreeOf(sub.Nodes)
+	n, ok := t.byBackend[menu]
+	if !ok {
+		return 0
+	}
+	return voMenuItemCount(t, n)
+}
+
 // voItemCount is how VoiceOver words a list's count after its role ("list",
 // "3 items"): commonly heard in Safari and Chrome, though Apple doesn't
 // print it (medium confidence).
