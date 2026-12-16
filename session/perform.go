@@ -40,6 +40,12 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 	processAnnouncements(b.announcer)
 	startBatch(b.announcer)
 	defer endBatch(b.announcer)
+	// NVDA counts a press as repeated only when the same script runs again
+	// within multiPressTimeout (scriptHandler.executeScript), half a second
+	// by default: the agent's turns are seconds apart, so a key pressed in
+	// an earlier batch isn't pressed again. VoiceOver's repeats are its own
+	// (resetVORepeats) and stay as they were.
+	resetRepeats(b)
 	for i := range performed {
 		p := &performed[i]
 		p.Attempted = true

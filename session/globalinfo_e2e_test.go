@@ -42,10 +42,24 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 		{"NVDA+Alt+S", []string{"Sound split disabled"}},
 	}
 	b.active.Evaluate(`() => window.keys.splice(0)`)
-	for _, s := range steps {
-		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
-			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+	// Each run of the same key in one batch of actions: NVDA counts a
+	// repeat only within multiPressTimeout.
+	for i := 0; i < len(steps); {
+		var presses []action.Action
+		want := []string{}
+		j := i
+		for ; j < len(steps) && steps[j].key == steps[i].key; j++ {
+			presses = append(presses, press(steps[j].key))
+			want = append(want, steps[j].want...)
 		}
+		if nvda, _, _ := browseStep(t, b, presses...); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s ×%d: NVDA %q, want %q", steps[i].key, j-i, nvda, want)
+		}
+		i = j
+	}
+	// NVDA+F12 in the agent's next turn, seconds later: the time again.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+F12")); !reflect.DeepEqual(nvda, []string{"3:04 PM"}) {
+		t.Errorf("NVDA+F12 in the next turn: NVDA %q, want the time", nvda)
 	}
 	// NVDA's Audio panel (NVDA+Control+U) shows the ducking mode and sound
 	// split state the keys left; VoiceOver hears none of it. Cycled on
@@ -80,13 +94,13 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	if len(nvda) != 1 || !strings.HasPrefix(nvda[0], "Positioned at ") {
 		t.Errorf("NVDA+NumpadDecimal: NVDA %q", nvda)
 	}
-	// Pressed again (and a third time), the focus object's edges: with
-	// nothing focused, the document's, its web area's, the viewport.
-	viewport := []string{edgesOf(t, b, "")}
-	for i := range 2 {
-		if got, _, _ := browseStep(t, b, press("NVDA+NumpadDecimal")); !reflect.DeepEqual(got, viewport) {
-			t.Errorf("NVDA+NumpadDecimal pressed again (%d): NVDA %q, want the document's edges, %q", i+1, got, viewport)
-		}
+	// Pressed again (and a third time) in the same batch, the focus
+	// object's edges: with nothing focused, the document's, its web area's,
+	// the viewport.
+	viewport := edgesOf(t, b, "")
+	nd := press("NVDA+NumpadDecimal")
+	if got, _, _ := browseStep(t, b, nd, nd, nd); !reflect.DeepEqual(got, []string{nvda[0], viewport, viewport}) {
+		t.Errorf("NVDA+NumpadDecimal pressed three times: NVDA %q, want the place, then the document's edges twice, %q", got, viewport)
 	}
 	got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal"))
 	if !reflect.DeepEqual(got, nvda) {
@@ -94,9 +108,10 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	}
 	// Pressed again, the navigator object's edges: the heading the review
 	// cursor is on.
-	got, _, _ = browseStep(t, b, press("NVDA+Shift+NumpadDecimal"))
-	if want := []string{edgesOf(t, b, "h1")}; !reflect.DeepEqual(got, want) {
-		t.Errorf("NVDA+Shift+NumpadDecimal pressed again: NVDA %q, want the navigator object's edges, %q", got, want)
+	snd := press("NVDA+Shift+NumpadDecimal")
+	got, _, _ = browseStep(t, b, snd, snd)
+	if want := []string{nvda[0], edgesOf(t, b, "h1")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Shift+NumpadDecimal pressed twice: NVDA %q, want the place and the navigator object's edges, %q", got, want)
 	}
 	// NVDA+B reads the page's objects (say all over objects, see
 	// TestE2ESpeakForeground); VoiceOver hears nothing of it.
@@ -144,17 +159,14 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
-	// Another key first: moving focus isn't one, so the next press would be
-	// a repeated one.
+	// The button's shortcut key, then its place and edges (two presses in
+	// one batch).
 	if nvda, _, _ := browseStep(t, b, press("Shift+Numpad2")); !reflect.DeepEqual(nvda, []string{"No shortcut key"}) {
 		t.Errorf("Shift+Numpad2 on the button: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadDecimal")); len(nvda) != 1 || !strings.HasPrefix(nvda[0], "Positioned at ") {
-		t.Errorf("NVDA+NumpadDecimal on the button: NVDA %q", nvda)
-	}
-	got, _, _ = browseStep(t, b, press("NVDA+NumpadDecimal"))
-	if want := []string{edgesOf(t, b, "#go")}; !reflect.DeepEqual(got, want) {
-		t.Errorf("NVDA+NumpadDecimal pressed again on the button: NVDA %q, want %q", got, want)
+	got, _, _ = browseStep(t, b, nd, nd)
+	if want := edgesOf(t, b, "#go"); len(got) != 2 || !strings.HasPrefix(got[0], "Positioned at ") || got[1] != want {
+		t.Errorf("NVDA+NumpadDecimal pressed twice on the button: NVDA %q, want its place, then %q", got, want)
 	}
 	// In focus mode, and in on-demand speech mode, where battery status and
 	// app module info speak and the audio cycles change silently.
@@ -202,35 +214,51 @@ func checkScreenCurtain(t *testing.T, b *Browser) {
 	s.Gestures = map[string]string{"kb:nvda+alt+f9": "reportScreenCurtainState"}
 	SetNVDASettings(b, &s)
 	b.active.Evaluate(`() => window.keys.splice(0)`)
-	// step presses key and returns what NVDA said, and the result last.
-	step := func(key string) []string {
+	// stepN presses key n times in one batch of actions (NVDA counts a
+	// repeat only within multiPressTimeout) and returns what NVDA said, and
+	// the last result last.
+	stepN := func(key string, n int) []string {
 		t.Helper()
-		nvda, vo, results := browseStep(t, b, press(key))
+		var presses []action.Action
+		for range n {
+			presses = append(presses, press(key))
+		}
+		nvda, vo, results := browseStep(t, b, presses...)
 		if len(vo) != 0 {
 			t.Errorf("%s: VoiceOver heard %q", key, vo)
 		}
-		if len(results) != 1 || strings.Contains(results[0], "not simulated") {
-			t.Fatalf("%s: results %q", key, results)
+		if len(results) != n || slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "not simulated") }) {
+			t.Fatalf("%s ×%d: results %q", key, n, results)
 		}
-		return append(nvda, results[0])
+		return append(nvda, results[n-1])
+	}
+	// step presses key and returns what NVDA said, and the result last.
+	step := func(key string) []string {
+		t.Helper()
+		return stepN(key, 1)
 	}
 	said := func(got []string) []string { return got[:len(got)-1] }
 	tail := func(got []string, n int) []string { return said(got)[max(len(said(got))-n, 0):] }
-	expect := func(key string, want ...string) []string {
+	expectN := func(key string, n int, want ...string) []string {
 		t.Helper()
-		got := step(key)
+		got := stepN(key, n)
 		if !reflect.DeepEqual(said(got), want) && !(len(want) == 0 && len(said(got)) == 0) {
-			t.Errorf("%s: NVDA %q, want %q", key, said(got), want)
+			t.Errorf("%s ×%d: NVDA %q, want %q", key, n, said(got), want)
 		}
 		return got
+	}
+	expect := func(key string, want ...string) []string {
+		t.Helper()
+		return expectN(key, 1, want...)
 	}
 	const (
 		warning   = "Enabling Screen Curtain will make the screen of your computer completely black. Ensure you will be able to navigate without any use of your screen before continuing."
 		temporary = "Temporary Screen curtain, enabled until next restart"
 	)
-	opened := func(key string, sound bool) {
+	// openedIn checks got, what NVDA said, is the warning dialog read as it
+	// opens on No.
+	openedIn := func(key string, got []string, sound bool) {
 		t.Helper()
-		got := said(step(key))
 		if sound {
 			if len(got) == 0 || got[0] != "(sound: asterisk)" {
 				t.Errorf("%s: NVDA %q, want the warning dialog's sound first", key, got)
@@ -243,6 +271,10 @@ func checkScreenCurtain(t *testing.T, b *Browser) {
 			t.Errorf("%s: NVDA %q, want the warning dialog on No", key, got)
 		}
 	}
+	opened := func(key string, sound bool) {
+		t.Helper()
+		openedIn(key, said(step(key)), sound)
+	}
 
 	// Pressed once, Yes: a temporary curtain.
 	expect("NVDA+Alt+F9", "Screen curtain disabled")
@@ -251,13 +283,15 @@ func checkScreenCurtain(t *testing.T, b *Browser) {
 		t.Errorf("Yes: NVDA %q", said(got))
 	}
 	expect("NVDA+Alt+F9", temporary)
-	// Pressed with the curtain on: disabled.
-	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
-
-	// Pressed twice: the second press opens the dialog, a third reads it
+	// Pressed with the curtain on: disabled. Pressed again in the same
+	// batch, quickly: the second press opens the dialog, a third reads it
 	// again, and Yes enables the curtain until it is disabled.
-	opened("NVDA+Control+Escape", true)
-	opened("NVDA+Control+Escape", false)
+	if got := said(stepN("NVDA+Control+Escape", 3)); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"(sound: screen curtain off)", "Screen curtain disabled"}) || len(got) != 15 {
+		t.Errorf("NVDA+Control+Escape ×3: NVDA %q, want it disabled and the dialog opened and read again", got)
+	} else {
+		openedIn("NVDA+Control+Escape ×2", got[2:9], true)
+		openedIn("NVDA+Control+Escape ×3", got[9:], false)
+	}
 	expect("NVDA+t", "Warning")
 	expect("NVDA+n", "Action unavailable while a dialog requires a response")
 	expect("Escape") // no fallback action: the dialog stays
@@ -289,15 +323,16 @@ func checkScreenCurtain(t *testing.T, b *Browser) {
 	if got := step("Alt+y"); !reflect.DeepEqual(tail(got, 2), []string{"(sound: screen curtain on)", temporary}) {
 		t.Errorf("Yes, unticked: NVDA %q", said(got))
 	}
-	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
-	expect("NVDA+Control+Escape", "(sound: screen curtain on)", "Screen curtain enabled")
+	expectN("NVDA+Control+Escape", 2, "(sound: screen curtain off)", "Screen curtain disabled", "(sound: screen curtain on)", "Screen curtain enabled")
 	expect("NVDA+Alt+F9", "Screen curtain enabled")
 	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
 	expect("NVDA+Alt+F9", "Screen curtain disabled")
+	expectN("NVDA+Control+Escape", 4, "(sound: screen curtain on)", temporary, "Screen curtain enabled", "Screen curtain enabled", "Screen curtain enabled")
+	// In the agent's next turn, seconds later, a first press again: the
+	// curtain, on, goes off.
+	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
 	expect("NVDA+Control+Escape", "(sound: screen curtain on)", temporary)
-	expect("NVDA+Control+Escape", "Screen curtain enabled")
-	expect("NVDA+Control+Escape", "Screen curtain enabled")
-	expect("NVDA+Control+Escape", "Screen curtain enabled")
+	expectN("NVDA+Control+Escape", 2, "(sound: screen curtain off)", "Screen curtain disabled", "(sound: screen curtain on)", "Screen curtain enabled")
 	// Saved, the persisted curtain survives a revert.
 	expect("NVDA+Control+c", "Configuration saved")
 	expect("NVDA+Control+r", "Configuration applied")
@@ -320,8 +355,7 @@ func checkScreenCurtain(t *testing.T, b *Browser) {
 	SetNVDASettings(b, &s)
 	expect("NVDA+Control+Escape", "Screen curtain disabled")
 	expect("NVDA+Alt+F9", "Screen curtain disabled")
-	expect("NVDA+Control+Escape", temporary)
-	expect("NVDA+Control+Escape", "Screen curtain enabled")
+	expectN("NVDA+Control+Escape", 2, temporary, "Screen curtain enabled")
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)
 	}

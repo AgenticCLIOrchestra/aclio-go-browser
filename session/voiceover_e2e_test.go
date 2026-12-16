@@ -2926,13 +2926,9 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	}
 
 	// NVDA's repeat count goes on across VO keys: NVDA+T, VO+Fn+F2, NVDA+T
-	// spells the title.
-	if nvda, _, _ := step("NVDA+t"); !reflect.DeepEqual(nvda, []string{"VO Keys - Google Chrome"}) {
-		t.Errorf("NVDA+T: NVDA %q", nvda)
-	}
-	step("VO+Fn+F2")
-	if nvda, _, _ := step("NVDA+t"); len(nvda) < 2 || nvda[0] != "V" {
-		t.Errorf("NVDA+T again after a VO key: NVDA %q, want it spelled", nvda)
+	// in one batch of actions spells the title.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+t"), press("VO+Fn+F2"), press("NVDA+t")); len(nvda) < 3 || nvda[0] != "VO Keys - Google Chrome" || nvda[1] != "V" {
+		t.Errorf("NVDA+T again after a VO key: NVDA %q, want the title, then it spelled", nvda)
 	}
 
 	// VoiceOver is a separate program: in browse mode VO+Z repeats its last

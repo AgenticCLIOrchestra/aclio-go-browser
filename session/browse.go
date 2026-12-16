@@ -93,8 +93,8 @@ type nvdaState struct {
 	// winNav is the navigator object and review cursor in a window outside
 	// the page (see winreview.go).
 	winNav winNavState
-	// lastKey is the gestureID of the key NVDA was given last: the same key
-	// again is a repeated press, and repeats counts them
+	// lastKey is the gestureID of the key NVDA was given last in this batch
+	// of actions: the same key again is a repeated press, and repeats counts them
 	// (getLastScriptRepeatCount: 0 for the first press, 1 for the second, …).
 	lastKey string
 	repeats int
@@ -1688,9 +1688,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if !loneModifier(st, pressed) {
 		st.sayAllCut = false // a modifier leaves it to the next key
 	}
-	// The same key as just before, with no other key between, is a repeated
-	// press (NVDA+F10 twice, NVDA+T three times): an agent's presses never
-	// come within NVDA's half second, so the gap isn't counted.
+	// The same key as just before, with no other action between, within one
+	// batch of actions, is a repeated press (NVDA+F10 twice, NVDA+T three
+	// times): presses in one batch are ActionDelay apart, within NVDA's
+	// multiPressTimeout, while the agent's turns are seconds apart, so
+	// Perform forgets the last key when a batch starts (resetRepeats).
 	if gestureID(pressed) == st.lastKey {
 		st.repeats++
 	} else {

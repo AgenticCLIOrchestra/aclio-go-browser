@@ -1964,7 +1964,11 @@ opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none
   main landmark  heading  level 1  Welcome"), or says "Nothing to copy".
 
 **Pressing twice or three times**, as NVDA's `getLastScriptRepeatCount`: the same key again, with no other action
-between, is a repeated press. An agent's presses never come within NVDA's half second, so the gap isn't timed.
+between, within one batch of actions, is a repeated press. NVDA counts a repeat only when the same script runs again
+within its multiple key press timeout (`multiPressTimeout`, half a second by default): presses in one batch are
+`ActionDelay` apart, within it, but the agent's turns are seconds apart, so a key pressed again in the next batch is a
+first press. NVDA+Up arrow at the end of one turn and again in the next reads the line twice, and NVDA+T over three
+turns never copies. VoiceOver's repeats (VO-W-W) are counted as before.
 - **Second press:** NVDA+Up arrow, NVDA+Shift+Up arrow (a selection under `MaxSelectionReportingLength`, 512, characters), NVDA+Tab (the focused
   element's name), NVDA+T, NVDA+C and the review cursor's current line and word (Numpad8, Numpad5) spell what they
   report. Each character is said separately (in one speak call), by its symbol name: "D", "o", "c", "space", "dash".
