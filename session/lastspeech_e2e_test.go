@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,9 +32,13 @@ func TestE2ELastSpeech(t *testing.T) {
 	line := []string{"main landmark", "heading", "level 1", "Welcome"} // one utterance: the line
 	check("Control+Home", line)
 	check("NVDA+x", line)
-	// Pressed again: the "Last spoken information" window, read as it opens
-	// (its one line, the speech joined by two spaces); Escape closes it.
-	if nvda, _, res := browseStep(t, b, press("NVDA+x")); !reflect.DeepEqual(nvda, []string{"Last spoken information", "dialog", "Last spoken information", "main landmark  heading  level 1  Welcome"}) || len(res) != 1 || !strings.Contains(res[0], "browseable message") {
+	// In the agent's next turn, seconds later, past NVDA's
+	// multiPressTimeout: a first press, said again.
+	check("NVDA+x", line)
+	// Pressed again in the same batch: the "Last spoken information"
+	// window, read as it opens (its one line, the speech joined by two
+	// spaces); Escape closes it.
+	if nvda, _, res := browseStep(t, b, press("NVDA+x"), press("NVDA+x")); !reflect.DeepEqual(nvda, append(slices.Clone(line), "Last spoken information", "dialog", "Last spoken information", "main landmark  heading  level 1  Welcome")) || len(res) != 2 || !strings.Contains(res[1], "browseable message") {
 		t.Errorf("second press: NVDA %q, results %q", nvda, res)
 	}
 	check("Escape", []string{"Doc", "document", "heading", "level 1", "Welcome"})

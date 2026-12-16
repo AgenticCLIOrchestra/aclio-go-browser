@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.321.1] - 2026-12-16
+
+### Fixed
+- NVDA counts a key pressed twice or three times only within one batch of actions (`Perform`), as NVDA counts a repeat only when the same script runs again within `keyboard.multiPressTimeout`, 500 ms by default (`scriptHandler.executeScript`, `getLastScriptRepeatCount`): `Perform` forgets NVDA's last key and repeat count when a batch starts (`resetRepeats`), where the same key pressed in the agent's next turn, seconds later, counted as a repeat. NVDA+Up arrow at the end of one turn and again in the next reads the line twice, where it spelled it (and gave character descriptions a turn later); NVDA+T over three turns never copies the title. NVDA+Tab, NVDA+C, NVDA+F, NVDA+K, NVDA+X (the "Last spoken information" window), NVDA+F10 (copy), NVDA+F12, NVDA+NumpadDecimal, NVDA+Control+Escape, NVDA+Control+R (pressed three times, factory defaults), NVDA+Shift+Backspace, the review keys (the current symbol too) and NVDA+Numpad5 change alike, as does every other NVDA command that reads the repeat count, as do the report commands in NVDA's own windows and JavaScript dialogs. Presses in one batch, `ActionDelay` apart, still repeat; the multiple key press timeout stays inert
+- The agent's prompt (`agent/render.go`, `agent/SCREEN_READER.md`) says a key pressed twice or three times counts only in the same list of actions, and that the same key in a later turn is a first press
+- Unchanged: VoiceOver, whose repeats (VO-W-W, `resetVORepeats`, `voCountRepeat`) are counted as before
+- Extended tests: `TestE2ERepeatedPresses`, `TestE2ENavigatorRepeats`, `TestE2EReviewEverywhere`, `TestE2EGlobalInfoCommands`, `TestE2ELastSpeech`, `TestE2ESelection`, `TestE2EElementsList`, `TestE2ENVDACustomGlobalGesturesReports`, `TestE2ENVDALinePartGestures`, `TestE2ENVDAConfigurationRevert`, `TestE2ENVDAConfigurationRevertSynth`, `TestE2EFormattingTwice`, `TestE2EBrowseableGlobals` and `TestE2EVoiceOverReportCommands`, the repeated presses in one batch
+
 ## [0.321.0] - 2026-12-15
 
 ### Added
@@ -4177,6 +4185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.321.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.321.0...v0.321.1
 [0.321.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.320.1...v0.321.0
 [0.320.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.320.0...v0.320.1
 [0.320.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.319.0...v0.320.0

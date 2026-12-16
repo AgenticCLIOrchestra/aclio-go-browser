@@ -34,14 +34,24 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		want []string
 	}) {
 		t.Helper()
-		for _, s := range steps {
-			nvda, vo, _ := browseStep(t, b, press(s.key))
-			if len(s.want) == 1 && strings.HasPrefix(s.want[0], fontPlaceholder) {
+		// Each run of the same key in one batch of actions: NVDA counts a
+		// repeat only within multiPressTimeout.
+		for i := 0; i < len(steps); {
+			var presses []action.Action
+			want := []string{}
+			j := i
+			for ; j < len(steps) && steps[j].key == steps[i].key; j++ {
+				presses = append(presses, press(steps[j].key))
+				want = append(want, steps[j].want...)
+			}
+			nvda, vo, _ := browseStep(t, b, presses...)
+			if len(want) == 1 && strings.HasPrefix(want[0], fontPlaceholder) {
 				nvda = withoutFont(nvda)
 			}
-			if !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
-				t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", s.key, nvda, vo, s.want)
+			if !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+				t.Errorf("%s ×%d: NVDA %q (VoiceOver %q), want NVDA %q", steps[i].key, j-i, nvda, vo, want)
 			}
+			i = j
 		}
 	}
 	type step = struct {
@@ -156,11 +166,21 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 	}
 	check := func(steps []step) {
 		t.Helper()
-		for _, s := range steps {
-			nvda, vo, _ := browseStep(t, b, press(s.key))
-			if !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
-				t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", s.key, nvda, vo, s.want)
+		// Each run of the same key in one batch of actions: NVDA counts a
+		// repeat only within multiPressTimeout.
+		for i := 0; i < len(steps); {
+			var presses []action.Action
+			want := []string{}
+			j := i
+			for ; j < len(steps) && steps[j].key == steps[i].key; j++ {
+				presses = append(presses, press(steps[j].key))
+				want = append(want, steps[j].want...)
 			}
+			nvda, vo, _ := browseStep(t, b, presses...)
+			if !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+				t.Errorf("%s ×%d: NVDA %q (VoiceOver %q), want NVDA %q", steps[i].key, j-i, nvda, vo, want)
+			}
+			i = j
 		}
 	}
 
@@ -248,8 +268,9 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 	if !screen {
 		t.Fatal("NVDA+PageUp never reached screen review")
 	}
-	browseStep(t, b, press("NVDA+Shift+Backspace"))
-	check([]step{{"NVDA+Shift+Backspace", []string{"No caret"}}})
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+Backspace"), press("NVDA+Shift+Backspace")); len(nvda) == 0 || nvda[len(nvda)-1] != "No caret" {
+		t.Errorf("NVDA+Shift+Backspace pressed twice in screen review: NVDA %q, want No caret last", nvda)
+	}
 	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(1) && v != 1 {
 		t.Errorf("caret at %v, want 1 (unmoved)", v)
 	}

@@ -751,7 +751,7 @@ Curtain will make the screen of your computer completely black. ... Do you
 wish to continue?", focus on its No button; Tab reaches its "Always show a
 warning when enabling Screen Curtain" check box and Yes. Yes (Alt+Y) turns
 the curtain on, "(sound: screen curtain on)", then "Temporary Screen
-curtain, enabled until next restart"; press the key twice (the second press
+curtain, enabled until next restart"; press the key twice in the same list of actions (the second press
 reads the dialog again) and Yes says "Screen curtain enabled", kept in
 NVDA's configuration. No (Alt+N, or Enter on No) says nothing; Escape does
 nothing there. With the curtain on the key says "Screen curtain disabled".

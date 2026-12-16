@@ -714,13 +714,18 @@ func TestE2ESelection(t *testing.T) {
 		}
 		SetNVDASettings(b, &s)
 		browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-		var got [][]string
+		// The repeated NVDA+Shift+ArrowUp counts only within one batch.
+		var as []action.Action
 		for _, k := range []string{"Shift+PageDown", "NVDA+Shift+ArrowUp", "NVDA+Shift+ArrowUp"}[:len(c.want)] {
-			nvda, _, _ := browseStep(t, b, press(k))
-			got = append(got, nvda)
+			as = append(as, press(k))
 		}
-		if !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s: NVDA %q, want %q", c.label, got, c.want)
+		got, _, _ := browseStep(t, b, as...)
+		var want []string
+		for _, w := range c.want {
+			want = append(want, w...)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: NVDA %q, want %q", c.label, got, want)
 		}
 		browseStep(t, b, press("ArrowDown"))
 	}

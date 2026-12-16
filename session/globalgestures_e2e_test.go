@@ -350,7 +350,7 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 	if b.nvda.message != nil {
 		t.Error("review_currentSymbol once opened a window")
 	}
-	browseStep(t, b, press("NVDA+Alt+y"))
+	browseStep(t, b, press("NVDA+Alt+y"), press("NVDA+Alt+y"))
 	if m := b.nvda.message; m == nil || m.title != "Expanded symbol (English (United States))" || m.text != "Character: &\nReplacement: and" {
 		t.Errorf("review_currentSymbol twice: message %+v", m)
 	}
@@ -492,14 +492,23 @@ func TestE2ENVDALinePartGestures(t *testing.T) {
 	}
 	check := func(what string, steps []step) {
 		t.Helper()
-		for i, c := range steps {
-			nvda, vo, results := browseStep(t, b, press(c.key))
-			if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
-				t.Errorf("%s %d: %s: NVDA %q (VoiceOver %q), want NVDA %q", what, i, c.key, nvda, vo, c.want)
+		// A run of the same key goes in one batch: repeats count only there.
+		for i := 0; i < len(steps); {
+			j := i
+			var as []action.Action
+			var want []string
+			for ; j < len(steps) && steps[j].key == steps[i].key; j++ {
+				as = append(as, press(steps[j].key))
+				want = append(want, steps[j].want...)
 			}
-			if len(results) != 1 {
-				t.Errorf("%s %d: %s: results %q", what, i, c.key, results)
+			nvda, vo, results := browseStep(t, b, as...)
+			if !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+				t.Errorf("%s %d: %s: NVDA %q (VoiceOver %q), want NVDA %q", what, i, steps[i].key, nvda, vo, want)
 			}
+			if len(results) != len(as) {
+				t.Errorf("%s %d: %s: results %q", what, i, steps[i].key, results)
+			}
+			i = j
 		}
 	}
 	spelled := []string{"w", "o", "r", "l", "d"}

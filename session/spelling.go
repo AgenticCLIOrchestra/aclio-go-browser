@@ -174,7 +174,9 @@ func spellAtCaretIn(a *announcer, loc *nvdalocale.Locale, text []rune, caret int
 }
 
 // resetRepeats forgets the last key, so the next press isn't a repeat: an
-// action other than a key press came between.
+// action other than a key press came between, or a new batch of actions
+// starts (Perform: the agent's turns are seconds apart, past NVDA's
+// multiPressTimeout).
 func resetRepeats(b *Browser) {
 	if b.nvda == nil {
 		return

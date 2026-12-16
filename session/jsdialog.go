@@ -767,8 +767,8 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		}
 		return msg, nil
 	}
-	// The same key as just before is a repeated press (NVDA+T twice), as in
-	// nvdaKey.
+	// The same key as just before, in the same batch of actions, is a
+	// repeated press (NVDA+T twice), as in nvdaKey.
 	if gestureID(pressed) == st.lastKey {
 		st.repeats++
 	} else {

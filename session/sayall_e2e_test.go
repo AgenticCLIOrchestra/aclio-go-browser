@@ -279,9 +279,11 @@ func TestE2EFormattingTwice(t *testing.T) {
 		if len(nvda) != 1 {
 			t.Fatalf("%s: NVDA %q, want the formatting", k, nvda)
 		}
-		said, _, results := browseStep(t, b, press(k))
-		if len(said) < 4 || !reflect.DeepEqual(said[:3], []string{"Formatting", "dialog", "Formatting"}) ||
-			strings.Join(said[3:], " ") != nvda[0] || len(results) != 1 || !strings.HasPrefix(results[0], "NVDA showed the formatting in a window") {
+		// The repeat counts only within one batch: both presses go together, the
+		// first speaking the formatting, the second opening the window.
+		said, _, results := browseStep(t, b, press(k), press(k))
+		if len(said) < 5 || said[0] != nvda[0] || !reflect.DeepEqual(said[1:4], []string{"Formatting", "dialog", "Formatting"}) ||
+			strings.Join(said[4:], " ") != nvda[0] || len(results) != 2 || !strings.HasPrefix(results[1], "NVDA showed the formatting in a window") {
 			t.Errorf("%s twice: NVDA %q, results %q", k, said, results)
 		}
 		if said, _, _ := browseStep(t, b, press("Escape")); !reflect.DeepEqual(said, []string{"Doc", "document", "heading", "level 1", "Welcome"}) {
@@ -336,8 +338,8 @@ func TestE2EBrowseableGlobals(t *testing.T) {
 
 	// On-demand speech: the window opens silently; its reports speak.
 	browseStep(t, b, press("NVDA+s"))
-	browseStep(t, b, press("NVDA+f"))
-	if got, _, res := browseStep(t, b, press("NVDA+f")); len(got) != 0 || len(res) != 1 || !strings.Contains(res[0], "window") {
+	// Both presses in one batch: the first reports, the window opens silently.
+	if got, _, res := browseStep(t, b, press("NVDA+f"), press("NVDA+f")); len(got) != 1 || len(res) != 2 || !strings.Contains(res[1], "window") {
 		t.Errorf("NVDA+F twice, on demand: NVDA %q, results %q", got, res)
 	}
 	if got, _, _ := browseStep(t, b, press("NVDA+t")); !reflect.DeepEqual(got, []string{"Formatting"}) {
