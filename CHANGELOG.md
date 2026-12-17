@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The session gives the focused element its row number and its tree's count of visible tree items from Chromium's accessibility tree (`FocusedElement.VoiceOverRow` / `VoiceOverTreeRows`, not in the JSON; `session/voutline.go`), and each context item its node id (`ContextItem.NodeID`, not in the JSON)
   - NVDA's speech is unchanged
 - The README's VoiceOver rules describe tree items
-- Updated test: `TestE2ENVDAPosition` (a flat tree no longer says "Files, outline"). New tests: `TestAnnounceOutlineRows`, `TestVoOutlineRows`, `TestOutlineContainer`, `TestE2EVoiceOverOutlineRows`
+- Updated test: `TestE2ENVDAPosition` (a flat tree no longer says "Files, outline"). New tests: `TestAnnounceOutlineRows`, `TestVoOutlineRows`, `TestVoTableRows`, `TestOutlineContainer`, `TestE2EVoiceOverOutlineRows`
 
 ## [0.346.0] - 2026-12-18
 

@@ -244,10 +244,13 @@ type FocusedElement struct {
 	// tree or treegrid and a row of a treegrid, grid or table: Chromium posts
 	// NSAccessibilityRowExpandedNotification /
 	// RowCollapsedNotification for them (FireGeneratedEvent), and
-	// VoiceOver says their AXIndex plus 1, the count of rows (tree items
-	// and rows) before it in its tree, depth first, collapsed items'
-	// hidden children not being there (treeItemRowIndex). 0 otherwise or
-	// when unknown. Not part of the JSON.
+	// VoiceOver says their AXIndex plus 1. For a tree item that is the
+	// count of tree items before it in its tree, depth first, collapsed
+	// items' hidden children not being there (treeItemRowIndex). For a
+	// row it is its place among its nearest treegrid's, grid's or table's
+	// rows as AXTableInfo finds them (GetTableRowRowIndex), never counting
+	// a row nested inside another row. 0 otherwise or when unknown. Not
+	// part of the JSON.
 	VoiceOverRow int `json:"-"`
 	// VoiceOverTreeRows is, for a tree item in a tree, the tree's count of
 	// visible tree items (its AXRows: getTreeItemDescendantNodeIds), which
