@@ -114,25 +114,25 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Space
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown  \"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Escape
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -152,25 +152,25 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Enter
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Enter\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Escape
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -190,25 +190,25 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## F4
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown F4\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Escape
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -228,25 +228,25 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Escape
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -266,25 +266,25 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowUp
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowUp\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Escape
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -304,25 +304,25 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Enter
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -342,13 +342,13 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
@@ -360,7 +360,7 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Bananas" "collapsed" "Showing Bananas" "After" "button" "You are currently on a button, inside of a main." "To click this button, press Control-Option-Space."]
+VoiceOver: ["Closing menu" "Bananas" "Fruit" "menu pop-up" "collapsed" "button" "Showing Bananas" "After" "button" "You are currently on a button, inside of a main." "To click this button, press Control-Option-Space."]
 NVDA: ["Bananas" "collapsed" "Showing Bananas" "After" "button"]
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"after\",\"events\":[\"input Bananas\",\"change Bananas\",\"keydown Tab\"]}"
 focused: role button, name "After", value "-", expanded -
@@ -374,19 +374,19 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## Alt+ArrowUp
-VoiceOver: ["Bananas" "collapsed" "Showing Bananas"]
+VoiceOver: ["Closing menu" "Bananas" "Fruit" "menu pop-up" "collapsed" "button" "Showing Bananas"]
 NVDA: ["Bananas" "collapsed" "Showing Bananas"]
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"input Bananas\",\"change Bananas\"]}"
 focused: role combobox, name "Fruit", value "Bananas", expanded false
@@ -406,31 +406,31 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## End
-VoiceOver: ["Figs" "selected" "6 of 6"]
+VoiceOver: ["Figs"]
 NVDA: ["Figs" "6 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Figs"
 
 ## Home
-VoiceOver: ["Apples" "selected" "1 of 6"]
+VoiceOver: ["Apples" "checkmark"]
 NVDA: ["Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## PageDown
-VoiceOver: ["Figs" "selected" "6 of 6"]
+VoiceOver: ["Figs"]
 NVDA: ["Figs" "6 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Figs"
 
 ## Enter
-VoiceOver: ["Figs" "collapsed" "Showing Figs"]
+VoiceOver: ["Closing menu" "Figs" "Fruit" "menu pop-up" "collapsed" "button" "Showing Figs"]
 NVDA: ["Figs" "collapsed" "Showing Figs"]
 page: "{\"value\":\"Figs\",\"index\":5,\"focused\":\"s\",\"events\":[\"input Figs\",\"change Figs\"]}"
 focused: role combobox, name "Fruit", value "Figs", expanded false
@@ -450,19 +450,19 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## ArrowDown
-VoiceOver: ["Bananas" "selected" "2 of 6"]
+VoiceOver: ["Bananas"]
 NVDA: ["Bananas" "2 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## Tab
-VoiceOver: ["Bananas" "collapsed" "Showing Bananas"]
+VoiceOver: ["Closing menu" "Bananas" "Fruit" "menu pop-up" "collapsed" "button" "Showing Bananas"]
 NVDA: ["Bananas" "collapsed" "Showing Bananas"]
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"input Bananas\",\"change Bananas\"]}"
 focused: role combobox, name "Fruit", value "Bananas", expanded false
@@ -482,19 +482,19 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Apples" "selected" "1 of 6"]
+VoiceOver: ["menu" "6 items" "Apples" "checkmark"]
 NVDA: ["expanded" "Apples" "1 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Apples"
 
 ## d
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: ["Dates" "4 of 6"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Dates"
 
 ## Enter
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: ["Dates" "collapsed" "Showing Dates"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -551,19 +551,19 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown 
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Dates" "selected" "4 of 6"]
+VoiceOver: ["menu" "6 items" "Dates" "checkmark"]
 NVDA: ["expanded" "Dates" "4 of 6"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded true, active descendant option "Dates"
 
 ## ArrowDown
-VoiceOver: ["Elderberries" "selected" "5 of 6"]
+VoiceOver: ["Elderberries"]
 NVDA: ["Elderberries" "5 of 6"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Dates", expanded true, active descendant option "Elderberries"
 
 ## Enter
-VoiceOver: ["Elderberries" "collapsed" "Showing Elderberries"]
+VoiceOver: ["Closing menu" "Elderberries" "Fruit" "menu pop-up" "collapsed" "button" "Showing Elderberries"]
 NVDA: ["Elderberries" "collapsed" "Showing Elderberries"]
 page: "{\"value\":\"Elderberries\",\"index\":4,\"focused\":\"s\",\"events\":[\"input Elderberries\",\"change Elderberries\"]}"
 focused: role combobox, name "Fruit", value "Elderberries", expanded false
@@ -596,19 +596,19 @@ page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"keydow
 focused: role combobox, name "Fruit", value "Bananas", expanded false
 
 ## Alt+ArrowDown
-VoiceOver: ["expanded" "Bananas" "selected" "2 of 6"]
+VoiceOver: ["menu" "6 items" "Bananas" "checkmark"]
 NVDA: []
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"keydown Alt\",\"keydown ArrowDown\"]}"
 focused: role combobox, name "Fruit", value "Bananas", expanded true, active descendant option "Bananas"
 
 ## ArrowDown
-VoiceOver: ["Dates" "selected" "4 of 6"]
+VoiceOver: ["Dates"]
 NVDA: []
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Bananas", expanded true, active descendant option "Dates"
 
 ## Enter
-VoiceOver: ["Dates" "collapsed" "Showing Dates"]
+VoiceOver: ["Closing menu" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "Showing Dates"]
 NVDA: []
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Dates\",\"change Dates\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false

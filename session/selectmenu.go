@@ -25,7 +25,8 @@ import (
 // choose the highlighted option and close it, Space does nothing; focus
 // leaving or a click closes it unchanged. Opening and moving fire nothing on
 // the page, as on Linux. Unlike Chromium's own dropdown, the screen readers
-// hear it (see selectMenuView): opening, each highlighted option, closing.
+// hear it (see selectMenuView): opening, each highlighted option, closing;
+// VoiceOver as the native macOS menu Chrome shows on a Mac.
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is
@@ -199,11 +200,17 @@ const selectMenuJS = `(() => {
   }, true);
   window[KEY] = {
     // option is the highlighted option while el's dropdown is open (its
-    // label, and its position among el's options), else null.
+    // label, its position among el's options, whether it is el's current
+    // value or disabled, and the count of macOS menu items: options and
+    // group labels, not separators), else null.
     option: (el) => {
       if (!live() || open.el !== el || !open.hi) return null;
       const opts = [...el.options];
-      return { label: open.hi.label.trim(), index: opts.indexOf(open.hi), size: opts.length };
+      return {
+        label: open.hi.label.trim(), index: opts.indexOf(open.hi), size: opts.length,
+        checked: open.hi === el.selectedOptions[0], dimmed: !valid(open.hi),
+        menuItems: items(el).filter((it) => it.tagName !== 'HR').length,
+      };
     },
   };
 })()`
@@ -226,9 +233,13 @@ func installSelectMenus(b *Browser, opts Opts) error {
 // dropdown to the screen readers: expanded, with the highlighted option as
 // its active option (a selected option, with its position among the
 // <select>'s options), as the option a screen reader reads in a native
-// dropdown. The readers then announce it with their active-descendant
-// wording: on opening, the expanded state and the option; on moving, the
-// option; on closing, the collapsed state (and the value, when it changed).
+// dropdown. NVDA then announces it with its active-descendant wording: on
+// opening, the expanded state and the option; on moving, the option; on
+// closing, the collapsed state (and the value, when it changed). VoiceOver
+// reads it as the native macOS menu Chrome shows on a Mac
+// (ActiveDescendant.VoiceOverSelectMenu): on opening, "menu", its count of
+// items and the option; on moving, the option, with its checkmark when it
+// is the current value; on closing, "Closing menu" and the <select>.
 // Only a combo box can have one.
 func selectMenuView(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
 	if fe.Role == nil || *fe.Role != "combobox" {
@@ -237,9 +248,12 @@ func selectMenuView(s playwright.CDPSession, id string, fe *preset.FocusedElemen
 	var res struct {
 		Result struct {
 			Value *struct {
-				Label string `json:"label"`
-				Index int    `json:"index"`
-				Size  int    `json:"size"`
+				Label     string `json:"label"`
+				Index     int    `json:"index"`
+				Size      int    `json:"size"`
+				Checked   bool   `json:"checked"`
+				Dimmed    bool   `json:"dimmed"`
+				MenuItems int    `json:"menuItems"`
 			} `json:"value"`
 		} `json:"result"`
 	}
@@ -262,6 +276,9 @@ func selectMenuView(s playwright.CDPSession, id string, fe *preset.FocusedElemen
 		NVDAPosInSet: pos, NVDASetSize: size,
 		AXState: preset.AXState{Selected: &selected},
 		NodeID:  -pos, // not a DOM node: tells one highlighted option from another
+		// VoiceOver's alone: Chrome on macOS shows the dropdown as a native
+		// menu, which VoiceOver reads as one.
+		VoiceOverSelectMenu: &preset.SelectMenuItem{Checked: o.Checked, Dimmed: o.Dimmed, MenuItems: o.MenuItems},
 	}
 	return nil
 }
