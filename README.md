@@ -4510,9 +4510,9 @@ type Options struct {
     hear the menu's opening speech, as for Space below: "menu, 3 items, Medium, checkmark"), and it changes only when
     an option is chosen. The arrow keys don't open it here (one page can't do both), so VoiceOver's "Large" for a
     `<select>` driven by the arrow keys isn't what a Mac user hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a
-    click open the dropdown. NVDA says "expanded, Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome shows on a Mac:
-    "menu, 6 items, Apples, checkmark" ("tick" in en-GB). The count is the menu's items: the options and the group
-    labels, not the separators.
+    click open the dropdown. NVDA says "expanded, Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome
+    shows on a Mac: "menu, 6 items, Apples, checkmark" ("tick" in en-GB). The count is the menu's items: the options
+    and the group labels, not the separators.
   - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and
     letters move the highlight, and each highlighted option is announced: NVDA "Dates, 4 of 6", VoiceOver "Dates",
     with "checkmark" only on the option that is the current value (the dropdown never highlights a disabled
