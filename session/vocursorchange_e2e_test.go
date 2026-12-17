@@ -177,7 +177,8 @@ func TestE2EVoiceOverHotSpotTextRuns(t *testing.T) {
 // VoiceOver says the item with its position and the menu after it, and no
 // "expanded" (real VoiceOver with Chrome: "Rename menu item (1 of 3) menu
 // Actions"). With cursor tracking off the cursor stays on the button, and its
-// "expanded" is still said (not measured).
+// expanded change is said as the button read again ("Actions", "Actions",
+// "menu pop-up", "expanded", "button"; not measured).
 func TestE2EVoiceOverMenuButtonOpens(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -230,5 +231,5 @@ document.getElementById('exp').addEventListener('click', () => { document.getEle
 	TakeAnnouncements(b)
 	browseStep(t, b, press("VO+Shift+Fn+F3"))
 	TakeAnnouncements(b)
-	step("open, tracking off", []string{"Rename", "menu item", "1 of 3", "menu", "Actions", "expanded"}, press("Enter"))
+	step("open, tracking off", []string{"Rename", "menu item", "1 of 3", "menu", "Actions", "Actions", "menu pop-up", "expanded", "button"}, press("Enter"))
 }

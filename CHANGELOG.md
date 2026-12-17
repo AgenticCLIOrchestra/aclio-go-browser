@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Not measured, and still the bare state word: "mixed", a radio button, a menu item checkbox or radio, a row or tree item (`NSAccessibilityRowExpanded/CollapsedNotification`), a combo box. Other state changes (`invalid`, a value) are said as before. NVDA is unchanged
   - The VoiceOver cursor's change speech (`voCursorStateSpeech`) gives the same words for an item under the cursor
 - The README's "Focus stayed on the same element", the agent instructions and the `Announce` doc comment say so
-- Updated tests: `TestAnnounceCustomOrder`, `TestAnnounceSameElement`, `TestAnnounceUnnotifiedChanges`, `TestAnnounceVisitedCurrentToggle`, `TestVoCursorStateSpeech`, `TestE2EVoiceOverCursorChanges`, `TestE2EMenuStartFocus`, `TestE2EVoiceOverReportCommands`, `TestE2ELiveRegionBeforeStateChange`. New tests: `TestVoiceOverSaysControlAgain`, `TestE2EVoiceOverStateChangeSaysControl`
+- Updated tests: `TestAnnounceCustomOrder`, `TestAnnounceSameElement`, `TestAnnounceUnnotifiedChanges`, `TestAnnounceVisitedCurrentToggle`, `TestVoCursorStateSpeech`, `TestE2EVoiceOverCursorChanges`, `TestE2EMenuStartFocus`, `TestE2EVoiceOverReportCommands`, `TestE2ELiveRegionBeforeStateChange`, `TestE2EVoiceOverMenuButtonOpens`. New tests: `TestVoiceOverSaysControlAgain`, `TestE2EVoiceOverStateChangeSaysControl`
 
 ## [0.341.0] - 2026-12-17
 
