@@ -43,15 +43,17 @@ import (
 // PopupViewViews), with its place among the rows (ComputePositionInSet)
 // and the selected state while highlighted.
 //
-// The date and time pickers (Blink's page popups,
-// third_party/blink/renderer/core/html/forms/resources/calendar_picker.js
-// and time_picker.js): Alt+ArrowDown, F4 or Space on a date or time input
+// The date, time, month, week and datetime-local pickers (Blink's page
+// popups, third_party/blink/renderer/core/html/forms/resources/
+// calendar_picker.js, month_picker.js, time_picker.js and
+// datetimelocal_picker.js): Alt+ArrowDown, F4 or Space on such an input
 // that isn't disabled or read-only open it
 // (MultipleFieldsTemporalInputTypeView::HandleKeydownEvent), after the
 // page's listeners; so do Enter and Space on its "Show date picker" / "Show
-// time picker" button (PickerIndicatorElement), which the session arms the
-// page for (armPickerButton): the page can't see which of the input's parts
-// has focus. Open, it takes every key (the page gets none).
+// time picker" / "Show month picker" / "Show week picker" / "Show local
+// date and time picker" button (PickerIndicatorElement), which the session
+// arms the page for (armPickerButton): the page can't see which of the
+// input's parts has focus. Open, it takes every key (the page gets none).
 //   - The calendar of an <input type=date>: the arrows move the selected day
 //     by a day or a week, Page Up / Page Down by a month (the same day,
 //     kept within the month; with a min from 1970-01-02 on Chrome's own
@@ -80,19 +82,65 @@ import (
 //     column before or after. Enter and Escape are the calendar's. It
 //     opens on the column of the input's focused field (armPickerButton
 //     passes its name, as Chrome passes focused_field_index), on the input's value, or the time now.
-// Focus leaving the input closes it (change, when the value changed). The
-// month, week and datetime-local inputs' pickers aren't simulated.
+//   - The month picker of an <input type=month> (month_picker.js,
+//     YearListView): a grid of months, four to a row, named as Blink names
+//     a month button (Month.toLocaleString, PagePopupController::formatMonth,
+//     the locale's medium month format: Intl's long month and year,
+//     "January 2024"; the Japanese imperial era isn't simulated), selected.
+//     ArrowLeft / ArrowRight move a month, ArrowUp / ArrowDown four (a row,
+//     YearListCell.ButtonColumns), Page Up / Page Down a year, Home to
+//     January (of the year before, from January), End to December (of the
+//     year after, from December), each to the nearest month within min /
+//     max that way (getNearestValidRangeLookingBackward / Forward), or not
+//     at all. Each move key puts the month into the input (input), moved or
+//     not (MonthPicker.onKeyDown_). It starts on the input's month, or this
+//     month, the nearest valid one.
+//   - The week picker of an <input type=week> (CalendarPicker with a week
+//     number column): the calendar selecting whole weeks, the selected
+//     week's number cell a grid cell in a grid (WeekNumberCell, the grid's
+//     active descendant), named as Blink names it (formatWeek: Chrome's
+//     IDS_AX_CALENDAR_WEEK_DESCRIPTION, "Week 03, 2024, starting on
+//     Monday, January 15, 2024", the week from IDS_FORM_INPUT_WEEK_TEMPLATE
+//     and its Monday's Day.format), selected. Every arrow moves a week (the
+//     step of seven is a date's alone); Page Up / Page Down show the month
+//     before or after (with a min, never, as for a date: Chrome compares a
+//     month with it) and move the week into it, at the same place among its
+//     Mondays, or the nearest valid one (ensureSelectionIsWithinCurrentMonth,
+//     Week.thisRangeInMonth; the month shown follows the selection as
+//     setSelection has it, its rows starting on the language's first day of
+//     the week); Home / End to the week of the month's first / last day
+//     (Week.nextHome / nextEnd), within min / max. Each move key puts the
+//     week into the input (input when it changes; even an unmoved key
+//     fills an empty input) (onBodyKeyDown).
+//   - The picker of an <input type=datetime-local> (DateTimeLocalPicker):
+//     the calendar, its days as a date's, and the time picker's columns
+//     beside it, as a time's; the value is the date, "T", then the time. It
+//     opens on the time column of the input's focused field
+//     (focusedFieldIndex - 3, past Month, Day and Year), else on the grid.
+//     It has no Tab handler: Tab and Shift+Tab move in the popup's focus
+//     order, the grid then each time column (its Clear and Today buttons,
+//     between them, and the header's buttons aren't simulated: low
+//     confidence). Each move key in the grid or a column puts the date and
+//     time into the input (input when it changes; even an unmoved key
+//     fills an empty input); Escape puts both back.
+//   Enter commits each (change, when the value changed) and Escape reverts
+//   then closes, as for a date; the calendars' arrows aren't swapped in a
+//   right-to-left language, and a step other than the default isn't
+//   simulated. Medium confidence, as for the date picker: the behaviour and
+//   names come from Blink's source.
+// Focus leaving the input closes it (change, when the value changed).
 //
 // How NVDA hears them (formPopupView): Chrome makes the highlighted row its
 // focus (AXPlatformNode::SetPopupFocusOverride for the autofill popup;
-// AXObjectCacheImpl::FocusedElement returning the focus inside a date or
-// time input's popup document, a group child of the input,
-// AXNodeObject::ChooserPopup), so NVDA has it as its focus
-// (FocusedElement.NVDAPopup) and speaks each new row as any focus change
-// (preset.AnnounceNVDA): the ancestors it enters (the suggestions' list
-// box, "list"; the calendar's grid, "table"; a time column, "Hours list"),
-// then the row's name, states and position ("Banana  2 of 5"). The
-// suggestion popup's menu start and end events (PopupBaseView) are on a
+// AXObjectCacheImpl::FocusedElement returning the focus inside a date,
+// time, month, week or datetime-local input's popup document, a group
+// child of the input, AXNodeObject::ChooserPopup), so NVDA has it as its
+// focus (FocusedElement.NVDAPopup) and speaks each new row as any focus
+// change (preset.AnnounceNVDA): the ancestors it enters (the suggestions'
+// list box, "list"; the calendar's, the month picker's or the week
+// picker's grid, "table"; a time column, "Hours list"), then the row's
+// name, states and position ("Banana  2 of 5", "January 2024  selected").
+// The suggestion popup's menu start and end events (PopupBaseView) are on a
 // list box, not a menu, which NVDA's processMenuStartWinEvent ignores;
 // closing it, Chrome fires a focus event on what has focus again
 // (FireFocusAfterMenuClose), and the field is NVDA's focus again, spoken
@@ -227,15 +275,64 @@ const formPopupJS = `(() => {
   };
 
   // The date and time pickers.
-  const pickerOf = (el) => el instanceof HTMLInputElement && (el.type === 'date' || el.type === 'time') && !el.disabled && !el.readOnly;
-  const DAY = 86400000;
+  const PICKERS = ['date', 'time', 'month', 'week', 'datetime-local'];
+  const pickerOf = (el) => el instanceof HTMLInputElement && PICKERS.includes(el.type) && !el.disabled && !el.readOnly;
+  const DAY = 86400000, WEEK = 7 * DAY;
+  // ymd is the UTC midnight of day d of month m (from 0) of year y, for
+  // any year (Date.UTC takes 0 to 99 for 1900 to 1999).
+  const ymd = (y, m, d) => { const t = new Date(0); t.setUTCFullYear(y, m, d); return t.getTime(); };
+  const pad4 = (y) => String(y).padStart(4, '0');
   const parseDate = (s) => {
     const m = /^(\d{4,})-(\d\d)-(\d\d)$/.exec(s || '');
     if (!m) return null;
-    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    const t = ymd(+m[1], +m[2] - 1, +m[3]);
     return isNaN(t) ? null : t;
   };
-  const dateString = (t) => new Date(t).toISOString().slice(0, 10);
+  const dateString = (t) => { const d = new Date(t); return pad4(d.getUTCFullYear()) + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()); };
+  // A day's name, as Blink's Day.format: Intl's long weekday, month, day
+  // and year in the page's language.
+  const dayName = (el, t) => {
+    try {
+      return new Intl.DateTimeFormat(lang(el), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(t));
+    } catch (e) {
+      return dateString(t);
+    }
+  };
+  // Months are counted as year * 12 + month (from 0), as Blink's Month
+  // orders them (Month.valueOf counts from 1970).
+  const monthOf = (t) => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+  const monthFirst = (i) => ymd(Math.floor(i / 12), i % 12, 1);
+  const monthLast = (i) => ymd(Math.floor(i / 12), i % 12 + 1, 0);
+  const parseMonth = (s) => {
+    const m = /^(\d{4,})-(\d\d)$/.exec(s || '');
+    return m && +m[2] >= 1 && +m[2] <= 12 ? +m[1] * 12 + +m[2] - 1 : null;
+  };
+  const monthString = (i) => pad4(Math.floor(i / 12)) + '-' + two(i % 12 + 1);
+  // Weeks are ISO weeks (Blink's Week), held as their Monday.
+  const dow = (t) => new Date(t).getUTCDay();
+  const weekStart = (t) => t - ((dow(t) + 6) % 7) * DAY;
+  const weekOne = (y) => weekStart(ymd(y, 0, 4));
+  const isoWeek = (t) => {
+    const y = new Date(t + 3 * DAY).getUTCFullYear();
+    return { y, w: Math.floor((t - weekOne(y)) / WEEK) + 1 };
+  };
+  const parseWeek = (s) => {
+    const m = /^(\d{4,})-W(\d\d)$/.exec(s || '');
+    if (!m) return null;
+    const t = weekOne(+m[1]) + (+m[2] - 1) * WEEK;
+    return +m[2] >= 1 && isoWeek(t).w === +m[2] ? t : null;
+  };
+  const weekString = (t) => { const w = isoWeek(t); return pad4(w.y) + '-W' + two(w.w); };
+  // weekStartDay is the first day of the week in el's language (Blink's
+  // weekStartDay, locale_->FirstDayOfWeek): the calendar's rows start on it.
+  const weekStartDay = (el) => {
+    try {
+      const l = new Intl.Locale(lang(el));
+      const wi = l.getWeekInfo ? l.getWeekInfo() : l.weekInfo;
+      if (wi && wi.firstDay) return wi.firstDay % 7;
+    } catch (e) {}
+    return 0;
+  };
   const today = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const inMonth = (y, m, d) => { const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return Date.UTC(y, m, Math.min(d, last)); };
   const validDay = (p, t) => (p.min === null || t >= p.min) && (p.max === null || t <= p.max);
@@ -314,38 +411,140 @@ const formPopupJS = `(() => {
     const t = p.time;
     return two(t.h) + ':' + two(t.m) + (p.seconds ? ':' + two(t.s) + (p.millis ? '.' + String(t.ms).padStart(3, '0') : '') : '');
   };
+  // timeState is a time picker's time, columns, step and step base for el,
+  // value and min being the times of its value and min (a time input's own;
+  // a datetime-local's time parts: Blink's TimePicker parses them from the
+  // whole value). col is the column of the input's focused field, -1 for
+  // none (a date field, the picker button).
+  const timeState = (el, value, min) => {
+    const v = parseTime(value);
+    const now = new Date();
+    const time = v ? { h: v.h, m: v.m, s: v.s, ms: v.ms } : { h: now.getHours(), m: now.getMinutes(), s: 0, ms: 0 };
+    // The step in milliseconds (a minute by default).
+    let stepMs = Math.round(parseFloat(el.step) * 1000);
+    if (!(stepMs > 0)) stepMs = 60000;
+    const millis = stepMs % 1000 !== 0 || time.ms !== 0;
+    const seconds = millis || stepMs % 60000 !== 0 || !!(v && v.hasSeconds);
+    // The step base: the input's min (HTMLInputElement::StepBase).
+    const lo = parseTime(min);
+    const base = lo ? lo.h * 3600000 + lo.m * 60000 + lo.s * 1000 + lo.ms : 0;
+    const h12 = hour12(el);
+    const cols = [h12 ? 'hours12' : 'hours24', 'minutes'];
+    if (seconds) cols.push('seconds');
+    if (millis) cols.push('millis');
+    if (h12) cols.push('ampm');
+    // Chrome opens it on the column of the input's focused field.
+    // The name is the field's twice ("Minutes Minutes"): its first word.
+    const want = { Hours: cols[0], Minutes: 'minutes', Seconds: 'seconds', Milliseconds: 'millis', 'AM/PM': 'ampm' }[String(hintName || '').split(' ')[0]];
+    return { time, initialTime: { ...time }, cols, col: cols.indexOf(want), stepMs, base, seconds, millis, hadTime: !!v };
+  };
+  // The calendar's valid values: within min and max, as Blink's
+  // DateRangeManager has them (the step, a day, a week or a month by
+  // default, isn't simulated), and the nearest valid one looking forward
+  // or backward (getNearestValidRangeLookingForward / Backward), null for
+  // none.
+  const validIn = (p, x) => (p.min === null || x >= p.min) && (p.max === null || x <= p.max);
+  const forward = (p, x) => { if (p.min !== null && x < p.min) x = p.min; return validIn(p, x) ? x : null; };
+  const backward = (p, x) => { if (p.max !== null && x > p.max) x = p.max; return validIn(p, x) ? x : null; };
+  const nearest = (p, x) => { const f = forward(p, x); return f !== null ? f : backward(p, x); };
+  // The week picker's month shown (CalendarPicker.currentMonth), kept
+  // within min's and max's (setCurrentMonth), and its rows, which start on
+  // the language's first day of the week (CalendarTableView).
+  const clampMonth = (p, i) => {
+    if (p.minMonth !== null && i < p.minMonth) i = p.minMonth;
+    if (p.maxMonth !== null && i > p.maxMonth) i = p.maxMonth;
+    return i;
+  };
+  const rowStart = (p, t) => t - ((dow(t) - p.wsd + 7) % 7) * DAY;
+  // selectWeek selects the week starting on t, showing its month when it
+  // isn't visible, or when that keeps it all visible (setSelection).
+  const selectWeek = (p, t) => {
+    if (t === null || t === p.sel) return;
+    const last = t + 6 * DAY, cand = monthOf(t);
+    const fv = rowStart(p, monthFirst(p.cm)), lv = fv + 6 * WEEK - DAY;
+    if (fv > last || lv < t) p.cm = clampMonth(p, cand);
+    else if (fv < t || lv > last) {
+      const cf = rowStart(p, monthFirst(cand)), cl = rowStart(p, monthLast(cand)) + 6 * DAY;
+      if (t >= cf && last <= cl) p.cm = clampMonth(p, cand);
+    }
+    p.sel = t;
+  };
+  // Week.nextHome / nextEnd: the week of the first of the month of the day
+  // before the week; the week of the last day of the month of the day after.
+  const weekHome = (t) => { const d = new Date(t - DAY); return weekStart(ymd(d.getUTCFullYear(), d.getUTCMonth(), 1)); };
+  const weekEnd = (t) => { const d = new Date(t + WEEK); return weekStart(ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)); };
+  // weekInMonth is ensureSelectionIsWithinCurrentMonth for a week: the
+  // selected week moved into the month shown, at the same place among its
+  // Mondays (Week.thisRangeInMonth), or the nearest valid one.
+  const weekInMonth = (p) => {
+    const f = monthFirst(p.cm), l = monthLast(p.cm);
+    if (f <= p.sel && l >= p.sel + 6 * DAY) return;
+    const s = new Date(p.sel);
+    const off = Math.floor((p.sel - ymd(s.getUTCFullYear(), s.getUTCMonth(), 1)) / WEEK);
+    let cur = f + ((8 - dow(f)) % 7 + 7 * off) * DAY;
+    if (new Date(cur).getUTCMonth() !== p.cm % 12) cur -= WEEK;
+    let to;
+    if (validIn(p, cur)) to = cur;
+    else {
+      const b = backward(p, cur), fw = forward(p, cur);
+      if (b !== null && fw !== null) {
+        const overlaps = (w) => f <= w + 6 * DAY && l >= w;
+        const [along, against] = cur > p.sel ? [fw, b] : [b, fw];
+        if (!overlaps(against)) to = along;
+        else if (!overlaps(along)) to = against;
+        else to = Math.abs(cur - fw) < Math.abs(cur - b) ? fw : b;
+      } else to = fw === null ? b : fw;
+    }
+    selectWeek(p, to);
+  };
   const openPicker = (el) => {
-    if (el.type === 'date') {
+    const type = el.type;
+    if (type === 'date') {
       const min = parseDate(el.min), max = parseDate(el.max);
       const value = parseDate(el.value);
       let sel = value !== null ? value : today();
       if (min !== null && sel < min) sel = min;
       if (max !== null && sel > max) sel = max;
       open = { kind: 'date', el, min, max, sel, initial: sel, had: value !== null, start: el.value };
+    } else if (type === 'month') {
+      // month_picker.js's YearListView: the input's month, or this month,
+      // the nearest valid one.
+      const p = { kind: 'month', el, min: parseMonth(el.min), max: parseMonth(el.max), start: el.value };
+      const v = parseMonth(el.value);
+      p.had = v !== null && validIn(p, v);
+      p.sel = p.initial = nearest(p, v !== null ? v : monthOf(today()));
+      open = p;
+    } else if (type === 'week') {
+      const p = { kind: 'week', el, min: parseWeek(el.min), max: parseWeek(el.max), start: el.value, wsd: weekStartDay(el), sel: null };
+      p.minMonth = p.min === null ? null : monthOf(p.min);
+      p.maxMonth = p.max === null ? null : monthOf(p.max + 6 * DAY);
+      const v = parseWeek(el.value);
+      p.had = v !== null && validIn(p, v);
+      const from = v !== null ? v : weekStart(today());
+      // It shows the month of the week's Thursday (middleDay), then
+      // selects the week.
+      p.cm = clampMonth(p, monthOf(from + 3 * DAY));
+      selectWeek(p, nearest(p, from));
+      p.initial = p.sel;
+      open = p;
+    } else if (type === 'datetime-local') {
+      // DateTimeLocalPicker: the calendar (its days, as a date input's)
+      // and the time picker, side by side; the value is the date, T, then
+      // the time. It opens on the time column of the input's focused field
+      // (focusedFieldIndex - 3, past Month, Day and Year), else the grid
+      // (col -1).
+      const [vd, vt] = el.value.split('T'), mt = el.min.split('T');
+      const min = parseDate(mt[0]), max = parseDate(el.max.split('T')[0]);
+      const value = parseDate(vd);
+      let sel = value !== null ? value : today();
+      if (min !== null && sel < min) sel = min;
+      if (max !== null && sel > max) sel = max;
+      open = { kind: 'datetime', el, min, max, sel, initial: sel, had: el.value !== '', start: el.value, ...timeState(el, vt || '', mt[1] || '') };
     } else {
-      const v = parseTime(el.value);
-      const now = new Date();
-      const time = v ? { h: v.h, m: v.m, s: v.s, ms: v.ms } : { h: now.getHours(), m: now.getMinutes(), s: 0, ms: 0 };
-      // The step in milliseconds (a minute by default).
-      let stepMs = Math.round(parseFloat(el.step) * 1000);
-      if (!(stepMs > 0)) stepMs = 60000;
-      const millis = stepMs % 1000 !== 0 || time.ms !== 0;
-      const seconds = millis || stepMs % 60000 !== 0 || !!(v && v.hasSeconds);
-      // The step base: the input's min (HTMLInputElement::StepBase).
-      const lo = parseTime(el.min);
-      const base = lo ? lo.h * 3600000 + lo.m * 60000 + lo.s * 1000 + lo.ms : 0;
-      const h12 = hour12(el);
-      const cols = [h12 ? 'hours12' : 'hours24', 'minutes'];
-      if (seconds) cols.push('seconds');
-      if (millis) cols.push('millis');
-      if (h12) cols.push('ampm');
-      // Chrome opens it on the column of the input's focused field.
-      // The name is the field's twice ("Minutes Minutes"): its first word.
-      const want = { Hours: cols[0], Minutes: 'minutes', Seconds: 'seconds', Milliseconds: 'millis', 'AM/PM': 'ampm' }[String(hintName || '').split(' ')[0]];
-      hintName = null;
-      const col = Math.max(0, cols.indexOf(want));
-      open = { kind: 'time', el, time, initial: { ...time }, cols, col, stepMs, base, seconds, millis, had: !!v, start: el.value };
+      const ts = timeState(el, el.value, el.min);
+      open = { kind: 'time', el, ...ts, col: Math.max(0, ts.col), had: ts.hadTime, start: el.value };
     }
+    hintName = null;
     nvda();
   };
   // setValue puts the picker's choice into the input, firing input
@@ -355,7 +554,15 @@ const formPopupJS = `(() => {
     p.el.value = v;
     fireInput(p.el);
   };
-  const pickerValue = (p) => p.kind === 'date' ? dateString(p.sel) : timeString(p);
+  const pickerValue = (p) => {
+    switch (p.kind) {
+      case 'date': return dateString(p.sel);
+      case 'month': return monthString(p.sel);
+      case 'week': return weekString(p.sel);
+      case 'datetime': return dateString(p.sel) + 'T' + timeString(p);
+    }
+    return timeString(p);
+  };
   // endPicker closes it: change when the value differs from the one it
   // opened with (DidEndChooser's EnqueueChangeEvent); else the readers
   // look at the input again.
@@ -366,69 +573,57 @@ const formPopupJS = `(() => {
     else nvda();
   };
   const sameTime = (a, b) => a.h === b.h && a.m === b.m && a.s === b.s && a.ms === b.ms;
-  const pickerKey = (e) => {
-    const p = open, k = e.key;
-    if (k === 'Enter') {
-      setValue(p, pickerValue(p));
-      endPicker();
-      return;
-    }
-    if (k === 'Escape') {
-      const back = p.kind === 'date' ? p.sel === p.initial : sameTime(p.time, p.initial);
-      if (back) { endPicker(); return; }
-      if (p.kind === 'date') p.sel = p.initial; else p.time = { ...p.initial };
-      setValue(p, p.had ? pickerValue(p) : '');
-      nvda();
-      return;
-    }
-    if (p.kind === 'date') {
-      const d = new Date(p.sel), y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
-      let to = null;
-      switch (k) {
-        case 'ArrowLeft': to = p.sel - DAY; break;
-        case 'ArrowRight': to = p.sel + DAY; break;
-        case 'ArrowUp': to = p.sel - 7 * DAY; break;
-        case 'ArrowDown': to = p.sel + 7 * DAY; break;
-        case 'PageUp':
-        case 'PageDown': {
-          // Chrome compares the month (months since 1970) with min (a
-          // day in milliseconds): with a min from 1970-01-02 on, it never
-          // moves. Else it changes the month, whatever max, then takes the
-          // nearest valid day (ensureSelectionIsWithinCurrentMonth).
-          if (p.min !== null && p.min >= DAY) return;
-          const dm = k === 'PageUp' ? -1 : 1;
-          to = inMonth(y, m + dm, day);
-          if (p.max !== null && to > p.max) to = p.max;
-          if (p.min !== null && to < p.min) to = p.min;
-          break;
-        }
-        case 'Home': to = day !== 1 ? Date.UTC(y, m, 1) : Date.UTC(y, m - 1, 1); break;
-        case 'End': {
-          const last = Date.UTC(y, m + 1, 0);
-          to = p.sel !== last ? last : Date.UTC(y, m + 2, 0);
-          break;
-        }
-        default: return;
+  const NAV = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+  // dayMove moves the calendar's day for k, reporting whether it moved.
+  const dayMove = (p, k) => {
+    const d = new Date(p.sel), y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
+    let to = null;
+    switch (k) {
+      case 'ArrowLeft': to = p.sel - DAY; break;
+      case 'ArrowRight': to = p.sel + DAY; break;
+      case 'ArrowUp': to = p.sel - 7 * DAY; break;
+      case 'ArrowDown': to = p.sel + 7 * DAY; break;
+      case 'PageUp':
+      case 'PageDown': {
+        // Chrome compares the month (months since 1970) with min (a
+        // day in milliseconds): with a min from 1970-01-02 on, it never
+        // moves. Else it changes the month, whatever max, then takes the
+        // nearest valid day (ensureSelectionIsWithinCurrentMonth).
+        if (p.min !== null && p.min >= DAY) return false;
+        const dm = k === 'PageUp' ? -1 : 1;
+        to = inMonth(y, m + dm, day);
+        if (p.max !== null && to > p.max) to = p.max;
+        if (p.min !== null && to < p.min) to = p.min;
+        break;
       }
-      if (to === null || !validDay(p, to) || to === p.sel) return;
-      p.sel = to;
-      setValue(p, pickerValue(p));
-      nvda();
-      return;
+      case 'Home': to = day !== 1 ? Date.UTC(y, m, 1) : Date.UTC(y, m - 1, 1); break;
+      case 'End': {
+        const last = Date.UTC(y, m + 1, 0);
+        to = p.sel !== last ? last : Date.UTC(y, m + 2, 0);
+        break;
+      }
+      default: return false;
     }
+    if (to === null || !validDay(p, to) || to === p.sel) return false;
+    p.sel = to;
+    return true;
+  };
+  // timeMove moves in the time picker's columns for k, reporting whether
+  // the column or its value changed.
+  const timeMove = (p, k) => {
     const c = p.cols[p.col];
     const { vals, i } = columnCells(p, c);
     let to = -1;
     // A one-cell column wraps onto its cell, which keeps the exact value.
-    if (vals.length === 1 && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return;
+    if (vals.length === 1 && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return false;
     switch (k) {
-      case 'ArrowLeft': if (p.col > 0) { p.col--; nvda(); } return;
-      case 'ArrowRight': if (p.col < p.cols.length - 1) { p.col++; nvda(); } return;
+      case 'ArrowLeft': if (p.col > 0) { p.col--; return true; } return false;
+      case 'ArrowRight': if (p.col < p.cols.length - 1) { p.col++; return true; } return false;
       case 'ArrowUp': to = i <= 0 ? vals.length - 1 : i - 1; break;
       case 'ArrowDown': to = (i + 1) % vals.length; break;
       case 'Home': to = vals.indexOf(Math.min(...vals)); break;
       case 'End': to = vals.indexOf(Math.max(...vals)); break;
-      default: return;
+      default: return false;
     }
     const v = vals[to], t = p.time;
     switch (c) {
@@ -439,8 +634,102 @@ const formPopupJS = `(() => {
       case 'millis': t.ms = v; break;
       default: t.h = (t.h % 12) + (v ? 12 : 0);
     }
+    return true;
+  };
+  // monthMove is YearListView.onKeyDown in a month picker: by a month, a
+  // row of four, a year, to January / December (of the year before /
+  // after from there), the nearest valid month that way.
+  const monthMove = (p, k) => {
+    const i = p.sel, m = i % 12;
+    let to;
+    switch (k) {
+      case 'ArrowLeft': to = backward(p, i - 1); break;
+      case 'ArrowUp': to = backward(p, i - 4); break;
+      case 'ArrowRight': to = forward(p, i + 1); break;
+      case 'ArrowDown': to = forward(p, i + 4); break;
+      case 'PageUp': to = backward(p, i - 12); break;
+      case 'PageDown': to = forward(p, i + 12); break;
+      case 'Home': to = backward(p, m === 0 ? i - 12 : i - m); break;
+      case 'End': to = forward(p, m === 11 ? i + 12 : i - m + 11); break;
+      default: return;
+    }
+    if (to !== null) p.sel = to;
+  };
+  // weekMove is CalendarPicker.onCalendarTableKeyDown in a week picker:
+  // every arrow by a week, Page Up / Page Down the month shown, then the
+  // week within it, Home / End nextHome / nextEnd.
+  const weekMove = (p, k) => {
+    const t = p.sel;
+    switch (k) {
+      case 'ArrowLeft': case 'ArrowUp': selectWeek(p, backward(p, t - WEEK)); break;
+      case 'ArrowRight': case 'ArrowDown': selectWeek(p, forward(p, t + WEEK)); break;
+      case 'PageUp': case 'PageDown': {
+        // Chrome compares the month (months since 1970) with min (a
+        // week's Monday in milliseconds), as for a date: with a min
+        // much after 1970-01-01, it never moves.
+        const to = p.cm + (k === 'PageUp' ? -1 : 1);
+        if (p.min !== null && to - 1970 * 12 < p.min) break;
+        p.cm = clampMonth(p, to);
+        weekInMonth(p);
+        break;
+      }
+      case 'Home': selectWeek(p, backward(p, weekHome(t))); break;
+      case 'End': selectWeek(p, forward(p, weekEnd(t))); break;
+    }
+  };
+  const pickerKey = (e) => {
+    const p = open, k = e.key;
+    // A month or week picker with no valid value (min after max) has no
+    // selection: Enter and Escape only close it (closePopup).
+    if (p.sel === null) { if (k === 'Enter' || k === 'Escape') endPicker(); return; }
+    if (k === 'Enter') {
+      setValue(p, pickerValue(p));
+      endPicker();
+      return;
+    }
+    if (k === 'Escape') {
+      const dayBack = p.kind === 'time' || p.sel === p.initial;
+      const timeBack = !p.initialTime || sameTime(p.time, p.initialTime);
+      if (dayBack && timeBack) { endPicker(); return; }
+      if (p.kind === 'week') selectWeek(p, p.initial);
+      else if (p.kind !== 'time') p.sel = p.initial;
+      if (p.initialTime) p.time = { ...p.initialTime };
+      setValue(p, p.had ? pickerValue(p) : '');
+      nvda();
+      return;
+    }
+    if (p.kind === 'date') {
+      if (dayMove(p, k)) { setValue(p, pickerValue(p)); nvda(); }
+      return;
+    }
+    if (p.kind === 'time') {
+      const col = p.col;
+      if (timeMove(p, k)) {
+        if (p.col === col) setValue(p, pickerValue(p));
+        nvda();
+      }
+      return;
+    }
+    // The month, week and datetime-local pickers put the value into the
+    // input on every move key (month_picker.js, onBodyKeyDown,
+    // DateTimeLocalPicker.onKeyDown), unchanged or not: one opened on an
+    // empty input fills it.
+    const was = p.kind + p.sel + ':' + p.col + ':' + (p.time ? timeString(p) : '');
+    if (p.kind === 'datetime' && k === 'Tab') {
+      // No Tab handler: the page popup's focus order, from the grid to
+      // the time columns and back (its Clear and Today buttons between
+      // them aren't simulated).
+      const to = p.col + (e.shiftKey ? -1 : 1);
+      if (to >= -1 && to < p.cols.length) { p.col = to; nvda(); }
+      return;
+    }
+    if (!NAV.includes(k)) return;
+    if (p.kind === 'month') monthMove(p, k);
+    else if (p.kind === 'week') weekMove(p, k);
+    else if (p.col < 0) dayMove(p, k);
+    else timeMove(p, k);
     setValue(p, pickerValue(p));
-    nvda();
+    if (p.kind + p.sel + ':' + p.col + ':' + (p.time ? timeString(p) : '') !== was) nvda();
   };
 
   // While a popup is open, it has the keys it takes.
@@ -507,15 +796,33 @@ const formPopupJS = `(() => {
       return { kind: 'datalist', id: 30000000 + p.hi, role: 'option', name: r.label ? r.value + ' ' + r.label : r.value,
         pos: p.hi + 1, size: p.rows.length, context: [{ role: 'listbox', name: '' }] };
     }
-    if (p.kind === 'date') {
+    if (p.kind === 'date' || (p.kind === 'datetime' && p.col < 0)) {
+      return { kind: p.kind, id: 10000000 + Math.floor(p.sel / DAY) + 1000000, role: 'gridcell', name: dayName(el, p.sel),
+        current: p.sel === today() ? 'date' : '', context: [{ role: 'grid', name: '' }] };
+    }
+    if (p.sel === null) return null;
+    if (p.kind === 'month') {
+      // A month button (YearListCell): Month.toLocaleString, Blink's
+      // formatMonth, the locale's medium month format ("MMMM yyyy" in
+      // English: Intl's long month and year). Its Japanese imperial era
+      // isn't simulated.
       let name;
       try {
-        name = new Intl.DateTimeFormat(lang(el), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(p.sel));
+        name = new Intl.DateTimeFormat(lang(el), { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(monthFirst(p.sel)));
       } catch (e) {
-        name = dateString(p.sel);
+        name = monthString(p.sel);
       }
-      return { kind: 'date', id: 10000000 + Math.floor(p.sel / DAY) + 1000000, role: 'gridcell', name,
-        current: p.sel === today() ? 'date' : '', context: [{ role: 'grid', name: '' }] };
+      return { kind: 'month', id: 40000000 + p.sel, role: 'gridcell', name, context: [{ role: 'grid', name: '' }] };
+    }
+    if (p.kind === 'week') {
+      // A week number cell (WeekNumberCell): formatWeek, Chrome's
+      // IDS_AX_CALENDAR_WEEK_DESCRIPTION ("$1, starting on $2") of the
+      // week (IDS_FORM_INPUT_WEEK_TEMPLATE, "Week $2, $1", the week two
+      // digits, the year four) and its first day's Day.format, in Chrome's
+      // English.
+      const w = isoWeek(p.sel);
+      return { kind: 'week', id: 50000000 + Math.floor(p.sel / WEEK) + 1000000, role: 'gridcell',
+        name: 'Week ' + two(w.w) + ', ' + pad4(w.y) + ', starting on ' + dayName(el, p.sel), context: [{ role: 'grid', name: '' }] };
     }
     const LABELS = { hours12: 'Hours', hours24: 'Hours', minutes: 'Minutes', seconds: 'Seconds', millis: 'Milliseconds', ampm: 'AM/PM' };
     const c = p.cols[p.col], { vals, i } = columnCells(p, c), v = columnOf(p, c, p.time);
@@ -662,11 +969,12 @@ func popupFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	a.voFor, a.last = fe, fe
 }
 
-// pickerButtonFocused reports whether fe is a date or time input with
-// Chromium's focus on its picker button ("Show date picker", a button with
-// a popup), no popup open.
+// pickerButtonFocused reports whether fe is a date, time, month, week or
+// datetime-local input (Chromium's Date, InputTime and DateTime roles) with
+// Chromium's focus on its picker button ("Show date picker", "Show month
+// picker", a button with a popup), no popup open.
 func pickerButtonFocused(fe *preset.FocusedElement) bool {
-	if fe == nil || fe.NVDAPopup != nil || fe.NVDAFocus == nil || (fe.ChromeRole != "Date" && fe.ChromeRole != "InputTime") {
+	if fe == nil || fe.NVDAPopup != nil || fe.NVDAFocus == nil || (fe.ChromeRole != "Date" && fe.ChromeRole != "InputTime" && fe.ChromeRole != "DateTime") {
 		return false
 	}
 	in := fe.NVDAFocus
@@ -676,9 +984,10 @@ func pickerButtonFocused(fe *preset.FocusedElement) bool {
 // armPickerButton prepares the page for the key about to reach the focused
 // date or time input. Enter, when Chromium's focus is on the input's picker
 // button, opens the picker (the page can't see which part of the input has
-// focus: see formPopupJS). A key that opens a time picker tells the page the
-// field that has focus, for the column the picker opens on
-// (focused_field_index in Chrome).
+// focus: see formPopupJS). A key that opens a time or datetime-local picker
+// tells the page the field that has focus, for the column the picker opens
+// on (focused_field_index in Chrome; a datetime-local's date fields leave
+// it on the calendar).
 func armPickerButton(b *Browser, key string) {
 	a := b.announcer
 	if a == nil || !b.formPopups {
@@ -702,7 +1011,7 @@ func armPickerButton(b *Browser, key string) {
 		_ = evalValue(a, `(() => { const p = window[Symbol.for('aclio.formPopup')]; return p ? p.arm() : false; })()`, &ok)
 		return
 	}
-	if opens && a.last.NVDAPopup == nil && a.last.ChromeRole == "InputTime" && a.last.NVDAFocus != nil && a.last.NVDAFocus.Name != nil {
+	if opens && a.last.NVDAPopup == nil && (a.last.ChromeRole == "InputTime" || a.last.ChromeRole == "DateTime") && a.last.NVDAFocus != nil && a.last.NVDAFocus.Name != nil {
 		name, _ := json.Marshal(*a.last.NVDAFocus.Name)
 		var ok bool
 		_ = evalValue(a, `(() => { const p = window[Symbol.for('aclio.formPopup')]; if (p) p.hint(`+string(name)+`); return true; })()`, &ok)
