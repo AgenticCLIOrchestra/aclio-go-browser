@@ -1241,11 +1241,12 @@ func processLocked(a *announcer) {
 					nv, k := nvdaLiveSpoken(lb), 0
 					// Given with a change of the focus in place, NVDA's items
 					// go before its speech for that (liveBeforeChange).
-					beforeChange := liveBeforeChange(a, src)
+					stamp := stampOf(a, src)
+					beforeChange := liveBeforeChange(a, stamp)
 					// Given with the focus expanded or collapsed in place,
 					// VoiceOver's first item cuts off its speech for that
 					// (liveCutsChangeVO).
-					cutsChange := liveCutsChangeVO(a, src)
+					cutsChange := liveCutsChangeVO(a, stamp)
 					for i, it := range said {
 						politeness := ""
 						if it.NVDA && k < len(nv) {
@@ -1442,8 +1443,9 @@ func processLocked(a *announcer) {
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		// A new active descendant is a focus event for NVDA, pumped at once
 		// (internalWinEventHandler.py): no mark for it.
-		noteChangeNVDA(a, src, from, moved || descendantMoved(fe, a.last))   // live text given with a change in place goes before NVDA's speech for it
-		noteChangeVO(a, src, fe, from, moved || descendantMoved(fe, a.last)) // and cuts off VoiceOver's
+		stamp := stampOf(a, src)
+		noteChangeNVDA(a, stamp, from, moved || descendantMoved(fe, a.last))   // live text given with a change in place goes before NVDA's speech for it
+		noteChangeVO(a, stamp, fe, from, moved || descendantMoved(fe, a.last)) // and cuts off VoiceOver's
 		if moved {
 			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
 		}
