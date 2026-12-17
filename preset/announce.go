@@ -740,15 +740,25 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		if prev != nil {
 			prevCtx = prev.Context
 		}
-		entered := enteredContext(cur.Context, prevCtx)
+		ctx := cur.Context
+		tree, nested, inTree := voOutlineOf(cur)
+		if inTree {
+			if voToAncestorRow(cur, prev) {
+				return out
+			}
+			// VoiceOver says nothing of the tree or of anything in it as
+			// focus moves to one of its items.
+			ctx = ctx[:tree]
+		}
+		entered := enteredContext(ctx, prevCtx)
 		// after is what is said of the entered menus, after the item
 		// (voMenuAfterItem), the innermost first; trail what is said after
 		// everything else (voGroupAfterItem), the innermost first.
 		var after, trail []string
 		for i, c := range entered {
 			parent := ""
-			if j := len(cur.Context) - len(entered) + i - 1; j >= 0 {
-				parent = cur.Context[j].Role
+			if j := len(ctx) - len(entered) + i - 1; j >= 0 {
+				parent = ctx[j].Role
 			}
 			if VoiceOverLabelledOptGroup(c.Role, parent, c.NameFrom, c.Name) {
 				out = append(out, VoiceOverOptGroupWords(c.Name)...)
@@ -773,7 +783,11 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		}
 		trail = append(trail, voLandmarkWords(cur.Context, cursor, w)...)
 		before := spokenCellVoiceOver(prev)
-		out = append(out, announceElement(elementOf(cur), w, before)...)
+		item := elementOf(cur)
+		if inTree {
+			item = voOutlineRow(item, cur, nested)
+		}
+		out = append(out, announceElement(item, w, before)...)
 		out = append(out, after...)
 		switch ad := cur.ActiveDescendant; {
 		case ad == nil:
@@ -818,7 +832,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		if now.name != before.name {
 			out = appendNonEmpty(out, now.name)
 		}
-		out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
+		out = append(out, voRowExpansion(changedItems(now, before, w, VoiceOverEditable(cur)), now, before, cur.VoiceOverRow)...)
 	}
 	if combo && expandedNow(cur) && !expandedNow(prev) {
 		out = append(out, voControlledPopupWords(cur.VoiceOverPopup, w)...)
@@ -1553,6 +1567,68 @@ func voToggleChanged(e, before element) bool {
 	return false
 }
 
+// voOutlineOf is where fe is when it is a tree item in a tree (role
+// "tree": Chromium's AXOutline on macOS, whose items VoiceOver reads as an
+// outline's rows): tree is the tree's index in fe.Context, nested whether
+// a tree item is between them (fe is in another item's group, at any
+// depth). ok is false when fe isn't a tree item, or the nearest tree or
+// treegrid around it is a treegrid, whose rows' focus speech wasn't
+// measured.
+func voOutlineOf(fe *FocusedElement) (tree int, nested, ok bool) {
+	if deref(fe.Role) != "treeitem" {
+		return 0, false, false
+	}
+	for i := len(fe.Context) - 1; i >= 0; i-- {
+		switch fe.Context[i].Role {
+		case "tree":
+			return i, nested, true
+		case "treegrid":
+			return 0, false, false
+		case "treeitem":
+			nested = true
+		}
+	}
+	return 0, false, false
+}
+
+// voOutlineRow is item, the focused tree item fe in a tree (voOutlineOf),
+// as real VoiceOver with Chrome reads it as focus lands on it (measured on
+// macOS 27.2.1, Folders > Sales (Q1, Q2), Marketing (Ads, Events),
+// Finance): a nested item says no position ("Q1 outline row"); a top-level
+// item's position is its place among its siblings of the tree's count of
+// visible rows (FocusedElement.VoiceOverTreeRows), "Marketing collapsed
+// outline row (2 of 5)" with Sales open. An item with aria-posinset or
+// aria-setsize keeps Chromium's numbers (AXARIAPosInSet / AXARIASetSize),
+// which weren't measured in a tree.
+func voOutlineRow(item element, fe *FocusedElement, nested bool) element {
+	switch {
+	case nested:
+		item.posInSet, item.setSize = 0, 0
+	case fe.VoiceOverTreeRows > 0 && fe.Aria["aria-posinset"] == "" && fe.Aria["aria-setsize"] == "":
+		item.setSize = fe.VoiceOverTreeRows
+	}
+	return item
+}
+
+// voToAncestorRow reports whether focus moved from prev, a tree item in a
+// tree (voOutlineOf), to cur, one of its ancestor tree items (ArrowLeft
+// from Q1 to Sales): real VoiceOver with Chrome says nothing then, though
+// it reads the same item focused from elsewhere (Marketing to Sales).
+func voToAncestorRow(cur, prev *FocusedElement) bool {
+	if prev == nil || cur.NodeID == 0 {
+		return false
+	}
+	if _, _, ok := voOutlineOf(prev); !ok {
+		return false
+	}
+	for _, c := range prev.Context {
+		if c.Role == "treeitem" && c.NodeID == cur.NodeID {
+			return true
+		}
+	}
+	return false
+}
+
 // voToggleWords is what VoiceOver says of e when its checked or pressed
 // state changes with focus on it (voToggleChanged): the new state word, then
 // its name and role, "selected", "Bold", "toggle button"; "on", "Dark mode",
@@ -1580,6 +1656,30 @@ func voToggleWords(e element, w wording) []string {
 		case VoiceOverPartType:
 			out = appendNonEmpty(out, roleWord(e, w))
 		}
+	}
+	return out
+}
+
+// voRowExpansion is words, what VoiceOver says of e changed in place since
+// before (changedItems), with e's new expanded or collapsed state said as
+// a row's: "row 4 expanded", row being e's row number
+// (FocusedElement.VoiceOverRow; 0 leaves words as they are). For a tree
+// item or a row whose aria-expanded changes, Chromium posts
+// NSAccessibilityRowExpandedNotification / RowCollapsedNotification, not
+// kAXExpandedChangedNotification (BrowserAccessibilityManagerMac::
+// FireGeneratedEvent, its EXPANDED and COLLAPSED cases), which VoiceOver
+// words with the row's AXIndex plus 1.
+func voRowExpansion(words []string, e, before element, row int) []string {
+	if row <= 0 || e.state.Expanded == nil || (before.state.Expanded != nil && *before.state.Expanded == *e.state.Expanded) {
+		return words
+	}
+	word := "collapsed"
+	if *e.state.Expanded {
+		word = "expanded"
+	}
+	out := slices.Clone(words)
+	if i := slices.Index(out, word); i >= 0 {
+		out[i] = "row " + strconv.Itoa(row) + " " + word
 	}
 	return out
 }
@@ -1622,7 +1722,8 @@ func voExpandedReread(e, before element) bool {
 // notified. So the words for aria-selected ("selected"), visited,
 // aria-current ("current page"), the popup ("menu pop-up"), required and
 // disabled ("dimmed") are left out. Checked, pressed (CHECKED_STATE_CHANGED,
-// a value change), expanded (kAXExpandedChangedNotification) and invalid
+// a value change), expanded (kAXExpandedChangedNotification; a tree item's
+// or a row's is a row notification instead, voRowExpansion) and invalid
 // (kAXInvalidStatusChangedNotification) stay. A selection toggling in a
 // multi-selectable container re-reads the item instead (voSelectionReread).
 func voNotifiedStates(e element) element {

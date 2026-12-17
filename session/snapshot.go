@@ -359,6 +359,12 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	tableSizes(s, fe.Context, ax.ContextIDs)
 	listSizes(s, fe.Context, ax.ContextIDs)
 	dialogSizes(s, fe.Context, ax.ContextIDs)
+	if len(ax.ContextIDs) == len(fe.Context) {
+		for i := range fe.Context {
+			fe.Context[i].NodeID = ax.ContextIDs[i]
+		}
+	}
+	outlineRows(s, fe, ax.NodeID, fe.Context, ax.ContextIDs)
 	if ax.Role != nil && slices.Contains(tableRoles, *ax.Role) {
 		fe.TableRows, fe.TableColumns = tableSize(s, ax.NodeID)
 	}

@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.347.0] - 2026-12-18
+
+### Fixed
+- VoiceOver reads a tree's items as the rows of an outline, as real VoiceOver with Chrome does (measured on macOS 27.2.1 with Folders > Sales (Q1, Q2), Marketing (Ads, Events), Finance). Before, the tree was spoken like any other container
+  - Expanding or collapsing a tree item says "row *N* expanded" / "row *N* collapsed" in place of "expanded" / "collapsed", *N* being its place among the tree's visible rows, counted from 1: Marketing is "row 4" with Sales open. Chromium posts `NSAccessibilityRowExpandedNotification` / `NSAccessibilityRowCollapsedNotification` for a tree item or row (`BrowserAccessibilityManagerMac::FireGeneratedEvent`), and VoiceOver says its `AXIndex` plus 1 (`treeItemRowIndex`). A treegrid's row says its row number the same way; its focus speech is unchanged
+  - A top-level item's position is its place among its siblings of the tree's visible rows: "Marketing, collapsed, outline row, 2 of 5" with Sales open, where it said "2 of 3". A nested item says no position ("Q1, outline row"). An item with `aria-posinset` or `aria-setsize` keeps Chromium's numbers
+  - The tree, its groups and the parent item aren't said as focus moves into or within the tree: Tab onto Sales says "Sales, collapsed, outline row, 1 of 3", not "Folders, outline, …", and ArrowDown onto Q1 "Q1, outline row", not "Sales, outline row, group, Q1, …"
+  - Focus moving from an item to one of its ancestor items (ArrowLeft from Q1 or Q2 to Sales) says nothing, and no hint; Sales focused from Marketing is read as before
+  - The session gives the focused element its row number and its tree's count of visible tree items from Chromium's accessibility tree (`FocusedElement.VoiceOverRow` / `VoiceOverTreeRows`, not in the JSON; `session/voutline.go`), and each context item its node id (`ContextItem.NodeID`, not in the JSON)
+  - NVDA's speech is unchanged
+- The README's VoiceOver rules describe tree items
+- Updated test: `TestE2ENVDAPosition` (a flat tree no longer says "Files, outline"). New tests: `TestAnnounceOutlineRows`, `TestVoOutlineRows`, `TestOutlineContainer`, `TestE2EVoiceOverOutlineRows`
+
 ## [0.346.0] - 2026-12-18
 
 ### Changed
@@ -4579,6 +4592,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.347.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.346.0...v0.347.0
 [0.346.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.345.0...v0.346.0
 [0.345.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.1...v0.345.0
 [0.344.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.0...v0.344.1

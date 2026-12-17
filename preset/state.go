@@ -239,6 +239,21 @@ type FocusedElement struct {
 	// BrowseField.InTreeGrid): a tree view item to NVDA. A row whose
 	// Context has the treegrid is one without it.
 	InTreeGrid bool `json:"-"`
+	// VoiceOverRow is the element's row number as VoiceOver says it when
+	// its aria-expanded changes ("row 4 expanded"), for a tree item in a
+	// tree or treegrid and a row of a treegrid: Chromium posts
+	// NSAccessibilityRowExpandedNotification /
+	// RowCollapsedNotification for them (FireGeneratedEvent), and
+	// VoiceOver says their AXIndex plus 1, the count of rows (tree items
+	// and rows) before it in its tree, depth first, collapsed items'
+	// hidden children not being there (treeItemRowIndex). 0 otherwise or
+	// when unknown. Not part of the JSON.
+	VoiceOverRow int `json:"-"`
+	// VoiceOverTreeRows is, for a tree item in a tree, the tree's count of
+	// visible tree items (its AXRows: getTreeItemDescendantNodeIds), which
+	// VoiceOver says as the size in a top-level item's position ("2 of
+	// 5"). 0 otherwise or when unknown. Not part of the JSON.
+	VoiceOverTreeRows int `json:"-"`
 	// Unfocused and Offscreen are set by the session for NVDAReportFocus,
 	// which speaks Chromium's focused and off screen states: Unfocused when
 	// the object isn't Chromium's focus (a navigator object NVDA+Numpad5
@@ -538,6 +553,11 @@ type ContextItem struct {
 	// (VoiceOverLabelledOptGroup). NVDA's speech doesn't use it. Not part of
 	// the JSON.
 	NameFrom string `json:"-"`
+	// NodeID is Chromium's id for its DOM node (backendDOMNodeId, as
+	// FocusedElement's), 0 when unknown: VoiceOver says nothing as focus
+	// moves from a tree item to one of its ancestor tree items
+	// (voToAncestorRow). Not part of the JSON.
+	NodeID int `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via
