@@ -291,6 +291,13 @@ type FocusedElement struct {
 	// It is not part of the JSON.
 	VoiceOverGroup bool `json:"-"`
 
+	// VoiceOverLandmark is set (by the session) with VoiceOverGroup when
+	// the group is a landmark VoiceOver reads through with Grouping behavior
+	// Standard, its cursor already in it: its hint is then "You are
+	// currently in <a> <role>." alone (voiceOverInLandmark). It is not part
+	// of the JSON.
+	VoiceOverLandmark bool `json:"-"`
+
 	// VoiceOverTextField is set on an <input> or a <textarea>, Blink's
 	// atomic text fields, from the DOM (not a contenteditable). Not part of
 	// the JSON.

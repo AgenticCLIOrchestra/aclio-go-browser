@@ -294,3 +294,81 @@ func TestE2EVoiceOverNavigationFocusableGroups(t *testing.T) {
 		})
 	}
 }
+
+// With VoiceOver's default Grouping behavior (Standard), VO-Right reads
+// through a landmark: it stops on it ("<name>", "<role>"), with the hint
+// "You are currently in a <role>.", reads its items, then stops on "end of
+// <name> <role>" before the next item. A named <section> (a region) is
+// bookended too, an unnamed one isn't. The page and the stops are the
+// issue's recording of VoiceOver (macOS 27.2.1) with Chrome, default
+// settings. VO-Left crosses the same end stops going back. NVDA hears none
+// of it.
+func TestE2EVoiceOverLandmarkEnds(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Landmarks</title>
+<main>
+<h2>Case 02</h2>
+<nav aria-label="Primary"><p>Primary navigation content</p></nav>
+<nav><p>Unlabelled navigation content</p></nav>
+<section aria-label="Filters"><p>Named section (a region)</p></section>
+<section><p>Unnamed section</p><aside aria-label="Related"><p>Complementary content</p></aside></section>
+<p>End</p>
+</main>`)
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverHints(b, false)
+	// From the web area: main, then the issue's 15 stops.
+	right := [][]string{
+		{"main"},
+		{"Case 02", "heading level 2"},
+		{"Primary", "navigation"},
+		{"Primary navigation content"},
+		{"end of Primary navigation"},
+		{"navigation"},
+		{"Unlabelled navigation content"},
+		{"end of navigation"},
+		{"Filters", "region"},
+		{"Named section (a region)"},
+		{"end of Filters region"},
+		{"Unnamed section"},
+		{"Related", "complementary"},
+		{"Complementary content"},
+		{"end of Related complementary"},
+		{"End"},
+	}
+	for i, want := range right {
+		nvda, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+		if !reflect.DeepEqual(vo, want) || len(nvda) != 0 {
+			t.Fatalf("VO+ArrowRight %d: VoiceOver %q (NVDA %q), want %q (%q)", i+1, vo, nvda, want, results)
+		}
+	}
+	// Back over the ends (not measured: taken to be the same stops).
+	for i, want := range [][]string{
+		{"end of Related complementary"},
+		{"Complementary content"},
+		{"Related", "complementary"},
+		{"Unnamed section"},
+		{"end of Filters region"},
+	} {
+		nvda, vo, results := browseStep(t, b, press("VO+ArrowLeft"))
+		if !reflect.DeepEqual(vo, want) || len(nvda) != 0 {
+			t.Fatalf("VO+ArrowLeft %d: VoiceOver %q (NVDA %q), want %q (%q)", i+1, vo, nvda, want, results)
+		}
+	}
+	// The hint on a landmark: VoiceOver is in it, nothing to enter. Back
+	// past the region and the unlabelled navigation's end and content.
+	for range 4 {
+		browseStep(t, b, press("VO+ArrowLeft"))
+	}
+	SetVoiceOverHints(b, true)
+	_, vo, results := browseStep(t, b, press("VO+ArrowLeft"))
+	if want := []string{"navigation", inLandmark("navigation")}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VO+ArrowLeft onto the unlabelled navigation: VoiceOver %q, want %q (%q)", vo, want, results)
+	}
+	// Another Grouping behavior has no end stops.
+	SetVoiceOverHints(b, false)
+	SetVoiceOverGrouping(b, preset.VoiceOverGroupingIgnore)
+	browseStep(t, b, press("VO+ArrowRight"))
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Named section (a region)"}) {
+		t.Errorf("ignore groups, past the unlabelled navigation's content: VoiceOver %q, want the region's", vo)
+	}
+}

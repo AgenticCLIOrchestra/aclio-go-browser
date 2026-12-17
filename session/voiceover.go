@@ -228,6 +228,11 @@ type voCursor struct {
 	// are the item's (see voLocate).
 	item    string
 	backend int
+	// endOf is the accessibility node id of the landmark whose end the
+	// cursor is on ("end of <name> <role>", VO-Right's stop after its last
+	// item with Grouping behavior Standard; vonav.go), item being that
+	// landmark; any other move of item (voSetItem) clears it.
+	endOf string
 	// sortButton is the backendDOMNodeId of the sort button VO+| moved the
 	// cursor to (inside the item, a table cell read as one), for VO+Space to
 	// press; 0 once the cursor moved to another item.
@@ -3458,7 +3463,7 @@ func voSetItem(cur *voCursor, t *voTree, n int) {
 	if cur.item != t.nodes[n].id {
 		cur.sortButton = 0
 	}
-	cur.item, cur.backend, cur.area = t.nodes[n].id, t.nodes[n].backend, ""
+	cur.item, cur.backend, cur.area, cur.endOf = t.nodes[n].id, t.nodes[n].backend, "", ""
 	if cur.control != "" && cur.control != cur.item {
 		voStopControl(cur)
 	}
@@ -3644,9 +3649,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	el := voElementOf(t, item)
 	// The page in reading order, every group's items after it: VO-Right
 	// comes to a group, then goes on into its items (VoiceOver interacts
-	// with a web page's groups automatically), and on after its last.
-	// With Grouping behavior other than Standard, the groups the cursor
-	// doesn't stop on are left out (vonav.go).
+	// with a web page's groups automatically), and on after its last (a
+	// landmark's end a stop of its own first: voWalkStops). With Grouping
+	// behavior other than Standard, the groups the cursor doesn't stop on
+	// are left out (vonav.go).
 	all := voDropFlatGroups(t, voFlat(t, t.root, nil))
 	// The walk is what VO-Right / VO-Left go through: all, or with Group items
 	// within (web tables) on, all with each table one item and its items
@@ -3684,6 +3690,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if voMathOf(t, n) >= 0 {
 			return "The VoiceOver cursor is on a part of the math with parts of its own: VO+Shift+ArrowDown interacts with them. "
+		}
+		if !t.flatGroups && voLandmarkNode(t, n) {
+			return "The VoiceOver cursor is on a landmark, which VoiceOver reads through without interacting: VO+ArrowRight goes on into its items, then stops on its end (\"end of …\") after the last; VO+Shift+ArrowRight steps over it. "
 		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
@@ -3738,6 +3747,17 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				}
 			}
 		}
+		// The stops: all, with Grouping behavior Standard each landmark's
+		// end after its last item (vonav.go).
+		stops := voWalkStops(t, all)
+		if at >= 0 {
+			at = slices.Index(stops, voWalkStop{n: all[at]})
+		}
+		if voOnLandmarkEnd(cur) {
+			if end := slices.Index(stops, voWalkStop{n: item, end: true}); end >= 0 {
+				at = end
+			}
+		}
 		next := at + 1
 		if k.base == "ArrowLeft" {
 			next = at - 1
@@ -3746,22 +3766,28 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			}
 		}
 		wrapped := ""
-		if next < 0 || next >= len(all) {
+		if next < 0 || next >= len(stops) {
 			edge := "last"
 			if k.base == "ArrowLeft" {
 				edge = "first"
 			}
 			// Allow cursor wrapping (vonav.go): on to the first / last item.
-			if next = voWrapTo(a, len(all), k.base == "ArrowRight"); next < 0 {
+			if next = voWrapTo(a, len(stops), k.base == "ArrowRight"); next < 0 {
 				sayVO(a, voSoundBoundary)
 				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (%s). %s", edge, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 			}
 			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item of the web page: it wrapped around (cursor wrapping is on). ", edge)
 		}
-		if err := moveTo(all[next]); err != nil {
+		if s := stops[next]; s.end {
+			if err := voSayLandmarkEnd(a, cur, t, s.n); err != nil {
+				return nil, err
+			}
+			return msg(wrapped + "The VoiceOver cursor is on the end of a landmark, a stop of its own after the landmark's last item: VO+ArrowRight goes on past it, VO+ArrowLeft back into the landmark. " + voHandled)
+		}
+		if err := moveTo(stops[next].n); err != nil {
 			return nil, err
 		}
-		return msg(wrapped + onGroup(all[next]) + voHandled)
+		return msg(wrapped + onGroup(stops[next].n) + voHandled)
 	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
 		cmdOnly && (k.base == "Home" || k.base == "End"):
 		all := voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped))
@@ -5197,11 +5223,14 @@ var voWords = map[string]string{
 	// area or group starts and ends") and Announce groups ("announces when
 	// you enter or leave an area or group"), each with the group's role
 	// words. Apple prints none of them: low confidence; "out of" is what
-	// VO-Shift-Up says.
+	// VO-Shift-Up says. Standard's stop after a landmark's last item has
+	// its name and role words, "end of Primary navigation", as VoiceOver
+	// (macOS 27.2.1) said it with Chrome.
 	"groupBookendStart":       "%s",
 	"groupBookendEnd":         "end of %s",
 	"groupAnnounceEnter":      "%s",
 	"groupAnnounceLeave":      "out of %s",
+	"landmarkEnd":             "end of %s",
 	string(voPressAction):     "Press",
 	string(voDecrementAction): "Decrement",
 	string(voIncrementAction): "Increment",
@@ -6366,13 +6395,16 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 // voAsGroup is fe, item n's element, marked as a group the VoiceOver
 // cursor is on without interacting with it when n is one (an element with
 // items of its own: a list, a table, a landmark), for its hint
-// (preset.FocusedElement.VoiceOverGroup); fe itself otherwise.
+// (preset.FocusedElement.VoiceOverGroup), and as a landmark VoiceOver reads
+// through with Grouping behavior Standard (voLandmarkNode,
+// preset.FocusedElement.VoiceOverLandmark; vonav.go); fe itself otherwise.
 func voAsGroup(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
 	if fe == nil || n < 0 || voTreeKind(t, n) != voGroup {
 		return fe
 	}
 	g := *fe
 	g.VoiceOverGroup = true
+	g.VoiceOverLandmark = !t.flatGroups && voLandmarkNode(t, n)
 	return &g
 }
 

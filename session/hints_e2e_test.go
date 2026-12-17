@@ -27,6 +27,13 @@ func onIn(role, in string) string {
 
 func onPage(role string) string { return onIn(role, preset.VoiceOverWebArea) }
 
+// inLandmark is the whole hint of a landmark VoiceOver reads through, its
+// cursor on it with Grouping behavior Standard: "You are currently in a
+// navigation.", no container nor instructions.
+func inLandmark(role string) string {
+	return "You are currently in " + article(role) + " " + role + "."
+}
+
 // article is "an" before a word starting with a vowel sound, else "a" ("a
 // url"): the role words the tests meet need no more.
 func article(word string) string {

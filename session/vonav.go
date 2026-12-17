@@ -26,7 +26,15 @@ import (
 //     web area (voInitialFirstItem). A page that focuses an element is
 //     followed there either way.
 //   - Grouping behavior: Standard (the default) stops on a group, then goes
-//     into it (VO-Right; VO-Shift-Down interacts). Bookend, Announce and
+//     into it (VO-Right; VO-Shift-Down interacts). A landmark
+//     (voLandmarkNode: a form or region only with a name) is read through:
+//     on its stop VoiceOver is "in" it, with no instruction to enter it
+//     (its hint, preset.FocusedElement's VoiceOverLandmark), and after its
+//     last item VO-Right / VO-Left stop on "end of <name> <role>", a stop of
+//     its own (voWalkStops, voSayLandmarkEnd). Measured with VoiceOver
+//     (macOS 27.2.1) and Chrome under default settings, VO-Right only (high
+//     confidence there; VO-Left, nested landmarks and <main>'s end not
+//     measured). Leaving any other group says nothing. Bookend, Announce and
 //     Ignore groups step over no group (voFlatGroup): VO-Right / VO-Left go
 //     straight to its items, Bookend saying "<role>" as the cursor enters a
 //     group and "end of <role>" as it leaves it, Announce "<role>" and "out
@@ -200,6 +208,74 @@ func voFlatGroupsOf(t *voTree, n int) []int {
 		}
 	}
 	return out
+}
+
+// voWalkStop is a place VO-Right / VO-Left stop at: item n, or with end set
+// the end of landmark n ("end of <name> <role>").
+type voWalkStop struct {
+	n   int
+	end bool
+}
+
+// voLandmarkNode reports whether node n of t is a landmark VoiceOver
+// bookends with Grouping behavior Standard: a banner, complementary,
+// content information, main, navigation or search, and a form or region
+// only with a name (voLandmark, the rotor's Landmarks). Chromium gives
+// VoiceOver a landmark subrole for these, and an unnamed <section> isn't a
+// region.
+func voLandmarkNode(t *voTree, n int) bool {
+	return n >= 0 && voLandmark(preset.BrowseField{Role: t.nodes[n].role, Name: collapseSpace(t.nodes[n].name)})
+}
+
+// voWalkStops are the stops VO-Right / VO-Left go through, all being the
+// items they walk in reading order: each item and, with Grouping behavior
+// Standard, after the last item inside a landmark (voLandmarkNode) that is
+// itself one of all, the end of that landmark, innermost first. With any
+// other setting it is each item alone.
+func voWalkStops(t *voTree, all []int) []voWalkStop {
+	out := make([]voWalkStop, 0, len(all))
+	walked := map[int]bool{}
+	if !t.flatGroups {
+		for _, n := range all {
+			walked[n] = true
+		}
+	}
+	for i, n := range all {
+		out = append(out, voWalkStop{n: n})
+		if t.flatGroups {
+			continue
+		}
+		for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
+			if walked[p] && voLandmarkNode(t, p) && (i+1 == len(all) || !voUnder(t, all[i+1], p)) {
+				out = append(out, voWalkStop{n: p, end: true})
+			}
+		}
+	}
+	return out
+}
+
+// voOnLandmarkEnd reports whether cur is on the end of a landmark (the
+// landmark its item, voWalkStops' end stop), not on the landmark itself.
+func voOnLandmarkEnd(cur *voCursor) bool {
+	return cur.endOf != "" && cur.endOf == cur.item
+}
+
+// voLandmarkEndWords is what VoiceOver says on the end of landmark n of t:
+// "end of <name> <role>" ("end of Primary navigation"; "end of navigation"
+// unnamed).
+func voLandmarkEndWords(a *announcer, t *voTree, n int) string {
+	words := strings.TrimSpace(collapseSpace(t.nodes[n].name) + " " + voRoleWords(a, t, n))
+	return fmt.Sprintf(voWords["landmarkEnd"], words)
+}
+
+// voSayLandmarkEnd puts cur on the end of landmark n of t and says it, with
+// Mouse pointer Follows taking the pointer to the landmark. Focus stays
+// where it is, and the end has no hint (none was recorded).
+func voSayLandmarkEnd(a *announcer, cur *voCursor, t *voTree, n int) error {
+	voSetItem(cur, t, n)
+	cur.endOf, cur.cell = t.nodes[n].id, nil
+	sayVOOwn(a, voLandmarkEndWords(a, t, n))
+	return voPointerFollow(a, t, n)
 }
 
 // voGroupCrossing says what a's VoiceOver says as its cursor moves from

@@ -52,7 +52,9 @@ moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
 that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 VO+ArrowRight goes into a list, table, landmark or iframe as it comes to it,
 after saying the group ("list", "3 items"; "Checkout", "frame");
-VO+Shift+ArrowRight steps over it.
+VO+Shift+ArrowRight steps over it. After a landmark's last item (a
+navigation, a named region, …) it stops on its end, "end of" its name and
+role ("end of Primary navigation"), before the next item.
 Outside a table's cells and a control it interacts with, VO+ArrowDown /
 VO+ArrowUp move to the next / previous item of the rotor's current list in
 DOM order, as VO+Command+ArrowDown / ArrowUp do (Apple: "Moving up and down in
@@ -431,10 +433,11 @@ Control-Option-Shift-Up Arrow.", and then its help tag, a description that
 isn't from aria-describedby or aria-description (a title), which VoiceOver
 doesn't speak with the element. An item with nothing to do (a heading, a
 landmark, an image) has no instructions. A group its cursor is on without
-interacting (a list, a table, a landmark) has the hint to interact with it
+interacting (a list, a table) has the hint to interact with it
 ("To enter this list, press Control-Option-Shift-Down Arrow."), as a slider
-does. It skips the hint when something else is said, or a key pressed, in
-the same batch of actions.
+does; a landmark, which VoiceOver reads through, has "You are currently in
+a navigation." alone. It skips the hint when something else is said, or a key
+pressed, in the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
 VoiceOver's keys, which NVDA and the page don't get. When this preset has the
 hint leave out the help tag, or say a notification in its place, or has
