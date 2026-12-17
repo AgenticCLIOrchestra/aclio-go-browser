@@ -110,7 +110,7 @@ func TestE2ENVDAActiveDescendantGridPassThrough(t *testing.T) {
 // (Chromium's focus notification), a row said as its name and "row", a
 // cell as its text, "column C" and its row's name, with no column header,
 // and the table's name, "table" and size (columns first) after it unless
-// the focus before was a cell. No "main" on entering. The issue's recording
+// the focus before was a cell of the same grid. No "main" on entering. The issue's recording
 // of real VoiceOver with Chrome, the same for rows wrapped in an unnamed
 // div inside a scrolling rowgroup and rows directly in it.
 func TestE2EVoiceOverActiveDescendantGrid(t *testing.T) {

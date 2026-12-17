@@ -165,7 +165,7 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 // A focused grid's active row or cell is VoiceOver's focus (Chromium's
 // focus notification for it): a row says its name and "row", a cell its
 // text, "column C" and its row's name, and the table's name, role and size
-// (columns first) follow unless the focus before was a cell. The issue's
+// (columns first) follow unless the focus before was a cell of the same grid. The issue's
 // recording of real VoiceOver with Chrome, a grid shaped like case 28.
 func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
 	rows := []string{"Name", "Weekly revenue", "Monthly costs", "Quarterly board pack"}
