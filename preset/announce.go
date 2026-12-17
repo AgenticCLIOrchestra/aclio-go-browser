@@ -489,11 +489,48 @@ func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) 
 // 15.5) has a date input's fields moved between with Left/Right and
 // adjusted with Up/Down, a time input's as steppers, and a named video's
 // controls read one by one.
+//
+// The highlighted row of a popup Chrome draws for fe (FocusedElement.NVDAPopup:
+// a <datalist> suggestion, a date picker's day, a time picker's value)
+// comes first, as for NVDA: Chrome makes it the platform focus on macOS too
+// (AXPlatformNode::SetPopupFocusOverride for the autofill popup, whose row
+// text Chrome builds for VoiceOver, GetVoiceOverStringFromSuggestion; the
+// focus inside Blink's date and time page popups, AXNodeObject::ChooserPopup),
+// and TetraLogical has VoiceOver with Chrome arrowing through a datalist's
+// suggestions. Low confidence for the wording (see voPopupRow).
 func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
-	if fe == nil || fe.Ignored || fe.NVDAFocus == nil {
+	if fe == nil || fe.Ignored {
+		return fe
+	}
+	if fe.NVDAPopup != nil {
+		return voPopupRow(fe)
+	}
+	if fe.NVDAFocus == nil {
 		return fe
 	}
 	in := *fe.NVDAFocus
+	in.Unfocused = fe.Unfocused
+	return &in
+}
+
+// voPopupRow is the highlighted row of the popup Chrome draws for fe
+// (fe.NVDAPopup) as VoiceOver's focus, spoken as any focus moving there:
+// the containers it enters, then the row's name, states and position, the
+// same row data NVDA speaks. No recording of VoiceOver in these popups was
+// found, so the wording, from the shared focus speech, is low confidence;
+// what it gives is kept in this one table:
+//
+//	a <datalist> suggestion   "list box", "3 items", "Apple", "selected", "1 of 3"
+//	                          then "Banana Yellow", "selected", "2 of 3"
+//	a date picker's day       "table", "Monday, January 15, 2024", "selected"
+//	                          ("current date" after "selected" on today)
+//	a time picker's column    "Hours", "list box", "12 items", "09", "selected", "9 of 12"
+//	closing the popup         the field again, with its new value
+//
+// A popup row has no hint (voiceOverHint).
+func voPopupRow(fe *FocusedElement) *FocusedElement {
+	in := *fe.NVDAPopup
+	in.NVDAFocus, in.NVDAPopup = nil, nil
 	in.Unfocused = fe.Unfocused
 	return &in
 }
@@ -509,7 +546,24 @@ func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
 // speaks the element: "Born", "date picker"; a named video's name, "group".
 // The per-field wording is low confidence: nobody recorded it.
 func voFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
-	if cur == nil || cur.Ignored || cur.NVDAFocus == nil || prev == nil || prev.Ignored || cur.NodeID == 0 || prev.NodeID != cur.NodeID {
+	if cur == nil || cur.Ignored || prev == nil || prev.Ignored || cur.NodeID == 0 || prev.NodeID != cur.NodeID {
+		return cur, prev
+	}
+	if cur.NVDAPopup != nil || prev.NVDAPopup != nil {
+		// Into, through or out of a popup Chrome draws for the element
+		// (voPopupRow): VoiceOver's focus moves between its rows and the
+		// element (or the object inside it), each a focus change. Back
+		// from the popup, the element's containers aren't entered again:
+		// VoiceOver says the element alone, with its new value.
+		c, p := VoiceOverFocus(cur), VoiceOverFocus(prev)
+		if cur.NVDAPopup == nil {
+			back := *p
+			back.Context = c.Context
+			p = &back
+		}
+		return c, p
+	}
+	if cur.NVDAFocus == nil {
 		return cur, prev
 	}
 	in := VoiceOverFocus(cur)
@@ -1542,9 +1596,12 @@ func isSplitterControl(e element) bool {
 // TetraLogical's VoiceOver on macOS results record a list as "list, X
 // items" (https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html),
 // though not specifically as focus enters it, and Apple doesn't print it:
-// medium-low confidence.
+// medium-low confidence. A list box says its count of options the same way
+// when it is known: the session gives it only for the list box of a popup
+// Chrome draws (a datalist's suggestions, a time picker's column; see
+// voPopupRow), low confidence.
 func listSizeVoiceOver(role string, items int) string {
-	if role != "list" || items < 1 {
+	if (role != "list" && role != "listbox") || items < 1 {
 		return ""
 	}
 	return plural(items, "item", "items")

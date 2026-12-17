@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.327.0] - 2026-12-17
+
+### Fixed
+- VoiceOver hears Chrome's form popups: a `<datalist>`'s suggestions and the date, time, month, week and `datetime-local` inputs' pickers (`session/formpopup.go`). It was cut off on the premise that on a Mac Chrome draws them as macOS popups of its own; the suggestions are Chrome's own Views popup and the pickers Blink's page popups (`calendar_picker.js`, `time_picker.js`), as on Windows, and Chrome makes the highlighted row the platform focus there too (`AXPlatformNode::SetPopupFocusOverride`; Blink's `AXNodeObject::ChooserPopup`; it even builds the row's text for VoiceOver, `GetVoiceOverStringFromSuggestion`). [TetraLogical](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html) has VoiceOver with Chrome open a `datalist`'s suggestions and arrow through them
+  - `preset.VoiceOverFocus` takes `FocusedElement.NVDAPopup`, so VoiceOver speaks each newly highlighted row as focus speech from NVDA's row data: entering the suggestions "list box", "3 items", "Apple", "selected", "1 of 3", each later row "Banana Yellow", "selected", "2 of 3"; a calendar day "table", "Monday, January 15, 2024", "selected" ("current date" on today); a time column "Hours", "list box", "12 items", "09", "selected", "9 of 12". The popup's list box carries its count of rows (`ContextItem.ListItems`, which a list box now says as a list does; only the popups set it)
+  - A popup row has no hint; a calendar or time move is no longer heard as the field's value changing ("Month Month", "1", "stepper", …)
+  - Closing a popup VoiceOver speaks the field again with its new value, its containers not entered again ("Fruit", "Banana", "list box pop-up", "combo box"), then its hint
+  - Low confidence for the wording: no recording of VoiceOver in these popups was found. It is kept in one table, `voPopupRow` in `preset/announce.go`
+  - The VoiceOver cursor stays on the field while a popup is open; a character typed with the suggestions open is still echoed first ("x"), then the field is spoken again; `popupFocusNVDA` speaks VoiceOver's part with `shadowVO`
+  - The colour input's chooser is left out: on a Mac it is the native colour panel. NVDA's speech and keys are unchanged
+  - The README's form popups paragraph describes it
+- Updated tests: `TestE2EDatalistSuggestions`, `TestE2EDatePickerPopup` and `TestE2EMonthWeekPickerPopup` (VoiceOver's expectations; NVDA's as they were). New test: `TestAnnounceVoiceOverPopupRow`
+
 ## [0.326.0] - 2026-12-17
 
 ### Fixed
@@ -4282,6 +4295,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.327.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.326.0...v0.327.0
 [0.326.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.1...v0.326.0
 [0.325.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.0...v0.325.1
 [0.325.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.2...v0.325.0

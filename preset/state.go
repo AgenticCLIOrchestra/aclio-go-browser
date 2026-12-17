@@ -313,8 +313,8 @@ type FocusedElement struct {
 	// AXObjectCacheImpl::FocusedElement), so NVDA has it as its focus in the
 	// element's place, before NVDAFocus: each new row is a focus change it
 	// speaks, with its position and states, and the ancestors inside the
-	// popup (its Context) that focus enters. VoiceOver doesn't follow it:
-	// VoiceOverFocus leaves it out. Its NodeID is not a DOM node (negative),
+	// popup (its Context) that focus enters. VoiceOver follows it too
+	// (VoiceOverFocus), the row having no hint. Its NodeID is not a DOM node (negative),
 	// one per row. Not part of the JSON.
 	NVDAPopup *FocusedElement `json:"-"`
 }
@@ -480,6 +480,8 @@ type ContextItem struct {
 	// the VoiceOver cursor counts for a list group, its nested lists'
 	// apart): VoiceOver says it after "list" as focus enters it ("list", "3
 	// items"). 0 when it isn't known (or the list has none): "list" alone.
+	// For the list box of a popup Chrome draws (FocusedElement.NVDAPopup),
+	// its count of rows, said the same way ("list box", "3 items").
 	// Not part of the JSON.
 	ListItems int `json:"-"`
 	// MenuItems is its count of menu items (menuitem, menuitemcheckbox and

@@ -64,6 +64,7 @@ import (
 // (richTextIn), for a selection change (OK when it could be read).
 type voiceOverCaret struct {
 	fieldCaret
+	typed     bool    // a typed character (voiceOverStartIn)
 	ID        float64 `json:"id"`
 	line, off int
 	richOK    bool
@@ -90,11 +91,23 @@ const voiceOverCaretJS = `function () {
 // (NVDA in a mode that hands them to it: focus mode, sleep, review mode from
 // focus mode; browse mode keeps them, nvdaModeTakesKeys). VoiceOver itself
 // is on whatever NVDA's mode.
-func voiceOverEditing(a *announcer) bool {
+func voiceOverEditing(a *announcer) bool { return voiceOverEditingIn(a, false) }
+
+// voiceOverEditingIn is voiceOverEditing; with typed, a popup row Chrome
+// draws for the field (VoiceOver's focus) doesn't stop it: a typed
+// character still reaches the field, and VoiceOver echoes it whatever its
+// focus does (Speech typing feedback).
+func voiceOverEditingIn(a *announcer, typed bool) bool {
 	if a == nil || a.cdp == nil || nvdaModeTakesKeys(a.nvda) {
 		return false
 	}
-	return preset.VoiceOverEditable(voFocused(a))
+	fe := voPageFocus(a)
+	if typed && fe != nil && fe.NVDAPopup != nil {
+		own := *fe
+		own.NVDAPopup = nil
+		fe = &own
+	}
+	return preset.VoiceOverEditable(preset.VoiceOverFocus(fe))
 }
 
 // voiceOverCaretOf reads a's focused field for VoiceOver, its offsets in
@@ -140,6 +153,24 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 		return !k.ctrl && !k.alt, false
 	}
 	return k.isChar(), false
+}
+
+// voiceOverKeyEdits reports whether k changes the field's text as a typed
+// key does (a character, Space, Backspace, Delete): VoiceOver echoes it
+// even while a popup row is its focus. Enter, Tab, Escape and the keys that
+// move in the popup are not.
+func voiceOverKeyEdits(k key) bool {
+	if k.isChar() {
+		return true
+	}
+	if k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo {
+		return false
+	}
+	switch k.base {
+	case "Space", "Backspace", "Delete":
+		return true
+	}
+	return false
 }
 
 // voiceOverKeyByWord reports whether k moves, selects or deletes by word
@@ -203,7 +234,13 @@ func voiceOverKeyMoves(k key) bool {
 // voiceOverSelectAll): one that types or deletes changes the text, echoed
 // from that. Call it with a.mu held.
 func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
-	if !voiceOverEditing(a) {
+	return voiceOverStartIn(a, moves, false)
+}
+
+// voiceOverStartIn is voiceOverStart for a typed character when typed
+// (see voiceOverEditingIn).
+func voiceOverStartIn(a *announcer, moves, typed bool) *voiceOverCaret {
+	if !voiceOverEditingIn(a, typed) {
 		return nil
 	}
 	c := voiceOverCaretOf(a)
@@ -216,6 +253,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
 	}
+	c.typed = typed
 	return &c
 }
 
@@ -223,7 +261,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 // echo of what changed since before (nil: none), as long as focus stayed on
 // the field. Call it with a.mu held.
 func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
-	if before == nil || !voiceOverEditing(a) {
+	if before == nil || !voiceOverEditingIn(a, before.typed) {
 		return
 	}
 	after := voiceOverCaretOf(a)

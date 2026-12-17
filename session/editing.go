@@ -454,7 +454,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if echoes {
 		processAnnouncements(a)
 		a.mu.Lock()
-		vo = voiceOverStart(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k))
+		vo = voiceOverStartIn(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k), voiceOverKeyEdits(k))
 		if vo != nil {
 			vo.docMove = macLineArrival(k)
 		}
@@ -730,7 +730,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	}
 	a.mu.Lock()
 	typing, hears := nvdaTyping(a), nvdaHears(a)
-	voEdit := !typing && !hears && voiceOverEditing(a)
+	voEdit := !typing && !hears && voiceOverEditingIn(a, true)
 	a.mu.Unlock()
 	// A key that opens a JavaScript dialog returns at once (see jsdialog.go),
 	// with a.mu held or not.
@@ -777,7 +777,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 			a.mu.Lock()
 			var vo *voiceOverCaret
 			if r != '\t' {
-				vo = voiceOverStart(a, false)
+				vo = voiceOverStartIn(a, false, true)
 			}
 			var err error
 			if vo == nil {
@@ -832,7 +832,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		// key, as for NVDA's Backspace.
 		var vo *voiceOverCaret
 		if r != '\t' {
-			vo = voiceOverStart(a, false) // a typed character changes the text
+			vo = voiceOverStartIn(a, false, true) // a typed character changes the text
 		}
 		var err error
 		if vo == nil {
