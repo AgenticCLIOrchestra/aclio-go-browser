@@ -1087,7 +1087,7 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	}
 	switch {
 	case a.nvda.docRoot == prev:
-	case buf.root >= 0 && embeddedApp(buf, buf.root):
+	case buf.root >= 0 && embeddedApp(buf, buf.root) && !backFromInner(a, fe):
 		// Into a dialog's own document: the dialog first, as focus
 		// entering it (its name and role; an alert dialog's text too),
 		// once: the focus is then read from inside it, so a dialog whose
@@ -1114,6 +1114,17 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	a.nvda.caretByFocus = true
 	a.nvda.focusMoves++
 	return true
+}
+
+// backFromInner reports whether focus moved to fe from a dialog's own
+// document nested deeper than fe's (back to an outer dialog's document):
+// its root is an ancestor of both foci, so it isn't spoken again.
+func backFromInner(a *announcer, fe *preset.FocusedElement) bool {
+	if a.last == nil || a.last.Ignored {
+		return false
+	}
+	old, nw := dialogDepth(a.last), dialogDepth(fe)
+	return nw > 0 && old > nw
 }
 
 // cursorToFocus puts the reading cursor on the focused element, silently.
@@ -3644,3 +3655,14 @@ const focusJS = `function () {
   el.focus();
   return document.activeElement === el;
 }`
+
+// dialogDepth is how many dialogs fe is inside (itself included).
+func dialogDepth(fe *preset.FocusedElement) int {
+	n := 0
+	for _, l := range focusChain(fe) {
+		if l.role == "dialog" || l.role == "alertdialog" {
+			n++
+		}
+	}
+	return n
+}

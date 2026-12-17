@@ -179,3 +179,26 @@ func TestE2EModalDialogBrowse(t *testing.T) {
 		}
 	}
 }
+
+// Back from a dialog nested in another to the outer one: its root isn't
+// spoken again, the line at its cursor is, then the focus.
+func TestE2EModalDialogNestedBrowse(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/modal")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#open"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	if err := b.active.Focus("#more"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	nvda, _, _ := browseStep(t, b, press("Escape"))
+	want := []string{"button", "Cancel", "button", "Delete", "button", "More", "More", "button"}
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Escape: NVDA %q, want %q", nvda, want)
+	}
+}

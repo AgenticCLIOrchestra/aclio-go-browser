@@ -127,15 +127,16 @@ lb.addEventListener('keydown', (e) => {
 <p>Before</p>
 <p><button id="open" onclick="openD('d')">Delete dashboard&hellip;</button></p>
 <p><button id="opena" onclick="openD('a')">Discard draft</button></p>
-<div role="dialog" aria-modal="true" id="d" aria-labelledby="dh" aria-describedby="dd" hidden><h2 id="dh">Delete dashboard</h2><p id="dd">This can't be undone.</p><button class="c">Cancel</button> <button>Delete</button></div>
+<div role="dialog" aria-modal="true" id="d" aria-labelledby="dh" aria-describedby="dd" hidden><h2 id="dh">Delete dashboard</h2><p id="dd">This can't be undone.</p><button class="c">Cancel</button> <button>Delete</button> <button id="more" onclick="openD('n')">More</button>
+<div role="dialog" aria-modal="true" id="n" aria-label="Sure" hidden><button class="c">Yes</button></div></div>
 <div role="alertdialog" aria-modal="true" id="a" aria-labelledby="ah" aria-describedby="ad" hidden><h2 id="ah">Discard draft</h2><p id="ad">Your changes will be lost.</p><button class="c">Keep</button></div>
 <p>After</p>
 <script>
-let opener;
-function openD(id) { opener = document.activeElement; const d = document.getElementById(id); d.hidden = false; d.querySelector('.c').focus(); }
+const openers = [];
+function openD(id) { openers.push(document.activeElement); const d = document.getElementById(id); d.hidden = false; d.querySelector('.c').focus(); }
 document.addEventListener('keydown', (e) => {
-	const d = document.querySelector('[aria-modal]:not([hidden])');
-	if (e.key === 'Escape' && d) { d.hidden = true; opener.focus(); }
+	const d = [...document.querySelectorAll("[aria-modal]:not([hidden])")].pop();
+	if (e.key === 'Escape' && d) { d.hidden = true; openers.pop().focus(); }
 });
 </script>`,
 		"/appdoc3": `<!doctype html><title>Mail</title>
