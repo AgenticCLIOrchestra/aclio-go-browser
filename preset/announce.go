@@ -459,7 +459,7 @@ var setRoles = map[string]bool{
 //     voLandmarkWords). A toolbar entered isn't said; a menu entered is said
 //     after the element (voMenuAfterItem).
 //   - Focus stayed on the same element: only what changed (its name, value
-//     or states, e.g. "checked" after Space on a checkbox), and its active
+//     or states), and its active
 //     descendant if that moved (in full, a cell's headers only for the row
 //     or column it moved to) or changed (only the change). Only the states
 //     Chromium posts VoiceOver a notification for are said (checked,
@@ -471,7 +471,13 @@ var setRoles = map[string]bool{
 //     one says its name and position only, one going away as it
 //     collapses with the value changed reads the combo box again
 //     (voComboBoxReread), and expanding says the popup it controls after
-//     "expanded" (voControlledPopupWords).
+//     "expanded" (voControlledPopupWords). Two changes say the control
+//     again: a checkbox's, switch's or toggle button's checked or pressed
+//     state says the new state word, then the name and role ("checked",
+//     "Agree", "checkbox" after Space; a toggle button released, "Bold",
+//     "toggle button"; voToggleWords), and expanding or collapsing anything
+//     but a row, tree item or combo box reads it as on focus, without its
+//     context ("Filter details", "expanded", "button"; voExpandedReread).
 //   - Nothing changed, nothing is focused, or the element is ignored:
 //     nothing (an empty slice).
 //
@@ -791,12 +797,27 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 	// its value changed (Enter on an option, not Escape).
 	reread := combo && cur.ActiveDescendant == nil && prev.ActiveDescendant != nil && !expandedNow(cur) && expandedNow(prev) &&
 		now.value != before.value
-	if reread {
+	switch {
+	case reread:
 		out = append(out, voComboBoxReread(now, w)...)
-	} else if now.name != before.name {
-		out = appendNonEmpty(out, now.name)
+		out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
+	case voExpandedReread(now, before):
+		// The control again, as on focus: its value and other states are
+		// in it, so nothing more of it is said.
+		out = append(out, announceElement(now, w, nil)...)
+	case voToggleChanged(now, before):
+		out = append(out, voToggleWords(now, w)...)
+		// Its name and checked or pressed word are said; what else changed
+		// (its value, invalid) follows.
+		before.name = now.name
+		before.state.Checked, before.state.Pressed = now.state.Checked, now.state.Pressed
+		out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
+	default:
+		if now.name != before.name {
+			out = appendNonEmpty(out, now.name)
+		}
+		out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
 	}
-	out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
 	if combo && expandedNow(cur) && !expandedNow(prev) {
 		out = append(out, voControlledPopupWords(cur.VoiceOverPopup, w)...)
 	}
@@ -1497,6 +1518,85 @@ func changedItems(e, before element, w wording, editable bool) []string {
 		}
 	}
 	return out
+}
+
+// voToggleChanged reports whether e, still focused, is a checkbox, a switch
+// or a toggle button (a button with aria-pressed) whose checked or pressed
+// state changed since before. Chromium posts that change
+// (CHECKED_STATE_CHANGED, from kCheckedState, which holds aria-checked and
+// aria-pressed, ax_event_generator.cc) to VoiceOver as
+// NSAccessibilityValueChangedNotification
+// (BrowserAccessibilityManagerMac::FireGeneratedEvent,
+// browser_accessibility_manager_mac.mm), and VoiceOver says the control
+// again (voToggleWords). Measured with real VoiceOver (macOS 27.2.1) and
+// Chrome. Left out, as not measured: "mixed" either side, a radio button,
+// a menu item checkbox or radio, and an option (whose change Chromium posts
+// as a selected-children change on its container, or not at all).
+func voToggleChanged(e, before element) bool {
+	switch {
+	case e.ignored || before.ignored:
+		return false
+	case e.role == "checkbox" || e.role == "switch":
+		c, was := deref(e.state.Checked), deref(before.state.Checked)
+		return c != was && e.state.Checked != nil && before.state.Checked != nil && c != "mixed" && was != "mixed"
+	case e.role == "button" && e.state.Pressed != nil && before.state.Pressed != nil:
+		p, was := *e.state.Pressed, *before.state.Pressed
+		return p != was && p != "mixed" && was != "mixed"
+	}
+	return false
+}
+
+// voToggleWords is what VoiceOver says of e when its checked or pressed
+// state changes with focus on it (voToggleChanged): the new state word, then
+// its name and role, "selected", "Bold", "toggle button"; "on", "Dark mode",
+// "switch"; "ticked", "Remember me", "tick box" in British English. A toggle
+// button released has no state word: "Bold", "toggle button". Whether a
+// description is said again isn't measured; it isn't. A control set to
+// Custom (w.controls) says its name and type in its order, the type only if
+// the order has it (not measured).
+func voToggleWords(e element, w wording) []string {
+	toggle := element{role: e.role, chromeRole: e.chromeRole}
+	toggle.state.Checked, toggle.state.Pressed = e.state.Checked, e.state.Pressed
+	out := stateWords(toggle, w)
+	parts := []VoiceOverSpeechPart{VoiceOverPartName, VoiceOverPartType}
+	if order := customOrder(w.controls, e); order != nil {
+		parts = order
+	}
+	for _, p := range parts {
+		switch p {
+		case VoiceOverPartName:
+			out = appendNonEmpty(out, e.name)
+		case VoiceOverPartType:
+			out = appendNonEmpty(out, roleWord(e, w))
+		}
+	}
+	return out
+}
+
+// voExpandedReread reports whether e, still focused, was expanded or
+// collapsed since before, so VoiceOver reads it again as on focus, without
+// the context it is in: "Filter details", "expanded", "button". Chromium
+// posts EXPANDED and COLLAPSED (ax_event_generator.cc) as
+// kAXExpandedChangedNotification for anything but a row or a tree item
+// (BrowserAccessibilityManagerMac::FireGeneratedEvent), and real VoiceOver
+// (macOS 27.2.1) with Chrome says the control again. A row and a tree item
+// (NSAccessibilityRowExpanded/CollapsedNotification) and a combo box keep
+// "expanded" / "collapsed" alone: neither is measured. Chromium fires
+// EXPANDED for aria-expanded="true" given to an element without it too (it
+// gains kExpanded), but nothing for aria-expanded="false" given to one
+// (kCollapsed isn't watched), which keeps its "collapsed".
+func voExpandedReread(e, before element) bool {
+	if e.ignored || before.ignored || e.state.Expanded == nil {
+		return false
+	}
+	if was := before.state.Expanded; was == nil && !*e.state.Expanded || was != nil && *was == *e.state.Expanded {
+		return false
+	}
+	switch e.role {
+	case "row", "treeitem", "combobox":
+		return false
+	}
+	return true
 }
 
 // voNotifiedStates is e without the states whose change Chromium on macOS

@@ -2339,7 +2339,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// VO+Fn+F4 (and F3, the VoiceOver cursor following focus) reads the
 	// focused checkbox in full, as it is now.
 	voOnly("VO+Fn+F4", []string{"Agree", "unchecked", "checkbox"})
-	if _, vo, _ := step("Space"); !reflect.DeepEqual(vo, []string{"checked"}) {
+	if _, vo, _ := step("Space"); !reflect.DeepEqual(vo, []string{"checked", "Agree", "checkbox"}) {
 		t.Errorf("Space: VoiceOver %q", vo)
 	}
 	voOnly("VO+Fn+F3", []string{"Agree", "checked", "checkbox"})

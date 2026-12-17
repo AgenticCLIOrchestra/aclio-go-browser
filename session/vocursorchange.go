@@ -20,7 +20,10 @@ import (
 //
 //   - A value or state change of the item: what focus speech says for the
 //     same change of the focused element (preset.Announce: the new value, or
-//     the states gained, "checked", "expanded"; medium confidence), so
+//     the states gained, "invalid data"; a checked or pressed change the
+//     new state word, name and role, "checked", "Agree", "checkbox"; an
+//     expanded change the item as on focus, "More", "expanded", "button";
+//     medium confidence), so
 //     nothing for a state Chromium posts no notification for (disabled,
 //     required, aria-current, aria-haspopup, aria-selected, visited:
 //     ENABLED_CHANGED, REQUIRED_STATE_CHANGED, ARIA_CURRENT_CHANGED,
