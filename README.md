@@ -2122,8 +2122,23 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   January 15, 2024", "selected" (Intl's long date, "current date" on today). The time picker's columns (Hours, Minutes,
   Seconds when the step isn't a whole minute or the value has them, Milliseconds when the step or value has them, AM/PM in a 12-hour language, the input's own) are list boxes of two-digit options, built from the step and the input's min as Blink's `granularityForColumn` does (step="900" gives 15, 30, 45, 00 in Minutes; a step that is a whole multiple of the column gives one cell), opening on the column of the input's focused field (the first word of its name, as Chrome passes its index): ArrowUp /
   ArrowDown move in a column, round its values, Home / End to its ends, ArrowLeft / ArrowRight to the next column, each
-  move putting the time in; NVDA says "Hours", "list", "09", "9 of 12". The month, week and `datetime-local` pickers
-  aren't simulated, nor are the calendar's table coordinates.
+  move putting the time in; NVDA says "Hours", "list", "09", "9 of 12". The calendar's table coordinates aren't
+  simulated.
+- **The month, week and `datetime-local` pickers** (Blink's `month_picker.js`, `calendar_picker.js` and
+  `datetimelocal_picker.js`): opened the same way (Alt+ArrowDown, F4 or Space on the input; Enter or Space on its "Show
+  month picker" / "Show week picker" / "Show local date and time picker" button), each move key putting the value into
+  the input (`input`), moved or not; Enter commits it (`change` when the value changed), Escape puts the first value back,
+  then closes it. The month picker is a grid of months: ArrowLeft / ArrowRight move a month, ArrowUp / ArrowDown four
+  (a row), Page Up / Page Down a year, Home / End to January / December (of the year before / after from there), always
+  to the nearest month within min and max that way; NVDA says "table", "January 2024", "selected" (Blink's medium month
+  format, Intl's long month and year). The week picker is the calendar selecting whole weeks: every arrow moves a week,
+  Page Up / Page Down the month (the week at the same place among its Mondays; with a min, nothing, as for a date),
+  Home / End to the week of the month's first / last day; NVDA says "table", "Week 03, 2024, starting on Monday, January
+  15, 2024", "selected" (Chrome's week description, the Monday as Blink's `Day.format`). The `datetime-local` picker is
+  the calendar (its days as a date's) and the time columns (as a time's), the value the date, "T", the time; it opens on
+  the time column of the input's focused field, else the grid, and Tab / Shift+Tab move between the grid and the
+  columns (its Clear and Today buttons between them aren't simulated). Right-to-left arrows and a non-default step
+  aren't simulated.
 - **The colour chooser** (`session/colorchooser.go`): activating an `<input type="color">` (Enter or Space in focus
   mode, a click) opens the Windows "Color" dialog, held in the JavaScript dialogs' gate like the file chooser: keys and
   `type` go to it, any other page action fails. NVDA says "Color", "dialog", "OK", "button". OK, Cancel and the Red:,

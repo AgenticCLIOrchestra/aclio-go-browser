@@ -251,3 +251,103 @@ func TestE2EColorChooser(t *testing.T) {
 		t.Errorf("Escape: %q", v)
 	}
 }
+
+// monthWeekPage has a month, a week and a datetime-local input, each
+// logging its input and change events into window.ev.
+const monthWeekPage = `<!doctype html><title>Form</title><main>
+<button id="b">Before</button>
+<label for="m">Trip</label> <input type="month" id="m" value="2024-01" min="2023-11">
+<label for="w">Sprint</label> <input type="week" id="w" value="2024-W03">
+<label for="l">Meeting</label> <input type="datetime-local" id="l" value="2024-01-15T09:30">
+<button id="a">After</button>
+</main><script>
+window.ev = [];
+for (const id of ['m', 'w', 'l']) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => ev.push('input ' + el.value));
+  el.addEventListener('change', () => ev.push('change ' + el.value));
+}
+</script>`
+
+// The month, week and datetime-local inputs' pickers, as Blink's page
+// popups have them: Alt+ArrowDown, F4 or Space open them, each move puts
+// the value into the input (input), Escape puts the first value back then
+// closes, Enter closes on the value (change). NVDA hears the month and
+// week cells and the datetime-local's days and time columns as its focus;
+// VoiceOver only the value changes.
+func TestE2EMonthWeekPickerPopup(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, monthWeekPage)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, js(`document.getElementById('b').focus()`), nvdaMode(action.NVDAModeFocus))
+	vo := func(field, v string) []string {
+		return []string{field, v, "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
+	}
+	runPopupSteps(t, b, "month picker", []popupStep{
+		{"Tab", []string{"Trip", "date edit", "Month Month", "spin button", "1"}, []string{"Trip", "2024-01", "month picker", "You are currently on a month picker, inside of a main.", "To enter text in this field, type."}, ""},
+		{"Alt+ArrowDown", []string{"table", "January 2024", "selected"}, nil, ""},
+		{"ArrowRight", []string{"February 2024", "selected"}, vo("Month Month", "2"), "input 2024-02"},
+		// Four months back is before min: no move.
+		{"ArrowUp", nil, nil, ""},
+		{"ArrowDown", []string{"June 2024", "selected"}, vo("Month Month", "6"), "input 2024-06"},
+		{"End", []string{"December 2024", "selected"}, vo("Month Month", "12"), "input 2024-12"},
+		{"PageUp", []string{"December 2023", "selected"}, vo("Month Month", "12"), "input 2023-12"},
+		// January 2023 is before min: no move.
+		{"Home", nil, nil, ""},
+		{"Escape", []string{"January 2024", "selected"}, vo("Month Month", "1"), "input 2024-01"},
+		{"Escape", []string{"Month Month", "spin button", "1"}, nil, ""},
+		{"F4", []string{"table", "January 2024", "selected"}, nil, ""},
+		{"ArrowLeft", []string{"December 2023", "selected"}, vo("Month Month", "12"), "input 2023-12"},
+		{"Enter", []string{"Month Month", "spin button", "12"}, nil, "change 2023-12"},
+	})
+	browseStep(t, b, js(`document.getElementById('w').focus()`))
+	runPopupSteps(t, b, "week picker", []popupStep{
+		{"Space", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, nil, ""},
+		// Every arrow moves a week; Page Down the month, the same place
+		// among its Mondays; Home / End to the month's first and last week.
+		{"ArrowDown", []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, vo("Week Week", "4"), "input 2024-W04"},
+		{"PageDown", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, vo("Week Week", "9"), "input 2024-W09"},
+		{"Home", []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, vo("Week Week", "5"), "input 2024-W05"},
+		{"End", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, vo("Week Week", "9"), "input 2024-W09"},
+		{"ArrowLeft", []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, vo("Week Week", "8"), "input 2024-W08"},
+		{"Escape", []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, vo("Week Week", "3"), "input 2024-W03"},
+		{"Escape", []string{"Week Week", "spin button", "3"}, nil, ""},
+		{"Alt+ArrowDown", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, nil, ""},
+		{"ArrowUp", []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, vo("Week Week", "2"), "input 2024-W02"},
+		{"Enter", []string{"Week Week", "spin button", "2"}, nil, "change 2024-W02"},
+		// The picker button: Enter opens it.
+		{"Tab", []string{"02", "Year Year", "spin button", "2024"}, vo("Year Year", "2024"), ""},
+		{"Tab", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, []string{"Show week picker Show week picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
+		{"Enter", []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, nil, ""},
+		{"Escape", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, nil, ""},
+	})
+	browseStep(t, b, js(`document.getElementById('l').focus()`))
+	runPopupSteps(t, b, "datetime-local picker", []popupStep{
+		// From a date field, the calendar's grid.
+		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, nil, ""},
+		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, vo("Month Month", "1"), "input 2024-01-16T09:30"},
+		// Tab goes on to the time columns.
+		{"Tab", []string{"Hours", "list", "09", "9 of 12"}, nil, ""},
+		{"ArrowDown", []string{"10", "10 of 12"}, vo("Month Month", "1"), "input 2024-01-16T10:30"},
+		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, nil, ""},
+		{"Shift+Tab", []string{"Hours", "list", "10", "10 of 12"}, nil, ""},
+		{"Shift+Tab", []string{"table", "Tuesday, January 16, 2024", "selected"}, nil, ""},
+		// Escape puts the date and the time back.
+		{"Escape", []string{"Monday, January 15, 2024", "selected"}, vo("Month Month", "1"), "input 2024-01-15T09:30"},
+		{"Escape", []string{"Month Month", "spin button", "1"}, nil, ""},
+		// It opens on the time column of the field that has focus.
+		{"Tab", []string{"01", "Day Day", "spin button", "15"}, vo("Day Day", "15"), ""},
+		{"Tab", []string{"Year Year", "spin button", "2024"}, vo("Year Year", "2024"), ""},
+		{"Tab", []string{"Hours Hours", "spin button", "9"}, vo("Hours Hours", "9"), ""},
+		{"F4", []string{"Hours", "list", "09", "9 of 12"}, nil, ""},
+		{"End", []string{"12", "12 of 12"}, vo("Hours Hours", "12"), "input 2024-01-15T00:30"},
+		{"Enter", []string{"Hours Hours", "spin button", "12"}, nil, "change 2024-01-15T00:30"},
+	})
+	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
+		t.Errorf("Focused after the datetime-local picker closed: %+v (%v)", fe, err)
+	}
+}

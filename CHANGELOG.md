@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.325.0] - 2026-12-17
+
+### Added
+- The month, week and `datetime-local` inputs' pickers (Blink's page popups: `month_picker.js`, `calendar_picker.js`, `datetimelocal_picker.js`), emulated in the page with Chromium (`session/formpopup.go`) and heard by NVDA in focus mode as the date and time pickers are: Alt+ArrowDown, F4 or Space on the input, or Enter / Space on its "Show month picker" / "Show week picker" / "Show local date and time picker" button, opens it; each move key puts the value into the input (`input`), moved or not; Enter commits it (`change` when the value changed), Escape puts the first value back, then closes it
+  - Month: a grid of months; ArrowLeft / ArrowRight by a month, ArrowUp / ArrowDown by four (a row), Page Up / Page Down by a year, Home / End to January / December (of the year before / after from there), the nearest month within min / max that way. NVDA says "table", "January 2024", "selected" (Blink's `formatMonth`, the medium month format: Intl's long month and year)
+  - Week: the calendar selecting whole weeks; every arrow by a week, Page Up / Page Down the month (the week at the same place among its Mondays, `ensureSelectionIsWithinCurrentMonth`; with a min, nothing, as for a date), Home / End to the week of the month's first / last day (`nextHome` / `nextEnd`). NVDA says "table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected" (Blink's `formatWeek`: `IDS_AX_CALENDAR_WEEK_DESCRIPTION` of "Week $2, $1" and the Monday's `Day.format`, which has the weekday, unlike the string's translator example)
+  - `datetime-local`: the calendar (its days as a date's) and the time columns (as a time's), the value the date, "T", the time; it opens on the time column of the input's focused field (`focusedFieldIndex - 3`), else on the grid; Tab / Shift+Tab move between the grid and the columns (its Clear and Today buttons between them aren't simulated, low confidence); Escape puts both back. NVDA says the grid's days as for a date ("table", "Monday, January 15, 2024", "selected") and the columns as for a time ("Hours", "list", "09", "9 of 12")
+- The session arms the picker button of a `DateTime` input (month, week, `datetime-local`) for Enter, and passes a `datetime-local`'s focused field for the column it opens on (`pickerButtonFocused`, `armPickerButton`)
+- Confidence: medium, as for the date picker (behaviour and names from Blink's source, NVDA's wording from its focus speech). Not simulated: right-to-left arrows, a non-default step, the month picker's Japanese imperial era, the calendar's table coordinates
+- Unchanged: VoiceOver (`preset.VoiceOverFocus` still leaves `NVDAPopup` out), which hears only the value changes; the date, time and `<datalist>` popups
+- The README's form popups paragraph and the comment in `session/formpopup.go` describe them
+- New test: `TestE2EMonthWeekPickerPopup`
+
 ## [0.324.2] - 2026-12-16
 
 ### Fixed
@@ -4249,6 +4262,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.325.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.2...v0.325.0
 [0.324.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.1...v0.324.2
 [0.324.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.0...v0.324.1
 [0.324.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.323.0...v0.324.0
