@@ -4501,9 +4501,10 @@ type Options struct {
     separators.
   - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and
     letters move the highlight, and each highlighted option is announced: NVDA "Dates, 4 of 6", VoiceOver "Dates",
-    with "checkmark" only on the option that is the current value (the dropdown never highlights a disabled option, so "dimmed" does not come up), and no "selected" and no
-    position. Enter, Escape, Tab, Shift+Tab and Alt+ArrowUp / ArrowDown choose the highlighted option and close the
-    dropdown, with focus staying on the `<select>`. NVDA says "Dates, collapsed", or just "collapsed" when the value
+    with "checkmark" only on the option that is the current value (the dropdown never highlights a disabled
+    option, so "dimmed" does not come up), and no "selected" and no position. Enter, Escape, Tab, Shift+Tab and
+    Alt+ArrowUp / ArrowDown choose the highlighted option and close the dropdown, with focus staying on the
+    `<select>`. NVDA says "Dates, collapsed", or just "collapsed" when the value
     didn't change. VoiceOver says "Closing menu", then the `<select>` as on focus: "Dates, Fruit, menu pop-up,
     collapsed, button". Space does nothing. Moving focus away, or a click, closes it unchanged.
   - **What the readers see:** while the dropdown is open, the focused element is `expanded`, and the highlighted option
