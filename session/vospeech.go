@@ -66,7 +66,7 @@ type voSpeechRotor struct {
 	// (indexes into voSpeechSettings).
 	current, last int
 	// held is on while VO-Command-Shift is held: the last key was one of
-	// the speech rotor's (voSpeechHeld clears it).
+	// the speech rotor's (voSpeechRelease and voSpeechAction clear it).
 	held bool
 	// ran is on when the key being handled was a speech rotor key
 	// (voSpeechRelease lets go of the hold when it wasn't).
