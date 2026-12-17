@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.337.0] - 2026-12-17
+
+### Fixed
+- NVDA no longer puts a space between a link's text and the visually hidden (`sr-only`) text after it. For `<a href="#a">Edit<span class="sr-only">revenue</span></a>`, and for the same with the space before the span or inside it, Tab and `k` said "Edit revenue · same page · link"; they now say "Editrevenue · same page · link", the text real NVDA 2026.3.2 with Chrome 158 has (its speech of the capitalised case showed "EditRevenue" · same page · link). A visible `Edit <span>revenue</span>` still says "Edit revenue":
+  - A link's, button's, heading's (any field read as one piece) text in NVDA's buffer is now Chrome's hypertext (`nvdaTextOf` in `session/vbuf.go`; Chromium's `AXPlatformNodeBase::UpdateComputedHypertext`, which gecko_ia2 copies verbatim): each text child's text as Chrome gives it, nothing added between them, through ignored nodes; only a child that is a block to NVDA (its display not inline, inline-block or inline-flex) and a line break are apart from the text around them. White space is collapsed and trimmed once, for the whole. The out-of-flow span's neighbouring space is dropped by layout, so nothing is left between the words. It was `textOf`, which joined every piece with a space. The same goes for the selected item of a list box or tree. An editable field's text is unchanged
+  - Such a field has no name in NVDA's buffer (gecko_ia2 adds the name only when the name isn't the content), so a name computed from its content that differs from the text in its spaces alone ("Edit revenue") is the text there, not said a second time
+  - The issue's own `Edit<span class="sr-only">Revenue</span>` is in the buffer as "EditRevenue", which NVDA's builtin speech dictionary splits at the capital, so it is still said "Edit Revenue", as real NVDA's synthesizer hears it (its Speech Viewer shows the text before the dictionary). A button `Delete<span class="sr-only"> row</span>` is "Deleterow · button"
+  - VoiceOver is unchanged: it reads the accessible name, "Edit revenue", as real VoiceOver did
+- The README's virtual buffer section says how a field's text is built
+- New tests: `TestNVDATextOf`, `TestE2ESrOnlyText`
+
 ## [0.336.1] - 2026-12-17
 
 ### Fixed
@@ -4455,6 +4466,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.337.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.1...v0.337.0
 [0.336.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.0...v0.336.1
 [0.336.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.335.0...v0.336.0
 [0.335.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.1...v0.335.0

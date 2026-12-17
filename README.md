@@ -3326,7 +3326,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **The virtual buffer:** the active tab as lines, built from Chromium's accessibility tree (what NVDA
   reads through Chrome) and each element's CSS `display` (a block starts a new line, inline content stays on it),
   wrapping at 100 characters (`NVDASettings.MaxLineLength`; `NVDAMaxLineLengthUnbounded`: no wrapping by length). A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
-  buffer does, so code reads line by line. A link, button, heading or form field is read as one piece. Iframes' documents
+  buffer does, so code reads line by line. A link, button, heading or form field is read as one piece. Its text is
+  Chrome's hypertext, which NVDA's buffer copies: its text pieces as Chrome gives them, nothing added between them, apart
+  only at a block child or a line break, white space then collapsed. So visually hidden (`sr-only`, out of flow) text
+  runs on from the text before it, as layout drops the space next to it: `<a>Edit<span class="sr-only">revenue</span></a>`
+  is "Editrevenue · same page · link" (VoiceOver reads the accessible name, "Edit revenue"). The name Chrome computed
+  from that content isn't said again. Iframes' documents
   (same-origin, cross-origin and `srcdoc` alike) are in it, inside their `<iframe>`, as in NVDA's Chrome buffer: an
   iframe is a frame container ("Pay frame" entering it, named by its `title`, "out of frame" leaving), and its
   document is layout. Reading, quick navigation, selection (native selection selects in the frame's own document),

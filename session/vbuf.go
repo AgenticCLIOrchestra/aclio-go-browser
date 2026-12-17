@@ -902,7 +902,14 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	// A table's rows and columns, and its cells' places, are worked out for
 	// the whole table (assignTableCells).
-	f.Content = strings.TrimSpace(b.textOf(i))
+	// NVDA's buffer has Chrome's hypertext (nvdaTextOf); VoiceOver's keeps
+	// textOf, a space between pieces, as does an editable field, whose
+	// white space is its text's own and isn't collapsed.
+	if b.voiceOver || f.Editable {
+		f.Content = strings.TrimSpace(b.textOf(i))
+	} else {
+		f.Content = nvdaTextOf(b, i)
+	}
 	if slices.Contains(embeddedAppRoles, f.Role) {
 		f.Content = f.Name // an embedded app's contents aren't its text; its name is (see embeddedApp)
 	}
@@ -930,7 +937,23 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 			f.Content = nameForURL(ax.URL)
 		}
 	}
+	// A field whose name is its content (a link, a button, a heading) has
+	// no name in NVDA's buffer, only its text (gecko_ia2 adds the name
+	// attribute only when !nameIsContent). A name Blink computed from that
+	// content differs from the buffer's text in its spaces alone (it puts
+	// one between pieces not in one inline flow, Chrome's hypertext
+	// doesn't: "Edit Revenue", "EditRevenue"): the text is the name, so it
+	// isn't said twice.
+	if !b.voiceOver && !f.NameExplicit && f.Name != f.Content && sameButSpaces(f.Name, f.Content) && preset.NVDANameIsContent(f) {
+		f.Name = f.Content
+	}
 	return f
+}
+
+// sameButSpaces reports whether a and b are the same text but for their
+// white space.
+func sameButSpaces(a, b string) bool {
+	return strings.Join(strings.Fields(a), "") == strings.Join(strings.Fields(b), "")
 }
 
 // rowInTreeGrid reports whether row i is a row of a treegrid: its nearest
@@ -955,10 +978,16 @@ func rowInTreeGrid(b *vbuf, i int) bool {
 // selectedItemText is the text of the item NVDA's buffer renders for list
 // box or tree i (getSelectedItem): its first selected item (an option, tree
 // item or row with the selected state, in document order), else its first
-// child.
+// child. Its text is NVDA's (nvdaTextOf), VoiceOver's textOf.
 func selectedItemText(b *vbuf, i int) string {
 	itemText := func(n int) string {
-		if t := strings.Join(strings.Fields(b.textOf(n)), " "); t != "" {
+		t := ""
+		if b.voiceOver {
+			t = strings.Join(strings.Fields(b.textOf(n)), " ")
+		} else {
+			t = nvdaTextOf(b, n)
+		}
+		if t != "" {
 			return t
 		}
 		if name := b.nodes[n].ax.Name; name != nil {
@@ -1187,7 +1216,9 @@ func (b *vbuf) descendantsWithRole(i int, role, stop string) []int {
 	return out
 }
 
-// textOf is the text inside node i: its descendants' static text, joined.
+// textOf is the text inside node i: its descendants' static text, each
+// trimmed, joined with a space (VoiceOver's buffer's; NVDA's buffer has
+// nvdaTextOf).
 func (b *vbuf) textOf(i int) string {
 	var parts []string
 	var walk func(int)
@@ -1211,6 +1242,67 @@ func (b *vbuf) textOf(i int) string {
 	}
 	walk(i)
 	return strings.Join(parts, " ")
+}
+
+// nvdaTextOf is the text NVDA's buffer has inside node i, read as one
+// piece (a link's, a button's, a heading's): what Chrome's IA2 hypertext
+// holds (AXPlatformNodeBase::UpdateComputedHypertext), each text child's
+// text as it is, with nothing added between them, which gecko_ia2 copies
+// verbatim (addTextFieldNode). Ignored nodes (an sr-only <span>) are looked
+// through, their text their parent's. Only a child object that is a block
+// to gecko_ia2 (its display not inline, inline-block or inline-flex:
+// isBlock), and a line break, are apart from the text around them, on a
+// line of their own. White space is then collapsed and trimmed, once, for
+// the whole. So <a>Edit<span class="sr-only">Revenue</span></a> is
+// "EditRevenue": layout drops the space next to the out-of-flow span.
+// textOf, which puts a space between any two pieces, stays VoiceOver's.
+func nvdaTextOf(b *vbuf, i int) string {
+	var s strings.Builder
+	var walk func(n int, top bool)
+	walk = func(n int, top bool) {
+		vn := b.nodes[n]
+		if vn.ax.Ignored {
+			for _, c := range vn.children {
+				walk(c, false)
+			}
+			return
+		}
+		switch vn.internal {
+		case "StaticText":
+			if vn.ax.Name != nil {
+				s.WriteString(vn.ax.Name.Value)
+			}
+			return
+		case "LineBreak":
+			s.WriteString("\n")
+			return
+		}
+		block := !top && geckoBlock(vn.display)
+		if block {
+			s.WriteString("\n")
+		}
+		for _, c := range vn.children {
+			walk(c, false)
+		}
+		if block {
+			s.WriteString("\n")
+		}
+	}
+	walk(i, true)
+	return strings.Join(strings.Fields(s.String()), " ")
+}
+
+// geckoBlock reports whether an object with CSS display d is a block to
+// NVDA's buffer (gecko_ia2's isBlockElement, from Chrome's IA2 display
+// attribute): any display but inline, inline-block and inline-flex. An
+// element with no box (display contents or none, or none known) is taken as
+// inline, as the buffer's lines take it (vbufWalker.isBlock).
+func geckoBlock(d string) bool {
+	switch d {
+	case "", "inline", "inline-block", "inline-flex", "contents", "none":
+		return false
+	}
+	return true
 }
 
 // ariaDescribed reports whether description, element id's accessible
