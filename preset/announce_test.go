@@ -102,7 +102,7 @@ func TestAnnounceVoiceOverHeadingRoleFirst(t *testing.T) {
 	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Welcome"), NodeID: 5, AXState: AXState{Level: ptr(1)}}
 	link := &FocusedElement{Role: ptr("link"), Name: ptr("Dashboards"), NodeID: 3}
 	custom := VoiceOverOptions{Cursor: true, HeadingRoleFirst: true, Controls: map[string]VoiceOverControlSetting{
-		VoiceOverControlLink: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName, VoiceOverPartType}}}}
+		VoiceOverControlLink: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartName}}}}
 	for _, c := range []struct {
 		desc string
 		fe   *FocusedElement
@@ -111,7 +111,7 @@ func TestAnnounceVoiceOverHeadingRoleFirst(t *testing.T) {
 	}{
 		{"role first", heading, VoiceOverOptions{Cursor: true, HeadingRoleFirst: true}, []string{"heading level 1", "Welcome"}},
 		{"name first", heading, VoiceOverOptions{Cursor: true}, []string{"Welcome", "heading level 1"}},
-		{"Custom order wins", link, custom, []string{"Dashboards", "link"}},
+		{"Custom order wins", link, custom, []string{"link", "Dashboards"}},
 	} {
 		if got := AnnounceWith(c.fe, nil, "", c.o); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: AnnounceWith = %q, want %q", c.desc, got, c.want)
