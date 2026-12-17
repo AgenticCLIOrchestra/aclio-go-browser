@@ -674,12 +674,14 @@ func TestE2ELiveRegionAlertAndOrder(t *testing.T) {
 // A button that sets aria-expanded and fills a live region in the same task:
 // NVDA speaks the live text first, then the button's state, as its live
 // text reaches its event queue at once and the state change waits for the
-// next core pump (liveBeforeChange); VoiceOver's order is unchanged. A
-// state change alone and a live region alone read as before.
+// next core pump (liveBeforeChange); VoiceOver is heard saying only the
+// live text, its "expanded" cut off (liveCutsChangeVO), whether the region
+// holds the button (a log) or not. A state change alone (a collapse with no
+// live text too) and a live region alone read as before.
 func TestE2ELiveRegionBeforeStateChange(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, `<!doctype html><title>Chat</title>
-<div role="log" aria-label="Chat messages"><p>Here is the summary.</p><button id="r" aria-expanded="false">Reasoning</button></div>
+<div role="log" aria-relevant="additions" aria-label="Chat messages"><p>Here is the summary.</p><button id="r" aria-expanded="false">Reasoning</button></div>
 <button id="s" aria-expanded="false">Show</button>
 <div id="live" aria-live="polite"></div>
 <button id="t" aria-expanded="false">Toggle</button>
@@ -687,7 +689,10 @@ func TestE2ELiveRegionBeforeStateChange(t *testing.T) {
 <button id="soon" aria-expanded="false">Soon</button>
 <script>
 const r = document.getElementById('r'), s = document.getElementById('s'), t = document.getElementById('t'), live = document.getElementById('live');
-r.onclick = () => { r.setAttribute('aria-expanded', 'true'); const p = document.createElement('p'); p.textContent = 'Checked travel, payroll and software spend by quarter.'; r.after(p); };
+r.onclick = () => {
+  if (r.getAttribute('aria-expanded') === 'true') { r.setAttribute('aria-expanded', 'false'); r.nextElementSibling.remove(); return; }
+  r.setAttribute('aria-expanded', 'true'); const p = document.createElement('p'); p.textContent = 'Checked travel, payroll and software spend by quarter.'; r.after(p);
+};
 s.onclick = () => { s.setAttribute('aria-expanded', 'true'); live.textContent = 'Shown now'; };
 t.onclick = () => t.setAttribute('aria-expanded', t.getAttribute('aria-expanded') !== 'true');
 const late = document.getElementById('late'), soon = document.getElementById('soon');
@@ -697,35 +702,53 @@ soon.onclick = () => { soon.setAttribute('aria-expanded', 'true'); setTimeout(()
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
 	for _, c := range []struct {
-		name     string
-		do       []action.Action
-		nvda, vo []string
+		name          string
+		do            []action.Action
+		nvda, vo, cut []string // vo is what VoiceOver is heard saying, cut what it cut off
 	}{
 		{"disclosure in a log", []action.Action{press("Enter")},
 			[]string{"Checked travel, payroll and software spend by quarter.", "expanded"},
-			[]string{"expanded", "Checked travel, payroll and software spend by quarter."}},
-		{"next button", []action.Action{press("Tab")}, nil, nil},
+			[]string{"Checked travel, payroll and software spend by quarter."}, []string{"expanded"}},
+		{"disclosure collapsed, no live text", []action.Action{press("Enter")},
+			[]string{"collapsed"}, []string{"collapsed"}, []string{}},
+		{"next button", []action.Action{press("Tab")}, nil, nil, nil},
 		{"button and separate live region", []action.Action{press("Enter")},
-			[]string{"Shown now", "expanded"}, []string{"expanded", "Shown now"}},
+			[]string{"Shown now", "expanded"}, []string{"Shown now"}, []string{"expanded"}},
 		{"live region alone", []action.Action{js(`document.getElementById('live').textContent = 'Saved'`)},
-			[]string{"Saved"}, []string{"Saved"}},
-		{"last button", []action.Action{press("Tab")}, nil, nil},
-		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"expanded"}},
-		{"next button again", []action.Action{press("Tab")}, nil, nil},
-		// Live text 40 ms after the state change is past NVDA's pump delay:
-		// it stays after "expanded"; 5 ms after, it jumps ahead.
+			[]string{"Saved"}, []string{"Saved"}, []string{}},
+		{"last button", []action.Action{press("Tab")}, nil, nil, nil},
+		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"expanded"}, []string{}},
+		{"next button again", []action.Action{press("Tab")}, nil, nil, nil},
+		// Live text 40 ms after the state change is past NVDA's pump delay
+		// and VoiceOver's 20 ms: it stays after "expanded", which is heard;
+		// 5 ms after, it jumps ahead for NVDA and cuts VoiceOver's off.
 		{"live text 40 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
-			[]string{"expanded", "forty later"}, []string{"expanded", "forty later"}},
-		{"last button again", []action.Action{press("Tab")}, nil, nil},
+			[]string{"expanded", "forty later"}, []string{"expanded", "forty later"}, []string{}},
+		{"last button again", []action.Action{press("Tab")}, nil, nil, nil},
 		{"live text 5 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
-			[]string{"five later", "expanded"}, []string{"expanded", "five later"}},
+			[]string{"five later", "expanded"}, []string{"five later"}, []string{"expanded"}},
 	} {
-		nvda, vo, _ := browseStep(t, b, c.do...)
+		for _, d := range Perform(b, c.do) {
+			if !d.Succeeded {
+				t.Fatalf("%s: %v failed: %s", c.name, d.Action.Type, *d.Reason)
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+		said := TakeAnnouncements(b)
 		if c.nvda == nil {
 			continue
 		}
-		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
-			t.Errorf("%s: NVDA %q, want %q; VoiceOver %q, want %q", c.name, nvda, c.nvda, vo, c.vo)
+		vo, cut := []string{}, []string{}
+		for _, it := range said {
+			switch {
+			case it.VoiceOver && it.VoiceOverCutOff:
+				cut = append(cut, it.Text)
+			case it.VoiceOver:
+				vo = append(vo, it.Text)
+			}
+		}
+		if nvda := preset.NVDASaid(said); !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) || !reflect.DeepEqual(cut, c.cut) {
+			t.Errorf("%s: NVDA %q, want %q; VoiceOver heard %q, want %q; cut off %q, want %q", c.name, nvda, c.nvda, vo, c.vo, cut, c.cut)
 		}
 	}
 }

@@ -61,7 +61,8 @@ import (
 //     anything new or is cut off otherwise.
 //   - Focus landing on another element cuts off all it was still saying.
 //   - An assertive live region (an alert's too) cuts off all it was saying;
-//     a polite one is queued, and cuts nothing off. This is VoiceOver's own
+//     a polite one is queued, and cuts nothing off but the speech for an
+//     expanded change it came with (below). This is VoiceOver's own
 //     reading of the region's AXARIALive, at lower confidence: in an
 //     ordinary Chrome window Chromium posts the native
 //     kAXLiveRegionChangedNotification on the changed node, 20 ms later
@@ -72,6 +73,12 @@ import (
 //     Only in an app-shim (PWA) window, an NSAccessibilityRemoteUIElement,
 //     does Chromium post a live region as an announcement with a priority;
 //     that window isn't simulated.
+//   - Live text given with the focus expanded or collapsed in place (within
+//     voLiveChangeWindow) cuts off VoiceOver's speech for that change, the
+//     region polite or not (liveCutsChangeVO): measured, VoiceOver is heard
+//     saying only the live text; the 20 ms bound is an assumption (only live
+//     text given in the same task was measured). A row or tree item's
+//     expansion isn't marked.
 //   - An ariaNotify with priority "high" is an announcement at
 //     NSAccessibilityPriorityHigh and cuts off all it was saying; a normal
 //     one (NSAccessibilityPriorityMedium) is queued, and cuts nothing off.
@@ -448,6 +455,14 @@ func insertSaidWith(a *announcer, pos int, item preset.Announcement, add func(*a
 	if m := a.nvdaChange; m != nil && m.pos >= pos {
 		m.pos += k // a live item put in at the mark goes before it, the next after that one
 	}
+	if m := a.voChange; m != nil {
+		if m.from >= pos {
+			m.from += k
+		}
+		if m.to > pos {
+			m.to += k
+		}
+	}
 }
 
 // changeMark is where, in the feed, NVDA's speech for the focus changed in
@@ -484,6 +499,20 @@ func queueStamp(a *announcer, src queueSource) (float64, bool) {
 	return t, true
 }
 
+// stampOf returns a reader of the time of the entry src's queue handed over
+// last that asks the page once, however often it is called.
+func stampOf(a *announcer, src queueSource) func() (float64, bool) {
+	var t float64
+	var ok, done bool
+	return func() (float64, bool) {
+		if !done {
+			t, ok = queueStamp(a, src)
+			done = true
+		}
+		return t, ok
+	}
+}
+
 // descendantMoved reports whether fe's active descendant is another than
 // prev's, or prev's (or an open popup) went away, as a select's popup
 // closing does: Chromium reports that as a focus change.
@@ -496,12 +525,12 @@ func descendantMoved(fe, prev *preset.FocusedElement) bool {
 	return pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID
 }
 
-// noteChangeNVDA keeps a.nvdaChange after the focus entry src handed over
-// was spoken from a.said[from] on: focus moved (moved) forgets it; the
-// focus changed in place, NVDA saying something of it, marks where that
-// starts, unless an earlier change within nvdaPumpDelay is marked (NVDA
-// pumps the two together).
-func noteChangeNVDA(a *announcer, src queueSource, from int, moved bool) {
+// noteChangeNVDA keeps a.nvdaChange after the focus entry, whose time stamp
+// `stamp` reads, was handed over and spoken from a.said[from] on: focus
+// moved (moved) forgets it; the focus changed in place, NVDA saying
+// something of it, marks where that starts, unless an earlier change within
+// nvdaPumpDelay is marked (NVDA pumps the two together).
+func noteChangeNVDA(a *announcer, stamp func() (float64, bool), from int, moved bool) {
 	if moved {
 		a.nvdaChange = nil
 		return
@@ -509,7 +538,7 @@ func noteChangeNVDA(a *announcer, src queueSource, from int, moved bool) {
 	if a.nvda == nil || !slices.ContainsFunc(a.said[from:], func(it preset.Announcement) bool { return it.NVDA }) {
 		return
 	}
-	t, ok := queueStamp(a, src)
+	t, ok := stamp()
 	if !ok {
 		return
 	}
@@ -519,24 +548,91 @@ func noteChangeNVDA(a *announcer, src queueSource, from int, moved bool) {
 	a.nvdaChange = &changeMark{pos: from, t: t}
 }
 
-// liveBeforeChange reports whether NVDA speaks the live batch src handed
-// over before its speech for the focus changed in place (a.nvdaChange),
-// as real NVDA does when the page made both changes together: nvdaHelper's
-// in-process hook in Chrome queues the live text (ia2LiveRegions.cpp,
-// nvdaControllerInternal_reportLiveRegion's queueFunction on the event
-// queue) at once, while the state change (EVENT_OBJECT_STATECHANGE, out of
-// process) waits in the winEventLimiter until the next core pump, whose
-// IAccessibleHandler.pumpAll queues its event_stateChange behind it
-// (core.py). So does a description's change, a focus ancestor's state
-// and a header's sort (changeNVDA). It is the batch given within
-// nvdaPumpDelay of that change.
-func liveBeforeChange(a *announcer, src queueSource) bool {
+// liveBeforeChange reports whether NVDA speaks the live batch, whose time
+// stamp `stamp` reads, handed over before its speech for the focus changed
+// in place (a.nvdaChange), as real NVDA does when the page made both
+// changes together: nvdaHelper's in-process hook in Chrome queues the live
+// text (ia2LiveRegions.cpp, nvdaControllerInternal_reportLiveRegion's
+// queueFunction on the event queue) at once, while the state change
+// (EVENT_OBJECT_STATECHANGE, out of process) waits in the winEventLimiter
+// until the next core pump, whose IAccessibleHandler.pumpAll queues its
+// event_stateChange behind it (core.py). So does a description's change, a
+// focus ancestor's state and a header's sort (changeNVDA). It is the batch
+// given within nvdaPumpDelay of that change.
+func liveBeforeChange(a *announcer, stamp func() (float64, bool)) bool {
 	m := a.nvdaChange
 	if m == nil || m.pos > len(a.said) {
 		return false
 	}
-	t, ok := queueStamp(a, src)
+	t, ok := stamp()
 	return ok && t >= m.t && t-m.t <= nvdaPumpDelay
+}
+
+// voChangeMark is VoiceOver's speech for the focus expanded or collapsed in
+// place, a.said[from:to], and when the page changed it (its queue entry's
+// time, in milliseconds since the epoch).
+type voChangeMark struct {
+	from, to int
+	t        float64
+}
+
+// voLiveChangeWindow is how long, in milliseconds, after the focus expanded
+// or collapsed in place live text the page gives cuts off VoiceOver's
+// speech for that change. An unmeasured bound: only live text given in the
+// same task was measured; given later, it isn't, and is taken as queued
+// after the change's speech. Chromium's own 20 ms delay of the region's
+// notification (kLiveRegionChangeIntervalMS) doesn't set a window after an
+// expanded change, so 20 ms is an assumption.
+const voLiveChangeWindow = 20.0
+
+// noteChangeVO keeps a.voChange after the focus entry, whose time stamp
+// `stamp` reads, was handed over and spoken from a.said[from] on, fe being
+// the element focused now: focus moved (moved) forgets it; fe expanded or
+// collapsed in place, VoiceOver saying something of it, marks that speech.
+// An editable combo box's expansion, said with its popup (voEchoAfterChange),
+// isn't marked: not measured, nor is a row or tree item's (Chromium posts
+// other notifications for them). Call it before a.last becomes fe.
+func noteChangeVO(a *announcer, stamp func() (float64, bool), fe *preset.FocusedElement, from int, moved bool) {
+	if moved {
+		a.voChange = nil
+		return
+	}
+	if a.last == nil || !expandedChanged(fe, a.last) || preset.VoiceOverEditableComboBox(fe) ||
+		fe.Role != nil && (*fe.Role == "row" || *fe.Role == "treeitem") ||
+		!slices.ContainsFunc(a.said[min(from, len(a.said)):], voCuttable) {
+		return
+	}
+	t, ok := stamp()
+	if !ok {
+		return
+	}
+	a.voChange = &voChangeMark{from: from, to: len(a.said), t: t}
+}
+
+// expandedChanged reports whether fe's expanded state is another than
+// prev's: aria-expanded (or a native disclosure's) set, cleared or toggled.
+func expandedChanged(fe, prev *preset.FocusedElement) bool {
+	if fe.Expanded == nil || prev.Expanded == nil {
+		return fe.Expanded != prev.Expanded
+	}
+	return *fe.Expanded != *prev.Expanded
+}
+
+// liveCutsChangeVO reports whether VoiceOver's live text in the batch, whose
+// time stamp `stamp` reads, handed over cuts off its speech for the focus
+// expanded or collapsed in place (a.voChange), as real VoiceOver with Chrome
+// is heard saying only the live text when the page made both changes
+// together, whether the region holds the control or not (measured with
+// macOS 27.2.1, a log and a polite region): VoiceOver's reading of the
+// region is what is heard. It is the batch given within voLiveChangeWindow
+// of that change.
+func liveCutsChangeVO(a *announcer, stamp func() (float64, bool)) bool {
+	m := a.voChange
+	if m == nil || m.to > len(a.said) {
+		return false
+	}
+	t, ok := stamp()
+	return ok && t >= m.t && t-m.t <= voLiveChangeWindow
 }
 
 // cancelsSpeech reports whether NVDA cancels its speech for key k under
