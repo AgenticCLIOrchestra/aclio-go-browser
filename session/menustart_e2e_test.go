@@ -98,9 +98,9 @@ func TestE2EMenuStartFocus(t *testing.T) {
 	// The button's own changes while NVDA's focus is on the menu are
 	// VoiceOver's alone, as without the menu; NVDA hears its focus come back.
 	nvda, vo, _ = browseStep(t, b, js(`document.getElementById('trigger').setAttribute('aria-expanded', 'true'); document.getElementById('menu').style.visibility = 'visible'`))
-	check("expanded and shown", nvda, vo, []string{"expanded", "Actions", "menu"}, []string{"expanded"})
+	check("expanded and shown", nvda, vo, []string{"expanded", "Actions", "menu"}, []string{"Actions", "expanded", "button"})
 	nvda, vo, _ = browseStep(t, b, js(`document.getElementById('trigger').setAttribute('aria-expanded', 'false'); document.getElementById('menu').style.visibility = 'hidden'`))
-	check("collapsed and hidden", nvda, vo, []string{"Actions", "button", "collapsed"}, []string{"collapsed"})
+	check("collapsed and hidden", nvda, vo, []string{"Actions", "button", "collapsed"}, []string{"Actions", "collapsed", "button"})
 	browseStep(t, b, js(`document.getElementById('trigger').removeAttribute('aria-expanded')`))
 
 	// Shown with its first item focused in the same batch: the item alone.

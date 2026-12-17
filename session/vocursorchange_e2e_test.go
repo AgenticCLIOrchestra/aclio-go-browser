@@ -11,7 +11,8 @@ import (
 
 // VoiceOver speaks changes to the item under its cursor that isn't focused,
 // as Chromium posts its value, row count and expanded notifications for any
-// element: VO+Space on an unfocusable role=checkbox says "checked", a
+// element: VO+Space on an unfocusable role=checkbox says "checked", "Agree",
+// "checkbox" (focus speech's words for the change), a
 // progress bar under the cursor its new value (or a tone), a table the cursor
 // is in its new row count, a status (not live) its new text. NVDA's feed is
 // unchanged: its progress bar beeps alone.
@@ -41,10 +42,10 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 		}
 	}
 	browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight")) // Tasks, then the checkbox
-	step("VO+Space", []string{"checked"}, nil, press("VO+Space"))
-	step("VO+Space again", []string{"unchecked"}, nil, press("VO+Space"))
+	step("VO+Space", []string{"checked", "Agree", "checkbox"}, nil, press("VO+Space"))
+	step("VO+Space again", []string{"unchecked", "Agree", "checkbox"}, nil, press("VO+Space"))
 	// The page changing it, the cursor on it, is heard the same.
-	step("page checks it", []string{"checked"}, nil, js(`document.getElementById('c').setAttribute('aria-checked', 'true')`))
+	step("page checks it", []string{"checked", "Agree", "checkbox"}, nil, js(`document.getElementById('c').setAttribute('aria-checked', 'true')`))
 
 	// A progress bar under the cursor: its new value as a percentage of its
 	// range (0 to 100 here); NVDA beeps as before.
@@ -66,7 +67,7 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 
 	// VO+Backslash on an unfocusable aria-expanded element.
 	browseStep(t, b, press("VO+ArrowRight"))
-	step("VO+Backslash", []string{"expanded"}, nil, press("VO+Backslash"))
+	step("VO+Backslash", []string{"More", "expanded", "button"}, nil, press("VO+Backslash"))
 	// aria-disabled and aria-label changes are not value or expanded notifications.
 	step("aria-disabled and aria-label", nil, nil, js(`var x = document.getElementById('x'); x.setAttribute('aria-disabled', 'true'); x.setAttribute('aria-label', 'New')`))
 

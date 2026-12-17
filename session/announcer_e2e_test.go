@@ -708,25 +708,25 @@ soon.onclick = () => { soon.setAttribute('aria-expanded', 'true'); setTimeout(()
 	}{
 		{"disclosure in a log", []action.Action{press("Enter")},
 			[]string{"Checked travel, payroll and software spend by quarter.", "expanded"},
-			[]string{"Checked travel, payroll and software spend by quarter."}, []string{"expanded"}},
+			[]string{"Checked travel, payroll and software spend by quarter."}, []string{"Reasoning", "expanded", "button"}},
 		{"disclosure collapsed, no live text", []action.Action{press("Enter")},
-			[]string{"collapsed"}, []string{"collapsed"}, []string{}},
+			[]string{"collapsed"}, []string{"Reasoning", "collapsed", "button"}, []string{}},
 		{"next button", []action.Action{press("Tab")}, nil, nil, nil},
 		{"button and separate live region", []action.Action{press("Enter")},
-			[]string{"Shown now", "expanded"}, []string{"Shown now"}, []string{"expanded"}},
+			[]string{"Shown now", "expanded"}, []string{"Shown now"}, []string{"Show", "expanded", "button"}},
 		{"live region alone", []action.Action{js(`document.getElementById('live').textContent = 'Saved'`)},
 			[]string{"Saved"}, []string{"Saved"}, []string{}},
 		{"last button", []action.Action{press("Tab")}, nil, nil, nil},
-		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"expanded"}, []string{}},
+		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"Toggle", "expanded", "button"}, []string{}},
 		{"next button again", []action.Action{press("Tab")}, nil, nil, nil},
 		// Live text 40 ms after the state change is past NVDA's pump delay
-		// and VoiceOver's 20 ms: it stays after "expanded", which is heard;
+		// and VoiceOver's 20 ms: it stays after the control, which is heard;
 		// 5 ms after, it jumps ahead for NVDA and cuts VoiceOver's off.
 		{"live text 40 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
-			[]string{"expanded", "forty later"}, []string{"expanded", "forty later"}, []string{}},
+			[]string{"expanded", "forty later"}, []string{"Late", "expanded", "button", "forty later"}, []string{}},
 		{"last button again", []action.Action{press("Tab")}, nil, nil, nil},
 		{"live text 5 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
-			[]string{"five later", "expanded"}, []string{"five later"}, []string{"expanded"}},
+			[]string{"five later", "expanded"}, []string{"five later"}, []string{"Soon", "expanded", "button"}},
 	} {
 		for _, d := range Perform(b, c.do) {
 			if !d.Succeeded {

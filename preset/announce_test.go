@@ -161,11 +161,20 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		}
 	}
 
-	// A change to the focused checkbox is its new state alone, as before.
+	// A change to the focused checkbox is its new state, then its name and
+	// role, as with the default order.
 	before, after := agree(), agree()
 	before.Checked = ptr("false")
-	if got, want := AnnounceWith(after, before, "", statusFirst), []string{"checked"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceWith(after, before, "", statusFirst), []string{"checked", "Agree", "checkbox"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("change: %q, want %q", got, want)
+	}
+	// Type first: the name and type in its order, after the state word;
+	// without Type, no role word.
+	if got, want := AnnounceWith(after, before, "", custom(VoiceOverControlCheckbox, VoiceOverPartType, VoiceOverPartStatus, VoiceOverPartName)), []string{"checked", "checkbox", "Agree"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("change, type first: %q, want %q", got, want)
+	}
+	if got, want := AnnounceWith(after, before, "", custom(VoiceOverControlCheckbox, VoiceOverPartStatus, VoiceOverPartName)), []string{"checked", "Agree"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("change, no type: %q, want %q", got, want)
 	}
 
 	// The rotor and Item Chooser list the name and type in the order.
@@ -484,14 +493,64 @@ func TestAnnounceContextDiff(t *testing.T) {
 	}
 }
 
-// Focus staying on the same element announces only what changed, and
-// nothing when nothing did.
+// A focused control's checked, pressed or expanded state changing says the
+// control again, as recorded with real VoiceOver (macOS 27.2.1) and Chrome:
+// a checked or pressed change (NSAccessibilityValueChangedNotification) its
+// new state word, name and role; an expanded change
+// (kAXExpandedChangedNotification) the control as on focus, without its
+// context. Unmeasured cases keep the bare state word.
+func TestVoiceOverSaysControlAgain(t *testing.T) {
+	ctx := []ContextItem{{Role: "form", Name: "Settings"}}
+	for _, c := range []struct {
+		name        string
+		role        string
+		chrome      string
+		lang        Language
+		before, cur AXState
+		want        []string
+	}{
+		{"aria-pressed false to true", "button", "", "", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("true")}, []string{"selected", "Bold", "toggle button"}},
+		{"aria-pressed true to false", "button", "", "", AXState{Pressed: ptr("true")}, AXState{Pressed: ptr("false")}, []string{"Bold", "toggle button"}},
+		{"switch on", "switch", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"on", "Bold", "switch"}},
+		{"switch off", "switch", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"off", "Bold", "switch"}},
+		{"checkbox checked", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"checked", "Bold", "checkbox"}},
+		{"checkbox unchecked", "checkbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"unchecked", "Bold", "checkbox"}},
+		{"checkbox ticked en-GB", "checkbox", "", LanguageEnGB, AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"ticked", "Bold", "tick box"}},
+		{"checkbox unticked en-GB", "checkbox", "", LanguageEnGB, AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"unticked", "Bold", "tick box"}},
+		{"expanded", "button", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"Bold", "expanded", "button"}},
+		{"collapsed", "button", "", "", AXState{Expanded: ptr(true)}, AXState{Expanded: ptr(false)}, []string{"Bold", "collapsed", "button"}},
+		{"summary expanded", "button", "DisclosureTriangle", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"Bold", "expanded", "summary"}},
+		// aria-expanded="true" given (EXPANDED); "false" given posts nothing
+		// Chromium watches, and keeps its word.
+		{"expanded given", "button", "", "", AXState{}, AXState{Expanded: ptr(true)}, []string{"Bold", "expanded", "button"}},
+		{"collapsed given", "button", "", "", AXState{}, AXState{Expanded: ptr(false)}, []string{"collapsed"}},
+		// A checked change with another notified one: the rest follows.
+		{"checked and invalid", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"checked", "Bold", "checkbox", "invalid data"}},
+		// Not measured: the bare state word, as before.
+		{"mixed", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("mixed")}, []string{"mixed"}},
+		{"radio", "radio", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"selected"}},
+		{"menu item checkbox", "menuitemcheckbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"checked"}},
+		{"tree item", "treeitem", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"expanded"}},
+		{"row", "row", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"expanded"}},
+		{"invalid", "checkbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"invalid data"}},
+	} {
+		fe := func(st AXState) *FocusedElement {
+			return &FocusedElement{Role: ptr(c.role), ChromeRole: c.chrome, Name: ptr("Bold"), NodeID: 7, AXState: st, Context: ctx}
+		}
+		if got := Announce(fe(c.cur), fe(c.before), c.lang); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Focus staying on the same element announces only what changed (a checked
+// state says the control again), and nothing when nothing did.
 func TestAnnounceSameElement(t *testing.T) {
 	before := &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 3,
 		AXState: AXState{Checked: ptr("false"), Required: true, Invalid: ptr("true")}}
 	after := &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 3,
 		AXState: AXState{Checked: ptr("true"), Required: true}}
-	if got, want := Announce(after, before, LanguageEnGB), []string{"ticked"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(after, before, LanguageEnGB), []string{"ticked", "Agree", "tick box"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("toggled = %q, want %q", got, want)
 	}
 	if got := Announce(after, after, ""); len(got) != 0 {
@@ -559,10 +618,12 @@ func TestAnnounceUnnotifiedChanges(t *testing.T) {
 		{"required", AXState{}, AXState{Required: true}, "textbox", "", nil},
 		{"visited", AXState{}, AXState{Visited: true}, "link", "", nil},
 		{"tab selected", AXState{Selected: ptr(false)}, AXState{Selected: ptr(true)}, "tab", "", nil},
-		{"checked and disabled", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Disabled: true}, "checkbox", "", []string{"checked"}},
-		{"expanded and current", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true), Current: ptr("true")}, "button", "", []string{"expanded"}},
+		{"checked and disabled", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Disabled: true}, "checkbox", "", []string{"checked", "Thing", "checkbox"}},
+		// Expanding reads the control again, as on focus, aria-current
+		// and all.
+		{"expanded and current", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true), Current: ptr("true")}, "button", "", []string{"Thing", "current", "expanded", "button"}},
 		{"invalid and required", AXState{}, AXState{Invalid: ptr("true"), Required: true}, "textbox", "", []string{"invalid data"}},
-		{"pressed", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("true")}, "button", "", []string{"selected"}},
+		{"pressed", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("true")}, "button", "", []string{"selected", "Thing", "toggle button"}},
 	} {
 		fe := func(st AXState) *FocusedElement {
 			return &FocusedElement{Role: ptr(c.role), ChromeRole: c.chrome, Name: ptr("Thing"), NodeID: 4, AXState: st}
@@ -639,6 +700,7 @@ func TestAnnounceUnnotifiedChanges(t *testing.T) {
 // change is spoken (CHECKED_STATE_CHANGED), an aria-current one isn't:
 // Chromium posts VoiceOver no notification for ARIA_CURRENT_CHANGED.
 func TestAnnounceVisitedCurrentToggle(t *testing.T) {
+	// See TestVoiceOverSaysControlAgain for what a pressed change says.
 	for _, c := range []struct {
 		fe   *FocusedElement
 		want []string
@@ -675,11 +737,11 @@ func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 	bold := func(p string) *FocusedElement {
 		return &FocusedElement{Role: ptr("button"), Name: ptr("Bold"), NodeID: 6, AXState: AXState{Pressed: ptr(p)}}
 	}
-	if got, want := Announce(bold("true"), bold("false"), ""), []string{"selected"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(bold("true"), bold("false"), ""), []string{"selected", "Bold", "toggle button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("pressed = %q, want %q", got, want)
 	}
-	if got := Announce(bold("false"), bold("true"), ""); len(got) != 0 {
-		t.Errorf("unpressed = %q, want nothing", got)
+	if got, want := Announce(bold("false"), bold("true"), ""), []string{"Bold", "toggle button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unpressed = %q, want %q", got, want)
 	}
 }
 

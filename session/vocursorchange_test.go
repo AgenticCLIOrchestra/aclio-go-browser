@@ -47,9 +47,9 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		cur, prev *preset.FocusedElement
 		want      []string
 	}{
-		{"checked", def, box("true"), box("false"), []string{"checked"}},
-		{"unchecked", def, box("false"), box("true"), []string{"unchecked"}},
-		{"expanded", def, disclosure(true), disclosure(false), []string{"expanded"}},
+		{"checked", def, box("true"), box("false"), []string{"checked", "Agree", "checkbox"}},
+		{"unchecked", def, box("false"), box("true"), []string{"unchecked", "Agree", "checkbox"}},
+		{"expanded", def, disclosure(true), disclosure(false), []string{"More", "expanded", "button"}},
 		{"no change", def, box("true"), box("true"), []string{}},
 		{"unknown before", def, box("true"), nil, nil},
 		{"another element", def, box("true"), disclosure(false), nil},
@@ -65,9 +65,9 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		{"aria-haspopup", def, withState(disclosure(false), func(s *preset.AXState) { s.HasPopup = ptr("menu") }), disclosure(false), []string{}},
 		{"required", def, withState(box("false"), func(s *preset.AXState) { s.Required = true }), box("false"), []string{}},
 		{"aria-selected", def, option(true), option(false), []string{}},
-		{"checked, disabled too", def, withState(box("true"), func(s *preset.AXState) { s.Disabled = true }), box("false"), []string{"checked"}},
+		{"checked, disabled too", def, withState(box("true"), func(s *preset.AXState) { s.Disabled = true }), box("false"), []string{"checked", "Agree", "checkbox"}},
 		// The progress settings are for progress bars alone.
-		{"checkbox, progress off", off, box("true"), box("false"), []string{"checked"}},
+		{"checkbox, progress off", off, box("true"), box("false"), []string{"checked", "Agree", "checkbox"}},
 	} {
 		if got := voCursorStateSpeech(preset.LanguageEnUS, c.s, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

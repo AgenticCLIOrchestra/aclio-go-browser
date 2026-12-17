@@ -17,7 +17,8 @@ tab list or log just entered after the item too, a dialog before it with its
 count of items: "Delete", "dialog", "with 2 items", "Cancel", "button", and
 the landmark focus is in after the item, only the innermost one and only
 when its cursor wasn't already in it: "Note", "edit text", "main") and when the focused element
-changes (e.g. "checked" after Space on a checkbox). When nothing changed it
+changes (e.g. "checked" after Space on a checkbox; VoiceOver says the control
+again: "checked", "Agree", "checkbox"). When nothing changed it
 says nothing. Move focus with the keyboard (Tab, Shift+Tab, arrow keys) to
 hear more.
 
@@ -185,7 +186,8 @@ Meanwhile no other VoiceOver command works and keys reach neither NVDA nor
 the page.
 VoiceOver also speaks changes to the item under its VoiceOver cursor when it
 isn't focused, by default: what focus speech would say of the change
-("checked" after VO+Space on a checkbox that can't take focus, "expanded"
+("checked", "Agree", "checkbox" after VO+Space on a checkbox that can't take
+focus, "More", "expanded", "button"
 after VO+Backslash), a progress bar's new value ("40 percent"), "3 rows" when a row of a
 table or tree grid the cursor is on or in expands or collapses and the count changed, and the new text of a status
 that isn't a live region. That is VoiceOver's alone: NVDA's feed is empty
