@@ -130,15 +130,22 @@ func voHintKey(a *announcer, k key) (string, bool) {
 		return "", false
 	}
 	var said []string
+	// A landmark's end is outside the landmark: nothing there has a hint
+	// or a help tag.
+	atEnd := voOnLandmarkEnd(voCursorOf(a))
 	switch strings.ToLower(k.base) {
 	case "n":
-		said = preset.VoiceOverItemHint(voCursorElement(a))
+		if !atEnd {
+			said = preset.VoiceOverItemHint(voCursorElement(a))
+		}
 		if len(said) == 0 {
 			return "The item in VoiceOver's cursor has no hint: VoiceOver said nothing.", true
 		}
 	case "h":
-		if h := preset.VoiceOverHelpTag(voCursorElement(a)); h != "" {
-			said = []string{h}
+		if !atEnd {
+			if h := preset.VoiceOverHelpTag(voCursorElement(a)); h != "" {
+				said = []string{h}
+			}
 		}
 		if len(said) == 0 {
 			return "The item in VoiceOver's cursor has no help tag: VoiceOver said nothing.", true

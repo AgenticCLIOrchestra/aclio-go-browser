@@ -354,6 +354,14 @@ func TestE2EVoiceOverLandmarkEnds(t *testing.T) {
 			t.Fatalf("VO+ArrowLeft %d: VoiceOver %q (NVDA %q), want %q (%q)", i+1, vo, nvda, want, results)
 		}
 	}
+	// On an end stop the cursor has left the landmark: no hint, no help tag.
+	SetVoiceOverHints(b, true)
+	for _, k := range []string{"VO+Shift+N", "VO+Shift+H"} {
+		if _, vo, results := browseStep(t, b, press(k)); len(vo) != 0 {
+			t.Errorf("%s on the end of Filters region: VoiceOver %q, want nothing (%q)", k, vo, results)
+		}
+	}
+	SetVoiceOverHints(b, false)
 	// The hint on a landmark: VoiceOver is in it, nothing to enter. Back
 	// past the region and the unlabelled navigation's end and content.
 	for range 4 {

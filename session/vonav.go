@@ -270,7 +270,8 @@ func voLandmarkEndWords(a *announcer, t *voTree, n int) string {
 
 // voSayLandmarkEnd puts cur on the end of landmark n of t and says it, with
 // Mouse pointer Follows taking the pointer to the landmark. Focus stays
-// where it is, and the end has no hint (none was recorded).
+// where it is, and the end has no hint or help tag (VO+Shift+N and
+// VO+Shift+H say nothing there, see voHintKey).
 func voSayLandmarkEnd(a *announcer, cur *voCursor, t *voTree, n int) error {
 	voSetItem(cur, t, n)
 	cur.endOf, cur.cell = t.nodes[n].id, nil
