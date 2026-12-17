@@ -83,6 +83,12 @@ type announcer struct {
 	// the same change goes before it (liveBeforeChange). Nil when focus
 	// moved or was lost since, or a.said was taken.
 	nvdaChange *changeMark
+	// voChange is VoiceOver's speech for the focus expanded or collapsed in
+	// place, a.said[from:to], and when the page changed it: VoiceOver live
+	// text from the same change cuts it off (liveCutsChangeVO). Nil when
+	// focus moved or was lost since, that live text came, or a.said was
+	// taken.
+	voChange *voChangeMark
 	// voEcho is where VoiceOver's echo of the last key in a field stands in
 	// a.said, for an editable combo box's change that VoiceOver speaks
 	// before it (voEchoAfterChange). Nil when there is none, or a.said was
@@ -1081,7 +1087,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	}
 	a.said = nil
 	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
-	a.nvdaChange = nil
+	a.nvdaChange, a.voChange = nil, nil
 	a.voEcho = nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark, a.nvda.fieldSayAllMark, a.nvda.sayAllChunks = nil, nil, nil
@@ -1236,6 +1242,10 @@ func processLocked(a *announcer) {
 					// Given with a change of the focus in place, NVDA's items
 					// go before its speech for that (liveBeforeChange).
 					beforeChange := liveBeforeChange(a, src)
+					// Given with the focus expanded or collapsed in place,
+					// VoiceOver's first item cuts off its speech for that
+					// (liveCutsChangeVO).
+					cutsChange := liveCutsChangeVO(a, src)
 					for i, it := range said {
 						politeness := ""
 						if it.NVDA && k < len(nv) {
@@ -1247,6 +1257,10 @@ func processLocked(a *announcer) {
 						// (interrupt.go) and a polite one queued.
 						if it.VoiceOver && voPoliteness[i] == "assertive" {
 							voHighPriority(a)
+						}
+						if it.VoiceOver && cutsChange {
+							cutOffVO(a, a.voChange.from, a.voChange.to)
+							a.voChange, cutsChange = nil, false
 						}
 						if it.VoiceOver {
 							voRecordNotification(a, it.Text) // for VO-N (vohelp.go)
@@ -1280,7 +1294,8 @@ func processLocked(a *announcer) {
 							continue
 						}
 						// Before NVDA's speech for the focus changed with it;
-						// VoiceOver's at the end, as before. The mark moves past
+						// VoiceOver's at the end, its speech for the change cut
+						// off (liveCutsChangeVO). The mark moves past
 						// each item put in (insertSaidWith), so they keep their
 						// order.
 						if beforeChange && it.NVDA {
@@ -1307,7 +1322,7 @@ func processLocked(a *announcer) {
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
-			a.nvdaChange = nil
+			a.nvdaChange, a.voChange = nil, nil
 			if docHeld(a) {
 				continue // NVDA's focus is the editable document already: no change (editabledoc.go)
 			}
@@ -1386,7 +1401,7 @@ func processLocked(a *announcer) {
 			// saw focused there: ignored (see tabdoc.go).
 			if moved {
 				voFollowFocus(a, voNodeID(fe))
-				a.nvdaChange = nil
+				a.nvdaChange, a.voChange = nil, nil
 			}
 			a.last = fe
 			if moved {
@@ -1406,7 +1421,7 @@ func processLocked(a *announcer) {
 			// page's focus stays on: NVDA's focus moves, and VoiceOver's
 			// (shadowfocus.go).
 			shadowFocusNVDA(a, fe)
-			a.nvdaChange = nil // NVDA's focus moved
+			a.nvdaChange, a.voChange = nil, nil // NVDA's focus moved, and VoiceOver's
 			continue
 		}
 		from := len(a.said)
@@ -1427,7 +1442,8 @@ func processLocked(a *announcer) {
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		// A new active descendant is a focus event for NVDA, pumped at once
 		// (internalWinEventHandler.py): no mark for it.
-		noteChangeNVDA(a, src, from, moved || descendantMoved(fe, a.last)) // live text given with a change in place goes before NVDA's speech for it
+		noteChangeNVDA(a, src, from, moved || descendantMoved(fe, a.last))   // live text given with a change in place goes before NVDA's speech for it
+		noteChangeVO(a, src, fe, from, moved || descendantMoved(fe, a.last)) // and cuts off VoiceOver's
 		if moved {
 			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
 		}

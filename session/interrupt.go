@@ -61,7 +61,8 @@ import (
 //     anything new or is cut off otherwise.
 //   - Focus landing on another element cuts off all it was still saying.
 //   - An assertive live region (an alert's too) cuts off all it was saying;
-//     a polite one is queued, and cuts nothing off. This is VoiceOver's own
+//     a polite one is queued, and cuts nothing off but the speech for an
+//     expanded change it came with (below). This is VoiceOver's own
 //     reading of the region's AXARIALive, at lower confidence: in an
 //     ordinary Chrome window Chromium posts the native
 //     kAXLiveRegionChangedNotification on the changed node, 20 ms later
@@ -72,6 +73,10 @@ import (
 //     Only in an app-shim (PWA) window, an NSAccessibilityRemoteUIElement,
 //     does Chromium post a live region as an announcement with a priority;
 //     that window isn't simulated.
+//   - Live text given with the focus expanded or collapsed in place (within
+//     voLiveChangeWindow) cuts off VoiceOver's speech for that change, the
+//     region polite or not (liveCutsChangeVO): measured, VoiceOver is heard
+//     saying only the live text.
 //   - An ariaNotify with priority "high" is an announcement at
 //     NSAccessibilityPriorityHigh and cuts off all it was saying; a normal
 //     one (NSAccessibilityPriorityMedium) is queued, and cuts nothing off.
@@ -448,6 +453,14 @@ func insertSaidWith(a *announcer, pos int, item preset.Announcement, add func(*a
 	if m := a.nvdaChange; m != nil && m.pos >= pos {
 		m.pos += k // a live item put in at the mark goes before it, the next after that one
 	}
+	if m := a.voChange; m != nil {
+		if m.from >= pos {
+			m.from += k
+		}
+		if m.to > pos {
+			m.to += k
+		}
+	}
 }
 
 // changeMark is where, in the feed, NVDA's speech for the focus changed in
@@ -537,6 +550,72 @@ func liveBeforeChange(a *announcer, src queueSource) bool {
 	}
 	t, ok := queueStamp(a, src)
 	return ok && t >= m.t && t-m.t <= nvdaPumpDelay
+}
+
+// voChangeMark is VoiceOver's speech for the focus expanded or collapsed in
+// place, a.said[from:to], and when the page changed it (its queue entry's
+// time, in milliseconds since the epoch).
+type voChangeMark struct {
+	from, to int
+	t        float64
+}
+
+// voLiveChangeWindow is how long, in milliseconds, after the focus expanded
+// or collapsed in place live text the page gives cuts off VoiceOver's
+// speech for that change: Chromium on macOS posts
+// kAXExpandedChangedNotification at once and the region's
+// kAXLiveRegionChangedNotification kLiveRegionChangeIntervalMS (20 ms)
+// later (browser_accessibility_manager_mac.mm). Live text given in the same
+// task was measured; given later, it isn't, and is taken as queued after
+// the change's speech.
+const voLiveChangeWindow = 20.0
+
+// noteChangeVO keeps a.voChange after the focus entry src handed over was
+// spoken from a.said[from] on, fe being the element focused now: focus
+// moved (moved) forgets it; fe expanded or collapsed in place, VoiceOver
+// saying something of it, marks that speech. An editable combo box's
+// expansion, said with its popup (voEchoAfterChange), isn't marked: not
+// measured. Call it before a.last becomes fe.
+func noteChangeVO(a *announcer, src queueSource, fe *preset.FocusedElement, from int, moved bool) {
+	if moved {
+		a.voChange = nil
+		return
+	}
+	if a.last == nil || !expandedChanged(fe, a.last) || preset.VoiceOverEditableComboBox(fe) ||
+		!slices.ContainsFunc(a.said[min(from, len(a.said)):], voCuttable) {
+		return
+	}
+	t, ok := queueStamp(a, src)
+	if !ok {
+		return
+	}
+	a.voChange = &voChangeMark{from: from, to: len(a.said), t: t}
+}
+
+// expandedChanged reports whether fe's expanded state is another than
+// prev's: aria-expanded (or a native disclosure's) set, cleared or toggled.
+func expandedChanged(fe, prev *preset.FocusedElement) bool {
+	if fe.Expanded == nil || prev.Expanded == nil {
+		return fe.Expanded != prev.Expanded
+	}
+	return *fe.Expanded != *prev.Expanded
+}
+
+// liveCutsChangeVO reports whether VoiceOver's live text in the batch src
+// handed over cuts off its speech for the focus expanded or collapsed in
+// place (a.voChange), as real VoiceOver with Chrome is heard saying only
+// the live text when the page made both changes together, whether the
+// region holds the control or not (measured with macOS 27.2.1, a log and a
+// polite region): Chromium posts the expanded change at once and the live
+// region's 20 ms later, and VoiceOver's reading of the region is what is
+// heard. It is the batch given within voLiveChangeWindow of that change.
+func liveCutsChangeVO(a *announcer, src queueSource) bool {
+	m := a.voChange
+	if m == nil || m.to > len(a.said) {
+		return false
+	}
+	t, ok := queueStamp(a, src)
+	return ok && t >= m.t && t-m.t <= voLiveChangeWindow
 }
 
 // cancelsSpeech reports whether NVDA cancels its speech for key k under

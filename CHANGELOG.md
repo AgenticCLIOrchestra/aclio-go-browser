@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.340.0] - 2026-12-17
+
+### Fixed
+- VoiceOver is heard saying only the live text when the change that expands or collapses the focused element also gives live region text, as real VoiceOver with Chrome does (measured, macOS 27.2.1): its speech for the change ("expanded") is marked cut off. So a "Reasoning" disclosure in a `role="log"` that inserts its paragraph says "Checked travel, payroll and software spend by quarter.", where it said "expanded" first, and a button that fills a separate polite region says only that region's text. Chromium posts `kAXExpandedChangedNotification` at once and the region's `kAXLiveRegionChangedNotification` 20 ms later (`kLiveRegionChangeIntervalMS`, `browser_accessibility_manager_mac.mm`)
+  - The announcer marks VoiceOver's speech for an expanded state changed in place (`noteChangeVO`); the first VoiceOver item of a live batch given within 20 ms of it (`voLiveChangeWindow`, `liveCutsChangeVO`) cuts that speech off, polite or assertive
+  - An expanded change with no live text is said as before. Not measured, so as before: checked or pressed changes with live text, live text given later (an async fetch), and an editable combo box's expansion. NVDA is unchanged
+- The README's live region order and VoiceOver cut-off speech rules describe it
+- Updated test: `TestE2ELiveRegionBeforeStateChange` (VoiceOver's "expanded" is cut off with live text in a log, in a separate region and 5 ms later; a collapse with no live text is new)
+
 ## [0.339.0] - 2026-12-17
 
 ### Fixed
@@ -4487,6 +4496,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.340.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.339.0...v0.340.0
 [0.339.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.338.0...v0.339.0
 [0.338.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.337.0...v0.338.0
 [0.337.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.1...v0.337.0
