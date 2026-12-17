@@ -309,15 +309,16 @@ func nvdaObjText(b liveBatch, id int) string {
 // nvdaHypertext is object obj's hypertext as Chromium gives it, before the
 // batch (old) or now: its child text's characters and an embedded object
 // for each child element; hidden children, and text in a visibility:hidden
-// element, left out; white space (not a no-break or thin space) collapsed
-// as laid out.
+// element, and white space alone that Blink keeps out of the tree
+// (nvdaSpaceDropped), left out; white space (not a no-break or thin space)
+// collapsed as laid out.
 func nvdaHypertext(b liveBatch, u liveUndo, obj int, old bool) []hyperChar {
 	kids := b.Nodes[obj].Children
 	if old {
 		kids = liveChildrenBefore(b, u, obj)
 	}
 	var out []hyperChar
-	for _, c := range kids {
+	for i, c := range kids {
 		n, ok := b.Nodes[c]
 		if !ok {
 			continue
@@ -330,6 +331,9 @@ func nvdaHypertext(b liveBatch, u liveUndo, obj int, old bool) []hyperChar {
 			data := n.Data
 			if old {
 				data = liveDataBefore(b, u, c)
+			}
+			if nvdaCollapsible(data) && nvdaSpaceDropped(b, u, kids, i, old) {
+				continue
 			}
 			for _, r := range data {
 				out = append(out, hyperChar{ch: r})
@@ -360,6 +364,185 @@ func nvdaHypertext(b liveBatch, u liveUndo, obj int, old bool) []hyperChar {
 		ht = ht[:len(ht)-1]
 	}
 	return ht
+}
+
+// nvdaSpaceChars are the white space characters layout collapses.
+const nvdaSpaceChars = " \t\n\r\f"
+
+// nvdaCollapsible reports whether text s is white space alone, all of it
+// collapsible.
+func nvdaCollapsible(s string) bool {
+	return s != "" && strings.Trim(s, nvdaSpaceChars) == ""
+}
+
+// nvdaBlockTags are the elements whose default display (with no computed
+// style, as a detached one has none) isn't inline.
+var nvdaBlockTags = map[string]bool{
+	"ADDRESS": true, "ARTICLE": true, "ASIDE": true, "BLOCKQUOTE": true, "BODY": true, "CAPTION": true,
+	"CENTER": true, "COL": true, "COLGROUP": true, "DD": true, "DETAILS": true, "DIALOG": true, "DIR": true,
+	"DIV": true, "DL": true, "DT": true, "FIELDSET": true, "FIGCAPTION": true, "FIGURE": true, "FOOTER": true,
+	"FORM": true, "H1": true, "H2": true, "H3": true, "H4": true, "H5": true, "H6": true, "HEADER": true,
+	"HGROUP": true, "HR": true, "HTML": true, "LEGEND": true, "LI": true, "LISTING": true, "MAIN": true,
+	"MENU": true, "NAV": true, "OL": true, "OPTGROUP": true, "OPTION": true, "P": true, "PRE": true,
+	"SEARCH": true, "SECTION": true, "SUMMARY": true, "TABLE": true, "TBODY": true, "TD": true, "TFOOT": true,
+	"TH": true, "THEAD": true, "TR": true, "UL": true, "XMP": true,
+}
+
+// nvdaNotInlineBox are the elements that, displayed inline, are still laid
+// out as a box of their own (replaced elements and form controls), not as
+// a LayoutInline.
+var nvdaNotInlineBox = map[string]bool{
+	"BUTTON": true, "CANVAS": true, "EMBED": true, "IFRAME": true, "INPUT": true,
+	"METER": true, "OBJECT": true, "PROGRESS": true, "SELECT": true, "svg": true,
+	"TEXTAREA": true,
+}
+
+// nvdaSpaceDropped reports whether kids[i], a text node of collapsible
+// white space alone among its parent's child nodes (before the batch, or
+// now), is left out of the accessibility tree, and so of the hypertext:
+// Blink's CanIgnoreSpace, which keeps it only between two siblings that
+// would run together without it (two inline elements, or one and text not
+// set off by white space), and drops it next to a block, an inline-block, a
+// <br>, a cell, white space or something not laid out. One at the start or
+// end is left to nvdaHypertext's trimming. A video, an audio with controls
+// and an image input are laid out as images, so the space next to one is kept.
+func nvdaSpaceDropped(b liveBatch, u liveUndo, kids []int, i int, old bool) bool {
+	if i == 0 || i == len(kids)-1 {
+		return false
+	}
+	return nvdaSpaceNextTo(b, u, kids[i-1], false, old, 0) || nvdaSpaceNextTo(b, u, kids[i+1], true, old, 0)
+}
+
+// nvdaSpaceNextTo is Blink's CanIgnoreSpaceNextTo: whether white space
+// before (after=true) or after node id needn't be kept to set id off. A
+// node the batch didn't record is unknown, and the space kept.
+func nvdaSpaceNextTo(b liveBatch, u liveUndo, id int, after, old bool, depth int) bool {
+	n, ok := b.Nodes[id]
+	if !ok {
+		return false
+	}
+	if depth > 3 {
+		return false
+	}
+	switch n.Type {
+	case 3:
+		data := n.Data
+		if old {
+			data = liveDataBefore(b, u, id)
+		}
+		if data == "" || nvdaCollapsible(data) {
+			return true
+		}
+		r := []rune(data)
+		c := r[len(r)-1]
+		if after {
+			c = r[0]
+		}
+		return strings.ContainsRune(nvdaSpaceChars, c)
+	case 1:
+	default:
+		return true // a comment: no layout object
+	}
+	if !nvdaLaidOut(b, u, id, old) {
+		return true
+	}
+	switch {
+	case n.Tag == "BR":
+		_, role := liveAttr(b, id, "role")
+		return !after || !role
+	case n.Tag == "IMG" || n.Tag == "VIDEO" || n.Tag == "AUDIO" || (n.Tag == "INPUT" && liveToken(b, id, "type") == "image"):
+		return false
+	case nvdaDisplay(b, id) != "inline" || nvdaNotInlineBox[n.Tag]:
+		return true
+	}
+	for _, r := range strings.FieldsFunc(liveToken(b, id, "role"), jsSpace) {
+		switch r {
+		case "cell", "gridcell", "columnheader", "rowheader":
+			return true
+		}
+	}
+	kids := n.Children
+	if old {
+		kids = liveChildrenBefore(b, u, id)
+	}
+	// The inline's first child laid out, after the space; its last, before.
+	for k := range kids {
+		c := kids[len(kids)-1-k]
+		if after {
+			c = kids[k]
+		}
+		cn, ok := b.Nodes[c]
+		if !ok {
+			return false
+		}
+		data := cn.Data
+		if old {
+			data = liveDataBefore(b, u, c)
+		}
+		if cn.Type == 3 && data != "" || cn.Type == 1 && nvdaLaidOut(b, u, c, old) {
+			return nvdaSpaceNextTo(b, u, c, after, old, depth+1)
+		}
+	}
+	// No child: the node beyond it, in the same direction.
+	if next := nvdaSiblingOf(b, u, id, after, old); next != 0 {
+		return nvdaSpaceNextTo(b, u, next, after, old, depth+1)
+	}
+	return false
+}
+
+// nvdaSiblingOf is node id's next (after) or previous sibling, or its
+// nearest ancestor's, before the batch or now; 0 for none or unknown.
+func nvdaSiblingOf(b liveBatch, u liveUndo, id int, after, old bool) int {
+	for x := id; x != 0; x = b.Nodes[x].Parent {
+		p, ok := b.Nodes[b.Nodes[x].Parent]
+		if !ok || p.Partial {
+			return 0
+		}
+		sibs := p.Children
+		if old {
+			sibs = liveChildrenBefore(b, u, b.Nodes[x].Parent)
+		}
+		j := slices.Index(sibs, x)
+		switch {
+		case j < 0:
+			return 0
+		case after && j+1 < len(sibs):
+			return sibs[j+1]
+		case !after && j > 0:
+			return sibs[j-1]
+		}
+	}
+	return 0
+}
+
+// nvdaLaidOut reports whether element id has a layout object, before the
+// batch or now: not a script, style or template, not hidden, and (while
+// attached) not display:none or display:contents.
+func nvdaLaidOut(b liveBatch, u liveUndo, id int, old bool) bool {
+	n := b.Nodes[id]
+	if liveSkip[n.Tag] {
+		return false
+	}
+	hidden := false
+	if old {
+		_, hidden = liveAttrBefore(b, u, id, "hidden")
+	} else {
+		_, hidden = liveAttr(b, id, "hidden")
+	}
+	return !hidden && !(n.Connected && (n.Display == "none" || n.Display == "contents"))
+}
+
+// nvdaDisplay is element id's display: computed while attached, else its
+// tag's default (block or inline, which is all nvdaSpaceNextTo tells apart).
+func nvdaDisplay(b liveBatch, id int) string {
+	n := b.Nodes[id]
+	if n.Connected && n.Display != "" {
+		return n.Display
+	}
+	if nvdaBlockTags[n.Tag] {
+		return "block"
+	}
+	return "inline"
 }
 
 // nvdaHiddenChild reports whether child element id is left out of its

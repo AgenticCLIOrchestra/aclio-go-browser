@@ -478,7 +478,7 @@ const announcerJS = `(() => {
   // with the lang attributes gives a region's language (VoiceOver's Detect
   // Languages, volanguage.go).
   const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
-    'aria-label', 'aria-description', 'aria-modal', 'alt', 'title', 'lang', 'xml:lang'];
+    'aria-label', 'aria-description', 'aria-modal', 'alt', 'title', 'lang', 'xml:lang', 'type'];
   const docLangFacts = () => {
     let meta = '';
     document.querySelectorAll('meta[http-equiv]').forEach((m) => {
