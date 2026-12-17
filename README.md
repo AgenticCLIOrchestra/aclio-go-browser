@@ -2446,6 +2446,20 @@ kept in one table (`voCommandTable`), medium to low confidence.
 - **VO+Semicolon** (or `VO+;`) locks the VO modifier ("VO lock on"): every key (a `type` action's characters too) is
   taken as VO and that key, so ArrowRight is VO+ArrowRight. VO+Semicolon (or Semicolon alone) unlocks it ("VO lock
   off").
+- **VO+Command+Shift+ArrowLeft / ArrowRight** and **VO+Command+Shift+ArrowUp / ArrowDown** are the speech settings in
+  the rotor (Apple's [Change the VoiceOver voice](https://support.apple.com/guide/voiceover/unac009/mac) and the
+  macOS 10.13 [changed commands](https://support.apple.com/bn-in/guide/voiceover/new-and-changed-voiceover-commands-cpvokysdelta/8/mac/10.13):
+  "Cycle through speech settings (such as voice, rate, or pitch) in the rotor", "Increase or decrease the current
+  speech setting (such as voice, rate, or pitch) in the rotor"). The settings are Voice, Rate, Pitch, Volume and
+  Intonation, in that order, round; the percentages start at 50. Left / Right say the setting and its value ("Rate 50
+  percent"): the first press says the setting adjusted last (Rate before any; Apple: "If the last adjustment you made
+  was to pitch, that's the first setting you hear"), the next ones, with no other key or action between (the keys
+  held), move to the next / previous setting. Up / Down change the setting by 10, within 0 to 100, and say the new
+  value ("60 percent"); at a limit VoiceOver plays "(sound: boundary)" and says nothing. Voice has one voice,
+  "Samantha", so Up / Down there play the boundary sound. The settings are VoiceOver's alone, for the session, and
+  change nothing else: the feed is text, with no voice, rate, pitch or volume, and the result says so. NVDA's synth
+  settings ring (NVDA+Control+arrows) is apart, and NVDA says nothing. Low confidence: the order, the step, the
+  voice's name and the silence at a limit. VO+Command+arrows without Shift stay the web rotor's.
 - While a menu is open, keyboard help or the VO lock is on, keys go to VoiceOver: they reach neither the page nor NVDA
   (NVDA+ keys stay NVDA's), and they cut VoiceOver's speech off and drop a waiting hint as VO keys do, in every NVDA
   mode, browse mode included. NVDA's input help (NVDA+1) and feed are unchanged.

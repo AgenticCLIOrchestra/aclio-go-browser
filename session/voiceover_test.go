@@ -2381,3 +2381,95 @@ func TestVoiceOverPageTextMarks(t *testing.T) {
 		}
 	}
 }
+
+// VO+Command+Shift+arrows are VoiceOver's speech settings rotor: Left /
+// Right cycle through the settings, the first press of a hold on the one
+// adjusted last (Rate before any), Up / Down change it within 0-100, a
+// limit playing the boundary sound; NVDA hears none of it, and its synth
+// settings ring is untouched.
+func TestVoiceOverSpeechRotor(t *testing.T) {
+	a := &announcer{vo: &voState{}, nvda: &nvdaState{}}
+	press := func(key string) ([]string, string) {
+		k := parseKey(key)
+		if a.vo != nil {
+			a.vo.speech.ran = false // as voiceOverKey does
+		}
+		from := len(a.said)
+		ok, msg, err := voKeyCommand(a, k)
+		voSpeechRelease(a)
+		if !ok || err != nil || msg == nil {
+			t.Fatalf("%s: %v, %v, %v", key, ok, msg, err)
+		}
+		var got []string
+		for _, it := range a.said[from:] {
+			if !it.VoiceOver || it.NVDA {
+				t.Errorf("%s: %q not VoiceOver's alone", key, it.Text)
+			}
+			got = append(got, it.Text)
+		}
+		return got, *msg
+	}
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Command+Shift+ArrowRight", []string{"Rate 50 percent"}, "speech settings rotor is on Rate"},
+		{"VO+Command+Shift+ArrowRight", []string{"Pitch 50 percent"}, "on Pitch"},
+		{"VO+Command+Shift+ArrowRight", []string{"Volume 50 percent"}, "on Volume"},
+		{"VO+Command+Shift+ArrowRight", []string{"Intonation 50 percent"}, "on Intonation"},
+		{"VO+Command+Shift+ArrowRight", []string{"Voice Samantha"}, "on Voice"}, // round the ring
+		{"VO+Command+Shift+ArrowLeft", []string{"Intonation 50 percent"}, "on Intonation"},
+		{"VO+Command+Shift+ArrowLeft", []string{"Volume 50 percent"}, "on Volume"},
+		{"VO+Command+Shift+ArrowLeft", []string{"Pitch 50 percent"}, "on Pitch"},
+		{"VO+Command+Shift+ArrowUp", []string{"60 percent"}, "speech text is unaffected"},
+		{"VO+Command+Shift+ArrowUp", []string{"70 percent"}, "Pitch changed to 70 percent"},
+		{"VO+Command+Shift+ArrowUp", []string{"80 percent"}, ""},
+		{"VO+Command+Shift+ArrowUp", []string{"90 percent"}, ""},
+		{"VO+Command+Shift+ArrowUp", []string{"100 percent"}, ""},
+		{"VO+Command+Shift+ArrowUp", []string{voSoundBoundary}, "at its limit"},
+		{"VO+Command+Shift+ArrowLeft", []string{"Rate 50 percent"}, "on Rate"},
+		{"VO+Command+Shift+ArrowLeft", []string{"Voice Samantha"}, "on Voice"},
+		{"VO+Command+Shift+ArrowDown", []string{voSoundBoundary}, "at its limit"}, // the only voice
+		{"VO+Command+Shift+ArrowUp", []string{voSoundBoundary}, "at its limit"},
+		// Another key lets go: the next press starts at Pitch, adjusted last.
+		{"VO+Command+ArrowRight", nil, ""},
+		{"VO+Command+Shift+ArrowRight", []string{"Pitch 100 percent"}, "on Pitch"},
+		{"VO+Command+Shift+ArrowLeft", []string{"Rate 50 percent"}, "on Rate"},
+		{"VO+Command+Shift+ArrowDown", []string{"40 percent"}, "Rate changed to 40 percent"},
+		{"VO+Shift+N", nil, ""},
+		{"VO+Command+Shift+ArrowLeft", []string{"Rate 40 percent"}, "on Rate"},
+		{"VO+Command+Shift+ArrowDown", []string{"30 percent"}, ""},
+		{"VO+Command+Shift+ArrowDown", []string{"20 percent"}, ""},
+		{"VO+Command+Shift+ArrowDown", []string{"10 percent"}, ""},
+		{"VO+Command+Shift+ArrowDown", []string{"0 percent"}, ""},
+		{"VO+Command+Shift+ArrowDown", []string{voSoundBoundary}, "at its limit"},
+	} {
+		if !voSpeechArrow(parseKey(c.key)) {
+			// Not the speech rotor's key: only let go of the hold.
+			if a.vo != nil {
+				a.vo.speech.ran = false
+			}
+			voSpeechRelease(a)
+			continue
+		}
+		got, result := press(c.key)
+		if !slices.Equal(got, c.want) || !strings.Contains(result, c.result) {
+			t.Errorf("%s: VoiceOver %q, result %q; want %q, %q", c.key, got, result, c.want, c.result)
+		}
+	}
+	// NVDA's synth settings ring is apart, still at its defaults.
+	if r := ringNow(a.nvda); a.nvda.ring.set || r != defaultRing() {
+		t.Errorf("NVDA's ring %+v", r)
+	}
+	// VO+Command+arrows without Shift stay the web rotor's.
+	for _, key := range []string{"VO+Command+ArrowRight", "VO+Command+ArrowDown", "VO+Shift+ArrowRight", "NVDA+Control+ArrowRight"} {
+		if voSpeechArrow(parseKey(key)) {
+			t.Errorf("%s taken as the speech rotor's", key)
+		}
+	}
+	if voCommandDoc(parseKey("VO+Command+Shift+ArrowLeft")) != "Cycle through speech settings (such as voice, rate, or pitch) in the rotor" ||
+		voCommandDoc(parseKey("VO+Command+Shift+ArrowDown")) != "Increase or decrease the current speech setting (such as voice, rate, or pitch) in the rotor" {
+		t.Error("keyboard help doesn't describe the speech rotor's keys")
+	}
+}

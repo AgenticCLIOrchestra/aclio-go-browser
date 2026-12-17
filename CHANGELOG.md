@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.341.0] - 2026-12-17
+
+### Added
+- VoiceOver's speech settings in the rotor, VO+Command+Shift+ArrowLeft / ArrowRight / ArrowUp / ArrowDown, which fell through to "not simulated" (Apple's [Change the VoiceOver voice](https://support.apple.com/guide/voiceover/unac009/mac), the macOS 10.13 changed commands and the 10.8 guide). The settings are Voice, Rate, Pitch, Volume and Intonation, VoiceOver's alone, for the session (`session/vospeech.go`):
+  - Left / Right say the setting and its value, "Rate 50 percent" as in Apple's "Pitch 50 percent". The first press says the setting adjusted last (Rate in a fresh session); the next ones, with no other key or action between, go to the next / previous setting, round
+  - Up / Down change the setting by 10 within 0 to 100 and say the new value ("60 percent"). At a limit VoiceOver plays "(sound: boundary)" and says nothing. Voice has one voice, "Samantha", so Up / Down there play the boundary sound
+  - Low confidence: the settings' order, the step, the voice's name and the silence at a limit
+  - The feed is text, so no other speech changes: the result says the setting changed and the speech text is unaffected. The keys cut VoiceOver's speech off and drop a waiting hint, as other VO keys do, and reach neither the page nor NVDA, in every NVDA mode
+  - NVDA is unchanged: its synth settings ring (NVDA+Control+arrows) is apart, and it says nothing for these keys. VO+Command+arrows without Shift stay the web rotor's
+- The four keys are in the General commands (`voiceOverCommandTable`), in Apple's 10.13 words ("Cycle through speech settings (such as voice, rate, or pitch) in the rotor", "Increase or decrease the current speech setting (such as voice, rate, or pitch) in the rotor"), so keyboard help (VO+K), the Commands menu (VO+H+H) and a User command set name them
+- The README's VoiceOver keys describe them
+- New tests: `TestVoiceOverSpeechRotor`, `TestE2EVoiceOverSpeechRotor`
+
 ## [0.340.0] - 2026-12-17
 
 ### Fixed
@@ -4496,6 +4509,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.341.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.340.0...v0.341.0
 [0.340.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.339.0...v0.340.0
 [0.339.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.338.0...v0.339.0
 [0.338.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.337.0...v0.338.0
