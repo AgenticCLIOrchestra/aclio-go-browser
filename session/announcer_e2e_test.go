@@ -722,14 +722,19 @@ c.onkeydown = e => { if (e.key === 'ArrowDown') { c.setAttribute('aria-activedes
 func TestE2ESelectPopupCloseNotMarked(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, `<!doctype html><title>Sel</title>
-<select id="s" aria-label="Fruit"><option>Apple</option><option>Banana</option><option>Date</option></select>`)
+<select id="s" aria-label="Fruit"><option>Apple</option><option>Banana</option><option>Date</option></select>
+<p aria-live="polite" id="log"></p>
+<script>
+const s = document.getElementById('s');
+s.onchange = () => { document.getElementById('log').textContent = 'Showing ' + s.value; };
+</script>`)
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	browseStep(t, b, press("Alt+ArrowDown"))
 	browseStep(t, b, press("ArrowDown"))
 	nvda, vo, _ := browseStep(t, b, press("Escape"))
-	if len(nvda) > 0 && strings.HasPrefix(nvda[0], "Showing") {
-		t.Errorf("NVDA %q after closing the popup, want the value before Showing; VoiceOver %q", nvda, vo)
+	if want := []string{"Banana", "collapsed", "Showing Banana"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA %q after closing the popup, want %q; VoiceOver %q", nvda, want, vo)
 	}
 }
 
