@@ -16,7 +16,7 @@ import (
 // VoiceOverRowColumnNumbersOff, a cell's coordinates are left out). So, in
 // VoiceOver's feed:
 //   - Focus entering a table (or landing on one): its name, "table", and its
-//     size ("3 rows, 2 columns").
+//     size, columns first ("2 columns, 3 rows").
 //   - Focus (or the active descendant) landing on a cell or grid cell: its
 //     content, then its column's header text when the column changed and
 //     its row's when the row changed (since the cell before, in the same
@@ -25,10 +25,12 @@ import (
 //     table row" off (Preset's VoiceOverTableRowHeaderOff; on by default),
 //     a cell reached across its row leaves the column header out.
 //
-// No primary source gives Chrome's exact strings: the phrasing here is
-// medium confidence, from bug reports ("Row 2 of 7", WebKit bug 235740;
-// "Column 2, row 1", Mozilla bug 1628236), and is kept in
-// tableSizeVoiceOver and cellCoordsVoiceOver so it is easy to correct.
+// Apple doesn't publish the spoken strings. A table's size, columns first
+// ("Revenue by quarter table 3 columns, 3 rows"), is as recorded with real
+// VoiceOver on macOS 26.7.3 with Chrome 158 and Safari 26.6.2. A cell's
+// coordinates are medium confidence, from bug reports ("Row 2 of 7", WebKit
+// bug 235740; "Column 2, row 1", Mozilla bug 1628236). Both are kept in
+// tableSizeVoiceOver and cellCoordsVoiceOver so they are easy to correct.
 
 // tableRolesVoiceOver are the roles VoiceOver says a table's size for.
 var tableRolesVoiceOver = []string{"table", "grid", "treegrid"}
@@ -37,13 +39,13 @@ var tableRolesVoiceOver = []string{"table", "grid", "treegrid"}
 // and coordinates for.
 var cellRolesVoiceOver = []string{"cell", "gridcell"}
 
-// tableSizeVoiceOver is a table's size as VoiceOver says it: "3 rows, 2
-// columns", "1 row, 1 column"; "" when either count is unknown.
+// tableSizeVoiceOver is a table's size as VoiceOver says it, columns first:
+// "2 columns, 3 rows", "1 column, 1 row"; "" when either count is unknown.
 func tableSizeVoiceOver(role string, rows, columns int) string {
 	if !slices.Contains(tableRolesVoiceOver, role) || rows < 1 || columns < 1 {
 		return ""
 	}
-	return plural(rows, "row", "rows") + ", " + plural(columns, "column", "columns")
+	return plural(columns, "column", "columns") + ", " + plural(rows, "row", "rows")
 }
 
 // cellCoordsVoiceOver is cell c's place as VoiceOver says it with "Speak
@@ -148,7 +150,7 @@ func VoiceOverCellCoords(c BrowseTableCell) string {
 }
 
 // VoiceOverTableSize is what VO-Shift-T-T says in cell c: its table's
-// dimensions, "3 rows, 3 columns" (tableSizeVoiceOver); "" when a count
+// dimensions, columns first, "3 columns, 3 rows" (tableSizeVoiceOver); "" when a count
 // isn't known.
 func VoiceOverTableSize(c BrowseTableCell) string {
 	return tableSizeVoiceOver("table", c.TableRows, c.TableColumns)

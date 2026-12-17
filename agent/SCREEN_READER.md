@@ -196,7 +196,7 @@ of N, column C of M"; a sorted header says "sort up" or "sort down" after its
 role, and VO+| (no Shift) jumps from a cell to the sort button in its column's
 header, which VO+Space then presses ("(sound: not found)" when there is none). VO+Command+= turns VoiceOver's table item grouping, for the table the cursor is on or in only (nothing off a table), on
 ("Table item grouping on") or off: on, VO+ArrowRight / VO+ArrowLeft take a
-table as one item, said by its name and size ("3 rows, 2 columns"), and step
+table as one item, said by its name and size ("2 columns, 3 rows"), and step
 over it, and only VO+Shift+ArrowDown goes into its cells.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
 found)" when it finds nothing, "(sound: boundary)" when its cursor can't move

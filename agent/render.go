@@ -254,7 +254,7 @@ changed and "row 3 of 3, column 2 of 3"; VO+Home / VO+End go to the first /
 last cell, VO+Command+Y / VO+Command+Shift+Y to the next / previous column.
 In a cell VO+R says the row header (twice: reads the row on from the cursor),
 VO+C the column header (twice: reads the column down), VO+Shift+T the row
-and column numbers (twice: the table's size, "3 rows, 3 columns"). The
+and column numbers (twice: the table's size, "3 columns, 3 rows"). The
 VoiceOver cursor is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it
 (that focus change is announced by both readers, as any is), and moving focus
 (Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
@@ -677,7 +677,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver doesn't speak a table cell's row and column numbers ("row 2 of 3, column 2 of 2") as it reaches the cell; VO+Shift+T still says them.`)
 	}
 	if p.VoiceOverGroupTableItems {
-		lines = append(lines, `VoiceOver's table item grouping is on: VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name and size ("3 rows, 2 columns"), and step over it; VO+Shift+ArrowDown interacts with its cells (VO+Command+= turns it off for the table the cursor is on or in).`)
+		lines = append(lines, `VoiceOver's table item grouping is on: VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name and size ("2 columns, 3 rows"), and step over it; VO+Shift+ArrowDown interacts with its cells (VO+Command+= turns it off for the table the cursor is on or in).`)
 	}
 	if p.VoiceOverAlwaysAllowKeyboardNav {
 		lines = append(lines, `VoiceOver always allows keyboard commands to navigate websites: Quick Nav takes its keys even where focus is in a widget that handles them itself (the arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button or combo box, every key in a role=application), so they don't reach the page while Quick Nav is on.`)

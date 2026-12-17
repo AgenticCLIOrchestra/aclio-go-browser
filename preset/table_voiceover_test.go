@@ -28,7 +28,7 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 		cur, prev *FocusedElement
 		want      []string
 	}{
-		{"into the grid", age, nil, []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"into the grid", age, nil, []string{"People", "table", "2 columns, 3 rows", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
 		{"next column", age, ann, []string{"30", "Age", "row 2 of 3, column 2 of 2"}},
 		{"next row", bob, age, []string{"41", "Bob", "row 3 of 3, column 2 of 2"}},
 		{"back", ann, bob, []string{"Ann", "Name", "row 2 of 3, column 1 of 2"}},
@@ -68,7 +68,7 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 		cur, prev *FocusedElement
 		want      []string
 	}{
-		{"into the grid, header off", age, nil, []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"into the grid, header off", age, nil, []string{"People", "table", "2 columns, 3 rows", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
 		{"next column, header off", age, ann, []string{"30", "row 2 of 3, column 2 of 2"}},
 		{"next row, header off", bob, age, []string{"41", "Bob", "row 3 of 3, column 2 of 2"}},
 		{"back, header off", ann, bob, []string{"Ann", "Name", "row 2 of 3, column 1 of 2"}},
@@ -103,12 +103,12 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 	if got, want := VoiceOverCellCoords(*bob.TableCell), "row 3 of 3, column 2 of 2"; got != want {
 		t.Errorf("VO-Shift-T: %q, want %q", got, want)
 	}
-	if got, want := VoiceOverTableSize(*bob.TableCell), "3 rows, 2 columns"; got != want {
+	if got, want := VoiceOverTableSize(*bob.TableCell), "2 columns, 3 rows"; got != want {
 		t.Errorf("VO-Shift-T-T: %q, want %q", got, want)
 	}
 
 	// A single row and column, and a table with no size known.
-	if got, want := tableSizeVoiceOver("table", 1, 1), "1 row, 1 column"; got != want {
+	if got, want := tableSizeVoiceOver("table", 1, 1), "1 column, 1 row"; got != want {
 		t.Errorf("size: %q, want %q", got, want)
 	}
 	if got := tableSizeVoiceOver("table", 0, 2); got != "" {
@@ -172,7 +172,7 @@ func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
 					ColumnHeaders: header, TableRows: 1, TableColumns: 2}}}
 	}
 	first, second := grid(11, "1", "A", 1), grid(12, "2", "B", 2)
-	if got, want := Announce(first, nil, ""), []string{"Scores", "table", "1 row, 2 columns", "1", "A", "row 1 of 1, column 1 of 2"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(first, nil, ""), []string{"Scores", "table", "2 columns, 1 row", "1", "A", "row 1 of 1, column 1 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("focus: %q, want %q", got, want)
 	}
 	if got, want := Announce(second, first, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
@@ -202,7 +202,7 @@ func TestAnnounceVoiceOverRowColumnNumbersOff(t *testing.T) {
 	off := VoiceOverOptions{RowColumnNumbersOff: true}
 	ann := voCell(1, 2, 1, "Ann", "Name", "")
 	age := voCell(2, 2, 2, "30", "Age", "Ann")
-	if got, want := AnnounceWith(age, nil, "", off), []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceWith(age, nil, "", off), []string{"People", "table", "2 columns, 3 rows", "30", "Age", "Ann"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into the grid: %q, want %q", got, want)
 	}
 	if got, want := AnnounceWith(age, ann, "", off), []string{"30", "Age"}; !reflect.DeepEqual(got, want) {
@@ -216,7 +216,7 @@ func TestAnnounceVoiceOverRowColumnNumbersOff(t *testing.T) {
 	grid := &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), NodeID: 10, TableRows: 1, TableColumns: 2,
 		ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr("1"), NodeID: 11,
 			TableCell: &BrowseTableCell{Table: 10, Row: 1, Column: 1, RowSpan: 1, ColumnSpan: 1, ColumnHeaders: "A", TableRows: 1, TableColumns: 2}}}
-	if got, want := AnnounceWith(grid, nil, "", off), []string{"Scores", "table", "1 row, 2 columns", "1", "A"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceWith(grid, nil, "", off), []string{"Scores", "table", "2 columns, 1 row", "1", "A"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("active descendant: %q, want %q", got, want)
 	}
 	if got, want := VoiceOverCellCoords(*age.TableCell), "row 2 of 3, column 2 of 2"; got != want {

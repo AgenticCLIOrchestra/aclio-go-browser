@@ -99,7 +99,7 @@ func VoiceOverSizeUnitsSettings() []VoiceOverSizeUnits {
 }
 
 // VoiceOverRowCount is the rows part of the table size VoiceOver says
-// (tableSizeVoiceOver): "3 rows", "1 row" (low confidence). It is not
+// (tableSizeVoiceOver, after the columns): "3 rows", "1 row". It is not
 // what Speak Update says when the row count changes ("2 rows added").
 func VoiceOverRowCount(rows int) string {
 	return plural(max(rows, 0), "row", "rows")
