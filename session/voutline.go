@@ -25,7 +25,11 @@ func outlineRows(s playwright.CDPSession, fe *preset.FocusedElement, node int, c
 		return
 	}
 	rows := outlineRowsOf(s, ids[container])
-	if i := slices.Index(rows.rows, node); i >= 0 {
+	list := rows.rows
+	if *fe.Role == "row" {
+		list = rows.tableRows
+	}
+	if i := slices.Index(list, node); i >= 0 {
 		fe.VoiceOverRow = i + 1
 	}
 	if ctx[container].Role == "tree" {
@@ -58,6 +62,10 @@ type treeRows struct {
 	// treeItems is how many of them are tree items (a tree's AXRows,
 	// getTreeItemDescendantNodeIds).
 	treeItems int
+	// tableRows are the rows of a table, grid or treegrid as Chromium's
+	// AXTableInfo lists them (GetTableRowRowIndex): found through ignored
+	// nodes, generic containers, groups and row groups, never inside a row.
+	tableRows []int
 }
 
 // outlineRowsOf is tree's (a backendDOMNodeId's) rows, kept in treeRowCache
@@ -114,7 +122,31 @@ func readOutlineRows(s playwright.CDPSession, tree int) treeRows {
 	if !ok {
 		return treeRows{}
 	}
-	return voOutlineRows(t, n)
+	r := voOutlineRows(t, n)
+	r.tableRows = voTableRows(t, n)
+	return r
+}
+
+// voTableRows is the rows of the table, grid or treegrid at node n of t as
+// AXTableInfo's FindRows lists them: it looks through ignored nodes,
+// generic containers, groups and row groups, and takes a row without going
+// into it.
+func voTableRows(t *voTree, n int) []int {
+	var rows []int
+	var walk func(int)
+	walk = func(i int) {
+		for _, c := range t.nodes[i].children {
+			nd := t.nodes[c]
+			switch {
+			case !nd.ignored && nd.role == "row":
+				rows = append(rows, nd.backend)
+			case nd.ignored, nd.role == "generic", nd.role == "group", nd.role == "rowgroup":
+				walk(c)
+			}
+		}
+	}
+	walk(n)
+	return rows
 }
 
 // voOutlineRows is the rows under node n of t, depth first, as Chromium on

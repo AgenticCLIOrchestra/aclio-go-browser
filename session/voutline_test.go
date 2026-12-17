@@ -40,6 +40,31 @@ func TestVoOutlineRows(t *testing.T) {
 	}
 }
 
+// A row is numbered among its table's rows as AXTableInfo finds them: not
+// those inside another row.
+func TestVoTableRows(t *testing.T) {
+	node := func(id string, backend int, role string, children ...string) cdpAXNode {
+		n := voAXNode(id, role, false, "", children...)
+		n.BackendNodeID = backend
+		return n
+	}
+	tr := voTreeOf([]cdpAXNode{
+		node("1", 201, "treegrid", "2", "7", "9"),
+		node("2", 202, "row", "3"),
+		node("3", 203, "gridcell", "4"),
+		node("4", 204, "tree", "5", "6"),
+		node("5", 205, "treeitem"),
+		node("6", 206, "treeitem"),
+		node("7", 207, "rowgroup", "8"),
+		node("8", 208, "row"),
+		node("9", 209, "row"),
+	})
+	got := voTableRows(tr, tr.byBackend[201])
+	if want := []int{202, 208, 209}; !reflect.DeepEqual(got, want) {
+		t.Errorf("voTableRows = %v, want %v", got, want)
+	}
+}
+
 // A tree item is numbered in its nearest tree or treegrid, a row in its
 // treegrid, grid or table (the nearest).
 func TestOutlineContainer(t *testing.T) {
