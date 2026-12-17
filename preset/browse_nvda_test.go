@@ -174,6 +174,15 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"unnamed form by line", BrowseField{Role: "form"}, BrowseCaret, []string{"section"}},
 		{"unnamed form by D", BrowseField{Role: "form"}, BrowseQuickNav, []string{"section"}},
 		{"named form by D", BrowseField{Role: "form", Name: "Prefs", NameExplicit: true}, BrowseQuickNav, []string{"Prefs", "form"}},
+		// A tab panel is a property page, layout to getPresentationCategory,
+		// named or not: by focus and quick navigation a named one says its
+		// name and role (getControlFieldSpeech's special case), by line and
+		// by character nothing; an unnamed one nothing ever.
+		{"named tab panel by focus", BrowseField{Role: "tabpanel", Name: "Details", NameExplicit: true, LabelVisible: true, Content: "Details content."}, BrowseQuickNav, []string{"Details", "property page"}},
+		{"named tab panel by line", BrowseField{Role: "tabpanel", Name: "Details", NameExplicit: true, LabelVisible: true, Content: "Details content."}, BrowseCaret, nil},
+		{"named tab panel by character", BrowseField{Role: "tabpanel", Name: "Details", NameExplicit: true, LabelVisible: true, Content: "Details content."}, BrowseDetail, nil},
+		{"unnamed tab panel by focus", BrowseField{Role: "tabpanel", Content: "Details content."}, BrowseQuickNav, nil},
+		{"unnamed tab panel by line", BrowseField{Role: "tabpanel", Content: "Details content."}, BrowseCaret, nil},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -205,6 +214,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{BrowseField{Role: "complementary", Name: "Related"}, nil},
 		{BrowseField{Role: "region", Name: "Filters"}, []string{"out of region"}},
 		{BrowseField{Role: "region"}, nil}, // unnamed: layout
+		{BrowseField{Role: "tabpanel", Name: "Details"}, nil},
 	} {
 		if got := NVDABrowseExit(nil, nil, c.f); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %s %s: %q, want %q", c.f.Role, c.f.ChromeRole, got, c.want)
@@ -232,6 +242,29 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{ChromeRole: "Figcaption"}, {Role: "caption"}, {Role: "form"}} {
 		if got := VoiceOverBufferCategory(nil, f); got != BrowseLayout {
 			t.Errorf("VoiceOver %s %s: category %v, want layout", f.Role, f.ChromeRole, got)
+		}
+	}
+	// A tab panel is layout, named or not, to NVDA's and VoiceOver's
+	// buffers; NVDA announces a named one on focus and quick navigation.
+	for _, c := range []struct {
+		f         BrowseField
+		announced bool
+	}{
+		{BrowseField{Role: "tabpanel", Name: "Details"}, true},
+		{BrowseField{Role: "tabpanel"}, false},
+		{BrowseField{Role: "group", Name: "Ship"}, false},
+		{BrowseField{Role: "region", Name: "Plain"}, false},
+	} {
+		if c.f.Role == "tabpanel" {
+			if got := NVDABrowseCategory(nil, c.f); got != BrowseLayout {
+				t.Errorf("tab panel %q: category %v, want layout", c.f.Name, got)
+			}
+			if got := VoiceOverBufferCategory(nil, c.f); got != BrowseLayout {
+				t.Errorf("VoiceOver tab panel %q: category %v, want layout", c.f.Name, got)
+			}
+		}
+		if got := NVDAAnnouncedOnFocus(nil, c.f); got != c.announced {
+			t.Errorf("NVDAAnnouncedOnFocus %s %q: %v, want %v", c.f.Role, c.f.Name, got, c.announced)
 		}
 	}
 }

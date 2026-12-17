@@ -253,8 +253,7 @@ func speakNodeWhole(a *announcer, buf *vbuf, n int) {
 	}
 	st := a.nvda
 	to := buf.stackOf(n)
-	switch buf.nodes[n].cat {
-	case preset.BrowseContainer, preset.BrowseMarker, preset.BrowseCell:
+	if c := buf.nodes[n].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || announcedOnFocus(buf, n) {
 		to = append(to, n)
 	}
 	items := transition(localeOf(a), buf, focusFrom(nodesOf(buf, st.stack), to), to, preset.BrowseQuickNav, &st.cell)

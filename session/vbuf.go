@@ -1228,14 +1228,15 @@ func ariaDescribed(dom pageDOM, id int, description string) bool {
 // stackOf is node i's ancestors that NVDA announces as context when the
 // cursor enters them (containers, markers and table cells, clickable
 // elements: see clickableSpeech, and layout elements with an
-// aria-description, which NVDA says entering them, and a treegrid's rows,
-// tree view items whose start says their expanded state and level),
-// outermost first.
+// aria-description, which NVDA says entering them, a treegrid's rows,
+// tree view items whose start says their expanded state and level, and a
+// named tab panel, said on focus and quick navigation: see
+// announcedOnFocus), outermost first.
 func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
 		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable ||
-			(c == preset.BrowseLayout && (b.nodes[p].field.DescriptionFromAria || b.nodes[p].field.InTreeGrid)) {
+			(c == preset.BrowseLayout && (b.nodes[p].field.DescriptionFromAria || b.nodes[p].field.InTreeGrid)) || announcedOnFocus(b, p) {
 			out = append(out, p)
 		}
 		if p == b.root {
@@ -1246,6 +1247,15 @@ func (b *vbuf) stackOf(i int) []int {
 		out[l], out[r] = out[r], out[l]
 	}
 	return out
+}
+
+// announcedOnFocus reports whether node n is, in NVDA's buffer, a layout
+// field NVDA still announces when focus or a quick navigation key takes
+// the cursor into it: a named tab panel (preset.NVDAAnnouncedOnFocus). By
+// line NVDABrowseEnter says nothing for it, and NVDABrowseExit nothing
+// leaving it. VoiceOver's buffer leaves it out.
+func announcedOnFocus(b *vbuf, n int) bool {
+	return !b.voiceOver && b.nodes[n].cat == preset.BrowseLayout && preset.NVDAAnnouncedOnFocus(b.settings, b.nodes[n].field)
 }
 
 // vbufWalker lays the tree out in lines.
