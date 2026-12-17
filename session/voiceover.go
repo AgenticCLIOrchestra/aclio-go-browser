@@ -3170,9 +3170,16 @@ const listChangedJS = `function() {
   return changed;
 }`
 
+// dialogChangedJS is listChangedJS for a dialog: any element inside it
+// being shown or hidden counts, under its own property names.
+var dialogChangedJS = strings.NewReplacer(
+	"li, [role=listitem]", "*",
+	"__aclioList", "__aclioDialog",
+).Replace(listChangedJS)
+
 // elementChanged is whether el (a backendDOMNodeId) changed inside since it
-// was last asked about, by watch (listChangedJS); true when that can't be
-// told.
+// was last asked about, by watch (listChangedJS or dialogChangedJS); true
+// when that can't be told.
 func elementChanged(s playwright.CDPSession, el int, watch string) bool {
 	var node struct {
 		Object struct {
@@ -3248,10 +3255,41 @@ func dialogSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	}
 	for i := range ctx {
 		if (ctx[i].Role == "dialog" || ctx[i].Role == "alertdialog") && ids[i] != 0 {
-			ctx[i].DialogItems = readDialogItemCount(s, ids[i])
+			ctx[i].DialogItems = dialogItemCountOf(s, ids[i])
 		}
 	}
 }
+
+// dialogItemCountOf is dialog's count of items, kept in dialogCounts until
+// the dialog changes inside, so Tab within a large dialog doesn't query its
+// whole subtree each time; 0 when it can't be read.
+func dialogItemCountOf(s playwright.CDPSession, dialog int) int {
+	key := gridKey{s, dialog}
+	dialogCounts.mu.Lock()
+	n, ok := dialogCounts.m[key]
+	dialogCounts.mu.Unlock()
+	if changed := elementChanged(s, dialog, dialogChangedJS); ok && !changed {
+		return n
+	}
+	n = readDialogItemCount(s, dialog)
+	dialogCounts.mu.Lock()
+	defer dialogCounts.mu.Unlock()
+	if n == 0 {
+		delete(dialogCounts.m, key)
+		return 0
+	}
+	if len(dialogCounts.m) >= 256 {
+		clear(dialogCounts.m)
+	}
+	dialogCounts.m[key] = n
+	return n
+}
+
+// dialogCounts keeps each dialog's count of items until it changes inside.
+var dialogCounts = struct {
+	mu sync.Mutex
+	m  map[gridKey]int
+}{m: map[gridKey]int{}}
 
 // readDialogItemCount reads dialog's (a backendDOMNodeId's) accessibility
 // subtree and counts the items in it (voItems); 0 when it can't be read.
