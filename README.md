@@ -2127,8 +2127,8 @@ new row as a focus change: the list or table it enters, then the row's name, sta
 - **The month, week and `datetime-local` pickers** (Blink's `month_picker.js`, `calendar_picker.js` and
   `datetimelocal_picker.js`): opened the same way (Alt+ArrowDown, F4 or Space on the input; Enter or Space on its "Show
   month picker" / "Show week picker" / "Show local date and time picker" button), each move key putting the value into
-  the input (`input` when it changes; even an unmoved key fills an empty input); Enter commits it (`change` when the value changed), Escape puts the first value back,
-  then closes it. The month picker is a grid of months: ArrowLeft / ArrowRight move a month, ArrowUp / ArrowDown four
+  the input (`input` when it changes; even an unmoved key fills an empty input); Enter commits it (`change` when the
+  value changed), Escape puts the first value back, then closes it. The month picker is a grid of months: ArrowLeft / ArrowRight move a month, ArrowUp / ArrowDown four
   (a row), Page Up / Page Down a year, Home / End to January / December (of the year before / after from there), always
   to the nearest month within min and max that way; NVDA says "table", "January 2024", "selected" (Blink's medium month
   format, Intl's long month and year). The week picker is the calendar selecting whole weeks: every arrow moves a week,
