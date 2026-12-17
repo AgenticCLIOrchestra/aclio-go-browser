@@ -92,8 +92,8 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 	t.Run("voRendered collapses HTML white space only", func(t *testing.T) {
 		for in, want := range map[string]string{
 			"\n Q \t\r\f A \n": "Q A",
-			"Saved ":           "Saved ",
-			"Copied ":          "Copied ",
+			"Saved\u00a0":      "Saved\u00a0",
+			"Copied\u2009":     "Copied\u2009",
 			"a\vb":             "a\vb",
 		} {
 			if got := voRendered(in); got != want {

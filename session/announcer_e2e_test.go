@@ -348,7 +348,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`const remount = () => x.replaceChildren(...['Q', 'A'].map(s => Object.assign(document.createElement('p'), {textContent: s})));
 			remount(); await tick(); remount()`, nil},
 		{"indented messages remounted with an NBSP", "<div role=\"log\" aria-relevant=\"additions\" id=\"x\">\n  <p>Q</p>\n  <p>A</p>\n</div>",
-			`x.replaceChildren(...['Q', 'A '].map(s => Object.assign(document.createElement('p'), {textContent: s})))`,
+			`x.replaceChildren(...['Q', 'A\u00a0'].map(s => Object.assign(document.createElement('p'), {textContent: s})))`,
 			said("Q A")},
 		{"remounted inside an atomic element", `<div aria-live="polite"><div aria-atomic="true" id="x">Page <span>2</span> of 5</div></div>`,
 			`x.querySelector('span').replaceWith(Object.assign(document.createElement('span'), {textContent: '2'}))`, nil},
