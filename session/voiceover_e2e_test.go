@@ -3697,3 +3697,52 @@ func TestE2EVoiceOverInsertionPointEnd(t *testing.T) {
 		t.Errorf("combobox VO+Fn+F4 twice: VoiceOver %q, want the role alone", vo)
 	}
 }
+
+// VO+Command+Shift+arrows are VoiceOver's speech settings rotor, in every
+// NVDA mode: Right starts on Rate and goes on to Pitch, Up and Down change
+// it by 10, a limit plays the boundary sound, and the next press after
+// another key starts on the setting adjusted last. NVDA says nothing, no
+// key reaches the page, VO+Command+arrows stay the web rotor's and NVDA's
+// synth settings ring is untouched.
+func TestE2EVoiceOverSpeechRotor(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, rotorServer(t), "/")
+	steps := []struct {
+		mode   action.NVDAMode
+		key    string
+		want   []string
+		result string
+	}{
+		{"", "VO+Command+Shift+ArrowRight", []string{"Rate 50 percent"}, "speech settings rotor is on Rate, 50 percent"},
+		{"", "VO+Command+Shift+ArrowRight", []string{"Pitch 50 percent"}, "on Pitch"},
+		{"", "VO+Command+Shift+ArrowUp", []string{"60 percent"}, "speech text is unaffected"},
+		{action.NVDAModeBrowse, "VO+Command+Shift+ArrowRight", []string{"Pitch 60 percent"}, "on Pitch"},
+		{"", "VO+Command+Shift+ArrowLeft", []string{"Rate 50 percent"}, "on Rate"},
+		{"", "VO+Command+Shift+ArrowLeft", []string{"Voice Samantha"}, "on Voice"},
+		{"", "VO+Command+Shift+ArrowDown", []string{"(sound: boundary)"}, "at its limit"},
+		{action.NVDAModeInputHelp, "VO+Command+Shift+ArrowRight", []string{"Pitch 60 percent"}, "on Pitch"},
+		{action.NVDAModeSleep, "VO+Command+Shift+ArrowDown", []string{"50 percent"}, "Pitch changed to 50 percent"},
+		{action.NVDAModeOneKeyPass, "VO+Command+Shift+ArrowLeft", []string{"Pitch 50 percent"}, "on Pitch"},
+		{action.NVDAModeFocus, "VO+Command+Shift+ArrowRight", []string{"Pitch 50 percent"}, "on Pitch"},
+	}
+	for _, s := range steps {
+		if s.mode != "" {
+			browseStep(t, b, nvdaMode(s.mode))
+		}
+		nvda, vo, results := browseStep(t, b, press(s.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, s.want) || len(results) == 0 || !strings.Contains(results[len(results)-1], s.result) {
+			t.Errorf("%s (NVDA mode %q): NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", s.key, s.mode, nvda, vo, results, s.want, s.result)
+		}
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
+	}
+	// Without Shift the keys are the web rotor's still.
+	if nvda, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Links"}) || len(nvda) != 0 {
+		t.Errorf("VO+Command+ArrowRight: VoiceOver %q (NVDA %q)", vo, nvda)
+	}
+	// NVDA's synth settings ring starts where it did: on Rate, at 50.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Rate 55"}) {
+		t.Errorf("NVDA+Control+ArrowUp: NVDA %q", nvda)
+	}
+}

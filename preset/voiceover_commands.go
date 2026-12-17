@@ -71,6 +71,13 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},
 	{"VO+V", "General", "Open the Verbosity rotor"},
+	// The speech settings in the rotor (session/vospeech.go), in macOS
+	// 10.13's words (cpvokysdelta): one description for both arrows of a
+	// pair, a User command set naming it running the first.
+	{"VO+Command+Shift+ArrowRight", "General", "Cycle through speech settings (such as voice, rate, or pitch) in the rotor"},
+	{"VO+Command+Shift+ArrowLeft", "General", "Cycle through speech settings (such as voice, rate, or pitch) in the rotor"},
+	{"VO+Command+Shift+ArrowUp", "General", "Increase or decrease the current speech setting (such as voice, rate, or pitch) in the rotor"},
+	{"VO+Command+Shift+ArrowDown", "General", "Increase or decrease the current speech setting (such as voice, rate, or pitch) in the rotor"},
 	// The general commands that change only what is on the screen
 	// (session/vovisual.go): nothing audible.
 	{"VO+Shift+Fn+F11", "General", "Turn the screen curtain on or off"},
