@@ -13,7 +13,8 @@ import (
 // alone; hidden content, blank text, busy regions, aria-live="off" and
 // regions inserted already filled (except alerts) stay silent; a busy region
 // is spoken once, whole, when it stops being busy; replacing text with
-// identical text (compared exactly) is silent; a region outside the active
+// identical rendered text (runs of HTML white space count as one space,
+// other spaces exactly) is silent; a region outside the active
 // aria-modal dialog is silent, since Chromium on macOS prunes everything
 // outside it. A removed node can't be styled, so stylesheet-hidden text
 // removed from a region that lists removals is spoken.
@@ -34,7 +35,7 @@ type voUnit struct {
 	atomic int // the element spoken whole, 0 for none
 	// pieces are the relevant changes' text; added and removed the text of
 	// all the nodes added and removed, to tell a replacement with identical
-	// text.
+	// rendered text (voRendered).
 	pieces, added, removed []string
 	textChanged            bool
 	// audible: a relevant change to what is rendered, the only kind that is
@@ -265,9 +266,10 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []
 		if spoken[u.region.Root] || !u.audible {
 			continue
 		}
-		// Replacing nodes with ones of identical (raw) text changed nothing
-		// VoiceOver hears.
-		if !u.textChanged && strings.Join(u.added, " ") == strings.Join(u.removed, " ") {
+		// Replacing nodes with ones of identical rendered text changed nothing
+		// VoiceOver hears: white-space-only text nodes, such as an indented
+		// region's line breaks, aren't in Chromium's accessibility tree.
+		if !u.textChanged && voRendered(strings.Join(u.added, " ")) == voRendered(strings.Join(u.removed, " ")) {
 			continue
 		}
 		if u.atomic != 0 {
@@ -325,4 +327,17 @@ func voPruned(b liveBatch, id int) bool {
 		}
 	}
 	return true
+}
+
+// voRendered is s as rendered, to tell a replacement with identical text:
+// runs of HTML white space (space, tab, line feed, carriage return, form
+// feed), which layout collapses, are one space, and the ends are trimmed, as
+// Blink's SimplifyWhiteSpace(IsHTMLSpace) does. Other spaces, such as U+00A0
+// and U+2009, are kept: real VoiceOver tells "Saved" from "Saved" and a
+// no-break space, the usual way an app forces a repeat, so not liveNorm,
+// whose jsSpace includes them.
+func voRendered(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f'
+	}), " ")
 }

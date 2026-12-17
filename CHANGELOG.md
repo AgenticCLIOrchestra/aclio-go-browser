@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.334.1] - 2026-12-17
+
+### Fixed
+- VoiceOver no longer speaks a live region whose children are all replaced by equal copies (a parent re-render) when the region's original markup had white space between them. For a `role="log"` written as indented HTML holding "Which region grew most?" and "Europe grew 12 percent compared with last quarter.", the first `replaceChildren` with equal `<p>`s said both; it is now silent every time, as real VoiceOver with Chrome and Safari is. The replacement's removed and added text is compared as rendered (`voRendered` in `session/livevoiceover.go`): runs of HTML white space (space, tab, line feed, carriage return, form feed) are one space and the ends are trimmed, as Blink's `SimplifyWhiteSpace(IsHTMLSpace)` does. Chromium leaves white-space-only text nodes out of the accessibility tree, so the removed line breaks were never heard. A no-break space, a thin space and the other Unicode spaces still count, so a repeat an app forces with one is still spoken. NVDA's speech is unchanged: it still reads the re-render
+- VoiceOver no longer speaks a region's text nodes replaced by one with the same rendered text: setting `textContent` to "Hello world" on a region holding "Hello" and " world" said "Hello world" and is now silent, as the same text set again already was
+- The README's live region rules say how replaced text is compared
+- Updated test: `TestE2ELiveRegionNVDARules` ("same text, one node" is silent for VoiceOver too)
+- New tests: `TestVoiceOverLiveSpoken` (an indented region's re-render, with and without a no-break space, and `voRendered`), and `TestE2ELiveRegionRules` cases "indented messages remounted, twice" and "indented messages remounted with an NBSP"
+
 ## [0.334.0] - 2026-12-17
 
 ### Fixed
@@ -4414,6 +4423,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.334.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.0...v0.334.1
 [0.334.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.333.0...v0.334.0
 [0.333.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.332.0...v0.333.0
 [0.332.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.1...v0.332.0

@@ -344,6 +344,12 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`for (let i = 0; i < 3; i++) { x.innerHTML = '<p>Hello</p>'; await tick(); }`, nil},
 		{"two messages remounted in one commit", `<div role="log" aria-relevant="additions" id="x"><p>Q</p><p>A</p></div>`,
 			`x.innerHTML = '<p>Q</p><p>A</p>'`, nil},
+		{"indented messages remounted, twice", "<div role=\"log\" aria-relevant=\"additions\" id=\"x\">\n  <p>Q</p>\n  <p>A</p>\n</div>",
+			`const remount = () => x.replaceChildren(...['Q', 'A'].map(s => Object.assign(document.createElement('p'), {textContent: s})));
+			remount(); await tick(); remount()`, nil},
+		{"indented messages remounted with an NBSP", "<div role=\"log\" aria-relevant=\"additions\" id=\"x\">\n  <p>Q</p>\n  <p>A</p>\n</div>",
+			`x.replaceChildren(...['Q', 'A '].map(s => Object.assign(document.createElement('p'), {textContent: s})))`,
+			said("Q A")},
 		{"remounted inside an atomic element", `<div aria-live="polite"><div aria-atomic="true" id="x">Page <span>2</span> of 5</div></div>`,
 			`x.querySelector('span').replaceWith(Object.assign(document.createElement('span'), {textContent: '2'}))`, nil},
 		{"remount and a real change", `<div role="log" aria-relevant="additions" id="x"><p>Q</p></div>`,
@@ -492,6 +498,7 @@ var nvdaDiffers = map[string][]string{
 	"log message remounted":                                      {"Hello"},
 	"log message remounted in 3 tasks":                           {"Hello", "Hello", "Hello"},
 	"two messages remounted in one commit":                       {"Q A"},
+	"indented messages remounted, twice":                         {"Q A", "Q A"},
 	"remounted inside an atomic element":                         {"Page 2 of 5"},
 	"remount and a real change":                                  {"Q", "A"},
 	"identical re-render with CSS-hidden text":                   {"Saved"},
@@ -907,8 +914,9 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 		[]string{"alert", "Save", "button", voSoundAlert, "Unsaved Save"}, []string{"alert", "Save", "button"})
 	expect("region set up", `document.body.insertAdjacentHTML('beforeend', '<div aria-live="polite" id="r">Hello</div>')`, nil, nil)
 	expect("text appended", `document.getElementById('r').append(' world')`, []string{"world"}, []string{"Hello world"})
-	// One text node for two with the same text: no change to NVDA.
-	expect("same text, one node", `document.getElementById('r').textContent = 'Hello world'`, []string{"Hello world"}, nil)
+	// One text node for two with the same text: no change to NVDA, nor to
+	// what VoiceOver hears rendered.
+	expect("same text, one node", `document.getElementById('r').textContent = 'Hello world'`, nil, nil)
 	expect("same text again", `document.getElementById('r').textContent = 'Hello world'`, nil, nil)
 	expect("removed", `document.getElementById('r').replaceChildren()`, nil, nil)
 }
