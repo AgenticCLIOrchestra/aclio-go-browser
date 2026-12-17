@@ -31,7 +31,7 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list"), Expanded: ptr(false), HasPopup: ptr("listbox")}},
 			[]string{"City", "combo box", "collapsed", "has auto complete"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu button", "expanded", "subMenu"}},
-		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "menu button", "opens dialog"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "button", "opens dialog"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "toggle button", "pressed"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Italic"), AXState: AXState{Pressed: ptr("false")}}, []string{"Italic", "toggle button", "not pressed"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Next"), AXState: AXState{RoleDescription: ptr("slide"), Disabled: true}}, []string{"Next", "slide", "unavailable"}},
@@ -1145,5 +1145,59 @@ func TestAnnounceNVDAUnnamedFormFocus(t *testing.T) {
 	want = []string{"Email", "edit", "blank"}
 	if got := AnnounceNVDA(nil, &s, fe, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("unnamed form, landmarks off = %q, want %q", got, want)
+	}
+}
+
+// A button's role by its aria-haspopup, as Blink's ButtonRoleType gives it:
+// a popup other than a dialog makes it kPopUpButton (ROLE_SYSTEM_BUTTONMENU,
+// "menu button"); a dialog popup leaves it kButton ("button"), still saying
+// "opens dialog". On focus, in browse mode by line and by quick navigation,
+// and as NVDA+F1's role.
+func TestNVDAButtonPopupRoles(t *testing.T) {
+	for _, c := range []struct {
+		popup  string
+		kind   string
+		focus  []string
+		browse []string // by line
+		quick  []string
+	}{
+		{"menu", "MENUBUTTON", []string{"More actions", "menu button", "collapsed", "subMenu"},
+			[]string{"menu button", "collapsed", "subMenu", "More actions"}, []string{"More actions", "menu button", "collapsed", "subMenu"}},
+		{"true", "MENUBUTTON", []string{"More actions", "menu button", "collapsed", "subMenu"},
+			[]string{"menu button", "collapsed", "subMenu", "More actions"}, []string{"More actions", "menu button", "collapsed", "subMenu"}},
+		{"listbox", "MENUBUTTON", []string{"More actions", "menu button", "collapsed", "opens list"},
+			[]string{"menu button", "collapsed", "opens list", "More actions"}, []string{"More actions", "menu button", "collapsed", "opens list"}},
+		{"tree", "MENUBUTTON", []string{"More actions", "menu button", "collapsed", "opens tree"},
+			[]string{"menu button", "collapsed", "opens tree", "More actions"}, []string{"More actions", "menu button", "collapsed", "opens tree"}},
+		{"grid", "MENUBUTTON", []string{"More actions", "menu button", "collapsed", "opens grid"},
+			[]string{"menu button", "collapsed", "opens grid", "More actions"}, []string{"More actions", "menu button", "collapsed", "opens grid"}},
+		{"dialog", "BUTTON", []string{"More actions", "button", "collapsed", "opens dialog"},
+			[]string{"button", "collapsed", "opens dialog", "More actions"}, []string{"More actions", "button", "collapsed", "opens dialog"}},
+		{"false", "BUTTON", []string{"More actions", "button", "collapsed"},
+			[]string{"button", "collapsed", "More actions"}, []string{"More actions", "button", "collapsed"}},
+		{"", "BUTTON", []string{"More actions", "button", "collapsed"},
+			[]string{"button", "collapsed", "More actions"}, []string{"More actions", "button", "collapsed"}},
+	} {
+		st := AXState{HasPopup: ptr(c.popup), Expanded: ptr(false)}
+		fe := &FocusedElement{Role: ptr("button"), Name: ptr("More actions"), AXState: st}
+		if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, c.focus) {
+			t.Errorf("aria-haspopup=%q focus: %q, want %q", c.popup, got, c.focus)
+		}
+		if got := NVDARoleName(fe); got != c.kind {
+			t.Errorf("aria-haspopup=%q NVDARoleName: %q, want %q", c.popup, got, c.kind)
+		}
+		f := BrowseField{Role: "button", Name: "More actions", Content: "More actions", AXState: st}
+		if got := NVDABrowseRole(f); got != c.kind {
+			t.Errorf("aria-haspopup=%q NVDABrowseRole: %q, want %q", c.popup, got, c.kind)
+		}
+		if got := NVDABrowseCategory(nil, f); got != BrowseSingleLine {
+			t.Errorf("aria-haspopup=%q category: %v, want single-line", c.popup, got)
+		}
+		if got := NVDABrowseEnter(nil, nil, f, BrowseCaret); !reflect.DeepEqual(got, c.browse) {
+			t.Errorf("aria-haspopup=%q by line: %q, want %q", c.popup, got, c.browse)
+		}
+		if got := NVDABrowseEnter(nil, nil, f, BrowseQuickNav); !reflect.DeepEqual(got, c.quick) {
+			t.Errorf("aria-haspopup=%q quick nav: %q, want %q", c.popup, got, c.quick)
+		}
 	}
 }
