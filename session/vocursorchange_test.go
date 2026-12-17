@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // What VoiceOver says as the item under its cursor changes: what focus
@@ -137,6 +138,37 @@ func TestVoStatusLiveWithAnnouncementsOff(t *testing.T) {
 		a := &announcer{voWeb: voWebSettings{announcementsOff: c.off}}
 		if got := voStatusSpeech(a.voAnnounce, "Saved", voWebAnnouncements(a)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("off %v: %q, want %q", c.off, got, c.want)
+		}
+	}
+}
+
+// The VoiceOver cursor has moved off the watched item when focus moved and
+// the cursor follows it (cursor tracking on); with tracking off, it stays.
+func TestVoCursorMovedOff(t *testing.T) {
+	type stubPage struct{ playwright.Page }
+	for _, tc := range []struct {
+		name      string
+		untracked bool
+		want      bool
+	}{
+		{"tracking on", false, true},
+		{"tracking off", true, false},
+	} {
+		a := &announcer{page: &stubPage{}, vo: &voState{}}
+		cur := voCursorOf(a)
+		cur.untracked, cur.backend = tc.untracked, 10
+		a.vo.watch = voWatch{page: a.page, backend: 10, token: 1}
+		if voCursorMovedOff(a) {
+			t.Errorf("%s: moved off before focus moved", tc.name)
+		}
+		voFollowFocus(a, 11) // the menu button's menu item
+		if got := voCursorMovedOff(a); got != tc.want {
+			t.Errorf("%s: moved off %v, want %v", tc.name, got, tc.want)
+		}
+		// The next round watches the item the cursor followed focus to.
+		a.vo.watch.backend = voCursorBackend(a)
+		if voCursorMovedOff(a) {
+			t.Errorf("%s: moved off once watched", tc.name)
 		}
 	}
 }

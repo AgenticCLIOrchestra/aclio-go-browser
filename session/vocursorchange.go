@@ -60,7 +60,10 @@ import (
 // outside this setting, so Apple's default is kept over it. Apple says
 // nothing of rows: Speak Update is taken as their default (low confidence),
 // and Apple prints none of the words. The focused element (and its
-// active descendant) is left out: focus speech already says its changes. It
+// active descendant) is left out: focus speech already says its changes. So
+// is a state change of the item the cursor was on when focus moved away in
+// the same round with the cursor following it (voCursorMovedOff): a menu
+// button opening its menu says no "expanded" after the menu's item. It
 // is VoiceOver's alone, whatever NVDA's mode; NVDA hears none of it (its
 // progress bar beeps are valueChange's, unchanged).
 
@@ -270,6 +273,9 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 			sayVOOwn(a, voRowsSpeech(a.voAnnounce, prev, fe.TableRows)...)
 		}
 	case "state":
+		if voCursorMovedOff(a) {
+			return // the cursor followed focus away first: not under it
+		}
 		prev := w.snap
 		w.snap = voAlone(fe)
 		if voFocusedNode(a, fe.NodeID) {
@@ -277,6 +283,19 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 		}
 		sayVO(a, voCursorStateSpeech(a.lang, a.voAnnounce, w.snap, prev)...)
 	}
+}
+
+// voCursorMovedOff reports whether the VoiceOver cursor has left the item the
+// page watches since the round began: focus moved and the cursor follows it
+// (voFollowFocus, cursor tracking on), so the watched item's later changes
+// in the same round aren't under the cursor. Chromium fires the focus event
+// before the events of other elements it holds back
+// (BrowserAccessibilityManager::OnAccessibilityEvents), so VoiceOver hears
+// the menu button's kAXExpandedChangedNotification after its cursor followed
+// focus into the menu, and says no "expanded". With cursor tracking off the
+// cursor stays, and its item's changes are still said.
+func voCursorMovedOff(a *announcer) bool {
+	return voCursorBackend(a) != a.vo.watch.backend
 }
 
 // voCursorStateSpeech is what VoiceOver says as the item under its cursor

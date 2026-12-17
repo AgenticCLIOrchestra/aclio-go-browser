@@ -447,24 +447,32 @@ func TestAnnounceContextDiff(t *testing.T) {
 		t.Errorf("NVDA into nav = %q, want %q (no count)", got, nvdaBefore)
 	}
 
-	// Into a menu, VoiceOver with Chrome says the item first, then the menu's
-	// role, name and count of menu items, and no "N of M" (ARIA-AT's
-	// navigation menu button report): "W3C Home Page menu item menu WAI-ARIA
-	// Quick Links 6 items". Other containers entered are still said first.
-	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("W3C Home Page"), NodeID: 20, PosInSet: ptr(1), SetSize: ptr(6),
-		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "menu", Name: "WAI-ARIA Quick Links", MenuItems: 6}}}
-	if got, want := Announce(item, prev, ""), []string{"Primary", "navigation", "W3C Home Page", "menu item", "menu", "WAI-ARIA Quick Links", "6 items"}; !reflect.DeepEqual(got, want) {
+	// Into a menu, VoiceOver with Chrome says the item first with its "N of
+	// M", then the menu's role and name, and no count of menu items (real
+	// VoiceOver, macOS 26.7.3 and 27.2.1: "Rename menu item (1 of 3) menu
+	// Actions"). Other containers entered are still said first.
+	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Rename"), NodeID: 20, PosInSet: ptr(1), SetSize: ptr(3),
+		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "menu", Name: "Actions"}}}
+	if got, want := Announce(item, prev, ""), []string{"Primary", "navigation", "Rename", "menu item", "1 of 3", "menu", "Actions"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into menu = %q, want %q", got, want)
+	}
+	// A dialog's menu named like the dialog: the dialog first, the menu
+	// after its first item ("Export to CSV menu item (1 of 2) menu Revenue
+	// by region").
+	export := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Export to CSV"), NodeID: 23, PosInSet: ptr(1), SetSize: ptr(2),
+		Context: []ContextItem{{Role: "dialog", Name: "Revenue by region"}, {Role: "menu", Name: "Revenue by region"}}}
+	if got, want := Announce(export, prev, ""), []string{"Revenue by region", "dialog", "Export to CSV", "menu item", "1 of 2", "menu", "Revenue by region"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into dialog's menu = %q, want %q", got, want)
 	}
 	// A menu bar and its menu, entered at once: the innermost first.
 	sub := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), NodeID: 21, PosInSet: ptr(1), SetSize: ptr(1),
-		Context: []ContextItem{{Role: "menubar", Name: "Main", MenuItems: 3}, {Role: "menu", MenuItems: 1}}}
-	if got, want := Announce(sub, prev, ""), []string{"Open", "menu item", "menu", "1 item", "menu bar", "Main", "3 items"}; !reflect.DeepEqual(got, want) {
+		Context: []ContextItem{{Role: "menubar", Name: "Main"}, {Role: "menu"}}}
+	if got, want := Announce(sub, prev, ""), []string{"Open", "menu item", "1 of 1", "menu", "menu bar", "Main"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into menu bar and menu = %q, want %q", got, want)
 	}
 	// Moving within the menu says no menu, and the item's position.
-	next2 := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Tutorials"), NodeID: 22, PosInSet: ptr(2), SetSize: ptr(6), Context: item.Context}
-	if got, want := Announce(next2, item, ""), []string{"Tutorials", "menu item", "2 of 6"}; !reflect.DeepEqual(got, want) {
+	next2 := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Duplicate"), NodeID: 22, PosInSet: ptr(2), SetSize: ptr(3), Context: item.Context}
+	if got, want := Announce(next2, item, ""), []string{"Duplicate", "menu item", "2 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("within menu = %q, want %q", got, want)
 	}
 }
