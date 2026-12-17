@@ -79,7 +79,6 @@ import (
 //     saying only the live text; the 20 ms bound is an assumption (only live
 //     text given in the same task was measured). A row or tree item's
 //     expansion isn't marked.
-
 //   - An ariaNotify with priority "high" is an announcement at
 //     NSAccessibilityPriorityHigh and cuts off all it was saying; a normal
 //     one (NSAccessibilityPriorityMedium) is queued, and cuts nothing off.
@@ -526,8 +525,8 @@ func descendantMoved(fe, prev *preset.FocusedElement) bool {
 	return pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID
 }
 
-// noteChangeNVDA keeps a.nvdaChange after the focus entry src handed over
-// was spoken from a.said[from] on: focus moved (moved) forgets it; the
+// noteChangeNVDA keeps a.nvdaChange after the focus entry, whose time stamp
+// reads, was handed over and spoken from a.said[from] on: focus moved (moved) forgets it; the
 // focus changed in place, NVDA saying something of it, marks where that
 // starts, unless an earlier change within nvdaPumpDelay is marked (NVDA
 // pumps the two together).
@@ -549,8 +548,8 @@ func noteChangeNVDA(a *announcer, stamp func() (float64, bool), from int, moved 
 	a.nvdaChange = &changeMark{pos: from, t: t}
 }
 
-// liveBeforeChange reports whether NVDA speaks the live batch src handed
-// over before its speech for the focus changed in place (a.nvdaChange),
+// liveBeforeChange reports whether NVDA speaks the live batch, whose time stamp
+// reads, handed over before its speech for the focus changed in place (a.nvdaChange),
 // as real NVDA does when the page made both changes together: nvdaHelper's
 // in-process hook in Chrome queues the live text (ia2LiveRegions.cpp,
 // nvdaControllerInternal_reportLiveRegion's queueFunction on the event
@@ -586,8 +585,8 @@ type voChangeMark struct {
 // expanded change, so 20 ms is an assumption.
 const voLiveChangeWindow = 20.0
 
-// noteChangeVO keeps a.voChange after the focus entry src handed over was
-// spoken from a.said[from] on, fe being the element focused now: focus
+// noteChangeVO keeps a.voChange after the focus entry, whose time stamp reads,
+// was handed over and spoken from a.said[from] on, fe being the element focused now: focus
 // moved (moved) forgets it; fe expanded or collapsed in place, VoiceOver
 // saying something of it, marks that speech. An editable combo box's
 // expansion, said with its popup (voEchoAfterChange), isn't marked: not
@@ -619,8 +618,8 @@ func expandedChanged(fe, prev *preset.FocusedElement) bool {
 	return *fe.Expanded != *prev.Expanded
 }
 
-// liveCutsChangeVO reports whether VoiceOver's live text in the batch src
-// handed over cuts off its speech for the focus expanded or collapsed in
+// liveCutsChangeVO reports whether VoiceOver's live text in the batch, whose time
+// stamp reads, handed over cuts off its speech for the focus expanded or collapsed in
 // place (a.voChange), as real VoiceOver with Chrome is heard saying only
 // the live text when the page made both changes together, whether the
 // region holds the control or not (measured with macOS 27.2.1, a log and a
