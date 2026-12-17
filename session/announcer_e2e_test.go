@@ -177,6 +177,7 @@ document.addEventListener('keydown', (e) => {
 <p>Before</p>
 <p><a href="#q"><img alt="Quarterly report" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>"> Quarterly report</a></p>
 <p><a href="#q"><img alt="Annual report" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>"></a></p>
+<p><a href="#q"><img alt="Chart" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>">Sa<b>ve</b> file</a></p>
 <div role="combobox" tabindex="0" aria-expanded="false"><img alt="UK flag" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>"> United Kingdom</div>
 <p id="q">After</p>`,
 		"/layout": `<!doctype html><title>Layout</title>

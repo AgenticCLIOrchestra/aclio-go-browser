@@ -1337,6 +1337,17 @@ func graphicContent(b *vbuf, i int) {
 	}
 	var parts []preset.BrowseContentPart
 	graphic, text := false, false
+	// Text is gathered as nvdaTextOf does (each text node as it is, a line
+	// break or a block a newline), a part ending at a graphic, and each
+	// part's white space is collapsed on its own.
+	var cur strings.Builder
+	flush := func() {
+		if t := strings.Join(strings.Fields(cur.String()), " "); t != "" {
+			text = text || preset.NVDAUsefulContent(t)
+			parts = append(parts, preset.BrowseContentPart{Text: t})
+		}
+		cur.Reset()
+	}
 	var walk func(int)
 	walk = func(n int) {
 		vn := b.nodes[n]
@@ -1347,26 +1358,34 @@ func graphicContent(b *vbuf, i int) {
 			return
 		}
 		if n != i && graphicPart(b, n) {
+			flush()
 			parts = append(parts, preset.BrowseContentPart{Text: strings.TrimSpace(vn.ax.Name.Value), Graphic: true})
 			graphic = true
 			return
 		}
-		if vn.internal == "StaticText" && vn.ax.Name != nil {
-			if t := strings.TrimSpace(vn.ax.Name.Value); t != "" {
-				text = text || preset.NVDAUsefulContent(t)
-				if k := len(parts) - 1; k >= 0 && !parts[k].Graphic {
-					parts[k].Text += " " + t
-				} else {
-					parts = append(parts, preset.BrowseContentPart{Text: t})
-				}
+		switch vn.internal {
+		case "StaticText":
+			if vn.ax.Name != nil {
+				cur.WriteString(vn.ax.Name.Value)
 			}
 			return
+		case "LineBreak":
+			cur.WriteString("\n")
+			return
+		}
+		block := n != i && geckoBlock(vn.display)
+		if block {
+			cur.WriteString("\n")
 		}
 		for _, c := range vn.children {
 			walk(c)
 		}
+		if block {
+			cur.WriteString("\n")
+		}
 	}
 	walk(i)
+	flush()
 	if !graphic || !text {
 		return
 	}

@@ -19,6 +19,8 @@ func TestE2EGraphicInLink(t *testing.T) {
 	for _, want := range [][]string{
 		{"same page", "link", "graphic", "Quarterly report", "Quarterly report"},
 		{"same page", "link", "Annual report"},
+		// Inline markup inside the text adds no space.
+		{"same page", "link", "graphic", "Chart", "Save file"},
 		// A combo box has no children in the buffer: no graphic.
 		{"combo box", "collapsed", "UK flag United Kingdom", "United Kingdom"},
 	} {
@@ -33,6 +35,9 @@ func TestE2EGraphicInLink(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("k")); !reflect.DeepEqual(nvda, []string{"Annual report", "same page", "link"}) {
 		t.Errorf("k, image only: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("k")); !reflect.DeepEqual(nvda, []string{"Chart", "graphic", "Save file", "same page", "link"}) {
+		t.Errorf("k, inline markup: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Control+Home"))
 	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, both) {
