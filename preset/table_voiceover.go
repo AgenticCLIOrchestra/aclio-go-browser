@@ -171,8 +171,9 @@ func VoiceOverTableSize(c BrowseTableCell) string {
 //     column header text, even for a sorted or described header.
 //   - Then the table's name, "table" and its size, columns first
 //     ("Scheduled exports table 3 columns, 4 rows"), unless the previous
-//     focus (or active descendant) was a cell: said on entering the grid,
-//     row → row and row → cell, not cell → cell or cell → row.
+//     focus (or active descendant) was a cell of the same grid: said on
+//     entering the grid, row → row and row → cell, not cell → cell or
+//     cell → row.
 //   - Entering the grid, no landmark ("main") and nothing of the grid
 //     before the row or cell.
 // The same speech for rows wrapped in an unnamed div and rows directly in
