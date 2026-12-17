@@ -400,7 +400,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`for (const s of ['Golf', 'Hotel', 'Golf']) { x.textContent = ''; await tick(); x.textContent = s; await tick() }`,
 			said("Golf", "Hotel", "Golf")},
 		{"exact comparison", `<div role="status" id="x"></div>`,
-			`for (const s of ['Mike', 'Mike.', 'november', 'November', 'Oscar', 'Oscar ']) { x.textContent = ''; await tick(); x.textContent = s; await tick() }`,
+			`for (const s of ['Mike', 'Mike.', 'november', 'November', 'Oscar', 'Oscar\u00a0']) { x.textContent = ''; await tick(); x.textContent = s; await tick() }`,
 			said("Mike", "Mike.", "november", "November", "Oscar", "Oscar")},
 		{"remount starts with no memory", `<div id="x"><div role="status">Sierra</div></div>`,
 			`x.innerHTML = '<div role="status"></div>'; await tick(); x.firstChild.textContent = 'Sierra'`, said("Sierra")},
