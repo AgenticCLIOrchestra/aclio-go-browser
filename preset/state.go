@@ -434,6 +434,11 @@ type AXState struct {
 	// it stays a graphic). VoiceOver's speech doesn't use it. Not part of
 	// the JSON.
 	ImageMap bool `json:"-"`
+	// Win32 is set (by the session) on a control of a native Windows dialog
+	// (the file chooser's), an MSAA object: NVDA gets no IA2 states from it,
+	// so an editable one has no EDITABLE (IAccessibleHandler maps it from
+	// IA2_STATE_EDITABLE alone). Not part of the JSON.
+	Win32 bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,
@@ -557,6 +562,17 @@ type ActiveDescendant struct {
 	// as FocusedElement.Context (e.g. a named group of options in a list
 	// box).
 	Context []ContextItem `json:"context,omitempty"`
+	// OutsideContext is, for one outside the focused element (the list box
+	// popup of an editable combo box), its own ancestors past those it
+	// shares with the focused element's Context, outermost first; Context
+	// is then empty. NVDA, its focus moved to the active descendant, says
+	// the ones it enters (Chromium's GetFocus, api.setFocusObject).
+	OutsideContext []ContextItem `json:"-"`
+	// Outside reports it is outside the focused element, and SharedContext how
+	// many of the focused element's ancestors (its Context) it shares: NVDA,
+	// the focus back on the element, enters the rest.
+	Outside       bool `json:"-"`
+	SharedContext int  `json:"-"`
 }
 
 // SelectMenuItem is what VoiceOver hears of the highlighted option in a

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.331.0] - 2026-12-17
+
+### Fixed
+- NVDA reads an editable combo box whose list box popup is outside it and driven by `aria-activedescendant` (ARIA 1.2's pattern) as real NVDA does with Chrome, in focus mode. For Tab, `c`, ArrowDown twice and Enter on a "Country" combo box with a "Countries" list box after it, it said "… combo box, collapsed, has auto complete, blank", "c, expanded", "Canada, 1 of 4, c", "Chile, 2 of 4, c" and "collapsed, Chile". It now says "… combo box, collapsed, has auto complete, editable, blank", "c, expanded", "Countries, list, Canada, 1 of 4", "Chile, 2 of 4" and "Country, combo box, collapsed, has auto complete, editable, Chile"
+  - A focusable editable combo box says "editable", after "has auto complete" (`statesNVDA` in `preset/announce_nvda.go`). Chromium sets `IA2_STATE_EDITABLE` on it, and NVDA's `_processPositiveStates` drops `EDITABLE` only on an `EDITABLETEXT` or an object that isn't focusable. An `<input list>` (a `<datalist>`) says it too, in focus and browse mode. The file chooser's native Windows combo box doesn't: it is an MSAA object with no IA2 states (`AXState.Win32`)
+  - An active descendant outside the focused element keeps its own ancestors past those it shares with the focused element (`ActiveDescendant.OutsideContext`, filled in `addAX` in `session/snapshot.go`). NVDA says the ones it enters, as Chromium gives it the active descendant as its focus (`BrowserAccessibilityManager::GetFocus`) and `api.setFocusObject` compares the new focus's ancestors with the old ones. So the popup's list box is said with the first option and not with the next ones. `Context` is still only the ancestors inside the focused element, so VoiceOver's speech is unchanged
+  - A key in the field that sets, moves or removes its active descendant no longer reads the caret's line: that gives NVDA a focus event, and its caret script then speaks nothing (`EditableText._hasCaretMoved`). This was already done for Chrome's own popups (`pressInFieldNVDA` in `session/editing.go`). Arrowing in a combo box with no popup still reads the line
+  - When the active descendant goes, Chromium puts the focus back on the element, and NVDA reads it whole: name, role, states and value, entering the ancestors past where the option's line met them (none for a popup under the same ones, "main landmark" for one after it), also when the list box is hidden with `aria-activedescendant` left set (Chromium's `GetActiveDescendant` gives the element itself for an invisible or ignored one). Before, only the changed states and the new value were said. A native `<select>` closing its popup reads as before
+- A list box whose options are inside it (`role="listbox"` with `aria-activedescendant`) reads as before
+- The README's list of NVDA state words has "editable"
+- Updated tests: `TestE2EDatalistSuggestions` and `TestE2ECollapseOrExpand` (the combo box's "editable"), and `TestE2ELiveRegionAfterActiveDescendant` (the list box announced with its first option). New tests: `TestAnnounceNVDAComboBoxPopup`, `TestE2EActiveDescendantComboBox` (with the combo box in `<main>` and its list box hidden with the attribute left)
+
 ## [0.330.3] - 2026-12-17
 
 ### Changed
@@ -4358,6 +4370,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.331.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.3...v0.331.0
 [0.330.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.2...v0.330.3
 [0.330.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.1...v0.330.2
 [0.330.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.0...v0.330.1

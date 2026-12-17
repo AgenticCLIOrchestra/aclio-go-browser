@@ -79,3 +79,85 @@ k.addEventListener('input', (e) => {
 		t.Errorf("value %q, want Can", v)
 	}
 }
+
+// An editable combo box whose list box popup, after it, is driven by
+// aria-activedescendant (ARIA 1.2's pattern), in focus mode: the combo box
+// says "editable" (Chromium's IA2_STATE_EDITABLE, which NVDA keeps on a
+// focusable combo box); each option made active is NVDA's focus (Chromium's
+// GetFocus), the list box entered with the first, the caret's line left
+// unread (its caret script yields to the focus event); Enter removing the
+// active descendant puts the focus back on the combo box, read whole. In a
+// combo box with no popup, an arrow still reads the line.
+func TestE2EActiveDescendantComboBox(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Combo</title>
+<label for="c">Country</label><input id="c" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lb">
+<ul id="lb" role="listbox" aria-label="Countries" hidden></ul>
+<label for="k">Town</label><input id="k" role="combobox" aria-expanded="false" aria-autocomplete="list" value="Oslo">
+<main><label for="r">Region</label><input id="r" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="rl"></main>
+<ul id="rl" role="listbox" aria-label="Regions" hidden><li role="option" id="r0">Alberta</li><li role="option" id="r1">Ontario</li></ul>
+<script>
+const c = document.getElementById('c'), lb = document.getElementById('lb');
+const names = ['Canada', 'Chile', 'China', 'Colombia', 'Peru'];
+let i = -1;
+const close = () => { lb.hidden = true; c.setAttribute('aria-expanded', 'false'); c.removeAttribute('aria-activedescendant'); i = -1; };
+c.addEventListener('input', () => {
+  const m = names.filter((n) => c.value && n.toLowerCase().startsWith(c.value.toLowerCase()));
+  lb.innerHTML = m.map((n, j) => '<li role="option" id="o' + j + '">' + n + '</li>').join('');
+  i = -1;
+  c.removeAttribute('aria-activedescendant');
+  lb.hidden = m.length === 0;
+  c.setAttribute('aria-expanded', m.length > 0);
+});
+c.addEventListener('keydown', (e) => {
+  const opts = lb.querySelectorAll('[role=option]');
+  if (e.key === 'ArrowDown' && !lb.hidden && i < opts.length - 1) {
+    i++;
+    c.setAttribute('aria-activedescendant', opts[i].id);
+    e.preventDefault();
+  } else if (e.key === 'Enter' && i >= 0) {
+    c.value = opts[i].textContent;
+    close();
+    e.preventDefault();
+  }
+});
+const r = document.getElementById('r'), rl = document.getElementById('rl');
+r.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { rl.hidden = false; r.setAttribute('aria-expanded', 'true'); r.setAttribute('aria-activedescendant', 'r0'); e.preventDefault(); }
+  else if (e.key === 'Enter') { rl.hidden = true; r.setAttribute('aria-expanded', 'false'); e.preventDefault(); }
+});
+</script>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	nvda, _, _ := browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
+	if want := []string{"Country", "combo box", "collapsed", "has auto complete", "editable", "blank"}; len(nvda) < len(want) || !reflect.DeepEqual(nvda[len(nvda)-len(want):], want) {
+		t.Errorf("Tab: NVDA %q, want it to end %q", nvda, want)
+	}
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"c", []string{"c", "expanded"}},
+		{"ArrowDown", []string{"Countries", "list", "Canada", "1 of 4"}},
+		{"ArrowDown", []string{"Chile", "2 of 4"}},
+		{"Enter", []string{"Country", "combo box", "collapsed", "has auto complete", "editable", "Chile"}},
+		// Tab selects the text; End takes the caret off it.
+		{"Tab", []string{"Town", "combo box", "collapsed", "has auto complete", "editable", "selected Oslo"}},
+		{"End", []string{"blank", "Oslo unselected"}},
+		{"ArrowUp", []string{"Oslo"}},
+		// The list box hidden with aria-activedescendant left set: the focus is
+		// back on the combo box all the same, read whole, its landmark entered.
+		{"Tab", []string{"main landmark", "Region", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
+		{"ArrowDown", []string{"expanded", "Regions", "list", "Alberta", "1 of 2"}},
+		{"Enter", []string{"main landmark", "Region", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
+		// Shown again with the attribute still on the same option: a new focus.
+		{"ArrowDown", []string{"expanded", "Regions", "list", "Alberta", "1 of 2"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+}

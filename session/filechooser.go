@@ -205,7 +205,7 @@ func fileChooserElement(jd *jsDialog) *preset.FocusedElement {
 	switch jd.focus {
 	case jsField:
 		fe := &preset.FocusedElement{Role: str("combobox"), Name: str(fileChooserNameLabel), Value: str(string(jd.text)), NodeID: 440, Context: dialog}
-		fe.Editable = true
+		fe.Editable, fe.Win32 = true, true
 		return fe
 	case jsOK:
 		return &preset.FocusedElement{Role: str("button"), Name: str(fileChooserOpenButton), NodeID: 441, Context: dialog}

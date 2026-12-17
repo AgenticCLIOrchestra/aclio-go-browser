@@ -712,7 +712,8 @@ c.onkeydown = e => { if (e.key === 'ArrowDown') { c.setAttribute('aria-activedes
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
-	if len(nvda) < 2 || nvda[0] != "Paris" || !slices.Contains(nvda, "Option 1 of 2") {
+	// The list outside the combo box is announced with its first option.
+	if p, o := slices.Index(nvda, "Paris"), slices.Index(nvda, "Option 1 of 2"); p < 0 || o < p {
 		t.Errorf("NVDA %q, want Paris before Option 1 of 2; VoiceOver %q", nvda, vo)
 	}
 }
