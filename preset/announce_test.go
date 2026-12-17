@@ -687,7 +687,7 @@ func TestAnnounceOutlineRows(t *testing.T) {
 		t.Errorf("hint back to Sales = %q, want none", got)
 	}
 
-	// Without a row number (not a tree item or treegrid row), expanding is
+	// Without a row number (not a tree item or a row of a treegrid, grid or table), expanding is
 	// the state word alone, as before.
 	disclosure := func(open bool) *FocusedElement {
 		return &FocusedElement{Role: ptr("button"), Name: ptr("More"), NodeID: 30, AXState: AXState{Expanded: ptr(open)}}

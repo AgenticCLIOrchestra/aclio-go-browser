@@ -245,7 +245,7 @@ type FocusedElement struct {
 	// NSAccessibilityRowExpandedNotification /
 	// RowCollapsedNotification for them (FireGeneratedEvent), and
 	// VoiceOver says their AXIndex plus 1. For a tree item that is the
-	// count of tree items before it in its tree, depth first, collapsed
+	// count of rows (tree items and rows) before it in its nearest tree or treegrid, depth first, collapsed
 	// items' hidden children not being there (treeItemRowIndex). For a
 	// row it is its place among its nearest treegrid's, grid's or table's
 	// rows as AXTableInfo finds them (GetTableRowRowIndex), never counting
