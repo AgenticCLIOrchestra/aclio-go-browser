@@ -9,7 +9,8 @@ position such as "2 of 5", and description; VoiceOver says a native dropdown's o
 file input's value before its name: "Medium", "Size", "menu pop-up",
 "collapsed", "button", and a multi-line field's value after its role: "Notes",
 "edit text", "Hello"; it says "blank" after the role of an empty, unlabelled
-text field: "edit text", "blank"; it says a menu or menu bar just entered
+text field, even one named by its placeholder: "edit text", "blank",
+"Search dashboards", "edit text", "blank"; it says a menu or menu bar just entered
 after the item, with its name and count of items, and no position for the
 item: "Open", "menu item", "menu", "File", "4 items") and when the focused element
 changes (e.g. "checked" after Space on a checkbox). When nothing changed it

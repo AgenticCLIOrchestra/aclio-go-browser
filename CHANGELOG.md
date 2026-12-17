@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.336.1] - 2026-12-17
+
+### Fixed
+- VoiceOver says "blank" after the role word of an empty text field named only by its placeholder, as real VoiceOver does with Chrome 158 and Safari 26.6.2 (macOS 26.7.3): Tab onto `<input placeholder="Search dashboards">` now says "Search dashboards", "edit text", "blank". Chromium on macOS never exposes a name from the placeholder (NameFrom kPlaceholder) as the field's title, only as `AXPlaceholderValue` (`ax_platform_node_cocoa.mm`), so VoiceOver gets a field with no title
+  - `isBlankTextField` counts a name from `placeholder` or `aria-placeholder` (`placeholderNamed`) as no name, whatever the placeholder; a labelled field, with or without a placeholder, still says no "blank". NVDA is unchanged
+  - Fields named only by `title` or `aria-label` aren't measured and stay without "blank"
+- The README, `agent/SCREEN_READER.md` and the `voBlankWord` and `isBlankTextField` comments give the new rule
+- Updated test: `TestAnnounceRoles` (an unnamed field with a placeholder now says "blank"). New `TestAnnounceRoles` cases: a field named by its placeholder or `aria-placeholder`, one with a value, and the two labelled fields of the issue; new `TestE2EPlaceholderBlank` (the three fields of the issue, in Chromium)
+
 ## [0.336.0] - 2026-12-17
 
 ### Fixed
@@ -4446,6 +4455,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.336.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.0...v0.336.1
 [0.336.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.335.0...v0.336.0
 [0.335.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.1...v0.335.0
 [0.334.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.0...v0.334.1

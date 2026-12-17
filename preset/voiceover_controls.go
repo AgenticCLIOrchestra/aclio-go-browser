@@ -72,7 +72,8 @@ const (
 	// VoiceOver's default speech puts it, and the part is ignored for it.
 	VoiceOverPartContent VoiceOverSpeechPart = "content"
 	// VoiceOverPartType is its role word ("checkbox", "edit text"), with
-	// what VoiceOver says right after it (an unnamed empty field's "blank").
+	// what VoiceOver says right after it ("blank" for an empty field with
+	// no name or named only by its placeholder).
 	// AppleVis: "the type of the element (link, button, checkbox, combobox,
 	// etc.)"; with Type off VoiceOver says "Allow VoiceOver to be controlled
 	// with AppleScript, checked".
