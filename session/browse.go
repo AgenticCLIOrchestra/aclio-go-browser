@@ -3309,7 +3309,7 @@ func collapseOrExpand(a *announcer, buf *vbuf) (bool, error) {
 	if err := focusSilently(a, id, obj); err != nil {
 		return false, err
 	}
-	if fe.Expanded != nil && !*fe.Expanded {
+	if preset.NVDACollapsedControl(fe) {
 		switchMode(a, st, action.NVDAModeFocus, true)
 		st.expandedControl = id
 	}

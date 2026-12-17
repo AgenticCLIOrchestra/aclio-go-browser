@@ -610,6 +610,16 @@ func NVDAExpandableControl(fe *FocusedElement) bool {
 	return e.state.Expanded != nil || e.state.HasPopup != nil || e.state.Autocomplete != nil
 }
 
+// NVDACollapsedControl reports whether NVDA's focus object for fe, once fe
+// is focused (its active descendant when it has one, nvdaFocusObjectOf), is
+// collapsed: _collapseOrExpandControl_scriptHelper reads
+// api.getFocusObject().states, so a collapsed active row switches to focus
+// mode as a collapsed container does.
+func NVDACollapsedControl(fe *FocusedElement) bool {
+	e, _, ok := nvdaFocusObjectOf(fe)
+	return ok && e.state.Expanded != nil && !*e.state.Expanded
+}
+
 // nvdaFocusObjectOf is NVDA's focus object for fe (nvdaFocusOf) as an
 // element, with its ancestors, outermost first. That is fe's active
 // descendant when it has one Chromium exposes, the object Chromium fires

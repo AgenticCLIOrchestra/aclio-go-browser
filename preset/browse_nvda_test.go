@@ -463,6 +463,26 @@ func TestNVDAExpandableControlActiveDescendant(t *testing.T) {
 	}
 }
 
+// The collapsed state comes from NVDA's focus object: a treegrid's active row.
+func TestNVDACollapsedControlActiveDescendant(t *testing.T) {
+	no, yes := false, true
+	row := func(x *bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("treegrid"), ActiveDescendant: &ActiveDescendant{Role: ptr("row"), AXState: AXState{Expanded: x}}}
+	}
+	if !NVDACollapsedControl(row(&no)) {
+		t.Error("a collapsed active row should count as collapsed")
+	}
+	if NVDACollapsedControl(row(&yes)) || NVDACollapsedControl(row(nil)) {
+		t.Error("an expanded active row, or one without the state, isn't collapsed")
+	}
+	if NVDACollapsedControl(&FocusedElement{Role: ptr("treegrid"), AXState: AXState{Expanded: &no}, ActiveDescendant: &ActiveDescendant{Role: ptr("row"), AXState: AXState{Expanded: &yes}}}) {
+		t.Error("the active row decides, not the container")
+	}
+	if !NVDACollapsedControl(&FocusedElement{Role: ptr("button"), AXState: AXState{Expanded: &no}}) {
+		t.Error("a collapsed focused button is collapsed")
+	}
+}
+
 // A menuStart moves NVDA's focus only to a menu (ROLE_SYSTEM_MENUPOPUP), and
 // is ignored after a focus event in its batch to a menu or menu item
 // (ROLE_SYSTEM_MENUITEM: menuitem, menuitemcheckbox, menuitemradio), the

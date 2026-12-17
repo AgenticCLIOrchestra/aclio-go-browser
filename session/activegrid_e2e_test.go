@@ -92,3 +92,24 @@ func TestE2ENVDAActiveDescendantGridPassThrough(t *testing.T) {
 		t.Errorf("active descendant set in browse mode: mode %q, NVDA %q", NVDAMode(b), nvda)
 	}
 }
+
+// Alt+ArrowDown in browse mode on a tree grid whose active row is collapsed:
+// NVDA focuses the grid, and its focus object, the active row, is collapsed
+// (_collapseOrExpandControl_scriptHelper reads api.getFocusObject().states),
+// so it switches to focus mode while the page gets the key.
+func TestE2ENVDAExpandActiveDescendantRow(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	browseStep(t, b, js(`document.body.innerHTML = '<main><p>Files</p><div role="treegrid" tabindex="0" id="g" aria-label="Folders" aria-activedescendant="r0">'
+		+ '<div role="row" id="r0" aria-level="1" aria-expanded="false"><span role="gridcell">Reports</span></div>'
+		+ '<div role="row" id="r1" aria-level="1" aria-expanded="false"><span role="gridcell">Archive</span></div></div></main>';
+		window.alts = 0;
+		document.getElementById('g').addEventListener('keydown', e => {
+			if (e.altKey && e.key === 'ArrowDown') { window.alts++; e.preventDefault(); document.getElementById('r0').setAttribute('aria-expanded', 'true'); }
+		});`), nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browseStep(t, b, press("t"))
+	nvda, _, _ := browseStep(t, b, press("Alt+ArrowDown"))
+	if v, _ := b.active.Evaluate(`() => String(window.alts)`); NVDAMode(b) != action.NVDAModeFocus || v != "1" || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" {
+		t.Errorf("Alt+ArrowDown on a collapsed active row: mode %q, alts %v, NVDA %q", NVDAMode(b), v, nvda)
+	}
+}
