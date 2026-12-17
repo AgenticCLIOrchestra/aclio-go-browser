@@ -37,11 +37,6 @@ k.addEventListener('input', (e) => {
   k.value = typed + m.slice(typed.length);
   k.setSelectionRange(typed.length, k.value.length);
 });
-const r = document.getElementById('r'), rl = document.getElementById('rl');
-r.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowDown') { rl.hidden = false; r.setAttribute('aria-expanded', 'true'); r.setAttribute('aria-activedescendant', 'r0'); e.preventDefault(); }
-  else if (e.key === 'Enter') { rl.hidden = true; r.setAttribute('aria-expanded', 'false'); e.preventDefault(); }
-});
 </script>`)
 	}))
 	t.Cleanup(srv.Close)
