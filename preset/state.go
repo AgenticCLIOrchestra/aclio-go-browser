@@ -545,6 +545,11 @@ type ActiveDescendant struct {
 	// TableCell is as FocusedElement's (NVDA speaks the active descendant
 	// after the focused element, from the table cell state that leaves).
 	TableCell *BrowseTableCell `json:"-"`
+	// VoiceOverSelectMenu is set when it is the highlighted option of a
+	// native <select>'s open dropdown (session's selectMenuView), which
+	// Chrome on macOS shows as a native menu: VoiceOver speaks it, its
+	// opening and its closing as one (voSelectMenu). NVDA doesn't read it.
+	VoiceOverSelectMenu *SelectMenuItem `json:"-"`
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`
@@ -552,4 +557,18 @@ type ActiveDescendant struct {
 	// as FocusedElement.Context (e.g. a named group of options in a list
 	// box).
 	Context []ContextItem `json:"context,omitempty"`
+}
+
+// SelectMenuItem is what VoiceOver hears of the highlighted option in a
+// native <select>'s open dropdown, a native menu in Chrome on macOS
+// (ActiveDescendant.VoiceOverSelectMenu).
+type SelectMenuItem struct {
+	// Checked is set when the option is the <select>'s current value: the
+	// menu item with the checkmark.
+	Checked bool
+	// Dimmed is set when the option is disabled (itself or its group).
+	Dimmed bool
+	// MenuItems is the menu's count of items: the <select>'s options and
+	// group labels, not its separators.
+	MenuItems int
 }

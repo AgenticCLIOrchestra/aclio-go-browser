@@ -4495,15 +4495,24 @@ type Options struct {
   default, on every platform, Chromium's native single-choice `<select>` instead behaves for the page exactly as
   Chromium's own does on Linux, and the readers hear its dropdown:
   - **Closed:** the arrow keys, Home / End and Page Up / Page Down change the value, firing `input` and `change`, and
-    both readers say the new value. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown: VoiceOver
-    says "expanded, Apples, selected, 1 of 6", NVDA "expanded, Apples, 1 of 6".
+    both readers say the new value. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA
+    says "expanded, Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome shows on a Mac: "menu, 6 items,
+    Apples, checkmark" ("tick" in en-GB). The count is the menu's items: the options and the group labels, not the
+    separators.
   - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and
-    letters move the highlight, and each highlighted option is announced the same way ("Dates, 4 of 6"). Enter, Escape,
-    Tab, Shift+Tab and Alt+ArrowUp / ArrowDown choose the highlighted option and close the dropdown, with focus staying
-    on the `<select>`: "Dates, collapsed", or just "collapsed" when the value didn't change. Space does nothing. Moving
-    focus away, or a click, closes it unchanged.
+    letters move the highlight, and each highlighted option is announced: NVDA "Dates, 4 of 6", VoiceOver "Dates",
+    with "checkmark" only on the option that is the current value (the dropdown never highlights a disabled
+    option, so "dimmed" does not come up), and no "selected" and no position. Enter, Escape, Tab, Shift+Tab and
+    Alt+ArrowUp / ArrowDown choose the highlighted option and close the dropdown, with focus staying on the
+    `<select>`. NVDA says "Dates, collapsed", or just "collapsed" when the value
+    didn't change. VoiceOver says "Closing menu", then the `<select>` as on focus: "Dates, Fruit, menu pop-up,
+    collapsed, button". Space does nothing. Moving focus away, or a click, closes it unchanged.
   - **What the readers see:** while the dropdown is open, the focused element is `expanded`, and the highlighted option
     is its active descendant (role `option`, selected, with its position).
+  - **Confidence:** VoiceOver's menu wording is medium-low confidence: it comes from one recording of VoiceOver with
+    Chrome 79 ([mui/material-ui#19563](https://github.com/mui/material-ui/issues/19563)) and
+    [TetraLogical](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html). The words and their sources
+    are in `voSelectMenuWords` (`preset/announce.go`).
 
   The page's side is checked step by step against a recording of Chromium's own `<select>` on Linux
   (`session/testdata/select_linux.golden`), and both readers' speech against `session/testdata/select.golden`, which is

@@ -689,6 +689,54 @@ func TestAnnounceActiveDescendant(t *testing.T) {
 	}
 }
 
+// A native <select>'s open dropdown is a native menu in Chrome on macOS:
+// VoiceOver says "menu", its count of items and the highlighted item (with
+// its checkmark when it is the current value), each item it moves to, and
+// "Closing menu" then the <select> as on focus. NVDA reads it as a list box,
+// as without the menu data.
+func TestAnnounceSelectMenu(t *testing.T) {
+	sel := func(value string, ad *ActiveDescendant) *FocusedElement {
+		return &FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), Value: ptr(value), NodeID: 10,
+			AXState: AXState{SelectElement: true, Expanded: ptr(ad != nil), HasPopup: ptr("menu")}, ActiveDescendant: ad}
+	}
+	opt := func(pos int, name string, m SelectMenuItem) *ActiveDescendant {
+		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: -pos, AXState: AXState{Selected: ptr(true)},
+			PosInSet: ptr(pos), SetSize: ptr(3), NVDAPosInSet: pos, NVDASetSize: 3, VoiceOverSelectMenu: &m}
+	}
+	// 3 options in a labelled group: 4 menu items.
+	apple := opt(1, "Apple", SelectMenuItem{Checked: true, MenuItems: 4})
+	banana := opt(2, "Banana", SelectMenuItem{MenuItems: 4})
+	closed := sel("Apple", nil)
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		lang      Language
+		want      []string
+	}{
+		{"open", sel("Apple", apple), closed, "", []string{"menu", "4 items", "Apple", "checkmark"}},
+		{"open en-GB", sel("Apple", apple), closed, LanguageEnGB, []string{"menu", "4 items", "Apple", "tick"}},
+		{"move", sel("Apple", banana), sel("Apple", apple), "", []string{"Banana"}},
+		{"move back", sel("Apple", apple), sel("Apple", banana), "", []string{"Apple", "checkmark"}},
+		{"nothing moved", sel("Apple", banana), sel("Apple", banana), "", []string{}},
+		{"dimmed", sel("Apple", opt(3, "Cherry", SelectMenuItem{Dimmed: true, MenuItems: 4})), sel("Apple", banana), "", []string{"Cherry", "dimmed"}},
+		{"nameless", sel("", opt(1, "", SelectMenuItem{Checked: true, MenuItems: 4})), sel("", nil), LanguageEnGB, []string{"menu", "4 items", "tick"}},
+		{"close with a choice", sel("Banana", nil), sel("Apple", banana), "", []string{"Closing menu", "Banana", "Fruit", "menu pop-up", "collapsed", "button"}},
+		{"close unchanged", closed, sel("Apple", banana), "", []string{"Closing menu", "Apple", "Fruit", "menu pop-up", "collapsed", "button"}},
+	} {
+		if got := Announce(c.cur, c.prev, c.lang); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// NVDA: as a list box's active descendant, without the menu data too.
+	plain := *banana
+	plain.VoiceOverSelectMenu = nil
+	plainApple := *apple
+	plainApple.VoiceOverSelectMenu = nil
+	if got, want := AnnounceNVDA(nil, nil, sel("Apple", banana), sel("Apple", apple)), AnnounceNVDA(nil, nil, sel("Apple", &plain), sel("Apple", &plainApple)); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA = %q, want %q", got, want)
+	}
+}
+
 // NVDA says "not selected" for a selectable item that isn't selected, on
 // arrival and when it is deselected in place; VoiceOver never does. For a
 // selected one, VoiceOver says "selected" on arrival, NVDA only when it

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.329.0] - 2026-12-17
+
+### Fixed
+- VoiceOver reads a native single-choice `<select>`'s open dropdown as the native macOS menu Chrome shows on a Mac, not as Linux's list box. Medium-low confidence overall (one Chrome 79 recording in [mui/material-ui#19563](https://github.com/mui/material-ui/issues/19563), plus [TetraLogical](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)). The words and their sources are in one table, `voSelectMenuWords` in `preset/announce.go`:
+  - **Opening:** "menu", the count of menu items, then the highlighted item: "menu, 6 items, Apples, checkmark" ("menu 4 items tick" in the recording). It was "expanded, Apples, selected, 1 of 6". The count is the options plus the group labels, not the `<hr>` separators (low confidence)
+  - **Each option:** its text, then "checkmark" only for the `<select>`'s current value ("tick" in en-GB). (A disabled option is never highlighted by this dropdown, so "dimmed" does not come up; its word is from [Carbon](https://v10.carbondesignsystem.com/components/select/accessibility/).) There is no "selected" and no "N of M", and no "menu item": Chromium reverted exposing the options as menu items ([issue 40773609](https://issues.chromium.org/issues/40773609)). It was "Bananas, selected, 2 of 6"
+  - **Closing** (Enter, Escape, Tab, Alt+arrows): "Closing menu", then the `<select>` as on focus: "Closing menu, Dates, Fruit, menu pop-up, collapsed, button". It was "Dates, collapsed"
+- The page's side and NVDA's speech are unchanged. The session gives the menu data to VoiceOver alone (`ActiveDescendant.VoiceOverSelectMenu`, not in the JSON)
+- The README's `NativeSelectMenus` section quotes the new wording
+- Updated tests: `TestE2ENativeSelect` (VoiceOver's lines of `select.golden`; NVDA's are byte-identical), new `TestAnnounceSelectMenu`
+
 ## [0.328.0] - 2026-12-17
 
 ### Fixed
@@ -4304,6 +4315,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.329.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.328.0...v0.329.0
 [0.328.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.327.0...v0.328.0
 [0.327.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.326.0...v0.327.0
 [0.326.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.1...v0.326.0

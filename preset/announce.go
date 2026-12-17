@@ -44,6 +44,9 @@ type wording struct {
 	roles     map[string]string // ARIA role -> spoken role; "" or missing: not spoken
 	checked   string            // a ticked checkbox
 	unchecked string            // an unticked one
+	// menuChecked follows a native <select>'s menu item that is its current
+	// value (voSelectMenuWords.checkmark).
+	menuChecked string
 	// noCellNumbers is VoiceOver's "Speak column and row numbers" off
 	// (VoiceOverOptions.RowColumnNumbersOff).
 	noCellNumbers bool
@@ -410,8 +413,8 @@ var textFieldWords = map[string]string{"email": "email", "tel": "telephone", "ur
 
 // wordings is the wording of each Language.
 var wordings = map[Language]wording{
-	LanguageEnUS: {roles: withRole(roleWords, "checkbox", "checkbox"), checked: "checked", unchecked: "unchecked"},
-	LanguageEnGB: {roles: withRole(roleWords, "checkbox", "tick box"), checked: "ticked", unchecked: "unticked"},
+	LanguageEnUS: {roles: withRole(roleWords, "checkbox", "checkbox"), checked: "checked", unchecked: "unchecked", menuChecked: voSelectMenuWords.checkmark[LanguageEnUS]},
+	LanguageEnGB: {roles: withRole(roleWords, "checkbox", "tick box"), checked: "ticked", unchecked: "unticked", menuChecked: voSelectMenuWords.checkmark[LanguageEnGB]},
 }
 
 func withRole(m map[string]string, role, word string) map[string]string {
@@ -711,12 +714,19 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		item.noPosition = len(after) > 0
 		out = append(out, announceElement(item, w, before)...)
 		out = append(out, after...)
-		if ad := cur.ActiveDescendant; ad != nil {
+		switch ad := cur.ActiveDescendant; {
+		case ad == nil:
+		case ad.VoiceOverSelectMenu != nil:
+			out = append(out, voSelectMenuOpening(ad, w)...)
+		default:
 			out = append(out, announceElement(descendantIn(cur, ad), w, before)...)
 		}
 		return out
 	}
 
+	if words, ok := voSelectMenu(cur, prev, w); ok {
+		return words
+	}
 	if item, ok := voSelectionReread(cur, prev); ok {
 		return append(out, announceElement(item, w, spokenCellVoiceOver(prev))...)
 	}
@@ -1632,6 +1642,91 @@ func menuSizeVoiceOver(items int) string {
 		return ""
 	}
 	return plural(items, "item", "items")
+}
+
+// voSelectMenuWords are VoiceOver's words for a native <select>'s open
+// dropdown. Chrome on macOS shows it as a native macOS menu (NSMenu), not a
+// list box, and VoiceOver reads it as a menu (voSelectMenu). Medium-low
+// confidence overall: one old Chrome recording and TetraLogical.
+var voSelectMenuWords = struct {
+	// menu, then the menu's count of items (menuSizeVoiceOver), opens it,
+	// before the highlighted item: "menu 4 items tick", VoiceOver with
+	// Chrome 79 on macOS 10.15.3, a <select> of 4 options whose current
+	// one, highlighted, has no text
+	// (https://github.com/mui/material-ui/issues/19563). The count is the
+	// NSMenu's items: the options and the group labels (each a dimmed
+	// item), not the <hr> separators (low confidence: not recorded).
+	menu string
+	// closing is said as it closes, with a choice (Enter, Tab, Alt+arrows)
+	// or with Escape, before the <select> said as on focus ("Closing menu,
+	// Thirty, Age, collapsed, button", the same MUI issue).
+	closing string
+	// checkmark follows the item that is the <select>'s current value, by
+	// language: "option content + checkmark if currently selected"
+	// (TetraLogical, VoiceOver with Chrome 139 on macOS 15.5,
+	// https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html);
+	// en-GB's "tick", as in the MUI recording. No "selected" and no
+	// "N of M" for the highlight; no "menu item" either (low confidence):
+	// Chromium tried exposing the options as NSAccessibilityMenuItemRole and
+	// reverted it on 2024-12-17 (https://issues.chromium.org/issues/40773609).
+	checkmark map[Language]string
+	// dimmed follows a disabled item: "VO announces that you are on a dimmed
+	// menu item" (Carbon,
+	// https://v10.carbondesignsystem.com/components/select/accessibility/).
+	// The dropdown never highlights one, so this is for completeness.
+	dimmed string
+}{
+	menu:      "menu",
+	closing:   "Closing menu",
+	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick"},
+	dimmed:    "dimmed",
+}
+
+// voSelectMenu is what VoiceOver says when focus stays on a native <select>
+// (cur and prev the same node) whose open dropdown, a native menu
+// (ActiveDescendant.VoiceOverSelectMenu), opened, moved or closed: opening,
+// the menu, its count and the highlighted item (voSelectMenuOpening); moving,
+// the item (voSelectMenuItem); closing, "Closing menu" then the <select> as
+// on focus ("Dates", "Fruit", "menu pop-up", "collapsed", "button"). ok is
+// false when neither cur nor prev has an open dropdown.
+func voSelectMenu(cur, prev *FocusedElement, w wording) (words []string, ok bool) {
+	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
+	wasOpen := pad != nil && pad.VoiceOverSelectMenu != nil
+	switch {
+	case ad != nil && ad.VoiceOverSelectMenu != nil && !wasOpen:
+		return voSelectMenuOpening(ad, w), true
+	case ad != nil && ad.VoiceOverSelectMenu != nil:
+		if ad.NodeID == pad.NodeID && deref(ad.Name) == deref(pad.Name) && *ad.VoiceOverSelectMenu == *pad.VoiceOverSelectMenu {
+			return []string{}, true
+		}
+		return voSelectMenuItem(ad, w), true
+	case wasOpen:
+		return append([]string{voSelectMenuWords.closing}, announceElement(elementOf(cur), w, nil)...), true
+	}
+	return nil, false
+}
+
+// voSelectMenuOpening is what VoiceOver says as a native <select>'s dropdown
+// opens on ad, its highlighted item: "menu", "6 items", "Apples",
+// "checkmark".
+func voSelectMenuOpening(ad *ActiveDescendant, w wording) []string {
+	out := appendNonEmpty(nil, voSelectMenuWords.menu, menuSizeVoiceOver(ad.VoiceOverSelectMenu.MenuItems))
+	return append(out, voSelectMenuItem(ad, w)...)
+}
+
+// voSelectMenuItem is what VoiceOver says of ad, the highlighted item of a
+// native <select>'s open dropdown: its text (nothing when it has none), then
+// the checkmark when it is the current value, "dimmed" when it is disabled.
+func voSelectMenuItem(ad *ActiveDescendant, w wording) []string {
+	m := ad.VoiceOverSelectMenu
+	out := appendNonEmpty([]string{}, strings.TrimSpace(deref(ad.Name)))
+	if m.Checked {
+		out = append(out, w.menuChecked)
+	}
+	if m.Dimmed {
+		out = append(out, voSelectMenuWords.dimmed)
+	}
+	return out
 }
 
 // contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
