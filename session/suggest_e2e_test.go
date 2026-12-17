@@ -153,6 +153,8 @@ r.addEventListener('keydown', (e) => {
 		{"Tab", []string{"main landmark", "Region", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
 		{"ArrowDown", []string{"expanded", "Regions", "list", "Alberta", "1 of 2"}},
 		{"Enter", []string{"main landmark", "Region", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
+		// Shown again with the attribute still on the same option: a new focus.
+		{"ArrowDown", []string{"expanded", "Regions", "list", "Alberta", "1 of 2"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)

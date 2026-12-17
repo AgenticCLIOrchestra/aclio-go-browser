@@ -750,13 +750,16 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 		anc.Descendant, anc.DescendantCached = nil, nil
-	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
+	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID ||
+		(pad.Missing || pad.Ignored) && !ad.Missing && !ad.Ignored:
 		anc.Descendant, anc.DescendantCached = nil, nil
 		// NVDA treats the active descendant as focused: the groups around it
-		// it moved into are announced first, as focus ancestors entered.
+		// it moved into are announced first, as focus ancestors entered. One
+		// shown again after being hidden or ignored (the attribute left set)
+		// is a new focus too: the focus was on the element itself.
 		var was *element
 		var wasCtx []ContextItem
-		if pad != nil {
+		if pad != nil && !pad.Missing && !pad.Ignored {
 			b := descendantNVDA(prev, pad)
 			was, wasCtx = &b, descendantContextNVDA(pad)
 		}
