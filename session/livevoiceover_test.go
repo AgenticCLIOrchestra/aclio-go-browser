@@ -60,6 +60,47 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			t.Errorf("removal: %+v, want Hello", got)
 		}
 	})
+	t.Run("identical re-render of an indented region is silent, a no-break space isn't", func(t *testing.T) {
+		for _, c := range []struct {
+			name, added string
+			want        []liveSpoken
+		}{
+			{"equal", "Hello", nil},
+			{"no-break space added", "Hello\u00a0", spoken("Hello")},
+		} {
+			tb := newTestBatch()
+			root := addEl(tb, 0, "DIV", "block", "role", "log", "aria-relevant", "additions")
+			p := addEl(tb, root, "P", "block")
+			addText(tb, p, c.added)
+			// The indented markup's line breaks go with the old message.
+			detached := func(id int) int {
+				setNode(tb, id, func(n *liveNode) { n.Connected = false })
+				return id
+			}
+			before := detached(addText(tb, 0, "\n  "))
+			old := detached(addEl(tb, 0, "P", ""))
+			addText(tb, old, "Hello")
+			after := detached(addText(tb, 0, "\n"))
+			removed := []int{before, old, after}
+			tb.b.Records = []liveRecord{{Type: "childList", Target: root, Removed: removed, Added: []int{p}}}
+			tb.b.Added = []int{p}
+			if got, _ := voiceOverLiveSpoken(tb.b, nil); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+			}
+		}
+	})
+	t.Run("voRendered collapses HTML white space only", func(t *testing.T) {
+		for in, want := range map[string]string{
+			"\n Q \t\r\f A \n": "Q A",
+			"Saved\u00a0":      "Saved\u00a0",
+			"Copied\u2009":     "Copied\u2009",
+			"a\vb":             "a\vb",
+		} {
+			if got := voRendered(in); got != want {
+				t.Errorf("voRendered(%q) = %q, want %q", in, got, want)
+			}
+		}
+	})
 	t.Run("politeness carried through the merge, for VoiceOver's priority", func(t *testing.T) {
 		tb := newTestBatch()
 		alert := addEl(tb, 0, "DIV", "block", "role", "alert")
