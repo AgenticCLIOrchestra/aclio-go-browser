@@ -240,8 +240,8 @@ type nvdaState struct {
 	// gave the application focus is in a document of its own (see appFocus).
 	docRoot    int
 	docCursors map[int]cursorState
-	// docParent is the document a dialog's own was entered from, when that
-	// document contains it (an outer dialog's).
+	// docParent is the document around a dialog's own (an outer dialog's, or
+	// the page's), by backend id.
 	docParent map[int]int
 	appBrowse bool
 	// inApp is set while focus is in an application (see appFocus), and
@@ -1090,7 +1090,7 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	}
 	back := false
 	if a.nvda.docRoot != prev {
-		back = noteDocMove(a, prev, fe)
+		back = noteDocMove(a, buf, prev)
 	}
 	switch {
 	case a.nvda.docRoot == prev:
@@ -1123,13 +1123,13 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	return true
 }
 
-// noteDocMove records, as focus moves to fe into the document docRoot from
-// prev's, whether that is back to a document containing prev's (an outer
-// dialog's: NVDA speaks a root unless it is an ancestor of both foci, so it
-// isn't spoken again), and reports it. A dialog entered from the document
-// directly around it is remembered as inside it; one entered from elsewhere
-// (a nested dialog's close moving focus to an unrelated one) is not.
-func noteDocMove(a *announcer, prev int, fe *preset.FocusedElement) bool {
+// noteDocMove records, as focus moves into the document docRoot from prev's,
+// whether that is back to a document containing prev's (an outer dialog's, or
+// the page's: NVDA speaks a root unless it is an ancestor of both foci, so it
+// isn't spoken again), and reports it. A document's parent is the nearest
+// dialog above its root in the buffer's tree, else the page, whatever focus
+// came from.
+func noteDocMove(a *announcer, buf *vbuf, prev int) bool {
 	st := a.nvda
 	for p, ok := st.docParent[prev]; ok; p, ok = st.docParent[p] {
 		if p == st.docRoot {
@@ -1139,8 +1139,20 @@ func noteDocMove(a *announcer, prev int, fe *preset.FocusedElement) bool {
 	if st.docParent == nil {
 		st.docParent = map[int]int{}
 	}
-	if a.last != nil && !a.last.Ignored && dialogDepth(fe) == dialogDepth(a.last)+1 {
-		st.docParent[st.docRoot] = prev
+	parent := -1
+	if buf.root >= 0 {
+		for n := buf.nodes[buf.root].parent; n >= 0; n = buf.nodes[n].parent {
+			if r := buf.nodes[n].ax.Role; embeddedApp(buf, n) && r != nil && (r.Value == "dialog" || r.Value == "alertdialog") {
+				parent = n
+				break
+			}
+			if buf.nodes[n].parent == -1 {
+				parent = n
+			}
+		}
+	}
+	if parent >= 0 {
+		st.docParent[st.docRoot] = buf.nodes[parent].ax.BackendNodeID
 	} else {
 		delete(st.docParent, st.docRoot)
 	}
@@ -1261,7 +1273,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		st.recog = nil // and a Result document: the new one has the focus
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
-		st.docRoot, st.docCursors = doc, nil
+		st.docRoot, st.docCursors, st.docParent = doc, nil, nil
 		st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil
 		st.leftInner = false
 	} else if doc != st.docRoot {
@@ -3675,14 +3687,3 @@ const focusJS = `function () {
   el.focus();
   return document.activeElement === el;
 }`
-
-// dialogDepth is how many dialogs fe is inside (itself included).
-func dialogDepth(fe *preset.FocusedElement) int {
-	n := 0
-	for _, l := range focusChain(fe) {
-		if l.role == "dialog" || l.role == "alertdialog" {
-			n++
-		}
-	}
-	return n
-}

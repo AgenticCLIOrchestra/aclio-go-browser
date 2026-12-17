@@ -55,6 +55,7 @@ type tabDoc struct {
 	browseIndent string
 	docRoot      int
 	docCursors   map[int]cursorState
+	docParent    map[int]int
 	innerDoc     int                     // nvdaState.innerDoc
 	innerFocused map[int]bool            // nvdaState.innerDocsFocused
 	innerModes   map[int]action.NVDAMode // nvdaState.innerModes
@@ -97,7 +98,7 @@ func leaveTabDoc(a *announcer, st *nvdaState) {
 		docURL: a.page.URL(), origin: docOrigin(a.page), mode: docMode(st), auto: st.auto, letterNavOff: st.letterNavOff,
 		cursor: saveCursor(st), anchorAt: st.anchorAt,
 		sel: st.sel, format: st.format, browseIndent: st.browseIndent,
-		docRoot: st.docRoot, docCursors: st.docCursors, innerDoc: st.innerDoc, innerFocused: st.innerDocsFocused, innerModes: st.innerModes,
+		docRoot: st.docRoot, docCursors: st.docCursors, docParent: st.docParent, innerDoc: st.innerDoc, innerFocused: st.innerDocsFocused, innerModes: st.innerModes,
 	}
 	if a.last != nil && !docHeld(a) {
 		d.focus = a.last.NodeID
@@ -131,7 +132,7 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 	loadCursor(st, d.cursor)
 	st.letterNavOff = d.letterNavOff
 	st.anchorAt, st.sel, st.format, st.browseIndent = d.anchorAt, d.sel, d.format, d.browseIndent
-	st.docRoot, st.docCursors = d.docRoot, d.docCursors
+	st.docRoot, st.docCursors, st.docParent = d.docRoot, d.docCursors, d.docParent
 	st.innerDoc, st.innerDocsFocused, st.innerModes = d.innerDoc, d.innerFocused, d.innerModes
 	st.leftInner = false
 	if d.noDoc {

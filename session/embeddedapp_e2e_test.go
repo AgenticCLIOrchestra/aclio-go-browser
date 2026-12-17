@@ -229,3 +229,32 @@ func TestE2EModalDialogNestedToOtherBrowse(t *testing.T) {
 		t.Errorf("Enter: NVDA %q, want %q", nvda, want)
 	}
 }
+
+// From one dialog nested in an outer one to a sibling nested in it, then back
+// to the outer: the outer is an ancestor of both foci, so its root isn't
+// spoken again, the line at its cursor is, then the focus.
+func TestE2EModalDialogNestedSiblingBrowse(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/modal")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#open"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	if err := b.active.Focus("#more"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	if err := b.active.Focus("#sw"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	nvda, _, _ := browseStep(t, b, press("Escape"))
+	want := []string{"button", "Cancel", "button", "Delete", "button", "More", "More", "button"}
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Escape: NVDA %q, want %q", nvda, want)
+	}
+}
