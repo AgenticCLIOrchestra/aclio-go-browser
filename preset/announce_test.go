@@ -96,6 +96,29 @@ func TestAnnounceVoiceOverLinkOrder(t *testing.T) {
 	}
 }
 
+// A heading says its role words first only when HeadingRoleFirst is set
+// (voSayLast's "Last heading"); a Custom order still wins.
+func TestAnnounceVoiceOverHeadingRoleFirst(t *testing.T) {
+	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Welcome"), NodeID: 5, AXState: AXState{Level: ptr(1)}}
+	link := &FocusedElement{Role: ptr("link"), Name: ptr("Dashboards"), NodeID: 3}
+	custom := VoiceOverOptions{Cursor: true, HeadingRoleFirst: true, Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlLink: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName, VoiceOverPartType}}}}
+	for _, c := range []struct {
+		desc string
+		fe   *FocusedElement
+		o    VoiceOverOptions
+		want []string
+	}{
+		{"role first", heading, VoiceOverOptions{Cursor: true, HeadingRoleFirst: true}, []string{"heading level 1", "Welcome"}},
+		{"name first", heading, VoiceOverOptions{Cursor: true}, []string{"Welcome", "heading level 1"}},
+		{"Custom order wins", link, custom, []string{"Dashboards", "link"}},
+	} {
+		if got := AnnounceWith(c.fe, nil, "", c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceWith = %q, want %q", c.desc, got, c.want)
+		}
+	}
+}
+
 // A control set to Custom in VoiceOver's "Additional options" says its parts
 // in its order, that control alone; the containers around it, its key shortcuts
 // after it and NVDA's speech are unchanged.

@@ -2453,7 +2453,8 @@ func voOnLast(buf *vbuf, cur int, forward bool, match func(int) bool) int {
 
 // voSayLast is what VoiceOver says for a find command for what with its
 // cursor on n, the last such item (voFindLast): "Last link", then n as its
-// cursor reads it ("Read more", "link"). The cursor and focus stay.
+// cursor reads it ("Read more", "link"); a heading its role words first
+// ("heading level 1", "Welcome": HeadingRoleFirst). The cursor and focus stay.
 func voSayLast(a *announcer, buf *vbuf, n int, what string) {
 	sayVOOwn(a, fmt.Sprintf(voWords["findLast"], what))
 	o := voOptions(a)
