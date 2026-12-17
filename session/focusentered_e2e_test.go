@@ -322,7 +322,7 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		{"Shift+K", []string{"1", "same page", "link"}},
 		{"g", []string{"figure", "Cat", "graphic"}},
 		// Chromium gives a doc-subtitle no level: "heading" alone.
-		{"h", []string{"out of figure", "A tale", "heading"}},
+		{"h", []string{"A tale", "heading"}},
 		{"s", []string{"Page 2", "separator"}},
 		{"i", []string{"list", "Smith 2020"}},
 		{"i", []string{"no next list item"}},

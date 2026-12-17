@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -192,6 +193,11 @@ func TestVbufLines(t *testing.T) {
 	}
 	if items, _ := speakSegs(nil, buf, buf.lines[2].segs, stack, preset.BrowseCaret, nil); len(items) == 0 || items[0] != "out of list" {
 		t.Errorf("line 3 = %q, want out of list first", items)
+	}
+	// A focus change or quick navigation leaves it silently (NVDA's
+	// getTextInfoSpeech skips the exits for FOCUS and QUICKNAV).
+	if items, _ := speakSegs(nil, buf, buf.lines[2].segs, stack, preset.BrowseQuickNav, nil); len(items) == 0 || slices.Contains(items, "out of list") {
+		t.Errorf("line 3 by quick navigation = %q, want no out of list", items)
 	}
 	// Only the wrapped line goes on with its paragraph on the next line.
 	var wraps []bool

@@ -19,7 +19,7 @@ func TestE2EContainerKeys(t *testing.T) {
 		want []string
 	}{
 		{"<", []string{"bullet", "Apples"}},                                 // still in the list: not announced again
-		{",", []string{"out of list", "Search", "heading", "level 2"}},      // read as a focus change: content first
+		{",", []string{"Search", "heading", "level 2"}},                     // read as a focus change: content first, the list left silently
 		{",", []string{"Bottom", "Query", "Query", "edit", "Go", "button"}}, // the main landmark ends the page; a focus read says the field's name too
 		{"Shift+,", []string{"Welcome", "heading", "level 1"}},              // the main landmark's start
 	} {

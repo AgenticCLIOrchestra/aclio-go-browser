@@ -1352,11 +1352,27 @@ func nvdaSettingsOf(st *nvdaState) preset.NVDASettings {
 	return st.settings
 }
 
+// focusFrom is the containers of from that NVDA's getTextInfoSpeech still
+// compares the text at to with, for a focus change or quick navigation
+// (OutputReason.FOCUS / QUICKNAV): those from shares with to. So NVDA says
+// nothing for the ones the cursor left ("hearing 'out of list', etc. isn't
+// useful when tabbing or using quick navigation"), and still announces the
+// ones entered.
+func focusFrom(from, to []int) []int {
+	k := 0
+	for k < len(from) && k < len(to) && from[k] == to[k] {
+		k++
+	}
+	return from[:k]
+}
+
 // transition is what NVDA says (in loc) as the cursor moves from inside the
 // containers from to inside the containers to: "out of …" for each one left,
 // innermost first, then each one entered. A table cell entered says only
 // what changed since the cell cs had NVDA speak last, and cs moves on to it;
-// a table entered makes NVDA forget the last table. cs may be nil.
+// a table entered makes NVDA forget the last table. cs may be nil. A focus
+// change or quick navigation passes focusFrom(from, to) as from, so as to
+// say no "out of …".
 func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset.BrowseReason, cs *preset.NVDATableCellState) []string {
 	if cs == nil {
 		cs = &preset.NVDATableCellState{}
@@ -1442,6 +1458,9 @@ func cutField(buf *vbuf, s vbufSeg) preset.BrowseField {
 // NVDA's speech last ended (fc, moved on to where this ends; see
 // textmarks.go): a run of text formatted otherwise says so first
 // ("spelling error", "marked", "bold"). With fc nil, formats aren't read.
+// With reason BrowseQuickNav (a focus change or quick navigation), the
+// containers of from that the text isn't in are left silently (see
+// focusFrom); those the text itself leaves still say "out of …".
 func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason, cs *preset.NVDATableCellState, fc *formatCache) ([]string, []int) {
 	stack := from
 	var out []string
@@ -1455,6 +1474,16 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		}
 		out = append(out, items...)
 	}
+	// move says what changes as the text goes into the containers to.
+	moved := false
+	move := func(to []int) {
+		if !moved && reason == preset.BrowseQuickNav {
+			stack = focusFrom(stack, to)
+		}
+		moved = true
+		fields(transition(loc, buf, stack, to, reason, cs))
+		stack = to
+	}
 	// Text that is all whitespace (an empty table cell's space) is
 	// "blank", when nothing else on the way is read.
 	blank := len(segs) > 0
@@ -1462,14 +1491,10 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		if s.field || buf.nodes[s.node].internal == "ListMarker" || strings.TrimSpace(s.text) != "" {
 			blank = false
 		} else if s.text != "" {
-			to := segStack(buf, s)
-			fields(transition(loc, buf, stack, to, reason, cs))
-			stack = to
+			move(segStack(buf, s))
 			continue
 		}
-		to := buf.stackOf(s.node)
-		fields(transition(loc, buf, stack, to, reason, cs))
-		stack = to
+		move(buf.stackOf(s.node))
 		switch {
 		case s.field && fc != nil:
 			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, cutField(buf, s), reason)))
@@ -1571,14 +1596,14 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	var items []string
 	switch cat := buf.nodes[n].cat; {
 	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))):
-		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell),
+		items = append(transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
 		items = append(items, buf.math(n)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
 			to = append(to, n)
 		}
-		items = transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell)
+		items = transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell)
 		var rest []string
 		rest, to = speakSegsMarks(localeOf(a), buf, segsIn(buf, l, n), to, preset.BrowseQuickNav, &st.cell, &st.format)
 		items = append(items, rest...)

@@ -1471,7 +1471,7 @@ func TestE2EBrowseUnnamedFormContainerKeys(t *testing.T) {
 		{"ArrowDown", []string{"Mid"}},
 		{"<", []string{"Email", "Email", "edit"}},
 		{"ArrowDown", []string{"Mid"}},
-		{",", []string{"out of section", "End"}},
+		{",", []string{"End"}},
 	})
 	s := preset.NVDADefaults()
 	s.ReportLandmarks = false

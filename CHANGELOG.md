@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.328.0] - 2026-12-17
+
+### Fixed
+- NVDA's quick navigation, focus reads in browse mode (Tab, the Elements List), `<` and `,` and gesture-bound quick navigation no longer say "out of …" for the containers the cursor left: `d` from a named `<section>` ("Filters", a region) to the next landmark says "Related", "complementary landmark", not "out of region" first, and leaving a list, figure, grouping or table that way is silent too. NVDA's `getTextInfoSpeech` speaks the exits of the fields no longer in the stack only `if reason not in [OutputReason.FOCUS, OutputReason.QUICKNAV]` (its comment: "hearing 'out of list', etc. isn't useful when tabbing or using quick navigation"). The containers entered are still announced, and so are those the text read leaves ("end_relative"). The rule is in one place, `focusFrom` in `session/browse.go`
+- Moving by line out of a named region still says "out of region", and out of a named form "out of form": gecko_ia2 makes a named region `Role.REGION` ("region" isn't in `aria.landmarkRoles`) and a named form `Role.FORM`, neither `Role.LANDMARK`, so `speakExitForLine` holds. Read from NVDA's and Chromium's source, not heard: medium-high confidence
+- VoiceOver is unchanged
+- The README describes it
+- New tests: `TestE2EBrowseLandmarkExits` (the issue's landmarks by D and by line), `NVDABrowseExit` cases for landmarks and a named region in `TestNVDABrowseEnter`'s exit table, a quick-navigation case in `TestVbufLines`. Updated tests (no "out of …" on quick navigation or a focus read): `TestE2EContainerKeys`, `TestE2EBrowseUnnamedFormContainerKeys`, `TestE2ENVDAWindowsRoles`, `TestE2ENVDAChromiumRoles`, `TestE2ENVDACustomQuickNav`, `TestE2ERareQuickNav`
+
 ## [0.327.0] - 2026-12-17
 
 ### Fixed
@@ -4295,6 +4304,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.328.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.327.0...v0.328.0
 [0.327.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.326.0...v0.327.0
 [0.326.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.1...v0.326.0
 [0.325.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.0...v0.325.1

@@ -195,6 +195,16 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{BrowseField{Role: "form"}, []string{"out of section"}},
 		{BrowseField{Role: "form", Name: "Prefs"}, []string{"out of form"}},
 		{BrowseField{Role: "caption"}, []string{"out of caption"}},
+		// By line, a landmark (Role.LANDMARK) is left silently, named or
+		// not; a named region isn't one to speech (gecko_ia2 makes it
+		// Role.REGION, and "region" isn't in aria.landmarkRoles), so leaving
+		// it says "out of region" (speakExitForLine). Focus and quick
+		// navigation say no "out of …" at all (session's focusFrom).
+		{BrowseField{Role: "navigation", Name: "Primary"}, nil},
+		{BrowseField{Role: "navigation"}, nil},
+		{BrowseField{Role: "complementary", Name: "Related"}, nil},
+		{BrowseField{Role: "region", Name: "Filters"}, []string{"out of region"}},
+		{BrowseField{Role: "region"}, nil}, // unnamed: layout
 	} {
 		if got := NVDABrowseExit(nil, nil, c.f); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %s %s: %q, want %q", c.f.Role, c.f.ChromeRole, got, c.want)
