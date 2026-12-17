@@ -3755,7 +3755,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   Space (NVDA's #13221). With a menu item (a check or radio menu item too) or a grid or table cell focused,
   though, Escape reaches the page and NVDA stays in focus mode, with no sound, as NVDA's
   `IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES` has it (ARIA menus get Escape unconditionally); a column or row
-  header doesn't count. Focus mode set by hand (`nvdaChangeMode`, NVDA+Space, the default) stays
+  header doesn't count. A widget that keeps focus and points at its active item with `aria-activedescendant` (a grid or
+  tree grid on its active row or cell, a list box on its option) is decided by that item, NVDA's focus object (Chromium
+  fires its focus event for it): Tab into a grid whose active descendant is a row, a cell or a header switches to focus
+  mode, so does the active descendant moving in browse mode, and Escape on an active cell reaches the page. With no
+  active descendant, or a missing or hidden one, the widget itself decides. Focus mode set by hand (`nvdaChangeMode`, NVDA+Space, the default) stays
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it. A `role="menu"` shown without focus moving takes NVDA's focus

@@ -1036,6 +1036,12 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		}
 	}
 	switch {
+	case mode == action.NVDAModeBrowse && same && pass && activeDescendantID(fe) != activeDescendantID(a.last):
+		// Its active descendant moved: Chromium's focus event for the new
+		// one, which NVDA's gainFocus decides pass-through on (a grid's
+		// row or cell switches to focus mode).
+		switchMode(a, st, action.NVDAModeFocus, true)
+		say(a, fe)
 	case mode == action.NVDAModeBrowse && same:
 		// The focused element changed in place (e.g. a check box ticked):
 		// NVDA says what changed, and VoiceOver, in its own words.
@@ -3303,7 +3309,7 @@ func collapseOrExpand(a *announcer, buf *vbuf) (bool, error) {
 	if err := focusSilently(a, id, obj); err != nil {
 		return false, err
 	}
-	if fe.Expanded != nil && !*fe.Expanded {
+	if preset.NVDACollapsedControl(fe) {
 		switchMode(a, st, action.NVDAModeFocus, true)
 		st.expandedControl = id
 	}
