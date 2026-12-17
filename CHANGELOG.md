@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.330.0] - 2026-12-17
+
+### Fixed
+- NVDA says a named tab panel's name and "property page" when a focus change or a quick navigation key takes the browse mode cursor into it, as real NVDA with Chrome does: Tab from a tab into its focusable panel (`aria-labelledby` the tab) says "(sound: browse mode)", "Details", "property page", "Details content.", where it said only "Details content.". A tab panel stays layout in browse mode, named or not, as NVDA's `getPresentationCategory` has it (`PROPERTYPAGE` is in neither its single-line nor its container roles), not a container as the issue supposed: NVDA's name and role come from `getControlFieldSpeech`'s special case for a named grouping, property page, landmark or region on focus and quick navigation, which comes before any category check
+  - `preset.NVDABrowseEnter` applies that case to a layout property page too, not only to a container; `preset.NVDAAnnouncedOnFocus` tells such a field. NVDA's buffer (`stackOf`, `speakNode`, `speakNodeWhole`) keeps a named tab panel among the fields the cursor enters, so it is announced on Tab and by quick navigation
+  - By line it still says nothing entering or leaving the panel (no "out of property page"), and an unnamed tab panel says nothing ever, as NVDA's source has it
+  - VoiceOver's buffer and speech are unchanged: `NVDABrowseCategory` and `VoiceOverBufferCategory` are untouched
+  - The README's browse mode "What it says" describes it
+- New test: `TestE2EBrowseTabPanel`; new cases in `TestNVDABrowseEnter`
+
 ## [0.329.1] - 2026-12-17
 
 ### Fixed
@@ -4323,6 +4333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.330.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.329.1...v0.330.0
 [0.329.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.329.0...v0.329.1
 [0.329.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.328.0...v0.329.0
 [0.328.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.327.0...v0.328.0

@@ -194,6 +194,11 @@ document.addEventListener('keydown', (e) => {
 <fieldset><legend>Ship</legend><p>Inside</p></fieldset>
 <div role="group" aria-label="Pay"><p>Card</p></div>
 <table aria-label="Prices"><tr><th>Item</th></tr><tr><td>Tea</td></tr></table>`,
+		"/tabpanels": `<!doctype html><title>Tab panels</title>
+<div role="tablist"><button role="tab" id="t1" aria-selected="true" aria-controls="p1">Details</button></div>
+<div role="tabpanel" id="p1" aria-labelledby="t1" tabindex="0"><p>Details content.</p></div>
+<div role="tabpanel" tabindex="0"><p>Plain content.</p></div>
+<p>End</p>`,
 		// NVDA's test_focus_mode_on_focusable_read_only_lists (#13221): a
 		// focusable list's item; and a list item in a plain list.
 		"/focusablelist": `<!doctype html><title>Focusable list</title>

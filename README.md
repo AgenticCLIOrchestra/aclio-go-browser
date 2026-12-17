@@ -3641,7 +3641,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `<` and `,`, the Elements List and focus changes say no "out of …" for the containers the cursor left
   (`getTextInfoSpeech` skips them for `OutputReason.FOCUS` and `QUICKNAV`: D from a named region to the next landmark
   says only "Related", "complementary landmark"), only those the text read leaves. Unnamed groupings and regions are
-  layout and say nothing. An unnamed `<form>` is
+  layout and say nothing. A tab panel
+  (`role="tabpanel"`, a property page) is layout, named or not (NVDA's `getPresentationCategory`), so by line it says
+  nothing entering or leaving it; but a focus change or a quick navigation key into a named one says its name and role
+  first (`getControlFieldSpeech`'s case for groupings and tab pages): Tab into a focusable panel named by its tab says
+  "Details", "property page", "Details content.". VoiceOver is unchanged. An unnamed `<form>` is
   a container: Chromium gives every form the IA2 attribute `xml-roles:form` but an unnamed one the role
   `IA2_ROLE_SECTION` (the comment in `ax_platform_node_win.cc`'s `IA2Role`; Blink's `GetRoleStringForSerialization`,
   `ui::IsLandmark`), and gecko_ia2 keeps "form" as its landmark attribute, so it says "section" entering and "out of

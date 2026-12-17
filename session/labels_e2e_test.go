@@ -41,3 +41,38 @@ func TestE2EBrowseLabels(t *testing.T) {
 		t.Errorf("x: NVDA %q", nvda)
 	}
 }
+
+// A tab panel is a property page, layout to NVDA's buffer named or not
+// (getPresentationCategory): by line it says nothing, entering or leaving.
+// Focus (Tab) or quick navigation into a named one says its name and role
+// (getControlFieldSpeech's special case for groupings and tab pages); an
+// unnamed one says nothing then too.
+func TestE2EBrowseTabPanel(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/tabpanels")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, press("Control+Home"))
+	for _, want := range [][]string{
+		{"Details content."}, // into the named panel
+		{"Plain content."},   // into the unnamed one, out of the named one
+		{"End"},
+	} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
+		}
+	}
+	// From the selected tab (clicked: focus mode), its focusable panel, then
+	// the unnamed one.
+	browseStep(t, b, click("#t1"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Tab", []string{"(sound: browse mode)", "Details", "property page", "Details content."}},
+		{"Tab", []string{"Plain content."}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+}

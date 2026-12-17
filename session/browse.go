@@ -1648,7 +1648,8 @@ func speakLine(a *announcer, buf *vbuf, l int) {
 
 // speakNode moves the cursor to node n and reads it, as a quick navigation
 // key and a focus change in browse mode do: a single-line field whole,
-// content first; a container announced, then the rest of its first line.
+// content first; a container (or a named tab panel: announcedOnFocus)
+// announced, then the rest of its first line.
 func speakNode(a *announcer, buf *vbuf, n int) {
 	st := a.nvda
 	from := nodesOf(buf, st.stack)
@@ -1661,7 +1662,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
 		items = append(items, buf.math(n)...)
 	default:
-		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
+		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell || announcedOnFocus(buf, n) {
 			to = append(to, n)
 		}
 		items = transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell)

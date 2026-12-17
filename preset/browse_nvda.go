@@ -272,6 +272,17 @@ func NVDAAlwaysReportName(f BrowseField) bool {
 	return f.Name == "" || !f.LabelVisible
 }
 
+// NVDAAnnouncedOnFocus reports whether f is a layout field NVDA's buffer
+// still announces when a focus change or a quick navigation key takes the
+// cursor into it (see NVDABrowseEnter): a named property page (a tab
+// panel). getPresentationCategory leaves a property page as layout, named
+// or not, but getControlFieldSpeech gives a named one's name and role on
+// focus and quick navigation ("Details", "property page"); by line, and
+// leaving it, NVDA says nothing.
+func NVDAAnnouncedOnFocus(s *NVDASettings, f BrowseField) bool {
+	return f.Name != "" && NVDABrowseRole(f) == "PROPERTYPAGE" && NVDABrowseCategory(s, f) == BrowseLayout
+}
+
 // NVDABrowseDescription is f's description as NVDA speaks it when the reading
 // cursor enters f in browse mode for reason, under settings s (nil for NVDA's
 // defaults; speech.getControlFieldSpeech): an aria-description, read as an
@@ -297,7 +308,9 @@ func NVDABrowseDescription(s *NVDASettings, f BrowseField, reason BrowseReason) 
 // browse mode, for reason, in locale loc (nil for NVDA's own English) under
 // settings s (nil for NVDA's defaults). A single-line field is read whole,
 // its content included; a container or marker says what it is; a layout
-// field says nothing but its aria-description.
+// field says nothing but its aria-description, but for a named property
+// page (a tab panel) on focus and quick navigation, its name and role
+// (NVDAAnnouncedOnFocus).
 func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, reason BrowseReason) []string {
 	set := settingsOrDefaults(s)
 	e := browseElement(f)
@@ -359,6 +372,17 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	if reason != BrowseQuickNav && !NVDAAlwaysReportName(f) {
 		f.Name = ""
 	}
+	// On focus and by quick navigation, a named grouping, property page (a
+	// tab panel), landmark or region entered says its name and role alone,
+	// whatever its category: getControlFieldSpeech's special case comes
+	// before any category check, so a property page, which
+	// getPresentationCategory leaves as layout, says it too
+	// (NVDAAnnouncedOnFocus). A grouping, landmark or region made layout by
+	// its document formatting setting is left out here.
+	if reason == BrowseQuickNav && f.Name != "" && (cat == BrowseContainer || r.kind == "PROPERTYPAGE") &&
+		(r.kind == "GROUPING" || r.kind == "PROPERTYPAGE" || r.kind == "LANDMARK" || r.kind == "REGION") {
+		return appendNonEmpty(nil, f.Name, role)
+	}
 	switch cat {
 	case BrowseSingleLine:
 		contentFirst := reason == BrowseQuickNav && !f.Editable &&
@@ -398,9 +422,6 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		return out
 	case BrowseContainer:
-		if reason == BrowseQuickNav && f.Name != "" && (r.kind == "GROUPING" || r.kind == "PROPERTYPAGE" || r.kind == "LANDMARK" || r.kind == "REGION") {
-			return appendNonEmpty(nil, f.Name, role)
-		}
 		out := appendNonEmpty(nil, f.Name, role)
 		out = append(out, states...)
 		switch {
