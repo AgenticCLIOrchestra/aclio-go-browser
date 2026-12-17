@@ -961,7 +961,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		// The page's tree interceptor gaining focus in browse mode
 		// speaks the line at its cursor first.
 		// A dialog in the page has its own tree interceptor (browseFocus
-		// announces it), not the page's.
+		// announces it, and the line of the one focus comes back to).
 		if r, _ := innermostApp(fe, innerDocs(st)); r != "dialog" && r != "alertdialog" && modeOf(st) == action.NVDAModeBrowse && a.cdp != nil {
 			if buf, err := vbufFor(a); err == nil && st.line >= 0 && st.line < len(buf.lines) {
 				speakLine(a, buf, st.line)
@@ -1085,11 +1085,29 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	if _, ok := buf.lineOf[n]; !ok {
 		return false
 	}
-	// Into a dialog's own document: the dialog first, as focus entering it
-	// (its name and role; an alert dialog's text too).
-	if a.nvda.docRoot != prev && buf.root >= 0 && embeddedApp(buf, buf.root) {
+	switch {
+	case a.nvda.docRoot == prev:
+	case buf.root >= 0 && embeddedApp(buf, buf.root):
+		// Into a dialog's own document: the dialog first, as focus
+		// entering it (its name and role; an alert dialog's text too),
+		// once: the focus is then read from inside it, so a dialog whose
+		// aria description keeps it among the focus's containers isn't
+		// announced again (NVDA's tree interceptor speaks the focus once,
+		// event_focusEntered dropped for what is above it in the document).
 		if role, d := innermostApp(fe, innerDocs(a.nvda)); role == "dialog" || role == "alertdialog" {
 			sayNVDA(a, d.Name, tr(a, "dialog"), d.Description)
+			if to := buf.stackOf(n); len(to) > 0 && to[0] == buf.root {
+				a.nvda.stack = backendIDs(buf, []int{buf.root})
+			}
+		}
+	default:
+		// Out of a dialog's own document, back to the page's (or an outer
+		// dialog's): that tree interceptor gaining focus again speaks the
+		// line at its cursor first, in caret order
+		// (event_treeInterceptor_gainFocus), then the focus. Back from a
+		// role="document"'s, leftInner and innerDocFocus speak it.
+		if role, _ := innermostApp(a.last, innerDocs(a.nvda)); (role == "dialog" || role == "alertdialog") && a.nvda.line >= 0 && a.nvda.line < len(buf.lines) {
+			speakLine(a, buf, a.nvda.line)
 		}
 	}
 	speakNode(a, buf, n)

@@ -145,3 +145,37 @@ func TestE2EEmbeddedApps(t *testing.T) {
 		}
 	})
 }
+
+// A modal dialog opened from a button in browse mode: focus entering its
+// own document says the dialog once, its description with it, then the
+// focus; closing it, the page's tree interceptor gaining focus again says
+// the line at its cursor (still on the opener) in caret order, then the
+// focus. An alert dialog's text is read once too.
+func TestE2EModalDialogBrowse(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/modal")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#open"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	steps := []struct {
+		key  string
+		want []string
+	}{
+		{"Enter", []string{"Delete dashboard", "dialog", "This can't be undone.", "Cancel", "button"}},
+		{"Escape", []string{"button", "Delete dashboard...", "Delete dashboard...", "button"}},
+		{"Tab", []string{"Discard draft", "button"}},
+		{"Enter", []string{"Discard draft", "dialog", "Your changes will be lost.", "Keep", "button"}},
+		{"Escape", []string{"button", "Discard draft", "Discard draft", "button"}},
+	}
+	for _, s := range steps {
+		nvda, _, _ := browseStep(t, b, press(s.key))
+		if !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("%s: mode %q, want browse", s.key, got)
+		}
+	}
+}

@@ -123,6 +123,21 @@ lb.addEventListener('keydown', (e) => {
 <div role="application" aria-label="Editor"><button id="b">Bold</button></div>
 <div role="dialog" aria-label="Settings"><button id="d">OK</button></div>
 <p>After</p>`,
+		"/modal": `<!doctype html><title>Dashboards</title>
+<p>Before</p>
+<p><button id="open" onclick="openD('d')">Delete dashboard&hellip;</button></p>
+<p><button id="opena" onclick="openD('a')">Discard draft</button></p>
+<div role="dialog" aria-modal="true" id="d" aria-labelledby="dh" aria-describedby="dd" hidden><h2 id="dh">Delete dashboard</h2><p id="dd">This can't be undone.</p><button class="c">Cancel</button> <button>Delete</button></div>
+<div role="alertdialog" aria-modal="true" id="a" aria-labelledby="ah" aria-describedby="ad" hidden><h2 id="ah">Discard draft</h2><p id="ad">Your changes will be lost.</p><button class="c">Keep</button></div>
+<p>After</p>
+<script>
+let opener;
+function openD(id) { opener = document.activeElement; const d = document.getElementById(id); d.hidden = false; d.querySelector('.c').focus(); }
+document.addEventListener('keydown', (e) => {
+	const d = document.querySelector('[aria-modal]:not([hidden])');
+	if (e.key === 'Escape' && d) { d.hidden = true; opener.focus(); }
+});
+</script>`,
 		"/appdoc3": `<!doctype html><title>Mail</title>
 <p><a href="#p" id="pl">Page link</a></p>
 <div role="application"><button id="tool">Tool</button><div role="document" aria-label="Message"><p>Hi</p><a href="#x" id="l">Link</a></div></div>

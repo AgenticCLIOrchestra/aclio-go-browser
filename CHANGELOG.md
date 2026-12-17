@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.329.1] - 2026-12-17
+
+### Fixed
+- NVDA says a modal dialog once when focus enters its own browse mode document. A dialog with an aria description ("Delete dashboard", "dialog", "This can't be undone.") was said twice before the focus: once as focus entering it (`browseFocus` in `session/browse.go`), then again by the focus's container transition, which kept the described dialog among its containers. The transition now starts inside the dialog, as NVDA's new tree interceptor speaks the focus once. An alert dialog's text is still read once
+- Closing a modal dialog in browse mode, NVDA speaks the line at the page's browse cursor (still on the opener) in caret order, then the focus: "button", "Delete dashboard...", "Delete dashboard...", "button". This is the page's tree interceptor gaining focus again (`event_treeInterceptor_gainFocus`), as was already done coming back from a `role="document"`. Back to an outer dialog's document it is the same. VoiceOver's speech is unchanged
+- New test: `TestE2EModalDialogBrowse`
+
 ## [0.329.0] - 2026-12-17
 
 ### Fixed
@@ -4316,7 +4323,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
 [0.329.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.328.0...v0.329.0
-[0.328.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.327.0...v0.328.0
+[0.329.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.329.0...v0.329.1
+[0.329.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.328.0...v0.329.0
 [0.327.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.326.0...v0.327.0
 [0.326.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.1...v0.326.0
 [0.325.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.0...v0.325.1
