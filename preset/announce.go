@@ -461,9 +461,10 @@ var setRoles = map[string]bool{
 //     toggles in a multi-selectable container is said again in full
 //     (voSelectionReread). An editable combo box's active descendant is
 //     its selected child, not a focus (VoiceOverEditableComboBox): a new
-//     one says its name and position only, one going away as it collapses reads the combo
-//     box again (voComboBoxReread), and expanding says the popup it
-//     controls after "expanded" (voControlledPopupWords).
+//     one says its name and position only, one going away as it collapses
+//     with the value changed reads the combo box again (voComboBoxReread),
+//     and expanding says the popup it controls after "expanded"
+//     (voControlledPopupWords).
 //   - Nothing changed, nothing is focused, or the element is ignored:
 //     nothing (an empty slice).
 //
@@ -738,8 +739,10 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	// An editable combo box's active descendant is its selected child to
 	// VoiceOver, not its focus (VoiceOverEditableComboBox).
 	combo := VoiceOverEditableComboBox(cur)
-	// Only the recorded case: it goes away as the combo box collapses.
-	reread := combo && cur.ActiveDescendant == nil && prev.ActiveDescendant != nil && !expandedNow(cur) && expandedNow(prev)
+	// Only the recorded case: it goes away as the combo box collapses with
+	// its value changed (Enter on an option, not Escape).
+	reread := combo && cur.ActiveDescendant == nil && prev.ActiveDescendant != nil && !expandedNow(cur) && expandedNow(prev) &&
+		now.value != before.value
 	if reread {
 		out = append(out, voComboBoxReread(now, w)...)
 	} else if now.name != before.name {
@@ -769,10 +772,10 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 
 // VoiceOverEditableComboBox reports whether fe is an editable combo box
 // whose active descendant VoiceOver hears as its selected child, not as a
-// focus: a combobox on an <input> or <textarea>
-// (Chromium's kTextFieldWithComboBox: <input role="combobox">, and <input list>; a
-// contenteditable one is a kComboBoxMenuButton, with a focus change), not a native <select>,
-// with no popup row Chrome draws for it (FocusedElement.NVDAPopup) and no
+// focus: a combobox on an <input> or <textarea> (Chromium's
+// kTextFieldWithComboBox: <input role="combobox">, and <input list>; a
+// contenteditable one is a kComboBoxMenuButton, with a focus change), not a
+// native <select>, with no popup row Chrome draws for it (FocusedElement.NVDAPopup) and no
 // inner focus (NVDAFocus). On macOS Chromium's
 // BrowserAccessibilityManagerMac::FireGeneratedEvent posts
 // NSAccessibilitySelectedChildrenChangedNotification on such a combo box
@@ -787,10 +790,9 @@ func VoiceOverEditableComboBox(fe *FocusedElement) bool {
 }
 
 // VoiceOverComboBoxChange reports whether cur, an editable combo box
-// (VoiceOverEditableComboBox) still focused after prev, expanded,
-// or collapsed: VoiceOver speaks that
-// (kAXExpandedChangedNotification, the selected children changing to none)
-// before its echo of the key that did it, as real VoiceOver with Chrome
+// (VoiceOverEditableComboBox) still focused after prev, expanded or
+// collapsed: VoiceOver speaks that (kAXExpandedChangedNotification, the
+// selected children changing to none) before its echo of the key that did it, as real VoiceOver with Chrome
 // does ("expanded", "list box", "Countries", "4 items", then the typed "c").
 func VoiceOverComboBoxChange(cur, prev *FocusedElement) bool {
 	if !VoiceOverEditableComboBox(cur) || prev == nil || prev.Ignored || cur.NodeID == 0 || cur.NodeID != prev.NodeID {

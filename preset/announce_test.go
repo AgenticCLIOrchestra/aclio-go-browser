@@ -726,6 +726,7 @@ func TestAnnounceVoiceOverEditableComboBox(t *testing.T) {
 			[]string{"Chile", "Country", "list box pop-up", "collapsed", "combo box", "collapsed"}, true},
 		{"popup unknown", unknown, cb("", false, nil), []string{"expanded"}, true},
 		{"active descendant typed away", cb("ch", true, nil), cb("c", true, chile), []string{}, false},
+		{"escape", cb("c", false, nil), cb("c", true, chile), []string{"collapsed"}, true},
 	}
 	for _, s := range steps {
 		if got := Announce(s.cur, s.prev, ""); !reflect.DeepEqual(got, s.want) {
