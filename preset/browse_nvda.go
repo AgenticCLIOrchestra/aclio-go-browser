@@ -237,6 +237,14 @@ func nameIsContentNVDA(kind string, f BrowseField) bool {
 	return false
 }
 
+// NVDANameIsContent reports whether NVDA's buffer takes f's name as its
+// content (nameIsContentNVDA): it then has no name attribute of f
+// (gecko_ia2 adds one only when !nameIsContent), only its text.
+func NVDANameIsContent(f BrowseField) bool {
+	e := browseElement(f)
+	return nameIsContentNVDA(behaviourKindNVDA(e, roleOfNVDA(e)), f)
+}
+
 // NVDAUsefulContent reports whether text is content NVDA's buffer counts
 // (nodeHasUsefulContent): more than 3 characters, or one that isn't white
 // space or a private use character (an icon font's glyph). A field whose

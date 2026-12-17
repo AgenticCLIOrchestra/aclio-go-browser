@@ -203,3 +203,107 @@ func TestVbufDetails(t *testing.T) {
 		t.Errorf("focus, comment before = %q, want %q", got, want)
 	}
 }
+
+// NVDA's buffer text for a field read as one piece is Chrome's hypertext
+// (nvdaTextOf): its text children's text as it is, nothing added between
+// them, through ignored nodes (an sr-only span, out of flow, the space next
+// to it dropped by layout), apart only at a block child or a line break.
+// The name Blink computed from that content, "Edit Revenue", is the text
+// there, so it isn't said twice. VoiceOver's buffer keeps textOf, a space
+// between pieces, and the name.
+func TestNVDATextOf(t *testing.T) {
+	ignored := func(n cdpAXNode) cdpAXNode { n.Ignored = true; return n }
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "a", "b", "c", "d", "e", "f", "g"),
+		// A: Edit<span class="sr-only">Revenue</span>, and B and C, the
+		// space before or inside the span, which layout drops: one tree.
+		axn("a", "1", "link", false, "Edit Revenue", "a1", "a2"),
+		axn("a1", "a", "StaticText", true, "Edit"),
+		ignored(axn("a2", "a", "generic", false, "", "a3")),
+		axn("a3", "a2", "StaticText", true, "Revenue"),
+		// D: Edit <span>Revenue</span>, the space laid out.
+		axn("d", "1", "link", false, "Edit Revenue", "d1", "d2"),
+		axn("d1", "d", "StaticText", true, "Edit "),
+		ignored(axn("d2", "d", "generic", false, "", "d3")),
+		axn("d3", "d2", "StaticText", true, "Revenue"),
+		// A button with an sr-only suffix.
+		axn("b", "1", "button", false, "Delete row", "b1", "b2"),
+		axn("b1", "b", "StaticText", true, "Delete"),
+		ignored(axn("b2", "b", "generic", false, "", "b3")),
+		axn("b3", "b2", "StaticText", true, "row"),
+		// A heading with an sr-only suffix.
+		axn("c", "1", "heading", false, "Revenue 2026", "c1", "c2"),
+		axn("c1", "c", "StaticText", true, "Revenue"),
+		ignored(axn("c2", "c", "generic", false, "", "c3")),
+		axn("c3", "c2", "StaticText", true, "2026"),
+		// A button holding two blocks: each on its own line to NVDA.
+		axn("e", "1", "button", false, "Save draft", "e1", "e2"),
+		axn("e1", "e", "generic", false, "", "e11"),
+		axn("e11", "e1", "StaticText", true, "Save"),
+		axn("e2", "e", "generic", false, "", "e21"),
+		axn("e21", "e2", "StaticText", true, "draft"),
+		// A link with a line break in it.
+		axn("f", "1", "link", false, "Next page", "f1", "f2", "f3"),
+		axn("f1", "f", "StaticText", true, "Next"),
+		axn("f2", "f", "LineBreak", true, "\n"),
+		axn("f3", "f", "StaticText", true, "page"),
+		// An inline-block child: inline to NVDA, no space added.
+		axn("g", "1", "link", false, "Edit Revenue", "g1", "g2"),
+		axn("g1", "g", "StaticText", true, "Edit"),
+		axn("g2", "g", "generic", false, "", "g21"),
+		axn("g21", "g2", "StaticText", true, "Revenue"),
+	}
+	display := map[int]string{}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+		switch nodes[i].NodeID {
+		// An ignored span is no object to NVDA, so its display
+		// (position: absolute blockifies) adds nothing.
+		case "a2", "d2", "b2", "c2", "e1", "e2", "c":
+			display[i+1] = "block"
+		case "a", "d", "b", "e", "f", "g", "g2":
+			display[i+1] = "inline-block"
+		}
+	}
+	for _, c := range []struct {
+		id, content, name, vo string
+	}{
+		{"a", "EditRevenue", "EditRevenue", "Edit Revenue"},
+		{"d", "Edit Revenue", "Edit Revenue", "Edit Revenue"},
+		{"b", "Deleterow", "Deleterow", "Delete row"},
+		{"c", "Revenue2026", "Revenue2026", "Revenue 2026"},
+		{"e", "Save draft", "Save draft", "Save draft"},
+		{"f", "Next page", "Next page", "Next page"},
+		{"g", "EditRevenue", "EditRevenue", "Edit Revenue"},
+	} {
+		nvda := vbufFromNodes(nodes, pageDOM{display: display}, nil)
+		vo := vbufFromNodesFor(nodes, pageDOM{display: display}, nil, false, true)
+		var i int
+		for i = range nvda.nodes {
+			if nvda.nodes[i].ax.NodeID == c.id {
+				break
+			}
+		}
+		f := nvda.nodes[i].field
+		if f.Content != c.content || f.Name != c.name {
+			t.Errorf("%s: NVDA content %q, name %q; want %q, %q", c.id, f.Content, f.Name, c.content, c.name)
+		}
+		if got := nvdaTextOf(nvda, i); got != c.content {
+			t.Errorf("%s: nvdaTextOf = %q, want %q", c.id, got, c.content)
+		}
+		if vf := vo.nodes[i].field; vf.Content != c.vo || vf.Name != nodes[i].Name.Value {
+			t.Errorf("%s: VoiceOver content %q, name %q; want %q, %q", c.id, vf.Content, vf.Name, c.vo, nodes[i].Name.Value)
+		}
+	}
+	// Tab or k onto A: "EditRevenue", once.
+	nvda := vbufFromNodes(nodes, pageDOM{display: display}, nil)
+	for _, n := range nvda.nodes {
+		if n.ax.NodeID != "a" {
+			continue
+		}
+		got := preset.NVDABrowseEnter(nil, nil, n.field, preset.BrowseQuickNav)
+		if want := []string{"EditRevenue", "link"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("A by quick navigation = %q, want %q", got, want)
+		}
+	}
+}
