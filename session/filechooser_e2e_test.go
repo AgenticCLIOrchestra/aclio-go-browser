@@ -167,7 +167,7 @@ for (const id of ['f', 'm']) {
 	if dialogOpen(gateOf(b)) {
 		t.Fatal("the Open dialog is still open after Enter")
 	}
-	if !slices.Contains(nvda, "Photo") || !ends(nvda, []string{"Chosen: cv dot txt (5)"}) {
+	if !slices.Contains(nvda, "Photo") || !ends(nvda, []string{"Chosen: cv dot txt (5)", "cv dot txt"}) {
 		t.Errorf("Enter on cv.txt: NVDA %q", nvda)
 	}
 	// VoiceOver speaks the page's focus again, then hears the reaction.
@@ -209,7 +209,7 @@ for (const id of ['f', 'm']) {
 	voOpen("Enter in browse mode", vo)
 	browseStep(t, b, typeKeys(`"cv.txt" "b.txt"`))
 	nvda, _, _ = browseStep(t, b, press("Enter"))
-	if !ends(nvda, []string{"Chosen: cv dot txt (5), b dot txt (2)"}) {
+	if !ends(nvda, []string{"Chosen: cv dot txt (5), b dot txt (2)", "2 files"}) {
 		t.Errorf("two files: NVDA %q", nvda)
 	}
 

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -444,6 +445,98 @@ func insertSaidWith(a *announcer, pos int, item preset.Announcement, add func(*a
 			a.focusSpans[i].to += k
 		}
 	}
+	if m := a.nvdaChange; m != nil && m.pos >= pos {
+		m.pos += k // a live item put in at the mark goes before it, the next after that one
+	}
+}
+
+// changeMark is where, in the feed, NVDA's speech for the focus changed in
+// place starts, and when the page changed it (its queue entry's time, in
+// milliseconds since the epoch).
+type changeMark struct {
+	pos int
+	t   float64
+}
+
+// nvdaPumpDelay is how long, in milliseconds, a win event waits in NVDA's
+// winEventLimiter at most before NVDA's core pumps it (core.py's
+// PUMP_MAX_DELAY, the delayed pump internalWinEventHandler requests for
+// any event but a focus): live text the page gives that long after a
+// change of the focus at most is on NVDA's event queue first. Medium
+// confidence: the pump may come sooner.
+const nvdaPumpDelay = 10.0
+
+// queueStamp is the time of the entry src's queue handed over last, false
+// when it can't be read.
+func queueStamp(a *announcer, src queueSource) (float64, bool) {
+	var res struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+	}
+	if callQueue(a, src, "stamp", announcerGroup, &res) != nil {
+		return 0, false
+	}
+	var t float64
+	if len(res.Result.Value) == 0 || json.Unmarshal(res.Result.Value, &t) != nil {
+		return 0, false
+	}
+	return t, true
+}
+
+// descendantMoved reports whether fe's active descendant is another than
+// prev's, or prev's (or an open popup) went away, as a select's popup
+// closing does: Chromium reports that as a focus change.
+func descendantMoved(fe, prev *preset.FocusedElement) bool {
+	ad := fe.ActiveDescendant
+	if ad == nil {
+		return prev != nil && (prev.ActiveDescendant != nil || (prev.NVDAPopup != nil && fe.NVDAPopup == nil))
+	}
+	pad := prev.ActiveDescendant
+	return pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID
+}
+
+// noteChangeNVDA keeps a.nvdaChange after the focus entry src handed over
+// was spoken from a.said[from] on: focus moved (moved) forgets it; the
+// focus changed in place, NVDA saying something of it, marks where that
+// starts, unless an earlier change within nvdaPumpDelay is marked (NVDA
+// pumps the two together).
+func noteChangeNVDA(a *announcer, src queueSource, from int, moved bool) {
+	if moved {
+		a.nvdaChange = nil
+		return
+	}
+	if a.nvda == nil || !slices.ContainsFunc(a.said[from:], func(it preset.Announcement) bool { return it.NVDA }) {
+		return
+	}
+	t, ok := queueStamp(a, src)
+	if !ok {
+		return
+	}
+	if m := a.nvdaChange; m != nil && m.pos <= len(a.said) && t >= m.t && t-m.t <= nvdaPumpDelay {
+		return
+	}
+	a.nvdaChange = &changeMark{pos: from, t: t}
+}
+
+// liveBeforeChange reports whether NVDA speaks the live batch src handed
+// over before its speech for the focus changed in place (a.nvdaChange),
+// as real NVDA does when the page made both changes together: nvdaHelper's
+// in-process hook in Chrome queues the live text (ia2LiveRegions.cpp,
+// nvdaControllerInternal_reportLiveRegion's queueFunction on the event
+// queue) at once, while the state change (EVENT_OBJECT_STATECHANGE, out of
+// process) waits in the winEventLimiter until the next core pump, whose
+// IAccessibleHandler.pumpAll queues its event_stateChange behind it
+// (core.py). So does a description's change, a focus ancestor's state
+// and a header's sort (changeNVDA). It is the batch given within
+// nvdaPumpDelay of that change.
+func liveBeforeChange(a *announcer, src queueSource) bool {
+	m := a.nvdaChange
+	if m == nil || m.pos > len(a.said) {
+		return false
+	}
+	t, ok := queueStamp(a, src)
+	return ok && t >= m.t && t-m.t <= nvdaPumpDelay
 }
 
 // cancelsSpeech reports whether NVDA cancels its speech for key k under

@@ -83,15 +83,15 @@ type queueSource struct {
 	doc   string
 }
 
-// callQueue calls method ("next", "peek" or "onlyNVDA") on src's queue into
-// out, the CDP result: peek's and onlyNVDA's by value. Objects it returns
-// are held in group.
+// callQueue calls method ("next", "peek", "onlyNVDA", "stamp", …) on src's
+// queue into out, the CDP result: peek's, onlyNVDA's, selection's and
+// stamp's by value. Objects it returns are held in group.
 func callQueue(a *announcer, src queueSource, method, group string, out any) error {
 	if src.frame == nil {
 		return cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
 			"expression":    `window.__aclioAnnouncer ? window.__aclioAnnouncer.` + method + `() : undefined`,
 			"objectGroup":   group,
-			"returnByValue": method == "peek" || method == "onlyNVDA" || method == "selection",
+			"returnByValue": method == "peek" || method == "onlyNVDA" || method == "selection" || method == "stamp",
 		}, out)
 	}
 	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
@@ -101,7 +101,7 @@ func callQueue(a *announcer, src queueSource, method, group string, out any) err
   return a ? a.` + method + `() : undefined;
 }`,
 		"objectGroup":   group,
-		"returnByValue": method == "peek" || method == "onlyNVDA" || method == "selection",
+		"returnByValue": method == "peek" || method == "onlyNVDA" || method == "selection" || method == "stamp",
 	}, out)
 }
 

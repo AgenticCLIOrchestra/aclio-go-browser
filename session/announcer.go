@@ -74,6 +74,11 @@ type announcer struct {
 	batching   bool
 	batchFrom  int
 	focusSpans []focusSpan
+	// nvdaChange is where NVDA's speech for the focus changed in place
+	// starts in a.said, and when the page changed it: NVDA's live text from
+	// the same change goes before it (liveBeforeChange). Nil when focus
+	// moved or was lost since, or a.said was taken.
+	nvdaChange *changeMark
 	// hint is VoiceOver's hint for the item its cursor landed on last, waiting
 	// for VoiceOver's pause (hints.go); hintsOff is the preset's
 	// VoiceOverHintsOff, instructionsOff its VoiceOverInstructionsOff,
@@ -897,7 +902,7 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let lastNVDA = false, lastSelection = false, lastFollowed = false, lastFresh = false;
+  let lastNVDA = false, lastSelection = false, lastFollowed = false, lastFresh = false, lastT;
   window.__aclioAnnouncer = {
     q,
     now: record,
@@ -918,6 +923,8 @@ const announcerJS = `(() => {
     // fresh reports whether that entry is a focusin's, focus moving to the
     // element, not a change to it.
     fresh: () => lastFresh,
+    // stamp is that entry's time, as peek gives it.
+    stamp: () => lastT,
     // A clipboard entry comes out as its text behind 'c', a batch as its
     // JSON behind 'd', a focusin as its JSON behind 'm', a value entry as
     // its JSON behind 'v'.
@@ -926,6 +933,7 @@ const announcerJS = `(() => {
       lastNVDA = !!(e && e.nvda);
       lastSelection = !!(e && e.selection);
       lastFresh = !!(e && e.fresh);
+      lastT = e ? e.t : undefined;
       lastFollowed = !!(e && e.el === document && q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== document));
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
@@ -1052,6 +1060,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	}
 	a.said = nil
 	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
+	a.nvdaChange = nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark, a.nvda.fieldSayAllMark, a.nvda.sayAllChunks = nil, nil, nil
 		a.nvda.objSayAllMark = nil
@@ -1194,6 +1203,9 @@ func processLocked(a *announcer) {
 					// NVDA's items come in nvdaLiveSpoken's order, with its
 					// politeness.
 					nv, k := nvdaLiveSpoken(lb), 0
+					// Given with a change of the focus in place, NVDA's items
+					// go before its speech for that (liveBeforeChange).
+					beforeChange := liveBeforeChange(a, src)
 					for i, it := range said {
 						politeness := ""
 						if it.NVDA && k < len(nv) {
@@ -1237,6 +1249,20 @@ func processLocked(a *announcer) {
 							insertLiveSaid(a, pos, it)
 							continue
 						}
+						// Before NVDA's speech for the focus changed with it;
+						// VoiceOver's at the end, as before. The mark moves past
+						// each item put in (insertSaidWith), so they keep their
+						// order.
+						if beforeChange && it.NVDA {
+							if it.VoiceOver {
+								vo := it
+								vo.NVDA = false
+								a.said = appendLiveSaid(a, append(earcon, vo)...)
+							}
+							it.VoiceOver = false
+							insertLiveSaid(a, a.nvdaChange.pos, it)
+							continue
+						}
 						// NVDA speaks live regions in sleep mode too, as
 						// its in-process hook does (appendLiveSaid).
 						a.said = appendLiveSaid(a, append(earcon, it)...)
@@ -1251,6 +1277,7 @@ func processLocked(a *announcer) {
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
+			a.nvdaChange = nil
 			if docHeld(a) {
 				continue // NVDA's focus is the editable document already: no change (editabledoc.go)
 			}
@@ -1322,6 +1349,7 @@ func processLocked(a *announcer) {
 			// saw focused there: ignored (see tabdoc.go).
 			if moved {
 				voFollowFocus(a, voNodeID(fe))
+				a.nvdaChange = nil
 			}
 			a.last = fe
 			if moved {
@@ -1333,6 +1361,7 @@ func processLocked(a *announcer) {
 			// NVDA's focus went into, through or out of a popup Chrome draws
 			// for the element the page's focus stays on (formpopup.go).
 			popupFocusNVDA(a, fe)
+			a.nvdaChange = nil // NVDA's focus moved
 			continue
 		}
 		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) {
@@ -1340,6 +1369,7 @@ func processLocked(a *announcer) {
 			// page's focus stays on: NVDA's focus moves, and VoiceOver's
 			// (shadowfocus.go).
 			shadowFocusNVDA(a, fe)
+			a.nvdaChange = nil // NVDA's focus moved
 			continue
 		}
 		from := len(a.said)
@@ -1357,6 +1387,9 @@ func processLocked(a *announcer) {
 			announceFocus(a, fe)
 		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
+		// A new active descendant is a focus event for NVDA, pumped at once
+		// (internalWinEventHandler.py): no mark for it.
+		noteChangeNVDA(a, src, from, moved || descendantMoved(fe, a.last)) // live text given with a change in place goes before NVDA's speech for it
 		if moved {
 			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
 		}

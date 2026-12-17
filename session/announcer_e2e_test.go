@@ -637,6 +637,107 @@ func TestE2ELiveRegionAlertAndOrder(t *testing.T) {
 	}
 }
 
+// A button that sets aria-expanded and fills a live region in the same task:
+// NVDA speaks the live text first, then the button's state, as its live
+// text reaches its event queue at once and the state change waits for the
+// next core pump (liveBeforeChange); VoiceOver's order is unchanged. A
+// state change alone and a live region alone read as before.
+func TestE2ELiveRegionBeforeStateChange(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Chat</title>
+<div role="log" aria-label="Chat messages"><p>Here is the summary.</p><button id="r" aria-expanded="false">Reasoning</button></div>
+<button id="s" aria-expanded="false">Show</button>
+<div id="live" aria-live="polite"></div>
+<button id="t" aria-expanded="false">Toggle</button>
+<button id="late" aria-expanded="false">Late</button>
+<button id="soon" aria-expanded="false">Soon</button>
+<script>
+const r = document.getElementById('r'), s = document.getElementById('s'), t = document.getElementById('t'), live = document.getElementById('live');
+r.onclick = () => { r.setAttribute('aria-expanded', 'true'); const p = document.createElement('p'); p.textContent = 'Checked travel, payroll and software spend by quarter.'; r.after(p); };
+s.onclick = () => { s.setAttribute('aria-expanded', 'true'); live.textContent = 'Shown now'; };
+t.onclick = () => t.setAttribute('aria-expanded', t.getAttribute('aria-expanded') !== 'true');
+const late = document.getElementById('late'), soon = document.getElementById('soon');
+late.onclick = () => { late.setAttribute('aria-expanded', 'true'); setTimeout(() => live.textContent = 'forty later', 40); };
+soon.onclick = () => { soon.setAttribute('aria-expanded', 'true'); setTimeout(() => live.textContent = 'five later', 5); };
+</script>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
+	for _, c := range []struct {
+		name     string
+		do       []action.Action
+		nvda, vo []string
+	}{
+		{"disclosure in a log", []action.Action{press("Enter")},
+			[]string{"Checked travel, payroll and software spend by quarter.", "expanded"},
+			[]string{"expanded", "Checked travel, payroll and software spend by quarter."}},
+		{"next button", []action.Action{press("Tab")}, nil, nil},
+		{"button and separate live region", []action.Action{press("Enter")},
+			[]string{"Shown now", "expanded"}, []string{"expanded", "Shown now"}},
+		{"live region alone", []action.Action{js(`document.getElementById('live').textContent = 'Saved'`)},
+			[]string{"Saved"}, []string{"Saved"}},
+		{"last button", []action.Action{press("Tab")}, nil, nil},
+		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"expanded"}},
+		{"next button again", []action.Action{press("Tab")}, nil, nil},
+		// Live text 40 ms after the state change is past NVDA's pump delay:
+		// it stays after "expanded"; 5 ms after, it jumps ahead.
+		{"live text 40 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
+			[]string{"expanded", "forty later"}, []string{"expanded", "forty later"}},
+		{"last button again", []action.Action{press("Tab")}, nil, nil},
+		{"live text 5 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
+			[]string{"five later", "expanded"}, []string{"expanded", "five later"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, c.do...)
+		if c.nvda == nil {
+			continue
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: NVDA %q, want %q; VoiceOver %q, want %q", c.name, nvda, c.nvda, vo, c.vo)
+		}
+	}
+}
+
+// A combobox's ArrowDown sets aria-activedescendant and fills a status: for
+// NVDA that is a focus event, pumped at once, so the live text stays after
+// the option's speech, as before.
+func TestE2ELiveRegionAfterActiveDescendant(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Combo</title>
+<input id="c" role="combobox" aria-expanded="true" aria-controls="l" aria-label="City">
+<ul id="l" role="listbox"><li id="o1" role="option">Paris</li><li id="o2" role="option">Rome</li></ul>
+<div id="st" role="status"></div>
+<script>
+const c = document.getElementById('c');
+c.onkeydown = e => { if (e.key === 'ArrowDown') { c.setAttribute('aria-activedescendant', 'o1'); document.getElementById('st').textContent = 'Option 1 of 2'; } };
+</script>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
+	if len(nvda) < 2 || nvda[0] != "Paris" || !slices.Contains(nvda, "Option 1 of 2") {
+		t.Errorf("NVDA %q, want Paris before Option 1 of 2; VoiceOver %q", nvda, vo)
+	}
+}
+
+// A select popup closing gives the focus back to the select, a focus event
+// NVDA pumps at once: the value is not reordered before "Showing".
+func TestE2ESelectPopupCloseNotMarked(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Sel</title>
+<select id="s" aria-label="Fruit"><option>Apple</option><option>Banana</option><option>Date</option></select>
+<p aria-live="polite" id="log"></p>
+<script>
+const s = document.getElementById('s');
+s.onchange = () => { document.getElementById('log').textContent = 'Showing ' + s.value; };
+</script>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	browseStep(t, b, press("Alt+ArrowDown"))
+	browseStep(t, b, press("ArrowDown"))
+	nvda, vo, _ := browseStep(t, b, press("Escape"))
+	if want := []string{"Banana", "collapsed", "Showing Banana"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA %q after closing the popup, want %q; VoiceOver %q", nvda, want, vo)
+	}
+}
+
 // Live regions speak in the active tab only, iframes' included: not in a
 // background tab; after a switch, the new tab's do.
 func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
