@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.333.0] - 2026-12-17
+
+### Added
+- VoiceOver remembers, for each atomic live region element (`role="status"`, `aria-atomic="true"`; not alerts), the last non-empty text it saw there, and says nothing for a change that leaves the region's text that text, as real VoiceOver with Chrome does: a status region cleared, then given "Saved" again in a later task, says "Saved" once with VoiceOver and every time with NVDA, which keeps no such memory and is unchanged. Measured with real VoiceOver (macOS 27.2.1) and Chrome; Chromium only posts `kAXLiveRegionChangedNotification` (`browser_accessibility_manager_mac.mm`), so the silence is VoiceOver's
+  - The memory is per document and per element (`announcer.voSeen`, by the region root's node id), so the same text in another region is spoken and a remounted region starts with none. It includes the text a region held when inserted (or revealed) already filled, though that isn't spoken. Only other non-empty text in the same element replaces it; clearing the region, time, other regions' messages and focus speech don't
+  - The comparison is exact (`voSeenText`): case, punctuation, a no-break or thin space all make other text; white space layout collapses doesn't
+  - `liveSaid` (`session/livenvda.go`) drops the repeats and returns the memory; `voiceOverLiveRegions` (`session/livevoiceover.go`) gives each entry's region text and the atomic regions inserted filled. The page's batch now also keeps the records that insert or reveal a region spoken whole (`aria-atomic="true"`, or `role="status"`), and those that remove one (`regionsIn` in the announcer script), so a region inserted filled is seen
+  - Alerts, non-atomic regions, regions present when the page loads, and VoiceOver with web announcements off or the region silenced aren't measured: alerts and non-atomic regions repeat as before, the memory of a removed region is dropped, and the memory moves on whether VoiceOver speaks or not (low confidence)
+- The README's live region rules describe the memory
+- Updated test: `TestE2ELiveRegionRules` ("clear then set the text it was inserted with" is now silent for VoiceOver). New tests: `TestVoiceOverLiveMemory`, and new `TestE2ELiveRegionRules` cases ("clear then set the same text, twice", "same text in another region", "different text in between", "another region's message in between", "exact comparison", "remount starts with no memory", "inserted filled remembers its text", "non-atomic region repeats")
+
 ## [0.332.0] - 2026-12-17
 
 ### Fixed
@@ -4391,6 +4402,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.333.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.332.0...v0.333.0
 [0.332.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.1...v0.332.0
 [0.331.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.0...v0.331.1
 [0.331.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.3...v0.331.0

@@ -380,8 +380,8 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`x.lastChild.remove()`, nil},
 		{"removal from an atomic region when relevant", `<div role="status" aria-relevant="additions removals" id="x">Page 3 <span>of 5</span></div>`,
 			`x.lastChild.remove()`, said("Page 3")},
-		{"clear then set repeats", `<div role="status" id="x">Saved</div>`,
-			`x.textContent = ''; await tick(); x.textContent = 'Saved'`, said("Saved")},
+		{"clear then set the text it was inserted with", `<div role="status" id="x">Saved</div>`,
+			`x.textContent = ''; await tick(); x.textContent = 'Saved'`, nil},
 		{"coalesced re-render", `<div aria-live="polite" id="x"><span>1</span> <span>result</span></div>`,
 			`x.replaceChildren(); for (const w of ['3', 'results', 'available']) { const s = document.createElement('span'); s.textContent = w; x.append(s, ' ') }`,
 			said("3 results available")},
@@ -393,7 +393,28 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"capped", `<div aria-live="polite" id="x"></div>`, `x.textContent = 'a'.repeat(5000)`,
 			said(strings.Repeat("a", 1024) + "…")},
 
+		// VoiceOver's memory of an atomic region's last text.
+		{"same text in another region", `<div role="status" id="x"></div><div role="status" id="y"></div>`,
+			`x.textContent = 'Saved'; await tick(); y.textContent = 'Saved'`, said("Saved", "Saved")},
+		{"different text in between", `<div role="status" id="x"></div>`,
+			`for (const s of ['Golf', 'Hotel', 'Golf']) { x.textContent = ''; await tick(); x.textContent = s; await tick() }`,
+			said("Golf", "Hotel", "Golf")},
+		{"exact comparison", `<div role="status" id="x"></div>`,
+			`for (const s of ['Mike', 'Mike.', 'november', 'November', 'Oscar', 'Oscar\u00a0']) { x.textContent = ''; await tick(); x.textContent = s; await tick() }`,
+			said("Mike", "Mike.", "november", "November", "Oscar", "Oscar")},
+		{"remount starts with no memory", `<div id="x"><div role="status">Sierra</div></div>`,
+			`x.innerHTML = '<div role="status"></div>'; await tick(); x.firstChild.textContent = 'Sierra'`, said("Sierra")},
+		{"non-atomic region repeats", `<div aria-live="polite" id="x"></div>`,
+			`x.textContent = 'Saved'; await tick(); x.textContent = ''; await tick(); x.textContent = 'Saved'`, said("Saved", "Saved")},
+
 		// Where NVDA's rules differ (see nvdaDiffers).
+		{"clear then set the same text, twice", `<button id="x" onclick="const s = document.getElementById('y'); s.textContent = ''; setTimeout(() => { s.textContent = 'Saved' })">Save</button><div role="status" id="y"></div>`,
+			`for (let i = 0; i < 2; i++) { x.click(); await tick(); await tick() }`, said("Saved")},
+		{"another region's message in between", `<div role="status" id="x"></div><div role="status" id="y"></div>`,
+			`x.textContent = 'India'; await tick(); y.textContent = 'Juliet'; await tick(); x.textContent = ''; await tick(); x.textContent = 'India'`,
+			said("India", "Juliet")},
+		{"inserted filled remembers its text", `<div id="x"></div>`,
+			`x.innerHTML = '<div role="status">Sierra</div>'; await tick(); x.firstChild.textContent = ''; await tick(); x.firstChild.textContent = 'Sierra'`, nil},
 		{"aria-atomic=false inside an atomic region", `<div role="status">Page <span aria-atomic="false" id="x">2</span> of 5</div>`,
 			`x.textContent = '3'`, said("3")},
 		{"atomic element inside a region", `<div aria-live="polite"><div aria-atomic="true">Page <b id="x">2</b> of 5</div></div>`,
@@ -462,7 +483,9 @@ func TestE2ELiveRegionRules(t *testing.T) {
 //     aria-label change in a region is spoken;
 //   - an editable object's changes aren't;
 //   - an alert inserted is reported as an object ("alert", its text, then
-//     its focusable parts), not read as a live region.
+//     its focusable parts), not read as a live region;
+//   - NVDA keeps no memory of a region's text, so text written again after
+//     the region was cleared is spoken again (VoiceOver's isn't).
 //
 // Focus is in NVDA's words too.
 var nvdaDiffers = map[string][]string{
@@ -491,6 +514,10 @@ var nvdaDiffers = map[string][]string{
 	"role becomes alert":                                         {"alert", "Now an alert"},
 	"alert in a fallback role list":                              {"alert", "Failed"},
 	"alert with a button":                                        {"alert", "Saved", "Undo", "button"},
+	"clear then set the text it was inserted with":               {"Saved"},
+	"clear then set the same text, twice":                        {"Saved", "Saved"},
+	"another region's message in between":                        {"India", "Juliet", "India"},
+	"inserted filled remembers its text":                         {"Sierra"},
 	"focus and live in order":                                    {"edit", "blank", "hint"},
 	"capped":                                                     {strings.Repeat("a", 1024) + "..."}, // NVDA's Unicode normalization: "…" is "..."
 }

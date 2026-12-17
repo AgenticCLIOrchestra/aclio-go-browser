@@ -49,6 +49,10 @@ type announcer struct {
 	// busyRegions are, per document (a batch's Doc), the live regions
 	// changed while busy, which VoiceOver speaks when they stop being busy.
 	busyRegions map[string][]int
+	// voSeen are, per document, the text VoiceOver remembers for each atomic
+	// live region, by its root's id (liveSaid), a change back to which it
+	// doesn't speak.
+	voSeen map[string]map[int]string
 	// modals are, per document, the active aria-modal dialog's id
 	// (livemodal.go), which VoiceOver's live regions are confined to.
 	modals map[string]int
@@ -458,23 +462,33 @@ const announcerJS = `(() => {
     push({ kind: 'focusin', json: JSON.stringify({ doc: DOC, focus: idOf(f), modal: idOf(m), dialogs: dialogFacts(f) }) });
   };
   document.addEventListener('focusin', (e) => focusMoved(e.composedPath()[0]), true);
-  // alertsIn are the alerts at n: n itself when it is one, then those
-  // inside it.
-  const alertsIn = (n) => n.nodeType !== 1 ? []
-    : (roleOf(n) === 'alert' ? [n] : []).concat(
-      Array.from(n.querySelectorAll('[role~="alert" i]')).filter((el) => roleOf(el) === 'alert'));
+  // regionsIn are the live region roots at n that are alerts or spoken whole
+  // (aria-atomic="true", or role alert / status without aria-atomic="false",
+  // as Go's voAtomic): n itself when it is one, then those inside it. Alerts
+  // are spoken inserted; VoiceOver remembers the others' text
+  // (livevoiceover.go). Other regions inserted filled stay out of the batch.
+  const isRegionRoot = (el) => {
+    const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
+    const role = roleOf(el);
+    if (!(live === 'assertive' || live === 'polite' || live === 'off' || ['alert', 'status', 'log'].includes(role))) return false;
+    const atomic = (el.getAttribute('aria-atomic') || '').trim().toLowerCase();
+    return role === 'alert' || atomic === 'true' || (role === 'status' && atomic !== 'false');
+  };
+  const regionsIn = (n) => n.nodeType !== 1 ? []
+    : [n, ...n.querySelectorAll('[aria-atomic], [role~="alert" i], [role~="status" i]')].filter(isRegionRoot);
   // FOCUSABLE matches the elements focusable natively or by tabindex.
   const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]:not([contenteditable="false" i])';
   // The batch: one delivery's changes as data, with no screen reader's rules
   // in it, for Go (liveBatch). Kept are the records inside a live region
   // (an element with aria-live or a live role, "off" included), those that
-  // insert or reveal an alert, and those that end an aria-busy. Recorded
-  // with them, each node by an id that stays the same while the document
-  // lives: the whole subtree of each such region and alert (and, when an
-  // aria-busy ends, of every region in the document); the elements between
-  // an alert and the node inserted or revealed with it; the subtrees the
-  // records removed (detached, so with no styles); the ancestors of all
-  // those, and of the focused element (attributes alone, "partial"); and the
+  // insert or reveal a live region (an alert, or one VoiceOver remembers
+  // the text of), and those that end an aria-busy. Recorded with them, each
+  // node by an id that stays the same while the document lives: the whole
+  // subtree of each such region (and, when an aria-busy ends, of every
+  // region in the document); the elements between a region and the node
+  // inserted or revealed with it; the subtrees the records removed
+  // (detached, so with no styles); the ancestors of all those, and of the
+  // focused element (attributes alone, "partial"); and the
   // records' other nodes. Each element has its attributes that matter to the
   // rules (BATCH_ATTRS), its tag, editability, focusability, its key when it
   // has aria-live or a live role (regionKey), and, while
@@ -519,16 +533,18 @@ const announcerJS = `(() => {
   const batchOf = (ms) => {
     const roots = new Set();
     const keyCache = new Map(); // regionKey's sibling places, for this batch
-    const paths = []; // [alert, the node it was inserted or revealed with]
+    const paths = []; // [region, the node it was inserted or revealed with]
     const regionAt = (n) => { const r = regionOf(n); if (r) roots.add(r.root); return !!r; };
-    const alertsAt = (n) => {
-      const a = n.isConnected ? alertsIn(n) : [];
+    const regionsAt = (n) => {
+      const a = n.isConnected ? regionsIn(n) : [];
       a.forEach((el) => { roots.add(el); paths.push([el, n]); });
       return a.length > 0;
     };
     const kept = ms.filter((m) => {
       let keep = regionAt(m.target);
-      if (m.type === 'childList') m.addedNodes.forEach((n) => { if (alertsAt(n)) keep = true; });
+      if (m.type === 'childList') m.addedNodes.forEach((n) => { if (regionsAt(n)) keep = true; });
+      // A removed region is kept too, so Go can drop what it remembers for it.
+      if (m.type === 'childList') m.removedNodes.forEach((n) => { if (regionsIn(n).length) keep = true; });
       if (m.type !== 'attributes') return keep;
       const el = m.target;
       if (m.attributeName === 'aria-busy') {
@@ -538,7 +554,7 @@ const announcerJS = `(() => {
         return true;
       }
       if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden' || m.attributeName === 'role') {
-        if (alertsAt(el)) keep = true;
+        if (regionsAt(el)) keep = true;
       }
       return keep;
     });
@@ -577,8 +593,8 @@ const announcerJS = `(() => {
     const subtree = (n) => { record(n, false); n.childNodes.forEach(subtree); };
     const ancestors = (n) => { for (let p = n && n.parentNode; p && p.nodeType === 1; p = p.parentNode) record(p, true); };
     for (const root of roots) { subtree(root); ancestors(root); }
-    // The elements between an alert and the node inserted or revealed with
-    // it, with their children listed, so the alert can be found from it.
+    // The elements between a region and the node inserted or revealed with
+    // it, with their children listed, so the region can be found from it.
     for (const [el, top] of paths) {
       for (let x = el; x !== top && x.parentNode && x.parentNode.nodeType === 1; x = x.parentNode) record(x.parentNode, false);
     }
@@ -1196,10 +1212,18 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
+					said, voPoliteness, busy, seen := liveSaid(lb, a.busyRegions[lb.Doc], a.voSeen[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
 					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}
+					}
+					if a.voSeen == nil {
+						a.voSeen = map[string]map[int]string{}
+					}
+					if len(seen) > 0 {
+						a.voSeen[lb.Doc] = seen
+					} else {
+						delete(a.voSeen, lb.Doc)
 					}
 					if len(busy) > 0 {
 						a.busyRegions[lb.Doc] = busy
