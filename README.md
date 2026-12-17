@@ -2128,10 +2128,10 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   `datetimelocal_picker.js`): opened the same way (Alt+ArrowDown, F4 or Space on the input; Enter or Space on its "Show
   month picker" / "Show week picker" / "Show local date and time picker" button), each move key putting the value into
   the input (`input` when it changes; even an unmoved key fills an empty input); Enter commits it (`change` when the
-  value changed), Escape puts the first value back, then closes it. The month picker is a grid of months: ArrowLeft / ArrowRight move a month, ArrowUp / ArrowDown four
-  (a row), Page Up / Page Down a year, Home / End to January / December (of the year before / after from there), always
-  to the nearest month within min and max that way; NVDA says "table", "January 2024", "selected" (Blink's medium month
-  format, Intl's long month and year). The week picker is the calendar selecting whole weeks: every arrow moves a week,
+  value changed), Escape puts the first value back, then closes it. The month picker is a grid of months: ArrowLeft /
+  ArrowRight move a month, ArrowUp / ArrowDown four (a row), Page Up / Page Down a year, Home / End to January /
+  December (of the year before / after from there), always to the nearest month within min and max that way; NVDA says
+  "table", "January 2024", "selected" (Blink's medium month format, Intl's long month and year). The week picker is the calendar selecting whole weeks: every arrow moves a week,
   Page Up / Page Down the month (the week at the same place among its Mondays; with a min, nothing, as for a date),
   Home / End to the week of the month's first / last day; NVDA says "table", "Week 03, 2024, starting on Monday, January
   15, 2024", "selected" (Chrome's week description, the Monday as Blink's `Day.format`). The `datetime-local` picker is
