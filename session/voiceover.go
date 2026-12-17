@@ -2456,10 +2456,6 @@ func voOnLast(buf *vbuf, cur int, forward bool, match func(int) bool) int {
 // cursor reads it ("Read more", "link"). The cursor and focus stay.
 func voSayLast(a *announcer, buf *vbuf, n int, what string) {
 	sayVOOwn(a, fmt.Sprintf(voWords["findLast"], what))
-	if buf.nodes[n].internal == "StaticText" {
-		sayVO(a, voPageItems(a, buf, n, voNodeText(buf, n))...)
-		return
-	}
 	o := voOptions(a)
 	o.Cursor = true
 	o.HeadingRoleFirst = true
