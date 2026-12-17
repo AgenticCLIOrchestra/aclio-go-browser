@@ -110,7 +110,7 @@ import (
 //     setSelection has it, its rows starting on the language's first day of
 //     the week); Home / End to the week of the month's first / last day
 //     (Week.nextHome / nextEnd), within min / max. Each move key puts the
-//     week into the input (input), moved or not (onBodyKeyDown).
+//     week into the input (input when it changes; even an unmoved key fills an empty input) (onBodyKeyDown).
 //   - The picker of an <input type=datetime-local> (DateTimeLocalPicker):
 //     the calendar, its days as a date's, and the time picker's columns
 //     beside it, as a time's; the value is the date, "T", then the time. It
@@ -120,7 +120,7 @@ import (
 //     order, the grid then each time column (its Clear and Today buttons,
 //     between them, and the header's buttons aren't simulated: low
 //     confidence). Each move key in the grid or a column puts the date and
-//     time into the input (input), moved or not; Escape puts both back.
+//     time into the input (input when it changes; even an unmoved key fills an empty input); Escape puts both back.
 //   Enter commits each (change, when the value changed) and Escape reverts
 //   then closes, as for a date; the calendars' arrows aren't swapped in a
 //   right-to-left language, and a step other than the default isn't
