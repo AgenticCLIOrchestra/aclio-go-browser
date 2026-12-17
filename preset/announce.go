@@ -1263,8 +1263,11 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 // onto the current page's, "current page", "link", "Dashboards"; the
 // VoiceOver cursor reaching one (VO-Command-L) says "Read more", "link".
 // Chromium only exposes the attributes (AXARIACurrent, AXVisited, the link
-// role in ax_platform_node_cocoa.mm): the order is VoiceOver's. Other roles
-// weren't seen said role first.
+// role in ax_platform_node_cocoa.mm): the order is VoiceOver's. A heading is
+// also said role first when w.headingRoleFirst is set
+// (VoiceOverOptions.HeadingRoleFirst, voSayLast's "Last heading", "heading
+// level 1", then its name, as recorded). Other roles weren't seen said role
+// first.
 func voRoleFirst(e element, w wording) bool {
 	if w.headingRoleFirst && e.role == "heading" {
 		return true
