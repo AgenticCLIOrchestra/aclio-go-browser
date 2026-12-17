@@ -195,6 +195,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.PosInSet, fe.SetSize = ariaPosition(fe.PosInSet, fe.SetSize, fe.Role, fe.ChromeRole, caret.describedFrom, fe.NVDAPosInSet, fe.NVDASetSize)
 		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
 		fe.AccessKey = caret.AccessKey
+		fe.VoiceOverTextField = caret.TextField
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
@@ -243,6 +244,9 @@ type describedFrom struct {
 	InputType      string `json:"inputType"`
 	DetailsElement bool   `json:"detailsElement"`
 	SelectElement  bool   `json:"selectElement"`
+	// TextField is set on an <input> or a <textarea>, Blink's atomic text
+	// fields (domRole in focusedElementJS).
+	TextField bool `json:"textField"`
 	// AccessKey is preset.AXState's: the accesskey attribute, trimmed
 	// (domRole in focusedElementJS).
 	AccessKey string `json:"accessKey"`
@@ -922,6 +926,37 @@ const activeDescendantJS = `function () {
   return scope.getElementById(id) || document.getElementById(id);
 }`
 
+// controlledJS finds an element's first aria-controls target (this is the
+// element) the way activeDescendantJS finds its active descendant: in the
+// element's own tree first, then the document.
+const controlledJS = `function () {
+  const id = (this.getAttribute('aria-controls') || '').trim().split(/\s+/)[0];
+  if (!id) return null;
+  const scope = this.getRootNode && this.getRootNode().getElementById ? this.getRootNode() : document;
+  return scope.getElementById(id) || document.getElementById(id);
+}`
+
+// controlledPopup is the popup the element with object id id controls (its
+// first aria-controls target), as VoiceOver says it after an editable combo
+// box expands (preset.FocusedElement.VoiceOverPopup): its role and name
+// from Chromium's accessibility tree and, for a list box, its count of
+// options (readOptionCount). nil when there is none, or it is ignored.
+func controlledPopup(s playwright.CDPSession, id string) *preset.ContextItem {
+	obj, err := callForObject(s, id, controlledJS)
+	if err != nil || obj == "" {
+		return nil
+	}
+	ax, err := axNode(s, obj, false)
+	if err != nil || ax.State.Ignored || ax.Role == nil {
+		return nil
+	}
+	p := &preset.ContextItem{Role: *ax.Role, ChromeRole: ax.ChromeRole, Name: derefString(ax.Name), State: ax.State}
+	if p.Role == "listbox" && ax.NodeID != 0 {
+		p.ListItems = readOptionCount(s, ax.NodeID)
+	}
+	return p
+}
+
 // cdpAXNode is the part of a CDP Accessibility.AXNode we read.
 // cdpRelatedNodes is a CDP AXValue's related nodes, by backendDOMNodeId.
 type cdpRelatedNodes struct {
@@ -1474,6 +1509,7 @@ const focusedElementJS = `function () {
     }
     if (n.tagName === 'DETAILS') o.detailsElement = true;
     if (n.tagName === 'SELECT') o.selectElement = true;
+    if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') o.textField = true;
     const k = (n.getAttribute('accesskey') || '').trim();
     if (k) o.accessKey = k;
   };

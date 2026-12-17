@@ -689,6 +689,83 @@ func TestAnnounceActiveDescendant(t *testing.T) {
 	}
 }
 
+// An editable combo box's active descendant is its selected child to
+// VoiceOver (Chromium's kTextFieldWithComboBox posts a selected-children
+// change, not a focus change): a new one says its name and position, no
+// "selected"; one going away reads the combo box in full, value first,
+// before the state change; expanding says the popup it controls after
+// "expanded". A list box's own active descendant still says "selected"
+// (TestAnnounceActiveDescendant).
+func TestAnnounceVoiceOverEditableComboBox(t *testing.T) {
+	popup := &ContextItem{Role: "listbox", Name: "Countries", ListItems: 4}
+	cb := func(value string, expanded bool, ad *ActiveDescendant) *FocusedElement {
+		fe := &FocusedElement{Role: ptr("combobox"), Name: ptr("Country"), Value: ptr(value), NodeID: 20,
+			AXState: AXState{Editable: true, Expanded: ptr(expanded), Autocomplete: ptr("list")}, ActiveDescendant: ad, VoiceOverTextField: true}
+		if expanded {
+			fe.VoiceOverPopup = popup
+		}
+		return fe
+	}
+	opt := func(name string, id, pos int) *ActiveDescendant {
+		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: ptr(true)},
+			PosInSet: ptr(pos), SetSize: ptr(4), NVDAPosInSet: pos, NVDASetSize: 4}
+	}
+	canada, chile := opt("Canada", 21, 1), opt("Chile", 22, 2)
+	unknown := cb("c", true, nil)
+	unknown.VoiceOverPopup = nil
+	steps := []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+		before    bool // VoiceOverComboBoxChange: spoken before the key's echo
+	}{
+		{"expand", cb("c", true, nil), cb("", false, nil), []string{"expanded", "list box", "Countries", "4 items"}, true},
+		{"first option", cb("c", true, canada), cb("c", true, nil), []string{"Canada", "1 of 4"}, false},
+		{"next option", cb("c", true, chile), cb("c", true, canada), []string{"Chile", "2 of 4"}, false},
+		{"choose", cb("Chile", false, nil), cb("c", true, chile),
+			[]string{"Chile", "Country", "list box pop-up", "collapsed", "combo box", "collapsed"}, true},
+		{"popup unknown", unknown, cb("", false, nil), []string{"expanded"}, true},
+		{"active descendant typed away", cb("ch", true, nil), cb("c", true, chile), []string{}, false},
+		{"escape", cb("c", false, nil), cb("c", true, chile), []string{"collapsed"}, true},
+	}
+	for _, s := range steps {
+		if got := Announce(s.cur, s.prev, ""); !reflect.DeepEqual(got, s.want) {
+			t.Errorf("%s = %q, want %q", s.name, got, s.want)
+		}
+		if got := VoiceOverComboBoxChange(s.cur, s.prev); got != s.before {
+			t.Errorf("%s: VoiceOverComboBoxChange = %v, want %v", s.name, got, s.before)
+		}
+	}
+
+	// Not an editable combo box: a native <select>, a read-only combo box
+	// (a select-only one), and one with a popup row Chrome draws.
+	sel := cb("c", true, nil)
+	sel.Editable, sel.SelectElement = false, true
+	plain := cb("c", true, nil)
+	plain.Editable = false
+	drawn := cb("c", true, nil)
+	drawn.NVDAPopup = &FocusedElement{Role: ptr("option"), Name: ptr("Canada"), NodeID: -1}
+	rich := cb("c", true, nil)
+	rich.VoiceOverTextField = false
+	for name, fe := range map[string]*FocusedElement{"contenteditable": rich, "select": sel, "select-only": plain, "drawn popup": drawn} {
+		if VoiceOverEditableComboBox(fe) {
+			t.Errorf("%s: VoiceOverEditableComboBox = true", name)
+		}
+	}
+	if !VoiceOverEditableComboBox(cb("", false, nil)) {
+		t.Error("editable combo box: VoiceOverEditableComboBox = false")
+	}
+	// A select-only combo box's active descendant is still a focus.
+	only := func(ad *ActiveDescendant) *FocusedElement {
+		fe := cb("", true, ad)
+		fe.Editable = false
+		return fe
+	}
+	if got, want := Announce(only(chile), only(canada), ""), []string{"Chile", "selected", "2 of 4"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("select-only = %q, want %q", got, want)
+	}
+}
+
 // A native <select>'s open dropdown is a native menu in Chrome on macOS:
 // VoiceOver says "menu", its count of items and the highlighted item (with
 // its checkmark when it is the current value), each item it moves to, and
