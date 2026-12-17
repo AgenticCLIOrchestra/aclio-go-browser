@@ -118,6 +118,19 @@ func nvdaNodeID(fe *preset.FocusedElement) int {
 	return fe.NodeID
 }
 
+// activeDescendantID is the node of fe's active descendant when Chromium
+// exposes one (not missing or ignored: it falls back to fe then), the
+// object its focus event is for; 0 for none.
+func activeDescendantID(fe *preset.FocusedElement) int {
+	if fe == nil {
+		return 0
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		return ad.NodeID
+	}
+	return 0
+}
+
 // voNodeID is the node VoiceOver's focus is on for fe
 // (preset.VoiceOverFocus): its NVDAFocus's, else its own; 0 for none.
 func voNodeID(fe *preset.FocusedElement) int {

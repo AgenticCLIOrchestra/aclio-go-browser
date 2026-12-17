@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.325.1] - 2026-12-17
+
+### Fixed
+- NVDA switches to focus mode by itself when focus lands on a `grid` or `treegrid` that keeps DOM focus and points at its active row, cell or header with `aria-activedescendant`, as real NVDA does: Chromium fires its focus event for the active descendant (`GetActiveDescendant`), so NVDA's `shouldPassThrough` decides on the row or cell (`TABLEROW`, `TABLECELL`, the header roles, a tree grid's `TREEVIEWITEM`), all in `ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES`. The arrows then reach the grid and NVDA reads the active row or cell. It stayed in browse mode, deciding on the grid (`TABLE`)
+- One resolver, `nvdaFocusObjectOf` in `preset/browse_nvda.go`, gives NVDA's focus object to the focus change's pass-through decision (`NVDAShouldPassThrough`), Escape (`NVDAEscapeGoesToPage`: Escape on an active grid cell reaches the page, NVDA staying in focus mode) and Alt+Arrow (`NVDAExpandableControl`). The descendant's own read-only and disabled states apply, and NVDA walks up from it (a `toolbar`'s active button switches). A missing, hidden or ignored active descendant leaves the container deciding, as Chromium falls back to it. Activation (Enter or Space in browse mode) still decides on the container
+- The active descendant moving while NVDA is in browse mode and the element keeps focus is a focus change NVDA decides pass-through on, as its `event_gainFocus` does
+- The issue's recording has no "row 4" on the first cell after the rows: NVDA says a cell's row number when it isn't the last one it said in that table (`speech.getPropertiesSpeech`), and rows in a rowgroup have none to NVDA, so from a fresh start the emulation says it ("Quarterly board pack, row 4, Name, column 1"); the recording's NVDA had most likely said that row before. Medium confidence
+- VoiceOver is unchanged
+- New tests: `TestNVDAShouldPassThroughActiveDescendant`, `TestNVDAExpandableControlActiveDescendant`, `TestE2ENVDAActiveDescendantGridPassThrough`; `TestNVDAEscapeGoesToPage` has active descendant cases
+
 ## [0.325.0] - 2026-12-17
 
 ### Added
@@ -4262,6 +4272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.325.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.0...v0.325.1
 [0.325.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.2...v0.325.0
 [0.324.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.1...v0.324.2
 [0.324.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.0...v0.324.1

@@ -506,7 +506,10 @@ func NVDABrowseExitDetail(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField
 // browse mode (a combo box, list box, slider, tab list, menu, tree, spin
 // button, grid cell, …), a radio button, tab, menu item or option, or
 // anything inside a toolbar. A list item, read-only by default in Chromium,
-// stays in browse mode unless its list is focusable (#13221).
+// stays in browse mode unless its list is focusable (#13221). NVDA decides
+// on its focus object, fe's active descendant when fe has one
+// (nvdaFocusObjectOf): a grid or tree grid whose active descendant is a
+// row, a cell or a header switches.
 func NVDAShouldPassThrough(fe *FocusedElement) bool {
 	return shouldPassThroughNVDA(fe, true)
 }
@@ -567,13 +570,14 @@ func NVDAShouldPassThroughOnActivate(fe *FocusedElement) bool {
 // item, a check or radio menu item or a table cell (browseMode's
 // IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES, which
 // script_disablePassThrough sends the key for: ARIA menus get Escape
-// unconditionally, #3215). A column or row header isn't one.
+// unconditionally, #3215). A column or row header isn't one. As NVDA tests
+// api.getFocusObject(), fe's active descendant decides when it has one
+// (nvdaFocusObjectOf): a grid's active cell.
 func NVDAEscapeGoesToPage(fe *FocusedElement) bool {
-	fe = nvdaFocusOf(fe)
-	if fe == nil || fe.Ignored {
+	e, _, ok := nvdaFocusObjectOf(fe)
+	if !ok {
 		return false
 	}
-	e := elementOf(fe)
 	switch behaviourKindNVDA(e, roleOfNVDA(e)) {
 	case "MENUITEM", "RADIOMENUITEM", "CHECKMENUITEM", "TABLECELL":
 		return true
@@ -590,33 +594,64 @@ var alwaysPassThroughNVDA = []string{"COMBOBOX", "EDITABLETEXT", "LIST", "LISTIT
 // browse mode cursor, takes Alt+ArrowDown / Alt+ArrowUp itself, so NVDA
 // hands it the key instead of moving by sentence (browseMode's
 // _isExpandableControlAtCaret): a widget NVDA can't operate in browse mode,
-// or one that is collapsed or expanded, has auto complete or a popup.
+// or one that is collapsed or expanded, has auto complete or a popup. fe's
+// active descendant stands in for fe when it has one (nvdaFocusObjectOf):
+// NVDA tests the innermost focusable field at its caret, and Chromium makes
+// an active descendant focusable (IsLikelyARIAActiveDescendant), so this is
+// right when the cursor is on the active item.
 func NVDAExpandableControl(fe *FocusedElement) bool {
-	fe = nvdaFocusOf(fe)
-	if fe == nil || fe.Ignored {
+	e, _, ok := nvdaFocusObjectOf(fe)
+	if !ok {
 		return false
 	}
-	e := elementOf(fe)
 	if slices.Contains(alwaysPassThroughNVDA, behaviourKindNVDA(e, roleOfNVDA(e))) {
 		return true
 	}
-	return fe.Expanded != nil || fe.HasPopup != nil || fe.Autocomplete != nil
+	return e.state.Expanded != nil || e.state.HasPopup != nil || e.state.Autocomplete != nil
+}
+
+// nvdaFocusObjectOf is NVDA's focus object for fe (nvdaFocusOf) as an
+// element, with its ancestors, outermost first. That is fe's active
+// descendant when it has one Chromium exposes, the object Chromium fires
+// its focus event for (BrowserAccessibilityManager::GetActiveDescendant),
+// its ancestors fe's, fe itself and its own inside fe (descendantNVDA: a
+// tree grid's row is a tree view item); else fe, with its own. A missing,
+// invisible or ignored active descendant leaves fe, as Chromium falls back
+// to the container then. False when there is no focus object, or an
+// ignored one.
+func nvdaFocusObjectOf(fe *FocusedElement) (element, []ContextItem, bool) {
+	fe = nvdaFocusOf(fe)
+	if fe == nil || fe.Ignored {
+		return element{}, nil, false
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		self := ContextItem{Role: deref(fe.Role), Name: deref(fe.Name), ChromeRole: fe.ChromeRole, State: fe.AXState, Focusable: true}
+		ctx := append(append(slices.Clone(fe.Context), self), ad.Context...)
+		return descendantNVDA(fe, ad), ctx, true
+	}
+	return elementOf(fe), fe.Context, true
 }
 
 // shouldPassThroughNVDA is browseMode.shouldPassThrough for fe: on a focus
-// change (focus) or a manual activation.
+// change (focus) or a manual activation. A focus change is decided on
+// NVDA's focus object, fe's active descendant when it has one
+// (nvdaFocusObjectOf), which has the focused state; an activation on fe.
 func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	fe = nvdaFocusOf(fe)
 	if fe == nil || fe.Ignored {
 		return false
 	}
-	e := elementOf(fe)
+	e, ctx, focused := elementOf(fe), fe.Context, fe.Focused
+	if focus {
+		e, ctx, _ = nvdaFocusObjectOf(fe)
+		focused = true
+	}
 	// A colour input as the session's button (behaviourKindNVDA); a date or
 	// time input's spin button, NVDA's focus in its place (nvdaFocusOf), is
 	// always passed through.
 	r := nvdaRole{kind: behaviourKindNVDA(e, roleOfNVDA(e))}
 	editable := r.kind == "EDITABLETEXT"
-	if editable && !fe.Disabled {
+	if editable && !e.state.Disabled {
 		return true
 	}
 	always := alwaysPassThroughNVDA
@@ -624,13 +659,13 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	// Read-only: a read-only restriction, or one of the roles Chromium makes
 	// read-only by default on Windows (a plain list, a list item, …; not an
 	// option).
-	if fe.ReadOnly || readOnlyByDefaultNVDA(e) {
+	if e.state.ReadOnly || readOnlyByDefaultNVDA(e) {
 		// #13221: a focused list item (it has the focused state, as on a
 		// focus change, or as the item Enter or Space is on) whose list is
 		// focusable is passed through, read-only as both are (Slack's
 		// message list).
-		if r.kind == "LISTITEM" && (focus || fe.Focused) && len(fe.Context) > 0 {
-			if p := fe.Context[len(fe.Context)-1]; contextRoleNVDA(p).kind == "LIST" && p.Focusable {
+		if r.kind == "LISTITEM" && focused && len(ctx) > 0 {
+			if p := ctx[len(ctx)-1]; contextRoleNVDA(p).kind == "LIST" && p.Focusable {
 				return true
 			}
 		}
@@ -647,7 +682,7 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	if slices.Contains(onFocus, r.kind) {
 		return true
 	}
-	for _, c := range fe.Context {
+	for _, c := range ctx {
 		if c.Role == "toolbar" {
 			return true
 		}

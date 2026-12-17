@@ -328,6 +328,50 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 	}
 }
 
+// A grid or tree grid keeping DOM focus switches by its active descendant,
+// NVDA's focus object (Chromium's focus event is for it): a row, a cell or
+// a header is always passed through. With none, or a missing or ignored
+// one (Chromium's focus stays on the container), the container decides.
+func TestNVDAShouldPassThroughActiveDescendant(t *testing.T) {
+	for _, container := range []string{"grid", "treegrid"} {
+		for role, want := range map[string]bool{
+			"row": true, "gridcell": true, "cell": true, "columnheader": true, "rowheader": true,
+		} {
+			fe := &FocusedElement{Role: ptr(container), ActiveDescendant: &ActiveDescendant{Role: ptr(role), Context: []ContextItem{{Role: "rowgroup"}}}}
+			if got := NVDAShouldPassThrough(fe); got != want {
+				t.Errorf("%s, active %s: %v, want %v", container, role, got, want)
+			}
+		}
+		for name, ad := range map[string]*ActiveDescendant{
+			"none":    nil,
+			"missing": {Missing: true},
+			"ignored": {Role: ptr("row"), AXState: AXState{Ignored: true}},
+		} {
+			if NVDAShouldPassThrough(&FocusedElement{Role: ptr(container), ActiveDescendant: ad}) {
+				t.Errorf("%s, %s active descendant: should stay in browse mode", container, name)
+			}
+		}
+	}
+	// A read-only grid's cell still switches (#5118); a read-only slider as
+	// an active descendant doesn't, its own state deciding.
+	ro := &FocusedElement{Role: ptr("grid"), AXState: AXState{ReadOnly: true}, ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), AXState: AXState{ReadOnly: true}}}
+	if !NVDAShouldPassThrough(ro) {
+		t.Error("a read-only grid's active cell should switch")
+	}
+	if NVDAShouldPassThrough(&FocusedElement{Role: ptr("group"), ActiveDescendant: &ActiveDescendant{Role: ptr("slider"), AXState: AXState{ReadOnly: true}}}) {
+		t.Error("a read-only active slider shouldn't switch")
+	}
+	// A toolbar's active button: NVDA walks up from it to the toolbar.
+	if !NVDAShouldPassThrough(&FocusedElement{Role: ptr("toolbar"), ActiveDescendant: &ActiveDescendant{Role: ptr("button")}}) {
+		t.Error("a toolbar's active button should switch")
+	}
+	// Activation decides on the container, as before: a menu's active item
+	// isn't clicked in place of the menu.
+	if !NVDAShouldPassThroughOnActivate(&FocusedElement{Role: ptr("menu"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem")}}) {
+		t.Error("activating a menu with an active item should switch")
+	}
+}
+
 // Activating in browse mode switches to focus mode for fields and widgets
 // NVDA can't operate there; a radio button, tab, menu item or option, or a
 // button in a toolbar (focus-change-only roles), is clicked instead.
@@ -389,6 +433,33 @@ func TestNVDAEscapeGoesToPage(t *testing.T) {
 	}
 	if NVDAEscapeGoesToPage(&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date"}) {
 		t.Error("a date input should switch back to browse mode")
+	}
+	// NVDA's focus object is a grid's active descendant: its cell takes
+	// Escape, its header or row doesn't, nor does the grid without one.
+	for role, want := range map[string]bool{"gridcell": true, "columnheader": false, "row": false} {
+		fe := &FocusedElement{Role: ptr("grid"), ActiveDescendant: &ActiveDescendant{Role: ptr(role)}}
+		if got := NVDAEscapeGoesToPage(fe); got != want {
+			t.Errorf("grid, active %s: %v, want %v", role, got, want)
+		}
+	}
+	if NVDAEscapeGoesToPage(&FocusedElement{Role: ptr("grid"), ActiveDescendant: &ActiveDescendant{Missing: true}}) {
+		t.Error("a grid with a missing active descendant should switch back to browse mode")
+	}
+}
+
+// Alt+Arrow on a grid whose active descendant is a cell: the cell, a
+// focusable field to NVDA, takes the key; a plain group's active button
+// doesn't, nor does one with a missing active descendant.
+func TestNVDAExpandableControlActiveDescendant(t *testing.T) {
+	if !NVDAExpandableControl(&FocusedElement{Role: ptr("grid"), ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell")}}) {
+		t.Error("a grid's active cell should take Alt+Arrow")
+	}
+	if NVDAExpandableControl(&FocusedElement{Role: ptr("group"), ActiveDescendant: &ActiveDescendant{Role: ptr("button")}}) {
+		t.Error("a group's active button shouldn't take Alt+Arrow")
+	}
+	expanded := true
+	if !NVDAExpandableControl(&FocusedElement{Role: ptr("group"), ActiveDescendant: &ActiveDescendant{Role: ptr("button"), AXState: AXState{Expanded: &expanded}}}) {
+		t.Error("an expanded active button should take Alt+Arrow")
 	}
 }
 
