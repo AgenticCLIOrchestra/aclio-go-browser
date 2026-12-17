@@ -201,6 +201,8 @@ func TestNVDAHypertextSpaces(t *testing.T) {
 			{"span then block", "SPAN", "DIV", "inline", "block", "##"},
 			{"inline-block", "SPAN", "BUTTON", "inline", "inline-block", "##"},
 			{"image", "IMG", "SPAN", "inline", "inline", "# #"},
+			{"video", "SPAN", "VIDEO", "inline", "inline", "# #"},
+			{"audio with controls", "SPAN", "AUDIO", "inline", "inline", "# #"},
 		} {
 			tb := newTestBatch()
 			root := addEl(tb, 0, "DIV", "block")
@@ -214,6 +216,17 @@ func TestNVDAHypertextSpaces(t *testing.T) {
 			if got, want := nvdaHypertext(tb.b, liveUndo{}, root, false), hyper(c.want, a, z); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: %+v, want %+v", c.name, got, want)
 			}
+		}
+	})
+	t.Run("audio without controls is not laid out", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block")
+		a := addEl(tb, root, "SPAN", "inline")
+		addText(tb, a, "a")
+		addText(tb, root, " ")
+		addEl(tb, root, "AUDIO", "none")
+		if got, want := nvdaHypertext(tb.b, liveUndo{}, root, false), hyper("#", a); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
 		}
 	})
 	t.Run("inline whose edge is white space", func(t *testing.T) {

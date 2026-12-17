@@ -392,9 +392,9 @@ var nvdaBlockTags = map[string]bool{
 // out as a box of their own (replaced elements and form controls), not as
 // a LayoutInline.
 var nvdaNotInlineBox = map[string]bool{
-	"AUDIO": true, "BUTTON": true, "CANVAS": true, "EMBED": true, "IFRAME": true, "INPUT": true,
+	"BUTTON": true, "CANVAS": true, "EMBED": true, "IFRAME": true, "INPUT": true,
 	"METER": true, "OBJECT": true, "PROGRESS": true, "SELECT": true, "svg": true,
-	"TEXTAREA": true, "VIDEO": true,
+	"TEXTAREA": true,
 }
 
 // nvdaSpaceDropped reports whether kids[i], a text node of collapsible
@@ -404,9 +404,8 @@ var nvdaNotInlineBox = map[string]bool{
 // would run together without it (two inline elements, or one and text not
 // set off by white space), and drops it next to a block, an inline-block, a
 // <br>, a cell, white space or something not laid out. One at the start or
-// end is left to nvdaHypertext's trimming. An image input can't be told
-// from another input (the batch has no type), so the space next to one is
-// dropped.
+// end is left to nvdaHypertext's trimming. A video, an audio with controls
+// and an image input are laid out as images, so the space next to one is kept.
 func nvdaSpaceDropped(b liveBatch, u liveUndo, kids []int, i int, old bool) bool {
 	if i == 0 || i == len(kids)-1 {
 		return false
@@ -451,14 +450,16 @@ func nvdaSpaceNextTo(b liveBatch, u liveUndo, id int, after, old bool, depth int
 	case n.Tag == "BR":
 		_, role := liveAttr(b, id, "role")
 		return !after || !role
-	case n.Tag == "IMG":
+	case n.Tag == "IMG" || n.Tag == "VIDEO" || n.Tag == "AUDIO" || (n.Tag == "INPUT" && liveToken(b, id, "type") == "image"):
 		return false
 	case nvdaDisplay(b, id) != "inline" || nvdaNotInlineBox[n.Tag]:
 		return true
 	}
-	switch liveRoleOf(b, id) {
-	case "cell", "gridcell", "columnheader", "rowheader":
-		return true
+	for _, r := range strings.FieldsFunc(liveToken(b, id, "role"), jsSpace) {
+		switch r {
+		case "cell", "gridcell", "columnheader", "rowheader":
+			return true
+		}
 	}
 	kids := n.Children
 	if old {
