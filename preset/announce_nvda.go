@@ -243,8 +243,8 @@ func progressBarNVDA(kind string) bool {
 
 // roleOfNVDA is e's role as NVDA sees it in Chrome: a button with
 // aria-pressed is a toggle button, one with a popup other than a dialog a
-// menu button (popUpButtonNVDA); a date, time or colour input has the role Chromium gives it on Windows
-// (nvdaInputRoles), not its ARIA stand-in's.
+// menu button (popUpButtonNVDA); a date, time or colour input has the role
+// Chromium gives it on Windows (nvdaInputRoles), not its ARIA stand-in's.
 func roleOfNVDA(e element) nvdaRole {
 	if r, ok := nvdaInputRoles[e.chromeRole]; ok {
 		return r
