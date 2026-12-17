@@ -527,6 +527,9 @@ func voiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags, instructio
 	if cur == nil || cur.Ignored {
 		return nil
 	}
+	if cur.NVDAPopup != nil {
+		return nil // a popup row Chrome draws has no hint (voPopupRow)
+	}
 	cur, prev = voFocusPair(cur, prev) // VoiceOver's focus inside a date, time or media element
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
 		return hintOf(itemOf(cur), itemContextOf(cur), tags, instructions)

@@ -78,37 +78,42 @@ func runPopupSteps(t *testing.T, b *Browser, what string, steps []popupStep) {
 // Windows: ArrowDown opens them with the first highlighted, the arrows move
 // round them, Enter fills the field (input, then change), Escape closes
 // them. NVDA hears each highlighted suggestion as its focus ("list", its
-// name, its place); closing, the field again. VoiceOver hears none of it,
-// only the new value.
+// name, its place); closing, the field again. VoiceOver too, as its focus
+// ("list box", "3 items", the name, "selected", its place; no hint), and the
+// field again, with its new value, closing.
 func TestE2EDatalistSuggestions(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "")
 	field := func(value string) []string {
 		return []string{"main landmark", "Fruit", "combo box", "has auto complete", value}
 	}
+	voField := func(value string) []string {
+		return append(append([]string{"Fruit"}, value), "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type.")
+	}
+	voRow := func(name, pos string) []string { return []string{name, "selected", pos} }
 	runPopupSteps(t, b, "datalist", []popupStep{
 		{"Tab", []string{"Fruit", "combo box", "has auto complete", "blank"}, []string{"Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, ""},
 		// No value, disabled: left out. A label is said after the value.
-		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, nil, ""},
-		{"ArrowDown", []string{"Banana Yellow", "2 of 3"}, nil, ""},
-		{"ArrowUp", []string{"Apple", "1 of 3"}, nil, ""},
-		{"ArrowUp", []string{"Cherry", "3 of 3"}, nil, ""},
-		{"ArrowDown", []string{"Apple", "1 of 3"}, nil, ""},
-		{"PageDown", []string{"Cherry", "3 of 3"}, nil, ""},
-		{"PageUp", []string{"Apple", "1 of 3"}, nil, ""},
-		{"Escape", field("blank"), nil, ""},
+		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, append([]string{"list box", "3 items"}, voRow("Apple", "1 of 3")...), ""},
+		{"ArrowDown", []string{"Banana Yellow", "2 of 3"}, voRow("Banana Yellow", "2 of 3"), ""},
+		{"ArrowUp", []string{"Apple", "1 of 3"}, voRow("Apple", "1 of 3"), ""},
+		{"ArrowUp", []string{"Cherry", "3 of 3"}, voRow("Cherry", "3 of 3"), ""},
+		{"ArrowDown", []string{"Apple", "1 of 3"}, voRow("Apple", "1 of 3"), ""},
+		{"PageDown", []string{"Cherry", "3 of 3"}, voRow("Cherry", "3 of 3"), ""},
+		{"PageUp", []string{"Apple", "1 of 3"}, voRow("Apple", "1 of 3"), ""},
+		{"Escape", field("blank"), []string{"Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, ""},
 		// Alt+ArrowDown opens it too; Enter fills the field.
-		{"Alt+ArrowDown", []string{"list", "Apple", "1 of 3"}, nil, ""},
-		{"ArrowDown", []string{"Banana Yellow", "2 of 3"}, nil, ""},
-		{"Enter", field("Banana"), []string{"Banana"}, "input Banana, change Banana"},
+		{"Alt+ArrowDown", []string{"list", "Apple", "1 of 3"}, append([]string{"list box", "3 items"}, voRow("Apple", "1 of 3")...), ""},
+		{"ArrowDown", []string{"Banana Yellow", "2 of 3"}, voRow("Banana Yellow", "2 of 3"), ""},
+		{"Enter", field("Banana"), voField("Banana"), "input Banana, change Banana"},
 		// The field's text filters the suggestions.
-		{"ArrowDown", []string{"list", "Banana Yellow", "1 of 1"}, nil, ""},
-		{"Escape", field("Banana"), nil, ""},
+		{"ArrowDown", []string{"list", "Banana Yellow", "1 of 1"}, append([]string{"list box", "1 item"}, voRow("Banana Yellow", "1 of 1")...), ""},
+		{"Escape", field("Banana"), voField("Banana"), ""},
 	})
 	// Typing closes it (NVDA's focus back on the field, with the character
 	// typed); a text no suggestion matches opens nothing.
 	browseStep(t, b, press("ArrowDown"))
-	if nvda, vo, _ := browseStep(t, b, typeKeys("x")); !slices.Equal(nvda, field("Bananax")) || !slices.Equal(vo, []string{"x"}) {
+	if nvda, vo, _ := browseStep(t, b, typeKeys("x")); !slices.Equal(nvda, field("Bananax")) || !slices.Equal(vo, voField("Bananax")) {
 		t.Errorf("typing with the suggestions open: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"Bananax"}) || len(vo) != 0 {
@@ -123,8 +128,7 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 	if v, _ := b.active.Evaluate(`document.getElementById('f').value + ' ' + ev.join(', ')`); v != "Apple input Apple, change Apple" {
 		t.Errorf("Tab with the suggestions open: %q", v)
 	}
-	// VoiceOver alone (NVDA in browse mode would take the keys): the
-	// suggestions are never in VoiceOver's focus.
+	// Closed, no popup row is the focus any more.
 	fe, err := Focused(b)
 	if err != nil || fe == nil || fe.NVDAPopup != nil {
 		t.Errorf("Focused after the suggestions closed: %+v (%v)", fe, err)
@@ -134,54 +138,58 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 // A date input's calendar: Alt+ArrowDown, F4 or Space open it, the arrows
 // and Page Up / Page Down move the day, each putting it into the input
 // (input), Escape puts the first day back then closes it, Enter closes it
-// on the day (change). NVDA hears the days as its focus; VoiceOver only
-// the value changes, as it hears any. Enter on the "Show date picker"
-// button opens it too.
+// on the day (change). NVDA and VoiceOver hear the days as their focus
+// (VoiceOver with no hint), then the field again on closing. Enter on the
+// "Show date picker" button opens it too.
 func TestE2EDatePickerPopup(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "")
 	browseStep(t, b, js(`document.getElementById('f').focus()`))
-	voMonth := func(v string) []string {
-		return []string{"Month Month", v, "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
+	voStepper := func(name, v string) []string {
+		return []string{name, v, "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
 	}
+	day := func(name string) []string { return []string{name, "selected"} }
+	opened := func(name string) []string { return append([]string{"table"}, day(name)...) }
+	button := []string{"Show date picker Show date picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}
 	runPopupSteps(t, b, "date picker", []popupStep{
 		{"Tab", []string{"Born", "date edit", "Month Month", "spin button", "1"}, []string{"Born", "2024-01-15", "date picker", "You are currently on a date picker, inside of a main.", "To enter text in this field, type."}, ""},
-		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, nil, ""},
-		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, voMonth("1"), "input 2024-01-16"},
-		{"ArrowDown", []string{"Tuesday, January 23, 2024", "selected"}, voMonth("1"), "input 2024-01-23"},
+		{"Alt+ArrowDown", opened("Monday, January 15, 2024"), opened("Monday, January 15, 2024"), ""},
+		{"ArrowRight", day("Tuesday, January 16, 2024"), day("Tuesday, January 16, 2024"), "input 2024-01-16"},
+		{"ArrowDown", day("Tuesday, January 23, 2024"), day("Tuesday, January 23, 2024"), "input 2024-01-23"},
 		// A min from 1970 on leaves Page Down without effect in Chrome.
 		{"PageDown", nil, nil, ""},
-		{"Home", []string{"Monday, January 1, 2024", "selected"}, voMonth("1"), "input 2024-01-01"},
-		{"Escape", []string{"Monday, January 15, 2024", "selected"}, voMonth("1"), "input 2024-01-15"},
-		{"Escape", []string{"Month Month", "spin button", "1"}, nil, ""},
+		{"Home", day("Monday, January 1, 2024"), day("Monday, January 1, 2024"), "input 2024-01-01"},
+		{"Escape", day("Monday, January 15, 2024"), day("Monday, January 15, 2024"), "input 2024-01-15"},
+		{"Escape", []string{"Month Month", "spin button", "1"}, voStepper("Month Month", "1"), ""},
 		// min stops it.
-		{"F4", []string{"table", "Monday, January 15, 2024", "selected"}, nil, ""},
+		{"F4", opened("Monday, January 15, 2024"), opened("Monday, January 15, 2024"), ""},
 		{"PageUp", nil, nil, ""},
-		{"ArrowUp", []string{"Monday, January 8, 2024", "selected"}, voMonth("1"), "input 2024-01-08"},
-		{"Enter", []string{"Month Month", "spin button", "1"}, nil, "change 2024-01-08"},
+		{"ArrowUp", day("Monday, January 8, 2024"), day("Monday, January 8, 2024"), "input 2024-01-08"},
+		{"Enter", []string{"Month Month", "spin button", "1"}, voStepper("Month Month", "1"), "change 2024-01-08"},
 		// The picker button: Enter opens it.
-		{"Tab", []string{"01", "Day Day", "spin button", "8"}, []string{"Day Day", "8", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
-		{"Tab", []string{"08", "Year Year", "spin button", "2024"}, []string{"Year Year", "2024", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
-		{"Tab", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, []string{"Show date picker Show date picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
-		{"Enter", []string{"table", "Monday, January 8, 2024", "selected"}, nil, ""},
-		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, nil, ""},
-		{"Space", []string{"table", "Monday, January 8, 2024", "selected"}, nil, ""},
-		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, nil, ""},
+		{"Tab", []string{"01", "Day Day", "spin button", "8"}, voStepper("Day Day", "8"), ""},
+		{"Tab", []string{"08", "Year Year", "spin button", "2024"}, voStepper("Year Year", "2024"), ""},
+		{"Tab", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, button, ""},
+		{"Enter", opened("Monday, January 8, 2024"), opened("Monday, January 8, 2024"), ""},
+		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, button, ""},
+		{"Space", opened("Monday, January 8, 2024"), opened("Monday, January 8, 2024"), ""},
+		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, button, ""},
 	})
-	// The time input's picker: its columns are list boxes.
+	// The time input's picker: its columns are list boxes, which VoiceOver
+	// enters with their count of values.
 	runPopupSteps(t, b, "time picker", []popupStep{
 		{"Tab", []string{"Alarm", "grouping", "Hours Hours", "spin button", "9"}, []string{"Alarm", "09:30", "time field", "You are currently on a time field, inside of a main.", "To enter text in this field, type."}, ""},
-		{"Space", []string{"Hours", "list", "09", "9 of 12"}, nil, ""},
-		{"ArrowDown", []string{"10", "10 of 12"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 10:30"},
-		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, nil, ""},
-		{"End", []string{"59", "59 of 60"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 10:59"},
-		{"ArrowRight", []string{"AM slash PM", "list", "AM", "1 of 2"}, nil, ""},
-		{"ArrowDown", []string{"PM", "2 of 2"}, []string{"Hours Hours", "10", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, "input 22:59"},
-		{"Enter", []string{"Hours Hours", "spin button", "10"}, nil, "change 22:59"},
+		{"Space", []string{"Hours", "list", "09", "9 of 12"}, []string{"Hours", "list box", "12 items", "09", "selected", "9 of 12"}, ""},
+		{"ArrowDown", []string{"10", "10 of 12"}, []string{"10", "selected", "10 of 12"}, "input 10:30"},
+		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, []string{"Minutes", "list box", "60 items", "30", "selected", "30 of 60"}, ""},
+		{"End", []string{"59", "59 of 60"}, []string{"59", "selected", "59 of 60"}, "input 10:59"},
+		{"ArrowRight", []string{"AM slash PM", "list", "AM", "1 of 2"}, []string{"AM slash PM", "list box", "2 items", "AM", "selected", "1 of 2"}, ""},
+		{"ArrowDown", []string{"PM", "2 of 2"}, []string{"PM", "selected", "2 of 2"}, "input 22:59"},
+		{"Enter", []string{"Hours Hours", "spin button", "10"}, voStepper("Hours Hours", "10"), "change 22:59"},
 		// It opens on the column of the field that has focus.
-		{"Tab", []string{"Minutes Minutes", "spin button", "59"}, []string{"Minutes Minutes", "59", "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}, ""},
-		{"Space", []string{"Minutes", "list", "59", "59 of 60"}, nil, ""},
-		{"Escape", []string{"Minutes Minutes", "spin button", "59"}, nil, ""},
+		{"Tab", []string{"Minutes Minutes", "spin button", "59"}, voStepper("Minutes Minutes", "59"), ""},
+		{"Space", []string{"Minutes", "list", "59", "59 of 60"}, []string{"Minutes", "list box", "60 items", "59", "selected", "59 of 60"}, ""},
+		{"Escape", []string{"Minutes Minutes", "spin button", "59"}, voStepper("Minutes Minutes", "59"), ""},
 	})
 	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
 		t.Errorf("Focused after the time picker closed: %+v (%v)", fe, err)
@@ -274,7 +282,8 @@ for (const id of ['m', 'w', 'l']) {
 // the value into the input (input), Escape puts the first value back then
 // closes, Enter closes on the value (change). NVDA hears the month and
 // week cells and the datetime-local's days and time columns as its focus;
-// VoiceOver only the value changes.
+// VoiceOver hears the same rows as its focus (with "selected" and the
+// list box's count), and the field again, with its value, when it closes.
 func TestE2EMonthWeekPickerPopup(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -289,63 +298,63 @@ func TestE2EMonthWeekPickerPopup(t *testing.T) {
 	}
 	runPopupSteps(t, b, "month picker", []popupStep{
 		{"Tab", []string{"Trip", "date edit", "Month Month", "spin button", "1"}, []string{"Trip", "2024-01", "month picker", "You are currently on a month picker, inside of a main.", "To enter text in this field, type."}, ""},
-		{"Alt+ArrowDown", []string{"table", "January 2024", "selected"}, nil, ""},
-		{"ArrowRight", []string{"February 2024", "selected"}, vo("Month Month", "2"), "input 2024-02"},
+		{"Alt+ArrowDown", []string{"table", "January 2024", "selected"}, []string{"table", "January 2024", "selected"}, ""},
+		{"ArrowRight", []string{"February 2024", "selected"}, []string{"February 2024", "selected"}, "input 2024-02"},
 		// Four months back is before min: no move.
 		{"ArrowUp", nil, nil, ""},
-		{"ArrowDown", []string{"June 2024", "selected"}, vo("Month Month", "6"), "input 2024-06"},
-		{"End", []string{"December 2024", "selected"}, vo("Month Month", "12"), "input 2024-12"},
-		{"PageUp", []string{"December 2023", "selected"}, vo("Month Month", "12"), "input 2023-12"},
+		{"ArrowDown", []string{"June 2024", "selected"}, []string{"June 2024", "selected"}, "input 2024-06"},
+		{"End", []string{"December 2024", "selected"}, []string{"December 2024", "selected"}, "input 2024-12"},
+		{"PageUp", []string{"December 2023", "selected"}, []string{"December 2023", "selected"}, "input 2023-12"},
 		// January 2023 is before min: no move.
 		{"Home", nil, nil, ""},
-		{"Escape", []string{"January 2024", "selected"}, vo("Month Month", "1"), "input 2024-01"},
-		{"Escape", []string{"Month Month", "spin button", "1"}, nil, ""},
-		{"F4", []string{"table", "January 2024", "selected"}, nil, ""},
-		{"ArrowLeft", []string{"December 2023", "selected"}, vo("Month Month", "12"), "input 2023-12"},
-		{"Enter", []string{"Month Month", "spin button", "12"}, nil, "change 2023-12"},
+		{"Escape", []string{"January 2024", "selected"}, []string{"January 2024", "selected"}, "input 2024-01"},
+		{"Escape", []string{"Month Month", "spin button", "1"}, vo("Month Month", "1"), ""},
+		{"F4", []string{"table", "January 2024", "selected"}, []string{"table", "January 2024", "selected"}, ""},
+		{"ArrowLeft", []string{"December 2023", "selected"}, []string{"December 2023", "selected"}, "input 2023-12"},
+		{"Enter", []string{"Month Month", "spin button", "12"}, vo("Month Month", "12"), "change 2023-12"},
 	})
 	browseStep(t, b, js(`document.getElementById('w').focus()`))
 	runPopupSteps(t, b, "week picker", []popupStep{
-		{"Space", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, nil, ""},
+		{"Space", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, ""},
 		// Every arrow moves a week; Page Down the month, the same place
 		// among its Mondays; Home / End to the month's first and last week.
-		{"ArrowDown", []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, vo("Week Week", "4"), "input 2024-W04"},
-		{"PageDown", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, vo("Week Week", "9"), "input 2024-W09"},
-		{"Home", []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, vo("Week Week", "5"), "input 2024-W05"},
-		{"End", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, vo("Week Week", "9"), "input 2024-W09"},
-		{"ArrowLeft", []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, vo("Week Week", "8"), "input 2024-W08"},
-		{"Escape", []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, vo("Week Week", "3"), "input 2024-W03"},
-		{"Escape", []string{"Week Week", "spin button", "3"}, nil, ""},
-		{"Alt+ArrowDown", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, nil, ""},
-		{"ArrowUp", []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, vo("Week Week", "2"), "input 2024-W02"},
-		{"Enter", []string{"Week Week", "spin button", "2"}, nil, "change 2024-W02"},
+		{"ArrowDown", []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, "input 2024-W04"},
+		{"PageDown", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, "input 2024-W09"},
+		{"Home", []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, "input 2024-W05"},
+		{"End", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, "input 2024-W09"},
+		{"ArrowLeft", []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, "input 2024-W08"},
+		{"Escape", []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, "input 2024-W03"},
+		{"Escape", []string{"Week Week", "spin button", "3"}, vo("Week Week", "3"), ""},
+		{"Alt+ArrowDown", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, ""},
+		{"ArrowUp", []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, "input 2024-W02"},
+		{"Enter", []string{"Week Week", "spin button", "2"}, vo("Week Week", "2"), "change 2024-W02"},
 		// The picker button: Enter opens it.
 		{"Tab", []string{"02", "Year Year", "spin button", "2024"}, vo("Year Year", "2024"), ""},
 		{"Tab", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, []string{"Show week picker Show week picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
-		{"Enter", []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, nil, ""},
-		{"Escape", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, nil, ""},
+		{"Enter", []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, ""},
+		{"Escape", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, []string{"Show week picker Show week picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
 	})
 	browseStep(t, b, js(`document.getElementById('l').focus()`))
 	runPopupSteps(t, b, "datetime-local picker", []popupStep{
 		// From a date field, the calendar's grid.
-		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, nil, ""},
-		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, vo("Month Month", "1"), "input 2024-01-16T09:30"},
+		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, []string{"table", "Monday, January 15, 2024", "selected"}, ""},
+		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, []string{"Tuesday, January 16, 2024", "selected"}, "input 2024-01-16T09:30"},
 		// Tab goes on to the time columns.
-		{"Tab", []string{"Hours", "list", "09", "9 of 12"}, nil, ""},
-		{"ArrowDown", []string{"10", "10 of 12"}, vo("Month Month", "1"), "input 2024-01-16T10:30"},
-		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, nil, ""},
-		{"Shift+Tab", []string{"Hours", "list", "10", "10 of 12"}, nil, ""},
-		{"Shift+Tab", []string{"table", "Tuesday, January 16, 2024", "selected"}, nil, ""},
+		{"Tab", []string{"Hours", "list", "09", "9 of 12"}, []string{"Hours", "list box", "12 items", "09", "selected", "9 of 12"}, ""},
+		{"ArrowDown", []string{"10", "10 of 12"}, []string{"10", "selected", "10 of 12"}, "input 2024-01-16T10:30"},
+		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, []string{"Minutes", "list box", "60 items", "30", "selected", "30 of 60"}, ""},
+		{"Shift+Tab", []string{"Hours", "list", "10", "10 of 12"}, []string{"Hours", "list box", "12 items", "10", "selected", "10 of 12"}, ""},
+		{"Shift+Tab", []string{"table", "Tuesday, January 16, 2024", "selected"}, []string{"table", "Tuesday, January 16, 2024", "selected"}, ""},
 		// Escape puts the date and the time back.
-		{"Escape", []string{"Monday, January 15, 2024", "selected"}, vo("Month Month", "1"), "input 2024-01-15T09:30"},
-		{"Escape", []string{"Month Month", "spin button", "1"}, nil, ""},
+		{"Escape", []string{"Monday, January 15, 2024", "selected"}, []string{"Monday, January 15, 2024", "selected"}, "input 2024-01-15T09:30"},
+		{"Escape", []string{"Month Month", "spin button", "1"}, vo("Month Month", "1"), ""},
 		// It opens on the time column of the field that has focus.
 		{"Tab", []string{"01", "Day Day", "spin button", "15"}, vo("Day Day", "15"), ""},
 		{"Tab", []string{"Year Year", "spin button", "2024"}, vo("Year Year", "2024"), ""},
 		{"Tab", []string{"Hours Hours", "spin button", "9"}, vo("Hours Hours", "9"), ""},
-		{"F4", []string{"Hours", "list", "09", "9 of 12"}, nil, ""},
-		{"End", []string{"12", "12 of 12"}, vo("Hours Hours", "12"), "input 2024-01-15T00:30"},
-		{"Enter", []string{"Hours Hours", "spin button", "12"}, nil, "change 2024-01-15T00:30"},
+		{"F4", []string{"Hours", "list", "09", "9 of 12"}, []string{"Hours", "list box", "12 items", "09", "selected", "9 of 12"}, ""},
+		{"End", []string{"12", "12 of 12"}, []string{"12", "selected", "12 of 12"}, "input 2024-01-15T00:30"},
+		{"Enter", []string{"Hours Hours", "spin button", "12"}, vo("Hours Hours", "12"), "change 2024-01-15T00:30"},
 	})
 	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
 		t.Errorf("Focused after the datetime-local picker closed: %+v (%v)", fe, err)

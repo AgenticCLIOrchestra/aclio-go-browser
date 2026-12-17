@@ -132,8 +132,15 @@ func activeDescendantID(fe *preset.FocusedElement) int {
 }
 
 // voNodeID is the node VoiceOver's focus is on for fe
-// (preset.VoiceOverFocus): its NVDAFocus's, else its own; 0 for none.
+// (preset.VoiceOverFocus): its NVDAFocus's, else its own; 0 for none. A
+// popup row Chrome draws (NVDAPopup) is no DOM node: the VoiceOver cursor
+// stays on the element (or the object inside it) the popup is for.
 func voNodeID(fe *preset.FocusedElement) int {
+	if fe != nil && fe.NVDAPopup != nil {
+		in := *fe
+		in.NVDAPopup = nil
+		fe = &in
+	}
 	if fe = preset.VoiceOverFocus(fe); fe != nil {
 		return fe.NodeID
 	}

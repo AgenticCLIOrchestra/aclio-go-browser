@@ -152,10 +152,17 @@ import (
 // for the calendar's table coordinates, which aren't simulated (Blink's
 // ListView recycles its rows).
 //
-// VoiceOver doesn't hear the popups (preset.VoiceOverFocus leaves NVDAPopup
-// out): on a Mac Chrome draws them as macOS popups of its own, which this
-// simulation doesn't. A value a popup puts into the field is heard as any
-// value change of its focus, as before.
+// VoiceOver hears them too (popupVO): on a Mac the suggestions are Chrome's
+// own Views popup and the pickers Blink's page popups, as on Windows, and
+// Chrome makes the highlighted row the platform focus there too (the
+// citations above), so preset.VoiceOverFocus takes NVDAPopup and VoiceOver
+// speaks each new row as focus speech ("list box", "3 items", "Apple",
+// "selected", "1 of 3"; the popup's list box carries its count of rows,
+// ContextItem.ListItems), with no hint; closing, the field again with its
+// new value. TetraLogical has VoiceOver with Chrome arrowing through a
+// datalist's suggestions; no recording of its words in them was found
+// (low confidence, preset's voPopupRow). The colour chooser is the native
+// macOS colour panel on a Mac: VoiceOver hears only the input's new value.
 
 // emulateFormPopups reports whether Open installs formPopupJS for Chromium.
 var emulateFormPopups = true
@@ -163,8 +170,9 @@ var emulateFormPopups = true
 const formPopupJS = `(() => {
   const KEY = Symbol.for('aclio.formPopup');
   if (window[KEY]) return;
-  // nvda has NVDA alone look at the focused element again: a popup opened,
-  // moved or closed, which no DOM event shows (announcerJS).
+  // nvda has the readers look at the focused element again: a popup opened,
+  // moved or closed, which no DOM event shows (announcerJS; queued as
+  // NVDA's, the session's popupFocusNVDA speaks VoiceOver's focus too).
   const nvda = () => {
     const f = window[Symbol.for('aclio.announceFocusNVDA')];
     if (f) f();
@@ -930,7 +938,11 @@ func formPopupView(s playwright.CDPSession, id string, fe *preset.FocusedElement
 		})
 	}
 	for _, c := range v.Context {
-		ctx = append(ctx, preset.ContextItem{Role: c.Role, Name: c.Name})
+		item := preset.ContextItem{Role: c.Role, Name: c.Name}
+		if c.Role == "listbox" {
+			item.ListItems = v.Size // VoiceOver's "N items" entering it (NVDA doesn't use it)
+		}
+		ctx = append(ctx, item)
 	}
 	row.Context = ctx
 	fe.NVDAPopup = row
@@ -957,16 +969,30 @@ func popupMoved(fe, prev *preset.FocusedElement) bool {
 // Chrome draws for the element the page's focus stays on (a.last before,
 // fe now): a focus change NVDA speaks as any (the ancestors it enters, the
 // row or the element), its mode left as it is (the popup is no browse mode
-// document's). VoiceOver isn't told: it goes on from the element it last
-// heard of (see changeNVDA).
+// document's). VoiceOver's focus moves there too (popupVO), after NVDA's
+// speech.
 func popupFocusNVDA(a *announcer, fe *preset.FocusedElement) {
-	if a.voFor == nil || a.voFor != a.last {
-		a.voLast = a.last
-	}
+	voPrev := voHeard(a)
 	from := len(a.said)
 	sayFocusNVDA(a, fe)
 	noteFocusSpeechNVDA(a, fe.NodeID, from)
-	a.voFor, a.last = fe, fe
+	a.last = fe
+	popupVO(a, fe, voPrev)
+}
+
+// popupVO is what VoiceOver says once its focus has gone into, through or
+// out of a popup Chrome draws for fe (a.last now), VoiceOver having last
+// heard of prev: a focus change (preset.VoiceOverFocus), the containers it
+// enters, then the row (its name, states, position) or, closing, the
+// element again with its new value. A row has no hint; the element back
+// has its own after the pause. VoiceOver has then heard of fe.
+func popupVO(a *announcer, fe, prev *preset.FocusedElement) {
+	sayVO(a, voAnnounce(a, voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, prev)))...)
+	noteHint(a, fe, prev)
+	if id := voNodeID(fe); id != voNodeID(prev) {
+		voFollowFocus(a, id)
+	}
+	a.voLast, a.voFor = nil, nil
 }
 
 // pickerButtonFocused reports whether fe is a date, time, month, week or

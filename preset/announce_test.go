@@ -1008,3 +1008,48 @@ func TestAnnounceVoiceOverClickable(t *testing.T) {
 		t.Errorf("Item Chooser = %q, want \"Open settings\"", got)
 	}
 }
+
+// VoiceOver follows the highlighted row of a popup Chrome draws for the
+// focused element (FocusedElement.NVDAPopup) as its focus: the list box it
+// enters with its count, the row's name, "selected" and its place; a
+// calendar day's "current date" on today; no hint on a row; back from the
+// popup, the element again with its new value and its hint, its
+// containers not entered again.
+func TestAnnounceVoiceOverPopupRow(t *testing.T) {
+	main := []ContextItem{{Role: "main"}}
+	field := func(value string, row *FocusedElement) *FocusedElement {
+		return &FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), Value: ptr(value), NodeID: 5, Context: main, NVDAPopup: row}
+	}
+	row := func(id int, name string) *FocusedElement {
+		return &FocusedElement{Role: ptr("option"), Name: ptr(name), NodeID: -id, AXState: AXState{Selected: ptr(true)},
+			PosInSet: ptr(id), SetSize: ptr(3), NVDAPosInSet: id, NVDASetSize: 3, Context: []ContextItem{{Role: "listbox", ListItems: 3}}}
+	}
+	if got, want := Announce(field("", row(1, "Apple")), field("", nil), ""), []string{"list box", "3 items", "Apple", "selected", "1 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("open = %q, want %q", got, want)
+	}
+	if got, want := Announce(field("", row(2, "Banana")), field("", row(1, "Apple")), ""), []string{"Banana", "selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("move = %q, want %q", got, want)
+	}
+	if h := VoiceOverHint(field("", row(2, "Banana")), field("", row(1, "Apple")), ""); h != nil {
+		t.Errorf("hint on a row = %q, want none", h)
+	}
+	back := Announce(field("Banana", nil), field("", row(2, "Banana")), "")
+	if len(back) == 0 || back[0] != "Fruit" || !slices.Contains(back, "Banana") || slices.Contains(back, "main") {
+		t.Errorf("close = %q, want the field alone with its new value", back)
+	}
+	if h := VoiceOverHint(field("Banana", nil), field("", row(2, "Banana")), ""); h == nil {
+		t.Error("close: no hint for the field")
+	}
+	// NVDA's speech doesn't depend on ListItems.
+	if got, want := AnnounceNVDA(nil, nil, field("", row(1, "Apple")), field("", nil)), []string{"list", "Apple", "1 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA open = %q, want %q", got, want)
+	}
+	// A calendar day, today.
+	date := &FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 7, Context: main}
+	today := *date
+	today.NVDAPopup = &FocusedElement{Role: ptr("gridcell"), Name: ptr("Monday, January 15, 2024"), NodeID: -8, AXState: AXState{Selected: ptr(true), Current: ptr("date")},
+		Context: append(slices.Clone(main), ContextItem{Role: "textbox", ChromeRole: "Date", Name: "Born"}, ContextItem{Role: "grid"})}
+	if got := Announce(&today, date, ""); !slices.Contains(got, "Monday, January 15, 2024") || !slices.Contains(got, "selected") || !slices.Contains(got, "current date") {
+		t.Errorf("today = %q, want the day, selected, current date", got)
+	}
+}

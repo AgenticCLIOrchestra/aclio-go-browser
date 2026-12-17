@@ -2153,10 +2153,18 @@ The wording is NVDA's own focus speech (medium confidence); the names come from 
 suggestion rows' names, the picker labels and the day format: medium-high); the field coming back after the
 suggestions close being spoken as a focus change is low confidence, as are the Color dialog's strings (Windows UI
 text, in neither source). A new `preset.FocusedElement` field, `NVDAPopup`, carries the highlighted row as NVDA's
-focus. **VoiceOver is unchanged:** on a Mac Chrome shows these as macOS popups and panels of its own, which aren't
-simulated, so VoiceOver hears none of the popups or the dialog (`VoiceOverFocus` leaves `NVDAPopup` out), and a value
-one puts into the field is heard only as the value change VoiceOver hears today (a calendar move as a script changing
-the date; a chosen suggestion as the field's new value). Firefox is left alone.
+focus. **VoiceOver hears the popups too:** on a Mac the suggestions are Chrome's own Views popup and the date and
+time pickers Blink's page popups, as on Windows, and Chrome makes the highlighted row the platform focus there as well
+(TetraLogical has VoiceOver with Chrome arrowing through a `datalist`'s suggestions). `VoiceOverFocus` takes
+`NVDAPopup`, so VoiceOver speaks each new row as focus speech, from the same row data as NVDA: entering the
+suggestions "list box", "3 items", then "Apple", "selected", "1 of 3", and each later row "Banana Yellow", "selected",
+"2 of 3"; a calendar day "table" then "Monday, January 15, 2024", "selected" ("current date" on today); a time column
+"Hours", "list box", "12 items", "09", "selected", "9 of 12". A row has no hint, and a calendar or time move is no
+longer heard as the field's value changing. Closing a popup, VoiceOver speaks the field again with its new value (its
+containers not entered again), then its hint after the pause. Low confidence for this wording: no recording of
+VoiceOver in these popups was found (the table is in `preset/announce.go`'s `voPopupRow`). The colour input's chooser
+is the native macOS colour panel on a Mac, not simulated: VoiceOver hears only the input's new value. Firefox is left
+alone.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
