@@ -304,6 +304,15 @@ func TestVoiceOverLiveMemory(t *testing.T) {
 	write(f, "Sierra", true)
 	write(e, "Sierra", true, "Sierra")
 
+	// A removal record for a plain container's region drops its memory.
+	setNode(tb, filled, func(x *liveNode) { x.Connected = false })
+	tb.b.Records = []liveRecord{{Type: "childList", Target: body, Removed: []int{filled}}}
+	tb.b.Added = nil
+	run("removed", true, []string{})
+	if _, ok := seen[filled]; ok {
+		t.Errorf("removed region: still remembered %q", seen[filled])
+	}
+
 	// liveSaid leaves the memory it is given as it was.
 	before := map[int]string{aRegion: "Uniform"}
 	setNode(tb, a, func(x *liveNode) { x.Data = "Victor" })

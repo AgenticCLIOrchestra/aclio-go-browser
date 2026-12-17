@@ -18,13 +18,14 @@ import (
 // outside it. A removed node can't be styled, so stylesheet-hidden text
 // removed from a region that lists removals is spoken.
 //
-// VoiceOver also remembers, for each atomic region element (not an alert), the last
-// non-empty text it saw there (voSeenText), the text a region held when
-// inserted (or revealed) included, and a change to an atomic region that
-// leaves its text that remembered text is silent (liveSaid): measured with
-// real VoiceOver, it isn't forgotten with time, clearing the region, other
-// regions' messages, focus speech or VoiceOver's own; only other text in the
-// same element replaces it, and a new element starts with none.
+// VoiceOver also remembers, for each atomic region element (not an
+// alert), the last non-empty text it saw there (voSeenText), the text a
+// region held when inserted (or revealed) included, and a change to an
+// atomic region that leaves its text that remembered text is silent
+// (liveSaid): measured with real VoiceOver, it isn't forgotten with time,
+// clearing the region, other regions' messages, focus speech or
+// VoiceOver's own; only other text in the same element replaces it, and a
+// new element starts with none.
 
 // voUnit is the changes to one region, or one atomic element in it, in a
 // batch.

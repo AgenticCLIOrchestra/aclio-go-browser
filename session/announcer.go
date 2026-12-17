@@ -543,6 +543,8 @@ const announcerJS = `(() => {
     const kept = ms.filter((m) => {
       let keep = regionAt(m.target);
       if (m.type === 'childList') m.addedNodes.forEach((n) => { if (regionsAt(n)) keep = true; });
+      // A removed region is kept too, so Go can drop what it remembers for it.
+      if (m.type === 'childList') m.removedNodes.forEach((n) => { if (regionsIn(n).length) keep = true; });
       if (m.type !== 'attributes') return keep;
       const el = m.target;
       if (m.attributeName === 'aria-busy') {
