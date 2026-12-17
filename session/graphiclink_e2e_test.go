@@ -1,0 +1,39 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+// A graphic with alt text inside a link with text is a field of its own in
+// NVDA's buffer: its alt is read with its role "graphic" (after it on Tab
+// and K, before it by line), and the link's name, taken from its contents,
+// isn't said on top. A link holding only an image reads its name.
+func TestE2EGraphicInLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/graphiclink")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, press("Control+Home"))
+	for _, want := range [][]string{
+		{"same page", "link", "graphic", "Quarterly report", "Quarterly report"},
+		{"same page", "link", "Annual report"},
+	} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
+		}
+	}
+	both := []string{"Quarterly report", "graphic", "Quarterly report", "same page", "link"}
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("k")); !reflect.DeepEqual(nvda, both) {
+		t.Errorf("k: NVDA %q, want %q", nvda, both)
+	}
+	if nvda, _, _ := browseStep(t, b, press("k")); !reflect.DeepEqual(nvda, []string{"Annual report", "same page", "link"}) {
+		t.Errorf("k, image only: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, both) {
+		t.Errorf("Tab: NVDA %q, want %q", nvda, both)
+	}
+}
