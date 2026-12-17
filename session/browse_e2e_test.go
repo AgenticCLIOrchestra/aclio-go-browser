@@ -156,7 +156,7 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 	TakeAnnouncements(b)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	heading := []string{"heading", "level 2", "Content"}
-	linkFocus := []string{"Skip to content", "visited", "link"} // VoiceOver hears the link take focus
+	linkFocus := []string{"visited", "link", "Skip to content"} // VoiceOver hears the link take focus
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -985,7 +985,7 @@ func TestE2ESleepMode(t *testing.T) {
 		t.Errorf("NVDA+Shift+S: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
 	}
 	nvda, vo, results := browseStep(t, b, press("h"), press("Tab"))
-	if want := []string{"terms", "link", "main", onIn("link", "main"), linkHint}; len(nvda) != 0 || !reflect.DeepEqual(vo, want) || len(results) != 0 {
+	if want := []string{"link", "terms", "main", onIn("link", "main"), linkHint}; len(nvda) != 0 || !reflect.DeepEqual(vo, want) || len(results) != 0 {
 		t.Errorf("asleep: NVDA %q, VoiceOver %q, results %q, want NVDA silent, VoiceOver %q", nvda, vo, results, want)
 	}
 	if keys() != "h,Tab" {

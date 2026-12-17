@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.349.0] - 2026-12-18
+
+### Fixed
+- VoiceOver says a link keyboard focus reaches with its state words, then "link", then its name, as real VoiceOver does (macOS 26.7.3, Chrome 158 and Safari 26.6.2 agree): Tab onto `<a href>Edit<span class="sr"> Revenue</span></a>` says "link", "Edit Revenue", and onto a nav's current page link "current page", "link", "Dashboards", where it said the name first. The VoiceOver cursor reaching a link (VO+arrows, the find commands, the rotor, Quick Nav, and the focus change when focus follows it) still says the name first, "Read more", "link"
+  - `preset.VoiceOverOptions.Cursor` marks speech for the VoiceOver cursor; `voRoleFirst` in `preset/announce.go` puts a link's states and role first otherwise. The session sets it for its cursor's own words (`voCursorAnnounce`) and while the cursor moves focus (`voCursorFocus`, `voJump`)
+  - A Custom order for links in "Additional options" still wins. Other roles weren't heard said role first and keep their order; NVDA is unchanged
+- VO+Command+L with the VoiceOver cursor on the page's last link says "Last link", then the link as the cursor reads it, and VO+Command+H on the last heading "Last heading", then the heading, as real VoiceOver does, where both played the not-found sound. The cursor and focus stay. Single-key Quick Nav's L and H, which are these commands, do the same (`voFindLast`, `voSayLast` in `session/voiceover.go`)
+  - Not recorded, so unchanged (the sound): searching backwards past the first item, the cursor past the last item, and the other find commands. The recorded heading case says "heading level 1" before the name; the emulation reads the heading in its cursor's usual order (low confidence)
+- The README, the agent instructions and the doc comments say so
+- Updated tests: `TestAnnounceRoles`, `TestAnnounceContextDiff`, `TestAnnounceVisitedCurrentToggle`, `TestAnnounceNVDAFieldProperties`, `TestE2EBrowseSamePageLink`, `TestE2EFieldProperties`, `TestE2EFocusEnteredTableCell`, `TestE2EVoiceOverHints`, `TestE2EVoiceOverCursor`, `TestE2ESleepMode`, `TestE2EVoiceOverFindCommands` (now with "Last heading" and "Last link"). New tests: `TestAnnounceVoiceOverLinkOrder`, `TestE2EVoiceOverLinkOrder`
+
 ## [0.348.0] - 2026-12-18
 
 ### Changed
@@ -4608,6 +4619,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.349.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.348.0...v0.349.0
 [0.348.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.347.0...v0.348.0
 [0.347.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.346.0...v0.347.0
 [0.346.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.345.0...v0.346.0

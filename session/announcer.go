@@ -61,6 +61,10 @@ type announcer struct {
 	// as that left it, and voLast stands in for a.last for VoiceOver as long
 	// as a.last is still voFor.
 	voLast, voFor *preset.FocusedElement
+	// voByCursor is set while the VoiceOver cursor moves keyboard focus
+	// (voCursorFocus): the focus change is then spoken as the cursor reads
+	// its item (preset.VoiceOverOptions.Cursor), a link's name first.
+	voByCursor bool
 	// nvdaMenu is the menu a menuStart moved NVDA's focus to (menustart.go),
 	// held while a.last is still it: the page's focus is then a.voLast's.
 	nvdaMenu *preset.FocusedElement

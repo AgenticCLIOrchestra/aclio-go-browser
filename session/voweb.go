@@ -129,12 +129,14 @@ func voWebOf(a *announcer) voWebSettings {
 }
 
 // voOptions is a's VoiceOver's settings for focus speech
-// (preset.AnnounceWith).
+// (preset.AnnounceWith), read as the VoiceOver cursor reads its item while
+// the cursor moves focus (announcer.voByCursor).
 func voOptions(a *announcer) preset.VoiceOverOptions {
 	o := preset.VoiceOverOptions{RowColumnNumbersOff: voWebOf(a).numbersOff}
 	if a != nil {
 		o.TableRowHeaderOff = a.voAnnounce.rowHeaderOff
 		o.Controls = a.voControls
+		o.Cursor = a.voByCursor
 	}
 	return o
 }
@@ -143,6 +145,14 @@ func voOptions(a *announcer) preset.VoiceOverOptions {
 // with its settings).
 func voAnnounce(a *announcer, fe, prev *preset.FocusedElement) []string {
 	return preset.AnnounceWith(fe, prev, a.lang, voOptions(a))
+}
+
+// voCursorAnnounce is voAnnounce for the VoiceOver cursor reaching fe, not
+// keyboard focus: a link's name before "link" (preset.VoiceOverOptions.Cursor).
+func voCursorAnnounce(a *announcer, fe, prev *preset.FocusedElement) []string {
+	o := voOptions(a)
+	o.Cursor = true
+	return preset.AnnounceWith(fe, prev, a.lang, o)
 }
 
 // voWebAnnouncements reports whether a's VoiceOver speaks web announcements

@@ -65,6 +65,37 @@ func TestAnnounceFull(t *testing.T) {
 	}
 }
 
+// A link keyboard focus reaches says its state words, "link", then its name,
+// as real VoiceOver with Chrome and Safari does; the VoiceOver cursor
+// reaching it says its name first; a Custom order for links wins over both.
+// Other roles keep their name first.
+func TestAnnounceVoiceOverLinkOrder(t *testing.T) {
+	link := func(st AXState) *FocusedElement {
+		return &FocusedElement{Role: ptr("link"), Name: ptr("Dashboards"), NodeID: 3, AXState: st}
+	}
+	cursor := VoiceOverOptions{Cursor: true}
+	nameFirst := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlLink: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName, VoiceOverPartStatus, VoiceOverPartType}}}}
+	for _, c := range []struct {
+		desc string
+		fe   *FocusedElement
+		o    VoiceOverOptions
+		want []string
+	}{
+		{"focus", link(AXState{}), VoiceOverOptions{}, []string{"link", "Dashboards"}},
+		{"focus, current page", link(AXState{Current: ptr("page")}), VoiceOverOptions{}, []string{"current page", "link", "Dashboards"}},
+		{"focus, visited", link(AXState{Visited: true}), VoiceOverOptions{}, []string{"visited", "link", "Dashboards"}},
+		{"cursor", link(AXState{}), cursor, []string{"Dashboards", "link"}},
+		{"cursor, current page", link(AXState{Current: ptr("page")}), cursor, []string{"Dashboards", "current page", "link"}},
+		{"focus, Custom order", link(AXState{Current: ptr("page")}), nameFirst, []string{"Dashboards", "current page", "link"}},
+		{"focus, a button", &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 4}, VoiceOverOptions{}, []string{"Save", "button"}},
+	} {
+		if got := AnnounceWith(c.fe, nil, "", c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceWith = %q, want %q", c.desc, got, c.want)
+		}
+	}
+}
+
 // A control set to Custom in VoiceOver's "Additional options" says its parts
 // in its order, that control alone; the containers around it, its key shortcuts
 // after it and NVDA's speech are unchanged.
@@ -407,20 +438,20 @@ func TestAnnounceRoles(t *testing.T) {
 	// Focus entering a figure with no name says nothing for it; a named
 	// figure, or one with a figcaption, says "figure" (not the caption as a name).
 	inFigure := &FocusedElement{Role: ptr("link"), Name: ptr("Cat"), Context: []ContextItem{{Role: "figure"}}}
-	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"Cat", "link"}) {
-		t.Errorf("Announce(link in an unnamed figure) = %q, want [\"Cat\" \"link\"]", got)
+	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"link", "Cat"}) {
+		t.Errorf("Announce(link in an unnamed figure) = %q, want [\"link\" \"Cat\"]", got)
 	}
 	nvdaUnnamed := AnnounceNVDA(nil, nil, inFigure, nil)
 	inFigure.Context[0].HasFigcaption = true
-	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"figure", "Cat", "link"}) {
-		t.Errorf("Announce(link in a figure with a figcaption) = %q, want [\"figure\" \"Cat\" \"link\"]", got)
+	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"figure", "link", "Cat"}) {
+		t.Errorf("Announce(link in a figure with a figcaption) = %q, want [\"figure\" \"link\" \"Cat\"]", got)
 	}
 	if got := AnnounceNVDA(nil, nil, inFigure, nil); !reflect.DeepEqual(got, nvdaUnnamed) {
 		t.Errorf("AnnounceNVDA(link in a figure with a figcaption) = %q, want %q: NVDA doesn't read the caption", got, nvdaUnnamed)
 	}
 	inFigure.Context[0] = ContextItem{Role: "figure", Name: "Pets"}
-	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"Pets", "figure", "Cat", "link"}) {
-		t.Errorf("Announce(link in a named figure) = %q, want [\"Pets\" \"figure\" \"Cat\" \"link\"]", got)
+	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"Pets", "figure", "link", "Cat"}) {
+		t.Errorf("Announce(link in a named figure) = %q, want [\"Pets\" \"figure\" \"link\" \"Cat\"]", got)
 	}
 	// NVDA doesn't word by the input type or a <details>.
 	for _, st := range []AXState{{InputType: "email"}, {InputType: "tel"}, {DetailsElement: true}} {
@@ -444,16 +475,16 @@ func TestAnnounceContextDiff(t *testing.T) {
 
 	nav := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 9,
 		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "list", ListItems: 3}, {Role: "listitem"}}}
-	if got, want := Announce(nav, prev, ""), []string{"list", "3 items", "Home", "link", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(nav, prev, ""), []string{"list", "3 items", "link", "Home", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into nav = %q, want %q", got, want)
 	}
 	// One item is "1 item"; an unknown count leaves "list" alone.
 	nav.Context[1].ListItems = 1
-	if got, want := Announce(nav, prev, ""), []string{"list", "1 item", "Home", "link", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(nav, prev, ""), []string{"list", "1 item", "link", "Home", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into one-item list = %q, want %q", got, want)
 	}
 	nav.Context[1].ListItems = 0
-	if got, want := Announce(nav, prev, ""), []string{"list", "Home", "link", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(nav, prev, ""), []string{"list", "link", "Home", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into list of unknown size = %q, want %q", got, want)
 	}
 	// NVDA's focus speech has no list item counts.
@@ -824,11 +855,11 @@ func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 		fe   *FocusedElement
 		want []string
 	}{
-		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true}}, []string{"Home", "visited", "link"}},
-		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Current: ptr("page")}}, []string{"Home", "current page", "link"}},
-		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, Current: ptr("page")}}, []string{"Home", "visited", "current page", "link"}},
-		{&FocusedElement{Role: ptr("link"), Name: ptr("Two"), AXState: AXState{Current: ptr("true")}}, []string{"Two", "current", "link"}},
-		{&FocusedElement{Role: ptr("link"), Name: ptr("Two"), AXState: AXState{Current: ptr("false")}}, []string{"Two", "link"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true}}, []string{"visited", "link", "Home"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Current: ptr("page")}}, []string{"current page", "link", "Home"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, Current: ptr("page")}}, []string{"visited", "current page", "link", "Home"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Two"), AXState: AXState{Current: ptr("true")}}, []string{"current", "link", "Two"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Two"), AXState: AXState{Current: ptr("false")}}, []string{"link", "Two"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("false")}}, []string{"Bold", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("mixed")}}, []string{"Bold", "mixed", "toggle button"}},
@@ -1400,7 +1431,7 @@ func TestAnnounceVoiceOverLandmarks(t *testing.T) {
 		{"nothing focused, cursor on the web area, into main", note, nil, nil, []string{"Note", "edit text", "main"}},
 		{"main to banner", menu, note, note.Context, []string{"Menu", "button", "banner"}},
 		{"banner to main", note, menu, menu.Context, []string{"Note", "edit text", "main"}},
-		{"main to nav", home, note, note.Context, []string{"Home", "link", "Sections", "navigation"}},
+		{"main to nav", home, note, note.Context, []string{"link", "Home", "Sections", "navigation"}},
 		{"nav to region", date, home, home.Context, []string{"Date", "button", "Filters", "region"}},
 		{"region to toolbar in main", region, date, date.Context, []string{"Region", "button", "main"}},
 		{"toolbar to main", back, region, region.Context, []string{"Back", "button"}},

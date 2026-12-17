@@ -8,9 +8,12 @@ as a landmark or group, then the element: its name, value, states, role,
 position such as "2 of 5", and description; VoiceOver says a native dropdown's or
 file input's value before its name: "Medium", "Size", "menu pop-up",
 "collapsed", "button", and a multi-line field's value after its role: "Notes",
-"edit text", "Hello"; it says "blank" after the role of an empty, unlabelled
-text field, even one named by its placeholder: "edit text", "blank",
-"Search dashboards", "edit text", "blank"; it says a menu or menu bar just entered
+"edit text", "Hello"; it says a link reached by Tab with its states and
+"link" before its name: "current page", "link", "Dashboards" (its own
+cursor, VO+arrows, says "Dashboards", "current page", "link"); it says "blank"
+after the role of an empty, unlabelled text field, even one named by its
+placeholder: "edit text", "blank", "Search dashboards", "edit text", "blank";
+it says a menu or menu bar just entered
 after the item, with its name and count of items, and no position for the
 item: "Open", "menu item", "menu", "File", "4 items"; VoiceOver says a group,
 tab list or log just entered after the item too, a dialog before it with its

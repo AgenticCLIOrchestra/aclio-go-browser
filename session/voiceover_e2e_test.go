@@ -611,9 +611,10 @@ func withoutVOHint(vo []string) []string {
 
 // VO+Command+letter finds the next item of a kind (with Shift, the
 // previous one) from the VoiceOver cursor, said as VoiceOver words an item;
-// nothing found is voSoundNotFound. VO-F finds typed text (echoed as typed),
-// VO-G again; in the Find field ArrowUp (or VO-ArrowUp) recalls a past
-// search. VO keys reach neither NVDA nor the page, and work in browse mode
+// nothing found is voSoundNotFound, but forward from the last link or
+// heading "Last link" or "Last heading" and that item again. VO-F finds typed
+// text (echoed as typed), VO-G again; in the Find field ArrowUp (or
+// VO-ArrowUp) recalls a past search. VO keys reach neither NVDA nor the page, and work in browse mode
 // too.
 func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
@@ -631,8 +632,13 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+M", []string{voSoundNotFound}}, // not on a heading
 		{"VO+Command+H", []string{"Mid", "heading level 2", onPage("heading level 2"), exitHint}},
 		{"VO+Command+M", []string{"End", "heading level 2", onPage("heading level 2"), exitHint}},
+		// On the last heading, VO+Command+H says "Last heading" and reads it
+		// again, as real VoiceOver does; the cursor stays.
+		{"VO+Command+H", []string{"Last heading", "End", "heading level 2"}},
 		{"VO+Command+Shift+X", []string{"list", onPage("list"), listHint, exitHint}},
 		{"VO+Command+L", []string{"Go there", "link", onPage("link"), linkHint, exitHint}},
+		// On the last link, "Last link" and the link, name first.
+		{"VO+Command+L", []string{"Last link", "Go there", "link"}},
 		{"VO+Command+S", []string{voSoundNotFound}}, // the only link
 		{"VO+Command+D", []string{"Cancel", "button", onPage("button"), buttonHint, exitHint}},
 		{"VO+Command+Shift+S", []string{"Save", "button", onPage("button"), buttonHint, exitHint}},
@@ -1337,9 +1343,9 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 		sel  string
 		want []string
 	}{
-		{`a[href="#go"]`, []string{"Go", "link"}},
-		{`a[href="#run"]`, []string{"figure", "Run", "link"}},
-		{`a[href="#wrap"]`, []string{"Wrap", "link"}},
+		{`a[href="#go"]`, []string{"link", "Go"}},
+		{`a[href="#run"]`, []string{"figure", "link", "Run"}},
+		{`a[href="#wrap"]`, []string{"link", "Wrap"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
@@ -3815,5 +3821,47 @@ func TestE2EVoiceOverSpeechRotor(t *testing.T) {
 	// NVDA's synth settings ring starts where it did: on Rate, at 50.
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Rate 55"}) {
 		t.Errorf("NVDA+Control+ArrowUp: NVDA %q", nvda)
+	}
+}
+
+// voLinkPage has the issue's links: a nav's links, one the current page; a
+// link with visually hidden text; a link with an image and text.
+const voLinkPage = `<!doctype html><title>Links</title>
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
+<nav aria-label="Sections"><a href="#home">Home</a> <a href="#dash" aria-current="page">Dashboards</a></nav>
+<main><a href="#edit">Edit<span class="sr"> Revenue</span></a>
+<a href="#report"><img alt="Quarterly report" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="> Quarterly report</a></main>`
+
+// A link keyboard focus reaches is said, by VoiceOver, with its state words
+// and "link" before its name, as real VoiceOver with Chrome and Safari says
+// it ("current page link Dashboards"); the VoiceOver cursor reaching it says
+// its name first, and VO+Command+L on the last link says "Last link" and the
+// link again. NVDA's speech is unchanged.
+func TestE2EVoiceOverLinkOrder(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, voLinkPage), "/")
+	for _, c := range []struct {
+		key        string
+		vo, nvdaIn []string
+	}{
+		{"Tab", []string{"link", "Home", "Sections", "navigation"}, []string{"Home"}},
+		{"Tab", []string{"current page", "link", "Dashboards"}, []string{"Dashboards"}},
+		{"Tab", []string{"link", "Edit Revenue", "main"}, []string{"Edit Revenue"}},
+		{"Tab", []string{"link", "Quarterly report Quarterly report"}, []string{"Quarterly report Quarterly report"}},
+		{"VO+Command+L", []string{"Last link", "Quarterly report Quarterly report", "link"}, nil},
+		{"VO+Command+Shift+L", []string{"Edit Revenue", "link"}, nil},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if got := withoutVOHint(vo); !reflect.DeepEqual(got, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		for _, w := range c.nvdaIn {
+			if !slices.Contains(nvda, w) {
+				t.Errorf("%s: NVDA %q, want it to say %q", c.key, nvda, w)
+			}
+		}
+		if c.nvdaIn == nil && len(nvda) != 0 && !strings.HasPrefix(c.key, "VO+Command+Shift") {
+			t.Errorf("%s: NVDA %q, want nothing", c.key, nvda)
+		}
 	}
 }
