@@ -36,11 +36,11 @@ func TestE2ESrOnlyText(t *testing.T) {
 		key      string
 		nvda, vo []string
 	}{
-		{"Tab", []string{"Editrevenue", "same page", "link"}, []string{"Edit revenue", "link"}},
-		{"Tab", []string{"Editrevenue", "same page", "link"}, []string{"Edit revenue", "link"}},
-		{"Tab", []string{"Editrevenue", "same page", "link"}, []string{"Edit revenue", "link"}},
-		{"Tab", []string{"Edit revenue", "same page", "link"}, []string{"Edit revenue", "link"}},
-		{"Tab", []string{"Edit Revenue", "same page", "link"}, []string{"Edit Revenue", "link"}},
+		{"Tab", []string{"Editrevenue", "same page", "link"}, []string{"link", "Edit revenue"}},
+		{"Tab", []string{"Editrevenue", "same page", "link"}, []string{"link", "Edit revenue"}},
+		{"Tab", []string{"Editrevenue", "same page", "link"}, []string{"link", "Edit revenue"}},
+		{"Tab", []string{"Edit revenue", "same page", "link"}, []string{"link", "Edit revenue"}},
+		{"Tab", []string{"Edit Revenue", "same page", "link"}, []string{"link", "Edit Revenue"}},
 		{"Tab", []string{"Deleterow", "button"}, []string{"Delete row", "button"}},
 		{"Control+Home", nil, nil},
 		{"k", []string{"Editrevenue", "same page", "link"}, nil},
