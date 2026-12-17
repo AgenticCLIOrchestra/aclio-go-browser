@@ -3795,8 +3795,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     by quick navigation (O) "Settings", "dialog".
   - **A dialog** in the page (or in another dialog, or in a document in an application, below) is a browse mode
     document of its own (NVDA's `WebDialog` gets one when its parent is in one): focus moving into it says the dialog
-    ("Settings", "dialog", an alert dialog's text too), then browse mode reads only inside it, with its own cursor;
-    back in the page, the page's cursor is where it was.
+    ("Settings", "dialog", its description or an alert dialog's text too) once, then the focus, and browse mode reads
+    only inside it, with its own cursor; focus back in the page (or an outer dialog), that document's cursor is where
+    it was, and its line there is spoken first, in caret order ("button", "Delete"), then the focus.
   - **An application** has no browse mode document, and neither has a dialog inside one: with focus in it, NVDA
     passes every key to the page, in focus mode but with no mode sound, as nothing reports pass-through outside a
     document. NVDA+Space makes it (or the dialog in it focus is in) a browse mode document of its own ("(sound:

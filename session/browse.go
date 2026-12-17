@@ -240,7 +240,10 @@ type nvdaState struct {
 	// gave the application focus is in a document of its own (see appFocus).
 	docRoot    int
 	docCursors map[int]cursorState
-	appBrowse  bool
+	// docParent is the document around a dialog's own (an outer dialog's, or
+	// the page's), by backend id.
+	docParent map[int]int
+	appBrowse bool
 	// inApp is set while focus is in an application (see appFocus), and
 	// appModeBefore / appAutoBefore are the mode NVDA was in before.
 	inApp         bool
@@ -961,7 +964,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		// The page's tree interceptor gaining focus in browse mode
 		// speaks the line at its cursor first.
 		// A dialog in the page has its own tree interceptor (browseFocus
-		// announces it), not the page's.
+		// announces it, and the line of the one focus comes back to).
 		if r, _ := innermostApp(fe, innerDocs(st)); r != "dialog" && r != "alertdialog" && modeOf(st) == action.NVDAModeBrowse && a.cdp != nil {
 			if buf, err := vbufFor(a); err == nil && st.line >= 0 && st.line < len(buf.lines) {
 				speakLine(a, buf, st.line)
@@ -1085,17 +1088,75 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	if _, ok := buf.lineOf[n]; !ok {
 		return false
 	}
-	// Into a dialog's own document: the dialog first, as focus entering it
-	// (its name and role; an alert dialog's text too).
-	if a.nvda.docRoot != prev && buf.root >= 0 && embeddedApp(buf, buf.root) {
+	back := false
+	if a.nvda.docRoot != prev {
+		back = noteDocMove(a, buf, prev)
+	}
+	switch {
+	case a.nvda.docRoot == prev:
+	case buf.root >= 0 && embeddedApp(buf, buf.root) && !back:
+		// Into a dialog's own document: the dialog first, as focus
+		// entering it (its name and role; an alert dialog's text too),
+		// once: the focus is then read from inside it, so a dialog whose
+		// aria description keeps it among the focus's containers isn't
+		// announced again (NVDA's tree interceptor speaks the focus once,
+		// event_focusEntered dropped for what is above it in the document).
 		if role, d := innermostApp(fe, innerDocs(a.nvda)); role == "dialog" || role == "alertdialog" {
 			sayNVDA(a, d.Name, tr(a, "dialog"), d.Description)
+			if to := buf.stackOf(n); len(to) > 0 && to[0] == buf.root {
+				a.nvda.stack = backendIDs(buf, []int{buf.root})
+			}
+		}
+	default:
+		// Out of a dialog's own document, back to the page's (or an outer
+		// dialog's): that tree interceptor gaining focus again speaks the
+		// line at its cursor first, in caret order
+		// (event_treeInterceptor_gainFocus), then the focus. Back from a
+		// role="document"'s, leftInner and innerDocFocus speak it.
+		if role, _ := innermostApp(a.last, innerDocs(a.nvda)); (role == "dialog" || role == "alertdialog") && a.nvda.line >= 0 && a.nvda.line < len(buf.lines) {
+			speakLine(a, buf, a.nvda.line)
 		}
 	}
 	speakNode(a, buf, n)
 	a.nvda.caretByFocus = true
 	a.nvda.focusMoves++
 	return true
+}
+
+// noteDocMove records, as focus moves into the document docRoot from prev's,
+// whether that is back to a document containing prev's (an outer dialog's, or
+// the page's: NVDA speaks a root unless it is an ancestor of both foci, so it
+// isn't spoken again), and reports it. A document's parent is the nearest
+// dialog above its root in the buffer's tree, else the page, whatever focus
+// came from.
+func noteDocMove(a *announcer, buf *vbuf, prev int) bool {
+	st := a.nvda
+	for p, ok := st.docParent[prev]; ok; p, ok = st.docParent[p] {
+		if p == st.docRoot {
+			return true
+		}
+	}
+	if st.docParent == nil {
+		st.docParent = map[int]int{}
+	}
+	parent := -1
+	if buf.root >= 0 {
+		for n := buf.nodes[buf.root].parent; n >= 0; n = buf.nodes[n].parent {
+			if r := buf.nodes[n].ax.Role; embeddedApp(buf, n) && r != nil && (r.Value == "dialog" || r.Value == "alertdialog") {
+				parent = n
+				break
+			}
+			if buf.nodes[n].parent == -1 {
+				parent = n
+			}
+		}
+	}
+	if parent >= 0 {
+		st.docParent[st.docRoot] = buf.nodes[parent].ax.BackendNodeID
+	} else {
+		delete(st.docParent, st.docRoot)
+	}
+	return false
 }
 
 // cursorToFocus puts the reading cursor on the focused element, silently.
@@ -1212,7 +1273,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		st.recog = nil // and a Result document: the new one has the focus
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
-		st.docRoot, st.docCursors = doc, nil
+		st.docRoot, st.docCursors, st.docParent = doc, nil, nil
 		st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil
 		st.leftInner = false
 	} else if doc != st.docRoot {
