@@ -278,8 +278,8 @@ func TestE2EVoiceOverNavigationFocusableGroups(t *testing.T) {
 		g    preset.VoiceOverGrouping
 		want []string
 	}{
-		{"bookend", preset.VoiceOverGroupingBookend, []string{"navigation", "list", "2 items", "Alpha", "link"}},
-		{"announce", preset.VoiceOverGroupingAnnounce, []string{"navigation", "list", "2 items", "Alpha", "link"}},
+		{"bookend", preset.VoiceOverGroupingBookend, []string{"list", "2 items", "Alpha", "link", "navigation"}},
+		{"announce", preset.VoiceOverGroupingAnnounce, []string{"list", "2 items", "Alpha", "link", "navigation"}},
 		{"ignore", preset.VoiceOverGroupingIgnore, []string{"Alpha", "link"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

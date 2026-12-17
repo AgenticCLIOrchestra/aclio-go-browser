@@ -449,10 +449,15 @@ var setRoles = map[string]bool{
 //
 // Like a real screen reader, it only speaks about what happened:
 //   - Focus moved to another element (or nothing was focused before): the
-//     context focus has entered (landmarks, groups, … not shared with prev's
-//     context; a table with its size), then the element (name, value,
-//     states, role, a table cell's headers and coordinates, position,
-//     description), then its active descendant if it has one.
+//     containers focus has entered (those not shared with prev's context: a
+//     dialog with its count of items, a list or table with its size, …),
+//     then the element (name, value, states, role, a table cell's headers
+//     and coordinates, position, description), then its active descendant
+//     if it has one; then the groups, tab lists and logs entered
+//     (voGroupAfterItem), and the landmark focus is in when it isn't the
+//     one the VoiceOver cursor was in ("Note", "edit text", "main";
+//     voLandmarkWords). A toolbar entered isn't said; a menu entered is said
+//     after the element (voMenuAfterItem).
 //   - Focus stayed on the same element: only what changed (its name, value
 //     or states, e.g. "checked" after Space on a checkbox), and its active
 //     descendant if that moved (in full, a cell's headers only for the row
@@ -483,9 +488,27 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // table row" off, a cell reached across a row leaves out its column header;
 // a control set to Custom in "Additional options" (o.Controls) says its
 // parts in its order ("checked", "Agree", "checkbox" for Status first).
+//
+// The VoiceOver cursor is taken to have followed focus to prev (to be on
+// the web area when prev is nil): AnnounceAtWith takes where it is.
 func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	cur, prev = voFocusPair(cur, prev)
-	return announce(cur, prev, voWording(lang, o))
+	var cursor []ContextItem
+	if prev != nil {
+		cursor = prev.Context
+	}
+	return announce(cur, prev, cursor, voWording(lang, o))
+}
+
+// AnnounceAtWith is AnnounceWith with the VoiceOver cursor on an item inside
+// cursor (its containers, outermost first, the item itself last when it is
+// a landmark or a dialog; nil for the web area): after a focus move, the
+// landmark focus is in is said when it isn't the one the cursor was in
+// (voLandmarkWords). The cursor follows focus, but stays where it was when
+// focus is lost and moves as VoiceOver reads, so it needn't be on prev.
+func AnnounceAtWith(cur, prev *FocusedElement, cursor []ContextItem, lang Language, o VoiceOverOptions) []string {
+	cur, prev = voFocusPair(cur, prev)
+	return announce(cur, prev, cursor, voWording(lang, o))
 }
 
 // VoiceOverFocus is the object VoiceOver has as its focus with fe focused:
@@ -632,6 +655,13 @@ func AnnounceEachSinceWith(voiceOverCur, voiceOverPrev, nvdaCur, nvdaPrev *Focus
 	return mergeFeeds(AnnounceWith(voiceOverCur, voiceOverPrev, lang, o), AnnounceNVDA(nvda, s, nvdaCur, nvdaPrev))
 }
 
+// AnnounceEachSinceAtWith is AnnounceEachSinceWith with the VoiceOver cursor
+// on an item inside voiceOverCursor (AnnounceAtWith); NVDA's speech doesn't
+// depend on it.
+func AnnounceEachSinceAtWith(voiceOverCur, voiceOverPrev *FocusedElement, voiceOverCursor []ContextItem, nvdaCur, nvdaPrev *FocusedElement, lang Language, o VoiceOverOptions, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
+	return mergeFeeds(AnnounceAtWith(voiceOverCur, voiceOverPrev, voiceOverCursor, lang, o), AnnounceNVDA(nvda, s, nvdaCur, nvdaPrev))
+}
+
 // mergeFeeds marks each item of voiceOver and nvda with who says it, keeping
 // each feed's order: the items both say are a longest common subsequence of
 // the two, marked for both, and before each, what only VoiceOver then what
@@ -680,10 +710,14 @@ func VoiceOverRoleWords(fe *FocusedElement, lang Language, o VoiceOverOptions) [
 	// A Custom order decides what is said on focus, not the role word that
 	// "out of …" names.
 	w.controls = nil
-	return announce(fe, nil, w)
+	return announce(fe, nil, nil, w)
 }
 
-func announce(cur, prev *FocusedElement, w wording) []string {
+// announce is VoiceOver's speech for cur after prev, the VoiceOver cursor
+// having been on an item inside cursor (its containers, outermost first,
+// the item too when it is one; nil for the web area), the reference for
+// the landmark said after a focus move (voLandmarkWords).
+func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []string {
 	if cur == nil || cur.Ignored {
 		return []string{}
 	}
@@ -700,8 +734,9 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		}
 		entered := enteredContext(cur.Context, prevCtx)
 		// after is what is said of the entered menus, after the item
-		// (voMenuAfterItem), the innermost first.
-		var after []string
+		// (voMenuAfterItem), the innermost first; trail what is said after
+		// everything else (voGroupAfterItem), the innermost first.
+		var after, trail []string
 		for i, c := range entered {
 			parent := ""
 			if j := len(cur.Context) - len(entered) + i - 1; j >= 0 {
@@ -714,13 +749,21 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 			word := contextRoleWord(c, w)
 			switch {
 			case word == "":
+			case voLandmarkRoles[c.Role] || voUnsaidOnEntry[c.Role]:
+				// A landmark is said by voLandmarkWords, after the item; a
+				// toolbar isn't said.
+			case voDialogRoles[c.Role]:
+				out = appendNonEmpty(out, c.Name, word, dialogSizeVoiceOver(c.DialogItems))
 			case voMenuAfterItem[c.Role]:
 				after = append(appendNonEmpty(nil, word, c.Name), after...)
+			case voGroupAfterItem(c, parent):
+				trail = append(appendNonEmpty(nil, c.Name, word), trail...)
 			default:
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
 					listSizeVoiceOver(c.Role, c.ListItems), sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
 			}
 		}
+		trail = append(trail, voLandmarkWords(cur.Context, cursor, w)...)
 		before := spokenCellVoiceOver(prev)
 		out = append(out, announceElement(elementOf(cur), w, before)...)
 		out = append(out, after...)
@@ -731,7 +774,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		default:
 			out = append(out, announceElement(descendantIn(cur, ad), w, before)...)
 		}
-		return out
+		return append(out, trail...)
 	}
 
 	if words, ok := voSelectMenu(cur, prev, w); ok {
@@ -1765,10 +1808,110 @@ func listSizeVoiceOver(role string, items int) string {
 // with the menu's count and no position, which current VoiceOver doesn't
 // say. Safari says the menu first ("menu 6 items W3C Home Page",
 // https://aria-at.w3.org/report/163639/targets/364), so the order is
-// Chrome's. Every other container is said before the item, name first
-// (contextRoleWord): there is no Chrome recording of one. NVDA's speech
-// (enteredContextNVDA) doesn't use it.
+// Chrome's. A landmark (voLandmarkWords), a group, tab list or log
+// (voGroupAfterItem) is said after the item too, a toolbar not at all
+// (voUnsaidOnEntry); every other container is said before the item, name
+// first (contextRoleWord). NVDA's speech (enteredContextNVDA) doesn't use it.
 var voMenuAfterItem = map[string]bool{"menu": true, "menubar": true}
+
+// VoiceOverLandmark reports whether a container with role and name is a
+// landmark to VoiceOver: banner, complementary, contentinfo, main,
+// navigation and search, and a form or region only with a name. Chromium
+// gives them a landmark subrole (BuildSubroleMap in
+// ui/accessibility/platform/ax_platform_node_cocoa.mm), and drops a form's
+// when it has no name (AXSubrole); a region with no name is a generic
+// container in Chromium's tree. A toolbar, a group or a dialog isn't one.
+func VoiceOverLandmark(role, name string) bool {
+	switch role {
+	case "banner", "complementary", "contentinfo", "main", "navigation", "search":
+		return true
+	case "form", "region":
+		return name != ""
+	}
+	return false
+}
+
+// voLandmarkRoles are the roles a landmark (VoiceOverLandmark) can have: none
+// of them is said before the item as focus enters it, a landmark being said
+// after it (voLandmarkWords).
+var voLandmarkRoles = map[string]bool{
+	"banner": true, "complementary": true, "contentinfo": true, "main": true,
+	"navigation": true, "search": true, "form": true, "region": true,
+}
+
+// voUnsaidOnEntry are the roles of containers VoiceOver with Chrome doesn't
+// say as focus enters them: a toolbar, recorded with real VoiceOver on
+// macOS 27.2.1 with Chrome 158 (focus moving from a named region to a
+// button in a role="toolbar" in main says "Region button main").
+var voUnsaidOnEntry = map[string]bool{"toolbar": true}
+
+// voDialogRoles are the roles VoiceOver with Chrome says as a dialog as
+// focus enters it, before the item: its name, its role and its count of
+// items (dialogSizeVoiceOver). Recorded with real VoiceOver on macOS 27.2.1
+// with Chrome 158 ("Delete dashboard dialogue with 2 items", "Cancel
+// button", in the system's British English voice; "dialog with 4 items" in
+// US English on macOS 26.7.3).
+var voDialogRoles = map[string]bool{"dialog": true, "alertdialog": true}
+
+// dialogSizeVoiceOver is what VoiceOver says after a dialog's role as focus
+// enters it: its count of items (ContextItem.DialogItems), "with 2 items",
+// "with 1 item"; "" for an unknown count. How VoiceOver counts them wasn't
+// measured (a paragraph and a button were 2): low confidence.
+func dialogSizeVoiceOver(items int) string {
+	if items < 1 {
+		return ""
+	}
+	return "with " + plural(items, "item", "items")
+}
+
+// voGroupAfterItem reports whether VoiceOver with Chrome says c after the
+// item as focus enters it, its name then its role: a group (a fieldset,
+// "Delivery group"), a tab list ("Report views tab group") or a log ("Chat
+// messages log"), as recorded with real VoiceOver on macOS 26.7.3 with
+// Chrome 158, the innermost first (no recording enters two at once). Not
+// the date, time or media element an NVDAFocus is inside (ChromeRole),
+// said before the object as before, nor a group in a list box (parent, an
+// <optgroup>, unrecorded): said before the option as before.
+func voGroupAfterItem(c ContextItem, parent string) bool {
+	return c.ChromeRole == "" && parent != "listbox" && (c.Role == "group" || c.Role == "tablist" || c.Role == "log")
+}
+
+// voLandmarkWords is what VoiceOver with Chrome says of the landmark as
+// focus moves to an element inside ctx (its containers) with the VoiceOver
+// cursor last on an item inside cursor (AnnounceAtWith), after the element:
+// the name and role of ctx's innermost landmark (VoiceOverLandmark), only
+// when it isn't where the cursor was, that is when the landmarks and
+// dialogs around the two differ ("Note", "edit text", "main" from the web
+// area; nothing moving within main). Leaving a region or a dialog for a
+// control directly in main says "main"; a dialog entered says itself
+// before the item (voDialogRoles), not a landmark. Recorded with real
+// VoiceOver on macOS 27.2.1 with Chrome 158 for banner, main, navigation
+// and a named region, one level deep; complementary, contentinfo, form and
+// search follow the same rule unrecorded (low confidence). NVDA's speech
+// doesn't use it.
+func voLandmarkWords(ctx, cursor []ContextItem, w wording) []string {
+	in, was := voLandmarkPath(ctx), voLandmarkPath(cursor)
+	if len(in) == 0 || slices.EqualFunc(in, was, func(a, b ContextItem) bool { return a.Role == b.Role && a.Name == b.Name }) {
+		return nil
+	}
+	l := in[len(in)-1]
+	if voDialogRoles[l.Role] {
+		return nil
+	}
+	return appendNonEmpty(nil, l.Name, contextRoleWord(l, w))
+}
+
+// voLandmarkPath is the landmarks (VoiceOverLandmark) and dialogs in ctx,
+// outermost first.
+func voLandmarkPath(ctx []ContextItem) []ContextItem {
+	var out []ContextItem
+	for _, c := range ctx {
+		if VoiceOverLandmark(c.Role, c.Name) || voDialogRoles[c.Role] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
 
 // menuSizeVoiceOver is what VoiceOver says after "menu" as a native
 // <select>'s dropdown opens (voSelectMenuOpening): its count of items

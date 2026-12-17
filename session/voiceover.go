@@ -233,6 +233,17 @@ type voCursor struct {
 	// item with Grouping behavior Standard; vonav.go), item being that
 	// landmark; any other move of item (voSetItem) clears it.
 	endOf string
+	// context is the containers of the item under it, outermost first, the
+	// item itself last when it is one (its role and name only): set as the
+	// cursor moves (voSetItem) and as it follows focus (voFocusItems), kept
+	// when focus is lost, nil on the web area. Focus speech says the
+	// landmark focus enters only when it isn't the one the cursor was in
+	// (voCursorContext, preset.AnnounceEachSinceAtWith). before is what
+	// context was before the cursor moved onto its item, and moved is set
+	// from that move until focus speech: the cursor moving focus onto its
+	// item compares with where it came from.
+	context, before []preset.ContextItem
+	moved           bool
 	// sortButton is the backendDOMNodeId of the sort button VO+| moved the
 	// cursor to (inside the item, a table cell read as one), for VO+Space to
 	// press; 0 once the cursor moved to another item.
@@ -529,15 +540,10 @@ func voFormControl(f preset.BrowseField) bool {
 	return f.Editable
 }
 
-// voLandmark matches a landmark (a form or region only with a name).
+// voLandmark matches a landmark (preset.VoiceOverLandmark: a form or region
+// only with a name).
 func voLandmark(f preset.BrowseField) bool {
-	switch f.Role {
-	case "banner", "complementary", "contentinfo", "main", "navigation", "search":
-		return true
-	case "form", "region":
-		return f.Name != ""
-	}
-	return false
+	return preset.VoiceOverLandmark(f.Role, f.Name)
 }
 
 // voList is a list of items as a menu shows them.
@@ -3230,6 +3236,40 @@ func readOptionCount(s playwright.CDPSession, listBox int) int {
 	return count
 }
 
+// dialogSizes gives each dialog and alert dialog in ctx (with
+// backendDOMNodeIds ids) its count of items as the VoiceOver cursor counts
+// a group's (voItems), which VoiceOver with Chrome says after it as focus
+// enters it ("dialog", "with 2 items"; preset.ContextItem.DialogItems);
+// left 0 when it can't be read. How VoiceOver counts a dialog's items
+// wasn't measured (a paragraph and a button were 2): low confidence.
+func dialogSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	if len(ids) != len(ctx) {
+		return
+	}
+	for i := range ctx {
+		if (ctx[i].Role == "dialog" || ctx[i].Role == "alertdialog") && ids[i] != 0 {
+			ctx[i].DialogItems = readDialogItemCount(s, ids[i])
+		}
+	}
+}
+
+// readDialogItemCount reads dialog's (a backendDOMNodeId's) accessibility
+// subtree and counts the items in it (voItems); 0 when it can't be read.
+func readDialogItemCount(s playwright.CDPSession, dialog int) int {
+	var sub struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": dialog}, &sub) != nil || len(sub.Nodes) == 0 {
+		return 0
+	}
+	t := voTreeOf(sub.Nodes)
+	n, ok := t.byBackend[dialog]
+	if !ok {
+		return 0
+	}
+	return len(voItems(t, n))
+}
+
 // voItemCount is how VoiceOver words a list's count after its role ("list",
 // "3 items"): commonly heard in Safari and Chrome, though Apple doesn't
 // print it (medium confidence).
@@ -3365,10 +3405,57 @@ func voCursorOf(a *announcer) *voCursor {
 func voSetItem(cur *voCursor, t *voTree, n int) {
 	if cur.item != t.nodes[n].id {
 		cur.sortButton = 0
+		cur.before, cur.moved = cur.context, true
 	}
 	cur.item, cur.backend, cur.area, cur.endOf = t.nodes[n].id, t.nodes[n].backend, "", ""
+	cur.context = voContextOf(t, n)
 	if cur.control != "" && cur.control != cur.item {
 		voStopControl(cur)
+	}
+}
+
+// voContextOf is the containers of t's node n, outermost first, with n
+// itself last, as the VoiceOver cursor's context (voCursor.context): their
+// roles and names; ignored nodes left out.
+func voContextOf(t *voTree, n int) []preset.ContextItem {
+	var out []preset.ContextItem
+	for i := n; i >= 0; i = t.nodes[i].parent {
+		if nd := t.nodes[i]; !nd.ignored && i != t.root {
+			out = append(out, preset.ContextItem{Role: nd.role, Name: nd.name})
+		}
+	}
+	slices.Reverse(out)
+	return out
+}
+
+// voCursorContext is the VoiceOver cursor's context in a's tab before focus
+// moves to fe (voCursor.context; the context it came from when it has just
+// moved onto fe itself, moving focus there), the reference for the landmark
+// focus speech says after the element; with no tab, voPrev's context, as if
+// the cursor had followed focus there.
+func voCursorContext(a *announcer, fe, voPrev *preset.FocusedElement) []preset.ContextItem {
+	if a.page == nil {
+		if voPrev == nil {
+			return nil
+		}
+		return voPrev.Context
+	}
+	cur := voCursorOf(a)
+	if cur.moved && cur.backend != 0 && cur.backend == voNodeID(fe) {
+		return cur.before
+	}
+	return cur.context
+}
+
+// voCursorFollowsFocus has the VoiceOver cursor's context in a's tab be
+// fe's once focus speech has moved to fe from voPrev, the cursor following
+// focus; not while cursor tracking is off (VO-Shift-Fn-F3).
+func voCursorFollowsFocus(a *announcer, fe, voPrev *preset.FocusedElement) {
+	if a.page == nil || fe == nil || fe.Ignored || voPrev != nil && fe.NodeID != 0 && fe.NodeID == voPrev.NodeID {
+		return
+	}
+	if cur := voCursorOf(a); !cur.untracked {
+		cur.context, cur.moved = slices.Clone(fe.Context), false
 	}
 }
 
@@ -4038,7 +4125,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			if err != nil {
 				return nil, err
 			}
-			cur.item, cur.backend, cur.cell, cur.area = "", 0, nil, ""
+			cur.item, cur.backend, cur.cell, cur.area, cur.context = "", 0, nil, "", nil
 			sayVO(a, said...)
 			return msg("Nothing has keyboard focus: the VoiceOver cursor went to the web area. " + voHandled)
 		}
@@ -4085,7 +4172,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			if err != nil {
 				return nil, err
 			}
-			cur.item, cur.backend, cur.cell, cur.area = "", 0, nil, ""
+			cur.item, cur.backend, cur.cell, cur.area, cur.context = "", 0, nil, "", nil
 			if area >= 0 {
 				cur.area = t.nodes[area].id
 			}

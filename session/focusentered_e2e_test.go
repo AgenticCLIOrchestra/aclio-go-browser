@@ -339,3 +339,55 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 
 // positionWords matches a position ("3 of 10").
 var positionWords = regexp.MustCompile(`\d+ of \d+`)
+
+// VoiceOver with Chrome says the landmark focus moves into after the
+// element, only the innermost one, and only when it isn't the landmark the
+// VoiceOver cursor was in (which stays put when focus is lost); a toolbar
+// isn't said; a dialog is said before the element with its count of items.
+// The moves are those recorded with real VoiceOver on macOS 27.2.1 and
+// Chrome 158 (preset.voLandmarkWords).
+func TestE2EVoiceOverLandmarkOnFocus(t *testing.T) {
+	e2e(t)
+	landmarkWord := map[string]bool{"main": true, "banner": true, "navigation": true, "region": true, "toolbar": true,
+		"Sections": true, "Filters": true, "Filters toolbar": true, "dialog": true}
+	// step focuses with code and checks VoiceOver's speech starts with
+	// want, no landmark word after it (its hint may follow).
+	step := func(b *Browser, name, code string, want ...string) {
+		t.Helper()
+		_, vo, _ := browseStep(t, b, js(code))
+		if len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) || len(vo) > len(want) && landmarkWord[vo[len(want)]] {
+			t.Errorf("%s: VoiceOver %q, want %q first, no landmark after", name, vo, want)
+		}
+	}
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<header><button id="menu">Menu</button></header>'
+		+ '<main><input id="note" aria-label="Note">'
+		+ '<nav aria-label="Sections"><a id="home" href="#home">Home</a></nav>'
+		+ '<section aria-label="Filters"><button id="date">Date</button></section>'
+		+ '<div role="toolbar" aria-label="Filters toolbar"><button id="region">Region</button></div>'
+		+ '<button id="back">Back</button><button id="opener">Delete dashboard</button></main>'
+		+ '<div role="dialog" aria-modal="true" aria-label="Delete dashboard" id="dlg" hidden><p>This cannot be undone.</p><button id="cancel">Cancel</button></div>'`))
+	TakeAnnouncements(b)
+	step(b, "nothing focused, into main", `document.getElementById('note').focus()`, "Note", "edit text", "main")
+	step(b, "main to banner", `document.getElementById('menu').focus()`, "Menu", "button", "banner")
+	step(b, "banner to main", `document.getElementById('note').focus()`, "Note", "edit text", "main")
+	step(b, "main to nav", `document.getElementById('home').focus()`, "Home", "link", "Sections", "navigation")
+	step(b, "nav to region", `document.getElementById('date').focus()`, "Date", "button", "Filters", "region")
+	step(b, "region to toolbar", `document.getElementById('region').focus()`, "Region", "button", "main")
+	step(b, "toolbar to main", `document.getElementById('back').focus()`, "Back", "button")
+	step(b, "dialog opens", `document.getElementById('dlg').hidden = false; document.getElementById('cancel').focus()`,
+		"Delete dashboard", "dialog", "with 2 items", "Cancel", "button")
+	step(b, "dialog closes", `document.getElementById('dlg').hidden = true; document.getElementById('opener').focus()`,
+		"Delete dashboard", "button", "main")
+	browseStep(t, b, js(`document.activeElement.blur()`))
+	step(b, "blur, then into main", `document.getElementById('note').focus()`, "Note", "edit text")
+
+	// Case 03: the VoiceOver cursor read into main before Tab.
+	b = openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<main><p>Welcome to notes.</p><input id="note" aria-label="Note"></main>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("VO+ArrowRight"))
+	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Note", "edit text"}) || slices.Contains(vo, "main") {
+		t.Errorf("cursor in main, Tab: VoiceOver %q, want \"Note\", \"edit text\" first, no main", vo)
+	}
+}

@@ -282,7 +282,7 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Links"}) || len(nvda) != 0 {
 		t.Errorf("VO+Command+ArrowRight: VoiceOver %q (NVDA %q)", vo, nvda)
 	}
-	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"Site", "navigation", "Home", "link", onIn("link", "navigation"), linkHint}) {
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"Home", "link", "Site", "navigation", onIn("link", "navigation"), linkHint}) {
 		t.Errorf("first VO+Command+ArrowDown: VoiceOver %q", vo)
 	}
 	// VO-Command-Space opens the Actions menu on the link: Press, its one
@@ -317,7 +317,7 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+U")); !reflect.DeepEqual(vo, []string{"http: slash slash " + strings.TrimPrefix(srvURL, "http://") + " slash about"}) || len(nvda) != 0 {
 		t.Errorf("VO+Shift+U: VoiceOver %q (NVDA %q)", vo, nvda)
 	}
-	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"main", "shop", "link", onIn("link", "main"), linkHint}) {
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"shop", "link", "main", onIn("link", "main"), linkHint}) {
 		t.Errorf("third VO+Command+ArrowDown: VoiceOver %q", vo)
 	}
 	if _, vo, results := browseStep(t, b, press("VO+Command+ArrowDown")); len(vo) != 0 || !strings.Contains(results[0], "no next item") {
@@ -2322,7 +2322,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// Focus on the checkbox, then its hint after VoiceOver's pause (see
 	// hints.go).
 	_, focusVO, _ := step("Tab")
-	if len(focusVO) < 5 || !reflect.DeepEqual(focusVO[len(focusVO)-5:], []string{"Agree", "unchecked", "checkbox", onIn("checkbox", "main"), checkboxHint}) {
+	if len(focusVO) < 6 || !reflect.DeepEqual(focusVO[len(focusVO)-6:], []string{"Agree", "unchecked", "checkbox", "main", onIn("checkbox", "main"), checkboxHint}) {
 		t.Fatalf("Tab: VoiceOver %q", focusVO)
 	}
 	nvdaLast, _, _ := step("NVDA+x")

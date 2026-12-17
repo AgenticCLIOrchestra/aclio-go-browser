@@ -571,7 +571,7 @@ func voPageLoad(a *announcer, js string) {
 	if e.Focused {
 		return
 	}
-	cur.focus = 0
+	cur.focus, cur.context = 0, nil // on the web area: no landmark (one focus moved to is kept)
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return
@@ -645,7 +645,7 @@ func voTabEntered(a *announcer) {
 		return
 	}
 	cur := voCursorOf(a)
-	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
+	cur.item, cur.backend, cur.area, cur.url, cur.context = "", 0, "", a.page.URL(), nil
 	cur.focus = 0
 	if said, err := voWebAreaSpeech(a); err == nil {
 		sayVO(a, said...)

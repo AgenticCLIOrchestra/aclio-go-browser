@@ -12,7 +12,11 @@ file input's value before its name: "Medium", "Size", "menu pop-up",
 text field, even one named by its placeholder: "edit text", "blank",
 "Search dashboards", "edit text", "blank"; it says a menu or menu bar just entered
 after the item, with its name and count of items, and no position for the
-item: "Open", "menu item", "menu", "File", "4 items") and when the focused element
+item: "Open", "menu item", "menu", "File", "4 items"; VoiceOver says a group,
+tab list or log just entered after the item too, a dialog before it with its
+count of items: "Delete", "dialog", "with 2 items", "Cancel", "button", and
+the landmark focus is in after the item, only the innermost one and only
+when its cursor wasn't already in it: "Note", "edit text", "main") and when the focused element
 changes (e.g. "checked" after Space on a checkbox). When nothing changed it
 says nothing. Move focus with the keyboard (Tab, Shift+Tab, arrow keys) to
 hear more.
