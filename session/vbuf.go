@@ -1326,11 +1326,13 @@ func geckoBlock(d string) bool {
 // text besides its graphics keeps its content as it was (a link holding
 // only an image reads its name as its text, NVDABrowseEnter), as does an
 // editable field, a list box or a tree (their content is their selected
-// item) and a field with an explicit name (whose name, for a link, button
-// or heading, the buffer renders in place of its children).
+// item), a combo box (gecko_ia2 renders none of its children) and a field
+// with an explicit name (whose name, for a link, button or heading, the
+// buffer renders in place of its children).
 func graphicContent(b *vbuf, i int) {
 	f := &b.nodes[i].field
-	if f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" {
+	if f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
+		preset.NVDABrowseRole(*f) == "COMBOBOX" {
 		return
 	}
 	var parts []preset.BrowseContentPart

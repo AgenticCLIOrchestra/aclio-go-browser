@@ -19,6 +19,8 @@ func TestE2EGraphicInLink(t *testing.T) {
 	for _, want := range [][]string{
 		{"same page", "link", "graphic", "Quarterly report", "Quarterly report"},
 		{"same page", "link", "Annual report"},
+		// A combo box has no children in the buffer: no graphic.
+		{"combo box", "collapsed", "UK flag United Kingdom", "United Kingdom"},
 	} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
