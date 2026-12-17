@@ -345,6 +345,31 @@ func liveInsideAdded(b liveBatch, added map[int]bool, id int) bool {
 	return false
 }
 
+// liveRegionsIn are the live region roots at node id (liveRegionOf's, with
+// aria-live="off" ones too): itself when it is one, then the ones inside it,
+// in document order.
+func liveRegionsIn(b liveBatch, id int) []int {
+	n, ok := b.Nodes[id]
+	if !ok || n.Type != 1 {
+		return nil
+	}
+	var out []int
+	var walk func(id int)
+	walk = func(id int) {
+		if b.Nodes[id].Type != 1 {
+			return
+		}
+		if r, ok := liveRegionOf(b, id); ok && r.Root == id {
+			out = append(out, id)
+		}
+		for _, c := range b.Nodes[id].Children {
+			walk(c)
+		}
+	}
+	walk(id)
+	return out
+}
+
 // liveAlertsIn are the alerts at node id: itself when it is one, then the
 // ones inside it, in document order (alertsIn, for an attached node).
 func liveAlertsIn(b liveBatch, id int) []int {

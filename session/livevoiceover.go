@@ -17,6 +17,14 @@ import (
 // aria-modal dialog is silent, since Chromium on macOS prunes everything
 // outside it. A removed node can't be styled, so stylesheet-hidden text
 // removed from a region that lists removals is spoken.
+//
+// VoiceOver also remembers, for each atomic region element, the last
+// non-empty text it saw there (voSeenText), the text a region held when
+// inserted (or revealed) included, and a change to an atomic region that
+// leaves its text that remembered text is silent (liveSaid): measured with
+// real VoiceOver, it isn't forgotten with time, clearing the region, other
+// regions' messages, focus speech or VoiceOver's own; only other text in the
+// same element replaces it, and a new element starts with none.
 
 // voUnit is the changes to one region, or one atomic element in it, in a
 // batch.
@@ -34,19 +42,34 @@ type voUnit struct {
 	audible bool
 }
 
+// voSource is where one of VoiceOver's entries comes from: the root of the
+// region that speaks it (or of the alert inserted), and, when the entry is
+// that region's whole text (an atomic region's), the text VoiceOver
+// remembers for it (voSeenText), "" otherwise. repeat says the entry is a
+// change to the region, which VoiceOver leaves out when its text is what it
+// remembers.
+type voSource struct {
+	root   int
+	text   string
+	repeat bool
+}
+
 // voiceOverLiveSpoken is what VoiceOver speaks for batch b, in order, and
 // the regions changed while busy, to speak when they stop being busy: busy
 // are those from the document's batches before, in the order first
-// remembered.
+// remembered. It knows nothing of the text VoiceOver remembers for a region
+// from the batches before (liveSaid).
 func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
-	out, _, busy := voiceOverLiveRegions(b, busy)
+	out, _, _, busy := voiceOverLiveRegions(b, busy)
 	return out, busy
 }
 
-// voiceOverLiveRegions is voiceOverLiveSpoken with, entry for entry, the
-// root of the region that speaks it (or of the alert inserted), for
-// VoiceOver's per-region silence (voweb.go).
-func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []int, []int) {
+// voiceOverLiveRegions is voiceOverLiveSpoken with, entry for entry, where
+// it comes from, for VoiceOver's per-region silence (voweb.go) and its
+// memory of a region's text; and the atomic regions inserted (or revealed)
+// already filled, which it doesn't speak, with the text it remembers for
+// them.
+func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []voSource, []int) {
 	busy = slices.Clone(busy)
 	remember := func(root int) {
 		if !slices.Contains(busy, root) {
@@ -54,21 +77,34 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []int, []int) 
 		}
 	}
 	var out []liveSpoken
-	var roots []int
-	say := func(root int, politeness, raw string) {
+	var srcs, filled []voSource
+	// say speaks raw for the region with root; whole says raw is the
+	// region's whole text, repeat that it is a change to the region.
+	say := func(root int, politeness, raw string, whole, repeat bool) {
 		if text := liveNorm(raw); text != "" && !voPruned(b, root) {
 			out = append(out, liveSpoken{Politeness: politeness, Text: liveCap(text), Lang: liveLangOf(b, root)})
-			roots = append(roots, root)
+			src := voSource{root: root}
+			if whole {
+				src.text, src.repeat = voSeenText(raw), repeat
+			}
+			srcs = append(srcs, src)
 		}
 	}
 	// sayInserted speaks the alerts inserted (or revealed) with n: n itself
 	// when it is an alert's root, else the alerts inside it. Other regions
-	// inserted already filled stay silent.
+	// inserted already filled stay silent, an atomic one's text remembered.
 	sayInserted := func(n int) {
-		for _, el := range liveAlertsIn(b, n) {
+		for _, el := range liveRegionsIn(b, n) {
 			r, ok := liveRegionOf(b, el)
-			if ok && r.Root == el && r.Politeness != "off" && !liveHidden(b, el) && !liveBusy(b, el) {
-				say(el, r.Politeness, liveTextOf(b, el, true))
+			if !ok || r.Root != el || r.Politeness == "off" || liveHidden(b, el) || liveBusy(b, el) {
+				continue
+			}
+			whole := voAtomic(b, el, r) == el
+			raw := liveTextOf(b, el, true)
+			if liveRoleOf(b, el) == "alert" {
+				say(el, r.Politeness, raw, whole, false)
+			} else if whole && liveNorm(raw) != "" && !voPruned(b, el) {
+				filled = append(filled, voSource{root: el, text: voSeenText(raw)})
 			}
 		}
 	}
@@ -219,7 +255,7 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []int, []int) 
 			busy = slices.DeleteFunc(busy, func(x int) bool { return x == root })
 			spoken[root] = true
 			if r, ok := liveRegionOf(b, root); ok && r.Politeness != "off" && !liveHidden(b, root) {
-				say(root, r.Politeness, liveTextOf(b, root, true))
+				say(root, r.Politeness, liveTextOf(b, root, true), voAtomic(b, root, r) == root, false)
 			}
 		}
 	}
@@ -235,13 +271,22 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []int, []int) 
 		}
 		if u.atomic != 0 {
 			if !liveHidden(b, u.atomic) {
-				say(u.region.Root, u.region.Politeness, liveTextOf(b, u.atomic, true))
+				whole := u.atomic == u.region.Root
+				say(u.region.Root, u.region.Politeness, liveTextOf(b, u.atomic, true), whole, whole)
 			}
 		} else {
-			say(u.region.Root, u.region.Politeness, strings.Join(u.pieces, " "))
+			say(u.region.Root, u.region.Politeness, strings.Join(u.pieces, " "), false, false)
 		}
 	}
-	return out, roots, busy
+	return out, srcs, filled, busy
+}
+
+// voSeenText is a region's raw text (liveTextOf) as VoiceOver compares it
+// with the text it remembers for the region: the white space layout
+// collapses collapsed, the rest exact, so case, punctuation and a no-break
+// or thin space all tell texts apart.
+func voSeenText(raw string) string {
+	return strings.Join(strings.FieldsFunc(raw, func(r rune) bool { return strings.ContainsRune(nvdaSpaceChars, r) }), " ")
 }
 
 // voAtomic is the element VoiceOver speaks whole for a change at node n in

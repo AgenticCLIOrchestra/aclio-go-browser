@@ -3,6 +3,7 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -149,8 +150,8 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			{Type: "characterData", Target: a, Old: str("")},
 			{Type: "characterData", Target: x, Old: str("")},
 		}
-		on, onPol, onBusy := liveSaid(tb.b, nil, true, nil)
-		off, offPol, offBusy := liveSaid(tb.b, nil, false, nil)
+		on, onPol, onBusy, _ := liveSaid(tb.b, nil, nil, true, nil)
+		off, offPol, offBusy, _ := liveSaid(tb.b, nil, nil, false, nil)
 		var nvdaOn []preset.Announcement
 		for _, it := range on {
 			if it.NVDA {
@@ -194,8 +195,8 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 		if !voRegionSilenced(a, tb.b, chat) || voRegionSilenced(a, tb.b, ticker) {
 			t.Fatal("voRegionSilenced: want the chat alone")
 		}
-		on, _, onBusy := liveSaid(tb.b, nil, true, nil)
-		got, pol, busy := liveSaid(tb.b, nil, true, func(root int) bool { return voRegionSilenced(a, tb.b, root) })
+		on, _, onBusy, _ := liveSaid(tb.b, nil, nil, true, nil)
+		got, pol, busy, _ := liveSaid(tb.b, nil, nil, true, func(root int) bool { return voRegionSilenced(a, tb.b, root) })
 		want := []preset.Announcement{{Text: "Hi", NVDA: true}, {Text: "Up 3", VoiceOver: true, NVDA: true}}
 		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(pol, []string{"", "polite"}) {
 			t.Errorf("silenced: %+v %q, want %+v", got, pol, want)
@@ -216,6 +217,101 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			t.Error("another site's #chat is silenced")
 		}
 	})
+}
+
+// VoiceOver's memory of an atomic region's last text, over a document's
+// batches, as measured with real VoiceOver; NVDA has none.
+func TestVoiceOverLiveMemory(t *testing.T) {
+	str := func(s string) *string { return &s }
+	tb := newTestBatch()
+	body := addEl(tb, 0, "BODY", "block")
+	aRegion := addEl(tb, body, "DIV", "block", "role", "status")
+	a := addText(tb, aRegion, "")
+	bRegion := addEl(tb, body, "DIV", "block", "role", "status")
+	b := addText(tb, bRegion, "")
+	nonAtomic := addText(tb, addEl(tb, body, "DIV", "block", "aria-live", "polite"), "")
+	var seen map[int]string
+	// run says the batch tb holds, seen carried over, and checks what
+	// VoiceOver said; NVDA's share is all it says without a memory.
+	run := func(what string, voAnnounces bool, vo []string) {
+		t.Helper()
+		var said []preset.Announcement
+		said, _, _, seen = liveSaid(tb.b, nil, seen, voAnnounces, nil)
+		if got := preset.VoiceOverSaid(said); !reflect.DeepEqual(got, vo) {
+			t.Errorf("%s: VoiceOver said %q, want %q", what, got, vo)
+		}
+		nvda := []string{}
+		for _, s := range nvdaLiveSpoken(tb.b) {
+			nvda = append(nvda, s.Text)
+		}
+		if got := preset.NVDASaid(said); !reflect.DeepEqual(got, nvda) {
+			t.Errorf("%s: NVDA said %q, want %q", what, got, nvda)
+		}
+	}
+	// write sets text node n to s in a batch of its own.
+	write := func(n int, s string, voAnnounces bool, vo ...string) {
+		t.Helper()
+		old := tb.b.Nodes[n].Data
+		setNode(tb, n, func(x *liveNode) { x.Data = s })
+		tb.b.Records = []liveRecord{{Type: "characterData", Target: n, Old: str(old)}}
+		tb.b.Added = nil
+		if vo == nil {
+			vo = []string{}
+		}
+		run(strconv.Quote(old)+" to "+strconv.Quote(s), voAnnounces, vo)
+	}
+
+	write(a, "Saved", true, "Saved")
+	write(a, "", true)
+	write(a, "Saved", true) // cleared, then the same text: silent
+	write(a, "", true)
+	write(a, "Saved", true) // and again
+	write(b, "Saved", true, "Saved")
+	write(a, "Golf", true, "Golf")
+	write(a, "Hotel", true, "Hotel")
+	write(a, "Golf", true, "Golf")
+	write(a, "India", true, "India")
+	write(b, "Juliet", true, "Juliet")
+	write(a, "", true)
+	write(a, "India", true)
+	for _, c := range [][2]string{{"Mike", "Mike."}, {"November", "november"}, {"Oscar", "Oscar\u00a0"}, {"Papa", "Papa\u2009"}} {
+		write(a, c[0], true, c[0])
+		write(a, c[1], true, liveNorm(c[1]))
+	}
+	write(a, "Quebec", true, "Quebec")
+	write(a, " Quebec\n", true) // white space layout collapses is no change
+	write(nonAtomic, "Romeo", true, "Romeo")
+	write(nonAtomic, "", true)
+	write(nonAtomic, "Romeo", true, "Romeo") // not atomic: no memory
+	// Remembered with web announcements off too.
+	write(b, "Tango", false)
+	write(b, "", true)
+	write(b, "Tango", true)
+
+	// A region inserted already filled is silent, its text remembered; one
+	// inserted empty has no memory.
+	filled := addEl(tb, body, "DIV", "block", "role", "status")
+	f := addText(tb, filled, "Sierra")
+	empty := addEl(tb, body, "DIV", "block", "role", "status")
+	e := addText(tb, empty, "")
+	tb.b.Records = []liveRecord{{Type: "childList", Target: body, Added: []int{filled, empty}}}
+	tb.b.Added = []int{filled, f, empty, e}
+	run("inserted", true, []string{})
+	if seen[filled] != "Sierra" {
+		t.Errorf("inserted filled: remembered %q, want Sierra", seen[filled])
+	}
+	write(f, "", true)
+	write(f, "Sierra", true)
+	write(e, "Sierra", true, "Sierra")
+
+	// liveSaid leaves the memory it is given as it was.
+	before := map[int]string{aRegion: "Uniform"}
+	setNode(tb, a, func(x *liveNode) { x.Data = "Victor" })
+	tb.b.Records = []liveRecord{{Type: "characterData", Target: a, Old: str("")}}
+	tb.b.Added = nil
+	if _, _, _, after := liveSaid(tb.b, nil, before, true, nil); before[aRegion] != "Uniform" || after[aRegion] != "Victor" {
+		t.Errorf("memory given %v, returned %v, want Uniform kept and Victor returned", before, after)
+	}
 }
 
 // The site a silenced region or page is remembered for.

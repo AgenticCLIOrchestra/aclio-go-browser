@@ -1,6 +1,7 @@
 package session
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -58,22 +59,42 @@ type hyperChar struct {
 // "Toggle announcements for web region" silenced the region with that root
 // (voweb.go): VoiceOver leaves out that region's entries alone, NVDA's
 // staying as they are.
-func liveSaid(b liveBatch, busy []int, voAnnounces bool, voSilenced func(root int) bool) (said []preset.Announcement, voPoliteness []string, _ []int) {
-	vo, roots, busy := voiceOverLiveRegions(b, busy)
-	if !voAnnounces {
-		vo = nil
+//
+// seen is the text VoiceOver remembers for each atomic region of the
+// document, by its root (voSeenText), from its batches before; liveSaid
+// returns it as the batch leaves it, seen itself unchanged. VoiceOver leaves
+// out a change to an atomic region whose whole text is the text remembered
+// for it, NVDA's share of the item staying. A region's text is remembered
+// whenever VoiceOver gets it non-empty, spoken or left out as a repeat, and
+// when the region is inserted (or revealed) already filled; clearing it
+// leaves it remembered. It is remembered with web announcements off or the
+// region silenced too, as VoiceOver still reads the region (not measured).
+func liveSaid(b liveBatch, busy []int, seen map[int]string, voAnnounces bool, voSilenced func(root int) bool) (said []preset.Announcement, voPoliteness []string, _ []int, _ map[int]string) {
+	vo, srcs, filled, busy := voiceOverLiveRegions(b, busy)
+	seen = maps.Clone(seen)
+	if seen == nil {
+		seen = map[int]string{}
 	}
-	if voSilenced != nil && len(vo) > 0 {
-		kept := vo[:0:0]
-		for i, v := range vo {
-			if !voSilenced(roots[i]) {
-				kept = append(kept, v)
+	kept := vo[:0:0]
+	for i, v := range vo {
+		src := srcs[i]
+		if src.text != "" {
+			repeat := src.repeat && seen[src.root] == src.text
+			seen[src.root] = src.text
+			if repeat {
+				continue
 			}
 		}
-		vo = kept
+		if !voAnnounces || (voSilenced != nil && voSilenced(src.root)) {
+			continue
+		}
+		kept = append(kept, v)
 	}
-	said, voPoliteness = liveMergeVO(vo, nvdaLiveSpoken(b))
-	return said, voPoliteness, busy
+	for _, f := range filled {
+		seen[f.root] = f.text
+	}
+	said, voPoliteness = liveMergeVO(kept, nvdaLiveSpoken(b))
+	return said, voPoliteness, busy, seen
 }
 
 // liveMerge puts VoiceOver's entries vo and NVDA's nv in one order: each of

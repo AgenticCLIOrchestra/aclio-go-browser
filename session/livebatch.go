@@ -8,8 +8,8 @@ import (
 // liveBatch is one MutationObserver delivery as the page records it
 // (announcerJS's batchOf), with no screen reader's rules in it: the
 // MutationRecords kept (those inside a live region, those that insert or
-// reveal an alert, and those that end an aria-busy) and the nodes the rules
-// read, as they are when the delivery runs.
+// reveal one, and those that end an aria-busy) and the nodes the rules read,
+// as they are when the delivery runs.
 type liveBatch struct {
 	Records []liveRecord     `json:"records"`
 	Nodes   map[int]liveNode `json:"nodes"` // by id, the same for a node while its document lives
