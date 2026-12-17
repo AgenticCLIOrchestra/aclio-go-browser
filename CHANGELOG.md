@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.332.0] - 2026-12-17
+## [0.331.1] - 2026-12-17
 
 ### Fixed
 - VoiceOver reads an editable combo box whose list box popup is driven by `aria-activedescendant` (the ARIA 1.2 pattern) as real VoiceOver with Chrome does (macOS 26.7.3, Chrome 158). Chromium on macOS posts such a combo box's (`kTextFieldWithComboBox`: an `<input>` or `<textarea>` with `role="combobox"`, `<input list>`) active descendant as `NSAccessibilitySelectedChildrenChangedNotification` on the combo box, not as a focus change (`BrowserAccessibilityManagerMac::FireGeneratedEvent`), and the emulation read every active descendant change as a focus move. On Tab, `c`, ArrowDown twice and Enter:
@@ -4383,7 +4383,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.332.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.0...v0.332.0
+[0.331.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.0...v0.331.1
 [0.331.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.3...v0.331.0
 [0.330.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.2...v0.330.3
 [0.330.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.1...v0.330.2
