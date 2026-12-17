@@ -161,3 +161,71 @@ func TestNVDALiveSpoken(t *testing.T) {
 		}
 	})
 }
+
+// White space alone between a log's block messages isn't in Chromium's
+// tree, so only the messages appended are inserted; between inline
+// elements it stays a space (Blink's CanIgnoreSpace).
+func TestNVDAHypertextSpaces(t *testing.T) {
+	t.Run("indented log speaks only the additions", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "role", "log", "aria-relevant", "additions")
+		addText(tb, root, "\n  ")
+		p1 := addEl(tb, root, "P", "block")
+		addText(tb, p1, "Here is revenue.")
+		nl := addText(tb, root, "\n")
+		p2 := addEl(tb, root, "P", "block")
+		addText(tb, p2, "And by product?")
+		p3 := addEl(tb, root, "P", "block")
+		addText(tb, p3, "Laptops lead.")
+		tb.b.Records = []liveRecord{{Type: "childList", Target: root, Added: []int{p2, p3}, Prev: nl}}
+		tb.b.Added = []int{p2, p3}
+		u := liveUndoOf(tb.b)
+		if got, want := nvdaHypertext(tb.b, u, root, true), hyper("#", p1); !reflect.DeepEqual(got, want) {
+			t.Errorf("old hypertext %+v, want %+v", got, want)
+		}
+		if got, want := nvdaHypertext(tb.b, u, root, false), hyper("###", p1, p2, p3); !reflect.DeepEqual(got, want) {
+			t.Errorf("hypertext %+v, want %+v", got, want)
+		}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "And by product? Laptops lead."}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("kept between inline elements, dropped by blocks", func(t *testing.T) {
+		for _, c := range []struct {
+			name           string
+			before, after  string // the siblings' tags
+			display1, disp string
+			want           string
+		}{
+			{"spans", "SPAN", "SPAN", "inline", "inline", "# #"},
+			{"span then block", "SPAN", "DIV", "inline", "block", "##"},
+			{"inline-block", "SPAN", "BUTTON", "inline", "inline-block", "##"},
+			{"image", "IMG", "SPAN", "inline", "inline", "# #"},
+		} {
+			tb := newTestBatch()
+			root := addEl(tb, 0, "DIV", "block")
+			a := addEl(tb, root, c.before, c.display1)
+			if c.before == "SPAN" {
+				addText(tb, a, "a")
+			}
+			addText(tb, root, " ")
+			z := addEl(tb, root, c.after, c.disp)
+			addText(tb, z, "b")
+			if got, want := nvdaHypertext(tb.b, liveUndo{}, root, false), hyper(c.want, a, z); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: %+v, want %+v", c.name, got, want)
+			}
+		}
+	})
+	t.Run("inline whose edge is white space", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block")
+		a := addEl(tb, root, "SPAN", "inline")
+		addText(tb, a, "a ")
+		addText(tb, root, " ")
+		z := addEl(tb, root, "SPAN", "inline")
+		addText(tb, z, "b")
+		if got, want := nvdaHypertext(tb.b, liveUndo{}, root, false), hyper("##", a, z); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+}

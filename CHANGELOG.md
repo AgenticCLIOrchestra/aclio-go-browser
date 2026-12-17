@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.326.0] - 2026-12-17
+
+### Fixed
+- NVDA no longer re-reads a log's last message when messages are appended to a `role="log"` (`aria-relevant="additions"`) whose markup has white space between its children. Before, appending "And by product?" and "Laptops lead." to an indented log that held "Here is revenue." said "Here is revenue. And by product? Laptops lead.". Real NVDA with Chrome says only the new messages, and so does the emulation now. The hypertext the emulation reports as Chromium's (`nvdaHypertext` in `session/livenvda.go`) kept white space alone between any two children. Its space after the old message was text, so Chromium's inserted-range guess (`liveInserted`) went back to that message. It now leaves that white space out where Blink does, by a port of `CanIgnoreSpace` and `CanIgnoreSpaceNextTo` (`ax_object_cache_impl.cc`): next to a block, an inline-block or form control, a `<br>`, a cell, other white space, a comment, or something not laid out (`display:none` or `contents`). It is still kept between inline elements and images (`<b>a</b> <i>b</i>` is "a b"). A detached element's display is its tag's default. An image input can't be told from another input, so the space next to one is dropped
+- An atomic region's and an added element's text (`nvdaObjText`) are built from the same hypertext, and leave the same white space out
+- VoiceOver's speech is unchanged
+- The README's NVDA live region rules say which white space is in Chromium's hypertext
+- New tests: `TestNVDAHypertextSpaces`, and the "indented log" and "spaces between inline elements" cases in `TestE2ELiveRegionRules`
+
 ## [0.325.1] - 2026-12-17
 
 ### Fixed
@@ -4272,6 +4281,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.326.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.1...v0.326.0
 [0.325.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.325.0...v0.325.1
 [0.325.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.2...v0.325.0
 [0.324.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.324.1...v0.324.2
