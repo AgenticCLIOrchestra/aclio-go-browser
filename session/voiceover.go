@@ -2498,8 +2498,9 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 	return true, &msg, nil
 }
 
-// voNextMatch is the next (previous) node match takes from the VoiceOver
-// cursor's node cur (-1 for none) in buf's reading order, -1 for none.
+// voNextMatch is the next (previous) node match takes after (before) the
+// VoiceOver cursor's node cur (-1 when the cursor is on none) in buf's
+// reading order, or -1 when there is none.
 // Backwards, a node cur is inside isn't one.
 func voNextMatch(buf *vbuf, cur int, forward bool, match func(int) bool) int {
 	curOrder := -1
