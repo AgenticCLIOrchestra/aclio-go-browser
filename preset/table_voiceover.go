@@ -150,8 +150,8 @@ func VoiceOverCellCoords(c BrowseTableCell) string {
 }
 
 // VoiceOverTableSize is what VO-Shift-T-T says in cell c: its table's
-// dimensions, columns first, "3 columns, 3 rows" (tableSizeVoiceOver); "" when a count
-// isn't known.
+// dimensions, columns first, "3 columns, 3 rows" (tableSizeVoiceOver); ""
+// when a count isn't known.
 func VoiceOverTableSize(c BrowseTableCell) string {
 	return tableSizeVoiceOver("table", c.TableRows, c.TableColumns)
 }
