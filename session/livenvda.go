@@ -75,6 +75,11 @@ func liveSaid(b liveBatch, busy []int, seen map[int]string, voAnnounces bool, vo
 	if seen == nil {
 		seen = map[int]string{}
 	}
+	for root := range seen { // a region removed in this batch is gone
+		if n, ok := b.Nodes[root]; ok && !n.Connected {
+			delete(seen, root)
+		}
+	}
 	kept := vo[:0:0]
 	for i, v := range vo {
 		src := srcs[i]

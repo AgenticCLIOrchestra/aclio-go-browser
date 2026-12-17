@@ -18,7 +18,7 @@ import (
 // outside it. A removed node can't be styled, so stylesheet-hidden text
 // removed from a region that lists removals is spoken.
 //
-// VoiceOver also remembers, for each atomic region element, the last
+// VoiceOver also remembers, for each atomic region element (not an alert), the last
 // non-empty text it saw there (voSeenText), the text a region held when
 // inserted (or revealed) included, and a change to an atomic region that
 // leaves its text that remembered text is silent (liveSaid): measured with
@@ -84,7 +84,7 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []
 		if text := liveNorm(raw); text != "" && !voPruned(b, root) {
 			out = append(out, liveSpoken{Politeness: politeness, Text: liveCap(text), Lang: liveLangOf(b, root)})
 			src := voSource{root: root}
-			if whole {
+			if whole && liveRoleOf(b, root) != "alert" { // an alert's memory isn't measured
 				src.text, src.repeat = voSeenText(raw), repeat
 			}
 			srcs = append(srcs, src)

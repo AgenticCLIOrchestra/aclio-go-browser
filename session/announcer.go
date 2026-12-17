@@ -462,15 +462,20 @@ const announcerJS = `(() => {
     push({ kind: 'focusin', json: JSON.stringify({ doc: DOC, focus: idOf(f), modal: idOf(m), dialogs: dialogFacts(f) }) });
   };
   document.addEventListener('focusin', (e) => focusMoved(e.composedPath()[0]), true);
-  // regionsIn are the live region roots at n (regionOf's, "off" included):
-  // n itself when it is one, then those inside it. Alerts are spoken
-  // inserted; VoiceOver remembers the others' text (livevoiceover.go).
+  // regionsIn are the live region roots at n that are alerts or spoken whole
+  // (aria-atomic="true", or role alert / status without aria-atomic="false",
+  // as Go's voAtomic): n itself when it is one, then those inside it. Alerts
+  // are spoken inserted; VoiceOver remembers the others' text
+  // (livevoiceover.go). Other regions inserted filled stay out of the batch.
   const isRegionRoot = (el) => {
     const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
-    return live === 'assertive' || live === 'polite' || live === 'off' || ['alert', 'status', 'log'].includes(roleOf(el));
+    const role = roleOf(el);
+    if (!(live === 'assertive' || live === 'polite' || live === 'off' || ['alert', 'status', 'log'].includes(role))) return false;
+    const atomic = (el.getAttribute('aria-atomic') || '').trim().toLowerCase();
+    return role === 'alert' || atomic === 'true' || (role === 'status' && atomic !== 'false');
   };
   const regionsIn = (n) => n.nodeType !== 1 ? []
-    : [n, ...n.querySelectorAll('[aria-live], [role]')].filter(isRegionRoot);
+    : [n, ...n.querySelectorAll('[aria-atomic], [role~="alert" i], [role~="status" i]')].filter(isRegionRoot);
   // FOCUSABLE matches the elements focusable natively or by tabindex.
   const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]:not([contenteditable="false" i])';
   // The batch: one delivery's changes as data, with no screen reader's rules
@@ -1215,6 +1220,8 @@ func processLocked(a *announcer) {
 					}
 					if len(seen) > 0 {
 						a.voSeen[lb.Doc] = seen
+					} else {
+						delete(a.voSeen, lb.Doc)
 					}
 					if len(busy) > 0 {
 						a.busyRegions[lb.Doc] = busy
