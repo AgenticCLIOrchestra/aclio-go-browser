@@ -2391,9 +2391,12 @@ func TestVoiceOverSpeechRotor(t *testing.T) {
 	a := &announcer{vo: &voState{}, nvda: &nvdaState{}}
 	press := func(key string) ([]string, string) {
 		k := parseKey(key)
-		voSpeechHeld(a, k) // as perform does
+		if a.vo != nil {
+			a.vo.speech.ran = false // as voiceOverKey does
+		}
 		from := len(a.said)
 		ok, msg, err := voKeyCommand(a, k)
+		voSpeechRelease(a)
 		if !ok || err != nil || msg == nil {
 			t.Fatalf("%s: %v, %v, %v", key, ok, msg, err)
 		}
@@ -2444,7 +2447,10 @@ func TestVoiceOverSpeechRotor(t *testing.T) {
 	} {
 		if !voSpeechArrow(parseKey(c.key)) {
 			// Not the speech rotor's key: only let go of the hold.
-			voSpeechHeld(a, parseKey(c.key))
+			if a.vo != nil {
+				a.vo.speech.ran = false
+			}
+			voSpeechRelease(a)
 			continue
 		}
 		got, result := press(c.key)

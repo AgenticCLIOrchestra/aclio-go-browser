@@ -3737,6 +3737,15 @@ func TestE2EVoiceOverSpeechRotor(t *testing.T) {
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
 	}
+	// With the VO lock on the keys are VoiceOver's too, and a held press
+	// keeps cycling.
+	browseStep(t, b, press("VO+Semicolon"))
+	for _, want := range []string{"Pitch 50 percent", "Volume 50 percent"} {
+		if nvda, vo, _ := browseStep(t, b, press("Command+Shift+ArrowRight")); !reflect.DeepEqual(vo, []string{want}) || len(nvda) != 0 {
+			t.Errorf("VO lock, Command+Shift+ArrowRight: VoiceOver %q (NVDA %q), want %q", vo, nvda, want)
+		}
+	}
+	browseStep(t, b, press("VO+Semicolon"))
 	// Without Shift the keys are the web rotor's still.
 	if nvda, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Links"}) || len(nvda) != 0 {
 		t.Errorf("VO+Command+ArrowRight: VoiceOver %q (NVDA %q)", vo, nvda)

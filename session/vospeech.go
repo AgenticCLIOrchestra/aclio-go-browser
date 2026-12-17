@@ -38,7 +38,7 @@ import (
 
 // voSpeechSettings are the speech settings in the rotor, in order (low
 // confidence on the order).
-var voSpeechSettings = []string{"Voice", "Rate", "Pitch", "Volume", "Intonation"}
+var voSpeechSettings = [voSpeechCount]string{"Voice", "Rate", "Pitch", "Volume", "Intonation"}
 
 // voSpeechVoices are the voices the Voice setting goes through: one, its
 // name a guess (low confidence; Apple's example voices aren't printed).
@@ -48,6 +48,10 @@ const (
 	// voSpeechRate is the Rate setting's index in voSpeechSettings, the
 	// one a fresh session starts on.
 	voSpeechRate = 1
+	// voSpeechVoice is the Voice setting's index.
+	voSpeechVoice = 0
+	// voSpeechCount is the number of settings.
+	voSpeechCount = 5
 	// voSpeechStep is how much Up / Down Arrow change a percentage (low
 	// confidence).
 	voSpeechStep = 10
@@ -64,9 +68,12 @@ type voSpeechRotor struct {
 	// held is on while VO-Command-Shift is held: the last key was one of
 	// the speech rotor's (voSpeechHeld clears it).
 	held bool
+	// ran is on when the key being handled was a speech rotor key
+	// (voSpeechRelease lets go of the hold when it wasn't).
+	ran bool
 	// voice indexes voSpeechVoices; values are the percentages, by setting.
 	voice  int
-	values [5]int
+	values [voSpeechCount]int
 }
 
 // voSpeechRotorOf is a's speech settings, made the first time.
@@ -97,31 +104,34 @@ func voSpeechArrow(k key) bool {
 	return false
 }
 
-// voSpeechHeld lets go of VO-Command-Shift unless key k, the one being
-// pressed (none for another action), is one of the speech rotor's: the next
-// press starts at the setting adjusted last.
-func voSpeechHeld(a *announcer, k key) {
-	if a.vo != nil && !(k.vo && voSpeechArrow(voFnArrow(k))) {
+// voSpeechRelease lets go of VO-Command-Shift unless the key just handled was
+// one of the speech rotor's as VoiceOver took it (with the VO lock on or from a
+// User command set the key as written isn't the VO one): the next press
+// starts at the setting adjusted last.
+func voSpeechRelease(a *announcer) {
+	if a.vo != nil && !a.vo.speech.ran {
 		a.vo.speech.held = false
 	}
 }
 
-// voSpeechAction is voSpeechHeld for action a of b's (perform): key is the
-// key a presses, "" for an action that isn't a press.
-func voSpeechAction(b *Browser, key string) {
+// voSpeechAction lets go of VO-Command-Shift for an action of b's that isn't
+// a press (perform); a press is voiceOverKey's.
+func voSpeechAction(b *Browser) {
 	a := b.announcer
 	if a == nil {
 		return
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	voSpeechHeld(a, parseKey(key))
+	if a.vo != nil {
+		a.vo.speech.held = false
+	}
 }
 
 // voSpeechValue is setting i's value as VoiceOver says it: the voice's
 // name, or the percentage ("50 percent").
 func voSpeechValue(s *voSpeechRotor, i int) string {
-	if i == 0 {
+	if i == voSpeechVoice {
 		return voSpeechVoices[s.voice]
 	}
 	return strconv.Itoa(s.values[i]) + " percent"
@@ -135,6 +145,7 @@ const voSpeechUnaffected = "The setting is VoiceOver's own, for the session; the
 func voSpeechKey(a *announcer, k key) string {
 	s := voSpeechRotorOf(a)
 	first := !s.held
+	s.ran = true
 	s.held = true
 	if first {
 		s.current = s.last // the cycle starts at the setting adjusted last
@@ -156,7 +167,7 @@ func voSpeechKey(a *announcer, k key) string {
 	}
 	up := k.base == "ArrowUp"
 	changed := false
-	if s.current == 0 {
+	if s.current == voSpeechVoice {
 		v := s.voice - 1
 		if !up {
 			v = s.voice + 1

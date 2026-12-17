@@ -697,6 +697,10 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.vo != nil {
+		a.vo.speech.ran = false
+	}
+	defer voSpeechRelease(a)
 	open := a.vo != nil && a.vo.menu != nil
 	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.scrolling)
 	// Escape or Fn-Tab stops multiple selection (vomultiselect.go), then goes

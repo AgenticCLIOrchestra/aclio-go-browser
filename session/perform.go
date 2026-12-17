@@ -181,8 +181,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	if !isPress || !parseKey(press.Key).vo {
 		resetVORepeats(b) // likewise VoiceOver's (VO-W-W)
 	}
-	// Another action lets go of VO-Command-Shift (vospeech.go).
-	voSpeechAction(b, press.Key)
+	// Another action lets go of VO-Command-Shift (vospeech.go); a press does in
+	// voiceOverKey, which knows the key VoiceOver takes.
+	if !isPress {
+		voSpeechAction(b)
+	}
 	noteTabKey(b, isPress && parseKey(press.Key).base == "Tab") // VoiceOver's Tab auto-interact (vonav.go)
 	// Focus moving into the page or to another tab leaves Chrome's address bar
 	// (see omnibox.go).
