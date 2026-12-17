@@ -520,9 +520,13 @@ func voFocusPrev(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement
 
 // voFocusItems words the focus on fe for both readers after voPrev, shared
 // by appendFocus and sayFocusVO. VoiceOver reads a copy of fe and voPrev named
-// by their custom labels (volabel.go); NVDA reads fe as it is.
+// by their custom labels (volabel.go); NVDA reads fe as it is. VoiceOver
+// says the landmark focus moves into after the element when its cursor
+// wasn't in it (voCursorContext), and its cursor then follows focus there
+// (voCursorFollowsFocus).
 func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) []preset.Announcement {
-	said := preset.AnnounceEachSinceWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+	said := preset.AnnounceEachSinceAtWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), voCursorContext(a, fe, voPrev), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+	voCursorFollowsFocus(a, fe, voPrev)
 	voFocusLangs(a, fe, said) // VoiceOver's Detect Languages: the name's and value's language (volanguage.go)
 	if fe != nil && fe.Name != nil {
 		// VoiceOver's Skip redundant labels: its share of a name it has just

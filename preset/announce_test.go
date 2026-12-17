@@ -18,7 +18,7 @@ func radioAsc() *FocusedElement {
 
 func TestAnnounceFull(t *testing.T) {
 	got := Announce(radioAsc(), nil, "")
-	want := []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}
+	want := []string{"Ascending", "selected", "radio button", "1 of 2", "Sort by", "group", "Prefs", "form"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce =\n%q\nwant\n%q", got, want)
 	}
@@ -28,7 +28,7 @@ func TestAnnounceFull(t *testing.T) {
 	fe.Context[2].State.KeyShortcuts = ptr("Alt+S")
 	fe.KeyShortcuts, fe.Description = ptr("Control+A"), ptr("Sorts up")
 	got = Announce(fe, nil, "")
-	want = []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2", "Sorts up", "Control+A"}
+	want = []string{"Ascending", "selected", "radio button", "1 of 2", "Sorts up", "Control+A", "Sort by", "group", "Prefs", "form"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce with shortcuts =\n%q\nwant\n%q", got, want)
 	}
@@ -59,14 +59,14 @@ func TestAnnounceFull(t *testing.T) {
 		VoiceOverControlCheckbox:    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType}},
 	}}
 	got = AnnounceWith(radioAsc(), nil, "", o)
-	want = []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}
+	want = []string{"Ascending", "selected", "radio button", "1 of 2", "Sort by", "group", "Prefs", "form"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("AnnounceWith other controls' settings =\n%q\nwant\n%q", got, want)
 	}
 }
 
 // A control set to Custom in VoiceOver's "Additional options" says its parts
-// in its order, that control alone; the context before it, its key shortcuts
+// in its order, that control alone; the containers around it, its key shortcuts
 // after it and NVDA's speech are unchanged.
 func TestAnnounceCustomOrder(t *testing.T) {
 	custom := func(control string, parts ...VoiceOverSpeechPart) VoiceOverOptions {
@@ -92,10 +92,10 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		{"name, status: no type", agree(), custom(VoiceOverControlCheckbox, VoiceOverPartName, VoiceOverPartStatus), []string{"Agree", "checked"}},
 		// The old names are aliases: role for type, value for content.
 		{"aliases", agree(), custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName, VoiceOverPartValue, VoiceOverPartStatus), []string{"checkbox", "Agree", "checked"}},
-		{"another control", radioAsc(), statusFirst, []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}},
+		{"another control", radioAsc(), statusFirst, []string{"Ascending", "selected", "radio button", "1 of 2", "Sort by", "group", "Prefs", "form"}},
 		// The position isn't a part: always said, after the ordered parts.
 		{"radio, type first", radioAsc(), custom(VoiceOverControlRadioButton, VoiceOverPartType, VoiceOverPartName, VoiceOverPartStatus),
-			[]string{"main", "Prefs", "form", "Sort by", "group", "radio button", "Ascending", "selected", "1 of 2"}},
+			[]string{"radio button", "Ascending", "selected", "1 of 2", "Sort by", "group", "Prefs", "form"}},
 		// A part not listed isn't said; the description and key shortcuts
 		// aren't parts and stay last.
 		{"left out", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, Description: ptr("Terms"),
@@ -435,16 +435,16 @@ func TestAnnounceContextDiff(t *testing.T) {
 
 	nav := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 9,
 		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "list", ListItems: 3}, {Role: "listitem"}}}
-	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "3 items", "Home", "link"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(nav, prev, ""), []string{"list", "3 items", "Home", "link", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into nav = %q, want %q", got, want)
 	}
 	// One item is "1 item"; an unknown count leaves "list" alone.
 	nav.Context[1].ListItems = 1
-	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "1 item", "Home", "link"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(nav, prev, ""), []string{"list", "1 item", "Home", "link", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into one-item list = %q, want %q", got, want)
 	}
 	nav.Context[1].ListItems = 0
-	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "Home", "link"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(nav, prev, ""), []string{"list", "Home", "link", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into list of unknown size = %q, want %q", got, want)
 	}
 	// NVDA's focus speech has no list item counts.
@@ -457,10 +457,10 @@ func TestAnnounceContextDiff(t *testing.T) {
 	// Into a menu, VoiceOver with Chrome says the item first with its "N of
 	// M", then the menu's role and name, and no count of menu items (real
 	// VoiceOver, macOS 26.7.3 and 27.2.1: "Rename menu item (1 of 3) menu
-	// Actions"). Other containers entered are still said first.
+	// Actions"). Other containers entered are still said first; a landmark after.
 	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Rename"), NodeID: 20, PosInSet: ptr(1), SetSize: ptr(3),
 		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "menu", Name: "Actions"}}}
-	if got, want := Announce(item, prev, ""), []string{"Primary", "navigation", "Rename", "menu item", "1 of 3", "menu", "Actions"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(item, prev, ""), []string{"Rename", "menu item", "1 of 3", "menu", "Actions", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into menu = %q, want %q", got, want)
 	}
 	// A dialog's menu named like the dialog: the dialog first, the menu
@@ -1191,5 +1191,86 @@ func TestAnnounceVoiceOverPopupRow(t *testing.T) {
 		Context: append(slices.Clone(main), ContextItem{Role: "textbox", ChromeRole: "Date", Name: "Born"}, ContextItem{Role: "grid"})}
 	if got := Announce(&today, date, ""); !slices.Contains(got, "Monday, January 15, 2024") || !slices.Contains(got, "selected") || !slices.Contains(got, "current date") {
 		t.Errorf("today = %q, want the day, selected, current date", got)
+	}
+}
+
+// VoiceOver with Chrome says the landmark focus enters after the element,
+// only the innermost one, and only when it isn't the landmark the
+// VoiceOver cursor was in; a toolbar isn't said; a dialog is said before
+// the element with its count of items. The moves are those recorded with
+// real VoiceOver on macOS 27.2.1 and Chrome 158.
+func TestAnnounceVoiceOverLandmarks(t *testing.T) {
+	main := ContextItem{Role: "main"}
+	note := &FocusedElement{Role: ptr("textbox"), Name: ptr("Note"), NodeID: 1, AXState: AXState{Editable: true}, Context: []ContextItem{main}}
+	menu := &FocusedElement{Role: ptr("button"), Name: ptr("Menu"), NodeID: 2, Context: []ContextItem{{Role: "banner"}}}
+	home := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 3, Context: []ContextItem{main, {Role: "navigation", Name: "Sections"}}}
+	date := &FocusedElement{Role: ptr("button"), Name: ptr("Date"), NodeID: 4, Context: []ContextItem{main, {Role: "region", Name: "Filters"}}}
+	region := &FocusedElement{Role: ptr("button"), Name: ptr("Region"), NodeID: 5, Context: []ContextItem{main, {Role: "toolbar", Name: "Filters toolbar"}}}
+	back := &FocusedElement{Role: ptr("button"), Name: ptr("Back"), NodeID: 6, Context: []ContextItem{main}}
+	opener := &FocusedElement{Role: ptr("button"), Name: ptr("Delete dashboard"), NodeID: 7, Context: []ContextItem{main}}
+	cancel := &FocusedElement{Role: ptr("button"), Name: ptr("Cancel"), NodeID: 8,
+		Context: []ContextItem{{Role: "dialog", Name: "Delete dashboard", Description: "Delete this dashboard?", DialogItems: 2}}}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		cursor    []ContextItem
+		want      []string
+	}{
+		{"nothing focused, cursor on the web area, into main", note, nil, nil, []string{"Note", "edit text", "main"}},
+		{"main to banner", menu, note, note.Context, []string{"Menu", "button", "banner"}},
+		{"banner to main", note, menu, menu.Context, []string{"Note", "edit text", "main"}},
+		{"main to nav", home, note, note.Context, []string{"Home", "link", "Sections", "navigation"}},
+		{"nav to region", date, home, home.Context, []string{"Date", "button", "Filters", "region"}},
+		{"region to toolbar in main", region, date, date.Context, []string{"Region", "button", "main"}},
+		{"toolbar to main", back, region, region.Context, []string{"Back", "button"}},
+		{"into a dialog", cancel, opener, opener.Context, []string{"Delete dashboard", "dialog", "with 2 items", "Cancel", "button"}},
+		{"dialog closes, back in main", opener, cancel, cancel.Context, []string{"Delete dashboard", "button", "main"}},
+		// After a blur the cursor stays on the item in main (prev nil).
+		{"after a blur, cursor in main", note, nil, back.Context, []string{"Note", "edit text"}},
+		// Case 03: the cursor read into main before Tab.
+		{"cursor read into main", note, nil, []ContextItem{main, {Role: "paragraph"}}, []string{"Note", "edit text"}},
+		// The cursor on the landmark itself is in it.
+		{"cursor on main itself", note, nil, []ContextItem{main}, []string{"Note", "edit text"}},
+	} {
+		if got := AnnounceAtWith(c.cur, c.prev, c.cursor, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceAtWith = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// AnnounceWith takes the cursor to have followed focus to prev.
+	if got, want := AnnounceWith(note, menu, "", VoiceOverOptions{}), []string{"Note", "edit text", "main"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("AnnounceWith banner to main = %q, want %q", got, want)
+	}
+	if got, want := AnnounceWith(back, region, "", VoiceOverOptions{}), []string{"Back", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("AnnounceWith toolbar to main = %q, want %q", got, want)
+	}
+	// An unknown count leaves "dialog" alone.
+	noCount := *cancel
+	noCount.Context = []ContextItem{{Role: "dialog", Name: "Delete dashboard"}}
+	if got, want := AnnounceWith(&noCount, opener, "", VoiceOverOptions{}), []string{"Delete dashboard", "dialog", "Cancel", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("dialog of unknown size = %q, want %q", got, want)
+	}
+	// An unnamed region or form isn't a landmark: nothing is said of it.
+	plain := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 9, Context: []ContextItem{main, {Role: "form"}}}
+	if got, want := AnnounceWith(plain, back, "", VoiceOverOptions{}), []string{"Go", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed form = %q, want %q", got, want)
+	}
+	// A fieldset, a tab list and a log entered are said after the element.
+	for _, c := range []struct {
+		ctx  ContextItem
+		want []string
+	}{
+		{ContextItem{Role: "group", Name: "Delivery"}, []string{"Express", "button", "Delivery", "group"}},
+		{ContextItem{Role: "tablist", Name: "Report views"}, []string{"Express", "button", "Report views", "tab group"}},
+		{ContextItem{Role: "log", Name: "Chat messages"}, []string{"Express", "button", "Chat messages", "log"}},
+	} {
+		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Express"), NodeID: 10, Context: []ContextItem{main, c.ctx}}
+		if got := AnnounceWith(fe, back, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("into %s = %q, want %q", c.ctx.Role, got, c.want)
+		}
+	}
+	// NVDA's speech doesn't depend on the cursor.
+	nvda := AnnounceNVDA(nil, nil, note, nil)
+	if got := NVDASaid(AnnounceEachSinceAtWith(note, nil, back.Context, note, nil, "", VoiceOverOptions{}, nil, nil)); !reflect.DeepEqual(got, nvda) {
+		t.Errorf("NVDA said %q, want %q", got, nvda)
 	}
 }

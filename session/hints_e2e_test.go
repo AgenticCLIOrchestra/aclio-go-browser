@@ -156,7 +156,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("summary", nvda, vo,
 		[]string{"More", "button", "collapsed", "1 of 1"},
-		[]string{"group", "More", "collapsed", "summary", onIn("summary", "group"), "To expand or collapse this disclosure triangle, press Control-Option-Space."})
+		[]string{"More", "collapsed", "summary", "group", onIn("summary", "group"), "To expand or collapse this disclosure triangle, press Control-Option-Space."})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("slider", nvda, vo,

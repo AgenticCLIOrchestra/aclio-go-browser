@@ -510,6 +510,12 @@ type ContextItem struct {
 	// its count of rows, said the same way ("list box", "3 items").
 	// Not part of the JSON.
 	ListItems int `json:"-"`
+	// DialogItems is its count of items when it is a dialog or an alert
+	// dialog (the items the VoiceOver cursor counts in it as a group):
+	// VoiceOver with Chrome says it after the dialog's role as focus enters
+	// it ("dialog", "with 2 items"; dialogSizeVoiceOver). 0 when it isn't
+	// known (or the dialog has none). Not part of the JSON.
+	DialogItems int `json:"-"`
 	// ChromeRole is Chromium's internal role when Role stands in for one,
 	// as FocusedElement's: set on the date, time or media element an
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.

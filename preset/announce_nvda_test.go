@@ -949,7 +949,7 @@ func TestNVDAReportFocus(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, nil, &other, nil), []string{"Toolbar", "grouping", "Panel tools", "Close", "button", "Close the panel"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("focus, description = %q, want %q", got, want)
 	}
-	if got, want := Announce(closeBtn, nil, ""), []string{"Toolbar", "group", "Close", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(closeBtn, nil, ""), []string{"Close", "button", "Toolbar", "group"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver = %q, want %q", got, want)
 	}
 	if got := VoiceOverItemHint(closeBtn); len(got) == 0 || got[len(got)-1] != "Close" {

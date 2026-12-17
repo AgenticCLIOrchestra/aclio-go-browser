@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.338.0] - 2026-12-17
+
+### Fixed
+- VoiceOver's focus speech says the landmark focus moves into after the element, not before it, as real VoiceOver with Chrome does (recorded on macOS 27.2.1 with Chrome 158). Tabbing from nothing focused into a field in `main` says "Note", "edit text", "main", where it said "main", "Note", "edit text"
+  - **Which landmark:** only the innermost landmark of the new focus, as its name and role ("Date", "button", "Filters", "region"), and only when it isn't the landmark the VoiceOver cursor was in. Leaving a named region (or a dialog) for a button in a toolbar in `main` says "Region", "button", "main", where it said "Filters toolbar", "toolbar" first and no "main". Moving within `main` says nothing. A landmark is `banner`, `complementary`, `contentinfo`, `main`, `navigation`, `search`, or a named `form` or `region` (`preset.VoiceOverLandmark`, now also used by the rotor); an unnamed form or region isn't said
+  - **Against the VoiceOver cursor, not the previous focus:** the session keeps the containers of the cursor's item (`voCursor.context` in `session/voiceover.go`), set as the cursor moves and as it follows focus, kept when focus is lost and cleared when a page loads onto the web area. After a blur, focusing a field in `main` again says no "main"; nor does Tab after reading into `main` with the cursor. A VO key moving the cursor onto a focusable item compares with the item it came from. `preset.AnnounceAtWith` and `preset.AnnounceEachSinceAtWith` take the cursor's containers; `preset.AnnounceWith` takes the cursor to have followed focus to the previous element
+  - **A toolbar** entered isn't said
+  - **A group, tab list or log** entered (a fieldset "Delivery group", "Report views tab group", "Chat messages log", as recorded on macOS 26.7.3) is said after the element, its name then its role, the innermost first (`voGroupAfterItem`); a group in a list box and the date, time or media element Chrome's focus is inside keep their place
+  - **A dialog** entered is said before the element with its count of items, "Delete dashboard", "dialog", "with 2 items", "Cancel", "button", the items as the VoiceOver cursor counts a group's (`ContextItem.DialogItems`, not in the JSON, read by `dialogSizes` in `session/voiceover.go`). How VoiceOver counts a dialog's items wasn't measured: low confidence
+  - Not measured, so low confidence: `complementary`, `contentinfo`, `form` and `search` landmarks, landmarks nested more than one level deep, lists and tables entered on focus (unchanged, still before the element). Real VoiceOver said "link Home" for a link in a navigation, which is unchanged ("Home", "link")
+  - NVDA's speech is unchanged
+- The README's VoiceOver focus speech section, the agent's screen reader guide (`agent/SCREEN_READER.md`) and the doc comments describe it
+- Updated tests: `TestAnnounceFull`, `TestAnnounceCustomOrder`, `TestAnnounceContextDiff`, `TestNVDAReportFocus` (VoiceOver's expectation), `TestE2EAnnouncerFocusRegression`, `TestE2ENVDAModeKeepsVoiceOverOn`, `TestE2EBrowseModeSwitching`, `TestE2ESleepMode`, `TestE2EFieldProperties`, `TestE2EVoiceOverHints`, `TestE2EVoiceOverRotorKeys`, `TestE2EVoiceOverReportCommands`, `TestE2EVoiceOverNavigationFocusableGroups`, and the native `<select>` transcripts (`testdata/select.golden`, `testdata/select_linux.golden`). New tests: `TestAnnounceVoiceOverLandmarks`, `TestE2EVoiceOverLandmarkOnFocus`
+
 ## [0.337.0] - 2026-12-17
 
 ### Fixed
@@ -4466,6 +4480,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.338.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.337.0...v0.338.0
 [0.337.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.1...v0.337.0
 [0.336.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.0...v0.336.1
 [0.336.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.335.0...v0.336.0

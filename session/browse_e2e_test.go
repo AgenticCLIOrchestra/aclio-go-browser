@@ -219,7 +219,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	}
 
 	nvda, vo, _ := browseStep(t, b, press("Enter"))
-	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || len(vo) < 4 || nvda[0] != "(sound: focus mode)" || !reflect.DeepEqual(vo[len(vo)-4:], []string{"Query", "edit text", onIn("edit text", "main"), fieldHint}) {
+	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || len(vo) < 5 || nvda[0] != "(sound: focus mode)" || !reflect.DeepEqual(vo[len(vo)-5:], []string{"Query", "edit text", "main", onIn("edit text", "main"), fieldHint}) {
 		t.Errorf("Enter on the field: mode %q, NVDA %q, VoiceOver %q", NVDAMode(b), nvda, vo)
 	}
 	browseStep(t, b, typeText("#q", "cats"))
@@ -985,7 +985,7 @@ func TestE2ESleepMode(t *testing.T) {
 		t.Errorf("NVDA+Shift+S: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
 	}
 	nvda, vo, results := browseStep(t, b, press("h"), press("Tab"))
-	if want := []string{"main", "terms", "link", onIn("link", "main"), linkHint}; len(nvda) != 0 || !reflect.DeepEqual(vo, want) || len(results) != 0 {
+	if want := []string{"terms", "link", "main", onIn("link", "main"), linkHint}; len(nvda) != 0 || !reflect.DeepEqual(vo, want) || len(results) != 0 {
 		t.Errorf("asleep: NVDA %q, VoiceOver %q, results %q, want NVDA silent, VoiceOver %q", nvda, vo, results, want)
 	}
 	if keys() != "h,Tab" {
