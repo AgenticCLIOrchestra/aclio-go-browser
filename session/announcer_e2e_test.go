@@ -637,6 +637,52 @@ func TestE2ELiveRegionAlertAndOrder(t *testing.T) {
 	}
 }
 
+// A button that sets aria-expanded and fills a live region in the same task:
+// NVDA speaks the live text first, then the button's state, as its live
+// text reaches its event queue at once and the state change waits for the
+// next core pump (liveBeforeChange); VoiceOver's order is unchanged. A
+// state change alone and a live region alone read as before.
+func TestE2ELiveRegionBeforeStateChange(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Chat</title>
+<div role="log" aria-label="Chat messages"><p>Here is the summary.</p><button id="r" aria-expanded="false">Reasoning</button></div>
+<button id="s" aria-expanded="false">Show</button>
+<div id="live" aria-live="polite"></div>
+<button id="t" aria-expanded="false">Toggle</button>
+<script>
+const r = document.getElementById('r'), s = document.getElementById('s'), t = document.getElementById('t'), live = document.getElementById('live');
+r.onclick = () => { r.setAttribute('aria-expanded', 'true'); const p = document.createElement('p'); p.textContent = 'Checked travel, payroll and software spend by quarter.'; r.after(p); };
+s.onclick = () => { s.setAttribute('aria-expanded', 'true'); live.textContent = 'Shown now'; };
+t.onclick = () => t.setAttribute('aria-expanded', t.getAttribute('aria-expanded') !== 'true');
+</script>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
+	for _, c := range []struct {
+		name     string
+		do       []action.Action
+		nvda, vo []string
+	}{
+		{"disclosure in a log", []action.Action{press("Enter")},
+			[]string{"Checked travel, payroll and software spend by quarter.", "expanded"},
+			[]string{"expanded", "Checked travel, payroll and software spend by quarter."}},
+		{"next button", []action.Action{press("Tab")}, nil, nil},
+		{"button and separate live region", []action.Action{press("Enter")},
+			[]string{"Shown now", "expanded"}, []string{"expanded", "Shown now"}},
+		{"live region alone", []action.Action{js(`document.getElementById('live').textContent = 'Saved'`)},
+			[]string{"Saved"}, []string{"Saved"}},
+		{"last button", []action.Action{press("Tab")}, nil, nil},
+		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"expanded"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, c.do...)
+		if c.nvda == nil {
+			continue
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: NVDA %q, want %q; VoiceOver %q, want %q", c.name, nvda, c.nvda, vo, c.vo)
+		}
+	}
+}
+
 // Live regions speak in the active tab only, iframes' included: not in a
 // background tab; after a switch, the new tab's do.
 func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
