@@ -113,7 +113,7 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 	// Typing closes it (NVDA's focus back on the field, with the character
 	// typed); a text no suggestion matches opens nothing.
 	browseStep(t, b, press("ArrowDown"))
-	if nvda, vo, _ := browseStep(t, b, typeKeys("x")); !slices.Equal(nvda, field("Bananax")) || !slices.Equal(vo, voField("Bananax")) {
+	if nvda, vo, _ := browseStep(t, b, typeKeys("x")); !slices.Equal(nvda, field("Bananax")) || !slices.Equal(vo, append([]string{"x"}, voField("Bananax")...)) {
 		t.Errorf("typing with the suggestions open: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"Bananax"}) || len(vo) != 0 {

@@ -164,7 +164,9 @@ func voHeard(a *announcer) *preset.FocusedElement {
 // value, "stepper"; a new value alone), its hint waits for its pause, and
 // its cursor follows a move. VoiceOver has then heard of fe. A field left
 // with a value a digit completed isn't its focus any more: VoiceOver says
-// only the next field.
+// only the next field. A popup row Chrome draws for fe (formpopup.go) is
+// such a move too: the row (name, states, position, no hint) or, closing,
+// the element again with its new value.
 func shadowVO(a *announcer, fe, prev *preset.FocusedElement) {
 	sayVO(a, voAnnounce(a, voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, prev)))...)
 	noteHint(a, fe, prev)

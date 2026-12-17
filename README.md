@@ -2154,7 +2154,7 @@ suggestion rows' names, the picker labels and the day format: medium-high); the 
 suggestions close being spoken as a focus change is low confidence, as are the Color dialog's strings (Windows UI
 text, in neither source). A new `preset.FocusedElement` field, `NVDAPopup`, carries the highlighted row as NVDA's
 focus. **VoiceOver hears the popups too:** on a Mac the suggestions are Chrome's own Views popup and the date and
-time pickers Blink's page popups, as on Windows, and Chrome makes the highlighted row the platform focus there as well
+time, month, week and `datetime-local` pickers Blink's page popups, as on Windows, and Chrome makes the highlighted row the platform focus there as well
 (TetraLogical has VoiceOver with Chrome arrowing through a `datalist`'s suggestions). `VoiceOverFocus` takes
 `NVDAPopup`, so VoiceOver speaks each new row as focus speech, from the same row data as NVDA: entering the
 suggestions "list box", "3 items", then "Apple", "selected", "1 of 3", and each later row "Banana Yellow", "selected",

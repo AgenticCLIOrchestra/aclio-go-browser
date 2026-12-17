@@ -152,7 +152,7 @@ import (
 // for the calendar's table coordinates, which aren't simulated (Blink's
 // ListView recycles its rows).
 //
-// VoiceOver hears them too (popupVO): on a Mac the suggestions are Chrome's
+// VoiceOver hears them too (shadowVO): on a Mac the suggestions are Chrome's
 // own Views popup and the pickers Blink's page popups, as on Windows, and
 // Chrome makes the highlighted row the platform focus there too (the
 // citations above), so preset.VoiceOverFocus takes NVDAPopup and VoiceOver
@@ -969,7 +969,7 @@ func popupMoved(fe, prev *preset.FocusedElement) bool {
 // Chrome draws for the element the page's focus stays on (a.last before,
 // fe now): a focus change NVDA speaks as any (the ancestors it enters, the
 // row or the element), its mode left as it is (the popup is no browse mode
-// document's). VoiceOver's focus moves there too (popupVO), after NVDA's
+// document's). VoiceOver's focus moves there too (shadowVO), after NVDA's
 // speech.
 func popupFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	voPrev := voHeard(a)
@@ -977,22 +977,7 @@ func popupFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	sayFocusNVDA(a, fe)
 	noteFocusSpeechNVDA(a, fe.NodeID, from)
 	a.last = fe
-	popupVO(a, fe, voPrev)
-}
-
-// popupVO is what VoiceOver says once its focus has gone into, through or
-// out of a popup Chrome draws for fe (a.last now), VoiceOver having last
-// heard of prev: a focus change (preset.VoiceOverFocus), the containers it
-// enters, then the row (its name, states, position) or, closing, the
-// element again with its new value. A row has no hint; the element back
-// has its own after the pause. VoiceOver has then heard of fe.
-func popupVO(a *announcer, fe, prev *preset.FocusedElement) {
-	sayVO(a, voAnnounce(a, voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, prev)))...)
-	noteHint(a, fe, prev)
-	if id := voNodeID(fe); id != voNodeID(prev) {
-		voFollowFocus(a, id)
-	}
-	a.voLast, a.voFor = nil, nil
+	shadowVO(a, fe, voPrev)
 }
 
 // pickerButtonFocused reports whether fe is a date, time, month, week or
