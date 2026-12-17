@@ -484,6 +484,17 @@ func queueStamp(a *announcer, src queueSource) (float64, bool) {
 	return t, true
 }
 
+// descendantMoved reports whether fe's active descendant is another than
+// prev's: Chromium reports that as a focus change.
+func descendantMoved(fe, prev *preset.FocusedElement) bool {
+	ad := fe.ActiveDescendant
+	if ad == nil {
+		return false
+	}
+	pad := prev.ActiveDescendant
+	return pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID
+}
+
 // noteChangeNVDA keeps a.nvdaChange after the focus entry src handed over
 // was spoken from a.said[from] on: focus moved (moved) forgets it; the
 // focus changed in place, NVDA saying something of it, marks where that

@@ -696,6 +696,27 @@ soon.onclick = () => { soon.setAttribute('aria-expanded', 'true'); setTimeout(()
 	}
 }
 
+// A combobox's ArrowDown sets aria-activedescendant and fills a status: for
+// NVDA that is a focus event, pumped at once, so the live text stays after
+// the option's speech, as before.
+func TestE2ELiveRegionAfterActiveDescendant(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Combo</title>
+<input id="c" role="combobox" aria-expanded="true" aria-controls="l" aria-label="City">
+<ul id="l" role="listbox"><li id="o1" role="option">Paris</li><li id="o2" role="option">Rome</li></ul>
+<div id="st" role="status"></div>
+<script>
+const c = document.getElementById('c');
+c.onkeydown = e => { if (e.key === 'ArrowDown') { c.setAttribute('aria-activedescendant', 'o1'); document.getElementById('st').textContent = 'Option 1 of 2'; } };
+</script>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
+	if len(nvda) < 2 || nvda[0] != "Paris" || !slices.Contains(nvda, "Option 1 of 2") {
+		t.Errorf("NVDA %q, want Paris before Option 1 of 2; VoiceOver %q", nvda, vo)
+	}
+}
+
 // Live regions speak in the active tab only, iframes' included: not in a
 // background tab; after a switch, the new tab's do.
 func TestE2ELiveRegionTabsAndFrames(t *testing.T) {

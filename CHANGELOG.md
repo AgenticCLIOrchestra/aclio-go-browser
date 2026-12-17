@@ -10,9 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - NVDA speaks live region text before its speech for the focused element changed in place by the same change of the page, as real NVDA with Chrome does. Before, a disclosure in a `role="log"` that sets `aria-expanded` and inserts a paragraph into the log said "expanded", "Checked travel, payroll and software spend by quarter."; now it says the paragraph, then "expanded". The same goes for a button that fills a separate `aria-live` region ("Shown now", "expanded"). Real NVDA gets the two by different routes. nvdaHelper's in-process hook in Chrome (`ia2LiveRegions.cpp`, `nvdaControllerInternal_reportLiveRegion`) puts the live text on NVDA's event queue at once. The state change (`EVENT_OBJECT_STATECHANGE`) waits in the win event limiter until the next core pump, where `IAccessibleHandler.pumpAll` queues it behind the text (`core.py`)
   - Each queue entry's time can now be read (`stamp`). After a focus entry that changed the focus in place and that NVDA said something of (`announceFocus` or `changeNVDA`), the announcer marks where that speech starts (`noteChangeNVDA` in `session/interrupt.go`). A live batch the page gave within 10 ms of it (NVDA's `PUMP_MAX_DELAY`; medium confidence) puts NVDA's items in at the mark, keeping their order (`liveBeforeChange`). The mark is forgotten when focus moves or is lost, or when the announcements are taken
+  - A new active descendant (a combobox's ArrowDown) is a focus event for NVDA, which pumps it at once (`internalWinEventHandler.py`): it is not marked, and live text stays after its speech
   - A live region update alone, a state change alone, a focus move, NVDA's alert events, say all and VoiceOver are unchanged
 - The README's NVDA live region rules describe the order
-- New test: `TestE2ELiveRegionBeforeStateChange`
+- New tests: `TestE2ELiveRegionBeforeStateChange`, `TestE2ELiveRegionAfterActiveDescendant`
 
 ## [0.330.1] - 2026-12-17
 

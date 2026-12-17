@@ -1387,7 +1387,9 @@ func processLocked(a *announcer) {
 			announceFocus(a, fe)
 		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
-		noteChangeNVDA(a, src, from, moved) // live text given with a change in place goes before NVDA's speech for it
+		// A new active descendant is a focus event for NVDA, pumped at once
+		// (internalWinEventHandler.py): no mark for it.
+		noteChangeNVDA(a, src, from, moved || descendantMoved(fe, a.last)) // live text given with a change in place goes before NVDA's speech for it
 		if moved {
 			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
 		}
