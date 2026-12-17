@@ -454,7 +454,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if echoes {
 		processAnnouncements(a)
 		a.mu.Lock()
-		vo = voiceOverStartIn(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k), k.isChar())
+		vo = voiceOverStartIn(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k), voiceOverKeyEdits(k))
 		if vo != nil {
 			vo.docMove = macLineArrival(k)
 		}

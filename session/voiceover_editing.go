@@ -155,6 +155,24 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 	return k.isChar(), false
 }
 
+// voiceOverKeyEdits reports whether k changes the field's text as a typed
+// key does (a character, Space, Backspace, Delete): VoiceOver echoes it
+// even while a popup row is its focus. Enter, Tab, Escape and the keys that
+// move in the popup are not.
+func voiceOverKeyEdits(k key) bool {
+	if k.isChar() {
+		return true
+	}
+	if k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo {
+		return false
+	}
+	switch k.base {
+	case "Space", "Backspace", "Delete":
+		return true
+	}
+	return false
+}
+
 // voiceOverKeyByWord reports whether k moves, selects or deletes by word
 // (Option on every host, Alt on macOS, Control elsewhere, with an arrow or
 // Backspace / Delete): VoiceOver then reads text by word, so says no
