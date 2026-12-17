@@ -2167,8 +2167,9 @@ VoiceOver in these popups was found (the table is in `preset/announce.go`'s `voP
 is the native macOS colour panel on a Mac, not simulated: VoiceOver hears only the input's new value. Nor is the native
 `<select>` menu (see [`NativeSelectMenus`](#options)): on a Mac ArrowUp, ArrowDown and Space on a closed `<select>`
 open Chrome's macOS menu and leave the value as it is, which changes only when an option is chosen there; the
-simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for a Small / Medium / Large `<select>` on Medium, "Large"),
-so its speech for a `<select>` driven by the arrow keys isn't what a Mac user hears. Firefox is left alone.
+simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for
+a Small / Medium / Large `<select>` on Medium, "Large"), so its speech for a `<select>` driven by the arrow keys
+isn't what a Mac user hears. Firefox is left alone.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
@@ -4507,10 +4508,11 @@ type Options struct {
   - **Closed:** the arrow keys, Home / End and Page Up / Page Down change the value, firing `input` and `change`, and
     both readers say the new value. That is right for NVDA, as Chrome on Windows changes the value too, but not for
     VoiceOver: on a Mac ArrowUp, ArrowDown and Space open the macOS menu and leave the value as it is (VoiceOver would
-    hear the menu's opening speech, as for Space below; for a Small / Medium / Large `<select>` on Medium: "menu, 3 items, Medium, checkmark"), and it changes only when
-    an option is chosen. The arrow keys don't open it here (one page can't do both), so VoiceOver's "Large" for that
-    `<select>` driven by the arrow keys isn't what a Mac user hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a
-    click open the dropdown. NVDA says "expanded, Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome
+    hear the menu's opening speech, as for Space below; for a Small / Medium / Large `<select>` on Medium: "menu,
+    3 items, Medium, checkmark"), and it changes only when an option is chosen. The arrow keys don't open it here
+    (one page can't do both), so VoiceOver's "Large" for that `<select>` driven by the arrow keys isn't what a
+    Mac user hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA says "expanded,
+    Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome
     shows on a Mac: "menu, 6 items, Apples, checkmark" ("tick" in en-GB). The count is the menu's items: the options
     and the group labels, not the separators.
   - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and
