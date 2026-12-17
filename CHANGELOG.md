@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On quick navigation and focus, a field whose name is its content (a link, button, heading, tab, menu item, graphic) no longer says a name taken from its contents apart from its text: NVDA's buffer adds the name as an attribute only when it isn't the content. An explicit name (`aria-label`, …) is said as before
 - VoiceOver's speech is unchanged
 - The README describes graphics inside a field
-- New tests: `TestNVDABrowseGraphicInLink`, `TestE2EGraphicInLink`
+- NVDA Find reads a graphic link from the match on and drops the graphic's pieces (`session/find.go`)
+- New tests: `TestNVDABrowseGraphicInLink`, `TestE2EGraphicInLink`, `TestE2EGraphicInLinkFind`
 
 ## [0.342.0] - 2026-12-17
 
