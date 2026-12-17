@@ -31,8 +31,8 @@ import (
 // VoiceOver as the native macOS menu Chrome shows on a Mac. Closed, the
 // arrow keys change the value for both readers, as on Windows, so NVDA
 // hears what it does with Chrome there; VoiceOver hears the new option,
-// where on a Mac the arrow keys open the menu and the value stays, so its
-// speech for them isn't a Mac's (one page can't do both).
+// where on a Mac the arrow keys open the menu (as Space does here) and the
+// value stays, so its speech for them isn't a Mac's (one page can't do both).
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is

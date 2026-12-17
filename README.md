@@ -4506,10 +4506,10 @@ type Options struct {
   Chromium's own does on Linux, and the readers hear its dropdown:
   - **Closed:** the arrow keys, Home / End and Page Up / Page Down change the value, firing `input` and `change`, and
     both readers say the new value. That is right for NVDA, as Chrome on Windows changes the value too, but not for
-    VoiceOver: on a Mac ArrowUp, ArrowDown and Space open the macOS menu and leave the value as it is (VoiceOver says
-    "Medium, Size, menu pop-up, expanded, button"), and it changes only when an option is chosen. The macOS menu isn't
-    simulated (one page can't do both), so VoiceOver's speech for a `<select>` driven by the arrow keys ("Large") isn't
-    what a Mac user hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA
+    VoiceOver: on a Mac ArrowUp, ArrowDown and Space open the macOS menu and leave the value as it is (VoiceOver would
+    hear the menu's opening speech, as for Space below: "menu, 6 items, Medium, checkmark"), and it changes only when
+    an option is chosen. The arrow keys don't open it here (one page can't do both), so VoiceOver's "Large" for a
+    `<select>` driven by the arrow keys isn't what a Mac user hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA
     says "expanded, Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome shows on a Mac: "menu, 6 items,
     Apples, checkmark" ("tick" in en-GB). The count is the menu's items: the options and the group labels, not the
     separators.
