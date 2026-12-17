@@ -41,7 +41,7 @@ func TestVoOutlineRows(t *testing.T) {
 }
 
 // A tree item is numbered in its nearest tree or treegrid, a row in its
-// treegrid only.
+// treegrid, grid or table (the nearest).
 func TestOutlineContainer(t *testing.T) {
 	ctx := func(roles ...string) []preset.ContextItem {
 		var c []preset.ContextItem
@@ -58,8 +58,8 @@ func TestOutlineContainer(t *testing.T) {
 		{"treeitem", ctx("main", "tree", "treeitem", "group"), 1},
 		{"treeitem", ctx("treegrid", "row"), 0},
 		{"row", ctx("main", "treegrid", "rowgroup"), 1},
-		{"row", ctx("treegrid", "gridcell", "table"), -1},
-		{"row", ctx("grid"), -1},
+		{"row", ctx("treegrid", "gridcell", "table"), 2},
+		{"row", ctx("grid"), 0},
 		{"button", ctx("tree", "treeitem"), -1},
 	} {
 		if got := outlineContainer(c.role, c.ctx); got != c.index {

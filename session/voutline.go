@@ -13,7 +13,7 @@ import (
 // ancestors ctx (backendDOMNodeIds ids, outermost first), what VoiceOver
 // reads of its place in its tree: its row number
 // (preset.FocusedElement.VoiceOverRow) when it is a tree item in a tree or
-// treegrid or a row of a treegrid, and for a tree item in a tree the tree's
+// treegrid or a row of a treegrid, grid or table, and for a tree item in a tree the tree's
 // count of visible tree items (VoiceOverTreeRows). Both are left 0 when the
 // tree can't be read.
 func outlineRows(s playwright.CDPSession, fe *preset.FocusedElement, node int, ctx []preset.ContextItem, ids []int) {
@@ -36,17 +36,15 @@ func outlineRows(s playwright.CDPSession, fe *preset.FocusedElement, node int, c
 // outlineContainer is the index in ctx (outermost first) of the tree or
 // treegrid whose rows an element with role is among, as VoiceOver numbers
 // them: a tree item's nearest tree or treegrid (Chromium's
-// treeItemRowIndex), a row's treegrid when that is its nearest table (the
-// treegrid's GetTableRowRowIndex); -1 for anything else.
+// treeItemRowIndex), a row's nearest treegrid, grid or table (its
+// GetTableRowRowIndex; Chromium posts the row notification for any row); -1 for anything else.
 func outlineContainer(role string, ctx []preset.ContextItem) int {
 	for i := len(ctx) - 1; i >= 0; i-- {
 		switch r := ctx[i].Role; {
 		case role == "treeitem" && (r == "tree" || r == "treegrid"):
 			return i
-		case role == "row" && r == "treegrid":
+		case role == "row" && (r == "treegrid" || r == "table" || r == "grid"):
 			return i
-		case role == "row" && (r == "table" || r == "grid"):
-			return -1
 		}
 	}
 	return -1

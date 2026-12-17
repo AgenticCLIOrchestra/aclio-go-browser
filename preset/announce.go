@@ -744,7 +744,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		tree, nested, inTree := voOutlineOf(cur)
 		if inTree {
 			if voToAncestorRow(cur, prev) {
-				return out
+				return voAncestorExpansion(cur, prev)
 			}
 			// VoiceOver says nothing of the tree or of anything in it as
 			// focus moves to one of its items.
@@ -1660,11 +1660,35 @@ func voToggleWords(e element, w wording) []string {
 	return out
 }
 
+// voAncestorExpansion is what VoiceOver says of a move to an ancestor row
+// (voToAncestorRow): nothing for a plain move, as measured; but when the
+// same key press changed the ancestor's aria-expanded (prev's context item
+// for it had the other state), Chromium still posts its row notification, so
+// "row N collapsed" (voRowExpansion).
+func voAncestorExpansion(cur, prev *FocusedElement) []string {
+	out := []string{}
+	if cur.AXState.Expanded == nil {
+		return out
+	}
+	for _, c := range prev.Context {
+		if c.Role == "treeitem" && c.NodeID == cur.NodeID && c.State.Expanded != nil && *c.State.Expanded != *cur.AXState.Expanded {
+			word := "collapsed"
+			if *cur.AXState.Expanded {
+				word = "expanded"
+			}
+			now, before := elementOf(cur), elementOf(cur)
+			before.state.Expanded = c.State.Expanded
+			return voRowExpansion([]string{word}, now, before, cur.VoiceOverRow)
+		}
+	}
+	return out
+}
+
 // voRowExpansion is words, what VoiceOver says of e changed in place since
 // before (changedItems), with e's new expanded or collapsed state said as
 // a row's: "row 4 expanded", row being e's row number
 // (FocusedElement.VoiceOverRow; 0 leaves words as they are). For a tree
-// item or a row whose aria-expanded changes, Chromium posts
+// item, or a row of a treegrid, grid or table, whose aria-expanded changes, Chromium posts
 // NSAccessibilityRowExpandedNotification / RowCollapsedNotification, not
 // kAXExpandedChangedNotification (BrowserAccessibilityManagerMac::
 // FireGeneratedEvent, its EXPANDED and COLLAPSED cases), which VoiceOver

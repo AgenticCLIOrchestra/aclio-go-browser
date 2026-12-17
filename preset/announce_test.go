@@ -661,6 +661,9 @@ func TestAnnounceOutlineRows(t *testing.T) {
 		{"focus Q1", q1, salesOpen, []string{"Q1", "outline row"}},
 		{"focus Q2", q2, q1, []string{"Q2", "outline row"}},
 		{"back to Sales from Q2", salesOpen, q2, []string{}},
+		// The same key press collapsing Sales and moving focus to it: the
+		// row notification is still posted.
+		{"collapse Sales from Q1", salesClosed, item(12, "Q1", 1, 2, nil, 2, 5, main, folders, ContextItem{Role: "treeitem", Name: "Sales", NodeID: 10, State: AXState{Expanded: ptr(true)}}, group), []string{"row 1 collapsed"}},
 		{"focus Marketing", mktClosed, salesOpen, []string{"Marketing", "collapsed", "outline row", "2 of 5"}},
 		{"expand Marketing", mktOpen, mktClosed, []string{"row 4 expanded"}},
 		{"collapse Marketing", mktClosed, mktOpen, []string{"row 4 collapsed"}},

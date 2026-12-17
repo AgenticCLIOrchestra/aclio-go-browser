@@ -241,7 +241,7 @@ type FocusedElement struct {
 	InTreeGrid bool `json:"-"`
 	// VoiceOverRow is the element's row number as VoiceOver says it when
 	// its aria-expanded changes ("row 4 expanded"), for a tree item in a
-	// tree or treegrid and a row of a treegrid: Chromium posts
+	// tree or treegrid and a row of a treegrid, grid or table: Chromium posts
 	// NSAccessibilityRowExpandedNotification /
 	// RowCollapsedNotification for them (FireGeneratedEvent), and
 	// VoiceOver says their AXIndex plus 1, the count of rows (tree items
