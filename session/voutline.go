@@ -37,8 +37,8 @@ func outlineRows(s playwright.CDPSession, fe *preset.FocusedElement, node int, c
 	}
 }
 
-// outlineContainer is the index in ctx (outermost first) of the tree or
-// treegrid whose rows an element with role is among, as VoiceOver numbers
+// outlineContainer is the index in ctx (outermost first) of the tree,
+// treegrid, grid or table whose rows an element with role is among, as VoiceOver numbers
 // them: a tree item's nearest tree or treegrid (Chromium's
 // treeItemRowIndex), a row's nearest treegrid, grid or table (its
 // GetTableRowRowIndex; Chromium posts the row notification for any row); -1 for anything else.
@@ -54,7 +54,7 @@ func outlineContainer(role string, ctx []preset.ContextItem) int {
 	return -1
 }
 
-// treeRows is what outlineRowsOf reads of a tree or treegrid.
+// treeRows is what outlineRowsOf reads of a tree, treegrid, grid or table.
 type treeRows struct {
 	// rows are its rows (tree items and rows, AXRow on macOS), depth
 	// first, as backendDOMNodeIds (0 for one without a DOM node).
@@ -100,7 +100,7 @@ var treeRowCache = struct {
 	m  map[gridKey]treeRows
 }{m: map[gridKey]treeRows{}}
 
-// treeChangedJS is listChangedJS for a tree or treegrid: it watches its
+// treeChangedJS is listChangedJS for a tree, treegrid, grid or table: it watches its
 // rows (role treeitem or row, a <tr>) for being shown or hidden, under its
 // own property names.
 var treeChangedJS = strings.NewReplacer(
