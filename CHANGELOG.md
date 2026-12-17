@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.339.0] - 2026-12-17
+
+### Fixed
+- NVDA's browse mode reads a link, button, heading, graphic, tab or menu item with an explicit name (`aria-label`, `aria-labelledby`) by that name alone, in place of its text: `<a href="#" aria-label="Read more about exports">Read more</a>` is "Read more about exports, same page, link" on `k` and "same page, link, Read more about exports" by line. Quick navigation said both ("Read more, Read more about exports, same page, link"), and by line, say all and the Elements List had the text alone. NVDA's Chromium buffer (gecko_ia2) doesn't render the children of a name-is-content field whose name is explicit and renders the name as its text, so the text isn't in the buffer at all. The by-line reading follows from NVDA's source; it hasn't been recorded against real NVDA. A link or button named by its text reads as it did. VoiceOver is unchanged
+- The rule is in `browseField` (`session/vbuf.go`) through `preset.NVDANameIsContent`, and in `NVDABrowseEnter` for fields built without the session
+- Updated tests: `TestNVDABrowseEnter` (new link and button cases), `TestE2EIconFontNames`, `TestE2EQuickNavGraphicImageMap` (a `role="img"` with an `aria-label` reads its label, not its text); new `TestE2ENVDAExplicitNameIsContent`
+
 ## [0.338.0] - 2026-12-17
 
 ### Fixed
@@ -4480,6 +4487,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.339.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.338.0...v0.339.0
 [0.338.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.337.0...v0.338.0
 [0.337.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.1...v0.337.0
 [0.336.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.336.0...v0.336.1

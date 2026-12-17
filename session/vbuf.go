@@ -921,6 +921,14 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if (f.Role == "listbox" && !f.ReadOnly) || f.Role == "tree" || (f.Role == "treegrid" && b.voiceOver) {
 		f.Content = selectedItemText(b, i)
 	}
+	// A field whose name is its content in NVDA's buffer (a link, button,
+	// heading, tab…), named explicitly (aria-label, aria-labelledby), shows
+	// that name in place of its children (gecko_ia2's renderChildren is
+	// false for nameIsContent && nameIsExplicit): its line, say all, quick
+	// navigation and the elements list read the label, not its text.
+	if !b.voiceOver && f.NameExplicit && f.Name != "" && !f.Editable && preset.NVDANameIsContent(f) {
+		f.Content = f.Name
+	}
 	if !b.voiceOver && f.Role == "row" {
 		f.InTreeGrid = rowInTreeGrid(b, i)
 	}
