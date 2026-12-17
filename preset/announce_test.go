@@ -270,15 +270,22 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com"), Required: true, InputType: "email"}}, []string{"Email", "name@example.com", "required", "email"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Find"), AXState: AXState{Placeholder: ptr("Find")}}, []string{"Find", "edit text"}},
 		// An unnamed, empty text field says "blank" after its role word
-		// (TetraLogical: "edit text, blank"); a named one, one with a value or
-		// a placeholder, and a password field don't.
+		// (TetraLogical: "edit text, blank"), and so does one named only by its
+		// placeholder (Chromium's macOS title is empty); a labelled one, with
+		// or without a placeholder, one with a value, and a password field
+		// don't.
 		{&FocusedElement{Role: ptr("textbox")}, []string{"edit text", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Required: true}}, []string{"required", "edit text", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{InputType: "email"}}, []string{"email", "blank"}},
 		{&FocusedElement{Role: ptr("searchbox")}, []string{"search text field", "blank"}},
 		{&FocusedElement{Role: ptr("combobox"), AXState: AXState{Editable: true}}, []string{"list box pop-up", "combo box", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), Value: ptr("Hi")}, []string{"Hi", "edit text"}},
-		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Placeholder: ptr("Search")}}, []string{"Search", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Placeholder: ptr("Search")}}, []string{"Search", "edit text", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Search dashboards"), NameSources: []NameSource{{From: "placeholder", Value: "Search dashboards"}}}, []string{"Search dashboards", "edit text", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Search dashboards"), NameSources: []NameSource{{From: "aria-placeholder", Value: "Search dashboards"}}}, []string{"Search dashboards", "edit text", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Search dashboards"), Value: ptr("q"), NameSources: []NameSource{{From: "placeholder", Value: "Search dashboards"}}}, []string{"Search dashboards", "q", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NameSources: []NameSource{{From: "labelfor", Value: "Email"}, {From: "placeholder", Value: "name@company.com", Superseded: true}}, AXState: AXState{Placeholder: ptr("name@company.com"), InputType: "email"}}, []string{"Email", "name@company.com", "email"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Search"), NameSources: []NameSource{{From: "labelfor", Value: "Search"}, {From: "placeholder", Value: "Search", Superseded: true}}, AXState: AXState{Placeholder: ptr("Search")}}, []string{"Search", "edit text"}},
 		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"secure edit text"}},
 		{&FocusedElement{Role: ptr("combobox"), AXState: AXState{Expanded: ptr(false), HasPopup: ptr("listbox")}}, []string{"list box pop-up", "collapsed", "combo box"}},
 		// A multi-line field (<textarea>) says its value after its role word

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -151,6 +152,39 @@ func TestE2EFieldProperties(t *testing.T) {
 	browseStep(t, b)
 	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of HTML content.", buttonHint, exitHint}) {
 		t.Errorf("before, focus: NVDA %q VoiceOver %q", nvda, vo)
+	}
+}
+
+// VoiceOver says "blank" for an empty field named only by its placeholder
+// (Chromium's macOS title is empty: real VoiceOver with Chrome 158 and Safari
+// 26.6.2, macOS 26.7.3), not for a labelled one, with or without a
+// placeholder.
+func TestE2EPlaceholderBlank(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Placeholders</title><main>
+<p><button>Start</button></p>
+<input placeholder="Search dashboards">
+<label for="e">Email</label> <input id="e" type="email" placeholder="name@company.com">
+<label for="s">Search</label> <input id="s" placeholder="Search">
+</main>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("button"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, want := range [][]string{
+		{"Search dashboards", "edit text", "blank"},
+		{"Email", "name at company.com", "email"},
+		{"Search", "edit text"},
+	} {
+		if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) || slices.Contains(vo[len(want):], "blank") {
+			t.Errorf("Tab: VoiceOver %q, want %q first", vo, want)
+		}
 	}
 }
 
