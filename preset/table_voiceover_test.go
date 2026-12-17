@@ -204,7 +204,7 @@ func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
 		{"cell to cell", at(2, 2), at(3, 2), []string{"3 people", "column 2, row Weekly revenue"}},
 		{"cell to row", at(2, 0), at(2, 2), []string{"Weekly revenue", "row"}},
 		// Focus back into the grid from a focused cell elsewhere.
-		{"focused cell to the grid", at(2, 0), voCell(9, 2, 2, "30", "Age", "Ann"), []string{"Weekly revenue", "row"}},
+		{"focused cell to the grid", at(2, 0), voCell(9, 2, 2, "30", "Age", "Ann"), append([]string{"Weekly revenue", "row"}, table...)},
 		{"focus into the grid on a cell", at(3, 2), nil, append([]string{"1 person", "column 2, row Monthly costs"}, table...)},
 	}
 	for _, s := range steps {

@@ -19,9 +19,9 @@ import (
 //     size, columns first ("2 columns, 3 rows").
 //   - Focus (or the active descendant, but for a grid's: see
 //     gridFocusVoiceOver) landing on a cell or grid cell: its content, then
-//     its column's header text when the column changed and
-//     its row's when the row changed (since the cell before, in the same
-//     table), then its coordinates ("row 2 of 3, column 2 of 2"). With
+//     its column's header text when the column changed and its row's when
+//     the row changed (since the cell before, in the same table), then its
+//     coordinates ("row 2 of 3, column 2 of 2"). With
 //     Verbosity > Announcements > "Speak header when navigating across a
 //     table row" off (Preset's VoiceOverTableRowHeaderOff; on by default),
 //     a cell reached across its row leaves the column header out.
@@ -219,7 +219,7 @@ func gridFocusVoiceOver(cur, prev *FocusedElement, w wording) ([]string, bool) {
 	default:
 		return nil, false
 	}
-	if !focusWasCellVoiceOver(prev) {
+	if !focusWasCellInVoiceOver(prev, cur.NodeID) {
 		grid := elementOf(cur)
 		out = appendNonEmpty(out, grid.name, roleWord(grid, w), gridSizeVoiceOver(cur.TableRows, cur.TableColumns))
 	}
@@ -257,13 +257,16 @@ func gridSizeVoiceOver(rows, columns int) string {
 	return plural(columns, "column", "columns") + ", " + plural(rows, "row", "rows")
 }
 
-// focusWasCellVoiceOver reports whether VoiceOver's focus in fe was a cell
-// or grid cell: its active descendant when it has one, else fe itself.
-func focusWasCellVoiceOver(fe *FocusedElement) bool {
-	if fe == nil {
+// focusWasCellInVoiceOver reports whether VoiceOver's focus in fe was a cell
+// or grid cell of the table with node ID table: its active descendant when
+// it has one, else fe itself. A cell of another table, or one whose table
+// isn't known, doesn't count.
+func focusWasCellInVoiceOver(fe *FocusedElement, table int) bool {
+	c := spokenCellVoiceOver(fe)
+	if c == nil || c.Table != table {
 		return false
 	}
-	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+	if ad := fe.ActiveDescendant; ad != nil {
 		return slices.Contains(cellRolesVoiceOver, deref(ad.Role))
 	}
 	return !fe.Ignored && slices.Contains(cellRolesVoiceOver, deref(fe.Role))
