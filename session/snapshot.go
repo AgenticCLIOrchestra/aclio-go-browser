@@ -213,6 +213,11 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, fmt.Errorf("form popup: %w", err)
 	}
 	addShadowFocus(s, &fe) // NVDA's focus inside a date, time or media element (shadowfocus.go)
+	// The popup an expanded editable combo box controls, which VoiceOver
+	// says after "expanded".
+	if preset.VoiceOverEditableComboBox(&fe) && fe.Expanded != nil && *fe.Expanded {
+		fe.VoiceOverPopup = controlledPopup(s, id)
+	}
 	return &fe, nil
 }
 
@@ -921,6 +926,37 @@ const activeDescendantJS = `function () {
   const scope = el.getRootNode && el.getRootNode().getElementById ? el.getRootNode() : document;
   return scope.getElementById(id) || document.getElementById(id);
 }`
+
+// controlledJS finds an element's first aria-controls target (this is the
+// element) the way activeDescendantJS finds its active descendant: in the
+// element's own tree first, then the document.
+const controlledJS = `function () {
+  const id = (this.getAttribute('aria-controls') || '').trim().split(/\s+/)[0];
+  if (!id) return null;
+  const scope = this.getRootNode && this.getRootNode().getElementById ? this.getRootNode() : document;
+  return scope.getElementById(id) || document.getElementById(id);
+}`
+
+// controlledPopup is the popup the element with object id id controls (its
+// first aria-controls target), as VoiceOver says it after an editable combo
+// box expands (preset.FocusedElement.VoiceOverPopup): its role and name
+// from Chromium's accessibility tree and, for a list box, its count of
+// options (readOptionCount). nil when there is none, or it is ignored.
+func controlledPopup(s playwright.CDPSession, id string) *preset.ContextItem {
+	obj, err := callForObject(s, id, controlledJS)
+	if err != nil || obj == "" {
+		return nil
+	}
+	ax, err := axNode(s, obj, false)
+	if err != nil || ax.State.Ignored || ax.Role == nil {
+		return nil
+	}
+	p := &preset.ContextItem{Role: *ax.Role, ChromeRole: ax.ChromeRole, Name: derefString(ax.Name), State: ax.State}
+	if p.Role == "listbox" && ax.NodeID != 0 {
+		p.ListItems = readOptionCount(s, ax.NodeID)
+	}
+	return p
+}
 
 // cdpAXNode is the part of a CDP Accessibility.AXNode we read.
 // cdpRelatedNodes is a CDP AXValue's related nodes, by backendDOMNodeId.

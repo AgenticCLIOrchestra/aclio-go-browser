@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.332.0] - 2026-12-17
+
+### Fixed
+- VoiceOver reads an editable combo box whose list box popup is driven by `aria-activedescendant` (the ARIA 1.2 pattern) as real VoiceOver with Chrome does (macOS 26.7.3, Chrome 158). Chromium on macOS posts such a combo box's (`kTextFieldWithComboBox`: `<input role="combobox">`, `<input list>`) active descendant as `NSAccessibilitySelectedChildrenChangedNotification` on the combo box, not as a focus change (`BrowserAccessibilityManagerMac::FireGeneratedEvent`), and the emulation read every active descendant change as a focus move. On Tab, `c`, ArrowDown twice and Enter:
+  - **ArrowDown:** the option's name and position only, "Canada", "1 of 4", where it said "Canada", "selected", "1 of 4"
+  - **Enter** (the active descendant removed): the combo box read again, value first, then the state change and the value's echo: "Chile", "Country", "list box pop-up", "collapsed", "combo box", "collapsed", "Chile", where it said "Chile", "collapsed"
+  - **Typing `c`** (the popup expanding): "expanded", then the popup the combo box controls (its first `aria-controls` target, Chromium's `AXLinkedUIElements`): its role, name and, for a list box, its count of options, before the typed character's echo: "expanded", "list box", "Countries", "4 items", "c", where it said "c", "expanded"
+  - `preset.VoiceOverEditableComboBox` tells such a combo box (not a native `<select>`, nor one with a popup Chrome draws); `preset.VoiceOverComboBoxChange` the change VoiceOver speaks before its echo. The session collects the controlled popup on `FocusedElement.VoiceOverPopup` (not in the JSON) while the combo box is expanded, and puts VoiceOver's echo of the key after its speech for that change (`voEchoAfterChange` in `session/voiceover_editing.go`)
+  - A list box, tree or grid with its own `aria-activedescendant` still gets a focus change and says "selected"; NVDA's speech is unchanged
+- The README's "Focus stayed on the same element" describes it
+- New tests: `TestAnnounceVoiceOverEditableComboBox`, `TestE2EVoiceOverEditableComboBox`
+
 ## [0.331.0] - 2026-12-17
 
 ### Fixed
@@ -4370,6 +4382,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.332.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.0...v0.332.0
 [0.331.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.3...v0.331.0
 [0.330.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.2...v0.330.3
 [0.330.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.1...v0.330.2

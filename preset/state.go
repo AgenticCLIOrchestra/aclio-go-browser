@@ -291,6 +291,15 @@ type FocusedElement struct {
 	// It is not part of the JSON.
 	VoiceOverGroup bool `json:"-"`
 
+	// VoiceOverPopup is the popup an expanded editable combo box
+	// (VoiceOverEditableComboBox) controls, its first aria-controls target
+	// (set by the session): its role, name and, for a list box, its count
+	// of options (ListItems). Chromium gives VoiceOver the aria-controls
+	// targets as AXLinkedUIElements, and VoiceOver says the popup after
+	// "expanded" ("list box", "Countries", "4 items"). nil otherwise. NVDA's
+	// speech doesn't use it. Not part of the JSON.
+	VoiceOverPopup *ContextItem `json:"-"`
+
 	// NVDAFocus is the object Chromium's accessibility focus is on inside
 	// the element's user agent shadow tree, when it is there and not on the
 	// element itself: a date or time input's spin button (Month, Day, Year;

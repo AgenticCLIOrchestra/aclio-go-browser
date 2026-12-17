@@ -3213,6 +3213,37 @@ func readListItemCount(s playwright.CDPSession, list int) int {
 	return voListItemCount(t, n)
 }
 
+// readOptionCount is list box's (a backendDOMNodeId's) count of options not
+// ignored, those in its groups too, from its accessibility subtree: the
+// "N items" VoiceOver says of an editable combo box's popup as it expands
+// (preset.FocusedElement.VoiceOverPopup). 0 when it can't be read.
+func readOptionCount(s playwright.CDPSession, listBox int) int {
+	var sub struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": listBox}, &sub) != nil || len(sub.Nodes) == 0 {
+		return 0
+	}
+	t := voTreeOf(sub.Nodes)
+	n, ok := t.byBackend[listBox]
+	if !ok {
+		return 0
+	}
+	count := 0
+	var walk func(int)
+	walk = func(i int) {
+		for _, c := range t.nodes[i].children {
+			if nd := t.nodes[c]; nd.role == "option" && !nd.ignored {
+				count++
+				continue
+			}
+			walk(c)
+		}
+	}
+	walk(n)
+	return count
+}
+
 // voMenuItemRoles are the roles counted as a menu's items
 // (voMenuItemCount).
 var voMenuItemRoles = map[string]bool{"menuitem": true, "menuitemcheckbox": true, "menuitemradio": true}

@@ -459,7 +459,11 @@ var setRoles = map[string]bool{
 //     pressed, expanded, invalid; not selected, visited, current, the popup,
 //     required or dimmed, see voNotifiedStates); an item whose selection
 //     toggles in a multi-selectable container is said again in full
-//     (voSelectionReread).
+//     (voSelectionReread). An editable combo box's active descendant is
+//     its selected child, not a focus (VoiceOverEditableComboBox): a new
+//     one says its name and position only, one going away reads the combo
+//     box again (voComboBoxReread), and expanding says the popup it
+//     controls after "expanded" (voControlledPopupWords).
 //   - Nothing changed, nothing is focused, or the element is ignored:
 //     nothing (an empty slice).
 //
@@ -731,13 +735,26 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		return append(out, announceElement(item, w, spokenCellVoiceOver(prev))...)
 	}
 	now, before := elementOf(cur), elementOf(prev)
-	if now.name != before.name {
+	// An editable combo box's active descendant is its selected child to
+	// VoiceOver, not its focus (VoiceOverEditableComboBox).
+	combo := VoiceOverEditableComboBox(cur)
+	reread := combo && cur.ActiveDescendant == nil && prev.ActiveDescendant != nil
+	if reread {
+		out = append(out, voComboBoxReread(now, w)...)
+	} else if now.name != before.name {
 		out = appendNonEmpty(out, now.name)
 	}
 	out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
+	if combo && expandedNow(cur) && !expandedNow(prev) {
+		out = append(out, voControlledPopupWords(cur.VoiceOverPopup, w)...)
+	}
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
+		if combo {
+			out = append(out, voSelectedChildWords(descendantIn(cur, ad))...)
+			break
+		}
 		out = append(out, announceElement(descendantIn(cur, ad), w, spokenCellVoiceOver(prev))...)
 	default:
 		a, b := descendantIn(cur, ad), descendantIn(prev, pad)
@@ -745,6 +762,95 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 			out = appendNonEmpty(out, a.name)
 		}
 		out = append(out, changedItems(a, b, w, false)...)
+	}
+	return out
+}
+
+// VoiceOverEditableComboBox reports whether fe is an editable combo box
+// whose active descendant VoiceOver hears as its selected child, not as a
+// focus: a combobox with a text field (Chromium's kTextFieldWithComboBox:
+// Blink's <input role="combobox">, and <input list>), not a native <select>,
+// with no popup row Chrome draws for it (FocusedElement.NVDAPopup) and no
+// inner focus (NVDAFocus). On macOS Chromium's
+// BrowserAccessibilityManagerMac::FireGeneratedEvent posts
+// NSAccessibilitySelectedChildrenChangedNotification on such a combo box
+// when its active descendant changes, not a focus change ("we don't want to
+// post a focus change because this will take the focus out of the combo box
+// where the user might be typing",
+// ui/accessibility/platform/browser_accessibility_manager_mac.mm). A list
+// box, tree or grid with its own active descendant gets a focus change.
+func VoiceOverEditableComboBox(fe *FocusedElement) bool {
+	return fe != nil && !fe.Ignored && deref(fe.Role) == "combobox" && fe.Editable && !fe.SelectElement &&
+		fe.NVDAPopup == nil && fe.NVDAFocus == nil
+}
+
+// VoiceOverComboBoxChange reports whether cur, an editable combo box
+// (VoiceOverEditableComboBox) still focused after prev, expanded,
+// collapsed or lost its active descendant: VoiceOver speaks that
+// (kAXExpandedChangedNotification, the selected children changing to none)
+// before its echo of the key that did it, as real VoiceOver with Chrome
+// does ("expanded", "list box", "Countries", "4 items", then the typed "c").
+func VoiceOverComboBoxChange(cur, prev *FocusedElement) bool {
+	if !VoiceOverEditableComboBox(cur) || prev == nil || prev.Ignored || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
+		return false
+	}
+	return expandedNow(cur) != expandedNow(prev) || (cur.ActiveDescendant == nil && prev.ActiveDescendant != nil)
+}
+
+// expandedNow reports whether fe is expanded.
+func expandedNow(fe *FocusedElement) bool {
+	return fe != nil && fe.Expanded != nil && *fe.Expanded
+}
+
+// voComboBoxReread is what VoiceOver says of e, an editable combo box
+// (VoiceOverEditableComboBox), when its active descendant goes away: its
+// selected children change to none, and VoiceOver reads the combo box
+// itself in full, as on focus without the context it is in, but its value
+// first: "Chile", "Country", "list box pop-up", "collapsed", "combo box"
+// (real VoiceOver, macOS 26.7.3, Chrome 158, Enter on an option). No
+// placeholder or "blank" stands in for the value it said first.
+func voComboBoxReread(e element, w wording) []string {
+	var out []string
+	if v := voiceOverValue(e); v != e.name {
+		out = appendNonEmpty(out, v)
+	}
+	e.value = ""
+	e.state.Placeholder = nil
+	w.noBlank = true
+	return append(out, announceElement(e, w, nil)...)
+}
+
+// voControlledPopupWords is what VoiceOver says, after "expanded", of the
+// popup an editable combo box controls (FocusedElement.VoiceOverPopup): its
+// role word, its name and, for a list box, its count of items: "list box",
+// "Countries", "4 items" (real VoiceOver, macOS 26.7.3, Chrome 158).
+// Chromium gives VoiceOver the aria-controls targets as AXLinkedUIElements
+// (browser_accessibility_cocoa.mm). Nothing when it is unknown or has no
+// role word.
+func voControlledPopupWords(p *ContextItem, w wording) []string {
+	if p == nil {
+		return nil
+	}
+	word := contextRoleWord(*p, w)
+	if word == "" {
+		return nil
+	}
+	return appendNonEmpty(nil, word, p.Name, listSizeVoiceOver(p.Role, p.ListItems))
+}
+
+// voSelectedChildWords is what VoiceOver says of e, an editable combo box's
+// new active descendant, heard as the combo box's selected child
+// (VoiceOverEditableComboBox): its name and position only, no state word:
+// "Canada", "1 of 4", where a list box's own active descendant, a focus
+// change, says "Canada", "selected", "1 of 4" (real VoiceOver, macOS
+// 26.7.3, Chrome 158).
+func voSelectedChildWords(e element) []string {
+	if e.ignored {
+		return nil
+	}
+	out := appendNonEmpty(nil, e.name)
+	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
+		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
 	return out
 }

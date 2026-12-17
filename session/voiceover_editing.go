@@ -2,6 +2,7 @@ package session
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -261,6 +262,7 @@ func voiceOverStartIn(a *announcer, moves, typed bool) *voiceOverCaret {
 // echo of what changed since before (nil: none), as long as focus stayed on
 // the field. Call it with a.mu held.
 func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
+	a.voEcho = nil
 	if before == nil || !voiceOverEditingIn(a, before.typed) {
 		return
 	}
@@ -293,7 +295,11 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
 		// (voattributes.go).
 		voCaretAttrs(a)
 	}
+	from := len(a.said)
 	sayVO(a, voEchoInText(a, echo, before.Text, after.Text)...)
+	if len(a.said) > from && a.last != nil && a.last.NodeID != 0 {
+		a.voEcho = &voEchoMark{from: from, to: len(a.said), node: a.last.NodeID}
+	}
 }
 
 // voRichSettings are the settings VoiceOver's rich text editor buffer is
@@ -605,4 +611,37 @@ func voiceOverCharName(lang preset.Language, r rune) string {
 func voiceOverWordText(v voSpeech, text []rune) []string {
 	v.text.phonetic = false
 	return voiceOverText(v, text)
+}
+
+// voEchoMark is where VoiceOver's echo of a key in a field stands in a.said
+// (from, to), and the node of the field it was for.
+type voEchoMark struct {
+	from, to, node int
+}
+
+// voEchoAfterChange puts VoiceOver's echo of the last key (a.voEcho) after
+// its speech for fe, still focused, spoken from a.said[from] on, when fe is
+// an editable combo box the key expanded, collapsed or took the active
+// descendant from (preset.VoiceOverComboBoxChange) and that speech comes
+// right after the echo: real VoiceOver with Chrome says "expanded", "list
+// box", "Countries", "4 items", then the typed "c"; and for Enter on an
+// option, the combo box read again and "collapsed", then the value's echo
+// "Chile". The echo is VoiceOver's alone, so NVDA's order is unchanged. It
+// returns where the speech for fe starts now. The mark is forgotten once
+// focus moves or something is said for the focus; a focus change that says
+// nothing keeps it. Call it with a.mu held, before a.last becomes fe.
+func voEchoAfterChange(a *announcer, fe *preset.FocusedElement, from int, moved bool) int {
+	m := a.voEcho
+	if m == nil || (!moved && len(a.said) == from) {
+		return from
+	}
+	a.voEcho = nil
+	if moved || m.to != from || m.from > m.to || m.node != fe.NodeID || len(a.said) <= from ||
+		!preset.VoiceOverComboBoxChange(preset.VoiceOverFocus(fe), preset.VoiceOverFocus(a.last)) ||
+		!slices.ContainsFunc(a.said[from:], func(it preset.Announcement) bool { return it.VoiceOver }) {
+		return from
+	}
+	echo := slices.Clone(a.said[m.from:m.to])
+	a.said = append(slices.Delete(a.said, m.from, m.to), echo...)
+	return m.from
 }

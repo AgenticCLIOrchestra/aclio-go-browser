@@ -79,6 +79,11 @@ type announcer struct {
 	// the same change goes before it (liveBeforeChange). Nil when focus
 	// moved or was lost since, or a.said was taken.
 	nvdaChange *changeMark
+	// voEcho is where VoiceOver's echo of the last key in a field stands in
+	// a.said, for an editable combo box's change that VoiceOver speaks
+	// before it (voEchoAfterChange). Nil when there is none, or a.said was
+	// taken.
+	voEcho *voEchoMark
 	// hint is VoiceOver's hint for the item its cursor landed on last, waiting
 	// for VoiceOver's pause (hints.go); hintsOff is the preset's
 	// VoiceOverHintsOff, instructionsOff its VoiceOverInstructionsOff,
@@ -1061,6 +1066,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	a.said = nil
 	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
 	a.nvdaChange = nil
+	a.voEcho = nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark, a.nvda.fieldSayAllMark, a.nvda.sayAllChunks = nil, nil, nil
 		a.nvda.objSayAllMark = nil
@@ -1386,6 +1392,7 @@ func processLocked(a *announcer) {
 		} else {
 			announceFocus(a, fe)
 		}
+		from = voEchoAfterChange(a, fe, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		// A new active descendant is a focus event for NVDA, pumped at once
 		// (internalWinEventHandler.py): no mark for it.
