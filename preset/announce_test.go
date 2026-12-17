@@ -456,8 +456,8 @@ func TestAnnounceContextDiff(t *testing.T) {
 
 	// Into a menu, VoiceOver with Chrome says the item first with its "N of
 	// M", then the menu's role and name, and no count of menu items (real
+	// VoiceOver, macOS 26.7.3 and 27.2.1: "Rename menu item (1 of 3) menu
 	// Actions"). Other containers entered are still said first; a landmark after.
-	// Actions"). Other containers entered are still said first.
 	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Rename"), NodeID: 20, PosInSet: ptr(1), SetSize: ptr(3),
 		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "menu", Name: "Actions"}}}
 	if got, want := Announce(item, prev, ""), []string{"Rename", "menu item", "1 of 3", "menu", "Actions", "Primary", "navigation"}; !reflect.DeepEqual(got, want) {
