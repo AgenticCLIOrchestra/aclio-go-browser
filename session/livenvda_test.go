@@ -196,22 +196,26 @@ func TestNVDAHypertextSpaces(t *testing.T) {
 			before, after  string // the siblings' tags
 			display1, disp string
 			want           string
+			attrs1, attrs2 []string
 		}{
-			{"spans", "SPAN", "SPAN", "inline", "inline", "# #"},
-			{"span then block", "SPAN", "DIV", "inline", "block", "##"},
-			{"inline-block", "SPAN", "BUTTON", "inline", "inline-block", "##"},
-			{"image", "IMG", "SPAN", "inline", "inline", "# #"},
-			{"video", "SPAN", "VIDEO", "inline", "inline", "# #"},
-			{"audio with controls", "SPAN", "AUDIO", "inline", "inline", "# #"},
+			{"spans", "SPAN", "SPAN", "inline", "inline", "# #", nil, nil},
+			{"span then block", "SPAN", "DIV", "inline", "block", "##", nil, nil},
+			{"inline-block", "SPAN", "BUTTON", "inline", "inline-block", "##", nil, nil},
+			{"image", "IMG", "SPAN", "inline", "inline", "# #", nil, nil},
+			{"video", "SPAN", "VIDEO", "inline", "inline", "# #", nil, nil},
+			{"audio with controls", "SPAN", "AUDIO", "inline", "inline", "# #", nil, nil},
+			{"image input", "INPUT", "SPAN", "inline-block", "inline", "# #", []string{"type", "image"}, nil},
+			{"plain input", "INPUT", "SPAN", "inline-block", "inline", "##", nil, nil},
+			{"role list with a cell", "SPAN", "SPAN", "inline", "inline", "##", nil, []string{"role", "foo cell"}},
 		} {
 			tb := newTestBatch()
 			root := addEl(tb, 0, "DIV", "block")
-			a := addEl(tb, root, c.before, c.display1)
+			a := addEl(tb, root, c.before, c.display1, c.attrs1...)
 			if c.before == "SPAN" {
 				addText(tb, a, "a")
 			}
 			addText(tb, root, " ")
-			z := addEl(tb, root, c.after, c.disp)
+			z := addEl(tb, root, c.after, c.disp, c.attrs2...)
 			addText(tb, z, "b")
 			if got, want := nvdaHypertext(tb.b, liveUndo{}, root, false), hyper(c.want, a, z); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: %+v, want %+v", c.name, got, want)
