@@ -155,8 +155,8 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 // for Chrome). No recording has it for another role: the menu item's
 // (voiceOverInstructions) has none, so it is a radio button's alone.
 // <inside> is voiceOverInside. The transcript's other form, "You are
-// currently in a group." with no container, is left out: when VoiceOver
-// uses it isn't known (Safari exposed that <aside> as a group).
+// currently in a group." with no container, is a landmark's
+// (voiceOverInLandmark).
 const (
 	voiceOverLocation = "You are currently on <a> <role><position><inside>."
 	VoiceOverWebArea  = "HTML content"
@@ -176,6 +176,16 @@ const (
 // Chrome's VoiceOver still says it. Drop it here to follow those
 // recordings.
 const voiceOverInside = ", inside of <container>"
+
+// voiceOverInLandmark is the whole hint of a landmark VoiceOver reads
+// through (Grouping behavior Standard; the session marks it,
+// FocusedElement.VoiceOverLandmark) with its cursor on it: it is already
+// in it, the next VO-Right reading its first item, so there is no
+// container, no instruction to enter it and no way out of the web area.
+// VoiceOver (macOS 27.2.1) with Chrome, default settings, on a <nav
+// aria-label="Primary">: "You are currently in a navigation." High
+// confidence for a navigation; taken to hold for every landmark.
+const voiceOverInLandmark = "You are currently in <a> <role>."
 
 // voiceOverExitWebArea ends the hint of an item whose container is the web
 // area (VoiceOverWebArea), after its instructions or in their place: Kevin
@@ -446,7 +456,9 @@ func validateVoiceOverHints(p Preset) []error {
 // key available: S"), then its help tag as tags ("When an item has a
 // help tag") has it: the help tag itself (Speak Help, the default),
 // VoiceOverHelpTagNotification in its place (Speak Notification) or
-// nothing (Do Nothing). With instructions false ("Speak instructions for
+// nothing (Do Nothing). A landmark VoiceOver reads through has
+// voiceOverInLandmark in place of the location, instructions and exit.
+// With instructions false ("Speak instructions for
 // using the item in the VoiceOver cursor" off) it is the help tag alone:
 // the location, instructions, the web area's exit and access key are taken
 // for instructions (low confidence for the location and the access key:
@@ -474,6 +486,10 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions b
 	}
 	if !instructions {
 		return appendNonEmpty(nil, tag)
+	}
+	if role := roleWord(e, wordings[DefaultLanguage]); e.group && e.landmark && role != "" {
+		in := strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role).Replace(voiceOverInLandmark)
+		return appendNonEmpty(nil, in, accessKeyOf(e), tag)
 	}
 	location, inWebArea := locationOf(e, ctx)
 	exit := ""

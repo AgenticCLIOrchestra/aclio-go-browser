@@ -926,6 +926,9 @@ type element struct {
 	// group is set when the VoiceOver cursor is on it as a group it hasn't
 	// interacted with (FocusedElement.VoiceOverGroup).
 	group bool
+	// landmark is set with group for a landmark VoiceOver reads through
+	// (FocusedElement.VoiceOverLandmark).
+	landmark bool
 	// math is MathCAT's speech for it, when it is math
 	// (FocusedElement.MathSpeech).
 	math []string
@@ -989,7 +992,7 @@ func elementOf(fe *FocusedElement) element {
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize, nvdaSelectedCells: fe.NVDASelectedCells,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
-		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
+		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, landmark: fe.VoiceOverGroup && fe.VoiceOverLandmark, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
 		voClickable: fe.VoiceOverClickable,
 	}
 }

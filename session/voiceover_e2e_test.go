@@ -742,16 +742,14 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	}
 	// Single-key Quick Nav's own letters: w landmark, s static text, i image,
 	// c form control, r text field (not the find commands' blockquote,
-	// item of the same type, italic text and style change).
-	landmarkHint := func(role string) string {
-		return "To enter this " + role + ", press Control-Option-Shift-Down Arrow."
-	}
+	// item of the same type, italic text and style change). A landmark's hint
+	// has VoiceOver in it already (inLandmark).
 	voSteps(t, b, []voKeyStep{
-		{"w", []string{"Site", "navigation", onPage("navigation"), landmarkHint("navigation"), exitHint}},
+		{"w", []string{"Site", "navigation", inLandmark("navigation")}},
 		{"s", []string{"Menu text"}},
-		{"w", []string{"content information", onPage("content information"), landmarkHint("content information"), exitHint}},
+		{"w", []string{"content information", inLandmark("content information")}},
 		{"w", []string{voSoundNotFound}},
-		{"Shift+W", []string{"Site", "navigation", onPage("navigation"), landmarkHint("navigation"), exitHint}},
+		{"Shift+W", []string{"Site", "navigation", inLandmark("navigation")}},
 		{"i", []string{"Logo", "image", onPage("image"), exitHint}},
 		{"i", []string{"Chart fallback"}}, // the canvas with fallback content, as the rotor's Images lists it, read as its text
 	})

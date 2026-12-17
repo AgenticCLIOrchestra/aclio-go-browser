@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.335.0] - 2026-12-17
+
+### Fixed
+- VoiceOver bookends landmarks under its default Grouping behavior (Standard), as real VoiceOver (macOS 27.2.1) with Chrome did with default settings. VO+ArrowRight through a `<nav aria-label="Primary">` said "Primary", "navigation", then its content, then went straight on to the next item; it now stops on "end of Primary navigation" after the landmark's last item, a stop of its own:
+  - A landmark is a banner, complementary, content information, main, navigation or search, and a form or region only with a name (`voLandmarkNode` in `session/vonav.go`, the rotor's Landmarks rule). A named `<section>` gets "end of Filters region"; an unnamed one, no landmark, gets no stop. An unnamed landmark says its role alone, "end of navigation"
+  - The end stops are built into the VO+ArrowRight / VO+ArrowLeft walk (`voWalkStops`), innermost first for nested landmarks. The cursor on one is on the landmark (`voCursor.endOf`), so VO+ArrowLeft goes back to its last item and VO+ArrowRight on past it. Going left, nested landmarks and the end of `<main>` weren't measured: they follow the same rule (low confidence)
+  - The hint on a landmark the cursor stops on is "You are currently in a navigation.", alone: VoiceOver reads the landmark through, so there is no "inside of …" container, no "To enter this navigation, press Control-Option-Shift-Down Arrow." and no way out of the web area (`voiceOverInLandmark` in `preset/hints.go`; the session sets `FocusedElement.VoiceOverLandmark`, not in the JSON). A Quick Nav or rotor jump to a landmark has the same hint. Lists, tables and other groups keep theirs
+  - The key's result tells the agent it is on a landmark it reads through, or on a landmark's end
+  - Bookend, Announce and Ignore groups are unchanged, as is NVDA
+- The README's VO+ArrowRight / VO+ArrowLeft, Grouping behavior and hints sections, and the agent's screen reader guide, describe it
+- New tests: `TestVoWalkStops`, `TestVoiceOverLandmarkHint`, `TestE2EVoiceOverLandmarkEnds`
+
 ## [0.334.1] - 2026-12-17
 
 ### Fixed
@@ -4423,6 +4435,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.335.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.1...v0.335.0
 [0.334.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.0...v0.334.1
 [0.334.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.333.0...v0.334.0
 [0.333.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.332.0...v0.333.0

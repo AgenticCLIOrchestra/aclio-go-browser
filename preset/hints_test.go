@@ -240,6 +240,40 @@ func TestVoiceOverInstructions(t *testing.T) {
 	}
 }
 
+// A landmark VoiceOver reads through (Grouping behavior Standard, the
+// session's VoiceOverLandmark) has "You are currently in <a> <role>." alone
+// for its hint, as VoiceOver (macOS 27.2.1) with Chrome said it on a
+// navigation: no container, no instruction to enter it, no way out of the
+// web area. Its access key and help tag still follow. A group that is no
+// landmark, and a landmark not marked a group (the cursor interacting with
+// it), keep theirs.
+func TestVoiceOverLandmarkHint(t *testing.T) {
+	inMain := []ContextItem{{Role: "main"}}
+	for _, c := range []struct {
+		fe   *FocusedElement
+		want []string
+	}{
+		{&FocusedElement{Role: ptr("navigation"), Name: ptr("Primary"), VoiceOverGroup: true, VoiceOverLandmark: true, Context: inMain},
+			[]string{"You are currently in a navigation."}},
+		{&FocusedElement{Role: ptr("navigation"), Name: ptr(""), VoiceOverGroup: true, VoiceOverLandmark: true},
+			[]string{"You are currently in a navigation."}},
+		{&FocusedElement{Role: ptr("region"), Name: ptr("Filters"), VoiceOverGroup: true, VoiceOverLandmark: true},
+			[]string{"You are currently in a region."}},
+		{&FocusedElement{Role: ptr("complementary"), Name: ptr("Related"), VoiceOverGroup: true, VoiceOverLandmark: true, AXState: AXState{AccessKey: "r"}},
+			[]string{"You are currently in a complementary.", "Access key available: R"}},
+		// Not marked a landmark (another Grouping behavior): a group's hint.
+		{&FocusedElement{Role: ptr("navigation"), Name: ptr("Primary"), VoiceOverGroup: true, Context: inMain},
+			[]string{"You are currently on a navigation, inside of a main.", "To enter this navigation, press Control-Option-Shift-Down Arrow."}},
+		// A landmark mark without the group's is ignored.
+		{&FocusedElement{Role: ptr("navigation"), Name: ptr("Primary"), VoiceOverLandmark: true, Context: inMain},
+			[]string{"You are currently on a navigation, inside of a main."}},
+	} {
+		if got := VoiceOverHint(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %q: VoiceOverHint = %q, want %q", *c.fe.Role, *c.fe.Name, got, c.want)
+		}
+	}
+}
+
 // A hint starts with where the item is: "You are currently on a <role>,
 // inside of a <container>.", the role as VoiceOver speaks it, the container
 // the nearest ancestor VoiceOver reads as a group with a role word, else the

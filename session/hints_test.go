@@ -193,7 +193,9 @@ func TestVoAsGroupHint(t *testing.T) {
 	}{
 		{"4l", link, "You are currently on a link, inside of a list."},
 		{"3", &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("")}, "You are currently on a list, inside of a navigation."},
-		{"2", &preset.FocusedElement{Role: ptrStr("navigation"), Name: ptrStr("Site")}, "You are currently on a navigation, inside of HTML content."},
+		// A landmark VoiceOver reads through (Grouping behavior Standard): it is
+		// in it already (vonav.go).
+		{"2", &preset.FocusedElement{Role: ptrStr("navigation"), Name: ptrStr("Site")}, "You are currently in a navigation."},
 		{"7b", &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Edit")}, "You are currently on a button, inside of a table."},
 		{"9", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("Tea")}, "You are currently on a heading, inside of a definition list."},
 		{"11", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("InDetails")}, "You are currently on a heading, inside of a group."},
@@ -205,5 +207,16 @@ func TestVoAsGroupHint(t *testing.T) {
 	}
 	if link.Context != nil {
 		t.Error("voInTree changed the element it was given")
+	}
+	// An unnamed region is no landmark: a group's hint. With another
+	// Grouping behavior (flatGroups) a landmark is a group like any other.
+	nav := &preset.FocusedElement{Role: ptrStr("navigation"), Name: ptrStr("Site")}
+	region := &preset.FocusedElement{Role: ptrStr("region"), Name: ptrStr(""), AXState: preset.AXState{RoleDescription: &slide}}
+	if g := voAsGroup(tr, tr.byID["12"], region); !g.VoiceOverGroup || g.VoiceOverLandmark {
+		t.Errorf("unnamed region: group %v, landmark %v, want a group alone", g.VoiceOverGroup, g.VoiceOverLandmark)
+	}
+	tr.flatGroups = true
+	if g := voAsGroup(tr, tr.byID["2"], nav); !g.VoiceOverGroup || g.VoiceOverLandmark {
+		t.Errorf("navigation, groups not Standard: group %v, landmark %v, want a group alone", g.VoiceOverGroup, g.VoiceOverLandmark)
 	}
 }
