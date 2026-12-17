@@ -291,6 +291,11 @@ type FocusedElement struct {
 	// It is not part of the JSON.
 	VoiceOverGroup bool `json:"-"`
 
+	// VoiceOverTextField is set on an <input> or a <textarea>, Blink's
+	// atomic text fields, from the DOM (not a contenteditable). Not part of
+	// the JSON.
+	VoiceOverTextField bool `json:"-"`
+
 	// VoiceOverPopup is the popup an expanded editable combo box
 	// (VoiceOverEditableComboBox) controls, its first aria-controls target
 	// (set by the session): its role, name and, for a list box, its count

@@ -700,7 +700,7 @@ func TestAnnounceVoiceOverEditableComboBox(t *testing.T) {
 	popup := &ContextItem{Role: "listbox", Name: "Countries", ListItems: 4}
 	cb := func(value string, expanded bool, ad *ActiveDescendant) *FocusedElement {
 		fe := &FocusedElement{Role: ptr("combobox"), Name: ptr("Country"), Value: ptr(value), NodeID: 20,
-			AXState: AXState{Editable: true, Expanded: ptr(expanded), Autocomplete: ptr("list")}, ActiveDescendant: ad}
+			AXState: AXState{Editable: true, Expanded: ptr(expanded), Autocomplete: ptr("list")}, ActiveDescendant: ad, VoiceOverTextField: true}
 		if expanded {
 			fe.VoiceOverPopup = popup
 		}
@@ -725,6 +725,7 @@ func TestAnnounceVoiceOverEditableComboBox(t *testing.T) {
 		{"choose", cb("Chile", false, nil), cb("c", true, chile),
 			[]string{"Chile", "Country", "list box pop-up", "collapsed", "combo box", "collapsed"}, true},
 		{"popup unknown", unknown, cb("", false, nil), []string{"expanded"}, true},
+		{"active descendant typed away", cb("ch", true, nil), cb("c", true, chile), []string{}, false},
 	}
 	for _, s := range steps {
 		if got := Announce(s.cur, s.prev, ""); !reflect.DeepEqual(got, s.want) {
@@ -743,7 +744,9 @@ func TestAnnounceVoiceOverEditableComboBox(t *testing.T) {
 	plain.Editable = false
 	drawn := cb("c", true, nil)
 	drawn.NVDAPopup = &FocusedElement{Role: ptr("option"), Name: ptr("Canada"), NodeID: -1}
-	for name, fe := range map[string]*FocusedElement{"select": sel, "select-only": plain, "drawn popup": drawn} {
+	rich := cb("c", true, nil)
+	rich.VoiceOverTextField = false
+	for name, fe := range map[string]*FocusedElement{"contenteditable": rich, "select": sel, "select-only": plain, "drawn popup": drawn} {
 		if VoiceOverEditableComboBox(fe) {
 			t.Errorf("%s: VoiceOverEditableComboBox = true", name)
 		}

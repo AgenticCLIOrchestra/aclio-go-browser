@@ -461,7 +461,7 @@ var setRoles = map[string]bool{
 //     toggles in a multi-selectable container is said again in full
 //     (voSelectionReread). An editable combo box's active descendant is
 //     its selected child, not a focus (VoiceOverEditableComboBox): a new
-//     one says its name and position only, one going away reads the combo
+//     one says its name and position only, one going away as it collapses reads the combo
 //     box again (voComboBoxReread), and expanding says the popup it
 //     controls after "expanded" (voControlledPopupWords).
 //   - Nothing changed, nothing is focused, or the element is ignored:
@@ -738,7 +738,8 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	// An editable combo box's active descendant is its selected child to
 	// VoiceOver, not its focus (VoiceOverEditableComboBox).
 	combo := VoiceOverEditableComboBox(cur)
-	reread := combo && cur.ActiveDescendant == nil && prev.ActiveDescendant != nil
+	// Only the recorded case: it goes away as the combo box collapses.
+	reread := combo && cur.ActiveDescendant == nil && prev.ActiveDescendant != nil && !expandedNow(cur) && expandedNow(prev)
 	if reread {
 		out = append(out, voComboBoxReread(now, w)...)
 	} else if now.name != before.name {
@@ -768,8 +769,9 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 
 // VoiceOverEditableComboBox reports whether fe is an editable combo box
 // whose active descendant VoiceOver hears as its selected child, not as a
-// focus: a combobox with a text field (Chromium's kTextFieldWithComboBox:
-// Blink's <input role="combobox">, and <input list>), not a native <select>,
+// focus: a combobox on an <input> or <textarea>
+// (Chromium's kTextFieldWithComboBox: <input role="combobox">, and <input list>; a
+// contenteditable one is a kComboBoxMenuButton, with a focus change), not a native <select>,
 // with no popup row Chrome draws for it (FocusedElement.NVDAPopup) and no
 // inner focus (NVDAFocus). On macOS Chromium's
 // BrowserAccessibilityManagerMac::FireGeneratedEvent posts
@@ -780,13 +782,13 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 // ui/accessibility/platform/browser_accessibility_manager_mac.mm). A list
 // box, tree or grid with its own active descendant gets a focus change.
 func VoiceOverEditableComboBox(fe *FocusedElement) bool {
-	return fe != nil && !fe.Ignored && deref(fe.Role) == "combobox" && fe.Editable && !fe.SelectElement &&
+	return fe != nil && !fe.Ignored && deref(fe.Role) == "combobox" && fe.Editable && fe.VoiceOverTextField && !fe.SelectElement &&
 		fe.NVDAPopup == nil && fe.NVDAFocus == nil
 }
 
 // VoiceOverComboBoxChange reports whether cur, an editable combo box
 // (VoiceOverEditableComboBox) still focused after prev, expanded,
-// collapsed or lost its active descendant: VoiceOver speaks that
+// or collapsed: VoiceOver speaks that
 // (kAXExpandedChangedNotification, the selected children changing to none)
 // before its echo of the key that did it, as real VoiceOver with Chrome
 // does ("expanded", "list box", "Countries", "4 items", then the typed "c").
@@ -794,7 +796,7 @@ func VoiceOverComboBoxChange(cur, prev *FocusedElement) bool {
 	if !VoiceOverEditableComboBox(cur) || prev == nil || prev.Ignored || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
 		return false
 	}
-	return expandedNow(cur) != expandedNow(prev) || (cur.ActiveDescendant == nil && prev.ActiveDescendant != nil)
+	return expandedNow(cur) != expandedNow(prev)
 }
 
 // expandedNow reports whether fe is expanded.
@@ -803,7 +805,8 @@ func expandedNow(fe *FocusedElement) bool {
 }
 
 // voComboBoxReread is what VoiceOver says of e, an editable combo box
-// (VoiceOverEditableComboBox), when its active descendant goes away: its
+// (VoiceOverEditableComboBox), when its active descendant goes away as it
+// collapses (the recorded case; Enter on an option): its
 // selected children change to none, and VoiceOver reads the combo box
 // itself in full, as on focus without the context it is in, but its value
 // first: "Chile", "Country", "list box pop-up", "collapsed", "combo box"

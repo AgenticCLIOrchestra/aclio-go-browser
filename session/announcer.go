@@ -1342,6 +1342,13 @@ func processLocked(a *announcer) {
 			prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+		if !moved && preset.VoiceOverEditableComboBox(fe) && fe.Expanded != nil && *fe.Expanded &&
+			(a.last.Expanded == nil || !*a.last.Expanded) {
+			// An editable combo box newly expanded: the popup it controls,
+			// which VoiceOver says after "expanded". Read only now, as it
+			// costs a few calls.
+			fe.VoiceOverPopup = controlledPopup(a.cdp, ev.Result.ObjectID)
+		}
 		if menuHeld(a) && a.voLast != nil && fe.NodeID != 0 && fe.NodeID == a.voLast.NodeID && !freshFocus(a, src) {
 			// The page's focus, changed, while NVDA's is on a menu
 			// (menustart.go): not NVDA's focus, so NVDA says nothing.

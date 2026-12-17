@@ -621,8 +621,7 @@ type voEchoMark struct {
 
 // voEchoAfterChange puts VoiceOver's echo of the last key (a.voEcho) after
 // its speech for fe, still focused, spoken from a.said[from] on, when fe is
-// an editable combo box the key expanded, collapsed or took the active
-// descendant from (preset.VoiceOverComboBoxChange) and that speech comes
+// an editable combo box the key expanded or collapsed (preset.VoiceOverComboBoxChange) and that speech comes
 // right after the echo: real VoiceOver with Chrome says "expanded", "list
 // box", "Countries", "4 items", then the typed "c"; and for Enter on an
 // option, the combo box read again and "collapsed", then the value's echo

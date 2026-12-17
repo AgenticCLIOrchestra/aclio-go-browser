@@ -3221,26 +3221,15 @@ func readOptionCount(s playwright.CDPSession, listBox int) int {
 	var sub struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
-	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": listBox}, &sub) != nil || len(sub.Nodes) == 0 {
-		return 0
-	}
-	t := voTreeOf(sub.Nodes)
-	n, ok := t.byBackend[listBox]
-	if !ok {
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": listBox, "role": "option"}, &sub) != nil {
 		return 0
 	}
 	count := 0
-	var walk func(int)
-	walk = func(i int) {
-		for _, c := range t.nodes[i].children {
-			if nd := t.nodes[c]; nd.role == "option" && !nd.ignored {
-				count++
-				continue
-			}
-			walk(c)
+	for _, n := range sub.Nodes {
+		if !n.Ignored {
+			count++
 		}
 	}
-	walk(n)
 	return count
 }
 

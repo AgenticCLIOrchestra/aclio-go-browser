@@ -195,6 +195,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.PosInSet, fe.SetSize = ariaPosition(fe.PosInSet, fe.SetSize, fe.Role, fe.ChromeRole, caret.describedFrom, fe.NVDAPosInSet, fe.NVDASetSize)
 		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
 		fe.AccessKey = caret.AccessKey
+		fe.VoiceOverTextField = caret.TextField
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
@@ -213,11 +214,6 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, fmt.Errorf("form popup: %w", err)
 	}
 	addShadowFocus(s, &fe) // NVDA's focus inside a date, time or media element (shadowfocus.go)
-	// The popup an expanded editable combo box controls, which VoiceOver
-	// says after "expanded".
-	if preset.VoiceOverEditableComboBox(&fe) && fe.Expanded != nil && *fe.Expanded {
-		fe.VoiceOverPopup = controlledPopup(s, id)
-	}
 	return &fe, nil
 }
 
@@ -248,6 +244,9 @@ type describedFrom struct {
 	InputType      string `json:"inputType"`
 	DetailsElement bool   `json:"detailsElement"`
 	SelectElement  bool   `json:"selectElement"`
+	// TextField is set on an <input> or a <textarea>, Blink's atomic text
+	// fields (domRole in focusedElementJS).
+	TextField bool `json:"textField"`
 	// AccessKey is preset.AXState's: the accesskey attribute, trimmed
 	// (domRole in focusedElementJS).
 	AccessKey string `json:"accessKey"`
@@ -1510,6 +1509,7 @@ const focusedElementJS = `function () {
     }
     if (n.tagName === 'DETAILS') o.detailsElement = true;
     if (n.tagName === 'SELECT') o.selectElement = true;
+    if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') o.textField = true;
     const k = (n.getAttribute('accesskey') || '').trim();
     if (k) o.accessKey = k;
   };
