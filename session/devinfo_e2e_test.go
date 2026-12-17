@@ -20,7 +20,7 @@ func TestE2ENVDADevInfo(t *testing.T) {
 	clock = func() time.Time { return time.Date(2026, 12, 2, 15, 4, 59, 123e6, time.Local) }
 	t.Cleanup(func() { clock = saved })
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Dev</title>
-<p><button id="save" class="primary">Save</button></p>
+<p><button id="save" class="primary">Save</button> <button id="more" aria-haspopup="dialog" aria-expanded="false">More actions</button> <button id="file" aria-haspopup="menu">File</button></p>
 <p><a href="#end" target="_self">Jump</a></p>
 <p><label for="who">Name</label> <input id="who" name="who" required></p>
 <p><input type="checkbox" id="cb"></p>
@@ -42,6 +42,14 @@ func TestE2ENVDADevInfo(t *testing.T) {
 			"IAccessible2 role: ROLE_SYSTEM_PUSHBUTTON", "IAccessible2 states: IA2_STATE_OPAQUE (1024)",
 			"IAccessible2 attributes: 'display:inline-block;tag:button;name-from:contents;class:primary;id:save;'",
 			"IAccessible2 relations: ",
+		}},
+		// A button with a dialog popup stays Chromium's kButton
+		// (ButtonRoleType); any other popup makes it kPopUpButton.
+		{"#more", []string{
+			"name: 'More actions'", "role: BUTTON", "IAccessible accRole: ROLE_SYSTEM_PUSHBUTTON",
+		}},
+		{"#file", []string{
+			"name: 'File'", "role: MENUBUTTON", "IAccessible accRole: ROLE_SYSTEM_BUTTONMENU",
 		}},
 		{"a", []string{
 			"name: 'Jump'", "role: LINK", "states: FOCUSED, LINKED, FOCUSABLE, INTERNAL_LINK",

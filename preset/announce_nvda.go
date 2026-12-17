@@ -242,9 +242,9 @@ func progressBarNVDA(kind string) bool {
 }
 
 // roleOfNVDA is e's role as NVDA sees it in Chrome: a button with
-// aria-pressed is a toggle button, one with a popup a menu button; a date,
-// time or colour input has the role Chromium gives it on Windows
-// (nvdaInputRoles), not its ARIA stand-in's.
+// aria-pressed is a toggle button, one with a popup other than a dialog a
+// menu button (popUpButtonNVDA); a date, time or colour input has the role
+// Chromium gives it on Windows (nvdaInputRoles), not its ARIA stand-in's.
 func roleOfNVDA(e element) nvdaRole {
 	if r, ok := nvdaInputRoles[e.chromeRole]; ok {
 		return r
@@ -311,7 +311,7 @@ func roleOfNVDA(e element) nvdaRole {
 		switch {
 		case e.state.Pressed != nil:
 			return nvdaRole{"TOGGLEBUTTON", "toggle button"}
-		case hasPopup(e):
+		case popUpButtonNVDA(e):
 			return nvdaRole{"MENUBUTTON", "menu button"}
 		}
 	}
@@ -320,6 +320,15 @@ func roleOfNVDA(e element) nvdaRole {
 
 func hasPopup(e element) bool {
 	return e.state.HasPopup != nil && *e.state.HasPopup != "" && *e.state.HasPopup != "false"
+}
+
+// popUpButtonNVDA is whether a button's popup makes it Chromium's
+// kPopUpButton (ROLE_SYSTEM_BUTTONMENU, NVDA's MENUBUTTON): any popup but a
+// dialog, which Blink's AXObject::ButtonRoleType leaves a kButton (NVDA's
+// BUTTON), as screen readers take the button menu role as a tip to leave the
+// virtual buffer. A dialog popup still says "opens dialog" (hasPopup).
+func popUpButtonNVDA(e element) bool {
+	return hasPopup(e) && *e.state.HasPopup != "dialog"
 }
 
 // AnnounceNVDA is Announce as NVDA says it in Chrome: the same events and the

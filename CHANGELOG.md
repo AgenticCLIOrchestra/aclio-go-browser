@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.330.1] - 2026-12-17
+
+### Fixed
+- NVDA calls a button with `aria-haspopup="dialog"` a "button", not a "menu button", as real NVDA with Chrome does: Tab onto `<button aria-haspopup="dialog" aria-expanded="false">More actions</button>` says "More actions", "button", "collapsed", "opens dialog", on focus and in browse mode (by line, quick navigation). Blink's `AXObject::ButtonRoleType` makes a button `kPopUpButton` (`ROLE_SYSTEM_BUTTONMENU`, NVDA's MENUBUTTON) only for a popup other than a dialog, as screen readers take the button menu role as a tip to leave the virtual buffer; a dialog popup stays `kButton` (`ROLE_SYSTEM_PUSHBUTTON`, NVDA's BUTTON). `roleOfNVDA` follows it (`popUpButtonNVDA` in `preset/announce_nvda.go`), and so does NVDA+F1's accRole (`session/devinfo.go`). `menu`, `true`, `listbox`, `tree` and `grid` stay "menu button"; VoiceOver is unchanged
+- The README's NVDA roles say so
+- Updated tests: `TestAnnounceNVDARoles`, `TestE2ENVDADevInfo`. New tests: `TestNVDAButtonPopupRoles`, `TestE2EDialogPopupButtonNVDA`
+
 ## [0.330.0] - 2026-12-17
 
 ### Fixed
@@ -4333,6 +4340,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.330.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.0...v0.330.1
 [0.330.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.329.1...v0.330.0
 [0.329.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.329.0...v0.329.1
 [0.329.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.328.0...v0.329.0

@@ -1485,3 +1485,39 @@ func TestE2EBrowseUnnamedFormContainerKeys(t *testing.T) {
 		{",", []string{"End"}},
 	})
 }
+
+// A button with aria-haspopup="dialog" is a "button" (Chromium's kButton:
+// ButtonRoleType leaves a dialog popup out of kPopUpButton), still "opens
+// dialog"; one with a menu popup a "menu button". On Tab, by line and by
+// quick navigation.
+func TestE2EDialogPopupButtonNVDA(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Popups</title>
+<p>Top</p>
+<p><button aria-haspopup="dialog" aria-expanded="false">More actions</button></p>
+<p><button aria-haspopup="menu" aria-expanded="false">File</button></p>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"button", "collapsed", "opens dialog", "More actions"}},
+		{"ArrowDown", []string{"menu button", "collapsed", "sub Menu", "File"}},
+		{"Control+Home", []string{"Top"}},
+		{"b", []string{"More actions", "button", "collapsed", "opens dialog"}},
+		{"b", []string{"File", "menu button", "collapsed", "sub Menu"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Control+Home"))
+	browseStep(t, b, js(`document.activeElement.blur()`))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"More actions", "button", "collapsed", "opens dialog"}) {
+		t.Errorf("Tab: NVDA %q, want More actions · button · collapsed · opens dialog", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"File", "menu button", "collapsed", "sub Menu"}) {
+		t.Errorf("Tab: NVDA %q, want File · menu button · collapsed · sub Menu", nvda)
+	}
+}

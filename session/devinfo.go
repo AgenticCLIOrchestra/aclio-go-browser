@@ -754,8 +754,8 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		switch {
 		case f.Pressed != nil:
 			r = chromiumRole{"ROLE_SYSTEM_PUSHBUTTON", "IA2_ROLE_TOGGLE_BUTTON"} // kToggleButton
-		case f.HasPopup != nil && *f.HasPopup != "" && *f.HasPopup != "false":
-			r = chromiumRole{"ROLE_SYSTEM_BUTTONMENU", ""} // kPopUpButton
+		case f.HasPopup != nil && *f.HasPopup != "" && *f.HasPopup != "false" && *f.HasPopup != "dialog":
+			r = chromiumRole{"ROLE_SYSTEM_BUTTONMENU", ""} // kPopUpButton (ButtonRoleType: not for a dialog popup)
 		}
 	case "form":
 		if f.Name == "" {
