@@ -649,11 +649,16 @@ func TestE2ELiveRegionBeforeStateChange(t *testing.T) {
 <button id="s" aria-expanded="false">Show</button>
 <div id="live" aria-live="polite"></div>
 <button id="t" aria-expanded="false">Toggle</button>
+<button id="late" aria-expanded="false">Late</button>
+<button id="soon" aria-expanded="false">Soon</button>
 <script>
 const r = document.getElementById('r'), s = document.getElementById('s'), t = document.getElementById('t'), live = document.getElementById('live');
 r.onclick = () => { r.setAttribute('aria-expanded', 'true'); const p = document.createElement('p'); p.textContent = 'Checked travel, payroll and software spend by quarter.'; r.after(p); };
 s.onclick = () => { s.setAttribute('aria-expanded', 'true'); live.textContent = 'Shown now'; };
 t.onclick = () => t.setAttribute('aria-expanded', t.getAttribute('aria-expanded') !== 'true');
+const late = document.getElementById('late'), soon = document.getElementById('soon');
+late.onclick = () => { late.setAttribute('aria-expanded', 'true'); setTimeout(() => live.textContent = 'forty later', 40); };
+soon.onclick = () => { soon.setAttribute('aria-expanded', 'true'); setTimeout(() => live.textContent = 'five later', 5); };
 </script>`)
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
@@ -672,6 +677,14 @@ t.onclick = () => t.setAttribute('aria-expanded', t.getAttribute('aria-expanded'
 			[]string{"Saved"}, []string{"Saved"}},
 		{"last button", []action.Action{press("Tab")}, nil, nil},
 		{"state change alone", []action.Action{press("Enter")}, []string{"expanded"}, []string{"expanded"}},
+		{"next button again", []action.Action{press("Tab")}, nil, nil},
+		// Live text 40 ms after the state change is past NVDA's pump delay:
+		// it stays after "expanded"; 5 ms after, it jumps ahead.
+		{"live text 40 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
+			[]string{"expanded", "forty later"}, []string{"expanded", "forty later"}},
+		{"last button again", []action.Action{press("Tab")}, nil, nil},
+		{"live text 5 ms later", []action.Action{press("Enter"), js(`new Promise(r => setTimeout(r, 100))`)},
+			[]string{"five later", "expanded"}, []string{"expanded", "five later"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, c.do...)
 		if c.nvda == nil {
