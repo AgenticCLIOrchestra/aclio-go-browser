@@ -571,14 +571,14 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   under the cursor isn't focused (focus speech already says the focused element's changes, and its active
   descendant's), VoiceOver alone, in any NVDA mode, says:
   - its value or state change as focus speech words the same change of the focused element: VO+Space on an
-    unfocusable `<div role="checkbox">` "checked", VO+Backslash on an unfocusable `aria-expanded` element
-    "expanded", a new value (medium confidence), and so nothing for the states Chromium posts no
+    unfocusable `<div role="checkbox">` "checked", "Agree", "checkbox", VO+Backslash on an unfocusable `aria-expanded` button
+    "More", "expanded", "button", a new value (medium confidence), and so nothing for the states Chromium posts no
     notification for (`aria-selected`, visited, `aria-current`, `aria-haspopup`, required, disabled); the full re-read of
     an item whose selection toggles in a multi-selectable container is the focus's alone; and nothing for the item
     the cursor was on when focus moved away in the same step with the cursor following it (cursor tracking on):
     Chromium fires the focus event before the other elements' events it holds back, so a menu button that moves
     focus into its menu as it expands says no "expanded" after the menu's item (with tracking off, the cursor stays
-    on the button and "expanded" is said, not measured);
+    on the button and the button is read again after the item, "Actions", "menu pop-up", "expanded", "button", not measured);
   - a progress bar's new value as VoiceOver says it: its `aria-valuetext`, else its value as a percentage of its
     range, "40 percent" (as focus speech says it, see VoiceOver's wording below; "When progress indicator changes
     under VoiceOver cursor");
