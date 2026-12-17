@@ -222,7 +222,7 @@ func gridFocusVoiceOver(cur, prev *FocusedElement, w wording) ([]string, bool) {
 	}
 	if !focusWasCellInVoiceOver(prev, cur.NodeID) {
 		grid := elementOf(cur)
-		out = appendNonEmpty(out, grid.name, roleWord(grid, w), gridSizeVoiceOver(cur.TableRows, cur.TableColumns))
+		out = appendNonEmpty(out, grid.name, roleWord(grid, w), tableSizeVoiceOver(deref(cur.Role), cur.TableRows, cur.TableColumns))
 	}
 	return out, true
 }
@@ -246,16 +246,6 @@ func gridCellPlaceVoiceOver(c *BrowseTableCell, ctx []ContextItem, numbers bool)
 		}
 	}
 	return strings.Join(parts, ", ")
-}
-
-// gridSizeVoiceOver is a focused grid's size as VoiceOver says it after a
-// row or cell focus lands on: columns first, "3 columns, 4 rows"; "" when
-// either count is unknown.
-func gridSizeVoiceOver(rows, columns int) string {
-	if rows < 1 || columns < 1 {
-		return ""
-	}
-	return plural(columns, "column", "columns") + ", " + plural(rows, "row", "rows")
 }
 
 // focusWasCellInVoiceOver reports whether VoiceOver's focus in fe was a cell
