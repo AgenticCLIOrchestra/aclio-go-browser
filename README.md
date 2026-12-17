@@ -3704,8 +3704,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     beside it, when they have no useful text of their own (NVDA's `nodeHasUsefulContent`: none, white space, or an
     icon font's private use glyphs, up to 3 characters). So do check boxes and radio buttons without a visible label
     ("check box", "not checked", "Subscribe"), and an icon button with only an `aria-label`, or an icon font glyph,
-    reads "button", "Close". With real text, the text stays: `<a aria-label="Close dialog">X</a>` reads "link", "X",
-    and quick navigation says "X", "Close dialog", "link".
+    reads "button", "Close". An explicit name (`aria-label`, `aria-labelledby`) replaces their text too, which isn't
+    in the buffer at all (gecko_ia2 doesn't render the children): `<a href="#" aria-label="Read more about exports">Read
+    more</a>` reads "same page", "link", "Read more about exports", and `k` says "Read more about exports", "same
+    page", "link", the label once. The Elements List and say all have the label too. A link named by its text reads as
+    it was.
   - **Tables:** a table never says its name, but one without a visible `<caption>` (an `aria-label`, say) reads it as
     its summary text after "with 2 rows and 1 column".
   - **Quick navigation and focus** (including the container keys) always say the name, label or not, so a field

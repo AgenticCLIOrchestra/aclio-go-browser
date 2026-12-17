@@ -238,8 +238,12 @@ func nameIsContentNVDA(kind string, f BrowseField) bool {
 }
 
 // NVDANameIsContent reports whether NVDA's buffer takes f's name as its
-// content (nameIsContentNVDA): it then has no name attribute of f
-// (gecko_ia2 adds one only when !nameIsContent), only its text.
+// content (gecko_ia2's nameIsContent; see nameIsContentNVDA): it then has no
+// name attribute of f (gecko_ia2 adds one only when !nameIsContent), only its
+// text. With an explicit name (aria-label, aria-labelledby: Chromium's
+// explicit-name) the buffer renders that name as the field's text in place of
+// its children (renderChildren is false for nameIsContent && nameIsExplicit),
+// so a link's or button's own text isn't in the buffer at all.
 func NVDANameIsContent(f BrowseField) bool {
 	e := browseElement(f)
 	return nameIsContentNVDA(behaviourKindNVDA(e, roleOfNVDA(e)), f)
@@ -354,10 +358,12 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	case reason == BrowseDetail:
 		// The character or word read next is the text.
 		f.Content = ""
-	case !NVDAUsefulContent(f.Content) && f.Name != "" && !f.Editable && nameIsContentNVDA(kind, f):
-		// A field whose name is its content, with no useful text of its
-		// own (an icon button, its glyph a private use character; a check
-		// box with an aria-label), shows its name as its text.
+	case (f.NameExplicit || !NVDAUsefulContent(f.Content)) && f.Name != "" && !f.Editable && nameIsContentNVDA(kind, f):
+		// A field whose name is its content, named explicitly (a link with
+		// an aria-label: gecko_ia2 doesn't render its children) or with no
+		// useful text of its own (an icon button, its glyph a private use
+		// character; a check box with an aria-label), shows its name as
+		// its text, said once.
 		f.Content = f.Name
 	}
 	// By line or in say all, the name only when NVDA always reports it. A

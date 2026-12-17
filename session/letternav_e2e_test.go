@@ -157,13 +157,13 @@ func TestE2EQuickNavGraphicImageMap(t *testing.T) {
 		+ '<div role="progressbar" aria-label="Loading"></div>'
 		+ '<p>End</p>'`))
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	for _, want := range [][]string{{"Logo", "graphic"}, {"bar", "Chart", "graphic"}, {"no next graphic"}} {
+	for _, want := range [][]string{{"Logo", "graphic"}, {"Chart", "graphic"}, {"no next graphic"}} {
 		if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("g: NVDA %q, want %q", nvda, want)
 		}
 	}
 	browseStep(t, b, press("Control+Home"))
-	for _, want := range [][]string{{"same page", "link", "Kitchen"}, {"graphic", "Logo"}, {"graphic", "bar"}, {"Loading", "busy indicator"}, {"End"}} {
+	for _, want := range [][]string{{"same page", "link", "Kitchen"}, {"graphic", "Logo"}, {"graphic", "Chart"}, {"Loading", "busy indicator"}, {"End"}} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
 		}
