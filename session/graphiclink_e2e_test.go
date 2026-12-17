@@ -44,3 +44,16 @@ func TestE2EGraphicInLink(t *testing.T) {
 		t.Errorf("Tab: NVDA %q, want %q", nvda, both)
 	}
 }
+
+// Find reads a link holding a graphic from the match on, as it reads any
+// link (the pieces of the graphic are cut with the text).
+func TestE2EGraphicInLinkFind(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/graphiclink")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browseStep(t, b, press("NVDA+Control+F"), typeKeys("file"))
+	nvda, _, _ := browseStep(t, b, press("Enter"))
+	if !reflect.DeepEqual(nvda, []string{"same page", "link", "file"}) {
+		t.Errorf("Find: NVDA %q", nvda)
+	}
+}
