@@ -1080,7 +1080,7 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // input's and a meter's value comes before the name: "Medium, Size, menu
 // pop-up, collapsed, button"; a meter named by aria-labelledby says none;
 // a multi-line text field's comes after the role, valueLast), states, role
-// ("blank" after it for an unnamed, empty text field, isBlankTextField), a
+// ("blank" after it for an empty text field with no name or one named only by its placeholder, isBlankTextField), a
 // table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), a header's sort direction
@@ -1183,8 +1183,8 @@ func voMathWords(e element, w wording) []string {
 // name, and Content is ignored for it. The name and the value are said once
 // when they are the same text, where the first of them comes. Status is the
 // state words and "clickable" (AppleVis: "dimmed, visited, clickable,
-// etc."). Type carries what follows the role word (an unnamed empty
-// field's "blank", a table's size, a cell's headers and coordinates, a sort
+// etc."). Type carries what follows the role word (an empty
+// field with no name or named only by its placeholder: "blank", a table's size, a cell's headers and coordinates, a sort
 // direction). The position in its set, the description and the key
 // shortcuts aren't parts: they are always said, after the ordered parts, in
 // VoiceOver's default order.
