@@ -485,11 +485,12 @@ func queueStamp(a *announcer, src queueSource) (float64, bool) {
 }
 
 // descendantMoved reports whether fe's active descendant is another than
-// prev's: Chromium reports that as a focus change.
+// prev's, or prev's (or an open popup) went away, as a select's popup
+// closing does: Chromium reports that as a focus change.
 func descendantMoved(fe, prev *preset.FocusedElement) bool {
 	ad := fe.ActiveDescendant
 	if ad == nil {
-		return false
+		return prev != nil && (prev.ActiveDescendant != nil || (prev.NVDAPopup != nil && fe.NVDAPopup == nil))
 	}
 	pad := prev.ActiveDescendant
 	return pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID

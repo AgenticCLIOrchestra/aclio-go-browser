@@ -717,6 +717,22 @@ c.onkeydown = e => { if (e.key === 'ArrowDown') { c.setAttribute('aria-activedes
 	}
 }
 
+// A select popup closing gives the focus back to the select, a focus event
+// NVDA pumps at once: the value is not reordered before "Showing".
+func TestE2ESelectPopupCloseNotMarked(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Sel</title>
+<select id="s" aria-label="Fruit"><option>Apple</option><option>Banana</option><option>Date</option></select>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	browseStep(t, b, press("Alt+ArrowDown"))
+	browseStep(t, b, press("ArrowDown"))
+	nvda, vo, _ := browseStep(t, b, press("Escape"))
+	if len(nvda) > 0 && strings.HasPrefix(nvda[0], "Showing") {
+		t.Errorf("NVDA %q after closing the popup, want the value before Showing; VoiceOver %q", nvda, vo)
+	}
+}
+
 // Live regions speak in the active tab only, iframes' included: not in a
 // background tab; after a switch, the new tab's do.
 func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
