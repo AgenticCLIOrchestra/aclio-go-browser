@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.343.0] - 2026-12-17
+
+### Fixed
+- NVDA's browse mode reads a named graphic inside a link, button, heading or other single-line field as NVDA's Chromium buffer has it, a field of its own whose alt is its text (gecko_ia2 renders the field's children unless its name is explicit, a graphic's name as its text): `<a href="#q"><img alt="Quarterly report"> Quarterly report</a>` reads "Quarterly report", "graphic", "Quarterly report", "same page", "link" on Tab and K (as recorded with NVDA 2026.3.2 and Chrome 158), and "same page", "link", "graphic", "Quarterly report", "Quarterly report" by line (from NVDA's speech code, not recorded). It was "Quarterly report", "Quarterly report Quarterly report", "same page", "link", and by line "same page", "link", "Quarterly report", without the graphic. With "report graphics" off the alt is read without its role. A link holding only an image reads as before ("Quarterly report", "same page", "link"). The pieces are `BrowseField.ContentParts`
+- On quick navigation and focus, a field whose name is its content (a link, button, heading, tab, menu item, graphic) no longer says a name taken from its contents apart from its text: NVDA's buffer adds the name as an attribute only when it isn't the content. An explicit name (`aria-label`, …) is said as before
+- VoiceOver's speech is unchanged
+- The README describes graphics inside a field
+- NVDA Find reads a graphic link from the match on and drops the graphic's pieces (`session/find.go`)
+- New tests: `TestNVDABrowseGraphicInLink`, `TestE2EGraphicInLink`, `TestE2EGraphicInLinkFind`
+
 ## [0.342.0] - 2026-12-17
 
 ### Fixed
@@ -4520,6 +4530,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.343.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.342.0...v0.343.0
 [0.342.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.341.0...v0.342.0
 [0.341.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.340.0...v0.341.0
 [0.340.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.339.0...v0.340.0

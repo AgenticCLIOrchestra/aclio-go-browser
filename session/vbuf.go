@@ -708,6 +708,9 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 			b.nodes[i].cat = preset.VoiceOverBufferCategory(set, b.nodes[i].field)
 		} else {
 			b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
+			if b.nodes[i].cat == preset.BrowseSingleLine {
+				graphicContent(b, i)
+			}
 		}
 		if voiceOver && (voDateField(b.nodes[i].field) || b.nodes[i].field.Role == "treegrid") {
 			b.nodes[i].cat = preset.BrowseSingleLine // a treegrid: one item, its selected item, to VoiceOver
@@ -1311,6 +1314,101 @@ func geckoBlock(d string) bool {
 		return false
 	}
 	return true
+}
+
+// graphicContent gives single-line field i of NVDA's buffer (a link, a
+// button, a heading, …) the named graphics inside it as parts of its
+// content (BrowseField.ContentParts): gecko_ia2 renders the children of a
+// field whose name isn't explicit, a graphic among them a field of its own
+// whose name is its text (an <img>'s alt), so the link
+// <a><img alt="Report"> Report</a> reads "Report", "graphic", "Report".
+// textOf, static text only, leaves graphics out. A field with no useful
+// text besides its graphics keeps its content as it was (a link holding
+// only an image reads its name as its text, NVDABrowseEnter), as does an
+// editable field, a list box or a tree (their content is their selected
+// item), a combo box (gecko_ia2 renders none of its children) and a field
+// with an explicit name (whose name, for a link, button or heading, the
+// buffer renders in place of its children).
+func graphicContent(b *vbuf, i int) {
+	f := &b.nodes[i].field
+	if f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
+		preset.NVDABrowseRole(*f) == "COMBOBOX" {
+		return
+	}
+	var parts []preset.BrowseContentPart
+	graphic, text := false, false
+	// Text is gathered as nvdaTextOf does (each text node as it is, a line
+	// break or a block a newline), a part ending at a graphic, and each
+	// part's white space is collapsed on its own.
+	var cur strings.Builder
+	flush := func() {
+		if t := strings.Join(strings.Fields(cur.String()), " "); t != "" {
+			text = text || preset.NVDAUsefulContent(t)
+			parts = append(parts, preset.BrowseContentPart{Text: t})
+		}
+		cur.Reset()
+	}
+	var walk func(int)
+	walk = func(n int) {
+		vn := b.nodes[n]
+		if vn.ax.Ignored {
+			for _, c := range vn.children {
+				walk(c)
+			}
+			return
+		}
+		if n != i && graphicPart(b, n) {
+			flush()
+			parts = append(parts, preset.BrowseContentPart{Text: strings.TrimSpace(vn.ax.Name.Value), Graphic: true})
+			graphic = true
+			return
+		}
+		switch vn.internal {
+		case "StaticText":
+			if vn.ax.Name != nil {
+				cur.WriteString(vn.ax.Name.Value)
+			}
+			return
+		case "LineBreak":
+			cur.WriteString("\n")
+			return
+		}
+		block := n != i && geckoBlock(vn.display)
+		if block {
+			cur.WriteString("\n")
+		}
+		for _, c := range vn.children {
+			walk(c)
+		}
+		if block {
+			cur.WriteString("\n")
+		}
+	}
+	walk(i)
+	flush()
+	if !graphic || !text {
+		return
+	}
+	texts := make([]string, len(parts))
+	for k, p := range parts {
+		texts[k] = p.Text
+	}
+	f.Content, f.ContentParts = strings.Join(texts, " "), parts
+}
+
+// graphicPart reports whether node n is a named graphic NVDA's buffer
+// renders as a field of its own, its name its text: an image (Chromium's
+// ROLE_SYSTEM_GRAPHIC) with a name, not an <img> with a <map> (an image map,
+// whose name isn't rendered).
+func graphicPart(b *vbuf, n int) bool {
+	ax := b.nodes[n].ax
+	if ax.Name == nil || strings.TrimSpace(ax.Name.Value) == "" {
+		return false
+	}
+	if r := roleOfNode(b, n); r != "image" && r != "img" {
+		return false
+	}
+	return !b.nodes[n].field.ImageMap
 }
 
 // ariaDescribed reports whether description, element id's accessible

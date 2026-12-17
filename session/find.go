@@ -438,7 +438,7 @@ func sayFrom(a *announcer, buf *vbuf, l, off int) {
 				if f.Name == f.Content {
 					f.Name = tail
 				}
-				f.Content = tail
+				f.Content, f.ContentParts = tail, nil
 			}
 			segs = append(segs, s)
 		}

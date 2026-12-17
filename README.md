@@ -3727,7 +3727,14 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Tables:** a table never says its name, but one without a visible `<caption>` (an `aria-label`, say) reads it as
     its summary text after "with 2 rows and 1 column".
   - **Quick navigation and focus** (including the container keys) always say the name, label or not, so a field
-    whose label is on its line can be heard twice ("Query", "Query edit"), as in NVDA.
+    whose label is on its line can be heard twice ("Query", "Query edit"), as in NVDA. A link, button, heading or
+    other field whose name is its text doesn't say a name taken from its contents: it has none apart from its text.
+- **Graphics inside a field** (gecko_ia2 renders a link's, button's or heading's children, a graphic among them a field
+  of its own whose alt is its text): `<a href="#q"><img alt="Quarterly report"> Quarterly report</a>` reads
+  "Quarterly report", "graphic", "Quarterly report", "same page", "link" on Tab and K, and "same page", "link",
+  "graphic", "Quarterly report", "Quarterly report" by line. With "report graphics" off the alt is read without its
+  role. A link holding only an image reads its alt as its text, "Quarterly report", "same page", "link". VoiceOver's
+  buffer is unchanged.
 - **Table cells** (NVDA's `PRESCAT_CELL`, as `getControlFieldSpeech` and `getPropertiesSpeech` speak it). A cell is a
   line of its own, as its `table-cell` display makes it a block in NVDA's buffer. Entering one, NVDA says:
   - **Row:** the text of the row's header cells and "row 2", only when the row changed since the last cell it spoke.

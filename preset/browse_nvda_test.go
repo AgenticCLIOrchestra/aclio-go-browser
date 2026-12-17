@@ -276,6 +276,39 @@ func TestNVDABrowseEnter(t *testing.T) {
 	}
 }
 
+// A graphic inside a link is a field of its own in NVDA's buffer, its alt
+// its text, its role after it on quick navigation and focus, before it by
+// line; the link's name, taken from its contents, isn't said apart. With
+// reportGraphics off the graphic is layout, its text alone.
+func TestNVDABrowseGraphicInLink(t *testing.T) {
+	link := BrowseField{Role: "link", Name: "Quarterly report Quarterly report", Content: "Quarterly report Quarterly report",
+		ContentParts: []BrowseContentPart{{Text: "Quarterly report", Graphic: true}, {Text: "Quarterly report"}}, AXState: AXState{SamePage: true}}
+	off := NVDADefaults()
+	off.ReportGraphics = false
+	for _, c := range []struct {
+		name   string
+		s      *NVDASettings
+		f      BrowseField
+		reason BrowseReason
+		want   []string
+	}{
+		{"by K", nil, link, BrowseQuickNav, []string{"Quarterly report", "graphic", "Quarterly report", "same page", "link"}},
+		{"by line", nil, link, BrowseCaret, []string{"same page", "link", "graphic", "Quarterly report", "Quarterly report"}},
+		{"by character", nil, link, BrowseDetail, []string{"same page", "link"}},
+		{"graphics off, by K", &off, link, BrowseQuickNav, []string{"Quarterly report", "Quarterly report", "same page", "link"}},
+		// A name from the contents that isn't the text, not said; an
+		// explicit one is, in place of the text.
+		{"name from contents", nil, BrowseField{Role: "link", Name: "Read more", Content: "Read"}, BrowseQuickNav, []string{"Read", "link"}},
+		{"explicit name", nil, BrowseField{Role: "link", Name: "Read more", NameExplicit: true, Content: "Read"}, BrowseQuickNav, []string{"Read more", "link"}},
+		// A link holding only an image: its name as its text.
+		{"image only", nil, BrowseField{Role: "link", Name: "Quarterly report", AXState: AXState{SamePage: true}}, BrowseQuickNav, []string{"Quarterly report", "same page", "link"}},
+	} {
+		if got := NVDABrowseEnter(nil, c.s, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // A description (aria-describedby, title) is spoken on quick navigation and
 // focus only, with reportObjectDescriptions; an aria-description by line, in
 // say all and by character or word too, and entering a layout field. One

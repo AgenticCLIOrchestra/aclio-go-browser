@@ -1514,7 +1514,7 @@ func cutField(buf *vbuf, s vbufSeg) preset.BrowseField {
 		if f.Name == f.Content || f.Content == "" {
 			f.Name = s.text
 		}
-		f.Content = s.text
+		f.Content, f.ContentParts = s.text, nil
 	}
 	return f
 }

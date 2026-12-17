@@ -37,12 +37,18 @@ type BrowseField struct {
 	AXState
 	// Content is the field's text, for a field read as one piece (a link, a
 	// button, a heading, …).
-	Content  string
-	Items    int  // a list: its items
-	Rows     int  // a table: its rows
-	Columns  int  // a table: its columns
-	Editable bool // takes typed text (a text field, a contenteditable)
-	Nested   bool // inside another browse field (a dialog that is, say, a marker)
+	Content string
+	// ContentParts is Content in pieces when a named graphic inside the
+	// field is a field of its own in NVDA's buffer (gecko_ia2 renders a
+	// graphic's name as its text, its role kept): a link holding an image
+	// with alt text and then text. Their texts, joined by spaces, are
+	// Content. Nil when Content is plain text.
+	ContentParts []BrowseContentPart
+	Items        int  // a list: its items
+	Rows         int  // a table: its rows
+	Columns      int  // a table: its columns
+	Editable     bool // takes typed text (a text field, a contenteditable)
+	Nested       bool // inside another browse field (a dialog that is, say, a marker)
 	// NameExplicit is set when the name doesn't come from the field's
 	// content (Chromium's explicit-name: aria-label, aria-labelledby, a
 	// <label>, <legend> or <caption>, a placeholder, a title, …).
@@ -74,6 +80,13 @@ type BrowseField struct {
 	// other target or one whose role the buffer doesn't learn; empty when
 	// it has no aria-details (see the session's vbuf.bufferDetails).
 	BufferDetails []string
+}
+
+// BrowseContentPart is a piece of a single-line field's content: text, or
+// a graphic inside the field, its name as its text.
+type BrowseContentPart struct {
+	Text    string
+	Graphic bool
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
@@ -357,14 +370,14 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	switch {
 	case reason == BrowseDetail:
 		// The character or word read next is the text.
-		f.Content = ""
+		f.Content, f.ContentParts = "", nil
 	case (f.NameExplicit || !NVDAUsefulContent(f.Content)) && f.Name != "" && !f.Editable && nameIsContentNVDA(kind, f):
 		// A field whose name is its content, named explicitly (a link with
 		// an aria-label: gecko_ia2 doesn't render its children) or with no
 		// useful text of its own (an icon button, its glyph a private use
 		// character; a check box with an aria-label), shows its name as
 		// its text, said once.
-		f.Content = f.Name
+		f.Content, f.ContentParts = f.Name, nil
 	}
 	// By line or in say all, the name only when NVDA always reports it. A
 	// table's never, but its buffer has the table's summary as text at its
@@ -403,9 +416,12 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 			kind != "EDITABLETEXT" && r.kind != "COMBOBOX" && r.kind != "TREEVIEW" && r.kind != "LIST"
 		var out []string
 		if contentFirst {
-			out = appendNonEmpty(out, f.Content)
+			out = append(out, browseContentNVDA(loc, &set, f, reason)...)
 		}
-		if f.Name != f.Content {
+		// A name taken from the field's content isn't an attribute of a
+		// field whose name is its content (gecko_ia2 adds the name only
+		// when !nameIsContent): its text is all that is read.
+		if f.Name != f.Content && (f.NameExplicit || !nameIsContentNVDA(kind, f)) {
 			out = appendNonEmpty(out, f.Name)
 		}
 		if r.kind == "LINK" { // a link's states come before its role
@@ -429,7 +445,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out = appendNonEmpty(out, value, description, level, shortcut)
 		if !contentFirst {
-			out = appendNonEmpty(out, f.Content)
+			out = append(out, browseContentNVDA(loc, &set, f, reason)...)
 		}
 		if f.Invalid != nil {
 			out = appendNonEmpty(out, deref(f.ErrorMessage))
@@ -485,6 +501,32 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		if f.Level != nil {
 			out = append(out, levelNVDA(loc, *f.Level))
+		}
+	}
+	return out
+}
+
+// browseContentNVDA is f's content as NVDA reads it entering f for reason
+// under settings set: its text, each graphic in it (ContentParts) a field of
+// its own whose name is its text, said with its role "graphic" (none with
+// reportGraphics off, the graphic then layout): after its text on quick
+// navigation and focus (speech's _shouldSpeakContentFirst, the role at the
+// graphic's end), before it by line and in say all.
+func browseContentNVDA(loc *nvdalocale.Locale, set *NVDASettings, f BrowseField, reason BrowseReason) []string {
+	if len(f.ContentParts) == 0 {
+		return appendNonEmpty(nil, f.Content)
+	}
+	var out []string
+	for _, p := range f.ContentParts {
+		if !p.Graphic || !set.ReportGraphics {
+			out = appendNonEmpty(out, p.Text)
+			continue
+		}
+		role := roleLabelNVDA(loc, nvdaRole{"GRAPHIC", "graphic"})
+		if reason == BrowseQuickNav {
+			out = appendNonEmpty(out, p.Text, role)
+		} else {
+			out = appendNonEmpty(out, role, p.Text)
 		}
 	}
 	return out
