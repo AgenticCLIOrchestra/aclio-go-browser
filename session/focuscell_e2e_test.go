@@ -37,7 +37,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 		id       string
 		vo, nvda []string
 	}{
-		{"a30", []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
+		{"a30", []string{"People", "table", "2 columns, 3 rows", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
 		{"b41", []string{"41", "Bob", "row 3 of 3, column 2 of 2"}, []string{"41", "Bob", "row 3"}},
 		{"bob", []string{"Bob", "row header", onIn("row header", "table")}, []string{"Bob", "row header", "Name", "column 1"}},
 		{"ann", []string{"Ann", "row header", onIn("row header", "table")}, []string{"Ann", "row header", "row 2"}},
@@ -98,7 +98,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 
 	// A grid's active descendant cell, as it moves along the row.
 	focus("scores")
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "table", "1 row, 2 columns", "1", "row 1 of 1, column 1 of 2"}) ||
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "table", "2 columns, 1 row", "1", "row 1 of 1, column 1 of 2"}) ||
 		!reflect.DeepEqual(nvda, []string{"Scores", "table", "1", "row 1", "column 1"}) {
 		t.Errorf("active descendant: VoiceOver %q, NVDA %q", vo, nvda)
 	}
@@ -133,7 +133,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 		id       string
 		vo, nvda []string
 	}{
-		{"src", []string{"Files", "tree grid", "3 rows, 2 columns", "src 4 KB", "expanded"}, []string{"Files", "table", "level 1", "src 4 KB", "expanded", "1 of 2"}},
+		{"src", []string{"Files", "tree grid", "2 columns, 3 rows", "src 4 KB", "expanded"}, []string{"Files", "table", "level 1", "src 4 KB", "expanded", "1 of 2"}},
 		{"docs", []string{"docs 1 KB", "collapsed"}, []string{"docs 1 KB", "collapsed", "2 of 2", "level 1"}},
 		{"srcsize", []string{"4 KB", "Size", "row 2 of 3, column 2 of 2"}, []string{"4 KB", "row 2", "Size", "column 2"}},
 	} {
@@ -165,7 +165,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 	focus("save")
 	TakeAnnouncements(b)
 	focus("p1")
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Picks", "table", "1 row, 2 columns", "Ann", "selected", "row 1 of 1, column 1 of 2"}) ||
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Picks", "table", "2 columns, 1 row", "Ann", "selected", "row 1 of 1, column 1 of 2"}) ||
 		!reflect.DeepEqual(nvda, []string{"Picks", "table", "Ann", "row 1", "column 1"}) {
 		t.Errorf("only selected cell: VoiceOver %q, NVDA %q", vo, nvda)
 	}

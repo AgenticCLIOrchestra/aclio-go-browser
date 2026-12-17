@@ -58,20 +58,20 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
 		{"VO+ArrowRight", []string{"list", "bullet", "One", "1 of 2"}},
 		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 2"}},
-		{"VO+ArrowRight", []string{"end of list", "table", "2 rows, 1 column"}},
+		{"VO+ArrowRight", []string{"end of list", "table", "1 column, 2 rows"}},
 		{"VO+ArrowLeft", []string{"list", "bullet", "Two", "2 of 2"}},
 	})
 	run("announce groups", func(b *Browser) { SetVoiceOverGrouping(b, preset.VoiceOverGroupingAnnounce) }, []step{
 		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
 		{"VO+ArrowRight", []string{"list", "bullet", "One", "1 of 2"}},
 		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 2"}},
-		{"VO+ArrowRight", []string{"out of list", "table", "2 rows, 1 column"}},
+		{"VO+ArrowRight", []string{"out of list", "table", "1 column, 2 rows"}},
 	})
 	run("ignore groups", func(b *Browser) { SetVoiceOverGrouping(b, preset.VoiceOverGroupingIgnore) }, []step{
 		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
 		{"VO+ArrowRight", []string{"bullet", "One", "1 of 2"}},
 		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 2"}},
-		{"VO+ArrowRight", []string{"table", "2 rows, 1 column"}},
+		{"VO+ArrowRight", []string{"table", "1 column, 2 rows"}},
 		// Tables always require interaction.
 		{"VO+ArrowRight", []string{"Email"}},
 	})

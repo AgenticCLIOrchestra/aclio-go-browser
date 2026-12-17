@@ -1025,6 +1025,12 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if said := buf.math(n); len(said) > 0 {
 		fe.MathSpeech = withoutLangItems(said)
 	}
+	// A table, grid or tree grid in VoiceOver's buffer: its size, which
+	// VoiceOver says on landing on it (a find command's voMoveTo) as it does
+	// on focus. NVDA's buffer leaves it to navCurrent, the query that says it.
+	if buf.voiceOver && slices.Contains(tableRoles, f.Role) {
+		fe.TableRows, fe.TableColumns = f.Rows, f.Columns
+	}
 	// A <math> in VoiceOver's buffer: "math", then its expression in words
 	// (vomath.go).
 	if buf.voiceOver && f.ChromeRole == voMathRole {

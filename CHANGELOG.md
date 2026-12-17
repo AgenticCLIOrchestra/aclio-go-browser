@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.332.0] - 2026-12-17
+
+### Fixed
+- VoiceOver says a table's size when a VO find command lands its cursor on one, as real VoiceOver with Chrome does: VO+Command+T onto `<table><caption>Revenue by quarter</caption>…` says "Revenue by quarter", "table", "3 columns, 3 rows", where it said no size. Find commands (VO+Command+T and the like, the Quick Nav letters) land with `voMoveTo`, which speaks the browse buffer's object (`objectElement`); in VoiceOver's buffer that now carries a table's, grid's or tree grid's row and column counts, as focus speech does. NVDA is unchanged (it says a table's size only for a query)
+- VoiceOver says a table's size columns first, "3 columns, 4 rows", not "4 rows, 3 columns", as recorded with real VoiceOver on macOS 26.7.3 with Chrome 158 and Safari 26.6.2: on focus entering a table or grid, on landing on one, with table item grouping and for VO-Shift-T-T (`tableSizeVoiceOver`, `preset.VoiceOverTableSize`). NVDA's "with 3 rows and 2 columns" is unchanged
+- The README's VoiceOver tables, the agent instructions and the doc comments say so
+- Updated tests: `TestVoiceOverRowCount`, the VoiceOver table tests in `preset/table_voiceover_test.go`, `TestE2EVoiceOverGridCells`, `TestE2EVoiceOverCursorTable`, `TestE2EFocusGridCells`, `TestE2EFocusEnteredTableCell`, `TestE2EVoiceOverRowColumnNumbersOff`, `TestE2EVoiceOverNavigationSettings` and the other VoiceOver table e2e tests. New test: `TestE2EVoiceOverFindTableSize`
+
 ## [0.331.1] - 2026-12-17
 
 ### Fixed
@@ -4383,6 +4391,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.332.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.1...v0.332.0
 [0.331.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.0...v0.331.1
 [0.331.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.3...v0.331.0
 [0.330.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.2...v0.330.3

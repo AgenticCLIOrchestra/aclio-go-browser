@@ -67,8 +67,8 @@ func TestVoiceOverRowCount(t *testing.T) {
 			t.Errorf("VoiceOverRowCount(%d) = %q, want %q", rows, got, want)
 		}
 	}
-	if got, want := tableSizeVoiceOver("table", 3, 2), VoiceOverRowCount(3)+", 2 columns"; got != want {
-		t.Errorf("table size %q, want it to start with %q", got, want)
+	if got, want := tableSizeVoiceOver("table", 3, 2), "2 columns, "+VoiceOverRowCount(3); got != want {
+		t.Errorf("table size %q, want it to end with %q", got, want)
 	}
 }
 
