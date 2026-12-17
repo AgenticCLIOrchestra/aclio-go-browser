@@ -240,7 +240,10 @@ type nvdaState struct {
 	// gave the application focus is in a document of its own (see appFocus).
 	docRoot    int
 	docCursors map[int]cursorState
-	appBrowse  bool
+	// docParent is the document a dialog's own was entered from, when that
+	// document contains it (an outer dialog's).
+	docParent map[int]int
+	appBrowse bool
 	// inApp is set while focus is in an application (see appFocus), and
 	// appModeBefore / appAutoBefore are the mode NVDA was in before.
 	inApp         bool
@@ -1085,9 +1088,13 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	if _, ok := buf.lineOf[n]; !ok {
 		return false
 	}
+	back := false
+	if a.nvda.docRoot != prev {
+		back = noteDocMove(a, prev, fe)
+	}
 	switch {
 	case a.nvda.docRoot == prev:
-	case buf.root >= 0 && embeddedApp(buf, buf.root) && !backFromInner(a, fe):
+	case buf.root >= 0 && embeddedApp(buf, buf.root) && !back:
 		// Into a dialog's own document: the dialog first, as focus
 		// entering it (its name and role; an alert dialog's text too),
 		// once: the focus is then read from inside it, so a dialog whose
@@ -1116,15 +1123,28 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	return true
 }
 
-// backFromInner reports whether focus moved to fe from a dialog's own
-// document nested deeper than fe's (back to an outer dialog's document):
-// its root is an ancestor of both foci, so it isn't spoken again.
-func backFromInner(a *announcer, fe *preset.FocusedElement) bool {
-	if a.last == nil || a.last.Ignored {
-		return false
+// noteDocMove records, as focus moves to fe into the document docRoot from
+// prev's, whether that is back to a document containing prev's (an outer
+// dialog's: NVDA speaks a root unless it is an ancestor of both foci, so it
+// isn't spoken again), and reports it. A dialog entered from the document
+// directly around it is remembered as inside it; one entered from elsewhere
+// (a nested dialog's close moving focus to an unrelated one) is not.
+func noteDocMove(a *announcer, prev int, fe *preset.FocusedElement) bool {
+	st := a.nvda
+	for p, ok := st.docParent[prev]; ok; p, ok = st.docParent[p] {
+		if p == st.docRoot {
+			return true
+		}
 	}
-	old, nw := dialogDepth(a.last), dialogDepth(fe)
-	return nw > 0 && old > nw
+	if st.docParent == nil {
+		st.docParent = map[int]int{}
+	}
+	if a.last != nil && !a.last.Ignored && dialogDepth(fe) == dialogDepth(a.last)+1 {
+		st.docParent[st.docRoot] = prev
+	} else {
+		delete(st.docParent, st.docRoot)
+	}
+	return false
 }
 
 // cursorToFocus puts the reading cursor on the focused element, silently.

@@ -202,3 +202,30 @@ func TestE2EModalDialogNestedBrowse(t *testing.T) {
 		t.Errorf("Escape: NVDA %q, want %q", nvda, want)
 	}
 }
+
+// From a nested dialog to an unrelated top-level one: the new root isn't an
+// ancestor of the old focus, so it is spoken, and no line before the focus.
+func TestE2EModalDialogNestedToOtherBrowse(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/modal")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#open"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	if err := b.active.Focus("#more"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Enter"))
+	if err := b.active.Focus("#go"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	nvda, _, _ := browseStep(t, b, press("Enter"))
+	want := []string{"Toast", "dialog", "Done", "button"}
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Enter: NVDA %q, want %q", nvda, want)
+	}
+}
