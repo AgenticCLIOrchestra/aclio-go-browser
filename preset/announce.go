@@ -66,6 +66,9 @@ type wording struct {
 	// cursor is speech for the VoiceOver cursor reaching an item
 	// (VoiceOverOptions.Cursor): a link keeps its name first (voRoleFirst).
 	cursor bool
+	// headingRoleFirst says a heading's role words before its name
+	// (VoiceOverOptions.HeadingRoleFirst).
+	headingRoleFirst bool
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -633,6 +636,7 @@ func voWording(lang Language, o VoiceOverOptions) wording {
 	w.noRowHeader = o.TableRowHeaderOff
 	w.controls = o.Controls
 	w.cursor = o.Cursor
+	w.headingRoleFirst = o.HeadingRoleFirst
 	return w
 }
 
@@ -1262,6 +1266,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 // role in ax_platform_node_cocoa.mm): the order is VoiceOver's. Other roles
 // weren't seen said role first.
 func voRoleFirst(e element, w wording) bool {
+	if w.headingRoleFirst && e.role == "heading" {
+		return true
+	}
 	return !w.cursor && voControlOf(e) == VoiceOverControlLink
 }
 

@@ -159,6 +159,9 @@ type VoiceOverOptions struct {
 	// more", "link"), where keyboard focus reaching it says its state words
 	// and "link" first ("current page", "link", "Dashboards").
 	Cursor bool
+	// HeadingRoleFirst says a heading's role words ("heading level 1")
+	// before its name, as real VoiceOver does for "Last heading".
+	HeadingRoleFirst bool
 }
 
 // VoiceOverRotorList is one of the lists of VoiceOver Utility's Web > Web

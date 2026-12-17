@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.350.0] - 2026-12-18
+
+### Fixed
+- VoiceOver's "Last heading" (VO+Command+H, Quick Nav's H, on the page's last heading) says the heading's role words before its name, "Last heading", "heading level 1", "Welcome", as recorded, where it read the heading in the cursor's usual order. The last link and the other find commands are unchanged; NVDA is unchanged
+- The README and the doc comments say so
+- Updated test: `TestE2EVoiceOverFindCommands`
+
 ## [0.349.0] - 2026-12-18
 
 ### Fixed
@@ -4619,6 +4626,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.350.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.349.0...v0.350.0
 [0.349.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.348.0...v0.349.0
 [0.348.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.347.0...v0.348.0
 [0.347.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.346.0...v0.347.0

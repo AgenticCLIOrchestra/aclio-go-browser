@@ -1170,7 +1170,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
 - **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(sound: not found)`.
   The exception: VO+Command+L or VO+Command+H (single-key Quick Nav's L and H too) with the cursor on the page's last
   link or heading (or inside it) says "Last link" or "Last heading", then that item again as its cursor reads it
-  ("Last link", "Quarterly report", "link"), as recorded with real VoiceOver on macOS 26.7.3 with Chrome 158 and
+  ("Last link", "Quarterly report", "link"; a heading its role words first: "Last heading", "heading level 1", "Welcome"), as recorded with real VoiceOver on macOS 26.7.3 with Chrome 158 and
   Safari 26.6.2; the cursor and focus stay (`voFindLast` in `session/voiceover.go`). Searching backwards past the
   first item, the cursor past the last item, and the other find commands weren't recorded, and keep the sound.
 - **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver

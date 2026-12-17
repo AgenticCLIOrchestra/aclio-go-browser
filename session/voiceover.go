@@ -2429,7 +2429,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 // again in place of the not-found sound (voSayLast). Recorded with real
 // VoiceOver on macOS 26.7.3 with Chrome 158 and Safari 26.6.2 for
 // VO-Command-L on a page's last link ("Last link", then the link) and
-// VO-Command-H on its last heading ("Last heading", then the heading); the
+// VO-Command-H on its last heading ("Last heading", "heading level 1", then its name); the
 // other kinds, searching backwards past the first item, and the cursor past
 // the last item, weren't recorded, and keep the sound. Single-key Quick Nav's
 // H and L are these commands (voSingleKeys).
@@ -2460,7 +2460,10 @@ func voSayLast(a *announcer, buf *vbuf, n int, what string) {
 		sayVO(a, voPageItems(a, buf, n, voNodeText(buf, n))...)
 		return
 	}
-	sayVO(a, voPageItems(a, buf, n, voCursorAnnounce(a, objectElement(buf, n), nil)...)...)
+	o := voOptions(a)
+	o.Cursor = true
+	o.HeadingRoleFirst = true
+	sayVO(a, voPageItems(a, buf, n, preset.AnnounceWith(objectElement(buf, n), nil, a.lang, o)...)...)
 }
 
 // voNotFoundMsg words a jump's not-found result for what, in place.

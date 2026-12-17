@@ -634,7 +634,7 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+M", []string{"End", "heading level 2", onPage("heading level 2"), exitHint}},
 		// On the last heading, VO+Command+H says "Last heading" and reads it
 		// again, as real VoiceOver does; the cursor stays.
-		{"VO+Command+H", []string{"Last heading", "End", "heading level 2"}},
+		{"VO+Command+H", []string{"Last heading", "heading level 2", "End"}},
 		{"VO+Command+Shift+X", []string{"list", onPage("list"), listHint, exitHint}},
 		{"VO+Command+L", []string{"Go there", "link", onPage("link"), linkHint, exitHint}},
 		// On the last link, "Last link" and the link, name first.
