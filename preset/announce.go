@@ -687,6 +687,11 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	}
 	out := []string{}
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
+		// A grid's active row or cell is VoiceOver's focus, said alone with
+		// its table after it.
+		if words, ok := gridFocusVoiceOver(cur, prev, w); ok {
+			return words
+		}
 		var prevCtx []ContextItem
 		if prev != nil {
 			prevCtx = prev.Context
@@ -758,6 +763,9 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		if combo {
 			out = append(out, voSelectedChildWords(descendantIn(cur, ad))...)
 			break
+		}
+		if words, ok := gridFocusVoiceOver(cur, prev, w); ok {
+			return append(out, words...)
 		}
 		out = append(out, announceElement(descendantIn(cur, ad), w, spokenCellVoiceOver(prev))...)
 	default:

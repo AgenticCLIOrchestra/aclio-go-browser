@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.334.0] - 2026-12-17
+
+### Fixed
+- VoiceOver reads a grid's (or tree grid's) active row or cell, moved with `aria-activedescendant` while the grid keeps DOM focus, as real VoiceOver with Chrome does: as a focused row or cell, not with the table navigation wording. Chromium's `BrowserAccessibilityManagerMac::FireGeneratedEvent` has no special case for a grid's `ACTIVE_DESCENDANT_CHANGED`, so VoiceOver gets a focus change to the new row or cell
+  - A row says its name and "row": "Monthly costs", "row", where it said "Monthly costs"
+  - A cell says its text, then its column number and its row's name: "12 people", "column 2, row Quarterly board pack", where it said "12 people", "Recipients", "row 4 of 4, column 2 of 3". No column header text, even for a sorted or described header, and no "of" counts
+  - The table's name, its role word and its size, columns first ("Scheduled exports", "table", "3 columns, 4 rows"), follow unless the focus before (or the active descendant) was a cell of the same grid: on tabbing into the grid, on every row-to-row move and on row to cell, not on cell to cell or cell to row
+  - Tabbing into the grid says the row or cell first and nothing before it: no "main", and not the grid's own announcement
+  - Not measured, so best guesses: a row with no name, a cell with its own row header, a tree grid (said with its own role word, "tree grid"), focus coming from a cell of another table (said with the new grid's context), "Speak column and row numbers" off (the column number left out, the row's name kept). An active row or column header, a grid whose cells take real focus (roving tabindex), the VoiceOver cursor and its table commands keep their wording. NVDA is unchanged
+- The README's VoiceOver tables describe it
+- Updated tests: `TestAnnounceVoiceOverActiveDescendantCell`, `TestAnnounceVoiceOverRowColumnNumbersOff`, `TestE2EFocusGridCells`. New test: `TestE2EVoiceOverActiveDescendantGrid`, with rows wrapped in an unnamed div and without
+
 ## [0.333.0] - 2026-12-17
 
 ### Added
@@ -4402,6 +4414,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.334.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.333.0...v0.334.0
 [0.333.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.332.0...v0.333.0
 [0.332.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.1...v0.332.0
 [0.331.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.331.0...v0.331.1

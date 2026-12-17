@@ -162,42 +162,84 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 	}
 }
 
-// A focused grid says its size; its active descendant cell its headers and
-// coordinates, as it moves only what changed.
+// A focused grid's active row or cell is VoiceOver's focus (Chromium's
+// focus notification for it): a row says its name and "row", a cell its
+// text, "column C" and its row's name, and the table's name, role and size
+// (columns first) follow unless the focus before was a cell of the same grid. The issue's
+// recording of real VoiceOver with Chrome, a grid shaped like case 28.
 func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
-	grid := func(id int, name, header string, column int) *FocusedElement {
-		return &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), NodeID: 10, TableRows: 1, TableColumns: 2,
-			ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr(name), NodeID: id,
-				TableCell: &BrowseTableCell{Table: 10, Row: 1, Column: column, RowSpan: 1, ColumnSpan: 1,
-					ColumnHeaders: header, TableRows: 1, TableColumns: 2}}}
+	rows := []string{"Name", "Weekly revenue", "Monthly costs", "Quarterly board pack"}
+	cells := [][]string{nil, {"Weekly revenue", "3 people", "CSV"}, {"Monthly costs", "1 person", "PDF"}, {"Quarterly board pack", "12 people", "PDF"}}
+	headers := []string{"Name", "Recipients", "Format"}
+	// at is the grid with row r (from 1, the header row's 1) active, or its
+	// cell in column c (from 1) when c > 0.
+	at := func(r, c int) *FocusedElement {
+		row := ContextItem{Role: "row", Name: rows[r-1]}
+		ad := &ActiveDescendant{Role: ptr("row"), Name: ptr(rows[r-1]), NodeID: 100 + 10*r,
+			Context: []ContextItem{{Role: "rowgroup"}}}
+		if c > 0 {
+			ad = &ActiveDescendant{Role: ptr("gridcell"), Name: ptr(cells[r-1][c-1]), NodeID: 100 + 10*r + c,
+				Context: []ContextItem{{Role: "rowgroup"}, row},
+				TableCell: &BrowseTableCell{Table: 10, Row: r, Column: c, RowSpan: 1, ColumnSpan: 1,
+					ColumnHeaders: headers[c-1], TableRows: 4, TableColumns: 3}}
+		}
+		return &FocusedElement{Role: ptr("grid"), Name: ptr("Scheduled exports"), NodeID: 10, TableRows: 4, TableColumns: 3,
+			Context: []ContextItem{{Role: "main"}}, ActiveDescendant: ad}
 	}
-	first, second := grid(11, "1", "A", 1), grid(12, "2", "B", 2)
-	if got, want := Announce(first, nil, ""), []string{"Scores", "table", "2 columns, 1 row", "1", "A", "row 1 of 1, column 1 of 2"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("focus: %q, want %q", got, want)
+	table := []string{"Scheduled exports", "table", "3 columns, 4 rows"}
+	button := &FocusedElement{Role: ptr("button"), Name: ptr("Export"), NodeID: 5}
+	steps := []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		// No "main", nothing of the grid before the row.
+		{"focus into the grid", at(2, 0), button, append([]string{"Weekly revenue", "row"}, table...)},
+		{"row to row", at(3, 0), at(2, 0), append([]string{"Monthly costs", "row"}, table...)},
+		{"row to row", at(4, 0), at(3, 0), append([]string{"Quarterly board pack", "row"}, table...)},
+		// No column header text, even for the sorted "Name".
+		{"row to cell", at(4, 1), at(4, 0), append([]string{"Quarterly board pack", "column 1, row Quarterly board pack"}, table...)},
+		{"cell to cell", at(4, 2), at(4, 1), []string{"12 people", "column 2, row Quarterly board pack"}},
+		{"cell to cell", at(3, 2), at(4, 2), []string{"1 person", "column 2, row Monthly costs"}},
+		{"cell to cell", at(2, 2), at(3, 2), []string{"3 people", "column 2, row Weekly revenue"}},
+		{"cell to row", at(2, 0), at(2, 2), []string{"Weekly revenue", "row"}},
+		// Focus back into the grid from a focused cell elsewhere.
+		{"focused cell to the grid", at(2, 0), voCell(9, 2, 2, "30", "Age", "Ann"), append([]string{"Weekly revenue", "row"}, table...)},
+		{"focus into the grid on a cell", at(3, 2), nil, append([]string{"1 person", "column 2, row Monthly costs"}, table...)},
 	}
-	if got, want := Announce(second, first, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("moved: %q, want %q", got, want)
+	for _, s := range steps {
+		if got := Announce(s.cur, s.prev, ""); !reflect.DeepEqual(got, s.want) {
+			t.Errorf("%s: %q, want %q", s.name, got, s.want)
+		}
 	}
-	// The VoiceOver cursor reading the active descendant's cell alone (its
-	// place before, as the cursor's): only the changed column's header.
-	cell := &FocusedElement{Role: second.ActiveDescendant.Role, Name: second.ActiveDescendant.Name, NodeID: 12, TableCell: second.ActiveDescendant.TableCell}
-	if got, want := Announce(cell, &FocusedElement{TableCell: first.ActiveDescendant.TableCell}, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
+	// A tree grid's row says its states before "row", and the tree grid's
+	// own role word.
+	tree := at(2, 0)
+	tree.Role = ptr("treegrid")
+	tree.ActiveDescendant.Expanded = ptr(false)
+	if got, want := Announce(tree, button, ""), []string{"Weekly revenue", "collapsed", "row", "Scheduled exports", "tree grid", "3 columns, 4 rows"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tree grid row: %q, want %q", got, want)
+	}
+	// The VoiceOver cursor reading a cell alone keeps the table navigation
+	// wording: the changed column's header and its coordinates.
+	cell := &FocusedElement{Role: ptr("gridcell"), Name: ptr("12 people"), NodeID: 142, TableCell: at(4, 2).ActiveDescendant.TableCell}
+	if got, want := Announce(cell, &FocusedElement{TableCell: at(4, 1).ActiveDescendant.TableCell}, ""), []string{"12 people", "Recipients", "row 4 of 4, column 2 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("cursor: %q, want %q", got, want)
 	}
 	// An active descendant column header sorted descending says so after
 	// its role.
-	head := &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), NodeID: 10, TableRows: 1, TableColumns: 2,
-		ActiveDescendant: &ActiveDescendant{Role: ptr("columnheader"), Name: ptr("B"), NodeID: 13,
-			AXState: AXState{Sort: ptr("descending")}}}
-	if got, want := Announce(head, second, ""), []string{"B", "column header", "sort down"}; !reflect.DeepEqual(got, want) {
+	head := at(2, 2)
+	head.ActiveDescendant = &ActiveDescendant{Role: ptr("columnheader"), Name: ptr("Recipients"), NodeID: 13,
+		AXState: AXState{Sort: ptr("descending")}}
+	if got, want := Announce(head, at(2, 2), ""), []string{"Recipients", "column header", "sort down"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("sorted header: %q, want %q", got, want)
 	}
 }
 
-// With VoiceOver's "Speak column and row numbers" off, a cell (focused, an
-// active descendant, or the VoiceOver cursor's) says its content and
-// headers without its coordinates; VO-Shift-T still says them, and NVDA's
-// speech is the same either way.
+// With VoiceOver's "Speak column and row numbers" off, a cell (focused or
+// the VoiceOver cursor's) says its content and headers without its
+// coordinates, a grid's active cell its row without its column number;
+// VO-Shift-T still says them, and NVDA's speech is the same either way.
 func TestAnnounceVoiceOverRowColumnNumbersOff(t *testing.T) {
 	off := VoiceOverOptions{RowColumnNumbersOff: true}
 	ann := voCell(1, 2, 1, "Ann", "Name", "")
@@ -214,9 +256,11 @@ func TestAnnounceVoiceOverRowColumnNumbersOff(t *testing.T) {
 		t.Errorf("cursor: %q, want %q", got, want)
 	}
 	grid := &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), NodeID: 10, TableRows: 1, TableColumns: 2,
-		ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr("1"), NodeID: 11,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr("1"), NodeID: 11, Context: []ContextItem{{Role: "row", Name: "Ann"}},
 			TableCell: &BrowseTableCell{Table: 10, Row: 1, Column: 1, RowSpan: 1, ColumnSpan: 1, ColumnHeaders: "A", TableRows: 1, TableColumns: 2}}}
-	if got, want := AnnounceWith(grid, nil, "", off), []string{"Scores", "table", "2 columns, 1 row", "1", "A"}; !reflect.DeepEqual(got, want) {
+	// A grid's active cell (gridFocusVoiceOver): its row by name, no column
+	// number.
+	if got, want := AnnounceWith(grid, nil, "", off), []string{"1", "row Ann", "Scores", "table", "2 columns, 1 row"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("active descendant: %q, want %q", got, want)
 	}
 	if got, want := VoiceOverCellCoords(*age.TableCell), "row 2 of 3, column 2 of 2"; got != want {

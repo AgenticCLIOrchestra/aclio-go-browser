@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -14,12 +15,23 @@ import (
 // Its rows are named by their first cell. active is the active descendant
 // it starts with.
 func activeGridPage(role, active string) string {
+	return activeGridMarkup(role, active, false)
+}
+
+// activeGridMarkup is activeGridPage, with each row wrapped in an unnamed
+// div inside a scrolling rowgroup when wrapped is set (as an async table
+// component renders it).
+func activeGridMarkup(role, active string, wrapped bool) string {
+	open, shut, group := "", "", ""
+	if wrapped {
+		open, shut, group = "<div>", "</div>", ` style="overflow:auto;max-height:4em"`
+	}
 	return `document.body.innerHTML = '<main><div role="` + role + `" tabindex="0" id="g" aria-label="Scheduled exports" aria-activedescendant="` + active + `">'
 		+ '<div role="rowgroup"><div role="row"><span role="columnheader" aria-sort="ascending">Name</span><span role="columnheader">Recipients</span><span role="columnheader">Format</span></div></div>'
-		+ '<div role="rowgroup">'
-		+ '<div role="row" id="r0" aria-labelledby="r0c0"><span role="gridcell" id="r0c0">Weekly revenue</span><span role="gridcell" id="r0c1">3 people</span><span role="gridcell" id="r0c2">CSV</span></div>'
-		+ '<div role="row" id="r1" aria-labelledby="r1c0"><span role="gridcell" id="r1c0">Monthly costs</span><span role="gridcell" id="r1c1">1 person</span><span role="gridcell" id="r1c2">PDF</span></div>'
-		+ '<div role="row" id="r2" aria-labelledby="r2c0"><span role="gridcell" id="r2c0">Quarterly board pack</span><span role="gridcell" id="r2c1">12 people</span><span role="gridcell" id="r2c2">PDF</span></div>'
+		+ '<div role="rowgroup"` + group + `>'
+		+ '` + open + `<div role="row" id="r0" aria-labelledby="r0c0"><span role="gridcell" id="r0c0">Weekly revenue</span><span role="gridcell" id="r0c1">3 people</span><span role="gridcell" id="r0c2">CSV</span></div>` + shut + `'
+		+ '` + open + `<div role="row" id="r1" aria-labelledby="r1c0"><span role="gridcell" id="r1c0">Monthly costs</span><span role="gridcell" id="r1c1">1 person</span><span role="gridcell" id="r1c2">PDF</span></div>` + shut + `'
+		+ '` + open + `<div role="row" id="r2" aria-labelledby="r2c0"><span role="gridcell" id="r2c0">Quarterly board pack</span><span role="gridcell" id="r2c1">12 people</span><span role="gridcell" id="r2c2">PDF</span></div>` + shut + `'
 		+ '</div></div></main>';
 		window.escapes = 0;
 		const g = document.getElementById('g');
@@ -90,6 +102,46 @@ func TestE2ENVDAActiveDescendantGridPassThrough(t *testing.T) {
 	// focus event for the new row, which NVDA switches on.
 	if nvda, _, _ := browseStep(t, b, js(`document.getElementById('g').setAttribute('aria-activedescendant', 'r2')`)); NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" {
 		t.Errorf("active descendant set in browse mode: mode %q, NVDA %q", NVDAMode(b), nvda)
+	}
+}
+
+// VoiceOver on a grid keeping DOM focus, its active row or cell moved with
+// aria-activedescendant: each new active row or cell is VoiceOver's focus
+// (Chromium's focus notification), a row said as its name and "row", a
+// cell as its text, "column C" and its row's name, with no column header,
+// and the table's name, "table" and size (columns first) after it unless
+// the focus before was a cell of the same grid. No "main" on entering. The issue's recording
+// of real VoiceOver with Chrome, the same for rows wrapped in an unnamed
+// div inside a scrolling rowgroup and rows directly in it.
+func TestE2EVoiceOverActiveDescendantGrid(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	table := []string{"Scheduled exports", "table", "3 columns, 4 rows"}
+	with := func(words ...string) []string { return append(words, table...) }
+	for _, wrapped := range []bool{true, false} {
+		do(t, b, js(activeGridMarkup("grid", "r0", wrapped)))
+		TakeAnnouncements(b)
+		for _, c := range []struct {
+			key string
+			vo  []string
+		}{
+			{"Tab", with("Weekly revenue", "row")},
+			{"ArrowDown", with("Monthly costs", "row")},
+			{"ArrowDown", with("Quarterly board pack", "row")},
+			{"ArrowRight", with("Quarterly board pack", "column 1, row Quarterly board pack")},
+			{"ArrowRight", []string{"12 people", "column 2, row Quarterly board pack"}},
+			{"ArrowUp", []string{"1 person", "column 2, row Monthly costs"}},
+			{"ArrowUp", []string{"3 people", "column 2, row Weekly revenue"}},
+			{"ArrowLeft", []string{"Weekly revenue", "column 1, row Weekly revenue"}},
+			{"ArrowLeft", []string{"Weekly revenue", "row"}},
+			{"ArrowDown", with("Monthly costs", "row")},
+		} {
+			do(t, b, press(c.key))
+			if vo, _ := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, c.vo) {
+				t.Errorf("wrapped %v, %s: VoiceOver %q, want %q", wrapped, c.key, vo, c.vo)
+			}
+		}
+		do(t, b, press("Shift+Tab"))
 	}
 }
 
