@@ -17,8 +17,9 @@ import (
 // VoiceOver's feed:
 //   - Focus entering a table (or landing on one): its name, "table", and its
 //     size, columns first ("2 columns, 3 rows").
-//   - Focus (or the active descendant) landing on a cell or grid cell: its
-//     content, then its column's header text when the column changed and
+//   - Focus (or the active descendant, but for a grid's: see
+//     gridFocusVoiceOver) landing on a cell or grid cell: its content, then
+//     its column's header text when the column changed and
 //     its row's when the row changed (since the cell before, in the same
 //     table), then its coordinates ("row 2 of 3, column 2 of 2"). With
 //     Verbosity > Announcements > "Speak header when navigating across a
@@ -154,6 +155,118 @@ func VoiceOverCellCoords(c BrowseTableCell) string {
 // when a count isn't known.
 func VoiceOverTableSize(c BrowseTableCell) string {
 	return tableSizeVoiceOver("table", c.TableRows, c.TableColumns)
+}
+
+// VoiceOver's focus on a grid's active row or cell. For a grid (or tree grid)
+// keeping DOM focus, Chromium's BrowserAccessibilityManagerMac::FireGeneratedEvent
+// has no special case for ACTIVE_DESCENDANT_CHANGED, so VoiceOver gets
+// NSAccessibilityFocusedUIElementChangedNotification for the new active row
+// or cell (browser_accessibility_manager_mac.mm), and reads it as a focused
+// row or cell, not with the table navigation wording above. Measured with
+// real VoiceOver (macOS 27.2.1) and Chrome, a grid labelled "Scheduled
+// exports" (4 rows, 3 columns), rows named by their first cell:
+//   - A row: its name, then "row" ("Monthly costs row"); the role always.
+//   - A cell: its text, then "column C, row <row name>" ("12 people column
+//     2, row Quarterly board pack"): no "of M", the row by its name, and no
+//     column header text, even for a sorted or described header.
+//   - Then the table's name, "table" and its size, columns first
+//     ("Scheduled exports table 3 columns, 4 rows"), unless the previous
+//     focus (or active descendant) was a cell: said on entering the grid,
+//     row → row and row → cell, not cell → cell or cell → row.
+//   - Entering the grid, no landmark ("main") and nothing of the grid
+//     before the row or cell.
+// The same speech for rows wrapped in an unnamed div and rows directly in
+// their rowgroup. Not measured: a row with no name (its role alone here), a
+// cell with a row header of its own, a tree grid (its role word here, as the
+// grid's), and "Speak column and row numbers" off (here the column number is
+// left out, the row, said by its name, kept). An active column or row header
+// isn't a row or cell: announceElement speaks it, as before.
+
+// gridRolesVoiceOver are the focused roles whose active row or cell
+// VoiceOver reads as a focused row or cell (gridFocusVoiceOver).
+var gridRolesVoiceOver = []string{"grid", "treegrid"}
+
+// voRowWord is VoiceOver's word for a focused row (AXRow): "row".
+const voRowWord = "row"
+
+// gridFocusVoiceOver is what VoiceOver says as cur, a focused grid or tree
+// grid, has a new active descendant that is a row or a cell, prev the focus
+// before (nil for none); false for anything else. See above.
+func gridFocusVoiceOver(cur, prev *FocusedElement, w wording) ([]string, bool) {
+	ad := cur.ActiveDescendant
+	if ad == nil || ad.Missing || ad.Ignored || ad.VoiceOverSelectMenu != nil || !slices.Contains(gridRolesVoiceOver, deref(cur.Role)) {
+		return nil, false
+	}
+	e := descendantIn(cur, ad)
+	var out []string
+	switch {
+	case e.role == "row":
+		out = appendNonEmpty(out, e.name)
+		out = append(out, stateWords(e, w)...)
+		word := roleWord(e, w)
+		if word == "" {
+			word = voRowWord
+		}
+		out = append(out, word)
+	case slices.Contains(cellRolesVoiceOver, e.role):
+		text := e.name
+		if text == "" {
+			text = e.text
+		}
+		out = appendNonEmpty(out, text)
+		out = append(out, stateWords(e, w)...)
+		out = appendNonEmpty(out, gridCellPlaceVoiceOver(e.cell, ad.Context, !w.noCellNumbers))
+	default:
+		return nil, false
+	}
+	if !focusWasCellVoiceOver(prev) {
+		grid := elementOf(cur)
+		out = appendNonEmpty(out, grid.name, roleWord(grid, w), gridSizeVoiceOver(cur.TableRows, cur.TableColumns))
+	}
+	return out, true
+}
+
+// gridCellPlaceVoiceOver is a focused grid cell's place as VoiceOver says
+// it: "column 2, row Quarterly board pack", the column c's (from
+// aria-colindex when it has one), the row the name of the nearest row in
+// ctx (its ancestors); the column left out when it isn't known or numbers
+// is unset, the row when it has no name.
+func gridCellPlaceVoiceOver(c *BrowseTableCell, ctx []ContextItem, numbers bool) string {
+	var parts []string
+	if numbers && c != nil && c.Column > 0 {
+		parts = append(parts, "column "+strconv.Itoa(c.Column))
+	}
+	for i := len(ctx) - 1; i >= 0; i-- {
+		if ctx[i].Role == "row" {
+			if ctx[i].Name != "" {
+				parts = append(parts, voRowWord+" "+ctx[i].Name)
+			}
+			break
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// gridSizeVoiceOver is a focused grid's size as VoiceOver says it after a
+// row or cell focus lands on: columns first, "3 columns, 4 rows"; "" when
+// either count is unknown.
+func gridSizeVoiceOver(rows, columns int) string {
+	if rows < 1 || columns < 1 {
+		return ""
+	}
+	return plural(columns, "column", "columns") + ", " + plural(rows, "row", "rows")
+}
+
+// focusWasCellVoiceOver reports whether VoiceOver's focus in fe was a cell
+// or grid cell: its active descendant when it has one, else fe itself.
+func focusWasCellVoiceOver(fe *FocusedElement) bool {
+	if fe == nil {
+		return false
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		return slices.Contains(cellRolesVoiceOver, deref(ad.Role))
+	}
+	return !fe.Ignored && slices.Contains(cellRolesVoiceOver, deref(fe.Role))
 }
 
 // spokenCellVoiceOver is the table cell VoiceOver last spoke for fe: its

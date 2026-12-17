@@ -96,14 +96,16 @@ func TestE2EFocusGridCells(t *testing.T) {
 		t.Errorf("description changed to the name: VoiceOver %q, NVDA %q, want only NVDA's \"Close\"", vo, nvda)
 	}
 
-	// A grid's active descendant cell, as it moves along the row.
+	// A grid's active descendant cell, as it moves along the row: to
+	// VoiceOver a focused cell (gridFocusVoiceOver), its row named by its
+	// content.
 	focus("scores")
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "table", "2 columns, 1 row", "1", "row 1 of 1, column 1 of 2"}) ||
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"1", "column 1, row 1 2", "Scores", "table", "2 columns, 1 row"}) ||
 		!reflect.DeepEqual(nvda, []string{"Scores", "table", "1", "row 1", "column 1"}) {
 		t.Errorf("active descendant: VoiceOver %q, NVDA %q", vo, nvda)
 	}
 	do(t, b, js(`document.getElementById('scores').setAttribute('aria-activedescendant', 's2')`))
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"2", "row 1 of 1, column 2 of 2"}) || !reflect.DeepEqual(nvda, []string{"2", "column 2"}) {
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"2", "column 2, row 1 2"}) || !reflect.DeepEqual(nvda, []string{"2", "column 2"}) {
 		t.Errorf("active descendant moved: VoiceOver %q, NVDA %q", vo, nvda)
 	}
 
