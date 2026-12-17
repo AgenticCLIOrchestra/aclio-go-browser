@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - When the active descendant goes, Chromium puts the focus back on the element, and NVDA reads it whole: name, role, states and value, entering the ancestors past where the option's line met them (none for a popup under the same ones, "main landmark" for one after it), also when the list box is hidden with `aria-activedescendant` left set (Chromium's `GetActiveDescendant` gives the element itself for an invisible or ignored one). Before, only the changed states and the new value were said. A native `<select>` closing its popup reads as before
 - A list box whose options are inside it (`role="listbox"` with `aria-activedescendant`) reads as before
 - The README's list of NVDA state words has "editable"
-- Updated tests: `TestE2EDatalistSuggestions` and `TestE2ECollapseOrExpand` (the combo box's "editable"). New tests: `TestAnnounceNVDAComboBoxPopup`, `TestE2EActiveDescendantComboBox` (with the combo box in `<main>` and its list box hidden with the attribute left)
+- Updated tests: `TestE2EDatalistSuggestions` and `TestE2ECollapseOrExpand` (the combo box's "editable"), and `TestE2ELiveRegionAfterActiveDescendant` (the list box announced with its first option). New tests: `TestAnnounceNVDAComboBoxPopup`, `TestE2EActiveDescendantComboBox` (with the combo box in `<main>` and its list box hidden with the attribute left)
 
 ## [0.330.3] - 2026-12-17
 
