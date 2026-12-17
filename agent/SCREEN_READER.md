@@ -16,6 +16,15 @@ changes (e.g. "checked" after Space on a checkbox). When nothing changed it
 says nothing. Move focus with the keyboard (Tab, Shift+Tab, arrow keys) to
 hear more.
 
+A closed native dropdown (`<select>`) changes its value on ArrowUp /
+ArrowDown here, as Chrome on Windows does, and both readers say the new
+option ("Large"). On a Mac, ArrowUp, ArrowDown and Space open Chrome's native
+menu instead, as Space does here, and leave the value as it is; VoiceOver
+would say the menu's opening speech ("menu, 3 items, Medium, checkmark"), and
+the value changes only when an option is chosen. The simulation does not do
+that, so VoiceOver's "Large" for a dropdown driven by the arrow keys
+is not what a Mac user hears; NVDA's is what a Windows user hears.
+
 Screen-reader output comes from two screen readers, VoiceOver and NVDA. They
 hear the same things, each in its own words and order (e.g. VoiceOver says
 "edit text" and "dimmed", NVDA "edit" and "unavailable"; VoiceOver says

@@ -9,10 +9,12 @@ import (
 // Native <select> dropdowns. A native <select>'s dropdown is drawn outside
 // the page, so the simulated screen readers, which follow the page, don't
 // hear it, where real ones read it. On macOS it is worse: Chromium shows it
-// as a native macOS menu, which the arrow keys, Home / End, Page Up /
-// Page Down, Space, Enter and Alt+arrows open instead of changing the value,
-// and which, in an automated browser, isn't shown and gets none of the keys
-// sent afterwards, so nothing is heard and nothing changes.
+// as a native macOS menu, which ArrowUp / ArrowDown, Space, F4 and Alt+arrows
+// open instead of changing the value (LayoutThemeMac::PopsMenuByArrowKeys;
+// Enter doesn't open it, PopsMenuByReturnKey being false, and Home / End and
+// Page Up / Page Down do nothing), the value changing only when an option is
+// chosen there, and which, in an automated browser, isn't shown and gets none
+// of the keys sent afterwards, so nothing is heard and nothing changes.
 //
 // selectMenuJS, installed for Chromium on every platform, makes a native
 // single-choice <select> behave as Chromium's own does on Linux, key for key,
@@ -26,7 +28,11 @@ import (
 // leaving or a click closes it unchanged. Opening and moving fire nothing on
 // the page, as on Linux. Unlike Chromium's own dropdown, the screen readers
 // hear it (see selectMenuView): opening, each highlighted option, closing;
-// VoiceOver as the native macOS menu Chrome shows on a Mac.
+// VoiceOver as the native macOS menu Chrome shows on a Mac. Closed, the
+// arrow keys change the value for both readers, as on Windows, so NVDA
+// hears what it does with Chrome there; VoiceOver hears the new option,
+// where on a Mac the arrow keys open the menu (as Space does here) and the
+// value stays, so its speech for them isn't a Mac's (one page can't do both).
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is

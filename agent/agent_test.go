@@ -129,6 +129,9 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if !strings.Contains(text, "VoiceOver's keys are written VO+") || !strings.Contains(text, "VO+Shift+ArrowDown interacts") || !strings.Contains(text, "stepping over groups") {
 		t.Error("blind preset's prompt doesn't explain VoiceOver's keys")
 	}
+	if !strings.Contains(text, "On a Mac, ArrowUp, ArrowDown and Space open Chrome's native") || !strings.Contains(text, "is not what a Mac user hears") {
+		t.Error("blind preset's prompt doesn't say VoiceOver's speech for a closed <select>'s arrow keys isn't a Mac's")
+	}
 	if strings.Contains(text, "laptop keyboard layout") {
 		t.Error("a desktop layout preset's prompt explains the laptop layout")
 	}

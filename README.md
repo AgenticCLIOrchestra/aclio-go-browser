@@ -2164,8 +2164,12 @@ suggestions "list box", "3 items", then "Apple", "selected", "1 of 3", and each 
 longer heard as the field's value changing. Closing a popup, VoiceOver speaks the field again with its new value (its
 containers not entered again), then its hint after the pause. Low confidence for this wording: no recording of
 VoiceOver in these popups was found (the table is in `preset/announce.go`'s `voPopupRow`). The colour input's chooser
-is the native macOS colour panel on a Mac, not simulated: VoiceOver hears only the input's new value. Firefox is left
-alone.
+is the native macOS colour panel on a Mac, not simulated: VoiceOver hears only the input's new value. Nor is the native
+`<select>` menu (see [`NativeSelectMenus`](#options)): on a Mac ArrowUp, ArrowDown and Space on a closed `<select>`
+open Chrome's macOS menu and leave the value as it is, which changes only when an option is chosen there; the
+simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for
+a Small / Medium / Large `<select>` on Medium, "Large"), so its speech for a `<select>` driven by the arrow keys
+isn't what a Mac user hears. Firefox is left alone.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
@@ -4496,15 +4500,20 @@ type Options struct {
 - **`NoNetworkLog`** turns off the [network log](#network-log), kept the same way; **`NetworkLogAll`** makes it record every request instead of only failures.
 - **`NativeSelectMenus`** keeps Chromium's own native `<select>` dropdowns. Chromium draws a native `<select>`'s
   dropdown outside the page, so the simulated readers, which follow the page, hear nothing of it, where real screen
-  readers read it. On macOS it's worse: the dropdown is a native menu that opens on the arrow keys, Space, Enter and a
-  click, and in an automated browser that menu isn't shown and gets no keys, so nothing is said and nothing changes. By
-  default, on every platform, Chromium's native single-choice `<select>` instead behaves for the page exactly as
-  Chromium's own does on Linux, and the readers hear its dropdown:
+  readers read it. On macOS it's worse: the dropdown is a native menu that opens on ArrowUp / ArrowDown, Space, F4,
+  Alt+ArrowUp / ArrowDown and a click (not on Enter; Home / End and Page Up / Page Down do nothing there), and in an
+  automated browser that menu isn't shown and gets no keys, so nothing is said and nothing changes. By default, on
+  every platform, Chromium's native single-choice `<select>` instead behaves for the page exactly as Chromium's own
+  does on Linux, and the readers hear its dropdown:
   - **Closed:** the arrow keys, Home / End and Page Up / Page Down change the value, firing `input` and `change`, and
-    both readers say the new value. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA
-    says "expanded, Apples, 1 of 6". VoiceOver reads it as the native macOS menu Chrome shows on a Mac: "menu, 6 items,
-    Apples, checkmark" ("tick" in en-GB). The count is the menu's items: the options and the group labels, not the
-    separators.
+    both readers say the new value. That is right for NVDA, as Chrome on Windows changes the value too, but not for
+    VoiceOver: on a Mac ArrowUp, ArrowDown and Space open the macOS menu and leave the value as it is (VoiceOver would
+    hear the menu's opening speech, as for Space below; for a Small / Medium / Large `<select>` on Medium: "menu, 3
+    items, Medium, checkmark"), and it changes only when an option is chosen. The arrow keys don't open it here (one
+    page can't do both), so VoiceOver's "Large" for that `<select>` driven by the arrow keys isn't what a Mac user
+    hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA says "expanded, Apples, 1 of
+    6". VoiceOver reads it as the native macOS menu Chrome shows on a Mac: "menu, 6 items, Apples, checkmark" ("tick"
+    in en-GB). The count is the menu's items: the options and the group labels, not the separators.
   - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and
     letters move the highlight, and each highlighted option is announced: NVDA "Dates, 4 of 6", VoiceOver "Dates",
     with "checkmark" only on the option that is the current value (the dropdown never highlights a disabled
