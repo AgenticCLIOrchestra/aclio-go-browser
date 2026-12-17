@@ -568,6 +568,11 @@ type ActiveDescendant struct {
 	// is then empty. NVDA, its focus moved to the active descendant, says
 	// the ones it enters (Chromium's GetFocus, api.setFocusObject).
 	OutsideContext []ContextItem `json:"-"`
+	// Outside reports it is outside the focused element, and SharedContext how
+	// many of the focused element's ancestors (its Context) it shares: NVDA,
+	// the focus back on the element, enters the rest.
+	Outside       bool `json:"-"`
+	SharedContext int  `json:"-"`
 }
 
 // SelectMenuItem is what VoiceOver hears of the highlighted option in a

@@ -727,11 +727,18 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 	}
 	anc.Context = changed
 	now, before := elementOf(cur), elementOf(prev)
-	if pad := prev.ActiveDescendant; cur.ActiveDescendant == nil && pad != nil && !pad.Missing && !pad.Ignored && !cur.SelectElement {
-		// The active descendant NVDA had as its focus gone, Chromium moves
-		// the focus back to the element (GetFocus), which NVDA reads whole,
-		// as focused anew: its ancestors, the same, aren't entered. A
+	if pad, ad := prev.ActiveDescendant, cur.ActiveDescendant; pad != nil && !pad.Missing && !pad.Ignored &&
+		(ad == nil || pad.Outside && (ad.Missing || ad.Ignored)) && !cur.SelectElement {
+		// The active descendant NVDA had as its focus gone (the attribute
+		// removed, or a popup's option hidden or ignored: Chromium's GetFocus
+		// then gives the element itself), the focus is back on the element,
+		// which NVDA reads whole, as focused anew. Of its ancestors it
+		// enters those past where the option's line met them
+		// (api.setFocusObject): none for a popup under the same ones. A
 		// native <select> closing its popup is left as it was.
+		if pad.Outside && pad.SharedContext < len(cur.Context) {
+			enter(cur.Context[pad.SharedContext:])
+		}
 		b := descendantNVDA(prev, pad)
 		add(announceElementNVDA(loc, s, now, &b, &sp.cell))
 		sp.ancestors = NVDAAncestorStates{}

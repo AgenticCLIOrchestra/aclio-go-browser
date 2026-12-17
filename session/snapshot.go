@@ -404,6 +404,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 			contextAttributes(s, ax.Context[i:], ax.ContextIDs[i:])
 			contextExtras(s, ax.Context, ax.ContextIDs, ax.ContextDetails, i)
 			ad.OutsideContext = slices.Clone(ax.Context[i:])
+			ad.Outside, ad.SharedContext = true, i
 			contextAriaDescriptions(s, ad.OutsideContext, ax.ContextIDs[i:])
 			contextPositions(positions, ad.OutsideContext, ax.ContextIDs[i:])
 		}

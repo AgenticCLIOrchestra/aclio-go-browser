@@ -1210,24 +1210,28 @@ func TestNVDAButtonPopupRoles(t *testing.T) {
 // and a native Windows dialog's combo box, are left as they were.
 func TestAnnounceNVDAComboBoxPopup(t *testing.T) {
 	combo := func(expanded bool, value string, ad *ActiveDescendant) *FocusedElement {
-		fe := &FocusedElement{Role: ptr("combobox"), Name: ptr("Country"), Value: ptr(value), NodeID: 10, ActiveDescendant: ad}
+		fe := &FocusedElement{Role: ptr("combobox"), Name: ptr("Country"), Value: ptr(value), NodeID: 10, ActiveDescendant: ad, Context: []ContextItem{{Role: "main"}}}
 		fe.Expanded, fe.Autocomplete, fe.Editable = ptr(expanded), ptr("list"), true
 		return fe
 	}
 	opt := func(id int, name string, pos int) *ActiveDescendant {
 		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: ptr(true)}, NVDAPosInSet: pos, NVDASetSize: 4,
-			OutsideContext: []ContextItem{{Role: "listbox", Name: "Countries"}}}
+			OutsideContext: []ContextItem{{Role: "listbox", Name: "Countries"}}, Outside: true, SharedContext: 0}
 	}
 	for _, c := range []struct {
 		label     string
 		cur, prev *FocusedElement
 		want      []string
 	}{
-		{"focus", combo(false, "", nil), nil, []string{"Country", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
+		{"focus", combo(false, "", nil), nil, []string{"main landmark", "Country", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
 		{"first option", combo(true, "c", opt(11, "Canada", 1)), combo(true, "c", nil), []string{"Countries", "list", "Canada", "1 of 4"}},
 		{"next option", combo(true, "c", opt(12, "Chile", 2)), combo(true, "c", opt(11, "Canada", 1)), []string{"Chile", "2 of 4"}},
 		{"option chosen", combo(false, "Chile", nil), combo(true, "c", opt(12, "Chile", 2)),
+			[]string{"main landmark", "Country", "combo box", "collapsed", "has auto complete", "editable", "Chile"}},
+		{"popup under the same ancestors", combo(false, "Chile", nil), combo(true, "c", func() *ActiveDescendant { a := opt(12, "Chile", 2); a.SharedContext = 1; return a }()),
 			[]string{"Country", "combo box", "collapsed", "has auto complete", "editable", "Chile"}},
+		{"list box hidden, attribute left", combo(false, "Chile", &ActiveDescendant{Missing: true, NodeID: 12}), combo(true, "c", opt(12, "Chile", 2)),
+			[]string{"main landmark", "Country", "combo box", "collapsed", "has auto complete", "editable", "Chile"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s = %q, want %q", c.label, got, c.want)
@@ -1245,7 +1249,7 @@ func TestAnnounceNVDAComboBoxPopup(t *testing.T) {
 	}
 	native := combo(false, "", nil)
 	native.Autocomplete, native.Win32 = nil, true
-	if got, want := AnnounceNVDA(nil, nil, native, nil), []string{"Country", "combo box", "collapsed", "blank"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, native, nil), []string{"main landmark", "Country", "combo box", "collapsed", "blank"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("native Windows combo box = %q, want %q", got, want)
 	}
 }

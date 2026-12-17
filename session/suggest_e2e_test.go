@@ -37,6 +37,11 @@ k.addEventListener('input', (e) => {
   k.value = typed + m.slice(typed.length);
   k.setSelectionRange(typed.length, k.value.length);
 });
+const r = document.getElementById('r'), rl = document.getElementById('rl');
+r.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { rl.hidden = false; r.setAttribute('aria-expanded', 'true'); r.setAttribute('aria-activedescendant', 'r0'); e.preventDefault(); }
+  else if (e.key === 'Enter') { rl.hidden = true; r.setAttribute('aria-expanded', 'false'); e.preventDefault(); }
+});
 </script>`)
 	}))
 	t.Cleanup(srv.Close)
@@ -96,6 +101,8 @@ func TestE2EActiveDescendantComboBox(t *testing.T) {
 <label for="c">Country</label><input id="c" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lb">
 <ul id="lb" role="listbox" aria-label="Countries" hidden></ul>
 <label for="k">Town</label><input id="k" role="combobox" aria-expanded="false" aria-autocomplete="list" value="Oslo">
+<main><label for="r">Region</label><input id="r" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="rl"></main>
+<ul id="rl" role="listbox" aria-label="Regions" hidden><li role="option" id="r0">Alberta</li><li role="option" id="r1">Ontario</li></ul>
 <script>
 const c = document.getElementById('c'), lb = document.getElementById('lb');
 const names = ['Canada', 'Chile', 'China', 'Colombia', 'Peru'];
@@ -121,6 +128,11 @@ c.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 });
+const r = document.getElementById('r'), rl = document.getElementById('rl');
+r.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { rl.hidden = false; r.setAttribute('aria-expanded', 'true'); r.setAttribute('aria-activedescendant', 'r0'); e.preventDefault(); }
+  else if (e.key === 'Enter') { rl.hidden = true; r.setAttribute('aria-expanded', 'false'); e.preventDefault(); }
+});
 </script>`)
 	}))
 	t.Cleanup(srv.Close)
@@ -141,6 +153,11 @@ c.addEventListener('keydown', (e) => {
 		{"Tab", []string{"Town", "combo box", "collapsed", "has auto complete", "editable", "selected Oslo"}},
 		{"End", []string{"blank", "Oslo unselected"}},
 		{"ArrowUp", []string{"Oslo"}},
+		// The list box hidden with aria-activedescendant left set: the focus is
+		// back on the combo box all the same, read whole, its landmark entered.
+		{"Tab", []string{"main landmark", "Region", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
+		{"ArrowDown", []string{"expanded", "Regions", "list", "Alberta", "1 of 2"}},
+		{"Enter", []string{"main landmark", "Region", "combo box", "collapsed", "has auto complete", "editable", "blank"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
