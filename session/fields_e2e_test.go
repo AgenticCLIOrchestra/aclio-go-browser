@@ -375,7 +375,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		{"Control+Home", []string{"button", "Start"}},
 		{"f", []string{"Show date picker Show date picker", "menu button", "sub Menu"}},
 		{"f", []string{"At", "grouping", "Show time picker Show time picker", "menu button", "sub Menu"}},
-		{"f", []string{"out of grouping", "Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}},
+		{"f", []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}},
 		{"Control+Home", []string{"button", "Start"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {

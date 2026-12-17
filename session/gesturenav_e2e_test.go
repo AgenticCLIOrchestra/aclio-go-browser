@@ -88,7 +88,7 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 	}{
 		{"g", []string{"Address", "grouping", "Address", "Street"}},
 		{"g", []string{"no next grouping"}},
-		{"c", []string{"out of grouping", "clickable", "Click me"}},
+		{"c", []string{"clickable", "Click me"}},
 		{"c", []string{"no next clickable element"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {

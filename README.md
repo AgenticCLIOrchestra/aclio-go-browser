@@ -3424,8 +3424,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Container keys** (NVDA's `moveToStartOfContainer` / `movePastEndOfContainer`): `<` (Shift+,) moves to the start of
   the innermost container around the cursor, and `,` just past its end. A container is a field NVDA presents as one (a
   list, table, block quote, frame, named grouping or region, …; lists, tables, block quotes and frames even with their
-  reporting off) or a landmark. NVDA reads the line it lands on as a focus change does ("out of list", "Search",
-  "heading", "level 2"). Past a container that ends the page, it says "Bottom" and lands on the last character.
+  reporting off) or a landmark. NVDA reads the line it lands on as a focus change does, with no "out of …" for the
+  container left ("Search", "heading", "level 2"). Past a container that ends the page, it says "Bottom" and lands on
+  the last character.
   Outside any container, it says "Not in a container".
   The rarer ones, as NVDA's Chrome buffer searches:
   - **M (frame):** an iframe, read as the frame and its first line.
@@ -3635,7 +3636,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
-  when it leaves them ("out of list"). Unnamed groupings and regions are layout and say nothing. An unnamed `<form>` is
+  when it leaves them ("out of list"). A named region and a named form aren't landmarks here (NVDA's `Role.REGION` and
+  `Role.FORM`, not `Role.LANDMARK`), so leaving one by line says "out of region" or "out of form". Quick navigation,
+  `<` and `,`, the Elements List and focus changes say no "out of …" for the containers the cursor left
+  (`getTextInfoSpeech` skips them for `OutputReason.FOCUS` and `QUICKNAV`: D from a named region to the next landmark
+  says only "Related", "complementary landmark"), only those the text read leaves. Unnamed groupings and regions are
+  layout and say nothing. An unnamed `<form>` is
   a container: Chromium gives every form the IA2 attribute `xml-roles:form` but an unnamed one the role
   `IA2_ROLE_SECTION` (the comment in `ax_platform_node_win.cc`'s `IA2Role`; Blink's `GetRoleStringForSerialization`,
   `ui::IsLandmark`), and gecko_ia2 keeps "form" as its landmark attribute, so it says "section" entering and "out of

@@ -36,7 +36,7 @@ func TestE2ERareQuickNav(t *testing.T) {
 		// A <figcaption> is NVDA's caption (Chromium's IA2_ROLE_CAPTION), a
 		// container with reportFigures.
 		{"o", []string{"figure", "caption", "Chart"}},
-		{"v", []string{"out of caption", "out of figure", "Visited one", "visited", "same page", "link"}},
+		{"v", []string{"Visited one", "visited", "same page", "link"}},
 		{"u", []string{"no next unvisited link"}},
 		{"Shift+U", []string{"navigation landmark", "Gamma", "link"}},
 		{"m", []string{"no next frame"}},

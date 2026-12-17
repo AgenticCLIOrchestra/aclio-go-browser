@@ -257,7 +257,7 @@ func speakNodeWhole(a *announcer, buf *vbuf, n int) {
 	case preset.BrowseContainer, preset.BrowseMarker, preset.BrowseCell:
 		to = append(to, n)
 	}
-	items := transition(localeOf(a), buf, nodesOf(buf, st.stack), to, preset.BrowseQuickNav, &st.cell)
+	items := transition(localeOf(a), buf, focusFrom(nodesOf(buf, st.stack), to), to, preset.BrowseQuickNav, &st.cell)
 	var segs []vbufSeg
 	for l := start.line; l <= end.line; l++ {
 		segs = append(segs, segsIn(buf, l, n)...)
