@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.330.3] - 2026-12-17
+
+### Changed
+- The README and the agent's screen reader guide (`agent/SCREEN_READER.md`) name the native `<select>` menu among the macOS pop-ups that aren't simulated. On a Mac, ArrowUp, ArrowDown and Space on a closed `<select>` open Chrome's native menu and leave the value as it is (VoiceOver: "Medium, Size, menu pop up, expanded, button"); it changes only when an option is chosen there. The simulation changes the value on the arrow keys, as Chrome on Windows does, so NVDA hears what it hears there, but VoiceOver's speech for a `<select>` driven by the arrow keys ("Large") isn't what a Mac user hears. Behaviour is unchanged
+- The README's `NativeSelectMenus` section and `session/selectmenu.go`'s comment no longer say Enter, Home / End and Page Up / Page Down open the Mac menu: from Blink's `LayoutThemeMac` (`PopsMenuByArrowKeys`, not `PopsMenuByReturnKey`) and `MenuListSelectType`, ArrowUp / ArrowDown, Space, F4, Alt+arrows and a click open it, and the other keys do nothing there
+- Updated test: `TestScreenReaderGuideFollowsPreset`
+
 ## [0.330.2] - 2026-12-17
 
 ### Fixed
@@ -4351,6 +4358,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.330.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.2...v0.330.3
 [0.330.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.1...v0.330.2
 [0.330.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.330.0...v0.330.1
 [0.330.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.329.1...v0.330.0
