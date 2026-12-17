@@ -713,16 +713,14 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 			switch {
 			case word == "":
 			case voMenuAfterItem[c.Role]:
-				after = append(appendNonEmpty(nil, word, c.Name, menuSizeVoiceOver(c.MenuItems)), after...)
+				after = append(appendNonEmpty(nil, word, c.Name), after...)
 			default:
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
 					listSizeVoiceOver(c.Role, c.ListItems), sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
 			}
 		}
 		before := spokenCellVoiceOver(prev)
-		item := elementOf(cur)
-		item.noPosition = len(after) > 0
-		out = append(out, announceElement(item, w, before)...)
+		out = append(out, announceElement(elementOf(cur), w, before)...)
 		out = append(out, after...)
 		switch ad := cur.ActiveDescendant; {
 		case ad == nil:
@@ -938,10 +936,6 @@ type element struct {
 	// voClickable is set when VoiceOver says "clickable" for it
 	// (FocusedElement.VoiceOverClickable).
 	voClickable bool
-	// noPosition is set when VoiceOver leaves out its "N of M": focus has
-	// just entered its menu, which is said after it with its count of items
-	// (voMenuAfterItem).
-	noPosition bool
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -1154,7 +1148,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.voClickable && !w.noClickable {
 		out = append(out, VoiceOverClickableWord)
 	}
-	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 && !e.noPosition {
+	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
 	if helpTagOf(e) == "" {
@@ -1246,7 +1240,7 @@ func announceInOrder(e element, w wording, before *BrowseTableCell, value string
 			out = appendNonEmpty(out, sortSpeechVoiceOver(e))
 		}
 	}
-	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 && !e.noPosition {
+	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
 	if helpTagOf(e) == "" {
@@ -1743,24 +1737,28 @@ func listSizeVoiceOver(role string, items int) string {
 
 // voMenuAfterItem are the roles of the containers VoiceOver with Chrome
 // says after the item, not before it, as focus enters them: their role
-// word, their name if any and their count of menu items
-// (menuSizeVoiceOver), the innermost first; the item then has no "N of M".
-// ARIA-AT's "VoiceOver for macOS 11.6 or later and Chrome for Navigation
-// Menu Button" (https://aria-at.w3.org/report/1205/targets/187) records
-// opening the menu as "W3C Home Page menu item menu WAI-ARIA Quick Links 6
-// items You are currently on a menu item.": medium-low confidence for
-// role="menu" (one Chrome recording), low for "menubar", which follows the
-// same rule with no recording of its own. Safari says the menu first
-// ("menu 6 items W3C Home Page",
+// word and their name if any, the innermost first, with no count of menu
+// items; the item keeps its own "N of M". Real VoiceOver with Chrome,
+// recorded on macOS 26.7.3 with Chrome 158, says opening a menu button's
+// menu as "Rename menu item (1 of 3) menu Actions", and a dialog's menu
+// named like the dialog as "Export to CSV menu item (1 of 2) menu Revenue
+// by region"; measured on macOS 27.2.1, opening the menu says "Rename menu
+// item (1 of 3) menu Actions" again. Medium confidence for role="menu",
+// low for "menubar", which follows the same rule with no recording of its
+// own. ARIA-AT's older "VoiceOver for macOS 11.6 or later and Chrome"
+// recording (https://aria-at.w3.org/report/1205/targets/187: "W3C Home
+// Page menu item menu WAI-ARIA Quick Links 6 items") has the same order,
+// with the menu's count and no position, which current VoiceOver doesn't
+// say. Safari says the menu first ("menu 6 items W3C Home Page",
 // https://aria-at.w3.org/report/163639/targets/364), so the order is
 // Chrome's. Every other container is said before the item, name first
 // (contextRoleWord): there is no Chrome recording of one. NVDA's speech
 // (enteredContextNVDA) doesn't use it.
 var voMenuAfterItem = map[string]bool{"menu": true, "menubar": true}
 
-// menuSizeVoiceOver is what VoiceOver with Chrome says after a menu's role
-// and name as focus enters it (voMenuAfterItem): its count of menu items
-// (ContextItem.MenuItems: "6 items", "1 item"); "" for an unknown count.
+// menuSizeVoiceOver is what VoiceOver says after "menu" as a native
+// <select>'s dropdown opens (voSelectMenuOpening): its count of items
+// (SelectMenuItem.MenuItems: "4 items", "1 item"); "" for an unknown count.
 func menuSizeVoiceOver(items int) string {
 	if items < 1 {
 		return ""

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.336.0] - 2026-12-17
+
+### Fixed
+- VoiceOver says a menu (or menu bar) that focus enters after its item, as real VoiceOver with Chrome does: the item keeps its position, and the menu has no count of menu items. Opening a menu button's menu says "Rename", "menu item", "1 of 3", "menu", "Actions", where it said "Rename", "menu item", "menu", "Actions", "3 items" (recorded on macOS 26.7.3 with Chrome 158 and measured on macOS 27.2.1; a dialog's menu named like the dialog says "Export to CSV", "menu item", "1 of 2", "menu", "Revenue by region" after the dialog). A menu bar follows the same rule, not measured. A native `<select>`'s dropdown keeps its count ("menu", "4 items"). NVDA is unchanged
+- VoiceOver says no "expanded" after a menu button moves focus into its menu. Chromium fires the focus event before the other elements' events it holds back (`BrowserAccessibilityManager::OnAccessibilityEvents`), so the cursor has followed focus to the menu item when the button's expanded notification arrives: a state change of the item the VoiceOver cursor was on is no longer said once focus moved away in the same step with cursor tracking on (`voCursorMovedOff`). With tracking off the cursor stays on the button and "expanded" is still said (not measured)
+- The README's VoiceOver focus speech and cursor change rules describe them
+- Updated tests: `TestAnnounceContextDiff`, `TestE2EFocusEnteredMenuBar`, `TestE2ENVDAPosition`. New tests: `TestVoCursorMovedOff`, `TestE2EVoiceOverMenuButtonOpens`
+
+### Removed
+- `ContextItem.MenuItems`: VoiceOver no longer says a menu's count of menu items as focus enters it
+
 ## [0.335.0] - 2026-12-17
 
 ### Fixed
@@ -4435,6 +4446,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.336.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.335.0...v0.336.0
 [0.335.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.1...v0.335.0
 [0.334.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.334.0...v0.334.1
 [0.334.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.333.0...v0.334.0

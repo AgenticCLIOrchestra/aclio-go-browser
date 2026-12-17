@@ -1,6 +1,7 @@
 package session
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -167,4 +168,66 @@ func TestE2EVoiceOverHotSpotTextRuns(t *testing.T) {
 	step("jump 5", []string{"Loose text"}, press("VO+5"))
 	to(5)
 	step("unrelated change", nil, js(`document.getElementById('m').lastChild.textContent = ' later'`))
+}
+
+// A menu button opening its menu: focus moves to the menu's first item as the
+// button's aria-expanded changes. VoiceOver's cursor follows focus to the
+// item before Chromium's expanded notification for the button reaches it, so
+// VoiceOver says the item with its position and the menu after it, and no
+// "expanded" (real VoiceOver with Chrome: "Rename menu item (1 of 3) menu
+// Actions"). With cursor tracking off the cursor stays on the button, and its
+// "expanded" is still said (not measured).
+func TestE2EVoiceOverMenuButtonOpens(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false)
+	do(t, b, js(`document.body.innerHTML = '<button id="btn" aria-haspopup="menu" aria-expanded="false" aria-controls="m">Actions</button>'
+  + '<div role="menu" id="m" aria-label="Actions" hidden>'
+  + '<div role="menuitem" tabindex="-1">Rename</div><div role="menuitem" tabindex="-1">Duplicate</div><div role="menuitem" tabindex="-1">Delete</div></div>'
+  + '<button id="exp">Export</button><div role="dialog" id="d" aria-label="Revenue by region" hidden>'
+  + '<div role="menu" aria-label="Revenue by region"><div role="menuitem" id="csv" tabindex="-1">Export to CSV</div><div role="menuitem" tabindex="-1">Export to PDF</div></div></div>';
+const btn = document.getElementById('btn'), m = document.getElementById('m');
+const items = () => [...m.querySelectorAll('[role=menuitem]')];
+btn.addEventListener('click', () => { m.hidden = false; btn.setAttribute('aria-expanded', 'true'); items()[0].focus(); });
+m.addEventListener('keydown', e => {
+  const i = items().indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items()[(i + 1) % 3].focus(); }
+  if (e.key === 'Escape') { m.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
+});
+document.getElementById('exp').addEventListener('click', () => { document.getElementById('d').hidden = false; document.getElementById('csv').focus(); });`))
+	do(t, b, js(`document.getElementById('btn').focus()`))
+	TakeAnnouncements(b)
+	step := func(name string, want []string, as ...action.Action) {
+		t.Helper()
+		_, vo, _ := browseStep(t, b, as...)
+		if v, _ := heardBoth(t, b, "", 500*time.Millisecond); len(v) > 0 {
+			vo = append(vo, v...)
+		}
+		if !sameSpeech(vo, want) {
+			t.Errorf("%s: VoiceOver %q, want %q", name, vo, want)
+		}
+	}
+	step("open", []string{"Rename", "menu item", "1 of 3", "menu", "Actions"}, press("Enter"))
+	step("next", []string{"Duplicate", "menu item", "2 of 3"}, press("ArrowDown"))
+	do(t, b, press("Escape"))
+	TakeAnnouncements(b)
+
+	// Case 34: a dialog whose menu is named like the dialog.
+	do(t, b, js(`document.getElementById('exp').focus()`))
+	TakeAnnouncements(b)
+	_, vo, _ := browseStep(t, b, press("Enter"))
+	if v, _ := heardBoth(t, b, "", 500*time.Millisecond); len(v) > 0 {
+		vo = append(vo, v...)
+	}
+	if want := []string{"Export to CSV", "menu item", "1 of 2", "menu", "Revenue by region"}; len(vo) < len(want) || !reflect.DeepEqual(vo[len(vo)-len(want):], want) {
+		t.Errorf("dialog's menu: VoiceOver %q, want it to end %q", vo, want)
+	}
+	do(t, b, js(`document.getElementById('d').hidden = true`))
+
+	// Cursor tracking off: the cursor stays on the button, which expands.
+	do(t, b, js(`document.getElementById('btn').focus()`))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("VO+Shift+Fn+F3"))
+	TakeAnnouncements(b)
+	step("open, tracking off", []string{"Rename", "menu item", "1 of 3", "menu", "Actions", "expanded"}, press("Enter"))
 }
