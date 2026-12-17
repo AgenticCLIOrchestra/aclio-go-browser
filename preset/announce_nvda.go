@@ -711,7 +711,7 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		now := elementOf(cur)
 		add(announceElementNVDA(loc, s, now, before, &sp.cell))
 		if ad := cur.ActiveDescendant; ad != nil {
-			enter(ad.Context)
+			enter(descendantContextNVDA(ad))
 			add(announceElementNVDA(loc, s, descendantNVDA(cur, ad), &now, &sp.cell))
 		}
 		sp.ancestors = NVDAAncestorStates{}
@@ -727,6 +727,16 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 	}
 	anc.Context = changed
 	now, before := elementOf(cur), elementOf(prev)
+	if pad := prev.ActiveDescendant; cur.ActiveDescendant == nil && pad != nil && !pad.Missing && !pad.Ignored && !cur.SelectElement {
+		// The active descendant NVDA had as its focus gone, Chromium moves
+		// the focus back to the element (GetFocus), which NVDA reads whole,
+		// as focused anew: its ancestors, the same, aren't entered. A
+		// native <select> closing its popup is left as it was.
+		b := descendantNVDA(prev, pad)
+		add(announceElementNVDA(loc, s, now, &b, &sp.cell))
+		sp.ancestors = NVDAAncestorStates{}
+		return sp
+	}
 	items, c := changedItemsNVDA(loc, s, now, before, cachedAt(cached, 0))
 	anc.Cached = setCachedAt(cached, 0, c)
 	add(append(nameChangeNVDA(now, before), items...))
@@ -741,9 +751,9 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		var wasCtx []ContextItem
 		if pad != nil {
 			b := descendantNVDA(prev, pad)
-			was, wasCtx = &b, pad.Context
+			was, wasCtx = &b, descendantContextNVDA(pad)
 		}
-		enter(enteredContextNVDA(ad.Context, wasCtx))
+		enter(enteredContextNVDA(descendantContextNVDA(ad), wasCtx))
 		add(announceElementNVDA(loc, s, descendantNVDA(cur, ad), was, &sp.cell))
 	default:
 		said, anc.Descendant, cached = ancestorStatesNVDA(loc, s, ad.Context, pad.Context, anc.Descendant, anc.DescendantCached)
@@ -866,6 +876,16 @@ func descendantNVDA(fe *FocusedElement, ad *ActiveDescendant) element {
 		e.inTreeGrid = treeGridRowNVDA(e.role, append(ctx, ad.Context...))
 	}
 	return e
+}
+
+// descendantContextNVDA is active descendant ad's ancestors NVDA's focus
+// line has past the focused element's: those inside it (Context), or, for
+// one outside it, its own past those they share (OutsideContext).
+func descendantContextNVDA(ad *ActiveDescendant) []ContextItem {
+	if len(ad.Context) > 0 {
+		return ad.Context
+	}
+	return ad.OutsideContext
 }
 
 // contextElement is ancestor c as an element.
@@ -1583,11 +1603,12 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	if st.Multiline {
 		add(20, "multi line")
 	}
-	// An editable root web area (designMode="on"): Chromium's
-	// IA2_STATE_EDITABLE on a focusable DOCUMENT, whose EDITABLE NVDA drops
-	// only on an EDITABLETEXT or an object that isn't focusable
-	// (_processPositiveStates).
-	if st.Editable && r.kind == "DOCUMENT" && e.chromeRole == "RootWebArea" {
+	// An editable root web area (designMode="on") or combo box (an <input>
+	// with role="combobox" or a list): Chromium's IA2_STATE_EDITABLE on a
+	// focusable DOCUMENT or COMBOBOX, whose EDITABLE NVDA drops only on an
+	// EDITABLETEXT or an object that isn't focusable (_processPositiveStates).
+	// A native Windows dialog's combo box (Win32) has no IA2 states.
+	if st.Editable && !st.Win32 && ((r.kind == "DOCUMENT" && e.chromeRole == "RootWebArea") || r.kind == "COMBOBOX") {
 		add(26, "editable")
 	}
 	if query {

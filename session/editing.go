@@ -509,6 +509,8 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	a.mu.Lock()
 	// The popup row NVDA's focus is on before the key (formpopup.go).
 	popupBefore := popupNodeID(a.last)
+	// The active descendant Chromium gives NVDA as its focus before the key.
+	descendantBefore := activeDescendantID(a.last)
 	k := numLockKey(a.nvda, parseKey(key))
 	kind := editNone
 	if nvdaEditing(a) && (a.nvda == nil || !a.nvda.keySent) {
@@ -664,8 +666,10 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	a.mu.Lock()
 	// A key that opened, moved or closed a popup Chrome draws for the field
 	// (formpopup.go) gave NVDA a focus event, which its caret script waits
-	// for: it speaks no line then (EditableText._hasCaretMoved).
-	if popupNodeID(a.last) != popupBefore {
+	// for: it speaks no line then (EditableText._hasCaretMoved). So did one
+	// that set, moved or removed the field's active descendant (an editable
+	// combo box's list box option), Chromium's focus (GetFocus).
+	if popupNodeID(a.last) != popupBefore || activeDescendantID(a.last) != descendantBefore {
 		a.mu.Unlock()
 		return nil
 	}

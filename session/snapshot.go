@@ -371,6 +371,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.NVDAPosInSet, fe.NVDASetSize = nvdaPositionOf(positions, fe.NodeID, fe.Role, fe.ChromeRole)
 	contextPositions(positions, fe.Context, ax.ContextIDs)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
+		feIDs := ax.ContextIDs
 		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
 		if err != nil || adID == "" {
@@ -393,6 +394,18 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 			ad.Context = slices.Clone(ax.Context[i+1:])
 			contextAriaDescriptions(s, ad.Context, ax.ContextIDs[i+1:])
 			contextPositions(positions, ad.Context, ax.ContextIDs[i+1:])
+		} else {
+			// Outside it (an editable combo box's list box popup): its own
+			// ancestors past those it shares with the focused element.
+			i := 0
+			for i < len(ax.ContextIDs) && i < len(feIDs) && ax.ContextIDs[i] == feIDs[i] {
+				i++
+			}
+			contextAttributes(s, ax.Context[i:], ax.ContextIDs[i:])
+			contextExtras(s, ax.Context, ax.ContextIDs, ax.ContextDetails, i)
+			ad.OutsideContext = slices.Clone(ax.Context[i:])
+			contextAriaDescriptions(s, ad.OutsideContext, ax.ContextIDs[i:])
+			contextPositions(positions, ad.OutsideContext, ax.ContextIDs[i:])
 		}
 		axExtras(s, ax, &ad.AXState)
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {

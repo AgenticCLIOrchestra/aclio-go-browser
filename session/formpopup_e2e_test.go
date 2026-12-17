@@ -85,14 +85,14 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "")
 	field := func(value string) []string {
-		return []string{"main landmark", "Fruit", "combo box", "has auto complete", value}
+		return []string{"main landmark", "Fruit", "combo box", "has auto complete", "editable", value}
 	}
 	voField := func(value string) []string {
 		return append(append([]string{"Fruit"}, value), "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type.")
 	}
 	voRow := func(name, pos string) []string { return []string{name, "selected", pos} }
 	runPopupSteps(t, b, "datalist", []popupStep{
-		{"Tab", []string{"Fruit", "combo box", "has auto complete", "blank"}, []string{"Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, ""},
+		{"Tab", []string{"Fruit", "combo box", "has auto complete", "editable", "blank"}, []string{"Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, ""},
 		// No value, disabled: left out. A label is said after the value.
 		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, append([]string{"list box", "3 items"}, voRow("Apple", "1 of 3")...), ""},
 		{"ArrowDown", []string{"Banana Yellow", "2 of 3"}, voRow("Banana Yellow", "2 of 3"), ""},
@@ -127,7 +127,7 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 	// Tab fills the field with the highlighted one and goes on.
 	browseStep(t, b, js(`(() => { const f = document.getElementById('f'); f.value = ''; ev.length = 0; })()`))
 	browseStep(t, b, press("ArrowDown"))
-	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 5 || !slices.Equal(nvda[:5], field("Apple")) || nvda[len(nvda)-1] != "1" {
+	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 6 || !slices.Equal(nvda[:6], field("Apple")) || nvda[len(nvda)-1] != "1" {
 		t.Errorf("Tab with the suggestions open: NVDA %q", nvda)
 	}
 	if v, _ := b.active.Evaluate(`document.getElementById('f').value + ' ' + ev.join(', ')`); v != "Apple input Apple, change Apple" {
