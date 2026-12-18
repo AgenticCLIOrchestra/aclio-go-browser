@@ -1466,10 +1466,12 @@ func TestVoiceOverKeys(t *testing.T) {
 	for _, c := range voAllCommands() {
 		if c.key == "" {
 			// Apple binds no key to Toggle announcements for web region
-			// (vo27972): the Commands menu lists it under Web, by its
-			// description alone.
+			// (vo27972) or Toggle Web Navigation DOM or Group (vo2711,
+			// vo28035): the Commands menu lists them under Web, by their
+			// descriptions alone, in that order.
+			want := []voCommand{{"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
 			unbound++
-			if c != (voCommand{"", "Web", "Toggle announcements for web region"}) {
+			if unbound > len(want) || c != want[unbound-1] {
 				t.Errorf("unbound command %+v", c)
 			}
 			if it := voCommandItem(c); it.text != c.desc || it.key != "" {
@@ -1506,8 +1508,8 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: category %q", c.key, c.category)
 		}
 	}
-	if unbound != 1 {
-		t.Errorf("%d commands without a key, want Toggle announcements for web region alone", unbound)
+	if unbound != 2 {
+		t.Errorf("%d commands without a key, want Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
 	}
 	if len(voFindCommands()) != 2*len(voFindKeys) {
 		t.Errorf("the Find Commands menu has %d commands, want %d", len(voFindCommands()), 2*len(voFindKeys))

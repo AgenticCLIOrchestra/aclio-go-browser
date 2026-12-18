@@ -353,7 +353,10 @@ type Preset struct {
 	// paragraph, heading, list item, cell, or a run of text between block
 	// boundaries), each read whole as VO+P reads it, and VO+ArrowUp /
 	// VO+ArrowDown to the group above or below on the screen;
-	// VO+Shift+ArrowDown reaches a group's links and controls one by one.
+	// VO+Shift+ArrowDown reaches a group's links and controls one by one;
+	// a list of more than one item is one stop, entered by interacting
+	// with it. The Commands menu's "Toggle Web Navigation DOM or Group"
+	// switches it for the session (session/voweb.go).
 	// Apple prints no words for it: low confidence. NVDA is unaffected.
 	VoiceOverNavigateBy VoiceOverNavigateBy
 	// VoiceOverNavigateImages is VoiceOver Utility's Web > Navigation >

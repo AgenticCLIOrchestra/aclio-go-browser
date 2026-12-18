@@ -3658,7 +3658,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// Web (vo27972) has the column commands and VO+Q (under General too),
 	// in Apple's words.
 	step(press("ArrowRight"), []string{"Find", "Find text, Control-Option-F"}, "Find list")
-	step(press("ArrowRight"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list (16 items")
+	step(press("ArrowRight"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list (17 items")
 	step(typeKeys("column"), []string{"Move to the next column, Control-Option-Command-Y"}, "2 items")
 	step(press("ArrowDown"), []string{"Move to the previous column, Control-Option-Shift-Command-Y"}, "item 2 of 2")
 	step(press("Escape"), nil, "closed without moving")
@@ -3666,6 +3666,20 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowLeft"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list")
 	step(typeKeys("quick nav"), []string{"Turn single-key Quick Nav on or off, Control-Option-Q"}, "1 item")
 	step(press("Escape"), nil, "closed without moving")
+	// "Toggle Web Navigation DOM or Group" (Apple, vo2711: VO-H-H, type
+	// "dom"), keyless: Return switches Navigate webpages by to grouping
+	// items, and again back to DOM order; keyboard help has no key for it.
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	step(press("ArrowLeft"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list")
+	step(typeKeys("dom"), []string{"Toggle Web Navigation DOM or Group"}, "1 item")
+	step(press("Enter"), []string{"Groups, web navigation"}, "ran Toggle Web Navigation DOM or Group (it has no key): VoiceOver now navigates webpages by grouping items")
+	if b.announcer.voWeb.navigateBy != preset.VoiceOverNavigateGrouping {
+		t.Errorf("after the toggle: navigate by %q, want grouping items", b.announcer.voWeb.navigateBy)
+	}
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	step(press("ArrowLeft"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list")
+	step(typeKeys("dom"), []string{"Toggle Web Navigation DOM or Group"}, "1 item")
+	step(press("Enter"), []string{"DOM, web navigation"}, "VoiceOver now navigates webpages in DOM order")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	// A command pressed twice runs as its second press: the Window Chooser.
 	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list")

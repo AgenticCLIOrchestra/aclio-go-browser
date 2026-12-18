@@ -76,8 +76,12 @@ told below), VO+ArrowRight / VO+ArrowLeft move from one group of information to
 the next instead: a paragraph, heading, list item, cell or run of text, read
 whole with "link" before each link's text; VO+Shift+ArrowDown interacts with a
 group to reach its links and controls one by one, and VO+ArrowDown /
-VO+ArrowUp move to the group below or above on the screen. Apple prints no
-words for this mode, so its speech here is a low-confidence approximation.
+VO+ArrowUp move to the group below or above on the screen. A list of more than
+one item is one stop ("list", "3 items") that VO+ArrowRight steps over:
+VO+Shift+ArrowDown interacts with it, onto its first item, VO+ArrowRight then
+keeps to its items and on the last says "end of list", the cursor staying; a
+list of one item is walked into. Apple prints no words for this mode, so its
+speech here is a low-confidence approximation.
 When this preset changes VoiceOver Utility's Navigation settings (you are told
 below), VoiceOver differs as described there: a grouping behavior other than
 Standard never stops on a group, going straight to its items (Bookend saying
@@ -609,7 +613,11 @@ one) it silences that region for VoiceOver alone, elsewhere the whole page,
 ariaNotify included; again, it turns it back on. VoiceOver remembers it for
 the site, across reloads, and the action's result says what it silenced. NVDA
 still speaks everything, so a live update NVDA says and VoiceOver doesn't may
-be a region you silenced. VO+Semicolon locks
+be a region you silenced. The Web category also has "Toggle Web Navigation DOM
+or Group", with no key either (type "dom" there, then Return): it switches how
+VoiceOver navigates webpages between DOM order and grouping items for the
+session, saying "Groups, web navigation" or "DOM, web navigation"; NVDA is
+unaffected. VO+Semicolon locks
 the VO key ("VO lock on"): every key is then a VO key until VO+Semicolon
 again. While any of these is on, keys reach neither the page nor NVDA.
 

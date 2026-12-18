@@ -189,7 +189,7 @@ func TestVoiceOverUserCommands(t *testing.T) {
 
 	// A command runs as its built-in key does.
 	for name, key := range map[string]string{"Open the rotor": "VO+U", "Find the next button": "b", "Find the next heading": "VO+Command+H",
-		"Find the next heading level 2": "2", "Open the Commands menu": "VO+H+H", preset.VoiceOverToggleRegionCommand: ""} {
+		"Find the next heading level 2": "2", "Open the Commands menu": "VO+H+H", preset.VoiceOverToggleRegionCommand: "", preset.VoiceOverToggleWebNavigationCommand: ""} {
 		if c, ok := voCommandNamed(name); !ok || c.key != key {
 			t.Errorf("voCommandNamed(%q) = %+v, %v; want key %q", name, c, ok, key)
 		}

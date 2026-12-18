@@ -547,7 +547,7 @@ func voOpenMenu(a *announcer, kind voMenuKind, name string, lists []voList, abou
 
 // voCommandItem is command c as a menu item: its description, then its key
 // as VoiceOver names it; a command with no key (Toggle announcements for web
-// region) by its description alone.
+// region, Toggle Web Navigation DOM or Group) by its description alone.
 func voCommandItem(c voCommand) voItem {
 	if c.key == "" {
 		return voItem{text: c.desc, name: c.desc}
@@ -698,8 +698,10 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 		sayVO(a, it.text)
 		return what + " closed and VoiceOver read the notification again.", nil
 	}
-	if it.key == "" && it.name == voToggleRegionDesc {
-		return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, voToggleWebRegion(a)), nil
+	if it.key == "" {
+		if s, ok := voRunKeyless(a, it.name); ok {
+			return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, s), nil
+		}
 	}
 	if _, _, ok := voNumPadKeyOf(it.key); ok && m.kind == voCommandsMenu {
 		// NumPad Commander's assignment (vonumpad.go): its command.

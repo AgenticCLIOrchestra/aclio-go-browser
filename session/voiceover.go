@@ -4003,6 +4003,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if voGroupingNode(t, n) {
 			return "The VoiceOver cursor is on a group of information, read whole as VoiceOver navigates by grouping items: VO+ArrowRight goes on to the next group, VO+Shift+ArrowDown interacts with it to reach its links and controls one by one. "
 		}
+		if voGroupingList(t, n) {
+			return fmt.Sprintf("The VoiceOver cursor is on a list (%s), one stop as VoiceOver navigates by grouping items: VO+ArrowRight / VO+ArrowLeft step over it; VO+Shift+ArrowDown interacts with it, onto its first item. ", voItemCount(voListItemCount(t, n)))
+		}
 		if t.nodes[n].role == voMathRole {
 			return "The VoiceOver cursor is on math, one item: VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its parts. "
 		}
@@ -4033,6 +4036,30 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	switch {
 	case cmdOnly && voEquals(k):
 		return msg(voGroupTablesKey(a, cur, t, item, stack))
+	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && voGroupingListIn(t, stack) >= 0 && !voOnLandmarkEnd(cur) &&
+		voInGroupingList(t, voGroupingListIn(t, stack), item, stack, tableGrouped) >= 0:
+		// Interacting with a list that is one stop navigating by grouping
+		// items (voGroupingList): VO-Right / VO-Left keep to its items, and
+		// VO-Right on its last says its end, the cursor staying.
+		lst := voGroupingListIn(t, stack)
+		in := voFlatGrouped(t, lst, nil, tableGrouped)
+		at := voInGroupingList(t, lst, item, stack, tableGrouped)
+		if k.base == "ArrowRight" && at+1 >= len(in) {
+			sayVOOwn(a, voWords["listEnd"])
+			return msg("The VoiceOver cursor is on the last item of the list it is interacting with (VoiceOver navigates by grouping items): it didn't move, and VoiceOver said it reached the list's end (the words are low confidence). VO+Shift+ArrowUp stops interacting with the list, VO+ArrowLeft goes back through its items. " + voHandled)
+		}
+		if k.base == "ArrowLeft" && at == 0 {
+			sayVO(a, voSoundBoundary)
+			return msg("The VoiceOver cursor is on the first item of the list it is interacting with (VoiceOver navigates by grouping items): it didn't move (" + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + "; VO+Shift+ArrowUp stops interacting with the list). " + voHandled)
+		}
+		next := at + 1
+		if k.base == "ArrowLeft" {
+			next = at - 1
+		}
+		if err := moveTo(in[next]); err != nil {
+			return nil, err
+		}
+		return msg(onGroup(in[next]) + voHandled)
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
 		all := voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped))
 		at := slices.Index(all, item)
@@ -4173,6 +4200,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if voMathOf(t, item) >= 0 {
 			return msg("VoiceOver is interacting with the math: VO+ArrowRight / VO+ArrowLeft step through its parts without leaving it, VO+Shift+ArrowDown on a part with parts of its own goes one level deeper, VO+Shift+ArrowUp goes back out. " + voHandled)
+		}
+		if voGroupingList(t, item) {
+			return msg("VoiceOver is interacting with the list (it navigates by grouping items): VO+ArrowRight / VO+ArrowLeft move through its items without leaving it, VO+ArrowRight on its last saying it reached the list's end; VO+Shift+ArrowUp stops interacting. " + voHandled)
 		}
 		return msg("VoiceOver is interacting with the group: VO+Shift+ArrowRight / VO+Shift+ArrowLeft move among its items without leaving it, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	case shiftOnly && k.base == "ArrowUp":
@@ -5671,6 +5701,20 @@ var voWords = map[string]string{
 	"regionAnnouncementsOn":  "Announcements on for region",
 	"pageAnnouncementsOff":   "Announcements off for page",
 	"pageAnnouncementsOn":    "Announcements on for page",
+
+	// "Toggle Web Navigation DOM or Group" (voweb.go): switching to grouping
+	// items, "Groups, web navigation" (medium-low confidence: Kevin Yank's
+	// recording, https://kevinyank.com/posts/test-screen-reader-accessibility-with-voiceover-on-mac/);
+	// back to DOM order, "DOM, web navigation" (low confidence: by analogy).
+	"webNavigationGroups": "Groups, web navigation",
+	"webNavigationDOM":    "DOM, web navigation",
+
+	// VO-Right on the last item of a list VoiceOver interacts with while
+	// navigating by grouping items (voweb.go's voGroupingList): Apple,
+	// vo2711, "tells you when you reach its end", without the words; "end of
+	// list" as the bookend grouping words it (low confidence). The cursor
+	// stays.
+	"listEnd": "end of list",
 
 	// "When number of rows change under VoiceOver cursor" at Speak Update
 	// (vocursorchange.go): the change, "5 rows added", "2 rows removed"

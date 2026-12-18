@@ -227,7 +227,7 @@ type Preset struct {
     VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
     VoiceOverDialogTextOff bool // "Automatically speak text in dialog boxes" off: a dialog opening says only its focused control, not its title, "dialog" or message (on by default; medium-low confidence)
     VoiceOverSpeakUnderMouseOff bool // "Speak text under mouse after delay" off: a hover is silent for VoiceOver unless VoiceOverMousePointer is "moves" (on by default, medium-low confidence: a hover says the item under the pointer as VO+Fn+F5 does, the VoiceOver cursor staying)
-    VoiceOverNavigateBy preset.VoiceOverNavigateBy // Web > Navigation > "Navigate webpages by": "dom order" (default), "grouping items" (VO+ArrowRight / VO+ArrowLeft by paragraph-level groups read whole; low confidence)
+    VoiceOverNavigateBy preset.VoiceOverNavigateBy // Web > Navigation > "Navigate webpages by": "dom order" (default), "grouping items" (VO+ArrowRight / VO+ArrowLeft by paragraph-level groups read whole, a list of more than one item one stop; low confidence); the Commands menu's "Toggle Web Navigation DOM or Group" switches it for the session
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default: Apple, "Web Announcements are turned on by default"; the Commands menu's "Toggle announcements for web region" silences one region or the page)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
@@ -481,7 +481,27 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   (outside a table's cells and a control VoiceOver interacts with) move to the group above or below by its box on the
   screen, one overlapping the cursor's across first, in place of the rotor's list; with none that way,
   `(sound: boundary)`. VO+A, VO+B and VO+Shift+W read each group once. Apple prints nothing VoiceOver says for a group,
-  nor what a group is beyond a paragraph: low confidence. NVDA is unchanged.
+  nor what a group is beyond a paragraph: low confidence.
+  A list of more than one item is one stop, said as its role and count ("list", "3 items"), that VO+ArrowRight /
+  VO+ArrowLeft step over as VO+Shift+ArrowRight does (Apple,
+  [vo2711](https://support.apple.com/guide/voiceover/by-dom-or-group-mode-vo2711/mac): "If a webpage contains lists,
+  interact with the list to navigate the list items", "You don't need to interact with groups that contain only one
+  item", and VoiceOver "indicates the number of items in the list and when it has reached the end of the list").
+  VO+Shift+ArrowDown interacts with it, onto its first item; VO+ArrowRight / VO+ArrowLeft then keep to its items, and
+  VO+ArrowRight on its last says "end of list", the cursor staying (low confidence on the words: the bookend
+  grouping's); on its first VO+ArrowLeft plays `(sound: boundary)`; VO+Shift+ArrowUp stops interacting. A single-item
+  list is walked into, as in DOM order; DOM order is unchanged.
+  **"Toggle Web Navigation DOM or Group"** switches "Navigate webpages by" between DOM order and grouping items on
+  the tab for the session (Apple, vo2711: press "VO-H-H to display the Commands menu", type "dom", choose it; here
+  type it in the Commands menu's Web category, ArrowLeft from its first, and press Return). Apple binds no key to it
+  ([vo28035](https://support.apple.com/guide/voiceover/use-the-trackpad-gestures-rotor-vo28035/mac): you "can assign
+  the 'Toggle Web Navigation DOM or Group' command to a trackpad gesture"): a User command set can give it a VO key,
+  an Option key, a Quick Nav key or a modified gesture (`preset.VoiceOverToggleWebNavigationCommand`). VoiceOver says
+  "Groups, web navigation" switching to grouping items (medium-low confidence: Kevin Yank's recording) and "DOM, web
+  navigation" switching back (low confidence, by analogy); it cuts off its speech and drops a waiting hint, as other
+  VO commands do, and a cursor on a group of information goes on from its first item in DOM order. An activity's
+  NavigateBy, or one chosen with VO+X, applies again when it comes into force on a page change, as its other
+  settings do. NVDA is unchanged: VO keys and the Commands menu never reach it.
 - **VO+Command+=** (Apple's "Turn the grouping of items within a table on or off", VO-Command-Equals; Playwright's `Equal` works too)
   turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), remembered for that table (by page and place, across reloads) for the session ("Hear a summary of a table and a summary of each
   cell as you navigate the table using the arrow keys"), saying "Table item grouping on" / "Table item grouping off"
@@ -2622,7 +2642,8 @@ From Apple's VoiceOver guide (navigation and general commands):
   Utility > Commands > "Command set" is "Built-in: Use the default VoiceOver commands" or "User: Use your custom
   VoiceOver commands"). nil is Built-in. Each assignment names a command by its description in the Commands menu
   (`preset.VoiceOverCommandNames`: "Open the VoiceOver rotor", or a find target, "Find the next heading", "Find the
-  next button", "Find the next heading level 2"; "Toggle announcements for web region", which has no key, can get one)
+  next button", "Find the next heading level 2"; "Toggle announcements for web region" and "Toggle Web Navigation DOM or
+  Group", which have no key, can get one)
   and gives it one input of the Command Assignments browser's four kinds. The descriptions a command had before
   the Commands menu took Apple's current words still name it (`preset.VoiceOverCommandAliases`: "Open the rotor",
   "Move to next item", "Read the link address", "Create a web spot", …): such a set still validates and runs the same
@@ -2746,8 +2767,9 @@ kept in one table (`voCommandTable`), medium to low confidence.
   control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item
   its description and key ("Move the VoiceOver cursor to the right, Control-Option-Right Arrow"; a key pressed twice
   "Open the Window Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2", which Return runs as
-  its second press). A command Apple binds no key to, "Toggle announcements for web region" (Web), is listed by its
-  description alone, which Return runs.
+  its second press). The commands Apple binds no key to, "Toggle announcements for web region" and "Toggle Web
+  Navigation DOM or Group" (Web), are listed by their descriptions alone, which Return runs; keyboard help describes
+  them on the key a User command set gives them.
   The descriptions are Apple's current ones, each under the category of Apple's table that lists it: Navigation
   ([cpvokys04](https://support.apple.com/guide/voiceover/cpvokys04/mac)) has "Open the VoiceOver rotor", "Move to the
   top of the area (such as a window or text area) where the VoiceOver cursor is located, scrolling if necessary" and
