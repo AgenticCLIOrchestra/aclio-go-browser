@@ -1,0 +1,115 @@
+package session
+
+import (
+	"slices"
+	"testing"
+)
+
+// The menu bar's menus are Chrome's, in main_menu_builder.mm's order, after
+// the Apple menu; its common commands run Chrome's simulated commands.
+func TestVoiceOverMenuBarItems(t *testing.T) {
+	bar := macMenuBarItems(nil)
+	var titles []string
+	for _, it := range bar {
+		titles = append(titles, it.mac)
+		if !it.sub {
+			t.Errorf("%q isn't a menu", it.mac)
+		}
+	}
+	if want := []string{"Apple", "Chrome", "File", "Edit", "View", "History", "Bookmarks", "Profiles", "Tab", "Window", "Help"}; !slices.Equal(titles, want) {
+		t.Errorf("menus %q, want %q", titles, want)
+	}
+	find := func(items []chromeMenuItem, title string) chromeMenuItem {
+		t.Helper()
+		for _, it := range items {
+			if it.mac == title {
+				return it
+			}
+		}
+		t.Fatalf("no %q among %v", title, items)
+		return chromeMenuItem{}
+	}
+	menu := func(title string) []chromeMenuItem { return find(bar, title).subItems }
+	var file []string
+	for _, it := range menu("File") {
+		file = append(file, it.mac)
+	}
+	if want := []string{"New Tab", "New Window", "New Incognito Window", "Reopen Closed Tab", "Open File…", "Open Location…", "Close Window", "Close Tab", "Save Page As…", "Share", "Print…"}; !slices.Equal(file, want) {
+		t.Errorf("File %q, want %q", file, want)
+	}
+	for _, c := range []struct {
+		menu, item, key string
+		cmd             browserCommand
+	}{
+		{"File", "New Tab", "⌘T", cmdNewTab},
+		{"File", "Reopen Closed Tab", "⇧⌘T", cmdRestoreTab},
+		{"File", "Open Location…", "⌘L", cmdFocusLocation},
+		{"File", "Close Tab", "⌘W", cmdCloseTab},
+		{"View", "Reload This Page", "⌘R", cmdReload},
+		{"History", "Home", "⇧⌘H", cmdHome},
+		{"History", "Back", "⌘[", cmdBack},
+		{"History", "Forward", "⌘]", cmdForward},
+		{"Tab", "Select Next Tab", "⌃⇥", cmdNextTab},
+		{"Tab", "Select Previous Tab", "⌃⇧⇥", cmdPrevTab},
+		{"Window", "Downloads", "⇧⌘J", 0},
+	} {
+		it := find(menu(c.menu), c.item)
+		if it.macKey != c.key || it.cmd != c.cmd {
+			t.Errorf("%s > %s: key %q, command %v; want %q, %v", c.menu, c.item, it.macKey, it.cmd, c.key, c.cmd)
+		}
+	}
+	findMenu := find(menu("Edit"), "Find")
+	if !findMenu.sub || find(findMenu.subItems, "Find…").cmd != cmdFind || find(findMenu.subItems, "Find Next").cmd != cmdFindNext || find(findMenu.subItems, "Find Previous").cmd != cmdFindPrev {
+		t.Errorf("Edit > Find: %+v", findMenu)
+	}
+	// History lists the closed tabs, the most recent first, under its header.
+	hist := find(macMenuBarItems([]string{"https://a.test/", "https://b.test/"}), "History").subItems
+	var names []string
+	for _, it := range hist {
+		names = append(names, it.mac)
+	}
+	if want := []string{"Home", "Back", "Forward", "Recently Closed", "https://b.test/", "https://a.test/", "Show Full History"}; !slices.Equal(names, want) {
+		t.Errorf("History %q, want %q", names, want)
+	}
+	if hist[4].act != appRestoreTab || hist[4].tab != 1 || hist[4].macKey != "⇧⌘T" || hist[5].macKey != "" {
+		t.Errorf("History's closed tabs: %+v, %+v", hist[4], hist[5])
+	}
+	// The dimmed items: no page to go back or forward to, no closed tab, the
+	// header, Stop.
+	m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, hist, nil, "")
+	if m.enabled[1] || m.enabled[2] || m.enabled[3] || !m.enabled[0] || !m.enabled[4] || m.sel != 0 {
+		t.Errorf("History enabled %v, on %d", m.enabled, m.sel)
+	}
+	m = newMacMenu(&macMenuBar{}, ctxMenuBarMenu, menu("File"), nil, "")
+	if m.enabled[3] {
+		t.Error("Reopen Closed Tab enabled with no closed tab")
+	}
+}
+
+// VoiceOver reads an item's title, its key equivalent, its role and
+// "submenu".
+func TestVoiceOverMenuBarSpeech(t *testing.T) {
+	for in, want := range map[string]string{
+		"⌘T": "Command-T", "⇧⌘T": "Shift-Command-T", "⌘[": "Command-Left Bracket", "⌃⇧⇥": "Control-Shift-Tab",
+		"⌥⌘→": "Option-Command-Right Arrow", "⇧⌘⌫": "Shift-Command-Delete", "fn F": "Function-F", "⌘,": "Command-Comma", "": "",
+	} {
+		if got := voKeyEquivalent(in); got != want {
+			t.Errorf("voKeyEquivalent(%q) = %q, want %q", in, got, want)
+		}
+	}
+	edit := macMenuBarItems(nil)[3]
+	m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit.subItems, nil, "")
+	if got, want := voChromeMenuItemSpeech(m), []string{"Undo", "Command-Z", "menu item"}; !slices.Equal(got, want) {
+		t.Errorf("Undo: %q, want %q", got, want)
+	}
+	m.sel = slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == "Find" })
+	if got, want := voChromeMenuItemSpeech(m), []string{"Find", "menu item", "submenu"}; !slices.Equal(got, want) {
+		t.Errorf("Find: %q, want %q", got, want)
+	}
+	// The context menu's items keep their words.
+	ctx := newChromeMenu(contextMenuTarget{Kind: "page"}, false, false, false)
+	ctx.mac = true
+	if got, want := voChromeMenuItemSpeech(ctx), []string{"Reload", "menu item"}; !slices.Equal(got, want) {
+		t.Errorf("context menu: %q, want %q", got, want)
+	}
+}

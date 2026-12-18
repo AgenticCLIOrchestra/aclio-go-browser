@@ -36,9 +36,11 @@ import (
 //     (cpvokys07: VO-Tilde and VO-Accent resize and move the window,
 //     VO-Command-Tilde and VO-Command-Accent an object; voWindowObjectKeys)
 //     aren't simulated: nothing is said, and the cursor stays.
-//   - The keys of voOSKeys (the Dock, the desktop, the menu bar, Notification
-//     Center, Control Center, VoiceOver Utility, …) leave the browser, which
-//     the simulation doesn't follow: nothing is said.
+//   - The keys of voOSKeys (the Dock, the desktop, the status menus,
+//     Notification Center, Control Center, VoiceOver Utility, …) leave the
+//     browser, which the simulation doesn't follow: nothing is said. VO-M
+//     is the exception: it moves to Chrome's menu bar (vomenubar.go), and
+//     only VO-M-M, pressed again right after, leaves for the status menus.
 //
 // Apple prints none of the words VoiceOver speaks for them: the app's and
 // windows' counts, the choosers' names and the window's dimensions are low
@@ -98,7 +100,8 @@ func voUnitsName(a *announcer) string {
 }
 
 // voOSKeys are the VO keys that take VoiceOver out of the browser, by key as
-// the command table writes it: where each goes, for the result.
+// the command table writes it: where each goes, for the result. VO+M stays
+// in the browser, on Chrome's menu bar (voOSKey); pressed twice it leaves.
 var voOSKeys = map[string]string{
 	"VO+D":                 "to the Dock",
 	"VO+Shift+D":           "to the desktop",
@@ -112,9 +115,10 @@ var voOSKeys = map[string]string{
 	"VO+?":                 "to the VoiceOver User Guide",
 }
 
-// voOSKey handles VO key k when it is one of voOSKeys (VO-M pressed twice,
-// VO-M-M, going to the status menus in the menu bar), and reports what to
-// report back; ok is false for any other key.
+// voOSKey handles VO key k when it is one of voOSKeys (VO-M opening Chrome's
+// menu bar, voOpenMenuBar; VO-M pressed twice, VO-M-M, going to the status
+// menus in the menu bar), and reports what to report back; ok is false for
+// any other key.
 func voOSKey(a *announcer, k key) (string, bool) {
 	id := voCommandID(k)
 	for written, where := range voOSKeys {
@@ -122,7 +126,10 @@ func voOSKey(a *announcer, k key) (string, bool) {
 			continue
 		}
 		name, doc := written, voCommandDoc(k)
-		if written == "VO+M" && voCursorOf(a).repeats%2 == 1 {
+		if written == "VO+M" {
+			if voCursorOf(a).repeats%2 == 0 {
+				return voOpenMenuBar(a), true // Chrome's menu bar (vomenubar.go)
+			}
 			name, where, doc = "VO+M+M", "to the status menus in the menu bar", "Move to the status menus in the menu bar"
 		}
 		return fmt.Sprintf("%s (%q) takes VoiceOver out of the browser, %s, which isn't simulated: VoiceOver said nothing, its cursor stayed, and the key reached neither the page nor NVDA.", name, doc, where), true

@@ -2442,7 +2442,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		"VO+~": "resizing Chrome's window by VoiceOver isn't simulated", "VO+Shift+`": "resizing Chrome's window by VoiceOver isn't simulated",
 		"VO+`": "moving Chrome's window by VoiceOver isn't simulated", "VO+Command+~": "resizing an object by VoiceOver isn't simulated",
 		"VO+Command+`": "moving an object by VoiceOver isn't simulated",
-		"VO+D":         "to the Dock", "VO+Shift+D": "to the desktop", "VO+M": "to the menu bar", "VO+M+M": "status menus",
+		"VO+D":         "to the Dock", "VO+Shift+D": "to the desktop", "VO+M+M": "status menus",
 		"VO+O": "Notification Center", "VO+Shift+O": "Control Center", "VO+Shift+J": "input method",
 		"VO+Command+Backslash": "parent folder", "VO+Fn+F8": "VoiceOver Utility",
 		"VO+Fn+Command+F8": "VoiceOver Tutorial", "VO+?": "VoiceOver User Guide",
@@ -2450,6 +2450,15 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		if nvda, vo, res := step(key); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], why) || voMenuOpen(b) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want nothing said, the result naming %q", key, nvda, vo, res, why)
 		}
+	}
+	// VO+M moves to Chrome's menu bar instead (vomenubar.go, see
+	// TestE2EVoiceOverMenuBar); Escape leaves it, saying nothing.
+	voOnly("VO+M", []string{"menu bar", "Apple", "menu bar item"})
+	if !voChromeMenuOpen(b) {
+		t.Error("VO+M: no menu bar")
+	}
+	if nvda, vo, res := step("Escape"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "left Chrome's menu bar") || voChromeMenuOpen(b) {
+		t.Errorf("Escape in the menu bar: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
 	}
 	// VO+Shift+K turns Option-key commands on, then off (vocommands.go): it
 	// no longer leaves the browser.

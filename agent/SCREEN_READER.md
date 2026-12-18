@@ -387,6 +387,21 @@ are Windows keys: VoiceOver says nothing of the toolbar or the menu, and on a
 Mac write Option+F (or Option alone) for the Option key, which types "ƒ" in
 a field as before.
 
+On a Mac Chrome has a menu bar instead: VO+M moves VoiceOver to it, on the
+Apple menu ("menu bar", "Apple", "menu bar item"). ArrowLeft / ArrowRight
+move across the menus (Apple, Chrome, File, Edit, View, History, Bookmarks,
+Profiles, Tab, Window, Help); ArrowDown or VO+Space opens one, saying its
+first item with its shortcut ("New Tab", "Command-T", "menu item"; "submenu"
+for an item that opens one). ArrowUp / ArrowDown move through the items
+(dimmed ones are skipped), letters typed pick an item, ArrowRight or Return
+opens a submenu and ArrowLeft closes it, Return, Space or VO+Space chooses,
+Escape closes the menu and Escape again leaves the menu bar. New Tab, Reopen
+Closed Tab, Open Location…, Close Tab, Find…, Find Next, Find Previous,
+Reload This Page, Home, Back, Forward, Select Next Tab and Select Previous
+Tab work as their keys do; the other items say they aren't simulated. NVDA
+and the page get none of the keys while the menu bar is open. VO+M pressed
+again right away (VO+M+M) goes to the status menus, which leave the browser.
+
 When a page asks for a permission (to show notifications, to know your
 location, to use your camera or microphone), Chrome opens its permission
 prompt, which takes focus: NVDA says the site and "wants to:" with what
