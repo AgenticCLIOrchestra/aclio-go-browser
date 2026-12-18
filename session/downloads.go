@@ -12,7 +12,8 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// Chrome's download bubble on Windows, as NVDA meets it.
+// Chrome's download bubble on Windows, as NVDA meets it, and on the Mac, as
+// VoiceOver meets it (below).
 //
 // A download the page starts (an <a download> clicked, a response with
 // Content-Disposition: attachment, a blob: or data: URL downloaded) has
@@ -91,13 +92,49 @@ import (
 // The action during which a download began reports its file name, its size
 // and state, and the bubble (downloadsReported).
 //
-// VoiceOver's feed is left as it was: on the Mac Chrome's bubble announces
-// through NSAccessibilityAnnouncementRequestedNotification with the Mac's
-// wording ("Command-Shift-Option A"), which isn't simulated, so VoiceOver
-// hears nothing of a download, of the bubble, or of focus moving into it.
+// VoiceOver, on whatever NVDA's mode (it is a separate program), meets the
+// bubble as on macOS. The same AnnounceText reaches ax_platform_node_mac.mm
+// there: ViewAccessibility::AnnounceText calls AnnounceAlert, at
+// AriaNotificationPriority::kHigh, which AXPlatformNodeMac::AnnounceTextAs
+// hands to PostAnnouncementNotification with is_polite false, posting
+// NSAccessibilityAnnouncementRequestedNotification on the window at
+// NSAccessibilityPriorityHigh. So VoiceOver says the Mac's string
+// (downloadWords.inactiveMac, "… Press Command-Shift-Option A …", the
+// grd's is_macosx variant) at once, cutting off what it was saying
+// (voHighPriority), unlike the find bar's polite count (Medium, queued:
+// findCountChanged); it is listed in VO+N's Notifications menu
+// (voRecordNotification). Confidence: high on the legacy route, medium-high
+// overall (with the views accessibility tree on, it is an ARIA notification
+// at kHigh, which should map to High as well); medium-low on its order
+// among VoiceOver's other speech. As for the find bar's count, VoiceOver
+// Utility's "Enable Web Announcements" off (VoiceOverWebAnnouncementsOff)
+// silences it too: the simulation takes that setting to cover every
+// announcement Chrome posts, its own interface's included (low confidence:
+// Apple names it for web content). Asleep, NVDA's sleep mode leaves
+// VoiceOver as it is.
+//
+// Chrome binds Command-Shift-Option-A to IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY
+// on the Mac (global_keyboard_shortcuts_mac.mm's
+// GetShortcutsNotPresentInMainMenu; browserkeys.go): with the bubble open
+// without focus it focuses it as Alt+Shift+A does, the key reaching neither
+// NVDA's speech nor the page. Focus entering the bubble (that key, F6 or
+// Alt+Shift+A) VoiceOver speaks as it does the permission bubble's views
+// dialog (see notifications.go): with "Automatically speak text in dialog
+// boxes" on, the bubble's title ("Recent download history"), its role word
+// (voWords["jsDialog"], "dialog"), then the focused row's button in its
+// focus wording (its name, "button"); with it off, the button alone
+// (sayDownloadBubbleVO). The status line's "•" is read at VoiceOver's
+// punctuation level, not NVDA's symbols. Tab, Shift+Tab and the arrow keys
+// are spoken as focus moves; VO+ArrowRight / VO+ArrowLeft move its cursor
+// over the bubble's controls, focus following (both readers hearing the
+// focus change), its boundary sound at either end; VO+Space would press the
+// control, which isn't simulated; its other commands do nothing there, and
+// no VO key reaches the page (downloadBubbleVOKey). Escape (and Shift+F6)
+// closes the bubble, VoiceOver speaking the page's focus again (voFocusBack).
+// Medium-low confidence in the order and the wording beyond Chromium's.
 
 // downloadWords are Chrome's strings for its download bubble on Windows (not
-// title case, not the Mac), all in one place, from
+// title case; the Mac's announcement apart, inactiveMac), all in one place, from
 // chrome/app/generated_resources.grd
 // (https://raw.githubusercontent.com/chromium/chromium/main/chrome/app/generated_resources.grd)
 // and the views and download code that uses them
@@ -106,8 +143,9 @@ import (
 // status_text_builder_utils.cc). The chromium reference holds none of them.
 var downloadWords = struct {
 	// inactive is IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION, announced as the
-	// bubble shows inactive.
-	inactive string
+	// bubble shows inactive (not is_macosx); inactiveMac is its is_macosx
+	// variant, which VoiceOver hears.
+	inactive, inactiveMac string
 	// title is the bubble's accessible title, IDS_DOWNLOAD_BUBBLE_HEADER_LABEL.
 	title string
 	// tooltip is the Downloads button's tooltip with nothing in progress,
@@ -142,6 +180,7 @@ var downloadWords = struct {
 	units []string
 }{
 	inactive:       "This dialog is not currently focused. Press Alt-Shift A to focus this dialog.",
+	inactiveMac:    "This dialog is not currently focused. Press Command-Shift-Option A to focus this dialog.",
 	title:          "Recent download history",
 	tooltip:        "Downloads",
 	inProgressOne:  "1 download in progress",
@@ -219,6 +258,11 @@ type dlState struct {
 	focused bool
 	focus   int
 	last    *preset.FocusedElement
+	// voLast is the control VoiceOver spoke last as focus (nil before any,
+	// or since focus left); voCursor is the VoiceOver cursor's control (an
+	// index of dlControls) while the bubble has focus.
+	voLast   *preset.FocusedElement
+	voCursor int
 	// told is set once an action's result has said the bubble opened.
 	told bool
 }
@@ -252,11 +296,13 @@ func dlBegin(ds *dlState, guid, name, url string, now time.Time) bool {
 	ds.items = append([]*dlItem{it}, ds.items...)
 	if !ds.shown {
 		ds.shown, ds.rows, ds.focus, ds.told, ds.focused, ds.last = true, []*dlItem{it}, 0, false, false, nil
+		ds.voLast, ds.voCursor = nil, 0
 		return true
 	}
 	ds.rows = append([]*dlItem{it}, ds.rows...)
 	if ds.focused {
 		ds.focus += len(dlRowControls(it)) // the same control keeps focus
+		ds.voCursor += len(dlRowControls(it))
 	}
 	return false
 }
@@ -343,6 +389,7 @@ func dlTooltip(ds *dlState) string {
 // close closes the bubble.
 func dlClose(ds *dlState) {
 	ds.shown, ds.rows, ds.focused, ds.focus, ds.last = false, nil, false, 0, nil
+	ds.voLast, ds.voCursor = nil, 0
 }
 
 // byteDisplayUnits is the unit ui::GetByteDisplayUnits shows n bytes in (an
@@ -521,8 +568,7 @@ func downloadBubbleInactive(st *nvdaState) bool {
 
 // sayDownloadBubble says the bubble's focused control as NVDA speaks a focus
 // change since the control it spoke last (the dialog first, as focus enters
-// it). Asleep, NVDA says nothing. VoiceOver hears nothing (see the file
-// comment).
+// it). Asleep, NVDA says nothing. VoiceOver's is sayDownloadBubbleVO.
 func sayDownloadBubble(a *announcer, ds *dlState) {
 	cur := dlElement(ds, ds.focus, time.Now())
 	defer func() { ds.last = cur }()
@@ -530,6 +576,35 @@ func sayDownloadBubble(a *announcer, ds *dlState) {
 		return
 	}
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), cur, ds.last)...)
+}
+
+// sayDownloadBubbleVO says the bubble's focused control as VoiceOver speaks
+// a focus change since the control it spoke last, all it was still saying
+// cut off, as sayPermPromptVO does the permission bubble: as focus enters
+// the bubble, its title and role word first ("Recent download history",
+// "dialog"; with Automatically speak text in dialog boxes off, the focused
+// button alone), then the button ("<file> <status>", "button"). The
+// VoiceOver cursor follows focus, whatever NVDA's mode.
+func sayDownloadBubbleVO(a *announcer, ds *dlState) {
+	cur := dlElement(ds, ds.focus, time.Now())
+	if cur == nil {
+		return
+	}
+	if ds.voLast == nil || voiceOverTracks(a) {
+		ds.voCursor = ds.focus
+	}
+	defer func() { ds.voLast = cur }()
+	cutOffVO(a, a.batchFrom, len(a.said))
+	prev := ds.voLast
+	if prev == nil {
+		a.hint = nil // VoiceOver's pending hint is for the page
+		if !a.voAnnounce.dialogTextOff {
+			sayVO(a, downloadWords.title, voWords["jsDialog"])
+		}
+		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said, or left out
+	}
+	sayVO(a, voAnnounce(a, cur, prev)...)
+	noteHint(a, cur, prev)
 }
 
 // sayDownloadBubbleAgain says the bubble's focused control as focus comes
@@ -621,15 +696,25 @@ func installDownloads(b *Browser, a *announcer) {
 
 // downloadBegan is Browser.downloadWillBegin: the download is noted, and the
 // bubble, closed, opens inactive and Chrome announces it, which NVDA
-// speaks (dlAnnouncement).
+// speaks (dlAnnouncement), and VoiceOver in the Mac's wording at
+// NSAccessibilityPriorityHigh (see the file comment), with its web
+// announcements on.
 func downloadBegan(a *announcer, guid, name, url string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.nvda == nil || guid == "" {
 		return
 	}
-	if dlBegin(downloadsOf(a.nvda), guid, name, url, time.Now()) && modeOf(a.nvda) != action.NVDAModeSleep {
+	if !dlBegin(downloadsOf(a.nvda), guid, name, url, time.Now()) {
+		return
+	}
+	if modeOf(a.nvda) != action.NVDAModeSleep {
 		sayNVDA(a, dlAnnouncement(a)...)
+	}
+	if voWebAnnouncements(a) {
+		voHighPriority(a) // NSAccessibilityPriorityHigh: what VoiceOver was saying is cut off
+		voRecordNotification(a, downloadWords.inactiveMac)
+		sayVO(a, downloadWords.inactiveMac)
 	}
 }
 
@@ -698,7 +783,7 @@ func downloadsReported(b *Browser) *string {
 	}
 	if ds.shown && !ds.told {
 		ds.told = true
-		parts = append(parts, fmt.Sprintf("Chrome showed its download bubble (%q) without moving focus from the page, and announced %q; it stays open while a screen reader runs: F6 or Alt+Shift+A focuses it, Escape or a click in the page closes it.", downloadWords.title, downloadWords.inactive))
+		parts = append(parts, fmt.Sprintf("Chrome showed its download bubble (%q) without moving focus from the page, and announced %q (%q on a Mac); it stays open while a screen reader runs: F6 or Alt+Shift+A (Command+Shift+Option+A on a Mac) focuses it, Escape or a click in the page closes it.", downloadWords.title, downloadWords.inactive, downloadWords.inactiveMac))
 	}
 	if !changed && len(parts) == 0 {
 		return nil
@@ -720,8 +805,9 @@ func downloadBubbleResult(ds *dlState) string {
 	return fmt.Sprintf("Chrome's download bubble (%q) has focus, on %q: Tab, Shift+Tab and the arrow keys move between its controls (%s), Escape closes it, F6 and Shift+F6 leave it (it closes).", downloadWords.title, dlControlName(dlControls(ds)[ds.focus], now), strings.Join(names, ", "))
 }
 
-// focusDownloadBubblePane gives focus to the inactive bubble (F6, Shift+F6
-// or Alt+Shift+A: key) out of Chrome's other UI, and says what happened.
+// focusDownloadBubblePane gives focus to the inactive bubble (F6, Shift+F6,
+// Alt+Shift+A or Command+Shift+Option+A: key) out of Chrome's other UI, has
+// NVDA say it, then VoiceOver, and says what happened.
 func focusDownloadBubblePane(b *Browser, key string) string {
 	leaveOmnibox(b, false) // and Chrome's other UI (closeChromeUI)
 	a, unlock := omniboxLock(b)
@@ -734,26 +820,31 @@ func focusDownloadBubblePane(b *Browser, key string) string {
 	st.omnibox = nil
 	st.typedWord = nil // focus moved: the word being typed is forgotten
 	st.math = nil
-	ds.focused, ds.focus, ds.last = true, 0, nil
+	ds.focused, ds.focus, ds.last, ds.voLast = true, 0, nil, nil
 	sayDownloadBubble(a, ds)
+	sayDownloadBubbleVO(a, ds)
 	return fmt.Sprintf("Chrome moved focus to its download bubble (%s). %s", key, downloadBubbleResult(ds))
 }
 
 // leaveDownloadBubbleToPage closes the focused bubble, focus back in the
 // page: NVDA speaks focus returning to the page's document
-// (returnToDocument).
+// (returnToDocument), and VoiceOver, in any of NVDA's modes, the page's
+// focus (voFocusBack).
 func leaveDownloadBubbleToPage(b *Browser) {
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	st := a.nvda
 	leaveDownloadBubble(st)
-	if a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
+	if a.cdp == nil {
 		return
 	}
-	processLocked(a)
-	if buf, err := vbufFor(a); err == nil {
-		returnToDocument(a, buf)
+	if modeOf(st) != action.NVDAModeSleep {
+		processLocked(a)
+		if buf, err := vbufFor(a); err == nil {
+			returnToDocument(a, buf)
+		}
 	}
+	voFocusBack(a)
 }
 
 // closeInactiveDownloadBubble closes the bubble open without focus, silently
@@ -790,6 +881,83 @@ func isFocusInactivePopupKey(key string) bool {
 	return k.alt && k.shift && !k.ctrl && !k.meta && !k.cmd && !k.nvda && !k.option && (base == "a" || base == "keya")
 }
 
+// downloadBubbleVOKey handles VO key key while Chrome's download bubble has
+// focus, as VoiceOver does in the permission bubble (permPromptVOKey):
+// VO+ArrowRight / VO+ArrowLeft move its cursor over the bubble's controls
+// (keyboard focus following it, both readers hearing the focus change),
+// playing its boundary sound at either end; VO+Space would press the
+// control, which isn't simulated. Its other commands do nothing there: no VO
+// key reaches NVDA or the page while the bubble has focus.
+func downloadBubbleVOKey(b *Browser, key string) (*string, error) {
+	const what = "Chrome's download bubble"
+	say := func(msg string) (*string, error) { return &msg, nil }
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	if !downloadBubbleFocused(a.nvda) {
+		return say(what + " no longer has focus: the VO key did nothing.")
+	}
+	ds := a.nvda.downloads
+	k := parseKey(key)
+	a.hint = nil
+	cutOffVO(a, a.batchFrom, len(a.said)) // a key VoiceOver takes starts a new utterance
+	plain := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda && !k.fn
+	ctls := dlControls(ds)
+	if len(ctls) == 0 {
+		return say(what + " has no controls: the VO key did nothing.")
+	}
+	ds.voCursor = min(max(ds.voCursor, 0), len(ctls)-1)
+	now := time.Now()
+	switch {
+	case plain && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		i := ds.voCursor + 1
+		if k.base == "ArrowLeft" {
+			i = ds.voCursor - 1
+		}
+		if i < 0 || i >= len(ctls) {
+			sayVO(a, voSoundBoundary)
+			edge := "start"
+			if i >= len(ctls) {
+				edge = "end"
+			}
+			return say(fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and %s.", edge, what, voSoundPhrase(a, "VoiceOver played its boundary sound", "VoiceOver played nothing")))
+		}
+		ds.voCursor = i
+		if voiceOverTracks(a) && i != ds.focus {
+			// Keyboard focus follows the VoiceOver cursor: both readers hear
+			// the focus change.
+			ds.focus = i
+			sayDownloadBubble(a, ds)
+			sayDownloadBubbleVO(a, ds)
+		} else {
+			fe := dlElement(ds, i, now)
+			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
+			noteItemHint(a, fe)
+		}
+		return say(fmt.Sprintf("VoiceOver moved its cursor in %s to %q; the key reached neither NVDA nor the page.", what, dlControlName(ctls[i], now)))
+	case plain && k.base == "Space":
+		return say(fmt.Sprintf("VoiceOver would press %q in %s (opening the file or its folder, pausing or cancelling it), which isn't simulated: nothing happened, and the bubble is still open.", dlControlName(ctls[ds.voCursor], now), what))
+	}
+	return say(fmt.Sprintf("In %s, VO+ArrowRight / VO+ArrowLeft move VoiceOver's cursor; its other commands aren't simulated there: the VO key did nothing, didn't reach the page, and the bubble is still open.", what))
+}
+
+// downloadBubbleVOFirst handles key when it is a VO key and Chrome's
+// download bubble has focus (downloadBubbleVOKey), before VoiceOver's other
+// handling, so none reaches the page; it reports whether it did.
+func downloadBubbleVOFirst(b *Browser, key string) (bool, *string, error) {
+	if b.announcer == nil || !parseKey(key).vo {
+		return false, nil, nil
+	}
+	a := b.announcer
+	a.mu.Lock()
+	focused := downloadBubbleFocused(a.nvda)
+	a.mu.Unlock()
+	if !focused {
+		return false, nil, nil
+	}
+	msg, err := downloadBubbleVOKey(b, key)
+	return true, msg, err
+}
+
 // downloadBubbleKey handles key, which NVDA let through (result, nil for
 // nothing to say), in Chrome's focused download bubble, and says what
 // happened.
@@ -814,6 +982,7 @@ func downloadBubbleKey(b *Browser, key string, result *string) (*string, error) 
 	move := func(by int) (*string, error) {
 		ds.focus = ((ds.focus+by)%n + n) % n
 		sayDownloadBubble(a, ds)
+		sayDownloadBubbleVO(a, ds)
 		name := dlControlName(dlControls(ds)[ds.focus], time.Now())
 		unlock()
 		return report(fmt.Sprintf("%s: focus moved to %q.", what, name))

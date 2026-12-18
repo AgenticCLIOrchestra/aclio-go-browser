@@ -128,6 +128,10 @@ func TestBrowserKey(t *testing.T) {
 		{"Command+G", browserKeyCmd{cmd: cmdFindNext}, false},
 		{"Meta+Shift+g", browserKeyCmd{cmd: cmdFindPrev}, false},
 		{"Command+Shift+G", browserKeyCmd{cmd: cmdFindPrev}, false},
+		// IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY (global_keyboard_shortcuts_mac.mm).
+		{"Meta+Alt+Shift+a", browserKeyCmd{cmd: cmdFocusInactivePopup}, false},
+		{"Command+Shift+Option+A", browserKeyCmd{cmd: cmdFocusInactivePopup}, false},
+		{"Shift+Option+Command+KeyA", browserKeyCmd{cmd: cmdFocusInactivePopup}, false},
 	} {
 		got, ok := browserKey(c.key)
 		if !ok || got != c.want {
@@ -173,6 +177,10 @@ func TestBrowserKey(t *testing.T) {
 		"Option", "Option+f", "Opt+e", "Option+Shift+t", "Alt+t", "Control+Alt+Shift+t",
 		"Control+Alt+e", "Alt+Shift+f", "NVDA+F10", "NVDA+Alt", "Meta+F10", "Meta+Alt+e", "Control+Alt", "Shift+Alt",
 		"VO+F10", "Fn+F10",
+		// Near misses of the Mac's inactive popup key; Alt+Shift+A, Windows',
+		// is downloads.go's (isFocusInactivePopupKey).
+		"Meta+Alt+a", "Meta+Shift+a", "Command+Option+A", "Meta+Control+Alt+Shift+a", "VO+Command+Shift+a",
+		"Alt+Shift+a", "Option+Shift+a",
 	} {
 		if got, ok := browserKey(k); ok {
 			t.Errorf("browserKey(%q) = %+v, want no browser key", k, got)

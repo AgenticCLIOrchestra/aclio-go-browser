@@ -300,6 +300,10 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if handled, result, err := permPromptVOFirst(b, d.Key); handled {
 			return result, err
 		}
+		// So has Chrome's download bubble (see downloads.go).
+		if handled, result, err := downloadBubbleVOFirst(b, d.Key); handled {
+			return result, err
+		}
 		// A VO key VoiceOver lets through (after VO-Tab, or with no screen
 		// reader listening) reaches the page as the keys it is.
 		if pass, result, ok := voPassKey(b, d.Key); ok {
@@ -361,17 +365,26 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return permPromptKey(b, echoKey, result)
 		}
 		// So has Chrome's download bubble, with focus; without, Alt+Shift+A
-		// focuses it, and Escape closes it, going on to the page (see
+		// (the Mac's Command+Shift+Option+A) focuses it, neither reaching
+		// the page, and Escape closes it, going on to the page (see
 		// downloads.go).
 		if downloadBubbleFocused(b.nvda) {
 			return downloadBubbleKey(b, echoKey, result)
 		}
-		if downloadBubbleInactive(b.nvda) && isFocusInactivePopupKey(echoKey) {
-			msg := focusDownloadBubblePane(b, "Alt+Shift+A")
-			if result != nil {
-				msg = *result + " " + msg
+		if downloadBubbleInactive(b.nvda) {
+			popupKey := ""
+			if isFocusInactivePopupKey(echoKey) {
+				popupKey = "Alt+Shift+A"
+			} else if c, ok := browserKey(pressed); ok && c.cmd == cmdFocusInactivePopup {
+				popupKey = "Command+Shift+Option+A"
 			}
-			return &msg, nil
+			if popupKey != "" {
+				msg := focusDownloadBubblePane(b, popupKey)
+				if result != nil {
+					msg = *result + " " + msg
+				}
+				return &msg, nil
+			}
 		}
 		// So has Chrome's toolbar, one of its buttons focused (F10, Alt,
 		// Shift+Alt+T: see chromeui.go).
