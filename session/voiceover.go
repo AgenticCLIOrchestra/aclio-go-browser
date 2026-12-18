@@ -139,6 +139,10 @@ type voState struct {
 	// trackpad is on while Trackpad Commander, trackpad gesture control,
 	// is (votrackpad.go).
 	trackpad bool
+	// rotorClick is set while a two-finger rotate turns the rotor
+	// (votrackpad.go): voTurnRotor plays voSoundRotor before the list's
+	// name, which VO+Command+ArrowRight / ArrowLeft don't.
+	rotorClick bool
 	// numPad is on while NumPad Commander, numeric keypad control, is
 	// (VO-Clear, vonumpad.go).
 	numPad bool
@@ -377,6 +381,12 @@ const (
 	// Safari 17.4.1: "All announced (aria-live=assertive and role=alert
 	// prefixed with earcon)"; medium confidence that it plays).
 	voSoundAlert = "(sound: alert)"
+	// voSoundRotor is played before each setting's name as a two-finger
+	// rotate turns the trackpad gestures rotor (Apple: "As you 'turn' the
+	// rotor, VoiceOver speaks each setting and plays a clicking sound");
+	// Apple says it of the gesture only, so VO-Command-Right / Left Arrow
+	// play none.
+	voSoundRotor = "(sound: rotor click)"
 )
 
 // SetVoiceOverMuteSounds turns VoiceOver Utility's Sound > "Mute sound
@@ -404,10 +414,11 @@ func voSoundPhrase(a *announcer, unmuted, muted string) string {
 
 // voSoundEffect reports whether it is one of VoiceOver's sound effects,
 // which "Mute sound effects" silences: every "(sound: …)" item VoiceOver
-// plays. That takes in the voSound… earcons above and the page loading
-// tone, and also the tones the Verbosity "Play Tone" options play
-// (voLinkTone, voAttributeTone, voDeleteTone, voCapitalTone,
-// voMisspelledTone, voSpacesTone, voIndentTone, voProgressTone,
+// plays. That takes in the voSound… earcons above (the gestures rotor's
+// click, voSoundRotor, too) and the page loading tone, and also the
+// tones the Verbosity "Play Tone" options play (voLinkTone,
+// voAttributeTone, voDeleteTone, voCapitalTone, voMisspelledTone,
+// voSpacesTone, voIndentTone, voProgressTone,
 // voStatusTone, voRowsTone): low confidence, as Apple doesn't say
 // whether those are sound effects the setting mutes. The help tag
 // notification (preset.VoiceOverHelpTagNotification) is speech and
@@ -1671,7 +1682,11 @@ func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 		i = (i - 1 + len(lists)) % len(lists)
 	}
 	a.vo.rotor = lists[i].name
-	sayVO(a, lists[i].name)
+	if a.vo.rotorClick {
+		sayVO(a, voSoundRotor, lists[i].name)
+	} else {
+		sayVO(a, lists[i].name)
+	}
 	return lists[i].name
 }
 

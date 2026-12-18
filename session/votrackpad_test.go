@@ -81,6 +81,8 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureThreeFingerFlickLeft:     voTrackpadScroll,
 		action.VOGestureThreeFingerFlickRight:    voTrackpadScroll,
 		action.VOGestureThreeFingerTap:           voTrackpadScrollPage,
+		action.VOGestureRotateClockwise:          voTrackpadRotor,
+		action.VOGestureRotateCounterclockwise:   voTrackpadRotor,
 	} {
 		if got := voTrackpadCommands[g].kind; got != want {
 			t.Errorf("%s: kind %d, want %d", g, got, want)

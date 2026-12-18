@@ -151,12 +151,36 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 			t.Errorf("Save clicked %v times (%v), want once", v, err)
 		}
 	}
-	// The rotor: two-finger rotate turns it, a flick down moves by it.
-	if vo := step(action.VOGestureRotateClockwise, "VO+Command+ArrowRight"); len(vo) != 1 {
-		t.Errorf("twoFingerRotateClockwise: VoiceOver %q, want the rotor's list", vo)
+	// The rotor: two-finger rotate turns it, a flick down moves by it. Each
+	// turn plays the rotor's click before the list's name, as the keys
+	// don't (Apple: "As you 'turn' the rotor, VoiceOver speaks each setting
+	// and plays a clicking sound"); "Mute sound effects" silences it.
+	rotate := func(g action.VOGestureName, key string, muted bool) []string {
+		t.Helper()
+		SetVoiceOverMuteSounds(gest, muted)
+		defer SetVoiceOverMuteSounds(gest, false)
+		kNVDA, kVO, _ := browseStep(t, keys, press(key))
+		gNVDA, gVO, results := browseStep(t, gest, voGesture(g))
+		want := kVO
+		if !muted {
+			want = append([]string{voSoundRotor}, kVO...)
+		}
+		if slices.Contains(kVO, voSoundRotor) || !reflect.DeepEqual(gVO, want) || !sameSpeech(gNVDA, kNVDA) {
+			t.Errorf("%s (sounds muted %v): VoiceOver %q, NVDA %q (%q); %s: VoiceOver %q, NVDA %q", g, muted, gVO, gNVDA, results, key, kVO, kNVDA)
+		}
+		return gVO
 	}
-	if vo := step(action.VOGestureRotateCounterclockwise, "VO+Command+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Headings"}) {
-		t.Errorf("twoFingerRotateCounterclockwise: VoiceOver %q, want Headings", vo)
+	if vo := rotate(action.VOGestureRotateClockwise, "VO+Command+ArrowRight", false); len(vo) != 2 || vo[0] != voSoundRotor {
+		t.Errorf("twoFingerRotateClockwise: VoiceOver %q, want the rotor's click then its list", vo)
+	}
+	if vo := rotate(action.VOGestureRotateCounterclockwise, "VO+Command+ArrowLeft", false); !reflect.DeepEqual(vo, []string{voSoundRotor, "Headings"}) {
+		t.Errorf("twoFingerRotateCounterclockwise: VoiceOver %q, want the rotor's click then Headings", vo)
+	}
+	if vo := rotate(action.VOGestureRotateClockwise, "VO+Command+ArrowRight", true); len(vo) != 1 || vo[0] == voSoundRotor {
+		t.Errorf("twoFingerRotateClockwise with sounds muted: VoiceOver %q, want the rotor's list alone", vo)
+	}
+	if vo := rotate(action.VOGestureRotateCounterclockwise, "VO+Command+ArrowLeft", true); !reflect.DeepEqual(vo, []string{"Headings"}) {
+		t.Errorf("twoFingerRotateCounterclockwise with sounds muted: VoiceOver %q, want Headings alone", vo)
 	}
 	if vo := step(action.VOGestureFlickDown, "VO+Command+ArrowDown"); !reflect.DeepEqual(vo, []string{"Mid heading level 2", onPage("heading level 2"), exitHint}) {
 		t.Errorf("flickDown: VoiceOver %q, want the next heading", vo)
