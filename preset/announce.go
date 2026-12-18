@@ -1715,8 +1715,10 @@ func voRowExpansion(words []string, e, before element, row int) []string {
 // kAXExpandedChangedNotification for anything but a row or a tree item
 // (BrowserAccessibilityManagerMac::FireGeneratedEvent), and real VoiceOver
 // (macOS 27.2.1) with Chrome says the control again. A row and a tree item
-// (NSAccessibilityRowExpanded/CollapsedNotification) and a combo box keep
-// "expanded" / "collapsed" alone: neither is measured. Chromium fires
+// (NSAccessibilityRowExpanded/CollapsedNotification) say "row N expanded" /
+// "row N collapsed" (voRowExpansion), the bare word only when their row
+// number is unknown; a combo box keeps "expanded" / "collapsed" alone: not
+// measured. Chromium fires
 // EXPANDED for aria-expanded="true" given to an element without it too (it
 // gains kExpanded), but nothing for aria-expanded="false" given to one
 // (kCollapsed isn't watched), which keeps its "collapsed".
