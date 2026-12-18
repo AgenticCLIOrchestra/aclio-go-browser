@@ -171,7 +171,7 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	}
 	if repeats > 0 && c.OK && !c.Rich {
 		// A field's line spelled in its language (see spellrange.go).
-		sayNVDA(a, spellItems(fieldLocale(a, c), settingsOf(a), line, repeats > 1)...)
+		sayNVDA(a, spellItemsIn(localeOf(a), fieldLocale(a, c), settingsOf(a), line, repeats > 1)...)
 		return nil
 	}
 	if repeats > 0 {
@@ -306,7 +306,7 @@ func reportLinePart(a *announcer, browse, toEnd bool, repeats int) error {
 	cut := string(text[from:to])
 	if repeats > 0 {
 		// Spelled in the field's language (see spellrange.go).
-		sayNVDA(a, spellItems(fieldLocale(a, c), settingsOf(a), cut, repeats > 1)...)
+		sayNVDA(a, spellItemsIn(localeOf(a), fieldLocale(a, c), settingsOf(a), cut, repeats > 1)...)
 		return nil
 	}
 	blank := strings.TrimSpace(cut) == ""

@@ -10,6 +10,8 @@ import (
 
 	"github.com/dlclark/regexp2"
 	"golang.org/x/text/language"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
@@ -165,6 +167,16 @@ type NVDASettings struct {
 	// language (English (United Kingdom)) is a language of its own
 	// (autoDialectSwitching, off by default: compared by their root).
 	AutoDialectSwitching bool
+	// TrustVoiceLanguage: NVDA processes its own text (text without a
+	// language, or in the default language) in the synthesizer's voice's
+	// language rather than its interface language: symbols, spelling and
+	// character descriptions, key names, input help and MathCAT's language
+	// (speech.trustVoiceLanguage, on by default; speech.getCurrentLanguage).
+	// OneCore's voice is the first in NVDA's language
+	// (OneCoreVoiceLanguages), else English (United States)'s; eSpeak NG's
+	// is NVDA's language. Off, NVDA's language. Its wording (roles, states,
+	// messages) is NVDA's language's either way.
+	TrustVoiceLanguage bool
 	// ReportParagraphIndentation: a paragraph's first line indent (CSS
 	// text-indent) as text is read, "first line indent 0.39 inches"
 	// (reportParagraphIndentation, off by default). NVDA has it only in
@@ -529,6 +541,35 @@ type NVDASettings struct {
 	// inert are the NVDAInertSettings' values, by their place in
 	// nvdaInertSettings, each NVDA's default until set (see NVDAInertOf).
 	inert [nvdaInertCount]nvdaInertValue
+
+	// speechLocale is the locale of NVDA's default language
+	// (speech.getCurrentLanguage, see TrustVoiceLanguage), whose symbols
+	// name a keyboard shortcut's keys (shortcutKeys._getKeySpeech), when
+	// speechLocaleSet (SetNVDASpeechLocale); else the wording's locale
+	// does. Not a setting: the session keeps it for what it speaks, set
+	// only while it differs from NVDA's own locale.
+	speechLocale    *nvdalocale.Locale
+	speechLocaleSet bool
+}
+
+// SetNVDASpeechLocale sets s's locale of NVDA's default language
+// (speech.getCurrentLanguage: the voice's with TrustVoiceLanguage), whose
+// symbols name a keyboard shortcut's keys, to l (nil: NVDA's own English)
+// when set; unset, the wording's locale does, NVDA's own.
+func SetNVDASpeechLocale(s *NVDASettings, l *nvdalocale.Locale, set bool) {
+	if !set {
+		l = nil
+	}
+	s.speechLocale, s.speechLocaleSet = l, set
+}
+
+// NVDASpeechLocaleOf is the locale SetNVDASpeechLocale gave s, and
+// whether it set one (s nil: none).
+func NVDASpeechLocaleOf(s *NVDASettings) (*nvdalocale.Locale, bool) {
+	if s == nil {
+		return nil, false
+	}
+	return s.speechLocale, s.speechLocaleSet
 }
 
 // NVDAInertSetting is one of NVDA's settings (named as its configSpec has
@@ -556,7 +597,6 @@ const (
 	NVDAUpdateStartupNotify      NVDAInertSetting = "startupNotification"
 	NVDAPreventDisplayTurningOff NVDAInertSetting = "preventDisplayTurningOff"
 	// Speech.
-	NVDATrustVoiceLanguage       NVDAInertSetting = "trustVoiceLanguage"
 	NVDACapPitchChange           NVDAInertSetting = "capPitchChange"
 	NVDAUseSpellingFunctionality NVDAInertSetting = "useSpellingFunctionality"
 	// Audio.
@@ -620,7 +660,7 @@ var nvdaInertSettings = [...]struct {
 }{
 	{NVDALanguage, 0}, {NVDASaveConfigurationOnExit, 1}, {NVDAAskToExit, 1}, {NVDAPlayStartAndExitSounds, 1},
 	{NVDAAutoCheckForUpdates, 1}, {NVDAUpdateStartupNotify, 1}, {NVDAPreventDisplayTurningOff, 1},
-	{NVDATrustVoiceLanguage, 1}, {NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
+	{NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
 	{NVDAAudioOutputDevice, 0}, {NVDASoundVolumeFollowsVoice, 0}, {NVDASoundVolume, 100}, {NVDAAudioAwakeTime, 30},
 	// loggingLevel = string(default="INFO"), allowUsageStats =
 	// boolean(default=false).
@@ -1642,6 +1682,7 @@ func NVDADefaults() NVDASettings {
 		SpellingErrorReport:                    NVDASpellingSpeech,
 		ReportRevisions:                        true,
 		AutoLanguageSwitching:                  true,
+		TrustVoiceLanguage:                     true,
 		UnicodeNormalization:                   true,
 		ReportNormalizedForCharacterNavigation: true,
 		ReportClickable:                        true,

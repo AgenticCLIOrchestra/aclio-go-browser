@@ -7,11 +7,12 @@ import (
 // Spelling commands (NVDA+ArrowUp twice, the review cursor's line, word and
 // character pressed again) spell in the text's language: NVDA's
 // spellTextInfo speaks each run of text with speakSpelling in the
-// language its format field gives (getSpellingSpeech's locale: NVDA's own
-// for its own language unless autoDialectSwitching, see textLanguage), so
+// language its format field gives (getSpellingSpeech's locale: NVDA's default
+// language, speechLocale, for its root unless autoDialectSwitching, see
+// textLanguage), so
 // the symbol names and character descriptions are that language's. It
 // adds no language change to the speech, so no switch is reported. With
-// languages off (shouldMakeLangChangeCommand) it is NVDA's own.
+// languages off (shouldMakeLangChangeCommand) it is NVDA's default.
 
 // spellRange says from rune offset from to to (-1: the end) of line l of
 // buf spelled, each segment of it in its language, with character
@@ -26,7 +27,7 @@ func spellRange(a *announcer, buf *vbuf, l, from, to int, descriptions bool) {
 		}
 		if pos > 0 { // the space lineText joins segments with
 			if pos-1 >= from && (to < 0 || pos-1 < to) {
-				items = append(items, spellItems(localeOf(a), settingsOf(a), " ", descriptions)...)
+				items = append(items, spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), " ", descriptions)...)
 			}
 		}
 		runes := []rune(s.text)
@@ -36,12 +37,12 @@ func spellRange(a *announcer, buf *vbuf, l, from, to int, descriptions bool) {
 		}
 		if lo < hi {
 			loc := localeFor(a, textLanguage(a, buf.nodes[s.node].lang))
-			items = append(items, spellItems(loc, settingsOf(a), string(runes[lo:hi]), descriptions)...)
+			items = append(items, spellItemsIn(localeOf(a), loc, settingsOf(a), string(runes[lo:hi]), descriptions)...)
 		}
 		pos += utf8.RuneCountInString(s.text) + 1
 	}
 	if len(items) == 0 {
-		items = spellItems(localeOf(a), settingsOf(a), "", descriptions)
+		items = spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), "", descriptions)
 	}
 	sayNVDA(a, items...)
 }

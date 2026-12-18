@@ -77,11 +77,16 @@ func moveCaretTo(st *nvdaState, buf *vbuf, starts []int, pos int) {
 }
 
 // selectionText is how NVDA says a selected or unselected piece of text: a
-// single character spelled, blank text as "blank", line breaks as spaces,
-// in loc, under set.
+// single character spelled (getSpellingSpeech in getCurrentLanguage(): set's
+// NVDA default language's locale, see preset.SetNVDASpeechLocale, else
+// loc's), blank text as "blank", line breaks as spaces, in loc, under set.
 func selectionText(loc *nvdalocale.Locale, set *preset.NVDASettings, t []rune) string {
 	if len(t) == 1 {
-		return charName(loc, set, t, 0)
+		symLoc := loc
+		if l, ok := preset.NVDASpeechLocaleOf(set); ok {
+			symLoc = l
+		}
+		return charName(symLoc, set, t, 0)
 	}
 	s := strings.Join(strings.Fields(string(t)), " ")
 	if s == "" {

@@ -333,7 +333,7 @@ func typedCharacterIn(a *announcer, r rune, editable, protected bool) {
 		}
 	}
 	if r >= 0x20 && echoes(preset.NVDATypedCharactersOf(st.settings), editable) {
-		sayNVDA(a, typedEcho(localeOf(a), settingsOf(a), r, protected)...)
+		sayNVDA(a, typedEchoIn(localeOf(a), speechLocale(a), settingsOf(a), r, protected)...)
 	}
 	lowercaseBeep(a, r)
 }
@@ -402,7 +402,8 @@ func caretOf(a *announcer) fieldCaret {
 }
 
 // fieldLocale is the locale NVDA spells field c's text with: its
-// language's, NVDA's own for its own language (see textLanguage).
+// language's, NVDA's default language's (speechLocale) for text without one
+// or in the default language (see textLanguage).
 func fieldLocale(a *announcer, c fieldCaret) *nvdalocale.Locale {
 	return localeFor(a, textLanguage(a, c.Lang))
 }
@@ -902,10 +903,17 @@ func speakCommandKey(a *announcer, k key) {
 // ("a", "space", "comma"), a capital as set has it (see capItems), or
 // "star" for every character in a password field, in loc.
 func typedEcho(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protected bool) []string {
+	return typedEchoIn(loc, loc, set, r, protected)
+}
+
+// typedEchoIn is typedEcho with NVDA's wording ("cap") in msg, its own
+// language, and the character's name in loc: speakSpelling without a
+// locale spells in NVDA's default language (speechLocale).
+func typedEchoIn(msg, loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protected bool) []string {
 	if protected {
 		r = '*'
 	}
-	return capItems(loc, set, r, charName(loc, set, []rune{r}, 0))
+	return capItems(msg, set, r, charName(loc, set, []rune{r}, 0))
 }
 
 // speakEdit says what NVDA says after a key of kind moved the caret or
@@ -940,7 +948,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		floc := fieldLocale(a, after)
 		sayNVDA(a, append(format, inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)...)
 	case editMoveWord, editDeleteWord:
-		sayNVDA(a, append(format, inFieldLang(after, wordAtCaret(loc, settingsOf(a), text, after.Start))...)...)
+		sayNVDA(a, append(format, inFieldLang(after, wordAtCaretIn(loc, fieldLocale(a, after), settingsOf(a), text, after.Start))...)...)
 	case editMoveLine:
 		items := lineIndentation(a, text, after.Wraps, after.Start)
 		if line, ok := marked(); ok {
@@ -1021,8 +1029,15 @@ func charAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, 
 // its own, the spaces after a word with it), without the spaces it ends
 // with; one character alone spelled, as spellName has it under set.
 func wordAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, caret int) string {
+	return wordAtCaretIn(loc, loc, set, text, caret)
+}
+
+// wordAtCaretIn is wordAtCaret with "blank" in msg, NVDA's own language,
+// and a character spelled in loc, the text's language's (NVDA's default
+// language's for text without one, see fieldLocale).
+func wordAtCaretIn(msg, loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, caret int) string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
-		return nvdalocale.T(loc, "", "blank")
+		return nvdalocale.T(msg, "", "blank")
 	}
 	s, e := chromeWordAt(text, caret)
 	if at, ok := wordSpelledAt(text, s, e); ok {
@@ -1031,7 +1046,7 @@ func wordAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, 
 	if w := strings.TrimSpace(string(text[s:e])); w != "" {
 		return w
 	}
-	return nvdalocale.T(loc, "", "blank")
+	return nvdalocale.T(msg, "", "blank")
 }
 
 // lineAtCaret is the line the caret is on, as the text is laid out (wraps,

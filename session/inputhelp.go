@@ -135,7 +135,7 @@ func sayInputHelpCharacter(a *announcer, name, c string) {
 	var spelled []string
 	said := ""
 	if spell {
-		spelled = spellItems(localeOf(a), settingsOf(a), c, false)
+		spelled = spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), c, false)
 		var text []string
 		for _, s := range spelled {
 			if !strings.HasPrefix(s, "(sound: ") {

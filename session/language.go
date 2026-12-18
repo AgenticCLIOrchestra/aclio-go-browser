@@ -28,7 +28,9 @@ import (
 // for No speech. Languages compare by their root
 // ("de" for "de-CH"), as autoDialectSwitching is off by default; with it
 // on, by the whole code (getLangToReport, speak's LangChangeCommand
-// handling), the default language being the synthesizer's, en_US.
+// handling). Text in the default language (speechLanguageOf: the voice's
+// with trustVoiceLanguage on, by default OneCore's en_US; else NVDA's own)
+// and text without a language are processed in the default language.
 
 // langMark starts an item of speech that is a language change, not text:
 // langMark+"de" switches to German, langMark alone back to NVDA's own.
@@ -67,17 +69,51 @@ func langKey(set preset.NVDASettings, code string) string {
 	return langRoot(code)
 }
 
-// synthLanguage is the synthesizer's language, NVDA's default language
-// (OneCore's English (United States) voices, see synthring.go).
+// synthLanguage is the language of OneCore's English (United States)
+// voices (see synthring.go), the Windows language's, which OneCore's
+// default voice is when it has none in NVDA's language.
 const synthLanguage = "en_US"
 
-// synthLanguageOf is st's synthesizer's default language, what
-// speech.getCurrentLanguage() returns for text without one: OneCore's
-// en_US, or NVDA's own language under eSpeak NG (its driver starts with
-// getLanguage(), "en" on an English NVDA).
-func synthLanguageOf(st *nvdaState) string {
-	if synthOf(st) == synthESpeak {
-		return "en"
+// speechLanguageOf is the language st's NVDA processes its own text in
+// (speech.getCurrentLanguage): with trustVoiceLanguage on (the default),
+// the synthesizer's voice's language, normalized; else, or when the voice
+// has none (No speech's), NVDA's own language (languageHandler.getLanguage,
+// its locale's code). It is the default language of speak (text without a
+// language, or in its language's root unless autoDialectSwitching, is
+// processed in it), of getSpellingSpeech (typed characters, spelling and
+// character descriptions), of key names (shortcutKeys._getKeySpeech), input
+// help, review_currentSymbol and MathCAT. NVDA's wording (its messages,
+// roles and states) is its own language's whatever the voice's.
+//
+// OneCore's voice is its default (oneCore's _getDefaultVoice): the first
+// whose language starts with NVDA's (an English NVDA's being the Windows
+// language, en_US, which the machine is), so one of
+// NVDASettings.OneCoreVoiceLanguages for another NVDA language, else the
+// Windows language's, English (United States). eSpeak NG's is NVDA's
+// language, as its driver starts with getLanguage().
+func speechLanguageOf(st *nvdaState) string {
+	var own string
+	if st != nil {
+		own = nvdalocale.Code(st.locale)
+	} else {
+		own = nvdalocale.Code(nil)
+	}
+	own = normalizeLang(own)
+	if !nvdaSettingsOf(st).TrustVoiceLanguage {
+		return own
+	}
+	switch synthOf(st) {
+	case synthESpeak, synthSilence:
+		return own
+	}
+	want := own
+	if strings.HasPrefix(want, langRoot(synthLanguage)) {
+		want = synthLanguage // _getDefaultVoice: the Windows language and country
+	}
+	for _, l := range synthLanguagesOf(st) {
+		if l = normalizeLang(l); strings.HasPrefix(l, want) {
+			return l
+		}
 	}
 	return synthLanguage
 }
@@ -207,19 +243,22 @@ func languageReport(a *announcer, code string) []string {
 }
 
 // textLanguage is the language text in language code is processed in:
-// "" (NVDA's own) for its own language, or with languages off.
+// "" (NVDA's default, speechLanguageOf) for the default language (its root
+// unless autoDialectSwitching, speak's LangChangeCommand handling and
+// getSpellingSpeech's), or with languages off.
 func textLanguage(a *announcer, code string) string {
 	set := nvdaSettingsOf(a.nvda)
 	if code == "" || !languagesOn(set) {
 		return ""
 	}
+	def := speechLanguageOf(a.nvda)
 	if set.AutoDialectSwitching {
-		if code == synthLanguageOf(a.nvda) {
+		if normalizeLang(code) == def {
 			return ""
 		}
 		return code
 	}
-	if code = langRoot(code); code == langRoot(nvdalocale.Code(localeOf(a))) {
+	if code = langRoot(code); code == langRoot(def) {
 		return ""
 	}
 	return code
@@ -253,18 +292,35 @@ func fieldLang(buf *vbuf, n int, items []string) []string {
 	return out
 }
 
-// localeFor is the locale NVDA processes text in language code with: its
-// own for "", the one given for code (SetNVDATextLocales), or for its root
-// (a dialect's symbols fall back to its language's), else English's (nil).
+// localeFor is the locale NVDA processes text in language code with (its
+// symbols and character descriptions; NVDA's wording stays localeOf's):
+// for "", NVDA's default language's (speechLanguageOf). NVDA's own
+// locale's for a language with its root, as NVDA has its own language's
+// files, unless SetNVDATextLocales gives one for the very code; else the
+// one given for code, or for its root (a dialect's symbols fall back to its
+// language's), else English's (nil).
 func localeFor(a *announcer, code string) *nvdalocale.Locale {
-	if code == "" {
-		return localeOf(a)
+	def := code == ""
+	if def {
+		if a == nil || a.nvda == nil {
+			return localeOf(a)
+		}
+		code = speechLanguageOf(a.nvda)
 	}
-	if a.nvda == nil {
-		return nil
+	own := localeOf(a)
+	sameRoot := langRoot(code) == langRoot(nvdalocale.Code(own))
+	if def && sameRoot || a == nil || a.nvda == nil {
+		return own
 	}
 	if loc, ok := a.nvda.textLocales[code]; ok {
 		return loc
 	}
+	if sameRoot {
+		return own
+	}
 	return a.nvda.textLocales[langRoot(code)]
 }
+
+// speechLocale is the locale NVDA processes its own text with, its default
+// language's (localeFor's for "").
+func speechLocale(a *announcer) *nvdalocale.Locale { return localeFor(a, "") }

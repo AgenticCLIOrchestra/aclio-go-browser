@@ -33,8 +33,16 @@ var nvdaCharDescriptions = map[rune]string{
 // descriptions, joined by an ideographic comma, one in longer text by its
 // first.
 func spellItems(loc *nvdalocale.Locale, set *preset.NVDASettings, text string, descriptions bool) []string {
+	return spellItemsIn(loc, loc, set, text, descriptions)
+}
+
+// spellItemsIn is spellItems with NVDA's wording ("blank", "cap") in msg,
+// NVDA's own language, and the characters' names and descriptions in loc,
+// the language spelled in (getSpellingSpeech's locale: NVDA's default
+// language, speechLocale, for text without one).
+func spellItemsIn(msg, loc *nvdalocale.Locale, set *preset.NVDASettings, text string, descriptions bool) []string {
 	if text == "" {
-		return []string{nvdalocale.T(loc, "", "blank")}
+		return []string{nvdalocale.T(msg, "", "blank")}
 	}
 	if strings.TrimSpace(text) != "" {
 		text = strings.TrimRightFunc(text, unicode.IsSpace)
@@ -46,18 +54,18 @@ func spellItems(loc *nvdalocale.Locale, set *preset.NVDASettings, text string, d
 			if loc != nil {
 				if d := nvdalocale.Describe(loc, string(unicode.ToLower(r))); len(d) > 0 {
 					if lone {
-						out = append(out, capItems(loc, set, r, strings.Join(d, "、"))...)
+						out = append(out, capItems(msg, set, r, strings.Join(d, "、"))...)
 					} else {
-						out = append(out, capItems(loc, set, r, d[0])...)
+						out = append(out, capItems(msg, set, r, d[0])...)
 					}
 					continue
 				}
 			} else if d, ok := nvdaCharDescriptions[unicode.ToLower(r)]; ok {
-				out = append(out, capItems(loc, set, r, d)...)
+				out = append(out, capItems(msg, set, r, d)...)
 				continue
 			}
 		}
-		out = append(out, capItems(loc, set, r, spellName(loc, set, string(r)))...)
+		out = append(out, capItems(msg, set, r, spellName(loc, set, string(r)))...)
 	}
 	return out
 }
@@ -89,9 +97,10 @@ func capItems(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, spoken s
 }
 
 // spellChar is the character at off of text as NVDA speaks it moving by
-// character (charName), a capital as a's settings have it.
+// character (charName), a capital as a's settings have it, in NVDA's
+// default language (speechLocale: getSpellingSpeech without a locale).
 func spellChar(a *announcer, text []rune, off int) []string {
-	return spellCharIn(a, localeOf(a), text, off)
+	return spellCharIn(a, speechLocale(a), text, off)
 }
 
 // spellCharIn is spellChar with the character's symbol from loc (the
@@ -110,7 +119,8 @@ func spellCharIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []s
 // spellCharAt is what NVDA says for the character at off of text, line l
 // of buf, moved onto by character (spellChar, then delayedDescriptionIn), in
 // its text's language: getSpellingSpeech's locale is the language, NVDA's
-// own for its own language unless autoDialectSwitching (textLanguage), and
+// default (speechLocale) for the default language's root unless
+// autoDialectSwitching (textLanguage), and
 // the switch to it is reported as reading's is (the language marked, see
 // sayNVDA).
 func spellCharAt(a *announcer, buf *vbuf, l int, text []rune, off int) []string {
@@ -189,7 +199,8 @@ func resetRepeats(b *Browser) {
 }
 
 // saySpelling says text spelled: one speak call (speakSpelling), each
-// character its own item.
+// character its own item, in NVDA's default language (speechLocale), its
+// wording ("blank", "cap") in its own.
 func saySpelling(a *announcer, text string, descriptions bool) {
-	sayNVDA(a, spellItems(localeOf(a), settingsOf(a), text, descriptions)...)
+	sayNVDA(a, spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), text, descriptions)...)
 }

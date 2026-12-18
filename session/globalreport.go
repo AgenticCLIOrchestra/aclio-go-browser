@@ -301,18 +301,13 @@ func reviewCurrentSymbol(a *announcer, buf *vbuf, l, off, repeats int) (shown bo
 }
 
 // symbolReplacement says char's symbol replacement in language code (""
-// for the synthesizer's), or shows it in a browseable message when pressed
-// again (repeats); it reports whether it did.
+// for NVDA's default language, speech.getCurrentLanguage(): see
+// speechLanguageOf), or shows it in a browseable message when pressed again
+// (repeats); it reports whether it did.
 func symbolReplacement(a *announcer, char, code string, repeats int) (shown bool) {
-	if code == "" {
-		code = synthLanguageOf(a.nvda) // speech.getCurrentLanguage(): the synthesizer's
-	}
 	// processSpeechSymbol: the language's symbols, else its root's, else
 	// English's.
 	symLoc := localeFor(a, code)
-	if symLoc == nil && langRoot(code) == langRoot(nvdalocale.Code(localeOf(a))) {
-		symLoc = localeOf(a)
-	}
 	replacement := spellName(symLoc, settingsOf(a), char)
 	loc := localeOf(a)
 	if replacement == char {

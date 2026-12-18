@@ -27,11 +27,17 @@ var nvdaSequentialShortcut = regexp.MustCompile(`^([^, ]+)( |, )(.+)`)
 
 // NVDAKeyboardShortcuts is shortcuts (an object's keyboard shortcut string)
 // as NVDA speaks it before symbol processing, in loc (nil for NVDA's own
-// English) under s (nil for NVDA's defaults): getKeyboardShortcutsSpeech.
+// English; its keys named with s's SetNVDASpeechLocale locale when set)
+// under s (nil for NVDA's defaults): getKeyboardShortcutsSpeech.
 // "" stays "".
 func NVDAKeyboardShortcuts(loc *nvdalocale.Locale, s *NVDASettings, shortcuts string) string {
 	if shortcuts == "" {
 		return ""
+	}
+	// _getKeySpeech names a key in speech.getCurrentLanguage(), the
+	// voice's language with trustVoiceLanguage on.
+	if s != nil && s.speechLocaleSet {
+		loc = s.speechLocale
 	}
 	look := newNVDASymbolNamer(loc, s)
 	parts := strings.Split(shortcuts, nvdaShortcutListSeparator)

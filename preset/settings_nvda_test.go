@@ -938,7 +938,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDACapPitchChange: 30, NVDAMultiPressTimeout: 500, NVDAIndentToneDuration: 40, NVDAReportCellBorders: 0,
 		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1,
 		NVDAReportEmphasis: 0, NVDAReportStyle: 0, NVDAReportLineNumber: 0, NVDAReportLineSpacing: 0, NVDAReportTooltips: 0,
-		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDATrustVoiceLanguage: 1, NVDAUseSpellingFunctionality: 1,
+		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDAUseSpellingFunctionality: 1,
 		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
 		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1,
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
