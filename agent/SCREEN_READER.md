@@ -440,13 +440,12 @@ page, or Escape, closes the bubble while it doesn't have focus. Opening the
 file from the bubble isn't simulated. VoiceOver says "This dialog is not
 currently focused. Press Command-Shift-Option A to focus this dialog." as
 the bubble shows, cutting off what it was saying (it is in VO+N's
-Notifications menu; silenced with web announcements off). Command+Shift+
-Option+A (Meta+Alt+Shift+a) puts focus in the bubble as Alt+Shift+A does:
+Notifications menu; silenced with web announcements off).
+Command+Shift+Option+A (Meta+Alt+Shift+a) puts focus in the bubble as Alt+Shift+A does:
 VoiceOver says "Recent download history", "dialog", then the row
 ("report.csv 8 B • Done", "button"), then each control as focus moves;
 VO+ArrowRight / VO+ArrowLeft move over its controls, and Escape has
 VoiceOver say the page's focus again.
-
 
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go

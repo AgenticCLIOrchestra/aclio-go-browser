@@ -1284,7 +1284,7 @@ priority on the legacy route, medium-high overall; medium-low in its order). Wit
 (`VoiceOverWebAnnouncementsOff`) it is silenced, as the find bar's count is: the simulation takes that setting to cover
 Chrome's own interface's announcements too (low confidence). Command+Shift+Option+A (`Meta+Alt+Shift+a`,
 `Command+Shift+Option+A`: `IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY`, `global_keyboard_shortcuts_mac.mm`) focuses
-the bubble as Alt+Shift+A does, reaching neither NVDA's speech nor the page (with no bubble open it does nothing).
+the bubble as Alt+Shift+A does, the page getting the keydown first (a handler cancelling it stops Chrome) and NVDA's speech not hearing it (with no bubble open it does nothing).
 Focus entering the bubble (that key, F6 or Alt+Shift+A) VoiceOver speaks as the permission bubble's views dialog:
 "Recent download history", "dialog", then the focused row's button ("report.csv 8 B • Done", "button", the "•" read at
 VoiceOver's punctuation level; with "Automatically speak text in dialog boxes" off, the button alone); Tab, Shift+Tab

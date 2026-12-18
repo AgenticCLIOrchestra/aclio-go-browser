@@ -365,21 +365,15 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return permPromptKey(b, echoKey, result)
 		}
 		// So has Chrome's download bubble, with focus; without, Alt+Shift+A
-		// (the Mac's Command+Shift+Option+A) focuses it, neither reaching
-		// the page, and Escape closes it, going on to the page (see
+		// focuses it, not reaching the page (the Mac's Command+Shift+Option+A
+		// goes to the page first: pressBrowserKey), and Escape closes it, going on to the page (see
 		// downloads.go).
 		if downloadBubbleFocused(b.nvda) {
 			return downloadBubbleKey(b, echoKey, result)
 		}
 		if downloadBubbleInactive(b.nvda) {
-			popupKey := ""
 			if isFocusInactivePopupKey(echoKey) {
-				popupKey = "Alt+Shift+A"
-			} else if c, ok := browserKey(pressed); ok && c.cmd == cmdFocusInactivePopup {
-				popupKey = "Command+Shift+Option+A"
-			}
-			if popupKey != "" {
-				msg := focusDownloadBubblePane(b, popupKey)
+				msg := focusDownloadBubblePane(b, "Alt+Shift+A")
 				if result != nil {
 					msg = *result + " " + msg
 				}

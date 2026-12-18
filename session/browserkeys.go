@@ -63,8 +63,8 @@ import (
 // Command+Option+ArrowRight / ArrowLeft (next / previous tab), Command+1 …
 // 8 and the keypad's (that tab), Command+9 (the last tab) and
 // Command+Shift+Option+A (IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY: the
-// download bubble open without focus takes it, the key reaching neither
-// NVDA's speech nor the page, see downloads.go), from
+// download bubble open without focus takes it, after the page has had the
+// key and not cancelled it, see downloads.go), from
 // global_keyboard_shortcuts_mac.mm's GetShortcutsNotPresentInMainMenu;
 // Command+L (the address bar, as Control+L: omnibox.go), Command+T (a new
 // tab, reserved as Control+T is), Command+Shift+T (the tab closed last again,
@@ -534,9 +534,12 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 	case cmdShowAppMenu:
 		return openAppMenu(b, "Alt+F or Alt+E")
 	case cmdFocusInactivePopup:
-		// press focuses the download bubble open without focus before the
-		// key gets here (see downloads.go); with none, the command does
-		// nothing.
+		// The page has had the key (pressBrowserKey; Chrome runs this in
+		// postPerformKeyEquivalent, after the renderer) and didn't cancel
+		// it: the download bubble open without focus takes focus.
+		if downloadBubbleInactive(b.nvda) {
+			return focusDownloadBubblePane(b, "Command+Shift+Option+A"), nil
+		}
 		return "Chrome has no bubble open without focus (Command+Shift+Option+A focuses its download bubble): nothing happened.", nil
 	// The others, when they do something, take focus to the page or to
 	// another tab: out of the address bar, what follows heard as usual (see
