@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The words are in one place (`voUnlabeledImageWords` in `preset/announce.go`): the prompt at medium confidence (heard with NVDA and Chrome 143; the Mac string wasn't read), the role at medium-high. The status is carried on `FocusedElement.VoiceOverImageAnnotation` and `BrowseField.VoiceOverImageAnnotation`, never set in NVDA's paths. NVDA is unchanged. Chrome's "Get Image Descriptions from Google" context-menu item is not simulated
 - The README (the VoiceOver cursor's Navigate Images and the role words), `agent/SCREEN_READER.md` and `voweb.go` describe it
 - `voPage`'s image without alt text (the VoiceOver e2e tests' page) is now 10x10, so it stays the image those tests skip
-- New tests: `TestVoiceOverUnlabeledImage`, `TestVoImageAnnotations`, `TestE2EVoiceOverUnlabeledImage`
+- New tests: `TestVoiceOverUnlabeledImage`, `TestVoImageAnnotations`, `TestVoImageSnapshotDecode`, `TestE2EVoiceOverUnlabeledImage`
 
 ## [0.349.0] - 2026-12-18
 

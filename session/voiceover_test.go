@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -2678,5 +2679,25 @@ func TestVoImageAnnotations(t *testing.T) {
 	orig := &preset.FocusedElement{Role: strPtr("image"), Name: strPtr("")}
 	if fe := voImageOf(tr, tr.byID["9i"], orig); fe == orig || derefString(orig.Name) != "" {
 		t.Error("voImageOf changed the element NVDA reads")
+	}
+}
+
+// TestVoImageSnapshotDecode decodes a recorded DOMSnapshot.captureSnapshot
+// reply, whose frameId is an index into strings (a number), so the snapshot
+// path can't fail silently.
+func TestVoImageSnapshotDecode(t *testing.T) {
+	const reply = `{"documents":[{"documentURL":0,"title":1,"frameId":3,
+"nodes":{"nodeName":[4,5],"backendNodeId":[10,11],
+"attributes":[[],[6,7,8,9]],"currentSourceURL":{"index":[1],"value":[7]}},
+"layout":{"nodeIndex":[1],"bounds":[[0,0,20,20]]}}],
+"strings":["http://x/","t","F1","F1","html","img","src","/a.png","alt",""]}`
+	var snap voSnapshotReply
+	if err := json.Unmarshal([]byte(reply), &snap); err != nil {
+		t.Fatal(err)
+	}
+	got := voImageSnapshotFacts(snap, map[string]string{"F1": "http://x"})
+	want := voImageFacts{Src: "/a.png", EmptyAlt: true, Width: 20, Height: 20, Origin: "http://x"}
+	if len(got) != 1 || got[11] != want {
+		t.Fatalf("got %+v, want {11: %+v}", got, want)
 	}
 }

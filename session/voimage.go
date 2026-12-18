@@ -140,53 +140,80 @@ func voImageFactsMany(a *announcer, ids []int) map[int]voImageFacts {
 	return out
 }
 
+// voSnapshotReply is the part of DOMSnapshot.captureSnapshot's reply that
+// voImageSnapshotFacts reads. Each documents[].frameId is an index into
+// Strings, a number on the wire, as documentURL and title are.
+type voSnapshotReply struct {
+	Documents []struct {
+		FrameID int `json:"frameId"`
+		Nodes   struct {
+			NodeName         []int   `json:"nodeName"`
+			BackendNodeID    []int   `json:"backendNodeId"`
+			Attributes       [][]int `json:"attributes"`
+			CurrentSourceURL struct {
+				Index []int `json:"index"`
+				Value []int `json:"value"`
+			} `json:"currentSourceURL"`
+		} `json:"nodes"`
+		Layout struct {
+			NodeIndex []int       `json:"nodeIndex"`
+			Bounds    [][]float64 `json:"bounds"`
+		} `json:"layout"`
+	} `json:"documents"`
+	Strings []string `json:"strings"`
+}
+
+// voFrameTree is Page.getFrameTree's frame tree.
+type voFrameTree struct {
+	Frame struct {
+		ID             string `json:"id"`
+		URL            string `json:"url"`
+		SecurityOrigin string `json:"securityOrigin"`
+	} `json:"frame"`
+	ChildFrames []voFrameTree `json:"childFrames"`
+}
+
+// voFrameOrigins is the security origin of every frame of t, by frame id. An
+// about:blank or about:srcdoc frame reports no origin (an empty host, "://")
+// where its window's is its parent's, so it takes that.
+func voFrameOrigins(t voFrameTree) map[string]string {
+	origins := map[string]string{}
+	var walk func(voFrameTree, string)
+	walk = func(t voFrameTree, parent string) {
+		o := t.Frame.SecurityOrigin
+		if (o == "" || o == "://") && strings.HasPrefix(t.Frame.URL, "about:") && parent != "" {
+			o = parent
+		}
+		origins[t.Frame.ID] = o
+		for _, c := range t.ChildFrames {
+			walk(c, o)
+		}
+	}
+	walk(t, "")
+	return origins
+}
+
 // voImageSnapshot is voImageFacts of every img element of every frame, by
 // backendDOMNodeId, from one DOMSnapshot.captureSnapshot and one
 // Page.getFrameTree; nil when the snapshot can't be taken.
 func voImageSnapshot(a *announcer) map[int]voImageFacts {
-	var snap struct {
-		Documents []struct {
-			FrameID string `json:"frameId"`
-			Nodes   struct {
-				NodeName         []int   `json:"nodeName"`
-				BackendNodeID    []int   `json:"backendNodeId"`
-				Attributes       [][]int `json:"attributes"`
-				CurrentSourceURL struct {
-					Index []int `json:"index"`
-					Value []int `json:"value"`
-				} `json:"currentSourceURL"`
-			} `json:"nodes"`
-			Layout struct {
-				NodeIndex []int       `json:"nodeIndex"`
-				Bounds    [][]float64 `json:"bounds"`
-			} `json:"layout"`
-		} `json:"documents"`
-		Strings []string `json:"strings"`
-	}
+	var snap voSnapshotReply
 	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
 		return nil
 	}
-	type frameTree struct {
-		Frame struct {
-			ID             string `json:"id"`
-			SecurityOrigin string `json:"securityOrigin"`
-		} `json:"frame"`
-		ChildFrames []frameTree `json:"childFrames"`
-	}
 	var tree struct {
-		FrameTree frameTree `json:"frameTree"`
+		FrameTree voFrameTree `json:"frameTree"`
 	}
 	origins := map[string]string{}
 	if cdpSend(a.cdp, "Page.getFrameTree", map[string]any{}, &tree) == nil {
-		var walk func(frameTree)
-		walk = func(t frameTree) {
-			origins[t.Frame.ID] = t.Frame.SecurityOrigin
-			for _, c := range t.ChildFrames {
-				walk(c)
-			}
-		}
-		walk(tree.FrameTree)
+		origins = voFrameOrigins(tree.FrameTree)
 	}
+	return voImageSnapshotFacts(snap, origins)
+}
+
+// voImageSnapshotFacts is voImageFacts of every img of snap, by
+// backendDOMNodeId, with each document's origin from origins (by frame id).
+func voImageSnapshotFacts(snap voSnapshotReply, origins map[string]string) map[int]voImageFacts {
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -209,7 +236,7 @@ func voImageSnapshot(a *announcer) map[int]voImageFacts {
 			if !strings.EqualFold(str(nn), "img") || ni >= len(d.Nodes.BackendNodeID) {
 				continue
 			}
-			f := voImageFacts{Src: current[ni], Origin: origins[d.FrameID]}
+			f := voImageFacts{Src: current[ni], Origin: origins[str(d.FrameID)]}
 			if ni < len(d.Nodes.Attributes) {
 				attrs := d.Nodes.Attributes[ni]
 				for k := 0; k+1 < len(attrs); k += 2 {
@@ -532,6 +559,14 @@ func voImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElem
 	if a.vo != nil {
 		if got, ok := a.vo.imageOf[fe]; ok {
 			return got
+		}
+	}
+	if derefString(fe.Role) == "link" {
+		// A link only matters when it may hold an image: ask the page first,
+		// as building the whole tree costs more on a large page.
+		var has bool
+		if voCallBackendInto(a, fe.NodeID, "function () { return !!this.querySelector('img, svg, [role=img], [role=graphics-document]'); }", &has) == nil && !has {
+			return fe
 		}
 	}
 	out := fe
