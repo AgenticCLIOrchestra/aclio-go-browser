@@ -154,6 +154,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 		d.ringConf = ringNow(st) // the synthesizer's settings as loaded
 	}
 	st.speech = preset.NVDASpeechTalk
+	loadJieba(st, true) // core.resetConfiguration: textUtils._wordSeg.initialize()
 }
 
 // configKey handles NVDA+Control+C and NVDA+Control+R (desktop gesture ids,

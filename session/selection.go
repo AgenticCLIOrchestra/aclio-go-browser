@@ -225,9 +225,9 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 	case !k.shift || k.alt || k.meta || k.nvda:
 		return false, nil
 	case k.ctrl && k.base == "ArrowRight":
-		new.active = nextWordPos(buf, text, starts, old.active)
+		new.active = nextWordPos(wordUnitOf(st), buf, text, starts, old.active)
 	case k.ctrl && k.base == "ArrowLeft":
-		new.active = prevWordPos(buf, text, starts, old.active)
+		new.active = prevWordPos(wordUnitOf(st), buf, text, starts, old.active)
 	case k.ctrl && k.base == "Home":
 		new.active = 0
 	case k.ctrl && k.base == "End":
@@ -568,7 +568,7 @@ func setPageSelection(a *announcer, buf *vbuf, sel *selection) error {
 // active end at pos of buf's flat text (text, its lines at starts): the end
 // of NVDA's word there (browseWordAt), the next line's start at a line's
 // end (a line has no character after it in NVDA's buffer).
-func nextWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
+func nextWordPos(u wordUnit, buf *vbuf, text []rune, starts []int, pos int) int {
 	if pos >= len(text) {
 		return len(text)
 	}
@@ -582,7 +582,7 @@ func nextWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
 	if off >= len(line) {
 		return nextLine
 	}
-	if _, e := browseWordAt(buf, l, line, off); e < len(line) {
+	if _, e := browseWordAt(u, buf, l, line, off); e < len(line) {
 		return starts[l] + e
 	}
 	return nextLine
@@ -590,7 +590,7 @@ func nextWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
 
 // prevWordPos is where Shift+Control+ArrowLeft takes it: the start of
 // NVDA's word before pos, on the line before from a line's start.
-func prevWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
+func prevWordPos(u wordUnit, buf *vbuf, text []rune, starts []int, pos int) int {
 	if pos <= 0 {
 		return 0
 	}
@@ -604,6 +604,6 @@ func prevWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
 	if off <= 0 {
 		return starts[l]
 	}
-	s, _ := browseWordAt(buf, l, line, off-1)
+	s, _ := browseWordAt(u, buf, l, line, off-1)
 	return starts[l] + s
 }

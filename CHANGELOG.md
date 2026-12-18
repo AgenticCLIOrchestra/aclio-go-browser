@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.344.0] - 2026-12-18
+
+### Changed
+- NVDA's word unit segments as NVDA does, Thai and Chinese no longer read a character at a time. It is NVDA's `WordSegmenter` (`textUtils/_wordSeg`), as the Document Navigation panel's Word Segmentation Standard picks it (`session/wordseg.go`). Browse mode's Control+ArrowLeft / ArrowRight, Shift+Control+ArrowLeft / ArrowRight, the review cursor's Numpad4 / 5 / 6 in document review and object review of a window's text all use it; object review of a page object takes ICU's (Chromium's IAccessibleText word, `IA2TextTextInfo`), the setting playing no part:
+  - ICU's words (`IcuWordSegmentationStrategy`, the default) are now ICU's own: UAX #29 with ICU's word rules and its dictionary break engines, ported to Go in the new `wordseg` package with ICU 78.3's dictionaries (`wordseg.ICUWordBounds`). Thai, Lao, Khmer and Burmese are read a dictionary word at a time: "สวัสดีครับ" is "สวัสดี", "ครับ" (ICU's maximal matching). So are ideographs and kana: "我们是中国人" is "我们", "是", "中国人" and "日本語のテキスト" is "日本語", "の", "テキスト" (cjdict's costs). They were one character a word. The port gives the same segments as ICU 78.3 (Node's `Intl.Segmenter`) on 8,200 test lines in all these scripts. English is as before ("Hello, world." is "Hello", "comma", "world", "dot")
+  - NVDA's Chinese segmenter, cppjieba (`ChineseWordSegmentationStrategy`), is ported too (`wordseg.JiebaWordEnds`): MixSegment's dictionary path and HMM, with the dictionaries NVDA installs. Its words end where cppjieba says, a space a word of its own. NVDA loads it at start and on NVDA+Control+R (`textUtils._wordSeg.initialize`) when the standard is Chinese or its language is Chinese, and when the Document Navigation panel saves Chinese (`DocumentNavigationPanel.postSave`); the simulated NVDA is English by default. So Chinese text takes ICU's words until one of those, and cppjieba stays loaded after. Then Chinese takes cppjieba's words for every line, and Automatic for a line with ideographs and no kana: "我们是中国人" is "我们", "是", "中国", "人"
+  - The Word Segmentation Standard is no longer inert. Unicode (ICU) always takes ICU's words. Legacy (Uniscribe) is Windows' own breaker (`ScriptBreak` through nvdaHelper), native code with no port, so it isn't simulated. It is saved, words follow ICU, and closing the dialog with OK says so
+  - Object review of a Chrome object takes ICU's words whatever the setting (`IA2TextTextInfo` asks Chrome for its word), as does a window's edit field: NVDA's `EditTextInfo` is pinned to Uniscribe
+- Chromium's word in a focused field (`chromeWordAt`: Control+ArrowLeft / ArrowRight, Control+Backspace) is cut from ICU's dictionary segments, as Blink's `BREAK_WORD` iterator does: "ภาษาไทย" is "ภาษา" and "ไทย", "中国" one word (`ax_text_utils_unittest.cc`). NVDA's setting plays no part there
+- VoiceOver is unchanged: its echoes and VO+W have their own word logic
+- The README's reading keys, review keys, focus mode words and Document Navigation panel describe it, and its licence section names the dictionaries (`wordseg/dict/`, with their README and licences)
+- New tests: `TestICUWordBounds`, `TestJiebaWordEnds`, `TestNVDAWordSegmentationStandard`, `TestSettingsPanelWordSegmentation`. Updated: `TestNVDAWordOffsets`, `TestChromeWordAt`, `TestE2EBrowseWordSegmentation` (Thai, Chinese, and the panel saving Chinese), `TestE2EDocumentFormattingSettings` (the standard is no longer among the inert settings)
+
 ## [0.343.0] - 2026-12-17
 
 ### Fixed
@@ -4530,6 +4543,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.344.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.343.0...v0.344.0
 [0.343.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.342.0...v0.343.0
 [0.342.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.341.0...v0.342.0
 [0.341.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.340.0...v0.341.0
