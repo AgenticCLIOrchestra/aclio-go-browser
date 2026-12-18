@@ -21,7 +21,9 @@ import (
 //     no image an item (a focusable one aside: it takes focus, as any
 //     control); Always makes an image without a name one too, said as
 //     "image" (voImageSkipped). The rotor's Images list and Quick Nav's G
-//     are unchanged.
+//     are unchanged. The first image in a frame Chrome's image annotator
+//     makes eligible has a name, Chrome's prompt, so it is an item under
+//     With Descriptions too (voimage.go).
 //   - Enable Web Announcements: with it off, VoiceOver says nothing for a
 //     live region's change (liveSaid) or an ariaNotify call, doesn't cut
 //     itself off for them, and its Notifications menu (VO+N) doesn't list

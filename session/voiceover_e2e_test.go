@@ -723,7 +723,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	do(t, b, js(voicePage))
 	// A link, landmarks, an image and more controls, after the last heading.
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<a href="/y">Read more</a><nav aria-label="Site"><p>Menu text</p></nav>'
-		+ '<img alt="Logo" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><canvas>Chart fallback</canvas>'
+		+ '<img alt="Acme Logo" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><canvas>Chart fallback</canvas>'
 		+ '<input type="checkbox" aria-label="Agree"><input type="search" aria-label="Find">'
 		+ '<footer><p>Small print</p></footer>')`))
 	TakeAnnouncements(b)
@@ -756,7 +756,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 		{"w", []string{"content information", inLandmark("content information")}},
 		{"w", []string{voSoundNotFound}},
 		{"Shift+W", []string{"Site", "navigation", inLandmark("navigation")}},
-		{"i", []string{"Logo", "image", onPage("image"), exitHint}},
+		{"i", []string{"Acme Logo", "image", onPage("image"), exitHint}},
 		{"i", []string{"Chart fallback"}}, // the canvas with fallback content, as the rotor's Images lists it, read as its text
 	})
 	// Focus follows the cursor onto the controls; NVDA words the focus
@@ -949,12 +949,17 @@ func TestE2EVoiceOverCursorSamePageLink(t *testing.T) {
 	voSteps(t, b, []voKeyStep{{"VO+ArrowRight", []string{"After the heading"}}})
 }
 
+// voPage's images are 10x10, below Chrome's 16x16 for an image it annotates
+// (voimage.go). The one without alt text is skipped by the VoiceOver cursor
+// under Navigate Images' default, and alt="Logo", a name made of Chrome's
+// image stopwords, stays an "image" (TestE2EVoiceOverUnlabeledImage has
+// bigger ones).
 const voPage = `<!doctype html><title>Shop</title>
 <h1>Welcome</h1>
 <p>Fresh fruit daily. Order today.</p>
-<img alt="Logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'/%3E">
+<img alt="Logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E">
 <ul><li>Apples</li><li>Pears</li></ul>
-<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'/%3E">
+<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E">
 <a href="#top">Top</a>
 <button onclick="document.title = 'Clicked'" onpointerup="window.pointerUps = (window.pointerUps || 0) + 1" ondblclick="window.dblclicked = true">Go</button>`
 

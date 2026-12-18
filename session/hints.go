@@ -80,6 +80,8 @@ func VoiceOverInstructions(b *Browser) bool {
 // prev, the one waiting for VoiceOver's pause, when VoiceOver's cursor landed
 // on an item with one. Call it after appending what VoiceOver said for fe.
 func noteHint(a *announcer, fe, prev *preset.FocusedElement) {
+	// A focused image Chrome annotates is "an Unlabeled graphic" (voimage.go).
+	fe, prev = voImageFocused(a, fe), voImageFocused(a, prev)
 	if h := voHintOf(a, fe, prev); h != nil {
 		a.hint = h
 	}

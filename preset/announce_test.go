@@ -1509,3 +1509,67 @@ func TestAnnounceVoiceOverLandmarks(t *testing.T) {
 		t.Errorf("NVDA said %q, want %q", got, nvda)
 	}
 }
+
+// Chrome's image annotation (VoiceOverImageAnnotation, set by the session):
+// an eligible image's name has Chrome's prompt after it ("the. To get …"),
+// or alone, and VoiceOver says it "Unlabeled graphic", not lowercased and
+// over an aria-roledescription; a silently eligible one keeps its name with
+// the same role word. A link holding such an image keeps its "link". The
+// rotor's and Item Chooser's item and the hint use the same word. NVDA's
+// speech doesn't use the status.
+func TestVoiceOverUnlabeledImage(t *testing.T) {
+	const prompt = "To get missing image descriptions, open the context menu."
+	for _, c := range []struct {
+		name string
+		st   VoiceOverImageAnnotation
+		want string
+	}{
+		{"", VoiceOverImageEligible, prompt},
+		{"  ", VoiceOverImageEligible, prompt},
+		{"the", VoiceOverImageEligible, "the. " + prompt},
+		{"the", VoiceOverImageSilentlyEligible, "the"},
+		{"", VoiceOverImageSilentlyEligible, ""},
+		{"Red apple", VoiceOverImageNone, "Red apple"},
+	} {
+		if got := VoiceOverImageName(c.name, c.st); got != c.want {
+			t.Errorf("VoiceOverImageName(%q, %d) = %q, want %q", c.name, c.st, got, c.want)
+		}
+	}
+	if got := VoiceOverUnlabeledImageRole(); got != "Unlabeled graphic" {
+		t.Errorf("role = %q, want Unlabeled graphic", got)
+	}
+	eligible := &FocusedElement{Role: ptr("image"), Name: ptr(VoiceOverImageName("", VoiceOverImageEligible)), VoiceOverImageAnnotation: VoiceOverImageEligible}
+	if got, want := Announce(eligible, nil, ""), []string{prompt, "Unlabeled graphic"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("eligible = %q, want %q", got, want)
+	}
+	silent := &FocusedElement{Role: ptr("image"), Name: ptr("a.png"), VoiceOverImageAnnotation: VoiceOverImageSilentlyEligible}
+	if got, want := Announce(silent, nil, ""), []string{"a.png", "Unlabeled graphic"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("silently eligible = %q, want %q", got, want)
+	}
+	desc := &FocusedElement{Role: ptr("img"), Name: ptr(""), AXState: AXState{RoleDescription: ptr("Chart")}, VoiceOverImageAnnotation: VoiceOverImageSilentlyEligible}
+	if got, want := VoiceOverRoleWords(desc, "", VoiceOverOptions{}), []string{"Unlabeled graphic"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("with a roledescription = %q, want %q", got, want)
+	}
+	if got, want := Announce(&FocusedElement{Role: ptr("image"), Name: ptr("a.png")}, nil, ""), []string{"a.png", "image"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("no status = %q, want %q", got, want)
+	}
+	link := &FocusedElement{Role: ptr("link"), Name: ptr(prompt), VoiceOverImageAnnotation: VoiceOverImageEligible}
+	// accessibilityRoleDescription looks at the status alone, not the role.
+	if got := Announce(link, nil, ""); !slices.Contains(got, "Unlabeled graphic") || slices.Contains(got, "link") || !slices.Contains(got, prompt) {
+		t.Errorf("link holding an eligible image = %q, want its prompt and Unlabeled graphic, not link", got)
+	}
+	if got, want := VoiceOverItem("", BrowseField{Role: "image", Name: prompt, VoiceOverImageAnnotation: VoiceOverImageEligible}), prompt+" Unlabeled graphic"; got != want {
+		t.Errorf("item = %q, want %q", got, want)
+	}
+	if got, want := VoiceOverItem("", BrowseField{Role: "image", VoiceOverImageAnnotation: VoiceOverImageSilentlyEligible}), "Unlabeled graphic"; got != want {
+		t.Errorf("silent item = %q, want %q", got, want)
+	}
+	if got := strings.Join(VoiceOverHint(eligible, nil, ""), " "); !strings.Contains(got, "You are currently on an Unlabeled graphic") {
+		t.Errorf("hint = %q, want it on an Unlabeled graphic", got)
+	}
+	plain := &FocusedElement{Role: ptr("image"), Name: ptr("")}
+	marked := &FocusedElement{Role: ptr("image"), Name: ptr(""), VoiceOverImageAnnotation: VoiceOverImageEligible}
+	if got, want := AnnounceNVDA(nil, nil, marked, nil), AnnounceNVDA(nil, nil, plain, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA = %q, want %q as without the status", got, want)
+	}
+}

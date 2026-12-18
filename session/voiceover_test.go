@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -2517,5 +2518,186 @@ func TestVoiceOverSpeechRotor(t *testing.T) {
 	if voCommandDoc(parseKey("VO+Command+Shift+ArrowLeft")) != "Cycle through speech settings (such as voice, rate, or pitch) in the rotor" ||
 		voCommandDoc(parseKey("VO+Command+Shift+ArrowDown")) != "Increase or decrease the current speech setting (such as voice, rate, or pitch) in the rotor" {
 		t.Error("keyboard help doesn't describe the speech rotor's keys")
+	}
+}
+
+// Chrome's image annotation (voimage.go): per frame, the first image in
+// document order that qualifies takes the eligible slot for good, every
+// other one is silently eligible. An image doesn't qualify below 16x16,
+// with alt="", without a src, in a document whose origin isn't http,
+// https, file or data (an opaque one has none), with a name that isn't
+// trivial, or ignored. A link or document that holds exactly one such
+// image, within three levels, has its status too, so VoiceOver reads it
+// with the prompt; the image stays one whatever holds it.
+func TestVoImageAnnotations(t *testing.T) {
+	for name, want := range map[string]bool{
+		"": true, "  ": true, "the": true, "The image": true, "ab": true, "Logo": true, "a1b": true,
+		"Mon Tuesday": true, "Image of the Logo": true,
+		"IMG_2041.jpg": false, "Graphic": false, "Which": false, "Red apple": false, "cat": false, "photo of a dog": false,
+	} {
+		if got := voImageNameTrivial(name); got != want {
+			t.Errorf("voImageNameTrivial(%q) = %v, want %v", name, got, want)
+		}
+	}
+	nodes := []cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "f1"),
+		voAXNode("2", "heading", false, "Welcome"),
+		voAXNode("3", "image", false, ""),          // 10x10: too small
+		voAXNode("4", "image", false, ""),          // alt=""
+		voAXNode("5", "image", false, "Red apple"), // named
+		voAXNode("6", "image", false, "the"),       // the first eligible
+		voAXNode("7", "image", false, ""),          // later: silently eligible
+		voAXNode("8", "image", false, ""),          // no src
+		voAXNode("9", "link", false, "", "9i"),     // a link holding only an image
+		voAXNode("10", "link", false, "Home", "10i"),
+		voAXNode("11", "image", false, ""), // ignored
+		voAXNode("12", "img", false, ""),   // 16x16: just big enough
+		voAXNode("9i", "image", false, ""),
+		voAXNode("10i", "image", false, ""), // in a link named by aria-label: still an image of its own
+		voAXNode("f1", "Iframe", true, "", "f1:1"),
+		voAXNode("f1:1", "RootWebArea", true, "", "f1:2", "f1:3"),
+		voAXNode("f1:2", "image", false, ""), // another frame: its own first
+		voAXNode("f1:3", "image", false, ""),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = 100 + i
+	}
+	nodes[10].Ignored = true // "11"
+	tr := voTreeOf(nodes)
+	tr.nodes[tr.byID["10"]].nameFrom = "aria-label"
+	data := map[string]voImageFacts{}
+	facts := func(ids []int) map[int]voImageFacts {
+		out := map[int]voImageFacts{}
+		for _, backend := range ids {
+			id := tr.nodes[tr.byBackend[backend]].id
+			f := voImageFacts{Src: "http://x/a.png", Width: 20, Height: 20, Origin: "http://x"}
+			switch id {
+			case "3":
+				f.Width, f.Height = 10, 10
+			case "4":
+				f.EmptyAlt = true
+			case "8":
+				f.Src = ""
+			case "12":
+				f.Width, f.Height = 16, 16
+			}
+			if o, ok := data[id]; ok {
+				f = o
+			}
+			out[backend] = f
+		}
+		return out
+	}
+	statuses := func(tr *voTree, facts func([]int) map[int]voImageFacts, slots map[int]int) map[string]preset.VoiceOverImageAnnotation {
+		got := map[string]preset.VoiceOverImageAnnotation{}
+		for i, st := range voImageAnnotationsOf(tr, facts, slots) {
+			got[tr.nodes[i].id] = st
+		}
+		return got
+	}
+	slots := map[int]int{}
+	e, s := preset.VoiceOverImageEligible, preset.VoiceOverImageSilentlyEligible
+	want := map[string]preset.VoiceOverImageAnnotation{
+		"6": e, "7": s, "9": s, "9i": s, "10i": s, "12": s, "f1:2": e, "f1:3": s,
+	}
+	if got := statuses(tr, facts, slots); !reflect.DeepEqual(got, want) {
+		t.Errorf("statuses = %v, want %v", got, want)
+	}
+	// The slot is kept: the first image gets alt text, and no other takes
+	// its place.
+	tr.nodes[tr.byID["6"]].name = "Red apple"
+	delete(want, "6")
+	if got := statuses(tr, facts, slots); !reflect.DeepEqual(got, want) {
+		t.Errorf("after the first image got alt text: %v, want %v", got, want)
+	}
+	tr.nodes[tr.byID["6"]].name = "the"
+	// Only an opaque origin (data:, a sandboxed frame), or an unknown
+	// scheme: none.
+	for _, o := range []string{"null", "", "about:blank", "chrome://x"} {
+		if voImageFactsOK(voImageFacts{Src: "a.png", Width: 16, Height: 16, Origin: o}) {
+			t.Errorf("origin %q: eligible, want not", o)
+		}
+	}
+	for _, o := range []string{"https://x", "http://x:8080", "file://"} {
+		if !voImageFactsOK(voImageFacts{Src: "a.png", Width: 16, Height: 16, Origin: o}) {
+			t.Errorf("origin %q: not eligible, want eligible", o)
+		}
+	}
+	// A document's only image: the document has its status too, titled or
+	// not; a second image in reach, or text of a named node, keeps it from.
+	one := func(title string, more ...cdpAXNode) *voTree {
+		ns := []cdpAXNode{voAXNode("1", "RootWebArea", true, title, "2"), voAXNode("2", "image", false, "")}
+		ns[0].ChildIDs = append(ns[0].ChildIDs, func() (ids []string) {
+			for _, m := range more {
+				ids = append(ids, m.NodeID)
+			}
+			return
+		}()...)
+		ns = append(ns, more...)
+		for i := range ns {
+			ns[i].BackendNodeID = 5 + i
+		}
+		return voTreeOf(ns)
+	}
+	okFacts := func(ids []int) map[int]voImageFacts {
+		out := map[int]voImageFacts{}
+		for _, id := range ids {
+			out[id] = voImageFacts{Src: "a.png", Width: 20, Height: 20, Origin: "http://x"}
+		}
+		return out
+	}
+	for _, title := range []string{"Photo", ""} {
+		if got := statuses(one(title), okFacts, map[int]int{}); !reflect.DeepEqual(got, map[string]preset.VoiceOverImageAnnotation{"1": e, "2": e}) {
+			t.Errorf("only image, document titled %q: %v, want the document and the image eligible", title, got)
+		}
+	}
+	if got := statuses(one("", voAXNode("3", "StaticText", false, "Hello")), okFacts, map[int]int{}); !reflect.DeepEqual(got, map[string]preset.VoiceOverImageAnnotation{"2": e}) {
+		t.Errorf("image and text: %v, want the image alone", got)
+	}
+	// Three levels: an image 4 levels down isn't the document's.
+	deep := voTreeOf([]cdpAXNode{voAXNode("1", "RootWebArea", true, "", "a"), voAXNode("a", "group", false, "", "b"), voAXNode("b", "group", false, "", "c"), voAXNode("c", "group", false, "", "d"), voAXNode("d", "image", false, "")})
+	for i := range deep.nodes {
+		deep.nodes[i].backend = 5 + i
+	}
+	if got := statuses(deep, okFacts, map[int]int{}); !reflect.DeepEqual(got, map[string]preset.VoiceOverImageAnnotation{"d": e}) {
+		t.Errorf("image too deep: %v, want the image alone", got)
+	}
+	// The tree: an eligible image's name has the prompt, so the cursor no
+	// longer skips it under With Descriptions; a silently eligible one is
+	// still skipped.
+	slots = map[int]int{}
+	for i, st := range voImageAnnotationsOf(tr, facts, slots) {
+		tr.nodes[i].image, tr.nodes[i].name = st, preset.VoiceOverImageName(tr.nodes[i].name, st)
+	}
+	if voImageSkipped(tr, tr.nodes[tr.byID["6"]]) || !voImageSkipped(tr, tr.nodes[tr.byID["7"]]) || !voImageSkipped(tr, tr.nodes[tr.byID["3"]]) {
+		t.Error("With Descriptions: want the eligible image an item, the silently eligible and the small one skipped")
+	}
+	fe := voImageOf(tr, tr.byID["7"], &preset.FocusedElement{Role: strPtr("image"), Name: strPtr("")})
+	if fe.VoiceOverImageAnnotation != s || derefString(fe.Name) != "" {
+		t.Errorf("silently eligible element: %d %q", fe.VoiceOverImageAnnotation, derefString(fe.Name))
+	}
+	orig := &preset.FocusedElement{Role: strPtr("image"), Name: strPtr("")}
+	if fe := voImageOf(tr, tr.byID["9i"], orig); fe == orig || derefString(orig.Name) != "" {
+		t.Error("voImageOf changed the element NVDA reads")
+	}
+}
+
+// TestVoImageSnapshotDecode decodes a recorded DOMSnapshot.captureSnapshot
+// reply, whose frameId is an index into strings (a number), so the snapshot
+// path can't fail silently.
+func TestVoImageSnapshotDecode(t *testing.T) {
+	const reply = `{"documents":[{"documentURL":0,"title":1,"frameId":3,
+"nodes":{"nodeName":[4,5],"backendNodeId":[10,11],
+"attributes":[[],[6,7,8,9]],"currentSourceURL":{"index":[1],"value":[7]}},
+"layout":{"nodeIndex":[1],"bounds":[[0,0,20,20]]}}],
+"strings":["http://x/","t","F1","F1","html","img","src","/a.png","alt",""]}`
+	var snap voSnapshotReply
+	if err := json.Unmarshal([]byte(reply), &snap); err != nil {
+		t.Fatal(err)
+	}
+	got := voImageSnapshotFacts(snap, map[string]string{"F1": "http://x"})
+	want := voImageFacts{Src: "/a.png", EmptyAlt: true, Width: 20, Height: 20, Origin: "http://x"}
+	if len(got) != 1 || got[11] != want {
+		t.Fatalf("got %+v, want {11: %+v}", got, want)
 	}
 }

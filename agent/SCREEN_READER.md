@@ -112,7 +112,12 @@ while watched, a change to its text or value is said by VoiceOver alone as
 its new text, wherever the cursor is (the way to test a chat area or status
 line that isn't a live region). By
 default an image with no alt text is not a VoiceOver cursor item: VoiceOver
-only goes to images with alt text (its "Navigate Images" setting; when this
+only goes to images with alt text, with one exception: Chrome gives the first
+image of at least 16x16 pixels in a frame with no usable alt text (none, or
+only words Chrome's image stopword list holds, like "the" or "logo"; not alt="") its own description, "To
+get missing image descriptions, open the context menu.", so VoiceOver lands
+on it, and says it and every later such image "Unlabeled graphic" (its
+"Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
 item grouping, you are told below). With VoiceOver's Quick Nav on, a key the

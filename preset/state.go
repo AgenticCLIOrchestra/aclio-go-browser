@@ -302,6 +302,14 @@ type FocusedElement struct {
 	// speech doesn't use it.
 	VoiceOverClickable bool `json:"-"`
 
+	// VoiceOverImageAnnotation is Chrome's image annotation status for an
+	// image without usable alt text (or a link whose only content is one),
+	// set (by the session) on VoiceOver's copies alone: VoiceOver says an
+	// image with it "Unlabeled graphic", and the session has already put
+	// Chrome's prompt in Name for VoiceOverImageEligible
+	// (VoiceOverImageName). NVDA's speech doesn't use it.
+	VoiceOverImageAnnotation VoiceOverImageAnnotation `json:"-"`
+
 	// VoiceOverGroup is set (by the session) when the VoiceOver cursor is
 	// on the element as a group it hasn't interacted with: an element with
 	// items of its own (a list, a table, a landmark). Its hint is then the
