@@ -967,27 +967,27 @@ var uiaInChromiumCtl = func() panelCtl {
 	return c
 }()
 
-// advancedCtls are AdvancedPanel's controls: its warning group (a group box
-// with no label, so a grouping NVDA doesn't speak) with the warning check
-// box, not a setting (unchecked whenever the panel is made), and the Restore
-// defaults button (always enabled, outside advancedControls), then
-// AdvancedPanelControls' Microsoft UI Automation group's "Use UIA with
+// advancedCtls are AdvancedPanel's controls: its warning group (a group
+// box with no label, so a grouping NVDA doesn't speak) with the warning
+// check box, not a setting (unchecked whenever the panel is made), and
+// the Restore defaults button (always enabled, outside advancedControls),
+// then AdvancedPanelControls' Microsoft UI Automation group's "Use UIA with
 // Microsoft Edge and other Chromium based browsers when available:" (inert,
-// its Yes not simulated: see uiaInChromiumNote), its Annotations group, its
-// Speech group's "Attempt to cancel speech for expired focus events:" (a
-// wx.Choice), Trim leading silence (inert) and "Use modern regular expression
-// engine for speech dictionary entries:" (a FeatureFlagCombo: the speech
-// dictionaries rewrite all NVDA speaks of the page), its Virtual Buffers
-// group's FeatureFlagCombo, its Editable Text group's caret movement timeout
-// and its Document Formatting
-// group's transparent colors (both inert), and last, outside the groups,
-// the text paragraph regular expression's edit box. Only the UIA combo box
-// has an access key. Left out, in between: the NVDA Development group, the
-// Microsoft UI Automation group's other controls (event registration, Word,
-// Excel, Windows Console support before the combo box, enhanced event
-// processing after it), the Braille, Terminal programs and Debug logging
-// controls, and the Speech group's SAPI 4 WASAPI combo box (before the
-// speech dictionary one), which don't touch Chrome.
+// its Yes not simulated: see uiaInChromiumNote), its Annotations group,
+// its Speech group's "Attempt to cancel speech for expired focus events:"
+// (a wx.Choice), Trim leading silence (inert) and "Use modern regular
+// expression engine for speech dictionary entries:" (a FeatureFlagCombo:
+// the speech dictionaries rewrite all NVDA speaks of the page), its
+// Virtual Buffers group's FeatureFlagCombo, its Editable Text group's caret
+// movement timeout and its Document Formatting group's transparent colors
+// (both inert), and last, outside the groups, the text paragraph regular
+// expression's edit box. Only the UIA combo box has an access key. Left
+// out, in between: the NVDA Development group, the Microsoft UI Automation
+// group's other controls (event registration, Word, Excel, Windows Console
+// support before the combo box, enhanced event processing after it), the
+// Braille, Terminal programs and Debug logging controls, and the Speech
+// group's SAPI 4 WASAPI combo box (before the speech dictionary one),
+// which don't touch Chrome.
 var advancedCtls = []panelCtl{
 	{kind: ctlCheck, label: advancedWarningLabel,
 		get: func(panelSettings) int { return 0 },
