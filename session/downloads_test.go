@@ -12,6 +12,10 @@ func TestDownloadWords(t *testing.T) {
 	if got, want := downloadWords.inactive, "This dialog is not currently focused. Press Alt-Shift A to focus this dialog."; got != want {
 		t.Errorf("IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION = %q, want %q", got, want)
 	}
+	// The grd's is_macosx variant, which VoiceOver hears.
+	if got, want := downloadWords.inactiveMac, "This dialog is not currently focused. Press Command-Shift-Option A to focus this dialog."; got != want {
+		t.Errorf("IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION (Mac) = %q, want %q", got, want)
+	}
 	for _, c := range []struct{ got, want string }{
 		{downloadWords.title, "Recent download history"},
 		{downloadWords.tooltip, "Downloads"},

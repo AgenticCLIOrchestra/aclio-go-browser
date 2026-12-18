@@ -1043,7 +1043,7 @@ waking. The Mac's keys work too, for the VoiceOver user (VoiceOver runs on macOS
 `Cmd+`, pressed on the page as Meta): Command+[ / Command+] go back / forward, Command+R reloads, Command+Shift+R
 reloads ignoring the cache, Command+Shift+] / Command+Shift+[ and Command+Option+ArrowRight / ArrowLeft
 (`Meta+Alt+ArrowRight`) go to the next / previous tab, Command+1 … 8 (and the keypad's digits) to that tab, Command+9
-to the last one, and Command+W closes the tab; Command+L, Command+T, Command+Shift+T, Command+F and Command+G / Command+Shift+G
+to the last one, Command+W closes the tab, and Command+Shift+Option+A (`Meta+Alt+Shift+a`) focuses Chrome's download bubble open without focus (see below); Command+L, Command+T, Command+Shift+T, Command+F and Command+G / Command+Shift+G
 focus the address bar, open a new tab, reopen the tab closed last, open the find bar and go to its next / previous match (see below); Control+Tab,
 Control+Shift+Tab and Control+PageDown / PageUp are the same keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
 content handles first: in a text field they stay the field's move to the line's start or end, on any host (see
@@ -1247,7 +1247,7 @@ menu lists it while it is shown (about five seconds). The order and joining are 
 (`bannerWords`). Alert-style notifications (VoiceOver says "Notification Alert" and moves its cursor to them) aren't
 simulated: Chrome's banners are its default style. Notifications with `requireInteraction: true` (and progress ones), which macOS shows as alerts with a 19-character subtitle limit (`IsAlertNotificationMac`), are spoken and listed under VO+N as banners all the same. Without a screen reader nothing is replaced, as before.
 
-**Downloads and Chrome's download bubble** (`session/downloads.go`), as NVDA hears them on Windows. While a preset
+**Downloads and Chrome's download bubble** (`session/downloads.go`), as NVDA hears them on Windows and VoiceOver on macOS. While a preset
 announces, the session hears the browser's downloads through the DevTools protocol (`Browser.setDownloadBehavior`
 with `eventsEnabled` on a browser session of its own, then `Browser.downloadWillBegin` and `Browser.downloadProgress`;
 the behavior is "default" for the browser's default context, so Playwright's own handling of its context's downloads
@@ -1274,10 +1274,24 @@ confidence in that order). Pressing a button (opening the file or its folder, pa
 The strings are Chrome's English ones for Windows from
 [generated_resources.grd](https://raw.githubusercontent.com/chromium/chromium/main/chrome/app/generated_resources.grd),
 in one table (`downloadWords`); the status line and byte counts follow `DownloadUIModel`'s bubble status text and
-`ui::FormatBytes` ("0/8 B • Starting...", "8 B • Done", then "8 B • 2 minutes ago"; CDP gives no time left, so the time left is estimated from the bytes and time between successive progress events: "↓ 4/8 KB • 10 seconds left", "Resuming..." only before a rate is known). CDP reports an interrupted download (a network failure, a full disk) as canceled, as it does a canceled one, where Chrome words the error ("Something went wrong"): the row says "Canceled" and the result "canceled or failed". **VoiceOver's feed is unchanged:** the Mac's bubble, which announces through
-`NSAccessibilityAnnouncementRequestedNotification` with "Command-Shift-Option A", isn't modelled, so VoiceOver hears
-nothing of a download, of the bubble, or of focus moving into it (F6 and Alt+Shift+A still move the session's focus
-there).
+`ui::FormatBytes` ("0/8 B • Starting...", "8 B • Done", then "8 B • 2 minutes ago"; CDP gives no time left, so the time left is estimated from the bytes and time between successive progress events: "↓ 4/8 KB • 10 seconds left", "Resuming..." only before a rate is known). CDP reports an interrupted download (a network failure, a full disk) as canceled, as it does a canceled one, where Chrome words the error ("Something went wrong"): the row says "Canceled" and the result "canceled or failed". **VoiceOver**, in any of NVDA's modes, hears the bubble as
+on macOS: the same `AnnounceText` reaches `ax_platform_node_mac.mm`, at `kHigh` (`AnnounceAlert`), which
+`PostAnnouncementNotification` posts as `NSAccessibilityAnnouncementRequestedNotification` at
+`NSAccessibilityPriorityHigh`, so VoiceOver says the grd's Mac string, "This dialog is not currently focused. Press
+Command-Shift-Option A to focus this dialog." (`downloadWords.inactiveMac`), at once, cutting off what it was saying
+(unlike the find bar's polite count, which queues), and lists it in VO+N's Notifications menu (high confidence in the
+priority on the legacy route, medium-high overall; medium-low in its order). With "Enable Web Announcements" off
+(`VoiceOverWebAnnouncementsOff`) it is silenced, as the find bar's count is: the simulation takes that setting to cover
+Chrome's own interface's announcements too (low confidence). Command+Shift+Option+A (`Meta+Alt+Shift+a`,
+`Command+Shift+Option+A`: `IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY`, `global_keyboard_shortcuts_mac.mm`) focuses
+the bubble as Alt+Shift+A does, the page getting the keydown first (a handler cancelling it stops Chrome) and NVDA's speech not hearing it (with no bubble open it does nothing).
+Focus entering the bubble (that key, F6 or Alt+Shift+A) VoiceOver speaks as the permission bubble's views dialog:
+"Recent download history", "dialog", then the focused row's button ("report.csv 8 B • Done", "button", the "•" read at
+VoiceOver's punctuation level; with "Automatically speak text in dialog boxes" off, the button alone); Tab, Shift+Tab
+and the arrow keys are spoken as focus moves; VO+ArrowRight / VO+ArrowLeft move its cursor over the controls, focus
+following, its boundary sound at either end (VO+Space, pressing, isn't simulated; no VO key reaches the page); Escape
+and Shift+F6 close the bubble, VoiceOver speaking the page's focus again. NVDA's speech, F6 order and Alt+Shift+A are
+unchanged.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key

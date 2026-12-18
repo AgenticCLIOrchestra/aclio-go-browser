@@ -61,7 +61,10 @@ import (
 // Command+W (close the tab), from chrome/browser/ui/cocoa/
 // accelerators_cocoa.mm; Command+Shift+] / Command+Shift+[ and
 // Command+Option+ArrowRight / ArrowLeft (next / previous tab), Command+1 …
-// 8 and the keypad's (that tab) and Command+9 (the last tab), from
+// 8 and the keypad's (that tab), Command+9 (the last tab) and
+// Command+Shift+Option+A (IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY: the
+// download bubble open without focus takes it, after the page has had the
+// key and not cancelled it, see downloads.go), from
 // global_keyboard_shortcuts_mac.mm's GetShortcutsNotPresentInMainMenu;
 // Command+L (the address bar, as Control+L: omnibox.go), Command+T (a new
 // tab, reserved as Control+T is), Command+Shift+T (the tab closed last again,
@@ -91,30 +94,31 @@ import (
 type browserCommand int
 
 const (
-	cmdBack              browserCommand = iota + 1 // IDC_BACK
-	cmdForward                                     // IDC_FORWARD
-	cmdReload                                      // IDC_RELOAD
-	cmdReloadIgnoreCache                           // IDC_RELOAD_BYPASSING_CACHE
-	cmdNextTab                                     // IDC_CYCLE_TO_NEXT_TAB, IDC_SELECT_NEXT_TAB
-	cmdPrevTab                                     // IDC_CYCLE_TO_PREV_TAB, IDC_SELECT_PREVIOUS_TAB
-	cmdSelectTab                                   // IDC_SELECT_TAB_0 … 7
-	cmdLastTab                                     // IDC_SELECT_LAST_TAB
-	cmdCloseTab                                    // IDC_CLOSE_TAB
-	cmdFocusLocation                               // IDC_FOCUS_LOCATION
-	cmdNextPane                                    // IDC_FOCUS_NEXT_PANE
-	cmdPrevPane                                    // IDC_FOCUS_PREVIOUS_PANE
-	cmdNewTab                                      // IDC_NEW_TAB
-	cmdRestoreTab                                  // IDC_RESTORE_TAB
-	cmdHome                                        // IDC_HOME
-	cmdNewWindow                                   // IDC_NEW_WINDOW
-	cmdNewIncognito                                // IDC_NEW_INCOGNITO_WINDOW
-	cmdFind                                        // IDC_FIND
-	cmdFindNext                                    // IDC_FIND_NEXT
-	cmdFindPrev                                    // IDC_FIND_PREVIOUS
-	cmdContextMenu                                 // the context menu key: the page's contextmenu event, then Chrome's menu
-	cmdFocusMenuBar                                // IDC_FOCUS_MENU_BAR: Alt alone, F10 (the app menu button)
-	cmdShowAppMenu                                 // IDC_SHOW_APP_MENU: Alt+F, Alt+E
-	cmdFocusToolbar                                // IDC_FOCUS_TOOLBAR: Shift+Alt+T
+	cmdBack               browserCommand = iota + 1 // IDC_BACK
+	cmdForward                                      // IDC_FORWARD
+	cmdReload                                       // IDC_RELOAD
+	cmdReloadIgnoreCache                            // IDC_RELOAD_BYPASSING_CACHE
+	cmdNextTab                                      // IDC_CYCLE_TO_NEXT_TAB, IDC_SELECT_NEXT_TAB
+	cmdPrevTab                                      // IDC_CYCLE_TO_PREV_TAB, IDC_SELECT_PREVIOUS_TAB
+	cmdSelectTab                                    // IDC_SELECT_TAB_0 … 7
+	cmdLastTab                                      // IDC_SELECT_LAST_TAB
+	cmdCloseTab                                     // IDC_CLOSE_TAB
+	cmdFocusLocation                                // IDC_FOCUS_LOCATION
+	cmdNextPane                                     // IDC_FOCUS_NEXT_PANE
+	cmdPrevPane                                     // IDC_FOCUS_PREVIOUS_PANE
+	cmdNewTab                                       // IDC_NEW_TAB
+	cmdRestoreTab                                   // IDC_RESTORE_TAB
+	cmdHome                                         // IDC_HOME
+	cmdNewWindow                                    // IDC_NEW_WINDOW
+	cmdNewIncognito                                 // IDC_NEW_INCOGNITO_WINDOW
+	cmdFind                                         // IDC_FIND
+	cmdFindNext                                     // IDC_FIND_NEXT
+	cmdFindPrev                                     // IDC_FIND_PREVIOUS
+	cmdContextMenu                                  // the context menu key: the page's contextmenu event, then Chrome's menu
+	cmdFocusMenuBar                                 // IDC_FOCUS_MENU_BAR: Alt alone, F10 (the app menu button)
+	cmdShowAppMenu                                  // IDC_SHOW_APP_MENU: Alt+F, Alt+E
+	cmdFocusToolbar                                 // IDC_FOCUS_TOOLBAR: Shift+Alt+T
+	cmdFocusInactivePopup                           // IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY: the Mac's Command+Shift+Option+A
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -284,6 +288,12 @@ func macBrowserKey(k key) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdPrevTab}, true
 		}
 	case k.alt:
+		// Command+Shift+Option+A (GetShortcutsNotPresentInMainMenu, no
+		// feature flag): Chrome's download bubble, open without focus, takes
+		// focus (downloads.go).
+		if base == "a" || base == "keya" {
+			return browserKeyCmd{cmd: cmdFocusInactivePopup}, true
+		}
 	case k.shift:
 		switch base {
 		case "]", "}", "bracketright":
@@ -445,6 +455,8 @@ func (c browserKeyCmd) verb() string {
 		return "open its app menu"
 	case cmdFocusToolbar:
 		return "focus its toolbar"
+	case cmdFocusInactivePopup:
+		return "focus an inactive bubble"
 	}
 	return "act"
 }
@@ -521,6 +533,14 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 		return toolbarCommand(b, c), nil // its toolbar (chromeui.go)
 	case cmdShowAppMenu:
 		return openAppMenu(b, "Alt+F or Alt+E")
+	case cmdFocusInactivePopup:
+		// The page has had the key (pressBrowserKey; Chrome runs this in
+		// postPerformKeyEquivalent, after the renderer) and didn't cancel
+		// it: the download bubble open without focus takes focus.
+		if downloadBubbleInactive(b.nvda) {
+			return focusDownloadBubblePane(b, "Command+Shift+Option+A"), nil
+		}
+		return "Chrome has no bubble open without focus (Command+Shift+Option+A focuses its download bubble): nothing happened.", nil
 	// The others, when they do something, take focus to the page or to
 	// another tab: out of the address bar, what follows heard as usual (see
 	// omnibox.go).

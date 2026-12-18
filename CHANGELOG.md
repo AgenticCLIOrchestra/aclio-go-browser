@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.356.0] - 2026-12-18
+
+### Added
+- VoiceOver hears Chrome's download bubble as on macOS (`session/downloads.go`); NVDA's alert speech, F6 order and Alt+Shift+A are unchanged:
+  - As the bubble shows inactive (as NVDA hears its alert), VoiceOver says the grd's `is_macosx` `IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION`, "This dialog is not currently focused. Press Command-Shift-Option A to focus this dialog." (`downloadWords.inactiveMac`), and lists it in VO+N's Notifications menu. `ViewAccessibility::AnnounceText` announces at `kHigh` (`AnnounceAlert`), which `AXPlatformNodeMac::AnnounceTextAs` hands to `PostAnnouncementNotification` with `is_polite` false: `NSAccessibilityPriorityHigh`, so it cuts off what VoiceOver was saying, unlike the find bar's polite count (high confidence on the legacy route, medium-high overall, medium-low in its order). "Enable Web Announcements" off silences it, as it does the find bar's count (low confidence that the setting covers Chrome's own interface)
+  - Command+Shift+Option+A (`Meta+Alt+Shift+a`, `Command+Shift+Option+A`: `IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY`, `global_keyboard_shortcuts_mac.mm`'s `GetShortcutsNotPresentInMainMenu`; `browserkeys.go`) focuses the bubble as Alt+Shift+A does, the page getting the keydown first (a handler cancelling it stops Chrome) and NVDA's speech not hearing it; with no bubble open without focus it does nothing
+  - Focus entering the bubble (that key, F6, Alt+Shift+A) is spoken as the permission bubble's views dialog: "Recent download history", "dialog", then the focused row's button ("report.csv 8 B • Done", "button", the "•" at VoiceOver's punctuation level); with "Automatically speak text in dialog boxes" off, the button alone. Tab, Shift+Tab and the arrow keys say each control; VO+ArrowRight / VO+ArrowLeft move VoiceOver's cursor over the controls, focus following, the boundary sound at either end (VO+Space isn't simulated, no VO key reaches the page); Escape and Shift+F6 have VoiceOver speak the page's focus again (`voFocusBack`)
+  - The action results name Command+Shift+Option+A and the Mac's announcement
+- The README and the agent instructions describe it
+- Updated tests: `TestDownloadWords`, `TestBrowserKey`, `TestE2EChromeDownloadBubble` (VoiceOver's announcement and Notifications menu, its speech on F6, Tab, VO+ArrowLeft / VO+ArrowRight, Escape, and Command+Shift+Option+A)
+
 ## [0.355.0] - 2026-12-18
 
 ### Added
@@ -4695,6 +4706,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.356.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.355.0...v0.356.0
 [0.355.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.354.0...v0.355.0
 [0.354.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.353.0...v0.354.0
 [0.353.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.352.0...v0.353.0
