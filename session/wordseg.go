@@ -149,7 +149,7 @@ func nvdaWordOffsets(u wordUnit, text []rune, off int) (int, int) {
 	}
 	norm := make([]rune, len(text))
 	for i, r := range text {
-		if r == 0 || r == ' ' {
+		if r == 0 || r == '\u00a0' {
 			r = ' '
 		}
 		norm[i] = r

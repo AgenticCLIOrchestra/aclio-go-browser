@@ -1398,9 +1398,10 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   buffer has no page unit). At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters)
   and reads what's there again; characters stay on the line, words cross lines. Words are NVDA's, as by
   Control+ArrowRight in browse mode (ICU's or cppjieba's as the Word Segmentation Standard says, punctuation a word of
-  its own, a one-character word spelled: "Hello, world." is "Hello", "comma", "world", "dot"), in a window's text in
-  object review too (a field there takes ICU's, the setting playing no part: NVDA's edit controls are pinned to
-  Uniscribe).
+  its own, a one-character word spelled: "Hello, world." is "Hello", "comma", "world", "dot") in document review; in
+  a window's text in object review too (a field there takes ICU's, the setting playing no part: NVDA's edit controls
+  are pinned to Uniscribe); object review of a page object takes ICU's (Chromium's IAccessibleText word,
+  `IA2TextTextInfo`), the setting playing no part.
 - **Review modes:** object review (the default) reads the navigator object's text: a field or link's own text
   ("cats"), by line (a field's line breaks and where a textarea wraps, so Numpad7 / Numpad9 move through its lines), a
   container's lines. Document review reads the whole virtual buffer. Screen review reads what NVDA's display model gets
