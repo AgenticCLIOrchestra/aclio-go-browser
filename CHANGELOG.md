@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.344.1] - 2026-12-18
+
+### Fixed
+- NVDA says "text frame" for a focused `<code>`, `<em>`, `<strong>`, `<sub>` or `<sup>` (or `role="code"`, `"emphasis"`, `"strong"`, `"subscript"`, `"superscript"`), as it does for a `<dt>` or `<time>`: Chromium gives them IA2_ROLE_TEXT_FRAME (`ComputeIA2Role` in `ax_platform_node_win.cc`), which NVDA's `IAccessibleHandler` makes `Role.TEXTFRAME` over their MSAA role (ROLE_SYSTEM_TEXT, ROLE_SYSTEM_GROUPING for sub and sup). `<code tabindex="0">Hello</code>` focused says "Hello", "text frame", where the simulation said "Hello" alone; so do NVDA+Tab and object review with simple review mode off. As a focus ancestor and in browse mode they stay layout, and formatting words such as "superscript" are unchanged. `nvdaRoles` and `chromiumRoles` (NVDA+F1) no longer disagree
+- A row group (`<thead>`, `<tbody>`, `<tfoot>`, `role="rowgroup"`) is a grouping to NVDA, Chromium's ROLE_SYSTEM_GROUPING with no IA2 role: layout when unnamed, "grouping" when named, like a `<dd>`
+- VoiceOver is unchanged
+- The README's Roles notes say so. Tests: `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDAReportFocus`, `TestNVDABrowseEnter` and `TestE2ENVDAChromiumRoles` (a focused `<code>`, VoiceOver's feed checked unchanged)
+
 ## [0.344.0] - 2026-12-18
 
 ### Changed
@@ -4543,6 +4551,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.344.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.0...v0.344.1
 [0.344.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.343.0...v0.344.0
 [0.343.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.342.0...v0.343.0
 [0.342.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.341.0...v0.342.0

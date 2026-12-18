@@ -244,6 +244,21 @@ func TestNVDABrowseEnter(t *testing.T) {
 			t.Errorf("%s %s with its setting off: category %v, want layout", f.Role, f.ChromeRole, got)
 		}
 	}
+	// A <code>, <em>, <strong>, <sub> or <sup> (TEXTFRAME, as a <dt> or
+	// <time>) is layout in NVDA's buffer, named or not; so is an unnamed
+	// row group, a named one a grouping's container.
+	for _, f := range []BrowseField{{Role: "term", Name: "Cat"}, {Role: "code"}, {Role: "code", Name: "Hello"}, {Role: "emphasis"},
+		{Role: "strong", Name: "Hello"}, {Role: "subscript"}, {Role: "superscript", Name: "2"}, {Role: "rowgroup"}} {
+		if got := NVDABrowseCategory(nil, f); got != BrowseLayout {
+			t.Errorf("%s %q: category %v, want layout", f.Role, f.Name, got)
+		}
+		if got := NVDABrowseEnter(nil, nil, f, BrowseCaret); got != nil {
+			t.Errorf("enter %s %q = %q, want nothing", f.Role, f.Name, got)
+		}
+	}
+	if got := NVDABrowseCategory(nil, BrowseField{Role: "rowgroup", Name: "Totals"}); got != BrowseContainer {
+		t.Errorf("named rowgroup: category %v, want container", got)
+	}
 	// VoiceOver's buffer keeps these roles as it had them: layout.
 	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {Role: "doc-noteref", Content: "1"}, {Role: "doc-footnote"},
 		{ChromeRole: "Figcaption"}, {Role: "caption"}, {Role: "form"}} {

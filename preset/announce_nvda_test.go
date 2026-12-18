@@ -134,6 +134,16 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("image"), Name: ptr("Logo")}, []string{"Logo", "graphic"}},
 		{&FocusedElement{Role: ptr("term"), Name: ptr("Cat")}, []string{"Cat", "text frame"}},
 		{&FocusedElement{Role: ptr("time"), Name: ptr("Noon")}, []string{"Noon", "text frame"}},
+		// So are a focused <code>, <em>, <strong>, <sub> and <sup> (or their
+		// ARIA roles): ComputeIA2Role's kCode, kEmphasis, kStrong,
+		// kSubscript, kSuperscript.
+		{&FocusedElement{Role: ptr("code"), Name: ptr("Hello")}, []string{"Hello", "text frame"}},
+		{&FocusedElement{Role: ptr("emphasis"), Name: ptr("Hello")}, []string{"Hello", "text frame"}},
+		{&FocusedElement{Role: ptr("strong"), Name: ptr("Hello")}, []string{"Hello", "text frame"}},
+		{&FocusedElement{Role: ptr("subscript"), Name: ptr("2")}, []string{"2", "text frame"}},
+		{&FocusedElement{Role: ptr("superscript"), Name: ptr("2")}, []string{"2", "text frame"}},
+		// A row group is Chromium's ROLE_SYSTEM_GROUPING with no IA2 role.
+		{&FocusedElement{Role: ptr("rowgroup"), Name: ptr("Totals")}, []string{"Totals", "grouping"}},
 		// ARIA DPUB roles, as Chromium exposes them on Windows: its link
 		// roles are ROLE_SYSTEM_LINK, doc-biblioentry and doc-endnote
 		// ROLE_SYSTEM_LISTITEM (a named one's role unspoken), doc-footnote
@@ -434,6 +444,20 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		{ContextItem{Role: "image", Name: "Chart"}, []string{"Chart", "graphic"}},
 		// A <dt> or <time> NVDA passes through is layout (TEXTFRAME).
 		{ContextItem{Role: "term", Name: "Cat"}, nil},
+		// So is a <code>, <em>, <strong>, <sub> or <sup>, named or not.
+		{ContextItem{Role: "code"}, nil},
+		{ContextItem{Role: "code", Name: "Hello"}, nil},
+		{ContextItem{Role: "emphasis"}, nil},
+		{ContextItem{Role: "emphasis", Name: "Hello"}, nil},
+		{ContextItem{Role: "strong"}, nil},
+		{ContextItem{Role: "strong", Name: "Hello"}, nil},
+		{ContextItem{Role: "subscript"}, nil},
+		{ContextItem{Role: "subscript", Name: "2"}, nil},
+		{ContextItem{Role: "superscript"}, nil},
+		{ContextItem{Role: "superscript", Name: "2"}, nil},
+		// A row group is ROLE_SYSTEM_GROUPING: unnamed, layout.
+		{ContextItem{Role: "rowgroup"}, nil},
+		{ContextItem{Role: "rowgroup", Name: "Totals"}, []string{"Totals", "grouping"}},
 	} {
 		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 40, Context: []ContextItem{c.ctx}}
 		if got, want := AnnounceNVDA(nil, nil, fe, nil), append(c.want, "Go", "button"); !reflect.DeepEqual(got, want) {
@@ -917,6 +941,11 @@ func TestNVDAReportFocus(t *testing.T) {
 	}
 	if got := NVDAReportFocus(nil, &NVDASettings{}, help); slices.Contains(got, "Shift+question") {
 		t.Errorf("keyboard shortcut with ReportKeyboardShortcuts off = %q", got)
+	}
+	// A focused <code> is Chromium's IA2_ROLE_TEXT_FRAME on NVDA+Tab too.
+	code := &FocusedElement{Role: ptr("code"), Name: ptr("Hello"), Context: []ContextItem{{Role: "strong"}}}
+	if got, want := NVDAReportFocus(nil, nil, code), []string{"Hello", "text frame", "focused"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("code = %q, want %q", got, want)
 	}
 	if got := NVDAReportFocus(nil, nil, nil); got != nil {
 		t.Errorf("nil = %q", got)
