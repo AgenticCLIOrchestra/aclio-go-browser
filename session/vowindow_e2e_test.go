@@ -42,12 +42,12 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 		{"VO+A", nil, "aren't simulated in Chrome's own interface"},
 		{"VO+Shift+N", toolbarGroup[1:], "hint"},
 		// The tab came from about:blank: Back is enabled, Forward dimmed.
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Back", "button", inToolbar, buttonHint}, "Keyboard focus followed it"},
-		{"VO+ArrowRight", []string{"Forward", "dimmed", "button", inToolbar, "This item is dimmed."}, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Back", "button", inToolbar, buttonHint, "Press to go back, context menu to see history"}, "Keyboard focus followed it"},
+		{"VO+ArrowRight", []string{"Forward", "dimmed", "button", inToolbar, "This item is dimmed.", "Press to go forward, context menu to see history"}, ""},
 		{"VO+Space", nil, "dimmed"},
-		{"VO+ArrowRight", []string{"Reload", "button", inToolbar, buttonHint}, "Keyboard focus followed it"},
+		{"VO+ArrowRight", []string{"Reload", "button", inToolbar, buttonHint, "Reload this page"}, "Keyboard focus followed it"},
 		{"VO+ArrowRight", nil, ""}, // the address bar: checked below
-		{"VO+ArrowRight", []string{"Chrome", "menu pop-up", "button", inToolbar, "To display a list of options, press Control-Option-Space."}, ""},
+		{"VO+ArrowRight", []string{"Chrome", "menu pop-up", "button", inToolbar, "To display a list of options, press Control-Option-Space.", "Customize and control Google Chrome"}, ""},
 		{"VO+ArrowRight", []string{voSoundBoundary}, "last item of the toolbar"},
 		{"VO+Space", nil, "isn't simulated"},
 		{"VO+Shift+ArrowUp", append([]string{voSoundStopInteracting, "out of toolbar"}, toolbarGroup...), "stopped interacting with the toolbar"},
@@ -96,7 +96,7 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 	if len(nvda) != 0 || len(vo) < 5 || vo[0] != "Address and search bar" || vo[2] != "edit text" || vo[len(vo)-1] != "selected" {
 		t.Errorf("VO+Space on the address bar: NVDA %q, VoiceOver %q, want VoiceOver's speech of the field focused", nvda, vo)
 	}
-	if !omniboxFocused(b) || !strings.Contains(strings.Join(results, " "), "focused its address bar") {
+	if !omniboxFocused(b) || !strings.Contains(strings.Join(results, " "), "address bar already had focus") {
 		t.Errorf("VO+Space on the address bar: focused %v, results %q", omniboxFocused(b), results)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || vo[0] != "Chrome" {

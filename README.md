@@ -769,7 +769,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     area, press Control-Option-Shift-Down Arrow." (egghead's recording, Safari's). The page's other VO commands (the
     rotor, find, VO+A, …), the rotor's gestures and single-key Quick Nav do nothing there, as in Chrome's address bar
     (the result says so). The wording beyond Chromium's roles and names is low confidence, in `chromeUIWords` and
-    `preset.VoiceOverWindowHint`. NVDA hears none of it, and its toolbar keys (F10, Alt, Shift+Alt+T) are unchanged.
+    `preset.VoiceOverWindowHint`. NVDA hears none of the cursor's moves or the toolbar's focus moves (a tab switch or load VO+Space sets off is heard as any is), and its toolbar keys (F10, Alt, Shift+Alt+T) are unchanged.
   - **VO+Shift+S** ("Interact with scroll bars"; Apple's
     [scrolling procedure](https://support.apple.com/guide/voiceover/vo2702/mac)) starts scrolling. Chromium gives VoiceOver no
     scroll bars for a web page's native scrolling, so what it scrolls is this project's mapping: the document, or the

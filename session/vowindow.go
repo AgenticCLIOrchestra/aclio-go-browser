@@ -219,7 +219,9 @@ func voWindowElement(a *announcer, w *voWindow) *preset.FocusedElement {
 		return jsDialogElement(&jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL()))})
 	}
 	fe := *toolbarElement(a.nvda, voWindowToolbar(w), w.ctl)
-	fe.Description = nil // the tooltip: NVDA's description, no part of VoiceOver's speech
+	if fe.Description != nil {
+		fe.AXState.DescriptionFrom = "other" // the tooltip: Chromium's AXHelp, VoiceOver's help tag
+	}
 	return &fe
 }
 
@@ -334,6 +336,12 @@ func voWindowKey(a *announcer, k key) (bool, *string, error) {
 		sayVOOwn(a, said...)
 		return handled("VoiceOver read the item's hint; the key reached neither NVDA nor the page.")
 	case shift && strings.EqualFold(k.base, "h"):
+		if fe := voWindowElement(a, w); fe != nil {
+			if h := preset.VoiceOverHelpTag(fe); h != "" {
+				sayVO(a, h)
+				return handled("VoiceOver read the item's help tag; the key reached neither NVDA nor the page.")
+			}
+		}
 		return handled("The item in VoiceOver's cursor has no help tag: VoiceOver said nothing.")
 	}
 	return handled(voWindowRefuse(a, w))
@@ -414,13 +422,13 @@ func voWindowStep(a *announcer, w *voWindow, forward bool) (string, error) {
 }
 
 // voWindowFocus has keyboard focus follow VoiceOver's cursor onto the
-// toolbar button it is on, when it is enabled and focus is in the page, the
+// toolbar button or the address bar it is on, when it is enabled and focus is in the page, the
 // address bar or the toolbar: Chrome's toolbar has focus, on that button
 // (NVDA hears nothing: these are VoiceOver's keys). It says what happened,
 // for a result: "" when focus stayed.
 func voWindowFocus(a *announcer, w *voWindow) string {
 	st := a.nvda
-	if !w.in || w.part != voWinToolbar || st == nil || !voTracking(a) || w.ctl == tbLocation || !toolbarEnabled(voWindowToolbar(w), w.ctl) {
+	if !w.in || w.part != voWinToolbar || st == nil || !voTracking(a) || (w.ctl != tbLocation && !toolbarEnabled(voWindowToolbar(w), w.ctl)) {
 		return ""
 	}
 	if st.findBar != nil || st.chromeMenu != nil || permPromptFocused(st) || downloadBubbleFocused(st) {
@@ -430,10 +438,20 @@ func voWindowFocus(a *announcer, w *voWindow) string {
 	if tb == nil {
 		tb = &chromeToolbar{back: w.back, forward: w.forward}
 		st.toolbar = tb
-	} else if tb.focus == w.ctl && st.omnibox == nil {
+	} else if tb.focus == w.ctl && (w.ctl == tbLocation) == (st.omnibox != nil) {
 		return ""
 	}
 	st.omnibox = nil
+	if w.ctl == tbLocation {
+		text := omniboxText(a.page.URL())
+		jd := &jsDialog{kind: omniboxKind, text: []rune(text), focus: jsField}
+		jsSelectAll(jd, true)
+		jd.last = jsDialogElement(jd)
+		st.omnibox = &omnibox{field: jd, url: text}
+		tb.focus, tb.last = tbLocation, nil
+		st.typedWord, st.math = nil, nil
+		return " Keyboard focus followed it into the address bar."
+	}
 	st.typedWord, st.math = nil, nil
 	tb.focus = w.ctl
 	tb.last = toolbarElement(st, tb, w.ctl) // what NVDA's next focus speech goes on from
@@ -549,6 +567,7 @@ func voFocusLocation(b *Browser, back, forward bool) string {
 	st := a.nvda
 	if ob := st.omnibox; ob != nil {
 		reselectChromeField(a, ob.field, true)
+		sayChromeFieldVO(a, ob.field)
 		return fmt.Sprintf("Chrome's address bar already had focus: Chrome selected all of it (%q).", string(ob.field.text))
 	}
 	text := omniboxText(b.active.URL())
