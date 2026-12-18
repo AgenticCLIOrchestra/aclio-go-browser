@@ -1577,9 +1577,10 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 		{"VO+Shift+L", nil, "isn't an image"},
 		{"VO+ArrowRight", []string{"Fresh fruit daily. Order today."}, ""},
 		{"VO+ArrowRight", []string{"Logo", "image", onPage("image"), exitHint}, ""},
-		// VO-Shift-L describes the image by its name; it has no actions
-		// and no more content.
-		{"VO+Shift+L", []string{"Logo"}, "described the image"},
+		// VO-Shift-L describes the image by its name, the result saying
+		// real VoiceOver describes its pixels with Apple Intelligence, not
+		// its alt text; it has no actions and no more content.
+		{"VO+Shift+L", []string{"Logo"}, "Real VoiceOver doesn't read the alt text here: it describes the image's pixels with Apple Intelligence"},
 		{"VO+Command+Space", nil, "has no actions"},
 		{"VO+Command+Slash", nil, "no more content"},
 		{"VO+Backslash", nil, "isn't a disclosure triangle"},
@@ -2954,6 +2955,62 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	}
 }
 
+// VO-Shift-R (macOS 27) opens the image recognition menu: its name and
+// first item; ArrowUp / ArrowDown move through Image Description, Screen
+// Description and Ask About Image; Return runs one, Escape closes. Image
+// Description says what VO-Shift-L says; the other two need a vision model
+// and say nothing, the result telling so. Keys go to the menu, in NVDA's
+// browse mode too: neither the page nor NVDA gets them.
+func TestE2EVoiceOverImageRecognitionMenu(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Recognition</title>
+<h1>Shop</h1>
+<img alt="Red apple" width="10" height="10" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("VO+Home"), press("VO+ArrowRight"))
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Fatalf("the page got keys %v before the menu", keys)
+	}
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened its image recognition menu (3 items"},
+		{"ArrowDown", []string{"Screen Description"}, "item 2 of 3"},
+		{"ArrowDown", []string{"Ask About Image"}, "item 3 of 3"},
+		{"ArrowDown", nil, "no item that way"},
+		{"ArrowUp", []string{"Screen Description"}, "item 2 of 3"},
+		{"Enter", nil, "Screen Description isn't simulated, and nothing was said: real VoiceOver (macOS 27) describes what the whole screen shows"},
+		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened"},
+		{"ArrowDown", []string{"Screen Description"}, "item 2 of 3"},
+		{"ArrowDown", []string{"Ask About Image"}, "item 3 of 3"},
+		{"Enter", nil, "Ask About Image isn't simulated, and nothing was said: real VoiceOver (macOS 27) lets the user type a question about the image"},
+		// Image Description is VO-Shift-L.
+		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened"},
+		{"Enter", []string{"Red apple"}, "ran Image Description, as VO+Shift+L does: VoiceOver described the image under the VoiceOver cursor. Real VoiceOver doesn't read the alt text here"},
+		{"VO+Shift+L", []string{"Red apple"}, "describes the image's pixels with Apple Intelligence"},
+		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened"},
+		{"Escape", nil, "image recognition menu closed without moving"},
+		// Off an image, Image Description says nothing, as VO-Shift-L.
+		{"VO+Home", []string{"Shop", "heading level 1"}, ""},
+		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened"},
+		{"Enter", nil, "isn't an image"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || len(vo) < len(c.want) || !sameSpeech(vo[:len(c.want)], c.want) || len(c.want) == 0 && len(vo) != 0 ||
+			len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	if voMenuOpen(b) {
+		t.Error("the image recognition menu is still open")
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v, want none", keys)
+	}
+}
+
 // VO-Command-Space on a slider lists Chromium's actions for it, Decrement
 // then Increment; Return on Increment steps it up (its change heard as
 // any is). Keys go to the menu, not the page. Interacting with the slider
@@ -2975,6 +3032,9 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		result string
 	}{
 		{"VO+Command+Space", []string{"Actions", "Decrement"}, "2 items"},
+		// While it is open, another menu's VO key (the image recognition
+		// menu's) goes to it and does nothing.
+		{"VO+Shift+R", nil, "is open: that key does nothing"},
 		{"ArrowDown", []string{"Increment"}, "item 2 of 2"},
 		{"Enter", nil, `performed its "Increment" action`},
 	} {
@@ -3304,6 +3364,8 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Shift+|"), []string{"Control-Option-Shift-Vertical Line", "Read webpage statistics"}, "described this key")
 	step(press("VO+U"), []string{"Control-Option-U", "Open the VoiceOver rotor"}, "described this key")
 	step(press("VO+Shift+X"), []string{"Control-Option-Shift-X", "Open the Hot Spot Chooser"}, "described this key")
+	// The image recognition menu (macOS 27), described, not opened.
+	step(press("VO+Shift+R"), []string{"Control-Option-Shift-R", "Open the image recognition menu"}, "described this key")
 	// The Activity commands (cpvokys07), described, not done.
 	step(press("VO+X"), []string{"Control-Option-X", "Open the Activity Chooser"}, "described this key")
 	step(press("VO+X+X"), []string{"Control-Option-X-X", "Switch to the previous activity"}, "described this key")
@@ -3440,7 +3502,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowRight"), []string{"Navigation", "Move the VoiceOver cursor to the right, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (34 items")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (35 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (19 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")

@@ -27,6 +27,7 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Backslash", key{base: "Backslash", vo: true}},
 		{"VO+Return", key{base: "Return", vo: true}},
 		{"VO+Shift+L", key{base: "l", shift: true, vo: true}},
+		{"VO+Shift+R", key{base: "r", shift: true, vo: true}}, // the image recognition menu
 		{"VO+Shift+Escape", key{base: "Escape", shift: true, vo: true}},
 		{"VO+Command+Escape", key{base: "Escape", cmd: true, vo: true}},
 		// Apple's window and object keys: VO-Tilde, VO-Accent (Grave Accent).
@@ -829,6 +830,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+Slash", "vo+cmd+slash", "Control+Alt+Meta+Slash"},
 		{"VO+Backslash", "vo+backslash", "Control+Alt+Backslash"},
 		{"VO+Shift+L", "vo+shift+l", "Control+Alt+Shift+l"},
+		{"VO+Shift+R", "vo+shift+r", "Control+Alt+Shift+r"},
 		{"VO+Shift+Escape", "vo+shift+escape", "Control+Alt+Shift+Escape"},
 		{"VO+Command+Escape", "vo+cmd+escape", "Control+Alt+Meta+Escape"},
 		{"VO+Command+Shift+}", "vo+shift+cmd+}", "Control+Alt+Shift+Meta+}"},
@@ -980,6 +982,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	// Keyboard help describes them in Apple's words.
 	for in, want := range map[string]string{
 		// Multiple selection, in Apple's words; VO-Fn-Command-F4 keeps its own.
+		"VO+Shift+R":        "Open the image recognition menu",
 		"VO+Command+Return": "Start multiple selection in a list or table, and select each item",
 		"VO+Command+Enter":  "Start multiple selection in a list or table, and select each item",
 		"VO+Command+F4":     "Deselect all items except the one in the VoiceOver cursor",
@@ -1108,6 +1111,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+C+C", "Text", "Read the character at the cursor phonetically"},
 		{"VO+Fn+F3+F3", "Text", "Read the total number of lines and the number of visible lines"},
 		{"VO+Shift+Space+Space", "Interaction", "Double-click the mouse"},
+		{"VO+Shift+L", "Interaction", "Describe an image or photo"},
+		{"VO+Shift+R", "Interaction", "Open the image recognition menu"},
 		{"VO+R", "Interaction", "Read the row header in a table"},
 		{"VO+R+R", "Interaction", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row"},
 		{"VO+C", "Interaction", "Read the column header in a table"},
@@ -1515,6 +1520,47 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: no description", k)
 		}
 	}
+	// VO-Shift-R opens the image recognition menu (macOS 27): its name and
+	// first item; ArrowDown moves; Screen Description and Ask About Image
+	// aren't simulated, say nothing and close the menu.
+	for _, c := range []struct {
+		downs int
+		want  string
+	}{{1, "Screen Description isn't simulated"}, {2, "Ask About Image isn't simulated"}} {
+		ra := &announcer{vo: &voState{}}
+		if ok, msg, err := voOpenRecognition(ra); !ok || err != nil || msg == nil || !strings.Contains(*msg, "opened its image recognition menu (3 items") {
+			t.Fatalf("voOpenRecognition: %v, %v, %v", ok, msg, err)
+		}
+		if got := saidTexts(ra.said); !reflect.DeepEqual(got, []string{"Image Recognition", "Image Description"}) {
+			t.Errorf("VO+Shift+R said %q", got)
+		}
+		if got := voMenuName(ra.vo.menu); got != "VoiceOver's image recognition menu" {
+			t.Errorf("voMenuName = %q", got)
+		}
+		ra.said = nil
+		for range c.downs {
+			if _, err := voMenuKey(ra, parseKey("ArrowDown")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := saidTexts(ra.said); len(got) != c.downs || got[0] != "Screen Description" || got[len(got)-1] != voWords[voRecognitionItems[c.downs]] {
+			t.Errorf("ArrowDown ×%d said %q", c.downs, got)
+		}
+		ra.said = nil
+		msg, err := voMenuKey(ra, parseKey("Enter"))
+		if err != nil || ra.vo.menu != nil || !strings.Contains(msg, c.want) || !strings.Contains(msg, "Apple Intelligence") || len(ra.said) != 0 {
+			t.Errorf("Enter on item %d: %q, %v, menu %v, said %+v", c.downs+1, msg, err, ra.vo.menu, ra.said)
+		}
+	}
+}
+
+// saidTexts is the text of each announcement in said.
+func saidTexts(said []preset.Announcement) []string {
+	var out []string
+	for _, s := range said {
+		out = append(out, s.Text)
+	}
+	return out
 }
 
 // The Commands menu lists Quick Nav's arrow-key and single-key commands

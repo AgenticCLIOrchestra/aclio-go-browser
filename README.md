@@ -684,7 +684,21 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     VoiceOver as `accessibilityCustomContent` (from `aria-describedby` or `aria-description`; a title is the help tag
     instead), labelled "description" as Chromium labels it ("description", "Has no notes"). With none it says nothing.
   - **VO+Shift+L** ("Describe an image or photo") says an image's name, or "No description" for an image without one
-    (low confidence on the wording); on anything else it says nothing.
+    (low confidence on the wording); on anything else it says nothing. Real VoiceOver doesn't read the alt text here:
+    it describes the image's pixels with Apple Intelligence (Apple's
+    [VoiceOver Recognition](https://support.apple.com/guide/voiceover/voiceover-recognition-category-vocbaf20181f/mac);
+    on-device and less detailed with On-Device Mode on), so its users hear what the image shows. The simulation has
+    no vision model and substitutes the accessible name, and the result says so.
+  - **VO+Shift+R** ("Open the image recognition menu", new in macOS 27:
+    [AFB](https://afb.org/watchos-macos-features-27), [AppleVis](https://www.applevis.com/blog/macos-golden-gate-new-features-changes-improvements-bugs-blind-low-vision-users))
+    opens the image recognition menu, as the Actions menu opens: VoiceOver says its name and first item ("Image
+    Recognition", "Image Description"). ArrowUp / ArrowDown move through Image Description, Screen Description and
+    Ask About Image, typing filters, Return (or Space) runs the selected item and Escape (or Fn+Tab) closes it; keys
+    go to it while it is open, reaching neither the page nor NVDA. Image Description is VO+Shift+L. Screen
+    Description (Apple Intelligence's description of the whole screen, from its pixels) and Ask About Image (a typed
+    question about the image, answered from its pixels) need a vision model the simulation lacks: they say nothing,
+    and the result says they aren't simulated and what VoiceOver would do. Apple prints neither the menu's title nor
+    what it says as it opens: low confidence, in `voWords`. NVDA is unchanged.
   - **VO+Command+Space** opens the **Actions menu** with the item's actions as Chromium gives them
     (`ax_platform_node_cocoa.mm`, in its order): Press for a clickable item (a link, button, form control, …, and
     any element with a click, mousedown or mouseup listener of its own, as a `<div onclick>`: Chromium adds Press when
