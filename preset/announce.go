@@ -1532,8 +1532,9 @@ func changedItems(e, before element, w wording, editable bool) []string {
 // option (BrowserAccessibilityManagerMac::FireGeneratedEvent,
 // browser_accessibility_manager_mac.mm), and VoiceOver says the control
 // again (voToggleWords). Measured with real VoiceOver (macOS 27.2.1) and
-// Chrome for a checkbox, a switch and a toggle button. A checkbox or switch
-// going to or from "mixed", a radio button and a menu item checkbox or radio
+// Chrome for a checkbox, a switch and a toggle button. A checkbox or menu item checkbox
+// going to or from "mixed" (Blink reads it as false on a switch, radio and
+// menu item radio), a radio button and a menu item checkbox or radio
 // get the same notification from Chromium, so they are taken to be said the
 // same way: inferred from Chromium's code, not recorded (medium-low
 // confidence). Left out: a toggle button going to or from "mixed", and an

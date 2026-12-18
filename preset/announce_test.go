@@ -529,11 +529,12 @@ func TestVoiceOverSaysControlAgain(t *testing.T) {
 		// A checked change with another notified one: the rest follows.
 		{"checked and invalid", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"checked", "Bold", "checkbox", "invalid data"}},
 		// The same notification from Chromium (not recorded, medium-low
-		// confidence): "mixed", a radio button, a menu item checkbox or
+		// confidence): "mixed" (Blink reads it as false on a switch, radio and
+		// menu item radio), a radio button, a menu item checkbox or
 		// radio say the control again too.
 		{"mixed", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("mixed")}, []string{"mixed", "Bold", "checkbox"}},
 		{"from mixed", "checkbox", "", "", AXState{Checked: ptr("mixed")}, AXState{Checked: ptr("true")}, []string{"checked", "Bold", "checkbox"}},
-		{"switch mixed", "switch", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("mixed")}, []string{"mixed", "Bold", "switch"}},
+		{"menu item checkbox mixed", "menuitemcheckbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("mixed")}, []string{"mixed", "Bold", "menu item"}},
 		{"radio", "radio", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"selected", "Bold", "radio button"}},
 		{"radio unchecked", "radio", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"unselected", "Bold", "radio button"}},
 		{"menu item checkbox", "menuitemcheckbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"checked", "Bold", "menu item"}},
