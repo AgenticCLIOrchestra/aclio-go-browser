@@ -96,6 +96,24 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	step("ArrowRight", []string{"Chrome", "menu bar item"}, "ArrowRight")
 	step("VO+M after a key", []string{"menu bar", "Apple", "menu bar item"}, "VO+M")
 
+	// The bar belongs to Chrome's window: the page changing its address
+	// doesn't close it, and the keys still go to it, not the page.
+	step("ArrowRight", []string{"Chrome", "menu bar item"}, "ArrowRight")
+	if _, err := b.active.Evaluate(`() => { history.replaceState({}, '', '#x'); }`); err != nil {
+		t.Fatal(err)
+	}
+	step("ArrowRight after the page's address changed (replaceState, so history is as it was)", []string{"File", "menu bar item"}, "ArrowRight")
+	if !voChromeMenuOpen(b) {
+		t.Error("the page's address change closed the menu bar")
+	}
+	if keys := takePageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v after its address changed", keys)
+	}
+	if _, err := b.active.Evaluate(`() => { history.replaceState({}, "", location.pathname); }`); err != nil {
+		t.Fatal(err)
+	}
+	step("VO+M", []string{"menu bar", "Apple", "menu bar item"}, "VO+M")
+
 	// Items not simulated close the bar, the result saying what Chrome or
 	// macOS would do.
 	step("VO+Space opens the Apple menu", []string{"About This Mac", "menu item"}, "VO+Space")

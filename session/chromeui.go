@@ -1685,8 +1685,8 @@ func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, er
 	}
 	a, unlock := omniboxLock(b)
 	m := a.vo.chromeMenu
-	if m == nil || a.cdp == nil || a.page.URL() != m.url {
-		a.vo.chromeMenu = nil // it closed with its page
+	if m == nil || a.cdp == nil || (m.menuBar != nil && a.page != m.menuBar.page) || (m.menuBar == nil && a.page.URL() != m.url) {
+		a.vo.chromeMenu = nil // it closed with its page (the menu bar: with its tab)
 		unlock()
 		return false, nil, nil
 	}

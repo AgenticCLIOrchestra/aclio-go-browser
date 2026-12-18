@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/mxschmitt/playwright-go"
 )
 
 // Chrome's Mac menu bar, as VoiceOver reaches it with VO-M ("Move to the
@@ -277,6 +279,9 @@ type macMenuBar struct {
 	back, forward bool
 	closed        []string
 	fresh         bool
+	// page is the tab the bar opened over: the bar belongs to Chrome's window,
+	// so a change of the page's address doesn't close it, only another tab.
+	page playwright.Page
 }
 
 // newMacMenu is a menu of the bar: kind ctxMenuBar for the bar itself,
@@ -322,7 +327,7 @@ func voOpenMenuBar(a *announcer) string {
 	if a.page != nil {
 		url = a.page.URL()
 	}
-	bar := newMacMenu(&macMenuBar{fresh: true}, ctxMenuBar, macMenuBarItems(nil), nil, url)
+	bar := newMacMenu(&macMenuBar{fresh: true, page: a.page}, ctxMenuBar, macMenuBarItems(nil), nil, url)
 	a.vo.chromeMenu = bar
 	sayVO(a, chromeUIWords.voMenuBar)
 	sayVO(a, voMenuBarItemSpeech(bar)...)
