@@ -486,10 +486,11 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   VO+ArrowLeft step over as VO+Shift+ArrowRight does (Apple,
   [vo2711](https://support.apple.com/guide/voiceover/by-dom-or-group-mode-vo2711/mac): "If a webpage contains lists,
   interact with the list to navigate the list items", "You don't need to interact with groups that contain only one
-  item", and VoiceOver "indicates the number of items in the list and when it has reached the end of the list"). VO+Shift+ArrowDown interacts with it, onto its first item;
-  VO+ArrowRight / VO+ArrowLeft then keep to its items, and VO+ArrowRight on its last says "end of list", the cursor
-  staying (low confidence on the words: the bookend grouping's); on its first VO+ArrowLeft plays `(sound: boundary)`;
-  VO+Shift+ArrowUp stops interacting. A single-item list is walked into, as in DOM order; DOM order is unchanged.
+  item", and VoiceOver "indicates the number of items in the list and when it has reached the end of the list").
+  VO+Shift+ArrowDown interacts with it, onto its first item; VO+ArrowRight / VO+ArrowLeft then keep to its items, and
+  VO+ArrowRight on its last says "end of list", the cursor staying (low confidence on the words: the bookend
+  grouping's); on its first VO+ArrowLeft plays `(sound: boundary)`; VO+Shift+ArrowUp stops interacting. A single-item
+  list is walked into, as in DOM order; DOM order is unchanged.
   **"Toggle Web Navigation DOM or Group"** switches "Navigate webpages by" between DOM order and grouping items on
   the tab for the session (Apple, vo2711: press "VO-H-H to display the Commands menu", type "dom", choose it; here
   type it in the Commands menu's Web category, ArrowLeft from its first, and press Return). Apple binds no key to it

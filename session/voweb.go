@@ -645,11 +645,11 @@ func voFlatGrouped(t *voTree, c int, out []int, grouped func(int) bool) []int {
 // Apple (vo2711): "If a webpage contains lists, interact with the list to
 // navigate the list items." "You don't need to interact with groups that
 // contain only one item." VoiceOver "indicates the number of items in the
-// list and when it has reached the end of the list." VO-Right / VO-Left step over it, VO-Shift-Down enters it,
-// onto its first item; inside, VO-Right / VO-Left keep to its items, VO-Right
-// on its last saying "end of list" (voCursorKey). A list the cursor doesn't
-// stop on at all (Grouping behavior other than Standard: voFlatGroup) is
-// walked into as before.
+// list and when it has reached the end of the list." VO-Right / VO-Left step
+// over it, VO-Shift-Down enters it, onto its first item; inside, VO-Right /
+// VO-Left keep to its items, VO-Right on its last saying "end of list"
+// (voCursorKey). A list the cursor doesn't stop on at all (Grouping behavior
+// other than Standard: voFlatGroup) is walked into as before.
 func voGroupingList(t *voTree, i int) bool {
 	if !t.grouping || i < 0 || i == t.root {
 		return false
