@@ -369,7 +369,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   codepoints left once Chrome's image stopwords, `ax_image_stopwords.cc` (copied), and words of 2 or fewer Latin or
   Devanagari codepoints are dropped, splitting on ASCII digits, spaces and the punctuation Chrome lists: `alt="the"`,
   `alt="Logo"`, `alt="a1b"`; not `alt="IMG_2041.jpg"`, which leaves "IMG", nor `alt="Graphic"`) but not `alt=""`; its
-  box is at least 16x16 CSS px; it has a src; and its document's origin (`location.origin`) is http, https, file or
+  box is at least 16x16 CSS px; it has a src; and its document's origin (the window's, `origin`) is http, https, file or
   data (an opaque origin, as a `data:` page or a sandboxed frame has, is none; an `about:blank` or `srcdoc` frame has
   its parent's). Whatever holds it, a link included, it is still an image of its own. The first image to qualify in a
   frame takes the frame's eligible slot for good, as Chrome's `first_unlabeled_image_id_` does (it keeps it when

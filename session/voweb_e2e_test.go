@@ -667,3 +667,28 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 		}
 	}
 }
+
+// A link with a title holding such an image is marked too, as Chrome marks
+// it whatever its own name is, and an about:srcdoc frame inherits its
+// parent's origin, so its image is annotated.
+func TestE2EVoiceOverUnlabeledImageNamedLinkAndSrcdoc(t *testing.T) {
+	e2e(t)
+	const prompt = "To get missing image descriptions, open the context menu."
+	const unlabeled = "Unlabeled graphic"
+	srv := pageServer(t, `<!doctype html><title>Link</title>
+<h1>Shop</h1>
+<a href="#home" title="Home"><img src="/a.png" width="20" height="20"></a>
+<p>End</p>`)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("VO+ArrowRight"))
+	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !slices.Contains(vo, "Home. "+prompt) || !slices.Contains(vo, unlabeled) || slices.Contains(vo, "link") {
+		t.Errorf("cursor on the titled link: VoiceOver %q, want Home. and the prompt, Unlabeled graphic, not link (%q)", vo, results)
+	}
+	srv = pageServer(t, `<!doctype html><title>Frame</title>
+<iframe srcdoc="<img src='/a.png' width=20 height=20>" width="100" height="100"></iframe>`)
+	b = openAnnouncing(t, srv, "/")
+	_, vo, results := browseStep(t, b, press("VO+Command+G"))
+	if !slices.Contains(vo, prompt) || !slices.Contains(vo, unlabeled) {
+		t.Errorf("image in a srcdoc frame: VoiceOver %q, want its prompt and Unlabeled graphic (%q)", vo, results)
+	}
+}

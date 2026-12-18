@@ -91,8 +91,9 @@ func voImageNameTrivial(name string) bool {
 
 // voImageFacts is what Chrome's eligibility needs of an image element that
 // the accessibility tree doesn't give: its src, its box, whether its alt is
-// explicitly empty, its document's origin (location.origin: "null" for an
-// opaque one).
+// explicitly empty, its document's origin (the window's origin, which a
+// srcdoc or about:blank frame inherits from its parent: "null" for an opaque
+// one).
 type voImageFacts struct {
 	Src      string  `json:"src"`
 	Width    float64 `json:"width"`
@@ -108,18 +109,136 @@ const voImageFactJS = `el => {
   const r = el.getBoundingClientRect();
   const src = el.currentSrc || (el.getAttribute('src') ? el.src : '') || '';
   let origin = '';
-  try { origin = el.ownerDocument && el.ownerDocument.location ? el.ownerDocument.location.origin : ''; } catch (e) {}
+  try { origin = el.ownerDocument && el.ownerDocument.defaultView ? el.ownerDocument.defaultView.origin : ''; } catch (e) {}
   return {src: src, width: r.width, height: r.height, emptyAlt: el.getAttribute('alt') === '', origin: origin};
 }`
 
 // voImageFactsMany reads voImageFacts of the elements with backendDOMNodeIds
-// ids in one call, by id; an element that can't be read is left out. The
-// elements are resolved, then read together by one function given them all;
-// when that fails (elements of different frames can't be passed together),
-// they are read one by one.
+// ids, by id; an element that can't be read is left out. They come from one
+// DOMSnapshot.captureSnapshot (src, alt and layout bounds of every frame's
+// nodes) and one Page.getFrameTree (each frame's origin); what the snapshot
+// lacks is read by voImageFactsEach.
 func voImageFactsMany(a *announcer, ids []int) map[int]voImageFacts {
 	out := map[int]voImageFacts{}
 	if a == nil || a.cdp == nil || len(ids) == 0 {
+		return out
+	}
+	rest := ids
+	if snap := voImageSnapshot(a); snap != nil {
+		rest = nil
+		for _, id := range ids {
+			if f, ok := snap[id]; ok {
+				out[id] = f
+			} else {
+				rest = append(rest, id)
+			}
+		}
+	}
+	for id, f := range voImageFactsEach(a, rest) {
+		out[id] = f
+	}
+	return out
+}
+
+// voImageSnapshot is voImageFacts of every img element of every frame, by
+// backendDOMNodeId, from one DOMSnapshot.captureSnapshot and one
+// Page.getFrameTree; nil when the snapshot can't be taken.
+func voImageSnapshot(a *announcer) map[int]voImageFacts {
+	var snap struct {
+		Documents []struct {
+			FrameID string `json:"frameId"`
+			Nodes   struct {
+				NodeName         []int   `json:"nodeName"`
+				BackendNodeID    []int   `json:"backendNodeId"`
+				Attributes       [][]int `json:"attributes"`
+				CurrentSourceURL struct {
+					Index []int `json:"index"`
+					Value []int `json:"value"`
+				} `json:"currentSourceURL"`
+			} `json:"nodes"`
+			Layout struct {
+				NodeIndex []int       `json:"nodeIndex"`
+				Bounds    [][]float64 `json:"bounds"`
+			} `json:"layout"`
+		} `json:"documents"`
+		Strings []string `json:"strings"`
+	}
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
+		return nil
+	}
+	type frameTree struct {
+		Frame struct {
+			ID             string `json:"id"`
+			SecurityOrigin string `json:"securityOrigin"`
+		} `json:"frame"`
+		ChildFrames []frameTree `json:"childFrames"`
+	}
+	var tree struct {
+		FrameTree frameTree `json:"frameTree"`
+	}
+	origins := map[string]string{}
+	if cdpSend(a.cdp, "Page.getFrameTree", map[string]any{}, &tree) == nil {
+		var walk func(frameTree)
+		walk = func(t frameTree) {
+			origins[t.Frame.ID] = t.Frame.SecurityOrigin
+			for _, c := range t.ChildFrames {
+				walk(c)
+			}
+		}
+		walk(tree.FrameTree)
+	}
+	str := func(i int) string {
+		if i >= 0 && i < len(snap.Strings) {
+			return snap.Strings[i]
+		}
+		return ""
+	}
+	out := map[int]voImageFacts{}
+	for _, d := range snap.Documents {
+		layoutOf := map[int]int{}
+		for li, ni := range d.Layout.NodeIndex {
+			layoutOf[ni] = li
+		}
+		current := map[int]string{}
+		for k, ni := range d.Nodes.CurrentSourceURL.Index {
+			if k < len(d.Nodes.CurrentSourceURL.Value) {
+				current[ni] = str(d.Nodes.CurrentSourceURL.Value[k])
+			}
+		}
+		for ni, nn := range d.Nodes.NodeName {
+			if !strings.EqualFold(str(nn), "img") || ni >= len(d.Nodes.BackendNodeID) {
+				continue
+			}
+			f := voImageFacts{Src: current[ni], Origin: origins[d.FrameID]}
+			if ni < len(d.Nodes.Attributes) {
+				attrs := d.Nodes.Attributes[ni]
+				for k := 0; k+1 < len(attrs); k += 2 {
+					switch str(attrs[k]) {
+					case "src":
+						if f.Src == "" {
+							f.Src = str(attrs[k+1])
+						}
+					case "alt":
+						f.EmptyAlt = str(attrs[k+1]) == ""
+					}
+				}
+			}
+			if li, ok := layoutOf[ni]; ok && li < len(d.Layout.Bounds) && len(d.Layout.Bounds[li]) == 4 {
+				f.Width, f.Height = d.Layout.Bounds[li][2], d.Layout.Bounds[li][3]
+			}
+			out[d.Nodes.BackendNodeID[ni]] = f
+		}
+	}
+	return out
+}
+
+// voImageFactsEach reads voImageFacts of the elements with backendDOMNodeIds
+// ids from the page itself: they are resolved, then read together by one
+// function given them all; when that fails (elements of different frames
+// can't be passed together), they are read one by one.
+func voImageFactsEach(a *announcer, ids []int) map[int]voImageFacts {
+	out := map[int]voImageFacts{}
+	if len(ids) == 0 {
 		return out
 	}
 	var objs []string
@@ -386,7 +505,7 @@ func voImageOf(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedEleme
 }
 
 // voImageMaybe reports whether fe may have an image annotation status: an
-// image, or a link (holding one), whose name is blank or trivial.
+// image whose name is blank or trivial, or a link (which may hold one).
 func voImageMaybe(fe *preset.FocusedElement) bool {
 	if fe == nil || fe.Ignored || fe.NodeID == 0 || fe.VoiceOverImageAnnotation != preset.VoiceOverImageNone {
 		return false
@@ -396,7 +515,7 @@ func voImageMaybe(fe *preset.FocusedElement) bool {
 	case voIsImage(role) || fe.ChromeRole == voSvgRole:
 		return voImageNameTrivial(derefString(fe.Name))
 	case role == "link":
-		return voImageNameTrivial(derefString(fe.Name))
+		return true // Chrome marks a link whatever its own name is
 	}
 	return false
 }
