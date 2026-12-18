@@ -352,6 +352,31 @@ together, or in one `type` action, select the first enabled item starting
 with them, Return or Space chooses, Escape closes; NVDA hears only what the
 chosen item does.
 
+Chrome's toolbar and app menu work as on Windows. Alt pressed alone, or
+F10, puts focus on Chrome's menu button: NVDA says "Chrome", "menu button",
+"sub Menu", "Customize and control Google Chrome". Shift+Alt+T puts focus on
+the toolbar's first button (Back, or Reload with no page to go back to).
+ArrowLeft / ArrowRight and Tab / Shift+Tab move between Back, Forward,
+Reload, the address bar, Downloads (once there are downloads) and Chrome,
+each read as NVDA reads a focused button ("Reload", "button", "Reload this
+page"); Enter or Space presses the focused button (Enter, Space or ArrowDown
+on Chrome opens the app menu), and Escape returns to the page, which NVDA
+reads as focus coming back to the document. Alt+F or Alt+E opens the app
+menu from anywhere: NVDA stops speaking and says its first item ("New tab
+Ctrl plus T", "t"). Up and Down arrow move, a letter picks an item, Enter
+chooses one; New tab and Find... work as Control+T and Control+F, and
+History (ArrowRight) opens a submenu listing the tabs you closed, which
+Enter reopens; the other items say they aren't simulated. Escape closes the
+menu, back where you were (the Chrome button, the address bar or the page).
+So F10 then Enter opens the menu; Escape returns to the Chrome button, and
+Escape again to the page. The page gets none of your keys while the toolbar
+or the menu has focus (it can cancel F10, Alt, Alt+F and Shift+Alt+T itself,
+as it can Chrome's other keys). NVDA+Numpad8 from a button or the address
+bar reaches Chrome's tool bar, whose last object is the Chrome button. These
+are Windows keys: VoiceOver says nothing of the toolbar or the menu, and on a
+Mac write Option+F (or Option alone) for the Option key, which types "ƒ" in
+a field as before.
+
 When a page asks for a permission (to show notifications, to know your
 location, to use your camera or microphone), Chrome opens its permission
 prompt, which takes focus: NVDA says the site and "wants to:" with what
@@ -688,7 +713,7 @@ NVDA+B reads every object of the active window, as a say all: in NVDA's own
 windows, a JavaScript dialog or the Open dialog, the window and then its
 controls in order (a message box's text, then its buttons), as a blind user
 reads a whole dialog; on a page, the page's document and its objects in
-order (Chrome's own toolbars and tabs aren't read); in focus mode the
+order (Chrome's own toolbar buttons and tabs aren't read); in focus mode the
 document is read with its text, its first line or "selected …" for a
 selection, as when focus comes back to it. It speaks in
 on-demand speech mode too. NVDA's navigator object moves along, so

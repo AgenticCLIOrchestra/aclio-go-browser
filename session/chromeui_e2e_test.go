@@ -282,6 +282,151 @@ func TestE2EChromeContextMenu(t *testing.T) {
 	}
 }
 
+// Chrome's toolbar and app menu (chromeui.go), Windows' keys: F10 focuses the
+// app menu button, NVDA saying "Chrome", "menu button", its popup and its
+// tooltip; Enter opens the app menu, NVDA hearing focus enter it on New tab;
+// Escape closes it, back on the button, and Escape again gives focus back to
+// the page, which NVDA reads. Alt alone and Shift+Alt+T reach the toolbar
+// too, the arrows and Tab move between its controls (the address bar among
+// them), object navigation finds them in Chrome's tool bar; Alt+F and Alt+E
+// open the menu from the page, its History submenu and Find... work, New tab
+// opens a tab. The page gets none of the keys pressed in the toolbar or the
+// menu, and a page cancelling F10's keydown keeps Chrome from acting.
+// VoiceOver hears none of it.
+func TestE2EChromeAppMenu(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, chromeUIServer(t), "/menu")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if _, err := b.active.Evaluate(`() => { window.keys = []; addEventListener('keydown', (e) => window.keys.push(e.key), true); }`); err != nil {
+		t.Fatal(err)
+	}
+	pageKeys := func() []string {
+		v, err := b.active.Evaluate(`() => { const k = window.keys; window.keys = []; return k; }`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for _, k := range v.([]any) {
+			keys = append(keys, k.(string))
+		}
+		return keys
+	}
+	step := func(what string, want []string, as ...action.Action) []string {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, as...)
+		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
+		}
+		if len(vo) != 0 {
+			t.Errorf("%s: VoiceOver heard %q, want nothing", what, vo)
+		}
+		return results
+	}
+	chrome := []string{"Chrome", "menu button", "sub Menu", "Customize and control Google Chrome"}
+	newTab := []string{"New tab Ctrl plus T", "t"}
+
+	// F10, then Enter: the app menu button, then the menu on New tab.
+	results := step("F10", chrome, press("F10"))
+	if !toolbarFocused(b.nvda) || len(results) != 1 || !strings.Contains(results[0], `Chrome focused "Chrome" in its toolbar (F10 or Alt)`) {
+		t.Fatalf("F10: toolbar %v, results %q", toolbarFocused(b.nvda), results)
+	}
+	if NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("in the toolbar: mode %q, want the document's (browse) kept", NVDAMode(b))
+	}
+	step("Enter", newTab, press("Enter"))
+	if !chromeMenuOpen(b) || b.nvda.chromeMenu.kind != ctxApp {
+		t.Fatal("Enter on Chrome didn't open the app menu")
+	}
+	step("ArrowDown", []string{"New window Ctrl plus N", "n"}, press("ArrowDown"))
+	// Escape: back on the button; Escape again: the page, its document and
+	// the line at NVDA's cursor.
+	step("Escape", chrome, press("Escape"))
+	if chromeMenuOpen(b) || !toolbarFocused(b.nvda) {
+		t.Errorf("Escape in the menu: menu %v, toolbar %v", chromeMenuOpen(b), toolbarFocused(b.nvda))
+	}
+	step("Escape again", []string{"Menus", "document", "Intro"}, press("Escape"))
+	if nativeUIOpen(b.nvda) || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("Escape from the toolbar: Chrome's UI %v, mode %q", nativeUIOpen(b.nvda), NVDAMode(b))
+	}
+	// The page got F10's keydown first (it may cancel it), none of the
+	// keys pressed in the toolbar or the menu.
+	if got := pageKeys(); !reflect.DeepEqual(got, []string{"F10"}) {
+		t.Errorf("the page's keydowns: %q, want F10 alone", got)
+	}
+
+	// Alt alone, then the arrows and Tab round the toolbar: the address bar,
+	// Chrome, Back (the tab came from /blank; Forward, with no next page, is
+	// skipped).
+	step("Alt", chrome, press("Alt"))
+	results = step("ArrowLeft", nil, press("ArrowLeft"))
+	if !omniboxFocused(b) || len(results) != 1 || !strings.Contains(results[0], "focus moved to its address bar") {
+		t.Errorf("ArrowLeft to the address bar: focused %v, results %q", omniboxFocused(b), results)
+	}
+	step("Tab", chrome, press("Tab"))
+	back := []string{"Back", "button", "Click to go back, hold to see history"}
+	step("ArrowRight, wrapping", back, press("ArrowRight"))
+	// Object navigation: the button's tool bar, Forward unavailable, the
+	// app menu button its last object.
+	step("NVDA+Numpad8", []string{"tool bar"}, press("NVDA+Numpad8"))
+	step("NVDA+Numpad2", back, press("NVDA+Numpad2"))
+	step("NVDA+Numpad6", []string{"Forward", "button", "unavailable", "Click to go forward, hold to see history"}, press("NVDA+Numpad6"))
+	browseStep(t, b, press("NVDA+Numpad6"), press("NVDA+Numpad6"))
+	step("NVDA+Numpad6 to Chrome", chrome, press("NVDA+Numpad6"))
+	step("NVDA+Numpad6 past it", []string{"No next"}, press("NVDA+Numpad6"))
+	step("Escape from Back", []string{"Menus", "document", "Intro"}, press("Escape"))
+
+	// Shift+Alt+T: the first enabled control, Back.
+	results = step("Shift+Alt+T", back, press("Shift+Alt+T"))
+	if len(results) != 1 || !strings.Contains(results[0], "(Shift+Alt+T)") {
+		t.Errorf("Shift+Alt+T: results %q", results)
+	}
+	step("Escape", nil, press("Escape"))
+
+	// Alt+F from the page: the menu, focus going back to the page.
+	step("Alt+F", newTab, press("Alt+F"))
+	step("Escape from Alt+F's menu", []string{"Menus", "document", "Intro"}, press("Escape"))
+	// History: its submenu, nothing closed yet; Find... opens the find bar.
+	step("Alt+E", newTab, press("Alt+E"))
+	step("History", []string{"History", "sub Menu", "h"}, press("h"))
+	step("ArrowRight", []string{"History Ctrl plus H", "h"}, press("ArrowRight"))
+	step("ArrowLeft", []string{"History", "sub Menu", "h"}, press("ArrowLeft"))
+	if nvda, _, _ := browseStep(t, b, press("f")); !reflect.DeepEqual(nvda, []string{"Find", "edit", "blank"}) {
+		t.Errorf("Find...: NVDA %q", nvda) // VoiceOver hears the find bar as Control+F's
+	}
+	if !findBarFocused(b) || chromeMenuOpen(b) {
+		t.Errorf("Find...: find bar %v, menu %v", findBarFocused(b), chromeMenuOpen(b))
+	}
+	browseStep(t, b, press("Escape"))
+	// An item not simulated says so, focus back in the page.
+	browseStep(t, b, press("Alt+F"))
+	results = step("Settings", nil, press("s"))
+	if chromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "Settings, which isn't simulated") {
+		t.Errorf("Settings: menu %v, results %q", chromeMenuOpen(b), results)
+	}
+	// New tab: a new tab, its address bar focused.
+	pages := len(b.context.Pages())
+	browseStep(t, b, press("Alt+F"))
+	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Address and search bar", "edit", "blank"}) {
+		t.Errorf("New tab: NVDA %q", nvda) // VoiceOver hears the address bar as Control+T's
+	}
+	if n := len(b.context.Pages()); n != pages+1 || !omniboxFocused(b) {
+		t.Errorf("New tab: %d tabs (was %d), address bar %v", n, pages, omniboxFocused(b))
+	}
+	browseStep(t, b, press("Control+W"))
+	if got := pageKeys(); !reflect.DeepEqual(got, []string{"Alt", "Shift", "Alt", "T", "Alt", "F", "Alt", "E", "Alt", "F", "Alt", "F"}) {
+		t.Errorf("the page's keydowns: %q, want Alt, Shift+Alt+T, Alt+F, Alt+E, Alt+F twice alone", got)
+	}
+
+	// A page that cancels F10's keydown keeps Chrome from acting.
+	if _, err := b.active.Evaluate(`() => addEventListener('keydown', (e) => { if (e.key === 'F10') e.preventDefault(); })`); err != nil {
+		t.Fatal(err)
+	}
+	results = step("F10, cancelled", []string{}, press("F10"))
+	if toolbarFocused(b.nvda) || len(results) != 1 || !strings.Contains(results[0], "The page cancelled F10") {
+		t.Errorf("F10, cancelled: toolbar %v, results %q", toolbarFocused(b.nvda), results)
+	}
+}
+
 // A field focused in the page loses focus when the find bar forwards a key:
 // NVDA says nothing then, and Escape brings focus back to the document, not
 // the field.

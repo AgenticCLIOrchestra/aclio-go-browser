@@ -99,7 +99,7 @@ func TestE2EAddressBar(t *testing.T) {
 	// Object navigation above the page's document (see winreview.go):
 	// NVDA+Numpad8 from the document goes on to Chrome's window (its client
 	// pane, layout, skipped in simple review mode), the top; inside it, its
-	// tool bar with the address bar, then the document again. With the
+	// tool bar with its buttons and the address bar, then the document again. With the
 	// address bar focused, the navigator follows it there, and goes up the
 	// same way.
 	window := "Spaces - Google Chrome"
@@ -113,9 +113,17 @@ func TestE2EAddressBar(t *testing.T) {
 		{"Numpad8", []string{window}, nil},
 		{"NVDA+Numpad8", []string{"No containing object"}, nil},
 		{"NVDA+Numpad2", []string{"tool bar"}, nil},
-		{"NVDA+Numpad2", []string{"Address and search bar", "edit", spoken("/spaces")}, nil},
+		// Its buttons (see chromeui.go): Back (the tab has a previous page),
+		// Forward unavailable, Reload, the address bar, then the app menu
+		// button, the last.
+		{"NVDA+Numpad2", []string{"Back", "button", "Click to go back, hold to see history"}, nil},
+		{"Numpad8", []string{"Back Click to go back, hold to see history"}, nil},
+		{"NVDA+Numpad6", []string{"Forward", "button", "unavailable", "Click to go forward, hold to see history"}, nil},
+		{"NVDA+Numpad6", []string{"Reload", "button", "Reload this page"}, nil},
+		{"NVDA+Numpad6", []string{"Address and search bar", "edit", spoken("/spaces")}, nil},
 		{"Numpad8", []string{spoken("/spaces")}, nil},
-		{"NVDA+Numpad6", []string{"No next"}, nil}, // the last in the simulated tool bar (Chrome's other buttons aren't simulated)
+		{"NVDA+Numpad6", []string{"Chrome", "menu button", "sub Menu", "Customize and control Google Chrome"}, nil},
+		{"NVDA+Numpad6", []string{"No next"}, nil}, // the last in the tool bar
 		{"NVDA+Numpad8", []string{"tool bar"}, nil},
 		{"NVDA+Numpad6", []string{"Spaces", "document"}, nil}, // in the client pane, layout
 		{"NVDA+Numpad2", []string{"Hello big world"}, nil},

@@ -249,6 +249,157 @@ func TestChromeUI(t *testing.T) {
 		}
 	})
 
+	t.Run("toolbar", func(t *testing.T) {
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		st := b.nvda
+		s := preset.NVDADefaults()
+		// No history: Back and Forward are unavailable, and skipped.
+		tb := &chromeToolbar{focus: tbAppMenu}
+		if got, want := toolbarCtls(st), []toolbarCtl{tbBack, tbForward, tbReload, tbLocation, tbAppMenu}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the toolbar's controls: %v, want %v", got, want)
+		}
+		if toolbarEdge(st, tb, false) != tbReload || toolbarEdge(st, tb, true) != tbAppMenu {
+			t.Errorf("first %v, last %v", toolbarEdge(st, tb, false), toolbarEdge(st, tb, true))
+		}
+		if toolbarStep(st, tb, 1) != tbReload || toolbarStep(st, tb, -1) != tbLocation {
+			t.Errorf("from the app menu button: next %v, previous %v", toolbarStep(st, tb, 1), toolbarStep(st, tb, -1))
+		}
+		tb.back = true
+		if toolbarStep(st, tb, 1) != tbBack || toolbarEdge(st, tb, false) != tbBack {
+			t.Error("with a previous page, Back isn't reached")
+		}
+		// NVDA's speech: the app menu button is a menu button with a menu
+		// popup, its tooltip its description; Back and Reload are buttons.
+		for _, c := range []struct {
+			ctl  toolbarCtl
+			want []string
+		}{
+			{tbAppMenu, []string{"Chrome", "menu button", "subMenu", "Customize and control Google Chrome"}},
+			{tbReload, []string{"Reload", "button", "Reload this page"}},
+			{tbBack, []string{"Back", "button", "Click to go back, hold to see history"}},
+		} {
+			if got := preset.AnnounceNVDA(nil, &s, toolbarElement(st, tb, c.ctl), nil); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("focus on %v: NVDA said %q, want %q", c.ctl, got, c.want)
+			}
+		}
+		// Keys: ArrowRight wraps from the app menu button to Back, Tab and
+		// Shift+Tab move, ArrowLeft from Reload goes to the address bar...
+		tb.back = false
+		st.toolbar = tb
+		key := func(k string) (string, []string) {
+			b.announcer.said = nil
+			msg, err := toolbarKey(b, k, k, nil)
+			if err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
+			return *msg, preset.NVDASaid(b.announcer.said)
+		}
+		if !toolbarFocused(st) || !nativeUIOpen(st) || nativeUIName(st) != "Chrome's toolbar" || !chromeTakesKeys(b) {
+			t.Errorf("toolbar focused: %v, %v, %q", toolbarFocused(st), nativeUIOpen(st), nativeUIName(st))
+		}
+		if msg, said := key("ArrowRight"); tb.focus != tbReload || !reflect.DeepEqual(said, []string{"Reload", "button", "Reload this page"}) || !strings.Contains(msg, "focus moved to \"Reload\"") {
+			t.Errorf("ArrowRight: %q, said %q", msg, said)
+		}
+		if _, said := key("Shift+Tab"); tb.focus != tbAppMenu || !reflect.DeepEqual(said, []string{"Chrome", "menu button", "sub Menu", "Customize and control Google Chrome"}) {
+			t.Errorf("Shift+Tab: focus %v, said %q", tb.focus, said)
+		}
+		if msg, said := key("Home"); tb.focus != tbReload || len(said) == 0 {
+			t.Errorf("Home: %q, focus %v", msg, tb.focus)
+		}
+		if msg, _ := key("q"); tb.focus != tbReload || !strings.Contains(msg, "does nothing there") {
+			t.Errorf("q: %q", msg)
+		}
+		// NVDA in the toolbar: its report commands report the button.
+		b.announcer.said = nil
+		handled, result, err := nvdaKey(b, "NVDA+Tab")
+		if err != nil || !handled || result == nil || !strings.Contains(*result, "Chrome's toolbar") {
+			t.Errorf("NVDA+Tab in the toolbar: handled %v, result %v, err %v", handled, result, err)
+		}
+		if got := preset.NVDASaid(b.announcer.said); len(got) == 0 || got[0] != "Reload" {
+			t.Errorf("NVDA+Tab in the toolbar: NVDA said %q", got)
+		}
+		if handled, _, _ := nvdaKey(b, "ArrowLeft"); handled {
+			t.Error("ArrowLeft in the toolbar: NVDA kept it")
+		}
+		// End, then Enter on the app menu button opens the app menu, over the
+		// toolbar; Escape closes it, back to the button.
+		key("End")
+		msg, said := key("Enter")
+		if !chromeMenuOpen(b) || st.chromeMenu.kind != ctxApp || !reflect.DeepEqual(said, []string{"New tab Ctrl plus T", "t"}) || !strings.Contains(msg, "Chrome opened its app menu") {
+			t.Fatalf("Enter on Chrome: %q, said %q", msg, said)
+		}
+		if toolbarFocused(st) || nativeUIName(st) != "Chrome's app menu" || !strings.Contains(msg, `to "Chrome" in its toolbar`) {
+			t.Errorf("the app menu over the toolbar: %q, %q", nativeUIName(st), msg)
+		}
+		b.announcer.said = nil
+		if msg, err := chromeMenuKey(b, "Escape", nil); err != nil || chromeMenuOpen(b) || !toolbarFocused(st) || !strings.Contains(*msg, "closed its app menu") {
+			t.Errorf("Escape in the app menu: %v, %v", msg, err)
+		}
+		closeChromeUI(b)
+		if st.toolbar != nil || nativeUIOpen(st) {
+			t.Error("closeChromeUI left the toolbar focused")
+		}
+	})
+
+	t.Run("app menu", func(t *testing.T) {
+		for _, it := range appMenuItems {
+			name, mnemonic := chromeMenuItemName(it)
+			if name == "" || strings.Contains(name, "&") || mnemonic == "" {
+				t.Errorf("%q: name %q, mnemonic %q", it.label, name, mnemonic)
+			}
+			if it.act == ctxNotSimulated && it.what == "" {
+				t.Errorf("%q isn't simulated, and doesn't say what Chrome would do", it.label)
+			}
+		}
+		b := &Browser{closedTabs: []string{"http://x/a?b=1&c=2", "http://x/last"}}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		st := b.nvda
+		if _, err := openAppMenu(b, "Alt+F"); err != nil || st.chromeMenu == nil || st.chromeMenu.sel != 0 {
+			t.Fatalf("openAppMenu: %v", err)
+		}
+		key := func(k string) (string, []string) {
+			b.announcer.said = nil
+			msg, err := chromeMenuKey(b, k, nil)
+			if err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
+			return *msg, preset.NVDASaid(b.announcer.said)
+		}
+		if _, said := key("ArrowUp"); !reflect.DeepEqual(said, []string{"Exit", "x"}) {
+			t.Errorf("ArrowUp from the first: said %q", said)
+		}
+		// History: a submenu item ("subMenu"), opened with ArrowRight, its
+		// recently closed tabs the most recent first; ArrowLeft closes it.
+		if _, said := key("h"); !reflect.DeepEqual(said, []string{"History", "sub Menu", "h"}) || st.chromeMenu.kind != ctxApp {
+			t.Errorf("h (History and Help share it): said %q", said)
+		}
+		msg, said := key("ArrowRight")
+		if m := st.chromeMenu; m.kind != ctxAppHistory || !reflect.DeepEqual(said, []string{"History Ctrl plus H", "h"}) || !strings.Contains(msg, "2 recently closed tab(s)") {
+			t.Fatalf("ArrowRight on History: %q, said %q", msg, said)
+		}
+		if _, said := key("ArrowDown"); !reflect.DeepEqual(said, []string{"http: slash slash x slash last Ctrl plus Shift plus T"}) {
+			t.Errorf("ArrowDown in History: said %q", said)
+		}
+		if _, said := key("ArrowDown"); !reflect.DeepEqual(said, []string{"http: slash slash x slash a b equals 1 and c equals 2"}) {
+			t.Errorf("ArrowDown again in History: said %q", said)
+		}
+		if msg, said := key("ArrowLeft"); st.chromeMenu.kind != ctxApp || !reflect.DeepEqual(said, []string{"History", "sub Menu", "h"}) || !strings.Contains(msg, "closed the submenu") {
+			t.Errorf("ArrowLeft in History: %q, said %q", msg, said)
+		}
+		// A submenu not simulated says so; an item not simulated closes the
+		// menu, saying what Chrome would do.
+		key("End")
+		key("ArrowUp")
+		key("ArrowUp")
+		if msg, _ := key("ArrowRight"); !strings.Contains(msg, "submenu isn't simulated") || st.chromeMenu == nil {
+			t.Errorf("ArrowRight on More tools: %q", msg)
+		}
+		if msg, _ := key("s"); st.chromeMenu != nil || !strings.Contains(msg, "Settings, which isn't simulated") || !strings.Contains(msg, "where it was in the page") {
+			t.Errorf("s (Settings): %q", msg)
+		}
+	})
+
 	t.Run("find bar", func(t *testing.T) {
 		for _, c := range []struct {
 			text            string

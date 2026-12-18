@@ -373,6 +373,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			}
 			return &msg, nil
 		}
+		// So has Chrome's toolbar, one of its buttons focused (F10, Alt,
+		// Shift+Alt+T: see chromeui.go).
+		if toolbarFocused(b.nvda) {
+			return toolbarKey(b, pressed, echoKey, result)
+		}
 		if parseKey(echoKey).base == "Escape" {
 			closeInactiveDownloadBubble(b)
 		}

@@ -121,8 +121,12 @@ func macLineArrival(k key) bool {
 }
 
 // optionAsAlt is key s with the Mac's Option modifier (Option, Opt) named
-// Alt, the same physical key, a name Playwright knows.
+// Alt, the same physical key, a name Playwright knows; Option pressed alone
+// is Alt too.
 func optionAsAlt(s string) string {
+	if strings.EqualFold(s, "option") || strings.EqualFold(s, "opt") {
+		return "Alt"
+	}
 	parts := splitKeyParts(s)
 	for i, m := range parts[:len(parts)-1] {
 		if strings.EqualFold(m, "option") || strings.EqualFold(m, "opt") {
