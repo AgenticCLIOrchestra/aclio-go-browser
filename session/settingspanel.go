@@ -2281,9 +2281,8 @@ func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	if _, ok := d.pages[panelMath]; ok {
 		applyMathSettings(st)
 	}
-	if _, ok := d.pages[panelDocumentNavigation]; ok &&
-		preset.NVDAInertOf(st.settings, preset.NVDAWordSegmentationStandard) == wordSegStandardChinese {
-		st.jiebaLoaded = true
+	if _, ok := d.pages[panelDocumentNavigation]; ok {
+		loadJieba(st, false)
 	}
 }
 

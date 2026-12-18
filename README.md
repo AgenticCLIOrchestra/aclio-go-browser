@@ -3408,7 +3408,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   on "Hello, world." Control+ArrowRight from the start says "comma", "world", "dot"; "e-mail" is "e", "dash", "mail";
   "don't" and "example.com" are one word each. A word whose text (stripped) is one character is spelled, as
   `getTextInfoSpeech` does ("comma", not ","), in its language. NVDA's Chinese segmenter (cppjieba) cuts the words once
-  it is loaded, which the English NVDA simulated does only when the Document Navigation panel is saved (OK) with Chinese;
+  it is loaded, which NVDA does at start and on NVDA+Control+R with the standard Chinese or a Chinese language, and when the Document Navigation panel is saved (OK) with Chinese;
   it stays loaded after. Then Chinese takes its words for every line (the spaces a word of their own: "Hello", ",", " ",
   "world", "."), and Automatic (the default) for a line with ideographs and no kana ("我们", "是", "中国", "人"). Unicode
   (ICU) always takes ICU's. Legacy (Uniscribe), Windows' own word breaker (`ScriptBreak`, native code with no port), isn't

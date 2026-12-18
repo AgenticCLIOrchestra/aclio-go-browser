@@ -179,3 +179,61 @@ func TestChromeWordAt(t *testing.T) {
 		t.Errorf("before the line's first word: [%d, %d)", s, e)
 	}
 }
+
+// NVDA loads cppjieba at start (SetNVDASettings, SetNVDALocale: Chinese
+// standard or language) and on NVDA+Control+R, not only when the panel saves.
+func TestJiebaLoadedAtStartAndReset(t *testing.T) {
+	chinese := preset.NVDADefaults()
+	preset.SetNVDAInert(&chinese, preset.NVDAWordSegmentationStandard, wordSegStandardChinese)
+
+	b := &Browser{}
+	SetNVDASettings(b, &chinese)
+	if !b.nvda.jiebaLoaded {
+		t.Error("a start with the Chinese standard didn't load cppjieba")
+	}
+
+	b = &Browser{}
+	SetNVDASettings(b, nil)
+	if b.nvda.jiebaLoaded {
+		t.Error("NVDA's defaults loaded cppjieba")
+	}
+
+	zh := preset.NVDADefaults()
+	for i, l := range nvdaLanguages {
+		if l.lc == "zh_CN" {
+			preset.SetNVDAInert(&zh, preset.NVDALanguage, i+1)
+		}
+	}
+	b = &Browser{}
+	SetNVDASettings(b, &zh)
+	if !b.nvda.jiebaLoaded {
+		t.Error("a start with a Chinese language didn't load cppjieba")
+	}
+
+	// NVDA+Control+R back to a saved Chinese configuration.
+	b = &Browser{}
+	st := nvdaOf(b)
+	savedConfig(st).settings = chinese
+	resetConfig(st, false)
+	if !st.jiebaLoaded {
+		t.Error("NVDA+Control+R to a saved Chinese configuration didn't load cppjieba")
+	}
+	resetConfig(st, true)
+	if !st.jiebaLoaded {
+		t.Error("cppjieba unloaded")
+	}
+}
+
+// Object review of a Chrome object takes ICU's words whatever the setting;
+// document review follows it.
+func TestReviewWordUnit(t *testing.T) {
+	st := &nvdaState{settings: preset.NVDADefaults(), jiebaLoaded: true}
+	preset.SetNVDAInert(&st.settings, preset.NVDAWordSegmentationStandard, wordSegStandardChinese)
+	if u := reviewWordUnit(st); u != (wordUnit{seg: wordSegICU}) {
+		t.Errorf("object review: %+v", u)
+	}
+	st.reviewMode = reviewDocument
+	if u := reviewWordUnit(st); u != (wordUnit{seg: wordSegChinese, jieba: true}) {
+		t.Errorf("document review: %+v", u)
+	}
+}

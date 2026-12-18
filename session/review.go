@@ -389,7 +389,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			st.offset = max(0, len(text)-1)
 			sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 		case reviewCurrentWord:
-			start, end := browseWordAt(wordUnitOf(st), buf, st.line, text, st.offset)
+			start, end := browseWordAt(reviewWordUnit(st), buf, st.line, text, st.offset)
 			if repeats > 0 {
 				spellRange(a, buf, st.line, start, start+utf8.RuneCountInString(wordText(text, start, end)), repeats > 1) // in its language
 			} else {
@@ -1260,18 +1260,18 @@ func writeClipboard(a *announcer, text string) bool {
 func reviewWord(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
 	text := []rune(lineText(buf.lines[st.line]))
-	cur, end := browseWordAt(wordUnitOf(st), buf, st.line, text, st.offset)
+	cur, end := browseWordAt(reviewWordUnit(st), buf, st.line, text, st.offset)
 	switch {
 	case forward && end < len(text):
 		st.offset = end
 	case !forward && cur > 0 && len(text) > 0:
-		st.offset, _ = browseWordAt(wordUnitOf(st), buf, st.line, text, min(cur, len(text))-1)
+		st.offset, _ = browseWordAt(reviewWordUnit(st), buf, st.line, text, min(cur, len(text))-1)
 	case forward && st.line < len(buf.lines)-1:
 		setCursor(st, buf, st.line+1, 0)
 	case !forward && st.line > 0:
 		setCursor(st, buf, st.line-1, 0)
 		if prev := []rune(lineText(buf.lines[st.line])); len(prev) > 0 {
-			st.offset, _ = browseWordAt(wordUnitOf(st), buf, st.line, prev, len(prev)-1)
+			st.offset, _ = browseWordAt(reviewWordUnit(st), buf, st.line, prev, len(prev)-1)
 		}
 	case forward:
 		sayNVDA(a, tr(a, "Bottom"))
@@ -1279,6 +1279,18 @@ func reviewWord(a *announcer, buf *vbuf, forward bool) {
 		sayNVDA(a, tr(a, "Top"))
 	}
 	text = []rune(lineText(buf.lines[st.line]))
-	s, e := browseWordAt(wordUnitOf(st), buf, st.line, text, st.offset)
+	s, e := browseWordAt(reviewWordUnit(st), buf, st.line, text, st.offset)
 	sayNVDA(a, browseWordSpeech(a, buf, st.line, text, s, e)...)
+}
+
+// reviewWordUnit is the word unit of the review cursor: document review's
+// text is the virtual buffer's, which follows the Word Segmentation
+// Standard; an object's is Chromium's IAccessibleText (IA2TextTextInfo asks
+// Chrome for IA2_TEXT_BOUNDARY_WORD, no WordSegmenter), whose words are
+// ICU's, the setting playing no part.
+func reviewWordUnit(st *nvdaState) wordUnit {
+	if reviewModeOf(st) == reviewDocument {
+		return wordUnitOf(st)
+	}
+	return wordUnit{seg: wordSegICU}
 }

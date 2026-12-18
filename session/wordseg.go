@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go-browser/wordseg"
 )
@@ -35,11 +36,12 @@ import (
 // U+9FFF) and no kana takes cppjieba's words, any other ICU's; under
 // Chinese every line takes cppjieba's; under Unicode (ICU), ICU's. But both
 // need cppjieba loaded (ChineseWordSegmentationStrategy._lib), which NVDA
-// does at start or when the Document Navigation panel is saved
+// does at start, on NVDA+Control+R or when the Document Navigation panel is saved
 // (DocumentNavigationPanel.postSave) only with the standard Chinese, a
 // Chinese language for NVDA, Windows or the braille table, or
 // initWordSegForUnusedLang; then it stays loaded. The simulated NVDA runs
-// in English, so until the panel saves Chinese every line takes ICU's words
+// in English unless a preset says otherwise, so until it starts or resets with
+// Chinese, or the panel saves it, every line takes ICU's words
 // (Chinese too, cut by ICU's dictionary). Legacy (Uniscribe) is Windows'
 // Uniscribe breaker (ScriptBreak's fWordStop, through nvdaHelper's
 // calculateWordOffsets), native code of Windows' with no port: the
@@ -66,6 +68,7 @@ const (
 // Automatic, Chinese, Unicode (ICU), Legacy (Uniscribe).
 const (
 	wordSegStandardChinese   = 2
+	wordSegStandardICU       = 3
 	wordSegStandardUniscribe = 4
 )
 
@@ -88,7 +91,7 @@ func wordUnitOf(st *nvdaState) wordUnit {
 	switch preset.NVDAInertOf(st.settings, preset.NVDAWordSegmentationStandard) {
 	case wordSegStandardChinese:
 		u.seg = wordSegChinese
-	case 3:
+	case wordSegStandardICU:
 		u.seg = wordSegICU
 	case wordSegStandardUniscribe:
 		u.seg = wordSegUniscribe
@@ -366,4 +369,26 @@ func lineWordSpeech(a *announcer, text []rune, s, e int) []string {
 		return spellChar(a, text, at)
 	}
 	return []string{wordText(text, s, e)}
+}
+
+// loadJieba loads cppjieba in st when NVDA would
+// (ChineseWordSegmentationStrategy._initCppJieba, run by
+// textUtils._wordSeg.initialize at start, in core.resetConfiguration and as
+// the Document Navigation panel saves, init false: a language applies only
+// at restart): the Word Segmentation Standard is
+// Chinese, or NVDA's language is Chinese (zh_*). It never unloads.
+func loadJieba(st *nvdaState, init bool) {
+	if preset.NVDAInertOf(st.settings, preset.NVDAWordSegmentationStandard) == wordSegStandardChinese {
+		st.jiebaLoaded = true
+	}
+	if !init {
+		return // the language applies at restart
+	}
+	code := nvdalocale.Code(st.locale)
+	if i := preset.NVDAInertOf(st.settings, preset.NVDALanguage); i >= 1 && i <= len(nvdaLanguages) {
+		code = nvdaLanguages[i-1].lc
+	}
+	if strings.HasPrefix(code, "zh") {
+		st.jiebaLoaded = true
+	}
 }

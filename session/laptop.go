@@ -151,6 +151,7 @@ func SetNVDALocale(b *Browser, l *nvdalocale.Locale) {
 		defer a.mu.Unlock()
 	}
 	st.locale = l
+	loadJieba(st, true) // a Chinese language loads cppjieba at start
 }
 
 // SetNVDATextLocales sets the locales b's simulated NVDA reads text in
@@ -191,6 +192,7 @@ func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	savedConfig(st).settings = st.settings
 	initProfiles(st, profiles)
 	applyMathSettings(st)
+	loadJieba(st, true) // textUtils._wordSeg.initialize() at start
 }
 
 // NVDASettings are b's simulated NVDA's verbosity settings now, the changes of
