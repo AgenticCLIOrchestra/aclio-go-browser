@@ -1201,7 +1201,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   Safari 26.6.2; the cursor and focus stay (`voFindLast` in `session/voiceover.go`). A heading search finding
   nothing with the cursor on no heading (on text after the last heading, say) says "Heading not found" in place of
   the sound, as [Mozilla bug 1790435](https://bugzilla.mozilla.org/show_bug.cgi?id=1790435) quotes VoiceOver on
-  macOS 13 (medium confidence): VO+Command+H / VO+Command+Shift+H, single-key Quick Nav's H / Shift+H, and the
+  macOS 13 for VO+Command+H / VO+Command+Shift+H and single-key Quick Nav's H / Shift+H (medium confidence), and by analogy (lower confidence; the bug quotes no words for the rotor) for the
   rotor's Headings list moved through with VO+Command+ArrowDown / ArrowUp, VO+ArrowDown / ArrowUp off a table or
   arrow-key Quick Nav's Up / Down. The cursor and focus stay; it is speech, so said with "Mute sound effects" on
   too, and VO+Z repeats it (`voFindNone`, `voWords["findNone"]`). Searching backwards from the first heading while
