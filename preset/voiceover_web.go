@@ -206,11 +206,18 @@ const (
 )
 
 // VoiceOverRotorDefault returns the Web Rotor's lists on by default, in
-// order. Apple doesn't publish them: in Mozilla bug 1662155 Marco Zehe
-// writes that the items with bugs of their own (under bug 1613749:
-// headings, links, form elements, tables, landmarks, articles) are on by
-// default and the rest (frames, images, the individual form controls,
-// lists, static text, visited links, …) are not (medium confidence). Web
+// order. Apple's "Use the trackpad gestures rotor" (vo28035): on webpages
+// the lists "vary based on the items you selected in the Web Rotor tab…
+// By default, they include Links, Headings, Form Controls, Tables,
+// Landmarks, and Frames" (high confidence that these, Frames among them,
+// are on by default). Apple gives no order and its "include" isn't
+// exhaustive: Headings stays first, Frames follows Landmarks, and Window
+// Spots, Web Spots and Articles stay. Articles is on by default as in
+// Mozilla bug 1662155, where Marco Zehe writes that the items with bugs of
+// their own (under bug 1613749: headings, links, form elements, tables,
+// landmarks, articles) are on by default, and images, the individual form
+// controls, lists, static text and visited links are not (medium
+// confidence; it has frames off too, which Apple's page overrides). Web
 // Spots holds the web spots the user created (the sweet spot first), then
 // VoiceOver's auto web spots. Window Spots sits just after Links, before Form
 // Controls, as in Apple's webpage summary example ("14 headers 52 links 8
@@ -219,7 +226,8 @@ const (
 // "such as Window Spots, Headings, or Audio Graphs").
 func VoiceOverRotorDefault() []VoiceOverRotorList {
 	return []VoiceOverRotorList{VoiceOverRotorHeadings, VoiceOverRotorLinks, VoiceOverRotorWindowSpots,
-		VoiceOverRotorFormControls, VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorWebSpots, VoiceOverRotorArticles}
+		VoiceOverRotorFormControls, VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorFrames,
+		VoiceOverRotorWebSpots, VoiceOverRotorArticles}
 }
 
 // VoiceOverRotorListsAll returns every VoiceOverRotorList: those on by
@@ -227,7 +235,7 @@ func VoiceOverRotorDefault() []VoiceOverRotorList {
 // others.
 func VoiceOverRotorListsAll() []VoiceOverRotorList {
 	return append(VoiceOverRotorDefault(),
-		VoiceOverRotorVisitedLinks, VoiceOverRotorImages, VoiceOverRotorFrames, VoiceOverRotorButtons,
+		VoiceOverRotorVisitedLinks, VoiceOverRotorImages, VoiceOverRotorButtons,
 		VoiceOverRotorTextFields, VoiceOverRotorCheckboxes, VoiceOverRotorRadioGroups, VoiceOverRotorLists,
 		VoiceOverRotorStaticText, VoiceOverRotorLiveRegions)
 }

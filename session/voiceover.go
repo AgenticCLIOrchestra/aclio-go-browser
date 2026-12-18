@@ -57,10 +57,12 @@ import (
 //
 // The rotor's lists are those of VoiceOver Utility's Web Rotor tab, filled
 // as Chromium's AXUIElementsForSearchPredicate search keys fill them, in
-// document order. Apple doesn't publish the default lists or their order;
-// these (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web
-// Spots, then Articles, each kept even when the page has none of its items; Visited Links, Images, Frames
-// and the rest are off, as Mozilla bug 1662155 has it) are of medium
+// document order. By default (Headings, Links, Window Spots, Form Controls,
+// Tables, Landmarks, Frames, Web Spots, then Articles, each kept even when
+// the page has none of its items) Links, Headings, Form Controls, Tables,
+// Landmarks and Frames are Apple's (vo28035: "By default, they include …";
+// high confidence), Articles is on and Visited Links, Images and the rest
+// are off as Mozilla bug 1662155 has it, and the order is of medium
 // confidence, as is what VoiceOver says in the menus ("<Name> menu", or "No items in"
 // and "<Name> menu" for an empty list, then the selected item). The preset's VoiceOverWebRotor (SetVoiceOverWebRotor)
 // chooses the lists and their order, as the Web Rotor pane does; the webpage

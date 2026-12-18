@@ -411,9 +411,9 @@ type Preset struct {
 	// that perceives the focused element: which lists the rotor (VO+U,
 	// VO+Command+ArrowLeft / ArrowRight) shows, in that order. nil is
 	// VoiceOver's default (VoiceOverRotorDefault: Headings, Links, Window
-	// Spots, Form Controls, Tables, Landmarks, Web Spots, Articles); when
-	// set, it must name at least one list, each once, of
-	// VoiceOverRotorListsAll (Visited Links, Images, Frames, Buttons, Text
+	// Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles);
+	// when set, it must name at least one list, each once, of
+	// VoiceOverRotorListsAll (Visited Links, Images, Buttons, Text
 	// Fields, Checkboxes, Radio Groups, Lists, Static Text and Live Regions
 	// are off by default; Apple doesn't say whether Live Regions is: low
 	// confidence). Every included list stays in the rotor even when the page

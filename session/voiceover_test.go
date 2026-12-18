@@ -2044,7 +2044,7 @@ func TestVoRotorEnabled(t *testing.T) {
 		t.Errorf("default rotor %q", got)
 	}
 	for _, l := range preset.VoiceOverRotorDefault() {
-		if l == preset.VoiceOverRotorImages || l == preset.VoiceOverRotorVisitedLinks || l == preset.VoiceOverRotorFrames || l == preset.VoiceOverRotorLiveRegions {
+		if l == preset.VoiceOverRotorImages || l == preset.VoiceOverRotorVisitedLinks || l == preset.VoiceOverRotorLiveRegions {
 			t.Errorf("%q is on by default", l)
 		}
 	}

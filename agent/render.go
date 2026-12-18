@@ -489,7 +489,7 @@ const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+
 CapsLock+, which are NVDA's). They work in every NVDA mode, only VoiceOver
 speaks for them, and they never reach NVDA or the page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
 Headings; then Links, Window Spots (the items
-VO+] / VO+[ walk), Form Controls, Tables, Landmarks, Web Spots (the web spots you created, the sweet spot first,
+VO+] / VO+[ walk), Form Controls, Tables, Landmarks, Frames, Web Spots (the web spots you created, the sweet spot first,
 then the auto web spots), and Articles, each even when the page has none of its items, unless this
 preset changes the lists, as you are told below): ArrowRight /
 ArrowLeft go to the next / previous list, saying "<Name> menu" and its selected item ("No items in",
