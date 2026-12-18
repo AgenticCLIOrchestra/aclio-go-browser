@@ -278,6 +278,19 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		}
 	}
 
+	// A focused <code> is Chromium's IA2_ROLE_TEXT_FRAME (ComputeIA2Role's
+	// kCode), "text frame" to NVDA; VoiceOver's words are its own.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<p><code id="code" tabindex="0">Hello</code></p>')`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('code').focus()`))
+	vo, nvda := heardBoth(t, b, "text frame", 2*time.Second)
+	if !reflect.DeepEqual(nvda, []string{"Hello", "text frame"}) {
+		t.Errorf("code: NVDA %q, want %q", nvda, []string{"Hello", "text frame"})
+	}
+	if !reflect.DeepEqual(vo, []string{"Hello"}) {
+		t.Errorf("code: VoiceOver %q, want %q", vo, []string{"Hello"})
+	}
+
 	// ARIA DPUB roles and captions, by Chromium's Windows roles: a
 	// doc-noteref is a link (ROLE_SYSTEM_LINK), a doc-chapter a landmark
 	// with no landmark attribute (IA2_ROLE_LANDMARK: "landmark", found by

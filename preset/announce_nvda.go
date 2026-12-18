@@ -39,6 +39,10 @@ var nvdaRoles = map[string]nvdaRole{
 	// IA2 role (MSAARole's kDefinition), a grouping to NVDA, an unnamed one
 	// layout (Chrome exposes no DEFINITION: IAccessible/chromium.py).
 	"definition": {"GROUPING", "grouping"}, "dialog": {"DIALOG", "dialog"},
+	// A <thead>, <tbody> or <tfoot> (role="rowgroup"): Chromium's
+	// ROLE_SYSTEM_GROUPING with no IA2 role (MSAARole's kRowGroup), a
+	// grouping to NVDA, an unnamed one layout, like a definition.
+	"rowgroup": {"GROUPING", "grouping"},
 	"document": {"DOCUMENT", "document"}, "feed": {"GROUPING", "grouping"},
 	"figure": {"FIGURE", "figure"}, "form": {"FORM", "form"}, "grid": {"TABLE", "table"},
 	"gridcell": {"TABLECELL", "cell"}, "group": {"GROUPING", "grouping"},
@@ -295,10 +299,16 @@ func roleOfNVDA(e element) nvdaRole {
 	if (e.role == "image" || e.role == "img") && e.state.ImageMap {
 		return nvdaImageMap
 	}
-	// A <dt> (role="term") or a <time>: Chromium's IA2_ROLE_TEXT_FRAME
-	// (ComputeIA2Role's kTerm, kTime), said where NVDA speaks it as an
-	// object (focused); unfocused, NVDA has it as layout.
-	if e.role == "term" || e.role == "time" {
+	// A <dt> (role="term"), a <time>, a <code>, an <em>, a <strong>, a
+	// <sub> or a <sup> (or their ARIA roles): Chromium's IA2_ROLE_TEXT_FRAME
+	// (ComputeIA2Role's kTerm, kTime, kCode, kEmphasis, kStrong,
+	// kSubscript, kSuperscript), which IAccessibleHandler makes
+	// Role.TEXTFRAME over the MSAA role (ROLE_SYSTEM_TEXT or
+	// ROLE_SYSTEM_GROUPING). Said where NVDA speaks it as an object
+	// (focused, queried, object review); as a focus ancestor and in browse
+	// mode, NVDA has it as layout.
+	switch e.role {
+	case "term", "time", "code", "emphasis", "strong", "subscript", "superscript":
 		return nvdaTextFrame
 	}
 	// A row of a treegrid: Chromium's ROLE_SYSTEM_OUTLINEITEM, with no IA2
