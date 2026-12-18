@@ -2,8 +2,8 @@ package session
 
 import (
 	"fmt"
+	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -81,10 +81,12 @@ import (
 // Browser.downloadWillBegin (the file name Chrome suggests) and
 // Browser.downloadProgress (bytes received, the total, the state). The
 // behavior set is "default", for the browser's default context, so
-// Playwright's own handling of its context's downloads stays; in a
-// persistent context (a profile directory), Playwright's context is the
-// default one, and the files are saved as Playwright saves them
-// (allowAndName) in aclio-downloads in the temporary directory.
+// Playwright's own handling of its context's downloads stays. In a persistent
+// context (a profile directory) Playwright's context is the default one, and
+// "default" there would drop Playwright's own override, so the call replaces
+// it with allowAndName into a directory of the session's own in the temporary
+// directory (removed as the session ends): Playwright's Download artifacts
+// then no longer point at where the files are.
 //
 // The action during which a download began reports its file name, its size
 // and state, and the bubble (downloadsReported).
@@ -121,8 +123,16 @@ var downloadWords = struct {
 	// and done (IDS_DOWNLOAD_BUBBLE_STATUS_DONE: completed less than a minute
 	// ago) the messages; ago the elapsed time after that
 	// (ui::TimeFormat::Simple, FORMAT_ELAPSED, LENGTH_LONG; one, many);
-	// canceled IDS_DOWNLOAD_STATUS_CANCELLED.
-	withMessage, sizes, starting, resuming, done, canceled    string
+	// canceled IDS_DOWNLOAD_STATUS_CANCELLED (CDP reports an interrupted download
+	// as canceled too, where Chrome words its error: IDS_DOWNLOAD_BUBBLE_INTERRUPTED_STATUS_*).
+	withMessage, sizes, starting, resuming, done, canceled string
+	// withSymbol is IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_WITH_SYMBOL: the sizes and
+	// the time left; the time left is ui::TimeFormat FORMAT_REMAINING
+	// LENGTH_LONG (secondLeft, secondsLeft, minuteLeft, minutesLeft, hourLeft,
+	// hoursLeft, dayLeft, daysLeft).
+	withSymbol                                                string
+	secondLeft, secondsLeft, minuteLeft, minutesLeft          string
+	hourLeft, hoursLeft, dayLeft, daysLeft                    string
 	minuteAgo, minutesAgo, hourAgo, hoursAgo, dayAgo, daysAgo string
 	// The quick actions' accessible names
 	// (IDS_DOWNLOAD_BUBBLE_*_QUICK_ACTION_ACCESSIBILITY), the file name in
@@ -141,6 +151,15 @@ var downloadWords = struct {
 	sizes:          "%s/%s",
 	starting:       "Starting...",
 	resuming:       "Resuming...",
+	withSymbol:     "↓ %s • %s",
+	secondLeft:     "1 second left",
+	secondsLeft:    "%d seconds left",
+	minuteLeft:     "1 minute left",
+	minutesLeft:    "%d minutes left",
+	hourLeft:       "1 hour left",
+	hoursLeft:      "%d hours left",
+	dayLeft:        "1 day left",
+	daysLeft:       "%d days left",
 	done:           "Done",
 	canceled:       "Canceled",
 	minuteAgo:      "1 minute ago",
@@ -173,6 +192,12 @@ type dlItem struct {
 	state           string // dlInProgress, dlCompleted or dlCanceled
 	received, total int64
 	doneAt          time.Time // when it completed
+	// lastAt and lastBytes are the last progress event's time (the download's
+	// beginning at first) and bytes; rate is the bytes a second since then (0
+	// before one is known).
+	lastAt    time.Time
+	lastBytes int64
+	rate      float64
 	// reported is the state an action's result last said it was in ("" for
 	// none yet).
 	reported string
@@ -207,7 +232,7 @@ func downloadsOf(st *nvdaState) *dlState {
 }
 
 // find is the download guid, nil for none.
-func (ds *dlState) find(guid string) *dlItem {
+func dlFind(ds *dlState, guid string) *dlItem {
 	for _, it := range ds.items {
 		if it.guid == guid {
 			return it
@@ -219,11 +244,11 @@ func (ds *dlState) find(guid string) *dlItem {
 // begin notes download guid of file name from url, and reports whether
 // Chrome's bubble opened for it (and announces it): it does when it was
 // closed; open, the download's row is added at the top.
-func (ds *dlState) begin(guid, name, url string) bool {
-	if ds.find(guid) != nil {
+func dlBegin(ds *dlState, guid, name, url string, now time.Time) bool {
+	if dlFind(ds, guid) != nil {
 		return false
 	}
-	it := &dlItem{guid: guid, name: name, url: url, state: dlInProgress}
+	it := &dlItem{guid: guid, name: name, url: url, state: dlInProgress, lastAt: now}
 	ds.items = append([]*dlItem{it}, ds.items...)
 	if !ds.shown {
 		ds.shown, ds.rows, ds.focus, ds.told, ds.focused, ds.last = true, []*dlItem{it}, 0, false, false, nil
@@ -236,15 +261,28 @@ func (ds *dlState) begin(guid, name, url string) bool {
 	return false
 }
 
-// progress notes download guid's state and bytes at now.
-func (ds *dlState) progress(guid, state string, received, total int64, now time.Time) {
-	it := ds.find(guid)
+// dlProgress notes download guid's state and bytes at now, and the rate its
+// bytes arrive at (from the bytes and time since the last event, or since the
+// download began), which the time left follows.
+func dlProgress(ds *dlState, guid, state string, received, total int64, now time.Time) {
+	it := dlFind(ds, guid)
 	if it == nil {
 		return
 	}
 	it.received, it.total = received, total
+	if it.state == dlInProgress {
+		if dt := now.Sub(it.lastAt).Seconds(); received > it.lastBytes && dt > 0 {
+			it.rate = float64(received-it.lastBytes) / dt
+		}
+		it.lastAt, it.lastBytes = now, received
+	}
 	if state == it.state {
 		return
+	}
+	// The focused control is found again after the rows' controls change.
+	var focused *dlControl
+	if ctls := dlControls(ds); ds.focus >= 0 && ds.focus < len(ctls) {
+		focused = &ctls[ds.focus]
 	}
 	switch state {
 	case dlCompleted:
@@ -253,13 +291,33 @@ func (ds *dlState) progress(guid, state string, received, total int64, now time.
 	case dlCanceled:
 		it.state = dlCanceled
 	}
-	if n := len(dlControls(ds)); ds.focus >= n {
-		ds.focus = max(n-1, 0)
+	ctls := dlControls(ds)
+	if focused != nil {
+		row := -1 // the row's button, when its action disappeared
+		for i, c := range ctls {
+			if c.row != focused.row {
+				continue
+			}
+			if c.action == focused.action {
+				ds.focus = i
+				return
+			}
+			if c.action == "" {
+				row = i
+			}
+		}
+		if row >= 0 {
+			ds.focus = row
+			return
+		}
+	}
+	if ds.focus >= len(ctls) {
+		ds.focus = max(len(ctls)-1, 0)
 	}
 }
 
-// inProgress is how many downloads are in progress.
-func (ds *dlState) inProgress() int {
+// dlCountInProgress is how many downloads are in progress.
+func dlCountInProgress(ds *dlState) int {
 	n := 0
 	for _, it := range ds.items {
 		if it.state == dlInProgress {
@@ -270,8 +328,8 @@ func (ds *dlState) inProgress() int {
 }
 
 // tooltip is the Downloads toolbar button's tooltip, its accessible name.
-func (ds *dlState) tooltip() string {
-	switch n := ds.inProgress(); {
+func dlTooltip(ds *dlState) string {
+	switch n := dlCountInProgress(ds); {
 	case n == 1:
 		return downloadWords.inProgressOne
 	case n > 1:
@@ -283,7 +341,7 @@ func (ds *dlState) tooltip() string {
 }
 
 // close closes the bubble.
-func (ds *dlState) close() {
+func dlClose(ds *dlState) {
 	ds.shown, ds.rows, ds.focused, ds.focus, ds.last = false, nil, false, 0, nil
 }
 
@@ -348,10 +406,13 @@ func dlSizes(received, total int64) string {
 }
 
 // dlStatus is it's status line in the bubble at now
-// (BubbleStatusTextBuilder): in progress "0/8 B • Starting..." or "4/8 KB •
-// Resuming..." (CDP gives no time left, so the "↓ … • N secs left" form isn't
-// simulated), complete "8 B • Done" for its first minute, then "8 B • 2
-// minutes ago"; "Canceled".
+// (BubbleStatusTextBuilder): in progress "0/8 B • Starting...", "↓ 4/8 KB • 10
+// seconds left" once the rate its bytes arrive at is known (from successive
+// Browser.downloadProgress events; the time left isn't CDP's), "4/8 KB •
+// Resuming..." while it isn't (or the total is), complete "8 B • Done" for its
+// first minute, then "8 B • 2 minutes ago"; "Canceled" (CDP reports a download
+// that failed as canceled too, which Chrome words by its error, so a failed
+// one reads "Canceled" here).
 func dlStatus(it *dlItem, now time.Time) string {
 	switch it.state {
 	case dlCanceled:
@@ -362,6 +423,9 @@ func dlStatus(it *dlItem, now time.Time) string {
 	switch {
 	case it.received == 0:
 		return fmt.Sprintf(downloadWords.withMessage, dlSizes(0, it.total), downloadWords.starting)
+	case it.received < it.total && it.rate > 0:
+		left := dlLeft(time.Duration(float64(it.total-it.received) / it.rate * float64(time.Second)))
+		return fmt.Sprintf(downloadWords.withSymbol, dlSizes(it.received, it.total), left)
 	case it.received < it.total || it.total == 0:
 		return fmt.Sprintf(downloadWords.withMessage, dlSizes(it.received, it.total), downloadWords.resuming)
 	}
@@ -479,7 +543,7 @@ func sayDownloadBubbleAgain(a *announcer, ds *dlState) {
 // focus moved elsewhere, and it closes as it deactivates.
 func leaveDownloadBubble(st *nvdaState) {
 	if downloadBubbleFocused(st) {
-		st.downloads.close()
+		dlClose(st.downloads)
 		st.typedWord = nil
 	}
 }
@@ -521,13 +585,21 @@ func installDownloads(b *Browser, a *announcer) {
 		total, _ := p["totalBytes"].(float64)
 		queue(func() { downloadProgressed(a, guid, state, int64(received), int64(total)) })
 	})
+	dir := ""
 	params := map[string]any{"behavior": "default", "eventsEnabled": true}
 	if b.browser == nil {
-		// A persistent context is the browser's default one: Playwright's
-		// way of saving, in a directory of the session's.
-		params = map[string]any{"behavior": "allowAndName", "downloadPath": filepath.Join(os.TempDir(), "aclio-downloads"), "eventsEnabled": true}
+		// A persistent context is the browser's default one: its files go to a
+		// directory of the session's, removed as the session ends.
+		var err error
+		if dir, err = os.MkdirTemp("", "aclio-downloads-"); err != nil {
+			return
+		}
+		params = map[string]any{"behavior": "allowAndName", "downloadPath": dir, "eventsEnabled": true}
 	}
 	if _, err := cdp.Send("Browser.setDownloadBehavior", params); err != nil {
+		if dir != "" {
+			os.RemoveAll(dir)
+		}
 		return
 	}
 	// The events are handled in order, off Playwright's dispatching
@@ -538,6 +610,9 @@ func installDownloads(b *Browser, a *announcer) {
 			case f := <-events:
 				f()
 			case <-a.done:
+				if dir != "" {
+					os.RemoveAll(dir)
+				}
 				return
 			}
 		}
@@ -553,7 +628,7 @@ func downloadBegan(a *announcer, guid, name, url string) {
 	if a.nvda == nil || guid == "" {
 		return
 	}
-	if downloadsOf(a.nvda).begin(guid, name, url) && modeOf(a.nvda) != action.NVDAModeSleep {
+	if dlBegin(downloadsOf(a.nvda), guid, name, url, time.Now()) && modeOf(a.nvda) != action.NVDAModeSleep {
 		sayNVDA(a, dlAnnouncement(a)...)
 	}
 }
@@ -565,7 +640,7 @@ func downloadProgressed(a *announcer, guid, state string, received, total int64)
 	if a.nvda == nil || a.nvda.downloads == nil {
 		return
 	}
-	a.nvda.downloads.progress(guid, state, received, total, time.Now())
+	dlProgress(a.nvda.downloads, guid, state, received, total, time.Now())
 }
 
 // downloadsWait gives a download that began during an action up to a second
@@ -616,7 +691,7 @@ func downloadsReported(b *Browser) *string {
 		case dlCompleted:
 			parts = append(parts, fmt.Sprintf("Chrome downloaded %q (%s) from %s.", it.name, formatBytes(it.total), it.url))
 		case dlCanceled:
-			parts = append(parts, fmt.Sprintf("Chrome's download of %q was canceled.", it.name))
+			parts = append(parts, fmt.Sprintf("Chrome's download of %q was canceled or failed (Chrome says which; CDP doesn't).", it.name))
 		default:
 			parts = append(parts, fmt.Sprintf("Chrome is downloading %q from %s (%s).", it.name, it.url, dlStatus(it, time.Now())))
 		}
@@ -628,7 +703,7 @@ func downloadsReported(b *Browser) *string {
 	if !changed && len(parts) == 0 {
 		return nil
 	}
-	parts = append(parts, fmt.Sprintf("The Downloads button in Chrome's toolbar is now %q.", ds.tooltip()))
+	parts = append(parts, fmt.Sprintf("The Downloads button in Chrome's toolbar is now %q.", dlTooltip(ds)))
 	msg := strings.Join(parts, " ")
 	return &msg
 }
@@ -694,7 +769,7 @@ func closeInactiveDownloadBubble(b *Browser) bool {
 	if !downloadBubbleInactive(a.nvda) {
 		return false
 	}
-	a.nvda.downloads.close()
+	dlClose(a.nvda.downloads)
 	return true
 }
 
@@ -814,5 +889,26 @@ func downloadsButton(st *nvdaState) *preset.FocusedElement {
 	if st == nil || st.downloads == nil || len(st.downloads.items) == 0 {
 		return nil
 	}
-	return &preset.FocusedElement{Role: strPtr("button"), Name: strPtr(st.downloads.tooltip())}
+	return &preset.FocusedElement{Role: strPtr("button"), Name: strPtr(dlTooltip(st.downloads))}
+}
+
+// dlLeft is the time left d (ui::TimeFormat FORMAT_REMAINING, LENGTH_LONG): in
+// seconds below a minute, then minutes, hours and days, at least 1.
+func dlLeft(d time.Duration) string {
+	plural := func(n int, one, many string) string {
+		if n <= 1 {
+			return one
+		}
+		return fmt.Sprintf(many, n)
+	}
+	switch s := int(math.Ceil(d.Seconds())); {
+	case s < 60:
+		return plural(s, downloadWords.secondLeft, downloadWords.secondsLeft)
+	case s < 3600:
+		return plural((s+30)/60, downloadWords.minuteLeft, downloadWords.minutesLeft)
+	case s < 24*3600:
+		return plural((s+1800)/3600, downloadWords.hourLeft, downloadWords.hoursLeft)
+	default:
+		return plural((s+43200)/86400, downloadWords.dayLeft, downloadWords.daysLeft)
+	}
 }

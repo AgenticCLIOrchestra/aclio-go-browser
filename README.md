@@ -1186,7 +1186,7 @@ simulated: Chrome's banners are its default style. Notifications with `requireIn
 announces, the session hears the browser's downloads through the DevTools protocol (`Browser.setDownloadBehavior`
 with `eventsEnabled` on a browser session of its own, then `Browser.downloadWillBegin` and `Browser.downloadProgress`;
 the behavior is "default" for the browser's default context, so Playwright's own handling of its context's downloads
-stays; in a persistent context the files go to `aclio-downloads` in the temporary directory). A download the page
+stays; in a persistent context, the browser's default one, the call replaces Playwright's own override with a directory of the session's in the temporary directory, removed as the session ends, so Playwright's Download artifacts no longer point at the files). A download the page
 starts (an `<a download>` clicked, a `Content-Disposition: attachment` response, a `blob:` URL) has Chrome show its
 download bubble's partial view without moving focus (`DownloadToolbarUIController::ShouldShowBubbleAsInactive`: the
 partial view shows up unasked) and announce `IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION` on it (`OnBubbleAnchorAssembled`,
@@ -1209,8 +1209,7 @@ confidence in that order). Pressing a button (opening the file or its folder, pa
 The strings are Chrome's English ones for Windows from
 [generated_resources.grd](https://raw.githubusercontent.com/chromium/chromium/main/chrome/app/generated_resources.grd),
 in one table (`downloadWords`); the status line and byte counts follow `DownloadUIModel`'s bubble status text and
-`ui::FormatBytes` ("0/8 B • Starting...", "8 B • Done", then "8 B • 2 minutes ago"; CDP gives no time left, so "↓ …
-• N secs left" isn't simulated). **VoiceOver's feed is unchanged:** the Mac's bubble, which announces through
+`ui::FormatBytes` ("0/8 B • Starting...", "8 B • Done", then "8 B • 2 minutes ago"; CDP gives no time left, so the time left is estimated from the bytes and time between successive progress events: "↓ 4/8 KB • 10 seconds left", "Resuming..." only before a rate is known). CDP reports an interrupted download (a network failure, a full disk) as canceled, as it does a canceled one, where Chrome words the error ("Something went wrong"): the row says "Canceled" and the result "canceled or failed". **VoiceOver's feed is unchanged:** the Mac's bubble, which announces through
 `NSAccessibilityAnnouncementRequestedNotification` with "Command-Shift-Option A", isn't modelled, so VoiceOver hears
 nothing of a download, of the bubble, or of focus moving into it (F6 and Alt+Shift+A still move the session's focus
 there).
