@@ -901,14 +901,16 @@ func dlLeft(d time.Duration) string {
 		}
 		return fmt.Sprintf(many, n)
 	}
-	switch s := int(math.Ceil(d.Seconds())); {
-	case s < 60:
-		return plural(s, downloadWords.secondLeft, downloadWords.secondsLeft)
-	case s < 3600:
-		return plural((s+30)/60, downloadWords.minuteLeft, downloadWords.minutesLeft)
-	case s < 24*3600:
-		return plural((s+1800)/3600, downloadWords.hourLeft, downloadWords.hoursLeft)
+	// Chrome rounds to the nearest unit (TimeFormat::DetailedWithMonthAndYear),
+	// cutting between units at 59.5 s, 59.5 min and 23.5 h.
+	switch {
+	case d < 59*time.Second+500*time.Millisecond:
+		return plural(int(math.Round(d.Seconds())), downloadWords.secondLeft, downloadWords.secondsLeft)
+	case d < 59*time.Minute+30*time.Second:
+		return plural(int((d+30*time.Second)/time.Minute), downloadWords.minuteLeft, downloadWords.minutesLeft)
+	case d < 23*time.Hour+30*time.Minute:
+		return plural(int((d+30*time.Minute)/time.Hour), downloadWords.hourLeft, downloadWords.hoursLeft)
 	default:
-		return plural((s+43200)/86400, downloadWords.dayLeft, downloadWords.daysLeft)
+		return plural(int((d+12*time.Hour)/(24*time.Hour)), downloadWords.dayLeft, downloadWords.daysLeft)
 	}
 }

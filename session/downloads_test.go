@@ -55,6 +55,26 @@ func TestDownloadWords(t *testing.T) {
 	}
 }
 
+// dlLeft rounds to the nearest unit as Chrome's TimeFormat does.
+func TestDownloadLeftRounding(t *testing.T) {
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{
+		{2300 * time.Millisecond, "2 seconds left"},
+		{59400 * time.Millisecond, "59 seconds left"},
+		{59500 * time.Millisecond, "1 minute left"},
+		{3580 * time.Second, "1 hour left"},
+		{59*time.Minute + 20*time.Second, "59 minutes left"},
+		{23*time.Hour + 48*time.Minute, "1 day left"},
+		{23 * time.Hour, "23 hours left"},
+	} {
+		if got := dlLeft(c.d); got != c.want {
+			t.Errorf("dlLeft(%v) = %q, want %q", c.d, got, c.want)
+		}
+	}
+}
+
 // The downloads' state machine: the bubble opens (announced) for the first
 // download only, rows are added newest first, the tooltip follows the
 // downloads, and the controls' names follow the rows' states.
