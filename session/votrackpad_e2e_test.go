@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 func voGesture(g action.VOGestureName) action.Action {
@@ -283,6 +284,21 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		t.Errorf("flickLeft in browse mode: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
 	}
 	browseStep(t, gest, nvdaMode(action.NVDAModeFocus))
+
+	// "Toggle Web Navigation DOM or Group", which Apple says you "can
+	// assign" to a gesture (vo28035), on Command+flickDown: grouping items,
+	// then DOM order again. NVDA hears neither.
+	SetVoiceOverCommands(gest, []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverToggleWebNavigationCommand, Input: preset.VoiceOverInputTrackpad, Key: "Command+flickDown"},
+	})
+	toggle := action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureFlickDown, Modifier: action.VOGestureModifierCommand}}
+	for _, want := range []string{"Groups, web navigation", "DOM, web navigation"} {
+		if nvda, vo, results := browseStep(t, gest, toggle); !reflect.DeepEqual(vo, []string{want}) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "Toggle Web Navigation DOM or Group") {
+			t.Errorf("Command+flickDown (Toggle Web Navigation DOM or Group): VoiceOver %q, NVDA %q, results %q; want %q", vo, nvda, results, want)
+		}
+	}
+	SetVoiceOverCommands(gest, nil)
+
 	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureVORotateCounterclockwise)); !reflect.DeepEqual(vo, []string{"Trackpad Commander off"}) || len(nvda) != 0 {
 		t.Errorf("VO + two-finger rotate counterclockwise: VoiceOver %q, NVDA %q", vo, nvda)
 	}

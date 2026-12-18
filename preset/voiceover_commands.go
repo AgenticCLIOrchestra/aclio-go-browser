@@ -39,6 +39,15 @@ type VoiceOverCommand struct {
 // a key.
 const VoiceOverToggleRegionCommand = "Toggle announcements for web region"
 
+// VoiceOverToggleWebNavigationCommand is the Web command that switches
+// "Navigate webpages by" between DOM order and grouping items (Apple,
+// vo2711: press "VO-H-H to display the Commands menu", type "dom", choose
+// "Toggle Web Navigation DOM or Group"). Apple binds no key to it (vo28035:
+// you "can assign" it to a trackpad gesture); the Commands menu runs it,
+// and a User command set can give it a key, an Option key, a Quick Nav key
+// or a gesture.
+const VoiceOverToggleWebNavigationCommand = "Toggle Web Navigation DOM or Group"
+
 // VoiceOverCommandTable returns every VO command the simulation performs, by
 // category, in the Commands menu's order; the find commands (VO-Command-letter,
 // VoiceOverFindTargets) aren't in it. A key doing another command while
@@ -271,6 +280,9 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	// No key: Apple binds none (vo27972); the Commands menu runs it
 	// (session/voweb.go's voToggleWebRegion).
 	{"", "Web", VoiceOverToggleRegionCommand},
+	// No key either (vo2711, vo28035); the Commands menu runs it
+	// (session/voweb.go's voToggleWebNavigation).
+	{"", "Web", VoiceOverToggleWebNavigationCommand},
 })
 
 // voiceOverHotSpotNumbers are the hot spot number keys, 1 to 9 then 0.

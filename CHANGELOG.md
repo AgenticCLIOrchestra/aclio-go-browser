@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.365.0] - 2026-12-18
+
+### Added
+- VoiceOver's "Toggle Web Navigation DOM or Group" (Apple, "Navigate webpages by DOM or group mode", vo2711: press "VO-H-H to display the Commands menu", type "dom", choose it), a Web command with no key (`preset.VoiceOverToggleWebNavigationCommand`):
+  - The Commands menu lists it under Web by its description alone; Return runs it. A User command set can name it and give it a VO key, an Option key, a Quick Nav key or a modified trackpad gesture (Apple's vo28035: you "can assign" it to a gesture), and keyboard help then describes it
+  - It flips "Navigate webpages by" between DOM order and grouping items on the tab for the session, the cursor's next key walking the page the new way (a cursor on a group of information goes on from its first item in DOM order). VoiceOver says "Groups, web navigation" (medium-low confidence: Kevin Yank's recording) or "DOM, web navigation" (low confidence, by analogy); it cuts off its speech and drops a waiting hint, as other VO commands do
+  - An activity's NavigateBy, or one chosen with VO+X, applies again when it comes into force on a page change, as its other settings do
+
+### Changed
+- Navigating by grouping items, a list of more than one item is one stop, said "list", "3 items", which VO+ArrowRight / VO+ArrowLeft step over (Apple, vo2711: in group mode "you must interact with the list to move through its items. Single-item groups don't require interaction. VoiceOver announces how many items a list has and tells you when you reach its end"). Until now the cursor walked into every list:
+  - VO+Shift+ArrowDown interacts with it, onto its first item; VO+ArrowRight / VO+ArrowLeft then keep to its items, and VO+ArrowRight on its last says "end of list", the cursor staying (low confidence on the words: the bookend grouping's)
+  - A single-item list is walked into as before; DOM order is unchanged
+- NVDA is unchanged: VO keys, gestures and the Commands menu never reach it
+- The README (Grouping items, `VoiceOverNavigateBy`, the User command set, the Commands menu), `agent/SCREEN_READER.md` and the agent's prompt (`agent/render.go`) describe it
+- Updated tests: `TestVoiceOverKeys`, `TestVoiceOverCommandNames`, `TestValidateCustom`, `TestE2EVoiceOverNavigateGroupingItems`, `TestE2EVoiceOverHelpMenus`, `TestE2EVoiceOverUserCommands`, `TestE2EVoiceOverTrackpadCommander`
+
 ## [0.364.0] - 2026-12-18
 
 ### Changed
@@ -4823,6 +4839,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.365.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.364.0...v0.365.0
 [0.364.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.363.0...v0.364.0
 [0.363.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.362.0...v0.363.0
 [0.362.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.361.0...v0.362.0

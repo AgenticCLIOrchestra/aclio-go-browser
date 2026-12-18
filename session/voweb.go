@@ -327,6 +327,67 @@ func voToggleWebRegion(a *announcer) string {
 	return fmt.Sprintf("The VoiceOver cursor isn't in a live region, so VoiceOver turned announcements off for the whole page (%s): it says nothing for any live region or ariaNotify call there, cuts nothing off for them and VO+N doesn't list them. VoiceOver remembers this for the site, across reloads and its other pages; run the command again outside a live region to turn them back on.%s", origin, note)
 }
 
+// voToggleWebNavDesc is "Toggle Web Navigation DOM or Group", Apple's name
+// for the command (vo2711), which has no key.
+const voToggleWebNavDesc = preset.VoiceOverToggleWebNavigationCommand
+
+// voToggleWebNavigation runs "Toggle Web Navigation DOM or Group", with a's
+// lock held: Web > Navigation's "Navigate webpages by" flips between DOM
+// order and grouping items on a's tab for the rest of the session (an
+// activity's NavigateBy, or one chosen with VO-X, applies again when it
+// comes into force, on a page change, as with the other settings it
+// carries). The cursor's next key walks the page the new way. It says
+// "Groups, web navigation" or "DOM, web navigation" (voWords) and gives
+// back what to report.
+func voToggleWebNavigation(a *announcer) string {
+	a.hint = nil // as any VO command: the waiting hint is dropped
+	note := " The key reached neither NVDA nor the page; NVDA is unaffected."
+	var s string
+	if a.voWeb.navigateBy == preset.VoiceOverNavigateGrouping {
+		a.voWeb.navigateBy = preset.VoiceOverNavigateDOMOrder
+		sayVOOwn(a, voWords["webNavigationDOM"])
+		s = "VoiceOver now navigates webpages in DOM order (it said so; low confidence for the words): VO+ArrowRight / VO+ArrowLeft move item by item through the page's HTML, walking into lists without interacting." + note
+	} else {
+		a.voWeb.navigateBy = preset.VoiceOverNavigateGrouping
+		sayVOOwn(a, voWords["webNavigationGroups"])
+		s = "VoiceOver now navigates webpages by grouping items (it said so; medium-low confidence for the words): VO+ArrowRight / VO+ArrowLeft move from one group of information to the next, each read whole; a list of more than one item is one stop, VO+Shift+ArrowDown interacting with it; VO+ArrowUp / VO+ArrowDown move by the screen." + note
+	}
+	voRewalk(a)
+	return s
+}
+
+// voRewalk has a's VoiceOver cursor walk the page as Navigate webpages by
+// now says, with a's lock held: the tree its next key reads is built again,
+// and a cursor on a group of information, which DOM order has no item for,
+// goes to the first item in it, where VoiceOver goes on reading.
+func voRewalk(a *announcer) {
+	if a.vo == nil || a.page == nil || a.cdp == nil {
+		return
+	}
+	cur := voCursorOf(a)
+	cur.readyTree, cur.keyTree = nil, nil // built the old way
+	if cur.item == "" {
+		return
+	}
+	t, err := buildVoTree(a)
+	if err != nil {
+		return
+	}
+	n, ok := t.byID[cur.item]
+	if !ok {
+		return
+	}
+	if it, _ := voLocate(t, n); it >= 0 {
+		return
+	}
+	all := voFlat(t, t.root, nil)
+	if i := slices.IndexFunc(all, func(x int) bool { return voUnder(t, x, n) }); i >= 0 {
+		before, moved := cur.before, cur.moved
+		voSetItem(cur, t, all[i])
+		cur.before, cur.moved = before, moved // no move focus speech compares with
+	}
+}
+
 // setVoiceOverWeb changes b's VoiceOver Web settings with set, on its
 // announcer too.
 func setVoiceOverWeb(b *Browser, set func(*voWebSettings)) {
@@ -566,16 +627,64 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 
 // voFlatGrouped is voFlat with each table grouped(table) says is one item
 // just that, its items left out, and so each group of information when
-// navigating by grouping items (voGroupingNode): what VO-Right / VO-Left
-// walk through.
+// navigating by grouping items (voGroupingNode), and each list of more than
+// one item (voGroupingList): what VO-Right / VO-Left walk through.
 func voFlatGrouped(t *voTree, c int, out []int, grouped func(int) bool) []int {
 	for _, it := range voItems(t, c) {
 		out = append(out, it)
-		if voTreeKind(t, it) == voGroup && !voGroupingNode(t, it) && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) && t.nodes[it].role != voMathRole {
+		if voTreeKind(t, it) == voGroup && !voGroupingNode(t, it) && !voGroupingList(t, it) && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) && t.nodes[it].role != voMathRole {
 			out = voFlatGrouped(t, it, out, grouped)
 		}
 	}
 	return out
+}
+
+// voGroupingList reports whether node i is a list VoiceOver navigating by
+// grouping items (t.grouping; never in DOM order) takes as one stop: one
+// with more than one item (voListItemCount), said as "list", "3 items".
+// Apple (vo2711): in group mode "you must interact with the list to move
+// through its items. Single-item groups don't require interaction.
+// VoiceOver announces how many items a list has and tells you when you
+// reach its end." VO-Right / VO-Left step over it, VO-Shift-Down enters it,
+// onto its first item; inside, VO-Right / VO-Left keep to its items, VO-Right
+// on its last saying "end of list" (voListEndKey). A list the cursor doesn't
+// stop on at all (Grouping behavior other than Standard: voFlatGroup) is
+// walked into as before.
+func voGroupingList(t *voTree, i int) bool {
+	if !t.grouping || i < 0 || i == t.root {
+		return false
+	}
+	n := t.nodes[i]
+	return n.role == "list" && !n.ignored && voTreeKind(t, i) == voGroup && !voFlatGroup(t, i) && voListItemCount(t, i) > 1
+}
+
+// voGroupingListIn is the innermost list of stack (the groups the cursor is
+// interacting with, outermost first) that is one stop navigating by
+// grouping items (voGroupingList), -1 for none.
+func voGroupingListIn(t *voTree, stack []int) int {
+	for i := len(stack) - 1; i >= 0; i-- {
+		if voGroupingList(t, stack[i]) {
+			return stack[i]
+		}
+	}
+	return -1
+}
+
+// voInGroupingList is where item (with stack, the groups the cursor is
+// interacting with) is in the walk of list lst's items
+// (voFlatGrouped(lst)): its index, or that of the innermost group around
+// it the walk has as one item (a grouped table, a group of information);
+// -1 for none.
+func voInGroupingList(t *voTree, lst, item int, stack []int, grouped func(int) bool) int {
+	if lst < 0 {
+		return -1
+	}
+	in := voFlatGrouped(t, lst, nil, grouped)
+	at := slices.Index(in, item)
+	for i := len(stack) - 1; at < 0 && i >= 0 && stack[i] != lst; i-- {
+		at = slices.Index(in, stack[i])
+	}
+	return at
 }
 
 // voGroupingBlockRoles are the paragraph-level elements (VO-P's split,

@@ -337,6 +337,8 @@ func TestValidateCustom(t *testing.T) {
 		{Command: "Read the current line", Input: VoiceOverInputKey, Key: "VO+U"},
 		{Command: "Open the image recognition menu", Input: VoiceOverInputKey, Key: "VO+Shift+J"},
 		{Command: VoiceOverToggleRegionCommand, Input: VoiceOverInputKey, Key: "VO+Command+Fn+F12"},
+		{Command: VoiceOverToggleWebNavigationCommand, Input: VoiceOverInputKey, Key: "VO+Command+Fn+F11"},
+		{Command: VoiceOverToggleWebNavigationCommand, Input: VoiceOverInputTrackpad, Key: "Command+flickDown"},
 		{Command: "Find the next heading", Input: VoiceOverInputOptionKey, Key: "Option+Shift+H"},
 		{Command: "Find the next heading", Input: VoiceOverInputOptionKey, Key: "Option+H"},
 		{Command: "Find the next button", Input: VoiceOverInputQuickNav, Key: "y"},

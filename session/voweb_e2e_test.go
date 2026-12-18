@@ -348,30 +348,42 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 // paragraph whole, its link with "link" before its text, in one step;
 // VO+ArrowUp / ArrowDown go to the group above or below on the screen;
 // VO+Shift+ArrowDown into a paragraph reaches its link on its own, and
-// VO+ArrowRight from there goes on to the next paragraph. DOM order (the
-// default) still walks the paragraph's text and link one by one.
+// VO+ArrowRight from there goes on to the next paragraph. A list of more
+// than one item is one stop, "list", "3 items", VO+ArrowRight stepping over
+// it: VO+Shift+ArrowDown enters it, VO+ArrowRight then keeps to its items
+// and on its last says "end of list", the cursor staying (Apple, vo2711). A
+// single-item list is walked into. DOM order (the default) still walks the
+// paragraph's text and link one by one, and into the list. "Toggle Web
+// Navigation DOM or Group" (the Commands menu, Return) switches between them.
 func TestE2EVoiceOverNavigateGroupingItems(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, `<!doctype html><title>News</title>
 <h1>News</h1>
 <p>Read the <a href="#r">report</a> now.</p>
 <p>See <a href="#m">more</a> here.</p>
-<p>End</p>`)
+<p>End</p>
+<ul><li>One</li><li>Two</li><li>Three</li></ul>
+<ul><li>Solo</li></ul>
+<p>Last</p>`)
 	type step struct {
 		key string
 		vo  []string
 	}
-	run := func(name string, by preset.VoiceOverNavigateBy, steps []step) {
+	steps := func(t *testing.T, b *Browser, steps []step) {
+		t.Helper()
+		for i, s := range steps {
+			_, vo, results := browseStep(t, b, press(s.key))
+			if !reflect.DeepEqual(vo, s.vo) {
+				t.Errorf("step %d, %s: VoiceOver %q, want %q (%q)", i+1, s.key, vo, s.vo, results)
+			}
+		}
+	}
+	run := func(name string, by preset.VoiceOverNavigateBy, s []step) {
 		t.Run(name, func(t *testing.T) {
 			b := openAnnouncing(t, srv, "/")
 			SetVoiceOverHints(b, false)
 			SetVoiceOverNavigateBy(b, by)
-			for i, s := range steps {
-				_, vo, results := browseStep(t, b, press(s.key))
-				if !reflect.DeepEqual(vo, s.vo) {
-					t.Errorf("step %d, %s: VoiceOver %q, want %q (%q)", i+1, s.key, vo, s.vo, results)
-				}
-			}
+			steps(t, b, s)
 		})
 	}
 	run("grouping items", preset.VoiceOverNavigateGrouping, []step{
@@ -379,7 +391,6 @@ func TestE2EVoiceOverNavigateGroupingItems(t *testing.T) {
 		{"VO+ArrowRight", []string{"Read the link report now."}},
 		{"VO+ArrowRight", []string{"See link more here."}},
 		{"VO+ArrowRight", []string{"End"}},
-		{"VO+ArrowRight", []string{voSoundBoundary}},
 		{"VO+ArrowUp", []string{"See link more here."}},
 		{"VO+ArrowUp", []string{"Read the link report now."}},
 		{"VO+ArrowDown", []string{"See link more here."}},
@@ -387,12 +398,57 @@ func TestE2EVoiceOverNavigateGroupingItems(t *testing.T) {
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Read the"}},
 		{"VO+Shift+ArrowRight", []string{"report", "link"}},
 		{"VO+ArrowRight", []string{"See link more here."}},
+		{"VO+ArrowRight", []string{"End"}},
+		// The list of three: one stop, stepped over.
+		{"VO+ArrowRight", []string{"list", "3 items"}},
+		{"VO+ArrowRight", []string{"list", "1 item"}},
+		{"VO+ArrowRight", []string{"bullet", "Solo", "1 of 1"}},
+		{"VO+ArrowRight", []string{"Last"}},
+		{"VO+ArrowRight", []string{voSoundBoundary}},
+		{"VO+ArrowLeft", []string{"bullet", "Solo", "1 of 1"}},
+		{"VO+ArrowLeft", []string{"list", "1 item"}},
+		{"VO+ArrowLeft", []string{"list", "3 items"}},
+		// Interacting with it: its items, then its end.
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "bullet", "One", "1 of 3"}},
+		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 3"}},
+		{"VO+ArrowRight", []string{"bullet", "Three", "3 of 3"}},
+		{"VO+ArrowRight", []string{"end of list"}},
+		{"VO+ArrowLeft", []string{"bullet", "Two", "2 of 3"}},
 	})
 	run("DOM order", "", []step{
 		{"VO+ArrowRight", []string{"News", "heading level 1"}},
 		{"VO+ArrowRight", []string{"Read the"}},
 		{"VO+ArrowRight", []string{"report", "link"}},
 		{"VO+ArrowRight", []string{"now."}},
+	})
+	t.Run("toggle", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		// toggle runs the command from the Commands menu (VO+H+H, the Web
+		// category, "dom" typed, Return).
+		toggle := func(say string) {
+			t.Helper()
+			browseStep(t, b, press("VO+H+H"))
+			browseStep(t, b, press("ArrowLeft"))
+			if _, vo, _ := browseStep(t, b, typeKeys("dom")); !reflect.DeepEqual(vo, []string{"Toggle Web Navigation DOM or Group"}) {
+				t.Errorf("typing dom: VoiceOver %q", vo)
+			}
+			if nvda, vo, results := browseStep(t, b, press("Enter")); !reflect.DeepEqual(vo, []string{say}) || len(nvda) != 0 {
+				t.Errorf("the command: VoiceOver %q, NVDA %q, want VoiceOver %q (%q)", vo, nvda, say, results)
+			}
+		}
+		toggle("Groups, web navigation")
+		steps(t, b, []step{
+			{"VO+ArrowRight", []string{"News", "heading level 1"}},
+			{"VO+ArrowRight", []string{"Read the link report now."}},
+		})
+		toggle("DOM, web navigation")
+		// From the paragraph, a group of information, on from its first
+		// item, its text.
+		steps(t, b, []step{
+			{"VO+ArrowRight", []string{"report", "link"}},
+			{"VO+ArrowRight", []string{"now."}},
+		})
 	})
 }
 

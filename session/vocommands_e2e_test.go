@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -128,6 +129,26 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	})
 	if len(takePageKeys(t, b)) != 0 {
 		t.Error("the page got the User command set's keys")
+	}
+
+	// "Toggle Web Navigation DOM or Group" has no key of its own (Apple,
+	// vo2711): assigned one, it switches Navigate webpages by to grouping
+	// items and back, and keyboard help describes it.
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverToggleWebNavigationCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+G"},
+	})
+	_, vo, res = browseStep(t, b, press("VO+Command+Shift+G"))
+	if !slices.Equal(vo, []string{"Groups, web navigation"}) || len(res) != 1 || !strings.Contains(res[0], `VO key for "Toggle Web Navigation DOM or Group"`) || !strings.Contains(res[0], "grouping items") {
+		t.Errorf("VO+Command+Shift+G (Toggle Web Navigation DOM or Group): VoiceOver %q, results %q", vo, res)
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+Command+Shift+G", []string{"DOM, web navigation"}},
+		{"VO+K", []string{"keyboard help on"}},
+		{"VO+Command+Shift+G", []string{"Control-Option-Shift-Command-G", "Toggle Web Navigation DOM or Group"}},
+		{"Escape", []string{"keyboard help off"}},
+	})
+	if len(takePageKeys(t, b)) != 0 {
+		t.Error("the page got the toggle's key")
 	}
 
 	// With "Always allow typing in text fields" off, the user's Quick Nav

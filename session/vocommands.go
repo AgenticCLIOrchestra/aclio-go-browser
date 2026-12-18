@@ -36,7 +36,8 @@ import (
 // A command runs as its own key does where the VoiceOver cursor is (its
 // wording and sounds the key's): a find target ("Find the next button") as
 // single-key Quick Nav's letter does, a command with no key (Toggle
-// announcements for web region) as the Commands menu runs it. Keyboard help
+// announcements for web region, Toggle Web Navigation DOM or Group) as the
+// Commands menu runs it. Keyboard help
 // (VO-K) and the Commands menu (VO-H-H, its Quick Nav category too) describe
 // the user's inputs (voKeyHelpKey, voOpenCommands). Apple prints no words for
 // VO-Shift-K: "Option key commands on" / "off" are an approximation (voWords,
@@ -239,14 +240,19 @@ func voCommandNamed(name string) (voCommand, bool) {
 // voRunCommand runs built-in command c as its key does (from the Commands
 // menu, or for a user's input), with VoiceOver on and taking the key, and
 // reports what happened: a VO key's through voKey (pressed twice through
-// voKeyAgain), a Quick Nav key's as Quick Nav runs it, the one command
-// with no key as the Commands menu runs it.
+// voKeyAgain), a Quick Nav key's as Quick Nav runs it, the commands
+// with no key as the Commands menu runs them.
 func voRunCommand(a *announcer, c voCommand) (*string, error) {
 	if c.key == "" {
-		if c.desc != voToggleRegionDesc {
+		var s string
+		switch c.desc {
+		case voToggleRegionDesc:
+			s = voToggleWebRegion(a)
+		case voToggleWebNavDesc:
+			s = voToggleWebNavigation(a)
+		default:
 			return nil, nil
 		}
-		s := voToggleWebRegion(a)
 		return &s, nil
 	}
 	var msg *string

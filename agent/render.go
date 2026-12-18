@@ -676,7 +676,7 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 func voiceOverWebDiffGuide(p preset.Preset) string {
 	var lines []string
 	if p.VoiceOverNavigateBy == preset.VoiceOverNavigateGrouping {
-		lines = append(lines, `VoiceOver navigates webpages by grouping items: VO+ArrowRight / VO+ArrowLeft move from one group of information to the next (a paragraph, heading, list item, cell, or run of text), each read whole with "link" before each link's text; VO+ArrowUp / VO+ArrowDown move to the group above or below on the screen; VO+Shift+ArrowDown interacts with a group to reach its links and controls one by one.`)
+		lines = append(lines, `VoiceOver navigates webpages by grouping items: VO+ArrowRight / VO+ArrowLeft move from one group of information to the next (a paragraph, heading, list item, cell, or run of text), each read whole with "link" before each link's text; VO+ArrowUp / VO+ArrowDown move to the group above or below on the screen; VO+Shift+ArrowDown interacts with a group to reach its links and controls one by one. A list of more than one item is one stop ("list", "3 items"), stepped over: interact with it (VO+Shift+ArrowDown) to move through its items; VO+ArrowRight on its last says "end of list". The Commands menu's "Toggle Web Navigation DOM or Group" (VO+H+H, its Web category, type "dom", Return) switches back to DOM order.`)
 	}
 	switch p.VoiceOverNavigateImages {
 	case preset.VoiceOverImagesNever:
