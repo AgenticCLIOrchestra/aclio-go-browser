@@ -233,7 +233,7 @@ type Preset struct {
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles); may add Visited Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
     VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the VoiceOver rotor", "Find the next heading"; an earlier one, "Open the rotor", still works) given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
     VoiceOverQuickNavTypingOff bool // Commands > Quick Nav > "Always allow typing in text fields" off: with single-key Quick Nav on, a character key in a focused text field is Quick Nav's unless VoiceOver interacts with the field (on by default, low confidence)
     VoiceOverQuickNavLeftRight preset.VoiceOverQuickNavLeftRight // Commands > Quick Nav > "Left and right arrow keys": "arrow" (default, low confidence: toggle arrow-key Quick Nav), "single", "both", "nothing"
@@ -4740,11 +4740,17 @@ separate program). Everything below is spoken by VoiceOver alone.
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
   search keys fill them, in document order: by default Headings, Links, Window Spots, Form Controls, Tables, Landmarks,
-  Web Spots and Articles, each shown even when the page has none of its items (as in the recording above). Apple doesn't publish the default lists or their order: in
+  Frames, Web Spots and Articles, each shown even when the page has none of its items (as in the recording above; a page
+  without frames says "No items in", "Frames menu"). Apple's
+  [Use the trackpad gestures rotor](https://support.apple.com/guide/voiceover/use-the-trackpad-gestures-rotor-vo28035/mac)
+  says the web lists "vary based on the items you selected in the Web Rotor tab… By default, they include Links,
+  Headings, Form Controls, Tables, Landmarks, and Frames" (high confidence that these are on by default). It gives no
+  order and "include" isn't exhaustive: Headings stays first and Frames follows Landmarks. In
   [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor
   items with bugs of their own (headings, links, form elements, tables, landmarks, articles) are on by default and the
-  rest (frames, images, the individual form controls, lists, static text, visited links) are not, so Visited Links,
-  Images and Frames aren't shown by default (medium confidence, as is what VoiceOver says in the menus).
+  rest (images, the individual form controls, lists, static text, visited links, and frames, which Apple's page
+  overrides) are not, so Articles is shown and Visited Links and Images aren't by default (medium confidence, as is
+  what VoiceOver says in the menus).
   - **Web Spots** holds the web spots you created (VO+Command+Shift+}, below) for the tab and URL first, the sweet spot
     at the very top (Apple's [web spots](https://support.apple.com/en-asia/guide/voiceover/vo27959/9/mac): it "appears
     first in the list of web spots in the VoiceOver rotor") and the others in the page's order, then VoiceOver's
@@ -4758,7 +4764,7 @@ separate program). Everything below is spoken by VoiceOver alone.
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
-  Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text (each run of text; Apple
+  Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text (each run of text; Apple
   doesn't print the names: low to medium confidence) and Live Regions (the page's live regions, `aria-live` polite or
   assertive or role alert, status, log, marquee or timer, each by its name, else its text, and its role word; Apple: "Live
   Regions are one specific type of web announcement that you can access through the rotor in VoiceOver Utility".

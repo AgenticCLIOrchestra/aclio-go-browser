@@ -80,6 +80,7 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"ArrowRight", []string{"Form Controls menu", "Query edit text"}},
 		{"ArrowRight", []string{"No items in", "Tables menu"}},
 		{"ArrowRight", []string{"Landmarks menu", "Site navigation"}},
+		{"ArrowRight", []string{"No items in", "Frames menu"}},
 		{"ArrowRight", []string{"Web Spots menu", "Site navigation"}},
 		{"ArrowRight", []string{"No items in", "Articles menu"}},
 		{"ArrowRight", []string{"Headings menu", "Welcome heading level 1"}},

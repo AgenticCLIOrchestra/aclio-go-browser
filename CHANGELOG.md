@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.364.0] - 2026-12-18
+
+### Changed
+- VoiceOver's Web Rotor has Frames on by default, as Apple's "Use the trackpad gestures rotor" (vo28035) says: on webpages the lists "vary based on the items you selected in the Web Rotor tab… By default, they include Links, Headings, Form Controls, Tables, Landmarks, and Frames" (high confidence; `preset.VoiceOverRotorDefault`). Until now Frames was off, as Mozilla bug 1662155 has it:
+  - The default lists are Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles; Apple gives no order, so Frames follows Landmarks and the others keep their place. Window Spots, Web Spots and Articles stay, Apple's "include" not being exhaustive
+  - VO+U, VO+Command+ArrowLeft / ArrowRight, Arrow Quick Nav's Left+Up / Left+Down and the gestures rotor go through Frames, "No items in", "Frames menu" on a page without frames; the webpage summary and VO+Shift+I count "N frames" after landmarks on a page with frames
+  - `preset.VoiceOverRotorListsAll` lists Frames once, among the defaults
+- NVDA is unchanged: its Elements List is separate
+- The README (`VoiceOverWebRotor`, the rotor's lists), `agent/SCREEN_READER.md` and the agent's prompt (`agent/render.go`) describe it
+- Updated tests: `TestVoRotorEnabled`, `TestE2EVoiceOverRotor`, `TestE2EVoiceOverWebRotor`
+
 ## [0.363.0] - 2026-12-18
 
 ### Changed
@@ -4812,6 +4823,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.364.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.363.0...v0.364.0
 [0.363.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.362.0...v0.363.0
 [0.362.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.361.0...v0.362.0
 [0.361.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.360.1...v0.361.0

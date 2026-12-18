@@ -255,9 +255,9 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 }
 
 // VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Window
-// Spots, Form Controls, Tables, Landmarks, Web Spots and Articles, each even
+// Spots, Form Controls, Tables, Landmarks, Frames, Web Spots and Articles, each even
 // when the page has none of its items (Tables here), not
-// Images, Visited Links or Frames though the page has them. Set to Images,
+// Images or Visited Links though the page has them. Set to Images,
 // Visited Links and Headings, it shows those, in that order, and VO+Shift+I
 // counts only the headings; VO+Command+F still finds the frame.
 func TestE2EVoiceOverWebRotor(t *testing.T) {
@@ -293,8 +293,12 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		return names
 	}
 	b := openAnnouncing(t, srv, "/")
-	if got, want := lists(b), []string{"Headings", "Links", "Window Spots", "Form Controls", "Tables", "Landmarks", "Web Spots", "Articles"}; !reflect.DeepEqual(got, want) {
+	if got, want := lists(b), []string{"Headings", "Links", "Window Spots", "Form Controls", "Tables", "Landmarks", "Frames", "Web Spots", "Articles"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("default rotor lists %q, want %q", got, want)
+	}
+	// The summary counts the default rotor's lists, Frames among them.
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !strings.Contains(strings.Join(vo, " "), "1 frame") {
+		t.Errorf("VO+Shift+I with the default rotor: VoiceOver %q, want it to count \"1 frame\"", vo)
 	}
 	// A new session: VO+U opens on the list used last, the first list before any.
 	b = openAnnouncing(t, srv, "/")

@@ -133,8 +133,8 @@ usual; two arrows together and VO keys are always VoiceOver's. When this
 preset turns on VoiceOver's "Always allow keyboard commands to navigate
 websites" you are told below: Quick Nav then takes its keys in such widgets
 too. VoiceOver's rotor has its default lists
-(Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web Spots,
-and Articles, each even when the page has none of its items; no Images, Visited Links or Frames) unless this
+(Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots,
+and Articles, each even when the page has none of its items; no Images or Visited Links) unless this
 preset changes them, when you are told below which lists it has, in order;
 VO+Shift+I and the page load summary count the items of every list it has
 ("The <title> page has 3 headers 12 links …", the address without a title),
