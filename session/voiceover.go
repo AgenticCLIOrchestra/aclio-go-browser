@@ -165,6 +165,9 @@ type voState struct {
 	// imageOf is focused elements as Chrome gives them to VoiceOver with
 	// their image annotation status, by the element read (voImageFocused).
 	imageOf map[*preset.FocusedElement]*preset.FocusedElement
+	// imageSlots are the images that took their frame's eligible slot, per
+	// tab, by the frame's document backendDOMNodeId (voImageSlots).
+	imageSlots map[any]map[int]int
 	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
 	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
 	lastSpeech []string

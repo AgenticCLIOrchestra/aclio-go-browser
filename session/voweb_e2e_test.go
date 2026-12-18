@@ -568,8 +568,10 @@ func TestE2EVoiceOverWebRegionCursorTextReplaced(t *testing.T) {
 // Always the second is said by its file name, "Unlabeled graphic". The
 // rotor's Images list, VO+Command+G and Quick Nav's G say them so too (the
 // find commands without a file name, as for any unnamed image). A link
-// holding only such an image is read with the prompt, by the cursor and on
-// focus. NVDA's speech has neither the prompt nor the role word.
+// holding only such an image is read with the prompt and, as
+// accessibilityRoleDescription gives a node with the status whatever its
+// role, "Unlabeled graphic" in place of "link", by the cursor and on focus.
+// NVDA's speech has neither the prompt nor the role word.
 func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	e2e(t)
 	const prompt = "To get missing image descriptions, open the context menu."
@@ -646,13 +648,13 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 <p>End</p>`)
 	b = openAnnouncing(t, srv, "/")
 	browseStep(t, b, press("VO+ArrowRight"))
-	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || !slices.Contains(vo, prompt) || !slices.Contains(vo, "link") || slices.Contains(vo, unlabeled) {
-		t.Errorf("cursor on the link: VoiceOver %q, want its prompt and link (%q)", vo, results)
+	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || !slices.Contains(vo, prompt) || !slices.Contains(vo, unlabeled) || slices.Contains(vo, "link") {
+		t.Errorf("cursor on the link: VoiceOver %q, want its prompt and Unlabeled graphic, not link (%q)", vo, results)
 	}
 	b = openAnnouncing(t, srv, "/")
 	nvda, vo, results := browseStep(t, b, press("Tab"))
-	if !slices.Contains(vo, prompt) || !slices.Contains(vo, "link") {
-		t.Errorf("Tab to the link: VoiceOver %q, want its prompt and link (%q)", vo, results)
+	if !slices.Contains(vo, prompt) || !slices.Contains(vo, unlabeled) || slices.Contains(vo, "link") {
+		t.Errorf("Tab to the link: VoiceOver %q, want its prompt and Unlabeled graphic, not link (%q)", vo, results)
 	}
 	if s := strings.Join(nvda, " "); strings.Contains(s, "missing image") || strings.Contains(s, "Unlabeled") {
 		t.Errorf("Tab to the link: NVDA %q, want no annotation", nvda)

@@ -1554,8 +1554,9 @@ func TestVoiceOverUnlabeledImage(t *testing.T) {
 		t.Errorf("no status = %q, want %q", got, want)
 	}
 	link := &FocusedElement{Role: ptr("link"), Name: ptr(prompt), VoiceOverImageAnnotation: VoiceOverImageEligible}
-	if got := Announce(link, nil, ""); !slices.Contains(got, "link") || slices.Contains(got, "Unlabeled graphic") || !slices.Contains(got, prompt) {
-		t.Errorf("link holding an eligible image = %q, want its prompt and link", got)
+	// accessibilityRoleDescription looks at the status alone, not the role.
+	if got := Announce(link, nil, ""); !slices.Contains(got, "Unlabeled graphic") || slices.Contains(got, "link") || !slices.Contains(got, prompt) {
+		t.Errorf("link holding an eligible image = %q, want its prompt and Unlabeled graphic, not link", got)
 	}
 	if got, want := VoiceOverItem("", BrowseField{Role: "image", Name: prompt, VoiceOverImageAnnotation: VoiceOverImageEligible}), prompt+" Unlabeled graphic"; got != want {
 		t.Errorf("item = %q, want %q", got, want)

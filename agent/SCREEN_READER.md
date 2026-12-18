@@ -114,7 +114,7 @@ line that isn't a live region). By
 default an image with no alt text is not a VoiceOver cursor item: VoiceOver
 only goes to images with alt text, with one exception: Chrome gives the first
 image of at least 16x16 pixels in a frame with no usable alt text (none, or
-only words like "the" or a file name; not alt="") its own description, "To
+only words Chrome's image stopword list holds, like "the" or "logo"; not alt="") its own description, "To
 get missing image descriptions, open the context menu.", so VoiceOver lands
 on it, and says it and every later such image "Unlabeled graphic" (its
 "Navigate Images" setting; when this

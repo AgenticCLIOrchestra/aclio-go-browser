@@ -463,12 +463,6 @@ func VoiceOverImageName(name string, st VoiceOverImageAnnotation) string {
 	return name + ". " + voUnlabeledImageWords.prompt
 }
 
-// isImageRole reports whether role (Chromium's internal one chromeRole) is
-// one VoiceOver gets as an image (NSAccessibilityImageRole).
-func isImageRole(role, chromeRole string) bool {
-	return role == "image" || role == "img" || chromeRole == "SvgRoot"
-}
-
 // dateTimeWord is Chromium's word for its DateTime role (an <input> of type
 // datetime-local, week or month) by the input type: IDS_AX_ROLE_DATE_TIME_LOCAL,
 // _WEEK, _MONTH, otherwise IDS_AX_ROLE_DATE_TIME.
@@ -2036,8 +2030,9 @@ func isDisclosureTriangle(e element) bool {
 // NSAccessibilityComboBoxRole, as Chromium gives kTextFieldWithComboBox and
 // kComboBoxMenuButton no role description of its own).
 func roleWord(e element, w wording) string {
-	if e.voImage != VoiceOverImageNone && isImageRole(e.role, e.chromeRole) {
-		// accessibilityRoleDescription checks the annotation status first.
+	if e.voImage != VoiceOverImageNone {
+		// accessibilityRoleDescription checks the annotation status first, whatever
+		// the role: a link holding only an unlabeled image has it too.
 		return voUnlabeledImageWords.role
 	}
 	if d := deref(e.state.RoleDescription); d != "" {
