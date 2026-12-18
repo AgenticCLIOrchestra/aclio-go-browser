@@ -17,7 +17,14 @@ import (
 // page); Control+N and Control+Shift+N (a new window) aren't simulated; and
 // the keys that open Chrome's find bar (Control+F, F3, Control+G and their
 // Shift forms) and its context menu (the Applications key, Shift+F10), see
-// chromeui.go.
+// chromeui.go; and the keys that reach its toolbar and its app menu: Alt
+// pressed and released alone and F10 (IDC_FOCUS_MENU_BAR: the app menu
+// button, "Chrome"), Alt+F and Alt+E (IDC_SHOW_APP_MENU: the "Customize and
+// control Google Chrome" menu) and Shift+Alt+T (IDC_FOCUS_TOOLBAR: the
+// toolbar's first button), see chromeui.go. These are Windows keys: Option+
+// is the Mac's Option, never one of them (Option+F types "ƒ" as before), and
+// on a Mac Chrome has a menu bar instead, which isn't simulated; VoiceOver
+// hears nothing of the toolbar or the app menu.
 // NVDA binds none of them, in any mode (nvdaGlobalCommandDocs,
 // nvdaBrowseCommandDocs), so they go through it to Chrome, which performs
 // them itself (chrome/browser/ui/accelerator_table.cc's kAcceleratorMap).
@@ -38,10 +45,12 @@ import (
 // IDC_NEW_WINDOW and IDC_NEW_INCOGNITO_WINDOW among them; not IDC_BACK,
 // IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE, IDC_SELECT_TAB_0 …
 // 7, IDC_SELECT_LAST_TAB, IDC_FOCUS_LOCATION, IDC_FOCUS_NEXT_PANE,
-// IDC_FOCUS_PREVIOUS_PANE, IDC_HOME, IDC_FIND, IDC_FIND_NEXT or
-// IDC_FIND_PREVIOUS). The chromium reference doesn't hold
-// accelerator_table.cc, so the address bar, new tab, home and find keys are
-// Chrome's documented Windows shortcuts (medium confidence). The context
+// IDC_FOCUS_PREVIOUS_PANE, IDC_HOME, IDC_FIND, IDC_FIND_NEXT,
+// IDC_FIND_PREVIOUS, IDC_FOCUS_MENU_BAR, IDC_SHOW_APP_MENU or
+// IDC_FOCUS_TOOLBAR). The chromium reference doesn't hold
+// accelerator_table.cc, so the address bar, new tab, home, find, toolbar and
+// app menu keys are Chrome's documented Windows shortcuts (medium
+// confidence), their keydown going to the page first as the others' does. The context
 // menu keys are no accelerators: the page gets them, and Chromium's renderer
 // fires its contextmenu event, which Chrome's menu waits on. With focus in
 // the address bar or the find bar the page sees no key at all.
@@ -103,6 +112,9 @@ const (
 	cmdFindNext                                    // IDC_FIND_NEXT
 	cmdFindPrev                                    // IDC_FIND_PREVIOUS
 	cmdContextMenu                                 // the context menu key: the page's contextmenu event, then Chrome's menu
+	cmdFocusMenuBar                                // IDC_FOCUS_MENU_BAR: Alt alone, F10 (the app menu button)
+	cmdShowAppMenu                                 // IDC_SHOW_APP_MENU: Alt+F, Alt+E
+	cmdFocusToolbar                                // IDC_FOCUS_TOOLBAR: Shift+Alt+T
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -144,7 +156,9 @@ func (c browserKeyCmd) reserved() bool {
 // Alt+Home (the home page), Control+N and Control+Shift+N (a new window, an
 // Incognito one); Control+F (the find bar), F3 and Control+G (its next
 // match), Shift+F3 and Control+Shift+G (its previous match), the
-// Applications key (Shift too) and Shift+F10 (the context menu).
+// Applications key (Shift too) and Shift+F10 (the context menu); Alt
+// pressed alone and F10 (the app menu button), Alt+F and Alt+E (the app
+// menu) and Shift+Alt+T (the toolbar), Windows' keys (see the file comment).
 // Control+Numpad1 … 9 aren't here: with Num Lock off (as the session
 // starts) the numpad sends End, arrow keys and so on, which Chrome doesn't
 // bind, and with it on numLockPress already turns them into Control+1 … 9.
@@ -175,10 +189,17 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdFocusLocation}, true
 		case "home":
 			return browserKeyCmd{cmd: cmdHome}, true
+		case "f", "keyf", "e", "keye":
+			return browserKeyCmd{cmd: cmdShowAppMenu}, true
 		}
 	case k.alt:
+		if k.shift && !k.ctrl && (base == "t" || base == "keyt") {
+			return browserKeyCmd{cmd: cmdFocusToolbar}, true
+		}
 	case !k.ctrl && !k.shift:
 		switch base {
+		case "alt", "f10": // Alt pressed and released alone (parseKey's base "Alt"), F10
+			return browserKeyCmd{cmd: cmdFocusMenuBar}, true
 		case "f5":
 			return browserKeyCmd{cmd: cmdReload}, true
 		case "f6":
@@ -418,6 +439,12 @@ func (c browserKeyCmd) verb() string {
 		return "go to its home page"
 	case cmdFind, cmdFindNext, cmdFindPrev:
 		return "open its find bar"
+	case cmdFocusMenuBar:
+		return "focus its app menu button"
+	case cmdShowAppMenu:
+		return "open its app menu"
+	case cmdFocusToolbar:
+		return "focus its toolbar"
 	}
 	return "act"
 }
@@ -490,6 +517,10 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 		return "Chrome would open a new Incognito window (Control+Shift+N), which isn't simulated: nothing happened.", nil
 	case cmdFind, cmdFindNext, cmdFindPrev:
 		return findCommand(b, c) // its find bar (chromeui.go)
+	case cmdFocusMenuBar, cmdFocusToolbar:
+		return toolbarCommand(b, c), nil // its toolbar (chromeui.go)
+	case cmdShowAppMenu:
+		return openAppMenu(b, "Alt+F or Alt+E")
 	// The others, when they do something, take focus to the page or to
 	// another tab: out of the address bar, what follows heard as usual (see
 	// omnibox.go).
@@ -650,8 +681,17 @@ func restoreTab(b *Browser) (string, error) {
 	if len(b.closedTabs) == 0 {
 		return "No tab was closed in this session, so Chrome had none to reopen: nothing happened.", nil
 	}
-	url := b.closedTabs[len(b.closedTabs)-1]
-	b.closedTabs = b.closedTabs[:len(b.closedTabs)-1]
+	return restoreTabAt(b, len(b.closedTabs)-1)
+}
+
+// restoreTabAt reopens closed tab i (b.closedTabs' index), as restoreTab
+// does the last: the History submenu's recently closed tabs (chromeui.go).
+func restoreTabAt(b *Browser, i int) (string, error) {
+	if i < 0 || i >= len(b.closedTabs) {
+		return "That tab is no longer among the recently closed ones, so Chrome reopened nothing: nothing happened.", nil
+	}
+	url := b.closedTabs[i]
+	b.closedTabs = slices.Delete(b.closedTabs, i, i+1)
 	leaveOmnibox(b, false)
 	if err := openTab(b); err != nil {
 		return "", err

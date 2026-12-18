@@ -305,6 +305,9 @@ type nvdaState struct {
 	findBar        *findBar
 	chromeMenu     *chromeMenu
 	chromeFindText string
+	// toolbar is Chrome's toolbar while it has pane focus (F10, Alt,
+	// Shift+Alt+T), a menu it opened open over it (see chromeui.go).
+	toolbar *chromeToolbar
 	// perm is Chrome's permission prompts: the open one, the requests
 	// waiting, the answers remembered (see notifications.go); nil before any.
 	perm *permState
@@ -2030,8 +2033,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 	}
 	// Chrome's address bar, outside the page's browse mode document (see
-	// omnibox.go): focus mode's keys, NVDA's report commands reporting it.
-	if st.omnibox != nil {
+	// omnibox.go): focus mode's keys, NVDA's report commands reporting it
+	// (Chrome's app menu, open over it, has focus: below).
+	if st.omnibox != nil && st.chromeMenu == nil {
 		if decided, ok, msg := omniboxNVDAKey(a, st, k, repeats); decided {
 			return ok, msg, nil
 		}
@@ -2048,9 +2052,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return ok, msg, nil
 		}
 	}
-	// So are Chrome's find bar and context menu (see chromeui.go).
+	// So are Chrome's find bar, its context menu and app menu, and its
+	// toolbar (see chromeui.go).
 	if st.findBar != nil || st.chromeMenu != nil {
 		if decided, ok, msg := chromeUIKeyNVDA(a, st, k, repeats); decided {
+			return ok, msg, nil
+		}
+	}
+	if toolbarFocused(st) {
+		if decided, ok, msg := toolbarNVDAKey(a, st, k, repeats); decided {
 			return ok, msg, nil
 		}
 	}
@@ -2910,6 +2920,12 @@ func parseKey(s string) key {
 	}
 	if k.base == " " {
 		k.base = "Space"
+	}
+	// The Mac's Option pressed alone (Option, Opt): the Alt key, as the Mac's
+	// (option), so none of Chrome's Windows keys (Alt alone focuses its app
+	// menu button: browserkeys.go).
+	if len(parts) == 1 && (strings.EqualFold(k.base, "option") || strings.EqualFold(k.base, "opt")) {
+		k.base, k.option = "Alt", true
 	}
 	// A capital letter on its own ("H") is typed with Shift. After another
 	// modifier it is just the key's name, as NVDA and Playwright write them

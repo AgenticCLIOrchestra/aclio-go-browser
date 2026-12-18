@@ -115,7 +115,11 @@ func TestE2EToggleKeys(t *testing.T) {
 	SetVoiceOverModifierKeys(b, true)
 	expectVO("Shift", []string{}, []string{"shift"}, press("Shift"))
 	expectVO("Control", []string{}, []string{"control"}, press("Control"))
-	expectVO("Alt", []string{}, []string{"option"}, press("Alt"))
+	expectVO("Option", []string{}, []string{"option"}, press("Option"))
+	// Windows' Alt alone says "option" too, and focuses Chrome's app menu
+	// button (chromeui.go), which NVDA alone hears; Escape gives focus back.
+	expectVO("Alt", []string{"Chrome", "menu button", "sub Menu", "Customize and control Google Chrome"}, []string{"option"}, press("Alt"))
+	browseStep(t, b, press("Escape"))
 	expectVO("Meta", []string{}, []string{"command"}, press("Meta"))
 	expectVO("c", []string{"c"}, nil, press("c"))
 	SetVoiceOverModifierKeys(b, false)

@@ -18,6 +18,9 @@ func TestParseKey(t *testing.T) {
 		"Control+C":            {base: "c", ctrl: true},
 		"NVDA+Control+V":       {base: "v", nvda: true, ctrl: true}, // the Speech settings, not NVDA+Control+Shift+V
 		"Alt+F":                {base: "f", alt: true},
+		"Alt":                  {base: "Alt"},               // Windows' Alt alone (Chrome's app menu button)
+		"Option":               {base: "Alt", option: true}, // the Mac's Option alone
+		"Opt":                  {base: "Alt", option: true},
 		"Control+Home":         {base: "Home", ctrl: true},
 		"NVDA+Space":           {base: "Space", nvda: true},
 		"Insert+ArrowDown":     {base: "ArrowDown", nvda: true},

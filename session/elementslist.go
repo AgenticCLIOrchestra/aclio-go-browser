@@ -586,15 +586,27 @@ func returnToDocument(a *announcer, buf *vbuf) {
 	// Chrome has the focus again: its trigger exits and enters anew, the
 	// triggers NVDA's window suspended resumed (see profiles.go).
 	returnToChrome(st)
+	if st.chromeMenu != nil {
+		// Focus goes back to Chrome's context menu or app menu, open over
+		// whatever it opened from (see chromeui.go).
+		sayChromeUIAgain(a, st)
+		return
+	}
 	if st.omnibox != nil {
-		// Focus goes back to Chrome's address bar, outside the document
-		// (see omnibox.go).
+		// Or to Chrome's address bar, outside the document (see
+		// omnibox.go).
 		sayOmniboxAgain(a, st.omnibox)
 		return
 	}
-	if st.findBar != nil || st.chromeMenu != nil {
-		// Or to Chrome's find bar or context menu (see chromeui.go).
+	if st.findBar != nil {
+		// Or to Chrome's find bar (see chromeui.go).
 		sayChromeUIAgain(a, st)
+		return
+	}
+	if toolbarFocused(st) {
+		// Or to the button of Chrome's toolbar that has focus, as its app
+		// menu closes too (see chromeui.go).
+		sayToolbarAgain(a, st.toolbar)
 		return
 	}
 	if permPromptFocused(st) {

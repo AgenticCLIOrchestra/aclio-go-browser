@@ -30,13 +30,14 @@ import (
 //     Viewer): the window, its groupings and property pages, and its
 //     controls (a list's or tree's items among them), as NVDA+B reads them.
 //   - Chrome's own UI: Chrome's window, "<title> - Google Chrome", its tool
-//     bar with the address bar (and the Downloads button once the session
-//     has downloaded, named by its tooltip, see downloads.go), its find
-//     bar's field while that is open,
+//     bar with Back, Forward, Reload, the address bar, the Downloads button
+//     once the session has downloaded (named by its tooltip, see
+//     downloads.go) and the app menu button, "Chrome", the last (see
+//     chromeui.go), its find bar's field while that is open,
 //     and its client pane, with the page's document in it; Chrome's context
-//     menu, its permission prompt and its download bubble, popups of their
-//     own (the menu and its items, the prompt and its buttons, the bubble's
-//     dialog and its rows' buttons). From the page's document
+//     menu and app menu, its permission prompt and its download bubble,
+//     popups of their own (the menu and its items, the prompt and its
+//     buttons, the bubble's dialog and its rows' buttons). From the page's document
 //     NVDA+Numpad8 goes on up to the client pane (with simple review mode
 //     off: an unnamed pane is layout, which simple review skips) and the
 //     window, whose parent the simulation doesn't have (the desktop): "No
@@ -374,30 +375,11 @@ func focusedWindowTree(a *announcer, st *nvdaState) *winTree {
 		return t
 	case st.message != nil:
 		return messageTree(a, st.message, key(st.message))
-	case st.omnibox != nil:
-		return chromeWindowTree(a, st)
-	case permPromptFocused(st):
-		p := permPromptOf(st)
-		var ctls []*preset.FocusedElement
-		for i := range permButtons(p) {
-			c := *p
-			c.focus = i
-			ctls = append(ctls, permPromptElement(&c))
-		}
-		t := ctlsTree(key(p), "Chrome's permission prompt", windowRoot(ctls[0]), permPromptElement(p), ctls...)
-		for i, fe := range ctls {
-			t.bind(fe, func() { p.focus = i; sayPermPrompt(a, p) })
-		}
-		return t
-	case downloadBubbleFocused(st):
-		if t := downloadBubbleTree(a, st.downloads, key(st.downloads)); t != nil {
-			return t
-		}
-	case st.findBar != nil:
-		return chromeWindowTree(a, st)
 	case st.chromeMenu != nil:
+		// Chrome's context menu or app menu (or its submenu), open over
+		// whatever it opened from.
 		m := st.chromeMenu
-		t := &winTree{key: key(m), what: "Chrome's context menu", focus: -1}
+		t := &winTree{key: key(m), what: "Chrome's " + menuNoun(m), focus: -1}
 		t.add(-1, &preset.FocusedElement{Role: strPtr("menu"), Name: strPtr(chromeUIWords.menuName)}, false)
 		for i := range m.items {
 			c := *m
@@ -418,6 +400,27 @@ func focusedWindowTree(a *announcer, st *nvdaState) *winTree {
 			}
 		}
 		return t
+	case st.omnibox != nil, toolbarFocused(st):
+		return chromeWindowTree(a, st)
+	case permPromptFocused(st):
+		p := permPromptOf(st)
+		var ctls []*preset.FocusedElement
+		for i := range permButtons(p) {
+			c := *p
+			c.focus = i
+			ctls = append(ctls, permPromptElement(&c))
+		}
+		t := ctlsTree(key(p), "Chrome's permission prompt", windowRoot(ctls[0]), permPromptElement(p), ctls...)
+		for i, fe := range ctls {
+			t.bind(fe, func() { p.focus = i; sayPermPrompt(a, p) })
+		}
+		return t
+	case downloadBubbleFocused(st):
+		if t := downloadBubbleTree(a, st.downloads, key(st.downloads)); t != nil {
+			return t
+		}
+	case st.findBar != nil:
+		return chromeWindowTree(a, st)
 	}
 	return nil
 }
@@ -534,9 +537,10 @@ func messageTree(a *announcer, m *browseableMsg, key string) *winTree {
 }
 
 // chromeWindowTree is Chrome's window: "<title> - Google Chrome", its tool
-// bar with the address bar, its find bar's field while it is open, and its
-// client pane with the page's document. Focus is in the address bar or the
-// find bar, or else on the page (none of the tree's own).
+// bar (Back, Forward, Reload, the address bar, Downloads, Chrome), its find
+// bar's field while it is open, and its client pane with the page's
+// document. Focus is in the address bar, on a toolbar button or in the find
+// bar, or else on the page (none of the tree's own).
 func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 	t := &winTree{key: chromeWindowKey, what: "Chrome's window", focus: -1}
 	title := ""
@@ -549,22 +553,53 @@ func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 		title = a.page.URL()
 	}
 	t.add(-1, &preset.FocusedElement{Role: strPtr("window"), Name: strPtr(title + " - Google Chrome")}, false)
-	toolbar := t.add(0, &preset.FocusedElement{Role: strPtr("toolbar"), Name: strPtr("")}, false)
-	if ob := st.omnibox; ob != nil {
-		i := t.add(toolbar, jsDialogElement(ob.field), false)
-		t.setField(i, ob.field.text, ob.field.anchor, ob.field.caret, func(anc, pos int) { ob.field.anchor, ob.field.caret = anc, pos })
-		t.focus, t.focusTag = i, fmt.Sprintf("%p", ob)
-	} else {
-		url := ""
+	toolbar := t.add(0, &preset.FocusedElement{Role: strPtr("toolbar"), Name: strPtr(chromeUIWords.toolbarName)}, false)
+	// Its controls (see chromeui.go): Back, Forward (unavailable with no
+	// page to go to), Reload, the address bar, the Downloads button once the
+	// session has downloaded (named by its tooltip, see downloads.go) and the
+	// app menu button, the last. With the toolbar focused, the buttons take
+	// focus (NVDA+NumpadMinus) and are pressed as their key does.
+	tb := st.toolbar
+	if tb == nil {
+		tb = &chromeToolbar{focus: -1}
 		if a.page != nil {
-			url = a.page.URL()
+			if index, count, err := historyPosition(a.page); err == nil {
+				tb.back, tb.forward = index > 0, index < count-1
+			}
 		}
-		fe := jsDialogElement(&jsDialog{kind: omniboxKind, text: []rune(omniboxText(url))})
-		i := t.add(toolbar, fe, false)
-		t.setField(i, []rune(omniboxText(url)), 0, 0, nil)
 	}
-	if fe := downloadsButton(st); fe != nil {
-		t.add(toolbar, fe, false) // named by its tooltip (see downloads.go)
+	for _, c := range toolbarCtls(st) {
+		if c != tbLocation {
+			i := t.add(toolbar, toolbarElement(st, tb, c), false)
+			if toolbarFocused(st) {
+				if c == tb.focus {
+					t.focus, t.focusTag = i, fmt.Sprintf("%p", tb)
+				}
+				if toolbarEnabled(tb, c) {
+					t.objs[i].focus = func() {
+						if tb.focus != c {
+							tb.focus = c
+							sayToolbar(a, tb)
+						}
+					}
+					t.objs[i].press = "Space"
+				}
+			}
+			continue
+		}
+		if ob := st.omnibox; ob != nil {
+			i := t.add(toolbar, jsDialogElement(ob.field), false)
+			t.setField(i, ob.field.text, ob.field.anchor, ob.field.caret, func(anc, pos int) { ob.field.anchor, ob.field.caret = anc, pos })
+			t.focus, t.focusTag = i, fmt.Sprintf("%p", ob)
+		} else {
+			url := ""
+			if a.page != nil {
+				url = a.page.URL()
+			}
+			fe := jsDialogElement(&jsDialog{kind: omniboxKind, text: []rune(omniboxText(url))})
+			i := t.add(toolbar, fe, false)
+			t.setField(i, []rune(omniboxText(url)), 0, 0, nil)
+		}
 	}
 	if fb := st.findBar; fb != nil {
 		i := t.add(0, findBarElement(fb.field), false)

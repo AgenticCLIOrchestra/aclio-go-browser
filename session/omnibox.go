@@ -39,7 +39,9 @@ import (
 // load is heard as goTo's. Escape restores the page's address, selected
 // (OmniboxEditModel's revert); with nothing to restore, Escape, like F6 or
 // Shift+F6 (the address bar and the page are the only panes simulated: no
-// bookmarks bar), gives focus back to the page, which NVDA speaks as focus
+// bookmarks bar; the toolbar's buttons are reached with F10, Alt or
+// Shift+Alt+T, and from them Tab reaches the field, see chromeui.go), gives
+// focus back to the page, which NVDA speaks as focus
 // returning to its document (returnToDocument). Anything else that moves
 // focus into the page or to another tab (a click, goTo, the tab actions,
 // Chrome's tab and history keys) leaves the field silently, its own speech
@@ -150,6 +152,7 @@ func leaveOmnibox(b *Browser, speak bool) {
 func leaveOmniboxLocked(a *announcer, speak bool) {
 	st := a.nvda
 	st.omnibox = nil
+	st.toolbar = nil   // the toolbar's pane focus, if it was focused from there (chromeui.go)
 	st.typedWord = nil // focus moved: the word being typed is forgotten
 	if !speak || a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
 		return
@@ -318,9 +321,20 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 			return nil, err
 		}
 		return report(fmt.Sprintf("Chrome went to %s from its address bar.", pageName(b.active)))
+	case k.base == "Tab" && st.toolbar != nil && !k.ctrl && !k.alt && !k.nvda && !k.meta:
+		// Focused from Chrome's toolbar (chromeui.go): Tab and Shift+Tab go
+		// on to its buttons.
+		dir := 1
+		if k.shift {
+			dir = -1
+		}
+		tb := st.toolbar
+		msg := toolbarMoveLocked(a, b, tb, toolbarStep(st, tb, dir), key)
+		unlock()
+		return report(msg)
 	case k.base == "Enter" || k.base == "Tab":
 		unlock()
-		return report(fmt.Sprintf("Chrome's address bar has focus: %s isn't simulated there (no suggestions, toolbar buttons or new windows), so nothing happened.", key))
+		return report(fmt.Sprintf("Chrome's address bar has focus: %s isn't simulated there (no suggestions, toolbar buttons or new windows; F10 or Shift+Alt+T reach the toolbar), so nothing happened.", key))
 	case strings.EqualFold(k.base, "a") && k.ctrl != k.meta && !k.shift && !k.alt && !k.nvda:
 		reselectChromeField(a, jd, false)
 		unlock()

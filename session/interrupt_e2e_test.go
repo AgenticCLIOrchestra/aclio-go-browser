@@ -70,6 +70,11 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	for _, k := range []string{"Control", "Alt", "Insert"} {
 		from()
 		expect("Tab, "+k, heard(press("Tab"), press(k)), []string{"Second"}, nil)
+		if k == "Alt" {
+			// Alt alone also focuses Chrome's app menu button (chromeui.go):
+			// Escape gives focus back to the page.
+			do(t, b, press("Escape"))
+		}
 	}
 	// Shift alone pauses: cut off, unless Shift resumes it before NVDA says
 	// anything new or cancels its speech.

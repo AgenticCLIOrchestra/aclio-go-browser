@@ -650,8 +650,9 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     `Preset.VoiceOverSpeakUnderMouseOff` (`session.SetVoiceOverSpeakUnderMouse(b, false)`) turns it off.
   - "Announce when a modifier key is pressed" ("Hear when you press a modifier key"): with
     `Preset.VoiceOverModifierKeys` (`session.SetVoiceOverModifierKeys(b, true)`; off by default, low confidence),
-    a `press` of `Shift`, `Control`, `Alt` (Option) or `Meta` (Command) alone says "shift", "control", "option",
-    "command" (low confidence, in `voWords`).
+    a `press` of `Shift`, `Control`, `Alt` or `Option` (`Opt`) or `Meta` (Command) alone says "shift", "control",
+    "option", "command" (low confidence, in `voWords`). `Option` alone is the Mac's key, pressed as Alt; `Alt` alone
+    is Windows' too, which also focuses Chrome's app menu button for NVDA (see Chrome's toolbar and app menu below).
   - "Speak header when navigating across a table row" ("Hear header text in a table row"; taken as on by default):
     with `Preset.VoiceOverTableRowHeaderOff` (`session.SetVoiceOverTableRowHeader(b, false)`;
     `preset.VoiceOverOptions.TableRowHeaderOff`), a cell reached across its row (focus, the active descendant or the
@@ -1040,8 +1041,8 @@ caret echo nor a selection report, as before.
 
 Chrome's Windows keys that take focus out of the page or open a tab are performed as well (`session/omnibox.go`; the
 chromium reference lacks `accelerator_table.cc`, so they are Chrome's documented shortcuts): Control+L and Alt+D focus
-the address bar, F6 / Shift+F6 go between the address bar and the page (the only panes simulated: no bookmarks bar or
-toolbar), Control+T opens a new tab on the New Tab page (about:blank here) with focus in its address bar,
+the address bar, F6 / Shift+F6 go between the address bar and the page (the only panes simulated: no bookmarks bar;
+the toolbar's buttons are reached with F10, Alt or Shift+Alt+T, below), Control+T opens a new tab on the New Tab page (about:blank here) with focus in its address bar,
 Control+Shift+T reopens the tab closed last (its address, at the end, without its history), and Alt+Home goes to the
 home page, taken as the New Tab page, focus in the address bar. Control+N and Control+Shift+N would open a window, which
 isn't simulated: the result says so. Control+T, Control+Shift+T, Control+N and Control+Shift+N are reserved; the page
@@ -1124,6 +1125,35 @@ the label is browser UI, not web content; it keeps one setting for all of VoiceO
 back in the page is spoken as for the address bar, and VoiceOver's cursor commands do nothing in the find bar (the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all). VoiceOver hears none of the
 context menu when it opens from the Applications key or Shift+F10; it opens Chrome's menu its own way, with VO+Shift+M
 (see VoiceOver's keys above): the Mac's menu for the item under the VoiceOver cursor.
+
+**Chrome's toolbar and app menu** (`session/chromeui.go`), as on Windows, Chrome's documented shortcuts (medium
+confidence; the page gets their keydown first and can cancel them with `preventDefault`, as for Chrome's other keys it
+doesn't reserve, and gets none of the keys pressed while the toolbar or the menu has focus). Alt pressed and released
+alone and F10 (`IDC_FOCUS_MENU_BAR`) focus the app menu button, Shift+Alt+T (`IDC_FOCUS_TOOLBAR`) the toolbar's first
+enabled control. The toolbar is Back, Forward, Reload, the address bar, the Downloads button once there are downloads,
+and the app menu button; Back and Forward, disabled with no page to go to, are skipped. NVDA reads each button as a
+focus change: its name, role, states and description (its tooltip, or its own description for Back and Forward): "Chrome", "menu button", "sub Menu" (its menu popup),
+"Customize and control Google Chrome"; "Reload", "button", "Reload this page"; "Back", "button", "Press to go back, context
+menu to see history". ArrowLeft / ArrowRight and Tab / Shift+Tab move between the controls, wrapping, Home / End go to
+the first / last; moving onto the address bar focuses it, all selected, as Control+L does, and Tab / Shift+Tab go on
+from it. Enter or Space presses a button: Back, Forward and Reload do what their keys do (focus goes to the page as it
+loads: the simulation doesn't keep it on the button), Downloads isn't simulated, and the app menu button (ArrowDown
+too) opens the app menu. Escape gives focus back to the page, which NVDA speaks as focus returning to the document.
+Alt+F and Alt+E (`IDC_SHOW_APP_MENU`) open the app menu from anywhere: focus enters it on New tab, NVDA cancelling its
+speech and saying the item ("New tab Ctrl plus T", "t"), as for the context menu; its items are New tab, New window,
+New Incognito window, History, Downloads, Bookmarks and lists, Print..., Find..., More tools, Help, Settings and Exit
+(low confidence: the chromium reference holds none of them; the zoom and edit rows, the profile, Passwords,
+Extensions and Cast entries are left out), a submenu's item said with "sub Menu". New tab and Find... run Control+T's
+and Control+F's commands; History opens its submenu (ArrowRight or Enter; ArrowLeft or Escape close it): History
+Ctrl+H, then the session's recently closed tabs by address, the most recent first (Ctrl+Shift+T beside it), which
+Enter reopens as Control+Shift+T does. The other items close the menu, and the result says they aren't simulated and
+what Chrome would do. Escape closes the menu, focus going back where it was (the app menu button, the address bar, the
+find bar or the page), which NVDA says. So F10 then Enter says "Chrome", "menu button", …, then "New tab Ctrl plus
+T", "t"; Escape says the button again, and Escape again the page. NVDA's object navigation finds the buttons in
+Chrome's tool bar (see Outside the page). These are Windows keys: write `Option+F` (or `Option` alone) for the Mac's
+Option, which types "ƒ" as before and reaches none of this; on a Mac Chrome has a menu bar instead, which isn't
+simulated. VoiceOver's feed is unchanged: it says what it said for the keys (a modifier's name, with its announcement
+on) and nothing of the toolbar or the menu; a command an item runs (Find..., New tab) is heard as its key's.
 
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and
@@ -1536,12 +1566,14 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     Find dialog and "0 matches" box, menu, Exit dialog, "Factory Defaults Restored" box, screen curtain warning): the
     window, its property pages and groupings, its controls (a list's or tree's items, a message window's lines in its
     document). NVDA's menu is its innermost open menu and that menu's items.
-  - **Chrome's own UI:** Chrome's window ("<title> - Google Chrome"), its tool bar with only the address bar (its text
-    the address), the find bar's field while it is open, and its client pane with the page's document, which
-    NVDA+Numpad2 walks into as above; Chrome's context menu and permission prompt are popups of their own (the menu
-    and its items, the prompt and its buttons). With the address bar or find bar focused the navigator starts on it.
-    Chrome's other tool bar buttons (Back, Forward, Reload, extensions, profile, menu) and the find bar's match count,
-    Previous, Next and Close are not simulated, so the address bar is the tool bar's last object here.
+  - **Chrome's own UI:** Chrome's window ("<title> - Google Chrome"), its tool bar with Back, Forward (each
+    "unavailable" with no page to go to), Reload, the address bar (its text the address), the Downloads button once
+    there are downloads, and the app menu button, "Chrome", its last object (see Chrome's toolbar and app menu), the
+    find bar's field while it is open, and its client pane with the page's document, which NVDA+Numpad2 walks into as
+    above; Chrome's context menu, app menu and permission prompt are popups of their own (the menu and its items, the
+    prompt and its buttons). With the address bar, a toolbar button or the find bar focused the navigator starts on
+    it; with the toolbar focused, NVDA+NumpadMinus focuses a button and NVDA+NumpadEnter presses it. Chrome's
+    extensions and profile buttons and the find bar's match count, Previous, Next and Close are not simulated.
   - Object review reads the navigator object's text as `NVDAObjectTextInfo` has it (`basicText`: its name, value and
     description), a field's own text from its caret. There is no document there to review
     (`review.getDocumentPosition` needs a tree interceptor): document review reads the object as object review does,
@@ -1996,7 +2028,7 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   it was heard, leaves it where it was. In off and beeps speech mode the first object's speech is dropped (beeps: one
   beep) and the walk stalls, nothing moved; NVDA+X still repeats that speech. It speaks in on-demand mode
   (`speakOnDemand`), in every mode NVDA takes keys in. The foreground window is:
-  - **Chrome's**, on a page: the simulation has none of Chrome's own frame (toolbars, tabs) for it but the few object
+  - **Chrome's**, on a page: the simulation has none of Chrome's own frame (its toolbar's buttons, tabs) for it but the few object
     navigation has above the document (Chrome's window, see above), so it reads from the page's document root on (browse mode gives the root no text content;
     in focus mode, and review mode entered from it, "<title> document" is followed by the root's text, as
     `getObjectSpeech` reads it: "selected …" for a selection, else the line at the caret, the page's first line,

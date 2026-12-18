@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.353.0] - 2026-12-18
+
+### Added
+- NVDA reaches Chrome's toolbar and app menu on Windows (`session/chromeui.go`, `session/browserkeys.go`). Until now the page got these keys instead of Chrome. Chrome's documented shortcuts (medium confidence; the page gets their keydown first and can cancel it, as with Chrome's other keys it doesn't reserve):
+  - Alt pressed and released alone, and F10 (`IDC_FOCUS_MENU_BAR`), focus the app menu button. NVDA reads it as a focus change: "Chrome", "menu button", "sub Menu" (views' `kPopUpButton` with a menu popup), "Customize and control Google Chrome" (its tooltip, as its description)
+  - Shift+Alt+T (`IDC_FOCUS_TOOLBAR`) focuses the toolbar's first enabled control
+  - The toolbar is Back, Forward (both skipped while disabled), Reload, the address bar, Downloads (once there are downloads) and the app menu button. ArrowLeft / ArrowRight and Tab / Shift+Tab go round it, Home / End go to the first / last, and moving onto the address bar focuses it as Control+L does. Enter or Space presses a button: Back, Forward and Reload run their commands, Downloads isn't simulated, and Chrome (ArrowDown too) opens the app menu. Escape gives focus back to the page, which NVDA reads as focus returning to the document. The page gets none of the keys pressed there
+  - Alt+F and Alt+E (`IDC_SHOW_APP_MENU`) open the app menu, a views menu read as the context menu is: focus enters it on "New tab Ctrl plus T", "t", and a submenu's item says "sub Menu". The items are New tab, New window, New Incognito window, History, Downloads, Bookmarks and lists, Print..., Find..., More tools, Help, Settings and Exit (low confidence: the chromium reference holds no `IDS_` strings; `appMenuItems`)
+  - New tab and Find... run Control+T's and Control+F's commands. History opens its submenu (ArrowRight or Enter; ArrowLeft or Escape close it), which lists History Ctrl+H and the session's recently closed tabs; Enter on a tab reopens it as Control+Shift+T does. The other items close the menu, and the result says they aren't simulated. Escape closes the menu, focus going back where it was: the app menu button, the address bar, the find bar or the page
+  - F10 then Enter says "Chrome", …, then "New tab Ctrl plus T", "t". Escape says the button again, and Escape again reads the page
+  - NVDA's object navigation finds the toolbar's buttons in Chrome's tool bar: Back, Forward ("unavailable" with no page to go to), Reload, the address bar, Downloads, then "Chrome", the last object (the address bar was the last before). With the toolbar focused, NVDA+NumpadMinus focuses a button. NVDA's report commands report the focused button
+  - The names and tooltips are in `chromeUIWords` (`IDS_ACCNAME_BACK` / `IDS_TOOLTIP_BACK` and the like), at low to medium confidence
+  - VoiceOver is unchanged: these are Windows keys, and on a Mac Chrome has a menu bar instead, which isn't simulated. VoiceOver says what it said for the keys and nothing of the toolbar or the menu. `Option` (or `Opt`) pressed alone is now the Mac's Option key: pressed as Alt, said "option" with VoiceOver's modifier announcement on, and none of Chrome's Windows keys, as `Option+F` already was (it types "ƒ")
+- The README and the agent instructions describe it
+- New test: `TestE2EChromeAppMenu`. Updated tests: `TestBrowserKey` (the new keys; F10 and Alt+F are now browser keys), `TestChromeUI` (the toolbar and the app menu), `TestParseKey` (`Option` alone), `TestE2EAddressBar` (the tool bar's new objects), `TestE2EToggleKeys` (`Option` for VoiceOver's "option"; Alt alone focuses the button), `TestE2ESpeechCutOff` (Escape after Alt alone)
+
 ## [0.352.0] - 2026-12-18
 
 ### Added
@@ -4656,6 +4672,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.353.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.352.0...v0.353.0
 [0.352.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.351.0...v0.352.0
 [0.351.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.350.0...v0.351.0
 [0.350.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.349.0...v0.350.0

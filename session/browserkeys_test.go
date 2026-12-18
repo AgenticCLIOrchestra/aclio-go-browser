@@ -10,8 +10,9 @@ import "testing"
 // arrows …), its address bar, new tab and find keys (Command+L, Command+T,
 // Command+F, Command+G, Command+Shift+G), Command+T reserved as Control+T
 // is, but not its new window and home keys, which the simulation leaves to
-// the page. Chrome's find keys and the context menu
-// keys (chromeui.go) aren't reserved. Other keys, NVDA's, VoiceOver's and
+// the page. Chrome's find keys, the context menu keys and its toolbar and
+// app menu keys (Alt alone, F10, Alt+F, Alt+E, Shift+Alt+T: chromeui.go)
+// aren't reserved; the Mac's Option keys are none of them. Other keys, NVDA's, VoiceOver's and
 // other Command keys are not browser keys.
 func TestBrowserKey(t *testing.T) {
 	for _, c := range []struct {
@@ -69,6 +70,19 @@ func TestBrowserKey(t *testing.T) {
 		{"ContextMenu", browserKeyCmd{cmd: cmdContextMenu}, false},
 		{"Shift+ContextMenu", browserKeyCmd{cmd: cmdContextMenu}, false},
 		{"Shift+F10", browserKeyCmd{cmd: cmdContextMenu}, false},
+		// Its toolbar and app menu (chromeui.go): Alt pressed alone and F10
+		// (the app menu button), Alt+F and Alt+E (the app menu), Shift+Alt+T
+		// (the toolbar); none reserved.
+		{"Alt", browserKeyCmd{cmd: cmdFocusMenuBar}, false},
+		{"F10", browserKeyCmd{cmd: cmdFocusMenuBar}, false},
+		{"Alt+f", browserKeyCmd{cmd: cmdShowAppMenu}, false},
+		{"Alt+F", browserKeyCmd{cmd: cmdShowAppMenu}, false},
+		{"Alt+KeyF", browserKeyCmd{cmd: cmdShowAppMenu}, false},
+		{"Alt+e", browserKeyCmd{cmd: cmdShowAppMenu}, false},
+		{"Alt+E", browserKeyCmd{cmd: cmdShowAppMenu}, false},
+		{"Shift+Alt+T", browserKeyCmd{cmd: cmdFocusToolbar}, false},
+		{"Alt+Shift+t", browserKeyCmd{cmd: cmdFocusToolbar}, false},
+		{"Shift+Alt+KeyT", browserKeyCmd{cmd: cmdFocusToolbar}, false},
 		// Chrome's Mac keys (accelerators_cocoa.mm, global_keyboard_shortcuts_mac.mm).
 		{"Meta+[", browserKeyCmd{cmd: cmdBack}, false},
 		{"Meta+BracketLeft", browserKeyCmd{cmd: cmdBack}, false},
@@ -148,12 +162,17 @@ func TestBrowserKey(t *testing.T) {
 		"Command+Shift+N", "Meta+Alt+d", "Meta+F6", "Meta+Shift+F6", "Command+Shift+H", "Meta+Alt+Home",
 		// Near misses of the find and context menu keys (NVDA+Control+F is
 		// Control+F only once NVDA drops its NVDA key, withoutNVDAKey).
-		"f", "g", "F10", "Alt+f", "Control+Alt+f", "Control+Shift+f", "NVDA+Control+f", "Insert+Control+f",
+		"f", "g", "Control+Alt+f", "Control+Shift+f", "NVDA+Control+f", "Insert+Control+f",
 		"NVDA+F3", "NVDA+Shift+F3", "Control+F3", "Alt+F3", "Alt+g", "Control+Alt+g", "Control+F10", "Alt+F10",
 		"Control+Shift+F10", "Control+ContextMenu", "Alt+ContextMenu", "NVDA+ContextMenu",
 		// Near misses of the Mac's find keys.
 		"Meta+Alt+f", "Meta+Shift+f", "Meta+Control+g", "Meta+Alt+g", "Meta+F3",
 		"Meta+Shift+F10", "Meta+ContextMenu",
+		// Near misses of the toolbar and app menu keys; the Mac's Option is
+		// none of them (Option+F types "ƒ"), nor are NVDA's.
+		"Option", "Option+f", "Opt+e", "Option+Shift+t", "Alt+t", "Control+Alt+Shift+t",
+		"Control+Alt+e", "Alt+Shift+f", "NVDA+F10", "NVDA+Alt", "Meta+F10", "Meta+Alt+e", "Control+Alt", "Shift+Alt",
+		"VO+F10", "Fn+F10",
 	} {
 		if got, ok := browserKey(k); ok {
 			t.Errorf("browserKey(%q) = %+v, want no browser key", k, got)
