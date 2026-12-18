@@ -2712,9 +2712,13 @@ kept in one table (`voCommandTable`), medium to low confidence.
   cursor alphabetically" (VO+W+W), "…phonetically" (VO+W+W+W), "Read the character at the cursor phonetically"
   (VO+C+C) and "Read the total number of lines and the number of visible lines" (VO+Fn+F3+F3). General has "Read the
   battery status of your Mac" (VO+Fn+F7+F7) and "Read the network status of your Mac" (VO+Fn+F7+F7+F7), both saying nothing. Web
-  ([vo27972](https://support.apple.com/guide/voiceover/vo27972/mac)) has VO+A "Read from the current location on a
-  webpage to the end of the page", VO+Shift+U "Read a link address (URL)", VO+Shift+I and VO+Shift+| "Read webpage
-  statistics" and VO+Command+= "Turn the grouping of items within a table on or off".
+  ([vo27972](https://support.apple.com/guide/voiceover/vo27972/mac)) has VO+B "Read from the beginning of a webpage to
+  the current location", VO+A "Read from the current location on a webpage to the end of the page", VO+Shift+U "Read
+  a link address (URL)", VO+Shift+I and VO+Shift+| "Read webpage statistics", VO+Command+= "Turn the grouping of items
+  within a table on or off", VO+Command+Y / VO+Command+Shift+Y "Move to the next column" / "Move to the previous
+  column" (until now under Navigation, whose table doesn't list them) and VO+Q "Turn single-key Quick Nav on or off",
+  under General too, as Apple's two tables list it (a User command set naming it runs the General entry; keyboard
+  help gives General's description).
   The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation. While Quick
   Nav is on, a **Quick Nav** category follows General (Apple: "When Quick Nav is on, the Quick Nav arrow-key and
   single-key commands are included in the Commands menu"): with arrow-key Quick Nav the arrows, in Apple's words

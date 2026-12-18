@@ -3653,6 +3653,16 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// do Apple's Interaction and Text commands, listed there too.
 	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (35 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (19 items")
+	// Web (vo27972) has the column commands and VO+Q (under General too),
+	// in Apple's words.
+	step(press("ArrowRight"), []string{"Find", "Find text, Control-Option-F"}, "Find list")
+	step(press("ArrowRight"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list (16 items")
+	step(typeKeys("column"), []string{"Move to the next column, Control-Option-Command-Y"}, "2 items")
+	step(press("ArrowDown"), []string{"Move to the previous column, Control-Option-Shift-Command-Y"}, "item 2 of 2")
+	step(press("Escape"), nil, "closed without moving")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	step(press("ArrowLeft"), []string{"Web", "Read from the beginning of a webpage to the current location, Control-Option-B"}, "Web list")
+	step(typeKeys("quick nav"), []string{"Turn single-key Quick Nav on or off, Control-Option-Q"}, "1 item")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	// A command pressed twice runs as its second press: the Window Chooser.
