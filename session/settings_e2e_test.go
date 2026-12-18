@@ -588,12 +588,33 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		}
 	}
 	browseStep(t, b, press("Shift+Tab"), press("Shift+Tab"), press("Space"), press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Microsoft UI Automation", "grouping",
+		"Use UIA with Microsoft Edge and other Chromium based browsers when available:", "combo box", "Default (Only when necessary)", "collapsed", "Alt plus C"}) {
+		t.Errorf("Tab with the warning box checked: NVDA %q, want the Microsoft UI Automation group's Chromium combo box", nvda)
+	}
 	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"Annotations", "grouping"}) {
 		t.Errorf("Tab with the warning box checked: NVDA %q, want the Annotations grouping", nvda)
 	}
 	browseStep(t, b, press("Space"), press("Escape"))
 	if !NVDASettings(b).ReportDetails {
 		t.Error("Escape saved the Advanced panel")
+	}
+	// Its Chromium combo box's Yes (UI Automation) is saved, OK's result
+	// saying the simulation doesn't have it; Restore defaults and OK put it back.
+	browseStep(t, b, press("NVDA+Control+V"), press("Shift+Tab"), press("End"), press("Tab"), press("Space"))
+	if nvda, _, _ := browseStep(t, b, press("Tab"), press("Tab"), press("ArrowDown")); len(nvda) == 0 || nvda[len(nvda)-1] != "Only when necessary" {
+		t.Errorf("ArrowDown on the Chromium combo box: NVDA %q, want Only when necessary last", nvda)
+	}
+	if _, _, results := browseStep(t, b, press("ArrowDown"), press("Enter")); len(results) == 0 ||
+		!strings.Contains(results[len(results)-1], "\"Use UIA with Microsoft Edge and other Chromium based browsers when available\" is Yes, which the simulation doesn't have") {
+		t.Errorf("OK with UIA in Chromium Yes: results %q, want it said not simulated", results)
+	}
+	if got := preset.NVDAInertOf(NVDASettings(b), preset.NVDAAllowUIAInChromium); got != 2 {
+		t.Errorf("UIA in Chromium after OK: %d, want 2 (Yes)", got)
+	}
+	browseStep(t, b, press("NVDA+Control+V"), press("Shift+Tab"), press("End"), press("Tab"), press("Tab"), press("Enter"), press("Tab"), press("Enter"))
+	if got := preset.NVDAInertOf(NVDASettings(b), preset.NVDAAllowUIAInChromium); got != 0 || !NVDASettings(b).ReportDetails {
+		t.Errorf("UIA in Chromium after Restore defaults and OK: %d, want 0 (Default)", got)
 	}
 
 	// Its Speech, Virtual Buffers and text paragraph controls, with NVDA's

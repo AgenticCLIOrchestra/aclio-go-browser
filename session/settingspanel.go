@@ -49,7 +49,8 @@ import (
 // speech): the synth settings ring's values, which they change at once, as
 // NVDA's DriverSettingChanger does, Cancel loading them back from the
 // configuration. Left out are the Advanced panel's other controls
-// (UI Automation, …) and every control of the other categories (Braille,
+// (the Microsoft UI Automation group's controls other than its Chromium
+// combo box, …) and every control of the other categories (Braille,
 // Magnifier, …), which the categories list still names (NVDA+Control+W
 // opens the Magnifier panel with none). The Apply button is left
 // out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
@@ -944,21 +945,49 @@ func advancedCtl(c panelCtl) panelCtl {
 // expression edit box's label (textParagraphRegexLabelText).
 const textParagraphRegexLabel = "Regular expression for text paragraph navigation"
 
-// advancedCtls are AdvancedPanel's controls: its warning group (a group box
-// with no label, so a grouping NVDA doesn't speak) with the warning check
-// box, not a setting (unchecked whenever the panel is made), and the Restore
-// defaults button (always enabled, outside advancedControls), then
-// AdvancedPanelControls' Annotations group, its Speech group's "Attempt to
-// cancel speech for expired focus events:" (a wx.Choice), Trim leading
-// silence (inert) and "Use modern regular expression engine for speech
-// dictionary entries:" (a FeatureFlagCombo: the speech dictionaries rewrite
-// all NVDA speaks of the page), its Virtual Buffers group's FeatureFlagCombo, its
-// Editable Text group's caret movement timeout and its Document Formatting
-// group's transparent colors (both inert), and last, outside the groups,
-// the text paragraph regular expression's edit box. None has an access key.
-// Left out, in between: the UI Automation, Braille, Terminal programs and
-// Debug logging controls, and the Speech group's SAPI 4 WASAPI combo box
-// (before the speech dictionary one), which don't touch Chrome.
+// uiaWithChromiumCtx is the context of the Advanced panel's "Use UIA with
+// Microsoft Edge and other Chromium based browsers when available:" combo
+// box's label and options.
+const uiaWithChromiumCtx = "advanced.uiaWithChromium"
+
+// uiaInChromiumYes is "Yes" (AllowUiaInChromium.YES), the
+// NVDAAllowUIAInChromium value that has NVDA read Chrome through UI
+// Automation.
+const uiaInChromiumYes = 2
+
+// uiaInChromiumCtl is the Microsoft UI Automation group's "Use UIA with
+// Microsoft Edge and other Chromium based browsers when available:" combo
+// box (UIAInChromiumCombo), its label split in half by a newline as NVDA's
+// is, its access key C.
+var uiaInChromiumCtl = func() panelCtl {
+	c := inertCombo("Microsoft UI Automation", "Use UIA with Microsoft Edge and other \n&Chromium based browsers when available:",
+		[]panelChoice{{ctx: uiaWithChromiumCtx, id: "Default (Only when necessary)"}, {ctx: uiaWithChromiumCtx, id: "Only when necessary"},
+			{ctx: uiaWithChromiumCtx, id: "Yes"}, {ctx: uiaWithChromiumCtx, id: "No"}}, preset.NVDAAllowUIAInChromium)
+	c.labelCtx = uiaWithChromiumCtx
+	return c
+}()
+
+// advancedCtls are AdvancedPanel's controls: its warning group (a group
+// box with no label, so a grouping NVDA doesn't speak) with the warning
+// check box, not a setting (unchecked whenever the panel is made), and
+// the Restore defaults button (always enabled, outside advancedControls),
+// then AdvancedPanelControls' Microsoft UI Automation group's "Use UIA with
+// Microsoft Edge and other Chromium based browsers when available:" (inert,
+// its Yes not simulated: see uiaInChromiumNote), its Annotations group,
+// its Speech group's "Attempt to cancel speech for expired focus events:"
+// (a wx.Choice), Trim leading silence (inert) and "Use modern regular
+// expression engine for speech dictionary entries:" (a FeatureFlagCombo:
+// the speech dictionaries rewrite all NVDA speaks of the page), its
+// Virtual Buffers group's FeatureFlagCombo, its Editable Text group's caret
+// movement timeout and its Document Formatting group's transparent colors
+// (both inert), and last, outside the groups, the text paragraph regular
+// expression's edit box. Only the UIA combo box has an access key. Left
+// out, in between: the NVDA Development group, the Microsoft UI Automation
+// group's other controls (event registration, Word, Excel, Windows Console
+// support before the combo box, enhanced event processing after it), the
+// Braille, Terminal programs and Debug logging controls, and the Speech
+// group's SAPI 4 WASAPI combo box (before the speech dictionary one),
+// which don't touch Chrome.
 var advancedCtls = []panelCtl{
 	{kind: ctlCheck, label: advancedWarningLabel,
 		get: func(panelSettings) int { return 0 },
@@ -967,6 +996,8 @@ var advancedCtls = []panelCtl{
 		get:   func(panelSettings) int { return 0 },
 		set:   func(*panelSettings, int) {},
 		press: restoreAdvancedDefaults},
+	// UIA.allowInChromium (inert): a wx.Choice, the option's index.
+	advancedCtl(uiaInChromiumCtl),
 	advancedCtl(check("Annotations", "Report 'has details' for structured annotations", func(s *preset.NVDASettings) *bool { return &s.ReportDetails })),
 	advancedCtl(check("Annotations", "Report aria-description always", func(s *preset.NVDASettings) *bool { return &s.ReportAriaDescription })),
 	// featureFlag.cancelExpiredFocusSpeech: the option's index.
@@ -2297,6 +2328,19 @@ func wordSegNote(st *nvdaState, d *settingsPanel) string {
 	return " Its Word Segmentation Standard is Legacy (Uniscribe), which the simulation doesn't have: Uniscribe's word breaks are Windows' own (ScriptBreak, native code with no port), so words still follow Unicode (ICU)."
 }
 
+// uiaInChromiumNote is what closing the settings dialog with OK adds for
+// the Advanced panel, if shown, leaving "Use UIA with Microsoft Edge and
+// other Chromium based browsers when available:" at Yes: NVDA would read
+// Chrome through UI Automation (_isUIAWindowHelper), which the simulation
+// doesn't have.
+func uiaInChromiumNote(st *nvdaState, d *settingsPanel) string {
+	if _, ok := d.pages[panelAdvanced]; !ok ||
+		preset.NVDAInertOf(st.settings, preset.NVDAAllowUIAInChromium) != uiaInChromiumYes {
+		return ""
+	}
+	return " Its \"Use UIA with Microsoft Edge and other Chromium based browsers when available\" is Yes, which the simulation doesn't have: NVDA would read Chrome through UI Automation (UIA browse mode), not IAccessible2, so the page is still read as with IAccessible2 (Default (Only when necessary))."
+}
+
 // closeSettingsPanel closes d: with ok (OK, onOk) the panels shown are
 // checked and saved (onSave), else (Cancel) dropped. NVDA speaks the
 // document's focus again either way. A panel that can't be saved keeps the
@@ -2341,7 +2385,7 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	st.settingsPanel = nil
 	returnToDocument(a, buf)
 	if ok {
-		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document." + wordSegNote(st, d)
+		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document." + wordSegNote(st, d) + uiaInChromiumNote(st, d)
 	}
 	return "NVDA closed its settings dialog without applying " + name + " (Cancel), back in the document."
 }

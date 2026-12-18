@@ -640,13 +640,19 @@ const (
 	NVDAMathBrailleCode         NVDAInertSetting = "math.brailleCode"         // 0 Automatic, then the braille codes (see NVDAMathBrailleCodes)
 	NVDAMathBrailleNavHighlight NVDAInertSetting = "math.brailleNavHighlight" // 0 Off, 1 FirstChar, 2 EndPoints, 3 All
 	NVDAMathUseWordNativeMath   NVDAInertSetting = "math.useWordNativeMath"
-	// Advanced (AdvancedPanelControls): speech.trimLeadingSilence (the
+	// Advanced (AdvancedPanelControls): UIA.allowInChromium (whether NVDA
+	// reads Chrome's Chrome_RenderWidgetHostHWND through UI Automation,
+	// UIAHandler's _isUIAWindowHelper: Default, Only when necessary and No
+	// give IAccessible2, NVDA injecting into Chrome, which is what the
+	// simulation reads; Yes, UI Automation, isn't simulated, the settings
+	// dialog's OK saying so), speech.trimLeadingSilence (the
 	// synthesizer's audio), editableText.caretMoveTimeoutMs (how long NVDA
 	// waits for a caret to move in an application's editable text; the
 	// simulation's fields report their caret at once) and
 	// documentFormatting.reportTransparentColor (colors.RGB.fromString
 	// drops the alpha of Chromium's CSS rgba(), so a color in a page is
 	// never transparent to NVDA).
+	NVDAAllowUIAInChromium     NVDAInertSetting = "allowInChromium" // AllowUiaInChromium: 0 Default (Only when necessary), 1 Only when necessary, 2 Yes, 3 No
 	NVDATrimLeadingSilence     NVDAInertSetting = "trimLeadingSilence"
 	NVDACaretMoveTimeout       NVDAInertSetting = "caretMoveTimeoutMs"
 	NVDAReportTransparentColor NVDAInertSetting = "reportTransparentColor"
@@ -674,10 +680,11 @@ var nvdaInertSettings = [...]struct {
 	{NVDAReportCellBorders, 0}, {NVDADetectFormatAfterCursor, 0},
 	{NVDAWordSegmentationStandard, 0},
 	{NVDAMathDecimalSeparator, 0}, {NVDAMathBrailleCode, 0}, {NVDAMathBrailleNavHighlight, 2}, {NVDAMathUseWordNativeMath, 0},
-	// trimLeadingSilence = boolean(default=true), caretMoveTimeoutMs =
-	// integer(min=0, max=2000, default=100), reportTransparentColor =
+	// [UIA] allowInChromium = integer(0, 3, default=0), trimLeadingSilence
+	// = boolean(default=true), caretMoveTimeoutMs = integer(min=0,
+	// max=2000, default=100), reportTransparentColor =
 	// boolean(default=False).
-	{NVDATrimLeadingSilence, 1}, {NVDACaretMoveTimeout, 100}, {NVDAReportTransparentColor, 0},
+	{NVDAAllowUIAInChromium, 0}, {NVDATrimLeadingSilence, 1}, {NVDACaretMoveTimeout, 100}, {NVDAReportTransparentColor, 0},
 }
 
 // nvdaInertCount is how many NVDAInertSettings there are.

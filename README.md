@@ -3127,33 +3127,37 @@ the defaults. `session.NVDASettings` reads them as they are now.
     OCR (`UwpOcrPanel`): Recognition language (Windows OCR's languages named by `getLanguageDescription`, here
     English (United States) alone, `OCRLanguage`; the first is chosen when none is set), Periodically refresh
     recognized content (`OCRAutoRefresh`) and Automatically say all on result (`OCRAutoSayAllOnResult`); as its
-    `onSave` does, OK writes all three, the language too (`en-US` from then on). Advanced
-    (its property page described by its warning, "Warning!" then "The following settings are for advanced users. …"):
-    the check box "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting:
-    unchecked whenever the panel is made), the Restore defaults button (Space or Enter; it sets the panel's other
-    controls back to `preset.NVDADefaults()`, focus staying on it, nothing said), then, in NVDA's order: the
-    Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report aria-description
-    always (`ReportAriaDescription`); the Speech group's "Attempt to cancel speech for expired focus events:" (Default
-    (Yes), Yes, No; `CancelExpiredFocusSpeech`), Trim leading silence in speech audio (inert, on) and "Use modern regular
-    expression engine for speech dictionary entries:" (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`,
-    which picks the engine of regular expression speech dictionary entries: see NVDA's speech dictionaries); the Virtual
-    Buffers group's "Load Chromium virtual buffer when document busy." (Default (Enabled), Disabled, Enabled;
-    `LoadChromiumVBufOnBusyState`); the Editable Text group's Caret movement timeout (in ms) (inert, 100, 0 to 2000);
-    the Document Formatting group's Report transparent color values (inert, off: `colors.RGB.fromString` drops the
-    alpha of Chromium's CSS `rgba()`, so no color in a page is transparent to NVDA); and last the "Regular expression
-    for text paragraph navigation" edit box (`TextParagraphRegex`, NVDA's default shown), its text selected as Tab
-    lands on it ("selected …"), typing replacing it, Backspace deleting it (spelling its last character, as NVDA's `_backspaceScriptHelper` does), Up and Down arrow reading it. All are disabled
-    (Tab skips them) until the warning box is checked. OK with a pattern that doesn't compile shows `isValid`'s
-    "Invalid configuration" message box ("Failed to compile text paragraph regular expression: …", the engine's error,
-    `regexp2`'s here, not Python's; Option "Regular expression for text paragraph navigation") and keeps the dialog
-    open. As `AdvancedPanel.onSave` has
-    it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
-    its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
-    warning box unchecked. Left out: the Advanced panel's other
-    controls (UI Automation, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other
-    categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
-    which the categories list still names. The Apply button is left out too: Tab goes from Cancel
-    to the categories list.
+    `onSave` does, OK writes all three, the language too (`en-US` from then on). Advanced (its property page
+    described by its warning, "Warning!" then "The following settings are for advanced users. …"): the check box
+    "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting: unchecked
+    whenever the panel is made), the Restore defaults button (Space or Enter; it sets the panel's other controls back
+    to `preset.NVDADefaults()`, focus staying on it, nothing said), then, in NVDA's order: the Microsoft UI Automation
+    group's "Use UIA with Microsoft Edge and other Chromium based browsers when available:" (its label split in half
+    by a newline, as NVDA's is; Alt+C, which the categories list's "&Categories:" shares; `[UIA] allowInChromium`,
+    inert: Default (Only when necessary), Only when necessary, Yes, No; Default, Only when necessary and No have
+    NVDA read Chrome through IAccessible2, as the simulation does, while Yes would have it use UI Automation, which
+    isn't simulated: OK's result says so); the Annotations group's Report 'has details' for structured annotations
+    (`ReportDetails`) and Report aria-description always (`ReportAriaDescription`); the Speech group's "Attempt
+    to cancel speech for expired focus events:" (Default (Yes), Yes, No; `CancelExpiredFocusSpeech`), Trim leading
+    silence in speech audio (inert, on) and "Use modern regular expression engine for speech dictionary entries:"
+    (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`, which picks the engine of regular expression
+    speech dictionary entries: see NVDA's speech dictionaries); the Virtual Buffers group's "Load Chromium virtual
+    buffer when document busy." (Default (Enabled), Disabled, Enabled; `LoadChromiumVBufOnBusyState`); the Editable
+    Text group's Caret movement timeout (in ms) (inert, 100, 0 to 2000); the Document Formatting group's Report
+    transparent color values (inert, off: `colors.RGB.fromString` drops the alpha of Chromium's CSS `rgba()`, so
+    no color in a page is transparent to NVDA); and last the "Regular expression for text paragraph navigation"
+    edit box (`TextParagraphRegex`, NVDA's default shown), its text selected as Tab lands on it ("selected …"),
+    typing replacing it, Backspace deleting it (spelling its last character, as NVDA's `_backspaceScriptHelper`
+    does), Up and Down arrow reading it. All are disabled (Tab skips them) until the warning box is checked. OK
+    with a pattern that doesn't compile shows `isValid`'s "Invalid configuration" message box ("Failed to compile
+    text paragraph regular expression: …", the engine's error, `regexp2`'s here, not Python's; Option "Regular
+    expression for text paragraph navigation") and keeps the dialog open. As `AdvancedPanel.onSave` has it, OK
+    applies them when the warning box is checked, or when defaults were restored and every control is still at
+    its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with
+    the warning box unchecked. Left out: the Advanced panel's other controls (NVDA Development, the Microsoft
+    UI Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of
+    the other categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store), which the
+    categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
     Security, Vision, Magnifier, Keyboard, Mouse, Review Cursor, Input Composition, Object Presentation, Browse Mode,

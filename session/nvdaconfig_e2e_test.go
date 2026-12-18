@@ -91,7 +91,7 @@ func TestE2ENVDAConfigurationRevert(t *testing.T) {
 	setAdvanced := func(expired, dict, busy, regex string) preset.NVDASettings {
 		t.Helper()
 		browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("NVDA+Control+V"), press("Shift+Tab"), press("End"), press("Tab"), press("Space"))
-		for range 4 {
+		for range 5 {
 			browseStep(t, b, press("Tab"))
 		}
 		browseStep(t, b, press(expired), press("Tab"), press("Tab"), press(dict), press("Tab"), press(busy))
