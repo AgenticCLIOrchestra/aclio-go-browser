@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.362.0] - 2026-12-18
+
+### Added
+- NVDA's multi-press global commands work while a JavaScript dialog (alert, confirm, prompt, beforeunload) is open, as NVDA's `globalCommands` scripts work over any window (`session/jsdialog.go`). Until now they changed nothing and the result said they weren't simulated:
+  - NVDA+T pressed three times copies the dialog's title, "Copied to clipboard: 127.0.0.1:8080 says" (`script_title`, `api.copyToClip(title, notify=True)`)
+  - NVDA+Control+X copies the last speech, "Copied to clipboard: …", or says "Nothing to copy" (`script_copyLastSpokenInformation`)
+  - NVDA+X pressed twice opens the "Last spoken information" window, and NVDA+Shift+Up arrow pressed four times the prompt field's selection in an "NVDA Message" window (`ui.browseableMessage`), over the dialog. The window has the keys (`jsDialogMessageKey`: its document, buttons, NVDA+B, NVDA+C and the review cursor, as over the page); Escape or Close gives focus back to the dialog's control, NVDA saying the dialog, then the control, as focus returns (`eventHandler.doPreGainFocus`)
+  - The page is frozen, so NVDA writes the clipboard itself (`writeClipboard`): the session's clipboard (NVDA+C, Chrome's Paste) has the text at once, the page's system clipboard once the dialog closes (`syncClipboard`). The same holds in the Open and Color dialogs
+- VoiceOver is unchanged: it hears none of NVDA's windows, and its keys in the dialog (`jsDialogVOKey`) are as before
+- The README's JavaScript dialogs and Browseable messages paragraphs describe it
+- Updated tests: `TestE2EJavaScriptDialogs` (the four commands in a prompt, Escape and Close back in it), `TestE2EBrowseableMessages` (the window over an alert), `TestJSDialogTitle` (NVDA+T's presses copying the title)
+
 ## [0.361.0] - 2026-12-18
 
 ### Added

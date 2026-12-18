@@ -18,7 +18,8 @@ import (
 // dialog") and, as on any page load, the document's name (its title) and
 // reads it through (autoSayAllOnPageLoad). Keys go to the dialog while it
 // is open: Tab moves to the buttons, Alt+C copies the message ("Copied to
-// clipboard"), Escape closes it, back in the page. Its document is read
+// clipboard"), Escape closes it, back in the page (or in the JavaScript
+// dialog it opened over, see jsdialog.go). Its document is read
 // with browse mode's caret keys (cursorManager's, see cursorManagerKey):
 // the arrows by line and character, Control with them by word and
 // paragraph, Alt+Up / Down arrow by sentence, Home / End, Page Up / Down,
@@ -271,7 +272,9 @@ func sayMessageFocus(a *announcer, m *browseableMsg, withDialog bool) {
 }
 
 // browseableKey handles key k (pressed repeats times before it) while a
-// message window is open, and returns what to report back.
+// message window is open, and returns what to report back. buf is the
+// page's document closing it returns to; nil when the window is open over a
+// JavaScript dialog, which gets the focus back instead.
 func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 	st := a.nvda
 	m := st.message
@@ -285,6 +288,15 @@ func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 			// the focus back (event_gainFocus: LiveText watches again).
 			recogGainFocus(a, st.recog)
 			return "NVDA closed its message window, back in its Result document."
+		}
+		if jd := st.jsDialog; jd != nil {
+			// Opened over a JavaScript dialog (see jsdialog.go), whose
+			// control gets the focus back: NVDA says the dialog again, then
+			// the control (eventHandler.doPreGainFocus: the foreground and
+			// the focus ancestors that changed).
+			jd.last = nil
+			sayJSDialogControl(a, jd)
+			return "NVDA closed its message window, back in " + dialogWhat(jd) + ", which is still open."
 		}
 		returnToDocument(a, buf)
 		return "NVDA closed its message window, back in the page."

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,6 +24,31 @@ func TestJSDialogTitle(t *testing.T) {
 	} {
 		if got := jsDialogTitleFor(c.url); got != c.want {
 			t.Errorf("%s: %q, want %q", c.url, got, c.want)
+		}
+	}
+	// NVDA+T says the title, spells it pressed twice, and pressed three times
+	// or more copies it (api.copyToClip(title, notify=True)): the page is
+	// frozen, so on the session's clipboard, for the page's once the dialog
+	// closes.
+	title := jsDialogTitleFor("about:blank")
+	for _, c := range []struct {
+		repeats int
+		want    []string
+	}{
+		{0, []string{title}},
+		{2, []string{"Copied to clipboard: " + title}},
+		{3, []string{"Copied to clipboard: " + title}},
+	} {
+		a := &announcer{nvda: nvdaOf(&Browser{}), gate: newDialogGate()}
+		a.gate.color = true // a dialog freezes the page
+		jd := &jsDialog{kind: "alert", title: title, message: "Saved", focus: jsOK}
+		a.nvda.jsDialog = jd
+		msg := jsDialogReport(a, jd, reportTitle, c.repeats)
+		if got := preset.NVDASaid(a.said); !slices.Equal(got, c.want) || strings.Contains(msg, "isn't simulated") {
+			t.Errorf("NVDA+T, repeats %d: said %q (%q), want %q", c.repeats, got, msg, c.want)
+		}
+		if copied := c.repeats >= 2; copied != (a.nvda.clipboard == title) || copied != (a.nvda.clipboardPending != nil) {
+			t.Errorf("NVDA+T, repeats %d: clipboard %q, pending %v", c.repeats, a.nvda.clipboard, a.nvda.clipboardPending)
 		}
 	}
 }

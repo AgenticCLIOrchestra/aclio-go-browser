@@ -1236,8 +1236,17 @@ func copyText(a *announcer, copied string) error {
 }
 
 // writeClipboard puts text on the clipboard as NVDA writes to it (copyJS),
-// and reports whether it could.
+// and reports whether it could. While a dialog freezes the page (see
+// jsdialog.go) no script runs in it: NVDA writes the clipboard itself
+// (api.copyToClip doesn't go through the browser), so the text is the
+// session's clipboard at once (NVDA+C, Paste read it), and the page's
+// system clipboard gets it once the dialog closes (syncClipboard).
 func writeClipboard(a *announcer, text string) bool {
+	if dialogOpen(a.gate) {
+		a.nvda.clipboard = text
+		a.nvda.clipboardPending = &text
+		return true
+	}
 	var res struct {
 		Result struct {
 			Value bool `json:"value"`
@@ -1251,7 +1260,7 @@ func writeClipboard(a *announcer, text string) bool {
 	}, &res); err != nil || !res.Result.Value {
 		return false
 	}
-	a.nvda.clipboard = text
+	a.nvda.clipboard, a.nvda.clipboardPending = text, nil
 	return true
 }
 
