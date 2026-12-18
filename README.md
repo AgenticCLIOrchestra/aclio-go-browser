@@ -1375,13 +1375,13 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   macOS 15.5 with Chrome 139: "instead a noise indicates this is secure information"; none with typing echo
   "nothing", nor for deleting or moving the caret there, low confidence), `(sound: alert)`, the alert earcon,
   just before what an assertive live region says (`role="alert"` or `aria-live="assertive"`, not a polite one;
-  Patrick H. Lauke's live region tests: "prefixed with earcon"), `(sound: rotor click)` before each setting a two-finger
-  rotate turns the trackpad gestures rotor to (Apple: "As you 'turn' the rotor, VoiceOver speaks each setting and plays
-  a clicking sound"; said of the gesture only, so VO+Command+ArrowRight / ArrowLeft play none). Apple names none of
-  them, so which play, and their
-  names, are low confidence (medium that the alert earcon plays). A sound is not speech: VO+Z doesn't repeat it,
-  VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and it is never marked cut off nor cuts off
-  speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off by default): every one of VoiceOver's
+  Patrick H. Lauke's live region tests: "prefixed with earcon"), `(sound: rotor click)` before each setting a
+  two-finger rotate turns the trackpad gestures rotor to (Apple: "As you 'turn' the rotor, VoiceOver speaks each
+  setting and plays a clicking sound"; said of the gesture only, so VO+Command+ArrowRight / ArrowLeft play none).
+  Apple names none of them, so which play, and their names, are low confidence (medium that the alert earcon
+  plays). A sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level leaves
+  it alone, and it is never marked cut off nor cuts off speech.
+  A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off by default): every one of VoiceOver's
   `(sound: …)` items is left out of its feed, these and the tones the Verbosity "Play Tone" options play (`(sound:
   link tone)`, `(sound: attribute tone)`, `(sound: status tone)`, `(sound: page loading tone)`, the indentation
   tones, …; Apple doesn't say whether those count as sound effects, low confidence), so

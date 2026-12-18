@@ -415,9 +415,10 @@ func voSoundPhrase(a *announcer, unmuted, muted string) string {
 // voSoundEffect reports whether it is one of VoiceOver's sound effects,
 // which "Mute sound effects" silences: every "(sound: …)" item VoiceOver
 // plays. That takes in the voSound… earcons above (the gestures rotor's
-// click, voSoundRotor, too) and the page loading tone, and also the tones the Verbosity "Play Tone" options play
-// (voLinkTone, voAttributeTone, voDeleteTone, voCapitalTone,
-// voMisspelledTone, voSpacesTone, voIndentTone, voProgressTone,
+// click, voSoundRotor, too) and the page loading tone, and also the
+// tones the Verbosity "Play Tone" options play (voLinkTone,
+// voAttributeTone, voDeleteTone, voCapitalTone, voMisspelledTone,
+// voSpacesTone, voIndentTone, voProgressTone,
 // voStatusTone, voRowsTone): low confidence, as Apple doesn't say
 // whether those are sound effects the setting mutes. The help tag
 // notification (preset.VoiceOverHelpTagNotification) is speech and
