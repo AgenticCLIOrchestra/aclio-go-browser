@@ -91,9 +91,9 @@ type Preset struct {
 	// VoiceOverSpeakSummary turns on VoiceOver Utility's Web > General >
 	// "When loading a new webpage: Speak webpage summary", for a preset that
 	// perceives the focused element: when a page loads (and VoiceOver is
-	// on), after the page's title and "HTML content", VoiceOver says how
-	// many headings and links it has ("3 headings, 12 links", from the
-	// rotor's lists; low confidence on the wording). Apple doesn't state the
+	// on), after the page's title and "HTML content", VoiceOver counts
+	// the items of each of its rotor's lists ("The Shop page has 3 headers
+	// 12 links", medium confidence on the wording). Apple doesn't state the
 	// default; it is taken to be off (low confidence), so the zero value
 	// says the title alone.
 	VoiceOverSpeakSummary bool

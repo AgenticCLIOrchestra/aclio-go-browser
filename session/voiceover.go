@@ -86,7 +86,7 @@ import (
 // reads from the top of the page to the cursor, which stays;
 // VO-Command-Page Down / Page Up read the next / previous sentence from the
 // cursor's item, moving on to the next item outside its paragraph at its
-// end; VO-Shift-I reads the page's statistics (voPageStatistics).
+// end; VO-Shift-I reads the page's statistics, its webpage summary (voPageSummary).
 //
 // The VoiceOver cursor is VoiceOver's own, one per tab, apart from focus and
 // from NVDA's browse mode cursor. Its items come from the page's
@@ -6659,12 +6659,16 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		s := voPageStatistics(voRotor(a, buf))
+		var title string
+		if err := evalValue(a, windowTitleJS, &title); err != nil {
+			return nil, true, err
+		}
+		s := voPageSummary(title, voRotor(a, buf))
 		if s == "" {
-			return handled("VoiceOver's rotor includes none of the lists its web page statistics count (Headings, Links, Form Controls, Tables, Landmarks), so it said nothing" + unchanged)
+			return handled("VoiceOver's rotor includes no lists, so its web page statistics counted nothing and it said nothing" + unchanged)
 		}
 		sayVOOwn(a, s)
-		return handled("VoiceOver read the web page's statistics, counted from its rotor's lists (the wording is low confidence: Apple doesn't document it)" + unchanged)
+		return handled("VoiceOver read the web page's statistics, its webpage summary counting each of its rotor's lists with items (the wording follows Apple's one example: medium confidence)" + unchanged)
 	case "vo+tab":
 		a.vo.passNext = true
 		return handled("VoiceOver will ignore the next key, letting it through to the page; the key didn't reach the page or NVDA.")

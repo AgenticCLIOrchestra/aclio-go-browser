@@ -99,7 +99,8 @@ VO+Shift+Home / End do (Apple's spelling for keyboards without these keys
 works too: Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown is Home / End /
 PageUp / PageDown in a VO key, so VO+Fn+ArrowRight is VO+End and
 VO+Shift+Fn+ArrowDown VO+Shift+PageDown), VO+Shift+I the
-page's counts of headings, links, form controls, tables and landmarks, and
+page's statistics (the webpage summary: "The Shop page has 3 headers 12
+links 2 window spots 1 form control", each rotor list with items counted), and
 VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
 frame or web spot (VO+Command+Shift+} sets one, pressed twice it is the
 sweet spot, first in the rotor's Web Spots list; VO+Command+Shift+{ removes
@@ -135,7 +136,9 @@ too. VoiceOver's rotor has its default lists
 (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots,
 and Articles, each even when the page has none of its items; no Images, Visited Links or Frames) unless this
 preset changes them, when you are told below which lists it has, in order;
-VO+Shift+I and the page load summary then count only the lists it has.
+VO+Shift+I and the page load summary count the items of every list it has
+("The <title> page has 3 headers 12 links …", the address without a title),
+in its order, leaving out a list with none.
 VoiceOver's interaction keys act on the
 item under its cursor: VO+Shift+Space clicks the mouse there (twice, a
 double-click), VO+Return selects a menu or list item, VO+Command+Return

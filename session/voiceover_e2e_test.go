@@ -120,7 +120,7 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"VO+Command+N", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
 		{"VO+Command+N", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+Command+N", []string{voSoundNotFound}},
-		{"VO+Shift+I", []string{"4 headings, 3 links, 1 form control, 0 tables, 2 landmarks"}},
+		{"VO+Shift+I", []string{"The Rotor page has 4 headers 3 links 1 form control 2 landmarks 6 window spots 6 web spots"}},
 		{"VO+Command+F", []string{voSoundNotFound}}, // no frames
 		// Hot spots: VO+Shift+number sets one on the cursor's item (or
 		// removes it, on it), VO+number jumps there, VO+Command+number

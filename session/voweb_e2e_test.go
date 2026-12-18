@@ -306,8 +306,8 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		t.Errorf("VO+U on Images: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("Escape"))
-	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"1 heading"}) {
-		t.Errorf("VO+Shift+I: VoiceOver %q, want the headings alone", vo)
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"The Rotor lists page has 1 image 1 visited link 1 header"}) {
+		t.Errorf("VO+Shift+I: VoiceOver %q, want the rotor's lists in its order", vo)
 	}
 	// The frame is a group: its hint is a frame's.
 	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow.", exitHint}
