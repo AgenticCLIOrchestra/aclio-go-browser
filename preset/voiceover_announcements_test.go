@@ -155,3 +155,29 @@ func TestValidateVoiceOverNavigation(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateVoiceOverQuickNav checks VoiceOver Utility's Commands > Quick
+// Nav options: "Left and right arrow keys" is "" (the default) or one of its
+// four choices, in VoiceOver Utility's order; the two switches are any value.
+func TestValidateVoiceOverQuickNav(t *testing.T) {
+	p := Blind()
+	for _, v := range append(VoiceOverQuickNavLeftRightSettings(), "") {
+		p.VoiceOverQuickNavLeftRight = v
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverQuickNavLeftRight %q: %v", v, err)
+		}
+	}
+	if got := VoiceOverQuickNavLeftRightSettings(); len(got) != 4 || got[0] != VoiceOverLeftRightArrow || got[1] != VoiceOverLeftRightSingle ||
+		got[2] != VoiceOverLeftRightBoth || got[3] != VoiceOverLeftRightNothing {
+		t.Errorf("Left and right arrow keys settings %q, want VoiceOver Utility's order", got)
+	}
+	p.VoiceOverQuickNavTypingOff, p.VoiceOverQuickNavToggleTone = true, true
+	if err := Validate(p); err != nil {
+		t.Errorf("Quick Nav switches on: %v", err)
+	}
+	p.VoiceOverQuickNavLeftRight = "toggle"
+	err := Validate(p)
+	if err == nil || !strings.Contains(err.Error(), `VoiceOverQuickNavLeftRight: unknown setting "toggle"`) {
+		t.Errorf("error %v, want the unknown Left and right arrow keys setting", err)
+	}
+}

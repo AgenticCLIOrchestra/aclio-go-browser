@@ -366,7 +366,7 @@ func voWindowQuickNav(a *announcer, k key, chord string) (bool, *string, error) 
 				return voWindowKey(a, key{base: k.base, shift: k.shift, vo: true})
 			}
 		}
-	} else if !a.vo.single || !k.isChar() || inTextField(a) {
+	} else if !a.vo.single || !k.isChar() || voTypesInField(a) {
 		return false, nil, nil
 	}
 	s := voWindowRefuse(a, voCursorOf(a).window)

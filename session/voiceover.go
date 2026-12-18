@@ -1155,13 +1155,7 @@ func voKeyRun(a *announcer, k key) (bool, *string, error) {
 			return true, &res, err
 		}
 	case plainVO && base == "q":
-		a.vo.single = !a.vo.single
-		if a.vo.single {
-			sayVOOwn(a, "Single-Key Quick Nav on")
-			return handled("VoiceOver turned single-key Quick Nav on: unless NVDA's browse mode takes them, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites.")
-		}
-		sayVOOwn(a, "Single-Key Quick Nav off")
-		return handled("VoiceOver turned single-key Quick Nav off: letters reach the page again.")
+		return handled(voToggleSingle(a))
 	case shiftVO && base == "q":
 		return handled(voToggleArrows(a))
 	case shiftVO && base == "k":
@@ -2040,7 +2034,7 @@ func voTakesTyping(b *Browser) bool {
 	if nvdaWindowHasKeys(a.nvda) {
 		return false
 	}
-	return voOwnKeys(a.vo) || a.vo.single && !nvdaModeTakesKeys(a.nvda) && !inTextField(a) && !voPageTakesChars(a)
+	return voOwnKeys(a.vo) || a.vo.single && !nvdaModeTakesKeys(a.nvda) && !voTypesInField(a) && !voPageTakesChars(a)
 }
 
 // inTextField reports whether focus is in a field that takes typed text.
@@ -2101,14 +2095,19 @@ func voKeptResult(kept int) string {
 	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find or custom label field, keyboard help, the VO lock or scrolling): they didn't reach the page.", kept)
 }
 
-// voQuickNavKey is a key that isn't a VO key, with Quick Nav on (or two
-// arrows together, which toggle arrow-key Quick Nav).
+// voQuickNavKey is a key that isn't a VO key, with Quick Nav on (or
+// ArrowLeft and ArrowRight together, which toggle Quick Nav as "Left and
+// right arrow keys" has it: voLeftRight).
 func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 	if chord == "Left+Right" {
-		msg := voToggleArrows(a)
-		return true, &msg, nil
+		if ok, msg := voLeftRight(a); ok {
+			return true, &msg, nil
+		}
+		if !a.vo.arrows {
+			return false, nil, nil // "do nothing": the two arrows reach the page
+		}
 	}
-	if voOnAlert(a) && (a.vo.arrows && (chord != "" || voQuickNavArrow(k)) || a.vo.single && k.isChar() && !inTextField(a)) {
+	if voOnAlert(a) && (a.vo.arrows && (chord != "" || voQuickNavArrow(k)) || a.vo.single && k.isChar() && !voTypesInField(a)) {
 		voLeaveAlert(a) // Quick Nav navigates from where the cursor was in the page (voalert.go)
 	}
 	if voAtWindow(a) {
@@ -2117,7 +2116,7 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 	if a.vo.arrows && (chord != "" || voQuickNavArrow(k)) {
 		return voArrowKey(a, k, chord)
 	}
-	if a.vo.single && k.isChar() && !inTextField(a) {
+	if a.vo.single && k.isChar() && !voTypesInField(a) {
 		return voSingleKey(a, k)
 	}
 	return false, nil, nil
@@ -2130,15 +2129,41 @@ func voQuickNavArrow(k key) bool {
 	return shiftArrow || k.plain() && slices.Contains([]string{"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"}, k.base)
 }
 
-// voToggleArrows toggles arrow-key Quick Nav.
+// voArrowsOnInfo is what arrow-key Quick Nav, turned on, does.
+const voArrowsOnInfo = "Unless NVDA's browse mode takes them, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting). Unless VoiceOver always allows keyboard commands to navigate websites, a single arrow still reaches the page in a widget that handles it (a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button, combo box or role=\"application\")."
+
+// voToggleArrows toggles arrow-key Quick Nav (VO-Shift-Q, or ArrowLeft and
+// ArrowRight together: voLeftRight).
 func voToggleArrows(a *announcer) string {
 	a.vo.arrows = !a.vo.arrows
+	voSayQuickNavToggle(a, "Quick Nav", a.vo.arrows)
 	if a.vo.arrows {
-		sayVOOwn(a, "Quick Nav on")
-		return "VoiceOver turned arrow-key Quick Nav on: unless NVDA's browse mode takes them, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting). Unless VoiceOver always allows keyboard commands to navigate websites, a single arrow still reaches the page in a widget that handles it (a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button, combo box or role=\"application\")."
+		return "VoiceOver turned arrow-key Quick Nav on: " + strings.ToLower(voArrowsOnInfo[:1]) + voArrowsOnInfo[1:]
 	}
-	sayVOOwn(a, "Quick Nav off")
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."
+}
+
+// voSingleOnInfo is what single-key Quick Nav, turned on, does, as "Always
+// allow typing in text fields" has it (voquicknav.go).
+func voSingleOnInfo(a *announcer) string {
+	keys := " (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one)"
+	where := "letters outside text fields are VoiceOver's" + keys
+	if voQuickNavOf(a).typingOff {
+		where = "letters" + keys + " are VoiceOver's, in a text field too unless VoiceOver is interacting with it (VO+Shift+ArrowDown; typing isn't always allowed in text fields here)"
+	}
+	return "Unless NVDA's browse mode takes them, " + where + " and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites."
+}
+
+// voToggleSingle toggles single-key Quick Nav (VO-Q, or ArrowLeft and
+// ArrowRight together: voLeftRight).
+func voToggleSingle(a *announcer) string {
+	a.vo.single = !a.vo.single
+	voSayQuickNavToggle(a, "Single-Key Quick Nav", a.vo.single)
+	if a.vo.single {
+		info := voSingleOnInfo(a)
+		return "VoiceOver turned single-key Quick Nav on: " + strings.ToLower(info[:1]) + info[1:]
+	}
+	return "VoiceOver turned single-key Quick Nav off: letters reach the page again."
 }
 
 // voArrowKey is an arrow key, or two together, with arrow-key Quick Nav on:
@@ -5530,7 +5555,9 @@ const (
 // (VO-Shift-K, vocommands.go; low confidence likewise); and VO-Shift-S's scroll mode (low confidence) and
 // the three-finger tap's scroll page (medium confidence; voscroll.go); and
 // MathML's words, "squared", "over", "square root of", "sub", … (vomath.go;
-// low confidence: Apple publishes none of the Mac's math words).
+// low confidence: Apple publishes none of the Mac's math words); and the
+// sounds "When toggling Quick Nav" at Play Tone plays (voquicknav.go; low
+// confidence: Apple names none).
 var voWords = map[string]string{
 	"actions": "Actions",
 	// A find command on the last item it finds (voSayLast): "Last link",
@@ -5707,6 +5734,12 @@ var voWords = map[string]string{
 	// confidence) and Play Tone's sound (Apple names none: low confidence).
 	"percentLoaded":   "percent loaded",
 	"pageLoadingTone": "(sound: page loading tone)",
+
+	// "When toggling Quick Nav" at Play Tone (voquicknav.go): the sounds
+	// turning Quick Nav on and off play in place of the words. Apple names
+	// neither: low confidence.
+	"quickNavOnTone":  "(sound: quick nav on)",
+	"quickNavOffTone": "(sound: quick nav off)",
 
 	// VO-Return starting and stopping a text selection in a text field
 	// VoiceOver interacts with (vocontrol.go; low confidence: Apple

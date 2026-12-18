@@ -170,6 +170,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverCommandsGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverQuickNavDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := voiceOverActivitiesGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -745,6 +748,35 @@ func voiceOverNavDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's navigation settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverQuickNavDiffGuide says which of VoiceOver Utility's Commands >
+// Quick Nav options p sets to something other than the default, "" when
+// none.
+func voiceOverQuickNavDiffGuide(p preset.Preset) string {
+	var lines []string
+	if p.VoiceOverQuickNavTypingOff {
+		lines = append(lines, `VoiceOver doesn't always allow typing in text fields: while single-key Quick Nav is on (and NVDA's browse mode doesn't take the keys), a character key typed or pressed in a focused text field is VoiceOver's Quick Nav key (h the next heading, …) and doesn't reach the field, unless VoiceOver is interacting with the field (VO+Shift+ArrowDown on it; VO+Shift+ArrowUp stops). To type there, interact with the field first, or turn single-key Quick Nav off with VO+Q.`)
+	}
+	switch p.VoiceOverQuickNavLeftRight {
+	case preset.VoiceOverLeftRightSingle:
+		lines = append(lines, `ArrowLeft+ArrowRight (pressed together) turns single-key Quick Nav on and off, as VO+Q does, not arrow-key Quick Nav (VO+Shift+Q still does that).`)
+	case preset.VoiceOverLeftRightBoth:
+		lines = append(lines, `ArrowLeft+ArrowRight (pressed together) turns arrow-key and single-key Quick Nav on and off together: both on when both are off, otherwise both off.`)
+	case preset.VoiceOverLeftRightNothing:
+		lines = append(lines, `ArrowLeft+ArrowRight (pressed together) does nothing for VoiceOver: it reaches the page while arrow-key Quick Nav is off, and does nothing while it is on; VO+Q and VO+Shift+Q turn Quick Nav on and off.`)
+	}
+	if p.VoiceOverQuickNavToggleTone {
+		muted := ""
+		if p.VoiceOverMuteSounds {
+			muted = ` (muted here with the other sound effects, so turning Quick Nav on or off is silent)`
+		}
+		lines = append(lines, `When Quick Nav is turned on or off, VoiceOver plays a tone, "(sound: quick nav on)" / "(sound: quick nav off)", instead of saying "Quick Nav on" or "Single-Key Quick Nav on"`+muted+`.`)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "VoiceOver's Quick Nav options here differ from its defaults. " + strings.Join(lines, " ")
 }
 
 // voiceOverCommandsGuide says which inputs p's VoiceOver User command set

@@ -129,4 +129,22 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	if len(takePageKeys(t, b)) != 0 {
 		t.Error("the page got the User command set's keys")
 	}
+
+	// With "Always allow typing in text fields" off, the user's Quick Nav
+	// key works in a text field too: y finds the heading after the field.
+	SetVoiceOverQuickNavTyping(b, false)
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{{Command: "Find the next heading", Input: preset.VoiceOverInputQuickNav, Key: "y"}})
+	do(t, b, click("#f"))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"y", []string{"End", "heading level 2", onPage("heading level 2"), exitHint}},
+		{"VO+Q", []string{"Single-Key Quick Nav off"}},
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("y in the text field, typing not always allowed: the page got %q, want nothing", got)
+	}
+	SetVoiceOverQuickNavTyping(b, true)
+	do(t, b, js(`document.activeElement.blur()`))
+	TakeAnnouncements(b)
 }

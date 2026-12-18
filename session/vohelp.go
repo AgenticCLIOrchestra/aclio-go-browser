@@ -218,7 +218,7 @@ func voQuickNavDoc(a *announcer, k key, chord string) string {
 		return ""
 	}
 	arrows := a.vo.arrows && (chord != "" || voQuickNavArrow(k) || voShiftArrow(k))
-	single := a.vo.single && chord == "" && k.isChar() && !k.cmd && !k.fn && !inTextField(a)
+	single := a.vo.single && chord == "" && k.isChar() && !k.cmd && !k.fn && !voTypesInField(a)
 	for _, c := range voQuickNavCommandsFor(a, arrows, single) {
 		if cc := arrowChord(c.key); chord != "" || cc != "" {
 			if cc == chord {

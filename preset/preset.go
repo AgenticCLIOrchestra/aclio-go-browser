@@ -446,6 +446,33 @@ type Preset struct {
 	// (VO+H+H) describe them. NVDA is unaffected: VO keys and Quick Nav keys
 	// never reach it, and its gestures are NVDASettings.Gestures.
 	VoiceOverCommands []VoiceOverCommandAssignment
+	// VoiceOverQuickNavTypingOff turns off VoiceOver Utility's Commands >
+	// Quick Nav > "Always allow typing in text fields" ("Type text instead
+	// of entering commands when the VoiceOver cursor is focused on a text
+	// area"), for a preset that perceives the focused element. Apple states
+	// no default; the zero value is on (low confidence), typed characters
+	// reaching a focused text field whatever Quick Nav does. Off, while
+	// single-key Quick Nav is on a character key in a focused text field is
+	// VoiceOver's Quick Nav key, as anywhere else, unless VoiceOver is
+	// interacting with the field (VO+Shift+ArrowDown); the type action then
+	// goes key by key through VoiceOver. NVDA is unaffected: its modes that
+	// take the keys keep them.
+	VoiceOverQuickNavTypingOff bool
+	// VoiceOverQuickNavLeftRight is VoiceOver Utility's Commands > Quick Nav
+	// > "Left and right arrow keys", for a preset that perceives the focused
+	// element: what pressing ArrowLeft and ArrowRight together does. Apple
+	// states no default; the zero value is "arrow" (toggle arrow-key Quick
+	// Nav, low confidence); "single" toggles single-key Quick Nav, "both"
+	// both, "nothing" nothing (the arrows then are as any two arrows).
+	VoiceOverQuickNavLeftRight VoiceOverQuickNavLeftRight
+	// VoiceOverQuickNavToggleTone sets VoiceOver Utility's Commands > Quick
+	// Nav > "When toggling Quick Nav" to Play Tone, for a preset that
+	// perceives the focused element: turning single-key or arrow-key Quick
+	// Nav on or off (VO+Q, VO+Shift+Q, ArrowLeft+ArrowRight) plays
+	// "(sound: quick nav on)" / "(sound: quick nav off)" (low confidence in
+	// the names) in place of the words; VoiceOverMuteSounds mutes it. Apple
+	// states no default; the zero value is Speak (low confidence).
+	VoiceOverQuickNavToggleTone bool
 	// VoiceOverInitialPosition is VoiceOver Utility's Navigation > "Initial
 	// position of VoiceOver cursor", for a preset that perceives the focused
 	// element: the zero value is "keyboard focused item" (taken as the

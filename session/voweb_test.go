@@ -52,4 +52,23 @@ func TestVoiceOverQuickNavLeavesKey(t *testing.T) {
 	if !voPageTakesChars(&announcer{last: inApp, vo: &voState{single: true}}) || voPageTakesChars(&announcer{last: listbox, vo: &voState{single: true}}) {
 		t.Error("voPageTakesChars: want true in an application only")
 	}
+	// With "Always allow typing in text fields" off, a letter in a text
+	// field is single-key Quick Nav's: a role="application" still leaves it
+	// to the page (with "Always allow keyboard commands" off), a plain field
+	// doesn't (Quick Nav takes it).
+	plainField := &preset.FocusedElement{Role: ptrStr("textbox")}
+	plainField.Editable = true
+	for _, c := range []struct {
+		name string
+		fe   *preset.FocusedElement
+		want bool
+	}{
+		{"a letter in a text field in an application, typing not always allowed", field, true},
+		{"a letter in a plain text field, typing not always allowed", plainField, false},
+	} {
+		a := &announcer{last: c.fe, vo: &voState{arrows: true, single: true}, voQuickNav: voQuickNavSettings{typingOff: true}}
+		if got := voQuickNavLeavesKey(a, parseKey("h"), ""); got != c.want {
+			t.Errorf("%s: leaves the key %v, want %v", c.name, got, c.want)
+		}
+	}
 }

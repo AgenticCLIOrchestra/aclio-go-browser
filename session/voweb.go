@@ -429,7 +429,7 @@ func voQuickNavLeavesKey(a *announcer, k key, chord string) bool {
 	if a.vo.arrows && (voQuickNavArrow(k) || voShiftArrow(k)) {
 		return voInKeyWidget(a, false)
 	}
-	if a.vo.single && k.isChar() && !inTextField(a) {
+	if a.vo.single && k.isChar() && !voTypesInField(a) {
 		return voInKeyWidget(a, true)
 	}
 	return false
