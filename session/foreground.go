@@ -627,7 +627,7 @@ func logViewerObjects(a *announcer, m *browseableMsg) []fgObject {
 	text := strings.Join(m.lines, "\n")
 	edit := &preset.FocusedElement{Role: &textbox, Value: &text}
 	edit.ReadOnly, edit.Multiline = true, true
-	edit.Caret = &preset.FieldCaret{Selected: string(m.selectedText()), Line: m.lines[m.caretLine()]}
+	edit.Caret = &preset.FieldCaret{Selected: string(messageSelectedText(m)), Line: m.lines[messageCaretLine(m)]}
 	return []fgObject{{fe: &preset.FocusedElement{Name: &title}, node: -1}, {fe: edit, node: -1}}
 }
 

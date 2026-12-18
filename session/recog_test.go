@@ -247,3 +247,16 @@ func TestRecogAutoRefreshFocus(t *testing.T) {
 		t.Errorf("focus back: monitoring %v, scheduled %v; want LiveText on, nothing scheduled", d.monitoring, d.scheduled)
 	}
 }
+
+func TestMessageClipboardText(t *testing.T) {
+	for in, want := range map[string]string{
+		"Hello world.\n":              "Hello world.",
+		"Hello world.\nSecond line\n": "Hello world.\r\nSecond line",
+		"Second":                      "Second",
+		"":                            "",
+	} {
+		if got := messageClipboardText([]rune(in)); got != want {
+			t.Errorf("messageClipboardText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

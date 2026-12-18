@@ -2244,7 +2244,7 @@ opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none
   logHandler moves the caret to the end of the log before writing. The log's earlier entries (NVDA's start-up) are
   left out: the text is the new entry only, ending in an empty line.
   - **Keys** go to it, not the page, with NVDA's editable text scripts (`editableText.EditableText`), as in any edit:
-    - Up and Down arrow move the caret a line, at the same column, and NVDA reads the line ("blank" for the empty
+    - Up and Down arrow, Page Up and Down (a page of lines, as in browse mode) move the caret, at the same column, and NVDA reads the line ("blank" for the empty
       one); at the first or last line the caret stays and NVDA reads it again. Control+Home and Control+End go to the
       start and end, read the same way.
     - Left and Right arrow move a character and NVDA reads the character at the caret, by its symbol name ("dash");
@@ -2263,7 +2263,7 @@ opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none
       caret, which it follows (`review.handleCaretMove`).
     - Escape closes it (`onOutputKeyDown`), and focus comes back as from NVDA's other windows: the focused element in
       focus mode, "<title> document" and the cursor's line in browse mode.
-    - Page Up and Down, Alt+Up and Down arrow and other keys aren't simulated there. The global commands that work in
+    - Alt+Up and Down arrow and other keys aren't simulated there. The global commands that work in
       a message window work there too.
   - In on-demand speech mode the window opens silently (NVDA+F1 isn't `speakOnDemand`).
 - Input help describes the key without opening anything. NVDA+Control+Shift+F1 isn't simulated (see below).

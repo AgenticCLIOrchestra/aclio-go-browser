@@ -1208,7 +1208,7 @@ func sayLogViewer(a *announcer, m *browseableMsg) {
 
 // sayLogLine says the Log Viewer's line at the caret ("blank" when empty).
 func sayLogLine(a *announcer, m *browseableMsg) {
-	if l := m.lines[m.caretLine()]; strings.TrimSpace(l) != "" {
+	if l := m.lines[messageCaretLine(m)]; strings.TrimSpace(l) != "" {
 		sayNVDA(a, l)
 		return
 	}
@@ -1257,8 +1257,9 @@ func logLineBounds(text []rune, p int) (int, int) {
 // before / the next one (words as winWordUnit has them, a line feed a word
 // of its own), Control+Up / Down arrow the paragraph's start / the next one
 // (a line here, read as one), Control+Home / End the text's start / end
+// (by line), Page Up / Down a page of lines up / down at the same column
 // (by line). ok is false for any other key.
-func logMove(m *browseableMsg, k key, p int) (to int, unit recogUnit, ok bool) {
+func logMove(m *browseableMsg, k key, p, page int) (to int, unit recogUnit, ok bool) {
 	text := m.doc.text
 	ls, le := logLineBounds(text, p)
 	switch {
@@ -1298,6 +1299,8 @@ func logMove(m *browseableMsg, k key, p int) (to int, unit recogUnit, ok bool) {
 		return ls, recogCharacter, true
 	case k.base == "End":
 		return le, recogCharacter, true
+	case k.base == "PageUp" || k.base == "PageDown":
+		return logLines(text, p, ls, page, k.base == "PageDown"), recogLine, true
 	case k.base == "ArrowUp":
 		if ls == 0 {
 			return p, recogLine, true // the first line: the caret stays
@@ -1349,7 +1352,7 @@ func logCaretMoved(a *announcer, m *browseableMsg) {
 		return
 	}
 	if cur := winSync(a, st, t); cur == t.focus {
-		st.winNav.line, st.winNav.offset = runeLinePos(m.doc.text, m.caretPos())
+		st.winNav.line, st.winNav.offset = runeLinePos(m.doc.text, messageCaretPos(m))
 	}
 }
 
@@ -1381,23 +1384,23 @@ func logViewerKey(a *announcer, buf *vbuf, k key, repeats int) string {
 		onDemand(st, func() {
 			switch {
 			case k.base == "ArrowUp" && !k.shift:
-				if l := m.lines[m.caretLine()]; repeats > 0 && strings.TrimSpace(l) != "" {
+				if l := m.lines[messageCaretLine(m)]; repeats > 0 && strings.TrimSpace(l) != "" {
 					saySpelling(a, l, repeats > 1)
 				} else {
 					sayLogLine(a, m)
 				}
 				msg = "NVDA read the Log Viewer's line at its caret; nothing changed."
 			case k.base == "ArrowUp" && k.shift:
-				sayWindowSelection(a, m.selectedText(), repeats)
+				sayWindowSelection(a, messageSelectedText(m), repeats)
 				msg = reported
 			case k.base == "ArrowDown" && !k.shift:
 				last := len(m.lines) - 1
-				for l := m.caretLine(); l <= last; l++ {
+				for l := messageCaretLine(m); l <= last; l++ {
 					if strings.TrimSpace(m.lines[l]) != "" {
 						sayNVDA(a, m.lines[l])
 					}
 				}
-				m.caretToLine(last)
+				messageCaretToLine(m, last)
 				logCaretMoved(a, m)
 				msg = "NVDA read its Log Viewer to the end."
 			case strings.EqualFold(k.base, "t") && !k.shift:
@@ -1412,7 +1415,7 @@ func logViewerKey(a *announcer, buf *vbuf, k key, repeats int) string {
 		logCaretMoved(a, m)
 		return "NVDA's Log Viewer: all its text is selected."
 	case k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "c"):
-		t := m.selectedText()
+		t := messageSelectedText(m)
 		if len(t) == 0 {
 			return "NVDA's Log Viewer has no selection: its edit copied nothing, and NVDA said nothing."
 		}
@@ -1421,7 +1424,7 @@ func logViewerKey(a *announcer, buf *vbuf, k key, repeats int) string {
 		}
 		return "NVDA's Log Viewer copied its selected text to the clipboard; NVDA said nothing, as it says nothing copying in an edit."
 	}
-	to, unit, ok := logMove(m, k, active)
+	to, unit, ok := logMove(m, k, active, linesPerPage(a))
 	if !ok {
 		return notSimulated
 	}
@@ -1452,4 +1455,26 @@ func logViewerKey(a *announcer, buf *vbuf, k key, repeats int) string {
 		return "NVDA read the Log Viewer's word at its caret."
 	}
 	return "NVDA read a line of its Log Viewer."
+}
+
+// logLines is the caret n lines below (down) or above p in text, at p's
+// column (ls is p's line start), stopping at the last or first line.
+func logLines(text []rune, p, ls, n int, down bool) int {
+	s, e := ls, 0
+	for i := 0; i < n; i++ {
+		_, le := logLineBounds(text, s)
+		if down {
+			if le >= len(text) {
+				break
+			}
+			s = le + 1
+		} else {
+			if s == 0 {
+				break
+			}
+			s, _ = logLineBounds(text, s-1)
+		}
+	}
+	_, e = logLineBounds(text, s)
+	return min(s+p-ls, e)
 }

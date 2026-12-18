@@ -465,12 +465,13 @@ func TestE2EBrowseableMessages(t *testing.T) {
 		{"Home", []string{"H", "llo world. unselected"}},
 		{"Control+c", []string{"No selection"}},
 		{"Control+a", []string{"Hello world. Second line selected"}},
+		{"Control+c", []string{"Copied to clipboard: Hello world. Second line"}},
 		// From the last position (POSITION_LAST), collapsed: NVDA says
 		// nothing of the selection it drops.
 		{"Control+End", []string{"Second line"}},
 	})
-	if b.nvda.clipboard != "Hel" {
-		t.Errorf("clipboard %q, want Hel", b.nvda.clipboard)
+	if b.nvda.clipboard != "Hello world.\r\nSecond line" {
+		t.Errorf("clipboard %q", b.nvda.clipboard)
 	}
 	// The review cursor followed the caret, in document review
 	// (handleCaretMove): it reads the message, NVDA+Numpad1 / 7 switching
