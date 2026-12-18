@@ -144,7 +144,7 @@ import (
 //
 // VoiceOver hears none of these keys: they are Windows keys (the Mac's
 // Option+F types "ƒ" as before), and on a Mac Chrome has a menu bar instead,
-// which isn't simulated. VoiceOver says what it said for the keys (a
+// which VoiceOver reaches with VO-M (vomenubar.go). VoiceOver says what it said for the keys (a
 // modifier's name, with "Announce when a modifier key is pressed" on),
 // nothing of the toolbar's focus moves or the menu, and the page's focus
 // again only as NVDA hears something that moves it (a load, the address bar
@@ -190,6 +190,14 @@ var chromeUIWords = struct {
 	// hint "inside of a <role>" at the window level (vowindow.go); as preset
 	// words the tablist and toolbar roles.
 	voTabGroup, voToolbar string
+	// The Mac's menu bar, VO-M (vomenubar.go): voMenuBar is what VoiceOver
+	// says as it lands on the bar, voMenuBarItem what it says after a
+	// menu's title (AXMenuBarItem), voSubmenu after an item opening a
+	// submenu, voAppleMenu the Apple menu's name; voKeyNames name a key
+	// equivalent's modifiers (⌃⌥⇧⌘, fn) and its glyphs as VoiceOver reads
+	// them ("Command-T"). Low confidence: Apple documents none of it.
+	voMenuBar, voMenuBarItem, voSubmenu, voAppleMenu string
+	voKeyNames                                       map[string]string
 }{
 	findName:       "Find",
 	findCount:      "%d of %d",
@@ -209,6 +217,16 @@ var chromeUIWords = struct {
 	toolbarName:    "",
 	voTabGroup:     "tab group",
 	voToolbar:      "toolbar",
+	voMenuBar:      "menu bar",
+	voMenuBarItem:  "menu bar item",
+	voSubmenu:      "submenu",
+	voAppleMenu:    "Apple",
+	voKeyNames: map[string]string{
+		"⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command", "fn": "Function",
+		"[": "Left Bracket", "]": "Right Bracket", "→": "Right Arrow", "←": "Left Arrow",
+		"⇥": "Tab", "⌫": "Delete", "⎋": "Escape", ",": "Comma", ".": "Period",
+		";": "Semicolon", ":": "Colon", "+": "Plus", "-": "Minus", "?": "Question Mark",
+	},
 }
 
 // chromeMenuAction is what choosing one of Chrome's context menu items does.
@@ -237,6 +255,8 @@ const (
 	needsForward                   // a next page there
 	needsSelection                 // text selected in the field
 	needsClipboard                 // text on the clipboard
+	needsClosedTab                 // a tab closed in the session (the Mac's menu bar)
+	needsNever                     // never enabled here (a menu header; Stop with no load)
 )
 
 // chromeMenuItem is one of the context menu's items: its label on Windows
@@ -258,6 +278,12 @@ type chromeMenuItem struct {
 	sub     bool
 	plain   bool
 	tab     int
+	// The Mac's menu bar (vomenubar.go): macKey is the key equivalent AppKit
+	// shows ("⇧⌘T"), cmd the Chrome command the item runs (0 for none
+	// simulated), subItems its submenu's items.
+	macKey   string
+	cmd      browserCommand
+	subItems []chromeMenuItem
 }
 
 // chromeMenuKind is which of Chrome's context menus opens: for the page, a
@@ -272,6 +298,10 @@ const (
 	// The app menu and its History submenu (Windows' alone).
 	ctxApp        chromeMenuKind = "app"
 	ctxAppHistory chromeMenuKind = "history"
+	// The Mac's menu bar VO-M reaches (VoiceOver's alone, vomenubar.go):
+	// the bar, and a menu or submenu open in it.
+	ctxMenuBar     chromeMenuKind = "menubar"
+	ctxMenuBarMenu chromeMenuKind = "menubarmenu"
 )
 
 // appMenuItems are Chrome's app menu on Windows (AppMenuModel: IDS_NEW_TAB,
@@ -422,6 +452,9 @@ type chromeMenu struct {
 	// parent is the menu a submenu opened from (the app menu, for its
 	// History submenu), nil for a menu of its own.
 	parent *chromeMenu
+	// menuBar is set for the Mac's menu bar and its menus (vomenubar.go),
+	// shared by them.
+	menuBar *macMenuBar
 }
 
 // findBarKind is the find bar's jsDialog kind.
@@ -1577,9 +1610,19 @@ func chromeMenuTitle(m *chromeMenu, it chromeMenuItem) string {
 }
 
 // voChromeMenuItemSpeech is what VoiceOver says of the Mac menu m's selected
-// item: its title (no key equivalent: see chromeMenus), then its role.
+// item: its title, its key equivalent (the menu bar's; a context menu shows
+// none: see chromeMenus), its role, and "submenu" for an item opening one.
 func voChromeMenuItemSpeech(m *chromeMenu) []string {
-	return []string{m.items[m.sel].mac, chromeUIWords.voMenuItem}
+	it := m.items[m.sel]
+	out := []string{it.mac}
+	if it.macKey != "" {
+		out = append(out, voKeyEquivalent(it.macKey))
+	}
+	out = append(out, chromeUIWords.voMenuItem)
+	if it.sub {
+		out = append(out, chromeUIWords.voSubmenu)
+	}
+	return out
 }
 
 // voShowMenu is VO+Shift+M on the element with backendDOMNodeId backend,
@@ -1642,13 +1685,16 @@ func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, er
 	}
 	a, unlock := omniboxLock(b)
 	m := a.vo.chromeMenu
-	if m == nil || a.cdp == nil || a.page.URL() != m.url {
-		a.vo.chromeMenu = nil // it closed with its page
+	if m == nil || a.cdp == nil || (m.menuBar != nil && a.page != m.menuBar.page) || (m.menuBar == nil && a.page.URL() != m.url) {
+		a.vo.chromeMenu = nil // it closed with its page (the menu bar: with its tab)
 		unlock()
 		return false, nil, nil
 	}
 	voTakeKey(a)
 	a.hint = nil
+	if m.menuBar != nil {
+		return voMenuBarKey(b, a, unlock, m, key, typing) // the menu bar VO-M opened (vomenubar.go)
+	}
 	handled := func(msg string) (bool, *string, error) {
 		unlock()
 		return true, &msg, nil

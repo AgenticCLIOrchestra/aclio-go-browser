@@ -1184,11 +1184,11 @@ what Chrome would do. Escape closes the menu, focus going back where it was (the
 find bar or the page), which NVDA says. So F10 then Enter says "Chrome", "menu button", …, then "New tab Ctrl plus
 T", "t"; Escape says the button again, and Escape again the page. NVDA's object navigation finds the buttons in
 Chrome's tool bar (see Outside the page). These are Windows keys: write `Option+F` (or `Option` alone) for the Mac's
-Option, which types "ƒ" as before and reaches none of this; on a Mac Chrome has a menu bar instead, which isn't
-simulated. VoiceOver's feed is unchanged for these keys: it says what it said for them (a modifier's name, with its
-announcement on) and nothing of the toolbar's focus moves or the menu; a command an item runs (Find..., New tab) is
-heard as its key's. VoiceOver reads and presses the toolbar with its own keys, from Chrome's window (VO+Shift+ArrowUp
-out of the web area: see VoiceOver's keys).
+Option, which types "ƒ" as before and reaches none of this; on a Mac Chrome has a menu bar instead, which VoiceOver
+reaches with VO+M (see VoiceOver's keys). VoiceOver's feed is unchanged for these keys: it says what it said for them
+(a modifier's name, with its announcement on) and nothing of the toolbar's focus moves or the menu; a command an item
+runs (Find..., New tab) is heard as its key's. VoiceOver reads and presses the toolbar with its own keys, from Chrome's
+window (VO+Shift+ArrowUp out of the web area: see VoiceOver's keys).
 
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and
@@ -2442,8 +2442,32 @@ From Apple's VoiceOver guide (navigation and general commands):
   and drops a waiting hint, and the result says resizing or moving Chrome's window or an object by VoiceOver isn't
   simulated. Keyboard help names them "Control-Option-Tilde", "Control-Option-Grave Accent" and so on, and the
   Commands menu lists them under Interaction.
-- **The keys that leave the browser**: VO+D (the Dock), VO+Shift+D (the desktop), VO+M and VO-M-M (the menu bar, its
-  status menus), VO+O (Notification Center), VO+Shift+O (Control Center), VO+Shift+J (an input method or autocorrection
+- **VO+M** ("Move to the menu bar") moves VoiceOver to Chrome's Mac menu bar (`session/vomenubar.go`; Apple's
+  [Use menus](https://support.apple.com/guide/voiceover/vo27974/mac)), on the Apple menu: VoiceOver says "menu bar",
+  "Apple", "menu bar item". The menus are Chrome's (`main_menu_builder.mm`), after the Apple menu: Chrome, File, Edit,
+  View, History, Bookmarks, Profiles, Tab, Window and Help, their items the English `IDS_*_MAC` titles with their key
+  equivalents (`accelerators_cocoa.mm`), in one table (`macMenuBarItems`). ArrowLeft / ArrowRight move across the
+  menus, wrapping, each said as its title and "menu bar item"; ArrowDown or VO+Space opens one, saying its first item
+  as the context menu's are said, with its key equivalent as VoiceOver reads it and "submenu" for an item that opens
+  one ("New Tab", "Command-T", "menu item"; "Find", "menu item", "submenu"). ArrowUp / ArrowDown move through the
+  enabled items, wrapping (Back and Forward with no page to go to, Reopen Closed Tab with no closed tab and Stop are
+  dimmed and skipped); letters typed close together, or in one `type` action, select the first enabled item starting
+  with them; ArrowRight, Return, Space or VO+Space on an item with a submenu opens it (Edit's Find, Spelling and
+  Grammar, Substitutions, Transformations, Speech; View's Developer), ArrowLeft or Escape closes it; ArrowRight /
+  ArrowLeft on another item open the next / previous menu, saying its title and first item. Escape closes a menu,
+  VoiceOver back on its title in the bar; Escape there leaves the bar, saying nothing more. Return, Space or VO+Space
+  chooses an item, the bar closing: New Tab, Reopen Closed Tab and History's recently closed tabs (by address),
+  Open Location… (the address bar, as Command+L), Close Tab, Find… / Find Next / Find Previous, Reload This Page,
+  Home, Back, Forward, Select Next Tab and Select Previous Tab run Chrome's commands as their keys do; the other items
+  aren't simulated, and the result says what Chrome (or macOS, for the Apple menu) would do. VO+M again right after
+  VO+M is VO-M-M (the status menus, below); later it goes back to the Apple menu. Every key goes to the bar, reaching
+  neither NVDA nor the page; NVDA hears only what a chosen command does. Left out: separators, the Option-key
+  alternates, the items a feature, a device or AppKit adds (Start Dictation…, Emoji & Symbols, the window list, Help's
+  Search field), History's recently visited pages and the bookmarks. VoiceOver's words ("menu bar", "menu bar item",
+  "submenu", "Apple", "Command-T"), the Apple and Profiles menus' items and the "Settings…" title AppKit gives
+  "Preferences…" are low confidence (`chromeUIWords`).
+- **The keys that leave the browser**: VO+D (the Dock), VO+Shift+D (the desktop), VO-M-M (the menu bar's status
+  menus), VO+O (Notification Center), VO+Shift+O (Control Center), VO+Shift+J (an input method or autocorrection
   panel), VO+Command+Backslash (the parent folder), VO+Fn+F8 (VoiceOver Utility),
   VO+Fn+Command+F8 (the VoiceOver Tutorial) and VO+Question Mark (`VO+?` or `VO+Shift+Slash`, the VoiceOver User
   Guide). VoiceOver says nothing, its cursor stays, and the result says the key leaves the browser and isn't simulated.

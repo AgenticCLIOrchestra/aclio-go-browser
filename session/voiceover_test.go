@@ -1706,9 +1706,10 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 	}
 
 	// The keys that leave the browser say nothing; their result says so. VO-M
-	// pressed again goes to the status menus.
+	// moves to Chrome's menu bar instead (vomenubar.go), and pressed again
+	// goes to the status menus.
 	a := &announcer{vo: &voState{}}
-	for _, s := range []string{"VO+D", "VO+Shift+D", "VO+M", "VO+O", "VO+Shift+O", "VO+Shift+J", "VO+Command+Backslash", "VO+Fn+F8", "VO+Fn+8", "VO+Fn+Command+F8", "VO+?", "VO+Shift+Slash"} {
+	for _, s := range []string{"VO+D", "VO+Shift+D", "VO+O", "VO+Shift+O", "VO+Shift+J", "VO+Command+Backslash", "VO+Fn+F8", "VO+Fn+8", "VO+Fn+Command+F8", "VO+?", "VO+Shift+Slash"} {
 		k := parseKey(s)
 		voCountRepeat(voCursorOf(a), k)
 		msg, ok := voOSKey(a, k)
@@ -1718,10 +1719,18 @@ func TestVoiceOverKeysOrientation(t *testing.T) {
 		resetCursorRepeats(a)
 	}
 	voCountRepeat(voCursorOf(a), parseKey("VO+M"))
+	if msg, ok := voOSKey(a, parseKey("VO+M")); !ok || !strings.Contains(msg, "moved to the menu bar") || a.vo.chromeMenu == nil || a.vo.chromeMenu.kind != ctxMenuBar {
+		t.Errorf("VO+M: %q, %v, menu %v", msg, ok, a.vo.chromeMenu)
+	}
+	if got, want := voSaid(a), []string{"menu bar", "Apple", "menu bar item"}; !slices.Equal(got, want) {
+		t.Errorf("VO+M said %q, want %q", got, want)
+	}
+	a.vo.chromeMenu, a.said = nil, nil
 	voCountRepeat(voCursorOf(a), parseKey("VO+M"))
-	if msg, ok := voOSKey(a, parseKey("VO+M")); !ok || !strings.Contains(msg, "status menus") {
+	if msg, ok := voOSKey(a, parseKey("VO+M")); !ok || !strings.Contains(msg, "status menus") || a.vo.chromeMenu != nil || len(a.said) != 0 {
 		t.Errorf("VO+M twice: %q, %v", msg, ok)
 	}
+	resetCursorRepeats(a)
 	// VO+Shift+K turns Option-key commands on or off (vocommands.go).
 	for _, s := range []string{"VO+Fn+F2", "VO+Shift+Fn+F2", "VO+Shift+Z", "VO+Slash", "VO+Shift+M", "VO+J", "VO+Shift+K"} {
 		if msg, ok := voOSKey(a, parseKey(s)); ok {

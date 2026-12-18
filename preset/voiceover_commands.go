@@ -158,6 +158,8 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+Fn+F2", "Navigation", "Move the window containing the VoiceOver cursor to the front, making it the active window"},
 	{"VO+D", "Navigation", "Move to the Dock"},
 	{"VO+Shift+D", "Navigation", "Move to the desktop"},
+	// VO-M moves to Chrome's menu bar (session/vomenubar.go); VO-M-M leaves
+	// the browser for the status menus, not simulated.
 	{"VO+M", "Navigation", "Move to the menu bar"},
 	{"VO+M+M", "Navigation", "Move to the status menus in the menu bar"},
 	{"VO+O", "Navigation", "Open or close Notification Center"},

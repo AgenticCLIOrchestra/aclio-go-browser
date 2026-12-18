@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.357.0] - 2026-12-18
+
+### Added
+- VoiceOver reaches Chrome's Mac menu bar with VO+M (`session/vomenubar.go`). Until now VO+M said nothing, and the result said it left the browser. Apple: VO-M "Move to the menu bar"; [Use menus](https://support.apple.com/guide/voiceover/vo27974/mac):
+  - VO+M lands on the Apple menu: VoiceOver says "menu bar", "Apple", "menu bar item". The menus are Chrome's (`chrome/browser/ui/cocoa/main_menu_builder.mm`) after the Apple menu: Chrome, File, Edit, View, History, Bookmarks, Profiles, Tab, Window and Help. Their items are the English `IDS_*_MAC` strings ("…" for "...", "Google Chrome" for the product name), with their key equivalents from `accelerators_cocoa.mm` and the builder. They are in one table, `macMenuBarItems`. Left out: separators, the Option-key alternates, hidden items, items a feature, device or AppKit adds, History's recently visited pages and the bookmarks
+  - ArrowLeft / ArrowRight move across the menus, wrapping. ArrowDown or VO+Space opens a menu and says its first item the way the context menu's items are said (`voChromeMenuItemSpeech`): its title, its key equivalent as VoiceOver reads it, "menu item", then "submenu" for an item that opens one ("New Tab", "Command-T", "menu item"). ArrowUp / ArrowDown move through the enabled items, wrapping. Dimmed items are skipped: Back and Forward with no page to go to, Reopen Closed Tab with no closed tab, the Recently Closed header, and Stop
+  - Type-select works as in the context menu. ArrowRight, Return, Space or VO+Space opens a submenu (Edit's Find, Spelling and Grammar, Substitutions, Transformations, Speech; View's Developer); ArrowLeft or Escape closes it. ArrowRight / ArrowLeft on another item open the next / previous menu. Escape closes a menu, then leaves the bar, saying nothing more
+  - Choosing New Tab, Reopen Closed Tab, a recently closed tab in History (listed by address), Open Location… (the address bar, as Command+L), Close Tab, Find…, Find Next, Find Previous, Reload This Page, Home, Back, Forward, Select Next Tab or Select Previous Tab runs Chrome's command, as its key does. The other items close the bar, and the result says they aren't simulated and what Chrome, or macOS for the Apple menu, would do
+  - VO+M pressed again right after VO+M is VO-M-M: it goes to the status menus, which leave the browser (not simulated, as before). Pressed later, VO+M goes back to the Apple menu
+  - Every key goes to the bar, as with the context menu, and reaches neither NVDA nor the page. NVDA hears only what a chosen command does, and is otherwise unchanged
+  - Low confidence: VoiceOver's words ("menu bar", "menu bar item", "submenu", "Apple", the spoken key equivalents such as "Command-T"), the Apple and Profiles menus' items, and "Settings…" (AppKit's title for "Preferences…"). They are in `chromeUIWords` and the table
+- The README and the agent instructions describe it; the Commands menu's comment no longer counts VO+M among the keys that leave the browser
+- New tests: `TestE2EVoiceOverMenuBar`, `TestVoiceOverMenuBarItems`, `TestVoiceOverMenuBarSpeech`. Updated tests: `TestVoiceOverKeysOrientation` (VO+M opens the bar, VO+M twice the status menus), `TestE2EVoiceOverReportCommands` (VO+M says "menu bar", "Apple", "menu bar item"; Escape leaves it)
+
 ## [0.356.0] - 2026-12-18
 
 ### Added
@@ -4706,6 +4720,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.357.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.356.0...v0.357.0
 [0.356.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.355.0...v0.356.0
 [0.355.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.354.0...v0.355.0
 [0.354.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.353.0...v0.354.0

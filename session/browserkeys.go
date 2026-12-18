@@ -23,8 +23,8 @@ import (
 // control Google Chrome" menu) and Shift+Alt+T (IDC_FOCUS_TOOLBAR: the
 // toolbar's first button), see chromeui.go. These are Windows keys: Option+
 // is the Mac's Option, never one of them (Option+F types "ƒ" as before), and
-// on a Mac Chrome has a menu bar instead, which isn't simulated; VoiceOver
-// hears nothing of the toolbar or the app menu.
+// on a Mac Chrome has a menu bar instead, which VoiceOver reaches with VO+M
+// (vomenubar.go); VoiceOver hears nothing of the toolbar or the app menu.
 // NVDA binds none of them, in any mode (nvdaGlobalCommandDocs,
 // nvdaBrowseCommandDocs), so they go through it to Chrome, which performs
 // them itself (chrome/browser/ui/accelerator_table.cc's kAcceleratorMap).
