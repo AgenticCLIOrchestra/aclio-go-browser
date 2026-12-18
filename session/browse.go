@@ -1400,12 +1400,21 @@ func localeOf(a *announcer) *nvdalocale.Locale {
 	return a.nvda.locale
 }
 
-// settingsOf is a's NVDA's settings, nil for NVDA's defaults.
+// settingsOf is a's NVDA's settings, nil for NVDA's defaults. They carry
+// the locale of NVDA's default language (speechLocale, which names a
+// keyboard shortcut's keys) while it isn't NVDA's own, kept up to date here
+// (buffers hold the pointer).
 func settingsOf(a *announcer) *preset.NVDASettings {
 	if a == nil || a.nvda == nil {
 		return nil
 	}
-	return &a.nvda.settings
+	s := &a.nvda.settings
+	loc := speechLocale(a)
+	set := loc != localeOf(a)
+	if cur, ok := preset.NVDASpeechLocaleOf(s); ok != set || set && cur != loc {
+		preset.SetNVDASpeechLocale(s, loc, set)
+	}
+	return s
 }
 
 // linesPerPage is how far Page Up / Page Down move in browse mode under a's

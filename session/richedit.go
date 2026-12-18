@@ -253,7 +253,7 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 			floc := localeFor(a, textLanguage(a, code))
 			items = append(items, inLang(code, append(spellAtCaretIn(a, floc, text, off), delayedDescriptionIn(a, floc, text, off)...)...)...)
 		} else {
-			items = append(items, inLang(code, wordAtCaret(loc, settingsOf(a), text, off))...)
+			items = append(items, inLang(code, wordAtCaretIn(loc, localeFor(a, textLanguage(a, code)), settingsOf(a), text, off))...)
 		}
 		sayNVDA(a, items...)
 	default:

@@ -76,7 +76,8 @@ func applyMathSettings(st *nvdaState) {
 }
 
 // mathLanguageOf is the language MathCAT speaks in (getLanguageToUse: its
-// Language preference, "Auto" taken as English).
+// Language preference, "Auto" taken as English). NVDA compares it with its
+// default language (speechLanguageOf), see mathSSMLSpeech.
 func mathLanguageOf(e *mathcat.Engine) string {
 	l, err := e.GetPreference("Language")
 	if err != nil || strings.EqualFold(l, "auto") {
@@ -116,7 +117,7 @@ func mathSpeech(a *announcer, mathml string) []string {
 		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in speaking math."))
 		return nil
 	}
-	out := mathSSMLSpeech(ssml, lang)
+	out := mathSSMLSpeech(ssml, lang, speechLanguageOf(st))
 	if sound, err := e.GetPreference("SpeechSound"); err == nil && sound != "None" {
 		// BeepCommand(800, 25) before, BeepCommand(600, 15) after.
 		out = append(append([]string{"(sound: math start beep)"}, out...), "(sound: math end beep)")
@@ -148,10 +149,15 @@ var mathSSML = regexp.MustCompile(`<break time='(\d+)ms'/> ?` +
 // of its own; a character said as one (CharacterModeCommand), its own item;
 // a phoneme its text; MathCAT's capital beep (BeepCommand(2000, 50)) a
 // sound. Breaks and prosody aren't heard as words. The language changes to
-// MathCAT's when it differs from the synthesizer's (en-US: always), and back
-// after.
-func mathSSMLSpeech(ssml, lang string) []string {
-	out := []string{langItem(normalizeLang(lang))}
+// MathCAT's when it differs from NVDA's default language, nvdaLang
+// (toXmlLang(getCurrentLanguage()), see speechLanguageOf: OneCore's en-US
+// differs from MathCAT's "en", so always by default), and back after.
+func mathSSMLSpeech(ssml, lang, nvdaLang string) []string {
+	nvdaLang = strings.ReplaceAll(nvdaLang, "_", "-") // toXmlLang
+	var out []string
+	if lang != nvdaLang {
+		out = append(out, langItem(normalizeLang(lang)))
+	}
 	for _, m := range mathSSML.FindAllStringSubmatch(ssml, -1) {
 		switch {
 		case m[2] != "":
@@ -166,7 +172,10 @@ func mathSSMLSpeech(ssml, lang string) []string {
 			}
 		}
 	}
-	return append(out, langItem(""))
+	if !strings.EqualFold(lang, nvdaLang) {
+		out = append(out, langItem(""))
+	}
+	return out
 }
 
 // mathMLOfJS is the MathML NVDA gets for an element it sees as math

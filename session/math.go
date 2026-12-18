@@ -164,7 +164,7 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 	if said, err := e.DoNavigateCommand("ZoomIn"); err != nil {
 		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in starting navigation of math."))
 	} else {
-		sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e))...)
+		sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e), speechLanguageOf(a.nvda))...)
 	}
 	return "NVDA started interacting with the math (MathCAT's navigation): arrows move through it (Left / Right to the previous / next item, Down zooms in, Up out), Home / End to its start / end, Enter says where you are, Space reads the current item, Control+C copies it (as NVDA's Copy math as setting says, MathML by default), and Escape leaves. The key didn't reach the page.", nil
 }
@@ -302,7 +302,7 @@ func navigateMath(a *announcer, st *nvdaState, command string) {
 		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in navigating math"))
 		return
 	}
-	sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e))...)
+	sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e), speechLanguageOf(a.nvda))...)
 }
 
 var (

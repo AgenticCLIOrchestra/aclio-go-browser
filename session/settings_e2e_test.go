@@ -200,7 +200,7 @@ func TestE2EDocumentFormattingSettings(t *testing.T) {
 		preset.NVDAReportLineSpacing: 1, preset.NVDAReportCellBorders: 2, preset.NVDAReportComments: 0, preset.NVDAReportBookmarks: 0,
 		preset.NVDAReportSmallCaps: 1, preset.NVDADetectFormatAfterCursor: 1, preset.NVDAReportTooltips: 1,
 		preset.NVDAGuessPositionInfo: 1, preset.NVDAIndentToneDuration: 500,
-		preset.NVDACapPitchChange: -50, preset.NVDAUseSpellingFunctionality: 0, preset.NVDATrustVoiceLanguage: 0,
+		preset.NVDACapPitchChange: -50, preset.NVDAUseSpellingFunctionality: 0,
 		preset.NVDAMultiPressTimeout: 100,
 	} {
 		preset.SetNVDAInert(&s, k, v)

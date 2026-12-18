@@ -24,7 +24,7 @@ func TestMathSSMLSpeech(t *testing.T) {
 		{"<audio src='beep.mp4'>beep</audio> <phoneme alphabet='ipa' ph='eɪ'>a</phoneme>", []string{en, "(sound: capital beep)", "a", back}},
 		{"end of math <break time='800ms'/>", []string{en, "end of math", back}},
 	} {
-		if got := mathSSMLSpeech(c.ssml, "en"); !reflect.DeepEqual(got, c.want) {
+		if got := mathSSMLSpeech(c.ssml, "en", "en_US"); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%q: %q, want %q", c.ssml, got, c.want)
 		}
 	}

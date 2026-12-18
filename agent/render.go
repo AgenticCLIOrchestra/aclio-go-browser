@@ -201,9 +201,11 @@ func screenReaderText(p preset.Preset) string {
 // nvdaLocaleGuide tells an agent whose preset has NVDA speak another language
 // (its code filled in) that NVDA's words aren't the English ones quoted.
 const nvdaLocaleGuide = `NVDA speaks in its user's language here (NVDA's %q locale): its roles,
-states, messages, key names and symbol names are that language's, not the
-English words quoted here, which only name them. VoiceOver speaks English. The
-page's own text is as the page has it, in either.`
+states, messages and key names are that language's, not the English words
+quoted here, which only name them. Symbol names and spelling follow its voice's
+language ("Trust voice's language", on by default): English with only English
+voices installed. VoiceOver speaks English. The page's own text is as the page
+has it, in either.`
 
 // voiceOverKeysGuide explains VoiceOver's keys and its VoiceOver cursor, for
 // a preset that allows pressing keys.

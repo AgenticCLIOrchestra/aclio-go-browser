@@ -751,7 +751,7 @@ func sayRecogFocus(a *announcer, d *recogDoc) {
 func sayRecogUnit(a *announcer, res *recogResult, u recogUnit, o int) {
 	s, e := res.unitAt(u, o)
 	t := res.textOf(s, e)
-	loc := localeOf(a)
+	loc := speechLocale(a) // the text has no language: NVDA's default
 	blank := docBlank(string(t))
 	switch {
 	case u == recogCharacter && len(t) == 1 && t[0] == '\n':

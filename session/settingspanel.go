@@ -449,7 +449,7 @@ var speechCtls = []panelCtl{
 	enumCombo("", "Punctuation/symbol &level:", []panelChoice{
 		{ctx: "symbolLevel", id: "none"}, {ctx: "symbolLevel", id: "some"}, {ctx: "symbolLevel", id: "most"}, {ctx: "symbolLevel", id: "all"},
 	}, symbolLevelValues, preset.NVDASymbolSome, func(s *preset.NVDASettings) *preset.NVDASymbolLevel { return &s.SymbolLevel }),
-	inertCheck("", "Trust voice's language when processing characters and symbols", preset.NVDATrustVoiceLanguage),
+	check("", "Trust voice's language when processing characters and symbols", func(s *preset.NVDASettings) *bool { return &s.TrustVoiceLanguage }),
 	// A FeatureFlagCombo whose default behaviour is enabled: BoolFlag's
 	// Default, Disabled and Enabled.
 	{kind: ctlCombo, label: "Unicode normali&zation",

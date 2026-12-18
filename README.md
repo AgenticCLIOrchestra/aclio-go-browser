@@ -2800,6 +2800,18 @@ In a locale, NVDA follows that locale's files, as NVDA does:
   lookarounds NVDA's regular expressions use.
 - **Spelling:** spelled with its symbol names and character descriptions, English's where it has none. A lone
   character takes all its descriptions, joined by an ideographic comma.
+- **NVDA's default language:** symbols and spelling are the locale's only when NVDA processes its own text in the
+  locale's language. NVDA processes it in `speech.getCurrentLanguage()`: with "Trust voice's language when
+  processing characters and symbols" on (`trustVoiceLanguage`, on by default: `NVDASettings.TrustVoiceLanguage`),
+  the synthesizer's voice's language, else NVDA's language. OneCore's voice is its default one (`_getDefaultVoice`),
+  the first in NVDA's language, which `OneCoreVoiceLanguages` must list ("de-DE" for a German NVDA), else the
+  Windows language's, English (United States). eSpeak NG's is NVDA's language. So by default, under a German NVDA with
+  only English voices, text without a language of its own (a live region, NVDA's messages and names, a field's
+  text in the default language), typed characters, spelling and character descriptions, a keyboard shortcut's key
+  names, input help, review_currentSymbol, the Punctuation/symbol pronunciation dialog (it opens on the default language's symbols, as `SpeechSymbolsDialog` does) and MathCAT's language comparison are English's ("Q and A"); with a German
+  OneCore voice, or the setting off, German's ("Q und A"). The wording (roles, states, messages) is the locale's
+  either way, and so is a line's indentation (`getIndentationSpeech` uses NVDA's language). The setting is in the
+  Speech panel, saved and reverted with the configuration, and a profile can override it.
 
 The agent's prompt says that NVDA speaks another language. The page's own text is as the page has it.
 
@@ -2812,11 +2824,12 @@ it, as NVDA's speech does, the fields around the text staying in NVDA's own lang
 read in its language, its role and states in NVDA's ("same page link Hilfe und Rat"):
 - **Symbols:** the text is processed with its language's symbols ("Fragen und Antworten" for `lang="de"`), from
   `Preset.NVDATextLocales` (or `session.SetNVDATextLocales`), a map of NVDA's language codes to locales loaded as above;
-  a language without one gets English's. Languages compare by their root ("de-DE" is "de"), as NVDA's
-  `autoDialectSwitching` is off, so text in NVDA's own language is processed as any other.
+  a language without one gets English's, NVDA's own language its locale's. Languages compare by their root ("de-DE" is
+  "de"), as NVDA's `autoDialectSwitching` is off: text whose root is NVDA's default language's (the voice's, en_US by
+  default; see **NVDA's default language** above) is processed in the default language, as text without one is.
 - **Dialects:** with `AutoDialectSwitching` on (NVDA's `autoDialectSwitching`, off), languages compare by their whole
   code: "de-CH" and "de-DE" are two languages, named as Windows names them ("German (Switzerland) (not supported)"),
-  and English (United Kingdom) is not NVDA's own English (United States), but supported, so said only with
+  and English (United Kingdom) is not NVDA's default English (United States), but supported, so said only with
   `ReportLanguage`. A dialect without locale symbols of its own takes its language's.
 - **"(not supported)":** as reading switches to a language other than the one NVDA last reported, NVDA says "German
   (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default;
@@ -2838,18 +2851,19 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   English counts as one: German after English text is said again, German after German isn't.
 - **Spelling:** moving by character (in browse mode and with the review cursor) spells in the text's language, as
   NVDA's `getSpellingSpeech` takes it: its symbols and character descriptions (a dialect falling back to its
-  language's, NVDA's own language's dialects its own unless `AutoDialectSwitching`), the switch to it reported as
+  language's, the default language's dialects the default language unless `AutoDialectSwitching`), the switch to it reported as
   reading's is ("German (not supported)", "und"). The spelling commands (NVDA+ArrowUp pressed twice, in browse mode
   or a text field, and the review cursor's line, word and character description pressed again) spell each run of text
   in its language too, as NVDA's `spellTextInfo` does, with no switch reported.
 - **Text fields:** a focused text field's text has its language too (its nearest `lang`, else the document's), as
   Chromium gives NVDA a field's text: moving by character, word, line or sentence, NVDA+ArrowUp, Backspace and
-  Delete, and say all in it read it with that language's symbols, the switch reported. Typed characters stay in
-  NVDA's own language (`speakTypedCharacters` spells with none), as do the paragraph styles' messages. In a rich
+  Delete, and say all in it read it with that language's symbols, the switch reported. Typed characters are spelled
+  in NVDA's default language (`speakTypedCharacters` spells with none), and the paragraph styles' messages are
+  NVDA's own. In a rich
   text editor, the text's own language (its node's): by line, sentence and say all with its fields, by character and
   word, and Backspace, Delete and selecting at the caret.
 - **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
-  own language and symbols, with no language reported.
+  default language (see **NVDA's default language** above) and its symbols, with no language reported.
 - **VoiceOver** has its own switching, "Detect Languages" (see VoiceOver's **Voices** below); NVDA's is apart from it.
 
 **NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
@@ -2904,7 +2918,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     them with the ring. With No speech none of them is there. Then Automatic language switching, Automatic dialect switching, Report language changes while reading, Report
     when switching to language is not supported by synthesizer (Speech / Beep / Off; enabled with automatic language
     switching on), Punctuation/symbol level (none / some / most / all), Trust voice's language when processing
-    characters and symbols (inert, on), Unicode normalization (Default (Enabled) / Disabled / Enabled), Say all reads by
+    characters and symbols (on, `TrustVoiceLanguage`), Unicode normalization (Default (Enabled) / Disabled / Enabled), Say all reads by
     (Default (Sentence where possible) / Sentence where possible / Paragraph / Line), Report 'Normalized' when
     navigating by character (enabled with normalization on), Extra dictionaries for character and symbol processing (a
     check list: Unicode Consortium data (including emoji), `CLDRSymbols`), Count repeated symbols from (0 = off) (a

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.348.0] - 2026-12-18
+
+### Changed
+- NVDA processes its own text in its default language, `speech.getCurrentLanguage()`, as NVDA does. That is the synthesizer's voice's language while "Trust voice's language when processing characters and symbols" is on (`trustVoiceLanguage`, on by default), else NVDA's language. Before, it was always NVDA's locale. OneCore's voice is its default one (`_getDefaultVoice`): the first in NVDA's language, which `OneCoreVoiceLanguages` must list, else the Windows language's, English (United States). eSpeak NG's is NVDA's language (its driver starts with `getLanguage()`), no longer always "en". No speech has none, so it is NVDA's language (`session/language.go`, `speechLanguageOf`). The default language is used for:
+  - symbols of text without a language of its own, or whose root is the default language's (`speak`'s LangChangeCommand handling, `textLanguage`, `localeFor`): a live region's `Q&A` under the test locale "xx" says "Q and A" with only English voices, and "Q UND A" with the setting off
+  - spelling and character descriptions (`getSpellingSpeech`): typed-character echo, the spelling commands, moving by character, a word of one character, a selected character, input help's spelled character and text recognition results
+  - the Punctuation/symbol pronunciation dialog, which opens on the default language's symbols (`SpeechSymbolsDialog`), so under a German NVDA with only English voices it edits English's, the symbols the text is processed with
+  - a keyboard shortcut's key names (`shortcutKeys._getKeySpeech`, carried in the settings by `preset.SetNVDASpeechLocale`), input help's symbols (`inputCore`) and review_currentSymbol's fallback
+  - MathCAT: its language changes only when it differs from `toXmlLang(getCurrentLanguage())`, so under eSpeak NG with an English NVDA MathCAT's "en" is no change
+- NVDA's wording (roles, states, messages, "blank", "cap") stays in its locale's catalogue. So does a line's indentation, as `getIndentationSpeech` uses NVDA's language
+- With an English NVDA nothing changes. Under a German NVDA, `lang="de"` text still says "German (not supported)" (in NVDA's language) without a German voice. With `OneCoreVoiceLanguages` `["de-DE"]` it is NVDA's default language and nothing is reported
+- `trustVoiceLanguage` is a real setting, `NVDASettings.TrustVoiceLanguage`, no longer the inert `NVDATrustVoiceLanguage`. Its Speech panel check box, configuration save and revert, and profiles are as before
+- VoiceOver is unchanged ("Detect Languages" is its own)
+- The README's "In a locale" (a new "NVDA's default language") and "Text in another language", and the agent's locale guide, say so
+- Updated tests: `TestE2ENVDALocale` (the voice's language and the locale's), `TestMathSSMLSpeech` (`mathSSMLSpeech` takes NVDA's default language), the inert-settings defaults. New tests: `TestSpeechLanguageOf`, `TestSpeechLocale`, `TestE2EGermanNVDAVoice`
+
 ## [0.347.0] - 2026-12-18
 
 ### Fixed
@@ -4592,6 +4608,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.348.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.347.0...v0.348.0
 [0.347.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.346.0...v0.347.0
 [0.346.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.345.0...v0.346.0
 [0.345.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.1...v0.345.0
