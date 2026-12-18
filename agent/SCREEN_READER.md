@@ -222,8 +222,8 @@ over it, and only VO+Shift+ArrowDown goes into its cells.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
 found)" when it finds nothing (a heading search, VO+Command+H, Quick Nav's H
 or the rotor's Headings, finding none says "Heading not found" in its place
-when the cursor isn't on a heading, and "Last heading" and the heading on the
-last one), "(sound: boundary)" when its cursor can't move
+when the cursor isn't on a heading; VO+Command+H and Quick Nav's H on the last
+heading say "Last heading" and the heading), "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, a text field's first or last
 line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before
 what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, "(sound: alert)" just before
