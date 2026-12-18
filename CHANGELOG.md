@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.359.0] - 2026-12-18
+
+### Added
+- VoiceOver's NumPad Commander (`session/vonumpad.go`). Until now VO+Clear said nothing, and the result said NumPad Commander isn't simulated. Apple: VO-Clear turns "the option to control VoiceOver with numeric keypad keys on or off", "only available if your keyboard has a designated Clear key" ([general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac); [VoiceOver Utility > Commanders > NumPad](https://support.apple.com/guide/voiceover/cpvounum/mac)):
+  - VO+Clear (`VO+NumLock`, the Mac keypad's Clear key by its code) turns it on or off for the session, saying "NumPad Commander on" / "NumPad Commander off" (low confidence: Apple prints no words; in `voWords`, as "Trackpad Commander on" is). It is off by default
+  - While it is on, Playwright's keypad keys (`Numpad0` … `Numpad9`, `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal`, `NumpadEnter`, `NumpadEqual`, `Clear` / `NumLock`), alone, with Command, Option, Control or Shift, or with `Numpad0` held (`Numpad0+Numpad4`), have Apple's default assignments from the [NumPad Commander chart](https://help.apple.com/voiceover/vo/en/VONumPad.html) (`voNumPadCommands`). Most run an existing VO key's handler, as `session/votrackpad.go` does for gestures, where VoiceOver is (its menus, Find field and scrolling too): Numpad8 / 2 / 4 / 6 move the VoiceOver cursor, Numpad5 performs the default action, Numpad9 / 7 start / stop interacting, Numpad1 the Item Chooser, NumpadAdd the shortcut menu, NumpadSubtract the Help menu, Clear the Dock, `=` the menu bar, `/` the Window Chooser, `*` the desktop (the keys that leave the browser keep their answer), NumpadDecimal Escape. Command reads text (sentences, words, lines, underline / italic / bold, Find, select, text attributes), Option positions, Control+5 clicks, Shift links the cursors and reads tables, and Keypad 0 held finds tables, images, controls, headings, links, visited links, web spots, auto web spots and opens the web rotor. Unassigned keys, modifiers held together, and the commands the session lacks (Option's screen grid, Command's characters, Shift's parent row and headers) do nothing, and the result says so. The result starts "NumPad Commander, <key> (<command>): "
+  - The keypad keys go to VoiceOver alone, in every NVDA mode as with the VO lock: they cut its speech off, reach neither NVDA nor the page, and type no digits. NVDA+ keys stay NVDA's. A User command set's VO key doesn't change what a keypad key runs
+  - Keyboard help (VO+K) says a keypad key's name ("Keypad 8", "Command-Keypad 7", "Keypad 0-Keypad 4") and command, and the Commands menu (VO+H+H) lists the assignments in a "NumPad Commander" category after General (and Quick Nav), Return running one, while it is on (low confidence in the key names and the category)
+  - NVDA is unchanged while NumPad Commander is off, the default: its numpad review and object navigation keys work as before. While it is on, NVDA no longer hears them (the README says so)
+- The README describes it
+- New tests: `TestVONumPadCommands`, `TestE2EVoiceOverNumPadCommander`. Updated tests: `TestVoiceOverKeys` (VO+Clear and VO+NumLock toggle NumPad Commander), `TestE2EVoiceOverHelpMenus` (VO+Clear on, keyboard help on the keypad, the Commands menu's NumPad Commander category, VO+NumLock off)
+
 ## [0.358.0] - 2026-12-18
 
 ### Added
@@ -4733,6 +4745,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.359.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.358.0...v0.359.0
 [0.358.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.357.0...v0.358.0
 [0.357.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.356.0...v0.357.0
 [0.356.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.355.0...v0.356.0

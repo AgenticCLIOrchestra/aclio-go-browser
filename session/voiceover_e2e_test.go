@@ -3478,10 +3478,28 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Shift+Fn+F11"), nil, "screen curtain is off now")
 	step(press("VO+Fn+Command+F10"), nil, "changes only what is shown on the screen")
 	step(press("VO+Fn+0"), nil, "changes only what is shown on the screen")
-	step(press("VO+Clear"), nil, "NumPad Commander, which isn't simulated")
 	if after := cursor(); after != before {
 		t.Errorf("the screen curtain and panel keys moved the VoiceOver cursor from %d to %d", before, after)
 	}
+	// VO-Clear turns NumPad Commander on (vonumpad.go): keyboard help says a
+	// keypad key's command, and the Commands menu lists the assignments after
+	// General, until VO-Clear turns it off again.
+	step(press("VO+Clear"), []string{"NumPad Commander on"}, "turned NumPad Commander on")
+	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
+	step(press("Numpad8"), []string{"Keypad 8", "Move up"}, "NumPad Commander's Move up")
+	step(press("Numpad0+Numpad4"), []string{"Keypad 0-Keypad 4", "Find previous heading"}, "NumPad Commander's Find previous heading")
+	step(press("Numpad3"), []string{"Keypad 3"}, "unassigned")
+	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+	if after := cursor(); after != before {
+		t.Errorf("keyboard help on the keypad moved the VoiceOver cursor from %d to %d", before, after)
+	}
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, NumPad Commander, Orientation")
+	step(press("ArrowRight"), []string{"NumPad Commander", "Go to Dock, Clear"}, "")
+	step(press("ArrowDown"), []string{"Go to menu bar, Keypad Equals"}, "")
+	step(press("Escape"), nil, "")
+	step(press("VO+NumLock"), []string{"NumPad Commander off"}, "turned NumPad Commander off")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Orientation")
+	step(press("Escape"), nil, "")
 
 	// Find Commands: typing filters, Return finds as VO+Command+H does.
 	step(press("VO+Shift+F"), []string{"Find Commands", "Find the next bold text, Control-Option-Command-B"}, "40 items")
