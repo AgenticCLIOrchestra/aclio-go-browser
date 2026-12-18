@@ -3990,7 +3990,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver read the item's additional content (its custom content, labelled as Chromium labels it). " + voHandled)
 	case shiftOnly && strings.EqualFold(k.base, "l"):
 		// "Describe an image or photo": real VoiceOver describes the
-		// image's pixels with Apple Intelligence (Apple's VoiceOver
+		// image with Apple Intelligence (Apple's VoiceOver
 		// Recognition category); the simulation has no vision model and
 		// says its accessible name. The image recognition menu's Image
 		// Description runs this too (vorecognition.go).
@@ -4002,7 +4002,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			d = voWords["noImageDescription"]
 		}
 		sayVO(a, d)
-		return msg("VoiceOver described the image under the VoiceOver cursor. Real VoiceOver doesn't read the alt text here: it describes the image's pixels with Apple Intelligence (on-device and less detailed with On-Device Mode on), so users hear what the image shows, not its alt text. The simulation has no vision model and said the image's accessible name instead (the words for an image without one are an approximation). " + voHandled)
+		return msg("VoiceOver described the image under the VoiceOver cursor. Real VoiceOver describes the image with Apple Intelligence (less detailed with On-Device Mode on; Apple doesn't say whether the alt text is left out or read too). The simulation has no vision model and said the image's accessible name instead (the words for an image without one are an approximation). " + voHandled)
 	case cmdOnly && k.base == "Space":
 		// "Open the Actions menu".
 		if el < 0 {

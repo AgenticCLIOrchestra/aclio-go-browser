@@ -684,11 +684,11 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     VoiceOver as `accessibilityCustomContent` (from `aria-describedby` or `aria-description`; a title is the help tag
     instead), labelled "description" as Chromium labels it ("description", "Has no notes"). With none it says nothing.
   - **VO+Shift+L** ("Describe an image or photo") says an image's name, or "No description" for an image without one
-    (low confidence on the wording); on anything else it says nothing. Real VoiceOver doesn't read the alt text here:
-    it describes the image's pixels with Apple Intelligence (Apple's
+    (low confidence on the wording); on anything else it says nothing. Real VoiceOver describes the image with Apple
+    Intelligence (Apple's
     [VoiceOver Recognition](https://support.apple.com/guide/voiceover/voiceover-recognition-category-vocbaf20181f/mac);
-    on-device and less detailed with On-Device Mode on), so its users hear what the image shows. The simulation has
-    no vision model and substitutes the accessible name, and the result says so.
+    less detailed with On-Device Mode on; Apple doesn't say whether the alt text is left out or read too). The
+    simulation has no vision model and substitutes the accessible name, and the result says so.
   - **VO+Shift+R** ("Open the image recognition menu", new in macOS 27:
     [AFB](https://afb.org/watchos-macos-features-27), [AppleVis](https://www.applevis.com/blog/macos-golden-gate-new-features-changes-improvements-bugs-blind-low-vision-users))
     opens the image recognition menu, as the Actions menu opens: VoiceOver says its name and first item ("Image

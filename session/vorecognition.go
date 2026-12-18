@@ -9,7 +9,7 @@ import "fmt"
 // Screen Description", usable "from anywhere on your Mac"; AppleVis's
 // macOS overview adds asking about an image. Image Description is
 // VO-Shift-L's description (Apple's VoiceOver Recognition category,
-// vocbaf20181f): real VoiceOver describes the image's pixels with Apple
+// vocbaf20181f): real VoiceOver describes the image with Apple
 // Intelligence (on-device, less detailed, with On-Device Mode on), which
 // the simulation stands in for with the image's accessible name. Screen
 // Description and Ask About Image need a vision model the simulation
@@ -42,7 +42,7 @@ func voOpenRecognition(a *announcer) (bool, *string, error) {
 	a.vo.menu = m
 	voFilter(m)
 	voSayMenu(a, m, name, voSelected(m))
-	msg := fmt.Sprintf("VoiceOver opened its image recognition menu (%s: %s, %s, %s; macOS 27, its words low confidence): ArrowUp / ArrowDown move through it, typing filters it, Return or Space runs the selected item, Escape closes. Keys go to it, not the page or NVDA.",
+	msg := fmt.Sprintf("VoiceOver opened its image recognition menu (%s: %s, %s, %s; macOS 27, its words low confidence): ArrowUp / ArrowDown move through it, typing filters it, Return or Space runs the selected item, Escape or Fn+Tab closes. Keys go to it, not the page or NVDA.",
 		voCount(m), voWords["imageDescription"], voWords["screenDescription"], voWords["askAboutImage"])
 	return true, &msg, nil
 }
@@ -60,6 +60,6 @@ func voRunRecognition(a *announcer, m *voMenu, what string) (string, error) {
 	case "screenDescription":
 		return what + " closed. " + voWords["screenDescription"] + " isn't simulated, and nothing was said: real VoiceOver (macOS 27) describes what the whole screen shows, from its pixels, with Apple Intelligence (on-device and less detailed with On-Device Mode on), which needs a vision model the simulation doesn't have. It doesn't read the accessibility tree for this, so what users hear depends on how the page looks.", nil
 	default:
-		return what + " closed. " + voWords["askAboutImage"] + " isn't simulated, and nothing was said: real VoiceOver (macOS 27) lets the user type a question about the image under the VoiceOver cursor and answers it from the image's pixels with Apple Intelligence, not from its alt text, which needs a vision model the simulation doesn't have.", nil
+		return what + " closed. " + voWords["askAboutImage"] + " isn't simulated, and nothing was said: real VoiceOver (macOS 27) lets the user type a question about the image under the VoiceOver cursor and answers it with Apple Intelligence, which needs a vision model the simulation doesn't have.", nil
 	}
 }

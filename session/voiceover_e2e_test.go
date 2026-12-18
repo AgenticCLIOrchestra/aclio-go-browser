@@ -1578,9 +1578,9 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 		{"VO+ArrowRight", []string{"Fresh fruit daily. Order today."}, ""},
 		{"VO+ArrowRight", []string{"Logo", "image", onPage("image"), exitHint}, ""},
 		// VO-Shift-L describes the image by its name, the result saying
-		// real VoiceOver describes its pixels with Apple Intelligence, not
-		// its alt text; it has no actions and no more content.
-		{"VO+Shift+L", []string{"Logo"}, "Real VoiceOver doesn't read the alt text here: it describes the image's pixels with Apple Intelligence"},
+		// real VoiceOver describes the image with Apple Intelligence; it has
+		// no actions and no more content.
+		{"VO+Shift+L", []string{"Logo"}, "Real VoiceOver describes the image with Apple Intelligence"},
 		{"VO+Command+Space", nil, "has no actions"},
 		{"VO+Command+Slash", nil, "no more content"},
 		{"VO+Backslash", nil, "isn't a disclosure triangle"},
@@ -2988,8 +2988,8 @@ func TestE2EVoiceOverImageRecognitionMenu(t *testing.T) {
 		{"Enter", nil, "Ask About Image isn't simulated, and nothing was said: real VoiceOver (macOS 27) lets the user type a question about the image"},
 		// Image Description is VO-Shift-L.
 		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened"},
-		{"Enter", []string{"Red apple"}, "ran Image Description, as VO+Shift+L does: VoiceOver described the image under the VoiceOver cursor. Real VoiceOver doesn't read the alt text here"},
-		{"VO+Shift+L", []string{"Red apple"}, "describes the image's pixels with Apple Intelligence"},
+		{"Enter", []string{"Red apple"}, "ran Image Description, as VO+Shift+L does: VoiceOver described the image under the VoiceOver cursor. Real VoiceOver describes the image with Apple Intelligence"},
+		{"VO+Shift+L", []string{"Red apple"}, "describes the image with Apple Intelligence"},
 		{"VO+Shift+R", []string{"Image Recognition", "Image Description"}, "opened"},
 		{"Escape", nil, "image recognition menu closed without moving"},
 		// Off an image, Image Description says nothing, as VO-Shift-L.

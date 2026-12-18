@@ -138,8 +138,8 @@ item; Escape, Fn+Tab or leaving the list stops it, tracking back unless
 VO+Shift+Fn+F3 changed it), VO+Backslash opens or
 closes a disclosure triangle, VO+Command+Slash reads its additional content
 ("description" and its aria-describedby / aria-description text),
-VO+Shift+L describes an image (real VoiceOver from its pixels with Apple
-Intelligence, not its alt text; the simulation says its name), VO+Shift+R
+VO+Shift+L describes an image (real VoiceOver with Apple
+Intelligence; the simulation says its name), VO+Shift+R
 opens the image recognition menu (Image Description, Screen Description, Ask
 About Image; only the first is simulated), VO+Command+Space opens its Actions menu (Press,
 Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
