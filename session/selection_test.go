@@ -142,4 +142,16 @@ func TestSelectionMessage(t *testing.T) {
 	if got := selectionMessage(nil, &set, "%s selected", short); got != string(short)+" selected" {
 		t.Errorf("511 characters at 0 = %q", got)
 	}
+	// A message window's document (its lines each ended by "\n", see
+	// messageDoc): a selection over its lines is said as one, and counted
+	// without the line feeds; one character spelled.
+	if got := selectionMessage(nil, nil, "%s selected", []rune("Hello world.\nSecond line\n")); got != "Hello world. Second line selected" {
+		t.Errorf("two lines = %q", got)
+	}
+	if got := selectionMessage(nil, &set, "%s unselected", []rune(strings.Repeat("a", 511)+"\n")); got != strings.Repeat("a", 511)+" unselected" {
+		t.Errorf("511 characters and a line feed = %q", got)
+	}
+	if got := selectionMessage(nil, nil, "%s selected", []rune(".")); got != "dot selected" {
+		t.Errorf("a dot = %q", got)
+	}
 }

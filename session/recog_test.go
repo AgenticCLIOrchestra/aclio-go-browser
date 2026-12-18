@@ -126,6 +126,62 @@ func TestRecogResultUnits(t *testing.T) {
 	}
 }
 
+// A message window's document (messageDoc): browse mode's words within a
+// line, and no character between two lines (breakless: the line feed goes
+// with the line's last character and word), no move past the end (a
+// virtual buffer's). The Log Viewer's edit text: a line feed a unit of its
+// own.
+func TestTextResultUnits(t *testing.T) {
+	res := messageDoc(&nvdaState{settings: preset.NVDADefaults()}, []string{"Hello world.", "Bye"})
+	if got := string(res.text); got != "Hello world.\nBye\n" || !reflect.DeepEqual(res.lines, []int{13, 17}) {
+		t.Fatalf("text %q, line ends %v", got, res.lines)
+	}
+	for _, c := range []struct {
+		u    recogUnit
+		o    int
+		s, e int
+	}{
+		{recogWordUnit, 0, 0, 6},
+		{recogWordUnit, 7, 6, 11},
+		{recogWordUnit, 11, 11, 13}, // "." and the line feed
+		{recogWordUnit, 12, 11, 13},
+		{recogWordUnit, 13, 13, 17},
+		{recogCharacter, 10, 10, 11},
+		{recogCharacter, 11, 11, 13},
+		{recogCharacter, 12, 11, 13},
+		{recogLine, 14, 13, 17},
+	} {
+		if s, e := res.unitAt(c.u, c.o); s != c.s || e != c.e {
+			t.Errorf("unit %d at %d: (%d, %d), want (%d, %d)", c.u, c.o, s, e, c.s, c.e)
+		}
+	}
+	for _, c := range []struct {
+		u       recogUnit
+		from, n int
+		to      int
+		moved   bool
+	}{
+		{recogCharacter, 11, 1, 13, true}, // past the line feed
+		{recogCharacter, 13, -1, 11, true},
+		{recogCharacter, 15, 1, 17, false}, // the last character: no further
+		{recogWordUnit, 6, 1, 11, true},
+		{recogWordUnit, 11, 1, 13, true},
+		{recogLine, 13, 1, 17, false}, // the last line: no line past it
+	} {
+		to, moved := res.move(c.u, c.from, c.n, "")
+		if moved != c.moved || moved && to != c.to {
+			t.Errorf("move unit %d from %d by %d: %d %v, want %d %v", c.u, c.from, c.n, to, moved, c.to, c.moved)
+		}
+	}
+	// The Log Viewer's: the line feed a word of its own.
+	text := []rune("INFO - x\n\nnext\n")
+	for _, c := range []struct{ o, s, e int }{{0, 0, 5}, {5, 5, 7}, {8, 8, 9}, {9, 9, 10}, {10, 10, 14}, {15, 15, 16}} {
+		if s, e := lineWordAt(wordUnit{seg: wordSegICU}, text, c.o, false); s != c.s || e != c.e {
+			t.Errorf("Log Viewer word at %d: (%d, %d), want (%d, %d)", c.o, s, e, c.s, c.e)
+		}
+	}
+}
+
 // LiveText speaks a refreshed result's new text as NVDA's DiffMatchPatch
 // gives it: the text a character diff finds inserted, line by line, blank
 // lines left out, and nothing for a single line of one character.

@@ -2019,7 +2019,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if err != nil {
 			return true, nil, err
 		}
-		return handled(browseableKey(a, buf, k))
+		return handled(browseableKey(a, buf, k, repeats))
 	}
 	// And its content recognition Result document (see recog.go): a fake focus
 	// object, so only its own keys go to it; the others go the normal way.

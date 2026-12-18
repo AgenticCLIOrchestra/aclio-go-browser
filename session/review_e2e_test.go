@@ -149,6 +149,32 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		{"NVDA+Shift+UpArrow", []string{"paragraph"}},
 		{"NVDA+Shift+LeftArrow", []string{"Welcome", "heading", "level 1"}},
 	})
+
+	// A message window's web view is a browse mode document (a tree
+	// interceptor): document review reads the message there, from the
+	// navigator object's line (review.getDocumentPosition); on its buttons
+	// there is none, and NVDA+Numpad7 / 1 skip it.
+	SetNVDASettings(b, nil)
+	SetNVDAKeyboardLayout(b, preset.NVDAKeyboardDesktop)
+	b.announcer.mu.Lock()
+	openBrowseable(b.announcer, "NVDA Message", "First line\nSecond line")
+	b.announcer.mu.Unlock()
+	browseStep(t, b)
+	check([]step{
+		{"NVDA+Numpad7", []string{"Document review", "First line"}},
+		{"Numpad9", []string{"Second line"}},
+		{"Numpad9", []string{"Bottom", "Second line"}},
+		{"Numpad6", []string{"line"}},
+		{"Numpad4", []string{"Second"}},
+		{"NVDA+Numpad7", []string{"Screen review", "blank"}},
+		{"NVDA+Numpad1", []string{"Document review", "First line"}},
+		{"NVDA+Numpad1", []string{"Object review", "NVDA Message"}},
+		{"Tab", []string{"Copy", "button", "Alt plus C"}},
+		{"NVDA+Numpad7", []string{"Screen review", "blank"}},
+		{"NVDA+Numpad1", []string{"Object review", "Copy"}},
+		{"NVDA+Numpad1", []string{"No previous review mode"}},
+	})
+	browseStep(t, b, press("Escape"))
 }
 
 // NVDA+Numpad5 and NVDA+Shift+NumpadMinus pressed again

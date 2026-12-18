@@ -508,7 +508,10 @@ func TestReviewCommands(t *testing.T) {
 		"Shift+Numpad7": reviewTop, "Shift+Numpad9": reviewBottom,
 		"Shift+Numpad1": reviewStartOfLine, "Shift+Numpad3": reviewEndOfLine,
 		"NVDA+PageUp": reviewPreviousPage, "NVDA+PageDown": reviewNextPage, "NumpadAdd": reviewSayAll,
+		"NVDA+Numpad7": reviewModeNext, "NVDA+Numpad1": reviewModePrevious,
 		"ArrowDown": reviewNone, "h": reviewNone, "Control+Numpad7": reviewNone, "PageDown": reviewNone,
+		// A message window's and the Log Viewer's caret keys are their own.
+		"Shift+ArrowRight": reviewNone, "Control+a": reviewNone, "Control+c": reviewNone, "Control+ArrowLeft": reviewNone,
 	} {
 		if got := reviewCommandOf(parseKey(in)); got != want {
 			t.Errorf("%s: %v, want %v", in, got, want)

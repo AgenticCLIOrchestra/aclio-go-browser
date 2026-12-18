@@ -46,8 +46,14 @@ import (
 // Object review reads the navigator object's text, as NVDAObjectTextInfo
 // has it (NVDAObject.basicText: its name, value and description), a
 // field's its own text, the review cursor at its caret. Document review has
-// no document there (review.getDocumentPosition gives none without a tree
-// interceptor), so the object's text is read in its place
+// a document only in a message window's web view, a browse mode document
+// (its tree interceptor): there, on the document or the text in it, it
+// reads the message's text, from the navigator object's line
+// (review.getDocumentPosition: makeTextInfo(obj)); the message's caret
+// moving takes the review cursor there, in document review
+// (review.handleCaretMove, see messageCaretMoved), and NVDA+F10 selects in
+// it. Elsewhere there is no document (getDocumentPosition gives none
+// without a tree interceptor), so the object's text is read in its place
 // (getPositionForCurrentMode falls back), and NVDA+Numpad7 / 1 skip it
 // (nextMode). Screen review reads what NVDA's display model gets, which the
 // simulation doesn't have outside the page either: blank, as on the page.
@@ -88,6 +94,12 @@ type winObj struct {
 	press           string // the key pressing it once focused ("Space", "Enter"), "" for none
 	doc             bool   // the page's document, in Chrome's client pane
 	nodeID, roleKey string // what bind matches it by
+	// inDoc is set for a message window's document and the objects in it,
+	// which have a tree interceptor (its browse mode document): document
+	// review reads the document's text there (winTree.docText), from line
+	// docLine for each (makeTextInfo(obj)).
+	inDoc   bool
+	docLine int
 }
 
 // winTree is a window's objects: objs[0] is the window.
@@ -100,6 +112,12 @@ type winTree struct {
 	// bar focused again).
 	focus    int
 	focusTag string
+	// docText is a message window's document's text by line, for document
+	// review; docSel its browse mode selection (offsets in the lines joined
+	// by "\n") and setDocSel selecting there (NVDA+F10).
+	docText   [][]rune
+	docSel    selection
+	setDocSel func(s, e int)
 }
 
 // winNavState is the navigator object and review cursor in a window
@@ -366,12 +384,8 @@ func focusedWindowTree(a *announcer, st *nvdaState) *winTree {
 		edit := &preset.FocusedElement{Role: strPtr("textbox")}
 		edit.ReadOnly, edit.Multiline = true, true
 		t.focus = t.add(0, edit, false)
-		text := []rune(strings.Join(m.lines, "\n"))
-		caret := 0
-		for _, l := range m.lines[:min(m.line, len(m.lines))] {
-			caret += len([]rune(l)) + 1
-		}
-		t.setField(t.focus, text, caret, caret, nil)
+		anchor, caret := logSel(m)
+		t.setField(t.focus, m.doc.text, anchor, caret, nil)
 		return t
 	case st.message != nil:
 		return messageTree(a, st.message, key(st.message))
@@ -511,8 +525,15 @@ func messageTree(a *announcer, m *browseableMsg, key string) *winTree {
 	t := &winTree{key: key, what: "NVDA's message window", focus: -1}
 	t.add(-1, &preset.FocusedElement{Role: strPtr("dialog"), Name: strPtr(m.title)}, false)
 	doc := t.add(0, &preset.FocusedElement{Role: strPtr("document"), Name: strPtr(m.title)}, false)
-	for _, l := range m.lines {
-		t.add(doc, textObject(l), false)
+	t.objs[doc].inDoc = true
+	for i, l := range m.lines {
+		j := t.add(doc, textObject(l), false)
+		t.objs[j].inDoc, t.objs[j].docLine = true, i
+		t.docText = append(t.docText, []rune(l))
+	}
+	t.docSel = selection{m.caret.start, m.caret.end}
+	t.setDocSel = func(s, e int) {
+		m.caret = docCaret{start: s, end: e, anchoredAtStart: true}
 	}
 	label := nvdalocale.T(loc, "", "&Copy")
 	name, _ := stripAccel(label)
@@ -665,9 +686,19 @@ func winSync(a *announcer, st *nvdaState, t *winTree) int {
 func winReviewAt(st *nvdaState, t *winTree, i int) {
 	w := &st.winNav
 	w.id, w.inPage, w.line, w.offset = t.objs[i].id, false, 0, 0
-	if o := t.objs[i]; o.field {
+	switch o := t.objs[i]; {
+	case winDocReview(st, t, i):
+		w.line = o.docLine // the object's start in the document
+	case o.field:
 		w.line, w.offset = runeLinePos([]rune(o.text), o.caret)
 	}
+}
+
+// winDocReview reports whether the review cursor reads object i's document
+// in st's review mode: document review, on a message window's document or
+// the text in it.
+func winDocReview(st *nvdaState, t *winTree, i int) bool {
+	return reviewModeOf(st) == reviewDocument && t.objs[i].inDoc && len(t.docText) > 0
 }
 
 // runeLinePos is rune offset pos of text as a line and an offset in it.
@@ -683,10 +714,14 @@ func runeLinePos(text []rune, pos int) (int, int) {
 }
 
 // winText is object i's text as the review cursor reads it in st's review
-// mode: its lines (none in screen review).
+// mode: its lines (none in screen review; its document's in document
+// review, see winDocReview).
 func winText(st *nvdaState, t *winTree, i int) [][]rune {
 	if reviewModeOf(st) == reviewScreen {
 		return nil
+	}
+	if winDocReview(st, t, i) {
+		return t.docText
 	}
 	o := t.objs[i]
 	text := o.text
@@ -1173,17 +1208,22 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 	return moved
 }
 
-// winSwitchMode is NVDA+Numpad7 / 1 in a window: object and screen review,
-// document review skipped (no tree interceptor there).
+// winSwitchMode is NVDA+Numpad7 / 1 in a window (review.nextMode): object,
+// document and screen review, document review skipped where the navigator
+// object has no tree interceptor (anywhere but a message window's
+// document, see winDocReview).
 func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) string {
-	to := ""
-	switch mode := reviewModeOf(st); {
-	case next && mode != reviewScreen:
-		to = reviewScreen
-	case !next && mode != reviewObject:
-		to = reviewObject
+	i := slices.IndexFunc(reviewModeLabels, func(m struct{ id, label string }) bool { return m.id == reviewModeOf(st) })
+	step := 1
+	if !next {
+		step = -1
 	}
-	if to == "" {
+	for i += step; i >= 0 && i < len(reviewModeLabels); i += step {
+		if reviewModeLabels[i].id != reviewDocument || t.objs[cur].inDoc && len(t.docText) > 0 {
+			break
+		}
+	}
+	if i < 0 || i >= len(reviewModeLabels) {
 		if next {
 			sayNVDA(a, tr(a, "No next review mode"))
 		} else {
@@ -1191,12 +1231,9 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 		}
 		return "NVDA's review mode didn't change."
 	}
-	st.reviewMode = to
+	st.reviewMode = reviewModeLabels[i].id
 	winReviewAt(st, t, cur)
-	label := "Object review"
-	if to == reviewScreen {
-		label = "Screen review"
-	}
+	label := reviewModeLabels[i].label
 	sayNVDA(a, tr(a, label))
 	lines := winText(st, t, cur)
 	if len(lines) == 0 || strings.TrimSpace(string(lines[st.winNav.line])) == "" {
@@ -1209,7 +1246,8 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 
 // winCopyCommand is NVDA+F9, NVDA+Shift+F9 and NVDA+F10 in a window: the
 // navigator object's text can't be selected there (object review), so
-// NVDA+F10 says so and copies on its second press.
+// NVDA+F10 says so and copies on its second press; an edit's text, and a
+// message window's document in document review, can: it selects there.
 func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewCommand, repeat bool) string {
 	const done = "NVDA handled this with its review cursor; the key didn't reach the page."
 	w := &st.winNav
@@ -1227,10 +1265,16 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 	}
 	mode := reviewModeOf(st)
 	m := w.mark
-	valid := m != nil && m.mode == mode && m.id == t.objs[cur].id && m.pos <= len(text)
+	// In document review the mark is in the document, wherever in it the
+	// navigator object is.
+	id := t.objs[cur].id
+	if winDocReview(st, t, cur) {
+		id = "document"
+	}
+	valid := m != nil && m.mode == mode && m.id == id && m.pos <= len(text)
 	switch cmd {
 	case reviewMarkStart:
-		w.mark = &winMark{mode: mode, id: t.objs[cur].id, pos: pos}
+		w.mark = &winMark{mode: mode, id: id, pos: pos}
 		sayNVDA(a, tr(a, "Start marked"))
 		return done
 	case reviewMoveToMark:
@@ -1270,6 +1314,12 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 		old := selection{anchor: o.selStart, active: o.selEnd}
 		speakSelectionChange(a, text, old, selection{anchor: s, active: e}, false)
 		o.setSel(s, e)
+		return done
+	}
+	if winDocReview(st, t, cur) && t.setDocSel != nil {
+		// The browse mode document's selection, as on the page.
+		speakSelectionChange(a, text, t.docSel, selection{anchor: s, active: e}, false)
+		t.setDocSel(s, e)
 		return done
 	}
 	sayNVDA(a, tr(a, "Can't select text, press twice to copy"))
