@@ -58,10 +58,15 @@ import (
 // voiceOverEcho, with VoiceOver's typing echo, Deleting Text, capitals and
 // punctuation settings). Focus back in the page (Escape, F6) is spoken as
 // when a JavaScript dialog closes (voFocusBack), the load Enter sets off as
-// any load. Its VoiceOver cursor commands do nothing there (voChromeFieldKey; the lock
-// toggle, VO+N, VO+K and VO+H still work): its cursor's
-// moves through Chrome's toolbar aren't simulated. VoiceOver is on whatever NVDA's
-// mode, as everywhere.
+// any load. Focused from the page (Command+L, F6), VoiceOver's cursor
+// commands do nothing there (voChromeFieldKey; the lock toggle, VO+N, VO+K
+// and VO+H still work). Its cursor reaches the field through Chrome's window
+// instead (vowindow.go): out of the web area (VO+Shift+ArrowUp at the page's
+// top level, VO+Shift+Escape), into the toolbar (VO+Shift+ArrowDown), along
+// it (VO+ArrowRight) to "Address and search bar", the address, "edit text",
+// where VO+Space focuses the field as above; with the cursor there, its VO
+// keys are the window's (VO+ArrowRight goes on to the next control). VoiceOver
+// is on whatever NVDA's mode, as everywhere.
 
 // omniboxKind is the address bar's jsDialog kind.
 const omniboxKind = "omnibox"
@@ -172,6 +177,7 @@ func voFocusBack(a *announcer) {
 	if chromeFieldFocused(a.nvda) {
 		return
 	}
+	voLeaveWindow(a) // its cursor follows focus back into the page (vowindow.go)
 	if items, err := voDescribeFocus(a); err == nil {
 		cutOffVO(a, a.batchFrom, len(a.said))
 		sayVO(a, items...)
@@ -454,8 +460,9 @@ func reselectChromeField(a *announcer, jd *jsDialog, reversed bool) {
 }
 
 // voChromeFieldKey is VoiceOver's answer to a VO key while Chrome's address
-// bar or find bar has focus (chromeFieldFocused): its commands that move
-// its cursor through Chrome's toolbar and find bar aren't simulated, so the
+// bar or find bar has focus (chromeFieldFocused) and its cursor isn't at
+// the level of Chrome's window (vowindow.go, whose keys work there): its
+// commands for the page aren't simulated in Chrome's own interface, so the
 // key does nothing, reaching neither NVDA nor the field, as in Windows'
 // Open dialog.
 func voChromeFieldKey(st *nvdaState) string {

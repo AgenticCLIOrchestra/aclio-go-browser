@@ -27,6 +27,19 @@ func onIn(role, in string) string {
 
 func onPage(role string) string { return onIn(role, preset.VoiceOverWebArea) }
 
+// inWindow is where an item of Chrome's window is with VoiceOver's cursor
+// out of the web area (vowindow.go): inside of the window, by its title.
+// webAreaHint is the web area's, with no article, then enterWebAreaHint.
+func inWindow(role, window string) string {
+	return "You are currently on " + article(role) + " " + role + ", inside of " + window + "."
+}
+
+func webAreaHint(window string) string {
+	return "You are currently on HTML content, inside of " + window + "."
+}
+
+const enterWebAreaHint = "To enter the web area, press Control-Option-Shift-Down Arrow."
+
 // inLandmark is the whole hint of a landmark VoiceOver reads through, its
 // cursor on it with Grouping behavior Standard: "You are currently in a
 // navigation.", no container nor instructions.

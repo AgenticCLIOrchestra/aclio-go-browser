@@ -472,18 +472,7 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions b
 		// interact with, no role to place. Low confidence.
 		return nil
 	}
-	tag := helpTagOf(e)
-	if tag == abbrTitle(e) {
-		tag = "" // said first, as the abbreviation's title
-	}
-	if tag != "" {
-		switch tags {
-		case VoiceOverHelpTagsDoNothing:
-			tag = ""
-		case VoiceOverHelpTagsSpeakNotification:
-			tag = VoiceOverHelpTagNotification
-		}
-	}
+	tag := hintTagOf(e, tags)
 	if !instructions {
 		return appendNonEmpty(nil, tag)
 	}
@@ -497,6 +486,75 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions b
 		exit = voiceOverExitWebArea
 	}
 	return appendNonEmpty(nil, location, instructionsOf(e), exit, accessKeyOf(e), tag)
+}
+
+// hintTagOf is what e's hint has for its help tag as tags ("When an item
+// has a help tag") has it: the help tag itself (Speak Help, the default),
+// VoiceOverHelpTagNotification in its place (Speak Notification) or nothing
+// (Do Nothing); "" with none.
+func hintTagOf(e element, tags VoiceOverHelpTags) string {
+	tag := helpTagOf(e)
+	if tag == abbrTitle(e) {
+		tag = "" // said first, as the abbreviation's title
+	}
+	if tag != "" {
+		switch tags {
+		case VoiceOverHelpTagsDoNothing:
+			tag = ""
+		case VoiceOverHelpTagsSpeakNotification:
+			tag = VoiceOverHelpTagNotification
+		}
+	}
+	return tag
+}
+
+// voiceOverEnterWebArea is the web area's instructions in its hint with
+// VoiceOver's cursor on it from outside, in Chrome's window (VO-Shift-Up
+// Arrow out of the page): egghead's recording (voiceOverLocation's comment)
+// "You are currently on web content. To enter the web area, press
+// Control-Option-Shift-Down Arrow." Medium-low confidence: Safari's.
+const voiceOverEnterWebArea = "To enter the web area, press Control-Option-Shift-Down Arrow."
+
+// VoiceOverWindowHint is the hint of fe, an item of Chrome's window outside
+// its web area as VoiceOver's cursor reaches it there (the tab strip, the
+// toolbar, a tab, a toolbar button, the address bar), or of the web area
+// itself (fe's Role "RootWebArea"), as tags and instructions have it, as
+// VoiceOverHint is for an item of the page: the same location sentence
+// (voiceOverLocation), "You are currently on a toolbar, inside of
+// <window>.", its instructions (or voiceOverDimmed), its access key, then
+// its help tag. Its container is the window, named by its title (named:
+// said as it is), or the group the item is in, a role word that takes its
+// article ("tab group", "toolbar"). It never has voiceOverExitWebArea: the
+// item isn't in the web area. The web area has no article, as egghead's
+// "You are currently on web content." has none, and voiceOverEnterWebArea
+// for its instructions. Low confidence beyond those recordings: Apple
+// prints none of it.
+func VoiceOverWindowHint(fe *FocusedElement, container string, named bool, tags VoiceOverHelpTags, instructions bool) []string {
+	if fe == nil || fe.Ignored {
+		return nil
+	}
+	e := elementOf(fe)
+	tag := hintTagOf(e, tags)
+	if !instructions {
+		return appendNonEmpty(nil, tag)
+	}
+	if !named {
+		container = voiceOverArticle(container) + " " + container
+	}
+	inside := strings.Replace(voiceOverInside, "<container>", container, 1)
+	if deref(fe.Role) == "RootWebArea" {
+		location := strings.NewReplacer("<a> ", "", "<role>", VoiceOverWebArea, "<position>", "", "<inside>", inside).Replace(voiceOverLocation)
+		return appendNonEmpty(nil, location, voiceOverEnterWebArea, tag)
+	}
+	role := roleWord(e, wordings[DefaultLanguage])
+	if role == "" && e.group {
+		role = "group"
+	}
+	if role == "" {
+		return appendNonEmpty(nil, tag)
+	}
+	location := strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role, "<position>", "", "<inside>", inside).Replace(voiceOverLocation)
+	return appendNonEmpty(nil, location, instructionsOf(e), accessKeyOf(e), tag)
 }
 
 // VoiceOverAccessKey is how VoiceOver's hint announces an item's HTML

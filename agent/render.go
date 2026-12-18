@@ -235,7 +235,12 @@ recognition menu (Image Description, as VO+Shift+L; Screen Description and Ask
 About Image aren't simulated). VO+Command+Space opens the item's
 Actions menu (Press, Increment / Decrement, Show menu, as the item has them):
 ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
-go to it while it is open. VO+Shift+Escape goes to the top of the page.
+go to it while it is open. VO+Shift+Escape, and VO+Shift+ArrowUp at the page's
+top level, leave the web area for Chrome's window ("out of HTML content"): there
+VO+ArrowRight / VO+ArrowLeft move among the tab strip, the toolbar and the web
+area, VO+Shift+ArrowDown interacts with the tab strip or toolbar (VO+Space
+activates a tab, presses Back, Forward or Reload, focuses the address bar) or,
+on the web area, goes back into the page.
 VO+Shift+S starts scroll mode (arrows scroll, PageUp / PageDown a page,
 Shift+PageUp / Shift+PageDown horizontally; Escape or Fn+Tab stops).
 VO+A reads from the

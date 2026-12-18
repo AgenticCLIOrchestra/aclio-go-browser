@@ -105,7 +105,15 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 
 // voiceOverGesture makes gesture g, as VoiceOver's Trackpad Commander, and
 // reports what happened. It reaches neither NVDA nor the page.
+// What it left for Chrome to do (vowindow.go) runs once VoiceOver lets go.
 func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
+	msg, err := voiceOverGestureTaken(b, g)
+	return voRunThen(b, msg, err)
+}
+
+// voiceOverGestureTaken is voiceOverGesture up to what Chrome does after
+// it, with b's announcer locked.
+func voiceOverGestureTaken(b *Browser, g action.VOGestureName) (*string, error) {
 	msg := func(s string) (*string, error) { return &s, nil }
 	cmd, ok := voTrackpadCommands[g]
 	if !ok {
@@ -186,6 +194,15 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 			_, res, err = voKeyHelpKey(a, esc, "Escape", "")
 		}
 		return res, err
+	}
+	if voAtWindow(a) {
+		// The cursor at the level of Chrome's window (vowindow.go): the
+		// gestures that stand for a VO key are that key there; those that
+		// read, scroll or step through the page do nothing.
+		switch cmd.kind {
+		case voTrackpadScroll, voTrackpadScrollPage, voTrackpadRotorStep, voTrackpadSpeakItem, voTrackpadReadTop:
+			return msg(voWindowRefuse(a, voCursorOf(a).window))
+		}
 	}
 	switch cmd.kind {
 	case voTrackpadScroll:
