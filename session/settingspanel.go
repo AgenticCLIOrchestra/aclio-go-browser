@@ -49,7 +49,8 @@ import (
 // speech): the synth settings ring's values, which they change at once, as
 // NVDA's DriverSettingChanger does, Cancel loading them back from the
 // configuration. Left out are the Advanced panel's other controls
-// (UI Automation's but its Chromium one, …) and every control of the other categories (Braille,
+// (the Microsoft UI Automation group's controls other than its Chromium
+// combo box, …) and every control of the other categories (Braille,
 // Magnifier, …), which the categories list still names (NVDA+Control+W
 // opens the Magnifier panel with none). The Apply button is left
 // out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
@@ -972,12 +973,13 @@ var uiaInChromiumCtl = func() panelCtl {
 // defaults button (always enabled, outside advancedControls), then
 // AdvancedPanelControls' Microsoft UI Automation group's "Use UIA with
 // Microsoft Edge and other Chromium based browsers when available:" (inert,
-// its Yes not simulated: see uiaInChromiumNote), its Annotations group, its Speech group's "Attempt to
-// cancel speech for expired focus events:" (a wx.Choice), Trim leading
-// silence (inert) and "Use modern regular expression engine for speech
-// dictionary entries:" (a FeatureFlagCombo: the speech dictionaries rewrite
-// all NVDA speaks of the page), its Virtual Buffers group's FeatureFlagCombo, its
-// Editable Text group's caret movement timeout and its Document Formatting
+// its Yes not simulated: see uiaInChromiumNote), its Annotations group, its
+// Speech group's "Attempt to cancel speech for expired focus events:" (a
+// wx.Choice), Trim leading silence (inert) and "Use modern regular expression
+// engine for speech dictionary entries:" (a FeatureFlagCombo: the speech
+// dictionaries rewrite all NVDA speaks of the page), its Virtual Buffers
+// group's FeatureFlagCombo, its Editable Text group's caret movement timeout
+// and its Document Formatting
 // group's transparent colors (both inert), and last, outside the groups,
 // the text paragraph regular expression's edit box. Only the UIA combo box
 // has an access key. Left out, in between: the NVDA Development group, the

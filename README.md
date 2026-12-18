@@ -3136,8 +3136,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     (its label split in half by a newline, as NVDA's is; Alt+C, which the categories list's "&Categories:" shares;
     `[UIA] allowInChromium`, inert: Default (Only when necessary), Only when necessary, Yes, No; Default, Only when
     necessary and No have NVDA read Chrome through IAccessible2, as the simulation does, while Yes would have it use
-    UI Automation, which isn't simulated: OK's result says so); the Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report aria-description
-    always (`ReportAriaDescription`); the Speech group's "Attempt to cancel speech for expired focus events:" (Default
+    UI Automation, which isn't simulated: OK's result says so); the Annotations group's Report 'has details' for
+    structured annotations (`ReportDetails`) and Report aria-description always (`ReportAriaDescription`); the Speech group's "Attempt to cancel speech for expired focus events:" (Default
     (Yes), Yes, No; `CancelExpiredFocusSpeech`), Trim leading silence in speech audio (inert, on) and "Use modern regular
     expression engine for speech dictionary entries:" (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`,
     which picks the engine of regular expression speech dictionary entries: see NVDA's speech dictionaries); the Virtual
@@ -3153,11 +3153,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
     open. As `AdvancedPanel.onSave` has
     it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
-    warning box unchecked. Left out: the Advanced panel's other
-    controls (NVDA Development, UI Automation's others, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other
-    categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
-    which the categories list still names. The Apply button is left out too: Tab goes from Cancel
-    to the categories list.
+    warning box unchecked. Left out: the Advanced panel's other controls (NVDA Development, the Microsoft UI
+    Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the
+    other categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store), which the
+    categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
     Security, Vision, Magnifier, Keyboard, Mouse, Review Cursor, Input Composition, Object Presentation, Browse Mode,
