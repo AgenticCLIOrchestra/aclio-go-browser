@@ -2146,11 +2146,12 @@ func voToggleArrows(a *announcer) string {
 // voSingleOnInfo is what single-key Quick Nav, turned on, does, as "Always
 // allow typing in text fields" has it (voquicknav.go).
 func voSingleOnInfo(a *announcer) string {
-	where := "letters outside text fields are VoiceOver's"
+	keys := " (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one)"
+	where := "letters outside text fields are VoiceOver's" + keys
 	if voQuickNavOf(a).typingOff {
-		where = "letters are VoiceOver's, in a text field too unless VoiceOver is interacting with it (VO+Shift+ArrowDown; typing isn't always allowed in text fields here),"
+		where = "letters" + keys + " are VoiceOver's, in a text field too unless VoiceOver is interacting with it (VO+Shift+ArrowDown; typing isn't always allowed in text fields here)"
 	}
-	return "Unless NVDA's browse mode takes them, " + where + " (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites."
+	return "Unless NVDA's browse mode takes them, " + where + " and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites."
 }
 
 // voToggleSingle toggles single-key Quick Nav (VO-Q, or ArrowLeft and

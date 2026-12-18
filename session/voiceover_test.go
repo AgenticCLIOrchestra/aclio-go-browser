@@ -1695,6 +1695,11 @@ func TestVoiceOverKeys(t *testing.T) {
 	if !voTypesInField(&announcer{nvda: &nvdaState{omnibox: &omnibox{}}, vo: &voState{single: true}, voQuickNav: voQuickNavSettings{typingOff: true}}) {
 		t.Error("typing not always allowed: Chrome's address bar no longer takes the letters")
 	}
+	off := &announcer{vo: &voState{}, voQuickNav: voQuickNavSettings{typingOff: true}}
+	wantText := "VoiceOver turned single-key Quick Nav on: unless NVDA's browse mode takes them, letters (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) are VoiceOver's, in a text field too unless VoiceOver is interacting with it (VO+Shift+ArrowDown; typing isn't always allowed in text fields here) and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites."
+	if got := voToggleSingle(off); got != wantText {
+		t.Errorf("voToggleSingle with typing not always allowed:\n got %q\nwant %q", got, wantText)
+	}
 }
 
 // saidTexts is the text of each announcement in said.
