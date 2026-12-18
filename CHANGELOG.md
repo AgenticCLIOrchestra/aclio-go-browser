@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.350.0] - 2026-12-18
+
+### Fixed
+- VoiceOver reads Chrome's unlabeled-image prompt and role. With a screen reader running, Chrome's renderer always runs its image annotator (`AXImageAnnotator`, `ax_annotators_manager.cc`, `ax_image_annotator.cc`; Google's image descriptions off, the default). CDP's tree doesn't carry what the browser adds, so the session now works it out per frame (`session/voimage.go`). An image qualifies when it isn't ignored, its name is blank or trivial (fewer than 3 codepoints left once Chrome's image stopwords, copied from `ax_image_stopwords.cc`, and words of 2 or fewer Latin or Devanagari codepoints are dropped, splitting on ASCII digits, spaces and Chrome's punctuation: `alt="the"`, `alt="Logo"`, `alt="a1b"`; not `alt="IMG_2041.jpg"`, which leaves "IMG", nor `alt="Graphic"`) but not `alt=""`, its box is at least 16x16 CSS px, it has a src, and its document's origin (the window's, `origin`) is http, https, file or data (an opaque origin, as a `data:` page or a sandboxed frame has, is not; an `about:blank` or `srcdoc` frame has its parent's). Whatever holds it, a link included, it is still an image of its own:
+  - The first image to qualify in a frame takes its eligible slot for good (Chrome's `first_unlabeled_image_id_`, kept per tab and frame): it stays the eligible one when script later gives it alt text or removes it, and no other takes its place. Chrome adds "To get missing image descriptions, open the context menu." to its name (after ". " when it has one), so under Navigate Images' default ("With Descriptions") the VoiceOver cursor now lands on it, where it skipped it. VO+ArrowRight on a 20x20 `<img src="/a.png">` says "To get missing image descriptions, open the context menu.", "Unlabeled graphic", then its hint
+  - Every other one is silently eligible: no prompt, still skipped under "With Descriptions", said by its file name and "Unlabeled graphic" under "Always" (low confidence on that pair)
+  - Both are "Unlabeled graphic" (not lowercased, ahead of an `aria-roledescription`) where VoiceOver said "image": focus speech, the cursor, the rotor's Images list, VO+Command+G, Quick Nav's G and i, the hint ("You are currently on an Unlabeled graphic, …") and VO+Fn+F3
+  - A link or document that holds exactly one such image (at most three levels down, no other node with a name; `FindExactlyOneInnerImageInMaxDepthThree`; a link named by `aria-label` isn't one) has the image's status too, as Chrome sets it on the container. VoiceOver says "Unlabeled graphic" for it in place of "link" (`accessibilityRoleDescription` looks at the status alone), after the image's name with the prompt
+  - The facts the tree lacks (src, box, `alt=""`, origin) of all candidate images are read in one call
+  - The words are in one place (`voUnlabeledImageWords` in `preset/announce.go`): the prompt at medium confidence (heard with NVDA and Chrome 143; the Mac string wasn't read), the role at medium-high. The status is carried on `FocusedElement.VoiceOverImageAnnotation` and `BrowseField.VoiceOverImageAnnotation`, never set in NVDA's paths. NVDA is unchanged. Chrome's "Get Image Descriptions from Google" context-menu item is not simulated
+- The README (the VoiceOver cursor's Navigate Images and the role words), `agent/SCREEN_READER.md` and `voweb.go` describe it
+- `voPage`'s image without alt text (the VoiceOver e2e tests' page) is now 10x10, so it stays the image those tests skip
+- New tests: `TestVoiceOverUnlabeledImage`, `TestVoImageAnnotations`, `TestE2EVoiceOverUnlabeledImage`
+
 ## [0.349.0] - 2026-12-18
 
 ### Fixed
@@ -31,20 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VoiceOver is unchanged ("Detect Languages" is its own)
 - The README's "In a locale" (a new "NVDA's default language") and "Text in another language", and the agent's locale guide, say so
 - Updated tests: `TestE2ENVDALocale` (the voice's language and the locale's), `TestMathSSMLSpeech` (`mathSSMLSpeech` takes NVDA's default language), the inert-settings defaults. New tests: `TestSpeechLanguageOf`, `TestSpeechLocale`, `TestE2EGermanNVDAVoice`
-
-## [0.349.0] - 2026-12-18
-
-### Fixed
-- VoiceOver reads Chrome's unlabeled-image prompt and role. With a screen reader running, Chrome's renderer always runs its image annotator (`AXImageAnnotator`, `ax_annotators_manager.cc`, `ax_image_annotator.cc`; Google's image descriptions off, the default). CDP's tree doesn't carry what the browser adds, so the session now works it out per frame (`session/voimage.go`). An image qualifies when it isn't ignored, its name is blank or trivial (fewer than 3 codepoints left once Chrome's image stopwords, copied from `ax_image_stopwords.cc`, and words of 2 or fewer Latin or Devanagari codepoints are dropped, splitting on ASCII digits, spaces and Chrome's punctuation: `alt="the"`, `alt="Logo"`, `alt="a1b"`; not `alt="IMG_2041.jpg"`, which leaves "IMG", nor `alt="Graphic"`) but not `alt=""`, its box is at least 16x16 CSS px, it has a src, and its document's origin (the window's, `origin`) is http, https, file or data (an opaque origin, as a `data:` page or a sandboxed frame has, is not; an `about:blank` or `srcdoc` frame has its parent's). Whatever holds it, a link included, it is still an image of its own:
-  - The first image to qualify in a frame takes its eligible slot for good (Chrome's `first_unlabeled_image_id_`, kept per tab and frame): it stays the eligible one when script later gives it alt text or removes it, and no other takes its place. Chrome adds "To get missing image descriptions, open the context menu." to its name (after ". " when it has one), so under Navigate Images' default ("With Descriptions") the VoiceOver cursor now lands on it, where it skipped it. VO+ArrowRight on a 20x20 `<img src="/a.png">` says "To get missing image descriptions, open the context menu.", "Unlabeled graphic", then its hint
-  - Every other one is silently eligible: no prompt, still skipped under "With Descriptions", said by its file name and "Unlabeled graphic" under "Always" (low confidence on that pair)
-  - Both are "Unlabeled graphic" (not lowercased, ahead of an `aria-roledescription`) where VoiceOver said "image": focus speech, the cursor, the rotor's Images list, VO+Command+G, Quick Nav's G and i, the hint ("You are currently on an Unlabeled graphic, …") and VO+Fn+F3
-  - A link or document that holds exactly one such image (at most three levels down, no other node with a name; `FindExactlyOneInnerImageInMaxDepthThree`; a link named by `aria-label` isn't one) has the image's status too, as Chrome sets it on the container. VoiceOver says "Unlabeled graphic" for it in place of "link" (`accessibilityRoleDescription` looks at the status alone), after the image's name with the prompt
-  - The facts the tree lacks (src, box, `alt=""`, origin) of all candidate images are read in one call
-  - The words are in one place (`voUnlabeledImageWords` in `preset/announce.go`): the prompt at medium confidence (heard with NVDA and Chrome 143; the Mac string wasn't read), the role at medium-high. The status is carried on `FocusedElement.VoiceOverImageAnnotation` and `BrowseField.VoiceOverImageAnnotation`, never set in NVDA's paths. NVDA is unchanged. Chrome's "Get Image Descriptions from Google" context-menu item is not simulated
-- The README (the VoiceOver cursor's Navigate Images and the role words), `agent/SCREEN_READER.md` and `voweb.go` describe it
-- `voPage`'s image without alt text (the VoiceOver e2e tests' page) is now 10x10, so it stays the image those tests skip
-- New tests: `TestVoiceOverUnlabeledImage`, `TestVoImageAnnotations`, `TestE2EVoiceOverUnlabeledImage`
 
 ## [0.347.0] - 2026-12-18
 
@@ -4633,6 +4633,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.350.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.349.0...v0.350.0
 [0.349.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.348.0...v0.349.0
 [0.348.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.347.0...v0.348.0
 [0.347.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.346.0...v0.347.0
