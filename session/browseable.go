@@ -367,9 +367,10 @@ func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 func messageCaretMoved(a *announcer, m *browseableMsg) { messageReviewFollows(a, m, true) }
 
 // messageReviewFollows moves the review cursor to message window m's caret as
-// messageCaretMoved does; switch says whether object review becomes document
+// messageCaretMoved does; switchMode says whether object review becomes document
 // review (a caret key: review.handleCaretMove) or not (say all, which only
-// calls api.setReviewPosition).
+// calls api.setReviewPosition: the review position is in the document while
+// the mode stays, winNavState.docMode).
 func messageReviewFollows(a *announcer, m *browseableMsg, switchMode bool) {
 	st := a.nvda
 	if a.cdp == nil || st.message != m || m.focus != msgDocument || !nvdaSettingsOf(st).FollowCaret || reviewModeOf(st) == reviewScreen {
@@ -385,6 +386,10 @@ func messageReviewFollows(a *announcer, m *browseableMsg, switchMode bool) {
 	}
 	w := &st.winNav
 	w.id, w.inPage = t.objs[t.focus].id, false
+	w.docMode = ""
+	if !switchMode {
+		w.docMode = reviewModeOf(st)
+	}
 	l := messageCaretLine(m)
 	w.line, w.offset = l, messageCaretPos(m)-messageLineStart(m, l)
 }

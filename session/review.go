@@ -690,6 +690,7 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 	}
 	n := navNode(a, st, buf)
 	st.reviewMode = reviewModeLabels[i].id
+	st.winNav.docMode = ""
 	reviewAt(a, st, buf, n)
 	sayNVDA(a, tr(a, reviewModeLabels[i].label))
 	withReview(st, func() {

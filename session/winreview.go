@@ -131,6 +131,11 @@ type winNavState struct {
 	inPage       bool
 	line, offset int
 	mark         *winMark
+	// docMode, when set, is the review mode in which the review position is
+	// in a message window's document although the mode isn't document review
+	// (say all: api.setReviewPosition); it holds only for the navigator
+	// object id and mode it was set for.
+	docMode string
 }
 
 // winMark is the start NVDA+F9 marked in a window's object, and whether
@@ -698,7 +703,11 @@ func winReviewAt(st *nvdaState, t *winTree, i int) {
 // in st's review mode: document review, on a message window's document or
 // the text in it.
 func winDocReview(st *nvdaState, t *winTree, i int) bool {
-	return reviewModeOf(st) == reviewDocument && t.objs[i].inDoc && len(t.docText) > 0
+	if !t.objs[i].inDoc || len(t.docText) == 0 {
+		return false
+	}
+	w, mode := st.winNav, reviewModeOf(st)
+	return mode == reviewDocument || w.docMode != "" && w.docMode == mode && w.id == t.objs[i].id
 }
 
 // runeLinePos is rune offset pos of text as a line and an offset in it.
@@ -1232,6 +1241,7 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 		return "NVDA's review mode didn't change."
 	}
 	st.reviewMode = reviewModeLabels[i].id
+	st.winNav.docMode = "" // the review position moves to the navigator object
 	winReviewAt(st, t, cur)
 	label := reviewModeLabels[i].label
 	sayNVDA(a, tr(a, label))

@@ -175,6 +175,21 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		{"NVDA+Numpad1", []string{"No previous review mode"}},
 	})
 	browseStep(t, b, press("Escape"))
+
+	// Say all moves the review position to the caret's line without leaving
+	// object review (api.setReviewPosition): Numpad8 reads that line.
+	b.announcer.mu.Lock()
+	openBrowseable(b.announcer, "NVDA Message", "First line\nSecond line\nThird")
+	b.announcer.mu.Unlock()
+	browseStep(t, b)
+	check([]step{
+		{"Numpad8", []string{"Third"}},
+		{"Numpad7", []string{"Second line"}},
+	})
+	browseStep(t, b, press("NVDA+ArrowDown"))
+	check([]step{
+		{"Numpad8", []string{"Third"}},
+	})
 }
 
 // NVDA+Numpad5 and NVDA+Shift+NumpadMinus pressed again
