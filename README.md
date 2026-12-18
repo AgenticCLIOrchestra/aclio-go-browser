@@ -4764,7 +4764,7 @@ separate program). Everything below is spoken by VoiceOver alone.
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
-  Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text (each run of text; Apple
+  Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text (each run of text; Apple
   doesn't print the names: low to medium confidence) and Live Regions (the page's live regions, `aria-live` polite or
   assertive or role alert, status, log, marquee or timer, each by its name, else its text, and its role word; Apple: "Live
   Regions are one specific type of web announcement that you can access through the rotor in VoiceOver Utility".

@@ -296,6 +296,10 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if got, want := lists(b), []string{"Headings", "Links", "Window Spots", "Form Controls", "Tables", "Landmarks", "Frames", "Web Spots", "Articles"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("default rotor lists %q, want %q", got, want)
 	}
+	// The summary counts the default rotor's lists, Frames among them.
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !strings.Contains(strings.Join(vo, " "), "1 frame") {
+		t.Errorf("VO+Shift+I with the default rotor: VoiceOver %q, want it to count \"1 frame\"", vo)
+	}
 	// A new session: VO+U opens on the list used last, the first list before any.
 	b = openAnnouncing(t, srv, "/")
 	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages, preset.VoiceOverRotorVisitedLinks, preset.VoiceOverRotorHeadings})
