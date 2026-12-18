@@ -116,8 +116,9 @@ import (
 // Chrome binds Command-Shift-Option-A to IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY
 // on the Mac (global_keyboard_shortcuts_mac.mm's
 // GetShortcutsNotPresentInMainMenu; browserkeys.go): with the bubble open
-// without focus it focuses it as Alt+Shift+A does, the key going to the page first (a
-// keydown handler cancelling it stops Chrome) and not reaching NVDA's speech. Focus entering the bubble (that key, F6 or
+// without focus it focuses it as Alt+Shift+A does, the key going to the
+// page first (a keydown handler cancelling it stops Chrome) and not
+// reaching NVDA's speech. Focus entering the bubble (that key, F6 or
 // Alt+Shift+A) VoiceOver speaks as it does the permission bubble's views
 // dialog (see notifications.go): with "Automatically speak text in dialog
 // boxes" on, the bubble's title ("Recent download history"), its role word

@@ -366,8 +366,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		// So has Chrome's download bubble, with focus; without, Alt+Shift+A
 		// focuses it, not reaching the page (the Mac's Command+Shift+Option+A
-		// goes to the page first: pressBrowserKey), and Escape closes it, going on to the page (see
-		// downloads.go).
+		// goes to the page first: pressBrowserKey), and Escape closes it, going
+		// on to the page (see downloads.go).
 		if downloadBubbleFocused(b.nvda) {
 			return downloadBubbleKey(b, echoKey, result)
 		}
