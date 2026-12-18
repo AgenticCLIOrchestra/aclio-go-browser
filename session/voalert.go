@@ -83,7 +83,8 @@ func voLeaveAlert(a *announcer) {
 // voShowAlert shows notification n, which requires interaction, as an alert
 // from frame (nil for none), with a's lock held: VoiceOver's cursor moves to
 // it, its Notifications menu lists it until it is closed, and its actions
-// are the hint waiting for VoiceOver's pause (which the caller sets once it has spoken, as speaking drops it). It returns what VoiceOver says
+// are the hint waiting for VoiceOver's pause (which the caller sets once it
+// has spoken, as speaking drops it). It returns what VoiceOver says
 // (alertSpeech). What the page queued before (the click that showed it) is
 // heard first, so that its focus change doesn't take the cursor back.
 func voShowAlert(a *announcer, n toastNote, frame playwright.Frame) []string {
