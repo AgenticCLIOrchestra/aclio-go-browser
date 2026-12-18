@@ -548,6 +548,9 @@ func voiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags, instructio
 	}
 	cur, prev = voFocusPair(cur, prev) // VoiceOver's focus inside a date, time or media element
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
+		if voToAncestorRow(cur, prev) {
+			return nil // VoiceOver says nothing of a move to the parent row
+		}
 		return hintOf(itemOf(cur), itemContextOf(cur), tags, instructions)
 	}
 	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant

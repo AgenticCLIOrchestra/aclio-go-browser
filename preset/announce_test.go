@@ -627,6 +627,92 @@ func TestAnnounceSameElement(t *testing.T) {
 	}
 }
 
+// VoiceOver reads a tree's items as an outline's rows, as measured with
+// real VoiceOver and Chrome on Folders > Sales (Q1, Q2), Marketing (Ads,
+// Events), Finance: expanding or collapsing says "row N expanded" (N among
+// the visible rows), a top-level item's position is of the visible rows, a
+// nested item has none, the tree and its groups aren't said, and a move to
+// an ancestor item says nothing. NVDA's speech is unchanged.
+func TestAnnounceOutlineRows(t *testing.T) {
+	folders := ContextItem{Role: "tree", Name: "Folders", NodeID: 1}
+	main := ContextItem{Role: "main", NodeID: 2}
+	item := func(id int, name string, pos, size int, expanded *bool, row, rows int, ctx ...ContextItem) *FocusedElement {
+		fe := &FocusedElement{Role: ptr("treeitem"), Name: ptr(name), NodeID: id, PosInSet: ptr(pos), SetSize: ptr(size),
+			AXState: AXState{Expanded: expanded, Selected: ptr(false)}, VoiceOverRow: row, VoiceOverTreeRows: rows,
+			Context: ctx}
+		return fe
+	}
+	button := &FocusedElement{Role: ptr("button"), Name: ptr("Before"), NodeID: 9, Context: []ContextItem{main}}
+	salesItem := ContextItem{Role: "treeitem", Name: "Sales", NodeID: 10}
+	group := ContextItem{Role: "group", NodeID: 11}
+	salesClosed := item(10, "Sales", 1, 3, ptr(false), 1, 3, main, folders)
+	salesOpen := item(10, "Sales", 1, 3, ptr(true), 1, 5, main, folders)
+	q1 := item(12, "Q1", 1, 2, nil, 2, 5, main, folders, salesItem, group)
+	q2 := item(13, "Q2", 2, 2, nil, 3, 5, main, folders, salesItem, group)
+	mktClosed := item(20, "Marketing", 2, 3, ptr(false), 4, 5, main, folders)
+	mktOpen := item(20, "Marketing", 2, 3, ptr(true), 4, 7, main, folders)
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"focus Sales", salesClosed, button, []string{"Sales", "collapsed", "outline row", "1 of 3"}},
+		{"expand Sales", salesOpen, salesClosed, []string{"row 1 expanded"}},
+		{"focus Q1", q1, salesOpen, []string{"Q1", "outline row"}},
+		{"focus Q2", q2, q1, []string{"Q2", "outline row"}},
+		{"back to Sales from Q2", salesOpen, q2, []string{}},
+		// The same key press collapsing Sales and moving focus to it: the
+		// row notification is still posted.
+		{"collapse Sales from Q1", salesClosed, item(12, "Q1", 1, 2, nil, 2, 5, main, folders, ContextItem{Role: "treeitem", Name: "Sales", NodeID: 10, State: AXState{Expanded: ptr(true)}}, group), []string{"row 1 collapsed"}},
+		{"focus Marketing", mktClosed, salesOpen, []string{"Marketing", "collapsed", "outline row", "2 of 5"}},
+		{"expand Marketing", mktOpen, mktClosed, []string{"row 4 expanded"}},
+		{"collapse Marketing", mktClosed, mktOpen, []string{"row 4 collapsed"}},
+		{"Sales from Marketing", salesOpen, mktClosed, []string{"Sales", "expanded", "outline row", "1 of 5"}},
+		{"collapse Sales", salesClosed, salesOpen, []string{"row 1 collapsed"}},
+		// Entering from outside the tree, the landmark around it is said,
+		// the tree isn't.
+		{"from the page", salesClosed, nil, []string{"Sales", "collapsed", "outline row", "1 of 3", "main"}},
+		// An item with aria-setsize keeps Chromium's numbers.
+		{"aria-setsize", func() *FocusedElement {
+			f := item(20, "Marketing", 2, 9, ptr(false), 4, 5, main, folders)
+			f.Aria = map[string]string{"aria-setsize": "9"}
+			return f
+		}(), salesOpen, []string{"Marketing", "collapsed", "outline row", "2 of 9"}},
+	} {
+		if got := Announce(c.cur, c.prev, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := VoiceOverHint(salesOpen, q2, ""); got != nil {
+		t.Errorf("hint back to Sales = %q, want none", got)
+	}
+
+	// Without a row number (not a tree item or a row of a treegrid, grid or table), expanding is
+	// the state word alone, as before.
+	disclosure := func(open bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("More"), NodeID: 30, AXState: AXState{Expanded: ptr(open)}}
+	}
+	if got, want := Announce(disclosure(true), disclosure(false), ""), []string{"More", "expanded", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("button expanded = %q, want %q", got, want)
+	}
+	// A treegrid row says its row number too; its focus speech is as before.
+	row := func(open bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("row"), Name: ptr("src"), NodeID: 31, VoiceOverRow: 2,
+			Context: []ContextItem{{Role: "treegrid", Name: "Files", NodeID: 3}}, AXState: AXState{Expanded: ptr(open)}}
+	}
+	if got, want := Announce(row(true), row(false), ""), []string{"row 2 expanded"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("treegrid row expanded = %q, want %q", got, want)
+	}
+
+	// NVDA says the state change and the context as it did.
+	if got := AnnounceNVDA(nil, nil, salesOpen, salesClosed); !slices.Contains(got, "expanded") {
+		t.Errorf("NVDA expand Sales = %q, want expanded", got)
+	}
+	if got := AnnounceNVDA(nil, nil, salesOpen, q2); len(got) == 0 {
+		t.Errorf("NVDA back to Sales = %q, want speech", got)
+	}
+}
+
 // Focus staying on the same element: VoiceOver says only the changes
 // Chromium on macOS posts it a notification for (checked, pressed, expanded,
 // invalid, value, name), nothing for disabled, aria-current, aria-haspopup,
