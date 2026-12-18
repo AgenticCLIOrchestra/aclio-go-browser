@@ -189,6 +189,10 @@ func TestE2EReviewEverywhere(t *testing.T) {
 	browseStep(t, b, press("NVDA+ArrowDown"))
 	check([]step{
 		{"Numpad8", []string{"Third"}},
+		// Moving the navigator object clears the review position.
+		{"NVDA+Numpad8", []string{"NVDA Message", "dialog"}},
+		{"NVDA+Numpad2", []string{"NVDA Message", "document"}},
+		{"Numpad8", []string{"NVDA Message"}},
 	})
 }
 

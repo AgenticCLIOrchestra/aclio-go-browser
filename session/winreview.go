@@ -691,6 +691,7 @@ func winSync(a *announcer, st *nvdaState, t *winTree) int {
 func winReviewAt(st *nvdaState, t *winTree, i int) {
 	w := &st.winNav
 	w.id, w.inPage, w.line, w.offset = t.objs[i].id, false, 0, 0
+	w.docMode = "" // api.setNavigatorObject clears the review position
 	switch o := t.objs[i]; {
 	case winDocReview(st, t, i):
 		w.line = o.docLine // the object's start in the document
