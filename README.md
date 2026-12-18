@@ -2317,7 +2317,8 @@ cursor ending on its last line. Keys go to it, not the page:
     selection" (`script_copyToClipboard`).
 - **Its buttons:** Tab and Shift+Tab move between the document and its buttons ("Copy", "button", "Alt plus C";
   "Close", "button"; back in it, "<title> document" and its line). Alt+C or Copy copies the whole message ("Copied to
-  clipboard"), and Escape or Close closes it, back in the page ("<title> document" and the cursor's line).
+  clipboard"), and Escape or Close closes it, back in the page ("<title> document" and the cursor's line), or, opened
+  over a JavaScript dialog, back on the dialog's focused control (see **JavaScript dialogs** below).
 - **NVDA's global commands** work there: those that don't look at the page as anywhere (NVDA+X, NVDA+Control+X,
   NVDA+C, NVDA+End, NVDA+F12, NVDA+S, the setting keys, NVDA+Control+C and NVDA+Control+R), the report commands at the
   window's own cursor (NVDA+Up arrow its line, NVDA+Down arrow say all from its line on, NVDA+Shift+Up arrow its
@@ -2353,10 +2354,15 @@ it deleted; with Shift those keys, and Control+A (or Command+A), say "… select
 Delete over a selection says its echo, then "selection removed" ("x", "selection removed"). Up / Down arrow and Page Up
 / Down leave the caret (NVDA reads the line), Control+Home / End move to its ends, Control+Page Up / Down does nothing, and Shift+Up / Down arrow select to them. NVDA's report commands report the dialog: NVDA+Up arrow the field's text (a button's
 name), NVDA+Shift+Up arrow its selection ("x selected", "No selection"), NVDA+Tab the focused control, NVDA+T the
-dialog's title as the window's ("127.0.0.1:8080 says"), NVDA+C the clipboard, each spelled pressed again (NVDA+T's
-third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection in a window, aren't simulated: the result says so); NVDA+X
-repeats the last speech (pressed twice, its window isn't simulated), and NVDA+End, NVDA+F12, NVDA+S and the setting
-keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as anywhere. So do the review cursor and object navigation (the numpad keys, NVDA+NumpadEnter, NVDA+NumpadSubtract, NVDA+F9 / F10, NVDA+Shift+F), over the dialog's objects: the dialog, its message as a static text, its controls (see **Outside the page** under the review cursor); NVDA+NumpadEnter on a button presses it. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
+dialog's title as the window's ("127.0.0.1:8080 says"), NVDA+C the clipboard, each spelled pressed again. NVDA+T pressed
+three times copies the title ("Copied to clipboard: 127.0.0.1:8080 says"), and NVDA+Shift+Up arrow pressed four times
+shows the selection in NVDA's message window ("NVDA Message"); NVDA+X repeats the last speech, pressed twice showing it
+in the "Last spoken information" window, NVDA+Control+X copies it ("Copied to clipboard: …", or "Nothing to copy"), and
+NVDA+End, NVDA+F12, NVDA+S and the setting keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as
+anywhere. The page is frozen, so NVDA writes the clipboard itself: NVDA+C and Chrome's Paste have the text at once, the
+page's system clipboard once the dialog closes. The message window opens over the dialog and has the keys (see
+**Browseable messages**); Escape or its Close button gives the focus back to the dialog's control, NVDA saying the
+dialog again, then the control ("127.0.0.1:8080 says", "dialog", "Name?", "edit", "selected Ann"), as focus returns. So do the review cursor and object navigation (the numpad keys, NVDA+NumpadEnter, NVDA+NumpadSubtract, NVDA+F9 / F10, NVDA+Shift+F), over the dialog's objects: the dialog, its message as a static text, its controls (see **Outside the page** under the review cursor); NVDA+NumpadEnter on a button presses it. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, in any NVDA mode, reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog

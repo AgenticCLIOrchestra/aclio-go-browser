@@ -43,8 +43,15 @@ import (
 // ("selection removed" for typing over it). NVDA's report commands report
 // the focused control, the dialog's title as the window's ("<site> says"),
 // and its global commands that don't look at the page (NVDA+X, the setting
-// keys) work there. Closing it, NVDA speaks the page's focus again, as when
-// its own dialogs close (returnToDocument).
+// keys) work there. Their multi-press forms work as over any window: NVDA+T
+// pressed three times and NVDA+Control+X copy ("Copied to clipboard: …"),
+// NVDA writing the clipboard itself (writeClipboard: the session's
+// clipboard at once, the page's once the dialog closes), and NVDA+X pressed
+// twice and NVDA+Shift+Up arrow pressed four times open NVDA's message
+// window over the dialog (browseable.go), which has the keys until it
+// closes, focus back on the dialog's control, said as NVDA says focus
+// returning (the dialog, then the control). Closing the dialog, NVDA speaks
+// the page's focus again, as when its own dialogs close (returnToDocument).
 //
 // The page is frozen while the dialog is open: its script waits for the
 // answer, so nothing reads the page then (every CDP call through the
@@ -749,14 +756,11 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	}
 	// NVDA's global commands that don't look at the page or the cursor work
 	// in the dialog as anywhere (as in its message windows, see
-	// browseable.go): nvdaKey has them, counting their repeats.
+	// browseable.go): nvdaKey has them, counting their repeats. NVDA+X
+	// pressed twice opens its message window over the dialog, and
+	// NVDA+Control+X copies, the clipboard written without the frozen page
+	// (writeClipboard).
 	if jsDialogGlobal(pressed) {
-		if strings.EqualFold(pressed.base, "x") && gestureID(pressed) == st.lastKey && st.repeats == 0 {
-			// NVDA+X pressed twice shows the last speech in a window.
-			st.repeats++
-			a.mu.Unlock()
-			return handled(fmt.Sprintf("NVDA+X pressed twice shows NVDA's last speech in a window of its own, which isn't simulated while %s is open: nothing happened.", dialogWhat(jd)))
-		}
 		a.mu.Unlock()
 		ok, msg, err := nvdaKey(b, key)
 		switch {
@@ -779,6 +783,13 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	// does for a page.
 	if modeOf(st) != action.NVDAModeSleep {
 		speakCommandKey(a, pressed)
+	}
+	// NVDA's message window (NVDA+X twice, NVDA+Shift+Up arrow four times),
+	// open over the dialog, has the keys until it closes, as over the page.
+	if st.message != nil {
+		msg := jsDialogMessageKey(a, st, pressed, unbound, st.repeats)
+		a.mu.Unlock()
+		return handled(msg)
 	}
 	// NVDA+B (speakForeground) reads the dialog's objects (see
 	// foreground.go).
@@ -808,17 +819,49 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 
 // jsDialogGlobal reports whether k is one of NVDA's global commands that
 // work in the JavaScript dialog as anywhere (windowGlobalKeys): repeating
-// the last speech, the status line, the time, the speech mode, the setting
-// keys, the battery status, the program's name, the audio ducking and sound
-// split modes, and saving and reverting the configuration. NVDA+C is a report
-// command there (jsDialogReport); NVDA+Control+X, which copies through the
-// frozen page, isn't simulated.
+// and copying the last speech, the status line, the time, the speech mode,
+// the setting keys, the battery status, the program's name, the audio
+// ducking and sound split modes, and saving and reverting the
+// configuration. NVDA+C is a report command there (jsDialogReport).
 func jsDialogGlobal(k key) bool {
-	switch gestureID(k) {
-	case gestureID(parseKey("NVDA+c")), gestureID(parseKey("NVDA+control+x")):
+	if gestureID(k) == gestureID(parseKey("NVDA+c")) {
 		return false
 	}
 	return windowGlobal(k)
+}
+
+// jsDialogMessageKey handles key k (pressed repeats times before it) in
+// NVDA's message window open over the dialog, with a.mu held, as nvdaKey
+// does over the page: NVDA+B reads the window's objects, NVDA+C the
+// clipboard, the review cursor and object navigation go over them (a
+// control pressed with NVDA+NumpadEnter getting its key), and the window
+// has the rest (browseableKey). Escape and Close give focus back to the
+// dialog.
+func jsDialogMessageKey(a *announcer, st *nvdaState, k key, unbound bool, repeats int) string {
+	if _, bound := boundScript(st, k); !bound && gestureID(k) == gestureID(parseKey("NVDA+b")) {
+		msg, err := speakForegroundKey(a, st)
+		if err != nil {
+			return fmt.Sprintf("NVDA's command failed in its message window: %v. Nothing changed.", err)
+		}
+		return msg
+	}
+	if reportCommandOf(k) == reportClipboard {
+		// NVDA+C, a global command there as in any window (jsDialogGlobal
+		// leaves it to jsDialogReport over the dialog).
+		onDemand(st, func() { reportClipboardText(a, repeats) })
+		return "NVDA reported the text on the clipboard; nothing changed, and the key didn't reach the page."
+	}
+	if !unbound {
+		switch msg, press, ok, err := windowNVDAKey(a, st, k, repeats); {
+		case err != nil:
+			return fmt.Sprintf("NVDA's command failed in its message window: %v. Nothing changed.", err)
+		case ok && press == "":
+			return msg
+		case ok:
+			k = parseKey(press)
+		}
+	}
+	return browseableKey(a, nil, k, repeats)
 }
 
 // jsDialogReport runs NVDA's report command cmd in jd, with a.mu held, at
@@ -828,10 +871,12 @@ func jsDialogGlobal(k key) bool {
 // "selected …", or "No selection", NVDA+Tab the focused control, NVDA+T the
 // window's title, the dialog's ("<site> says"), NVDA+C the clipboard.
 // Pressed again (repeats) they spell what they report, a third time with
-// character descriptions. NVDA+T's third press (copying the title) and
-// NVDA+Shift+Up arrow's fourth (the selection in a window) aren't
-// simulated: they change nothing and say so in the result. Later presses
-// of NVDA+Shift+Up arrow spell the selection again.
+// character descriptions. NVDA+T pressed three times or more copies the
+// title ("Copied to clipboard: …", on the session's clipboard: see
+// writeClipboard), NVDA+Shift+Up arrow pressed four times shows the
+// selection in NVDA's message window ("NVDA Message"), over the dialog
+// (see jsDialogMessageKey). Later presses of NVDA+Shift+Up arrow spell the
+// selection again.
 func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) string {
 	what := dialogWhat(jd)
 	if modeOf(a.nvda) == action.NVDAModeSleep {
@@ -867,7 +912,9 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 			case len(text) == 0:
 				sayNVDA(a, tr(a, "No selection"))
 			case repeats == 3:
-				msg = fmt.Sprintf("NVDA+Shift+Up arrow pressed four times shows the selection in a window, which isn't simulated while %s is open: nothing happened.", what)
+				// ui.browseableMessage with its default title, over the dialog.
+				openBrowseable(a, tr(a, "NVDA Message"), string(text))
+				msg = browseableResult("the selection")
 			case repeats > 0 && len(text) < maxSelectionLength(settingsOf(a)):
 				saySpelling(a, string(text), repeats > 1)
 			default:
@@ -890,7 +937,10 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 			case 1:
 				saySpelling(a, jd.title, false)
 			default:
-				msg = fmt.Sprintf("NVDA+T pressed three times copies the title, which isn't simulated while %s is open: nothing happened.", what)
+				// api.copyToClip(title, notify=True): NVDA writes the
+				// clipboard itself, not through the frozen page.
+				_ = copyText(a, jd.title) // it never fails: it says when it couldn't copy
+				msg = fmt.Sprintf("NVDA copied the title of %s to the clipboard; the key didn't reach the page.", what)
 			}
 		case reportClipboard:
 			reportClipboardText(a, repeats)
@@ -1345,6 +1395,7 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	}
 	last := a.last
 	processLocked(a)
+	syncClipboard(a)
 	if (accept && jd.kind == "beforeunload") || a.cdp == nil || a.last != last {
 		return nil
 	}
@@ -1359,6 +1410,20 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 		sayVO(a, items...)
 	}
 	return nil
+}
+
+// syncClipboard gives the page's system clipboard what NVDA copied while a
+// dialog froze it (see writeClipboard), with a.mu held, the dialog closed.
+func syncClipboard(a *announcer) {
+	st := a.nvda
+	if st == nil || st.clipboardPending == nil {
+		return
+	}
+	text := *st.clipboardPending
+	st.clipboardPending = nil
+	if a.cdp != nil {
+		writeClipboard(a, text)
+	}
 }
 
 // gatedKeyboard is a page's keyboard through its dialog gate, for typing

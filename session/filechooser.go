@@ -374,6 +374,7 @@ func closeFileChooser(b *Browser, jd *jsDialog, accept bool) error {
 	a.nvda.typedWord = nil // focus left the dialog: the word being typed is forgotten
 	last := a.last
 	processLocked(a)
+	syncClipboard(a)
 	if a.cdp != nil && a.last == last {
 		if modeOf(a.nvda) != action.NVDAModeSleep {
 			if buf, err := vbufFor(a); err == nil {

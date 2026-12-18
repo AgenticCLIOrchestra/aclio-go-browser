@@ -343,6 +343,9 @@ type nvdaState struct {
 	// clipboard is the text on the clipboard, as NVDA+C reads it: what NVDA
 	// or the page copied last (see announcerJS); "" until something is.
 	clipboard string
+	// clipboardPending is what NVDA copied while a dialog froze the page,
+	// for the system clipboard once it closes (syncClipboard); nil for none.
+	clipboardPending *string
 	// speech is NVDA's speech mode ("" means talk), speechCycle the modes
 	// NVDA+S cycles through (nil: all), and onDemand is set while a command
 	// that reports something speaks (see speech.go).

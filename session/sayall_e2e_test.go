@@ -487,6 +487,36 @@ func TestE2EBrowseableMessages(t *testing.T) {
 		{"Numpad9", []string{"Second line"}},
 	})
 	browseStep(t, b, press("Escape"))
+
+	// Over a JavaScript dialog (see jsdialog.go) the window opens as over
+	// the page and has the keys; closing it, focus goes back to the dialog's
+	// focused control, which NVDA says with the dialog, as focus returning
+	// (doPreGainFocus), and the dialog is still open.
+	if _, err := b.active.Evaluate(`() => { setTimeout(() => alert('Hi'), 0); }`); err != nil {
+		t.Fatal(err)
+	}
+	title := jsDialogTitleFor(b.active.URL())
+	dialog := []string{title, "dialog", "Hi", "OK", "button"}
+	ends := func(said, want []string) bool {
+		return len(said) >= len(want) && reflect.DeepEqual(said[len(said)-len(want):], want)
+	}
+	if nvda, _, _ := browseStep(t, b, action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 500}}); !ends(nvda, dialog) {
+		t.Fatalf("the alert: NVDA %q", nvda)
+	}
+	nvda, vo, _ := browseStep(t, b, press("NVDA+x"), press("NVDA+x"))
+	if i := strings.Join(nvda, "|"); !strings.Contains(i, "|Last spoken information|dialog|Last spoken information|") || len(vo) != 0 {
+		t.Errorf("NVDA+X twice over the alert: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Copy", "button", "Alt plus C"}) {
+		t.Errorf("Tab in the window over the alert: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), press("Escape")); !ends(nvda, dialog) || !dialogOpen(gateOf(b)) {
+		t.Errorf("Escape in the window over the alert: NVDA %q, open %v", nvda, dialogOpen(gateOf(b)))
+	}
+	browseStep(t, b, press("Enter"))
+	if dialogOpen(gateOf(b)) {
+		t.Error("the alert is still open after Enter")
+	}
 }
 
 // In beeps mode say all's speech is dropped wherever it starts from a key:

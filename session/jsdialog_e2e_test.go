@@ -262,6 +262,56 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		t.Errorf("prompt, Escape: %v, want null", r)
 	}
 
+	// NVDA's multi-press global commands work over the dialog as over any
+	// window: NVDA+T three times and NVDA+Control+X copy (the session's
+	// clipboard, NVDA+C reading it), NVDA+Shift+Up arrow four times and
+	// NVDA+X twice open NVDA's message window over it, which has the keys;
+	// Escape (or Close) gives focus back to the dialog's field, NVDA saying
+	// the dialog again. VoiceOver hears none of NVDA's windows.
+	browseStep(t, b, click("#p"))
+	nvda, vo, results = browseStep(t, b, press("NVDA+Shift+ArrowUp"), press("NVDA+Shift+ArrowUp"), press("NVDA+Shift+ArrowUp"), press("NVDA+Shift+ArrowUp"))
+	if !ends(nvda, []string{"NVDA Message", "dialog", "NVDA Message", "Ann"}) || len(vo) != 0 || !strings.Contains(results[len(results)-1], "NVDA showed the selection") {
+		t.Errorf("NVDA+Shift+ArrowUp four times in the prompt: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Ann"}) {
+		t.Errorf("ArrowDown in the window over the prompt: NVDA %q", nvda)
+	}
+	if nvda, vo, results := browseStep(t, b, press("Escape")); !reflect.DeepEqual(nvda, []string{title, "dialog", "Name?", "edit", "selected Ann"}) || len(vo) != 0 || !dialogOpen(gateOf(b)) || !strings.Contains(results[0], "back in the JavaScript dialog") {
+		t.Errorf("Escape in the window over the prompt: NVDA %q, VoiceOver %q, results %q, open %v", nvda, vo, results, dialogOpen(gateOf(b)))
+	}
+	nvda, _, results = browseStep(t, b, press("NVDA+t"), press("NVDA+t"), press("NVDA+t"))
+	if !ends(nvda, []string{"Copied to clipboard: " + title}) || !strings.Contains(results[len(results)-1], "copied the title") {
+		t.Errorf("NVDA+T three times in the prompt: NVDA %q, results %q", nvda, results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+c")); !reflect.DeepEqual(nvda, []string{title}) {
+		t.Errorf("NVDA+C after copying the title: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+x")); !reflect.DeepEqual(nvda, []string{"Copied to clipboard: " + title}) {
+		t.Errorf("NVDA+Control+X in the prompt: NVDA %q", nvda)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+x"), press("NVDA+x")); !reflect.DeepEqual(nvda, []string{
+		"Copied to clipboard: " + title,
+		"Last spoken information", "dialog", "Last spoken information", "Copied to clipboard: " + title}) || len(vo) != 0 {
+		t.Errorf("NVDA+X twice in the prompt: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Alt+c")); !reflect.DeepEqual(nvda, []string{"Copied to clipboard"}) {
+		t.Errorf("Alt+C in the window over the prompt: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Tab"), press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{title, "dialog", "Name?", "edit", "selected Ann"}) || !dialogOpen(gateOf(b)) {
+		t.Errorf("Close in the window over the prompt: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Enter"))
+	if r := result(); r != "Ann" {
+		t.Errorf("prompt after NVDA's window: %v, want Ann", r)
+	}
+	b.announcer.mu.Lock()
+	clip, pending := b.announcer.nvda.clipboard, b.announcer.nvda.clipboardPending
+	b.announcer.mu.Unlock()
+	if clip != "Copied to clipboard: "+title || pending != nil {
+		t.Errorf("the clipboard after the prompt closed: %q (pending %v)", clip, pending)
+	}
+
 	// The review cursor and object navigation over the confirm's objects
 	// (NVDA's global commands): object review reads OK's text, NVDA+Numpad8
 	// goes up to the dialog, whose text is its name and message, NVDA+Numpad2
