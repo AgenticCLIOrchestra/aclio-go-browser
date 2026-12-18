@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.358.0] - 2026-12-18
+
+### Added
+- VoiceOver meets a web notification with `requireInteraction: true` as a macOS alert (`session/voalert.go`), no longer as a banner. Chrome shows a notification that never times out as an alert (`IsAlertNotificationMac`; its other case, a progress notification, a page can't make). Apple, [Work with notifications](https://support.apple.com/guide/voiceover/vo082d92ca69/mac): "VoiceOver says Notification Alert while the VoiceOver cursor automatically moves to the notification; the cursor remains there until you take an action or navigate elsewhere":
+  - VoiceOver says "Notification Alert", then the banner's items ("Google Chrome", the title, the site, the body), cutting nothing off. The site falls back to its eTLD+1 past 19 characters (`kMaxDomainLengthAlert`) rather than 28. Its cursor moves onto the notification, outside the page, and its hint after the pause names the actions ("Actions available", "Close", "Options"). The action during which it came reports that the cursor is on it
+  - VO+Command+Space opens the Actions menu ("Actions", "Close"), which works as an item's. Close takes the alert away and fires the page's `close` event on its `Notification`; a service worker registration's `showNotification` has none to fire. Options (macOS's menu) isn't simulated. VO+Fn+F3 and VO+Fn+F4 describe it, VO+Shift+N reads its hint, and its other commands do nothing there. No VO key reaches the page
+  - A VoiceOver navigation key (VO+arrows, VO+Home / End / Page Up / Page Down, VO+Shift+Fn+F4, VO+Command+Fn+F4, VO+Shift+Fn+F5, VO+Command+Fn+F5, Quick Nav's arrows and letters) takes the cursor back into the page, where it was, and does what it does from there. So does keyboard focus moving, or a new document
+  - VO+N's Notifications menu lists the alert until it is closed (from VoiceOver, or by the page's `close()`), not for a banner's five seconds
+  - Low confidence: the words after "Notification Alert", the hint and the actions. They are in one table, `alertWords`
+  - NVDA's toast is unchanged
+- The page shim sends each notification's id and `requireInteraction` to Go, and `close()` tells Go the page closed it. The README and the agent instructions describe it
+- New test: `TestBannerSpeechAlert`. Updated test: `TestE2ENotifications` (an alert's speech, cursor, Actions menu, VO+Fn+F3 / F4, VO+N, VO+ArrowLeft back into the page, closed by the page and by VoiceOver)
+
 ## [0.357.0] - 2026-12-18
 
 ### Added
@@ -4720,6 +4733,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.358.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.357.0...v0.358.0
 [0.357.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.356.0...v0.357.0
 [0.356.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.355.0...v0.356.0
 [0.355.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.354.0...v0.355.0

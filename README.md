@@ -1226,8 +1226,8 @@ description ("New message", "window", "Ann: lunch?"), the description only with 
 toast is Windows' shell's, not Chrome's, so it is spoken asleep too (NVDA+Shift+S is per application), in browse and
 focus mode, under the speech mode, cutting nothing off. What Windows puts in the toast's name and description (the
 title and the body) is low confidence, in one table (`toastWords`). Without permission nothing is shown (`new
-Notification` fires `error`, `showNotification` rejects); a notification's click and close, and a service worker's
-own `showNotification`, aren't simulated. **VoiceOver**, in any NVDA mode, meets both as on macOS. The
+Notification` fires `error`, `showNotification` rejects); a notification's click, and a service worker's own
+`showNotification`, aren't simulated (its `close` event fires as the page closes it, or VoiceOver closes its alert). **VoiceOver**, in any NVDA mode, meets both as on macOS. The
 permission bubble is a views dialog there too, which `ax_platform_node_cocoa.mm` hands to VoiceOver as it does the
 JavaScript dialogs: with "Automatically speak text in dialog boxes" on (`VoiceOverDialogTextOff` leaves out the title,
 "dialog" and the text, medium-low confidence), VoiceOver says, as it opens, its accessible
@@ -1244,8 +1244,24 @@ the site (Chrome's Mac subtitle: the origin without the scheme, its eTLD+1 when 
 body ("Google Chrome", "New message", "127.0.0.1:8080", "Ann: lunch?"). It cuts nothing off, isn't silenced by
 `VoiceOverWebAnnouncementsOff` or NVDA's `ReportHelpBalloons` (it is a system notification), and VO+N's Notifications
 menu lists it while it is shown (about five seconds). The order and joining are low confidence, in one table
-(`bannerWords`). Alert-style notifications (VoiceOver says "Notification Alert" and moves its cursor to them) aren't
-simulated: Chrome's banners are its default style. Notifications with `requireInteraction: true` (and progress ones), which macOS shows as alerts with a 19-character subtitle limit (`IsAlertNotificationMac`), are spoken and listed under VO+N as banners all the same. Without a screen reader nothing is replaced, as before.
+(`bannerWords`). A notification with `requireInteraction: true` is a macOS alert instead (Chrome's
+`IsAlertNotificationMac`; its other case, a progress notification, a page can't make), as Apple's "Work with
+notifications" has it: "VoiceOver says Notification Alert while the VoiceOver cursor
+automatically moves to the notification; the cursor remains there until you take an action or navigate elsewhere".
+VoiceOver says "Notification Alert", then the banner's items, the subtitle falling back to the eTLD+1 past 19
+characters (`kMaxDomainLengthAlert`), cutting nothing off; its cursor moves onto the notification, outside the page,
+and its hint after the pause names the actions ("Actions available", "Close", "Options"). There VO+Command+Space opens
+the Actions menu ("Actions", "Close"; ArrowUp / ArrowDown, Return, Escape as for an item of the page): Close takes the
+alert away and fires the page's `close` event on its `Notification` (a service worker registration's
+`showNotification` has none to fire), the cursor going back into the page; Options (macOS's menu) isn't simulated.
+VO+Fn+F3 and VO+Fn+F4 describe it, VO+Shift+N reads its hint, and its other commands do nothing there. A VoiceOver
+navigation key (VO+arrows, VO+Home / End / Page Up / Page Down, VO+Shift+Fn+F4, VO+Command+Fn+F4, VO+Shift+Fn+F5,
+VO+Command+Fn+F5, Quick Nav's arrows and letters) takes the cursor back into the page, where it was, and does what
+it does from there; so does keyboard focus moving or a new document. VO+N lists the alert until it is closed, from
+VoiceOver or by the page's `close()`, not for a banner's five seconds. The action during which it came reports that
+VoiceOver's cursor is on it. The words ("Notification Alert" then the banner's items, the hint) and the actions
+(Close, Options) are low confidence, in one table (`alertWords`; `session/voalert.go`). NVDA's toast is the same for
+it. Without a screen reader nothing is replaced, as before.
 
 **Downloads and Chrome's download bubble** (`session/downloads.go`), as NVDA hears them on Windows and VoiceOver on macOS. While a preset
 announces, the session hears the browser's downloads through the DevTools protocol (`Browser.setDownloadBehavior`
@@ -2632,7 +2648,7 @@ kept in one table (`voCommandTable`), medium to low confidence.
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").
 - **VO+N** opens the **Notifications menu** ("Notifications"): the banners of web notifications still on the screen
-  (Apple: it "lists notifications that are currently displayed on the screen"), then VoiceOver's recent live region
+  and their alerts not yet closed (Apple: it "lists notifications that are currently displayed on the screen"), then VoiceOver's recent live region
   and ariaNotify announcements (the last 20 VoiceOver spoke), each newest first; Return reads one again
   (low confidence on its contents).
 - The menus work as the rotor's do: ArrowUp / ArrowDown move, typing filters, Backspace shows all again, Return (or

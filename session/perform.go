@@ -97,6 +97,17 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				result = msg
 			}
 		}
+		// A notification alert that came during the action has VoiceOver's
+		// cursor now: say so (see voalert.go).
+		if err == nil {
+			if msg := voAlertOpened(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		// A download the action started, and Chrome's download bubble (see
 		// downloads.go).
 		if err == nil {

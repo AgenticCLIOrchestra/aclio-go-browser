@@ -614,8 +614,8 @@ func voOpenFindCommands(a *announcer) (bool, *string, error) {
 		"Return finds from the VoiceOver cursor as the command's VO+Command+letter key does.")
 }
 
-// voOpenNotifications opens the Notifications menu (VO-N): the banners of
-// web notifications still on the screen ("The VoiceOver Notifications menu
+// voOpenNotifications opens the Notifications menu (VO-N): the banners and
+// alerts of web notifications still on the screen ("The VoiceOver Notifications menu
 // lists notifications that are currently displayed on the screen"), then
 // VoiceOver's recent announcements, each newest first.
 func voOpenNotifications(a *announcer) (bool, *string, error) {
@@ -628,14 +628,16 @@ func voOpenNotifications(a *announcer) (bool, *string, error) {
 		items = append(items, voItem{text: t, name: t})
 	}
 	return voOpenMenu(a, voNotificationsMenu, voWords["notificationsMenu"], []voList{{name: voWords["notificationsMenu"], items: items}},
-		"the web notifications' banners still shown, then VoiceOver's recent live region and ariaNotify announcements, newest first (the menu's contents are low confidence); Return reads one again.")
+		"the web notifications' banners still shown and alerts not closed, then VoiceOver's recent live region and ariaNotify announcements, newest first (the menu's contents are low confidence); Return reads one again.")
 }
 
 // voBanner is a web notification's banner, as VoiceOver's Notifications
-// menu lists it (its text), until it goes away.
+// menu lists it (its text), until it goes away; or, with alert its id, a
+// notification alert, listed until it is closed (voalert.go).
 type voBanner struct {
 	text  string
 	until time.Time
+	alert string
 }
 
 // voRecordBanner keeps text, a web notification's banner shown now, for
@@ -653,13 +655,13 @@ func voRecordBanner(a *announcer, text string) {
 	a.vo.banners = append(a.vo.banners, voBanner{text: text, until: now.Add(bannerWords.shown)})
 }
 
-// voShownBanners are the texts of the banners still shown at now, newest
-// first; those gone are forgotten.
+// voShownBanners are the texts of the banners still shown at now, and of
+// the alerts not closed, newest first; the banners gone are forgotten.
 func voShownBanners(a *announcer, now time.Time) []string {
 	if a.vo == nil {
 		return nil
 	}
-	a.vo.banners = slices.DeleteFunc(a.vo.banners, func(b voBanner) bool { return !now.Before(b.until) })
+	a.vo.banners = slices.DeleteFunc(a.vo.banners, func(b voBanner) bool { return b.alert == "" && !now.Before(b.until) })
 	var texts []string
 	for i := len(a.vo.banners) - 1; i >= 0; i-- {
 		texts = append(texts, a.vo.banners[i].text)
