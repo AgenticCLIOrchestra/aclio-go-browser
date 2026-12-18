@@ -254,8 +254,8 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 	}
 }
 
-// VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Form
-// Controls, Tables, Landmarks, Web Spots and Articles (Window Spots after Links), each even
+// VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Window
+// Spots, Form Controls, Tables, Landmarks, Web Spots and Articles, each even
 // when the page has none of its items (Tables here), not
 // Images, Visited Links or Frames though the page has them. Set to Images,
 // Visited Links and Headings, it shows those, in that order, and VO+Shift+I
