@@ -1152,10 +1152,25 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+[", "Navigation", "Move to the previous window spot (only spots you created)"},
 		{"VO+A", "Web", "Read from the current location on a webpage to the end of the page"},
 		{"VO+Shift+|", "Web", "Read webpage statistics"},
+		{"VO+B", "Web", "Read from the beginning of a webpage to the current location"},
+		{"VO+Command+Y", "Web", "Move to the next column"},
+		{"VO+Command+Shift+Y", "Web", "Move to the previous column"},
+		{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
+		{"VO+Q", "Web", "Turn single-key Quick Nav on or off"},
 	} {
 		if !slices.Contains(voAllCommands(), want) {
 			t.Errorf("the Commands menu lacks %+v", want)
 		}
+	}
+	// Apple's navigation table (cpvokys04) doesn't list the column commands.
+	for _, c := range voAllCommands() {
+		if c.category == "Navigation" && (c.key == "VO+Command+Y" || c.key == "VO+Command+Shift+Y") {
+			t.Errorf("the Commands menu lists %+v under Navigation", c)
+		}
+	}
+	// A User command set naming VO+Q's description runs General's entry, the first.
+	if got, ok := voCommandNamed("Turn single-key Quick Nav on or off"); !ok || got.category != "General" {
+		t.Errorf("voCommandNamed(VO+Q's description) = %+v, %v; want General's entry", got, ok)
 	}
 	if got := voCommandDoc(parseKey("VO+ArrowDown")); got != "Move the VoiceOver cursor down" {
 		t.Errorf("voCommandDoc(VO+ArrowDown) = %q, want its navigation command", got)

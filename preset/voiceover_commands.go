@@ -52,7 +52,7 @@ func VoiceOverCommandTable() []VoiceOverCommand {
 // voiceOverCommandTable is VoiceOverCommandTable's list, the one place to
 // correct it.
 var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
-	// General (cpvokys01).
+	// General (cpvokys01). VO-Q is under Web too.
 	{"VO+K", "General", "Start keyboard help"},
 	{"VO+H", "General", "Open the VoiceOver Help menu"},
 	{"VO+H+H", "General", "Open the Commands menu"},
@@ -150,8 +150,6 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+PageUp", "Navigation", "Read the previous paragraph"},
 	{"VO+Shift+A", "Navigation", "Select all text in the VoiceOver cursor"},
 	{"VO+Shift+W", "Navigation", "Read the visible contents of the window"},
-	{"VO+Command+Y", "Navigation", "Move to the next column"},
-	{"VO+Command+Shift+Y", "Navigation", "Move to the previous column"},
 	{"VO+|", "Navigation", "Jump to the sort button in a column header"},
 	// The window to the front (session/voorient.go), and the navigation commands that
 	// leave the browser (session/voorient.go's voOSKeys), not simulated.
@@ -253,7 +251,7 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+G", "Find", "Find the next searched text"},
 	{"VO+Shift+G", "Find", "Find the previous searched text"},
 	// Web (vo27972), in Apple's words.
-	{"VO+B", "Web", "Read from the beginning of the webpage to the current location"},
+	{"VO+B", "Web", "Read from the beginning of a webpage to the current location"},
 	{"VO+A", "Web", "Read from the current location on a webpage to the end of the page"},
 	{"VO+Shift+I", "Web", "Read webpage statistics"},
 	{"VO+Shift+|", "Web", "Read webpage statistics"},
@@ -265,6 +263,11 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Command+=", "Web", "Turn the grouping of items within a table on or off"},
 	{"VO+Command+PageDown", "Web", "Read the next sentence"},
 	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
+	{"VO+Command+Y", "Web", "Move to the next column"},
+	{"VO+Command+Shift+Y", "Web", "Move to the previous column"},
+	// Under General too (cpvokys01): a User command set naming it runs the
+	// General entry, the first.
+	{"VO+Q", "Web", "Turn single-key Quick Nav on or off"},
 	// No key: Apple binds none (vo27972); the Commands menu runs it
 	// (session/voweb.go's voToggleWebRegion).
 	{"", "Web", VoiceOverToggleRegionCommand},
@@ -297,28 +300,29 @@ func voiceOverHotSpotCommands() []VoiceOverCommand {
 // it names, so that a User command set naming one still validates and runs
 // it.
 var voiceOverCommandAliases = map[string][2]string{
-	"Move to next item":                                      {"VO+ArrowRight", "Navigation"},
-	"Move to previous item":                                  {"VO+ArrowLeft", "Navigation"},
-	"Move to next item without interacting with groups":      {"VO+Shift+ArrowRight", "Interaction"},
-	"Move to previous item without interacting with groups":  {"VO+Shift+ArrowLeft", "Interaction"},
-	"Move to the top of the area, scrolling if necessary":    {"VO+Home", "Navigation"},
-	"Move to the bottom of the area, scrolling if necessary": {"VO+End", "Navigation"},
-	"Move to the top of the visible area":                    {"VO+Shift+Home", "Navigation"},
-	"Move to the bottom of the visible area":                 {"VO+Shift+End", "Navigation"},
-	"Move to the top of a window":                            {"VO+Command+Home", "Navigation"},
-	"Move to the lower-right corner of a window":             {"VO+Command+End", "Navigation"},
-	"Jump to a linked item":                                  {"VO+J", "Navigation"},
-	"Open the rotor":                                         {"VO+U", "Navigation"},
-	"Read from the VoiceOver cursor to the end":              {"VO+A", "Web"},
-	"Read the row header":                                    {"VO+R", "Interaction"},
-	"Read the row and column numbers":                        {"VO+Shift+T", "Interaction"},
-	"Hear webpage statistics":                                {"VO+Shift+I", "Web"},
-	"Read the link address":                                  {"VO+Shift+U", "Web"},
-	"Move to the next web spot":                              {"VO+Command+]", "Navigation"},
-	"Move to the previous web spot":                          {"VO+Command+[", "Navigation"},
-	"Create a web spot":                                      {"VO+Command+Shift+}", "Navigation"},
-	"Remove a web spot":                                      {"VO+Command+Shift+{", "Navigation"},
-	"Turn table item grouping on or off":                     {"VO+Command+=", "Web"},
+	"Move to next item":                                              {"VO+ArrowRight", "Navigation"},
+	"Move to previous item":                                          {"VO+ArrowLeft", "Navigation"},
+	"Move to next item without interacting with groups":              {"VO+Shift+ArrowRight", "Interaction"},
+	"Move to previous item without interacting with groups":          {"VO+Shift+ArrowLeft", "Interaction"},
+	"Move to the top of the area, scrolling if necessary":            {"VO+Home", "Navigation"},
+	"Move to the bottom of the area, scrolling if necessary":         {"VO+End", "Navigation"},
+	"Move to the top of the visible area":                            {"VO+Shift+Home", "Navigation"},
+	"Move to the bottom of the visible area":                         {"VO+Shift+End", "Navigation"},
+	"Move to the top of a window":                                    {"VO+Command+Home", "Navigation"},
+	"Move to the lower-right corner of a window":                     {"VO+Command+End", "Navigation"},
+	"Jump to a linked item":                                          {"VO+J", "Navigation"},
+	"Open the rotor":                                                 {"VO+U", "Navigation"},
+	"Read from the VoiceOver cursor to the end":                      {"VO+A", "Web"},
+	"Read the row header":                                            {"VO+R", "Interaction"},
+	"Read the row and column numbers":                                {"VO+Shift+T", "Interaction"},
+	"Hear webpage statistics":                                        {"VO+Shift+I", "Web"},
+	"Read the link address":                                          {"VO+Shift+U", "Web"},
+	"Move to the next web spot":                                      {"VO+Command+]", "Navigation"},
+	"Move to the previous web spot":                                  {"VO+Command+[", "Navigation"},
+	"Create a web spot":                                              {"VO+Command+Shift+}", "Navigation"},
+	"Remove a web spot":                                              {"VO+Command+Shift+{", "Navigation"},
+	"Turn table item grouping on or off":                             {"VO+Command+=", "Web"},
+	"Read from the beginning of the webpage to the current location": {"VO+B", "Web"},
 }
 
 // VoiceOverCommandAliases returns the earlier descriptions of commands

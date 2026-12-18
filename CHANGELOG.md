@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.360.1] - 2026-12-18
+
+### Fixed
+- VoiceOver's Commands menu (VO+H+H) and keyboard help (VO+K) now use the categories and words of Apple's [web commands table](https://support.apple.com/guide/voiceover/vo27972/mac) (`preset/voiceover_commands.go`'s `voiceOverCommandTable`):
+  - VO+Command+Y / VO+Command+Shift+Y ("Move to the next column" / "Move to the previous column") are under Web, not Navigation. Apple's [navigation table](https://support.apple.com/guide/voiceover/cpvokys04/mac) doesn't list them
+  - VO+B is worded as Apple words it: "Read from the beginning of a webpage to the current location", not "…the webpage…". The old description is now in `voiceOverCommandAliases`, so a User command set naming it still validates and runs VO+B
+  - VO+Q ("Turn single-key Quick Nav on or off") is listed under Web as well as General, since both of Apple's tables list it. A User command set naming it runs the General entry, the first one, and keyboard help gives General's description
+  - Nothing else VoiceOver says changes. NVDA is unchanged
+- The README's help-menu paragraph says so
+- Updated tests: `TestVoiceOverKeys`, `TestVoiceOverCommandNames`, `TestE2EVoiceOverHelpMenus` (the Commands menu's Web category)
+
 ## [0.360.0] - 2026-12-18
 
 ### Added
@@ -4757,6 +4768,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.360.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.360.0...v0.360.1
 [0.360.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.359.0...v0.360.0
 [0.359.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.358.0...v0.359.0
 [0.358.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.357.0...v0.358.0
