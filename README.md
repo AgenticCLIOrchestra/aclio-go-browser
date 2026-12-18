@@ -235,6 +235,9 @@ type Preset struct {
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
     VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
     VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the VoiceOver rotor", "Find the next heading"; an earlier one, "Open the rotor", still works) given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
+    VoiceOverQuickNavTypingOff bool // Commands > Quick Nav > "Always allow typing in text fields" off: with single-key Quick Nav on, a character key in a focused text field is Quick Nav's unless VoiceOver interacts with the field (on by default, low confidence)
+    VoiceOverQuickNavLeftRight preset.VoiceOverQuickNavLeftRight // Commands > Quick Nav > "Left and right arrow keys": "arrow" (default, low confidence: toggle arrow-key Quick Nav), "single", "both", "nothing"
+    VoiceOverQuickNavToggleTone bool // Commands > Quick Nav > "When toggling Quick Nav" at Play Tone: "(sound: quick nav on)" / "(sound: quick nav off)" in place of the words (Speak by default, low confidence)
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
@@ -1436,6 +1439,35 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     toggle. The command runs as its own key does where the cursor is ("Find the next button" as `b`, "Open the
     VoiceOver rotor" as VO+U), saying what that key says; keyboard help and the Quick Nav category of the Commands menu list the
     user's keys. The key reaches neither the page nor NVDA.
+  - **Quick Nav options** (VoiceOver Utility's Commands > Quick Nav,
+    [Apple](https://support.apple.com/guide/voiceover/commands-category-voe7adb19917/mac); `session/voquicknav.go`).
+    Apple states no default for any of them: each default is the behaviour above (low confidence).
+    - "Always allow typing in text fields" ("Type text instead of entering commands when the VoiceOver cursor is
+      focused on a text area"; [AppleVis](https://applevis.com/bugs/mac/cannot-use-first-letter-navigation-tables-single-key-quick-nav-when-always-allow-typing)
+      dates it to macOS 14.2): on by default, a focused text field takes the character keys single-key Quick Nav
+      would. `Preset.VoiceOverQuickNavTypingOff` (`session.SetVoiceOverQuickNavTyping`) turns it off: while
+      single-key Quick Nav is on, a character key in a focused text field is its Quick Nav key ("single key quicknav
+      might activate and try to move the cursor to a different element") and doesn't reach the field, and the `type`
+      action goes key by key through VoiceOver ("VoiceOver took N of the typed characters…"). Once VoiceOver
+      interacts with the field (VO+Shift+ArrowDown on it), keys type again, until VO+Shift+ArrowUp. Chrome's address
+      bar and find bar, and a `role="application"` (with "Always allow keyboard commands to navigate websites" off),
+      still get them. Keyboard help and the Commands menu follow it.
+    - "Left and right arrow keys": what `ArrowLeft+ArrowRight` does. `Preset.VoiceOverQuickNavLeftRight`
+      (`session.SetVoiceOverQuickNavLeftRight`): `arrow`, the default, toggles arrow-key Quick Nav; `single` toggles
+      single-key Quick Nav, saying "Single-Key Quick Nav on" / "off" as VO+Q does; `both` turns both on when both
+      are off, otherwise both off, saying "Quick Nav on" / "off" (low confidence: Apple doesn't say what it does when
+      only one is on); `nothing` leaves the two arrows to the page while arrow-key Quick Nav is off, and does nothing
+      while it is on. The Commands menu's and keyboard help's entry for the chord follows it ("Turn single-key Quick
+      Nav on or off", "Turn arrow-key and single-key Quick Nav on or off", none for `nothing`; low confidence).
+    - "When toggling Quick Nav": Speak, the default, says the words above. `Preset.VoiceOverQuickNavToggleTone`
+      (`session.SetVoiceOverQuickNavToggleTone`) sets Play Tone: VO+Q, VO+Shift+Q and `ArrowLeft+ArrowRight` play
+      `(sound: quick nav on)` / `(sound: quick nav off)` (Apple names no sound: low confidence, in `voWords`) in place
+      of the words. They are sounds: VO+Z doesn't repeat them, and "Mute sound effects" (`VoiceOverMuteSounds`)
+      mutes them.
+
+    They aren't among the settings an Activity carries (Apple lists Verbosity, Voices, Navigation and Hot Spots).
+    NVDA is unchanged: VO keys and Quick Nav keys never reach it, and in its modes that take the keys (browse mode
+    and the others) keys go where they went before.
 - **Trackpad Commander** (Apple's [VoiceOver gestures on Mac](https://support.apple.com/guide/voiceover/vo27992/mac)
   and [trackpad commands](https://support.apple.com/guide/voiceover/cpvokys10/mac)), VoiceOver driven by trackpad
   gestures: the `voGesture` action, `{"gesture": "flickRight"}`, one of a fixed set of gesture names (validated in the

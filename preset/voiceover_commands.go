@@ -620,11 +620,34 @@ func VoiceOverTrackpadInput(mod action.VOGestureModifier, g action.VOGestureName
 	return string(mod) + "+" + string(g)
 }
 
+// VoiceOverQuickNavLeftRight is VoiceOver Utility's Commands > Quick Nav >
+// "Left and right arrow keys" (https://support.apple.com/guide/voiceover/commands-category-voe7adb19917/mac):
+// what pressing ArrowLeft and ArrowRight together does. Apple states no
+// default: "" is taken as VoiceOverLeftRightArrow (low confidence).
+type VoiceOverQuickNavLeftRight string
+
+const (
+	VoiceOverLeftRightArrow   VoiceOverQuickNavLeftRight = "arrow"   // toggle arrow-key Quick Nav; the default
+	VoiceOverLeftRightSingle  VoiceOverQuickNavLeftRight = "single"  // toggle single-key Quick Nav
+	VoiceOverLeftRightBoth    VoiceOverQuickNavLeftRight = "both"    // toggle both
+	VoiceOverLeftRightNothing VoiceOverQuickNavLeftRight = "nothing" // do nothing
+)
+
+// VoiceOverQuickNavLeftRightSettings returns every
+// VoiceOverQuickNavLeftRight, in VoiceOver Utility's order.
+func VoiceOverQuickNavLeftRightSettings() []VoiceOverQuickNavLeftRight {
+	return []VoiceOverQuickNavLeftRight{VoiceOverLeftRightArrow, VoiceOverLeftRightSingle, VoiceOverLeftRightBoth, VoiceOverLeftRightNothing}
+}
+
 // validateVoiceOverCommands reports what is wrong with p's
 // VoiceOverCommands: an unknown command, input, key or gesture, a standard
-// gesture reassigned, an input given twice.
+// gesture reassigned, an input given twice; and an unknown
+// VoiceOverQuickNavLeftRight.
 func validateVoiceOverCommands(p Preset) []error {
 	var errs []error
+	if v := p.VoiceOverQuickNavLeftRight; v != "" && !slices.Contains(VoiceOverQuickNavLeftRightSettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverQuickNavLeftRight: unknown setting %q", v))
+	}
 	names := VoiceOverCommandNames()
 	seen := map[string]int{}
 	for i, c := range p.VoiceOverCommands {

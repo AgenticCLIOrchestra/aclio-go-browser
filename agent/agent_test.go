@@ -1194,4 +1194,33 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 			t.Errorf("prompt lacks %q", want)
 		}
 	}
+
+	// VoiceOver Utility's Commands > Quick Nav options: the defaults say
+	// nothing; each other value is described.
+	if strings.Contains(got, "Quick Nav options here differ") {
+		t.Error("prompt names Quick Nav options for the defaults")
+	}
+	for _, c := range []struct {
+		set  func(*preset.Preset)
+		want []string
+	}{
+		{func(p *preset.Preset) { p.VoiceOverQuickNavTypingOff = true }, []string{"doesn't always allow typing in text fields", "unless VoiceOver is interacting with the field"}},
+		{func(p *preset.Preset) { p.VoiceOverQuickNavLeftRight = preset.VoiceOverLeftRightSingle }, []string{"ArrowLeft+ArrowRight (pressed together) turns single-key Quick Nav on and off"}},
+		{func(p *preset.Preset) { p.VoiceOverQuickNavLeftRight = preset.VoiceOverLeftRightBoth }, []string{"turns arrow-key and single-key Quick Nav on and off together"}},
+		{func(p *preset.Preset) { p.VoiceOverQuickNavLeftRight = preset.VoiceOverLeftRightNothing }, []string{"ArrowLeft+ArrowRight (pressed together) does nothing for VoiceOver"}},
+		{func(p *preset.Preset) { p.VoiceOverQuickNavToggleTone = true }, []string{`"(sound: quick nav on)" / "(sound: quick nav off)"`}},
+		{func(p *preset.Preset) { p.VoiceOverQuickNavToggleTone, p.VoiceOverMuteSounds = true, true }, []string{"so turning Quick Nav on or off is silent"}},
+	} {
+		q := preset.Blind()
+		c.set(&q)
+		out, err := RenderInitial(initial(t, q))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range append(c.want, "VoiceOver's Quick Nav options here differ from its defaults.") {
+			if !strings.Contains(out, want) {
+				t.Errorf("prompt lacks %q", want)
+			}
+		}
+	}
 }

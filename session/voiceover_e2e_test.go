@@ -794,6 +794,46 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b"}) {
 		t.Errorf("b in a text field: the page got %q", got)
 	}
+	// With "Always allow typing in text fields" off, single-key Quick Nav
+	// takes a text field's letters too: h moves to the next heading and the
+	// page gets nothing, and the type action goes through VoiceOver key by
+	// key. Once VoiceOver interacts with the field (VO+Shift+ArrowDown),
+	// letters type again.
+	SetVoiceOverQuickNavTyping(b, false)
+	refocus := func() {
+		do(t, b, js(`document.activeElement.blur()`))
+		do(t, b, click("#f"))
+		TakeAnnouncements(b)
+		takePageKeys(t, b)
+	}
+	refocus()
+	if _, vo, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(vo, []string{"End", "heading level 2", onPage("heading level 2"), exitHint}) {
+		t.Errorf("h in a text field, typing not always allowed: VoiceOver %q", vo)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("h in a text field, typing not always allowed: the page got %q, want nothing", got)
+	}
+	refocus()
+	if _, _, res := browseStep(t, b, typeKeys("h")); len(res) != 1 || !strings.HasPrefix(res[0], "VoiceOver took 1 of the typed characters") {
+		t.Errorf("typing h in a text field, typing not always allowed: results %q", res)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("typing h in a text field, typing not always allowed: the page got %q, want nothing", got)
+	}
+	refocus()
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+ArrowDown")); len(vo) == 0 || vo[0] != voSoundInteract {
+		t.Errorf("VO+Shift+ArrowDown on the text field: VoiceOver %q", vo)
+	}
+	browseStep(t, b, press("b"))
+	if _, _, res := browseStep(t, b, typeKeys("h")); len(res) != 0 {
+		t.Errorf("typing h while interacting with the field: results %q", res)
+	}
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b", "h"}) {
+		t.Errorf("b and h typed while interacting with the field: the page got %q", got)
+	}
+	browseStep(t, b, press("VO+Shift+ArrowUp"))
+	SetVoiceOverQuickNavTyping(b, true)
+	takePageKeys(t, b)
 	// In a role="application" the page handles its own keys: with "Always
 	// allow keyboard commands to navigate websites" off (the default) Quick
 	// Nav leaves letters to it; with it on, Quick Nav takes them.
@@ -924,6 +964,54 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"ArrowRight"}) {
 		t.Errorf("ArrowRight with Quick Nav off: the page got %q", got)
 	}
+	// "Left and right arrow keys": single-key Quick Nav, both, or nothing.
+	SetVoiceOverQuickNavLeftRight(b, preset.VoiceOverLeftRightSingle)
+	voSteps(t, b, []voKeyStep{
+		{"ArrowLeft+ArrowRight", []string{"Single-Key Quick Nav on"}},
+		{"ArrowLeft+ArrowRight", []string{"Single-Key Quick Nav off"}},
+	})
+	SetVoiceOverQuickNavLeftRight(b, preset.VoiceOverLeftRightBoth)
+	voSteps(t, b, []voKeyStep{{"ArrowLeft+ArrowRight", []string{"Quick Nav on"}}})
+	takePageKeys(t, b)
+	if _, vo, _ := browseStep(t, b, press("h")); len(vo) == 0 || len(takePageKeys(t, b)) != 0 {
+		t.Errorf("h with both Quick Navs on: VoiceOver %q, or the page got it", vo)
+	}
+	voSteps(t, b, []voKeyStep{{"ArrowLeft+ArrowRight", []string{"Quick Nav off"}}})
+	takePageKeys(t, b)
+	browseStep(t, b, press("h"))
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"h"}) {
+		t.Errorf("h with both Quick Navs off: the page got %q", got)
+	}
+	SetVoiceOverQuickNavLeftRight(b, preset.VoiceOverLeftRightNothing)
+	if _, vo, _ := browseStep(t, b, press("ArrowLeft+ArrowRight")); len(vo) != 0 {
+		t.Errorf("Left+Right doing nothing: VoiceOver %q", vo)
+	}
+	if got := takePageKeys(t, b); len(got) == 0 {
+		t.Error("Left+Right doing nothing, Quick Nav off: the page got nothing")
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+Shift+Q", []string{"Quick Nav on"}},
+		{"ArrowLeft+ArrowRight", nil},
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("Left+Right doing nothing, arrow-key Quick Nav on: the page got %q", got)
+	}
+	// "When toggling Quick Nav" at Play Tone: tones, not words, which "Mute
+	// sound effects" mutes.
+	SetVoiceOverQuickNavLeftRight(b, "")
+	SetVoiceOverQuickNavToggleTone(b, true)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Shift+Q", []string{"(sound: quick nav off)"}},
+		{"VO+Q", []string{"(sound: quick nav on)"}},
+		{"VO+Q", []string{"(sound: quick nav off)"}},
+		{"ArrowLeft+ArrowRight", []string{"(sound: quick nav on)"}},
+	})
+	SetVoiceOverMuteSounds(b, true)
+	if _, vo, res := browseStep(t, b, press("ArrowLeft+ArrowRight")); len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "arrow-key Quick Nav off") {
+		t.Errorf("Left+Right with the tone muted: VoiceOver %q, results %q", vo, res)
+	}
+	SetVoiceOverMuteSounds(b, false)
+	SetVoiceOverQuickNavToggleTone(b, false)
 }
 
 // A same-page link pressed doesn't start VoiceOver's cursor over at the top

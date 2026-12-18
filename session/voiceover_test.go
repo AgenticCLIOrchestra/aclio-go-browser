@@ -1572,6 +1572,129 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("Enter on item %d: %q, %v, menu %v, said %+v", c.downs+1, msg, err, ra.vo.menu, ra.said)
 		}
 	}
+	// VoiceOver Utility's Commands > Quick Nav options (voquicknav.go).
+	// "Left and right arrow keys": the default toggles arrow-key Quick Nav,
+	// saying "Quick Nav on" / "Quick Nav off", as before.
+	lr := func(v preset.VoiceOverQuickNavLeftRight, arrows, single, tone bool) *announcer {
+		return &announcer{vo: &voState{arrows: arrows, single: single}, voQuickNav: voQuickNavSettings{leftRight: v, tone: tone}}
+	}
+	lrPress := func(a *announcer) (bool, string) {
+		a.said = nil
+		ok, msg, err := voQuickNavKey(a, parseKey("ArrowLeft+ArrowRight"), "Left+Right")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if msg == nil {
+			return ok, ""
+		}
+		return ok, *msg
+	}
+	for _, v := range []preset.VoiceOverQuickNavLeftRight{"", preset.VoiceOverLeftRightArrow} {
+		a := lr(v, false, true, false)
+		if ok, msg := lrPress(a); !ok || !a.vo.arrows || !a.vo.single || !strings.HasPrefix(msg, "VoiceOver turned arrow-key Quick Nav on") ||
+			!reflect.DeepEqual(saidTexts(a.said), []string{"Quick Nav on"}) || !a.said[0].Own {
+			t.Errorf("Left+Right at %q: %v %q, arrows %v single %v, said %+v", v, ok, msg, a.vo.arrows, a.vo.single, a.said)
+		}
+		if ok, msg := lrPress(a); !ok || a.vo.arrows || !a.vo.single || msg != "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again." ||
+			!reflect.DeepEqual(saidTexts(a.said), []string{"Quick Nav off"}) {
+			t.Errorf("Left+Right again at %q: %v %q, said %+v", v, ok, msg, a.said)
+		}
+	}
+	// "single" toggles single-key Quick Nav, as VO+Q does, arrow-key Quick
+	// Nav left alone.
+	sa := lr(preset.VoiceOverLeftRightSingle, true, false, false)
+	if ok, msg := lrPress(sa); !ok || !sa.vo.arrows || !sa.vo.single || !strings.HasPrefix(msg, "VoiceOver turned single-key Quick Nav on") ||
+		!reflect.DeepEqual(saidTexts(sa.said), []string{"Single-Key Quick Nav on"}) {
+		t.Errorf("Left+Right at single: %v %q, arrows %v single %v, said %+v", ok, msg, sa.vo.arrows, sa.vo.single, sa.said)
+	}
+	if ok, _ := lrPress(sa); !ok || sa.vo.single || !sa.vo.arrows || !reflect.DeepEqual(saidTexts(sa.said), []string{"Single-Key Quick Nav off"}) {
+		t.Errorf("Left+Right again at single: single %v, said %+v", sa.vo.single, sa.said)
+	}
+	// "both" turns both on together, and both off while either is on.
+	ba := lr(preset.VoiceOverLeftRightBoth, false, false, false)
+	if ok, msg := lrPress(ba); !ok || !ba.vo.arrows || !ba.vo.single || !strings.Contains(msg, "arrow-key and single-key Quick Nav on") ||
+		!reflect.DeepEqual(saidTexts(ba.said), []string{"Quick Nav on"}) {
+		t.Errorf("Left+Right at both: %v %q, said %+v", ok, msg, ba.said)
+	}
+	ba.vo.single = false
+	if ok, msg := lrPress(ba); !ok || ba.vo.arrows || ba.vo.single || !strings.Contains(msg, "arrow-key and single-key Quick Nav off") ||
+		!reflect.DeepEqual(saidTexts(ba.said), []string{"Quick Nav off"}) {
+		t.Errorf("Left+Right at both, arrows on: %v %q, said %+v", ok, msg, ba.said)
+	}
+	// "nothing": with arrow-key Quick Nav off the arrows reach the page;
+	// with it on they are its keys, which have no command together.
+	na := lr(preset.VoiceOverLeftRightNothing, false, true, false)
+	if ok, msg := lrPress(na); ok || msg != "" || na.vo.arrows || !na.vo.single || len(na.said) != 0 {
+		t.Errorf("Left+Right at nothing: %v %q, arrows %v, said %+v", ok, msg, na.vo.arrows, na.said)
+	}
+	na.vo.arrows = true
+	if ok, msg := lrPress(na); !ok || msg != "VoiceOver does nothing with these arrows together." || !na.vo.arrows || len(na.said) != 0 {
+		t.Errorf("Left+Right at nothing, arrow-key Quick Nav on: %v %q, said %+v", ok, msg, na.said)
+	}
+	// The Commands menu's and keyboard help's Left+Right follows it.
+	for v, want := range map[preset.VoiceOverQuickNavLeftRight]string{
+		"": "Turn arrow-key Quick Nav on or off", preset.VoiceOverLeftRightSingle: "Turn single-key Quick Nav on or off",
+		preset.VoiceOverLeftRightBoth: "Turn arrow-key and single-key Quick Nav on or off", preset.VoiceOverLeftRightNothing: "",
+	} {
+		a := lr(v, true, false, false)
+		if got := voQuickNavDoc(a, parseKey("ArrowLeft+ArrowRight"), "Left+Right"); got != want {
+			t.Errorf("keyboard help on Left+Right at %q: %q, want %q", v, got, want)
+		}
+		if got := voQuickNavDoc(a, parseKey("ArrowDown+ArrowUp"), "Down+Up"); got != "Perform the default action on the item in the VoiceOver cursor" {
+			t.Errorf("keyboard help on Up+Down at %q: %q", v, got)
+		}
+	}
+	// "When toggling Quick Nav" at Play Tone: VO+Q, VO+Shift+Q and
+	// Left+Right play the tones in place of the words; they are sounds,
+	// which "Mute sound effects" mutes.
+	ta := lr("", false, false, true)
+	voToggleSingle(ta)
+	voToggleArrows(ta)
+	lrPress(ta)
+	voToggleSingle(ta)
+	if got := saidTexts(ta.said); !reflect.DeepEqual(got, []string{"(sound: quick nav off)", "(sound: quick nav off)"}) {
+		t.Errorf("toggling Quick Nav with the tone: said %q", got)
+	}
+	ta.said = nil
+	msg := voToggleSingle(ta)
+	if got := ta.said; len(got) != 1 || got[0].Text != voWords["quickNavOnTone"] || got[0].Own || !voSoundEffect(got[0]) ||
+		!strings.HasPrefix(msg, "VoiceOver turned single-key Quick Nav on") || len(muteVoiceOverSounds(got)) != 0 {
+		t.Errorf("VO+Q with the tone: %q, said %+v", msg, got)
+	}
+	// "Always allow typing in text fields": on (the default), single-key
+	// Quick Nav leaves a focused text field's characters to it; off, they
+	// are Quick Nav's there too, unless VoiceOver is interacting with the
+	// field. Arrows and Chrome's own fields are unaffected.
+	editable := &preset.FocusedElement{NodeID: 7, Role: ptrStr("textbox")}
+	editable.Editable = true
+	fpage := &fakePage{url: "http://x/form"}
+	for _, c := range []struct {
+		name        string
+		off, interx bool
+		types       bool
+	}{
+		{"typing always allowed", false, false, true},
+		{"typing not always allowed", true, false, false},
+		{"typing not always allowed, interacting", true, true, true},
+	} {
+		a := &announcer{last: editable, page: fpage, vo: &voState{single: true}, voQuickNav: voQuickNavSettings{typingOff: c.off}}
+		if c.interx {
+			cur := voCursorOf(a)
+			cur.item, cur.control, cur.backend = "5", "5", 7
+		}
+		if got := voTypesInField(a); got != c.types {
+			t.Errorf("%s: field takes the letters %v, want %v", c.name, got, c.types)
+		}
+		if got := voQuickNavDoc(a, parseKey("h"), "") != ""; got == c.types {
+			t.Errorf("%s: keyboard help describes h as Quick Nav's: %v", c.name, got)
+		}
+	}
+	if voTypesInField(&announcer{last: &preset.FocusedElement{Role: ptrStr("button")}, vo: &voState{single: true}, voQuickNav: voQuickNavSettings{typingOff: true}}) {
+		t.Error("voTypesInField on a button")
+	}
+	if !voTypesInField(&announcer{nvda: &nvdaState{omnibox: &omnibox{}}, vo: &voState{single: true}, voQuickNav: voQuickNavSettings{typingOff: true}}) {
+		t.Error("typing not always allowed: Chrome's address bar no longer takes the letters")
+	}
 }
 
 // saidTexts is the text of each announcement in said.
@@ -1658,6 +1781,24 @@ func TestVoiceOverQuickNavCommands(t *testing.T) {
 	}
 	if slices.Contains(single, "Move around the screen, Right Arrow") {
 		t.Error("single-key Quick Nav alone lists the arrows")
+	}
+	// "Left and right arrow keys" words ArrowLeft+ArrowRight's entry, and
+	// "do nothing" leaves it out; the default keeps it as it was.
+	for v, want := range map[preset.VoiceOverQuickNavLeftRight]string{
+		"":                               "Turn arrow-key Quick Nav on or off, Left Arrow-Right Arrow",
+		preset.VoiceOverLeftRightArrow:   "Turn arrow-key Quick Nav on or off, Left Arrow-Right Arrow",
+		preset.VoiceOverLeftRightSingle:  "Turn single-key Quick Nav on or off, Left Arrow-Right Arrow",
+		preset.VoiceOverLeftRightBoth:    "Turn arrow-key and single-key Quick Nav on or off, Left Arrow-Right Arrow",
+		preset.VoiceOverLeftRightNothing: "",
+	} {
+		got := texts(voQuickNavCommandsFor(&announcer{voQuickNav: voQuickNavSettings{leftRight: v}}, true, true))
+		has := slices.ContainsFunc(got, func(s string) bool { return strings.HasSuffix(s, ", Left Arrow-Right Arrow") })
+		if want == "" && has || want != "" && !slices.Contains(got, want) {
+			t.Errorf("Left and right arrow keys %q: Commands menu %q, want %q", v, got, want)
+		}
+		if want := len(voQuickNavCommands(true, true)); len(got) != want && v != preset.VoiceOverLeftRightNothing || v == preset.VoiceOverLeftRightNothing && len(got) != want-1 {
+			t.Errorf("Left and right arrow keys %q: %d commands, built-in %d", v, len(got), want)
+		}
 	}
 	if voQuickNavID(parseKey("!")) != voQuickNavID(parseKey("Shift+1")) || voQuickNavID(parseKey("H")) != voQuickNavID(parseKey("Shift+h")) {
 		t.Error("voQuickNavID")

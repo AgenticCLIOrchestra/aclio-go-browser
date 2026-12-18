@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.360.0] - 2026-12-18
+
+### Added
+- VoiceOver Utility's Commands > Quick Nav options ([Apple](https://support.apple.com/guide/voiceover/commands-category-voe7adb19917/mac)), as preset settings (`session/voquicknav.go`). Until now each was fixed in code. Apple states no default for any of them; each default is the behaviour before (low confidence), so the defaults change nothing:
+  - "Always allow typing in text fields" ("Type text instead of entering commands when the VoiceOver cursor is focused on a text area"): `preset.Preset.VoiceOverQuickNavTypingOff`, `session.SetVoiceOverQuickNavTyping`. On by default. Off, while single-key Quick Nav is on, a character key in a focused text field is its Quick Nav key and doesn't reach the field ([AppleVis](https://applevis.com/bugs/mac/cannot-use-first-letter-navigation-tables-single-key-quick-nav-when-always-allow-typing): "single key quicknav might activate and try to move the cursor to a different element"), and the `type` action goes through `typeThroughVoiceOverKeys`. Once VoiceOver interacts with the field (VO+Shift+ArrowDown), keys type again. Keyboard help, the Commands menu and a User command set's Quick Nav keys follow it (`voTypesInField` replaces `inTextField` wherever single-key Quick Nav yielded to a text field)
+  - "Left and right arrow keys": `preset.Preset.VoiceOverQuickNavLeftRight`, `session.SetVoiceOverQuickNavLeftRight`. `arrow`, the default, toggles arrow-key Quick Nav; `single` toggles single-key Quick Nav; `both` turns both on when both are off, otherwise both off (low confidence); `nothing` leaves the arrows to the page while arrow-key Quick Nav is off, and does nothing while it is on. The Commands menu's and keyboard help's entry for `ArrowLeft+ArrowRight` follows it (low confidence in the words). Validated by `preset.Validate`
+  - "When toggling Quick Nav": `preset.Preset.VoiceOverQuickNavToggleTone`, `session.SetVoiceOverQuickNavToggleTone`. Speak by default. Play Tone has VO+Q, VO+Shift+Q and `ArrowLeft+ArrowRight` play `(sound: quick nav on)` / `(sound: quick nav off)` in place of "Single-Key Quick Nav on" / "Quick Nav on" and their "off". The sound names are low confidence, in `voWords`. "Mute sound effects" (`VoiceOverMuteSounds`) mutes them
+  - Activities don't carry them: Apple's list of the settings an activity includes is Verbosity, Voices, Navigation and Hot Spots
+  - NVDA is unchanged: VO keys and Quick Nav keys never reach it, and with Quick Nav off, or in its modes that take the keys (`nvdaModeTakesKeys`), keys go where they went before
+- The README's Quick Nav section and the agent's prompt describe them (the prompt only when a preset changes one)
+- New tests: `TestValidateVoiceOverQuickNav`. Updated tests: `TestVoiceOverKeys` (Left+Right under each choice, the tone, a text field with typing not always allowed), `TestVoiceOverQuickNavCommands` (the Commands menu's Left+Right), `TestVoiceOverQuickNavLeavesKey`, `TestVoiceOverCommandsInPrompt`, `TestE2EVoiceOverSingleKeyQuickNav` (a text field with typing not always allowed, then interacting with it), `TestE2EVoiceOverArrowQuickNav` (Left+Right's choices, the tone, muted), `TestE2EVoiceOverUserCommands` (a user Quick Nav key in a text field)
+
 ## [0.359.0] - 2026-12-18
 
 ### Added

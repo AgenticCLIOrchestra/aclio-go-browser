@@ -197,7 +197,7 @@ func voQuickNavUserCommand(a *announcer, k key, chord string) (preset.VoiceOverC
 	arrow := chord != "" || voQuickNavArrow(k) || voShiftArrow(k)
 	switch {
 	case arrow && a.vo.arrows:
-	case !arrow && a.vo.single && k.isChar() && !k.cmd && !k.fn && !inTextField(a):
+	case !arrow && a.vo.single && k.isChar() && !k.cmd && !k.fn && !voTypesInField(a):
 	default:
 		return preset.VoiceOverCommandAssignment{}, false
 	}
@@ -376,14 +376,16 @@ func voAllCommandsFor(a *announcer) []voCommand {
 	return all
 }
 
-// voQuickNavCommandsFor is voQuickNavCommands for a: a's Quick Nav keys
-// replacing the built-in commands of their keys, or added, arrows while
-// arrows is on, characters while single is.
+// voQuickNavCommandsFor is voQuickNavCommands for a: ArrowLeft+ArrowRight's
+// as "Left and right arrow keys" has it (voLeftRightCommands), and a's Quick
+// Nav keys replacing the built-in commands of their keys, or added, arrows
+// while arrows is on, characters while single is.
 func voQuickNavCommandsFor(a *announcer, arrows, single bool) []voCommand {
 	out := voQuickNavCommands(arrows, single)
 	if a == nil {
 		return out
 	}
+	out = voLeftRightCommands(a, out)
 	for _, u := range a.voCommands {
 		if u.Input != preset.VoiceOverInputQuickNav {
 			continue
