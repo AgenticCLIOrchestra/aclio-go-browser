@@ -214,4 +214,18 @@ func TestE2EChromeDownloadBubble(t *testing.T) {
 	if downloadBubbleFocused(b.nvda) || len(results) != 1 || !strings.Contains(results[0], "nothing happened") {
 		t.Errorf("Command+Shift+Option+A with no bubble: results %q", results)
 	}
+
+	// A page handler cancelling the keydown keeps Chrome from focusing the
+	// bubble: the page gets the key first.
+	browseStep(t, b, click("#csv"))
+	if !downloadBubbleInactive(b.nvda) {
+		t.Fatalf("the download link should open the bubble again")
+	}
+	if _, err := b.active.Evaluate(`() => addEventListener('keydown', (e) => { if (e.metaKey) e.preventDefault(); }, true)`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, press("Command+Shift+Option+A"))
+	if downloadBubbleFocused(b.nvda) || !downloadBubbleInactive(b.nvda) {
+		t.Errorf("a page cancelling the keydown: focused %v, inactive %v, want the bubble left inactive", downloadBubbleFocused(b.nvda), downloadBubbleInactive(b.nvda))
+	}
 }
