@@ -30,10 +30,13 @@ import (
 //     Viewer): the window, its groupings and property pages, and its
 //     controls (a list's or tree's items among them), as NVDA+B reads them.
 //   - Chrome's own UI: Chrome's window, "<title> - Google Chrome", its tool
-//     bar with the address bar, its find bar's field while that is open,
+//     bar with the address bar (and the Downloads button once the session
+//     has downloaded, named by its tooltip, see downloads.go), its find
+//     bar's field while that is open,
 //     and its client pane, with the page's document in it; Chrome's context
-//     menu and its permission prompt, popups of their own (the menu and its
-//     items, the prompt and its buttons). From the page's document
+//     menu, its permission prompt and its download bubble, popups of their
+//     own (the menu and its items, the prompt and its buttons, the bubble's
+//     dialog and its rows' buttons). From the page's document
 //     NVDA+Numpad8 goes on up to the client pane (with simple review mode
 //     off: an unnamed pane is layout, which simple review skips) and the
 //     window, whose parent the simulation doesn't have (the desktop): "No
@@ -386,6 +389,10 @@ func focusedWindowTree(a *announcer, st *nvdaState) *winTree {
 			t.bind(fe, func() { p.focus = i; sayPermPrompt(a, p) })
 		}
 		return t
+	case downloadBubbleFocused(st):
+		if t := downloadBubbleTree(a, st.downloads, key(st.downloads)); t != nil {
+			return t
+		}
 	case st.findBar != nil:
 		return chromeWindowTree(a, st)
 	case st.chromeMenu != nil:
@@ -555,6 +562,9 @@ func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 		fe := jsDialogElement(&jsDialog{kind: omniboxKind, text: []rune(omniboxText(url))})
 		i := t.add(toolbar, fe, false)
 		t.setField(i, []rune(omniboxText(url)), 0, 0, nil)
+	}
+	if fe := downloadsButton(st); fe != nil {
+		t.add(toolbar, fe, false) // named by its tooltip (see downloads.go)
 	}
 	if fb := st.findBar; fb != nil {
 		i := t.add(0, findBarElement(fb.field), false)

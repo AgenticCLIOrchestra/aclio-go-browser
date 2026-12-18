@@ -1182,6 +1182,39 @@ menu lists it while it is shown (about five seconds). The order and joining are 
 (`bannerWords`). Alert-style notifications (VoiceOver says "Notification Alert" and moves its cursor to them) aren't
 simulated: Chrome's banners are its default style. Notifications with `requireInteraction: true` (and progress ones), which macOS shows as alerts with a 19-character subtitle limit (`IsAlertNotificationMac`), are spoken and listed under VO+N as banners all the same. Without a screen reader nothing is replaced, as before.
 
+**Downloads and Chrome's download bubble** (`session/downloads.go`), as NVDA hears them on Windows. While a preset
+announces, the session hears the browser's downloads through the DevTools protocol (`Browser.setDownloadBehavior`
+with `eventsEnabled` on a browser session of its own, then `Browser.downloadWillBegin` and `Browser.downloadProgress`;
+the behavior is "default" for the browser's default context, so Playwright's own handling of its context's downloads
+stays; in a persistent context the files go to `aclio-downloads` in the temporary directory). A download the page
+starts (an `<a download>` clicked, a `Content-Disposition: attachment` response, a `blob:` URL) has Chrome show its
+download bubble's partial view without moving focus (`DownloadToolbarUIController::ShouldShowBubbleAsInactive`: the
+partial view shows up unasked) and announce `IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION` on it (`OnBubbleAnchorAssembled`,
+`GetViewAccessibility().AnnounceText`), which reaches NVDA as an alert event on a role=alert view and which NVDA's
+IAccessible `event_alert` speaks as an object on focus: "This dialog is not currently focused. Press Alt-Shift A to
+focus this dialog.", "alert". Asleep NVDA says nothing (the bubble is Chrome's); a download that begins while the
+bubble is open adds its row unannounced. With a screen reader running the bubble never closes on its timer
+(`GetAutoCloseDelay` returns `TimeDelta::Max()` under `kScreenReader`); a click in the page or Escape closes it
+(`BubbleCloser`). The action during which a download began reports its file name, size and state, the bubble and the
+Downloads toolbar button's tooltip, its accessible name: "1 download in progress"
+(`IDS_DOWNLOAD_BUBBLE_TOOLTIP_IN_PROGRESS_COUNT`), then "New download available"
+(`IDS_TOOLTIP_DOWNLOAD_ICON_NEW_DOWNLOAD`) once done; NVDA's object navigation finds the button in Chrome's tool bar.
+F6 or Shift+F6 (from the page, the address bar or the permission prompt) and Alt+Shift+A focus the bubble: NVDA says
+its dialog, "Recent download history", "dialog", then its first row's button, named the file name and its status line
+("report dot csv 8 B bullet Done", "button" at NVDA's symbol level). Tab, Shift+Tab and the arrow keys go round the
+rows' buttons and their quick actions ("Show report.csv in folder", "Open report.csv"; "Pause …", "Cancel …" while
+in progress); NVDA's object navigation goes over them; Escape closes the bubble, focus back in the page; F6 goes on to
+the permission prompt or the address bar and Shift+F6 back to the page, the bubble closing as it loses focus (low
+confidence in that order). Pressing a button (opening the file or its folder, pausing, cancelling) isn't simulated.
+The strings are Chrome's English ones for Windows from
+[generated_resources.grd](https://raw.githubusercontent.com/chromium/chromium/main/chrome/app/generated_resources.grd),
+in one table (`downloadWords`); the status line and byte counts follow `DownloadUIModel`'s bubble status text and
+`ui::FormatBytes` ("0/8 B • Starting...", "8 B • Done", then "8 B • 2 minutes ago"; CDP gives no time left, so "↓ …
+• N secs left" isn't simulated). **VoiceOver's feed is unchanged:** the Mac's bubble, which announces through
+`NSAccessibilityAnnouncementRequestedNotification` with "Command-Shift-Option A", isn't modelled, so VoiceOver hears
+nothing of a download, of the bubble, or of focus moving into it (F6 and Alt+Shift+A still move the session's focus
+there).
+
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
 never reaches NVDA or the page. VoiceOver, a separate program, is on whatever NVDA's mode (see above): a `VO+` key works

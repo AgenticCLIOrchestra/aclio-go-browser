@@ -387,6 +387,24 @@ text ("Google Chrome", "New message", "example.com", "Ann: lunch?"), whatever
 its web announcements setting. While the banner is shown (a few seconds),
 VO+N's Notifications menu lists it.
 
+When the page downloads a file (an "Export CSV" or "Download PDF" link or
+button), Chrome shows its download bubble without moving focus, and NVDA
+says "This dialog is not currently focused. Press Alt-Shift A to focus this
+dialog.", "alert" (not in sleep mode). The result of the action names the
+file, its size and whether it finished, and says what Chrome's Downloads
+button now reads ("1 download in progress", then "New download available").
+The bubble stays open while a screen reader runs; F6 (or Shift+F6, or
+Alt+Shift+A) puts focus in it: NVDA says "Recent download history",
+"dialog", then the download's row, its file name and status ("report dot
+csv 8 B bullet Done", "button"). Tab, Shift+Tab and the arrow keys move
+between the row and its buttons ("Show report.csv in folder", "Open
+report.csv"); NVDA's object navigation reads them too. Escape closes the
+bubble and returns to the page; F6 goes on to the address bar, Shift+F6
+back to the page (the bubble closes as it loses focus). A click in the
+page, or Escape, closes the bubble while it doesn't have focus. Opening the
+file from the bubble isn't simulated. VoiceOver hears nothing of a download
+or of the bubble.
+
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
 back / forward, Meta+r reloads and Meta+Shift+r reloads ignoring the cache,

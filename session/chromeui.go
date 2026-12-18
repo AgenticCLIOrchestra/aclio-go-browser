@@ -295,10 +295,10 @@ const (
 )
 
 // nativeUIOpen reports whether focus is in Chrome's own UI, outside the page:
-// its address bar, find bar, context menu or permission prompt (see
-// notifications.go).
+// its address bar, find bar, context menu, permission prompt (see
+// notifications.go) or download bubble (see downloads.go).
 func nativeUIOpen(st *nvdaState) bool {
-	return st != nil && (st.omnibox != nil || st.findBar != nil || st.chromeMenu != nil || permPromptFocused(st))
+	return st != nil && (st.omnibox != nil || st.findBar != nil || st.chromeMenu != nil || permPromptFocused(st) || downloadBubbleFocused(st))
 }
 
 // findBarFocused reports whether Chrome's find bar has focus.
@@ -326,13 +326,16 @@ func nativeUIName(st *nvdaState) string {
 		return "Chrome's find bar"
 	case permPromptFocused(st):
 		return "Chrome's permission prompt"
+	case downloadBubbleFocused(st):
+		return "Chrome's download bubble"
 	}
 	return "Chrome's address bar"
 }
 
 // closeChromeUI closes Chrome's find bar and context menu silently, if one
 // is open: focus moved on by other means, heard on its own. Focus leaves
-// Chrome's permission prompt too, which stays open (see notifications.go).
+// Chrome's permission prompt too, which stays open (see notifications.go),
+// and Chrome's focused download bubble closes (see downloads.go).
 func closeChromeUI(b *Browser) {
 	if a := b.announcer; a != nil {
 		a.mu.Lock()
@@ -341,7 +344,7 @@ func closeChromeUI(b *Browser) {
 		}
 		a.mu.Unlock()
 	}
-	if b.nvda == nil || (b.nvda.findBar == nil && b.nvda.chromeMenu == nil && !permPromptFocused(b.nvda)) {
+	if b.nvda == nil || (b.nvda.findBar == nil && b.nvda.chromeMenu == nil && !permPromptFocused(b.nvda) && !downloadBubbleFocused(b.nvda)) {
 		return
 	}
 	a, unlock := omniboxLock(b)
@@ -353,6 +356,7 @@ func closeChromeUI(b *Browser) {
 // find bar's text is kept for the next time it opens.
 func closeChromeUILocked(st *nvdaState) {
 	leavePermPrompt(st)
+	leaveDownloadBubble(st) // it closes as it deactivates (see downloads.go)
 	if st.findBar != nil {
 		st.chromeFindText = string(st.findBar.field.text)
 	}
