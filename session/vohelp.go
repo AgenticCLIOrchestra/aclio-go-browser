@@ -698,11 +698,10 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 		sayVO(a, it.text)
 		return what + " closed and VoiceOver read the notification again.", nil
 	}
-	if it.key == "" && it.name == voToggleRegionDesc {
-		return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, voToggleWebRegion(a)), nil
-	}
-	if it.key == "" && it.name == voToggleWebNavDesc {
-		return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, voToggleWebNavigation(a)), nil
+	if it.key == "" {
+		if s, ok := voRunKeyless(a, it.name); ok {
+			return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, s), nil
+		}
 	}
 	if _, _, ok := voNumPadKeyOf(it.key); ok && m.kind == voCommandsMenu {
 		// NumPad Commander's assignment (vonumpad.go): its command.

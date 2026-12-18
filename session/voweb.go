@@ -642,12 +642,12 @@ func voFlatGrouped(t *voTree, c int, out []int, grouped func(int) bool) []int {
 // voGroupingList reports whether node i is a list VoiceOver navigating by
 // grouping items (t.grouping; never in DOM order) takes as one stop: one
 // with more than one item (voListItemCount), said as "list", "3 items".
-// Apple (vo2711): in group mode "you must interact with the list to move
-// through its items. Single-item groups don't require interaction.
-// VoiceOver announces how many items a list has and tells you when you
-// reach its end." VO-Right / VO-Left step over it, VO-Shift-Down enters it,
+// Apple (vo2711): "If a webpage contains lists, interact with the list to
+// navigate the list items." "You don't need to interact with groups that
+// contain only one item." VoiceOver "indicates the number of items in the
+// list and when it has reached the end of the list." VO-Right / VO-Left step over it, VO-Shift-Down enters it,
 // onto its first item; inside, VO-Right / VO-Left keep to its items, VO-Right
-// on its last saying "end of list" (voListEndKey). A list the cursor doesn't
+// on its last saying "end of list" (voCursorKey). A list the cursor doesn't
 // stop on at all (Grouping behavior other than Standard: voFlatGroup) is
 // walked into as before.
 func voGroupingList(t *voTree, i int) bool {

@@ -14,12 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An activity's NavigateBy, or one chosen with VO+X, applies again when it comes into force on a page change, as its other settings do
 
 ### Changed
-- Navigating by grouping items, a list of more than one item is one stop, said "list", "3 items", which VO+ArrowRight / VO+ArrowLeft step over (Apple, vo2711: in group mode "you must interact with the list to move through its items. Single-item groups don't require interaction. VoiceOver announces how many items a list has and tells you when you reach its end"). Until now the cursor walked into every list:
+- Navigating by grouping items, a list of more than one item is one stop, said "list", "3 items", which VO+ArrowRight / VO+ArrowLeft step over (Apple, vo2711: "If a webpage contains lists, interact with the list to navigate the list items", "You don't need to interact with groups that contain only one item", and VoiceOver "indicates the number of items in the list and when it has reached the end of the list"). Until now the cursor walked into every list:
   - VO+Shift+ArrowDown interacts with it, onto its first item; VO+ArrowRight / VO+ArrowLeft then keep to its items, and VO+ArrowRight on its last says "end of list", the cursor staying (low confidence on the words: the bookend grouping's)
   - A single-item list is walked into as before; DOM order is unchanged
 - NVDA is unchanged: VO keys, gestures and the Commands menu never reach it
 - The README (Grouping items, `VoiceOverNavigateBy`, the User command set, the Commands menu), `agent/SCREEN_READER.md` and the agent's prompt (`agent/render.go`) describe it
-- Updated tests: `TestVoiceOverKeys`, `TestVoiceOverCommandNames`, `TestValidateCustom`, `TestE2EVoiceOverNavigateGroupingItems`, `TestE2EVoiceOverHelpMenus`, `TestE2EVoiceOverUserCommands`, `TestE2EVoiceOverTrackpadCommander`
+- Updated tests: `TestVoiceOverKeys`, `TestVoiceOverCommandNames`, `TestVoiceOverUserCommands`, `TestValidateCustom`, `TestE2EVoiceOverNavigateGroupingItems`, `TestE2EVoiceOverHelpMenus`, `TestE2EVoiceOverUserCommands`, `TestE2EVoiceOverTrackpadCommander`
 
 ## [0.364.0] - 2026-12-18
 
