@@ -1513,8 +1513,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     `−` and `+` report the item's size and position (VO+Fn+Command+F3, VO+Fn+Command+F3+F3) (medium confidence in
     which of each pair is the item's).
   - Control: 5 clicks the mouse (VO+Shift+Space); the rest are unassigned.
-  - Shift: Clear / `=` / `/` / `*` link the VoiceOver cursor, keyboard focus and mouse (VO+Shift+Fn+F4,
-    VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5; medium confidence in the order), 5 row and column numbers
+  - Shift: Clear / `=` / `/` / `*` link the VoiceOver cursor, keyboard focus and mouse (Clear: the cursor to the mouse, VO+Shift+Fn+F5; `=`: the mouse to the cursor, VO+Fn+Command+F5; `/`: the cursor to the keyboard focus, VO+Shift+Fn+F4; `*`: the keyboard focus to the cursor, VO+Fn+Command+F4), 5 row and column numbers
     (VO+Shift+T), 1 / 3 the row / column description (VO+R / VO+C), on a table cell only, `+` a disclosure triangle
     (VO+Backslash), `−` VoiceOver Utility (VO+Fn+F8), `.` the window's contents (VO+Shift+W); 7 (parent row), 9
     (header) and Enter (header description) aren't simulated; 8, 4, 6, 2 and 0 are unassigned.

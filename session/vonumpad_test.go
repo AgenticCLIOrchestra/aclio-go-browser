@@ -63,11 +63,11 @@ func TestVONumPadCommands(t *testing.T) {
 	}
 	// Command reads text; 0 is unassigned.
 	for base, want := range map[string]string{
-		"Clear": "Previous sentence", "NumpadEqual": "Next sentence", "Numpad7": "Previous word", "Numpad8": "Next word",
-		"Numpad4": "Previous line", "Numpad5": "Next line", "Numpad1": "Previous character", "Numpad2": "Next character",
-		"NumpadDivide": "Previous underline", "NumpadMultiply": "Next underline", "Numpad9": "Previous italic",
-		"NumpadSubtract": "Next italic", "Numpad6": "Previous bold", "NumpadAdd": "Next bold", "Numpad3": "Find",
-		"NumpadEnter": "Select text in VoiceOver cursor", "NumpadDecimal": "Text attributes",
+		"Clear": "Read previous sentence", "NumpadEqual": "Read next sentence", "Numpad7": "Read previous word", "Numpad8": "Read next word",
+		"Numpad4": "Read previous line", "Numpad5": "Read next line", "Numpad1": "Read previous character", "Numpad2": "Read next character",
+		"NumpadDivide": "Find previous underline", "NumpadMultiply": "Find next underline", "Numpad9": "Find previous italic text",
+		"NumpadSubtract": "Find next italic text", "Numpad6": "Find previous bold text", "NumpadAdd": "Find next bold text", "Numpad3": "Find",
+		"NumpadEnter": "Select text in VoiceOver cursor", "NumpadDecimal": "Read text attributes",
 	} {
 		if got := voNumPadCommands[voNumPadCmd][base].what; got != want {
 			t.Errorf("Command+%s: %q, want %q", base, got, want)
@@ -75,6 +75,16 @@ func TestVONumPadCommands(t *testing.T) {
 	}
 	if _, ok := voNumPadCommands[voNumPadCmd]["Numpad0"]; ok {
 		t.Error("Command+Numpad0 is assigned, want it unassigned")
+	}
+	// Shift: the cursor-linking keys, as the chart words them.
+	for base, want := range map[string][2]string{
+		"Clear": {"VO+Shift+Fn+F5", "VoiceOver cursor to mouse"}, "NumpadEqual": {"VO+Fn+Command+F5", "Mouse to VoiceOver cursor"},
+		"NumpadDivide": {"VO+Shift+Fn+F4", "VoiceOver cursor to keyboard"}, "NumpadMultiply": {"VO+Fn+Command+F4", "Keyboard to VoiceOver cursor"},
+		"Numpad7": {"", "Move to parent row"}, "Numpad9": {"", "Jump to header"},
+	} {
+		if c := voNumPadCommands[voNumPadShift][base]; c.key != want[0] || c.what != want[1] {
+			t.Errorf("Shift+%s: %+v, want %v", base, c, want)
+		}
 	}
 	// Control: 5 alone, "click mouse".
 	if c := voNumPadCommands[voNumPadControl]; len(c) != 1 || c["Numpad5"].key != "VO+Shift+Space" {
@@ -134,7 +144,7 @@ func TestVONumPadCommands(t *testing.T) {
 		t.Error("NumPad Commander off took Numpad8")
 	}
 	a.vo.numPad = true
-	for in, want := range map[string]string{"Numpad8": "Move up", "Numpad3": "", "Command+Shift+Numpad4": "", "Numpad0+Numpad5": "Next heading"} {
+	for in, want := range map[string]string{"Numpad8": "Move up", "Numpad3": "", "Command+Shift+Numpad4": "", "Numpad0+Numpad5": "Find next heading"} {
 		c, _, _, ok := voNumPadTakes(a, in)
 		if !ok || c.what != want {
 			t.Errorf("voNumPadTakes(%q) = %+v, %v; want %q", in, c, ok, want)
@@ -155,7 +165,7 @@ func TestVONumPadCommands(t *testing.T) {
 	if len(cmds) != n || cmds[0].key != "Clear" || cmds[0].desc != "Go to Dock" || cmds[0].category != voNumPadCategory {
 		t.Errorf("voNumPadMenuCommands: %d, first %+v; want %d, Clear first", len(cmds), cmds[0], n)
 	}
-	if it := voCommandItem(voCommand{"Numpad0+Numpad4", voNumPadCategory, "Previous heading"}); it.text != "Previous heading, Keypad 0-Keypad 4" {
+	if it := voCommandItem(voCommand{"Numpad0+Numpad4", voNumPadCategory, "Find previous heading"}); it.text != "Find previous heading, Keypad 0-Keypad 4" {
 		t.Errorf("the menu item: %q", it.text)
 	}
 	if !strings.HasPrefix(voNumPadUnassigned("Numpad3"), "NumPad Commander, Numpad3: ") {

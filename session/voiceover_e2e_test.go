@@ -3487,7 +3487,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Clear"), []string{"NumPad Commander on"}, "turned NumPad Commander on")
 	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
 	step(press("Numpad8"), []string{"Keypad 8", "Move up"}, "NumPad Commander's Move up")
-	step(press("Numpad0+Numpad4"), []string{"Keypad 0-Keypad 4", "Previous heading"}, "NumPad Commander's Previous heading")
+	step(press("Numpad0+Numpad4"), []string{"Keypad 0-Keypad 4", "Find previous heading"}, "NumPad Commander's Find previous heading")
 	step(press("Numpad3"), []string{"Keypad 3"}, "unassigned")
 	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
 	if after := cursor(); after != before {
