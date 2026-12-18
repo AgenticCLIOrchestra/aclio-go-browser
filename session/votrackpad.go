@@ -55,6 +55,7 @@ const (
 	voTrackpadScrollPage                       // the page's scroll page said (voscroll.go)
 	voTrackpadPause                            // VoiceOver's speech paused or resumed (pauseVO)
 	voTrackpadMute                             // VoiceOver's speech muted or unmuted
+	voTrackpadRotor                            // the rotor turned, as its VO key, with its click (voSoundRotor)
 )
 
 // voTrackpadCommand is the command a gesture is: its kind, the VO key it
@@ -99,8 +100,8 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureTwoFingerTap:       {voTrackpadPause, "", "pause or resume speaking"},
 	action.VOGestureTripleTap:          {voTrackpadKey, "VO+Fn+F3", "describe what's in the VoiceOver cursor"},
 	// Rotor.
-	action.VOGestureRotateClockwise:        {voTrackpadKey, "VO+Command+ArrowRight", "change the rotor settings"},
-	action.VOGestureRotateCounterclockwise: {voTrackpadKey, "VO+Command+ArrowLeft", "change the rotor settings"},
+	action.VOGestureRotateClockwise:        {voTrackpadRotor, "VO+Command+ArrowRight", "change the rotor settings"},
+	action.VOGestureRotateCounterclockwise: {voTrackpadRotor, "VO+Command+ArrowLeft", "change the rotor settings"},
 }
 
 // voiceOverGesture makes gesture g, as VoiceOver's Trackpad Commander, and
@@ -273,6 +274,14 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 		cur.focus, cur.item, cur.backend, cur.area, cur.sortButton, cur.table, cur.context = 0, "", 0, "", 0, "", nil
 		voStopControl(cur)
 		_, res, err := voKey(a, parseKey(cmd.key))
+		return res, err
+	case voTrackpadRotor:
+		// As its VO key, but each setting the rotor turns to comes after
+		// a click (Apple: "As you 'turn' the rotor, VoiceOver speaks each
+		// setting and plays a clicking sound"), which the keys don't play.
+		a.vo.rotorClick = true
+		_, res, err := voKey(a, parseKey(cmd.key))
+		a.vo.rotorClick = false
 		return res, err
 	}
 	_, res, err := voKey(a, parseKey(cmd.key))

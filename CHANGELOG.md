@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.366.0] - 2026-12-18
+
+### Added
+- VoiceOver's trackpad gestures rotor clicks as it turns (Apple, "Use the trackpad gestures rotor", vo28035: "As you 'turn' the rotor, VoiceOver speaks each setting and plays a clicking sound"): with Trackpad Commander on, `twoFingerRotateClockwise` / `twoFingerRotateCounterclockwise` play `(sound: rotor click)` before the rotor list's name (low confidence on the name)
+  - Apple says it of the gesture only: VO+Command+ArrowRight / ArrowLeft play no sound before the name
+  - It is a sound effect: "Mute sound effects" (`VoiceOverMuteSounds`) silences it, VO+Z doesn't repeat it, and it is never marked cut off
+- NVDA is unchanged: gestures never reach it
+- The README (Sounds, Trackpad Commander) describes it
+- Updated tests: `TestVOTrackpadCommands`, `TestE2EVoiceOverTrackpadCommander`
+
 ## [0.365.0] - 2026-12-18
 
 ### Added

@@ -1375,7 +1375,10 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   macOS 15.5 with Chrome 139: "instead a noise indicates this is secure information"; none with typing echo
   "nothing", nor for deleting or moving the caret there, low confidence), `(sound: alert)`, the alert earcon,
   just before what an assertive live region says (`role="alert"` or `aria-live="assertive"`, not a polite one;
-  Patrick H. Lauke's live region tests: "prefixed with earcon"). Apple names none of them, so which play, and their
+  Patrick H. Lauke's live region tests: "prefixed with earcon"), `(sound: rotor click)` before each setting a two-finger
+  rotate turns the trackpad gestures rotor to (Apple: "As you 'turn' the rotor, VoiceOver speaks each setting and plays
+  a clicking sound"; said of the gesture only, so VO+Command+ArrowRight / ArrowLeft play none). Apple names none of
+  them, so which play, and their
   names, are low confidence (medium that the alert earcon plays). A sound is not speech: VO+Z doesn't repeat it,
   VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and it is never marked cut off nor cuts off
   speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off by default): every one of VoiceOver's
@@ -1514,7 +1517,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   - `doubleTap`, `splitTap`: VO+Space. `twoFingerFlickRight` / `twoFingerFlickLeft`: VO+Shift+ArrowDown /
     VO+Shift+ArrowUp, start / stop interacting (`(sound: interact)` / `(sound: stop interacting)`).
   - `twoFingerRotateClockwise` / `twoFingerRotateCounterclockwise`: VO+Command+ArrowRight / ArrowLeft, the rotor's next
-    / previous list, said. `flickDown` / `flickUp`: the rotor's next / previous item, as VO+Command+ArrowDown /
+    / previous list, said after the rotor's click, `(sound: rotor click)` (Apple: "As you 'turn' the rotor, VoiceOver
+    speaks each setting and plays a clicking sound"; the keys play none; the sound's name is a guess, and "Mute sound
+    effects" silences it). `flickDown` / `flickUp`: the rotor's next / previous item, as VO+Command+ArrowDown /
     ArrowUp (silent when there is none, as the keys are); on a slider or stepper VoiceOver interacts with, VO+ArrowDown
     / VO+ArrowUp, which decrease / increase it.
   - `twoFingerFlickDown`: VO+A, from the cursor to the end. `twoFingerFlickUp`: the page from the top, as VO+A reads
