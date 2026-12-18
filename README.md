@@ -1245,8 +1245,8 @@ body ("Google Chrome", "New message", "127.0.0.1:8080", "Ann: lunch?"). It cuts 
 `VoiceOverWebAnnouncementsOff` or NVDA's `ReportHelpBalloons` (it is a system notification), and VO+N's Notifications
 menu lists it while it is shown (about five seconds). The order and joining are low confidence, in one table
 (`bannerWords`). A notification with `requireInteraction: true` is a macOS alert instead (Chrome's
-`IsAlertNotificationMac`; its other case, a progress notification, a page can't make), as Apple's "Navigate
-notifications with VoiceOver on Mac" has it: "VoiceOver says Notification Alert while the VoiceOver cursor
+`IsAlertNotificationMac`; its other case, a progress notification, a page can't make), as Apple's "Work with
+notifications" has it: "VoiceOver says Notification Alert while the VoiceOver cursor
 automatically moves to the notification; the cursor remains there until you take an action or navigate elsewhere".
 VoiceOver says "Notification Alert", then the banner's items, the subtitle falling back to the eTLD+1 past 19
 characters (`kMaxDomainLengthAlert`), cutting nothing off; its cursor moves onto the notification, outside the page,

@@ -256,6 +256,9 @@ func TestE2ENotifications(t *testing.T) {
 	if !has(vo, append([]string{"Notification Alert"}, alertItems...)) || slices.Contains(vo, "Notify") {
 		t.Errorf("the alert: VoiceOver %q, want %q", vo, append([]string{"Notification Alert"}, alertItems...))
 	}
+	if !ends(vo, []string{"Actions available", "Close", "Options"}) {
+		t.Errorf("the alert: VoiceOver %q, want the hint at the end", vo)
+	}
 	if !onAlert() {
 		t.Fatal("VoiceOver's cursor isn't on the alert")
 	}

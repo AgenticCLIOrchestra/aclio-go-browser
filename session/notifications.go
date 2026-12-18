@@ -231,8 +231,8 @@ var bannerWords = struct {
 
 // alertWords are what VoiceOver says of the macOS alert for a web
 // notification that requires interaction, all in one place. Apple
-// ("Navigate notifications with VoiceOver on Mac",
-// https://support.apple.com/guide/voiceover/vo129d9d5074/mac): "VoiceOver
+// ("Work with notifications",
+// https://support.apple.com/guide/voiceover/vo082d92ca69/mac): "VoiceOver
 // says Notification Alert while the VoiceOver cursor automatically moves to
 // the notification" (announce), then the banner's items (bannerWords.items;
 // low confidence in them and their order after announce); "When a
@@ -1224,6 +1224,7 @@ func toastShown(a *announcer, src *playwright.BindingSource, raw string) {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
 		}
 		a.said = speakUtterances(a, 1, said...)
+		a.hint = voAlertHint(a) // after the speech, which drops a pending hint
 		return
 	}
 	banner := bannerSpeech(n.Title, n.Body, n.Origin)

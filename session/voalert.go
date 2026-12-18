@@ -14,8 +14,8 @@ import (
 // (requireInteraction: true) as an alert rather than a banner
 // (IsAlertNotificationMac in Chromium's
 // chrome/browser/notifications/mac/notification_utils.cc; its other case, a
-// progress notification, a page can't make). Apple ("Navigate notifications
-// with VoiceOver on Mac", support.apple.com/guide/voiceover/vo129d9d5074/mac):
+// progress notification, a page can't make). Apple ("Work with notifications",
+// support.apple.com/guide/voiceover/vo082d92ca69/mac):
 // "When you receive one, VoiceOver says Notification Alert while the
 // VoiceOver cursor automatically moves to the notification; the cursor
 // remains there until you take an action or navigate elsewhere." "When a
@@ -83,7 +83,7 @@ func voLeaveAlert(a *announcer) {
 // voShowAlert shows notification n, which requires interaction, as an alert
 // from frame (nil for none), with a's lock held: VoiceOver's cursor moves to
 // it, its Notifications menu lists it until it is closed, and its actions
-// are the hint waiting for VoiceOver's pause. It returns what VoiceOver says
+// are the hint waiting for VoiceOver's pause (which the caller sets once it has spoken, as speaking drops it). It returns what VoiceOver says
 // (alertSpeech). What the page queued before (the click that showed it) is
 // heard first, so that its focus change doesn't take the cursor back.
 func voShowAlert(a *announcer, n toastNote, frame playwright.Frame) []string {
@@ -101,7 +101,6 @@ func voShowAlert(a *announcer, n toastNote, frame playwright.Frame) []string {
 	voShownBanners(a, time.Now()) // the banners gone are forgotten
 	a.vo.banners = append(a.vo.banners, voBanner{text: strings.Join(al.items, bannerWords.menu), alert: id})
 	a.vo.alertAt = al
-	a.hint = voAlertHint(a)
 	return alertSpeech(n.Title, n.Body, n.Origin)
 }
 
