@@ -520,7 +520,7 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 	case cmdFocusMenuBar, cmdFocusToolbar:
 		return toolbarCommand(b, c), nil // its toolbar (chromeui.go)
 	case cmdShowAppMenu:
-		return openAppMenu(b, "Alt+F")
+		return openAppMenu(b, "Alt+F or Alt+E")
 	// The others, when they do something, take focus to the page or to
 	// another tab: out of the address bar, what follows heard as usual (see
 	// omnibox.go).

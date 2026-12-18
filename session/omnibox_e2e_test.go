@@ -116,9 +116,9 @@ func TestE2EAddressBar(t *testing.T) {
 		// Its buttons (see chromeui.go): Back (the tab has a previous page),
 		// Forward unavailable, Reload, the address bar, then the app menu
 		// button, the last.
-		{"NVDA+Numpad2", []string{"Back", "button", "Click to go back, hold to see history"}, nil},
-		{"Numpad8", []string{"Back Click to go back, hold to see history"}, nil},
-		{"NVDA+Numpad6", []string{"Forward", "button", "unavailable", "Click to go forward, hold to see history"}, nil},
+		{"NVDA+Numpad2", []string{"Back", "button", "Press to go back, context menu to see history"}, nil},
+		{"Numpad8", []string{"Back Press to go back, context menu to see history"}, nil},
+		{"NVDA+Numpad6", []string{"Forward", "button", "unavailable", "Press to go forward, context menu to see history"}, nil},
 		{"NVDA+Numpad6", []string{"Reload", "button", "Reload this page"}, nil},
 		{"NVDA+Numpad6", []string{"Address and search bar", "edit", spoken("/spaces")}, nil},
 		{"Numpad8", []string{spoken("/spaces")}, nil},

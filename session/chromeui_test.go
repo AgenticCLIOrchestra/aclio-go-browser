@@ -277,7 +277,7 @@ func TestChromeUI(t *testing.T) {
 		}{
 			{tbAppMenu, []string{"Chrome", "menu button", "subMenu", "Customize and control Google Chrome"}},
 			{tbReload, []string{"Reload", "button", "Reload this page"}},
-			{tbBack, []string{"Back", "button", "Click to go back, hold to see history"}},
+			{tbBack, []string{"Back", "button", "Press to go back, context menu to see history"}},
 		} {
 			if got := preset.AnnounceNVDA(nil, &s, toolbarElement(st, tb, c.ctl), nil); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("focus on %v: NVDA said %q, want %q", c.ctl, got, c.want)
@@ -371,12 +371,10 @@ func TestChromeUI(t *testing.T) {
 		}
 		// History: a submenu item ("subMenu"), opened with ArrowRight, its
 		// recently closed tabs the most recent first; ArrowLeft closes it.
-		if _, said := key("h"); !reflect.DeepEqual(said, []string{"History", "sub Menu", "h"}) || st.chromeMenu.kind != ctxApp {
-			t.Errorf("h (History and Help share it): said %q", said)
-		}
-		msg, said := key("ArrowRight")
+		// "h" is History's alone (Help's is "e"), so it opens the submenu.
+		msg, said := key("h")
 		if m := st.chromeMenu; m.kind != ctxAppHistory || !reflect.DeepEqual(said, []string{"History Ctrl plus H", "h"}) || !strings.Contains(msg, "2 recently closed tab(s)") {
-			t.Fatalf("ArrowRight on History: %q, said %q", msg, said)
+			t.Fatalf("h on History: %q, said %q", msg, said)
 		}
 		if _, said := key("ArrowDown"); !reflect.DeepEqual(said, []string{"http: slash slash x slash last Ctrl plus Shift plus T"}) {
 			t.Errorf("ArrowDown in History: said %q", said)
@@ -395,8 +393,8 @@ func TestChromeUI(t *testing.T) {
 		if msg, _ := key("ArrowRight"); !strings.Contains(msg, "submenu isn't simulated") || st.chromeMenu == nil {
 			t.Errorf("ArrowRight on More tools: %q", msg)
 		}
-		if msg, _ := key("s"); st.chromeMenu != nil || !strings.Contains(msg, "Settings, which isn't simulated") || !strings.Contains(msg, "where it was in the page") {
-			t.Errorf("s (Settings): %q", msg)
+		if msg, _ := key("g"); st.chromeMenu != nil || !strings.Contains(msg, "Settings, which isn't simulated") || !strings.Contains(msg, "where it was in the page") {
+			t.Errorf("g (Settings): %q", msg)
 		}
 	})
 

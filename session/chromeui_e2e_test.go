@@ -363,13 +363,13 @@ func TestE2EChromeAppMenu(t *testing.T) {
 		t.Errorf("ArrowLeft to the address bar: focused %v, results %q", omniboxFocused(b), results)
 	}
 	step("Tab", chrome, press("Tab"))
-	back := []string{"Back", "button", "Click to go back, hold to see history"}
+	back := []string{"Back", "button", "Press to go back, context menu to see history"}
 	step("ArrowRight, wrapping", back, press("ArrowRight"))
 	// Object navigation: the button's tool bar, Forward unavailable, the
 	// app menu button its last object.
 	step("NVDA+Numpad8", []string{"tool bar"}, press("NVDA+Numpad8"))
 	step("NVDA+Numpad2", back, press("NVDA+Numpad2"))
-	step("NVDA+Numpad6", []string{"Forward", "button", "unavailable", "Click to go forward, hold to see history"}, press("NVDA+Numpad6"))
+	step("NVDA+Numpad6", []string{"Forward", "button", "unavailable", "Press to go forward, context menu to see history"}, press("NVDA+Numpad6"))
 	browseStep(t, b, press("NVDA+Numpad6"), press("NVDA+Numpad6"))
 	step("NVDA+Numpad6 to Chrome", chrome, press("NVDA+Numpad6"))
 	step("NVDA+Numpad6 past it", []string{"No next"}, press("NVDA+Numpad6"))
@@ -387,8 +387,7 @@ func TestE2EChromeAppMenu(t *testing.T) {
 	step("Escape from Alt+F's menu", []string{"Menus", "document", "Intro"}, press("Escape"))
 	// History: its submenu, nothing closed yet; Find... opens the find bar.
 	step("Alt+E", newTab, press("Alt+E"))
-	step("History", []string{"History", "sub Menu", "h"}, press("h"))
-	step("ArrowRight", []string{"History Ctrl plus H", "h"}, press("ArrowRight"))
+	step("History", []string{"History Ctrl plus H", "h"}, press("h")) // its mnemonic alone: opens it
 	step("ArrowLeft", []string{"History", "sub Menu", "h"}, press("ArrowLeft"))
 	if nvda, _, _ := browseStep(t, b, press("f")); !reflect.DeepEqual(nvda, []string{"Find", "edit", "blank"}) {
 		t.Errorf("Find...: NVDA %q", nvda) // VoiceOver hears the find bar as Control+F's
@@ -399,7 +398,7 @@ func TestE2EChromeAppMenu(t *testing.T) {
 	browseStep(t, b, press("Escape"))
 	// An item not simulated says so, focus back in the page.
 	browseStep(t, b, press("Alt+F"))
-	results = step("Settings", nil, press("s"))
+	results = step("Settings", nil, press("g"))
 	if chromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "Settings, which isn't simulated") {
 		t.Errorf("Settings: menu %v, results %q", chromeMenuOpen(b), results)
 	}

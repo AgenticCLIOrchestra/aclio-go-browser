@@ -171,10 +171,11 @@ var chromeUIWords = struct {
 	// selected item; voMenuItem what it says after each item's title (the
 	// AXMenuItem role). Low confidence: Apple documents neither.
 	voMenu, voMenuItem string
-	// The toolbar's buttons: each one's accessible name and tooltip, which
-	// views gives it as its description (IDS_ACCNAME_BACK and
-	// IDS_TOOLTIP_BACK, the same for Forward and Reload; the app menu
-	// button's IDS_ACCNAME_APP and IDS_APPMENU_TOOLTIP). toolbarName is the
+	// The toolbar's buttons: each one's accessible name and description.
+	// Back and Forward have their own description (IDS_ACCNAME_BACK and
+	// IDS_ACCDESCRIPTION_BACK, apart from the tooltip IDS_TOOLTIP_BACK);
+	// Reload's and the app menu button's is their tooltip (IDS_TOOLTIP_RELOAD;
+	// IDS_ACCNAME_APP and IDS_APPMENU_TOOLTIP). toolbarName is the
 	// toolbar's name (none).
 	back, backTip, forward, forwardTip, reload, reloadTip, appMenu, appMenuTip string
 	toolbarName                                                                string
@@ -187,9 +188,9 @@ var chromeUIWords = struct {
 	voMenu:         "menu",
 	voMenuItem:     "menu item",
 	back:           "Back",
-	backTip:        "Click to go back, hold to see history",
+	backTip:        "Press to go back, context menu to see history",
 	forward:        "Forward",
-	forwardTip:     "Click to go forward, hold to see history",
+	forwardTip:     "Press to go forward, context menu to see history",
 	reload:         "Reload",
 	reloadTip:      "Reload this page",
 	appMenu:        "Chrome",
@@ -280,8 +281,8 @@ var appMenuItems = []chromeMenuItem{
 	{label: "&Print...", accel: "Ctrl+P", what: "open its print preview"},
 	{label: "&Find...", accel: "Ctrl+F", act: appFind},
 	{label: "More too&ls", sub: true, what: "open its More tools submenu"},
-	{label: "&Help", sub: true, what: "open its Help submenu"},
-	{label: "&Settings", what: "open its Settings page in a new tab"},
+	{label: "H&elp", sub: true, what: "open its Help submenu"},
+	{label: "Settin&gs", what: "open its Settings page in a new tab"},
 	{label: "E&xit", what: "close all its windows and quit"},
 }
 
@@ -1329,6 +1330,7 @@ func chromeMenuKey(b *Browser, key string, result *string) (*string, error) {
 			unlock()
 			return report(what + ": no enabled item has that underlined letter, so nothing happened.")
 		case 1:
+			m.sel = hits[0] // a submenu closing comes back to its item
 			return chooseChromeMenuItem(b, a, unlock, m, hits[0], report)
 		}
 		next := hits[0]

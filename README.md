@@ -1132,9 +1132,9 @@ doesn't reserve, and gets none of the keys pressed while the toolbar or the menu
 alone and F10 (`IDC_FOCUS_MENU_BAR`) focus the app menu button, Shift+Alt+T (`IDC_FOCUS_TOOLBAR`) the toolbar's first
 enabled control. The toolbar is Back, Forward, Reload, the address bar, the Downloads button once there are downloads,
 and the app menu button; Back and Forward, disabled with no page to go to, are skipped. NVDA reads each button as a
-focus change: its name, role, states and description (its tooltip): "Chrome", "menu button", "sub Menu" (its menu popup),
-"Customize and control Google Chrome"; "Reload", "button", "Reload this page"; "Back", "button", "Click to go back,
-hold to see history". ArrowLeft / ArrowRight and Tab / Shift+Tab move between the controls, wrapping, Home / End go to
+focus change: its name, role, states and description (its tooltip, or its own description for Back and Forward): "Chrome", "menu button", "sub Menu" (its menu popup),
+"Customize and control Google Chrome"; "Reload", "button", "Reload this page"; "Back", "button", "Press to go back, context
+menu to see history". ArrowLeft / ArrowRight and Tab / Shift+Tab move between the controls, wrapping, Home / End go to
 the first / last; moving onto the address bar focuses it, all selected, as Control+L does, and Tab / Shift+Tab go on
 from it. Enter or Space presses a button: Back, Forward and Reload do what their keys do (focus goes to the page as it
 loads: the simulation doesn't keep it on the button), Downloads isn't simulated, and the app menu button (ArrowDown
