@@ -58,7 +58,7 @@ func voRunRecognition(a *announcer, m *voMenu, what string) (string, error) {
 		}
 		return fmt.Sprintf("%s closed and VoiceOver ran %s, as %s does: %s", what, voWords["imageDescription"], voDescribeImageKey, *msg), nil
 	case "screenDescription":
-		return what + " closed. " + voWords["screenDescription"] + " isn't simulated, and nothing was said: real VoiceOver (macOS 27) describes what the whole screen shows, from its pixels, with Apple Intelligence (on-device and less detailed with On-Device Mode on), which needs a vision model the simulation doesn't have. It doesn't read the accessibility tree for this, so what users hear depends on how the page looks.", nil
+		return what + " closed. " + voWords["screenDescription"] + " isn't simulated, and nothing was said: real VoiceOver (macOS 27) describes what the whole screen shows with Apple Intelligence (on-device and less detailed with On-Device Mode on), which needs a vision model the simulation doesn't have. Apple doesn't say how it works beyond that.", nil
 	default:
 		return what + " closed. " + voWords["askAboutImage"] + " isn't simulated, and nothing was said: real VoiceOver (macOS 27) lets the user type a question about the image under the VoiceOver cursor and answers it with Apple Intelligence, which needs a vision model the simulation doesn't have.", nil
 	}

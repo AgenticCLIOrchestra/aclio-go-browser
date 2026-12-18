@@ -695,8 +695,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     Recognition", "Image Description"). ArrowUp / ArrowDown move through Image Description, Screen Description and
     Ask About Image, typing filters, Return (or Space) runs the selected item and Escape (or Fn+Tab) closes it; keys
     go to it while it is open, reaching neither the page nor NVDA. Image Description is VO+Shift+L. Screen
-    Description (Apple Intelligence's description of the whole screen, from its pixels) and Ask About Image (a typed
-    question about the image, answered from its pixels) need a vision model the simulation lacks: they say nothing,
+    Description (a description of the whole screen; Apple doesn't say how it works) and Ask About Image (a typed
+    question about the image, answered with Apple Intelligence) need a vision model the simulation lacks: they say nothing,
     and the result says they aren't simulated and what VoiceOver would do. Apple prints neither the menu's title nor
     what it says as it opens: low confidence, in `voWords`. NVDA is unchanged.
   - **VO+Command+Space** opens the **Actions menu** with the item's actions as Chromium gives them
