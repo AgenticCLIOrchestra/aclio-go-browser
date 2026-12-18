@@ -79,8 +79,9 @@ import (
 // second (#7128, the same runtime id) never applies here: each notification
 // is a toast of its own. Without permission, Chrome shows nothing: new
 // Notification fires its error event, showNotification rejects. The
-// notification's show event fires once it is shown; its click and close
-// aren't simulated. A service worker's own showNotification (from its push
+// notification's show event fires once it is shown, its close event as the
+// page closes it (or, on a Mac, as VoiceOver closes its alert); its click
+// isn't simulated. A service worker's own showNotification (from its push
 // handler) isn't simulated: the page script runs in the page's documents.
 //
 // VoiceOver, on whatever NVDA's mode (it is a separate program), meets both as on
@@ -107,9 +108,14 @@ import (
 // "Use notifications with VoiceOver"), in bannerWords' wording
 // (bannerSpeech); it cuts nothing off, isn't a web announcement (Enable Web
 // Announcements doesn't silence it), and is listed in VoiceOver's
-// Notifications menu (VO-N) while it is shown (bannerWords.shown). Alert
-// style notifications (VoiceOver says "Notification Alert" and moves its
-// cursor to them) aren't simulated: Chrome's default style is the banner.
+// Notifications menu (VO-N) while it is shown (bannerWords.shown). A
+// notification that requires interaction (requireInteraction: true; Chrome's
+// IsAlertNotificationMac, whose other case, a progress notification, a page
+// can't make) is a macOS alert instead: VoiceOver says "Notification Alert",
+// then the same items (alertSpeech, the subtitle limited to
+// alertWords.subtitleMax), its cursor moving onto the notification, outside
+// the page, where its Actions menu (VO-Command-Space) closes it; it stays in
+// the Notifications menu until it is closed (voalert.go).
 //
 // The page side (notificationsJS) replaces the page's Notification,
 // Notification.requestPermission, Notification.permission,
@@ -208,7 +214,7 @@ var toastWords = struct {
 // falling back to its eTLD+1 (kMaxDomainLengthBanner in Chromium's
 // chrome/browser/notifications/mac/notification_utils.cc, line 118,
 // https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/notifications/mac/notification_utils.cc;
-// alerts, which aren't simulated, use kMaxDomainLengthAlert, 19).
+// alerts use kMaxDomainLengthAlert, alertWords.subtitleMax).
 var bannerWords = struct {
 	app         string
 	items       []string
@@ -223,13 +229,50 @@ var bannerWords = struct {
 	subtitleMax: 28,
 }
 
-// bannerSubtitle is the subtitle Chrome gives a notification from origin on
-// macOS (CreateMacNotificationContext): the origin as
+// alertWords are what VoiceOver says of the macOS alert for a web
+// notification that requires interaction, all in one place. Apple
+// ("Navigate notifications with VoiceOver on Mac",
+// https://support.apple.com/guide/voiceover/vo129d9d5074/mac): "VoiceOver
+// says Notification Alert while the VoiceOver cursor automatically moves to
+// the notification" (announce), then the banner's items (bannerWords.items;
+// low confidence in them and their order after announce); "When a
+// notification is in the VoiceOver cursor, VoiceOver announces the
+// available actions you can take, such as Snooze, Reply or Close", taken as
+// its hint after VoiceOver's pause: actionsHint, then the actions' names
+// (low confidence in the words). actions are its Actions menu's
+// (VO-Command-Space), in order: Close dismisses it, Options is the menu
+// macOS shows there (not simulated); low confidence in the list, Apple
+// naming Close among its examples. subtitleMax is kMaxDomainLengthAlert in
+// Chromium's chrome/browser/notifications/mac/notification_utils.cc (medium
+// confidence).
+var alertWords = struct {
+	announce    string
+	actionsHint string
+	actions     []voAlertAction
+	subtitleMax int
+}{
+	announce:    "Notification Alert",
+	actionsHint: "Actions available",
+	actions: []voAlertAction{
+		{act: voAlertClose, name: "Close"},
+		{act: voAlertOptions, name: "Options"},
+	},
+	subtitleMax: 19,
+}
+
+// bannerSubtitle is the subtitle Chrome gives a banner notification from
+// origin on macOS (CreateMacNotificationContext): the origin as
 // FormatOriginForSecurityDisplay shows it with OMIT_HTTP_AND_HTTPS (no
 // scheme for http and https, default ports left out), or its eTLD+1 when
 // that is longer than bannerWords.subtitleMax and the host has one (not an
 // IP address or localhost).
 func bannerSubtitle(origin string) string {
+	return notificationSubtitle(origin, bannerWords.subtitleMax)
+}
+
+// notificationSubtitle is bannerSubtitle with maxLen the longest subtitle
+// shown as the origin: bannerWords' for a banner, alertWords' for an alert.
+func notificationSubtitle(origin string, maxLen int) string {
 	u, err := url.Parse(origin)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return origin
@@ -245,7 +288,7 @@ func bannerSubtitle(origin string) string {
 	if uh, err := idna.Display.ToUnicode(u.Hostname()); err == nil && !hasStrongRTL(uh) {
 		shown = strings.Replace(host, u.Hostname(), uh, 1)
 	}
-	if len([]rune(shown)) <= bannerWords.subtitleMax || net.ParseIP(u.Hostname()) != nil {
+	if len([]rune(shown)) <= maxLen || net.ParseIP(u.Hostname()) != nil {
 		return shown
 	}
 	if d, err := publicsuffix.EffectiveTLDPlusOne(u.Hostname()); err == nil && d != "" {
@@ -269,10 +312,30 @@ func hasStrongRTL(s string) bool {
 // titled title with body body from origin (bannerWords), empty items left
 // out.
 func bannerSpeech(title, body, origin string) []string {
+	return notificationItems(title, body, bannerSubtitle(origin))
+}
+
+// alertSpeech is what VoiceOver says of the alert for a notification titled
+// title with body body from origin as its cursor moves onto it:
+// alertWords.announce, then the alert's items (alertItems).
+func alertSpeech(title, body, origin string) []string {
+	return append([]string{alertWords.announce}, alertItems(title, body, origin)...)
+}
+
+// alertItems are the alert's items, as a banner's (bannerWords) with the
+// subtitle limited to alertWords.subtitleMax: what VoiceOver says of it in
+// its cursor (VO-Fn-F3) and lists in its Notifications menu.
+func alertItems(title, body, origin string) []string {
+	return notificationItems(title, body, notificationSubtitle(origin, alertWords.subtitleMax))
+}
+
+// notificationItems are the app's name, then bannerWords.items for title,
+// body and subtitle, empty items left out.
+func notificationItems(title, body, subtitle string) []string {
 	norm := func(t string) string { return strings.Join(strings.Fields(t), " ") }
 	items := []string{bannerWords.app}
 	for _, f := range bannerWords.items {
-		if t := norm(fmt.Sprintf(f, title, body, bannerSubtitle(origin))); t != "" {
+		if t := norm(fmt.Sprintf(f, title, body, subtitle)); t != "" {
 			items = append(items, t)
 		}
 	}
@@ -558,9 +621,9 @@ func installNotifications(b *Browser, a *announcer) error {
 	}); err != nil {
 		return err
 	}
-	if err := b.context.ExposeBinding(toastBinding, func(_ *playwright.BindingSource, args ...any) any {
+	if err := b.context.ExposeBinding(toastBinding, func(src *playwright.BindingSource, args ...any) any {
 		raw, _ := firstString(args)
-		toastShown(a, raw)
+		toastShown(a, src, raw)
 		return nil
 	}); err != nil {
 		return err
@@ -1109,11 +1172,17 @@ func sayPermPromptAgain(a *announcer, p *permPrompt) {
 	sayPermPrompt(a, p)
 }
 
-// toastNote is what the page sends for a notification shown.
+// toastNote is what the page sends for a notification shown: its id (the
+// page's, for its close event), title, body and origin, and whether it
+// requires interaction (an alert on a Mac); or, with closed set, the id of
+// one the page closed (Notification.close).
 type toastNote struct {
-	Title  string `json:"title"`
-	Body   string `json:"body"`
-	Origin string `json:"origin"`
+	ID                 string `json:"id"`
+	Title              string `json:"title"`
+	Body               string `json:"body"`
+	Origin             string `json:"origin"`
+	RequireInteraction bool   `json:"requireInteraction"`
+	Closed             bool   `json:"closed"`
 }
 
 // toastShown is the toast binding: Windows shows the notification raw (its
@@ -1123,7 +1192,10 @@ type toastNote struct {
 // is a banner, which VoiceOver speaks after NVDA (bannerSpeech),
 // whatever Report notifications and Enable Web Announcements say, cutting
 // nothing off; its Notifications menu lists the banner while it is shown.
-func toastShown(a *announcer, raw string) {
+// One that requires interaction is an alert there instead (voShowAlert),
+// NVDA's toast the same. A notification the page closed leaves VoiceOver's
+// Notifications menu and cursor, silently (voDropAlert).
+func toastShown(a *announcer, src *playwright.BindingSource, raw string) {
 	var n toastNote
 	if json.Unmarshal([]byte(raw), &n) != nil {
 		return
@@ -1133,11 +1205,26 @@ func toastShown(a *announcer, raw string) {
 	if a.nvda == nil {
 		return
 	}
+	if n.Closed {
+		voDropAlert(a, n.ID)
+		return
+	}
 	var said []preset.Announcement
 	if a.nvda.settings.ReportHelpBalloons {
 		for _, t := range toastSpeech(settingsOf(a), tr(a, "window"), n.Title, n.Body, n.Origin) {
 			said = append(said, preset.Announcement{Text: t, NVDA: true})
 		}
+	}
+	if n.RequireInteraction {
+		var frame playwright.Frame
+		if src != nil {
+			frame = src.Frame
+		}
+		for _, t := range voShowAlert(a, n, frame) {
+			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
+		}
+		a.said = speakUtterances(a, 1, said...)
+		return
 	}
 	banner := bannerSpeech(n.Title, n.Body, n.Origin)
 	voRecordBanner(a, strings.Join(banner, bannerWords.menu))
@@ -1206,10 +1293,28 @@ const notificationsJS = `(() => {
     pending.set(key, { id, p });
     return p;
   };
-  const toast = (title, body) => { call('` + toastBinding + `', { title: String(title), body: body == null ? '' : String(body), origin }); };
+  // A notification shown goes to Go with an id. One that requires
+  // interaction is an alert on a Mac, which VoiceOver's Actions menu can
+  // close: Go calls aclio.closeNotification with its id, which fires the
+  // Notification's close event. Its close() tells Go the page closed it.
+  const live = new Map();
+  const toast = (title, body, requireInteraction, n) => {
+    const id = Math.random().toString(36).slice(2) + (++seq);
+    if (n) live.set(id, n);
+    call('` + toastBinding + `', { id, title: String(title), body: body == null ? '' : String(body), origin, requireInteraction: !!requireInteraction });
+    return id;
+  };
+  window[Symbol.for('aclio.closeNotification')] = (id) => {
+    const n = live.get(id);
+    if (!n) return false;
+    live.delete(id);
+    setTimeout(() => fire(n, 'close'), 0);
+    return true;
+  };
 
   // Notification.
   const Real = window.Notification;
+  const NOTE_ID = Symbol('aclio.noteId');
   const fire = (target, type) => {
     const ev = new Event(type);
     target.dispatchEvent(ev);
@@ -1237,10 +1342,14 @@ const notificationsJS = `(() => {
       this.actions = [];
       this.onclick = this.onshow = this.onerror = this.onclose = null;
       const granted = state('notifications') === 'granted';
-      if (granted) toast(this.title, this.body);
+      if (granted) this[NOTE_ID] = toast(this.title, this.body, this.requireInteraction, this);
       setTimeout(() => fire(this, granted ? 'show' : 'error'), 0);
     }
-    close() { setTimeout(() => fire(this, 'close'), 0); }
+    close() {
+      const id = this[NOTE_ID];
+      if (id && live.delete(id)) call('` + toastBinding + `', { id, closed: true });
+      setTimeout(() => fire(this, 'close'), 0);
+    }
     static get permission() { return state('notifications'); }
     static get maxActions() { return Real && typeof Real.maxActions === 'number' ? Real.maxActions : 2; }
     static requestPermission(callback) {
@@ -1258,7 +1367,7 @@ const notificationsJS = `(() => {
       if (arguments.length < 1) return Promise.reject(new TypeError("Failed to execute 'showNotification' on 'ServiceWorkerRegistration': 1 argument required, but only 0 present."));
       if (state('notifications') !== 'granted') return Promise.reject(new TypeError('No notification permission has been granted for this origin.'));
       const o = options || {};
-      toast(title, o.body);
+      toast(title, o.body, o.requireInteraction);
       return Promise.resolve(undefined);
     };
     ServiceWorkerRegistration.prototype.getNotifications = function () { return Promise.resolve([]); };

@@ -435,7 +435,14 @@ page again. Each notification is a Mac banner, which VoiceOver announces
 without moving its cursor: "Google Chrome", the title, the site, then the
 text ("Google Chrome", "New message", "example.com", "Ann: lunch?"), whatever
 its web announcements setting. While the banner is shown (a few seconds),
-VO+N's Notifications menu lists it.
+VO+N's Notifications menu lists it. A notification the page made with
+`requireInteraction: true` is a Mac alert instead: VoiceOver says
+"Notification Alert", then the same items, and its cursor moves onto the
+notification, outside the page (the action's result says so).
+VO+Command+Space there opens its Actions menu (Close, Options): Close
+dismisses it, and the page gets its close event. VO+Fn+F3 describes it, and
+any VoiceOver navigation key (VO+arrows, VO+Shift+Fn+F4) takes the cursor
+back into the page, where it was. VO+N lists the alert until it is closed.
 
 When the page downloads a file (an "Export CSV" or "Download PDF" link or
 button), Chrome shows its download bubble without moving focus, and NVDA
@@ -587,7 +594,7 @@ VO key, what its command does ("Move the VoiceOver cursor to the right"),
 without doing it, until Escape. VO+H opens VoiceOver's Help menu, VO+H twice
 (or VO+H+H) its Commands menu, VO+Shift+F its Find Commands menu (the
 VO+Command+letter find commands) and VO+N its Notifications menu (the
-notification banners still shown, then recent live announcements, newest
+notification banners still shown and alerts not closed, then recent live announcements, newest
 first).
 In these menus ArrowUp / ArrowDown move, typing filters, Return runs the
 command or reads the notification again and Escape closes. The Commands

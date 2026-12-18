@@ -30,6 +30,7 @@ func notifyServer(t *testing.T) *httptest.Server {
 <button id="notify" onclick="const n = new Notification('New message', { body: 'Ann: lunch?' }); n.onshow = () => { window.ev = 'show'; }; n.onerror = () => { window.ev = 'error'; };">Notify</button>
 <button id="sw" onclick="navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.showNotification('Mail', { body: '2 new' })).then(() => { window.sw = 'shown'; }, (e) => { window.sw = String(e); })">Mail</button>
 <button id="geo" onclick="navigator.geolocation.getCurrentPosition(() => { window.geo = 'ok'; }, (e) => { window.geo = e.code; })">Where</button>
+<button id="alert" onclick="window.n = new Notification('Meeting', { body: 'Starts now', requireInteraction: true }); window.n.onclose = () => { window.closes = (window.closes || 0) + 1; };">Alert</button>
 <button id="other">Other</button>`)
 	}))
 	t.Cleanup(srv.Close)
@@ -230,6 +231,90 @@ func TestE2ENotifications(t *testing.T) {
 	// VO+N lists the banner while it is shown.
 	if _, vo, results := browseStep(t, b, press("VO+N")); !reflect.DeepEqual(vo, []string{"Notifications", strings.Join(banner(srv.URL), ", ")}) || len(results) != 1 || !strings.Contains(results[0], "1 item") {
 		t.Errorf("VO+N after the banner: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, b, press("Escape"))
+
+	// A notification that requires interaction: NVDA's toast as ever;
+	// VoiceOver says "Notification Alert" and the banner's items, its cursor
+	// moving onto the alert, outside the page.
+	onAlert := func() bool {
+		b.announcer.mu.Lock()
+		defer b.announcer.mu.Unlock()
+		return voOnAlert(b.announcer)
+	}
+	alertsOpen := func() int {
+		b.announcer.mu.Lock()
+		defer b.announcer.mu.Unlock()
+		return len(b.announcer.vo.alerts)
+	}
+	host := strings.TrimPrefix(srv.URL, "http://")
+	alertItems := []string{"Google Chrome", "Meeting", host, "Starts now"}
+	nvda, vo, _ = browseStep(t, b, click("#alert"))
+	if !ends(nvda, []string{"Meeting", "window", "Starts now"}) {
+		t.Errorf("the alert: NVDA %q, want the toast", nvda)
+	}
+	if !has(vo, append([]string{"Notification Alert"}, alertItems...)) || slices.Contains(vo, "Notify") {
+		t.Errorf("the alert: VoiceOver %q, want %q", vo, append([]string{"Notification Alert"}, alertItems...))
+	}
+	if !onAlert() {
+		t.Fatal("VoiceOver's cursor isn't on the alert")
+	}
+	waitFor(`() => window.ev`, "show")
+	value(`() => { window.keys = []; }`)
+	for _, step := range []struct {
+		key, result string
+		vo          []string
+	}{
+		{"VO+Fn+F3", "described the notification alert", alertItems},
+		{"VO+Fn+F4", "described the notification alert", alertItems},
+		{"VO+Shift+N", "hint", []string{"Actions available", "Close", "Options"}},
+		{"VO+A", "outside the page", []string{}},
+		{"VO+Command+Space", "Actions menu for the notification alert", []string{"Actions", "Close"}},
+		{"ArrowDown", "selected item 2 of 2", []string{"Options"}},
+		{"Escape", "closed without moving", []string{}},
+		{"VO+N", "item", []string{"Notifications", strings.Join(alertItems, ", ")}}, // newest first, a banner perhaps still shown after it
+		{"Escape", "closed without moving", []string{}},
+	} {
+		nvda, vo, results := browseStep(t, b, press(step.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, step.vo) || len(results) != 1 || !strings.Contains(results[0], step.result) {
+			t.Errorf("%s on the alert: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, a result with %q", step.key, nvda, vo, results, step.vo, step.result)
+		}
+		if !onAlert() {
+			t.Fatalf("%s took VoiceOver's cursor off the alert", step.key)
+		}
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("VO keys on the alert reached the page: %q", keys)
+	}
+	// A navigation key takes the cursor back into the page, where it was (on
+	// the Alert button: VO+ArrowLeft reads the one before it); the alert
+	// stays listed past a banner's five seconds, until the page closes it.
+	if _, vo, results := browseStep(t, b, press("VO+ArrowLeft")); !has(vo, []string{"Where", "button"}) || len(results) != 1 || !strings.Contains(results[0], "left the notification alert") || onAlert() {
+		t.Errorf("VO+ArrowLeft on the alert: VoiceOver %q, results %q", vo, results)
+	}
+	value(`() => { window.n.close(); }`)
+	for range 50 {
+		if alertsOpen() == 0 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if alertsOpen() != 0 {
+		t.Error("the alert stayed open after the page closed it")
+	}
+	waitFor(`() => window.closes`, 1)
+	// VO+Command+Space, then Close, closes it: the page's close event fires.
+	browseStep(t, b, click("#alert"))
+	if !onAlert() {
+		t.Fatal("VoiceOver's cursor isn't on the second alert")
+	}
+	browseStep(t, b, press("VO+Command+Space"))
+	if nvda, _, results := browseStep(t, b, press("Enter")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "closed the notification alert") || !strings.Contains(results[0], "close event") || onAlert() || alertsOpen() != 0 {
+		t.Errorf("Close on the alert: NVDA %q, results %q", nvda, results)
+	}
+	waitFor(`() => window.closes`, 2)
+	if _, vo, _ := browseStep(t, b, press("VO+N")); slices.Contains(vo, strings.Join(alertItems, ", ")) {
+		t.Errorf("VO+N after Close: VoiceOver %q, still listing the alert", vo)
 	}
 	browseStep(t, b, press("Escape"))
 	// Through the service worker's registration.

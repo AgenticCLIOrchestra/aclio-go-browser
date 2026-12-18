@@ -190,8 +190,14 @@ type voState struct {
 	notifications []string
 	// banners are the macOS banners of the page's web notifications
 	// (notifications.go), oldest first, each with when it goes away: the
-	// Notifications menu lists those still shown.
+	// Notifications menu lists those still shown. Alerts are among them
+	// until they are closed (voalert.go).
 	banners []voBanner
+	// alerts are the notification alerts on the screen, oldest first, and
+	// alertAt the one VoiceOver's cursor is on, nil while it is elsewhere
+	// (voalert.go).
+	alerts  []*voAlert
+	alertAt *voAlert
 	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
 	// reaches the page as the keys it is (voPassKey).
 	passNext bool
@@ -608,14 +614,17 @@ type voMenu struct {
 	// backendDOMNodeId target; nil for the rotor and Item Chooser.
 	actions []voAction
 	target  int
-	buf     *vbuf
-	url     string
-	lists   []voList
-	list    int
-	text    []rune // the letters typed
-	level   int    // the heading level typed (Headings), 0 for none
-	shown   []int  // indexes into lists[list].items
-	sel     int    // index into shown, -1 when it is empty
+	// alert is the notification alert the Actions menu is for (voalert.go),
+	// whose actions are alertWords', nil for an item of the page.
+	alert *voAlert
+	buf   *vbuf
+	url   string
+	lists []voList
+	list  int
+	text  []rune // the letters typed
+	level int    // the heading level typed (Headings), 0 for none
+	shown []int  // indexes into lists[list].items
+	sel   int    // index into shown, -1 when it is empty
 }
 
 // voOwnKeys reports whether one of VoiceOver's own windows (its Find field,
@@ -782,14 +791,15 @@ func voiceOverKeyTaken(b *Browser, key string) (bool, *string, error) {
 	}
 	// Chrome's address bar or find bar (omnibox.go, chromeui.go): VoiceOver's cursor
 	// commands do nothing there (the lock toggle, VO+N, VO+K and VO+H work),
-	// but with its cursor at the window level (vowindow.go), whose keys go
-	// on to voKey; other keys go to the field,
+	// but with its cursor at the window level (vowindow.go) or on a
+	// notification alert (voalert.go), whose keys go on to voKey; other keys
+	// go to the field,
 	// VoiceOver's own windows (its Find and label fields, keyboard help,
 	// scrolling) and the Quick Nav toggle keeping theirs.
 	if vo := a.vo; !open && chromeFieldFocused(a.nvda) && chord == "" &&
 		(vo == nil || !vo.findOpen && !vo.labelOpen && !vo.keyHelp && !vo.scrolling) {
 		isVO := k.vo || vo != nil && vo.locked && !k.nvda
-		if isVO && !voGlobalKey(k) && !voAtWindow(a) {
+		if isVO && !voGlobalKey(k) && !voAtWindow(a) && !voOnAlert(a) {
 			return handled(voChromeFieldKey(a.nvda))
 		}
 		if !isVO {
@@ -979,12 +989,23 @@ func voQuickNavRun(a *announcer, run func() (bool, *string, error)) (bool, *stri
 
 // voKeyCommand does VO key k's command, for voKey.
 func voKeyCommand(a *announcer, k key) (bool, *string, error) {
-	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	k = voFnArrow(k) // VO-Fn-Left Arrow is VO-Home, and so on
 	voCountRepeat(voCursorOf(a), k)
 	if id := voGestureID(k); id != "vo+cmd+pagedown" && id != "vo+cmd+pageup" {
 		voCursorOf(a).sentItem = "" // the next sentence key starts from the item's own sentence
 	}
+	// The cursor on a notification alert, outside the page, has its own
+	// keys; a navigation key takes it back into the page (voalert.go).
+	if voOnAlert(a) && !voGlobalKey(k) {
+		return voAlertKey(a, k)
+	}
+	return voKeyRun(a, k)
+}
+
+// voKeyRun is voKeyCommand once the key's repeats are counted, the cursor
+// in the page or Chrome's window.
+func voKeyRun(a *announcer, k key) (bool, *string, error) {
+	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	// The cursor at the level of Chrome's window has its own keys; the
 	// page's do nothing there (vowindow.go).
 	if voAtWindow(a) && !voGlobalKey(k) {
@@ -1220,6 +1241,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		}
 		if m.actions != nil {
 			i := m.shown[m.sel]
+			if m.alert != nil {
+				return voAlertPerform(a, m.alert, m.actions[i], what), nil
+			}
 			if err := voPerform(a, m.target, m.actions[i]); err != nil {
 				return "", err
 			}
@@ -2037,6 +2061,9 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 	if chord == "Left+Right" {
 		msg := voToggleArrows(a)
 		return true, &msg, nil
+	}
+	if voOnAlert(a) && (a.vo.arrows && (chord != "" || voQuickNavArrow(k)) || a.vo.single && k.isChar() && !inTextField(a)) {
+		voLeaveAlert(a) // Quick Nav navigates from where the cursor was in the page (voalert.go)
 	}
 	if voAtWindow(a) {
 		return voWindowQuickNav(a, k, chord)
@@ -3683,6 +3710,7 @@ func voFollowFocus(a *announcer, id int) {
 	if cur := voCursorOf(a); !cur.untracked {
 		cur.focus = id
 		cur.window = nil // back into the page from Chrome's window (vowindow.go)
+		voLeaveAlert(a)  // and from a notification alert (voalert.go)
 		if a.voTab {
 			voTabInteract(a, id) // Automatically interact when using tab key (vonav.go)
 		}
