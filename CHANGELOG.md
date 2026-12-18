@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.352.0] - 2026-12-18
+
+### Added
+- NVDA hears Chrome's download bubble on Windows (`session/downloads.go`). A download the page starts (an `<a download>` link, a `Content-Disposition: attachment` response, a `blob:` URL) is heard through CDP (`Browser.setDownloadBehavior` with `eventsEnabled` on a browser session of the session's own, `Browser.downloadWillBegin`, `Browser.downloadProgress`). Chrome shows the bubble's partial view without moving focus and announces `IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION` (`DownloadToolbarUIController::OnBubbleAnchorAssembled`, `AnnounceText`). NVDA speaks it as IAccessible `event_alert` does: "This dialog is not currently focused. Press Alt-Shift A to focus this dialog.", "alert" (not asleep; not again for a download that begins while the bubble is open)
+  - The bubble stays open while a screen reader runs (`GetAutoCloseDelay` returns `TimeDelta::Max()` under `kScreenReader`); a click in the page or Escape closes it (`BubbleCloser`)
+  - The action's result names the file, its size and state, and the Downloads toolbar button's tooltip, its accessible name: "1 download in progress" (`IDS_DOWNLOAD_BUBBLE_TOOLTIP_IN_PROGRESS_COUNT`), then "New download available" (`IDS_TOOLTIP_DOWNLOAD_ICON_NEW_DOWNLOAD`). NVDA's object navigation finds the button in Chrome's tool bar
+  - F6 or Shift+F6 (from the page, the address bar or the permission prompt) and Alt+Shift+A focus the bubble: NVDA says "Recent download history", "dialog", then the row's button (file name and status line, "report.csv 8 B • Done"). Tab, Shift+Tab and the arrow keys go round the rows' buttons and quick actions ("Show report.csv in folder", "Open report.csv"; "Pause …", "Cancel …" in progress), which NVDA's object navigation reads too. Escape closes it; F6 goes on to the prompt or the address bar, Shift+F6 back to the page, the bubble closing. Pressing its buttons isn't simulated
+  - The status line follows Chrome's: "↓ 4/8 KB • 10 seconds left", the time left estimated from successive CDP progress events ("Resuming..." before a rate is known). CDP reports an interrupted download as canceled too, so a failed one reads "Canceled" (the result says "canceled or failed"). In a persistent context the files go to a directory of the session's, removed as it ends
+  - The strings are Chrome's English Windows ones from `generated_resources.grd`, in one table (`downloadWords`)
+  - VoiceOver's feed is unchanged: the Mac's bubble isn't modelled, so VoiceOver hears nothing of a download or of the bubble
+- The README and the agent instructions describe it
+- New tests: `TestDownloadWords`, `TestDownloadState`, `TestE2EChromeDownloadBubble`
+
 ## [0.351.0] - 2026-12-18
 
 ### Fixed
@@ -4643,6 +4656,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.352.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.351.0...v0.352.0
 [0.351.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.350.0...v0.351.0
 [0.350.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.349.0...v0.350.0
 [0.349.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.348.0...v0.349.0

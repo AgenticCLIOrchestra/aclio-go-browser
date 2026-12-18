@@ -187,7 +187,11 @@ func sayOmniboxAgain(a *announcer, ob *omnibox) {
 // to the other. With Chrome's permission prompt open in the tab (see
 // notifications.go) it is a pane too: F6 goes from the page to the prompt,
 // from the prompt to the address bar, from the address bar to the page,
-// and Shift+F6 the other way round (low confidence in the order).
+// and Shift+F6 the other way round (low confidence in the order). Chrome's
+// download bubble open without focus (see downloads.go) takes focus first,
+// from any of them (ActivateFirstInactiveBubbleForAccessibility); from it F6
+// goes to the prompt or the address bar, Shift+F6 to the page, the bubble
+// closing as it loses focus.
 func paneCommand(b *Browser, c browserKeyCmd) string {
 	key := "F6"
 	back := c.cmd == cmdPrevPane
@@ -196,6 +200,19 @@ func paneCommand(b *Browser, c browserKeyCmd) string {
 	}
 	prompt := permPromptShown(b)
 	switch {
+	// Chrome's download bubble (see downloads.go): open without focus, it
+	// takes focus first, either way; with focus, F6 goes on as from the
+	// page and Shift+F6 back to the page, the bubble closing.
+	case downloadBubbleFocused(b.nvda) && back:
+		leaveDownloadBubbleToPage(b)
+		return fmt.Sprintf("Chrome closed its download bubble as focus left it, back to the page (%s), %s.", key, pageName(b.active))
+	case downloadBubbleFocused(b.nvda) && prompt:
+		closeChromeUI(b)
+		return focusPermPromptPane(b, key)
+	case downloadBubbleFocused(b.nvda):
+		return focusOmnibox(b, fmt.Sprintf("closed its download bubble as focus left it, and focused its address bar (%s)", key))
+	case downloadBubbleInactive(b.nvda):
+		return focusDownloadBubblePane(b, key)
 	case permPromptFocused(b.nvda) && back:
 		leavePermPromptToPage(b)
 		return fmt.Sprintf("Chrome moved focus from its permission prompt back to the page (%s), %s; the prompt is still open (F6 goes back to it).", key, pageName(b.active))

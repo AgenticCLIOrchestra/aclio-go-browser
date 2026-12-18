@@ -97,6 +97,17 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				result = msg
 			}
 		}
+		// A download the action started, and Chrome's download bubble (see
+		// downloads.go).
+		if err == nil {
+			if msg := downloadsReported(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		processAnnouncements(b.announcer)
 		// NVDA's content recognition result, automatically refreshed,
 		// recognised again as the action's time goes by (see recog.go).
@@ -191,6 +202,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	// (see omnibox.go).
 	if leavesOmnibox(a.Data) {
 		leaveOmnibox(b, false)
+	}
+	// A mouse press in Chrome's window closes its download bubble shown
+	// without focus (see downloads.go).
+	if pressesMouse(a.Data) {
+		closeInactiveDownloadBubble(b)
 	}
 
 	switch d := a.Data.(type) {
@@ -343,6 +359,22 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// go round the panes from it (see notifications.go).
 		if permPromptFocused(b.nvda) {
 			return permPromptKey(b, echoKey, result)
+		}
+		// So has Chrome's download bubble, with focus; without, Alt+Shift+A
+		// focuses it, and Escape closes it, going on to the page (see
+		// downloads.go).
+		if downloadBubbleFocused(b.nvda) {
+			return downloadBubbleKey(b, echoKey, result)
+		}
+		if downloadBubbleInactive(b.nvda) && isFocusInactivePopupKey(echoKey) {
+			msg := focusDownloadBubblePane(b, "Alt+Shift+A")
+			if result != nil {
+				msg = *result + " " + msg
+			}
+			return &msg, nil
+		}
+		if parseKey(echoKey).base == "Escape" {
+			closeInactiveDownloadBubble(b)
 		}
 		if c, ok := browserKey(pressed); ok {
 			return pressBrowserKey(b, c, pressed, echoKey, result)

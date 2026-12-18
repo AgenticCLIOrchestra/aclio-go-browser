@@ -1055,6 +1055,9 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	if err := installNotifications(b, a); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
 	}
+	// The browser's downloads and Chrome's download bubble (see
+	// downloads.go).
+	installDownloads(b, a)
 	a.contentLangs = b.contentLangs
 	// The page's JavaScript dialogs are held open for NVDA (see jsdialog.go).
 	b.context.OnDialog(func(d playwright.Dialog) { holdDialog(a, d) })

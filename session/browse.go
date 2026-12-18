@@ -308,6 +308,9 @@ type nvdaState struct {
 	// perm is Chrome's permission prompts: the open one, the requests
 	// waiting, the answers remembered (see notifications.go); nil before any.
 	perm *permState
+	// downloads is Chrome's downloads and its download bubble (see
+	// downloads.go); nil before any.
+	downloads *dlState
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -2036,6 +2039,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// So is Chrome's permission prompt (see notifications.go).
 	if permPromptFocused(st) {
 		if decided, ok, msg := permPromptNVDAKey(a, st, k, repeats); decided {
+			return ok, msg, nil
+		}
+	}
+	// So is Chrome's download bubble (see downloads.go).
+	if downloadBubbleFocused(st) {
+		if decided, ok, msg := downloadBubbleNVDAKey(a, st, k, repeats); decided {
 			return ok, msg, nil
 		}
 	}

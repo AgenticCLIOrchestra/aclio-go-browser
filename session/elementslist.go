@@ -602,6 +602,11 @@ func returnToDocument(a *announcer, buf *vbuf) {
 		sayPermPromptAgain(a, permPromptOf(st))
 		return
 	}
+	if downloadBubbleFocused(st) {
+		// Or to Chrome's download bubble (see downloads.go).
+		sayDownloadBubbleAgain(a, st.downloads)
+		return
+	}
 	if modeOf(st) == action.NVDAModeFocus && a.last != nil {
 		sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), a.last, nil)...)
 		return
