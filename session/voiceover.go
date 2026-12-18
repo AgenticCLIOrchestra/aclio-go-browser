@@ -1837,7 +1837,10 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 		if err := cdpSend(a.cdp, "DOM.focus", map[string]any{"backendNodeId": id}, &struct{}{}); err != nil {
 			return fmt.Errorf("VoiceOver couldn't focus the item: %w", err)
 		}
-		processLocked(a) // its focus event speaks it
+		was := a.voByCursor
+		a.voByCursor = true // spoken as the cursor reads it (voCursorFocus)
+		processLocked(a)    // its focus event speaks it
+		a.voByCursor = was
 	} else {
 		sayVO(a, voItemSaid(a, it))
 		if internal := buf.nodes[it.node].internal; internal != "StaticText" {
@@ -2410,9 +2413,54 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		msg := fmt.Sprintf("VoiceOver found no %s: its cursor isn't on one to match.", voFindKeys[name].what)
 		return true, &msg, nil
 	}
+	if last := voOnLast(buf, cur, forward && voFindLast[name], match); last >= 0 {
+		what := voFindKeys[name].what
+		voSayLast(a, buf, last, what)
+		msg := fmt.Sprintf("VoiceOver found no next %s: its cursor is on the last one, so it said %q and read that %s again; the cursor and focus stayed, and the key reached neither NVDA nor the page.", what, fmt.Sprintf(voWords["findLast"], what), what)
+		return true, &msg, nil
+	}
 	ok, msg, err := voJumpWith(a, buf, cur, forward, match)
 	voNotFoundMsg(a, msg, forward, voFindKeys[name].what)
 	return ok, msg, err
+}
+
+// voFindLast are the find commands that, with VoiceOver's cursor on the last
+// item they find, say "Last" and the kind ("Last link") and read that item
+// again in place of the not-found sound (voSayLast). Recorded with real
+// VoiceOver on macOS 26.7.3 with Chrome 158 and Safari 26.6.2 for
+// VO-Command-L on a page's last link ("Last link", then the link) and
+// VO-Command-H on its last heading ("Last heading", "heading level 1", then its name); the
+// other kinds, searching backwards past the first item, and the cursor past
+// the last item, weren't recorded, and keep the sound. Single-key Quick Nav's
+// H and L are these commands (voSingleKeys).
+var voFindLast = map[string]bool{"l": true, "h": true}
+
+// voOnLast is the item match takes that the VoiceOver cursor's node cur is
+// (or is in, the nearest), when searching forward finds none after it; -1
+// otherwise (searching backward, the cursor on no such item, or a further
+// one there).
+func voOnLast(buf *vbuf, cur int, forward bool, match func(int) bool) int {
+	if !forward || cur < 0 || voNextMatch(buf, cur, forward, match) >= 0 {
+		return -1
+	}
+	for n := cur; n >= 0; n = buf.nodes[n].parent {
+		if match(n) {
+			return n
+		}
+	}
+	return -1
+}
+
+// voSayLast is what VoiceOver says for a find command for what with its
+// cursor on n, the last such item (voFindLast): "Last link", then n as its
+// cursor reads it ("Read more", "link"); a heading its role words first
+// ("heading level 1", "Welcome": HeadingRoleFirst). The cursor and focus stay.
+func voSayLast(a *announcer, buf *vbuf, n int, what string) {
+	sayVOOwn(a, fmt.Sprintf(voWords["findLast"], what))
+	o := voOptions(a)
+	o.Cursor = true
+	o.HeadingRoleFirst = true
+	sayVO(a, voPageItems(a, buf, n, preset.AnnounceWith(objectElement(buf, n), nil, a.lang, o)...)...)
 }
 
 // voNotFoundMsg words a jump's not-found result for what, in place.
@@ -2440,31 +2488,7 @@ func voIsNotFound(s string) bool { return s == voNotFound || s == voNotFoundMute
 // voJumpWith moves the VoiceOver cursor from cur to the next (previous) node
 // match takes and says it, or records voSoundNotFound.
 func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) bool) (bool, *string, error) {
-	curOrder := -1
-	if cur >= 0 {
-		if o, ok := buf.orderOf[cur]; ok {
-			curOrder = o
-		}
-	}
-	found := -1
-	if forward {
-		for p := curOrder + 1; p < len(buf.order); p++ {
-			if n := buf.order[p]; match(n) {
-				found = n
-				break
-			}
-		}
-	} else {
-		if curOrder < 0 {
-			curOrder = len(buf.order)
-		}
-		for p := curOrder - 1; p >= 0; p-- {
-			if n := buf.order[p]; match(n) && !(cur >= 0 && buf.isInside(cur, n)) {
-				found = n
-				break
-			}
-		}
-	}
+	found := voNextMatch(buf, cur, forward, match)
 	if found < 0 {
 		sayVO(a, voSoundNotFound)
 		msg := voSoundPhrase(a, voNotFound, voNotFoundMuted)
@@ -2475,15 +2499,46 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 	return true, &msg, nil
 }
 
+// voNextMatch is the next (previous) node match takes after (before) the
+// VoiceOver cursor's node cur (-1 when the cursor is on none) in buf's
+// reading order, or -1 when there is none.
+// Backwards, a node cur is inside isn't one.
+func voNextMatch(buf *vbuf, cur int, forward bool, match func(int) bool) int {
+	curOrder := -1
+	if cur >= 0 {
+		if o, ok := buf.orderOf[cur]; ok {
+			curOrder = o
+		}
+	}
+	if forward {
+		for p := curOrder + 1; p < len(buf.order); p++ {
+			if n := buf.order[p]; match(n) {
+				return n
+			}
+		}
+		return -1
+	}
+	if curOrder < 0 {
+		curOrder = len(buf.order)
+	}
+	for p := curOrder - 1; p >= 0; p-- {
+		if n := buf.order[p]; match(n) && !(cur >= 0 && buf.isInside(cur, n)) {
+			return n
+		}
+	}
+	return -1
+}
+
 // voMoveTo puts the VoiceOver cursor on n, focusing it when it is focusable
 // (keyboard focus follows the VoiceOver cursor, the focus change saying it
-// for both readers), else saying it as VoiceOver words an item
-// (preset.Announce) and scrolling it into view (voScrollToBufNode).
+// for both readers, as the cursor reads it: voCursorFocus), else saying it
+// as VoiceOver words an item (preset.Announce) and scrolling it into view
+// (voScrollToBufNode).
 func voMoveTo(a *announcer, buf *vbuf, n int) {
 	id := buf.nodes[n].ax.BackendNodeID
 	moved := false
 	if id != 0 && isFocusable(buf, n) && voTracking(a) {
-		moved, _ = voFocusBackend(a, id) // best effort: the cursor moves either way
+		moved, _ = voCursorFocus(a, id) // best effort: the cursor moves either way
 	}
 	switch {
 	case moved:
@@ -2491,7 +2546,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 		sayVO(a, voPageItems(a, buf, n, voNodeText(buf, n))...)
 	default:
 		fe := objectElement(buf, n)
-		spoken := voAnnounce(a, fe, nil)
+		spoken := voCursorAnnounce(a, fe, nil)
 		if len(spoken) == 0 {
 			// A node with no wording of its own (a canvas with fallback
 			// content) is read as its text, as VO+ArrowRight does.
@@ -4329,7 +4384,7 @@ func voGestureID(k key) string {
 }
 
 // voFocus focuses item n when it is focusable and isn't focused: keyboard
-// focus follows the VoiceOver cursor (voFocusBackend). It reports whether
+// focus follows the VoiceOver cursor (voCursorFocus). It reports whether
 // focus moved, its announcement then saying the item. While cursor tracking
 // is off (VO-Shift-Fn-F3) focus stays where it is.
 func voFocus(a *announcer, t *voTree, n int) (bool, error) {
@@ -4337,12 +4392,23 @@ func voFocus(a *announcer, t *voTree, n int) (bool, error) {
 	if !node.focusable || node.backend == 0 || !voTracking(a) {
 		return false, nil
 	}
-	moved, err := voFocusBackend(a, node.backend)
+	moved, err := voCursorFocus(a, node.backend)
 	if err != nil {
 		return false, err
 	}
 	voCursorOf(a).focus = 0 // the cursor is there already
 	return moved, nil
+}
+
+// voCursorFocus is voFocusBackend for the VoiceOver cursor moving onto the
+// element: its focus change is spoken as the cursor reads the item
+// (announcer.voByCursor), a link's name before "link", where Tab onto it
+// says "link" first.
+func voCursorFocus(a *announcer, id int) (bool, error) {
+	was := a.voByCursor
+	a.voByCursor = true
+	defer func() { a.voByCursor = was }()
+	return voFocusBackend(a, id)
 }
 
 // voFocusBackend focuses the element with backendDOMNodeId id unless it is
@@ -4504,9 +4570,9 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 			}
 		}
 	}
-	words := voAnnounce(a, fe, nil)
+	words := voCursorAnnounce(a, fe, nil)
 	if before != nil {
-		words = voAnnounce(a, fe, &preset.FocusedElement{TableCell: before})
+		words = voCursorAnnounce(a, fe, &preset.FocusedElement{TableCell: before})
 	}
 	if node.role == "list" && voTreeKind(t, n) == voGroup {
 		words = append(words, voItemCount(voListItemCount(t, n)))
@@ -5270,6 +5336,9 @@ const (
 // low confidence: Apple publishes none of the Mac's math words).
 var voWords = map[string]string{
 	"actions": "Actions",
+	// A find command on the last item it finds (voSayLast): "Last link",
+	// "Last heading", as recorded with real VoiceOver.
+	"findLast": "Last %s",
 	// Grouping behavior (vonav.go): Bookend groups ("VoiceOver marks where an
 	// area or group starts and ends") and Announce groups ("announces when
 	// you enter or leave an area or group"), each with the group's role

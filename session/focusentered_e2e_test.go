@@ -96,9 +96,9 @@ func TestE2EFocusEnteredTableCell(t *testing.T) {
 	for _, s := range []struct {
 		vo, nvda []string
 	}{
-		{[]string{"People", "table", "2 columns, 3 rows", "Ann", "link", onIn("link", "table"), linkHint}, []string{"People", "table", "Ann", "row 2", "Name", "column 1", "Ann", "link"}},
-		{[]string{"Write", "link", onIn("link", "table"), linkHint}, []string{"Write", "Mail", "column 2", "Write", "link"}},
-		{[]string{"Bob", "link", onIn("link", "table"), linkHint}, []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}},
+		{[]string{"People", "table", "2 columns, 3 rows", "link", "Ann", onIn("link", "table"), linkHint}, []string{"People", "table", "Ann", "row 2", "Name", "column 1", "Ann", "link"}},
+		{[]string{"link", "Write", onIn("link", "table"), linkHint}, []string{"Write", "Mail", "column 2", "Write", "link"}},
+		{[]string{"link", "Bob", onIn("link", "table"), linkHint}, []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}},
 	} {
 		do(t, b, press("Tab"))
 		last := s.nvda[len(s.nvda)-1]
@@ -384,7 +384,7 @@ func TestE2EVoiceOverLandmarkOnFocus(t *testing.T) {
 	step(b, "nothing focused, into main", `document.getElementById('note').focus()`, "Note", "edit text", "main")
 	step(b, "main to banner", `document.getElementById('menu').focus()`, "Menu", "button", "banner")
 	step(b, "banner to main", `document.getElementById('note').focus()`, "Note", "edit text", "main")
-	step(b, "main to nav", `document.getElementById('home').focus()`, "Home", "link", "Sections", "navigation")
+	step(b, "main to nav", `document.getElementById('home').focus()`, "link", "Home", "Sections", "navigation")
 	step(b, "nav to region", `document.getElementById('date').focus()`, "Date", "button", "Filters", "region")
 	step(b, "region to toolbar", `document.getElementById('region').focus()`, "Region", "button", "main")
 	step(b, "toolbar to main", `document.getElementById('back').focus()`, "Back", "button")

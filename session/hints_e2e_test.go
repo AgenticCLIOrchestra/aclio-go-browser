@@ -116,19 +116,19 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		[]string{"Save", "button", onPage("button"), buttonHint, exitHint, "Saves the draft"})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
-	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"First", "link", onPage("link"), linkHint, exitHint})
+	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"link", "First", onPage("link"), linkHint, exitHint})
 
 	focusOn("save")
 	nvda, vo, _ = browseStep(t, b, press("Tab"), press("Tab"))
 	check("a link tabbed past", nvda, vo,
 		[]string{"First", "link", "Second", "link"},
-		[]string{"First", "link", "Second", "link", onPage("link"), linkHint, exitHint})
+		[]string{"link", "First", "link", "Second", onPage("link"), linkHint, exitHint})
 
 	focusOn("save")
 	nvda, vo, _ = browseStep(t, b, press("Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
 	check("a wait between", nvda, vo,
 		[]string{"First", "link", "Second", "link"},
-		[]string{"First", "link", onPage("link"), linkHint, exitHint, "Second", "link", onPage("link"), linkHint, exitHint})
+		[]string{"link", "First", onPage("link"), linkHint, exitHint, "link", "Second", onPage("link"), linkHint, exitHint})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("aria-describedby", nvda, vo,
@@ -215,18 +215,18 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// shortcuts, as before; NVDA reads the link as before.
 	accessHint := []string{onPage("link"), linkHint, exitHint, "Access key available: S"}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
-	check("accesskey link", nvda, vo, []string{"Home", "link", "Alt plus s"}, append([]string{"Home", "link", "Alt plus s"}, accessHint...))
+	check("accesskey link", nvda, vo, []string{"Home", "link", "Alt plus s"}, append([]string{"link", "Home", "Alt plus s"}, accessHint...))
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
 	check("accesskey link VO+Shift+N", nvda, vo, []string{}, accessHint)
 	nvda, vo, _ = browseStep(t, b, press("Shift+Tab"), press("Tab"))
 	check("accesskey link, a key after", nvda, vo,
 		[]string{"Panes", "separator", "50", "Home", "link", "Alt plus s"},
-		append([]string{"Panes", "50", "splitter", "Home", "link", "Alt plus s"}, accessHint...))
+		append([]string{"Panes", "50", "splitter", "link", "Home", "Alt plus s"}, accessHint...))
 	SetVoiceOverHints(b, false)
 	nvda, vo, _ = browseStep(t, b, press("Shift+Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
 	check("accesskey link, hints off", nvda, vo,
 		[]string{"Panes", "separator", "50", "Home", "link", "Alt plus s"},
-		[]string{"Panes", "50", "splitter", "Home", "link", "Alt plus s"})
+		[]string{"Panes", "50", "splitter", "link", "Home", "Alt plus s"})
 	SetVoiceOverHints(b, true)
 
 	// A switch (Chromium's AXCheckBox with the subrole AXSwitch) has the
@@ -315,7 +315,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
 		check("VO+Shift+H, "+what, nvda, vo, []string{}, []string{"Saves the draft"})
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
-		check("link, "+what, nvda, vo, []string{"First", "link"}, []string{"First", "link"})
+		check("link, "+what, nvda, vo, []string{"First", "link"}, []string{"link", "First"})
 	}
 	// Hints off as well: nothing, the help tag spoken or not.
 	SetVoiceOverHelpTags(b, preset.VoiceOverHelpTagsSpeakHelp)

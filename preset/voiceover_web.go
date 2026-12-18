@@ -153,6 +153,15 @@ type VoiceOverOptions struct {
 	// parts in its Order (focus speech and VoiceOverItemWith); the other
 	// levels speak as at High. Nil keeps VoiceOver's own order.
 	Controls map[string]VoiceOverControlSetting
+	// Cursor is speech for the VoiceOver cursor reaching an item (its own
+	// words for it, or the focus change a cursor move makes), not for
+	// keyboard focus moving: a link is then its name, then "link" ("Read
+	// more", "link"), where keyboard focus reaching it says its state words
+	// and "link" first ("current page", "link", "Dashboards").
+	Cursor bool
+	// HeadingRoleFirst says a heading's role words ("heading level 1")
+	// before its name, as real VoiceOver does for "Last heading".
+	HeadingRoleFirst bool
 }
 
 // VoiceOverRotorList is one of the lists of VoiceOver Utility's Web > Web

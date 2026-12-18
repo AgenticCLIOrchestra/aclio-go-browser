@@ -55,9 +55,9 @@ func TestE2EFieldProperties(t *testing.T) {
 	// mode, where VoiceOver speaks too.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	for _, c := range []struct{ nvda, vo []string }{
-		{[]string{"main landmark", "Skip", "link"}, []string{"Skip", "link", "main", onIn("link", "main"), linkHint}},
-		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link", onIn("link", "main"), linkHint}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", onIn("link", "main"), linkHint}},                   // the page itself is visited
+		{[]string{"main landmark", "Skip", "link"}, []string{"link", "Skip", "main", onIn("link", "main"), linkHint}},
+		{[]string{"Other", "link", "visited"}, []string{"visited", "link", "Other", onIn("link", "main"), linkHint}},
+		{[]string{"Home", "link", "visited", "current page"}, []string{"visited", "current page", "link", "Home", onIn("link", "main"), linkHint}},                   // the page itself is visited
 		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", onIn("edit text", "main"), fieldHint}}, // NVDA's symbol level, "some"; then its empty text
 		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", onIn("secure edit text", "main"), fieldHint}},
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", onIn("edit text", "main"), fieldHint}},

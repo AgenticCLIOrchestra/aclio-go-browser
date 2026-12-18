@@ -63,6 +63,12 @@ type wording struct {
 	// (VoiceOverOptions.Controls): a Custom order (customOrder) reorders
 	// that control's speech.
 	controls map[string]VoiceOverControlSetting
+	// cursor is speech for the VoiceOver cursor reaching an item
+	// (VoiceOverOptions.Cursor): a link keeps its name first (voRoleFirst).
+	cursor bool
+	// headingRoleFirst says a heading's role words before its name
+	// (VoiceOverOptions.HeadingRoleFirst).
+	headingRoleFirst bool
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -485,7 +491,8 @@ var setRoles = map[string]bool{
 //
 // The wording is modelled on VoiceOver. The order within an element is name,
 // value, states, role, position, description (a native <select>, a file
-// input and a meter say their value before their name).
+// input and a meter say their value before their name; a link keyboard focus
+// reaches says its states and role first, voRoleFirst).
 func Announce(cur, prev *FocusedElement, lang Language) []string {
 	return AnnounceWith(cur, prev, lang, VoiceOverOptions{})
 }
@@ -628,6 +635,8 @@ func voWording(lang Language, o VoiceOverOptions) wording {
 	w.noCellNumbers = o.RowColumnNumbersOff
 	w.noRowHeader = o.TableRowHeaderOff
 	w.controls = o.Controls
+	w.cursor = o.Cursor
+	w.headingRoleFirst = o.HeadingRoleFirst
 	return w
 }
 
@@ -1170,7 +1179,8 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // tag (helpTagOf) isn't spoken here but as the hint (VoiceOverHint). An
 // ignored element says nothing. A control set to Custom in VoiceOver's
 // "Additional options" (w.controls) says its parts in its order instead
-// (announceInOrder).
+// (announceInOrder). A link keyboard focus reaches says its states and role
+// before its name (voRoleFirst).
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
@@ -1196,6 +1206,11 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if t := abbrTitle(e); t != "" {
 		name = t
 	}
+	roleFirst := voRoleFirst(e, w)
+	if roleFirst {
+		out = append(out, stateWords(e, w)...)
+		out = appendNonEmpty(out, roleWord(e, w))
+	}
 	if valueFirst(e) {
 		out = appendNonEmpty(out, value)
 		if name != value {
@@ -1213,8 +1228,10 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if p := deref(e.state.Placeholder); e.value == "" && p != name {
 		out = appendNonEmpty(out, p)
 	}
-	out = append(out, stateWords(e, w)...)
-	out = appendNonEmpty(out, roleWord(e, w))
+	if !roleFirst {
+		out = append(out, stateWords(e, w)...)
+		out = appendNonEmpty(out, roleWord(e, w))
+	}
 	if valueLast(e) && value != name {
 		out = appendNonEmpty(out, value)
 	}
@@ -1237,6 +1254,25 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		out = appendNonEmpty(out, e.description)
 	}
 	return appendKeyShortcutsVoiceOver(out, e)
+}
+
+// voRoleFirst reports whether VoiceOver says e's state words and role word
+// before its name: a link keyboard focus reaches (not the VoiceOver cursor,
+// w.cursor). Recorded with real VoiceOver on macOS 26.7.3 with Chrome 158 and
+// Safari 26.6.2, which agree: Tab onto a link says "link", "Edit Revenue";
+// onto the current page's, "current page", "link", "Dashboards"; the
+// VoiceOver cursor reaching one (VO-Command-L) says "Read more", "link".
+// Chromium only exposes the attributes (AXARIACurrent, AXVisited, the link
+// role in ax_platform_node_cocoa.mm): the order is VoiceOver's. A heading is
+// also said role first when w.headingRoleFirst is set
+// (VoiceOverOptions.HeadingRoleFirst, voSayLast's "Last heading", "heading
+// level 1", then its name, as recorded). Other roles weren't seen said role
+// first.
+func voRoleFirst(e element, w wording) bool {
+	if w.headingRoleFirst && e.role == "heading" {
+		return true
+	}
+	return !w.cursor && voControlOf(e) == VoiceOverControlLink
 }
 
 // voMathWords is what VoiceOver says for e, a <math> with an expression
