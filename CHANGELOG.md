@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.351.0] - 2026-12-18
+
+### Fixed
+- A VoiceOver heading search finding nothing with the VoiceOver cursor on no heading (on text after the last heading, say) says "Heading not found" in place of the not-found sound, as Mozilla bug 1790435 quotes VoiceOver on macOS 13 for VO+Command+H (medium confidence): VO+Command+H / VO+Command+Shift+H and single-key Quick Nav's H / Shift+H; the rotor's Headings list moved through with VO+Command+ArrowDown / ArrowUp (which said nothing), VO+ArrowDown / ArrowUp off a table and arrow-key Quick Nav's Up / Down follow by analogy, as the bug quotes no words for the rotor (lower confidence). The cursor and focus stay, and the action's result says so
+  - It is VoiceOver's own speech (`sayVOOwn`): left alone by the punctuation level, repeated by VO+Z, and said with "Mute sound effects" on. The wording is `voWords["findNone"]` ("%s not found"); `voFindNone`, `voSayNone` and `voOnItem` in `session/voiceover.go`
+  - On the last heading VO+Command+H still says "Last heading", "heading level N", then its name. Searching backwards from the first heading while on it, the heading levels (Quick Nav's 1–6), VO+Command+M and the other find commands keep the sound: their words weren't recorded. NVDA is unchanged
+- The README and the agent instructions say so
+- Updated tests: `TestE2EVoiceOverFindCommands`, `TestE2EVoiceOverSingleKeyQuickNav`, `TestE2EVoiceOverRotor`, `TestE2EVoiceOverCursorTable` (VO+ArrowUp off a table with no heading above). New test: `TestVoNoneWords`
+
 ## [0.350.0] - 2026-12-18
 
 ### Fixed
@@ -4634,6 +4643,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.351.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.350.0...v0.351.0
 [0.350.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.349.0...v0.350.0
 [0.349.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.348.0...v0.349.0
 [0.348.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.347.0...v0.348.0

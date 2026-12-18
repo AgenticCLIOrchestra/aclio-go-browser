@@ -1054,6 +1054,9 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 				return true, nil, err
 			}
 			res, err := voRotorStep(a, buf, k.base == "ArrowDown", false)
+			if err == nil {
+				res += " " + voHandled
+			}
 			return true, &res, err
 		}
 	case plainVO && base == "q":
@@ -2080,15 +2083,22 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 // voRotorStep moves VoiceOver's cursor to the next (down) or previous item of
 // the rotor's current list, as VO-Command-ArrowDown / ArrowUp, Quick Nav's
 // Up / Down and VO-ArrowDown / ArrowUp do, and reports what it did. With no
-// item that way the cursor stays; notFound has VoiceOver play its not-found
-// sound then (VO-Command-ArrowDown / ArrowUp stay silent: Apple documents
-// neither).
+// item that way the cursor stays; on Headings with the cursor on no heading
+// VoiceOver says "Heading not found" (voSayNone), else notFound has it play
+// its not-found sound (VO-Command-ArrowDown / ArrowUp stay silent: Apple
+// documents neither).
 func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
 	dir := map[bool]string{true: "next", false: "previous"}[down]
 	lists := voRotor(a, buf) // never empty: every included list stays, even with no items
 	l := lists[voRotorIndex(a, lists)]
 	it, ok := voNext(a, buf, l.items, down)
 	if !ok {
+		// Headings says "Heading not found" with the cursor on no heading,
+		// as VO-Command-H does (voFindNone), by analogy: Mozilla bug
+		// 1790435 quotes no words for the rotor (lower confidence).
+		if l.name == string(preset.VoiceOverRotorHeadings) && voOnItem(buf, voCursorNode(a, buf), func(n int) bool { return buf.nodes[n].field.Role == "heading" }) < 0 {
+			return fmt.Sprintf("Its rotor is on %s. %s", l.name, voSayNone(a, down, "heading")), nil
+		}
 		if notFound {
 			sayVO(a, voSoundNotFound)
 			return fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s): its cursor stayed, and it played its not-found sound.", dir, l.name), nil
@@ -2147,6 +2157,8 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 	}
 	name := strings.ToLower(base)
 	// VoiceOver's heading levels stay 1-6; NVDA's headingLevel goes to 9.
+	// Finding none they keep the not-found sound: Apple's words for a level
+	// ("Heading not found" is H's, voFindNone) aren't known.
 	if l := headingLevel(name); l > 0 && l <= 6 {
 		buf, err := voFindBuf(a, false)
 		if err != nil {
@@ -2427,6 +2439,10 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		msg := fmt.Sprintf("VoiceOver found no next %s: its cursor is on the last one, so it said %q and read that %s again; the cursor and focus stayed, and the key reached neither NVDA nor the page.", what, fmt.Sprintf(voWords["findLast"], what), what)
 		return true, &msg, nil
 	}
+	if voFindNone[name] && voNextMatch(buf, cur, forward, match) < 0 && voOnItem(buf, cur, match) < 0 {
+		msg := voSayNone(a, forward, voFindKeys[name].what) + " The key reached neither NVDA nor the page."
+		return true, &msg, nil
+	}
 	ok, msg, err := voJumpWith(a, buf, cur, forward, match)
 	voNotFoundMsg(a, msg, forward, voFindKeys[name].what)
 	return ok, msg, err
@@ -2451,12 +2467,53 @@ func voOnLast(buf *vbuf, cur int, forward bool, match func(int) bool) int {
 	if !forward || cur < 0 || voNextMatch(buf, cur, forward, match) >= 0 {
 		return -1
 	}
+	return voOnItem(buf, cur, match)
+}
+
+// voOnItem is the item match takes that the VoiceOver cursor's node cur is
+// (or is in, the nearest), -1 for none.
+func voOnItem(buf *vbuf, cur int, match func(int) bool) int {
 	for n := cur; n >= 0; n = buf.nodes[n].parent {
 		if match(n) {
 			return n
 		}
 	}
 	return -1
+}
+
+// voFindNone are the find commands that, finding nothing with VoiceOver's
+// cursor on no item they find, say what they find and "not found" ("Heading
+// not found", voWords["findNone"]) in place of the not-found sound
+// (voSayNone). Mozilla bug 1790435 (macOS 13) quotes VoiceOver's heading
+// search saying "Heading not found" when the cursor isn't on a heading, for
+// VO-Command-H (Quick Nav's H is that command): medium confidence. The
+// rotor's Headings list follows by analogy, as the bug quotes no words for
+// the rotor: lower confidence. With
+// the cursor on a heading it says "Last heading" forward (voFindLast) and
+// plays the sound backward (not recorded). Other kinds ("Link not found")
+// would only be an analogy, so they keep the sound; so do the heading levels
+// (Quick Nav's 1-6) and heading of the same level, whose words are unknown.
+// Single-key Quick Nav's H is VO-Command-H (voSingleKey), and the rotor's
+// Headings list does the same (voRotorStep).
+var voFindNone = map[string]bool{"h": true}
+
+// voSayNone says that VoiceOver found no what ("Heading not found",
+// voFindNone) as its own words: speech, so said with "Mute sound effects" on
+// too, left alone by the punctuation level and repeated by VO-Z. The cursor
+// and focus stay. It returns the action's result.
+func voSayNone(a *announcer, forward bool, what string) string {
+	words := voNoneWords(what)
+	sayVOOwn(a, words)
+	dir := map[bool]string{true: "next", false: "previous"}[forward]
+	return fmt.Sprintf("VoiceOver found no %s %s and its cursor isn't on one, so it said %q in place of its not-found sound; the cursor and focus stayed.", dir, what, words)
+}
+
+// voNoneWords is what VoiceOver says finding no what: "Heading not found".
+func voNoneWords(what string) string {
+	if what != "" {
+		what = strings.ToUpper(what[:1]) + what[1:]
+	}
+	return fmt.Sprintf(voWords["findNone"], what)
 }
 
 // voSayLast is what VoiceOver says for a find command for what with its
@@ -5359,6 +5416,10 @@ var voWords = map[string]string{
 	// A find command on the last item it finds (voSayLast): "Last link",
 	// "Last heading", as recorded with real VoiceOver.
 	"findLast": "Last %s",
+	// A find command finding nothing with the cursor on no such item
+	// (voSayNone): "Heading not found", as Mozilla bug 1790435 quotes
+	// VoiceOver (medium confidence).
+	"findNone": "%s not found",
 	// Grouping behavior (vonav.go): Bookend groups ("VoiceOver marks where an
 	// area or group starts and ends") and Announce groups ("announces when
 	// you enter or leave an area or group"), each with the group's role
