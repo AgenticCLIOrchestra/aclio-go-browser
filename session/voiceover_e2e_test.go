@@ -148,6 +148,10 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"VO+Command+Shift+}", []string{"Web spot created"}}, // on Prices
 		{"VO+Command+N", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+ArrowRight", []string{"The end."}},
+		// The rotor on Headings past the last one, the cursor on no
+		// heading: "Heading not found", and the cursor stays.
+		{"VO+Command+ArrowDown", []string{"Heading not found"}},
+		{"VO+ArrowDown", []string{"Heading not found"}},
 		{"VO+Command+Shift+}", []string{"Web spot created"}},
 		{"VO+[", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+[", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
@@ -620,6 +624,8 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	do(t, b, js(voicePage))
+	// Text after the last heading, for "Heading not found".
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<p>Tail text</p>')`))
 	TakeAnnouncements(b)
 	voSteps(t, b, []voKeyStep{
 		{"VO+Command+H", []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}},
@@ -635,6 +641,11 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		// On the last heading, VO+Command+H says "Last heading" and reads it
 		// again, as real VoiceOver does; the cursor stays.
 		{"VO+Command+H", []string{"Last heading", "heading level 2", "End"}},
+		// On text after it, "Heading not found" in place of the sound (as
+		// Mozilla bug 1790435 quotes VoiceOver); the cursor stays there.
+		{"VO+Command+P", []string{"Tail text"}},
+		{"VO+Command+H", []string{"Heading not found"}},
+		{"VO+Command+Shift+H", []string{"End", "heading level 2", onPage("heading level 2"), exitHint}},
 		{"VO+Command+Shift+X", []string{"list", onPage("list"), listHint, exitHint}},
 		{"VO+Command+L", []string{"Go there", "link", onPage("link"), linkHint, exitHint}},
 		// On the last link, "Last link" and the link, name first.
@@ -753,6 +764,10 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	voSteps(t, b, []voKeyStep{
 		{"w", []string{"Site", "navigation", inLandmark("navigation")}},
 		{"s", []string{"Menu text"}},
+		// Past the last heading, off one: h says "Heading not found", and
+		// the cursor stays; a heading level keeps the not-found sound.
+		{"h", []string{"Heading not found"}},
+		{"2", []string{voSoundNotFound}},
 		{"w", []string{"content information", inLandmark("content information")}},
 		{"w", []string{voSoundNotFound}},
 		{"Shift+W", []string{"Site", "navigation", inLandmark("navigation")}},

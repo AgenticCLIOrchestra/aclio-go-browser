@@ -69,7 +69,8 @@ VO+ArrowUp move to the next / previous item of the rotor's current list in
 DOM order, as VO+Command+ArrowDown / ArrowUp do (Apple: "Moving up and down in
 DOM mode is based on items included in the VoiceOver rotor"): the list
 VO+Command+ArrowRight / ArrowLeft or VO+U last chose, Headings before any
-choice; with none that way, "(sound: not found)".
+choice; with none that way, "(sound: not found)", but on Headings with the
+cursor on no heading "Heading not found".
 When this preset has VoiceOver navigate webpages by grouping items (you are
 told below), VO+ArrowRight / VO+ArrowLeft move from one group of information to
 the next instead: a paragraph, heading, list item, cell or run of text, read
@@ -219,7 +220,10 @@ header, which VO+Space then presses ("(sound: not found)" when there is none). V
 table as one item, said by its name and size ("2 columns, 3 rows"), and step
 over it, and only VO+Shift+ArrowDown goes into its cells.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
-found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
+found)" when it finds nothing (a heading search, VO+Command+H, Quick Nav's H
+or the rotor's Headings, finding none says "Heading not found" in its place
+when the cursor isn't on a heading, and "Last heading" and the heading on the
+last one), "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, a text field's first or last
 line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before
 what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, "(sound: alert)" just before

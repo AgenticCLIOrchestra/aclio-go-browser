@@ -834,7 +834,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   **Grouping items** above). The list is the one VO+Command+ArrowRight /
   ArrowLeft or VO+U last chose; before any choice, the first, Headings (Apple doesn't say which: low confidence). The
   item is focused or spoken as a rotor jump does it. With none that way the cursor stays and VoiceOver plays its
-  not-found sound, `(sound: not found)`, as its other jumps do (Apple doesn't say: low confidence).
+  not-found sound, `(sound: not found)`, as its other jumps do (Apple doesn't say: low confidence); on Headings with
+  the cursor on no heading it says "Heading not found" instead, as the find commands do.
 - **VO+J** ("Jump to a linked item (for example, from a message in the Mail messages list to the message preview)") moves the cursor to the first of the item's linked elements, as Chromium fills
   `AXLinkedUIElements` (`accessibilityLinkedUIElements` in `ax_platform_node_cocoa.mm`, in its order): its
   `aria-controls` targets, its `aria-flowto` targets, a same-page link's target (an id, an anchor's name, `#top` the
@@ -1197,8 +1198,15 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   The exception: VO+Command+L or VO+Command+H (single-key Quick Nav's L and H too) with the cursor on the page's last
   link or heading (or inside it) says "Last link" or "Last heading", then that item again as its cursor reads it
   ("Last link", "Quarterly report", "link"; a heading its role words first: "Last heading", "heading level 1", "Welcome"), as recorded with real VoiceOver on macOS 26.7.3 with Chrome 158 and
-  Safari 26.6.2; the cursor and focus stay (`voFindLast` in `session/voiceover.go`). Searching backwards past the
-  first item, the cursor past the last item, and the other find commands weren't recorded, and keep the sound.
+  Safari 26.6.2; the cursor and focus stay (`voFindLast` in `session/voiceover.go`). A heading search finding
+  nothing with the cursor on no heading (on text after the last heading, say) says "Heading not found" in place of
+  the sound, as [Mozilla bug 1790435](https://bugzilla.mozilla.org/show_bug.cgi?id=1790435) quotes VoiceOver on
+  macOS 13 (medium confidence): VO+Command+H / VO+Command+Shift+H, single-key Quick Nav's H / Shift+H, and the
+  rotor's Headings list moved through with VO+Command+ArrowDown / ArrowUp, VO+ArrowDown / ArrowUp off a table or
+  arrow-key Quick Nav's Up / Down. The cursor and focus stay; it is speech, so said with "Mute sound effects" on
+  too, and VO+Z repeats it (`voFindNone`, `voWords["findNone"]`). Searching backwards from the first heading while
+  on it, the heading levels (Quick Nav's 1–6), VO+Command+M and the other find commands weren't recorded, and keep
+  the sound.
 - **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver
   sound effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`,
   VoiceOver's alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move
@@ -4476,7 +4484,7 @@ separate program). Everything below is spoken by VoiceOver alone.
   both readers); otherwise VoiceOver says the item. VO+ArrowRight and the other cursor keys go on from there.
 - **VO+Command+ArrowRight / ArrowLeft** turn the rotor to the next / previous list, saying its name;
   **VO+Command+ArrowDown / ArrowUp** jump to the next / previous item of that kind from VoiceOver's cursor (none:
-  silence).
+  silence; on Headings with the cursor on no heading, "Heading not found", as the find commands say it).
 - **VO+Shift+U** speaks the internet address of the link VoiceOver's cursor is on (nothing elsewhere).
 - **The Item Chooser** (VO+I) lists every item in the window, in order: each element read as one piece (a heading,
   then a link in it, a form control, …) as an item, and each run of text. It filters, moves and jumps as the rotor's

@@ -1899,6 +1899,19 @@ func TestVoRotorMenuSpeech(t *testing.T) {
 	}
 }
 
+// A heading search finding nothing off a heading says "Heading not found"
+// (voFindNone); the other kinds, and the heading levels, keep the sound.
+func TestVoNoneWords(t *testing.T) {
+	if got := voNoneWords(voFindKeys["h"].what); got != "Heading not found" {
+		t.Errorf("voNoneWords(heading) = %q", got)
+	}
+	for name := range voFindKeys {
+		if voFindNone[name] != (name == "h") {
+			t.Errorf("voFindNone[%q] = %v", name, voFindNone[name])
+		}
+	}
+}
+
 // The Actions menu lists Chromium's actions for an element, in its order:
 // Press for a clickable one, Decrement / Increment for a slider or spin
 // button, Show menu for a pop-up button or a <select>.
