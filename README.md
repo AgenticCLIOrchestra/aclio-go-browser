@@ -1484,6 +1484,51 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     audible effect. With a menu, Find, the label field, keyboard help or
     scrolling open, gestures other than the scrub do nothing. Two-finger double-taps near the
     trackpad's edges (menu bar, Dock, choosers) and Command-drag (granularity) are outside the browser and left out.
+- **NumPad Commander** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac): VO-Clear
+  "turn the option to control VoiceOver with numeric keypad keys on or off", "only available if your keyboard has a
+  designated Clear key"; [VoiceOver Utility > Commanders > NumPad](https://support.apple.com/guide/voiceover/cpvounum/mac);
+  the [NumPad Commander chart](https://help.apple.com/voiceover/vo/en/VONumPad.html); `session/vonumpad.go`),
+  VoiceOver driven by the numeric keypad. It is off by default. VO+Clear (`VO+NumLock` too, the Mac keypad's Clear key
+  by its code) turns it on or off for the session, said "NumPad Commander on" / "NumPad Commander off" (Apple prints no
+  words for them: low confidence, kept in `voWords`). While it is on, Playwright's keypad keys (`Numpad0` …
+  `Numpad9`, `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal`, `NumpadEnter`,
+  `NumpadEqual`, and `Clear` or `NumLock` for the Clear key), alone, with one modifier (`Command+Numpad7`,
+  `Option+…`, `Control+…`, `Shift+…`) or with Keypad 0 held (`Numpad0+Numpad4`), are VoiceOver's, with Apple's default
+  assignments. Most run the handler of a VO key the session has, as that key does where VoiceOver is (in its menus,
+  Find field and scrolling too), so their words and sounds are that key's, and a key whose command leaves the browser
+  keeps that key's answer; the result starts "NumPad Commander, Numpad8 (Move up): ":
+  - No modifier: Clear the Dock (VO+D), `=` the menu bar (VO+M), `/` the Window Chooser (VO+Fn+F2+F2), `*` the
+    desktop (VO+Shift+D), 7 / 9 stop / start interacting (VO+Shift+ArrowUp / ArrowDown), 8 / 2 / 4 / 6 move up / down
+    / left / right (VO+arrows), 5 the default action (VO+Space), `−` the VoiceOver Help menu (VO+H), `+` the shortcut
+    menu (VO+Shift+M), 1 the Item Chooser (VO+I), `.` Escape (closing VoiceOver's menu, Find field, label field or
+    scrolling, or stopping multiple selection; Escape sent on to the page isn't simulated); 3, 0 and Enter are
+    unassigned.
+  - Command, reading text: Clear / `=` the previous / next sentence (VO+Command+PageUp / PageDown), 7 / 8 the previous
+    / next word and 4 / 5 the previous / next line (the Text table's VO+ArrowLeft / ArrowRight and VO+ArrowUp /
+    ArrowDown), `/` and `*` the previous / next underline, 9 and `−` italic, 6 and `+` bold (the find commands,
+    VO+Command+Shift+U / VO+Command+U, I, B), 3 Find (VO+F), Enter select the text in the VoiceOver cursor
+    (VO+Shift+A), `.` text attributes (VO+T); 1 / 2, the previous / next character, aren't simulated; 0 is unassigned.
+  - Option, positioning: 1–9 move to a spot of a 3×3 grid on the screen, not simulated (the session has no screen);
+    Clear and `=` resize the item or window (VO+Command+~, VO+~), `/` and `*` move it (VO+Command+`` ` ``, VO+`` ` ``),
+    `−` and `+` report the item's size and position (VO+Fn+Command+F3, VO+Fn+Command+F3+F3) (medium confidence in
+    which of each pair is the item's).
+  - Control: 5 clicks the mouse (VO+Shift+Space); the rest are unassigned.
+  - Shift: Clear / `=` / `/` / `*` link the VoiceOver cursor, keyboard focus and mouse (VO+Shift+Fn+F4,
+    VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5; medium confidence in the order), 5 row and column numbers
+    (VO+Shift+T), 1 / 3 the row / column description (VO+R / VO+C), on a table cell only, `+` a disclosure triangle
+    (VO+Backslash), `−` VoiceOver Utility (VO+Fn+F8), `.` the window's contents (VO+Shift+W); 7 (parent row), 9
+    (header) and Enter (header description) aren't simulated; 8, 4, 6, 2 and 0 are unassigned.
+  - Keypad 0 held, web searching, previous / next: Clear / `=` tables, `/` / `*` images, 7 / 8 controls, 4 / 5
+    headings, 1 / 2 links, 3 / Enter visited links (the find commands, VO+Command+Shift+letter / VO+Command+letter), 9
+    / `−` web spots (VO+Command+[ / ]), 6 / `+` auto web spots (VO+Command+Shift+N / N), `.` the web rotor (VO+U).
+  - An unassigned key, modifiers held together, and a command that isn't simulated do nothing, and the result says
+    so. Every keypad key cuts VoiceOver's speech off and reaches neither NVDA, in any of its modes (as with the VO
+    lock), nor the page: no digit is typed. **While it is on NVDA no longer hears its numpad review and object
+    navigation keys** (Numpad7 / 8 / 9 …, below); NVDA+ keys (NVDA+Numpad5) stay NVDA's. Off, the keypad is NVDA's
+    and the page's as before. Keyboard help (VO+K) says a keypad key's name ("Keypad 8", "Command-Keypad 7", "Keypad
+    0-Keypad 4") and command, and the Commands menu (VO+H+H) lists the assignments in a "NumPad Commander" category
+    after General (and Quick Nav), Return running one; both only while it is on (the key names and the category are
+    low confidence). A User command set's VO key doesn't change what a keypad key runs.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
@@ -1571,6 +1616,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
 **NVDA's review cursor and navigator object** (NVDA's `review.py` and globalCommands' `script_review_*` /
 `script_navigatorObject_*`) work in every mode NVDA takes keys in, as in NVDA. Their numpad keys are NVDA's with Num Lock
 off (as each session starts), so they don't reach the page; with Num Lock on they type digits on the page instead (see the toggle keys).
+While VoiceOver's NumPad Commander is on (VO+Clear; off by default) the keypad's keys are VoiceOver's, and NVDA no
+longer hears them, as with the VO lock; NVDA+ keys stay NVDA's.
 - **Review keys:** Numpad7 / Numpad8 / Numpad9 the previous / current / next line, Numpad4 / 5 / 6 the word, Numpad1 /
   2 / 3 the character, Shift+Numpad7 / Shift+Numpad9 the top / bottom line, Shift+Numpad1 / Shift+Numpad3 the start /
   end of the line, NumpadAdd say all (by sentence from the review position, as the caret's, moving only the review
@@ -2566,9 +2613,9 @@ From Apple's VoiceOver guide (navigation and general commands):
   braille panels), VO+Fn+Command+F10 / VO+Shift+Fn+F10 (hide or show / resize or move the caption panel),
   VO+Fn+Command+F9 / VO+Shift+Fn+F9 (the braille panel's) and VO+Fn+F10 (tile visuals) change only what is shown on
   the screen, and the result says so. VO+Clear (`VO+NumLock` too, the Clear key's code on a Mac keypad) turns
-  NumPad Commander on or off, which needs a keyboard with a Clear key and isn't simulated. Fn with a number key stands
-  in for F9 and F10 (`VO+Fn+0` is VO+Fn+F10); F11 is written `F11`. Apple prints no words VoiceOver speaks for any
-  of them, so it says nothing (low confidence); each cuts its speech off, drops a waiting hint and reaches neither the
+  NumPad Commander on or off (see NumPad Commander above). Fn with a number key stands
+  in for F9 and F10 (`VO+Fn+0` is VO+Fn+F10); F11 is written `F11`. Apple prints no words VoiceOver speaks for the
+  others, so it says nothing (low confidence); each cuts its speech off, drops a waiting hint and reaches neither the
   page nor NVDA. Keyboard help and the Commands menu (under General) give each Apple's description. NVDA's own screen
   curtain (NVDA+Control+Escape) is separate and unchanged.
 - Keys pressed twice can be written as one key, Apple's way, as `VO+H+H` is: `VO+Fn+F2+F2`, `VO+Fn+F1+F1`,

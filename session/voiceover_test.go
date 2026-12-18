@@ -1051,8 +1051,6 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Shift+Fn+F9":    "changes only what is shown on the screen",
 		"VO+Fn+F10":         "changes only what is shown on the screen",
 		"VO+Fn+0":           "changes only what is shown on the screen",
-		"VO+Clear":          "NumPad Commander, which isn't simulated",
-		"VO+NumLock":        "NumPad Commander, which isn't simulated",
 	} {
 		msg, ok := voVisualKey(va, parseKey(s))
 		if !ok || !strings.Contains(msg, want) || !strings.Contains(msg, voCommandDoc(parseKey(s))) || !strings.Contains(msg, "VoiceOver said nothing") {
@@ -1086,6 +1084,27 @@ func TestVoiceOverKeys(t *testing.T) {
 	}
 	if len(va.said) != 0 || va.nvda != nil {
 		t.Errorf("the keys said %+v, NVDA %+v", va.said, va.nvda)
+	}
+	// VO-Clear (VO+NumLock, the Clear key's code, too) turns NumPad
+	// Commander on and off, saying so (vonumpad.go); NVDA hears nothing.
+	for i, s := range []string{"VO+Clear", "VO+NumLock", "VO+NumLock", "VO+Clear"} {
+		on := i%2 == 0
+		word, want := voWords["numPadOff"], "NumPad Commander off"
+		if on {
+			word, want = voWords["numPadOn"], "NumPad Commander on"
+		}
+		va.said = nil
+		msg, ok := voVisualKey(va, parseKey(s))
+		if !ok || va.vo.numPad != on || !strings.Contains(msg, voCommandDoc(parseKey(s))) || !strings.Contains(msg, "reached neither the page nor NVDA") {
+			t.Errorf("voVisualKey(%s) = %q, %v; NumPad Commander %v, want %v", s, msg, ok, va.vo.numPad, on)
+		}
+		if word != want || len(va.said) != 1 || va.said[0].Text != want || !va.said[0].VoiceOver || va.said[0].NVDA {
+			t.Errorf("%s said %+v, want %q", s, va.said, want)
+		}
+	}
+	va.said = nil
+	if va.nvda != nil {
+		t.Errorf("VO+Clear reached NVDA: %+v", va.nvda)
 	}
 	// The keys a slider or text field VoiceOver interacts with takes are in
 	// the Commands menu under Interaction and Text too (Apple's words);

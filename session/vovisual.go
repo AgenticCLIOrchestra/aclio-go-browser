@@ -16,9 +16,10 @@ import "fmt"
 //     (tile visuals) show, hide, resize, move or tile VoiceOver's own visuals.
 //   - VO-Clear turns NumPad Commander on or off, on a keyboard with a Clear
 //     key (a Mac's numeric keypad: Chrome reports its key as "Clear", its
-//     code "NumLock"), which the simulation doesn't have.
+//     code "NumLock"; vonumpad.go). VoiceOver says "NumPad Commander on" /
+//     "off" (voWords, low confidence), as for Trackpad Commander.
 //
-// Apple prints no words VoiceOver speaks for any of them, so VoiceOver says
+// Apple prints no words VoiceOver speaks for the others, so VoiceOver says
 // nothing (low confidence: a real Mac may say "screen curtain on"). Like
 // every VO key they cut VoiceOver's speech off and reach neither the page
 // nor NVDA, whose own screen curtain (screencurtain.go) is apart.
@@ -35,7 +36,8 @@ var voVisualKeys = map[string]string{
 }
 
 // voVisualKey handles VO key k when it is the screen curtain key, one of
-// voVisualKeys or VO-Clear, with VoiceOver on and a's lock held, and reports
+// voVisualKeys or VO-Clear (NumPad Commander, vonumpad.go), with VoiceOver
+// on and a's lock held, and reports
 // what to report back; ok is false for any other key.
 func voVisualKey(a *announcer, k key) (string, bool) {
 	const unchanged = " VoiceOver said nothing (Apple documents no words for it), and the key reached neither the page nor NVDA."
@@ -44,7 +46,7 @@ func voVisualKey(a *announcer, k key) (string, bool) {
 	case "vo+fn+shift+f11":
 		return fmt.Sprintf("VO+Shift+Fn+F11 (%q): %s", voCommandDoc(k), voToggleCurtain(a)) + unchanged, true
 	case "vo+clear":
-		return fmt.Sprintf("VO+Clear (%q) needs a keyboard with a Clear key (a numeric keypad's) for NumPad Commander, which isn't simulated: nothing changed.", voCommandDoc(k)) + unchanged, true
+		return voToggleNumPad(a, k) + " The key reached neither the page nor NVDA.", true
 	}
 	if what, ok := voVisualKeys[id]; ok {
 		return fmt.Sprintf("%s (%q) %s, which changes only what is shown on the screen: nothing audible changed, and the page is untouched.", voKeyWritten(id), voCommandDoc(k), what) + unchanged, true

@@ -411,6 +411,13 @@ var voKeyNames = map[string]string{
 	"{": "Left Brace", "}": "Right Brace", "|": "Vertical Line", ",": "Comma", ".": "Period",
 	"'": "Apostrophe", "-": "Hyphen", "=": "Equals", "Equal": "Equals", "`": "Grave Accent",
 	"Backquote": "Grave Accent", "~": "Tilde", "?": "Question Mark",
+	// The numeric keypad's (NumPad Commander, vonumpad.go), NumLock being
+	// the Mac keypad's Clear key by its code.
+	"NumLock": "Clear", "NumpadEqual": "Keypad Equals", "NumpadDivide": "Keypad Slash",
+	"NumpadMultiply": "Keypad Asterisk", "NumpadSubtract": "Keypad Minus", "NumpadAdd": "Keypad Plus",
+	"NumpadEnter": "Keypad Enter", "NumpadDecimal": "Keypad Period",
+	"Numpad0": "Keypad 0", "Numpad1": "Keypad 1", "Numpad2": "Keypad 2", "Numpad3": "Keypad 3", "Numpad4": "Keypad 4",
+	"Numpad5": "Keypad 5", "Numpad6": "Keypad 6", "Numpad7": "Keypad 7", "Numpad8": "Keypad 8", "Numpad9": "Keypad 9",
 }
 
 // voKeyName is k's name as VoiceOver's keyboard help says it: its
@@ -550,6 +557,10 @@ func voCommandItem(c voCommand) voItem {
 	if arrowChord(c.key) != "" {
 		name = voChordName(c.key) // two arrows together: "Down Arrow-Up Arrow"
 	}
+	if c.category == voNumPadCategory {
+		mod, base, _ := voNumPadKeyOf(c.key)
+		name = voNumPadName(mod, base) // "Keypad 0-Keypad 4"
+	}
 	return voItem{text: c.desc + ", " + name, name: c.desc, key: c.key}
 }
 
@@ -583,13 +594,22 @@ func voCommandsCategories(arrows, single bool) []string {
 }
 
 // voOpenCommands opens the Commands menu (VO-H-H): the simulated commands,
-// one list for each of Apple's categories, and Quick Nav's commands while it
-// is on (voQuickNavCommands).
+// one list for each of Apple's categories, Quick Nav's commands while it is
+// on (voQuickNavCommands), and NumPad Commander's assignments while it is
+// (voNumPadMenuCommands), after General and Quick Nav.
 func voOpenCommands(a *announcer) (bool, *string, error) {
 	var lists []voList
 	arrows, single := a.vo != nil && a.vo.arrows, a.vo != nil && a.vo.single
 	all := append(voAllCommandsFor(a), voQuickNavCommandsFor(a, arrows, single)...)
 	cats := voCommandsCategories(arrows, single)
+	if a.vo != nil && a.vo.numPad {
+		all = append(all, voNumPadMenuCommands()...)
+		at := 1
+		if arrows || single {
+			at = 2
+		}
+		cats = slices.Insert(slices.Clone(cats), at, voNumPadCategory)
+	}
 	for _, cat := range cats {
 		l := voList{name: cat}
 		for _, c := range all {
@@ -680,6 +700,14 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	}
 	if it.key == "" && it.name == voToggleRegionDesc {
 		return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, voToggleWebRegion(a)), nil
+	}
+	if _, _, ok := voNumPadKeyOf(it.key); ok && m.kind == voCommandsMenu {
+		// NumPad Commander's assignment (vonumpad.go): its command.
+		msg, err := voNumPadRun(a, it.key)
+		if err != nil || msg == nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s closed and VoiceOver ran %s (%s): %s", what, it.key, it.name, *msg), nil
 	}
 	c := voCommand{key: it.key, desc: it.name}
 	if u, ok := voUserCommandOfKey(a, it.key); ok && m.kind == voCommandsMenu {
