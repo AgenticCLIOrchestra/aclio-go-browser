@@ -833,10 +833,10 @@ func jsDialogGlobal(k key) bool {
 // jsDialogMessageKey handles key k (pressed repeats times before it) in
 // NVDA's message window open over the dialog, with a.mu held, as nvdaKey
 // does over the page: NVDA+B reads the window's objects, NVDA+C the
-// clipboard, the review cursor
-// and object navigation go over them (a control pressed with
-// NVDA+NumpadEnter getting its key), and the window has the rest
-// (browseableKey). Escape and Close give focus back to the dialog.
+// clipboard, the review cursor and object navigation go over them (a
+// control pressed with NVDA+NumpadEnter getting its key), and the window
+// has the rest (browseableKey). Escape and Close give focus back to the
+// dialog.
 func jsDialogMessageKey(a *announcer, st *nvdaState, k key, unbound bool, repeats int) string {
 	if _, bound := boundScript(st, k); !bound && gestureID(k) == gestureID(parseKey("NVDA+b")) {
 		msg, err := speakForegroundKey(a, st)

@@ -295,7 +295,12 @@ func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 			// the control (eventHandler.doPreGainFocus: the foreground and
 			// the focus ancestors that changed).
 			jd.last = nil
-			sayJSDialogControl(a, jd)
+			if jd.kind == colorChooserKind {
+				// A field gets its number read as selected again.
+				colorFocus(a, jd, jd.focus)
+			} else {
+				sayJSDialogControl(a, jd)
+			}
 			return "NVDA closed its message window, back in " + dialogWhat(jd) + ", which is still open."
 		}
 		returnToDocument(a, buf)
