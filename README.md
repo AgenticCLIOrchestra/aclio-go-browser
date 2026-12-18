@@ -3132,7 +3132,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
     the check box "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting:
     unchecked whenever the panel is made), the Restore defaults button (Space or Enter; it sets the panel's other
     controls back to `preset.NVDADefaults()`, focus staying on it, nothing said), then, in NVDA's order: the
-    Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report aria-description
+    Microsoft UI Automation group's "Use UIA with Microsoft Edge and other Chromium based browsers when available:"
+    (its label split in half by a newline, as NVDA's is; Alt+C, which the categories list's "&Categories:" shares;
+    `[UIA] allowInChromium`, inert: Default (Only when necessary), Only when necessary, Yes, No; Default, Only when
+    necessary and No have NVDA read Chrome through IAccessible2, as the simulation does, while Yes would have it use
+    UI Automation, which isn't simulated: OK's result says so); the Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report aria-description
     always (`ReportAriaDescription`); the Speech group's "Attempt to cancel speech for expired focus events:" (Default
     (Yes), Yes, No; `CancelExpiredFocusSpeech`), Trim leading silence in speech audio (inert, on) and "Use modern regular
     expression engine for speech dictionary entries:" (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`,
@@ -3150,7 +3154,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
     warning box unchecked. Left out: the Advanced panel's other
-    controls (UI Automation, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other
+    controls (NVDA Development, UI Automation's others, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other
     categories (Braille, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
     which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.

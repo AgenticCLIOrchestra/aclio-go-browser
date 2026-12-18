@@ -640,6 +640,21 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("Space on the warning box: %q, want %q", got, want)
 	}
 	step(a, "Tab")
+	// The Microsoft UI Automation group's Chromium combo box, its label's
+	// newline spoken as a space, its options NVDA's.
+	if got, want := step(a, "Tab"), []string{"Microsoft UI Automation", "grouping",
+		"Use UIA with Microsoft Edge and other Chromium based browsers when available:", "combo box", "Default (Only when necessary)", "collapsed", "Alt plus C",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the UIA with Chromium combo box: %q, want %q", got, want)
+	}
+	for _, want := range []string{"Only when necessary", "Yes", "No"} {
+		if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("UIA with Chromium ArrowDown: %q, want %q", got, want)
+		}
+	}
+	for range 3 {
+		step(a, "ArrowUp")
+	}
 	if got, want := step(a, "Tab"), []string{"Annotations", "grouping", "Report has details' for structured annotations", "check box", "checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to Report 'has details': %q, want %q", got, want)
 	}
@@ -665,7 +680,7 @@ func TestSettingsPanel(t *testing.T) {
 	if got := step(a, "Enter"); len(got) != 0 || a.nvda.settingsPanel == nil || d.ctls[d.focus].label != "Restore defaults" {
 		t.Fatalf("Enter on Restore defaults: %q, want nothing, the dialog open on the button", got)
 	}
-	if d.vals[2] != 1 || d.vals[3] != 1 || d.vals[0] != 0 {
+	if valueOf(d, "Report 'has details' for structured annotations") != 1 || valueOf(d, "Report aria-description always") != 1 || d.vals[0] != 0 {
 		t.Errorf("after Restore defaults: values %v, want the annotations checked, the warning box not", d.vals)
 	}
 	saveAndClose(a)
@@ -1100,7 +1115,7 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 		}
 	}
 	// The Advanced panel with its warning box checked: AdvancedPanelControls'
-	// simulated ones, in its order (Annotations, Speech, Virtual Buffers,
+	// simulated ones, in its order (Microsoft UI Automation, Annotations, Speech, Virtual Buffers,
 	// Editable Text, Document Formatting, then the text paragraph regular
 	// expression).
 	a := &announcer{nvda: nvdaOf(&Browser{})}
@@ -1112,7 +1127,8 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 		got = append(got, d.ctls[d.focus].label)
 		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
 	}
-	if want := []string{advancedWarningLabel, "Restore defaults", "Report 'has details' for structured annotations", "Report aria-description always",
+	if want := []string{advancedWarningLabel, "Restore defaults", "Use UIA with Microsoft Edge and other \n&Chromium based browsers when available:",
+		"Report 'has details' for structured annotations", "Report aria-description always",
 		"Attempt to cancel speech for expired focus events:", "Trim leading silence in speech audio", "Use modern regular expression engine for speech dictionary entries:",
 		"Load Chromium virtual buffer when document busy.",
 		"Caret movement timeout (in ms)", "Report transparent color values", "Regular expression for text paragraph navigation",
@@ -1303,11 +1319,30 @@ func TestSettingsPanelInert(t *testing.T) {
 		}
 	}
 
-	// Advanced, its warning box checked: Trim leading silence in speech
-	// audio (on), Caret movement timeout (100, 0 to 2000) and Report
-	// transparent color values (off).
+	// Advanced, its warning box checked: Use UIA with Microsoft Edge and
+	// other Chromium based browsers when available (Default (Only when
+	// necessary), Alt+C), Trim leading silence in speech audio (on), Caret
+	// movement timeout (100, 0 to 2000) and Report transparent color
+	// values (off). Its Yes isn't simulated: OK says so.
 	openSettingsPanel(a, panelAdvanced)
+	// Alt+C is the categories list's too ("&Categories:"): with the
+	// warning box unchecked, the combo box is disabled, so it goes there;
+	// with it checked, it goes to the combo box first, the one after focus.
+	advancedPanel := a.nvda.settingsPanel
+	if got := step(a, "Alt+C"); advancedPanel.focus != panelCategories || len(got) == 0 || got[0] != "Categories:" {
+		t.Errorf("Alt+C with the warning box unchecked: %q, focus %d, want the categories list", got, advancedPanel.focus)
+	}
+	step(a, "Tab")
 	step(a, "Space")
+	if got, want := step(a, "Alt+C"), []string{"Microsoft UI Automation", "grouping",
+		"Use UIA with Microsoft Edge and other Chromium based browsers when available:", "combo box", "Default (Only when necessary)", "collapsed", "Alt plus C",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+C: %q, want %q", got, want)
+	}
+	step(a, "ArrowDown")
+	if got, want := step(a, "ArrowDown"), []string{"Yes"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("UIA with Chromium ArrowDown: %q, want %q", got, want)
+	}
 	for d := a.nvda.settingsPanel; d.ctls[d.focus].label != "Trim leading silence in speech audio"; {
 		step(a, "Tab")
 	}
@@ -1328,11 +1363,26 @@ func TestSettingsPanelInert(t *testing.T) {
 	step(a, "Space")
 	saveAndClose(a)
 	for k, want := range map[preset.NVDAInertSetting]int{preset.NVDATrimLeadingSilence: 0, preset.NVDACaretMoveTimeout: 2000,
-		preset.NVDAReportTransparentColor: 1} {
+		preset.NVDAReportTransparentColor: 1, preset.NVDAAllowUIAInChromium: uiaInChromiumYes} {
 		if got := preset.NVDAInertOf(st.settings, k); got != want {
 			t.Errorf("Advanced after OK: %s %d, want %d (kept in range)", k, got, want)
 		}
 	}
+	if note := uiaInChromiumNote(st, advancedPanel); !strings.Contains(note, "is Yes, which the simulation doesn't have") {
+		t.Errorf("Advanced OK with UIA in Chromium Yes: note %q, want it said not simulated", note)
+	}
+	// The other values are IAccessible2's, as the simulation reads Chrome:
+	// no note, nor without the Advanced panel shown.
+	for v := range 4 {
+		preset.SetNVDAInert(&st.settings, preset.NVDAAllowUIAInChromium, v)
+		if note := uiaInChromiumNote(st, advancedPanel); (note != "") != (v == uiaInChromiumYes) {
+			t.Errorf("UIA in Chromium %d: note %q", v, note)
+		}
+	}
+	if note := uiaInChromiumNote(st, &settingsPanel{pages: map[settingsPanelKind]*settingsPage{}}); note != "" {
+		t.Errorf("UIA in Chromium Yes, the Advanced panel not shown: note %q", note)
+	}
+	preset.SetNVDAInert(&st.settings, preset.NVDAAllowUIAInChromium, uiaInChromiumYes)
 
 	// Privacy and Security: the logging level (info) and usage statistics
 	// (off). A new level above info asks first, as OK saves: "Warning",
@@ -1391,7 +1441,7 @@ func TestSettingsPanelInert(t *testing.T) {
 	}
 	resetConfig(st, false)
 	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 || preset.NVDAInertOf(st.settings, preset.NVDACaretMoveTimeout) != 2000 ||
-		preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats) != 1 {
+		preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAAllowUIAInChromium) != uiaInChromiumYes {
 		t.Error("NVDA+Control+R lost the saved inert settings")
 	}
 	// The speech dictionaries' entries are NVDA's .dic files, not its

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.354.0] - 2026-12-18
+
+### Added
+- NVDA's Advanced panel has its Microsoft UI Automation group's "Use UIA with Microsoft Edge and other Chromium based browsers when available:" combo box (`UIAInChromiumCombo`, `[UIA] allowInChromium`), before the Annotations group as in NVDA: Default (Only when necessary), Only when necessary, Yes, No, in context `advanced.uiaWithChromium`, its label split in half by a newline as NVDA's is and its access key C (shared with the categories list's "&Categories:"). It is a `preset.NVDAInertSetting` (`NVDAAllowUIAInChromium`, default 0): enabled with the warning box, set back by Restore defaults, saved by OK, NVDA+Control+C and configuration profiles, reverted by NVDA+Control+R
+  - Default, Only when necessary and No have NVDA read Chrome through IAccessible2 (`_isUIAWindowHelper`), as the simulation does. Yes would have it use UI Automation, which isn't simulated: OK's result says so (`uiaInChromiumNote`)
+- The README describes it; its "Left out" sentence names the UI Automation group's other controls
+- Updated tests: `TestSettingsPanel`, `TestSettingsPanelInert`, `TestSettingsPanelTabOrder`, `TestNVDADefaultsConfigSpec` (`preset`), `TestE2ENVDASettingsPanels`
+
 ## [0.353.0] - 2026-12-18
 
 ### Added

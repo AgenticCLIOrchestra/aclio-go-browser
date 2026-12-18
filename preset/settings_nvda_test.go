@@ -944,7 +944,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,
 		NVDAAudioOutputDevice: 0, NVDASoundVolumeFollowsVoice: 0, NVDASoundVolume: 100, NVDAAudioAwakeTime: 30,
-		NVDATrimLeadingSilence: 1, NVDACaretMoveTimeout: 100, NVDAReportTransparentColor: 0,
+		NVDAAllowUIAInChromium: 0, NVDATrimLeadingSilence: 1, NVDACaretMoveTimeout: 100, NVDAReportTransparentColor: 0,
 	} {
 		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
 			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)
