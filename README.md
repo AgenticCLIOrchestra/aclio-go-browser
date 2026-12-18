@@ -2808,7 +2808,7 @@ In a locale, NVDA follows that locale's files, as NVDA does:
   Windows language's, English (United States). eSpeak NG's is NVDA's language. So by default, under a German NVDA with
   only English voices, text without a language of its own (a live region, NVDA's messages and names, a field's
   text in the default language), typed characters, spelling and character descriptions, a keyboard shortcut's key
-  names, input help, review_currentSymbol and MathCAT's language comparison are English's ("Q and A"); with a German
+  names, input help, review_currentSymbol, the Punctuation/symbol pronunciation dialog (it opens on the default language's symbols, as `SpeechSymbolsDialog` does) and MathCAT's language comparison are English's ("Q and A"); with a German
   OneCore voice, or the setting off, German's ("Q und A"). The wording (roles, states, messages) is the locale's
   either way, and so is a line's indentation (`getIndentationSpeech` uses NVDA's language). The setting is in the
   Speech panel, saved and reverted with the configuration, and a profile can override it.

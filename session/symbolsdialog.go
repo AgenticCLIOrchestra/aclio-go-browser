@@ -222,7 +222,7 @@ func symbolsCommand(a *announcer, buf *vbuf) string {
 		return "NVDA's " + symbolsTitle(nil, st.settingsPanel.symbols) + " dialog is already open: NVDA went back to " + where + "."
 	}
 	if nvdaWindowOpen(st) || st.message != nil {
-		what := symbolsTitle(nil, &symbolsDialog{code: nvdalocale.SymbolsLocale(symbolLocale(localeOf(a), &st.settings))})
+		what := symbolsTitle(nil, &symbolsDialog{code: nvdalocale.SymbolsLocale(symbolLocale(speechLocale(a), &st.settings))})
 		return "NVDA would open its " + what + " dialog alongside " + nvdaWindowName(st) + ", which isn't simulated: nothing was opened, back in " + returnFocus(a, buf) + "."
 	}
 	openSymbolsDialog(a)
@@ -233,7 +233,7 @@ func symbolsCommand(a *announcer, buf *vbuf) string {
 // language, focus on the list's first symbol.
 func openSymbolsDialog(a *announcer) {
 	st := a.nvda
-	loc := localeOf(a)
+	loc := speechLocale(a)
 	sd := &symbolsDialog{code: nvdalocale.SymbolsLocale(symbolLocale(loc, &st.settings)), loc: loc,
 		computed: map[string]nvdalocale.Symbol{}, editing: -1, st: st}
 	for _, s := range symbolList(loc, &st.settings) {
