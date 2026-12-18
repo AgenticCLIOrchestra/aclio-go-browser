@@ -17,6 +17,12 @@ func TestVoCursorStateSpeech(t *testing.T) {
 	box := func(checked string) *preset.FocusedElement {
 		return &preset.FocusedElement{NodeID: 5, Role: ptr("checkbox"), Name: ptr("Agree"), AXState: preset.AXState{Checked: ptr(checked)}}
 	}
+	radio := func(checked string) *preset.FocusedElement {
+		return &preset.FocusedElement{NodeID: 9, Role: ptr("radio"), Name: ptr("Express"), PosInSet: ptr(2), SetSize: ptr(3), AXState: preset.AXState{Checked: ptr(checked)}}
+	}
+	menuCheck := func(checked string) *preset.FocusedElement {
+		return &preset.FocusedElement{NodeID: 10, Role: ptr("menuitemcheckbox"), Name: ptr("Show grid"), AXState: preset.AXState{Checked: ptr(checked)}}
+	}
 	disclosure := func(expanded bool) *preset.FocusedElement {
 		return &preset.FocusedElement{NodeID: 6, Role: ptr("button"), Name: ptr("More"), AXState: preset.AXState{Expanded: ptr(expanded)}}
 	}
@@ -66,6 +72,12 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		{"required", def, withState(box("false"), func(s *preset.AXState) { s.Required = true }), box("false"), []string{}},
 		{"aria-selected", def, option(true), option(false), []string{}},
 		{"checked, disabled too", def, withState(box("true"), func(s *preset.AXState) { s.Disabled = true }), box("false"), []string{"checked", "Agree", "checkbox"}},
+		// The same value change from Chromium for "mixed", a radio button and
+		// a menu item checkbox (not recorded): the control again.
+		{"mixed", def, box("mixed"), box("false"), []string{"mixed", "Agree", "checkbox"}},
+		{"radio", def, radio("true"), radio("false"), []string{"selected", "Express", "radio button"}},
+		{"radio unchecked", def, radio("false"), radio("true"), []string{"unselected", "Express", "radio button"}},
+		{"menu item checkbox", def, menuCheck("true"), menuCheck("false"), []string{"checked", "Show grid", "menu item"}},
 		// The progress settings are for progress bars alone.
 		{"checkbox, progress off", off, box("true"), box("false"), []string{"checked", "Agree", "checkbox"}},
 	} {

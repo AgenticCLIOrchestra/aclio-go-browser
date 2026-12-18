@@ -498,7 +498,9 @@ func TestAnnounceContextDiff(t *testing.T) {
 // a checked or pressed change (NSAccessibilityValueChangedNotification) its
 // new state word, name and role; an expanded change
 // (kAXExpandedChangedNotification) the control as on focus, without its
-// context. Unmeasured cases keep the bare state word.
+// context. A checkbox's "mixed", a radio button and a menu item checkbox or
+// radio get the same value change from Chromium and are taken to say the
+// same (not recorded). Other unmeasured cases keep the bare state word.
 func TestVoiceOverSaysControlAgain(t *testing.T) {
 	ctx := []ContextItem{{Role: "form", Name: "Settings"}}
 	for _, c := range []struct {
@@ -526,10 +528,21 @@ func TestVoiceOverSaysControlAgain(t *testing.T) {
 		{"collapsed given", "button", "", "", AXState{}, AXState{Expanded: ptr(false)}, []string{"collapsed"}},
 		// A checked change with another notified one: the rest follows.
 		{"checked and invalid", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"checked", "Bold", "checkbox", "invalid data"}},
+		// The same notification from Chromium (not recorded, medium-low
+		// confidence): "mixed" (Blink reads it as false on a switch, radio and
+		// menu item radio), a radio button, a menu item checkbox or
+		// radio say the control again too.
+		{"mixed", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("mixed")}, []string{"mixed", "Bold", "checkbox"}},
+		{"from mixed", "checkbox", "", "", AXState{Checked: ptr("mixed")}, AXState{Checked: ptr("true")}, []string{"checked", "Bold", "checkbox"}},
+		{"menu item checkbox mixed", "menuitemcheckbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("mixed")}, []string{"mixed", "Bold", "menu item"}},
+		{"radio", "radio", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"selected", "Bold", "radio button"}},
+		{"radio unchecked", "radio", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"unselected", "Bold", "radio button"}},
+		{"menu item checkbox", "menuitemcheckbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"checked", "Bold", "menu item"}},
+		{"menu item checkbox unchecked", "menuitemcheckbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"unchecked", "Bold", "menu item"}},
+		{"menu item radio", "menuitemradio", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"selected", "Bold", "menu item"}},
+		{"menu item radio unchecked", "menuitemradio", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"Bold", "menu item"}},
 		// Not measured: the bare state word, as before.
-		{"mixed", "checkbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("mixed")}, []string{"mixed"}},
-		{"radio", "radio", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"selected"}},
-		{"menu item checkbox", "menuitemcheckbox", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"checked"}},
+		{"toggle button mixed", "button", "", "", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("mixed")}, []string{"mixed"}},
 		{"tree item", "treeitem", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"expanded"}},
 		{"row", "row", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"expanded"}},
 		{"invalid", "checkbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"invalid data"}},
@@ -555,6 +568,22 @@ func TestAnnounceSameElement(t *testing.T) {
 	}
 	if got := Announce(after, after, ""); len(got) != 0 {
 		t.Errorf("unchanged = %q, want nothing", got)
+	}
+	// A radio button and a menu item checkbox checked in place: the
+	// control again, without its position (inferred from Chromium).
+	radio := func(c string) *FocusedElement {
+		return &FocusedElement{Role: ptr("radio"), Name: ptr("Express"), NodeID: 8, PosInSet: ptr(2), SetSize: ptr(3),
+			Context: []ContextItem{{Role: "radiogroup", Name: "Shipping"}}, AXState: AXState{Checked: ptr(c)}}
+	}
+	if got, want := Announce(radio("true"), radio("false"), ""), []string{"selected", "Express", "radio button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("radio checked = %q, want %q", got, want)
+	}
+	grid := func(c string) *FocusedElement {
+		return &FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Show grid"), NodeID: 9, PosInSet: ptr(1), SetSize: ptr(2),
+			Context: []ContextItem{{Role: "menu", Name: "View"}}, AXState: AXState{Checked: ptr(c)}}
+	}
+	if got, want := Announce(grid("true"), grid("false"), ""), []string{"checked", "Show grid", "menu item"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("menu item checkbox checked = %q, want %q", got, want)
 	}
 
 	// An editable field's value isn't re-read: VoiceOver echoes its keys
@@ -624,6 +653,10 @@ func TestAnnounceUnnotifiedChanges(t *testing.T) {
 		{"expanded and current", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true), Current: ptr("true")}, "button", "", []string{"Thing", "current", "expanded", "button"}},
 		{"invalid and required", AXState{}, AXState{Invalid: ptr("true"), Required: true}, "textbox", "", []string{"invalid data"}},
 		{"pressed", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("true")}, "button", "", []string{"selected", "Thing", "toggle button"}},
+		{"radio checked and disabled", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Disabled: true}, "radio", "", []string{"selected", "Thing", "radio button"}},
+		// An option's checked change goes to its container (Chromium's
+		// FireSelectedChildrenChangedNotification), not as a value change.
+		{"option checked", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, "option", "", []string{"checked"}},
 	} {
 		fe := func(st AXState) *FocusedElement {
 			return &FocusedElement{Role: ptr(c.role), ChromeRole: c.chrome, Name: ptr("Thing"), NodeID: 4, AXState: st}

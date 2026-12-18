@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.346.0] - 2026-12-18
+
+### Changed
+- VoiceOver says the focused control again, the new state word then its name and role, when a checkbox or menu item checkbox goes to or from `aria-checked="mixed"` (Blink reads "mixed" as false on a switch, radio or menu item radio), or a radio button, `menuitemcheckbox` or `menuitemradio` is checked or unchecked in place (VO+Space, Space, a script), where it said only the bare state word. Chromium posts `CHECKED_STATE_CHANGED` as `NSAccessibilityValueChangedNotification` for every role but a list box option (`BrowserAccessibilityManagerMac::FireGeneratedEvent`, `browser_accessibility_manager_mac.mm`). That is the notification real VoiceOver (macOS 27.2.1) with Chrome answers this way for a checkbox, switch and toggle button (0.342.0) (`voToggleChanged`, `voToggleWords`):
+  - "mixed", "Select all", "checkbox"; "selected", "Express", "radio button", and "unselected" for a radio unchecked while focused; "checked", "Show grid", "menu item"; a menu item radio "selected", "Small", "menu item", unchecked "Small", "menu item". The position ("2 of 3") isn't said again
+  - Medium-low confidence: inferred from Chromium's code, not recorded with real VoiceOver
+  - An option, row, tree item and combo box, and a toggle button going to or from `aria-pressed="mixed"`, are unchanged
+  - The VoiceOver cursor's change speech (`voCursorStateSpeech`) gives the same words for an item under the cursor
+- NVDA is unchanged
+- The README's "Focus stayed on the same element" and the `Announce` doc comment say so
+- Updated tests: `TestVoiceOverSaysControlAgain`, `TestAnnounceSameElement`, `TestAnnounceUnnotifiedChanges`, `TestVoCursorStateSpeech`, `TestE2EVoiceOverStateChangeSaysControl`
+
 ## [0.345.0] - 2026-12-18
 
 ### Added
@@ -58,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VoiceOver says the focused control again when its checked, pressed or expanded state changes, as real VoiceOver (macOS 27.2.1) with Chrome does, where it said only the state word, and nothing when a toggle button was released. Chromium posts these changes as two notifications (`BrowserAccessibilityManagerMac::FireGeneratedEvent`, `browser_accessibility_manager_mac.mm`), one rule each:
   - A checkbox's, switch's or toggle button's checked or pressed state (`CHECKED_STATE_CHANGED`, `NSAccessibilityValueChangedNotification`): the new state word, then the name and role (`voToggleWords`). Space on `aria-pressed` says "selected", "Bold", "toggle button", released "Bold", "toggle button"; a switch "on", "Dark mode", "switch"; a checkbox "checked", "Remember me", "checkbox", in British English "ticked", "Remember me", "tick box". A control set to Custom says its name and type in its order
   - Expanding or collapsing anything but a row, tree item or combo box (`EXPANDED` / `COLLAPSED`, `kAXExpandedChangedNotification`, also for `aria-expanded="true"` given where there was none): the control as on focus, without its context (`voExpandedReread`): "Filter details", "expanded", "button"
-  - Not measured, and still the bare state word: "mixed", a radio button, a menu item checkbox or radio, a row or tree item (`NSAccessibilityRowExpanded/CollapsedNotification`), a combo box. Other state changes (`invalid`, a value) are said as before. NVDA is unchanged
+  - Not measured, and still the bare state word: "mixed", a radio button, a menu item checkbox or radio (since 0.346.0 these say the control again too, inferred from Chromium), a row or tree item (`NSAccessibilityRowExpanded/CollapsedNotification`), a combo box. Other state changes (`invalid`, a value) are said as before. NVDA is unchanged
   - The VoiceOver cursor's change speech (`voCursorStateSpeech`) gives the same words for an item under the cursor
 - The README's "Focus stayed on the same element", the agent instructions and the `Announce` doc comment say so
 - Updated tests: `TestAnnounceCustomOrder`, `TestAnnounceSameElement`, `TestAnnounceUnnotifiedChanges`, `TestAnnounceVisitedCurrentToggle`, `TestVoCursorStateSpeech`, `TestE2EVoiceOverCursorChanges`, `TestE2EMenuStartFocus`, `TestE2EVoiceOverReportCommands`, `TestE2ELiveRegionBeforeStateChange`, `TestE2EVoiceOverMenuButtonOpens`. New tests: `TestVoiceOverSaysControlAgain`, `TestE2EVoiceOverStateChangeSaysControl`
@@ -4567,6 +4579,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.346.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.345.0...v0.346.0
 [0.345.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.1...v0.345.0
 [0.344.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.0...v0.344.1
 [0.344.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.343.0...v0.344.0
