@@ -242,7 +242,7 @@ func TestE2EColorChooser(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("Escape")); !slices.Equal(nvda, []string{"Color", "dialog", "Green:", "edit", "selected 0"}) || len(vo) != 0 {
 		t.Errorf("Escape from the window over the Color dialog: NVDA %q, VoiceOver %q", nvda, vo)
 	}
-	if nvda, vo, _ := browseStep(t, b, typeKeys("128"));!slices.Equal(nvda, []string{"1", "selection removed", "2", "8"}) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, typeKeys("128")); !slices.Equal(nvda, []string{"1", "selection removed", "2", "8"}) || len(vo) != 0 {
 		t.Errorf("typing in Green: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	nvda, vo, results = browseStep(t, b, press("Enter"))
