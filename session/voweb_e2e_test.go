@@ -691,4 +691,12 @@ func TestE2EVoiceOverUnlabeledImageNamedLinkAndSrcdoc(t *testing.T) {
 	if !slices.Contains(vo, prompt) || !slices.Contains(vo, unlabeled) {
 		t.Errorf("image in a srcdoc frame: VoiceOver %q, want its prompt and Unlabeled graphic (%q)", vo, results)
 	}
+	// A sandboxed srcdoc frame's origin is opaque: Chrome doesn't annotate.
+	srv = pageServer(t, `<!doctype html><title>Sandbox</title>
+<iframe sandbox srcdoc="<img src='/a.png' width=20 height=20>" width="100" height="100"></iframe>`)
+	b = openAnnouncing(t, srv, "/")
+	_, vo, results = browseStep(t, b, press("VO+Command+G"))
+	if slices.Contains(vo, prompt) || slices.Contains(vo, unlabeled) {
+		t.Errorf("image in a sandboxed srcdoc frame: VoiceOver %q, want no prompt or Unlabeled graphic (%q)", vo, results)
+	}
 }

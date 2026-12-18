@@ -173,23 +173,23 @@ type voFrameTree struct {
 	ChildFrames []voFrameTree `json:"childFrames"`
 }
 
-// voFrameOrigins is the security origin of every frame of t, by frame id. An
-// about:blank or about:srcdoc frame reports no origin (an empty host, "://")
-// where its window's is its parent's, so it takes that.
+// voFrameOrigins is the security origin of every frame of t that reports one,
+// by frame id. An about:blank or about:srcdoc frame reports none (an empty
+// host, "://"), sandboxed or not, and the frame tree can't tell the two apart
+// (a sandboxed one's origin is opaque, an unsandboxed one's is its parent's),
+// so such a frame is left out and its images are read from the page itself.
 func voFrameOrigins(t voFrameTree) map[string]string {
 	origins := map[string]string{}
-	var walk func(voFrameTree, string)
-	walk = func(t voFrameTree, parent string) {
-		o := t.Frame.SecurityOrigin
-		if (o == "" || o == "://") && strings.HasPrefix(t.Frame.URL, "about:") && parent != "" {
-			o = parent
+	var walk func(voFrameTree)
+	walk = func(t voFrameTree) {
+		if o := t.Frame.SecurityOrigin; o != "" && o != "://" {
+			origins[t.Frame.ID] = o
 		}
-		origins[t.Frame.ID] = o
 		for _, c := range t.ChildFrames {
-			walk(c, o)
+			walk(c)
 		}
 	}
-	walk(t, "")
+	walk(t)
 	return origins
 }
 
@@ -232,11 +232,15 @@ func voImageSnapshotFacts(snap voSnapshotReply, origins map[string]string) map[i
 				current[ni] = str(d.Nodes.CurrentSourceURL.Value[k])
 			}
 		}
+		origin, known := origins[str(d.FrameID)]
+		if !known {
+			continue // no origin from the frame tree: read from the page
+		}
 		for ni, nn := range d.Nodes.NodeName {
 			if !strings.EqualFold(str(nn), "img") || ni >= len(d.Nodes.BackendNodeID) {
 				continue
 			}
-			f := voImageFacts{Src: current[ni], Origin: origins[str(d.FrameID)]}
+			f := voImageFacts{Src: current[ni], Origin: origin}
 			if ni < len(d.Nodes.Attributes) {
 				attrs := d.Nodes.Attributes[ni]
 				for k := 0; k+1 < len(attrs); k += 2 {
