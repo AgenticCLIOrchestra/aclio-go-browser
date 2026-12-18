@@ -85,11 +85,11 @@ func TestSelectionWords(t *testing.T) {
 	}
 	var forward, back []int
 	for p := 0; p < len(flat); {
-		p = nextWordPos(buf, flat, starts, p)
+		p = nextWordPos(wordUnit{}, buf, flat, starts, p)
 		forward = append(forward, p)
 	}
 	for p := len(flat); p > 0; {
-		p = prevWordPos(buf, flat, starts, p)
+		p = prevWordPos(wordUnit{}, buf, flat, starts, p)
 		back = append(back, p)
 	}
 	if want := []int{5, 7, 12, 14, 19, 23, 24, 25, 29}; !reflect.DeepEqual(forward, want) {

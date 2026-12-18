@@ -977,6 +977,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewCommand, repeats int, moved string) string {
 	w := &st.winNav
 	lines := winText(st, t, cur)
+	u := winWordUnit(st, t.objs[cur].field)
 	if len(lines) == 0 {
 		w.line, w.offset = 0, 0
 		if cmd == reviewPreviousPage || cmd == reviewNextPage {
@@ -1071,7 +1072,7 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 		w.offset = max(0, len(text)-1)
 		sayNVDA(a, spellChar(a, text, w.offset)...)
 	case reviewCurrentWord:
-		start, end := nvdaWordOffsets(text, w.offset)
+		start, end := nvdaWordOffsets(u, text, w.offset)
 		if repeats > 0 {
 			saySpelling(a, wordText(text, start, end), repeats > 1)
 		} else {
@@ -1080,25 +1081,25 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 	case reviewPreviousWord, reviewNextWord:
 		// NVDA's words (nvdaWordOffsets), as reviewWord moves by them.
 		forward := cmd == reviewNextWord
-		cur, end := nvdaWordOffsets(text, w.offset)
+		cur, end := nvdaWordOffsets(u, text, w.offset)
 		switch {
 		case forward && end < len(text):
 			w.offset = end
 		case !forward && cur > 0 && len(text) > 0:
-			w.offset, _ = nvdaWordOffsets(text, min(cur, len(text))-1)
+			w.offset, _ = nvdaWordOffsets(u, text, min(cur, len(text))-1)
 		case forward && w.line < last:
 			w.line, w.offset = w.line+1, 0
 		case !forward && w.line > 0:
 			w.line, w.offset = w.line-1, 0
 			if prev := lines[w.line]; len(prev) > 0 {
-				w.offset, _ = nvdaWordOffsets(prev, len(prev)-1)
+				w.offset, _ = nvdaWordOffsets(u, prev, len(prev)-1)
 			}
 		case forward:
 			sayNVDA(a, tr(a, "Bottom"))
 		default:
 			sayNVDA(a, tr(a, "Top"))
 		}
-		s, e := nvdaWordOffsets(lines[w.line], w.offset)
+		s, e := nvdaWordOffsets(u, lines[w.line], w.offset)
 		sayNVDA(a, lineWordSpeech(a, lines[w.line], s, e)...)
 	case reviewPreviousPage, reviewNextPage:
 		sayNVDA(a, tr(a, "Movement by page not supported"))

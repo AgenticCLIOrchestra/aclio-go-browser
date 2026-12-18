@@ -1392,6 +1392,62 @@ func TestE2EBrowseWordSegmentation(t *testing.T) {
 			t.Errorf("Shift+Control+ArrowRight: NVDA %q, want %q", nvda, want)
 		}
 	}
+
+	// ICU's dictionaries: Thai and Chinese by dictionary word, not by
+	// character. The Document Navigation panel saved with the Word
+	// Segmentation Standard Chinese loads cppjieba, whose words Chinese
+	// then takes for every line: "中国人" is "中国", "人", and a space is a
+	// word of its own.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><meta charset="utf-8"><title>Words</title><p>สวัสดีครับ คุณ</p><p>我们是中国人</p><p>Hello, world.</p>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	run := func(label string, steps []struct {
+		key  string
+		want []string
+	}) {
+		t.Helper()
+		for _, c := range steps {
+			if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+				t.Errorf("%s, %s: NVDA %q, want %q", label, c.key, nvda, c.want)
+			}
+		}
+	}
+	run("ICU", []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"สวัสดีครับ คุณ"}},
+		{"Control+ArrowRight", []string{"ครับ"}},
+		{"Control+ArrowRight", []string{"คุณ"}},
+		{"Control+ArrowRight", []string{"我们"}},
+		{"Control+ArrowRight", []string{"是"}},
+		{"Control+ArrowRight", []string{"中国人"}},
+		{"Control+ArrowLeft", []string{"是"}},
+		{"Numpad5", []string{"是"}},
+		{"Numpad6", []string{"中国人"}},
+		{"Numpad4", []string{"是"}},
+	})
+	browseStep(t, b, press("NVDA+Control+D"), press("Shift+Tab"), press("ArrowDown"), press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Word Segmentation Standard:", "combo box", "Default (Automatic)", "collapsed", "Alt plus W"}) {
+		t.Errorf("Tab to Word Segmentation Standard: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown"), press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Automatic", "Chinese"}) {
+		t.Errorf("Word Segmentation Standard: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Enter"))
+	run("Chinese", []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"สวัสดีครับ คุณ"}},
+		{"ArrowDown", []string{"我们是中国人"}},
+		{"Control+ArrowRight", []string{"是"}},
+		{"Control+ArrowRight", []string{"中国"}},
+		{"Control+ArrowRight", []string{"人"}},
+		{"Control+ArrowRight", []string{"Hello"}},
+		{"Control+ArrowRight", []string{"comma"}},
+		{"Control+ArrowRight", []string{"space"}},
+		{"Control+ArrowRight", []string{"world"}},
+	})
 }
 
 // An unnamed <form> is a container to NVDA in Chrome: Chromium gives every

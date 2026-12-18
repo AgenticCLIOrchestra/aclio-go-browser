@@ -121,6 +121,11 @@ type nvdaState struct {
 	// defaults until set; NVDA+2, NVDA+3, NVDA+4, NVDA+5, NVDA+6, NVDA+7,
 	// NVDA+P and NVDA+U change them.
 	settings preset.NVDASettings
+	// jiebaLoaded: NVDA loaded cppjieba, its Chinese word segmenter
+	// (ChineseWordSegmentationStrategy._initCppJieba), as the Document
+	// Navigation panel saved the Word Segmentation Standard Chinese; it stays
+	// loaded whatever the setting is after (see wordUnit).
+	jiebaLoaded bool
 	// saved is NVDA's saved configuration, which NVDA+Control+C writes and
 	// NVDA+Control+R puts back (see nvdaconfig.go); nil until set.
 	saved *nvdaConfig
@@ -3018,22 +3023,22 @@ func moveWord(a *announcer, buf *vbuf, forward bool) {
 	text := []rune(lineText(buf.lines[st.line]))
 	switch {
 	case forward:
-		if _, e := browseWordAt(buf, st.line, text, st.offset); e < len(text) {
+		if _, e := browseWordAt(wordUnitOf(st), buf, st.line, text, st.offset); e < len(text) {
 			st.offset = e
 		} else if st.line < len(buf.lines)-1 {
 			setCursor(st, buf, st.line+1, 0)
 		}
 	case st.offset > 0:
-		st.offset, _ = browseWordAt(buf, st.line, text, min(st.offset, len(text))-1)
+		st.offset, _ = browseWordAt(wordUnitOf(st), buf, st.line, text, min(st.offset, len(text))-1)
 	case st.line > 0:
 		setCursor(st, buf, st.line-1, 0)
 		if prev := []rune(lineText(buf.lines[st.line])); len(prev) > 0 {
-			st.offset, _ = browseWordAt(buf, st.line, prev, len(prev)-1)
+			st.offset, _ = browseWordAt(wordUnitOf(st), buf, st.line, prev, len(prev)-1)
 		}
 	}
 	items := detailTransition(a, buf, fromLine, fromOffset)
 	text = []rune(lineText(buf.lines[st.line]))
-	s, e := browseWordAt(buf, st.line, text, st.offset)
+	s, e := browseWordAt(wordUnitOf(st), buf, st.line, text, st.offset)
 	sayNVDA(a, append(items, browseWordSpeech(a, buf, st.line, text, s, e)...)...)
 }
 

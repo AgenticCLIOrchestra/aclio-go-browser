@@ -1455,6 +1455,50 @@ func TestSettingsPanelInert(t *testing.T) {
 	}
 }
 
+// The Word Segmentation Standard: OK on the Document Navigation panel with
+// Chinese loads cppjieba (postSave), which stays loaded under another
+// standard; a dialog not showing the panel loads nothing. Legacy
+// (Uniscribe) is saved, the result saying it isn't simulated.
+func TestSettingsPanelWordSegmentation(t *testing.T) {
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	choose := func(v int) *settingsPanel {
+		t.Helper()
+		openSettingsPanel(a, panelDocumentNavigation)
+		d := a.nvda.settingsPanel
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
+		if got := d.ctls[d.focus].label; got != "&Word Segmentation Standard:" {
+			t.Fatalf("Tab to %q", got)
+		}
+		for range v {
+			settingsPanelKeyPressed(a, &vbuf{}, parseKey("ArrowDown"))
+		}
+		saveAndClose(a)
+		return d
+	}
+	preset.SetNVDAInert(&a.nvda.settings, preset.NVDAWordSegmentationStandard, wordSegStandardChinese)
+	openSettingsPanel(a, panelBrowseMode)
+	saveAndClose(a)
+	if a.nvda.jiebaLoaded {
+		t.Error("OK without the Document Navigation panel loaded cppjieba")
+	}
+	preset.SetNVDAInert(&a.nvda.settings, preset.NVDAWordSegmentationStandard, 0)
+	if d := choose(1); a.nvda.jiebaLoaded || wordSegNote(a.nvda, d) != "" || wordUnitOf(a.nvda) != (wordUnit{}) {
+		t.Errorf("Automatic: cppjieba %v, note %q, unit %+v", a.nvda.jiebaLoaded, wordSegNote(a.nvda, d), wordUnitOf(a.nvda))
+	}
+	choose(1) // Automatic to Chinese
+	if u := wordUnitOf(a.nvda); u != (wordUnit{seg: wordSegChinese, jieba: true}) {
+		t.Errorf("Chinese: %+v, want cppjieba's", u)
+	}
+	choose(1) // Unicode (ICU)
+	if u := wordUnitOf(a.nvda); u != (wordUnit{seg: wordSegICU, jieba: true}) {
+		t.Errorf("Unicode (ICU) after Chinese: %+v, want cppjieba still loaded", u)
+	}
+	d := choose(1) // Legacy (Uniscribe)
+	if got := preset.NVDAInertOf(a.nvda.settings, preset.NVDAWordSegmentationStandard); got != wordSegStandardUniscribe || !strings.Contains(wordSegNote(a.nvda, d), "Legacy (Uniscribe)") {
+		t.Errorf("Legacy (Uniscribe): saved %d, note %q", got, wordSegNote(a.nvda, d))
+	}
+}
+
 // saveAndClose is OK without the page: the settings saved, the dialog
 // closed (returnToDocument needs a page).
 func saveAndClose(a *announcer) {

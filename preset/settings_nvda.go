@@ -590,8 +590,10 @@ const (
 	NVDAReportLineSpacing       NVDAInertSetting = "reportLineSpacing"
 	NVDAReportCellBorders       NVDAInertSetting = "reportCellBorders" // 0 off, 1 styles, 2 both colors and styles
 	NVDADetectFormatAfterCursor NVDAInertSetting = "detectFormatAfterCursor"
-	// Document Navigation.
-	NVDAWordSegmentationStandard NVDAInertSetting = "wordSegmentationStandard" // 0 Default (Automatic)
+	// Document Navigation. The Word Segmentation Standard isn't inert: NVDA's
+	// word unit follows it (session's wordUnit), Legacy (Uniscribe) taken as
+	// Unicode (ICU).
+	NVDAWordSegmentationStandard NVDAInertSetting = "wordSegmentationStandard" // 0 Default (Automatic), 1 Automatic, 2 Chinese, 3 Unicode (ICU), 4 Legacy (Uniscribe)
 	// Math (config.conf["math"]: [[other]] decimalSeparator, [[braille]]
 	// brailleCode and brailleNavHighlight, [[other]] useWordNativeMath).
 	NVDAMathDecimalSeparator    NVDAInertSetting = "math.decimalSeparator"    // 0 Automatic, 1 ".", 2 ","

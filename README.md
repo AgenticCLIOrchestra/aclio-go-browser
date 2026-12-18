@@ -1397,8 +1397,10 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   cursor). NVDA+PageUp / NVDA+PageDown say "Movement by page not supported" (a virtual
   buffer has no page unit). At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters)
   and reads what's there again; characters stay on the line, words cross lines. Words are NVDA's, as by
-  Control+ArrowRight in browse mode (UAX #29, punctuation a word of its own, a one-character word spelled: "Hello, world."
-  is "Hello", "comma", "world", "dot"), in a window's text in screen review too.
+  Control+ArrowRight in browse mode (ICU's or cppjieba's as the Word Segmentation Standard says, punctuation a word of
+  its own, a one-character word spelled: "Hello, world." is "Hello", "comma", "world", "dot"), in a window's text in
+  object review too (a field there takes ICU's, the setting playing no part: NVDA's edit controls are pinned to
+  Uniscribe).
 - **Review modes:** object review (the default) reads the navigator object's text: a field or link's own text
   ("cats"), by line (a field's line breaks and where a textarea wraps, so Numpad7 / Numpad9 move through its lines), a
   container's lines. Document review reads the whole virtual buffer. Screen review reads what NVDA's display model gets
@@ -1611,7 +1613,9 @@ VoiceOver in an editable field below).
   spaces after a word belong to it. In "Hello, world." the words are "Hello", ", ", "world" and "."; "e-mail" is "e", "-"
   and "mail". A word of one character alone is spelled ("comma", "dash"). These are Blink's own word starts
   (`AXObject::GetWordBoundariesForText`, tested in `ax_inline_text_box_test.cc`). Control+Backspace reads the word
-  before the caret the same way ("mail" in "e-mail"). Chrome's ICU breaks "example.com" at the dot; the simulation's UAX #29 doesn't. ArrowUp / ArrowDown,
+  before the caret the same way ("mail" in "e-mail"). Blink's words are ICU's with its dictionaries, as in browse mode:
+  "ภาษาไทย" is "ภาษา" and "ไทย", whatever NVDA's Word Segmentation Standard. Chrome's ICU breaks "example.com" at the dot;
+  ICU's own word rules (the simulation's) don't. ArrowUp / ArrowDown,
   Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). A textarea's lines are the
   lines drawn, as Chromium gives them (its IA2 line boundary): a long line it wraps is read a drawn line at a time,
   by line, NVDA+ArrowUp, indentation and say all by line, the wraps found by laying its text out again with its
@@ -2951,8 +2955,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     (enabled with links on), Graphics, Lists, Block quotes, Groupings, Landmarks and regions, Articles, Frames, Figures
     and captions, Clickable; then, outside the groups, Report formatting changes after the cursor (can cause a lag)
     (inert, off). Document Navigation: Paragraph style (Default (Handled by application) / Handled by application /
-    Single line break / Multi line break), Word Segmentation Standard (inert: words are always Automatic's ICU
-    words, without its Chinese segmenter; Default (Automatic) / Automatic / Chinese / Unicode (ICU) / Legacy (Uniscribe)). Math (`MathSettingsPanel`, its property page described by "The
+    Single line break / Multi line break), Word Segmentation Standard (Default (Automatic) / Automatic / Chinese /
+    Unicode (ICU) / Legacy (Uniscribe): NVDA's word unit, see Reading keys; saving Chinese loads cppjieba, Legacy
+    (Uniscribe) isn't simulated and words follow ICU). Math (`MathSettingsPanel`, its property page described by "The
     following options control the presentation of mathematical content."; no access keys; labels and options in
     pgettext's "math" context; see the math section below): the Speech group's Impairment (Learning disabilities /
     Blindness / Low vision), Language (MathCAT 0.7.2's rules' languages in NVDA's order: German, English (United
@@ -3394,14 +3399,21 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines (`NVDASettings.LinesPerPage`), Control+Home / Control+End go to the top / bottom.
-  A word is NVDA's (`OffsetsTextInfo._getWordOffsets` with the default Word Segmentation Standard, ICU's
-  `calculateWordOffsets`): Unicode's word boundaries (UAX #29), the spaces after a word kept with it, NUL and no-break
-  spaces taken as spaces, clipped to the field (text node, link, button) it is in (`VirtualBufferTextInfo._getWordOffsets`).
-  So punctuation is a word of its own: on "Hello, world." Control+ArrowRight from the start says "comma", "world", "dot";
-  "e-mail" is "e", "dash", "mail"; "don't" and "example.com" are one word each. A word whose text (stripped) is one
-  character is spelled, as `getTextInfoSpeech` does ("comma", not ","), in its language. ICU's dictionary segmentation
-  (Thai, Lao, Khmer, Burmese, ideographs) and NVDA's Chinese segmenter are left out: there words break between
-  characters as UAX #29 has it (`session/wordseg.go`).
+  A word is NVDA's (`OffsetsTextInfo._getWordOffsets`, its `WordSegmenter` as the Document Navigation panel's Word
+  Segmentation Standard picks it), NUL and no-break spaces taken as spaces, clipped to the field (text node, link,
+  button) it is in (`VirtualBufferTextInfo._getWordOffsets`). By default it is ICU's (`calculateWordOffsets`): ICU's word
+  boundaries, the spaces after a word kept with it. They are Unicode's (UAX #29) with ICU's dictionaries: Thai, Lao, Khmer
+  and Burmese are read a dictionary word at a time ("สวัสดีครับ" is "สวัสดี", "ครับ"), and so are ideographs and kana
+  ("我们是中国人" is "我们", "是", "中国人"; "日本語のテキスト" is "日本語", "の", "テキスト"). So punctuation is a word of its own:
+  on "Hello, world." Control+ArrowRight from the start says "comma", "world", "dot"; "e-mail" is "e", "dash", "mail";
+  "don't" and "example.com" are one word each. A word whose text (stripped) is one character is spelled, as
+  `getTextInfoSpeech` does ("comma", not ","), in its language. NVDA's Chinese segmenter (cppjieba) cuts the words once
+  it is loaded, which the English NVDA simulated does only when the Document Navigation panel is saved (OK) with Chinese;
+  it stays loaded after. Then Chinese takes its words for every line (the spaces a word of their own: "Hello", ",", " ",
+  "world", "."), and Automatic (the default) for a line with ideographs and no kana ("我们", "是", "中国", "人"). Unicode
+  (ICU) always takes ICU's. Legacy (Uniscribe), Windows' own word breaker (`ScriptBreak`, native code with no port), isn't
+  simulated: it is kept but words follow ICU, as closing the dialog says. The ICU and cppjieba code is ported to Go with
+  their dictionaries (`wordseg`, `session/wordseg.go`).
   Moving by character or word says, before the character or word, the fields it leaves and enters (speech's
   `extraDetail`): "out of link" or "out of main landmark" for each one left, then what each one entered is, without
   its text ("same page link", "list with 2 items"). A list item counts here as it doesn't by line: "list item",
@@ -4709,3 +4721,6 @@ Pre-1.0: the API may still move between minor versions.
 
 MIT. `session/cldr/cldr.dic` is Unicode CLDR data (NVDA's English `cldr.dic`), under the Unicode License v3
 ([`session/cldr/LICENSE`](session/cldr/LICENSE)).
+`wordseg/dict/` is ICU's word break dictionaries, under ICU's licence ([`wordseg/dict/LICENSE-ICU`](wordseg/dict/LICENSE-ICU)),
+and cppjieba's dictionaries and model, under its MIT licence ([`wordseg/dict/LICENSE-cppjieba`](wordseg/dict/LICENSE-cppjieba));
+see [its README](wordseg/dict/README.md).

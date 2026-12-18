@@ -2271,7 +2271,9 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 // saveSettingsPanel saves d's panels to NVDA's settings, keyboard layout,
 // speech modes and audio state. The Math panel, when shown, then gives
 // MathCAT the math settings anew (its onSave's
-// MathCATUserPreferences.fromNVDAConfig().apply()).
+// MathCATUserPreferences.fromNVDAConfig().apply()); the Document
+// Navigation panel loads cppjieba with the Word Segmentation Standard
+// Chinese (its postSave's textUtils._wordSeg.initialize()).
 func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	s := savedSettings(panelSettingsOf(st), d)
 	savePrivacy(st, d, &s)
@@ -2279,6 +2281,21 @@ func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	if _, ok := d.pages[panelMath]; ok {
 		applyMathSettings(st)
 	}
+	if _, ok := d.pages[panelDocumentNavigation]; ok &&
+		preset.NVDAInertOf(st.settings, preset.NVDAWordSegmentationStandard) == wordSegStandardChinese {
+		st.jiebaLoaded = true
+	}
+}
+
+// wordSegNote is what closing the settings dialog with OK adds for the
+// Word Segmentation Standard the Document Navigation panel saved, if shown:
+// Legacy (Uniscribe) isn't simulated.
+func wordSegNote(st *nvdaState, d *settingsPanel) string {
+	if _, ok := d.pages[panelDocumentNavigation]; !ok ||
+		preset.NVDAInertOf(st.settings, preset.NVDAWordSegmentationStandard) != wordSegStandardUniscribe {
+		return ""
+	}
+	return " Its Word Segmentation Standard is Legacy (Uniscribe), which the simulation doesn't have: Uniscribe's word breaks are Windows' own (ScriptBreak, native code with no port), so words still follow Unicode (ICU)."
 }
 
 // closeSettingsPanel closes d: with ok (OK, onOk) the panels shown are
@@ -2325,7 +2342,7 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	st.settingsPanel = nil
 	returnToDocument(a, buf)
 	if ok {
-		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document."
+		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document." + wordSegNote(st, d)
 	}
 	return "NVDA closed its settings dialog without applying " + name + " (Cancel), back in the document."
 }
