@@ -59,10 +59,19 @@ func voLabelsOf(a *announcer, create bool) map[int]string {
 	return a.vo.labels[a.page][url]
 }
 
-// voLabelled is fe as VoiceOver reads it: a copy named by its custom label
-// when it (or its active descendant) has one, else fe itself. fe is never
+// voLabelled is fe as VoiceOver reads it: a copy with Chrome's image
+// annotation (voImageFocused, voimage.go), named by its custom label when
+// it (or its active descendant) has one, else fe itself. fe is never
 // changed, as NVDA reads the same element.
 func voLabelled(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	return voLabelOnly(a, voImageFocused(a, fe))
+}
+
+// voLabelOnly is voLabelled without looking up Chrome's image annotation:
+// fe named by its custom label. The label replaces the name Chrome gives an
+// eligible image, its prompt with it, so the image is then said as a
+// silently eligible one ("Unlabeled graphic" after the label).
+func voLabelOnly(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
 	labels := voLabelsOf(a, false)
 	if fe == nil || len(labels) == 0 {
 		return fe
@@ -71,6 +80,9 @@ func voLabelled(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement 
 	if l, ok := labels[fe.NodeID]; ok && fe.NodeID != 0 {
 		c := *fe
 		c.Name = &l
+		if c.VoiceOverImageAnnotation == preset.VoiceOverImageEligible {
+			c.VoiceOverImageAnnotation = preset.VoiceOverImageSilentlyEligible
+		}
 		out = &c
 	}
 	if ad := fe.ActiveDescendant; ad != nil && ad.NodeID != 0 {

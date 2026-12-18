@@ -162,6 +162,9 @@ type voState struct {
 	// playwright.Page), then per URL (without its fragment), by the item's
 	// backendDOMNodeId, for the session (volabel.go).
 	labels map[any]map[string]map[int]string
+	// imageOf is focused elements as Chrome gives them to VoiceOver with
+	// their image annotation status, by the element read (voImageFocused).
+	imageOf map[*preset.FocusedElement]*preset.FocusedElement
 	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
 	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
 	lastSpeech []string
@@ -1365,7 +1368,8 @@ func voCount(m *voMenu) string {
 // reading cursor play no part.
 func voBuf(a *announcer) (*vbuf, error) {
 	buf, err := buildVoVbuf(a.cdp, nil, contentLangsOf(a))
-	voLabelBuf(a, buf) // VoiceOver's custom labels (volabel.go)
+	voAnnotateBuf(a, buf) // Chrome's unlabeled images (voimage.go)
+	voLabelBuf(a, buf)    // VoiceOver's custom labels (volabel.go)
 	return buf, err
 }
 
@@ -1382,7 +1386,8 @@ func voFindBuf(a *announcer, format bool) (*vbuf, error) {
 		set.ReportFontName, set.ReportFontSize, set.ReportFontAttributes, set.ReportColor = true, true, true, true
 	}
 	buf, err := buildVoVbuf(a.cdp, &set, contentLangsOf(a))
-	voLabelBuf(a, buf) // VoiceOver's custom labels (volabel.go)
+	voAnnotateBuf(a, buf) // Chrome's unlabeled images (voimage.go)
+	voLabelBuf(a, buf)    // VoiceOver's custom labels (volabel.go)
 	return buf, err
 }
 
@@ -2757,6 +2762,10 @@ type voNode struct {
 	// descFrom is "title" when it has a description (an abbr title,
 	// voHeardWords), else "".
 	descFrom string
+	// image is Chrome's image annotation status for an image without usable
+	// alt text, or a link holding only one (voimage.go); an eligible one's
+	// name has Chrome's prompt.
+	image preset.VoiceOverImageAnnotation
 }
 
 type voKindOf int
@@ -2870,7 +2879,8 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
-	voLabelTree(a, t) // VoiceOver's custom labels (volabel.go)
+	voAnnotateTree(a, t) // Chrome's unlabeled images (voimage.go)
+	voLabelTree(a, t)    // VoiceOver's custom labels (volabel.go)
 	t.lang = langOf(a)
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	t.images = a.voWeb.images
@@ -3128,8 +3138,9 @@ func voHasInner(t *voTree, i int) bool {
 // voImageSkipped reports whether n is an image the VoiceOver cursor of t
 // doesn't land on, by VoiceOver's Navigate Images setting: With
 // Descriptions (the default) skips one with no name (an <img> without alt
-// text), Never every image, Always none. A focusable image is never skipped:
-// it takes focus, as any control.
+// text; the frame's first image Chrome annotates has its prompt as its name,
+// voimage.go, so it isn't skipped), Never every image, Always none. A
+// focusable image is never skipped: it takes focus, as any control.
 func voImageSkipped(t *voTree, n voNode) bool {
 	if !voIsImage(n.role) || n.focusable {
 		return false
@@ -4481,7 +4492,9 @@ func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *pre
 	if err != nil || fe == nil {
 		return nil
 	}
-	fe = voLabelled(a, fe) // VoiceOver's custom label (volabel.go)
+	// Chrome's image annotation (voimage.go), then VoiceOver's custom label
+	// (volabel.go).
+	fe = voLabelOnly(a, voImageOf(t, n, fe))
 	if with != nil {
 		with(obj, fe)
 	}
@@ -4559,6 +4572,10 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 		return marker
 	}
 	if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
+		// An image Chrome gives its prompt as its name has it already
+		// (voImageOf); a silently eligible one is said by its file name, as
+		// any unnamed image, its role word "Unlabeled graphic" (low
+		// confidence for the two together).
 		switch {
 		case voTreeKind(t, n) == voLeaf && !voControlRoles[node.role]:
 			if s := voTreeText(t, n); s != "" {
@@ -4841,7 +4858,7 @@ func voCallBackendInto(a *announcer, id int, fn string, into any, args ...any) e
 // reads in it), else n alone; nil when it can't be read.
 func voItemElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 	if f := voFocused(a); f != nil && f.NodeID != 0 && f.NodeID == t.nodes[n].backend {
-		return voLabelled(a, f) // a copy when labelled: NVDA reads f
+		return voLabelOnly(a, voImageOf(t, n, f)) // a copy when changed: NVDA reads f
 	}
 	return voElement(a, t, n)
 }
@@ -6583,7 +6600,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 	if fe == nil {
 		return voWebAreaSpeech(a)
 	}
-	item := *fe
+	item := *voImageFocused(a, fe) // Chrome's image annotation (voimage.go)
 	item.Context = nil
 	return voAnnounce(a, &item, nil), nil
 }

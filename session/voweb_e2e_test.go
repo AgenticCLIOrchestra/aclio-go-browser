@@ -558,3 +558,110 @@ func TestE2EVoiceOverWebRegionCursorTextReplaced(t *testing.T) {
 		t.Errorf("the silenced status under the cursor: VoiceOver %q, want Saved 2 from the cursor", said)
 	}
 }
+
+// Chrome's image annotation (voimage.go): with a screen reader running,
+// Chrome gives the first image of at least 16x16 without usable alt text in
+// a frame its prompt as its name, and every such image the role word
+// "Unlabeled graphic". Under Navigate Images' default, With Descriptions,
+// the VoiceOver cursor lands on the first, which now has a description, and
+// skips the second; the 10x10 image and the alt="" one are as before. Under
+// Always the second is said by its file name, "Unlabeled graphic". The
+// rotor's Images list, VO+Command+G and Quick Nav's G say them so too (the
+// find commands without a file name, as for any unnamed image). A link
+// holding only such an image is read with the prompt, by the cursor and on
+// focus. NVDA's speech has neither the prompt nor the role word.
+func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
+	e2e(t)
+	const prompt = "To get missing image descriptions, open the context menu."
+	const unlabeled = "Unlabeled graphic"
+	const onImage = "You are currently on an Unlabeled graphic, inside of HTML content."
+	srv := pageServer(t, `<!doctype html><title>Images</title>
+<h1>Shop</h1>
+<img src="/a.png" width="20" height="20">
+<img src="/b.png" width="20" height="20">
+<img src="/c.png" width="10" height="10">
+<img src="/d.png" width="20" height="20" alt="">
+<p>End</p>`)
+	for _, c := range []struct {
+		images preset.VoiceOverNavigateImages
+		want   [][]string
+	}{
+		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {prompt, unlabeled, onImage, exitHint}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {prompt, unlabeled, onImage, exitHint}, {"b.png", unlabeled, onImage, exitHint}, {"c.png", "image", onPage("image"), exitHint}, {"End"}}},
+	} {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverNavigateImages(b, c.images)
+		for i, want := range c.want {
+			_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+			if !reflect.DeepEqual(vo, want) {
+				t.Errorf("%q, step %d: VoiceOver %q, want %q (%q)", c.images, i+1, vo, want, results)
+			}
+		}
+	}
+
+	// The rotor's Images list, VO+Command+G and Quick Nav's G.
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages})
+	first := []string{prompt, unlabeled, onImage, exitHint}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+U", []string{"Images menu", prompt + " " + unlabeled}},
+		{"ArrowDown", []string{unlabeled}},
+		{"ArrowDown", []string{"image"}},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("Images list, %s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+	b = openAnnouncing(t, srv, "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Command+G", first},
+		{"VO+Command+G", []string{unlabeled, onImage, exitHint}},
+		{"VO+Command+G", []string{"image", onPage("image"), exitHint}},
+		{"VO+Command+Shift+G", []string{unlabeled, onImage, exitHint}},
+		{"VO+Command+Shift+G", first},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+	}
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("VO+q"))
+	if _, vo, results := browseStep(t, b, press("g")); !reflect.DeepEqual(vo, first) {
+		t.Errorf("Quick Nav g: VoiceOver %q, want %q (%q)", vo, first, results)
+	}
+
+	// A link holding only such an image is read with its prompt, as an
+	// image-only link with alt text is with its alt, by the cursor and on
+	// focus; NVDA's speech has neither the prompt nor "Unlabeled graphic".
+	srv = pageServer(t, `<!doctype html><title>Link</title>
+<h1>Shop</h1>
+<a href="#home"><img src="/a.png" width="20" height="20"></a>
+<p>End</p>`)
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("VO+ArrowRight"))
+	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || !slices.Contains(vo, prompt) || !slices.Contains(vo, "link") || slices.Contains(vo, unlabeled) {
+		t.Errorf("cursor on the link: VoiceOver %q, want its prompt and link (%q)", vo, results)
+	}
+	b = openAnnouncing(t, srv, "/")
+	nvda, vo, results := browseStep(t, b, press("Tab"))
+	if !slices.Contains(vo, prompt) || !slices.Contains(vo, "link") {
+		t.Errorf("Tab to the link: VoiceOver %q, want its prompt and link (%q)", vo, results)
+	}
+	if s := strings.Join(nvda, " "); strings.Contains(s, "missing image") || strings.Contains(s, "Unlabeled") {
+		t.Errorf("Tab to the link: NVDA %q, want no annotation", nvda)
+	}
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, key := range []string{"Control+Home", "ArrowDown", "ArrowDown", "k"} {
+		if got, _, _ := browseStep(t, b, press(key)); strings.Contains(strings.Join(got, " "), "missing image") || strings.Contains(strings.Join(got, " "), "Unlabeled") {
+			t.Errorf("NVDA browse %s: %q, want no annotation", key, got)
+		}
+	}
+}

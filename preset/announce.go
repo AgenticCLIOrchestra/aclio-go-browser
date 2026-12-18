@@ -400,6 +400,75 @@ var voChromeRoleWords = map[string]string{
 	"MathMLMath":      "math",
 }
 
+// VoiceOverImageAnnotation is Chrome's image annotation status for an image
+// whose name is blank or trivial (VoiceOverImageName), as the session works
+// it out from the page (Chromium's AXImageAnnotator, which the renderer runs
+// whenever a screen reader is, with Google's image descriptions off):
+// the first eligible image in a frame is VoiceOverImageEligible
+// (kEligibleForAnnotation), every later one VoiceOverImageSilentlyEligible
+// (kSilentlyEligibleForAnnotation). The zero value is none.
+type VoiceOverImageAnnotation int
+
+const (
+	VoiceOverImageNone VoiceOverImageAnnotation = iota
+	// VoiceOverImageEligible: Chrome adds its prompt to the name
+	// (voUnlabeledImageWords.prompt) and VoiceOver says "Unlabeled graphic".
+	VoiceOverImageEligible
+	// VoiceOverImageSilentlyEligible: "Unlabeled graphic", the name as it is.
+	VoiceOverImageSilentlyEligible
+)
+
+// voUnlabeledImageWords are Chrome's words for an image eligible for
+// annotation (VoiceOverImageAnnotation):
+//   - prompt, IDS_AX_IMAGE_ELIGIBLE_FOR_ANNOTATION, which
+//     AXPlatformNodeBase::GetName (ax_platform_node_base.cc) appends to the
+//     name of a kEligibleForAnnotation image
+//     (BrowserAccessibility::GetLocalizedStringForImageAnnotationStatus;
+//     nothing for a silently eligible one). ax_platform_node_cocoa.mm's
+//     isNameFromLabel returns YES for that status, so VoiceOver gets it as
+//     the image's description. NVDA 2025.3 with Chrome 143 says "unlabeled
+//     graphic, to get missing image descriptions open the context menu"
+//     (https://www.powermapper.com/tests/screen-readers/labelling/button-img-no-alt/),
+//     and a VoiceOver user hears the prompt in Edge
+//     (https://www.applevis.com/forum/macos-mac-apps/context-menu-microsoft-edge).
+//     Medium confidence for the Mac string: Chrome's .grd holding it wasn't
+//     read, so a Mac-only variant isn't ruled out.
+//   - role, IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION, which
+//     accessibilityRoleDescription (ax_platform_node_cocoa.mm) returns
+//     through GetLocalizedRoleDescriptionForUnlabeledImage for both
+//     eligible statuses, not lowercased as an aria-roledescription is
+//     (https://github.com/imputnet/helium/issues/3078). Medium-high
+//     confidence.
+var voUnlabeledImageWords = struct{ prompt, role string }{
+	prompt: "To get missing image descriptions, open the context menu.",
+	role:   "Unlabeled graphic",
+}
+
+// VoiceOverUnlabeledImageRole is VoiceOver's role word for an image with
+// an image annotation status ("Unlabeled graphic").
+func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
+
+// VoiceOverImageName is the name Chrome gives VoiceOver for an element
+// named name with image annotation status st: for VoiceOverImageEligible,
+// Chrome's prompt after the name, joined by ". " (alt="the" is "the. To get
+// missing image descriptions, open the context menu."), or alone for a
+// blank one; name as it is otherwise.
+func VoiceOverImageName(name string, st VoiceOverImageAnnotation) string {
+	if st != VoiceOverImageEligible {
+		return name
+	}
+	if strings.TrimSpace(name) == "" {
+		return voUnlabeledImageWords.prompt
+	}
+	return name + ". " + voUnlabeledImageWords.prompt
+}
+
+// isImageRole reports whether role (Chromium's internal one chromeRole) is
+// one VoiceOver gets as an image (NSAccessibilityImageRole).
+func isImageRole(role, chromeRole string) bool {
+	return role == "image" || role == "img" || chromeRole == "SvgRoot"
+}
+
 // dateTimeWord is Chromium's word for its DateTime role (an <input> of type
 // datetime-local, week or month) by the input type: IDS_AX_ROLE_DATE_TIME_LOCAL,
 // _WEEK, _MONTH, otherwise IDS_AX_ROLE_DATE_TIME.
@@ -1027,6 +1096,9 @@ type element struct {
 	// voClickable is set when VoiceOver says "clickable" for it
 	// (FocusedElement.VoiceOverClickable).
 	voClickable bool
+	// voImage is its image annotation status, which VoiceOver says as
+	// "Unlabeled graphic" (FocusedElement.VoiceOverImageAnnotation).
+	voImage VoiceOverImageAnnotation
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -1078,7 +1150,7 @@ func elementOf(fe *FocusedElement) element {
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, landmark: fe.VoiceOverGroup && fe.VoiceOverLandmark, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
-		voClickable: fe.VoiceOverClickable,
+		voClickable: fe.VoiceOverClickable, voImage: fe.VoiceOverImageAnnotation,
 	}
 }
 
@@ -1964,6 +2036,10 @@ func isDisclosureTriangle(e element) bool {
 // NSAccessibilityComboBoxRole, as Chromium gives kTextFieldWithComboBox and
 // kComboBoxMenuButton no role description of its own).
 func roleWord(e element, w wording) string {
+	if e.voImage != VoiceOverImageNone && isImageRole(e.role, e.chromeRole) {
+		// accessibilityRoleDescription checks the annotation status first.
+		return voUnlabeledImageWords.role
+	}
 	if d := deref(e.state.RoleDescription); d != "" {
 		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
 	}
@@ -2326,7 +2402,7 @@ func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string 
 	if name == "" {
 		name = f.Content
 	}
-	e := element{role: f.Role, chromeRole: f.ChromeRole, name: f.Name, state: f.AXState, inMenu: f.InMenu}
+	e := element{role: f.Role, chromeRole: f.ChromeRole, name: f.Name, state: f.AXState, inMenu: f.InMenu, voImage: f.VoiceOverImageAnnotation}
 	role := roleWord(e, w)
 	if popupWord(e) != "" && !isComboBox(e) && deref(f.AXState.RoleDescription) == "" {
 		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop

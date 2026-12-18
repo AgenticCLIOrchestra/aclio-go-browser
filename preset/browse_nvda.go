@@ -80,6 +80,10 @@ type BrowseField struct {
 	// other target or one whose role the buffer doesn't learn; empty when
 	// it has no aria-details (see the session's vbuf.bufferDetails).
 	BufferDetails []string
+	// VoiceOverImageAnnotation is as FocusedElement's, set (by the session)
+	// in VoiceOver's own buffers alone, whose Name it has already
+	// augmented (VoiceOverImageName). NVDA's buffer never has it.
+	VoiceOverImageAnnotation VoiceOverImageAnnotation
 }
 
 // BrowseContentPart is a piece of a single-line field's content: text, or

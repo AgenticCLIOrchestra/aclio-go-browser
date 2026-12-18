@@ -32,6 +32,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README's "In a locale" (a new "NVDA's default language") and "Text in another language", and the agent's locale guide, say so
 - Updated tests: `TestE2ENVDALocale` (the voice's language and the locale's), `TestMathSSMLSpeech` (`mathSSMLSpeech` takes NVDA's default language), the inert-settings defaults. New tests: `TestSpeechLanguageOf`, `TestSpeechLocale`, `TestE2EGermanNVDAVoice`
 
+## [0.349.0] - 2026-12-18
+
+### Fixed
+- VoiceOver reads Chrome's unlabeled-image prompt and role. With a screen reader running, Chrome's renderer always runs its image annotator (`AXImageAnnotator`, `ax_annotators_manager.cc`, `ax_image_annotator.cc`; Google's image descriptions off, the default). CDP's tree doesn't carry what the browser adds, so the session now works it out per frame (`session/voimage.go`). An image qualifies when it isn't ignored, its name is blank or trivial (fewer than 3 characters left once stopwords and words with no letter are dropped: `alt="the"`, a bare file name; the stopword list is a conservative reconstruction, medium-low confidence) but not `alt=""`, it isn't the only content of a named link or document, its box is at least 16x16 CSS px, it has a src, and its document is http, https, file or data:
+  - The first such image in a frame (DOM order) is eligible. Chrome adds "To get missing image descriptions, open the context menu." to its name (after ". " when it has one), so under Navigate Images' default ("With Descriptions") the VoiceOver cursor now lands on it, where it skipped it. VO+ArrowRight on a 20x20 `<img src="/a.png">` says "To get missing image descriptions, open the context menu.", "Unlabeled graphic", then its hint
+  - Every later one is silently eligible: no prompt, still skipped under "With Descriptions", said by its file name and "Unlabeled graphic" under "Always" (low confidence on that pair)
+  - Both are "Unlabeled graphic" (not lowercased, ahead of an `aria-roledescription`) where VoiceOver said "image": focus speech, the cursor, the rotor's Images list, VO+Command+G, Quick Nav's G and i, the hint ("You are currently on an Unlabeled graphic, …") and VO+Fn+F3
+  - A link whose only content is such an image is read with the image's name, as an image-only link with alt text is
+  - The words are in one place (`voUnlabeledImageWords` in `preset/announce.go`): the prompt at medium confidence (heard with NVDA and Chrome 143; the Mac string wasn't read), the role at medium-high. The status is carried on `FocusedElement.VoiceOverImageAnnotation` and `BrowseField.VoiceOverImageAnnotation`, never set in NVDA's paths. NVDA is unchanged. Chrome's "Get Image Descriptions from Google" context-menu item is not simulated
+- The README (the VoiceOver cursor's Navigate Images and the role words), `agent/SCREEN_READER.md` and `voweb.go` describe it
+- `voPage`'s image without alt text (the VoiceOver e2e tests' page) is now 10x10, so it stays the image those tests skip
+- New tests: `TestVoiceOverUnlabeledImage`, `TestVoImageAnnotations`, `TestE2EVoiceOverUnlabeledImage`
+
 ## [0.347.0] - 2026-12-18
 
 ### Fixed

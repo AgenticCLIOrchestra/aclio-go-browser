@@ -2519,3 +2519,110 @@ func TestVoiceOverSpeechRotor(t *testing.T) {
 		t.Error("keyboard help doesn't describe the speech rotor's keys")
 	}
 }
+
+// Chrome's image annotation (voimage.go): per frame, the first image in
+// document order that qualifies is eligible, every later one silently
+// eligible. An image doesn't qualify below 16x16, with alt="", without a src,
+// in a document of another scheme (about:), with a name that isn't trivial,
+// ignored, or as the only content of a named link or document. Stopwords
+// and words with no letter leave a name trivial. A link holding only an
+// eligible image has its status, so VoiceOver reads it with the prompt.
+func TestVoImageAnnotations(t *testing.T) {
+	for name, want := range map[string]bool{
+		"": true, "  ": true, "the": true, "The image": true, "IMG_2041.jpg": true, "ab": true,
+		"Red apple": false, "cat": false, "photo of a dog": false, "Logo": false,
+	} {
+		if got := voImageNameTrivial(name); got != want {
+			t.Errorf("voImageNameTrivial(%q) = %v, want %v", name, got, want)
+		}
+	}
+	nodes := []cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "f1"),
+		voAXNode("2", "heading", false, "Welcome"),
+		voAXNode("3", "image", false, ""),          // 10x10: too small
+		voAXNode("4", "image", false, ""),          // alt=""
+		voAXNode("5", "image", false, "Red apple"), // named
+		voAXNode("6", "image", false, "the"),       // the first eligible
+		voAXNode("7", "image", false, ""),          // later: silently eligible
+		voAXNode("8", "image", false, ""),          // no src
+		voAXNode("9", "link", false, "", "9i"),     // a link holding only an image
+		voAXNode("10", "link", false, "Home", "10i"),
+		voAXNode("11", "image", false, ""), // ignored
+		voAXNode("12", "img", false, ""),   // 16x16: just big enough
+		voAXNode("9i", "image", false, ""),
+		voAXNode("10i", "image", false, ""), // only content of a named link
+		voAXNode("f1", "Iframe", true, "", "f1:1"),
+		voAXNode("f1:1", "RootWebArea", true, "", "f1:2", "f1:3"),
+		voAXNode("f1:2", "image", false, ""), // another frame: its own first
+		voAXNode("f1:3", "image", false, ""),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = 100 + i
+	}
+	nodes[10].Ignored = true // "11"
+	tr := voTreeOf(nodes)
+	facts := func(backend int) (voImageFacts, bool) {
+		f := voImageFacts{Src: "http://x/a.png", Width: 20, Height: 20, DocURL: "http://x/"}
+		switch tr.nodes[tr.byBackend[backend]].id {
+		case "3":
+			f.Width, f.Height = 10, 10
+		case "4":
+			f.EmptyAlt = true
+		case "8":
+			f.Src = ""
+		case "12":
+			f.Width, f.Height = 16, 16
+		}
+		return f, true
+	}
+	got := map[string]preset.VoiceOverImageAnnotation{}
+	for i, st := range voImageAnnotationsOf(tr, facts) {
+		got[tr.nodes[i].id] = st
+	}
+	e, s := preset.VoiceOverImageEligible, preset.VoiceOverImageSilentlyEligible
+	want := map[string]preset.VoiceOverImageAnnotation{
+		"6": e, "7": s, "9": s, "9i": s, "12": s, "f1:2": e, "f1:3": s,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("statuses = %v, want %v", got, want)
+	}
+	// A document of a scheme Chrome doesn't annotate in: none.
+	if got := voImageAnnotationsOf(tr, func(int) (voImageFacts, bool) {
+		return voImageFacts{Src: "http://x/a.png", Width: 20, Height: 20, DocURL: "about:blank"}, true
+	}); len(got) != 0 {
+		t.Errorf("about: document: %v, want none", got)
+	}
+	for _, u := range []string{"https://x/", "file:///p.html", "data:text/html,<img>"} {
+		if !voImageFactsOK(voImageFacts{Src: "a.png", Width: 16, Height: 16, DocURL: u}) {
+			t.Errorf("document %q: not eligible, want eligible", u)
+		}
+	}
+	// The only image of a titled document isn't eligible; of an untitled
+	// one it is.
+	for title, want := range map[string]int{"Photo": 0, "": 1} {
+		doc := voTreeOf([]cdpAXNode{voAXNode("1", "RootWebArea", true, title, "2"), voAXNode("2", "image", false, "")})
+		doc.nodes[1].backend = 5
+		if got := len(voImageAnnotationsOf(doc, func(int) (voImageFacts, bool) {
+			return voImageFacts{Src: "a.png", Width: 20, Height: 20, DocURL: "http://x/"}, true
+		})); got != want {
+			t.Errorf("only image, document titled %q: %d eligible, want %d", title, got, want)
+		}
+	}
+	// The tree: an eligible image's name has the prompt, so the cursor no
+	// longer skips it under With Descriptions; a silently eligible one is
+	// still skipped.
+	for i, st := range voImageAnnotationsOf(tr, facts) {
+		tr.nodes[i].image, tr.nodes[i].name = st, preset.VoiceOverImageName(tr.nodes[i].name, st)
+	}
+	if voImageSkipped(tr, tr.nodes[tr.byID["6"]]) || !voImageSkipped(tr, tr.nodes[tr.byID["7"]]) || !voImageSkipped(tr, tr.nodes[tr.byID["3"]]) {
+		t.Error("With Descriptions: want the eligible image an item, the silently eligible and the small one skipped")
+	}
+	fe := voImageOf(tr, tr.byID["7"], &preset.FocusedElement{Role: strPtr("image"), Name: strPtr("")})
+	if fe.VoiceOverImageAnnotation != s || derefString(fe.Name) != "" {
+		t.Errorf("silently eligible element: %d %q", fe.VoiceOverImageAnnotation, derefString(fe.Name))
+	}
+	orig := &preset.FocusedElement{Role: strPtr("image"), Name: strPtr("")}
+	if fe := voImageOf(tr, tr.byID["9i"], orig); fe == orig || derefString(orig.Name) != "" {
+		t.Error("voImageOf changed the element NVDA reads")
+	}
+}
