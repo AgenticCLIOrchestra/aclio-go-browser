@@ -111,8 +111,8 @@ import (
 // session has downloaded (downloads.go) and the app menu button; Back and
 // Forward, disabled with no page to go to, are skipped. NVDA reads each
 // button as a focus change through IAccessible: its name (IDS_ACCNAME_*),
-// its role, its states and its description, the tooltip
-// (chromeUIWords). The app menu button is views' kPopUpButton
+// its role, its states and its description (its tooltip; Back's and Forward's own,
+// IDS_ACCDESCRIPTION_*, see chromeUIWords). The app menu button is views' kPopUpButton
 // (ROLE_SYSTEM_BUTTONMENU, NVDA's MENUBUTTON) with a menu popup
 // (STATE_SYSTEM_HASPOPUP): "Chrome", "menu button", "subMenu", "Customize and
 // control Google Chrome". ArrowLeft / ArrowRight and Tab / Shift+Tab move
@@ -177,8 +177,8 @@ var chromeUIWords = struct {
 	// Reload's and the app menu button's is their tooltip (IDS_TOOLTIP_RELOAD;
 	// IDS_ACCNAME_APP and IDS_APPMENU_TOOLTIP). toolbarName is the
 	// toolbar's name (none).
-	back, backTip, forward, forwardTip, reload, reloadTip, appMenu, appMenuTip string
-	toolbarName                                                                string
+	back, backDesc, forward, forwardDesc, reload, reloadTip, appMenu, appMenuTip string
+	toolbarName                                                                  string
 }{
 	findName:       "Find",
 	findCount:      "%d of %d",
@@ -188,9 +188,9 @@ var chromeUIWords = struct {
 	voMenu:         "menu",
 	voMenuItem:     "menu item",
 	back:           "Back",
-	backTip:        "Press to go back, context menu to see history",
+	backDesc:       "Press to go back, context menu to see history",
 	forward:        "Forward",
-	forwardTip:     "Press to go forward, context menu to see history",
+	forwardDesc:    "Press to go forward, context menu to see history",
 	reload:         "Reload",
 	reloadTip:      "Reload this page",
 	appMenu:        "Chrome",
@@ -1880,18 +1880,19 @@ func toolbarEnabled(tb *chromeToolbar, c toolbarCtl) bool {
 }
 
 // toolbarElement is button c (not the address bar) as NVDA sees it: its
-// name, role, states and description (its tooltip). The app menu button is
-// a menu button with a menu popup (see the file comment).
+// name, role, states and description (its tooltip; Back's and Forward's own,
+// IDS_ACCDESCRIPTION_*). The app menu button is a menu button with a menu
+// popup (see the file comment).
 func toolbarElement(st *nvdaState, tb *chromeToolbar, c toolbarCtl) *preset.FocusedElement {
 	w := chromeUIWords
 	var name, tip string
 	fe := &preset.FocusedElement{Role: strPtr("button"), NodeID: toolbarNodeAt + int(c)}
 	switch c {
 	case tbBack:
-		name, tip = w.back, w.backTip
+		name, tip = w.back, w.backDesc
 		fe.Disabled = !tb.back
 	case tbForward:
-		name, tip = w.forward, w.forwardTip
+		name, tip = w.forward, w.forwardDesc
 		fe.Disabled = !tb.forward
 	case tbReload:
 		name, tip = w.reload, w.reloadTip
