@@ -621,13 +621,13 @@ func messageObjects(a *announcer, m *browseableMsg) []fgObject {
 
 // logViewerObjects are the Log Viewer's objects: its frame (a silent role,
 // so its name alone), then its read-only multi-line edit, read at its
-// caret's line.
+// caret's line (its selection, when it has one).
 func logViewerObjects(a *announcer, m *browseableMsg) []fgObject {
 	title, textbox := logViewerTitle, "textbox"
 	text := strings.Join(m.lines, "\n")
 	edit := &preset.FocusedElement{Role: &textbox, Value: &text}
 	edit.ReadOnly, edit.Multiline = true, true
-	edit.Caret = &preset.FieldCaret{Line: m.lines[m.line]}
+	edit.Caret = &preset.FieldCaret{Selected: string(messageSelectedText(m)), Line: m.lines[messageCaretLine(m)]}
 	return []fgObject{{fe: &preset.FocusedElement{Name: &title}, node: -1}, {fe: edit, node: -1}}
 }
 

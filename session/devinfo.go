@@ -1169,7 +1169,7 @@ func navigatorDevInfo(a *announcer, st *nvdaState) (string, error) {
 	}
 	st.logText += text
 	openLogViewer(a, text)
-	return "NVDA logged developer info for its navigator object (its role, states, IAccessible2 role, states, attributes and relations, as Chrome exposes them) and opened its Log Viewer on it, a window of its own: keys go to its read-only text (Up and Down arrow read its lines), Escape closes it.", nil
+	return "NVDA logged developer info for its navigator object (its role, states, IAccessible2 role, states, attributes and relations, as Chrome exposes them) and opened its Log Viewer on it, a window of its own: keys go to its read-only text (the arrows, Control+arrows, Home / End and Control+Home / End move its caret and NVDA reads there; Shift selects; Control+C copies), Escape closes it.", nil
 }
 
 // openLogViewer shows text, NVDA's new log entry, in the Log Viewer
@@ -1182,6 +1182,10 @@ func openLogViewer(a *announcer, text string) {
 	st := a.nvda
 	m := &browseableMsg{title: logViewerTitle, text: text, logViewer: true}
 	m.lines = strings.Split(text, "\n") // the last one empty: the text ends in a newline
+	m.doc = newTextResult(text, func(text []rune, o int) (int, int) {
+		return lineWordAt(winWordUnit(st, true), text, o, false)
+	}, false)
+	m.caret.anchoredAtStart = true
 	st.message = m
 	// The window's own speech isn't a command's report: in on-demand
 	// speech mode it is silent.
@@ -1204,23 +1208,172 @@ func sayLogViewer(a *announcer, m *browseableMsg) {
 
 // sayLogLine says the Log Viewer's line at the caret ("blank" when empty).
 func sayLogLine(a *announcer, m *browseableMsg) {
-	if l := m.lines[m.line]; strings.TrimSpace(l) != "" {
+	if l := m.lines[messageCaretLine(m)]; strings.TrimSpace(l) != "" {
 		sayNVDA(a, l)
 		return
 	}
 	sayNVDA(a, tr(a, "blank"))
 }
 
-// logViewerKey handles key k in the Log Viewer: the arrows move its caret
-// a line and NVDA reads the line it lands on (an edit's caret stays at the
-// first or last line, and NVDA reads it again), Control+Home / Control+End
-// go to its start or end, Escape closes it (onOutputKeyDown), back where
-// the focus was; NVDA+Up arrow reads the line, NVDA+Down arrow reads on to
-// the end, NVDA+T says the title.
-func logViewerKey(a *announcer, buf *vbuf, k key) string {
+// logSel is the Log Viewer's selection as its edit has it: its anchor and
+// its active end, the caret.
+func logSel(m *browseableMsg) (anchor, active int) {
+	if m.caret.anchoredAtStart {
+		return m.caret.start, m.caret.end
+	}
+	return m.caret.end, m.caret.start
+}
+
+// setLogSel selects from anchor to active (the caret) in the Log Viewer.
+func setLogSel(m *browseableMsg, anchor, active int) {
+	n := len(m.doc.text)
+	anchor, active = min(max(anchor, 0), n), min(max(active, 0), n)
+	if anchor <= active {
+		m.caret = docCaret{start: anchor, end: active, anchoredAtStart: true}
+	} else {
+		m.caret = docCaret{start: active, end: anchor}
+	}
+}
+
+// logLineBounds is the line of text p is on: its start, and its end (its
+// line feed, or the text's end).
+func logLineBounds(text []rune, p int) (int, int) {
+	p = min(max(p, 0), len(text))
+	s, e := p, p
+	for s > 0 && text[s-1] != '\n' {
+		s--
+	}
+	for e < len(text) && text[e] != '\n' {
+		e++
+	}
+	return s, e
+}
+
+// logMove is where the Log Viewer's edit (a Windows rich edit) takes its
+// caret from p for key k (its Shift aside), and the unit NVDA reads there
+// (editableText's caret scripts): Left / Right arrow a character, Home /
+// End the line's start / end (by character), Up / Down arrow the line above
+// / below at the same column (by line), Control+Left / Right arrow the word
+// before / the next one (words as winWordUnit has them, a line feed a word
+// of its own), Control+Up / Down arrow the paragraph's start / the next one
+// (a line here, read as one), Control+Home / End the text's start / end
+// (by line), Page Up / Down a page of lines up / down at the same column
+// (by line). ok is false for any other key.
+func logMove(m *browseableMsg, k key, p, page int) (to int, unit recogUnit, ok bool) {
+	text := m.doc.text
+	ls, le := logLineBounds(text, p)
+	switch {
+	case k.alt || k.meta || k.nvda:
+		return p, 0, false
+	case k.ctrl && k.base == "Home":
+		return 0, recogLine, true
+	case k.ctrl && k.base == "End":
+		return len(text), recogLine, true
+	case k.ctrl && k.base == "ArrowLeft":
+		if p == 0 {
+			return 0, recogWordUnit, true
+		}
+		s, _ := m.doc.unitAt(recogWordUnit, p-1)
+		return s, recogWordUnit, true
+	case k.ctrl && k.base == "ArrowRight":
+		if p >= len(text) {
+			return len(text), recogWordUnit, true
+		}
+		_, e := m.doc.unitAt(recogWordUnit, p)
+		return min(e, len(text)), recogWordUnit, true
+	case k.ctrl && k.base == "ArrowUp":
+		if p > ls {
+			return ls, recogLine, true
+		}
+		s, _ := logLineBounds(text, ls-1)
+		return s, recogLine, true
+	case k.ctrl && k.base == "ArrowDown":
+		return min(le+1, len(text)), recogLine, true
+	case k.ctrl:
+		return p, 0, false
+	case k.base == "ArrowLeft":
+		return max(p-1, 0), recogCharacter, true
+	case k.base == "ArrowRight":
+		return min(p+1, len(text)), recogCharacter, true
+	case k.base == "Home":
+		return ls, recogCharacter, true
+	case k.base == "End":
+		return le, recogCharacter, true
+	case k.base == "PageUp" || k.base == "PageDown":
+		return logLines(text, p, ls, page, k.base == "PageDown"), recogLine, true
+	case k.base == "ArrowUp":
+		if ls == 0 {
+			return p, recogLine, true // the first line: the caret stays
+		}
+		s, e := logLineBounds(text, ls-1)
+		return min(s+p-ls, e), recogLine, true
+	case k.base == "ArrowDown":
+		if le >= len(text) {
+			return p, recogLine, true // the last line: the caret stays
+		}
+		s, e := logLineBounds(text, le+1)
+		return min(s+p-ls, e), recogLine, true
+	}
+	return p, 0, false
+}
+
+// sayLogUnit is what NVDA reads of unit u at the Log Viewer's caret p as it
+// moves (speakTextInfo, reason CARET, in an edit): the character, spelled
+// with its symbol, the word, or the line; "blank" on a line feed or at the
+// end of the text.
+func sayLogUnit(a *announcer, m *browseableMsg, u recogUnit, p int) {
+	text := m.doc.text
+	blank := p >= len(text) || text[p] == '\n'
+	switch {
+	case u == recogLine:
+		sayLogLine(a, m)
+	case blank:
+		sayNVDA(a, tr(a, "blank"))
+	case u == recogCharacter:
+		loc := speechLocale(a) // the log has no language: NVDA's default
+		sayNVDA(a, append(spellAtCaretIn(a, loc, text, p), delayedDescriptionIn(a, loc, text, p)...)...)
+	default:
+		s, e := m.doc.unitAt(recogWordUnit, p)
+		sayNVDA(a, lineWordSpeech(a, text, s, e)...)
+	}
+}
+
+// logCaretMoved is review.handleCaretMove as the Log Viewer's caret moves:
+// in object review, with the review cursor following the caret
+// (reviewCursor.followCaret) and the navigator object on the edit, the
+// review cursor goes to the caret.
+func logCaretMoved(a *announcer, m *browseableMsg) {
+	st := a.nvda
+	if a.cdp == nil || st.message != m || !nvdaSettingsOf(st).FollowCaret || reviewModeOf(st) != reviewObject {
+		return
+	}
+	t := focusedWindowTree(a, st)
+	if t == nil || t.focus < 0 {
+		return
+	}
+	if cur := winSync(a, st, t); cur == t.focus {
+		st.winNav.line, st.winNav.offset = runeLinePos(m.doc.text, messageCaretPos(m))
+	}
+}
+
+// logViewerKey handles key k (pressed repeats times before it) in the Log
+// Viewer, a read-only multi-line edit with NVDA's editable text scripts
+// (editableText.EditableText): the caret keys (logMove) move its caret and
+// NVDA reads the unit there (sayLogUnit), what was selected said
+// unselected (auto select detection); Shift with them, and Control+A,
+// select ("… selected" / "… unselected"); Control+C copies the selection,
+// NVDA saying nothing (the edit copies it: not a script of NVDA's); Escape
+// closes it (onOutputKeyDown), back where the focus was; NVDA+Up arrow
+// reads the line, NVDA+Down arrow reads on to the end, NVDA+Shift+Up arrow
+// the selection, NVDA+T the title.
+func logViewerKey(a *announcer, buf *vbuf, k key, repeats int) string {
 	st := a.nvda
 	m := st.message
 	const notSimulated = "NVDA's Log Viewer is open: that key isn't simulated there, and it didn't reach the page."
+	const reported = "NVDA reported this in its Log Viewer; nothing changed."
+	text := m.doc.text
+	anchor, active := logSel(m)
+	old := selection{anchor, active}
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda && !k.shift:
 		st.message = nil
@@ -1231,41 +1384,97 @@ func logViewerKey(a *announcer, buf *vbuf, k key) string {
 		onDemand(st, func() {
 			switch {
 			case k.base == "ArrowUp" && !k.shift:
-				sayLogLine(a, m)
+				if l := m.lines[messageCaretLine(m)]; repeats > 0 && strings.TrimSpace(l) != "" {
+					saySpelling(a, l, repeats > 1)
+				} else {
+					sayLogLine(a, m)
+				}
 				msg = "NVDA read the Log Viewer's line at its caret; nothing changed."
 			case k.base == "ArrowUp" && k.shift:
-				sayNVDA(a, tr(a, "No selection"))
-				msg = "NVDA reported this in its Log Viewer; nothing changed."
+				sayWindowSelection(a, messageSelectedText(m), repeats)
+				msg = reported
 			case k.base == "ArrowDown" && !k.shift:
-				for ; m.line < len(m.lines); m.line++ {
-					if strings.TrimSpace(m.lines[m.line]) != "" {
-						sayNVDA(a, m.lines[m.line])
+				last := len(m.lines) - 1
+				for l := messageCaretLine(m); l <= last; l++ {
+					if strings.TrimSpace(m.lines[l]) != "" {
+						sayNVDA(a, m.lines[l])
 					}
 				}
-				m.line = len(m.lines) - 1
+				messageCaretToLine(m, last)
+				logCaretMoved(a, m)
 				msg = "NVDA read its Log Viewer to the end."
 			case strings.EqualFold(k.base, "t") && !k.shift:
 				sayNVDA(a, logViewerTitle)
-				msg = "NVDA reported this in its Log Viewer; nothing changed."
+				msg = reported
 			}
 		})
 		return msg
-	case k.ctrl || k.alt || k.meta || k.shift:
-		switch {
-		case k.base == "Home" && k.ctrl && !k.alt && !k.shift && !k.meta:
-			m.line = 0
-		case k.base == "End" && k.ctrl && !k.alt && !k.shift && !k.meta:
-			m.line = len(m.lines) - 1
-		default:
-			return notSimulated
+	case k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "a"):
+		setLogSel(m, 0, len(text))
+		speakSelectionChange(a, text, old, selection{0, len(text)}, false)
+		logCaretMoved(a, m)
+		return "NVDA's Log Viewer: all its text is selected."
+	case k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "c"):
+		t := messageSelectedText(m)
+		if len(t) == 0 {
+			return "NVDA's Log Viewer has no selection: its edit copied nothing, and NVDA said nothing."
 		}
-	case k.base == "ArrowUp":
-		m.line = max(m.line-1, 0)
-	case k.base == "ArrowDown":
-		m.line = min(m.line+1, len(m.lines)-1)
-	default:
+		if !writeClipboard(a, string(t)) {
+			return "NVDA's Log Viewer couldn't copy its selection; NVDA said nothing."
+		}
+		return "NVDA's Log Viewer copied its selected text to the clipboard; NVDA said nothing, as it says nothing copying in an edit."
+	}
+	to, unit, ok := logMove(m, k, active, linesPerPage(a))
+	if !ok {
 		return notSimulated
 	}
-	sayLogLine(a, m)
+	if k.shift {
+		setLogSel(m, anchor, to)
+		a2, c2 := logSel(m)
+		speakSelectionChange(a, text, old, selection{a2, c2}, false)
+		logCaretMoved(a, m)
+		return "NVDA's Log Viewer: its selection changed."
+	}
+	if anchor != active && unit == recogCharacter && (k.base == "ArrowLeft" || k.base == "ArrowRight") {
+		// An edit's Left / Right arrow over a selection collapses it to its
+		// start / end.
+		s, e := selectionBounds(old)
+		to = s
+		if k.base == "ArrowRight" {
+			to = e
+		}
+	}
+	setLogSel(m, to, to)
+	sayLogUnit(a, m, unit, to)
+	speakSelectionChange(a, text, old, selection{to, to}, false)
+	logCaretMoved(a, m)
+	switch unit {
+	case recogCharacter:
+		return "NVDA read the Log Viewer's character at its caret."
+	case recogWordUnit:
+		return "NVDA read the Log Viewer's word at its caret."
+	}
 	return "NVDA read a line of its Log Viewer."
+}
+
+// logLines is the caret n lines below (down) or above p in text, at p's
+// column (ls is p's line start), stopping at the last or first line.
+func logLines(text []rune, p, ls, n int, down bool) int {
+	s, e := ls, 0
+	for i := 0; i < n; i++ {
+		_, le := logLineBounds(text, s)
+		if down {
+			if le >= len(text) {
+				break
+			}
+			s = le + 1
+		} else {
+			if s == 0 {
+				break
+			}
+			s, _ = logLineBounds(text, s-1)
+		}
+	}
+	_, e = logLineBounds(text, s)
+	return min(s+p-ls, e)
 }

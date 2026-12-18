@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.361.0] - 2026-12-18
+
+### Added
+- NVDA's message window (NVDA+X, NVDA+F or NVDA+K pressed twice, NVDA+Shift+Up arrow pressed four times; `session/browseable.go`) takes browse mode's full text-reading keys in its document, as NVDA's `cursorManager` has them. Until now only Up / Down arrow and Control+Home / End read it, and other keys said "that key does nothing there":
+  - Left / Right arrow by character (by symbol name), Control+Left / Right arrow by word (browse mode's words, `wordUnitOf`, within the line), Home / End the line's first and last character, Control+Up / Down arrow and Page Up / Down by line, Alt+Up / Down arrow by sentence (`_caretMovementScriptHelper`). There is no character between two lines, and no move past the end, as in NVDA's virtual buffer
+  - Shift with all of them, and Control+A, select, saying "… selected" / "… unselected" (`_selectionMovementScriptHelper`, `speakSelectionChange`); moving the caret drops the selection, "… unselected"
+  - Control+C copies the selection to the session clipboard as a virtual buffer copies it (paragraphs without their line feeds, joined with CRLF; `_get_clipboardText`) ("Copied to clipboard: …"), or says "No selection" (`script_copyToClipboard`). Alt+C and the Copy button still copy the whole message ("Copied to clipboard")
+  - NVDA+Shift+Up arrow reports the selection ("… selected", spelled pressed twice) instead of always "No selection"; NVDA+Up arrow spells its line pressed twice. NVDA+Down arrow (say all) moves the review cursor to the caret's line without leaving object review (`api.setReviewPosition`)
+  - The review cursor's document review reads the message's text there: NVDA+Numpad7 / Numpad1 no longer skip it on the document or its lines (`review.getDocumentPosition`), the caret moving takes the review cursor to it, switching object review to document review (`review.handleCaretMove`), and NVDA+F10 selects in it. On the window's buttons document review is still skipped
+  - The keys are recog.go's (the content recognition Result's), shared now: `cursorManagerKey`, `recogCaretMove`, `recogSelect` work on any result and `docCaret`, and `newTextResult` makes one of plain text with its own word unit
+- NVDA's Log Viewer (NVDA+F1; `session/devinfo.go`) takes an edit's caret keys with NVDA's editable text echo (`editableText.py`). Until now only Up / Down arrow and Control+Home / End moved its caret, and other keys weren't simulated:
+  - Left / Right arrow and Home / End read the character at the caret ("blank" on a line's end), Control+Left / Right arrow the word (ICU's, `winWordUnit`, a line feed a word of its own), Control+Up / Down arrow the paragraph (a line); Up / Down arrow and Page Up / Down (a page of lines) keep the caret's column
+  - Shift with them, and Control+A, select ("… selected" / "… unselected"); moving the caret drops the selection, "… unselected" (auto select detection)
+  - Control+C copies the selection with nothing said, as NVDA says nothing copying in a native edit. NVDA+Shift+Up arrow reports the selection
+  - Object review reads the edit at its caret and selection, and follows the caret
+- VoiceOver is unchanged: it hears none of NVDA's windows
+- The README's Browseable messages, Log Viewer and Outside the page sections describe it
+- New tests: `TestTextResultUnits`, `TestMessageClipboardText`. Updated tests: `TestE2EBrowseableMessages` (the caret keys, selection, copy and document review in the window), `TestE2EBrowseableGlobals` (the selection reported, say all from the cursor), `TestE2ENVDADevInfo` (the Log Viewer's caret keys, selection and silent copy), `TestE2EReviewEverywhere` (document review in a message window, skipped on its buttons), `TestReviewCommands`, `TestSelectionMessage`
+
 ## [0.360.1] - 2026-12-18
 
 ### Fixed
@@ -4768,6 +4787,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.361.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.360.1...v0.361.0
 [0.360.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.360.0...v0.360.1
 [0.360.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.359.0...v0.360.0
 [0.359.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.358.0...v0.359.0

@@ -170,11 +170,31 @@ type recogWord struct {
 
 // recogResult is a recognition result as NVDA's LinesWordsResult has it:
 // the words joined by a space, each line ended by "\n"; the lines' end
-// offsets; the words' start offsets and rectangles.
+// offsets; the words' start offsets and rectangles. NVDA's message window
+// and Log Viewer (see browseable.go, devinfo.go) read their text through
+// the same offsets (newTextResult), with no rectangles: wordOf, when set,
+// is their word unit in place of the words'. With breakless (a browse mode
+// document's text, as the message window's) a line feed isn't a character
+// of its own, as NVDA's virtual buffer has no character between two blocks:
+// it goes with the character before it, so the caret never rests on it.
 type recogResult struct {
-	text  []rune
-	lines []int
-	words []recogWord
+	text      []rune
+	lines     []int
+	words     []recogWord
+	wordOf    func(text []rune, o int) (int, int)
+	breakless bool
+}
+
+// newTextResult is text (each line ended by "\n") as a result read by
+// offsets, its words those wordOf finds.
+func newTextResult(text string, wordOf func(text []rune, o int) (int, int), breakless bool) *recogResult {
+	r := &recogResult{text: []rune(text), wordOf: wordOf, breakless: breakless}
+	for i, c := range r.text {
+		if c == '\n' {
+			r.lines = append(r.lines, i+1)
+		}
+	}
+	return r
 }
 
 // newRecogResult is the result of lines (LinesWordsResult._parseData).
@@ -211,8 +231,19 @@ func (r *recogResult) unitAt(u recogUnit, o int) (int, int) {
 	n := len(r.text)
 	switch u {
 	case recogCharacter:
+		if r.breakless && o >= 0 && o < n {
+			switch {
+			case r.text[o] == '\n' && o > 0 && r.text[o-1] != '\n':
+				return o - 1, o + 1
+			case r.text[o] != '\n' && o+1 < n && r.text[o+1] == '\n':
+				return o, o + 2
+			}
+		}
 		return o, o + 1
 	case recogWordUnit:
+		if r.wordOf != nil {
+			return r.wordOf(r.text, o)
+		}
 		start := 0
 		for _, w := range r.words {
 			if w.offset > o {
@@ -247,6 +278,9 @@ func (r *recogResult) unitAt(u recogUnit, o int) (int, int) {
 // or "" for a collapsed range), and reports where to and whether it moved.
 func (r *recogResult) move(u recogUnit, from, count int, endPoint string) (int, bool) {
 	low, high := 0, len(r.text)+1 // a move may go one past the end
+	if r.breakless {
+		high = len(r.text) // not in a virtual buffer (allowMoveToUnitOffsetPastEnd)
+	}
 	offset, last, done, first := from, 0, 0, true
 	for done != count && (first || count > 0 && offset > last || count < 0 && offset < last) &&
 		(offset < high || count < 0) && (offset > low || count > 0) {
@@ -296,8 +330,8 @@ func (r *recogResult) wordAt(o int) (recogWord, bool) {
 
 // recogDoc is NVDA's Result document while it has NVDA's focus: its
 // result, the rectangle recognised (NVDA+F5 recognises it again, as NVDA
-// captures the same screen rectangle), its selection (start to end; the
-// caret is at its start) and which end of it is anchored.
+// captures the same screen rectangle), its selection and which end of it
+// is anchored (docCaret).
 //
 // Windows OCR's automatic refresh (RefreshableRecogResultNVDAObject with
 // uwpOcr.autoRefresh): scheduled is a recognition waiting
@@ -307,13 +341,20 @@ func (r *recogResult) wordAt(o int) (recogWord, bool) {
 // stopMonitoring as it loses focus or a refresh fails); sayAllOnFocus is
 // _shouldSayAllOnFirstFocus (uwpOcr.autoSayAllOnResult).
 type recogDoc struct {
-	res             *recogResult
-	clip            recogRect
+	res  *recogResult
+	clip recogRect
+	docCaret
+	scheduled, due bool
+	monitoring     bool
+	sayAllOnFocus  bool
+}
+
+// docCaret is a cursor manager's selection in a result's text, start to
+// end (the caret is at its start, collapsed), and which end of it is
+// anchored (isTextSelectionAnchoredAtStart).
+type docCaret struct {
 	start, end      int
 	anchoredAtStart bool
-	scheduled, due  bool
-	monitoring      bool
-	sayAllOnFocus   bool
 }
 
 // recogNavRectJS is the navigator object's rectangle in the top page's
@@ -555,7 +596,7 @@ func recognizeNavigator(a *announcer, st *nvdaState) (string, error) {
 	}
 	st.math = nil // NVDA's focus leaves the math it was interacting with
 	// _onFirstResult: the focus, say all on it, the next recognition.
-	d := &recogDoc{res: res, clip: clip, anchoredAtStart: true,
+	d := &recogDoc{res: res, clip: clip, docCaret: docCaret{anchoredAtStart: true},
 		sayAllOnFocus: st.settings.OCRAutoSayAllOnResult, scheduled: st.settings.OCRAutoRefresh}
 	st.recog = d
 	read := recogGainFocus(a, d)
@@ -602,21 +643,28 @@ func recogGainFocus(a *announcer, d *recogDoc) int {
 // to its end (sayAll.SayAllHandler.readText(CURSOR.CARET)), the caret
 // moving along, and returns how many lines it read.
 func recogSayAll(a *announcer, d *recogDoc) int {
+	return textSayAll(a, d.res, &d.docCaret)
+}
+
+// textSayAll is say all from caret c's line of res to its end, the caret
+// moving along to the start of the last line read, and returns how many
+// lines it read.
+func textSayAll(a *announcer, res *recogResult, c *docCaret) int {
 	defer sayAllProfile(a.nvda)() // its profile while it reads (see profiles.go)
-	s, _ := d.res.unitAt(recogLine, d.start)
+	s, _ := res.unitAt(recogLine, c.start)
 	n := 0
-	for i, e := range d.res.lines {
+	for i, e := range res.lines {
 		start := 0
 		if i > 0 {
-			start = d.res.lines[i-1]
+			start = res.lines[i-1]
 		}
 		if e <= s {
 			continue
 		}
-		if t := strings.TrimSpace(string(d.res.textOf(start, e))); t != "" {
+		if t := strings.TrimSpace(string(res.textOf(start, e))); t != "" {
 			sayNVDA(a, t)
 		}
-		d.start, d.end = start, start
+		c.start, c.end = start, start
 		n++
 	}
 	return n
@@ -751,6 +799,9 @@ func sayRecogFocus(a *announcer, d *recogDoc) {
 func sayRecogUnit(a *announcer, res *recogResult, u recogUnit, o int) {
 	s, e := res.unitAt(u, o)
 	t := res.textOf(s, e)
+	if u == recogCharacter && res.breakless && len(t) == 2 && t[1] == '\n' {
+		t = t[:1] // the line feed going with it isn't a character there
+	}
 	loc := speechLocale(a) // the text has no language: NVDA's default
 	blank := docBlank(string(t))
 	switch {
@@ -775,13 +826,12 @@ func sayRecogUnit(a *announcer, res *recogResult, u recogUnit, o int) {
 // "first", "last"); to the start (or, with posEnd, the last character) of
 // posUnit there; by count units; then reads the unit there, and what is no
 // longer selected.
-func recogCaretMove(a *announcer, d *recogDoc, u recogUnit, count int, pos string, posUnit *recogUnit, posEnd bool) {
-	res := d.res
+func recogCaretMove(a *announcer, res *recogResult, d *docCaret, u recogUnit, count int, pos string, posUnit *recogUnit, posEnd bool) {
 	os, oe := d.start, d.end
 	if pos == "first" {
 		os, oe = 0, 0
 	} else if pos == "last" {
-		os = max(len(res.text)-1, 0)
+		os, _ = res.unitAt(recogCharacter, max(len(res.text)-1, 0))
 		oe = os
 	}
 	p := os
@@ -820,15 +870,14 @@ func recogCaretMove(a *announcer, d *recogDoc, u recogUnit, count int, pos strin
 // _selectionMovementScriptHelper does: to position to ("first", "last",
 // "all") and/or by count units from its active end, and says what was
 // selected or unselected.
-func recogSelect(a *announcer, d *recogDoc, u recogUnit, count int, to string) {
-	res := d.res
+func recogSelect(a *announcer, res *recogResult, d *docCaret, u recogUnit, count int, to string) {
 	os, oe := d.start, d.end
 	ns, ne := os, oe
 	switch to {
 	case "first":
 		ns, ne = 0, 0
 	case "last":
-		ns = max(len(res.text)-1, 0)
+		ns, _ = res.unitAt(recogCharacter, max(len(res.text)-1, 0))
 		ne = ns
 	case "all":
 		ns, ne = 0, len(res.text)
@@ -941,7 +990,6 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 	const read = "NVDA read its Result document at its cursor; the key didn't reach the page."
 	const selected = "NVDA changed its selection in its Result document; the key didn't reach the page."
 	reported := "NVDA reported this in its Result document; nothing changed, and the key didn't reach the page."
-	line := recogLine
 	switch {
 	case is("NVDA+r"):
 		msg, err := recognizeNavigator(a, st)
@@ -996,9 +1044,6 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 		// Say all from the caret's line, the caret moving along.
 		n := recogSayAll(a, d)
 		return fmt.Sprintf("NVDA read %d lines of its Result document with say all, to its end.", n), true, nil
-	case is("control+a"):
-		recogSelect(a, d, recogCharacter, 0, "all")
-		return selected, true, nil
 	case is("control+c"):
 		t := d.res.textOf(d.start, d.end)
 		if len(t) == 0 {
@@ -1006,81 +1051,104 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 			return reported, true, nil
 		}
 		return "NVDA copied the selected text of its Result document; the key didn't reach the page.", true, copyText(a, string(t))
+	}
+	switch cursorManagerKey(a, d.res, &d.docCaret, is) {
+	case cursorMoved:
+		return read, true, nil
+	case cursorSelected:
+		return selected, true, nil
+	}
+	return "", false, nil
+}
+
+// cursorKeyKind is what a cursor manager's key did (cursorManagerKey).
+type cursorKeyKind int
+
+const (
+	cursorNone     cursorKeyKind = iota // not one of its keys
+	cursorMoved                         // the caret moved, and NVDA read there
+	cursorSelected                      // the selection changed
+)
+
+// cursorManagerKey runs cursorManager's caret and selection scripts
+// (CursorManager.__gestures) for the key is matches, over res with
+// selection d: the arrows, Control with them (words, paragraphs: a line
+// here), Alt+Up / Down arrow (sentences), Home / End, Page Up / Down,
+// Control+Home / End, Shift with all of them, and Control+A. Control+C,
+// which copies, is the caller's.
+func cursorManagerKey(a *announcer, res *recogResult, d *docCaret, is func(...string) bool) cursorKeyKind {
+	line := recogLine
+	switch {
+	case is("control+a"):
+		recogSelect(a, res, d, recogCharacter, 0, "all")
+		return cursorSelected
 	case is("pageUp", "pageDown"):
 		n := linesPerPage(a)
 		if is("pageUp") {
 			n = -n
 		}
-		recogCaretMove(a, d, recogLine, n, "", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogLine, n, "", nil, false)
 	case is("upArrow", "downArrow", "control+upArrow", "control+downArrow"):
 		n := 1
 		if is("upArrow", "control+upArrow") {
 			n = -1
 		}
-		recogCaretMove(a, d, recogLine, n, "", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogLine, n, "", nil, false)
 	case is("leftArrow", "rightArrow"):
 		n := 1
 		if is("leftArrow") {
 			n = -1
 		}
-		recogCaretMove(a, d, recogCharacter, n, "", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogCharacter, n, "", nil, false)
 	case is("control+leftArrow", "control+rightArrow"):
 		n := 1
 		if is("control+leftArrow") {
 			n = -1
 		}
-		recogCaretMove(a, d, recogWordUnit, n, "", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogWordUnit, n, "", nil, false)
 	case is("alt+upArrow", "alt+downArrow"):
 		n := 1
 		if is("alt+upArrow") {
 			n = -1
 		}
-		recogCaretMove(a, d, recogSentenceUnit, n, "", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogSentenceUnit, n, "", nil, false)
 	case is("home", "end"):
-		recogCaretMove(a, d, recogCharacter, 0, "", &line, is("end"))
-		return read, true, nil
+		recogCaretMove(a, res, d, recogCharacter, 0, "", &line, is("end"))
 	case is("control+home"):
-		recogCaretMove(a, d, recogLine, 0, "first", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogLine, 0, "first", nil, false)
 	case is("control+end"):
-		recogCaretMove(a, d, recogLine, 0, "last", nil, false)
-		return read, true, nil
+		recogCaretMove(a, res, d, recogLine, 0, "last", nil, false)
 	case is("shift+rightArrow", "shift+leftArrow"):
 		n := 1
 		if is("shift+leftArrow") {
 			n = -1
 		}
-		recogSelect(a, d, recogCharacter, n, "")
-		return selected, true, nil
+		recogSelect(a, res, d, recogCharacter, n, "")
+		return cursorSelected
 	case is("shift+control+rightArrow", "shift+control+leftArrow"):
 		n := 1
 		if is("shift+control+leftArrow") {
 			n = -1
 		}
-		recogSelect(a, d, recogWordUnit, n, "")
-		return selected, true, nil
+		recogSelect(a, res, d, recogWordUnit, n, "")
+		return cursorSelected
 	case is("shift+downArrow", "shift+upArrow", "shift+control+downArrow", "shift+control+upArrow"):
 		n := 1
 		if is("shift+upArrow", "shift+control+upArrow") {
 			n = -1
 		}
-		recogSelect(a, d, recogLine, n, "")
-		return selected, true, nil
+		recogSelect(a, res, d, recogLine, n, "")
+		return cursorSelected
 	case is("shift+pageDown", "shift+pageUp"):
 		n := linesPerPage(a)
 		if is("shift+pageUp") {
 			n = -n
 		}
-		recogSelect(a, d, recogLine, n, "")
-		return selected, true, nil
+		recogSelect(a, res, d, recogLine, n, "")
+		return cursorSelected
 	case is("shift+end"):
-		recogSelect(a, d, recogLine, 1, "")
-		return selected, true, nil
+		recogSelect(a, res, d, recogLine, 1, "")
+		return cursorSelected
 	case is("shift+home"):
 		// Only when the active end is after the start of the line the
 		// selection starts on (selectToBeginningOfLine).
@@ -1088,16 +1156,18 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 		if !d.anchoredAtStart {
 			active = d.start
 		}
-		if ls, _ := d.res.unitAt(recogLine, d.start); active > ls {
-			recogSelect(a, d, recogLine, -1, "")
+		if ls, _ := res.unitAt(recogLine, d.start); active > ls {
+			recogSelect(a, res, d, recogLine, -1, "")
 		}
-		return selected, true, nil
+		return cursorSelected
 	case is("shift+control+home"):
-		recogSelect(a, d, recogCharacter, 0, "first")
-		return selected, true, nil
+		recogSelect(a, res, d, recogCharacter, 0, "first")
+		return cursorSelected
 	case is("shift+control+end"):
-		recogSelect(a, d, recogCharacter, 1, "last")
-		return selected, true, nil
+		recogSelect(a, res, d, recogCharacter, 1, "last")
+		return cursorSelected
+	default:
+		return cursorNone
 	}
-	return "", false, nil
+	return cursorMoved
 }

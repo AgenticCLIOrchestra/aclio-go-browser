@@ -1718,7 +1718,10 @@ longer hears them, as with the VO lock; NVDA+ keys stay NVDA's.
     it; with the toolbar focused, NVDA+NumpadMinus focuses a button and NVDA+NumpadEnter presses it. Chrome's
     extensions and profile buttons and the find bar's match count, Previous, Next and Close are not simulated.
   - Object review reads the navigator object's text as `NVDAObjectTextInfo` has it (`basicText`: its name, value and
-    description), a field's own text from its caret. There is no document there to review
+    description), a field's own text from its caret. Only a message window's document (its web view, in browse mode)
+    has a document to review: there, on the document or its text, document review reads the message from the
+    navigator object's line (`review.getDocumentPosition`), the message's caret moving takes the review cursor there,
+    in document review (`review.handleCaretMove`), and NVDA+F10 selects in it as on the page. Elsewhere there is none
     (`review.getDocumentPosition` needs a tree interceptor): document review reads the object as object review does,
     and NVDA+Numpad7 / NVDA+Numpad1 skip it, between "Object review" and "Screen review" (blank, as on the page). The
     navigator follows focus as it moves between the window's controls (`followFocus`), and goes back to the page's
@@ -2240,12 +2243,28 @@ opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none
   "edit", "read only", "multi line" (states in value order), then the line at the caret. That's the entry's header:
   logHandler moves the caret to the end of the log before writing. The log's earlier entries (NVDA's start-up) are
   left out: the text is the new entry only, ending in an empty line.
-  - **Keys** go to it, not the page. Up and Down arrow move the caret a line and NVDA reads it ("blank" for the empty
-    one); at the first or last line the caret stays and NVDA reads it again. Control+Home and Control+End go to the
-    start and end. NVDA+Up arrow reads the line, NVDA+Down arrow reads on to the end, NVDA+T says the title. Escape
-    closes it (`onOutputKeyDown`), and focus comes back as from NVDA's other windows: the focused element in focus
-    mode, "<title> document" and the cursor's line in browse mode. Other keys aren't simulated there. The global
-    commands that work in a message window work there too.
+  - **Keys** go to it, not the page, with NVDA's editable text scripts (`editableText.EditableText`), as in any edit:
+    - Up and Down arrow, Page Up and Down (a page of lines, as in browse mode) move the caret, at the same column, and NVDA reads the line ("blank" for the empty
+      one); at the first or last line the caret stays and NVDA reads it again. Control+Home and Control+End go to the
+      start and end, read the same way.
+    - Left and Right arrow move a character and NVDA reads the character at the caret, by its symbol name ("dash");
+      Home and End go to the line's start and end, read the same way. On a line's end, or the text's, NVDA says
+      "blank".
+    - Control+Left and Right arrow move a word and NVDA reads it ("blank" on a line's end). The words are ICU's
+      (`winWordUnit`, standing in for the rich edit's), a line feed a word of its own. Control+Up and Down arrow go
+      to the paragraph's start or the next one (a line here) and read it.
+    - Shift with any of these, and Control+A, select, NVDA saying what changed ("… selected", "… unselected"); moving
+      the caret drops the selection, "… unselected" (auto select detection). Left or Right arrow over a selection
+      collapses it to its start or end.
+    - Control+C copies the selection to the clipboard and NVDA says nothing: copying is the edit's own, not a script
+      of NVDA's.
+    - NVDA+Up arrow reads the line (spelled pressed twice), NVDA+Down arrow reads on to the end, NVDA+Shift+Up arrow
+      reports the selection ("No selection" with none), NVDA+T says the title. Object review reads the edit from its
+      caret, which it follows (`review.handleCaretMove`).
+    - Escape closes it (`onOutputKeyDown`), and focus comes back as from NVDA's other windows: the focused element in
+      focus mode, "<title> document" and the cursor's line in browse mode.
+    - Alt+Up and Down arrow and other keys aren't simulated there. The global commands that work in
+      a message window work there too.
   - In on-demand speech mode the window opens silently (NVDA+F1 isn't `speakOnDemand`).
 - Input help describes the key without opening anything. NVDA+Control+Shift+F1 isn't simulated (see below).
 
@@ -2281,17 +2300,34 @@ turns never copies. VoiceOver's repeats (VO-W-W) are counted as before.
 
 **Browseable messages** (`ui.browseableMessage`) are a dialog of NVDA's own, with the message in a web view NVDA reads
 in browse mode, and Copy and Close buttons. As it opens, NVDA says the dialog ("Formatting", "dialog") and, as on any
-page load, the document's name, then reads the message through, a line at a time (`autoSayAllOnPageLoad`). Keys go to
-it, not the page: ArrowDown / ArrowUp and Control+Home / End read its lines, Tab and Shift+Tab move between it and its
-buttons ("Copy", "button", "Alt plus C"; "Close", "button"; back in it, "<title> document" and its line), Alt+C or
-Copy copies the message ("Copied to clipboard"), and Escape or Close closes it, back in the page ("<title> document"
-and the cursor's line). NVDA's global commands work there: those that don't look at the page as anywhere (NVDA+X,
-NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S, the setting keys, NVDA+Control+C and NVDA+Control+R), the report commands at the window's own
-cursor (NVDA+Up arrow its line, NVDA+Down arrow its lines on, NVDA+Shift+Up arrow "No selection", NVDA+Tab "<title>
-document", NVDA+T its title); the review cursor and object navigation over its objects (the dialog,
-its document with the message's lines as text objects, Copy, Close; see **Outside the page** under the review cursor:
-document review isn't simulated over the message's web view, which reads as object review does); other NVDA commands aren't simulated there. In on-demand speech mode the window opens
-silently, as its speech isn't a command's report, while its reports speak.
+page load, the document's name, then reads the message through, a line at a time (`autoSayAllOnPageLoad`), the
+cursor ending on its last line. Keys go to it, not the page:
+- **Its document** is read with browse mode's keys (`cursorManager`, as in the content recognition Result):
+  - Up and Down arrow, Control+Up and Down arrow (paragraphs: its lines), Page Up and Down, Control+Home and End read
+    by line; at the last line Down arrow reads it again (a virtual buffer doesn't move past its end).
+  - Left and Right arrow read the character ("dot", by its symbol name), Home and End the line's first and last
+    character; there is no character between two lines (NVDA's buffer has none), so Right arrow at a line's end reads
+    the next line's first.
+  - Control+Left and Right arrow read by word (browse mode's words, the Word Segmentation Standard's, within the
+    line), Alt+Up and Down arrow by sentence.
+  - Shift with any of these, and Control+A, select, saying "… selected" / "… unselected" as on the page
+    (`_selectionMovementScriptHelper`); moving the caret drops the selection ("… unselected"), starting from its end
+    less a character when it was selected forwards (`_caretMovementScriptHelper`).
+  - Control+C copies the selection ("Copied to clipboard: Hel", the number of characters from 1024 on), or says "No
+    selection" (`script_copyToClipboard`).
+- **Its buttons:** Tab and Shift+Tab move between the document and its buttons ("Copy", "button", "Alt plus C";
+  "Close", "button"; back in it, "<title> document" and its line). Alt+C or Copy copies the whole message ("Copied to
+  clipboard"), and Escape or Close closes it, back in the page ("<title> document" and the cursor's line).
+- **NVDA's global commands** work there: those that don't look at the page as anywhere (NVDA+X, NVDA+Control+X,
+  NVDA+C, NVDA+End, NVDA+F12, NVDA+S, the setting keys, NVDA+Control+C and NVDA+Control+R), the report commands at the
+  window's own cursor (NVDA+Up arrow its line, NVDA+Down arrow say all from its line on, NVDA+Shift+Up arrow its
+  selection, "No selection" with none, both spelled pressed twice; NVDA+Tab "<title> document", NVDA+T its title).
+- **The review cursor** and object navigation work over its objects (the dialog, its document with the message's lines
+  as text objects, Copy, Close; see **Outside the page** under the review cursor). Its document is a browse mode
+  document, so document review reads the message there, and the review cursor follows its caret, switching from object
+  to document review (`review.handleCaretMove`).
+- Other NVDA commands aren't simulated there. In on-demand speech mode the window opens silently, as its speech isn't
+  a command's report, while its reports speak.
 
 **JavaScript dialogs** (`alert()`, `confirm()`, `prompt()` and a `beforeunload` prompt) stay open while a preset
 announces, as Chrome's own tab-modal dialog (views) on Windows: titled "<site> says" (the page's host, "This page says" without

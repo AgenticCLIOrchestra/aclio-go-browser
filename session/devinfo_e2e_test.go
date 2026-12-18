@@ -129,6 +129,40 @@ func TestE2ENVDADevInfo(t *testing.T) {
 		if nvda, _, _ := browseStep(t, b, press("Control+End")); !reflect.DeepEqual(nvda, []string{"blank"}) {
 			t.Errorf("%s: Control+End: NVDA %q", c.focus, nvda)
 		}
+		// The edit's caret keys, with NVDA's editable text echo: the
+		// character at the caret, the word, "blank" at a line's end; Shift
+		// selects, Control+C copies with nothing said (the edit's own copy).
+		rest := "globalCommands.GlobalCommands.script_navigatorObject_devInfo (15:04:59.123) - MainThread (7316):"
+		// As NVDA speaks it (camel case split, the dots by their symbol).
+		spoken := "global Commands dot Global Commands dot script navigator Object dev Info (15:04:59.123) - Main Thread (7316):"
+		for _, s := range []struct {
+			key  string
+			want []string
+		}{
+			{"Control+Home", []string{"INFO - " + spoken}},
+			{"ArrowRight", []string{"N"}},
+			{"End", []string{"blank"}},
+			{"Home", []string{"I"}},
+			{"Control+ArrowRight", []string{"dash"}},
+			{"Control+ArrowRight", []string{"global Commands dot Global Commands dot script navigator Object dev Info"}},
+			{"Shift+End", []string{spoken + " selected"}},
+			{"Control+c", nil},
+			{"NVDA+Shift+ArrowUp", []string{spoken + " selected"}},
+			{"ArrowLeft", []string{"g", spoken + " unselected"}},
+			{"Shift+ArrowDown", []string{spoken + " Develop selected"}},
+			{"Control+End", []string{"blank", spoken + " Develop unselected"}},
+		} {
+			nvda, vo, results := browseStep(t, b, press(s.key))
+			if len(nvda)+len(s.want) > 0 && !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+				t.Errorf("%s: %s: NVDA %q (VoiceOver %q), want %q", c.focus, s.key, nvda, vo, s.want)
+			}
+			if len(results) != 1 || strings.Contains(results[0], "isn't simulated") {
+				t.Errorf("%s: %s: results %q", c.focus, s.key, results)
+			}
+		}
+		if got := b.nvda.clipboard; got != rest {
+			t.Errorf("%s: Control+C copied %q, want %q", c.focus, got, rest)
+		}
 		nvda, _, results = browseStep(t, b, press("Escape"))
 		if b.nvda.message != nil || len(nvda) == 0 || !strings.Contains(results[0], "closed its Log Viewer") {
 			t.Errorf("%s: Escape: NVDA %q, results %q", c.focus, nvda, results)

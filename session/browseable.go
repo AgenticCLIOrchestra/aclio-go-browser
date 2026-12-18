@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -16,9 +17,15 @@ import (
 // browse mode, so as focus lands in it NVDA says the dialog ("<title>
 // dialog") and, as on any page load, the document's name (its title) and
 // reads it through (autoSayAllOnPageLoad). Keys go to the dialog while it
-// is open: the arrows read its lines, Tab moves to the buttons, Alt+C
-// copies the message ("Copied to clipboard"), Escape closes it, back in
-// the page.
+// is open: Tab moves to the buttons, Alt+C copies the message ("Copied to
+// clipboard"), Escape closes it, back in the page. Its document is read
+// with browse mode's caret keys (cursorManager's, see cursorManagerKey):
+// the arrows by line and character, Control with them by word and
+// paragraph, Alt+Up / Down arrow by sentence, Home / End, Page Up / Down,
+// Control+Home / End, Shift with them selecting ("… selected" /
+// "… unselected"), Control+A selecting all and Control+C copying the
+// selection ("Copied to clipboard: …", or "No selection"); the review
+// cursor follows its caret, in document review (review.handleCaretMove).
 
 // The message window's controls, in tab order.
 type messageControl int
@@ -34,11 +41,93 @@ type browseableMsg struct {
 	title string
 	text  string
 	lines []string
-	line  int // the browse mode cursor's line in the message (the Log Viewer's caret line)
+	// doc is the text NVDA reads: lines, each ended by "\n" (the Log
+	// Viewer's: text); caret its selection, the browse mode caret's (the Log
+	// Viewer's edit's, its caret at the active end).
+	doc   *recogResult
+	caret docCaret
 	focus messageControl
 	// logViewer is set for NVDA's Log Viewer (see devinfo.go), a read-only
 	// edit, not a browse mode message: lines keeps its empty lines.
 	logViewer bool
+}
+
+// messageDoc is a message window's document text, its lines in a browse
+// mode document (breakless), its words browse mode's (wordUnitOf, within
+// the line: each line is a text node of its own).
+func messageDoc(st *nvdaState, lines []string) *recogResult {
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(l)
+		b.WriteByte('\n')
+	}
+	return newTextResult(b.String(), func(text []rune, o int) (int, int) {
+		return lineWordAt(wordUnitOf(st), text, o, true)
+	}, true)
+}
+
+// lineWordAt is the word at o of text (its lines ended by "\n") as u finds
+// it in o's line alone (nvdaWordOffsets). With breakless the line feed goes
+// with the line's last word (a line has no character after it in NVDA's
+// buffer); otherwise a line feed, and the end of the text, is a unit of its
+// own.
+func lineWordAt(u wordUnit, text []rune, o int, breakless bool) (int, int) {
+	if o < 0 || o >= len(text) {
+		return o, o + 1
+	}
+	ls, le := o, o
+	for ls > 0 && text[ls-1] != '\n' {
+		ls--
+	}
+	for le < len(text) && text[le] != '\n' {
+		le++
+	}
+	if o == le {
+		if !breakless || le == ls {
+			return o, o + 1
+		}
+		o = le - 1
+	}
+	s, e := nvdaWordOffsets(u, text[ls:le], o-ls)
+	s, e = ls+s, ls+min(e, le-ls)
+	if breakless && e == le && le < len(text) {
+		e++
+	}
+	return s, e
+}
+
+// messageCaretPos is m's caret: its selection's start in a message window (the
+// cursor manager's caret), its active end in the Log Viewer (an edit's).
+func messageCaretPos(m *browseableMsg) int {
+	if m.logViewer && m.caret.anchoredAtStart {
+		return m.caret.end
+	}
+	return m.caret.start
+}
+
+// messageCaretLine is the line of m.lines the caret is on.
+func messageCaretLine(m *browseableMsg) int {
+	p := min(max(messageCaretPos(m), 0), len(m.doc.text))
+	return max(0, min(strings.Count(string(m.doc.text[:p]), "\n"), len(m.lines)-1))
+}
+
+// messageLineStart is where line l of m starts in its text.
+func messageLineStart(m *browseableMsg, l int) int {
+	if l <= 0 || len(m.doc.lines) == 0 {
+		return 0
+	}
+	return m.doc.lines[min(l, len(m.doc.lines))-1]
+}
+
+// messageCaretToLine collapses m's caret to the start of line l.
+func messageCaretToLine(m *browseableMsg, l int) {
+	p := messageLineStart(m, l)
+	m.caret = docCaret{start: p, end: p, anchoredAtStart: true}
+}
+
+// messageSelectedText is m's selected text, empty for none.
+func messageSelectedText(m *browseableMsg) []rune {
+	return m.doc.textOf(m.caret.start, m.caret.end)
 }
 
 // openBrowseable shows text in a message window titled title and reads it
@@ -51,6 +140,8 @@ func openBrowseable(a *announcer, title, text string) {
 			m.lines = append(m.lines, l)
 		}
 	}
+	m.doc = messageDoc(st, m.lines)
+	m.caret.anchoredAtStart = true
 	st.message = m
 	// The window's own speech isn't a command's report: in on-demand speech
 	// mode it is silent, even when the command that opened it speaks.
@@ -61,33 +152,50 @@ func openBrowseable(a *announcer, title, text string) {
 	sayNVDA(a, title) // the document's name, then say all
 	for i, l := range m.lines {
 		sayNVDA(a, l)
-		m.line = i
+		messageCaretToLine(m, i)
+	}
+	messageReviewFollows(a, m, false)
+}
+
+// sayWindowSelection is NVDA+Shift+Up arrow (script_reportCurrentSelection)
+// over selected text t: "No selection"; pressed twice (repeats 1) spelled,
+// three times with character descriptions, when shorter than
+// MaxSelectionReportingLength; otherwise "… selected".
+func sayWindowSelection(a *announcer, t []rune, repeats int) {
+	switch {
+	case len(t) == 0:
+		sayNVDA(a, tr(a, "No selection"))
+	case repeats > 0 && len(t) < maxSelectionLength(settingsOf(a)):
+		saySpelling(a, string(t), repeats > 1)
+	default:
+		sayNVDA(a, selectedMessage(localeOf(a), settingsOf(a), t))
 	}
 }
 
 // windowReport runs report command k at message window m's own cursor and
 // returns what to report back, "" for a command it doesn't simulate:
-// NVDA+Up arrow its line, NVDA+Down arrow its lines from there on (say all),
-// NVDA+Shift+Up arrow "No selection", NVDA+Tab its document ("<title>
-// document"), NVDA+T its title.
-func windowReport(a *announcer, m *browseableMsg, k key) string {
+// NVDA+Up arrow its line (spelled pressed twice), NVDA+Down arrow its lines
+// from there on (say all), NVDA+Shift+Up arrow its selection, NVDA+Tab its
+// document ("<title> document"), NVDA+T its title.
+func windowReport(a *announcer, m *browseableMsg, k key, repeats int) string {
 	const reported = "NVDA reported this in its message window; nothing changed."
 	switch {
 	case k.base == "ArrowUp" && !k.shift:
-		if len(m.lines) == 0 {
+		switch {
+		case len(m.lines) == 0:
 			sayNVDA(a, tr(a, "blank"))
-		} else {
-			sayNVDA(a, m.lines[m.line])
+		case repeats > 0:
+			saySpelling(a, m.lines[messageCaretLine(m)], repeats > 1)
+		default:
+			sayNVDA(a, m.lines[messageCaretLine(m)])
 		}
 		return reported
 	case k.base == "ArrowDown" && !k.shift:
-		for ; m.line < len(m.lines); m.line++ {
-			sayNVDA(a, m.lines[m.line])
-		}
-		m.line = max(0, len(m.lines)-1)
+		textSayAll(a, m.doc, &m.caret)
+		messageReviewFollows(a, m, false)
 		return "NVDA read its message window to the end."
 	case k.base == "ArrowUp" && k.shift:
-		sayNVDA(a, tr(a, "No selection"))
+		sayWindowSelection(a, messageSelectedText(m), repeats)
 		return reported
 	case k.base == "Tab" && !k.shift:
 		sayNVDA(a, m.title, tr(a, "document"))
@@ -126,7 +234,7 @@ func windowGlobal(k key) bool {
 
 // browseableResult is what an action that opened a message window reports.
 func browseableResult(what string) string {
-	return "NVDA showed " + what + " in a window of its own (a browseable message) and read it: keys go to it (arrows read its lines, Tab reaches its Copy and Close buttons, Alt+C copies, Escape closes it)."
+	return "NVDA showed " + what + " in a window of its own (a browseable message) and read it: keys go to it (the arrows, Control+arrows, Home and End read it as browse mode does, Shift selects, Control+C copies the selection; Tab reaches its Copy and Close buttons, Alt+C copies the message, Escape closes it)."
 }
 
 // sayMessageFocus says message window m's focus as focus moves to it: its
@@ -157,18 +265,18 @@ func sayMessageFocus(a *announcer, m *browseableMsg, withDialog bool) {
 		}
 		sayNVDA(a, m.title, tr(a, "document"))
 		if len(m.lines) > 0 {
-			sayNVDA(a, m.lines[m.line])
+			sayNVDA(a, m.lines[messageCaretLine(m)])
 		}
 	}
 }
 
-// browseableKey handles key k while a message window is open, and returns
-// what to report back.
-func browseableKey(a *announcer, buf *vbuf, k key) string {
+// browseableKey handles key k (pressed repeats times before it) while a
+// message window is open, and returns what to report back.
+func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 	st := a.nvda
 	m := st.message
 	if m.logViewer {
-		return logViewerKey(a, buf, k)
+		return logViewerKey(a, buf, k, repeats)
 	}
 	closeIt := func() string {
 		st.message = nil
@@ -211,7 +319,7 @@ func browseableKey(a *announcer, buf *vbuf, k key) string {
 		// The report commands, at the window's own cursor (spoken on
 		// demand too).
 		msg := ""
-		onDemand(a.nvda, func() { msg = windowReport(a, m, k) })
+		onDemand(a.nvda, func() { msg = windowReport(a, m, k, repeats) })
 		if msg != "" {
 			return msg
 		}
@@ -219,24 +327,83 @@ func browseableKey(a *announcer, buf *vbuf, k key) string {
 	case k.nvda || k.meta || m.focus != msgDocument:
 		return "NVDA's message window is open: that key isn't simulated there, and it didn't reach the page."
 	}
-	// The document, in browse mode.
+	// The document, in browse mode (cursorManager's keys).
 	if len(m.lines) == 0 {
 		sayNVDA(a, tr(a, "blank"))
 		return "NVDA's message window is empty."
 	}
-	last := len(m.lines) - 1
-	switch {
-	case k.base == "ArrowDown" && !k.ctrl && !k.alt && !k.shift:
-		m.line = min(m.line+1, last)
-	case k.base == "ArrowUp" && !k.ctrl && !k.alt && !k.shift:
-		m.line = max(m.line-1, 0)
-	case k.base == "Home" && k.ctrl && !k.alt && !k.shift:
-		m.line = 0
-	case k.base == "End" && k.ctrl && !k.alt && !k.shift:
-		m.line = last
-	default:
-		return "NVDA's message window: that key does nothing there, and it didn't reach the page."
+	id := gestureID(k)
+	is := func(gs ...string) bool {
+		return slices.ContainsFunc(gs, func(g string) bool { return gestureID(parseKey(g)) == id })
 	}
-	sayNVDA(a, m.lines[m.line])
-	return "NVDA read a line of its message window."
+	if is("control+c") {
+		// script_copyToClipboard: NVDA copies its selection itself.
+		t := messageSelectedText(m)
+		if len(t) == 0 {
+			sayNVDA(a, tr(a, "No selection"))
+			return "NVDA's message window has no selection: nothing was copied, and the key didn't reach the page."
+		}
+		if err := copyText(a, messageClipboardText(t)); err != nil {
+			return "NVDA couldn't copy the selection: " + err.Error()
+		}
+		return "NVDA copied the selected text of its message window; the key didn't reach the page."
+	}
+	switch cursorManagerKey(a, m.doc, &m.caret, is) {
+	case cursorMoved:
+		messageCaretMoved(a, m)
+		return "NVDA read its message window at its cursor; the key didn't reach the page."
+	case cursorSelected:
+		messageCaretMoved(a, m)
+		return "NVDA changed its selection in its message window; the key didn't reach the page."
+	}
+	return "NVDA's message window: that key does nothing there, and it didn't reach the page."
+}
+
+// messageCaretMoved is review.handleCaretMove as message window m's caret
+// moves (CursorManager._set_selection): with the review cursor following
+// the caret (reviewCursor.followCaret), object review switches to document
+// review, and the review cursor goes to the caret, the navigator object
+// its document; in screen review nothing moves.
+func messageCaretMoved(a *announcer, m *browseableMsg) { messageReviewFollows(a, m, true) }
+
+// messageReviewFollows moves the review cursor to message window m's caret as
+// messageCaretMoved does; switchMode says whether object review becomes document
+// review (a caret key: review.handleCaretMove) or not (say all, which only
+// calls api.setReviewPosition: the review position is in the document while
+// the mode stays, winNavState.docMode).
+func messageReviewFollows(a *announcer, m *browseableMsg, switchMode bool) {
+	st := a.nvda
+	if a.cdp == nil || st.message != m || m.focus != msgDocument || !nvdaSettingsOf(st).FollowCaret || reviewModeOf(st) == reviewScreen {
+		return
+	}
+	t := focusedWindowTree(a, st)
+	if t == nil || t.focus < 0 {
+		return
+	}
+	winSync(a, st, t)
+	if switchMode {
+		st.reviewMode = reviewDocument
+	}
+	w := &st.winNav
+	w.id, w.inPage = t.objs[t.focus].id, false
+	w.docMode = ""
+	if !switchMode {
+		w.docMode = reviewModeOf(st)
+	}
+	l := messageCaretLine(m)
+	w.line, w.offset = l, messageCaretPos(m)-messageLineStart(m, l)
+}
+
+// messageClipboardText is selected text t as NVDA copies it from a virtual
+// buffer (_get_clipboardText): each paragraph without its line break, the
+// paragraphs joined with "\r\n".
+func messageClipboardText(t []rune) string {
+	parts := strings.Split(strings.ReplaceAll(string(t), "\r", ""), "\n")
+	for len(parts) > 0 && parts[0] == "" {
+		parts = parts[1:]
+	}
+	for len(parts) > 0 && parts[len(parts)-1] == "" {
+		parts = parts[:len(parts)-1]
+	}
+	return strings.Join(parts, "\r\n")
 }

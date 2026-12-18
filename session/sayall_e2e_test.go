@@ -329,6 +329,30 @@ func TestE2EBrowseableGlobals(t *testing.T) {
 			t.Errorf("%s in the window: NVDA %q, want %q", s.key, got, s.want)
 		}
 	}
+	// A selection, reported (NVDA+Shift+Up arrow);
+	// say all (NVDA+Down arrow) reads from the cursor on.
+	first := strings.Join(strings.Fields(lines[0]), " ")
+	for _, s := range []struct {
+		keys []string
+		want []string
+	}{
+		{[]string{"Control+Home"}, []string{lines[0]}},
+		{[]string{"Shift+ArrowRight"}, []string{string([]rune(lines[0])[:1]) + " selected"}},
+		{[]string{"Shift+End"}, []string{string([]rune(first)[1:]) + " selected"}},
+		{[]string{"NVDA+Shift+ArrowUp"}, []string{first + " selected"}},
+		{[]string{"Control+End"}, []string{lines[len(lines)-1]}},
+		{[]string{"Control+Home", "ArrowDown", "NVDA+ArrowDown"}, append([]string{lines[0], lines[1]}, lines[1:]...)},
+		{[]string{"NVDA+ArrowUp"}, []string{lines[len(lines)-1]}},
+	} {
+		var presses []action.Action
+		for _, k := range s.keys {
+			presses = append(presses, press(k))
+		}
+		got, _, _ := browseStep(t, b, presses...)
+		if !reflect.DeepEqual(got, s.want) {
+			t.Errorf("%q in the window: NVDA %q, want %q", s.keys, got, s.want)
+		}
+	}
 	if v, err := b.active.Evaluate(`() => window.keys.length`); err != nil || v != 0 {
 		t.Errorf("keys in the window reached the page: %v (%v)", v, err)
 	}
@@ -389,6 +413,80 @@ func TestE2EBrowseableMessages(t *testing.T) {
 	if got := nvda[len(nvda)-4:]; !reflect.DeepEqual(got[:3], []string{"NVDA Message", "dialog", "NVDA Message"}) {
 		t.Errorf("NVDA+Shift+ArrowUp four times: NVDA %q", nvda)
 	}
+	browseStep(t, b, press("Escape"))
+
+	// The document's caret keys, as browse mode's (cursorManager): by
+	// character (symbols spoken), word, line start and end; Shift selects,
+	// NVDA+Shift+Up arrow reports it, Control+C copies it, the caret moving
+	// unselects it; Control+A selects all. VoiceOver hears none of it.
+	b.announcer.mu.Lock()
+	openBrowseable(b.announcer, "NVDA Message", "Hello world.\nSecond line")
+	b.announcer.mu.Unlock()
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"NVDA Message", "dialog", "NVDA Message", "Hello world.", "Second line"}) {
+		t.Errorf("the window opening: NVDA %q", nvda)
+	}
+	type step = struct {
+		key  string
+		want []string
+	}
+	check := func(steps []step) {
+		t.Helper()
+		for _, s := range steps {
+			nvda, vo, results := browseStep(t, b, press(s.key))
+			if !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+				t.Errorf("%s in the window: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
+			}
+			if len(results) == 1 && strings.Contains(results[0], "isn't simulated") {
+				t.Errorf("%s in the window: %q", s.key, results[0])
+			}
+		}
+	}
+	check([]step{
+		{"Control+Home", []string{"Hello world."}},
+		{"ArrowRight", []string{"e"}},
+		{"Control+ArrowRight", []string{"world"}},
+		{"Control+ArrowRight", []string{"dot"}},
+		{"ArrowRight", []string{"S"}}, // no character between the lines
+		{"ArrowLeft", []string{"dot"}},
+		{"Control+ArrowRight", []string{"Second"}},
+		{"End", []string{"e"}},
+		{"Home", []string{"S"}},
+		{"ArrowDown", []string{"Second line"}}, // the last line: it stays
+		{"Control+ArrowLeft", []string{"dot"}},
+		{"Control+Home", []string{"Hello world."}},
+		{"Shift+ArrowRight", []string{"H selected"}},
+		{"Shift+ArrowRight", []string{"e selected"}},
+		{"Shift+ArrowRight", []string{"l selected"}},
+		{"NVDA+Shift+ArrowUp", []string{"Hel selected"}},
+		{"Control+c", []string{"Copied to clipboard: Hel"}},
+		{"Shift+ArrowLeft", []string{"l unselected"}},
+		{"ArrowRight", []string{"l", "He unselected"}},
+		{"Shift+End", []string{"llo world. selected"}},
+		{"Home", []string{"H", "llo world. unselected"}},
+		{"Control+c", []string{"No selection"}},
+		{"Control+a", []string{"Hello world. Second line selected"}},
+		{"Control+c", []string{"Copied to clipboard: Hello world. Second line"}},
+		// From the last position (POSITION_LAST), collapsed: NVDA says
+		// nothing of the selection it drops.
+		{"Control+End", []string{"Second line"}},
+	})
+	if b.nvda.clipboard != "Hello world.\r\nSecond line" {
+		t.Errorf("clipboard %q", b.nvda.clipboard)
+	}
+	// The review cursor followed the caret, in document review
+	// (handleCaretMove): it reads the message, NVDA+Numpad1 / 7 switching
+	// between object and document review there.
+	check([]step{
+		{"Numpad8", []string{"Second line"}},
+		{"Numpad7", []string{"Hello world."}},
+		{"Numpad6", []string{"world"}},
+		{"NVDA+Numpad1", []string{"Object review", "NVDA Message"}},
+		{"NVDA+Numpad7", []string{"Document review", "Hello world."}},
+		{"NVDA+Numpad7", []string{"Screen review", "blank"}},
+		{"NVDA+Numpad1", []string{"Document review", "Hello world."}},
+		{"Numpad9", []string{"Second line"}},
+	})
+	browseStep(t, b, press("Escape"))
 }
 
 // In beeps mode say all's speech is dropped wherever it starts from a key:
