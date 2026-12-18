@@ -472,10 +472,12 @@ var setRoles = map[string]bool{
 //     collapses with the value changed reads the combo box again
 //     (voComboBoxReread), and expanding says the popup it controls after
 //     "expanded" (voControlledPopupWords). Two changes say the control
-//     again: a checkbox's, switch's or toggle button's checked or pressed
-//     state says the new state word, then the name and role ("checked",
-//     "Agree", "checkbox" after Space; a toggle button released, "Bold",
-//     "toggle button"; voToggleWords), and expanding or collapsing anything
+//     again: a checkbox's, switch's, radio button's, menu item checkbox's
+//     or radio's, or toggle button's checked or pressed state says the new
+//     state word, then the name and role ("checked", "Agree", "checkbox"
+//     after Space; a toggle button released, "Bold", "toggle button";
+//     voToggleWords; the radio and menu item ones and "mixed" are inferred
+//     from Chromium, not recorded), and expanding or collapsing anything
 //     but a row, tree item or combo box reads it as on focus, without its
 //     context ("Filter details", "expanded", "button"; voExpandedReread).
 //   - Nothing changed, nothing is focused, or the element is ignored:
@@ -1520,25 +1522,29 @@ func changedItems(e, before element, w wording, editable bool) []string {
 	return out
 }
 
-// voToggleChanged reports whether e, still focused, is a checkbox, a switch
-// or a toggle button (a button with aria-pressed) whose checked or pressed
-// state changed since before. Chromium posts that change
-// (CHECKED_STATE_CHANGED, from kCheckedState, which holds aria-checked and
-// aria-pressed, ax_event_generator.cc) to VoiceOver as
-// NSAccessibilityValueChangedNotification
-// (BrowserAccessibilityManagerMac::FireGeneratedEvent,
+// voToggleChanged reports whether e, still focused, is a checkbox, a switch,
+// a radio button, a menu item checkbox or radio, or a toggle button (a
+// button with aria-pressed) whose checked or pressed state changed since
+// before. Chromium posts that change (CHECKED_STATE_CHANGED, from
+// kCheckedState, which holds aria-checked and aria-pressed,
+// ax_event_generator.cc) to VoiceOver as
+// NSAccessibilityValueChangedNotification for every role but a list box
+// option (BrowserAccessibilityManagerMac::FireGeneratedEvent,
 // browser_accessibility_manager_mac.mm), and VoiceOver says the control
 // again (voToggleWords). Measured with real VoiceOver (macOS 27.2.1) and
-// Chrome. Left out, as not measured: "mixed" either side, a radio button,
-// a menu item checkbox or radio, and an option (whose change Chromium posts
-// as a selected-children change on its container, or not at all).
+// Chrome for a checkbox, a switch and a toggle button. A checkbox or switch
+// going to or from "mixed", a radio button and a menu item checkbox or radio
+// get the same notification from Chromium, so they are taken to be said the
+// same way: inferred from Chromium's code, not recorded (medium-low
+// confidence). Left out: a toggle button going to or from "mixed", and an
+// option (whose change Chromium posts as a selected-children change on its
+// container, or not at all), a row, a tree item and a combo box.
 func voToggleChanged(e, before element) bool {
 	switch {
 	case e.ignored || before.ignored:
 		return false
-	case e.role == "checkbox" || e.role == "switch":
-		c, was := deref(e.state.Checked), deref(before.state.Checked)
-		return c != was && e.state.Checked != nil && before.state.Checked != nil && c != "mixed" && was != "mixed"
+	case e.role == "checkbox" || e.role == "switch" || e.role == "radio" || e.role == "menuitemcheckbox" || e.role == "menuitemradio":
+		return e.state.Checked != nil && before.state.Checked != nil && *e.state.Checked != *before.state.Checked
 	case e.role == "button" && e.state.Pressed != nil && before.state.Pressed != nil:
 		p, was := *e.state.Pressed, *before.state.Pressed
 		return p != was && p != "mixed" && was != "mixed"
@@ -1550,7 +1556,11 @@ func voToggleChanged(e, before element) bool {
 // state changes with focus on it (voToggleChanged): the new state word, then
 // its name and role, "selected", "Bold", "toggle button"; "on", "Dark mode",
 // "switch"; "ticked", "Remember me", "tick box" in British English. A toggle
-// button released has no state word: "Bold", "toggle button". Whether a
+// button released has no state word: "Bold", "toggle button". Inferred, not
+// recorded (medium-low confidence): "mixed", "Select all", "checkbox";
+// "selected" / "unselected", "Express", "radio button"; "checked", "Show
+// grid", "menu item"; a menu item radio unchecked has no state word. Its
+// position ("2 of 3") isn't said again. Whether a
 // description is said again isn't measured; it isn't. A control set to
 // Custom (w.controls) says its name and type in its order, the type only if
 // the order has it (not measured).
