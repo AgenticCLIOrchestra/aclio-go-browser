@@ -198,6 +198,9 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Command+~", "Interaction", "Resize an object"},
 	{"VO+Command+`", "Interaction", "Move an object"},
 	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
+	// macOS 27's image recognition menu (AFB, AppleVis; session/vorecognition.go):
+	// Apple prints no description for it, so the words are low confidence.
+	{"VO+Shift+R", "Interaction", "Open the image recognition menu"},
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
 	{"VO+Shift+S", "Interaction", "Interact with scroll bars"}, // voscroll.go

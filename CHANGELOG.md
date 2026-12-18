@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.345.0] - 2026-12-18
+
+### Added
+- VoiceOver's image recognition menu, VO+Shift+R, new in macOS 27, which fell through to "not simulated" ([AFB](https://afb.org/watchos-macos-features-27): "Additional options are available by pressing VO-Shift-R. That will bring up an image recognition menu… A list of options, including Image Description and Screen Description"; [AppleVis](https://www.applevis.com/blog/macos-golden-gate-new-features-changes-improvements-bugs-blind-low-vision-users) adds asking about an image). It opens as the Actions menu does (`session/vorecognition.go`):
+  - VoiceOver says the menu's name and first item, "Image Recognition", "Image Description". ArrowUp / ArrowDown move through Image Description, Screen Description and Ask About Image, typing filters, Return or Space runs the selected item, Escape or Fn+Tab closes. Keys go to the menu, reaching neither the page nor NVDA, in every NVDA mode, and cut VoiceOver's speech off as other VO keys do
+  - Image Description is VO+Shift+L: the same speech and result
+  - Screen Description and Ask About Image need a vision model the simulation lacks: they say nothing, and the result says they aren't simulated and what real VoiceOver does (describe the whole screen, answer a typed question about the image, with Apple Intelligence)
+  - Low confidence: Apple prints neither the menu's title nor what it says as it opens (`voWords`)
+- VO+Shift+R is in the Interaction commands (`voiceOverCommandTable`, "Open the image recognition menu", low confidence), so keyboard help (VO+K), the Commands menu (VO+H+H) and a User command set name it
+
+### Changed
+- VO+Shift+L's result says that real VoiceOver describes the image with Apple Intelligence (Apple's [VoiceOver Recognition](https://support.apple.com/guide/voiceover/voiceover-recognition-category-vocbaf20181f/mac); less detailed with On-Device Mode on; Apple doesn't say whether the alt text is left out or read too), and the simulation substitutes the accessible name. Its speech is unchanged
+- NVDA is unchanged: VO keys never reach it, and its feed stays empty for them
+- The README's interaction commands and the agent instructions describe both keys
+- New test: `TestE2EVoiceOverImageRecognitionMenu`. Updated: `TestVoiceOverKeys`, `TestParseKeyVoiceOver`, `TestValidateCustom`, `TestE2EVoiceOverActivate`, `TestE2EVoiceOverHelpMenus`, `TestE2EVoiceOverActionsMenu`
+
 ## [0.344.1] - 2026-12-18
 
 ### Fixed
@@ -4551,6 +4567,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.345.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.1...v0.345.0
 [0.344.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.344.0...v0.344.1
 [0.344.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.343.0...v0.344.0
 [0.343.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.342.0...v0.343.0

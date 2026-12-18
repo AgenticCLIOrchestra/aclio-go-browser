@@ -515,7 +515,7 @@ func voDoubleH(s string) bool {
 // voSayMenu says items from menu m: VoiceOver's own wording in its help
 // menus, the page's text in the Notifications menu and the others.
 func voSayMenu(a *announcer, m *voMenu, items ...string) {
-	if m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.activities {
+	if m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.activities || m.recognition {
 		sayVOOwn(a, items...)
 		return
 	}

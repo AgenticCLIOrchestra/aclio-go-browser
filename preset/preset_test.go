@@ -335,6 +335,7 @@ func TestValidateCustom(t *testing.T) {
 	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
 		{Command: "Open the rotor", Input: VoiceOverInputKey, Key: "VO+Shift+Y"},
 		{Command: "Read the current line", Input: VoiceOverInputKey, Key: "VO+U"},
+		{Command: "Open the image recognition menu", Input: VoiceOverInputKey, Key: "VO+Shift+J"},
 		{Command: VoiceOverToggleRegionCommand, Input: VoiceOverInputKey, Key: "VO+Command+Fn+F12"},
 		{Command: "Find the next heading", Input: VoiceOverInputOptionKey, Key: "Option+Shift+H"},
 		{Command: "Find the next heading", Input: VoiceOverInputOptionKey, Key: "Option+H"},

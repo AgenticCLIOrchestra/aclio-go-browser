@@ -227,7 +227,10 @@ a double-click). VO+Return selects (clicks) an option, list or menu item.
 VO+Backslash opens or closes a disclosure triangle (a summary, or an element
 with aria-expanded). VO+Command+Slash reads the item's additional content (its
 aria-describedby / aria-description text, as "description" and the text).
-VO+Shift+L describes an image (its name). VO+Command+Space opens the item's
+VO+Shift+L describes an image (its name; real VoiceOver describes it
+with Apple Intelligence; whether it also reads the alt text isn't documented). VO+Shift+R opens the image
+recognition menu (Image Description, as VO+Shift+L; Screen Description and Ask
+About Image aren't simulated). VO+Command+Space opens the item's
 Actions menu (Press, Increment / Decrement, Show menu, as the item has them):
 ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
 go to it while it is open. VO+Shift+Escape goes to the top of the page.
