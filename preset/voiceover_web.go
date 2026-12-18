@@ -212,12 +212,14 @@ const (
 // default and the rest (frames, images, the individual form controls,
 // lists, static text, visited links, …) are not (medium confidence). Web
 // Spots holds the web spots the user created (the sweet spot first), then
-// VoiceOver's auto web spots. Window Spots sits just before Web Spots;
-// Apple's rotor page only names it among the rotor's lists ("such as Window
-// Spots, Headings, or Audio Graphs"), so where it sits is low confidence.
+// VoiceOver's auto web spots. Window Spots sits just after Links, before Form
+// Controls, as in Apple's webpage summary example ("14 headers 52 links 8
+// window spots 1 form control"), where the summary follows the rotor's order
+// (low confidence: Apple's rotor page only names it among the rotor's lists,
+// "such as Window Spots, Headings, or Audio Graphs").
 func VoiceOverRotorDefault() []VoiceOverRotorList {
-	return []VoiceOverRotorList{VoiceOverRotorHeadings, VoiceOverRotorLinks, VoiceOverRotorFormControls,
-		VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorWindowSpots, VoiceOverRotorWebSpots, VoiceOverRotorArticles}
+	return []VoiceOverRotorList{VoiceOverRotorHeadings, VoiceOverRotorLinks, VoiceOverRotorWindowSpots,
+		VoiceOverRotorFormControls, VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorWebSpots, VoiceOverRotorArticles}
 }
 
 // VoiceOverRotorListsAll returns every VoiceOverRotorList: those on by

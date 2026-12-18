@@ -233,7 +233,7 @@ type Preset struct {
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
     VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the VoiceOver rotor", "Find the next heading"; an earlier one, "Open the rotor", still works) given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
     VoiceOverQuickNavTypingOff bool // Commands > Quick Nav > "Always allow typing in text fields" off: with single-key Quick Nav on, a character key in a focused text field is Quick Nav's unless VoiceOver interacts with the field (on by default, low confidence)
     VoiceOverQuickNavLeftRight preset.VoiceOverQuickNavLeftRight // Commands > Quick Nav > "Left and right arrow keys": "arrow" (default, low confidence: toggle arrow-key Quick Nav), "single", "both", "nothing"
@@ -4739,7 +4739,7 @@ separate program). Everything below is spoken by VoiceOver alone.
   Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
-  search keys fill them, in document order: by default Headings, Links, Form Controls, Tables, Landmarks, Window Spots,
+  search keys fill them, in document order: by default Headings, Links, Window Spots, Form Controls, Tables, Landmarks,
   Web Spots and Articles, each shown even when the page has none of its items (as in the recording above). Apple doesn't publish the default lists or their order: in
   [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor
   items with bugs of their own (headings, links, form elements, tables, landmarks, articles) are on by default and the
@@ -4753,7 +4753,7 @@ separate program). Everything below is spoken by VoiceOver alone.
   - **Window Spots** holds exactly the items VO+] / VO+[ walk (below): the web spots you created and the automatic web
     spots, each once, in the page's order. Apple's [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac)
     names it among the rotor's lists ("such as Window Spots, Headings, or Audio Graphs") but not where it sits: it is placed
-    next to Web Spots (low confidence).
+    after Links, where Apple's webpage summary example has it ("52 links 8 window spots 1 form control"; low confidence).
   - Both are counted by the webpage summary and VO+Shift+I when the rotor has them ("… 8 window spots …").
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and

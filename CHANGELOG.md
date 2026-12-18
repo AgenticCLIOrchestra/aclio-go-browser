@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Headings are "header" / "headers", every other list its rotor name in lower case, singular for 1 ("1 link", "8 window spots", "5 static text"), from one table (`voSummaryWords`)
   - A list with no items is left out (no more "0 tables"); with none counted the sentence is "The Shop page has", and with no lists in the rotor nothing is said
   - Window Spots (the user's web spots and the auto web spots) and Web Spots are counted, as are the optional lists the rotor has
+  - Window Spots now sits just after Links in the default rotor (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web Spots, Articles), where Apple's example has it, so the default summary reads "… 52 links 8 window spots 1 form control" (low confidence for the place)
 - NVDA is unchanged: these are VoiceOver's own utterances
 - The README (Page load, Web Rotor, VO+Shift+I), `agent/SCREEN_READER.md` and the agent's prompts (`agent/render.go`) describe it
 - Updated tests: `TestVoPageSummary`, `TestVoPageStatistics`, `TestE2EVoiceOverPageLoad`, `TestE2EVoiceOverRotor`, `TestE2EVoiceOverWebRotor`
