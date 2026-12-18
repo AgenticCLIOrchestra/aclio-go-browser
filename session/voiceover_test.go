@@ -2009,28 +2009,31 @@ func resetCursorRepeats(a *announcer) {
 	cur.lastKey, cur.repeats = "", 0
 }
 
-// VO-Shift-I's statistics count the rotor's headings, links, form
-// controls, tables and landmarks.
+// VO-Shift-I's statistics are the webpage summary: every rotor list with
+// items, in the rotor's order.
 func TestVoPageStatistics(t *testing.T) {
 	lists := []voList{
 		{name: "Headings", items: make([]voItem, 3)}, {name: "Links", items: make([]voItem, 12)},
-		{name: "Form Controls", items: make([]voItem, 2)}, {name: "Tables", items: make([]voItem, 1)},
-		{name: "Landmarks", items: make([]voItem, 4)}, {name: "Web Spots", items: make([]voItem, 7)},
-		{name: "Window Spots", items: make([]voItem, 9)}, // never counted
+		{name: "Window Spots", items: make([]voItem, 9)}, {name: "Form Controls", items: make([]voItem, 2)}, {name: "Tables"},
+		{name: "Landmarks", items: make([]voItem, 4)},
+		{name: "Web Spots", items: make([]voItem, 1)}, {name: "Static Text", items: make([]voItem, 5)},
+		{name: "Checkboxes", items: make([]voItem, 2)},
 	}
-	if got, want := voPageStatistics(lists), "3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"; got != want {
+	if got, want := voPageSummary("Shop", lists), "The Shop page has 3 headers 12 links 9 window spots 2 form controls 4 landmarks 1 web spot 5 static text 2 checkboxes"; got != want {
 		t.Errorf("statistics %q, want %q", got, want)
 	}
-	empty := []voList{{name: "Headings"}, {name: "Links"}, {name: "Form Controls"}, {name: "Tables"}, {name: "Landmarks"}}
-	if got, want := voPageStatistics(empty), "0 headings, 0 links, 0 form controls, 0 tables, 0 landmarks"; got != want {
+	empty := []voList{{name: "Headings"}, {name: "Links"}, {name: "Tables"}}
+	if got, want := voPageSummary("Shop", empty), "The Shop page has"; got != want {
 		t.Errorf("statistics of nothing %q, want %q", got, want)
 	}
-	// A list the rotor leaves out (its Web Rotor setting) isn't counted.
-	if got, want := voPageStatistics(slices.Delete(slices.Clone(lists), 0, 1)), "12 links, 2 form controls, 1 table, 4 landmarks"; got != want {
-		t.Errorf("statistics without Headings %q, want %q", got, want)
+	if got := voPageSummary("Shop", nil); got != "" {
+		t.Errorf("statistics with no rotor lists %q, want nothing", got)
 	}
-	if got := voPageStatistics([]voList{{name: "Images", items: make([]voItem, 2)}}); got != "" {
-		t.Errorf("statistics with none of its lists %q, want nothing", got)
+	// Every list has its words.
+	for _, name := range preset.VoiceOverRotorListsAll() {
+		if _, ok := voSummaryWords[name]; !ok {
+			t.Errorf("no summary words for %s", name)
+		}
 	}
 }
 
@@ -2059,10 +2062,11 @@ func TestVoRotorEnabled(t *testing.T) {
 			t.Errorf("list %q: definition %+v", l, def)
 		}
 	}
-	// Headings stays first and Window Spots sits just before Web Spots; they
-	// hold the user's web spots, Window Spots in the page's order.
-	if d := preset.VoiceOverRotorDefault(); d[0] != preset.VoiceOverRotorHeadings || slices.Index(d, preset.VoiceOverRotorWindowSpots)+1 != slices.Index(d, preset.VoiceOverRotorWebSpots) {
-		t.Errorf("default rotor %q, want Headings first and Window Spots just before Web Spots", d)
+	// Headings stays first and Window Spots sits just after Links (Apple's
+	// summary example: "52 links 8 window spots 1 form control"); they hold
+	// the user's web spots, Window Spots in the page's order.
+	if d := preset.VoiceOverRotorDefault(); d[0] != preset.VoiceOverRotorHeadings || slices.Index(d, preset.VoiceOverRotorWindowSpots) != slices.Index(d, preset.VoiceOverRotorLinks)+1 {
+		t.Errorf("default rotor %q, want Headings first and Window Spots just after Links", d)
 	}
 	if s := voRotorLists[preset.VoiceOverRotorWindowSpots].spots; s != voSpotsInOrder {
 		t.Errorf("Window Spots holds the web spots %v, want in the page's order", s)
@@ -2166,29 +2170,33 @@ func TestRememberVoiceOverSpeech(t *testing.T) {
 	}
 }
 
-// VoiceOver's webpage summary counts the rotor's headings and links.
+// VoiceOver's webpage summary is worded as Apple's example: "The Apple -
+// Accessibility page has 14 headers 52 links 8 window spots 1 form control".
 func TestVoPageSummary(t *testing.T) {
 	for _, c := range []struct {
 		headings, links int
 		want            string
 	}{
-		{0, 0, "0 headings, 0 links"},
-		{1, 1, "1 heading, 1 link"},
-		{14, 52, "14 headings, 52 links"},
+		{0, 0, "The Apple - Accessibility page has 8 window spots 1 form control"},
+		{1, 1, "The Apple - Accessibility page has 1 header 1 link 8 window spots 1 form control"},
+		{14, 52, "The Apple - Accessibility page has 14 headers 52 links 8 window spots 1 form control"},
 	} {
-		lists := []voList{{name: "Window Spots", items: make([]voItem, 5)}, {name: "Headings", items: make([]voItem, c.headings)}, {name: "Links", items: make([]voItem, c.links)}, {name: "Form Controls", items: make([]voItem, 3)}}
-		if got := voPageSummary(lists); got != c.want {
+		// The lists are the default rotor's, in its order.
+		counts := map[preset.VoiceOverRotorList]int{preset.VoiceOverRotorHeadings: c.headings, preset.VoiceOverRotorLinks: c.links,
+			preset.VoiceOverRotorWindowSpots: 8, preset.VoiceOverRotorFormControls: 1}
+		var lists []voList
+		for _, l := range preset.VoiceOverRotorDefault() {
+			lists = append(lists, voList{name: string(l), items: make([]voItem, counts[l])})
+		}
+		if got := voPageSummary("Apple - Accessibility", lists); got != c.want {
 			t.Errorf("%d headings, %d links: %q, want %q", c.headings, c.links, got, c.want)
 		}
 	}
 	// Only the lists the rotor includes are counted (Apple: "The items you
 	// include in the VoiceOver rotor determine the details VoiceOver speaks
-	// in the webpage summary").
-	if got := voPageSummary([]voList{{name: "Links", items: make([]voItem, 1)}, {name: "Images", items: make([]voItem, 4)}}); got != "1 link" {
-		t.Errorf("summary without Headings %q, want %q", got, "1 link")
-	}
-	if got := voPageSummary([]voList{{name: "Images", items: make([]voItem, 4)}}); got != "" {
-		t.Errorf("summary with neither Headings nor Links %q, want nothing", got)
+	// in the webpage summary"), in its order.
+	if got, want := voPageSummary("Shop", []voList{{name: "Images", items: make([]voItem, 4)}, {name: "Links", items: make([]voItem, 1)}}), "The Shop page has 4 images 1 link"; got != want {
+		t.Errorf("summary of Images and Links %q, want %q", got, want)
 	}
 }
 

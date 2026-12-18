@@ -76,10 +76,10 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 	}{
 		{"VO+U", []string{"Headings menu", "Welcome heading level 1"}},
 		{"ArrowRight", []string{"Links menu", "Home link"}},
+		{"ArrowRight", []string{"Window Spots menu", "Site navigation"}},
 		{"ArrowRight", []string{"Form Controls menu", "Query edit text"}},
 		{"ArrowRight", []string{"No items in", "Tables menu"}},
 		{"ArrowRight", []string{"Landmarks menu", "Site navigation"}},
-		{"ArrowRight", []string{"Window Spots menu", "Site navigation"}},
 		{"ArrowRight", []string{"Web Spots menu", "Site navigation"}},
 		{"ArrowRight", []string{"No items in", "Articles menu"}},
 		{"ArrowRight", []string{"Headings menu", "Welcome heading level 1"}},
@@ -120,7 +120,7 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"VO+Command+N", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
 		{"VO+Command+N", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+Command+N", []string{voSoundNotFound}},
-		{"VO+Shift+I", []string{"4 headings, 3 links, 1 form control, 0 tables, 2 landmarks"}},
+		{"VO+Shift+I", []string{"The Rotor page has 4 headers 3 links 6 window spots 1 form control 2 landmarks 6 web spots"}},
 		{"VO+Command+F", []string{voSoundNotFound}}, // no frames
 		// Hot spots: VO+Shift+number sets one on the cursor's item (or
 		// removes it, on it), VO+number jumps there, VO+Command+number
@@ -347,6 +347,7 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	}{
 		{"VO+U", []string{"Headings menu", "Welcome heading level 1"}},
 		{"ArrowRight", []string{"Links menu", "Home link"}},
+		{"ArrowRight", []string{"Window Spots menu", "Site navigation"}},
 		{"ArrowRight", []string{"Form Controls menu", "Query edit text"}},
 		{"ArrowDown", []string{"Close button"}},
 	} {

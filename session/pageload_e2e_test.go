@@ -277,8 +277,9 @@ func TestE2EPageLoadEditableDocument(t *testing.T) {
 // area, which VoiceOver says: the title, then "HTML content"; NVDA, its
 // browse mode not allowed, says nothing, as before. The cursor starts over
 // at the top of the new document. With the webpage summary on, VoiceOver
-// counts the headings and links; with automatic speaking on, it reads the
-// page from the top as VO-A does, its cursor ending on the last item.
+// counts each rotor list with items ("The Shop page has 1 header 1 link
+// …"); with automatic speaking on, it reads the page from the top as VO-A
+// does, its cursor ending on the last item.
 func TestE2EVoiceOverPageLoad(t *testing.T) {
 	e2e(t)
 	srv := voServer(t)
@@ -299,10 +300,10 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 	}
 
 	SetVoiceOverSpeakSummary(b, true)
-	load("loading Shop with the summary on", []string{"Shop", "HTML content", "1 heading, 1 link"})
+	load("loading Shop with the summary on", []string{"Shop", "HTML content", "The Shop page has 1 header 1 link 1 window spot 1 form control 1 web spot"})
 	// The summary counts only the lists the rotor includes (Web Rotor).
 	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorLinks, preset.VoiceOverRotorImages})
-	load("loading Shop with the summary on and the rotor without Headings", []string{"Shop", "HTML content", "1 link"})
+	load("loading Shop with the summary on and the rotor without Headings", []string{"Shop", "HTML content", "The Shop page has 1 link 2 images"})
 	SetVoiceOverWebRotor(b, nil)
 	SetVoiceOverSpeakSummary(b, false)
 

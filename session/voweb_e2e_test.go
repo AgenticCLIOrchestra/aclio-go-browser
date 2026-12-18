@@ -254,8 +254,8 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 	}
 }
 
-// VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Form
-// Controls, Tables, Landmarks, Window Spots, Web Spots and Articles, each even
+// VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Window
+// Spots, Form Controls, Tables, Landmarks, Web Spots and Articles, each even
 // when the page has none of its items (Tables here), not
 // Images, Visited Links or Frames though the page has them. Set to Images,
 // Visited Links and Headings, it shows those, in that order, and VO+Shift+I
@@ -293,7 +293,7 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		return names
 	}
 	b := openAnnouncing(t, srv, "/")
-	if got, want := lists(b), []string{"Headings", "Links", "Form Controls", "Tables", "Landmarks", "Window Spots", "Web Spots", "Articles"}; !reflect.DeepEqual(got, want) {
+	if got, want := lists(b), []string{"Headings", "Links", "Window Spots", "Form Controls", "Tables", "Landmarks", "Web Spots", "Articles"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("default rotor lists %q, want %q", got, want)
 	}
 	// A new session: VO+U opens on the list used last, the first list before any.
@@ -306,8 +306,8 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		t.Errorf("VO+U on Images: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("Escape"))
-	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"1 heading"}) {
-		t.Errorf("VO+Shift+I: VoiceOver %q, want the headings alone", vo)
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"The Rotor lists page has 1 image 1 visited link 1 header"}) {
+		t.Errorf("VO+Shift+I: VoiceOver %q, want the rotor's lists in its order", vo)
 	}
 	// The frame is a group: its hint is a frame's.
 	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow.", exitHint}

@@ -258,7 +258,7 @@ paragraph; VO+Shift+PageDown / VO+Shift+PageUp the next / previous paragraph,
 the cursor moving to its first item (a boundary sound at the first or last).
 VO+Shift+A selects the text of the item in the VoiceOver cursor (in a focused
 text field, all its text) and says it, then "selected". VO+Shift+I reads
-the page's statistics ("3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"). In a table,
+the page's statistics, each rotor list with items counted ("The Shop page has 3 headers 12 links 2 form controls 4 landmarks"). In a table,
 VO+Shift+ArrowDown lands on its first cell; then VO+ArrowRight / VO+ArrowLeft
 move along the row (blank columns passed over; walked into with VO+ArrowRight
 instead, they walk on through the rows and out) and VO+ArrowDown /
@@ -321,8 +321,9 @@ func voiceOverHintsDiffGuide(p preset.Preset) string {
 // voiceOverSummaryGuide tells an agent whose preset turns on VoiceOver's
 // "Speak webpage summary" what it hears when a page loads.
 const voiceOverSummaryGuide = `VoiceOver's webpage summary is on here: when a page loads, after its title and
-"HTML content", VoiceOver says how many headings and links it has ("3
-headings, 12 links").`
+"HTML content", VoiceOver says how many items each of its rotor's lists has
+there, leaving out the empty ones ("The Shop page has 3 headers 12 links 2
+window spots 1 form control").`
 
 // voiceOverAutoSpeakGuide tells an agent whose preset turns on VoiceOver's
 // "Automatically speak the webpage" what it hears when a page loads.
@@ -487,8 +488,8 @@ previous occurrence", opens no window and leaves its cursor where it was.`
 const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+ modifier (never NVDA+ or
 CapsLock+, which are NVDA's). They work in every NVDA mode, only VoiceOver
 speaks for them, and they never reach NVDA or the page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
-Headings; then Links, Form Controls, Tables, Landmarks, Window Spots (the items
-VO+] / VO+[ walk), Web Spots (the web spots you created, the sweet spot first,
+Headings; then Links, Window Spots (the items
+VO+] / VO+[ walk), Form Controls, Tables, Landmarks, Web Spots (the web spots you created, the sweet spot first,
 then the auto web spots), and Articles, each even when the page has none of its items, unless this
 preset changes the lists, as you are told below): ArrowRight /
 ArrowLeft go to the next / previous list, saying "<Name> menu" and its selected item ("No items in",
@@ -700,7 +701,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		for i, l := range p.VoiceOverWebRotor {
 			names[i] = string(l)
 		}
-		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (each even when the page has none of its items). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
+		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (each even when the page has none of its items). The page load summary and VO+Shift+I count these lists' items, in this order, leaving out the empty ones; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
 	}
 	if len(lines) == 0 {
 		return ""

@@ -3,7 +3,6 @@ package session
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -330,8 +329,8 @@ func rememberCaret(st *nvdaState) {
 // wording). Then, as VoiceOver Utility › Web › General, "When loading a new
 // webpage", has it (voLoadSettings):
 //   - with "Speak webpage summary" on, a summary of the page's items, built
-//     from the rotor's lists: "<N> headings, <M> links" (low confidence on
-//     the wording: Apple's guide only gives "… has 14 headers 52 links…");
+//     from the rotor's lists: "The <title> page has <N> headers <M> links
+//     …" (voPageSummary; medium confidence on the wording);
 //   - with "Automatically speak the webpage" on, the page read from the top
 //     as VO-A reads it, the cursor ending on the last item read.
 //
@@ -581,8 +580,12 @@ func voPageLoad(a *announcer, js string) {
 	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebArea)
 	if a.voLoad.summary {
 		if buf, err := voBuf(a); err == nil {
-			if s := voPageSummary(voRotor(a, buf)); s != "" {
-				sayVOOwn(a, s)
+			// The title as spoken, else the address as VO-Fn-F2 says it.
+			var name string
+			if evalValue(a, windowTitleJS, &name) == nil {
+				if s := voPageSummary(name, voRotor(a, buf)); s != "" {
+					sayVOOwn(a, s)
+				}
 			}
 		}
 	}
@@ -655,50 +658,71 @@ func voTabEntered(a *announcer) {
 	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)
 }
 
-// voPageSummary is VoiceOver's summary of a page with the rotor's lists
-// (voRotor): its headings and links counted ("3 headings, 1 link"). Apple:
-// "The items you include in the VoiceOver rotor determine the details
-// VoiceOver speaks in the webpage summary", so a list the rotor's Web Rotor
-// setting leaves out isn't counted ("1 link" without Headings; "" with
-// neither).
-func voPageSummary(lists []voList) string {
-	return voListCounts(lists, voSummaryCounts[:2])
-}
-
-// voPageStatistics is what VO-Shift-I says of a page with the rotor's lists
-// (voRotor): its headings, links, form controls, tables and landmarks
-// counted ("3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"),
-// each only when the rotor includes its list, as the webpage summary. Apple
-// doesn't document the wording: low confidence, kept here alone.
-func voPageStatistics(lists []voList) string {
-	return voListCounts(lists, voSummaryCounts)
-}
-
-// voSummaryCounts are the rotor's lists the webpage summary and statistics
-// count, in order, with the words for one item and for many.
-var voSummaryCounts = []struct{ name, one, many string }{
-	{"Headings", "heading", "headings"},
-	{"Links", "link", "links"},
-	{"Form Controls", "form control", "form controls"},
-	{"Tables", "table", "tables"},
-	{"Landmarks", "landmark", "landmarks"},
-}
-
-// voListCounts counts the items of each of counts' lists in lists, worded
-// with one or many ("1 heading", "3 headings"; none: "0 headings"), joined
-// with commas. A list not in lists (one the rotor leaves out) isn't said.
-func voListCounts(lists []voList, counts []struct{ name, one, many string }) string {
-	var out []string
-	for _, c := range counts {
-		i := slices.IndexFunc(lists, func(l voList) bool { return l.name == c.name })
-		if i < 0 {
+// voPageSummary is VoiceOver's webpage summary of the page titled title
+// with the rotor's lists (voRotor), which VO-Shift-I ("Read webpage
+// statistics", vo27972) says too: "The <title> page has" and each list's
+// items counted, in the rotor's order, separated by spaces. Apple's example
+// (Web › General, "Speak webpage summary", cpvouwebpageloading; the 10.9
+// guide's "summary (statistics) of the items on a webpage", _1199): "The
+// Apple - Accessibility page has 14 headers 52 links 8 window spots 1 form
+// control". Apple: "the summary is based on the items selected in the Web
+// Rotor tab" and "The items you include in the VoiceOver rotor determine the
+// details VoiceOver speaks in the webpage summary", so every list the rotor
+// includes is counted, and one it leaves out isn't. A list with no items is
+// left out (Apple's example has no tables, which the default rotor includes:
+// medium confidence). With lists none has items the sentence counts nothing
+// ("The Shop page has"); with no lists it is "".
+func voPageSummary(title string, lists []voList) string {
+	if len(lists) == 0 {
+		return ""
+	}
+	out := []string{"The " + title + " page has"}
+	for _, l := range lists {
+		n := len(l.items)
+		if n == 0 {
 			continue
 		}
-		if n := len(lists[i].items); n == 1 {
-			out = append(out, "1 "+c.one)
+		one, many := voSummaryWord(l.name)
+		if n == 1 {
+			out = append(out, "1 "+one)
 		} else {
-			out = append(out, fmt.Sprintf("%d %s", n, c.many))
+			out = append(out, fmt.Sprintf("%d %s", n, many))
 		}
 	}
-	return strings.Join(out, ", ")
+	return strings.Join(out, " ")
+}
+
+// voSummaryWords are the words the webpage summary counts each rotor list's
+// items with, for one item and for many: its rotor name in lower case, but
+// "header(s)" for Headings, Apple's word. Medium confidence: Apple prints
+// one example ("14 headers 52 links 8 window spots 1 form control"), worded
+// the same in two guides; the other lists' words follow it.
+var voSummaryWords = map[preset.VoiceOverRotorList][2]string{
+	preset.VoiceOverRotorHeadings:     {"header", "headers"},
+	preset.VoiceOverRotorLinks:        {"link", "links"},
+	preset.VoiceOverRotorFormControls: {"form control", "form controls"},
+	preset.VoiceOverRotorTables:       {"table", "tables"},
+	preset.VoiceOverRotorLandmarks:    {"landmark", "landmarks"},
+	preset.VoiceOverRotorWindowSpots:  {"window spot", "window spots"},
+	preset.VoiceOverRotorWebSpots:     {"web spot", "web spots"},
+	preset.VoiceOverRotorArticles:     {"article", "articles"},
+	preset.VoiceOverRotorVisitedLinks: {"visited link", "visited links"},
+	preset.VoiceOverRotorImages:       {"image", "images"},
+	preset.VoiceOverRotorFrames:       {"frame", "frames"},
+	preset.VoiceOverRotorButtons:      {"button", "buttons"},
+	preset.VoiceOverRotorTextFields:   {"text field", "text fields"},
+	preset.VoiceOverRotorCheckboxes:   {"checkbox", "checkboxes"},
+	preset.VoiceOverRotorRadioGroups:  {"radio group", "radio groups"},
+	preset.VoiceOverRotorLists:        {"list", "lists"},
+	preset.VoiceOverRotorStaticText:   {"static text", "static text"},
+	preset.VoiceOverRotorLiveRegions:  {"live region", "live regions"},
+}
+
+// voSummaryWord is voSummaryWords' words for the rotor list name, its name
+// in lower case for a list without any.
+func voSummaryWord(name string) (one, many string) {
+	if w, ok := voSummaryWords[preset.VoiceOverRotorList(name)]; ok {
+		return w[0], w[1]
+	}
+	return strings.ToLower(name), strings.ToLower(name)
 }

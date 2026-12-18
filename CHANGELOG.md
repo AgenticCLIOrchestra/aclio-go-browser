@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.363.0] - 2026-12-18
+
+### Changed
+- VoiceOver's webpage summary ("Speak webpage summary") and VO+Shift+I / VO+Shift+| ("Read webpage statistics") say the same sentence, worded as Apple's example in VoiceOver Utility › Web › General and the 10.9 guide ("The Apple - Accessibility page has 14 headers 52 links 8 window spots 1 form control"); medium confidence: one example, worded the same in two guides (`session/pageload.go`, `voPageSummary`):
+  - "The <title> page has", the title as spoken on load, or without one the address as VO+Fn+F2 says it (`windowTitleJS`), then a count for every list the rotor has (`voRotor`, the Web Rotor setting), in its order, separated by spaces. Until now the summary counted only headings and links, and VO+Shift+I a fixed five lists, both joined with commas
+  - Headings are "header" / "headers", every other list its rotor name in lower case, singular for 1 ("1 link", "8 window spots", "5 static text"), from one table (`voSummaryWords`)
+  - A list with no items is left out (no more "0 tables"); with none counted the sentence is "The Shop page has", and with no lists in the rotor nothing is said
+  - Window Spots (the user's web spots and the auto web spots) and Web Spots are counted, as are the optional lists the rotor has
+  - Window Spots now sits just after Links in the default rotor (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web Spots, Articles), where Apple's example has it, so the default summary reads "… 52 links 8 window spots 1 form control" (low confidence for the place)
+- NVDA is unchanged: these are VoiceOver's own utterances
+- The README (Page load, Web Rotor, VO+Shift+I), `agent/SCREEN_READER.md` and the agent's prompts (`agent/render.go`) describe it
+- Updated tests: `TestVoPageSummary`, `TestVoPageStatistics`, `TestE2EVoiceOverPageLoad`, `TestE2EVoiceOverRotor`, `TestE2EVoiceOverWebRotor`
+
 ## [0.362.0] - 2026-12-18
 
 ### Added
@@ -4799,6 +4812,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.363.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.362.0...v0.363.0
 [0.362.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.361.0...v0.362.0
 [0.361.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.360.1...v0.361.0
 [0.360.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.360.0...v0.360.1

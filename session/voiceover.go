@@ -58,14 +58,14 @@ import (
 // The rotor's lists are those of VoiceOver Utility's Web Rotor tab, filled
 // as Chromium's AXUIElementsForSearchPredicate search keys fill them, in
 // document order. Apple doesn't publish the default lists or their order;
-// these (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web
+// these (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Web
 // Spots, then Articles, each kept even when the page has none of its items; Visited Links, Images, Frames
 // and the rest are off, as Mozilla bug 1662155 has it) are of medium
 // confidence, as is what VoiceOver says in the menus ("<Name> menu", or "No items in"
 // and "<Name> menu" for an empty list, then the selected item). The preset's VoiceOverWebRotor (SetVoiceOverWebRotor)
 // chooses the lists and their order, as the Web Rotor pane does; the webpage
-// summary and VO-Shift-I count only those it includes (never Web Spots or
-// Window Spots). Web Spots holds the web spots the user created, the sweet
+// summary and VO-Shift-I count every list it includes (Window Spots and Web
+// Spots too), in its order. Web Spots holds the web spots the user created, the sweet
 // spot first (Apple: it "appears first in the list of web spots in the
 // VoiceOver rotor"), then VoiceOver's automatic web spots, which the page's
 // headings and landmarks stand in for (low confidence). Window Spots, which
@@ -86,7 +86,7 @@ import (
 // reads from the top of the page to the cursor, which stays;
 // VO-Command-Page Down / Page Up read the next / previous sentence from the
 // cursor's item, moving on to the next item outside its paragraph at its
-// end; VO-Shift-I reads the page's statistics (voPageStatistics).
+// end; VO-Shift-I reads the page's statistics, its webpage summary (voPageSummary).
 //
 // The VoiceOver cursor is VoiceOver's own, one per tab, apart from focus and
 // from NVDA's browse mode cursor. Its items come from the page's
@@ -6659,12 +6659,16 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		s := voPageStatistics(voRotor(a, buf))
+		var title string
+		if err := evalValue(a, windowTitleJS, &title); err != nil {
+			return nil, true, err
+		}
+		s := voPageSummary(title, voRotor(a, buf))
 		if s == "" {
-			return handled("VoiceOver's rotor includes none of the lists its web page statistics count (Headings, Links, Form Controls, Tables, Landmarks), so it said nothing" + unchanged)
+			return handled("VoiceOver's rotor includes no lists, so its web page statistics counted nothing and it said nothing" + unchanged)
 		}
 		sayVOOwn(a, s)
-		return handled("VoiceOver read the web page's statistics, counted from its rotor's lists (the wording is low confidence: Apple doesn't document it)" + unchanged)
+		return handled("VoiceOver read the web page's statistics, its webpage summary counting each of its rotor's lists with items (the wording follows Apple's one example: medium confidence)" + unchanged)
 	case "vo+tab":
 		a.vo.passNext = true
 		return handled("VoiceOver will ignore the next key, letting it through to the page; the key didn't reach the page or NVDA.")
