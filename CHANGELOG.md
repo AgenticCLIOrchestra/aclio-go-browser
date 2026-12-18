@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - a keyboard shortcut's key names (`shortcutKeys._getKeySpeech`, carried in the settings by `preset.SetNVDASpeechLocale`), input help's symbols (`inputCore`) and review_currentSymbol's fallback
   - MathCAT: its language changes only when it differs from `toXmlLang(getCurrentLanguage())`, so under eSpeak NG with an English NVDA MathCAT's "en" is no change
 - NVDA's wording (roles, states, messages, "blank", "cap") stays in its locale's catalogue. So does a line's indentation, as `getIndentationSpeech` uses NVDA's language
-- With an English NVDA nothing changes. Under a German NVDA, `lang="de"` text still says "German (not supported)" (in NVDA's language) without a German voice. With `OneCoreVoiceLanguages` ["de-DE"] it is NVDA's default language and nothing is reported
+- With an English NVDA nothing changes. Under a German NVDA, `lang="de"` text still says "German (not supported)" (in NVDA's language) without a German voice. With `OneCoreVoiceLanguages` `["de-DE"]` it is NVDA's default language and nothing is reported
 - `trustVoiceLanguage` is a real setting, `NVDASettings.TrustVoiceLanguage`, no longer the inert `NVDATrustVoiceLanguage`. Its Speech panel check box, configuration save and revert, and profiles are as before
 - VoiceOver is unchanged ("Detect Languages" is its own)
 - The README's "In a locale" (a new "NVDA's default language") and "Text in another language", and the agent's locale guide, say so
