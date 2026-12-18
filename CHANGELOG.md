@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.355.0] - 2026-12-18
+
+### Added
+- VoiceOver's cursor leaves the web area for Chrome's window (`session/vowindow.go`), as every item's hint already promised ("To exit this web area, press Control-Option-Shift-Up Arrow."). Apple: "To exit an area or group, press VO-Shift-Up Arrow", "press VO-Shift-Escape to jump to the top level of the app you're in", "Stop interacting with an item: VO-Shift-Up Arrow":
+  - VO+Shift+ArrowUp at the page's top level (it said "VoiceOver isn't interacting with a group or a control: nothing happened."), and VO+Shift+Escape from anywhere in the page (it went to the top of the page), unwinding every level at once, play `(sound: stop interacting)` and say "out of HTML content", then the web area: "<title>", "HTML content"
+  - In the window VO+ArrowRight / VO+ArrowLeft (VO+Shift+ArrowRight / ArrowLeft, arrow-key Quick Nav's Right / Left, flickRight / flickLeft) move among the tab strip, the toolbar and the web area (low confidence in the order, one table: `voWindowParts`), `(sound: boundary)` at either end
+  - VO+Shift+ArrowDown interacts with the tab strip ("tab group": NSAccessibilityTabGroupRole) or the toolbar ("toolbar"), from Chromium's `ax_platform_node_cocoa.mm`. Tabs are "<title>", "selected" for the active one, "tab", "1 of 2"; the toolbar's controls are NVDA's (#492): "Back" ("dimmed" with no page to go back to), "Forward", "Reload", "Address and search bar", the address, "edit text", Downloads once there are downloads, "Chrome", "menu pop-up", "button". VO+Shift+ArrowUp stops ("out of toolbar")
+  - VO+Space activates a tab (heard as a tab switch), presses Back, Forward or Reload (their commands, as `pressToolbarButton` runs them), and focuses the address bar (`sayChromeFieldVO`), the cursor staying there with VO keys working; Downloads and the app menu button (Chrome's NSMenu on a Mac) aren't simulated. Keyboard focus follows the cursor onto an enabled button (Chrome's toolbar has focus there, silently for NVDA)
+  - VO+Shift+ArrowDown on the web area goes back into the page (`(sound: interact)`), its cursor where it was, as focus going back to the page does
+  - Hints there: "You are currently on a toolbar, inside of <window title>.", "inside of a toolbar" for its controls, "inside of a tab group" for a tab, with their instructions and no web area exit; the web area's is "You are currently on HTML content, inside of <window title>.", "To enter the web area, press Control-Option-Shift-Down Arrow." (`preset.VoiceOverWindowHint`)
+  - The page's other VO commands (the rotor, find, VO+A, …) answer there as in Chrome's address bar: not simulated in Chrome's own interface. The wording beyond Chromium's roles and names is low confidence (`chromeUIWords`, `preset/hints.go`)
+  - NVDA is unchanged: it hears none of the VO keys, and its toolbar keys (F10, Alt, Shift+Alt+T) work as before
+- The README and the agent instructions describe it
+- New tests: `TestE2EVoiceOverChromeWindow`, `TestVoiceOverWindowHint`. Updated tests: `TestE2EVoiceOverActivate` (VO+Shift+Escape reaches the window, VO+Shift+ArrowDown comes back), `TestE2EVoiceOverActionsMenu` (VO+Shift+ArrowUp at the top level leaves the web area)
+
 ## [0.354.0] - 2026-12-18
 
 ### Added
@@ -4680,6 +4695,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.355.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.354.0...v0.355.0
 [0.354.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.353.0...v0.354.0
 [0.353.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.352.0...v0.353.0
 [0.352.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.351.0...v0.352.0

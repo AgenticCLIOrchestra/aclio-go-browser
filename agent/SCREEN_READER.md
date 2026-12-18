@@ -152,8 +152,18 @@ Intelligence; the simulation says its name), VO+Shift+R
 opens the image recognition menu (Image Description, Screen Description, Ask
 About Image; only the first is simulated), VO+Command+Space opens its Actions menu (Press,
 Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
-and VO+Shift+Escape goes to the top of the page. They say nothing themselves
-but as noted; what the page does is heard as any change.
+and VO+Shift+Escape (or VO+Shift+ArrowUp at the page's top level) leaves the
+web area for Chrome's window: "out of HTML content", then the page's title
+and "HTML content". They say nothing themselves but as noted; what the page
+does is heard as any change. In Chrome's window VO+ArrowRight / VO+ArrowLeft
+move among the tab strip ("tab group"), the toolbar and the web area;
+VO+Shift+ArrowDown interacts with the tab strip (each tab "<title>",
+"selected" for the active one, "tab", "1 of 2") or the toolbar (Back,
+Forward, Reload, "Address and search bar", Downloads, "Chrome", "menu
+pop-up", "button"; "dimmed" when disabled), VO+Shift+ArrowUp stops, and
+VO+Space activates a tab, presses Back, Forward or Reload, or focuses the
+address bar. VO+Shift+ArrowDown on the web area goes back into the page, its
+cursor where it was. The page's other VO commands do nothing there.
 VoiceOver reaches what only appears on hover or drag through the mouse
 pointer: VO+Fn+Command+F5 moves the pointer to the centre of the item under
 its cursor without clicking (mouseover: a hover menu or tooltip opens),

@@ -142,13 +142,18 @@ import (
 // Chrome's app menu, and its Zoom, Edit, profile, Passwords, Extensions and
 // Cast rows are left out).
 //
-// VoiceOver hears none of it: these are Windows keys (the Mac's Option+F
-// types "ƒ" as before), and on a Mac Chrome has a menu bar instead, which
-// isn't simulated. VoiceOver's feed is as it was: it says what it said
-// for the keys (a modifier's name, with "Announce when a modifier key is
-// pressed" on), nothing of the toolbar or the menu, and the page's focus
+// VoiceOver hears none of these keys: they are Windows keys (the Mac's
+// Option+F types "ƒ" as before), and on a Mac Chrome has a menu bar instead,
+// which isn't simulated. VoiceOver says what it said for the keys (a
+// modifier's name, with "Announce when a modifier key is pressed" on),
+// nothing of the toolbar's focus moves or the menu, and the page's focus
 // again only as NVDA hears something that moves it (a load, the address bar
-// by Control+L).
+// by Control+L). VoiceOver reaches the toolbar with its own keys instead:
+// its cursor leaves the web area for Chrome's window (VO+Shift+ArrowUp at
+// the page's top level, VO+Shift+Escape), where it reads the tab strip and
+// the toolbar's controls (toolbarCtls, toolbarElement) in its own wording,
+// and VO+Space presses them (vowindow.go). Its cursor landing on an enabled
+// button gives the toolbar focus there, silently for NVDA.
 
 // chromeUIWords is what Chrome's find bar and context menu expose that the
 // simulation can't take from the chromium reference (which holds no
@@ -179,6 +184,12 @@ var chromeUIWords = struct {
 	// toolbar's name (none).
 	back, backDesc, forward, forwardDesc, reload, reloadTip, appMenu, appMenuTip string
 	toolbarName                                                                  string
+	// voTabGroup and voToolbar are VoiceOver's role words for the tab strip
+	// (NSAccessibilityTabGroupRole) and the toolbar
+	// (NSAccessibilityToolbarRole), as its cursor says "out of <role>" and a
+	// hint "inside of a <role>" at the window level (vowindow.go); as preset
+	// words the tablist and toolbar roles.
+	voTabGroup, voToolbar string
 }{
 	findName:       "Find",
 	findCount:      "%d of %d",
@@ -196,6 +207,8 @@ var chromeUIWords = struct {
 	appMenu:        "Chrome",
 	appMenuTip:     "Customize and control Google Chrome",
 	toolbarName:    "",
+	voTabGroup:     "tab group",
+	voToolbar:      "toolbar",
 }
 
 // chromeMenuAction is what choosing one of Chrome's context menu items does.
@@ -2061,6 +2074,7 @@ func leaveToolbarToPage(a *announcer) {
 	st := a.nvda
 	st.toolbar = nil
 	st.typedWord = nil
+	voLeaveWindow(a) // VoiceOver's cursor follows focus back into the page (vowindow.go)
 	if a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
 		return
 	}

@@ -1589,11 +1589,17 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	if got := pointer(); got != "2 true" {
 		t.Errorf("VO+Shift+Space-Space: pointer %q, want a double-click", got)
 	}
-	// VO-Shift-Escape goes to the top of the page; VO-Return there (no
+	// VO-Shift-Escape jumps to the top level: out of the web area, to
+	// Chrome's window, on the web area (vowindow.go); VO-Shift-Down there
+	// goes back in, the cursor where it was. VO-Return on the heading (no
 	// menu or list item) selects nothing.
-	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1", onPage("heading level 1"), exitHint}) {
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundStopInteracting, "out of HTML content", "Clicked", "HTML content", webAreaHint("Clicked"), enterWebAreaHint}) {
 		t.Errorf("VO+Shift+Escape: NVDA %q, VoiceOver %q", nvda, vo)
 	}
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+ArrowDown")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundInteract, "Go", "button", onPage("button"), buttonHint, exitHint}) {
+		t.Errorf("VO+Shift+ArrowDown on the web area: NVDA %q, VoiceOver %q, want the button again", nvda, vo)
+	}
+	browseStep(t, b, press("VO+Shift+Home"))
 	for _, c := range []struct {
 		key    string
 		want   []string
@@ -3086,7 +3092,9 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		{"VO+ArrowDown", []string{"6"}, "decreased"},
 		{"VO+Shift+ArrowDown", nil, "already interacting"},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}, "stopped interacting"},
-		{"VO+Shift+ArrowUp", nil, "isn't interacting"},
+		// At the page's top level: out of the web area, to Chrome's
+		// window (vowindow.go); Tab's focus change brings it back in.
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of HTML content", "Actions", "HTML content", webAreaHint("Actions"), enterWebAreaHint}, "stopped interacting with the web area"},
 		{"Tab", nil, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
 		{"VO+ArrowUp", []string{"3"}, "increased"},

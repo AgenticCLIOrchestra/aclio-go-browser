@@ -737,7 +737,39 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     `change`, or send an ARIA one the arrow key Chromium synthesizes), Escape closes it. Like the rotor, keys go to it
     while it is open. An item with none says nothing. The words (medium to low confidence: Apple doesn't print them)
     are in one table, `voWords`.
-  - **VO+Shift+Escape** ("Jump to the top level") moves the cursor to the top of the page, as VO+Shift+Home does.
+  - **Chrome's window, above the web area** (`session/vowindow.go`). Apple: "To exit an area or group, press
+    VO-Shift-Up Arrow", "press VO-Shift-Escape to jump to the top level of the app you're in"
+    ([keyboard commands](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac));
+    every item's hint promises it ("To exit this web area, press Control-Option-Shift-Up Arrow."). **VO+Shift+ArrowUp**
+    at the page's top level (interacting with no group), and **VO+Shift+Escape** ("Jump to the top level") from
+    anywhere in the page, unwinding every level at once (a control or table VoiceOver interacts with too), play
+    `(sound: stop interacting)` and say "out of HTML content", as VO+Shift+ArrowUp says "out of <role>" for a group,
+    then the web area as the cursor's item: its title, "HTML content". The cursor is then on the web area among the
+    window's children: the tab strip, the toolbar and the web area, in that order (low confidence, one table,
+    `voWindowParts`). There **VO+ArrowRight** / **VO+ArrowLeft** (VO+Shift+ArrowRight / ArrowLeft too, arrow-key Quick
+    Nav's Right / Left, the flickRight / flickLeft gestures) move among them, `(sound: boundary)` at either end (cursor
+    wrapping as elsewhere). **VO+Shift+ArrowDown** on the tab strip or the toolbar interacts with it
+    (`(sound: interact)`): Chromium (`ax_platform_node_cocoa.mm`) gives a views tab list NSAccessibilityTabGroupRole
+    ("tab group"), a tab NSAccessibilityRadioButtonRole with NSAccessibilityTabButtonSubrole ("tab") and the toolbar
+    NSAccessibilityToolbarRole ("toolbar"). Tabs are said "<title>", "selected" for the active one, "tab", "1 of 2";
+    the toolbar's controls are NVDA's toolbar's (Back, Forward, Reload, the address bar, Downloads once there are
+    downloads, the app menu button), in VoiceOver's wording: "Back", "dimmed", "button" with no page to go back to,
+    "Reload", "button", "Address and search bar", the address, "edit text", "Chrome", "menu pop-up", "button".
+    VO+Shift+ArrowUp (or VO+Shift+Escape) stops interacting: "out of toolbar", then "toolbar". **VO+Space** activates
+    a tab (heard as a tab switch), presses Back, Forward or Reload (their commands, as Enter on them for NVDA; the
+    cursor goes back into the page with focus as it loads), focuses the address bar (all of it selected, spoken as
+    Command+L has it; the cursor stays there, and VO+ArrowRight goes on to the next control, focus with it); Downloads
+    and the app menu button (Chrome's NSMenu on a Mac) aren't simulated, and a dimmed button does nothing. Keyboard
+    focus follows the cursor onto an enabled button: Chrome's toolbar has focus there (plain keys then go to it as
+    after F10), silently for NVDA. VO+Shift+ArrowDown on the web area goes back into the page (`(sound: interact)`,
+    the cursor's item said again, where it was); so does focus going back to the page (Escape from the toolbar or the
+    address bar, a click, a load). Hints say "You are currently on a toolbar, inside of Shop." (the window by its
+    title; "inside of a toolbar" for its controls, "inside of a tab group" for a tab), with the item's instructions
+    and no web area to exit; the web area's is "You are currently on HTML content, inside of Shop.", "To enter the web
+    area, press Control-Option-Shift-Down Arrow." (egghead's recording, Safari's). The page's other VO commands (the
+    rotor, find, VO+A, …), the rotor's gestures and single-key Quick Nav do nothing there, as in Chrome's address bar
+    (the result says so). The wording beyond Chromium's roles and names is low confidence, in `chromeUIWords` and
+    `preset.VoiceOverWindowHint`. NVDA hears none of it, and its toolbar keys (F10, Alt, Shift+Alt+T) are unchanged.
   - **VO+Shift+S** ("Interact with scroll bars"; Apple's
     [scrolling procedure](https://support.apple.com/guide/voiceover/vo2702/mac)) starts scrolling. Chromium gives VoiceOver no
     scroll bars for a web page's native scrolling, so what it scrolls is this project's mapping: the document, or the
@@ -1072,8 +1104,9 @@ and its role, then its echo of the selection, "Address and search bar", the addr
 "selected" (`sayChromeFieldVO`; medium-low confidence in the order, which follows the `prompt()` field's); typing,
 Backspace, Delete and the caret keys are echoed with its typing echo, Deleting Text, capitals and punctuation settings,
 as in `prompt()`; focus back in the page (Escape, F6) is spoken as when a JavaScript dialog closes, the load Enter sets
-off as any load. VoiceOver's cursor commands do nothing there (the result says so; the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all): its cursor's moves through Chrome's toolbar aren't
-simulated. NVDA hears Command+L, Command+T and Command+Shift+T as it hears Control+L, Control+T and Control+Shift+T. The result says what happened (`Chrome focused its
+off as any load. Focused from the page, VoiceOver's cursor commands do nothing there (the result says so; the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all); its cursor reaches the field through
+Chrome's window instead (VO+Shift+ArrowUp out of the web area, into the toolbar, VO+Space on the address bar: see
+VoiceOver's keys above), and its VO keys are then the window's. NVDA hears Command+L, Command+T and Command+Shift+T as it hears Control+L, Control+T and Control+Shift+T. The result says what happened (`Chrome focused its
 address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
 does: Control+L, type it, Enter.
 
@@ -1152,8 +1185,10 @@ find bar or the page), which NVDA says. So F10 then Enter says "Chrome", "menu b
 T", "t"; Escape says the button again, and Escape again the page. NVDA's object navigation finds the buttons in
 Chrome's tool bar (see Outside the page). These are Windows keys: write `Option+F` (or `Option` alone) for the Mac's
 Option, which types "ƒ" as before and reaches none of this; on a Mac Chrome has a menu bar instead, which isn't
-simulated. VoiceOver's feed is unchanged: it says what it said for the keys (a modifier's name, with its announcement
-on) and nothing of the toolbar or the menu; a command an item runs (Find..., New tab) is heard as its key's.
+simulated. VoiceOver's feed is unchanged for these keys: it says what it said for them (a modifier's name, with its
+announcement on) and nothing of the toolbar's focus moves or the menu; a command an item runs (Find..., New tab) is
+heard as its key's. VoiceOver reads and presses the toolbar with its own keys, from Chrome's window (VO+Shift+ArrowUp
+out of the web area: see VoiceOver's keys).
 
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and

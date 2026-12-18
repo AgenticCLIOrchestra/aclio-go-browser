@@ -599,3 +599,40 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 		t.Errorf("VoiceOverItem = %q, want %q", got, before)
 	}
 }
+
+// An item of Chrome's window outside the web area (VoiceOver's cursor out of
+// the page with VO-Shift-Up Arrow) has the same location sentence, inside
+// of the window by its title or of the group it is in, its instructions,
+// and never the web area's exit; the web area itself has the way back in.
+func TestVoiceOverWindowHint(t *testing.T) {
+	sel := true
+	for _, c := range []struct {
+		fe        *FocusedElement
+		container string
+		named     bool
+		want      []string
+	}{
+		{&FocusedElement{Role: ptr("RootWebArea"), Name: ptr("Shop")}, "Shop", true,
+			[]string{"You are currently on HTML content, inside of Shop.", "To enter the web area, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("toolbar"), Name: ptr(""), VoiceOverGroup: true}, "Shop", true,
+			[]string{"You are currently on a toolbar, inside of Shop.", "To enter this toolbar, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("tablist"), Name: ptr(""), VoiceOverGroup: true}, "Shop", true,
+			[]string{"You are currently on a tab group, inside of Shop.", "To enter this tab group, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("tab"), Name: ptr("Shop"), AXState: AXState{Selected: &sel}}, "tab group", false,
+			[]string{"You are currently on a tab, inside of a tab group.", "To select this tab, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Back"), AXState: AXState{Disabled: true}}, "toolbar", false,
+			[]string{"You are currently on a button, inside of a toolbar.", "This item is dimmed."}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Chrome"), AXState: AXState{HasPopup: ptr("menu")}}, "toolbar", false,
+			[]string{"You are currently on a button, inside of a toolbar.", "To display a list of options, press Control-Option-Space."}},
+	} {
+		if got := VoiceOverWindowHint(c.fe, c.container, c.named, "", true); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %q: VoiceOverWindowHint = %q, want %q", *c.fe.Role, *c.fe.Name, got, c.want)
+		}
+		if got := VoiceOverWindowHint(c.fe, c.container, c.named, "", false); got != nil {
+			t.Errorf("%s %q, instructions off: VoiceOverWindowHint = %q, want none", *c.fe.Role, *c.fe.Name, got)
+		}
+	}
+	if got := VoiceOverWindowHint(nil, "Shop", true, "", true); got != nil {
+		t.Errorf("no item: VoiceOverWindowHint = %q, want none", got)
+	}
+}

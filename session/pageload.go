@@ -565,6 +565,7 @@ func voPageLoad(a *announcer, js string) {
 	// with the old document.
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
+	cur.window = nil // in the new document, out of Chrome's window (vowindow.go)
 	voStopControl(cur)
 	voStopMultiSelect(cur) // its list went with the old document
 	a.vo.menu, a.vo.findOpen, a.vo.labelOpen, a.vo.scrolling = nil, false, false, false

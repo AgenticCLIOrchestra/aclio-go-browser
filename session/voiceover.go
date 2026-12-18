@@ -27,7 +27,9 @@ import (
 // click, VO-Command-Shift-Space the sticky mouse, VO-Shift-M a shortcut menu,
 // VO-Return selecting a menu or list item, VO-Backslash a disclosure
 // triangle, VO-Command-Slash more content, VO-Shift-L an image's
-// description, VO-Command-Space the Actions menu, VO-Shift-Escape the top),
+// description, VO-Command-Space the Actions menu, VO-Shift-Escape the top
+// level of the app: Chrome's window, as VO-Shift-Up out of the web area,
+// vowindow.go),
 // its rotor (VO-U, VO-Command-arrows), VO-Shift-U and its Item Chooser (VO-I) ("Use
 // the VoiceOver rotor on Mac", "Use the Item Chooser"); its find commands
 // (VO-Command-letter, "VoiceOver commands for finding items", cpvokys08) and
@@ -221,6 +223,10 @@ type voState struct {
 	// chromeMenu is Chrome's context menu VO+Shift+M opened (the Mac's,
 	// chromeui.go), nil while none is: it has every key (voChromeMenuKey).
 	chromeMenu *chromeMenu
+	// then is what a VO key at the window level (vowindow.go) leaves for
+	// Chrome to do once VoiceOver lets go of the key and a's lock
+	// (voRunThen): a tab switch, a toolbar command, the address bar's focus.
+	then func(b *Browser) (string, error)
 	// speech is VoiceOver's speech settings in the rotor
 	// (VO-Command-Shift-arrows), for the session (vospeech.go).
 	speech voSpeechRotor
@@ -322,6 +328,11 @@ type voCursor struct {
 	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
 	// the button down in the tab, until it is pressed again (mouse up).
 	stickyDown bool
+	// window is set while the cursor is out of the page's web area, at the
+	// level of Chrome's window (VO-Shift-Up at the page's top level,
+	// VO-Shift-Escape; vowindow.go); item stays the page's item it left,
+	// for VO-Shift-Down on the web area to go back to. nil in the page.
+	window *voWindow
 }
 
 // VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound
@@ -693,7 +704,17 @@ func arrowChord(s string) string {
 // page) and what to report back: a VO key, any key while VoiceOver's menus,
 // Find field or custom label field are open, and the keys Quick Nav takes
 // while it is on and NVDA's mode doesn't take them (nvdaModeTakesKeys).
+// What the key left for Chrome to do (a tab switch, a toolbar command at
+// the window level: vowindow.go) runs once VoiceOver lets go of it.
 func voiceOverKey(b *Browser, key string) (bool, *string, error) {
+	handled, msg, err := voiceOverKeyTaken(b, key)
+	msg, err = voRunThen(b, msg, err)
+	return handled, msg, err
+}
+
+// voiceOverKeyTaken is voiceOverKey up to what Chrome does after it, with
+// b's announcer locked.
+func voiceOverKeyTaken(b *Browser, key string) (bool, *string, error) {
 	k := parseKey(key)
 	chord := arrowChord(key)
 	a := b.announcer
@@ -760,13 +781,15 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
 	}
 	// Chrome's address bar or find bar (omnibox.go, chromeui.go): VoiceOver's cursor
-	// commands do nothing there (the lock toggle, VO+N, VO+K and VO+H work); other keys go to the field,
+	// commands do nothing there (the lock toggle, VO+N, VO+K and VO+H work),
+	// but with its cursor at the window level (vowindow.go), whose keys go
+	// on to voKey; other keys go to the field,
 	// VoiceOver's own windows (its Find and label fields, keyboard help,
 	// scrolling) and the Quick Nav toggle keeping theirs.
 	if vo := a.vo; !open && chromeFieldFocused(a.nvda) && chord == "" &&
 		(vo == nil || !vo.findOpen && !vo.labelOpen && !vo.keyHelp && !vo.scrolling) {
 		isVO := k.vo || vo != nil && vo.locked && !k.nvda
-		if isVO && !voGlobalKey(k) {
+		if isVO && !voGlobalKey(k) && !voAtWindow(a) {
 			return handled(voChromeFieldKey(a.nvda))
 		}
 		if !isVO {
@@ -961,6 +984,11 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 	voCountRepeat(voCursorOf(a), k)
 	if id := voGestureID(k); id != "vo+cmd+pagedown" && id != "vo+cmd+pageup" {
 		voCursorOf(a).sentItem = "" // the next sentence key starts from the item's own sentence
+	}
+	// The cursor at the level of Chrome's window has its own keys; the
+	// page's do nothing there (vowindow.go).
+	if voAtWindow(a) && !voGlobalKey(k) {
+		return voWindowKey(a, k)
 	}
 	if msg, ok, err := voReportKey(a, k); ok {
 		return true, msg, err
@@ -2009,6 +2037,9 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 	if chord == "Left+Right" {
 		msg := voToggleArrows(a)
 		return true, &msg, nil
+	}
+	if voAtWindow(a) {
+		return voWindowQuickNav(a, k, chord)
 	}
 	if a.vo.arrows && (chord != "" || voQuickNavArrow(k)) {
 		return voArrowKey(a, k, chord)
@@ -3651,6 +3682,7 @@ func voFollowFocus(a *announcer, id int) {
 	}
 	if cur := voCursorOf(a); !cur.untracked {
 		cur.focus = id
+		cur.window = nil // back into the page from Chrome's window (vowindow.go)
 		if a.voTab {
 			voTabInteract(a, id) // Automatically interact when using tab key (vonav.go)
 		}
@@ -3705,6 +3737,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver has no page to read: this VO key did nothing.")
 	}
 	cur := voCursorOf(a)
+	if cur.window != nil {
+		// At the level of Chrome's window: the page's commands do nothing
+		// there (vowindow.go).
+		cur.readyTree = nil
+		return msg(voWindowRefuse(a, cur.window))
+	}
 	t := cur.readyTree
 	cur.readyTree = nil
 	if t == nil {
@@ -3805,6 +3843,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	if shiftOnly && k.base == "Escape" {
+		// "Jump to the top level of the app": out of every group, control
+		// and table VoiceOver interacts with, and out of the web area, to
+		// the level of Chrome's window (vowindow.go).
+		return voExitWebArea(a, cur, true)
+	}
 	// VO-Command-Return and VO-Command-F4: multiple selection in a list or
 	// table (vomultiselect.go).
 	if msg, ok, err := voMultiSelectKey(a, t, k, item, voElementOf(t, item), cur); ok {
@@ -3961,11 +4005,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		return msg(wrapped + onGroup(stops[next].n) + voHandled)
-	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
+	case shiftOnly && (k.base == "Home" || k.base == "End"),
 		cmdOnly && (k.base == "Home" || k.base == "End"):
 		all := voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped))
-		// The first or last item of the web page; VO-Shift-Escape ("Jump to
-		// the top level of an app") the top of the page. VO-Command-Home /
+		// The first or last item of the web page. VO-Command-Home /
 		// End ("Move to the top of a window", "to the lower-right of a
 		// window") are the same in a web page.
 		if len(all) == 0 {
@@ -4033,7 +4076,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver is interacting with the group: VO+Shift+ArrowRight / VO+Shift+ArrowLeft move among its items without leaving it, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	case shiftOnly && k.base == "ArrowUp":
 		if item < 0 || len(stack) == 0 {
-			return msg("VoiceOver isn't interacting with a group or a control: nothing happened. " + voHandled)
+			// At the page's top level: out of the web area, to the level
+			// of Chrome's window (vowindow.go).
+			return voExitWebArea(a, cur, false)
 		}
 		g := stack[len(stack)-1]
 		sayVO(a, voSoundStopInteracting)
