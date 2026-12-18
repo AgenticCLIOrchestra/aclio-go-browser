@@ -94,7 +94,7 @@ func uncheckAnnotation(t *testing.T, b *Browser, label string) {
 	if nvda, v, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"checked"}) || len(v) != 0 {
 		t.Errorf("Space on the warning box: NVDA %q (VoiceOver %q), want checked", nvda, v)
 	}
-	for range 3 {
+	for range 4 {
 		nvda, v, _ := browseStep(t, b, press("Tab"))
 		vo = append(vo, v...)
 		if !slices.Contains(nvda, label) {
