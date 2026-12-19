@@ -584,9 +584,9 @@ const announcerJS = `(() => {
   };
   // Attributes inside the targets count too (hidden, class, style,
   // aria-hidden, aria-label): Chromium's name changes with them. Inside a
-  // shadow root it is NVDA's alone, as the attribute watcher above; in the
-  // top document VoiceOver says the new name too (Chromium's Mac
-  // NAME_CHANGED is a title changed notification for every source of a name).
+  // shadow root VoiceOver says the new name too (recordNVDA, whose in-place
+  // change it hears on the inner element): Chromium's Mac NAME_CHANGED is a
+  // title changed notification for every source of a name.
   watch((ms, shadow) => {
     const el = deepFocused();
     if (!el || isFrame(el)) return;
