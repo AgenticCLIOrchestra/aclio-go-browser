@@ -610,8 +610,11 @@ func AnnounceAtWith(cur, prev *FocusedElement, cursor []ContextItem, lang Langua
 // and TetraLogical has VoiceOver with Chrome arrowing through a datalist's
 // suggestions. Low confidence for the wording (see voPopupRow).
 //
-// The focus inside a web component's shadow root (ComponentFocus) isn't
-// VoiceOver's here: it stays on the host, as before.
+// The element focus is on inside a web component's shadow root
+// (ComponentFocus) is VoiceOver's focus too: Chromium builds one tree from
+// the flat tree for every platform, its focus that inner element, and
+// BrowserAccessibilityManagerMac posts its focus, value and expanded
+// notifications for it as for the light DOM's.
 func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
 	if fe == nil || fe.Ignored {
 		return fe
@@ -619,7 +622,7 @@ func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
 	if fe.NVDAPopup != nil {
 		return voPopupRow(fe)
 	}
-	if fe.NVDAFocus == nil || fe.ComponentFocus {
+	if fe.NVDAFocus == nil {
 		return fe
 	}
 	in := *fe.NVDAFocus
@@ -659,7 +662,19 @@ func voPopupRow(fe *FocusedElement) *FocusedElement {
 // entered again. Focus first reaching the element (from another, or none)
 // speaks the element: "Born", "date picker"; a named video's name, "group".
 // The per-field wording is low confidence: nobody recorded it.
+//
+// Focus inside a web component's shadow root (ComponentFocus) is the inner
+// element's alone, whether focus came from elsewhere or moved inside the
+// host: Chromium's focus is never on the host then, so VoiceOver speaks
+// the inner element ("More", "collapsed", "button"), as any focus moving
+// there or changing, never the host first.
 func voFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
+	if cur != nil && cur.ComponentFocus {
+		cur = VoiceOverFocus(cur)
+	}
+	if prev != nil && prev.ComponentFocus {
+		prev = VoiceOverFocus(prev)
+	}
 	if cur == nil || cur.Ignored || prev == nil || prev.Ignored || cur.NodeID == 0 || prev.NodeID != cur.NodeID {
 		return cur, prev
 	}
@@ -677,7 +692,7 @@ func voFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
 		}
 		return c, p
 	}
-	if cur.NVDAFocus == nil || cur.ComponentFocus {
+	if cur.NVDAFocus == nil {
 		return cur, prev
 	}
 	in := VoiceOverFocus(cur)
@@ -950,7 +965,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 // box, tree or grid with its own active descendant gets a focus change.
 func VoiceOverEditableComboBox(fe *FocusedElement) bool {
 	return fe != nil && !fe.Ignored && deref(fe.Role) == "combobox" && fe.Editable && fe.VoiceOverTextField && !fe.SelectElement &&
-		fe.NVDAPopup == nil && (fe.NVDAFocus == nil || fe.ComponentFocus)
+		fe.NVDAPopup == nil && fe.NVDAFocus == nil
 }
 
 // VoiceOverComboBoxChange reports whether cur, an editable combo box

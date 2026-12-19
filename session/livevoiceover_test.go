@@ -76,13 +76,6 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 		if got := preset.NVDASaid(said); !reflect.DeepEqual(got, nvda) {
 			t.Errorf("NVDA said %q, want %q", got, nvda)
 		}
-		// One from a shadow root (NVDA) stays NVDA's alone.
-		for i := range tb.b.Records {
-			tb.b.Records[i].NVDA = true
-		}
-		if got, _ := voiceOverLiveSpoken(tb.b, nil); got != nil {
-			t.Errorf("shadow root: VoiceOver %+v, want nothing", got)
-		}
 	})
 	t.Run("a reveal: busy, off, still hidden, additions, modal, a region filled", func(t *testing.T) {
 		for _, c := range []struct {

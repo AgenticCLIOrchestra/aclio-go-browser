@@ -356,10 +356,10 @@ type FocusedElement struct {
 	// Ionic, LWC), the element itself being their host, which
 	// document.activeElement gives. Chromium builds its accessibility tree
 	// from the flat tree and fires its focus events for that inner element,
-	// so NVDA has it as its focus, as any NVDAFocus. VoiceOver is left as it
-	// was: its focus stays on the host (VoiceOverFocus leaves this one out).
-	// Its Context is its own, the host among its ancestors. Not part of the
-	// JSON.
+	// so NVDA has it as its focus, as any NVDAFocus, and so does VoiceOver
+	// (VoiceOverFocus), from the moment focus reaches the host: the host
+	// itself is never spoken first. Its Context is its own, the host among
+	// its ancestors. Not part of the JSON.
 	ComponentFocus bool `json:"-"`
 
 	// NVDAPopup is the highlighted row of a popup Chrome draws for the
