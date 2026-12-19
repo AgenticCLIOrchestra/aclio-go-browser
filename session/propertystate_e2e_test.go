@@ -1,7 +1,6 @@
 package session
 
 import (
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -153,7 +152,7 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 					}
 				}
 			}
-			if (len(nvda) != 0 || len(c.nvda) != 0) && !reflect.DeepEqual(nvda, c.nvda) || !slices.Equal(vo, append([]string{}, c.vo...)) || !slices.Equal(cut, append([]string{}, c.cut...)) {
+			if !slices.Equal(nvda, c.nvda) || !slices.Equal(vo, c.vo) || !slices.Equal(cut, c.cut) {
 				t.Errorf("%s mode, %s: NVDA %q, VoiceOver %q, cut off %q; want NVDA %q, VoiceOver %q, cut off %q", mode, c.label, nvda, vo, cut, c.nvda, c.vo, c.cut)
 			}
 		}
@@ -172,6 +171,8 @@ func TestE2EVoiceOverPropertyCursorChange(t *testing.T) {
 <h1>Tasks</h1>
 <x-aria id="c" data-role="checkbox" data-label="Agree" data-checked="false"></x-aria>
 <x-aria id="x" data-role="button" data-label="More" data-expanded="false"></x-aria>
+<form id="f"><input type="radio" name="g" id="ra" checked aria-label="A"><input type="radio" name="g" id="rb" aria-label="B"></form>
+<form id="f2"><input type="text" id="q" aria-label="Query"></form>
 <script>
 customElements.define('x-aria', class extends HTMLElement {
   connectedCallback() {
@@ -204,4 +205,21 @@ window.$ = (id) => document.getElementById(id);
 	browseStep(t, b, press("VO+ArrowRight"))
 	step("ariaExpanded set", []string{"More", "expanded", "button"}, js("$('x').internals.ariaExpanded = 'true'"))
 	step("the checkbox, not under the cursor, changed", nil, js("$('c').internals.ariaChecked = 'false'"))
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight")) // the form, then radio A
+	// The radio is also the focus for NVDA, which says its own change.
+	for _, c := range []struct {
+		name string
+		vo   []string
+		act  string
+	}{
+		{"another radio of the group checked", []string{"unselected", "A", "radio button"}, "$('rb').checked = true"},
+		{"form reset checks the radio again", []string{"selected", "A", "radio button"}, "$('f').reset()"},
+	} {
+		_, vo, _ := browseStep(t, b, js(c.act))
+		if !sameSpeech(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q; want %q", c.name, vo, c.vo)
+		}
+	}
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")) // radio B, form, text field
+	step("text field's form reset", nil, js("$('q').value = 'abc'; $('f2').reset()"))
 }
