@@ -493,7 +493,8 @@ const announcerJS = `(() => {
       return d && d.form === f ? d : f;
     });
     // ElementInternals has no way back to its element: attachInternals is
-    // wrapped to note it.
+    // wrapped to note it. Not heard for an element whose internals were made
+    // before the session started announcing on that page (it is, after a reload).
     const hosts = new WeakMap(); // ElementInternals → its element
     const attach = window.HTMLElement && HTMLElement.prototype.attachInternals;
     if (typeof attach === 'function' && window.ElementInternals) {
