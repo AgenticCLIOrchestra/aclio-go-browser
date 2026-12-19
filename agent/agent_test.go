@@ -317,15 +317,16 @@ func TestLockDown(t *testing.T) {
 		t.Errorf("nil ClaudeOpts: %+v, %v", got.ClaudeOpts, err)
 	}
 
-	callerCodex := &codex.RunOpts{Sandbox: codex.SandboxDangerFull, TempDir: "/tmp/dbg"}
+	callerCodex := &codex.RunOpts{Sandbox: codex.SandboxDangerFull, TempDir: "/tmp/dbg", MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}}}
 	got, err = lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", CodexOpts: callerCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.CodexOpts.Sandbox != codex.SandboxReadOnly || got.CodexOpts.TempDir != "/tmp/dbg" {
+	if got.CodexOpts.Sandbox != codex.SandboxReadOnly || got.CodexOpts.TempDir != "/tmp/dbg" || !got.CodexOpts.SkipGitRepoCheck ||
+		!got.CodexOpts.IgnoreUserConfig || got.CodexOpts.MCPServers != nil {
 		t.Errorf("codex opts = %+v", got.CodexOpts)
 	}
-	if callerCodex.Sandbox != codex.SandboxDangerFull {
+	if callerCodex.Sandbox != codex.SandboxDangerFull || callerCodex.IgnoreUserConfig || callerCodex.SkipGitRepoCheck || len(callerCodex.MCPServers) != 1 {
 		t.Error("the caller's CodexOpts were modified")
 	}
 	got, err = lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", MCPServers: servers, StrictMCPConfig: &loose})

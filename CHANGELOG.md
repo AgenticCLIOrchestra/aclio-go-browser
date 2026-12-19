@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.373.0] - 2026-12-19
+
+### Added
+- `Mode: browser.ModeMCP` runs on Codex as well as Claude (any other provider is refused: "ModeMCP needs Agent.Provider Claude or Codex"). Requires aclio-go v0.20.0, whose Codex runs can have MCP servers. With Codex, the browser server is Codex's own (`CodexOpts.MCPServers`, passed as `-c mcp_servers.browser.…`), with only `observe`, `act` and `finish` enabled and approved, a 120 s startup and 900 s tool timeout (Claude's), `--ignore-user-config` (none of the user's own Codex servers), a read-only sandbox and `--skip-git-repo-check`. Codex starts the server with a cleared environment, so the names of `Agent.Env`'s variables are passed on to it (`env_vars`), and of `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`, `PLAYWRIGHT_BROWSERS_PATH`, `PLAYWRIGHT_DRIVER_PATH`, `PLAYWRIGHT_NODEJS_PATH`, `PLAYWRIGHT_CLI_PATH` and `LD_LIBRARY_PATH` when set. The prompt is unchanged: Codex names the tools `mcp__browser__*` too. `Result.Turns` counts the acts, and the cost and tokens are the run's, as with Claude
+- Differences from Claude: Codex's shell may read files anywhere on the machine (it can't write), where Claude may only Read and Grep its working dir; the server's configuration (preset name, start URLs, directories, options) is on Codex's command line, so it shows in the process list
+
+### Changed
+- In turn mode, every Codex turn runs with `--ignore-user-config` (`codex.RunOpts.IgnoreUserConfig`): the user's `~/.codex/config.toml` and its MCP servers, which started each turn though the agent couldn't use them, are no longer loaded, and a request's `CodexOpts.MCPServers` are dropped, as Claude's tools are fixed. This also skips the user's default model, reasoning effort and profiles: set `Agent.Model` when the model matters
+- The README (MCP mode, the agent's fixed tools, Testing) and `ModeMCP`'s and `runMCP`'s doc comments describe it
+- New tests: `TestMCPRequestCodex`, `TestMCPRequestClaude`, `TestMCPRequestOtherProvider`, `TestE2EModeMCPCodex` (also needs `ACLIO_BROWSER_CODEX_E2E=1` and a `codex` login). Updated test: `TestLockDown`
+
 ## [0.372.0] - 2026-12-19
 
 ### Added
@@ -4937,6 +4948,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.373.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.372.0...v0.373.0
 [0.372.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.1...v0.372.0
 [0.371.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.0...v0.371.1
 [0.371.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.1...v0.371.0
