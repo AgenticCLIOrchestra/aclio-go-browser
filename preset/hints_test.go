@@ -397,6 +397,19 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{on("button", "group"), "To click this button, press Control-Option-Space."}},
 		{"button in an unnamed video", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Video"}}},
 			[]string{on("button", "main"), "To click this button, press Control-Option-Space."}},
+		// An <audio> is a group around its controls, named "audio" or
+		// unnamed "group"; an <embed> or <object> a "frame"; a named
+		// <canvas> an "image".
+		{"named audio", &FocusedElement{Role: ptr("generic"), ChromeRole: "Audio", Name: ptr("Podcast"), VoiceOverGroup: true, Context: []ContextItem{{Role: "main"}}},
+			[]string{on("audio", "main"), "To enter this audio, press Control-Option-Shift-Down Arrow."}},
+		{"button in a named audio", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Audio", Name: "Podcast"}}},
+			[]string{on("button", "audio"), "To click this button, press Control-Option-Space."}},
+		{"button in an unnamed audio", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Audio"}}},
+			[]string{on("button", "group"), "To click this button, press Control-Option-Space."}},
+		{"embed", &FocusedElement{Role: ptr("generic"), ChromeRole: "EmbeddedObject", Name: ptr("")}, []string{on("frame", "HTML content"), exit}},
+		{"object", &FocusedElement{Role: ptr("generic"), ChromeRole: "PluginObject", Name: ptr("Movie")}, []string{on("frame", "HTML content"), exit}},
+		{"named canvas", &FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{on("image", "HTML content"), exit}},
+		{"unnamed canvas", &FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("")}, nil},
 		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Total"), Text: ptr("42")}, []string{on("status", "HTML content"), exit}},
 		{"unnamed status", &FocusedElement{Role: ptr("status"), Name: ptr(""), Text: ptr("42")}, nil},
 		{"titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("World Health Organization"), Text: ptr("WHO")}, []string{on("group", "HTML content"), exit}},

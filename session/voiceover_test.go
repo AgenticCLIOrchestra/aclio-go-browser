@@ -311,6 +311,36 @@ func TestVoTreeItems(t *testing.T) {
 	if !voLabelledOptGroup(heard, heard.byID["8a"]) || voLabelledOptGroup(heard, heard.byID["8b"]) {
 		t.Error("only the optgroup labelled by aria-label is said \"dimmed\"")
 	}
+	// An <audio>, named or not, is a group of its controls; an <embed> and
+	// an <object> one item each (a "frame"); a named <canvas> one item (an
+	// "image"), an unnamed one's fallback content read in its place.
+	media := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Media", "2", "3", "4", "5", "6", "7", "8"),
+		voAXNode("2", "Audio", true, "Podcast", "2g"),
+		voAXNode("2g", "generic", false, "", "2b"),
+		voAXNode("2b", "button", false, "play"),
+		voAXNode("3", "Audio", true, "", "3b"),
+		voAXNode("3b", "button", false, "play"),
+		voAXNode("4", "EmbeddedObject", true, ""),
+		voAXNode("5", "PluginObject", true, "Movie"),
+		voAXNode("6", "Canvas", true, "Chart"),
+		voAXNode("7", "Canvas", true, "", "7p"),
+		voAXNode("7p", "paragraph", false, "", "7t"),
+		voAXNode("7t", "StaticText", true, "Fallback"),
+		voAXNode("8", "Canvas", true, "Named", "8a"),
+		voAXNode("8a", "link", false, "Fallback link"),
+	})
+	if got, want := voTreeIDs(media, voItems(media, media.root)), []string{"2", "3", "4", "5", "6", "7t", "8a"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("media: top items %q, want %q", got, want)
+	}
+	for id, want := range map[string]voKindOf{"2": voGroup, "3": voGroup, "4": voLeaf, "5": voLeaf, "6": voLeaf, "7": voTransparent, "8": voTransparent} {
+		if got := voTreeKind(media, media.byID[id]); got != want {
+			t.Errorf("media: kind of %s = %v, want %v", id, got, want)
+		}
+	}
+	if got, want := voTreeIDs(media, voItems(media, media.byID["2"])), []string{"2b"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("media: the named audio's items %q, want %q", got, want)
+	}
 	for id, want := range map[string]string{"3": "deletion", "4": "insertion", "5": "highlighted", "6": "suggestion", "7": "comment", "8": "insertion", "2": "", "20": ""} {
 		if got := voRunWord(runs, runs.byID[id]); got != want {
 			t.Errorf("voRunWord(%s) = %q, want %q", id, got, want)

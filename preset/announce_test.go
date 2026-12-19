@@ -406,6 +406,19 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("UN"), NameSources: []NameSource{{From: "contents", Value: "UN"}}, Text: ptr("UN")}, []string{"UN"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro")}, []string{"Intro", "group"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("")}, []string{}},
+		// TetraLogical: a named <audio> its name then "audio", an unnamed
+		// <audio controls> a "group"; an <embed> and an <object> a "frame"
+		// (not Chromium's "embedded object"); a named <canvas> an "image", an
+		// unnamed one nothing (its fallback content is read in its place).
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Audio", Name: ptr("Podcast")}, []string{"Podcast", "audio"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Audio", Name: ptr("")}, []string{"group"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "EmbeddedObject", Name: ptr("")}, []string{"frame"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "EmbeddedObject", Name: ptr("Player")}, []string{"Player", "frame"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "PluginObject", Name: ptr("Movie")}, []string{"Movie", "frame"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{"Chart", "image"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("")}, []string{}},
+		// A control in a named <audio>: its name and "audio" as focus enters it.
+		{&FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "generic", ChromeRole: "Audio", Name: "Podcast"}}}, []string{"Podcast", "audio", "play", "button"}},
 		{&FocusedElement{Role: ptr("option"), Name: ptr("Apple"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Fruit", NameFrom: "aria-label"}}}, []string{"Food", "list box", "Fruit", "dimmed", "Apple"}},
 		{&FocusedElement{Role: ptr("option"), Name: ptr("Leek"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Veg", NameFrom: "attribute"}}}, []string{"Food", "list box", "Veg", "group", "Leek"}},
 		// Chromium's IDS_AX_ROLE_CONTENT_DELETION, _INSERTION, _COMMENT,
@@ -1279,6 +1292,14 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "status", Content: "42"}, "", "42"},
 		{BrowseField{Role: "generic", ChromeRole: "Video", Name: "Intro"}, "", "Intro group"},
 		{BrowseField{Role: "generic", ChromeRole: "Video"}, "", ""},
+		{BrowseField{Role: "generic", ChromeRole: "Audio", Name: "Podcast"}, "", "Podcast audio"},
+		{BrowseField{Role: "generic", ChromeRole: "Audio"}, "", "group"},
+		{BrowseField{Role: "generic", ChromeRole: "Canvas", Name: "Chart"}, "", "Chart image"},
+		{BrowseField{Role: "generic", ChromeRole: "Canvas", Content: "Fallback"}, "", "Fallback"},
+		// An <embed> and an <object> are frames, as an iframe (the rotor's
+		// Frames list).
+		{BrowseField{Role: "generic", ChromeRole: "EmbeddedObject", Name: "Player"}, "", "Player frame"},
+		{BrowseField{Role: "generic", ChromeRole: "PluginObject"}, "", "frame"},
 		{BrowseField{Role: "generic", ChromeRole: "Abbr", Name: "World Health Organization"}, "", "World Health Organization group"},
 		{BrowseField{Role: "generic", ChromeRole: "Abbr", Content: "WHO"}, "", "WHO"},
 		{BrowseField{Role: "blockquote", Content: "Quoted"}, "", "Quoted"},
@@ -1312,6 +1333,35 @@ func TestVoiceOverRoleWords(t *testing.T) {
 	}
 	if got, want := AnnounceNVDA(nil, nil, svg, nil), AnnounceNVDA(nil, nil, &FocusedElement{Name: ptr("Map")}, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA, svg root = %q, want %q as with no internal role", got, want)
+	}
+	// An <audio>, an <embed>, an <object> and a <canvas> have VoiceOver's
+	// words as TetraLogical heard them ("out of audio", "out of group",
+	// "out of frame"): the role alone (the session's voRoleWords) and a
+	// named one's word (VoiceOverNamedRoleWord). NVDA keeps its own
+	// ("grouping", "embedded object", "canvas").
+	for _, c := range []struct {
+		chromeRole string
+		vo         []string // the role alone, unnamed
+		name       string
+		named      string // a named one's word ("" for none from voHeardWords)
+		nvda       []string
+	}{
+		{"Audio", []string{"group"}, "Podcast", "audio", []string{"Podcast", "grouping"}},
+		{"EmbeddedObject", []string{"frame"}, "", "", []string{"embedded object"}},
+		{"PluginObject", []string{"frame"}, "", "", []string{"embedded object"}},
+		{"Canvas", []string{}, "Chart", "image", []string{"Chart", "canvas"}},
+	} {
+		if got := VoiceOverRoleWords(&FocusedElement{Role: ptr("generic"), ChromeRole: c.chromeRole}, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.vo) {
+			t.Errorf("VoiceOver %s = %q, want %q", c.chromeRole, got, c.vo)
+		}
+		if c.named != "" {
+			if got, ok := VoiceOverNamedRoleWord("generic", c.chromeRole, c.name); !ok || got != c.named {
+				t.Errorf("VoiceOver named %s = %q, %v, want %q", c.chromeRole, got, ok, c.named)
+			}
+		}
+		if got := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("generic"), ChromeRole: c.chromeRole, Name: ptr(c.name)}, nil); !reflect.DeepEqual(got, c.nvda) {
+			t.Errorf("NVDA %s = %q, want %q", c.chromeRole, got, c.nvda)
+		}
 	}
 }
 
