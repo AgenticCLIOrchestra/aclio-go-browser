@@ -41,26 +41,103 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			}
 		}
 	})
-	t.Run("reveals by CSS, a popover or <details> are NVDA's alone", func(t *testing.T) {
+	t.Run("reveals by CSS, a popover or <details> heard as a hidden removal", func(t *testing.T) {
 		tb := newTestBatch()
 		alert := addEl(tb, 0, "DIV", "block", "role", "alert")
 		addText(tb, alert, "Required")
 		root := addEl(tb, 0, "DIV", "block", "role", "status")
 		toast := addEl(tb, root, "DIV", "block")
 		addText(tb, toast, "Saved")
+		log := addEl(tb, 0, "DIV", "block", "role", "log")
+		addText(tb, log, "Earlier")
+		details := addEl(tb, log, "DETAILS", "block")
+		addText(tb, addEl(tb, details, "SUMMARY", "block"), "More")
+		more := addText(tb, details, "Retried twice")
 		tb.b.Records = []liveRecord{
-			{Type: liveReveal, Target: alert, Attr: "class", NVDA: true},
-			{Type: liveReveal, Target: toast, Attr: "style", NVDA: true},
+			{Type: liveReveal, Target: alert, Attr: "class"},
+			{Type: liveReveal, Target: toast, Attr: "style"},
+			{Type: liveReveal, Target: more, Attr: "open"},
 		}
-		if got, _ := voiceOverLiveSpoken(tb.b, nil); got != nil {
-			t.Errorf("VoiceOver: %+v, want nothing", got)
+		want := []liveSpoken{{Politeness: "assertive", Text: "Required"}, {Politeness: "polite", Text: "Saved"}, {Politeness: "polite", Text: "Retried twice"}}
+		if got, _ := voiceOverLiveSpoken(tb.b, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("VoiceOver: %+v, want %+v", got, want)
 		}
 		said, _, _, seen := liveSaid(tb.b, nil, nil, true, nil)
-		if vo := preset.VoiceOverSaid(said); len(vo) != 0 || len(seen) != 0 {
-			t.Errorf("VoiceOver said %q, remembered %v, want nothing", vo, seen)
+		if vo, want := preset.VoiceOverSaid(said), []string{"Required", "Saved", "Retried twice"}; !reflect.DeepEqual(vo, want) {
+			t.Errorf("VoiceOver said %q, want %q", vo, want)
 		}
-		if got, want := preset.NVDASaid(said), []string{"Saved"}; !reflect.DeepEqual(got, want) {
-			t.Errorf("NVDA said %q, want %q", got, want)
+		if seen[root] != "Saved" {
+			t.Errorf("remembered %v, want Saved for the status", seen)
+		}
+		nvda := []string{}
+		for _, s := range nvdaLiveSpoken(tb.b) {
+			nvda = append(nvda, s.Text)
+		}
+		if got := preset.NVDASaid(said); !reflect.DeepEqual(got, nvda) {
+			t.Errorf("NVDA said %q, want %q", got, nvda)
+		}
+		// One from a shadow root (NVDA) stays NVDA's alone.
+		for i := range tb.b.Records {
+			tb.b.Records[i].NVDA = true
+		}
+		if got, _ := voiceOverLiveSpoken(tb.b, nil); got != nil {
+			t.Errorf("shadow root: VoiceOver %+v, want nothing", got)
+		}
+	})
+	t.Run("a reveal: busy, off, still hidden, additions, modal, a region filled", func(t *testing.T) {
+		for _, c := range []struct {
+			name  string
+			attrs []string
+			style string // the revealed node's display
+			modal bool
+			want  []liveSpoken
+			busy  bool
+		}{
+			{"polite", []string{"aria-live", "polite"}, "block", false, spoken("Saved"), false},
+			{"busy", []string{"aria-live", "polite", "aria-busy", "true"}, "block", false, nil, true},
+			{"off", []string{"aria-live", "off"}, "block", false, nil, false},
+			{"still hidden", []string{"aria-live", "polite"}, "none", false, nil, false},
+			{"removals only", []string{"aria-live", "polite", "aria-relevant", "removals"}, "block", false, nil, false},
+			{"outside the modal", []string{"aria-live", "polite"}, "block", true, nil, false},
+		} {
+			tb := newTestBatch()
+			body := addEl(tb, 0, "BODY", "block")
+			root := addEl(tb, body, "DIV", "block", c.attrs...)
+			addText(tb, root, "Draft ")
+			x := addEl(tb, root, "SPAN", c.style)
+			addText(tb, x, "Saved")
+			if c.modal {
+				tb.b.Modal = addEl(tb, body, "DIV", "block", "role", "dialog", "aria-modal", "true")
+			}
+			tb.b.Records = []liveRecord{{Type: liveReveal, Target: x, Attr: "class"}}
+			got, busy := voiceOverLiveSpoken(tb.b, nil)
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+			}
+			if c.busy != (len(busy) == 1 && busy[0] == root) {
+				t.Errorf("%s: busy %v", c.name, busy)
+			}
+		}
+		// A status region revealed already filled is silent, its text
+		// remembered; a silenced alert revealed is left out.
+		tb := newTestBatch()
+		tb.b.DocLang.URL = "https://example.com/"
+		status := addEl(tb, 0, "DIV", "block", "role", "status")
+		addText(tb, status, "3 items")
+		alert := addEl(tb, 0, "DIV", "block", "role", "alert", "id", "err")
+		tb.b.Nodes[alert] = func(n liveNode) liveNode { n.Key = "#err"; return n }(tb.b.Nodes[alert])
+		addText(tb, alert, "Failed")
+		tb.b.Records = []liveRecord{
+			{Type: liveReveal, Target: status, Attr: "style"},
+			{Type: liveReveal, Target: alert, Attr: "popover"},
+		}
+		a := &announcer{voQuiet: map[string]*voQuietSite{"https://example.com": {regions: map[string]bool{"#err": true}}}}
+		said, _, _, seen := liveSaid(tb.b, nil, nil, true, func(root int) bool { return voRegionSilenced(a, tb.b, root) })
+		if vo := preset.VoiceOverSaid(said); len(vo) != 0 || seen[status] != "3 items" {
+			t.Errorf("said %q, remembered %v, want nothing said and 3 items remembered", vo, seen)
+		}
+		if said, _, _, _ := liveSaid(tb.b, nil, nil, false, nil); len(preset.VoiceOverSaid(said)) != 0 {
+			t.Errorf("web announcements off: VoiceOver said %q", preset.VoiceOverSaid(said))
 		}
 	})
 	t.Run("identical replacement is silent, removals when relevant", func(t *testing.T) {
@@ -375,6 +452,23 @@ func TestVoiceOverLiveMemory(t *testing.T) {
 	if _, ok := seen[filled]; ok {
 		t.Errorf("removed region: still remembered %q", seen[filled])
 	}
+
+	// Content revealed by CSS in an atomic region speaks it whole, once:
+	// revealed again with the same text, it is what VoiceOver remembers.
+	revealed := addEl(tb, body, "DIV", "block", "role", "status")
+	msg := addEl(tb, revealed, "SPAN", "inline")
+	addText(tb, msg, "Whiskey")
+	tb.b.Records = []liveRecord{{Type: liveReveal, Target: msg, Attr: "class"}}
+	tb.b.Added = nil
+	run("revealed", true, []string{"Whiskey"})
+	run("revealed again", true, []string{})
+	// A region revealed already filled is silent, its text remembered.
+	shown := addEl(tb, body, "DIV", "block", "role", "status")
+	sh := addText(tb, shown, "X-ray")
+	tb.b.Records = []liveRecord{{Type: liveReveal, Target: shown, Attr: "style"}}
+	run("region revealed", true, []string{})
+	write(sh, "", true)
+	write(sh, "X-ray", true)
 
 	// liveSaid leaves the memory it is given as it was.
 	before := map[int]string{aRegion: "Uniform"}

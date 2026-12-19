@@ -49,9 +49,9 @@ func TestNVDALiveAlerts(t *testing.T) {
 		{Type: "attributes", Target: given, Attr: "role", Old: str("status")},
 		{Type: "attributes", Target: shownAlert, Attr: "hidden", Old: str("")},
 		{Type: "attributes", Target: alert, Attr: "aria-hidden", Old: str("false")}, // not a reveal
-		{Type: liveReveal, Target: cssAlert, Attr: "class", NVDA: true},
-		{Type: liveReveal, Target: popover, Attr: "popover", NVDA: true},
-		{Type: liveReveal, Target: hidden, Attr: "style", NVDA: true}, // still hidden
+		{Type: liveReveal, Target: cssAlert, Attr: "class"},
+		{Type: liveReveal, Target: popover, Attr: "popover"},
+		{Type: liveReveal, Target: hidden, Attr: "style"}, // still hidden
 	}
 	want := []nvdaAlert{
 		{id: alert, parts: []nvdaAlertPart{{kind: 't', text: "Saved"}, {kind: 'f', id: undo}, {kind: 's', id: h}}},
@@ -85,10 +85,11 @@ func TestLiveRevealed(t *testing.T) {
 		{"hidden changed", liveRecord{Type: "attributes", Target: stillHidden, Attr: "hidden", Old: str("")}, false},
 		// Rendered by CSS, a popover or <details> (the page's reveal records),
 		// as Chromium's OnIgnoredChanged sees a hidden removal.
-		{"class taken away", liveRecord{Type: liveReveal, Target: alert, Attr: "class", NVDA: true}, true},
-		{"style display set", liveRecord{Type: liveReveal, Target: plain, Attr: "style", NVDA: true}, true},
-		{"popover shown", liveRecord{Type: liveReveal, Target: alert, Attr: "popover", NVDA: true}, true},
-		{"details opened", liveRecord{Type: liveReveal, Target: plain, Attr: "open", NVDA: true}, true},
+		{"class taken away", liveRecord{Type: liveReveal, Target: alert, Attr: "class"}, true},
+		{"style display set", liveRecord{Type: liveReveal, Target: plain, Attr: "style"}, true},
+		{"popover shown", liveRecord{Type: liveReveal, Target: alert, Attr: "popover"}, true},
+		{"details opened", liveRecord{Type: liveReveal, Target: plain, Attr: "open"}, true},
+		{"in a shadow root", liveRecord{Type: liveReveal, Target: alert, Attr: "class", NVDA: true}, true},
 		// The attribute records themselves aren't reveals.
 		{"class attribute", liveRecord{Type: "attributes", Target: alert, Attr: "class", Old: str("d-none")}, false},
 		{"style attribute", liveRecord{Type: "attributes", Target: plain, Attr: "style", Old: str("display:none")}, false},

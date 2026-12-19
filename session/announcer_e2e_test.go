@@ -953,8 +953,9 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 	// Revealed with no hidden, aria-hidden or role change: by a class, a
 	// style, a popover or a <details>. To Chromium the node goes from
 	// ignored to shown as with a hidden removal (OnIgnoredChanged), so NVDA
-	// hears its alert event or the region's inserted text. VoiceOver's
-	// lines stay as they were.
+	// hears its alert event or the region's inserted text, and VoiceOver an
+	// alert's sound and text or the region's added text, as for a hidden
+	// removal.
 	expect("CSS-hidden set up", `document.body.insertAdjacentHTML('beforeend', '<style>.d-none{display:none}.is-hidden{visibility:hidden}</style>'
 		+ '<div role="alert" class="d-none" id="ca">Card declined</div>'
 		+ '<div role="alert" class="d-none is-hidden" id="cb">Still hidden</div>'
@@ -963,14 +964,14 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 		+ '<style>.tip{display:none}.open .tip{display:block}</style><div id="wr"><div aria-live="polite"><span class="tip">Copied</span></div></div>'
 		+ '<div role="log"><details id="dt"><summary>Show more</summary><p>Retried twice</p></details></div>')`, nil, nil)
 	expect("alert revealed by a class", `document.getElementById('ca').classList.remove('d-none')`,
-		nil, []string{"alert", "Card declined"})
+		[]string{voSoundAlert, "Card declined"}, []string{"alert", "Card declined"})
 	expect("alert still hidden by another class", `document.getElementById('cb').classList.remove('d-none')`, nil, nil)
 	expect("region content revealed by a style", `document.getElementById('toast').style.display = 'block'`,
-		nil, []string{"Saved to drafts"})
-	expect("popover alert shown", `document.getElementById('pa').showPopover()`, nil, []string{"alert", "Link copied"})
-	expect("details opened in a log", `document.getElementById('dt').open = true`, nil, []string{"Retried twice"})
+		[]string{"Saved to drafts"}, []string{"Saved to drafts"})
+	expect("popover alert shown", `document.getElementById('pa').showPopover()`, []string{voSoundAlert, "Link copied"}, []string{"alert", "Link copied"})
+	expect("details opened in a log", `document.getElementById('dt').open = true`, []string{"Retried twice"}, []string{"Retried twice"})
 	expect("revealed again by the same class change", `document.getElementById('ca').classList.remove('d-none')`, nil, nil)
-	expect("region content revealed by an ancestor class", `document.getElementById('wr').classList.add('open')`, nil, []string{"Copied"})
+	expect("region content revealed by an ancestor class", `document.getElementById('wr').classList.add('open')`, []string{"Copied"}, []string{"Copied"})
 }
 
 // In a real multi-select listbox, NVDA says "not selected" for an unselected

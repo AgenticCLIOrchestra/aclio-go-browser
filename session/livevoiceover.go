@@ -11,7 +11,9 @@ import (
 // covers (additions / text changes / removals) that changes what is rendered
 // is spoken, as the whole region when aria-atomic, else as the change
 // alone; hidden content, blank text, busy regions, aria-live="off" and
-// regions inserted already filled (except alerts) stay silent; a busy region
+// regions inserted already filled (except alerts) stay silent; content
+// revealed (hidden or aria-hidden taken away, or rendered by CSS, a popover
+// or <details>) is heard as content inserted; a busy region
 // is spoken once, whole, when it stops being busy; replacing text with
 // identical rendered text (runs of HTML white space count as one space,
 // other spaces exactly) is silent; a region outside the active
@@ -133,9 +135,11 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []
 	released := false
 	for _, m := range b.Records {
 		if m.NVDA {
-			continue // a reveal by CSS, a popover or <details>: NVDA's alone
+			continue // from a shadow root: NVDA's alone
 		}
-		if m.Type == "attributes" {
+		// A reveal by CSS, a popover or <details> is to Chromium a hidden
+		// removal (OnIgnoredChanged): heard as one.
+		if m.Type == "attributes" || m.Type == liveReveal {
 			if m.Attr == "aria-label" || m.Attr == "aria-description" {
 				continue // NVDA's alone
 			}

@@ -46,8 +46,8 @@ type liveDocLangFacts struct {
 // liveRecord is one MutationRecord, its nodes by id (0 for none), or a
 // reveal: a node the page saw go from not rendered to rendered without a
 // hidden, aria-hidden or role change (by a class or style change, a popover
-// shown or a <details> opened; announcerJS's shownBy), which only NVDA's
-// rules read (NVDA).
+// shown or a <details> opened; announcerJS's shownBy), which Chromium treats
+// as a hidden removal for NVDA and VoiceOver alike.
 type liveRecord struct {
 	Type    string `json:"type"` // "childList", "characterData", "attributes" or "reveal" (liveReveal)
 	Target  int    `json:"target"`
@@ -59,9 +59,9 @@ type liveRecord struct {
 	// Old is the attribute's value or the text node's data before the
 	// change, nil for an attribute that wasn't there.
 	Old *string `json:"old"`
-	// NVDA marks a record only NVDA's rules read (a reveal): VoiceOver's
-	// (livevoiceover.go) leave it out, so what VoiceOver says and remembers
-	// stays as it was.
+	// NVDA marks a record only NVDA's rules read (one from a shadow root):
+	// VoiceOver's (livevoiceover.go) leave it out, so what VoiceOver says and
+	// remembers stays as it was.
 	NVDA bool `json:"nvda"`
 }
 
