@@ -432,12 +432,16 @@ const announcerJS = `(() => {
   // and NVDA speaks them for the focus and its ancestors (event_stateChange,
   // event_valueChange). The setters are wrapped, and a change to the element
   // NVDA has as its focus (deepFocused), its active descendant or an ancestor
-  // of either is queued for NVDA alone (recordNVDA), once for the changes
-  // made in a row (a prop entry, propChange); Go's same-element diff says
-  // what changed. A text field's value isn't: NVDA's
+  // of either is queued (recordNVDA), once for the changes made in a row (a
+  // prop entry, propChange); Go's same-element diff says what changed, NVDA's
+  // first, then VoiceOver's, which BrowserAccessibilityManagerMac posts with
+  // no focus check (NSAccessibilityValueChangedNotification,
+  // kAXExpandedChangedNotification, ...), in a shadow root too. A text
+  // field's value isn't: NVDA's
   // EditableTextWithAutoSelectDetection.event_valueChange says nothing.
-  // VoiceOver's feed stays as it was: it hears nothing of them, inside a
-  // shadow root too.
+  // A change to the item under the VoiceOver cursor that isn't the focus or
+  // its active descendant is queued as the cursor's state change
+  // (pushCursor, voCursorChange), as an attribute's is.
   {
     const touches = (el) => {
       if (!el) return false;
@@ -454,6 +458,23 @@ const announcerJS = `(() => {
         queueMicrotask(() => { pending = false; recordNVDA(true); });
       } catch (e) {}
     };
+    // cursorChanged queues the item under the VoiceOver cursor (cursorEl,
+    // set up below, used only once the page runs) when affects(thisArg,
+    // item) says the change reached it, once for the changes made in a row.
+    let cursorPending = false;
+    const cursorChanged = (thisArg, affects) => {
+      try {
+        if (cursorPending) return;
+        const cur = cursorEl();
+        if (!cur || isFocusOrActive(cur) || !affects(thisArg, cur)) return;
+        cursorPending = true;
+        queueMicrotask(() => {
+          cursorPending = false;
+          const c = cursorEl();
+          if (c && !isFocusOrActive(c)) pushCursor('state', c);
+        });
+      } catch (e) {}
+    };
     // A radio checked unchecks the others of its group, the focused one too.
     const radioOf = (el) => {
       if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return el;
@@ -461,18 +482,27 @@ const announcerJS = `(() => {
       return d instanceof HTMLInputElement && d !== el && d.type === 'radio' && d.name === el.name &&
         d.form === el.form && d.getRootNode() === el.getRootNode() ? d : el;
     };
+    // sameGroup reports whether cur is a radio of el's group, which
+    // checking el unchecks.
+    const sameGroup = (el, cur) => el instanceof HTMLInputElement && el.type === 'radio' && !!el.name &&
+      cur instanceof HTMLInputElement && cur.type === 'radio' && cur.name === el.name &&
+      cur.form === el.form && cur.getRootNode() === el.getRootNode();
     const isRange = (el) => el instanceof HTMLInputElement && el.type === 'range';
     const selectOf = (el) => (el && el.closest && el.closest('select')) || null;
     // hook wraps proto's setter (or method) name; target maps the element
-    // changed to the element whose change Chromium reports (null: none).
+    // changed to the element whose change Chromium reports (null: none);
+    // affects(thisArg, item) reports whether the change reached the item
+    // under the VoiceOver cursor (by default: it is target's element).
     // A Proxy keeps name, length and a native-looking toString.
-    const hook = (proto, name, target) => {
+    const hook = (proto, name, target, affects) => {
       const d = proto && Object.getOwnPropertyDescriptor(proto, name);
       if (!d || !d.configurable) return;
+      const reaches = affects || ((t, cur) => target(t) === cur);
       const wrap = (fn) => new Proxy(fn, {
         apply(f, thisArg, args) {
           const r = Reflect.apply(f, thisArg, args);
           changed(target(thisArg));
+          cursorChanged(thisArg, reaches);
           return r;
         },
       });
@@ -480,7 +510,7 @@ const announcerJS = `(() => {
       else if (typeof d.value === 'function') Object.defineProperty(proto, name, Object.assign({}, d, { value: wrap(d.value) }));
     };
     const input = window.HTMLInputElement && HTMLInputElement.prototype;
-    hook(input, 'checked', radioOf);
+    hook(input, 'checked', radioOf, (el, cur) => el === cur || sameGroup(el, cur));
     hook(input, 'indeterminate', (el) => el);
     for (const name of ['value', 'valueAsNumber', 'stepUp', 'stepDown']) hook(input, name, (el) => (isRange(el) ? el : null));
     const select = window.HTMLSelectElement && HTMLSelectElement.prototype;
@@ -492,10 +522,13 @@ const announcerJS = `(() => {
     hook(window.HTMLOptionsCollection && HTMLOptionsCollection.prototype, 'selectedIndex', (c) => (c[0] ? selectOf(c[0]) : null));
     // form.reset() restores its controls' state without an event.
     // A control tied to the form by form="f" is reset too, wherever it sits.
+    // Under the VoiceOver cursor: a checkbox, radio button, range or
+    // <select> of the form (a text field's value is left out, as above).
     hook(window.HTMLFormElement && HTMLFormElement.prototype, 'reset', (f) => {
       const d = deepFocused();
       return d && d.form === f ? d : f;
-    });
+    }, (f, cur) => cur.form === f && (cur instanceof HTMLSelectElement ||
+      (cur instanceof HTMLInputElement && /^(checkbox|radio|range)$/i.test(cur.type))));
     // ElementInternals has no way back to its element: attachInternals is
     // wrapped to note it. Not heard for an element whose internals were made
     // before the session started announcing on that page (it is, after a reload).
@@ -1207,8 +1240,9 @@ const announcerJS = `(() => {
   // The item under the VoiceOver cursor (Go marks it, cursor(), with a
   // token naming the mark; voWatchCursor): changes to it that Chromium
   // tells VoiceOver of for any element, not only the focused one
-  // (voCursorChange). 'state': a WATCH attribute of it changed, or it fired
-  // input / change, while it isn't the focused element or its active
+  // (voCursorChange). 'state': a WATCH attribute of it changed, it fired
+  // input / change, or a script's change set no attribute (the setter hooks'
+  // cursorChanged), while it isn't the focused element or its active
   // descendant (whose changes record() queues). 'rows': aria-expanded
   // changed on a row or tree item of the table it is in (the one case
   // Chromium posts a row count change for); Go says it when the count did.
@@ -1350,7 +1384,7 @@ const announcerJS = `(() => {
     onlyNVDA: () => lastNVDA,
     // propChange reports whether that entry is a script's change to a
     // control's state or value that sets no attribute, which VoiceOver
-    // isn't told of.
+    // hears after NVDA.
     propChange: () => lastProp,
     // selection reports whether that entry is an item selected inside what
     // the focused element controls, which NVDA reports as focus.
@@ -1867,16 +1901,25 @@ func processLocked(a *announcer) {
 		// (a field's value, a control's name), or of the element focus is
 		// on inside a web component's shadow root (its expanded or checked
 		// state), is VoiceOver's too, its focus being there (shadowfocus.go).
-		// A script's change that sets no attribute (an input's checked, a
-		// range's value) is NVDA's alone, as in the light DOM (propChange).
+		// So is a script's change that sets no attribute (an input's checked,
+		// a range's value, ElementInternals ARIA; propChange), in the light
+		// DOM and in a shadow root: Chromium posts its notifications from the
+		// accessibility tree whatever changed it. NVDA hears it first, as
+		// before (changeNVDA), then VoiceOver its same-element change, as
+		// for the same change made by an attribute: sayFocusVO's diff of the
+		// element (appendFocus's wording), or shadowVO's of the element
+		// inside a component, each against the element as VoiceOver last
+		// heard of it (voHeard), so only what Chromium notifies is said
+		// (preset's voNotifiedStates) and a focus ancestor's change says
+		// nothing.
 		var prop struct {
 			Result struct {
 				Value bool `json:"value"`
 			} `json:"result"`
 		}
 		inRoot := nvdaOnly && !moved && fe.NVDAFocus != nil
-		propOnly := inRoot && callQueue(a, src, "propChange", announcerGroup, &prop) == nil && prop.Result.Value
-		shadow := inRoot && !propOnly
+		propChange := nvdaOnly && !moved && callQueue(a, src, "propChange", announcerGroup, &prop) == nil && prop.Result.Value
+		shadow := inRoot || propChange
 		var voPrev *preset.FocusedElement
 		if shadow {
 			voPrev = voHeard(a)
@@ -1886,7 +1929,7 @@ func processLocked(a *announcer) {
 		} else {
 			announceFocus(a, fe)
 		}
-		if !(inRoot && fe.ComponentFocus) {
+		if !(inRoot && fe.ComponentFocus) && !propChange {
 			from = voEchoAfterChange(a, fe, a.last, from, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
 		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
@@ -1901,10 +1944,15 @@ func processLocked(a *announcer) {
 		a.last = fe
 		if shadow {
 			shadowFrom := len(a.said)
-			shadowVO(a, fe, voPrev)
-			if fe.ComponentFocus && voPrev != nil {
-				// VoiceOver's speech came from shadowVO, for the inner
-				// element: live text cuts off its expanded change too.
+			if propChange && !inRoot {
+				sayFocusVO(a, fe) // a.last is fe now: VoiceOver goes on from a.voLast (changeNVDA)
+			} else {
+				shadowVO(a, fe, voPrev)
+			}
+			if (fe.ComponentFocus || propChange) && voPrev != nil {
+				// VoiceOver's speech came after NVDA's, from shadowVO for the
+				// inner element or from sayFocusVO: live text cuts off its
+				// expanded change too.
 				noteChangeVOFor(a, stamp, preset.VoiceOverFocus(fe), preset.VoiceOverFocus(voPrev), shadowFrom)
 				voEchoAfterChange(a, fe, voPrev, from, shadowFrom, false)
 			}

@@ -11,13 +11,24 @@ import (
 
 // shadowChangesPage has the same controls in an open and in a closed shadow
 // root: a disclosure button, a field with an aria-describedby hint, a
-// polite live region, and a button controlling a list box. $s(mode, id)
-// finds one.
+// polite live region, a button controlling a list box, a check box, and a
+// custom element whose role, name and expanded state are its
+// ElementInternals' (a Lit-style disclosure). $s(mode, id) finds one.
 const shadowChangesPage = `<!doctype html><title>Shadow</title>
 <p>Start</p>
 <div id="open-host"></div>
 <div id="closed-host"></div>
 <script>
+customElements.define('x-disclosure', class extends HTMLElement {
+  constructor() {
+    super();
+    this.internals = this.attachInternals();
+    this.internals.role = 'button';
+    this.internals.ariaLabel = 'Filters';
+    this.internals.ariaExpanded = 'false';
+    this.tabIndex = 0;
+  }
+});
 const roots = {
   open: document.getElementById('open-host').attachShadow({ mode: 'open' }),
   closed: document.getElementById('closed-host').attachShadow({ mode: 'closed' }),
@@ -28,6 +39,7 @@ for (const r of Object.values(roots)) {
     + '<div id="news" aria-live="polite"></div>'
     + '<button id="mute" aria-labelledby="mlabel"></button><span id="mlabel">Mute</span>'
     + '<input id="agree" type="checkbox" aria-label="Agree">'
+    + '<x-disclosure id="disc"></x-disclosure>'
     + '<button id="pick" aria-controls="fruit">Pick</button>'
     + '<div id="fruit" role="listbox" aria-label="Fruit"><div role="option" id="apple" aria-selected="true">Apple</div><div role="option" id="pear" aria-selected="false">Pear</div></div>';
 }
@@ -46,7 +58,10 @@ window.$s = (mode, id) => roots[mode].getElementById(id);
 // So VoiceOver speaks the focus ("More", "collapsed", "button"), its
 // expanded change (the control read again) and the region. A description
 // change (DESCRIPTION_CHANGED, unused on Mac) and the selection in the list
-// the focus controls (NVDA's event_selection) stay NVDA's alone. Hints
+// the focus controls (NVDA's event_selection) stay NVDA's alone. A
+// script's change that sets no attribute (a check box's checked, a
+// component's ElementInternals ariaExpanded) is VoiceOver's too, after
+// NVDA's: Chromium posts it from its tree whatever changed it. Hints
 // come only after the step's pause.
 func TestE2EShadowDOMChanges(t *testing.T) {
 	e2e(t)
@@ -76,7 +91,10 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 			{"focus on the button named by a span", s("mute", ".focus()"), []string{"Mute", "button"}, []string{"Mute", "button", onPage("button"), buttonHint, exitHint}, nil},
 			{"the focused button's naming text changed", s("mlabel", ".textContent = 'Unmute'"), []string{"Unmute"}, []string{"Unmute"}, nil},
 			{"focus on the check box", s("agree", ".focus()"), []string{"Agree", "check box", "not checked"}, []string{"Agree", "unchecked", "checkbox", onPage("checkbox"), "To select or deselect this checkbox, press Control-Option-Space.", exitHint}, nil},
-			{"a script checking the focused check box", s("agree", ".checked = true"), []string{"checked"}, nil, nil},
+			{"a script checking the focused check box", s("agree", ".checked = true"), []string{"checked"}, []string{"checked", "Agree", "checkbox"}, nil},
+			{"focus on the component", s("disc", ".focus()"), []string{"Filters", "button", "collapsed"}, []string{"Filters", "collapsed", "button", onPage("button"), buttonHint, exitHint}, nil},
+			{"its ElementInternals ariaExpanded set", s("disc", ".internals.ariaExpanded = 'true'"), []string{"expanded"}, []string{"Filters", "expanded", "button"}, nil},
+			{"its ariaExpanded cleared with live text in the same task", s("disc", ".internals.ariaExpanded = 'false'; ") + s("news", ".textContent = 'Hidden now'"), []string{"Hidden now", "collapsed"}, []string{"Hidden now"}, []string{"Filters", "collapsed", "button"}},
 		} {
 			do(t, b, js(c.code))
 			time.Sleep(200 * time.Millisecond)
