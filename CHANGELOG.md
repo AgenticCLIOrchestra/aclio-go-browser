@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.368.0] - 2026-12-19
+
+### Added
+- NVDA hears changes inside shadow DOM (web components: Lit, Shoelace, Ionic, Salesforce LWC). Chromium builds its accessibility tree from the flat tree, so to real NVDA a shadow root's content is the page's like any other; until now the page side watched only the document, which never sees a mutation inside a shadow root, and took the host (`document.activeElement`) as the focus:
+  - The page side wraps `Element.prototype.attachShadow` (closed roots included) and finds the open roots already there and those the parser makes. Each root gets the document's observers that NVDA hears through, with the same callbacks and options: state changes of the focus and its ancestors, its `aria-describedby` text, the selection in what it controls, live regions, range values
+  - NVDA's focus is the element focus is on inside the host's shadow roots (`FocusedElement.NVDAFocus`, marked `ComponentFocus`), so NVDA says the focused control ("More", "button", "collapsed"), its state changes ("expanded"), its description's new text and the item selected in the list it controls, as it does in the light DOM. Each root's own `focusin` listener catches a focus move inside one root, which fires none on the document
+  - A polite or assertive region inside a root speaks by NVDA's live region rules; a region around the component is found from a change inside it (the batch's ancestor walk and parents cross from a root to its host)
+  - ARIA set through `ElementInternals` changes no attribute, so it still isn't heard
+- VoiceOver is unchanged: records from shadow roots are NVDA's alone (`liveRecord.NVDA`, `recordNVDA`), and its focus stays on the host
+- The README (Shadow DOM, under the live regions) describes it
+- New test: `TestE2EShadowDOMChanges` (an open and a closed root)
+
 ## [0.367.0] - 2026-12-19
 
 ### Added
@@ -4861,6 +4873,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.368.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.367.0...v0.368.0
 [0.367.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.366.0...v0.367.0
 [0.366.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.365.0...v0.366.0
 [0.365.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.364.0...v0.365.0

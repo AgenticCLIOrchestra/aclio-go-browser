@@ -176,7 +176,8 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, err
 	}
 	var caret struct {
-		Caret *preset.FieldCaret `json:"caret"`
+		Caret       *preset.FieldCaret `json:"caret"`
+		ShadowInner bool               `json:"shadowInner"`
 		describedFrom
 		Descendant *describedFrom `json:"activeDescendant"`
 	}
@@ -214,6 +215,9 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, fmt.Errorf("form popup: %w", err)
 	}
 	addShadowFocus(s, &fe) // NVDA's focus inside a date, time or media element (shadowfocus.go)
+	if caret.ShadowInner {
+		addComponentFocus(s, id, &fe) // and inside a web component's shadow root
+	}
 	return &fe, nil
 }
 
@@ -1622,6 +1626,14 @@ const focusedElementJS = `function () {
   if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
   // What Chromium words some roles to VoiceOver by (see domRole).
   domRole(el, out);
+  // Whether focus is inside the shadow roots it hosts (addComponentFocus).
+  out.shadowInner = (() => {
+    const a = window.__aclioAnnouncer;
+    if (a && a.inner) return !!a.inner(el);
+    let x = el;
+    while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement;
+    return x !== el;
+  })();
   // Its aria-description, to tell whether the description is it (see
   // descriptionFromAria).
   if (el.getAttribute('aria-description')) out.ariaDescription = el.getAttribute('aria-description');
