@@ -436,8 +436,9 @@ const announcerJS = `(() => {
   // says nothing. VoiceOver's feed stays as it was.
   {
     const touches = (el) => {
+      if (!el) return false;
       const d = deepFocused();
-      if (!d || isFrame(d) || !el) return false;
+      if (!d || isFrame(d)) return false;
       const ad = activeOf(d);
       return within(d, el) || !!(ad && within(ad, el));
     };
