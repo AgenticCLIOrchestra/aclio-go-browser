@@ -43,15 +43,17 @@ import (
 //     move still says the line arrived on.
 //   - "When encountering a misspelled word": Speak Attributes says
 //     "misspelled" before a misspelled word VoiceOver reads (VO+arrows,
-//     VO+A, VO+L / P / S / W) or the caret passes in a rich text editor;
+//     VO+A, VO+L / P / S / W) or the caret passes in a field;
 //     Play Tone plays voMisspelledTone there; Change Pitch and Do Nothing
 //     add nothing (a pitch can't be written down). A misspelled word is
 //     text under a spelling marker, as VO+T's "misspelled" has it
 //     (textmarks.go): Chromium hands VoiceOver the marker in its attributed
-//     string (ax_platform_node_cocoa.mm): here only the page's own
-//     spelling-error highlights. Chrome's own spell checker's markers,
-//     emulated for NVDA (spellcheck.go), aren't given to VoiceOver, to keep
-//     its behaviour as it was.
+//     string (ax_platform_node_cocoa.mm): the page's own spelling-error
+//     highlights, and Chrome's own spell checker's markers (spellcheck.go:
+//     the same fields and timing as NVDA's, none with
+//     preset.Preset's BrowserSpellcheckOff), in a <textarea>'s or
+//     <input>'s text too (VO+L / P / S / W and the caret's echo there).
+//     Chromium hands VoiceOver no grammar marker.
 //
 // NVDA's echo, symbol level and settings don't change.
 
@@ -397,6 +399,37 @@ func voClipRuns(runs []markRun, lo, hi int) []markRun {
 	return out
 }
 
+// voCollapseMarked is text with its white space collapsed (collapseSpace),
+// with runs (its spelling runs, in runes) moved onto it.
+func voCollapseMarked(text []rune, runs []markRun) (string, []markRun) {
+	var out []rune
+	var marked []bool
+	space := false
+	for i, r := range text {
+		if unicode.IsSpace(r) {
+			space = len(out) > 0
+			continue
+		}
+		if space {
+			out, marked = append(out, ' '), append(marked, false)
+			space = false
+		}
+		out, marked = append(out, r), append(marked, spellingAt(runs, i))
+	}
+	var moved []markRun
+	for i := 0; i < len(out); {
+		j := i
+		for j < len(out) && marked[j] == marked[i] {
+			j++
+		}
+		if marked[i] {
+			moved = append(moved, markRun{start: i, end: j, marks: textMarks{spelling: true}})
+		}
+		i = j
+	}
+	return string(out), moved
+}
+
 // voMarkedText is text[lo:hi] passed or read as voiceOverText says it,
 // "misspelled" (or its tone) before a misspelled word in it when v says so
 // (misspelled: text's spelling runs).
@@ -442,13 +475,20 @@ func voLineSpelling(buf *vbuf, l int) []markRun {
 }
 
 // voNoteMisspelled fills t's misspelled runs from the page's spelling
-// markers when a's VoiceOver says anything for a misspelled word.
+// markers, with Chrome's spell checker's over the contenteditables it has
+// checked (browserSpellOn), when a's VoiceOver says anything for a
+// misspelled word.
 func voNoteMisspelled(a *announcer, t *voTree) {
 	t.misspelledMark = voMisspelledMark(a.voText)
 	if t.misspelledMark == "" || a.cdp == nil {
 		return
 	}
-	marks := textMarksOf(a.cdp)
+	var marks map[int]markedText
+	if browserSpellOn(a) {
+		marks, _ = browserSpellMarks(a.cdp)
+	} else {
+		marks = textMarksOf(a.cdp)
+	}
 	if len(marks) == 0 {
 		return
 	}

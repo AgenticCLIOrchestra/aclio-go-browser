@@ -282,9 +282,10 @@ percentage: shown as "(sound: progress beep 40%)", one for each percent it
 moved.`
 
 // browserSpellcheckOffGuide tells an agent whose preset turns Chrome's spell
-// checker off that NVDA hears no markers of it.
-const browserSpellcheckOffGuide = `Chrome's spell checker is off here: NVDA reports no spelling errors in the
-words typed or read in editable fields, only those the page itself marks.`
+// checker off that neither NVDA nor VoiceOver hears markers of it.
+const browserSpellcheckOffGuide = `Chrome's spell checker is off here: NVDA reports no spelling errors, and
+VoiceOver no misspelled words, in the words typed or read in editable fields,
+only those the page itself marks.`
 
 // voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
 // off that it won't hear them.

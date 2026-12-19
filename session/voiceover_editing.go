@@ -39,7 +39,7 @@ import (
 //     Page Down ("blank" for an empty one), after its indentation when "Line
 //     Indentation" says it; with "Speak text to the right of the cursor" the
 //     character (or word) right of the caret instead of the text passed; in
-//     a rich text editor "misspelled" before a misspelled word passed when
+//     a field "misspelled" before a misspelled word passed when
 //     "When encountering a misspelled word" says so (votext.go);
 //   - selecting: Chromium posts the new selected range with
 //     NSAccessibilitySelectedTextChangedNotification, and VoiceOver says how
@@ -249,7 +249,7 @@ func voiceOverStartIn(a *announcer, moves, typed bool) *voiceOverCaret {
 		return nil
 	}
 	if c.Rich && moves {
-		if buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a)); err == nil {
+		if buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a)); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
 			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
@@ -288,7 +288,13 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
 			at := func(off int) int { return fieldLineAt(lines, min(max(off, 0), len(text))) }
 			line = at(before.Start) != at(after.Start)
 		}
-		echo = voiceOverEcho(v, line, before.fieldCaret, after.fieldCaret)
+		var misspelled []markRun
+		if voMisspelledMark(v.text) != "" {
+			// Chrome's own spell checker's markers over an input's or text
+			// area's text (spellcheck.go).
+			misspelled = fieldSpellRuns(a, after.fieldCaret)
+		}
+		echo = voiceOverEchoMarked(v, line, before.fieldCaret, after.fieldCaret, misspelled)
 	}
 	if len(echo) > 0 && before.Text == after.Text {
 		// The caret passed text: an attribute change at it is said first
@@ -323,7 +329,7 @@ func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCar
 	if !before.richOK {
 		return nil
 	}
-	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a))
 	if err != nil {
 		return nil
 	}
@@ -388,6 +394,14 @@ func sayVoiceOver(a *announcer, items ...string) {
 // arrived on, for a move by line). A password field says nothing; typing in
 // it plays a sound (voiceOverSecureEcho).
 func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
+	return voiceOverEchoMarked(v, line, before, after, nil)
+}
+
+// voiceOverEchoMarked is voiceOverEcho with misspelled, the spelling error
+// runs over after's text (in runes): the text the caret passed, or the line
+// it arrived on, has "misspelled" (or its tone) before a misspelled word
+// when v's "When encountering a misspelled word" says so (votext.go).
+func voiceOverEchoMarked(v voSpeech, line bool, before, after fieldCaret, misspelled []markRun) []string {
 	if before.Protected || after.Protected {
 		return voiceOverSecureEcho(v, before, after)
 	}
@@ -402,17 +416,25 @@ func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
 	}
 	text := []rune(after.Text)
 	if line {
-		if l := fieldLineText(text, after.Wraps, after.Start); strings.TrimSpace(l) != "" {
-			return append(voIndentation(v.text, l), l)
+		lines := fieldLines(text, after.Wraps)
+		ln := lines[fieldLineAt(lines, min(max(after.Start, 0), len(text)))]
+		if l := string(text[ln.start:ln.end]); strings.TrimSpace(l) != "" {
+			said := voIndentation(v.text, l)
+			start := ln.start + len([]rune(l)) - len([]rune(strings.TrimLeftFunc(l, unicode.IsSpace)))
+			end := ln.start + len([]rune(strings.TrimRightFunc(l, unicode.IsSpace)))
+			if mark := voMisspelledMark(v.text); mark != "" && len(voClipRuns(misspelled, start, end)) > 0 {
+				return append(said, voSplitTones(voMarkMisspelled(string(text[start:end]), voClipRuns(misspelled, start, end), mark))...)
+			}
+			return append(said, l)
 		}
 		return []string{"blank"}
 	}
 	lo, hi := min(before.Start, after.Start), max(before.Start, after.Start)
 	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
 	if v.text.cursor == preset.VoiceOverMovingCursorRight {
-		return voRightOfCaret(v, text, after.Start, hi-lo, nil)
+		return voRightOfCaret(v, text, after.Start, hi-lo, misspelled)
 	}
-	return voiceOverText(v, text[lo:hi])
+	return voMarkedText(v, text, lo, hi, misspelled)
 }
 
 // voiceOverSecureEcho is VoiceOver's echo of a key in a password field:

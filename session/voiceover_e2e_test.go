@@ -2096,6 +2096,45 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 			t.Errorf("text settings %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
+	// Chrome's own spell checker's markers (spellcheck.go), which Chromium
+	// on a Mac hands VoiceOver as misspelled text: in a focused <textarea>
+	// holding "teh cat", once the caret has left "teh", VO+T says
+	// "misspelled", VO+Command+E finds it and VO+L marks it; with the
+	// emulation off (preset.Preset's BrowserSpellcheckOff), none of these.
+	for _, on := range []bool{true, false} {
+		b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Notes</title>
+<p>Top</p>
+<textarea id="t" aria-label="Notes"></textarea>`), "/")
+		SetBrowserSpellcheck(b, on)
+		if err := b.active.Focus("#t"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b, typeText("#t", "teh cat"))
+		for _, c := range []struct {
+			set  func()
+			key  string
+			want []string
+			off  []string
+		}{
+			{func() {}, "VO+T", []string{"13.3333 point, misspelled"}, []string{"13.3333 point"}},
+			{func() {}, "VO+L", []string{"teh cat"}, []string{"teh cat"}}, // Do Nothing: as it is
+			{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledSpeak) }, "VO+L", []string{"misspelled teh cat"}, []string{"teh cat"}},
+			{func() {}, "VO+W", []string{"cat"}, []string{"cat"}},
+			{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledPlayTone) }, "VO+P", []string{voMisspelledTone, "teh cat"}, []string{"teh cat"}},
+			{func() { SetVoiceOverMisspelled(b, "") }, "VO+Shift+Home", []string{"Top"}, []string{"Top"}},
+			{func() {}, "VO+Command+E", []string{"teh cat"}, []string{voSoundNotFound}}, // the text holding "teh"
+		} {
+			c.set()
+			want := c.want
+			if !on {
+				want = c.off
+			}
+			nvda, vo, _ := browseStep(t, b, press(c.key))
+			if len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
+				t.Errorf("Chrome's spell checker (on %v) %s: NVDA %q, VoiceOver %q, want %q", on, c.key, nvda, vo, want)
+			}
+		}
+	}
 	// VO+Shift+A in a focused text field selects all its text, echoed as a
 	// selection. The key doesn't reach NVDA, but the field's selection
 	// changing is a page change its auto select detection hears, as a

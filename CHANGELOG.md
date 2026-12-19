@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.371.0] - 2026-12-19
+
+### Added
+- VoiceOver hears Chrome's own spell checker's markers, which the simulation worked out for NVDA alone: on macOS Chromium puts a `MarkerType::kSpelling` marker in the attributed string it hands VoiceOver as `NSAccessibilityMarkedMisspelledTextAttribute`, as it does a `spelling-error` highlight (`ax_platform_node_cocoa.mm`, `addTextAnnotationsIn:to:`). The same runs NVDA gets (`spellRuns`, `withSpelling`), with the same fields, timing and `spellcheck="false"`, now reach:
+  - VO+T: "16 point, misspelled" on a checked contenteditable's text or a `<textarea>`'s / `<input>`'s text
+  - the misspelled word find command (VO+Command+E, Shift for the previous) and Quick Nav's E, by the field's text in VoiceOver's buffer
+  - the "When encountering a misspelled word" setting: "misspelled" before the word (Speak Attributes), "(sound: misspelled tone)" (Play Tone) in VO+L / P / S / W, VO+A and VO+arrows, and in the caret's echo in a rich text editor and, newly, in an `<input>` or `<textarea>` (VO+L in a `<textarea>` holding "teh cat": "misspelled teh cat"). VO+L / P / S / W in a text field now mark a rich text editor's page highlights too. Do Nothing (the default) adds nothing
+- Grammar markers stay out for VoiceOver (Chromium hands it none)
+- `BrowserSpellcheckOff` (`session.SetBrowserSpellcheck`) turns the markers off for VoiceOver too
+- NVDA is unchanged
+- The README (`BrowserSpellcheckOff`, VO+T, When encountering a misspelled word, Chrome's spell checker), `preset.Preset`'s doc, `agent/SCREEN_READER.md` and the agent's spell-check-off guide describe it
+- New tests: `TestVoiceOverEchoMisspelled`; updated `TestE2EVoiceOverTextCommands`
+
 ## [0.370.1] - 2026-12-19
 
 ### Fixed
@@ -4903,6 +4916,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.371.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.1...v0.371.0
 [0.370.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.0...v0.370.1
 [0.370.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.369.0...v0.370.0
 [0.369.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.368.0...v0.369.0

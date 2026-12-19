@@ -247,7 +247,7 @@ type Preset struct {
     VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
     VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one (VoiceOver says its name as a site switches to it, but at Low verbosity); VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
-    BrowserSpellcheckOff bool // Chrome's own spell checker off: NVDA hears no spelling errors in editable fields but the page's own (on by default, as in Chrome)
+    BrowserSpellcheckOff bool // Chrome's own spell checker off: neither NVDA nor VoiceOver hears spelling errors in editable fields but the page's own (on by default, as in Chrome)
 }
 ```
 
@@ -834,7 +834,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   Do Nothing drops the "link" ("Read the terms before you sign"); Play Tone says "(sound: link tone)" in its place.
 - **VO+T** ("Speak text attributes", [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) says the
   attributes of the text at the cursor (the first text in its item, else the item's element): its size, then bold,
-  italic, underline, strikethrough, its colour when it isn't black and "misspelled" for a spelling marker, as
+  italic, underline, strikethrough, its colour when it isn't black and "misspelled" for a spelling marker (a page's
+  `spelling-error` highlight or Chrome's own spell checker's marker, in a text field's text too), as
   "16 point, bold" or "16 point, strikethrough, bright red text color". The facts are those NVDA+F reads (the computed
   style at the text, its colour named as `preset.NVDAColorName` names it), as Chromium hands them to VoiceOver in its
   attributed string (`ax_platform_node_cocoa.mm`: size, bold, italic, colours, underline, strikethrough, the
@@ -2064,13 +2065,15 @@ only in NVDA's focus mode.
     ArrowRight from the start of "abc"), after a move past more than one character (a word move, Home / End) the word
     there; nothing at the end of the text. A line move still says the line arrived on.
   - **When encountering a misspelled word**: Speak Attributes says "misspelled" before a misspelled word VoiceOver
-    reads (VO+L / P / S / W, VO+A, VO+arrows) or the caret passes in a rich text editor ("misspelled", "t"; "my
-    misspelled teh"); Play Tone "(sound: misspelled tone)" there; Change Pitch and Do Nothing (taken as the default)
-    add nothing, a pitch can't be written down. A misspelled word is text under a spelling marker, which Chromium hands
-    VoiceOver in its attributed string (`ax_platform_node_cocoa.mm`; VO+T's "misspelled"): the page's own
-    `spelling-error` highlights, as NVDA's spelling errors are. Chrome's own spell checker's markers, which the
-    simulation emulates for NVDA (see NVDA+F's text markers), aren't given to VoiceOver: on a Mac Chromium would pass
-    them too, and this setting and VO+T would report them, but VoiceOver's behaviour is kept as it was.
+    reads (VO+L / P / S / W, VO+A, VO+arrows) or the caret passes in a field ("misspelled", "t"; "my misspelled teh";
+    "misspelled teh cat" for VO+L in a `<textarea>`); Play Tone "(sound: misspelled tone)" there; Change Pitch and Do
+    Nothing (taken as the default) add nothing, a pitch can't be written down. A misspelled word is text under a
+    spelling marker, which Chromium hands VoiceOver in its attributed string (`ax_platform_node_cocoa.mm` sets
+    `NSAccessibilityMarkedMisspelledTextAttribute`; VO+T's "misspelled", VO+Command+E): the page's own `spelling-error`
+    highlights, and Chrome's own spell checker's markers (`MarkerType::kSpelling`), worked out as for NVDA (see Chrome's
+    spell checker below: the same fields, the same timing, none under `spellcheck="false"` or with the preset's
+    `BrowserSpellcheckOff`), in a `<textarea>`'s or `<input>`'s text as in a rich text editor. Chromium hands VoiceOver
+    no grammar marker, so VoiceOver hears no grammar errors.
 
   NVDA's echo, its symbol level and its own settings (indentation and spelling error reporting) are separate and don't
   change.
@@ -2142,7 +2145,9 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
     as NVDA leaves spelling errors out there. A word split between elements is checked piece by piece, and a
     single-line field read in browse mode is read as its value, without markers. The preset's `BrowserSpellcheckOff`
     (`session.SetBrowserSpellcheck`) turns the emulation off, as turning off Chrome's spell check does; it is separate
-    from `NVDASettings`, being Chrome's. VoiceOver hears none of these markers (see its misspelled word setting).
+    from `NVDASettings`, being Chrome's. VoiceOver hears these markers too, as Chromium on a Mac hands them to it as
+    misspelled text: VO+T's "misspelled", VO+Command+E and its misspelled word setting (see there); `BrowserSpellcheckOff`
+    turns them off for it as well.
   - **Paragraph indentation:** none in browse mode. Chromium gives a paragraph's CSS `text-indent` as an object
     attribute, which NVDA's virtual buffer doesn't take (it copies only `text-align`), so NVDA+F, which reports
     paragraph indentation, says nothing of it. Focused text has it (IAccessible's `FORMAT_OBJECT_ATTRIBS`): NVDA+F in

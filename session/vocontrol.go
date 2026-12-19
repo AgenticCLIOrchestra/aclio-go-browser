@@ -214,6 +214,11 @@ type voFieldText struct {
 	// end); protected is set for a password field, whose text is bullets.
 	caret     int
 	protected bool
+	// misspelled are the spelling error runs over text, in runes: Chrome's
+	// own spell checker's markers over an input's or text area's value
+	// (fieldSpellRuns), the buffer's markers over a contenteditable's lines
+	// (voLineSpelling).
+	misspelled []markRun
 }
 
 // voFieldTextOf reads text field el of t.
@@ -291,7 +296,8 @@ func voFieldTextRead(a *announcer, t *voTree, el int, p *voTextPos, withCaret bo
 	}
 	text := []rune(c.Text)
 	return voFieldText{text: text, lines: fieldLines(text, c.Wraps), ok: true,
-		caret: min(max(runeOffset(c.Text, caret), 0), len(text)), protected: c.Protected}
+		caret: min(max(runeOffset(c.Text, caret), 0), len(text)), protected: c.Protected,
+		misspelled: fieldSpellRuns(a, c)}
 }
 
 // voRichFieldText is the text of the contenteditable with backendDOMNodeId
@@ -299,7 +305,7 @@ func voFieldTextRead(a *announcer, t *voTree, el int, p *voTextPos, withCaret bo
 // the page, each ending in a line break unless it wraps. It returns the
 // buffer too, and the buffer line of each line (for richCaret's caret).
 func voRichFieldText(a *announcer, id int) (voFieldText, *vbuf, []int, bool) {
-	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a))
 	if err != nil {
 		return voFieldText{}, nil, nil, false
 	}
@@ -314,6 +320,9 @@ func voRichFieldText(a *announcer, id int) (voFieldText, *vbuf, []int, bool) {
 			continue
 		}
 		start := len(ft.text)
+		for _, r := range voLineSpelling(buf, i) {
+			ft.misspelled = append(ft.misspelled, markRun{start: start + r.start, end: start + r.end, marks: r.marks})
+		}
 		ft.text = append(ft.text, []rune(lineText(ln))...)
 		ft.lines = append(ft.lines, fieldLine{start: start, end: len(ft.text), brk: !ln.wraps})
 		idx = append(idx, i)
@@ -514,7 +523,11 @@ func voFieldTextUnit(a *announcer, ft voFieldText, pos int, cmd string, repeats 
 		if strings.TrimSpace(s) == "" {
 			return nil
 		}
-		return append(voIndentation(set, s), voiceOverText(v, []rune(strings.TrimSpace(s)))...) // its indentation first (votext.go)
+		// Its indentation first, then its text, a misspelled word marked
+		// (votext.go).
+		lo := ln.start + len([]rune(s)) - len([]rune(strings.TrimLeftFunc(s, unicode.IsSpace)))
+		hi := ln.start + len([]rune(strings.TrimRightFunc(s, unicode.IsSpace)))
+		return append(voIndentation(set, s), voMarkedText(v, ft.text, lo, hi, ft.misspelled)...)
 	case "p", "s":
 		// The paragraph: the lines from after a line break to one.
 		first, last := li, li
@@ -541,10 +554,14 @@ func voFieldTextUnit(a *announcer, ft voFieldText, pos int, cmd string, repeats 
 				i++
 			}
 			para = para[starts[i]:starts[i+1]]
+			start += starts[i]
 		}
-		s := collapseSpace(string(para))
+		s, runs := voCollapseMarked(para, voClipRuns(ft.misspelled, start, start+len(para)))
 		if s == "" {
 			return nil
+		}
+		if mark := voMisspelledMark(v.text); mark != "" && len(runs) > 0 {
+			return voSplitTones(voMarkMisspelled(s, runs, mark))
 		}
 		return voiceOverText(v, []rune(s))
 	case "w":
@@ -559,6 +576,9 @@ func voFieldTextUnit(a *announcer, ft voFieldText, pos int, cmd string, repeats 
 					return voSpell(set, langOf(a), word, false)
 				case 2:
 					return voSpell(set, langOf(a), word, true)
+				}
+				if mark := voMisspelledMark(v.text); mark != "" && len(voClipRuns(ft.misspelled, w[0], w[1])) > 0 {
+					return append([]string{mark}, voiceOverText(v, ft.text[w[0]:w[1]])...)
 				}
 				return voiceOverText(v, ft.text[w[0]:w[1]])
 			}

@@ -57,12 +57,17 @@ import (
 //     (announcerJS) keeps which fields have had focus and where the last
 //     edit in each left the caret.
 //
-// preset.Preset's BrowserSpellcheckOff turns the emulation off, as turning
-// Chrome's spell check off does. The markers go to NVDA alone: VoiceOver
-// hears none of them (on a Mac, Chromium would pass them to VoiceOver as
-// misspelled text; its "When encountering a misspelled word" setting and
-// VO+T keep reading the page's spelling-error highlights alone), a choice
-// made to keep VoiceOver's behaviour unchanged.
+// VoiceOver hears the spelling markers too: on a Mac, Chromium puts them in
+// the attributed string it hands VoiceOver as misspelled text
+// (ax_platform_node_cocoa.mm, addTextAnnotationsIn:to:, sets
+// NSAccessibilityMarkedMisspelledTextAttribute for MarkerType kSpelling as
+// for a spelling-error highlight). So VO+T's "misspelled", the misspelled
+// word find command (VO+Command+E, Quick Nav's E) and the "When
+// encountering a misspelled word" setting (votext.go) have them, in the same
+// fields and at the same times. Chromium hands VoiceOver no grammar marker.
+//
+// preset.Preset's BrowserSpellcheckOff turns the emulation off, for NVDA
+// and VoiceOver alike, as turning Chrome's spell check off does.
 
 //go:embed spelldict/en_US.dic
 var spellDic string
@@ -366,7 +371,7 @@ func withSpelling(runs, spell []markRun) []markRun {
 // SetBrowserSpellcheck turns b's emulation of Chrome's own spell checker on
 // or off (preset.Preset's BrowserSpellcheckOff turns it off; on is Chrome's
 // default): its markers in editable fields, which NVDA reports as spelling
-// errors (see above). VoiceOver is unaffected.
+// errors and VoiceOver as misspelled text (see above).
 func SetBrowserSpellcheck(b *Browser, on bool) {
 	st := nvdaOf(b)
 	if a := b.announcer; a != nil {
@@ -381,8 +386,8 @@ func BrowserSpellcheck(b *Browser) bool {
 	return b == nil || b.nvda == nil || !b.nvda.spellcheckOff
 }
 
-// browserSpellOn reports whether a's NVDA hears Chrome's spell checker's
-// markers.
+// browserSpellOn reports whether a's screen readers (NVDA and VoiceOver)
+// hear Chrome's spell checker's markers.
 func browserSpellOn(a *announcer) bool {
 	return a != nil && a.nvda != nil && !a.nvda.spellcheckOff
 }
@@ -670,8 +675,8 @@ func fieldSpelling(b *vbuf, fields map[int]markedText) {
 	}
 }
 
-// fieldSpellRuns are Chrome's markers over focused field c's text (none
-// when it doesn't check it, or a's NVDA doesn't hear them).
+// fieldSpellRuns are Chrome's markers over field c's text (none when it
+// doesn't check it, or a's screen readers don't hear them).
 func fieldSpellRuns(a *announcer, c fieldCaret) []markRun {
 	if !browserSpellOn(a) || !c.Spell || c.Protected || c.Rich {
 		return nil

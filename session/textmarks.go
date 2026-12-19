@@ -18,8 +18,9 @@ import (
 // attribute ("spelling", "grammar") or "mark" from its document markers,
 // which NVDA reads as invalid-spelling, invalid-grammar and marked format
 // fields. Here they come from the page's CSS Custom Highlight API ranges, of
-// type spelling-error, grammar-error, or another (a mark), and, for NVDA
-// alone, from Chrome's own spell checker, which the page can't see and is
+// type spelling-error, grammar-error, or another (a mark), and from
+// Chrome's own spell checker (VoiceOver hears those too, as misspelled
+// text), which the page can't see and is
 // emulated (spellcheck.go): its spelling markers in the editable fields it
 // has checked, a <textarea>'s and an <input>'s included. NVDA compares each
 // run's markers with those where its speech last ended (its

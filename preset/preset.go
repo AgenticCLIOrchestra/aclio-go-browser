@@ -618,9 +618,11 @@ type Preset struct {
 	// finished, and gives its markers to NVDA as spelling errors, which
 	// NVDA reports as its NVDASettings say (ReportSpellingErrors,
 	// SpellingErrorReport, AlertForSpellingErrors): "(sound: text error)"
-	// typing a space after "teh", "spelling error" reading it. The page's
+	// typing a space after "teh", "spelling error" reading it; and to
+	// VoiceOver as misspelled text: VO+T's "misspelled", VO+Command+E, and
+	// VoiceOverMisspelled's mark. Turning it off silences both. The page's
 	// CSS spelling-error highlights are reported either way. It is separate
-	// from NVDASettings, being Chrome's; VoiceOver hears neither.
+	// from NVDASettings, being Chrome's.
 	BrowserSpellcheckOff bool
 }
 

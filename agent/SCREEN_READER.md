@@ -653,7 +653,11 @@ text error)", and reading it (by character, word or line, in browse mode, or
 NVDA+F) says "spelling error" before it. On a username, e-mail, code or
 search field, or text in another language, that noise is what NVDA users
 hear, and `spellcheck="false"` is what silences it; on prose it is the help
-they expect. VoiceOver says nothing of these markers here.
+they expect. VoiceOver hears the same markers, as Chrome on a Mac hands them to
+it: VO+T says "misspelled" on that text, VO+Command+E finds it, and with its
+misspelled words setting at "speak attributes" it says "misspelled" before the
+word it reads or the caret passes ("play tone": "(sound: misspelled tone)";
+the default says nothing more).
 
 A date or time input (`type="date"`, `datetime-local`, `month`, `week`,
 `time`) is no text field to NVDA. Tab into one and Chrome's focus goes to its
