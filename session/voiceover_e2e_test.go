@@ -1335,6 +1335,43 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if between < 0 || between+1 >= len(heard) || len(heard[between+1]) < 2 || !slices.Equal(heard[between+1][:2], []string{"play", "button"}) {
 		t.Errorf("past the named video: VoiceOver %q, want \"Between\", then the unnamed video's play button", heard)
 	}
+	// As TetraLogical heard VoiceOver with Chrome: a named <audio> is its
+	// name, "audio", then its controls; an <embed> and an <object> are each
+	// a "frame", which VO-Command-F reaches; a named <canvas> is its name,
+	// "image", an unnamed one's fallback content read in its place.
+	md := openAnnouncing(t, mediaServer(t), "/")
+	if _, err := md.active.Evaluate(`() => new Promise((ok) => { const a = document.querySelector('audio'); if (a.readyState >= 1) ok(); else a.addEventListener('loadedmetadata', ok, { once: true }); })`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, md, press("VO+ArrowRight")) // Before
+	if _, vo, _ := browseStep(t, md, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Podcast", "audio"}) {
+		t.Errorf("onto the named audio: VoiceOver %q, want it to start \"Podcast\", \"audio\"", vo)
+	}
+	if _, vo, _ := browseStep(t, md, press("VO+ArrowRight")); len(vo) < 3 || !reflect.DeepEqual(vo[:3], []string{"play", "button", onIn("button", "audio")}) {
+		t.Errorf("into the named audio: VoiceOver %q, want its play button, inside of an audio", vo)
+	}
+	heard = nil
+	for i := 0; i < 12; i++ {
+		_, vo, _ := browseStep(t, md, press("VO+ArrowRight"))
+		heard = append(heard, vo)
+	}
+	starts := func(want ...string) bool {
+		return slices.ContainsFunc(heard, func(vo []string) bool { return len(vo) >= len(want) && slices.Equal(vo[:len(want)], want) })
+	}
+	for _, want := range [][]string{{"Player", "frame"}, {"Movie", "frame"}, {"Chart", "image", onPage("image")}, {"Fallback text"}} {
+		if !starts(want...) {
+			t.Errorf("past the audio: VoiceOver %q, want an item starting %q", heard, want)
+		}
+	}
+	if slices.ContainsFunc(heard, func(vo []string) bool { return slices.Contains(vo, "embedded object") || slices.Contains(vo, "canvas") }) {
+		t.Errorf("past the audio: VoiceOver %q, want none of NVDA's words", heard)
+	}
+	browseStep(t, md, press("VO+Command+Home"))
+	for _, want := range [][]string{{"Player frame"}, {"Movie frame"}, {voSoundNotFound}} {
+		if nvda, vo, _ := browseStep(t, md, press("VO+Command+F")); len(nvda) != 0 || len(vo) < 1 || vo[0] != want[0] {
+			t.Errorf("media VO+Command+F: NVDA %q, VoiceOver %q, want it to start %q", nvda, vo, want)
+		}
+	}
 	// A date input is said once: focus speech says it, the cursor doesn't
 	// say it again though VoiceOver's focus is its month spin button.
 	dates := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3471,6 +3508,80 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}) {
 		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want [\"Tea\" \"term\" \"1 of 2\" <its hint>] among them", heard)
 	}
+	// As TetraLogical heard VoiceOver with Chrome: a named <audio> its name
+	// then "audio", an <embed> and an <object> a "frame" (not Chromium's
+	// "embedded object"), a named <canvas> an "image"; the Item Chooser
+	// words them the same, an unnamed canvas's fallback content in its
+	// place. NVDA keeps its own words.
+	m := openAnnouncing(t, mediaServer(t), "/")
+	for _, c := range []struct {
+		sel      string
+		vo, nvda []string
+	}{
+		{`audio`, []string{"Podcast", "audio"}, []string{"Podcast", "grouping"}},
+		{`embed`, []string{"Player", "frame"}, []string{"Player", "embedded object"}},
+		{`object`, []string{"Movie", "frame"}, []string{"Movie", "embedded object"}},
+		{`canvas`, []string{"Chart", "image"}, []string{"Chart", "canvas"}},
+	} {
+		if err := m.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		nvda, vo, _ := browseStep(t, m)
+		if len(vo) < len(c.vo) || !reflect.DeepEqual(vo[:len(c.vo)], c.vo) {
+			t.Errorf("%s: VoiceOver %q, want it to start %q", c.sel, vo, c.vo)
+		}
+		if !slices.Equal(nvda, c.nvda) {
+			t.Errorf("%s: NVDA %q, want %q", c.sel, nvda, c.nvda)
+		}
+	}
+	browseStep(t, m, press("VO+I"))
+	m.announcer.mu.Lock()
+	items = nil
+	for _, it := range m.announcer.vo.menu.lists[0].items {
+		items = append(items, it.text)
+	}
+	m.announcer.mu.Unlock()
+	browseStep(t, m, press("Escape"))
+	// The audio's controls are its items there, as a video's.
+	for _, w := range []string{"play button", "Player frame", "Movie frame", "Chart image", "Fallback text"} {
+		if !slices.Contains(items, w) {
+			t.Errorf("media Item Chooser %q, want %q among them", items, w)
+		}
+	}
+}
+
+// mediaServer serves a page with an <audio controls aria-label="Podcast">,
+// an <embed> and an <object> (each a small HTML document), a labelled
+// <canvas> and one with fallback content, focusable where the element
+// isn't already.
+func mediaServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	wav := silenceWAV()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/silence.wav":
+			w.Header().Set("Content-Type", "audio/wav")
+			w.Write(wav) //nolint:errcheck // the test page's media
+			return
+		case "/inner":
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<!doctype html><title>Inner</title><p>Inside</p>`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Media</title>
+<p>Before</p>
+<audio controls aria-label="Podcast" src="/silence.wav"></audio>
+<p>Embeds</p>
+<embed title="Player" type="text/html" src="/inner" width="200" height="50" tabindex="0">
+<object aria-label="Movie" type="text/html" data="/inner" width="200" height="50" tabindex="0"></object>
+<p>Canvases</p>
+<canvas aria-label="Chart" width="10" height="10" tabindex="0"></canvas>
+<canvas width="10" height="10"><p>Fallback text</p></canvas>
+<p>After</p>`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 // VoiceOver's general commands (Apple's cpvokys01): keyboard help (VO+K),

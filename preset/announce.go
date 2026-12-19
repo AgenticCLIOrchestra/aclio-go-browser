@@ -282,6 +282,21 @@ var voHeardWords = map[string]string{
 	// an accessible name is provided", its controls read one by one. Medium
 	// confidence (a Chrome note).
 	"Video": "group",
+	// An <audio> with an accessible name: its name then "audio" (aria-label
+	// "the label then "audio""). Chromium gives VoiceOver an AXGroup with
+	// no subrole and the role description IDS_AX_ROLE_AUDIO, "audio"
+	// (ax_platform_node_cocoa.mm, browser_accessibility.cc), so the two
+	// agree. TetraLogical notes the announcements are inconsistent across
+	// browsers: medium-low confidence. Its controls are items of their own,
+	// as a named video's. Without a name it is a "group"
+	// (voUnnamedHeardWords).
+	"Audio": "audio",
+	// A <canvas> with an accessible name: "Announces as "image" when it has
+	// an aria-label", its name first. Chromium gives VoiceOver an AXImage
+	// with no role description of its own, so AppKit's "image" (medium
+	// confidence). Without a name, its fallback content is read in its
+	// place (one with none is skipped: Blink leaves it out of the tree).
+	"Canvas": "image",
 	// An <optgroup> (Chromium's group in a list box) labelled by aria-label
 	// or aria-labelledby: "the label content is announced as "dimmed""
 	// (VoiceOverLabelledOptGroup, VoiceOverOptGroupWords). Medium-low
@@ -299,21 +314,48 @@ var voHeardWords = map[string]string{
 // voOptGroupKey is voHeardWords' key for a labelled <optgroup>'s word.
 const voOptGroupKey = "optgroup"
 
+// voUnnamedHeardWords are the words of the voHeardWords elements VoiceOver
+// still says without an accessible name. An <audio controls> without one:
+// TetraLogical heard "Audio Controls, group" "if the controls attribute is
+// present". Chrome gives such an <audio> no name at all (its CDP name is
+// empty), so "Audio Controls" isn't Chrome's: only "group" is kept (low
+// confidence on what else VoiceOver says). Chromium gives VoiceOver the
+// AXGroup it gives a named one, with "audio" as its role description;
+// TetraLogical's recording wins. Its controls are items of their own.
+var voUnnamedHeardWords = map[string]string{
+	"Audio": "group",
+}
+
+// voHeardGroups are the voHeardWords elements VoiceOver reads as a group
+// around their contents (heardGroup): a titled <abbr>, a named <video>, an
+// <audio> named or not.
+var voHeardGroups = map[string]bool{"Abbr": true, "Video": true, "Audio": true}
+
+// heardKey is voHeardWords' key for an element of role role, Chromium's
+// internal role chromeRole: chromeRole when voHeardWords has it, else role.
+func heardKey(role, chromeRole string) string {
+	if _, found := voHeardWords[chromeRole]; found && chromeRole != "" {
+		return chromeRole
+	}
+	return role
+}
+
 // heardRoleWord is the role word voHeardWords gives an element of role
 // role, Chromium's internal role chromeRole, with accessible name name: its
-// word when it has a name (none for a blockquote), "" when it hasn't. ok is
-// false when voHeardWords doesn't have it.
+// word when it has a name (none for a blockquote), its
+// voUnnamedHeardWords word when it hasn't ("" for most). ok is false when
+// voHeardWords doesn't have it.
 func heardRoleWord(role, chromeRole, name string) (word string, ok bool) {
-	key := chromeRole
-	if _, found := voHeardWords[key]; !found || key == "" {
-		key = role
-	}
+	key := heardKey(role, chromeRole)
 	if key == voOptGroupKey {
 		return "", false
 	}
 	word, ok = voHeardWords[key]
-	if !ok || strings.TrimSpace(name) == "" {
-		return "", ok
+	if !ok {
+		return "", false
+	}
+	if strings.TrimSpace(name) == "" {
+		return voUnnamedHeardWords[key], true
 	}
 	return word, true
 }
@@ -333,25 +375,26 @@ func VoiceOverHeardName(chromeRole, name, nameFrom, descFrom string) string {
 
 // VoiceOverNamedRoleWord is the role word VoiceOver says for an element of
 // role role (Chromium's internal role chromeRole) named name when
-// voHeardWords has it ("status", "group"; "" without a name); ok is false
-// for any other role.
+// voHeardWords has it ("status", "group", "audio", "image"; "" without a
+// name, but an <audio>'s "group"); ok is false for any other role.
 func VoiceOverNamedRoleWord(role, chromeRole, name string) (word string, ok bool) {
 	return heardRoleWord(role, chromeRole, name)
 }
 
 // heardGroup reports whether VoiceOver reads an element of role
 // role (Chromium's internal role chromeRole) named name as a group by
-// voHeardWords: a named <video>, a titled <abbr>.
+// voHeardWords: a named <video>, a titled <abbr>, an <audio> (voHeardGroups).
 func heardGroup(role, chromeRole, name string) bool {
 	w, ok := heardRoleWord(role, chromeRole, name)
-	return ok && w == "group"
+	return ok && w != "" && voHeardGroups[heardKey(role, chromeRole)]
 }
 
 // VoiceOverHeardNamed reports whether an element of role role (Chromium's
-// internal role chromeRole) named name is one voHeardWords says only with a
-// name, and has one: a named <output> or status, a titled <abbr>, a named
-// <video>. The VoiceOver cursor reads it as an item of its own; without a
-// name it is ignored, its contents read in its place.
+// internal role chromeRole) named name is one voHeardWords gives a word,
+// and VoiceOver says it: a named <output> or status, a titled <abbr>, a
+// named <video> or <canvas>, an <audio> named or not (voUnnamedHeardWords).
+// The VoiceOver cursor reads it as an item of its own; otherwise it is
+// ignored, its contents read in its place.
 func VoiceOverHeardNamed(role, chromeRole, name string) bool {
 	w, ok := heardRoleWord(role, chromeRole, name)
 	return ok && w != ""
@@ -389,7 +432,12 @@ func VoiceOverOptGroupWords(name string) []string {
 // (ax_platform_node_cocoa.mm, nativeRoleFromAXRole:), but
 // accessibilityRoleDescription leaves only kImage to AppKit's "image", and
 // GetLocalizedStringForRoleDescription gives kSvgRoot IDS_AX_ROLE_GRAPHIC
-// ("graphic"); medium confidence, from the source, not a recording.
+// ("graphic"); medium confidence, from the source, not a recording. An
+// <embed> (EmbeddedObject) and an <object> (PluginObject) are a "frame" too:
+// TetraLogical heard both "Announces as 'frame'", VO-Command-F reaching them
+// (the rotor's Frames list has them). Chromium gives VoiceOver an AXGroup
+// with no subrole and IDS_AX_ROLE_EMBEDDED_OBJECT, "embedded object", as its
+// role description; the recording wins, medium confidence.
 var voChromeRoleWords = map[string]string{
 	"SvgRoot":         "graphic",
 	"Date":            "date picker",
@@ -398,6 +446,8 @@ var voChromeRoleWords = map[string]string{
 	"DescriptionList": "definition list",
 	"Iframe":          "frame",
 	"MathMLMath":      "math",
+	"EmbeddedObject":  "frame",
+	"PluginObject":    "frame",
 }
 
 // VoiceOverImageAnnotation is Chrome's image annotation status for an image
@@ -2378,7 +2428,8 @@ func voSelectMenuItem(ad *ActiveDescendant, w wording) []string {
 // (VoiceOverRunWord), not as focus enters it; nor has a figure with no name
 // (VoiceOverUnnamedFigure). Where TetraLogical heard otherwise
 // (voHeardWords) its word: none for a blockquote or an unnamed status,
-// "group" for a named <video>. A labelled <optgroup> isn't worded here
+// "group" for a named <video> or an unnamed <audio>, "audio" for a named
+// one. A labelled <optgroup> isn't worded here
 // (announce says VoiceOverOptGroupWords for it).
 func contextRoleWord(c ContextItem, w wording) string {
 	if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
@@ -2396,7 +2447,8 @@ func contextRoleWord(c ContextItem, w wording) string {
 // VoiceOverItem is f as VoiceOver's rotor menus and Item Chooser list it, in
 // lang (the zero value meaning DefaultLanguage): its name (its text when it
 // has none), then its role as VoiceOver speaks it ("Welcome heading level
-// 1", "Home link", "Query edit text"); an iframe is a "frame". Either may be
+// 1", "Home link", "Query edit text"); an iframe, an <embed> and an
+// <object> are a "frame", a named <canvas> an "image". Either may be
 // missing.
 func VoiceOverItem(lang Language, f BrowseField) string {
 	return VoiceOverItemWith(lang, f, VoiceOverOptions{})

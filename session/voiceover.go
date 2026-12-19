@@ -501,7 +501,7 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
 	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
 	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: voGraphic},
-	preset.VoiceOverRotorFrames:       {name: preset.VoiceOverRotorFrames, match: roleIn("iframe")},
+	preset.VoiceOverRotorFrames:       {name: preset.VoiceOverRotorFrames, match: voFrame},
 	preset.VoiceOverRotorButtons:      {name: preset.VoiceOverRotorButtons, match: roleIn("button", "switch")},
 	preset.VoiceOverRotorTextFields:   {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
 	preset.VoiceOverRotorCheckboxes:   {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox", "menuitemcheckbox")},
@@ -565,10 +565,27 @@ func voLiveRegionItem(a *announcer, buf *vbuf, n int) voItem {
 // svgs (an <svg> with accessible children keeps Chromium's SvgRoot, which
 // VoiceOver gets as an image: voIsImage), and the video and canvas, which
 // carry the generic role here and their own ChromeRole. Doc covers are left out (no role here). A canvas without
-// fallback content has no line in the buffer, so voReaches skips it and the
-// list does not show it; only a canvas with fallback content is listed.
+// a name or fallback content has no line in the buffer, so voReaches skips
+// it and the list does not show it; a named canvas is one item of VoiceOver's
+// buffer ("Chart image"), and one with fallback content is listed too.
 func voGraphic(f preset.BrowseField) bool {
 	return voIsImage(f.Role) || f.ChromeRole == voSvgRole || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
+}
+
+// voFrame matches the rotor's Frames list and VO-Command-F: an <iframe>
+// (the buffer's "iframe"), and an <embed> or <object> (Chromium's
+// EmbeddedObject, PluginObject), which TetraLogical heard VoiceOver with
+// Chrome 139 say as "frame" and reach with VO+Command+F (medium confidence;
+// Chromium gives them to VoiceOver as an AXGroup, not a frame).
+func voFrame(f preset.BrowseField) bool {
+	return f.Role == "iframe" || voEmbedded(f.ChromeRole)
+}
+
+// voEmbedded reports whether Chromium's internal role chromeRole is an
+// <embed>'s (EmbeddedObject) or an <object>'s (PluginObject), which
+// VoiceOver says as a "frame".
+func voEmbedded(chromeRole string) bool {
+	return chromeRole == "EmbeddedObject" || chromeRole == "PluginObject"
 }
 
 // voFormControl matches Chromium's form control search key: the controls a
@@ -1727,7 +1744,9 @@ func voChooserItems(a *announcer, buf *vbuf) []voItem {
 			// first (a heading, then the link in it).
 			var fields []int
 			for p := s.node; p >= 0 && p != scope; p = buf.nodes[p].parent {
-				if buf.nodes[p].cat == preset.BrowseSingleLine {
+				// An <embed> or <object> is the buffer's marker, its name its
+				// text: VoiceOver lists it as an item ("Player frame").
+				if buf.nodes[p].cat == preset.BrowseSingleLine || p == s.node && voEmbedded(buf.nodes[p].internal) {
 					fields = append([]int{p}, fields...)
 				}
 			}
@@ -1965,9 +1984,9 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 		sayVO(a, voItemSaid(a, it))
 		if internal := buf.nodes[it.node].internal; internal != "StaticText" {
 			fe := objectElement(buf, it.node)
-			if internal == "Iframe" {
-				// A frame (VO-Command-F): its hint is a frame's, a group's
-				// ("You are currently on a frame, …").
+			if internal == "Iframe" || voEmbedded(internal) {
+				// A frame (VO-Command-F): its hint is a frame's, an
+				// <iframe>'s a group's ("You are currently on a frame, …").
 				fe.ChromeRole = internal
 			}
 			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, fe)))
@@ -3040,6 +3059,9 @@ var voLeafRoles = map[string]bool{
 	"progressbar": true, "meter": true, "separator": true, "math": true, "term": true,
 	"definition": true, "DisclosureTriangle": true, "ColorWell": true, "Date": true,
 	"DateTime": true, "InputTime": true, "PopUpButton": true,
+	// An <embed> and an <object>: a "frame" (TetraLogical, Chrome 139,
+	// macOS 15.5), one item with nothing the tree has inside (voTreeKindOf).
+	"EmbeddedObject": true, "PluginObject": true,
 }
 
 // voControlRoles are the roles whose name isn't their text: a leaf without
@@ -3208,6 +3230,15 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 			return voGroup
 		}
 		return voTransparent
+	case "EmbeddedObject", "PluginObject":
+		// An <embed> or an <object> (TetraLogical: "Announces as 'frame'"):
+		// one item, its title then "frame" (preset's voChromeRoleWords). Its
+		// plugin's content isn't in the tree; fallback content with links or
+		// controls in it makes them its items.
+		if voHasInner(t, i) {
+			return voGroup
+		}
+		return voLeaf
 	case "RootWebArea", "generic", "none", "presentation", "paragraph":
 		// A focusable generic element (a clickable <div tabindex>) with
 		// nothing but text in it is read as one item.
@@ -3253,7 +3284,9 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		// A named <output> or status ("42", "status") or a titled <abbr>
 		// ("World Health Organization", "group", "WHO"): one item, said with
 		// its text; links or controls in it are its items. Unnamed, its text
-		// is read as it is.
+		// is read as it is. An <audio> ("Podcast", "audio"; unnamed,
+		// "group"), its controls its items; a named <canvas> ("Chart",
+		// "image"), an unnamed one's fallback content read in its place.
 		if voHasInner(t, i) {
 			return voGroup
 		}
@@ -3298,9 +3331,9 @@ func voRunWord(t *voTree, i int) string {
 }
 
 // voHeardNamed reports whether n is a named <output> or status, a titled
-// <abbr> or a named <video>, which VoiceOver reads as an item of its own
-// only with a name (preset.VoiceOverHeardNamed; its role, internal or not,
-// is the node's).
+// <abbr>, a named <video> or <canvas>, or an <audio> (named or not), which
+// VoiceOver reads as an item of its own (preset.VoiceOverHeardNamed; its
+// role, internal or not, is the node's).
 func voHeardNamed(n voNode) bool {
 	return !n.ignored && preset.VoiceOverHeardNamed(n.role, n.role, preset.VoiceOverHeardName(n.role, n.name, n.nameFrom, n.descFrom))
 }
@@ -6854,8 +6887,8 @@ func voLandedGroup(a *announcer, id int, fe *preset.FocusedElement) *preset.Focu
 	if fe == nil || id == 0 || !voHintNeedsGroup(a) {
 		return fe
 	}
-	if (fe.Role == nil || !voGroupRoles[*fe.Role]) && !voGroupRoles[fe.ChromeRole] {
-		return fe
+	if (fe.Role == nil || !voGroupRoles[*fe.Role]) && !voGroupRoles[fe.ChromeRole] && !voEmbedded(fe.ChromeRole) {
+		return fe // an <embed> or <object> is a group with content (voTreeKindOf)
 	}
 	t, err := buildVoTree(a)
 	if err != nil {
