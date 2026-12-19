@@ -7,11 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	aclio "github.com/agenticcliorchestra/aclio-go"
 	"github.com/agenticcliorchestra/aclio-go-browser/agent"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/claude"
+	"github.com/agenticcliorchestra/aclio-go/codex"
 )
 
 // Mode is how the agent drives the browser.
@@ -26,7 +29,7 @@ const (
 	// server that owns the browser: the agent observes, acts (a batch of
 	// actions, answered with their outcomes and the page state after) and
 	// finishes with tool calls. The same presets, checks and page state as
-	// ModeTurns. Claude only. The server is the caller's own executable,
+	// ModeTurns. Claude or Codex. The server is the caller's own executable,
 	// started again by the CLI: its main must call ServeMCPIfAsked first.
 	ModeMCP Mode = "mcp"
 )
@@ -43,6 +46,23 @@ const (
 // mcpAllowedTools are the agent's tools in ModeMCP: reading its working dir, and
 // the browser tools.
 var mcpAllowedTools = []string{"Read(./**)", "Grep(./**)", "mcp__browser__observe", "mcp__browser__act", "mcp__browser__finish"}
+
+// mcpCodexTools are the browser server's tools Codex gets in ModeMCP (its own
+// shell stays in the read-only sandbox).
+var mcpCodexTools = []string{"observe", "act", "finish"}
+
+// mcpHostEnv are the host's variables the browser server may need, passed on
+// to it with Codex (which starts it with a cleared environment) when set: a
+// display for a headed browser, and where Playwright's driver, its Node.js
+// and the browsers are.
+var mcpHostEnv = []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODEJS_PATH", "PLAYWRIGHT_CLI_PATH", "LD_LIBRARY_PATH"}
+
+// The browser opens before the first tool call, and an act may wait on the
+// page: the CLI's timeouts for the browser server's startup and tool calls.
+const (
+	mcpStartupTimeoutSec = 120
+	mcpToolTimeoutSec    = 900
+)
 
 // ServeMCPIfAsked serves the browser tools when this process was started as
 // ModeMCP's MCP server, and reports whether it was; main must then return
@@ -90,13 +110,13 @@ func BuiltinPreset(name string) (preset.Preset, error) {
 	return preset.Preset{}, fmt.Errorf("no built-in preset %q", name)
 }
 
-// runMCP does the task in ModeMCP: one Claude run whose browser tools are an
-// MCP server (this executable again, see ServeMCPIfAsked) that opens the
-// browser, the start URLs and the screen reader as Run does.
+// runMCP does the task in ModeMCP: one Claude or Codex run whose browser
+// tools are an MCP server (this executable again, see ServeMCPIfAsked) that
+// opens the browser, the start URLs and the screen reader as Run does.
 func runMCP(req Request, p preset.Preset, dirs Dirs) (Result, error) {
 	res := Result{Dirs: dirs}
-	if req.Agent.Provider != aclio.Claude {
-		return res, errors.New("browser: ModeMCP needs Agent.Provider Claude")
+	if req.Agent.Provider != aclio.Claude && req.Agent.Provider != aclio.Codex {
+		return res, errMCPProvider
 	}
 	if p.Name == "" {
 		return res, errors.New("browser: ModeMCP needs a named preset: the MCP server finds it by Preset.Name")
@@ -128,23 +148,10 @@ func runMCP(req Request, p preset.Preset, dirs Dirs) (Result, error) {
 		return res, err
 	}
 
-	r := base
-	r.Prompt = text
-	r.JSONSchema = ""
-	r.ResumeID = ""
-	r.MCPServers = map[string]aclio.MCPServer{mcpServerName: {Command: exe, Args: []string{mcpServeArg}, Env: map[string]string{mcpConfigEnv: string(cfg)}}}
-	strict := true
-	r.StrictMCPConfig = &strict
-	c := claude.RunOpts{}
-	if r.ClaudeOpts != nil {
-		c = *r.ClaudeOpts
+	r, err := mcpRequest(base, text, exe, cfg, os.LookupEnv)
+	if err != nil {
+		return res, err
 	}
-	c.AllowedTools = slices.Clone(mcpAllowedTools)
-	c.MCPServers, c.StrictMCPConfig = nil, nil
-	r.ClaudeOpts = &c
-	// The browser opens before the first tool call, and an act may wait on
-	// the page: give the CLI time for both.
-	r.Env = append(slices.Clone(r.Env), "MCP_TIMEOUT=120000", "MCP_TOOL_TIMEOUT=900000")
 
 	run, err := aclio.Run(r)
 	res.SessionID = run.SessionID
@@ -166,4 +173,83 @@ func runMCP(req Request, p preset.Preset, dirs Dirs) (Result, error) {
 		return res, errors.New("browser: the agent stopped without finishing the task")
 	}
 	return res, nil
+}
+
+var errMCPProvider = errors.New("browser: ModeMCP needs Agent.Provider Claude or Codex")
+
+// mcpRequest is ModeMCP's agent run: base (from agentRequest) with prompt, and
+// the browser server (the executable exe, started with mcpServeArg and cfg)
+// as its only MCP server and the browser tools as its only tools. lookupEnv
+// reads the host's environment (os.LookupEnv). base's provider extras are
+// copied, never modified.
+func mcpRequest(base aclio.Request, prompt, exe string, cfg []byte, lookupEnv func(string) (string, bool)) (aclio.Request, error) {
+	r := base
+	r.Prompt = prompt
+	r.JSONSchema = ""
+	r.ResumeID = ""
+	server := aclio.MCPServer{Command: exe, Args: []string{mcpServeArg}, Env: map[string]string{mcpConfigEnv: string(cfg)}}
+	switch r.Provider {
+	case aclio.Claude:
+		r.MCPServers = map[string]aclio.MCPServer{mcpServerName: server}
+		strict := true
+		r.StrictMCPConfig = &strict
+		c := claude.RunOpts{}
+		if r.ClaudeOpts != nil {
+			c = *r.ClaudeOpts
+		}
+		c.AllowedTools = slices.Clone(mcpAllowedTools)
+		c.MCPServers, c.StrictMCPConfig = nil, nil
+		r.ClaudeOpts = &c
+		r.Env = append(slices.Clone(r.Env),
+			fmt.Sprintf("MCP_TIMEOUT=%d", mcpStartupTimeoutSec*1000), fmt.Sprintf("MCP_TOOL_TIMEOUT=%d", mcpToolTimeoutSec*1000))
+	case aclio.Codex:
+		c := codex.RunOpts{}
+		if r.CodexOpts != nil {
+			c = *r.CodexOpts
+		}
+		// Codex's own server rather than the shared one: its tools can be
+		// narrowed and its timeouts set.
+		c.MCPServers = map[string]codex.MCPServer{mcpServerName: {
+			Command: server.Command, Args: server.Args, Env: server.Env,
+			EnvVars:           mcpCodexEnvVars(r.Env, server.Env, lookupEnv),
+			EnabledTools:      slices.Clone(mcpCodexTools),
+			StartupTimeoutSec: mcpStartupTimeoutSec, ToolTimeoutSec: mcpToolTimeoutSec,
+		}}
+		// Strict: none of the user's own Codex servers.
+		c.IgnoreUserConfig = true
+		// As in turns (agent's lockDown): a read-only sandbox, and the
+		// working dir is a fresh directory, not a git checkout.
+		c.Sandbox = codex.SandboxReadOnly
+		c.SkipGitRepoCheck = true
+		r.CodexOpts = &c
+		r.MCPServers, r.StrictMCPConfig = nil, nil
+	default:
+		return aclio.Request{}, errMCPProvider
+	}
+	return r, nil
+}
+
+// mcpCodexEnvVars names the variables Codex passes on to the browser server,
+// which it starts with a cleared environment (its defaults, such as HOME and
+// PATH, and the server's Env): every key of env (Agent.Env, which the server
+// inherits on Claude), and those of mcpHostEnv that lookupEnv finds set.
+// Sorted, without duplicates. Only the names go on Codex's command line: it
+// copies the values from its own environment.
+func mcpCodexEnvVars(env []string, serverEnv map[string]string, lookupEnv func(string) (string, bool)) []string {
+	var names []string
+	for _, kv := range env {
+		// As aclio-go's own mapping of Request.Env: skip entries without
+		// "=", keys that are not UTF-8, and keys the server's Env sets.
+		k, _, ok := strings.Cut(kv, "=")
+		if _, set := serverEnv[k]; ok && k != "" && utf8.ValidString(k) && !set {
+			names = append(names, k)
+		}
+	}
+	for _, k := range mcpHostEnv {
+		if _, ok := lookupEnv(k); ok {
+			names = append(names, k)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }
