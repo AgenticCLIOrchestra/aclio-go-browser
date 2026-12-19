@@ -2549,7 +2549,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		match = text
 	case "e":
 		match = func(n int) bool {
-			return text(n) && slices.ContainsFunc(buf.nodes[n].marks, func(r markRun) bool { return r.marks.spelling && !r.marks.grammar })
+			return text(n) && len(voSpellingRuns(buf.nodes[n].marks)) > 0
 		}
 	case "m":
 		h := voAncestor(buf, cur, "heading")

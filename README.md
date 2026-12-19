@@ -2115,7 +2115,7 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   - **Alignment:** as Blink computes it: `start` is left and `end` right whatever the direction.
   - **Text markers:** Chromium gives NVDA a spelling error, a grammar error or a highlight from the text's markers. Here
     they come from the page's CSS Custom Highlight API ranges: type `spelling-error`, `grammar-error`, or any other
-    ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither. Chrome's own spell
+    ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither (VoiceOver still says misspelled for Chrome's own spelling marker there, as Chromium hands it each marker on its own). Chrome's own spell
     checker's markers are reported too (see Chrome's spell checker below). `aria-invalid="spelling"` or
     `"grammar"` on text isn't a marker either: Chromium gives no text attribute for it, only a field's "invalid entry".
     Reading reports them too (see browse mode's text markers).

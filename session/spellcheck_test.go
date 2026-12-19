@@ -52,7 +52,7 @@ func TestSpellRuns(t *testing.T) {
 func TestWithSpelling(t *testing.T) {
 	page := []markRun{{0, 3, textMarks{grammar: true}}, {4, 7, textMarks{marked: true}}}
 	spell := []markRun{{0, 3, textMarks{spelling: true}}, {4, 7, textMarks{spelling: true}}, {8, 11, textMarks{spelling: true}}}
-	want := []markRun{{4, 7, textMarks{spelling: true}}, {8, 11, textMarks{spelling: true}}}
+	want := []markRun{{0, 3, textMarks{chrome: true}}, {4, 7, textMarks{spelling: true}}, {8, 11, textMarks{spelling: true}}}
 	if got := withSpelling(page, spell); !reflect.DeepEqual(got, want) {
 		t.Errorf("withSpelling: %v, want %v", got, want)
 	}

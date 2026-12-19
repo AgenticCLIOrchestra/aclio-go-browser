@@ -329,7 +329,8 @@ func spellingAt(runs []markRun, i int) bool {
 
 // withSpelling is runs (a text's markers) with Chrome's spelling markers
 // spell over the same text added: a character under a grammar marker then
-// has neither (Chromium's "spelling,grammar", which NVDA doesn't read), one
+// has neither for NVDA (Chromium's "spelling,grammar", which it doesn't read;
+// chrome keeps it for VoiceOver, which hears each marker on its own), one
 // that was marked is a spelling error.
 func withSpelling(runs, spell []markRun) []markRun {
 	if len(spell) == 0 {
@@ -348,7 +349,7 @@ func withSpelling(runs, spell []markRun) []markRun {
 	for _, r := range spell {
 		for i := max(r.start, 0); i < r.end; i++ {
 			if flags[i].grammar && !flags[i].spelling {
-				flags[i] = textMarks{}
+				flags[i] = textMarks{chrome: true}
 			} else {
 				flags[i] = textMarks{spelling: true}
 			}

@@ -346,11 +346,14 @@ func voMisspelledMark(s voTextSettings) string {
 }
 
 // voSpellingRuns are the spelling error runs of runs (not grammar, nor
-// marked text).
+// marked text), Chrome's spelling markers under a grammar marker included
+// (Chromium gives VoiceOver each document marker on its own).
 func voSpellingRuns(runs []markRun) []markRun {
 	var out []markRun
 	for _, r := range runs {
-		if r.marks.spelling && !r.marks.grammar {
+		if r.marks.chrome {
+			out = append(out, markRun{start: r.start, end: r.end, marks: textMarks{spelling: true}})
+		} else if r.marks.spelling && !r.marks.grammar {
 			out = append(out, r)
 		}
 	}

@@ -239,7 +239,7 @@ type pageDOM struct {
 	marks map[int]markedText
 	// spellFields are Chrome's spell checker's markers over the value of
 	// each <textarea> or <input> it has checked, by its backendDOMNodeId
-	// (NVDA's buffer only; see spellcheck.go).
+	// (NVDA's and, with spell, VoiceOver's buffer; see spellcheck.go).
 	spellFields map[int]markedText
 	// lang is each element's lang attribute (NVDA's language code root:
 	// "de"), by backendDOMNodeId.
