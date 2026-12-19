@@ -158,8 +158,8 @@ func TestNVDALiveSpoken(t *testing.T) {
 		addText(tb, addEl(tb, details, "SUMMARY", "block"), "More")
 		more := addText(tb, details, "Retried twice")
 		tb.b.Records = []liveRecord{
-			{Type: liveReveal, Target: toast, Attr: "style", NVDA: true},
-			{Type: liveReveal, Target: more, Attr: "open", NVDA: true},
+			{Type: liveReveal, Target: toast, Attr: "style"},
+			{Type: liveReveal, Target: more, Attr: "open"},
 		}
 		// The details' new text follows its summary's embedded object, so
 		// Chromium's guess widens the insertion over it.

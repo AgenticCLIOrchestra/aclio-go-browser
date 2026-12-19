@@ -623,8 +623,8 @@ const announcerJS = `(() => {
   // (detached, so with no styles); the ancestors of all those, and of the
   // focused element (attributes alone, "partial"); and the
   // records' other nodes. A reveal (shownBy) is a record of its own,
-  // {type: 'reveal', target, attr: its cause, nvda: true}, in the place of
-  // the change that made it, the popovers' last. Each element has its
+  // {type: 'reveal', target, attr: its cause}, in the place of the change
+  // that made it, the popovers' last. Each element has its
   // attributes that matter to the rules (BATCH_ATTRS), its tag,
   // editability, focusability, its key when it has aria-live or a live role
   // (regionKey), and, while
@@ -666,12 +666,12 @@ const announcerJS = `(() => {
     return id;
   };
   const nodeOf = (id) => { const r = byID.get(id); return r ? r.deref() : undefined; };
-  // Reveals without a hidden, aria-hidden or role change (NVDA's alone): an
-  // element going from not rendered to rendered by a class or style change,
-  // a popover shown or a <details> opened. To Chromium that is the same tree
-  // change as a hidden removal: the node becomes unignored or is created
+  // Reveals without a hidden, aria-hidden or role change: an element going
+  // from not rendered to rendered by a class or style change, a popover
+  // shown or a <details> opened. To Chromium that is the same tree change as
+  // a hidden removal: the node becomes unignored or is created
   // (OnIgnoredChanged, ALERT for an alert; live region events for content
-  // in an active region). Records carry only old attribute values, so
+  // in an active region), which NVDA and VoiceOver both hear. Records carry only old attribute values, so
   // hiddenTops keeps the tops of the not rendered subtrees in or around the
   // live areas (liveArea) as last seen: a live area not rendered, and the
   // outermost not rendered elements inside a rendered one. A reveal by a
@@ -764,7 +764,7 @@ const announcerJS = `(() => {
       return a.length > 0;
     };
     // A node revealed by CSS, a popover or <details> is kept as a reveal
-    // (NVDA's alone) when it is in a live region, or is or holds an alert
+    // when it is in a live region, or is or holds an alert
     // or a region spoken whole; once per batch.
     const kept = [];
     const revealed = new Set();
@@ -845,12 +845,14 @@ const announcerJS = `(() => {
       for (let x = el, p = flatParent(x); x !== top && p && p.nodeType === 1; x = p, p = flatParent(x)) record(p, false);
     }
     const records = kept.map((m) => {
-      // A reveal (NVDA's alone): the node and what revealed it (an
-      // attribute of SHOW_ATTRS, or "popover").
+      // A reveal: the node and what revealed it (an attribute of
+      // SHOW_ATTRS, or "popover"); NVDA's alone from a shadow root.
       if (m.reveal) {
         record(m.reveal, true);
         ancestors(m.reveal);
-        return { type: 'reveal', target: idOf(m.reveal), attr: m.cause, nvda: true };
+        const v = { type: 'reveal', target: idOf(m.reveal), attr: m.cause };
+        if (shadow) v.nvda = true;
+        return v;
       }
       m.removedNodes.forEach(subtree);
       for (const n of [m.target, ...m.addedNodes, m.previousSibling, m.nextSibling]) {

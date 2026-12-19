@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.369.0] - 2026-12-19
+
+### Added
+- VoiceOver hears alerts and live-region content revealed by CSS, a popover or `<details>` (a `class` taken away, such as Bootstrap's `d-none` or an `.is-hidden`; `style.display` / `style.visibility` set; `showPopover()`; a `<details>` opened), as it hears a `hidden` removal. To Chromium both are the same tree change (`ax_event_generator.cc`, `OnIgnoredChanged`), and `BrowserAccessibilityManagerMac::FireGeneratedEvent` posts `kAXLiveRegionCreatedNotification` then `kAXLiveRegionChangedNotification` for the ALERT, `kAXLiveRegionChangedNotification` for a region's change, so:
+  - an alert revealed that way is `(sound: alert)` and its text
+  - content revealed inside a region is its added text when `aria-relevant` has additions, the whole text of an atomic region (as remembered: the same text again is silent)
+  - a region revealed already filled is silent, an atomic one's text remembered
+  - `aria-busy`, `aria-live="off"`, content still hidden, web announcements off, a silenced region and the `aria-modal` pruning apply as always
+- The page side marks a reveal NVDA's alone (`liveRecord.NVDA`) only inside a shadow root, as every record from one: those stay NVDA's alone
+- NVDA is unchanged
+- The README (NVDA's live region rules, revealed by CSS) describes it
+- Updated tests: `TestVoiceOverLiveSpoken`, `TestVoiceOverLiveMemory`, `TestLiveRevealed`, `TestE2ELiveRegionNVDARules`
+
 ## [0.368.0] - 2026-12-19
 
 ### Added
