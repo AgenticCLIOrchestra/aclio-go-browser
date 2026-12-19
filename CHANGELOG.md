@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.375.0] - 2026-12-19
+
+### Added
+- VoiceOver hears a script's change that sets no attribute to the focused element, in the light DOM and inside a shadow root, which was NVDA's alone (an existing gap since 0.372.0): an input's `.checked` or `.indeterminate`, a range's `.value`, `.valueAsNumber`, `stepUp()` and `stepDown()`, a `<select>`'s `.value` and `.selectedIndex` (also `select.options.selectedIndex`), an option's `.selected`, `form.reset()`, and every `ElementInternals` `aria*` property. `BrowserAccessibilityManagerMac::FireGeneratedEvent` has no focus check and posts them from the accessibility tree whatever changed it (`CHECKED_STATE_CHANGED`, `RANGE_VALUE_CHANGED` and `SELECTED_VALUE_CHANGED` as `NSAccessibilityValueChangedNotification`, `EXPANDED` / `COLLAPSED` as `kAXExpandedChangedNotification` or a row's expanded / collapsed notification, `INVALID_STATUS_CHANGED`), so VoiceOver says, after NVDA, what it says for the same change made by an attribute: "checked", "Subscribe", "checkbox"; "on", "Dark mode", "switch"; "selected", "Bold", "toggle button"; "Details", "expanded", "button"; a tree item's "row 1 expanded"; a range's or `<select>`'s new value. The prop entry runs VoiceOver's same-element diff (`sayFocusVO`, or `shadowVO` for a component's inner element) against the element as VoiceOver last heard of it, and live text given with an expanded change cuts it off (`noteChangeVOFor`)
+- A script's change that sets no attribute to the item under the VoiceOver cursor that isn't focused is said as a change under the cursor (the setter hooks queue the cursor's `state` entry): an `ElementInternals` `ariaChecked` "checked", "Agree", "checkbox"
+- Kept silent for VoiceOver: `ariaSelected`, `ariaDisabled`, `ariaRequired` and `ariaHasPopup` set through `ElementInternals` (unused events on the Mac), a text field's value set by script, and a change to an ancestor of the focus
+- NVDA is unchanged
+- The README (Focus stayed on the same element, Shadow DOM, Changes under the VoiceOver cursor) describes it
+- Updated tests: `TestE2ENVDAPropertyStateChange` (VoiceOver's feed per case; a switch, an `ElementInternals` toggle button, tree item, unnotified states, live text and a focus ancestor), `TestE2EShadowDOMChanges` (a checked toggle, a component's `ElementInternals` `ariaExpanded`); new test: `TestE2EVoiceOverPropertyCursorChange`
+
 ## [0.374.0] - 2026-12-19
 
 ### Added
@@ -4970,6 +4980,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.375.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.374.0...v0.375.0
 [0.374.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.373.1...v0.374.0
 [0.373.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.373.0...v0.373.1
 [0.373.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.372.0...v0.373.0
