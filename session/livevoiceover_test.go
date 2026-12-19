@@ -41,6 +41,28 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			}
 		}
 	})
+	t.Run("reveals by CSS, a popover or <details> are NVDA's alone", func(t *testing.T) {
+		tb := newTestBatch()
+		alert := addEl(tb, 0, "DIV", "block", "role", "alert")
+		addText(tb, alert, "Required")
+		root := addEl(tb, 0, "DIV", "block", "role", "status")
+		toast := addEl(tb, root, "DIV", "block")
+		addText(tb, toast, "Saved")
+		tb.b.Records = []liveRecord{
+			{Type: liveReveal, Target: alert, Attr: "class", NVDA: true},
+			{Type: liveReveal, Target: toast, Attr: "style", NVDA: true},
+		}
+		if got, _ := voiceOverLiveSpoken(tb.b, nil); got != nil {
+			t.Errorf("VoiceOver: %+v, want nothing", got)
+		}
+		said, _, _, seen := liveSaid(tb.b, nil, nil, true, nil)
+		if vo := preset.VoiceOverSaid(said); len(vo) != 0 || len(seen) != 0 {
+			t.Errorf("VoiceOver said %q, remembered %v, want nothing", vo, seen)
+		}
+		if got, want := preset.NVDASaid(said), []string{"Saved"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("NVDA said %q, want %q", got, want)
+		}
+	})
 	t.Run("identical replacement is silent, removals when relevant", func(t *testing.T) {
 		tb := newTestBatch()
 		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite", "aria-relevant", "all")

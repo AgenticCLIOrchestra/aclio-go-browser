@@ -237,18 +237,22 @@ func jsTrim(s string) string {
 
 // liveUndo is what a batch's records changed, to read the state before it:
 // each text node's data and each element's attribute before its first
-// change, and each node's childList records in order.
+// change, and each node's childList records in order; and the nodes it
+// revealed (liveReveal), not rendered before it.
 type liveUndo struct {
-	data  map[int]*string
-	attrs map[int]map[string]*string
-	lists map[int][]liveRecord
+	data     map[int]*string
+	attrs    map[int]map[string]*string
+	lists    map[int][]liveRecord
+	revealed map[int]bool
 }
 
 // liveUndoOf indexes b's records for reading the state before them.
 func liveUndoOf(b liveBatch) liveUndo {
-	u := liveUndo{data: map[int]*string{}, attrs: map[int]map[string]*string{}, lists: map[int][]liveRecord{}}
+	u := liveUndo{data: map[int]*string{}, attrs: map[int]map[string]*string{}, lists: map[int][]liveRecord{}, revealed: map[int]bool{}}
 	for _, r := range b.Records {
 		switch r.Type {
+		case liveReveal:
+			u.revealed[r.Target] = true
 		case "characterData":
 			if _, ok := u.data[r.Target]; !ok {
 				u.data[r.Target] = r.Old

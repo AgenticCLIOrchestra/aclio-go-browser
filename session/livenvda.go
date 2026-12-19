@@ -27,8 +27,10 @@ import (
 // instead (findAriaAtomic). Removals are never spoken. An aria-label or
 // aria-description change speaks the new name or description
 // (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant. Busy
-// ending says nothing. Inserted alerts are NVDA's event_alert (sayAlertNVDA),
-// apart from all this.
+// ending says nothing. Content rendered by a class or style change, a popover
+// or a <details> (a reveal record, liveReveal) is to Chromium shown as by a
+// hidden removal: inserted into its parent's hypertext. Inserted alerts are
+// NVDA's event_alert (sayAlertNVDA), apart from all this.
 
 // liveSpoken is one thing a live region change speaks: its text, normalised
 // and capped, and the region's politeness.
@@ -153,7 +155,7 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 	}
 	// The objects whose hypertext may have changed, in the order first
 	// changed: a childList record's target, a text node's or a shown or
-	// hidden element's parent.
+	// hidden element's parent, a revealed node's (liveReveal) parent.
 	var objs []int
 	event := func(id int) {
 		if n, ok := b.Nodes[id]; ok && id != 0 && n.Connected && !slices.Contains(objs, id) {
@@ -169,7 +171,7 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 			}
 		case r.Type == "characterData":
 			event(b.Nodes[r.Target].Parent)
-		case r.Attr == "hidden" || r.Attr == "aria-hidden":
+		case r.Type == liveReveal || r.Attr == "hidden" || r.Attr == "aria-hidden":
 			event(b.Nodes[r.Target].Parent)
 		case r.Attr == "aria-label" || r.Attr == "aria-description":
 			named = append(named, r)
@@ -334,10 +336,10 @@ func nvdaObjText(b liveBatch, id int) string {
 
 // nvdaHypertext is object obj's hypertext as Chromium gives it, before the
 // batch (old) or now: its child text's characters and an embedded object
-// for each child element; hidden children, and text in a visibility:hidden
-// element, and white space alone that Blink keeps out of the tree
-// (nvdaSpaceDropped), left out; white space (not a no-break or thin space)
-// collapsed as laid out.
+// for each child element; hidden children (before the batch, a node it
+// revealed too), text in a visibility:hidden element, and white space alone
+// that Blink keeps out of the tree (nvdaSpaceDropped), left out; white space
+// (not a no-break or thin space) collapsed as laid out.
 func nvdaHypertext(b liveBatch, u liveUndo, obj int, old bool) []hyperChar {
 	kids := b.Nodes[obj].Children
 	if old {
@@ -348,6 +350,9 @@ func nvdaHypertext(b liveBatch, u liveUndo, obj int, old bool) []hyperChar {
 		n, ok := b.Nodes[c]
 		if !ok {
 			continue
+		}
+		if old && u.revealed[c] {
+			continue // not rendered before the batch
 		}
 		switch n.Type {
 		case 3:
@@ -542,11 +547,12 @@ func nvdaSiblingOf(b liveBatch, u liveUndo, id int, after, old bool) int {
 }
 
 // nvdaLaidOut reports whether element id has a layout object, before the
-// batch or now: not a script, style or template, not hidden, and (while
-// attached) not display:none or display:contents.
+// batch or now: not a script, style or template, not hidden, not revealed
+// by the batch (before it), and (while attached) not display:none or
+// display:contents.
 func nvdaLaidOut(b liveBatch, u liveUndo, id int, old bool) bool {
 	n := b.Nodes[id]
-	if liveSkip[n.Tag] {
+	if liveSkip[n.Tag] || old && u.revealed[id] {
 		return false
 	}
 	hidden := false
@@ -573,8 +579,12 @@ func nvdaDisplay(b liveBatch, id int) string {
 
 // nvdaHiddenChild reports whether child element id is left out of its
 // parent's hypertext, before the batch (old) or now: aria-hidden="true",
-// hidden, or (while attached) display:none.
+// hidden, or (while attached) display:none; before the batch, revealed by
+// it (liveReveal) too.
 func nvdaHiddenChild(b liveBatch, u liveUndo, id int, old bool) bool {
+	if old && u.revealed[id] {
+		return true
+	}
 	attr := func(name string) (string, bool) {
 		if old {
 			return liveAttrBefore(b, u, id, name)

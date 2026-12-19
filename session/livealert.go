@@ -29,9 +29,10 @@ type nvdaAlertPart struct {
 
 // nvdaLiveAlerts are the alerts NVDA reports for batch b, in order: the
 // alerts at each node b inserted (the outermost ones), then at each it
-// revealed (hidden or aria-hidden="true" taken away, or the role alert
-// given), each once; one hidden, with focus in it, or empty (no child
-// element, text or name) left out.
+// revealed (hidden or aria-hidden="true" taken away, the role alert given,
+// or rendered by CSS, a popover or <details>: liveRevealed), each once; one
+// hidden, with focus in it, or empty (no child element, text or name) left
+// out.
 func nvdaLiveAlerts(b liveBatch) []nvdaAlert {
 	added := map[int]bool{}
 	var shown []int
@@ -47,7 +48,7 @@ func nvdaLiveAlerts(b liveBatch) []nvdaAlert {
 		return !ok || !n.Connected || liveInsideAdded(b, added, n.Parent)
 	})
 	for _, r := range b.Records {
-		if r.Type != "attributes" || !liveRevealed(b, r) || liveHidden(b, r.Target) {
+		if (r.Type != "attributes" && r.Type != liveReveal) || !liveRevealed(b, r) || liveHidden(b, r.Target) {
 			continue
 		}
 		shown = append(shown, r.Target)
@@ -71,8 +72,13 @@ func nvdaLiveAlerts(b liveBatch) []nvdaAlert {
 
 // liveRevealed reports whether attribute record r showed its element as far
 // as alerts go: the role alert given (was another), hidden taken away, or
-// aria-hidden no longer "true".
+// aria-hidden no longer "true"; a reveal record always did (its node went
+// from not rendered to rendered, which Chromium treats as a hidden removal:
+// OnIgnoredChanged's ALERT).
 func liveRevealed(b liveBatch, r liveRecord) bool {
+	if r.Type == liveReveal {
+		return true
+	}
 	was := ""
 	if r.Old != nil {
 		was = strings.ToLower(jsTrim(*r.Old))

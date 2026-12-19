@@ -196,7 +196,9 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
 // checkpoint) that changes an aria-live / alert / status / log region,
-// inserts or reveals an alert, or ends an aria-busy, as a batch (batchOf).
+// inserts or reveals an alert, or ends an aria-busy, as a batch (batchOf);
+// and, as reveal records only NVDA's rules read, an alert or region content
+// a class or style change, a popover or a <details> renders (shownBy).
 // Go applies each screen reader's rules to it: VoiceOver's
 // (livevoiceover.go, confined to the active aria-modal dialog, livemodal.go),
 // NVDA's (livenvda.go) and the alerts NVDA reports as objects
@@ -502,9 +504,12 @@ const announcerJS = `(() => {
   // inserted or revealed with it; the subtrees the records removed
   // (detached, so with no styles); the ancestors of all those, and of the
   // focused element (attributes alone, "partial"); and the
-  // records' other nodes. Each element has its attributes that matter to the
-  // rules (BATCH_ATTRS), its tag, editability, focusability, its key when it
-  // has aria-live or a live role (regionKey), and, while
+  // records' other nodes. A reveal (shownBy) is a record of its own,
+  // {type: 'reveal', target, attr: its cause, nvda: true}, in the place of
+  // the change that made it, the popovers' last. Each element has its
+  // attributes that matter to the rules (BATCH_ATTRS), its tag,
+  // editability, focusability, its key when it has aria-live or a live role
+  // (regionKey), and, while
   // attached, its computed display and visibility, whether it is rendered
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
   // node its data. Old text and attribute values are in the records; beside
@@ -543,6 +548,87 @@ const announcerJS = `(() => {
     return id;
   };
   const nodeOf = (id) => { const r = byID.get(id); return r ? r.deref() : undefined; };
+  // Reveals without a hidden, aria-hidden or role change (NVDA's alone): an
+  // element going from not rendered to rendered by a class or style change,
+  // a popover shown or a <details> opened. To Chromium that is the same tree
+  // change as a hidden removal: the node becomes unignored or is created
+  // (OnIgnoredChanged, ALERT for an alert; live region events for content
+  // in an active region). Records carry only old attribute values, so
+  // hiddenTops keeps the tops of the not rendered subtrees in or around the
+  // live areas (liveArea) as last seen: a live area not rendered, and the
+  // outermost not rendered elements inside a rendered one. A reveal by a
+  // change the page side doesn't watch (a stylesheet inserted, a media
+  // query) is missed.
+  const SHOW_ATTRS = ['class', 'style', 'open'];
+  const hiddenTops = new Set(); // WeakRefs
+  const hiddenRef = new WeakMap();
+  const rendered = (el) => {
+    if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+    const s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden';
+  };
+  const addTop = (el) => {
+    if (hiddenRef.has(el)) return;
+    const r = new WeakRef(el);
+    hiddenRef.set(el, r);
+    hiddenTops.add(r);
+  };
+  const dropTop = (el) => {
+    const r = hiddenRef.get(el);
+    if (r) { hiddenTops.delete(r); hiddenRef.delete(el); }
+  };
+  // scanBelow notes the outermost not rendered elements below a rendered
+  // root, without going into them.
+  const scanBelow = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (c) => { if (rendered(c)) return NodeFilter.FILTER_ACCEPT; addTop(c); return NodeFilter.FILTER_REJECT; },
+    });
+    while (w.nextNode());
+  };
+  const inArea = (el) => { for (let x = el; x; x = x.parentElement) if (liveArea(x)) return true; return false; };
+  // watchedAt are the watched elements a change to el can reveal: el, when
+  // it is in a live area, and the live areas inside it.
+  const watchedAt = (el) => {
+    if (!el || el.nodeType !== 1 || !el.isConnected) return [];
+    const out = inArea(el) ? [el] : [];
+    el.querySelectorAll('[aria-live], [role]').forEach((x) => { if (liveArea(x)) out.push(x); });
+    return out;
+  };
+  // seeShown notes the rendering at el: the watched elements there, not
+  // rendered (a top) or rendered (the tops below them).
+  const seeShown = (el) => {
+    for (const t of watchedAt(el)) {
+      if (rendered(t)) scanBelow(t); else addTop(t);
+    }
+  };
+  // shownBy are the nodes a change to el (by cause: an attribute of
+  // SHOW_ATTRS, or "popover") revealed: each top at or inside it seen not
+  // rendered and rendered now, the outermost ones; and, for a <details>
+  // opened (open, was absent), its content (its child nodes but its
+  // summary) that is rendered now, text that isn't blank included.
+  const shownBy = (el, cause, old) => {
+    let out = [];
+    if (!el || el.nodeType !== 1 || !el.isConnected) return out;
+    for (const r of Array.from(hiddenTops)) {
+      const t = r.deref();
+      if (!t || !t.isConnected) { hiddenTops.delete(r); if (t) hiddenRef.delete(t); continue; }
+      if (!el.contains(t)) continue;
+      if (rendered(t)) { dropTop(t); out.push(t); }
+    }
+    out = out.filter((x) => !out.some((y) => y !== x && y.contains(x)));
+    if (cause === 'open' && el.tagName === 'DETAILS' && old === null && el.open && rendered(el)) {
+      const summary = Array.from(el.children).find((c) => c.tagName === 'SUMMARY');
+      el.childNodes.forEach((c) => {
+        if (c === summary || out.includes(c)) return;
+        if (c.nodeType === 1 ? rendered(c) : c.nodeType === 3 && c.data.trim() !== '') out.push(c);
+      });
+    }
+    seeShown(el);
+    if (inArea(el) && !rendered(el)) addTop(el);
+    return out;
+  };
+  let liveObs = null;
+  const popped = []; // popovers toggled since the last batch
   const batchOf = (ms) => {
     const roots = new Set();
     const keyCache = new Map(); // regionKey's sibling places, for this batch
@@ -553,7 +639,19 @@ const announcerJS = `(() => {
       a.forEach((el) => { roots.add(el); paths.push([el, n]); });
       return a.length > 0;
     };
-    const kept = ms.filter((m) => {
+    // A node revealed by CSS, a popover or <details> is kept as a reveal
+    // (NVDA's alone) when it is in a live region, or is or holds an alert
+    // or a region spoken whole; once per batch.
+    const kept = [];
+    const revealed = new Set();
+    const reveal = (cause) => (x) => {
+      if (revealed.has(x)) return;
+      const inRegion = regionAt(x);
+      if (!regionsAt(x) && !inRegion) return;
+      revealed.add(x);
+      kept.push({ reveal: x, cause });
+    };
+    const keepRecord = (m) => {
       let keep = regionAt(m.target);
       if (m.type === 'childList') m.addedNodes.forEach((n) => { if (regionsAt(n)) keep = true; });
       // A removed region is kept too, so Go can drop what it remembers for it.
@@ -570,7 +668,17 @@ const announcerJS = `(() => {
         if (regionsAt(el)) keep = true;
       }
       return keep;
-    });
+    };
+    for (const m of ms) {
+      if (m.type === 'attributes' && SHOW_ATTRS.includes(m.attributeName)) {
+        shownBy(m.target, m.attributeName, m.oldValue).forEach(reveal(m.attributeName));
+        continue;
+      }
+      if (keepRecord(m)) kept.push(m);
+      if (m.type === 'attributes' && m.attributeName === 'hidden') seeShown(m.target);
+    }
+    for (const el of popped.splice(0)) shownBy(el, 'popover', null).forEach(reveal('popover'));
+    for (const m of ms) m.addedNodes.forEach((n) => { if (n.nodeType === 1) seeShown(n); });
     if (!kept.length) return null;
     const nodes = {};
     let count = 0, truncated = false;
@@ -595,6 +703,7 @@ const announcerJS = `(() => {
           x.display = s.display;
           x.visibility = s.visibility;
           x.visible = n.checkVisibility ? n.checkVisibility({ visibilityProperty: true }) : s.display !== 'none' && s.visibility !== 'hidden';
+          if (x.visible) dropTop(n); else if (inArea(n)) addTop(n);
           try { x.modal = n.matches(':modal'); } catch (e) { x.modal = false; }
         }
       }
@@ -612,6 +721,13 @@ const announcerJS = `(() => {
       for (let x = el; x !== top && x.parentNode && x.parentNode.nodeType === 1; x = x.parentNode) record(x.parentNode, false);
     }
     const records = kept.map((m) => {
+      // A reveal (NVDA's alone): the node and what revealed it (an
+      // attribute of SHOW_ATTRS, or "popover").
+      if (m.reveal) {
+        record(m.reveal, true);
+        ancestors(m.reveal);
+        return { type: 'reveal', target: idOf(m.reveal), attr: m.cause, nvda: true };
+      }
       m.removedNodes.forEach(subtree);
       for (const n of [m.target, ...m.addedNodes, m.previousSibling, m.nextSibling]) {
         if (n) { record(n, true); ancestors(n); }
@@ -637,13 +753,32 @@ const announcerJS = `(() => {
     return { doc: DOC, records, nodes, added, focus: idOf(f), dialogs: dialogFacts(null), truncated, docLang: docLangFacts() };
   };
 
-  const observeLive = () => new MutationObserver((ms) => {
+  const deliverLive = (ms) => {
     const batch = batchOf(ms);
     if (batch) push({ kind: 'batch', json: JSON.stringify(batch) });
-  }).observe(document, {
-    childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
-    attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description'],
-  });
+  };
+  const observeLive = () => {
+    seeShown(document.documentElement);
+    liveObs = new MutationObserver(deliverLive);
+    liveObs.observe(document, {
+      childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
+      attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description', ...SHOW_ATTRS],
+    });
+  };
+  // A popover shown or hidden changes no attribute: its beforetoggle notes
+  // the rendering before (seeShown), its toggle, once it is shown or
+  // hidden, is a batch of its own, with the delivery still pending before
+  // it (shownBy).
+  document.addEventListener('beforetoggle', (e) => {
+    const el = e.target;
+    if (liveObs && el.nodeType === 1 && el.hasAttribute('popover')) seeShown(el);
+  }, true);
+  document.addEventListener('toggle', (e) => {
+    const el = e.target;
+    if (!liveObs || el.nodeType !== 1 || !el.hasAttribute('popover')) return;
+    popped.push(el);
+    deliverLive(liveObs.takeRecords());
+  }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
   // The top document finishing loading (its load event), with whether an
