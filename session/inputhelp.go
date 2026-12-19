@@ -53,8 +53,16 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 // pressed is the key as pressed, k as its keyboard layout reads it (the
 // desktop key of a laptop key's command); unbound is set for a key the
 // layout leaves without a command.
-func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) string {
+func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound, passed bool) string {
 	name := keyDisplayName(localeOf(a), pressed)
+	if passed {
+		// The second press of the NVDA key is no NVDA modifier: input help names
+		// it by its own key, "insert" or "caps lock" (mainKeyName).
+		if pressed.base == "NVDA" {
+			pressed.base = "Insert"
+		}
+		name = nvdalocale.T(localeOf(a), "", keyLabels[pressed.base])
+	}
 	sayNVDASymbolsAll(a, name)
 	if k.nvda && k.base == "1" {
 		leaveInputHelp(a, st)

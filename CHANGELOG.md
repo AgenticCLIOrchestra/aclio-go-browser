@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Caps Lock with `NVDASettings.CapsLockNVDAKey`: the second press toggles Caps Lock through the plain toggle path, NVDA saying "caps lock on" / "caps lock off" (`reportExtra`, cut off and kept for NVDA+X as any toggle's; asleep, without a word), and typing then goes as with Caps Lock on (capitals, the lowercase beep)
   - Insert (written `NVDA` too): the second press reaches the page as Insert
   - presses alternate, as `_handleNVDAModifierKey` clears `lastNVDAModifier` for the passed press: kept, passed, kept, passed; `Shift+CapsLock` and the like are never passed
-  - in input help every press is still named "NVDA"; the Input Gestures dialog's capture takes them as before
+  - in input help the first press is named "NVDA", the passed one by its own key ("caps lock", "insert"); the Input Gestures dialog's capture takes the passed press as that key's gesture and refuses the kept one as a lone modifier
 - VoiceOver is unchanged: its "caps lock on" / "caps lock off" (`Preset.VoiceOverCapsLockOff`) isn't said for the NVDA key's passed Caps Lock
 
 ### Fixed

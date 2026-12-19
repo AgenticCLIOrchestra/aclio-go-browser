@@ -38,7 +38,7 @@ func TestInputGesturesDialog(t *testing.T) {
 			t.Fatalf("%s: the dialog isn't waiting for a key", k)
 		}
 		from := len(a.said)
-		result := gestureCaptured(a, parseKey(k))
+		result := gestureCaptured(a, parseKey(k), false)
 		if got := said(from); want != nil && !reflect.DeepEqual(got, want) {
 			t.Errorf("capture %s: NVDA said %q, want %q", k, got, want)
 		}

@@ -2364,7 +2364,7 @@ turns never copies. VoiceOver's repeats (VO-W-W) are counted as before.
   script; `Shift+Insert` and the like too, and asleep). The second press, alone, is an ordinary key
   (`_processKeyDownEvent`'s `bypassNVDAModifier`): Insert reaches the page, and Caps Lock toggles Caps Lock, NVDA
   saying "caps lock on" / "caps lock off" (see the toggle keys). The third press is NVDA's again, the fourth passed:
-  kept, passed, kept, passed. In input help every press is named "NVDA"; in one-key pass-through (NVDA+F2) the key
+  kept, passed, kept, passed. In input help the first press is named "NVDA", the passed one by its own key ("caps lock", "insert"), and the Input Gestures dialog takes it as that key's gesture; in one-key pass-through (NVDA+F2) the key
   goes straight to the page, Caps Lock toggling without a word.
 
 **Browseable messages** (`ui.browseableMessage`) are a dialog of NVDA's own, with the message in a web view NVDA reads

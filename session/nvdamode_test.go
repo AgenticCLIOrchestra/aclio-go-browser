@@ -290,7 +290,8 @@ func TestInputHelp(t *testing.T) {
 		{"Control+Shift+g", []string{"ctrl plus shift plus g"}},
 		// The NVDA key alone is "NVDA" too (mainKeyName).
 		{"Insert", []string{"NVDA"}},
-		{"NVDA", []string{"NVDA"}},
+		// Pressed again right after, it is passed: named by its own key.
+		{"NVDA", []string{"insert"}},
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)

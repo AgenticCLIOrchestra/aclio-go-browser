@@ -1814,11 +1814,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// _processKeyDownEvent: bypassNVDAModifier, lastNVDAModifierReleaseTime).
 	// The press it passes is no NVDA modifier, so the next one is again
 	// (_handleNVDAModifierKey clears lastNVDAModifier): kept, passed, kept,
-	// passed. Input help (which names both "NVDA", running first here) and
-	// the Input Gestures dialog's capture take every press as before.
+	// passed. Input help and the Input Gestures dialog's capture still see
+	// the passed press, as a key of its own ("caps lock", "insert"): NVDA
+	// decides (isNVDAModifierKey = False) before executeGesture runs them.
 	nvdaModifier := nvdaModifierKey(st, pressed)
-	bypass := nvdaModifier && pressed.plain() && repeats%2 == 1 && mode != action.NVDAModeOneKeyPass &&
-		mode != action.NVDAModeInputHelp && !(gesturesCapturing(st) && a.cdp != nil)
+	bypass := nvdaModifier && pressed.plain() && repeats%2 == 1 && mode != action.NVDAModeOneKeyPass
+	capturing := gesturesCapturing(st) && a.cdp != nil
 	skim := st.sayAllCut // the key came during say all
 	if bypass || !loneModifier(st, pressed) {
 		st.sayAllCut = false // a modifier leaves it to the next key
@@ -1833,11 +1834,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			var msg string
 			nvdaAlone := pressed // keeps its modifiers: shift+NVDA
 			nvdaAlone.base = "NVDA"
-			onDemand(st, func() { msg = inputHelpKey(a, st, nvdaAlone, nvdaAlone, false) })
+			onDemand(st, func() { msg = inputHelpKey(a, st, nvdaAlone, nvdaAlone, false, false) })
 			return true, &msg, nil
 		}
-		if gesturesCapturing(st) && a.cdp != nil {
-			msg := gestureCaptured(a, pressed)
+		if capturing {
+			msg := gestureCaptured(a, pressed, false)
 			return true, &msg, nil
 		}
 		msg := "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey): pressed alone it did nothing, and it didn't toggle Caps Lock. Pressed again right after, with no other key between, NVDA passes it through: it toggles Caps Lock."
@@ -1847,7 +1848,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// the page, NVDA saying its new state (reportExtra), but asleep
 	// (executeGesture raises NoInputGestureAction first). VoiceOver's Caps
 	// Lock announcement (voToggleKey) is left out: the press is NVDA's.
-	if bypass && pressed.base == "CapsLock" {
+	if bypass && pressed.base == "CapsLock" && mode != action.NVDAModeInputHelp && !capturing {
 		on := flipToggle(&st.keys, pressed.base)
 		if mode != action.NVDAModeSleep {
 			reportToggleKey(a, pressed.base, on)
@@ -1873,7 +1874,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// it has no script, so keyboardHandler traps it (_executeKeyDownGesture),
 	// asleep too. Pressed again alone (bypass), it is an ordinary key that
 	// reaches the page; asleep, as every key does.
-	if nvdaModifier && pressed.base != "CapsLock" && mode != action.NVDAModeInputHelp && !(gesturesCapturing(st) && a.cdp != nil) {
+	if nvdaModifier && pressed.base != "CapsLock" && mode != action.NVDAModeInputHelp && !capturing {
 		if !bypass {
 			return handled("Insert is NVDA's modifier key: pressed alone it did nothing, and it didn't reach the page. Pressed again right after, with no other key between, NVDA passes it through to the page.")
 		}
@@ -1898,8 +1899,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// NVDA's Input Gestures dialog waiting for a gesture takes the next key
 	// before any of NVDA's commands, input help's and the sleep key's too
 	// (inputCore's captureFunc; see gesturesdialog.go).
-	if gesturesCapturing(st) && a.cdp != nil {
-		return handled(gestureCaptured(a, pressed))
+	if capturing {
+		return handled(gestureCaptured(a, pressed, bypass))
 	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
 		if !modeAllowed(st, action.NVDAModeSleep) {
@@ -1913,7 +1914,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// NVDA says so.
 	if mode == action.NVDAModeInputHelp && pressed.base != "NumLock" {
 		var msg string
-		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound) })
+		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound, bypass) })
 		return handled(msg)
 	}
 	// Speak command keys (NVDA+4): a command key's name, before it does

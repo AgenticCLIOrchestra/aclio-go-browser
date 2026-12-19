@@ -929,11 +929,11 @@ func gesturesRemove(a *announcer, d *settingsPanel) string {
 // gestureCaptured is the dialog's capture function (_addGestureCaptor) for
 // pressed: a modifier on its own is no gesture, and the wait goes on;
 // another key ends it, and NVDA pops up the menu of its ids.
-func gestureCaptured(a *announcer, pressed key) string {
+func gestureCaptured(a *announcer, pressed key, passed bool) string {
 	st := a.nvda
 	d := st.settingsPanel
 	gd := d.gestures
-	if loneModifier(st, pressed) {
+	if !passed && loneModifier(st, pressed) {
 		return "NVDA's Input Gestures dialog is waiting for a gesture: a modifier on its own isn't one (press it with another key). Nothing happened, and the key didn't reach the page."
 	}
 	gd.capturing = false

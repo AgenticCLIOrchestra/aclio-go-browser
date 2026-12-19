@@ -147,12 +147,12 @@ func TestNVDAKeyDoublePress(t *testing.T) {
 	if !press(b, "CapsLock") || press(b, "CapsLock") || !b.nvda.keys.capsLock || len(b.announcer.said) != 0 {
 		t.Errorf("asleep, CapsLock twice: caps lock %v, said %q", b.nvda.keys.capsLock, preset.NVDASaid(b.announcer.said))
 	}
-	// In input help both presses are named "NVDA", neither toggling.
+	// In input help the first press is named "NVDA", the passed one by its own key, neither toggling.
 	b = newBrowser()
 	b.nvda.mode = action.NVDAModeInputHelp
 	press(b, "CapsLock")
 	press(b, "CapsLock")
-	if got, want := preset.NVDASaid(b.announcer.said), []string{"NVDA", "NVDA"}; !reflect.DeepEqual(got, want) || b.nvda.keys.capsLock {
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"NVDA", "caps lock"}; !reflect.DeepEqual(got, want) || b.nvda.keys.capsLock {
 		t.Errorf("input help, CapsLock twice: NVDA said %q, want %q; caps lock %v", got, want, b.nvda.keys.capsLock)
 	}
 	// One-key pass-through: Caps Lock goes straight to the page, toggling
