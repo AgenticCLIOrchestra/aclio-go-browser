@@ -658,9 +658,9 @@ type voEchoMark struct {
 // "Chile". The echo is VoiceOver's alone, so NVDA's order is unchanged. It
 // returns where the speech for fe starts now. The mark is forgotten once
 // focus moves or something is said for the focus; a focus change that says
-// nothing keeps it. Call it with a.mu held. prev is where focus was, and
-// voFrom where VoiceOver's
-// speech starts (from, but after NVDA's for a component's inner element).
+// nothing keeps it. Call it with a.mu held. prev is where focus was, voFrom
+// where VoiceOver's speech starts (from, but after NVDA's for a component's
+// inner element).
 func voEchoAfterChange(a *announcer, fe, prev *preset.FocusedElement, from, voFrom int, moved bool) int {
 	m := a.voEcho
 	if m == nil || (!moved && len(a.said) == from) {
