@@ -22,6 +22,8 @@ const propertyStatePage = `<!doctype html><title>Properties</title>
 <label><input type="radio" name="g" id="rb"> B</label>
 <label><input type="radio" name="h" id="rc"> C</label>
 <form id="f2"><label><input type="radio" name="g" id="rd"> D</label></form>
+<label><input type="checkbox" id="cb3" form="f3" checked> Outside</label>
+<form id="f3"></form>
 <div id="host"></div>
 <script>
 document.getElementById('cb').addEventListener('keydown', (e) => {
@@ -87,6 +89,8 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 			{"focused radio checked again", "", js("document.getElementById('ra').checked = true"), []string{"checked"}},
 			{"checkbox unchecked", "document.getElementById('cb2')", js("document.getElementById('cb2').checked = false"), []string{"not checked"}},
 			{"form reset", "", js("document.getElementById('f1').reset()"), []string{"checked"}},
+			{"form-owned checkbox outside the form unchecked", "document.getElementById('cb3')", js("document.getElementById('cb3').checked = false"), []string{"not checked"}},
+			{"reset of the form owning it", "", js("document.getElementById('f3').reset()"), []string{"checked"}},
 			{"text field value set", "document.getElementById('q')", js("document.getElementById('q').value = 'abc'"), nil},
 			{"ElementInternals ariaExpanded set", "$toggle()", js("$toggle().internals.ariaExpanded = 'true'"), []string{"expanded"}},
 		} {
