@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	aclio "github.com/agenticcliorchestra/aclio-go"
 	"github.com/agenticcliorchestra/aclio-go-browser/agent"
@@ -53,7 +54,7 @@ var mcpCodexTools = []string{"observe", "act", "finish"}
 // mcpHostEnv are the host's variables the browser server may need, passed on
 // to it with Codex (which starts it with a cleared environment) when set: a
 // display for a headed browser, and where Playwright's browsers are.
-var mcpHostEnv = []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "PLAYWRIGHT_BROWSERS_PATH", "LD_LIBRARY_PATH"}
+var mcpHostEnv = []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODEJS_PATH", "PLAYWRIGHT_CLI_PATH", "LD_LIBRARY_PATH"}
 
 // The browser opens before the first tool call, and an act may wait on the
 // page: the CLI's timeouts for the browser server's startup and tool calls.
@@ -209,7 +210,7 @@ func mcpRequest(base aclio.Request, prompt, exe string, cfg []byte, lookupEnv fu
 		// narrowed and its timeouts set.
 		c.MCPServers = map[string]codex.MCPServer{mcpServerName: {
 			Command: server.Command, Args: server.Args, Env: server.Env,
-			EnvVars:           mcpCodexEnvVars(r.Env, lookupEnv),
+			EnvVars:           mcpCodexEnvVars(r.Env, server.Env, lookupEnv),
 			EnabledTools:      slices.Clone(mcpCodexTools),
 			StartupTimeoutSec: mcpStartupTimeoutSec, ToolTimeoutSec: mcpToolTimeoutSec,
 		}}
@@ -233,10 +234,13 @@ func mcpRequest(base aclio.Request, prompt, exe string, cfg []byte, lookupEnv fu
 // inherits on Claude), and those of mcpHostEnv that lookupEnv finds set.
 // Sorted, without duplicates. Only the names go on Codex's command line: it
 // copies the values from its own environment.
-func mcpCodexEnvVars(env []string, lookupEnv func(string) (string, bool)) []string {
+func mcpCodexEnvVars(env []string, serverEnv map[string]string, lookupEnv func(string) (string, bool)) []string {
 	var names []string
 	for _, kv := range env {
-		if k, _, _ := strings.Cut(kv, "="); k != "" {
+		// As aclio-go's own mapping of Request.Env: skip entries without
+		// "=", keys that are not UTF-8, and keys the server's Env sets.
+		k, _, ok := strings.Cut(kv, "=")
+		if _, set := serverEnv[k]; ok && k != "" && utf8.ValidString(k) && !set {
 			names = append(names, k)
 		}
 	}

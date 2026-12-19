@@ -19,9 +19,9 @@ func TestMCPRequestCodex(t *testing.T) {
 		MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}}}
 	strict := false
 	base := aclio.Request{Provider: aclio.Codex, Dir: "/w/agent", CodexOpts: caller, JSONSchema: "{}", ResumeID: "old",
-		Env:        []string{"TOKEN=x", "LANG=C", "TOKEN=y"},
+		Env:        []string{"TOKEN=x", "LANG=C", "TOKEN=y", "NOEQUALS", "BAD\xff=1", "=v", mcpConfigEnv + "=z"},
 		MCPServers: map[string]aclio.MCPServer{"other": {Command: "other"}}, StrictMCPConfig: &strict}
-	host := envOf(map[string]string{"DISPLAY": ":0", "PLAYWRIGHT_BROWSERS_PATH": "/pw", "HOME": "/h"})
+	host := envOf(map[string]string{"DISPLAY": ":0", "PLAYWRIGHT_BROWSERS_PATH": "/pw", "PLAYWRIGHT_DRIVER_PATH": "/d", "PLAYWRIGHT_NODEJS_PATH": "/n", "PLAYWRIGHT_CLI_PATH": "/c", "HOME": "/h"})
 	r, err := mcpRequest(base, "the prompt", "/bin/me", []byte(`{"preset":"blind"}`), host)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestMCPRequestCodex(t *testing.T) {
 	if !slices.Equal(s.EnabledTools, []string{"observe", "act", "finish"}) || s.StartupTimeoutSec != 120 || s.ToolTimeoutSec != 900 {
 		t.Errorf("server = %+v", s)
 	}
-	if want := []string{"DISPLAY", "LANG", "PLAYWRIGHT_BROWSERS_PATH", "TOKEN"}; !slices.Equal(s.EnvVars, want) {
+	if want := []string{"DISPLAY", "LANG", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_CLI_PATH", "PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODEJS_PATH", "TOKEN"}; !slices.Equal(s.EnvVars, want) {
 		t.Errorf("EnvVars = %v, want %v", s.EnvVars, want)
 	}
 	if caller.Sandbox != codex.SandboxDangerFull || caller.IgnoreUserConfig || caller.SkipGitRepoCheck || len(caller.MCPServers) != 1 || caller.MCPServers["browser"].Command != "" {
