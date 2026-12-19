@@ -139,16 +139,12 @@ func addComponentFocus(s playwright.CDPSession, id string, fe *preset.FocusedEle
 	if fe == nil || fe.Ignored || fe.NVDAFocus != nil || fe.NVDAPopup != nil {
 		return
 	}
-	var res struct {
-		Result struct {
-			ObjectID string `json:"objectId"`
-		} `json:"result"`
-	}
-	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{"objectId": id, "functionDeclaration": componentInnerJS}, &res) != nil || res.Result.ObjectID == "" {
+	inner := componentInner(s, id, "")
+	if inner == id {
 		return
 	}
-	defer s.Send("Runtime.releaseObject", map[string]any{"objectId": res.Result.ObjectID}) //nolint:errcheck // best-effort cleanup
-	in, err := focusedOf(s, res.Result.ObjectID)
+	defer s.Send("Runtime.releaseObject", map[string]any{"objectId": inner}) //nolint:errcheck // best-effort cleanup
+	in, err := focusedOf(s, inner)
 	if err != nil || in == nil || in.Ignored || in.NodeID == 0 || in.NodeID == fe.NodeID || in.NVDAFocus != nil || in.NVDAPopup != nil {
 		return
 	}

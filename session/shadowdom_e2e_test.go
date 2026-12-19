@@ -99,14 +99,24 @@ func TestE2EShadowDOMEditing(t *testing.T) {
 			{"Backspace", []string{"b"}}, // the character deleted
 			{"ArrowLeft", []string{"a"}},
 			{"Delete", []string{"blank"}}, // the character now at the caret
+			{"o", []string{"o"}},
+			{"n", []string{"n"}},
+			{"e", []string{"e"}},
+			{"Space", []string{"space"}},
+			{"t", []string{"t"}},
+			{"w", []string{"w"}},
+			{"o", []string{"o"}},
+			{"Control+Backspace", []string{"two"}}, // the word deleted
+			{"Shift+Home", []string{"one selected"}},
 		} {
 			if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 				t.Errorf("%s root, %s: NVDA %q, want %q", mode, c.key, nvda, c.want)
 			}
 		}
-		if v, _ := b.active.Evaluate(`() => ` + field + `.value`); v != "" {
-			t.Errorf("%s root: value %q, want empty", mode, v)
+		if v, _ := b.active.Evaluate(`() => ` + field + `.value`); v != "one " {
+			t.Errorf("%s root: value %q, want %q", mode, v, "one ")
 		}
+		b.active.Evaluate(`() => ` + field + `.value = ''`) //nolint:errcheck // reset for the next root
 		browseStep(t, b, js("document.activeElement.blur()"))
 	}
 }
