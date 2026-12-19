@@ -337,9 +337,9 @@ func nvdaObjText(b liveBatch, id int) string {
 // nvdaHypertext is object obj's hypertext as Chromium gives it, before the
 // batch (old) or now: its child text's characters and an embedded object
 // for each child element; hidden children (before the batch, a node it
-// revealed too), and text in a visibility:hidden element, and white space alone that Blink keeps out of the tree
-// (nvdaSpaceDropped), left out; white space (not a no-break or thin space)
-// collapsed as laid out.
+// revealed too), text in a visibility:hidden element, and white space alone
+// that Blink keeps out of the tree (nvdaSpaceDropped), left out; white space
+// (not a no-break or thin space) collapsed as laid out.
 func nvdaHypertext(b liveBatch, u liveUndo, obj int, old bool) []hyperChar {
 	kids := b.Nodes[obj].Children
 	if old {

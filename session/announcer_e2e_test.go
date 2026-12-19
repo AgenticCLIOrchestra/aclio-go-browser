@@ -960,6 +960,7 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 		+ '<div role="alert" class="d-none is-hidden" id="cb">Still hidden</div>'
 		+ '<div aria-live="polite"><div id="toast" style="display:none">Saved to drafts</div></div>'
 		+ '<div popover="manual" role="alert" id="pa">Link copied</div>'
+		+ '<style>.tip{display:none}.open .tip{display:block}</style><div id="wr"><div aria-live="polite"><span class="tip">Copied</span></div></div>'
 		+ '<div role="log"><details id="dt"><summary>Show more</summary><p>Retried twice</p></details></div>')`, nil, nil)
 	expect("alert revealed by a class", `document.getElementById('ca').classList.remove('d-none')`,
 		nil, []string{"alert", "Card declined"})
@@ -969,6 +970,7 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 	expect("popover alert shown", `document.getElementById('pa').showPopover()`, nil, []string{"alert", "Link copied"})
 	expect("details opened in a log", `document.getElementById('dt').open = true`, nil, []string{"Retried twice"})
 	expect("revealed again by the same class change", `document.getElementById('ca').classList.remove('d-none')`, nil, nil)
+	expect("region content revealed by an ancestor class", `document.getElementById('wr').classList.add('open')`, nil, []string{"Copied"})
 }
 
 // In a real multi-select listbox, NVDA says "not selected" for an unselected

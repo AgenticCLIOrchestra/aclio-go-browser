@@ -30,8 +30,9 @@ type nvdaAlertPart struct {
 // nvdaLiveAlerts are the alerts NVDA reports for batch b, in order: the
 // alerts at each node b inserted (the outermost ones), then at each it
 // revealed (hidden or aria-hidden="true" taken away, the role alert given,
-// or rendered by CSS, a popover or <details>: liveRevealed), each once; one hidden, with focus in it, or empty (no child
-// element, text or name) left out.
+// or rendered by CSS, a popover or <details>: liveRevealed), each once; one
+// hidden, with focus in it, or empty (no child element, text or name) left
+// out.
 func nvdaLiveAlerts(b liveBatch) []nvdaAlert {
 	added := map[int]bool{}
 	var shown []int

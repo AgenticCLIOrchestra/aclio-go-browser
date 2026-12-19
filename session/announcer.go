@@ -506,9 +506,10 @@ const announcerJS = `(() => {
   // focused element (attributes alone, "partial"); and the
   // records' other nodes. A reveal (shownBy) is a record of its own,
   // {type: 'reveal', target, attr: its cause, nvda: true}, in the place of
-  // the change that made it, the popovers' last. Each element has its attributes that matter to the
-  // rules (BATCH_ATTRS), its tag, editability, focusability, its key when it
-  // has aria-live or a live role (regionKey), and, while
+  // the change that made it, the popovers' last. Each element has its
+  // attributes that matter to the rules (BATCH_ATTRS), its tag,
+  // editability, focusability, its key when it has aria-live or a live role
+  // (regionKey), and, while
   // attached, its computed display and visibility, whether it is rendered
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
   // node its data. Old text and attribute values are in the records; beside
@@ -553,17 +554,36 @@ const announcerJS = `(() => {
   // change as a hidden removal: the node becomes unignored or is created
   // (OnIgnoredChanged, ALERT for an alert; live region events for content
   // in an active region). Records carry only old attribute values, so
-  // shownWas keeps each watched element's rendering (checkVisibility) as
-  // last seen: the live areas (liveArea) and every element inside one, from
-  // the observer's start, as inserted or changed, and as each batch records
-  // them. A reveal by a change the page side doesn't watch (a stylesheet
-  // inserted, a media query) is missed.
+  // hiddenTops keeps the tops of the not rendered subtrees in or around the
+  // live areas (liveArea) as last seen: a live area not rendered, and the
+  // outermost not rendered elements inside a rendered one. A reveal by a
+  // change the page side doesn't watch (a stylesheet inserted, a media
+  // query) is missed.
   const SHOW_ATTRS = ['class', 'style', 'open'];
-  const shownWas = new WeakMap();
+  const hiddenTops = new Set(); // WeakRefs
+  const hiddenRef = new WeakMap();
   const rendered = (el) => {
     if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
     const s = getComputedStyle(el);
     return s.display !== 'none' && s.visibility !== 'hidden';
+  };
+  const addTop = (el) => {
+    if (hiddenRef.has(el)) return;
+    const r = new WeakRef(el);
+    hiddenRef.set(el, r);
+    hiddenTops.add(r);
+  };
+  const dropTop = (el) => {
+    const r = hiddenRef.get(el);
+    if (r) { hiddenTops.delete(r); hiddenRef.delete(el); }
+  };
+  // scanBelow notes the outermost not rendered elements below a rendered
+  // root, without going into them.
+  const scanBelow = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (c) => { if (rendered(c)) return NodeFilter.FILTER_ACCEPT; addTop(c); return NodeFilter.FILTER_REJECT; },
+    });
+    while (w.nextNode());
   };
   const inArea = (el) => { for (let x = el; x; x = x.parentElement) if (liveArea(x)) return true; return false; };
   // watchedAt are the watched elements a change to el can reveal: el, when
@@ -574,25 +594,28 @@ const announcerJS = `(() => {
     el.querySelectorAll('[aria-live], [role]').forEach((x) => { if (liveArea(x)) out.push(x); });
     return out;
   };
-  // seeShown notes the rendering of the watched elements at el, and of
-  // everything inside them.
+  // seeShown notes the rendering at el: the watched elements there, not
+  // rendered (a top) or rendered (the tops below them).
   const seeShown = (el) => {
     for (const t of watchedAt(el)) {
-      shownWas.set(t, rendered(t));
-      t.querySelectorAll('*').forEach((x) => shownWas.set(x, rendered(x)));
+      if (rendered(t)) scanBelow(t); else addTop(t);
     }
   };
   // shownBy are the nodes a change to el (by cause: an attribute of
-  // SHOW_ATTRS, or "popover") revealed: each watched element at it that was
-  // seen not rendered and is rendered now; and, for a <details> opened
-  // (open, was absent), its content (its child nodes but its summary) that
-  // is rendered now, text that isn't blank included.
+  // SHOW_ATTRS, or "popover") revealed: each top at or inside it seen not
+  // rendered and rendered now, the outermost ones; and, for a <details>
+  // opened (open, was absent), its content (its child nodes but its
+  // summary) that is rendered now, text that isn't blank included.
   const shownBy = (el, cause, old) => {
-    const out = [];
+    let out = [];
     if (!el || el.nodeType !== 1 || !el.isConnected) return out;
-    for (const x of watchedAt(el)) {
-      if (shownWas.get(x) === false && rendered(x)) out.push(x);
+    for (const r of Array.from(hiddenTops)) {
+      const t = r.deref();
+      if (!t || !t.isConnected) { hiddenTops.delete(r); if (t) hiddenRef.delete(t); continue; }
+      if (!el.contains(t)) continue;
+      if (rendered(t)) { dropTop(t); out.push(t); }
     }
+    out = out.filter((x) => !out.some((y) => y !== x && y.contains(x)));
     if (cause === 'open' && el.tagName === 'DETAILS' && old === null && el.open && rendered(el)) {
       const summary = Array.from(el.children).find((c) => c.tagName === 'SUMMARY');
       el.childNodes.forEach((c) => {
@@ -601,6 +624,7 @@ const announcerJS = `(() => {
       });
     }
     seeShown(el);
+    if (inArea(el) && !rendered(el)) addTop(el);
     return out;
   };
   let liveObs = null;
@@ -679,7 +703,7 @@ const announcerJS = `(() => {
           x.display = s.display;
           x.visibility = s.visibility;
           x.visible = n.checkVisibility ? n.checkVisibility({ visibilityProperty: true }) : s.display !== 'none' && s.visibility !== 'hidden';
-          shownWas.set(n, x.visible);
+          if (x.visible) dropTop(n); else if (inArea(n)) addTop(n);
           try { x.modal = n.matches(':modal'); } catch (e) { x.modal = false; }
         }
       }
