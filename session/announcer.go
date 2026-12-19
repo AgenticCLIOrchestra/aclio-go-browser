@@ -268,6 +268,7 @@ const announcerJS = `(() => {
   // the records and whether they come from a shadow root.
   const shadowWatchers = []; // [cb, opts]
   const shadowRefs = []; // WeakRefs to the shadow roots observed
+  let sweepAt = 64;
   const observedRoots = new WeakSet();
   const observeIn = (root, cb, opts) => new MutationObserver((ms) => cb(ms, true)).observe(root, opts);
   const watchShadow = (cb, opts) => {
@@ -281,7 +282,14 @@ const announcerJS = `(() => {
   const observeRoot = (root) => {
     if (!root || observedRoots.has(root)) return;
     observedRoots.add(root);
-    for (let i = shadowRefs.length - 1; i >= 0; i--) if (!shadowRefs[i].deref()) shadowRefs.splice(i, 1);
+    // Dead refs are swept only when the list has doubled since the last
+    // sweep, so attaching n roots stays linear.
+    if (shadowRefs.length >= sweepAt) {
+      const live = shadowRefs.filter((r) => r.deref());
+      shadowRefs.length = 0;
+      shadowRefs.push(...live);
+      sweepAt = Math.max(64, shadowRefs.length * 2);
+    }
     shadowRefs.push(new WeakRef(root));
     for (const [cb, opts] of shadowWatchers) observeIn(root, cb, opts);
     root.addEventListener('focusin', shadowFocusin, true);
@@ -374,12 +382,16 @@ const announcerJS = `(() => {
   // The form popups (formpopup.go) call it when a popup opens, moves or
   // closes: NVDA alone has its rows as focus.
   window[Symbol.for('aclio.announceFocusNVDA')] = recordNVDA;
+  // byId resolves an id as Chromium does for aria-controls, -describedby and
+  // -activedescendant: within the element's own tree scope only, so from
+  // inside a shadow root an id outside it has no relation.
+  const byId = (root, id) => (root.getElementById ? root.getElementById(id) : document.getElementById(id));
   // activeOf is the focused element's active descendant, if any.
   const activeOf = (el) => {
     const id = el.getAttribute('aria-activedescendant');
     if (!id) return null;
     const root = el.getRootNode();
-    return (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
+    return byId(root, id);
   };
   // Inside a shadow root the element NVDA has as its focus (deepFocused) or
   // its active descendant changing, or an ancestor of either, is NVDA's
@@ -417,7 +429,7 @@ const announcerJS = `(() => {
   const controlled = (el) => {
     const root = el.getRootNode();
     return (el.getAttribute('aria-controls') || '').trim().split(/\s+/).filter(Boolean)
-      .map((id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id)).filter(Boolean);
+      .map((id) => byId(root, id)).filter(Boolean);
   };
   const isSelected = (n) => (n.getAttribute('aria-selected') || '').trim().toLowerCase() === 'true';
   const SELECT_CONTAINERS = '[role~="listbox" i], [role~="grid" i], [role~="treegrid" i], [role~="tree" i], [role~="tablist" i]';
@@ -447,7 +459,7 @@ const announcerJS = `(() => {
   const describedBy = (el) => {
     const ids = (el.getAttribute('aria-describedby') || '').trim().split(/\s+/).filter(Boolean);
     const root = el.getRootNode();
-    return ids.map((id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id)).filter(Boolean);
+    return ids.map((id) => byId(root, id)).filter(Boolean);
   };
   // It also notices focus lost with no focusout: Chrome fires none when the
   // focused element is removed (document.activeElement falls back to body);
