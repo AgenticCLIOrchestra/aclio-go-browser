@@ -459,9 +459,9 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   own, as a named video's; an `<embed>` and an `<object>` are a "frame" (its title or label first; "Announces as
   'frame'", medium confidence, where Chromium's role description would be "embedded object"), one item to the
   cursor (a group when what it shows is in the tree), in the rotor's Frames list and reached by VO+Command+F; a
-  `<canvas aria-label="Chart">` is its name then "image" ("Chart", "image"; Chromium gives it as an `AXImage`, medium
-  confidence), one item, in the Item Chooser and the Images list, an unnamed one's fallback content read in its
-  place and one with neither skipped; the rotor, the Item Chooser and the hints ("You are currently on a frame")
+  `<canvas aria-label="Chart">` without fallback content is its name then "image" ("Chart", "image"; Chromium gives it as an `AXImage`, medium
+  confidence), one item, in the Item Chooser and the Images list; one with fallback content (Chromium's group) has that
+  content read in its place, as before, as does an unnamed one, and one with neither is skipped; the rotor, the Item Chooser and the hints ("You are currently on a frame")
   word them the same; an `<optgroup>` in a list box
   labelled by `aria-label` or `aria-labelledby` is its label then "dimmed" ("Fruit", "dimmed", with no hint, as the
   cursor reaches it and as focus enters it; an ARIA group in a list box so labelled too; medium-low confidence), one
