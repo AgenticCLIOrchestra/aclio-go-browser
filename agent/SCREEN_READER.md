@@ -736,7 +736,10 @@ letters type as capitals (and Shift with a letter as lowercase, for which NVDA
 beeps). While Num Lock is off, the numpad keys are NVDA's review commands and
 never reach the page; with it on, they type digits on the page. NVDA's key is
 written NVDA+ or Insert+; CapsLock+ is Caps Lock pressed, then the key, unless
-your setup makes Caps Lock an NVDA key. NVDA itself names that key "NVDA",
+your setup makes Caps Lock an NVDA key. The NVDA key pressed alone does
+nothing and doesn't reach the page; pressed twice in a row in one batch, the
+second press is an ordinary key: Insert reaches the page, and Caps Lock (when
+it is an NVDA key) toggles Caps Lock. NVDA itself names that key "NVDA",
 whichever key it is: input help and speak command keys say "NVDA+f2" ("NVDA
 plus f 2"), not "insert". Input help names a symbol typed with Shift by its
 key, punctuation spoken in full ("<" is "shift plus comma", "!" "shift plus

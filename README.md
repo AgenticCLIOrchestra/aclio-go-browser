@@ -1914,7 +1914,9 @@ VoiceOver in an editable field below).
   "caps lock off" (its "Announce when the Caps Lock key is pressed", see the VoiceOver cursor's announcements;
   `VoiceOverCapsLockOff` silences it), and nothing for Num Lock or Scroll Lock. Asleep or in one-key pass-through the
   key toggles without a word. In input help Caps Lock and Scroll Lock are named ("caps
-  lock") without toggling; Num Lock bypasses input help, as in NVDA: it toggles and NVDA reports it.
+  lock") without toggling; Num Lock bypasses input help, as in NVDA: it toggles and NVDA reports it. With
+  `CapsLockNVDAKey` Caps Lock alone is NVDA's key and does nothing, but the second of two presses in one batch, which
+  toggles it, NVDA saying its new state (asleep, without a word; VoiceOver says nothing of it); see the NVDA key alone.
   - **Caps Lock** on, a letter key types its capital and Shift with a letter its lowercase letter, in `press` and
     `type` alike, whatever reads the page (VoiceOver hears the capital too: it's the text typed). Quick navigation
     still gets the key as pressed. With `BeepForLowercaseWithCapsLock` (on) a lowercase letter typed then plays
@@ -2357,6 +2359,13 @@ turns never copies. VoiceOver's repeats (VO-W-W) are counted as before.
   formatting information" again. A third press does nothing.
 - **NVDA+K:** the second press shows the destination in a browseable message ("Destination of: terms", "Graphic" for a
   link with no text).
+- **The NVDA key alone** (`Insert`, written `NVDA` too, and `CapsLock` with `NVDASettings.CapsLockNVDAKey`): NVDA
+  keeps a first press, which does nothing and doesn't reach the page (keyboardHandler traps an NVDA modifier with no
+  script; `Shift+Insert` and the like too, and asleep). The second press, alone, is an ordinary key
+  (`_processKeyDownEvent`'s `bypassNVDAModifier`): Insert reaches the page, and Caps Lock toggles Caps Lock, NVDA
+  saying "caps lock on" / "caps lock off" (see the toggle keys). The third press is NVDA's again, the fourth passed:
+  kept, passed, kept, passed. In input help every press is named "NVDA"; in one-key pass-through (NVDA+F2) the key
+  goes straight to the page, Caps Lock toggling without a word.
 
 **Browseable messages** (`ui.browseableMessage`) are a dialog of NVDA's own, with the message in a web view NVDA reads
 in browse mode, and Copy and Close buttons. As it opens, NVDA says the dialog ("Formatting", "dialog") and, as on any
@@ -3586,7 +3595,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   with caps lock beep)" after a lowercase letter typed with Caps Lock on (see the toggle keys below).
   `CapsLockNVDAKey` (the CapsLock bit of NVDA's `NVDAModifierKeys`, off: NVDA's default, 6, is the numpad and extended
   Insert keys alone) makes Caps Lock one of NVDA's modifier keys: `CapsLock+T` is NVDA+T, and Caps Lock pressed alone
-  does nothing (an agent's presses never come close enough together for a double press to toggle it).
+  does nothing. Pressed twice, with no other action between, in one batch (within NVDA's `multiPressTimeout`, see
+  pressing twice or three times), the second press toggles Caps Lock, NVDA saying "caps lock on" / "caps lock off",
+  and typing then goes as with Caps Lock on (the lowercase beep, capitals); a third press is NVDA's key again.
+  VoiceOver doesn't announce that toggle.
 - **Line indentation:** `ReportLineIndentation` (NVDA's `reportLineIndentation`: `off`, the default, `speech`, `tones`
   or `both`) has a line moved to in a text field in focus mode say its indentation first when it differs from the last
   line read there: "4 space", "tab", "no indent" back at none, or a tone a quarter tone above 220 Hz for each space
@@ -3631,6 +3643,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `SpellingErrorReport`, braille alone included), nor in the off and on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
   letter typed while Caps Lock is on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is a `press` of
   `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too in any NVDA mode (unless `VoiceOverCapsLockOff`),
+  or, with `CapsLockNVDAKey`, `CapsLock` pressed twice in one batch (the second press; NVDA alone says it),
   and while it is on a letter key types the other case, as in Windows (`a` types "A", `Shift+a` "a"); `type` types
   its text as given.
 - **Speech interrupt, typing echo and symbol level:** `SpeechInterruptForCharacters` and `SpeechInterruptForEnter`

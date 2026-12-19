@@ -362,6 +362,36 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	if v := value(); v != "AbCcde" {
 		t.Errorf("value %q, want AbCcde", v)
 	}
+
+	// Caps Lock as an NVDA key: alone it does nothing; pressed twice in one
+	// batch the second press toggles it, NVDA saying "caps lock on" (not
+	// VoiceOver), and a lowercase letter typed then beeps.
+	SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) { s.CapsLockNVDAKey = true }))
+	if nvda, _, _ := browseStep(t, b, press("CapsLock")); len(nvda) != 0 {
+		t.Errorf("CapsLock as an NVDA key: NVDA %q, want nothing", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("f")); !reflect.DeepEqual(nvda, []string{"f"}) {
+		t.Errorf("f after one CapsLock as an NVDA key: NVDA %q", nvda)
+	}
+	nvda, vo, _ := browseStep(t, b, press("CapsLock"), press("CapsLock"))
+	if want := []string{"caps lock on"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("CapsLock twice as an NVDA key: NVDA %q, want %q", nvda, want)
+	}
+	if slices.Contains(vo, "caps lock on") {
+		t.Errorf("CapsLock twice as an NVDA key: VoiceOver %q", vo)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+G")); !reflect.DeepEqual(nvda, []string{"g", lowercaseCapsBeep}) {
+		t.Errorf("Shift+G after CapsLock twice: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, typeText("#f", "h")); !reflect.DeepEqual(nvda, []string{"H"}) {
+		t.Errorf("typed h after CapsLock twice: NVDA %q, want H", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("CapsLock"), press("CapsLock")); !reflect.DeepEqual(nvda, []string{"caps lock off"}) {
+		t.Errorf("CapsLock twice again: NVDA %q", nvda)
+	}
+	if v := value(); v != "AbCcdefgH" {
+		t.Errorf("value %q, want AbCcdefgH", v)
+	}
 }
 
 // alertForSpellingErrors: in a rich text editor, a space typed after a word
