@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.372.1] - 2026-12-19
+
+### Fixed
+- NVDA's edit echoes work in a text field inside a shadow root, open or closed, as in the light DOM: Backspace speaks the character it deleted ("b"), Control+Backspace the word, the caret keys the character, word or line at the caret, Delete and Control+Delete what is now there, and auto select detection the selection change. Chromium's focus there is the inner field (`AXObjectCacheImpl::FocusedNode`, the document's `FocusedElement()`), which NVDA's scripts read, but the simulation read the field from `document.activeElement`, the host, and so said nothing. The field is now read through the shadow roots the focused element hosts (the page side's `inner`, which knows closed roots), inside the focused iframe as before. The VoiceOver commands that read the focused field read the same inner field now; VoiceOver's focus itself stays on the host (`preset.VoiceOverFocus`), and its description of the item with keyboard focus still describes the host. VoiceOver's typing echo still needs its own fix to hear the inner field
+- New test: `TestE2EShadowDOMEditing`
+
 ## [0.372.0] - 2026-12-19
 
 ### Added
@@ -4937,6 +4943,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.372.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.372.0...v0.372.1
 [0.372.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.1...v0.372.0
 [0.371.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.0...v0.371.1
 [0.371.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.1...v0.371.0

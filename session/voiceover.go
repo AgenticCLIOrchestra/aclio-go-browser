@@ -6881,7 +6881,9 @@ func noteItemHint(a *announcer, fe *preset.FocusedElement) {
 func voDescribeFocus(a *announcer) ([]string, error) {
 	fe := voFocused(a)
 	if fe != nil {
-		if id, err := focusObject(a); err == nil && id != "" {
+		// deepFocus, not focusObject: VoiceOver's focus stays on a web
+		// component's host (preset.VoiceOverFocus).
+		if id, _, _, err := deepFocus(a.cdp, reportGroup); err == nil && id != "" {
 			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {
 				fe = preset.VoiceOverFocus(now) // inside a date, time or media element, Chrome's focus there
 			}
