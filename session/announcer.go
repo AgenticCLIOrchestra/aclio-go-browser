@@ -671,9 +671,10 @@ const announcerJS = `(() => {
   // shown or a <details> opened. To Chromium that is the same tree change as
   // a hidden removal: the node becomes unignored or is created
   // (OnIgnoredChanged, ALERT for an alert; live region events for content
-  // in an active region), which NVDA and VoiceOver both hear. Records carry only old attribute values, so
-  // hiddenTops keeps the tops of the not rendered subtrees in or around the
-  // live areas (liveArea) as last seen: a live area not rendered, and the
+  // in an active region), which NVDA and VoiceOver both hear. Records carry
+  // only old attribute values, so hiddenTops keeps the tops of the not
+  // rendered subtrees in or around the live areas (liveArea) as last seen: a
+  // live area not rendered, and the
   // outermost not rendered elements inside a rendered one. A reveal by a
   // change the page side doesn't watch (a stylesheet inserted, a media
   // query) is missed.
