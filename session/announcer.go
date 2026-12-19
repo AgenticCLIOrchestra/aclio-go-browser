@@ -240,7 +240,7 @@ const announcerJS = `(() => {
   // that NVDA hears through (watch) observe it too. Its records are NVDA's
   // alone: VoiceOver's feed stays as it was. ARIA set through
   // ElementInternals (this.internals.ariaExpanded) changes no attribute, so
-  // no observer sees it.
+  // no observer sees it: its setters are wrapped (see hook below).
   const shadowRoots = new WeakMap(); // host → its shadow root, a closed one too
   const rootOf = (el) => el.shadowRoot || shadowRoots.get(el) || null;
   // innerOf is the element focus is on inside el's shadow roots (nested
@@ -419,6 +419,98 @@ const announcerJS = `(() => {
     const ad = activeOf(el);
     if (ms.some((m) => m.target.contains(el) || (ad && m.target.contains(ad)))) recordNVDA();
   }, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
+  // A script's change to a control's state or value that changes no
+  // attribute: an input's checked or indeterminate, a range's value (value,
+  // valueAsNumber, stepUp, stepDown), a <select>'s value or selectedIndex
+  // (also through select.options), an option's selected, a form's reset(),
+  // and ARIA set through ElementInternals
+  // (this.internals.ariaExpanded). Chromium raises its events from the
+  // accessibility tree whatever changed it (FireGeneratedEvent:
+  // CHECKED_STATE_CHANGED, RANGE_VALUE_CHANGED, SELECTED_VALUE_CHANGED, ...),
+  // and NVDA speaks them for the focus and its ancestors (event_stateChange,
+  // event_valueChange). The setters are wrapped, and a change to the element
+  // NVDA has as its focus (deepFocused), its active descendant or an ancestor
+  // of either is queued for NVDA alone (recordNVDA), once for the changes
+  // made in a row; Go's same-element diff says what changed. A text field's
+  // value isn't: NVDA's EditableTextWithAutoSelectDetection.event_valueChange
+  // says nothing. VoiceOver's feed stays as it was.
+  {
+    const touches = (el) => {
+      if (!el) return false;
+      const d = deepFocused();
+      if (!d || isFrame(d)) return false;
+      const ad = activeOf(d);
+      return within(d, el) || !!(ad && within(ad, el));
+    };
+    let pending = false;
+    const changed = (el) => {
+      try {
+        if (pending || !touches(el)) return;
+        pending = true;
+        queueMicrotask(() => { pending = false; recordNVDA(); });
+      } catch (e) {}
+    };
+    // A radio checked unchecks the others of its group, the focused one too.
+    const radioOf = (el) => {
+      if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return el;
+      const d = deepFocused();
+      return d instanceof HTMLInputElement && d !== el && d.type === 'radio' && d.name === el.name &&
+        d.form === el.form && d.getRootNode() === el.getRootNode() ? d : el;
+    };
+    const isRange = (el) => el instanceof HTMLInputElement && el.type === 'range';
+    const selectOf = (el) => (el && el.closest && el.closest('select')) || null;
+    // hook wraps proto's setter (or method) name; target maps the element
+    // changed to the element whose change Chromium reports (null: none).
+    // A Proxy keeps name, length and a native-looking toString.
+    const hook = (proto, name, target) => {
+      const d = proto && Object.getOwnPropertyDescriptor(proto, name);
+      if (!d || !d.configurable) return;
+      const wrap = (fn) => new Proxy(fn, {
+        apply(f, thisArg, args) {
+          const r = Reflect.apply(f, thisArg, args);
+          changed(target(thisArg));
+          return r;
+        },
+      });
+      if (typeof d.set === 'function') Object.defineProperty(proto, name, Object.assign({}, d, { set: wrap(d.set) }));
+      else if (typeof d.value === 'function') Object.defineProperty(proto, name, Object.assign({}, d, { value: wrap(d.value) }));
+    };
+    const input = window.HTMLInputElement && HTMLInputElement.prototype;
+    hook(input, 'checked', radioOf);
+    hook(input, 'indeterminate', (el) => el);
+    for (const name of ['value', 'valueAsNumber', 'stepUp', 'stepDown']) hook(input, name, (el) => (isRange(el) ? el : null));
+    const select = window.HTMLSelectElement && HTMLSelectElement.prototype;
+    hook(select, 'value', (el) => el);
+    hook(select, 'selectedIndex', (el) => el);
+    hook(window.HTMLOptionElement && HTMLOptionElement.prototype, 'selected', selectOf);
+    // select.options.selectedIndex: the collection has no link back to its
+    // <select>, so it is taken from the first option.
+    hook(window.HTMLOptionsCollection && HTMLOptionsCollection.prototype, 'selectedIndex', (c) => (c[0] ? selectOf(c[0]) : null));
+    // form.reset() restores its controls' state without an event.
+    // A control tied to the form by form="f" is reset too, wherever it sits.
+    hook(window.HTMLFormElement && HTMLFormElement.prototype, 'reset', (f) => {
+      const d = deepFocused();
+      return d && d.form === f ? d : f;
+    });
+    // ElementInternals has no way back to its element: attachInternals is
+    // wrapped to note it. Not heard for an element whose internals were made
+    // before the session started announcing on that page (it is, after a reload).
+    const hosts = new WeakMap(); // ElementInternals → its element
+    const attach = window.HTMLElement && HTMLElement.prototype.attachInternals;
+    if (typeof attach === 'function' && window.ElementInternals) {
+      HTMLElement.prototype.attachInternals = new Proxy(attach, {
+        apply(f, thisArg, args) {
+          const internals = Reflect.apply(f, thisArg, args);
+          try { hosts.set(internals, thisArg); } catch (e) {}
+          return internals;
+        },
+      });
+      const proto = ElementInternals.prototype;
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        if (/^aria[A-Z]/.test(name)) hook(proto, name, (internals) => hosts.get(internals) || null);
+      }
+    }
+  }
   // An item becoming selected (aria-selected="true") inside what the
   // focused element controls: any of its aria-controls targets that exist
   // (Chromium's IA2 CONTROLLER_FOR relations, all of which NVDA's
