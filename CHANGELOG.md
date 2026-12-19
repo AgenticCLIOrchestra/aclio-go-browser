@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - an alert revealed that way is NVDA's alert event (IAccessible `event_alert`: "alert", its text, its focusable parts; not when empty or with focus in it)
   - content revealed inside an active `aria-live` / `status` / `log` region is text inserted into its parent for nvdaHelper's `ia2LiveRegions`, under the same rules as any insertion
   - content still hidden, an `aria-busy` region root and identical text stay silent
-- The page side watches `class`, `style` and `open` too, and popovers through `beforetoggle` / `toggle`, and keeps each live area's rendering (`checkVisibility`) as last seen, as records carry only old attribute values. Such a reveal is a batch record of its own (`reveal`), marked NVDA's alone (`liveRecord.NVDA`)
+- The page side watches `class`, `style` and `open` too, and popovers through `beforetoggle` / `toggle`, and keeps the outermost elements not rendered in or around each live area as last seen, as records carry only old attribute values. Such a reveal is a batch record of its own (`reveal`), marked NVDA's alone (`liveRecord.NVDA`)
 - VoiceOver is unchanged: it leaves these records out, so what it says and remembers stays as before
 - The README (NVDA's live region rules) describes it
 - Updated tests: `TestLiveRevealed`, `TestNVDALiveAlerts`, `TestNVDALiveSpoken`, `TestVoiceOverLiveSpoken`, `TestE2ELiveRegionNVDARules`
