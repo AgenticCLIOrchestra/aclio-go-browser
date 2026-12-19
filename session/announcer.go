@@ -375,9 +375,13 @@ const announcerJS = `(() => {
     'aria-valuetext', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-description',
     'aria-hidden', 'aria-level', 'aria-posinset', 'aria-setsize', 'disabled', 'checked',
     'selected', 'value', 'required', 'readonly', 'hidden', 'open', 'title'];
-  // NVDA alone hears of more (recordNVDA): a header's aria-sort, and the
-  // states of the focus's ancestors (event_stateChange on a focus ancestor).
-  const NVDA_WATCH = WATCH.concat(['aria-sort']);
+  // NVDA alone hears of more (recordNVDA): a header's aria-sort, the
+  // focus's aria-current (Chromium's ARIA_CURRENT_CHANGED is
+  // IA2_EVENT_OBJECT_ATTRIBUTE_CHANGED, which ia2Web's IA2AttributeChange
+  // speaks for the focus as "current page"; Chromium posts no Mac
+  // notification for it), and the states of the focus's ancestors
+  // (event_stateChange on a focus ancestor).
+  const NVDA_WATCH = WATCH.concat(['aria-sort', 'aria-current']);
   const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
   // The form popups (formpopup.go) call it when a popup opens, moves or
   // closes: NVDA alone has its rows as focus.
@@ -473,6 +477,34 @@ const announcerJS = `(() => {
     if (!targets.length) return;
     if (ms.some((m) => targets.some((t) => t.contains(m.target)))) recordNVDA();
   }, { childList: true, characterData: true, subtree: true });
+  // The text of the focused element's (or its active descendant's)
+  // aria-labelledby targets or associated <label>s (el.labels) changing
+  // changes its name: Chromium sends EVENT_OBJECT_NAMECHANGE for it (it
+  // skips only a name from contents), and NVDA speaks the new name
+  // (event_nameChange); the element NVDA has as its focus (deepFocused),
+  // inside a shadow root too.
+  const labelledBy = (el) => {
+    const ids = (el.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean);
+    const root = el.getRootNode();
+    return ids.map((id) => byId(root, id)).filter(Boolean).concat(Array.from(el.labels || []));
+  };
+  // Attributes inside the targets count too (hidden, class, style,
+  // aria-hidden, aria-label): Chromium's name changes with them. Inside a
+  // shadow root it is NVDA's alone, as the attribute watcher above; in the
+  // top document VoiceOver says the new name too (Chromium's Mac
+  // NAME_CHANGED is a title changed notification for every source of a name).
+  watch((ms, shadow) => {
+    const el = deepFocused();
+    if (!el || isFrame(el)) return;
+    const ad = activeOf(el);
+    const targets = labelledBy(el).concat(ad ? labelledBy(ad) : []);
+    if (!targets.length) return;
+    // An attribute of the focus itself, inside a wrapping <label>, isn't a
+    // change to what the label says.
+    if (!ms.some((m) => !(m.type === 'attributes' && (m.target === el || m.target === ad)) &&
+      targets.some((t) => t.contains(m.target)))) return;
+    if (shadow || el !== focused()) recordNVDA(); else record();
+  }, { childList: true, characterData: true, attributes: true, subtree: true });
 
   // Live regions.
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
