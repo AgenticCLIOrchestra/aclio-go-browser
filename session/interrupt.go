@@ -597,7 +597,18 @@ func noteChangeVO(a *announcer, stamp func() (float64, bool), fe *preset.Focused
 		a.voChange = nil
 		return
 	}
-	if a.last == nil || !expandedChanged(fe, a.last) || preset.VoiceOverEditableComboBox(preset.VoiceOverFocus(fe)) ||
+	if a.last == nil {
+		return
+	}
+	noteChangeVOFor(a, stamp, fe, a.last, from)
+}
+
+// noteChangeVOFor is noteChangeVO for cur, the element VoiceOver's focus is
+// on, against prev, the one it last heard of: inside a web component these
+// are the inner elements, not the host.
+func noteChangeVOFor(a *announcer, stamp func() (float64, bool), cur, prev *preset.FocusedElement, from int) {
+	fe := cur
+	if prev == nil || !expandedChanged(fe, prev) || preset.VoiceOverEditableComboBox(preset.VoiceOverFocus(fe)) ||
 		fe.Role != nil && (*fe.Role == "row" || *fe.Role == "treeitem") ||
 		!slices.ContainsFunc(a.said[min(from, len(a.said)):], voCuttable) {
 		return
