@@ -132,7 +132,10 @@ func componentInner(s playwright.CDPSession, id, group string) string {
 // fires its focus events for the inner element, so NVDA has that as its
 // focus (NVDA's focus speech, its state, description and selection changes
 // are that element's), its Context its own, the host among its ancestors.
-// VoiceOver stays on the host, as before (preset.VoiceOverFocus). Not when
+// It is VoiceOver's focus too (preset.VoiceOverFocus): on macOS Chromium
+// posts its focus, value and expanded notifications for that element, so
+// VoiceOver speaks it ("More", "collapsed", "button"), its changes, and
+// its moves inside the root (shadowVO), its cursor following. Not when
 // fe has an inner focus already (a date, time or media element's), nor
 // when the inner element has one itself or is ignored.
 func addComponentFocus(s playwright.CDPSession, id string, fe *preset.FocusedElement) {

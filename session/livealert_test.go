@@ -89,7 +89,6 @@ func TestLiveRevealed(t *testing.T) {
 		{"style display set", liveRecord{Type: liveReveal, Target: plain, Attr: "style"}, true},
 		{"popover shown", liveRecord{Type: liveReveal, Target: alert, Attr: "popover"}, true},
 		{"details opened", liveRecord{Type: liveReveal, Target: plain, Attr: "open"}, true},
-		{"in a shadow root", liveRecord{Type: liveReveal, Target: alert, Attr: "class", NVDA: true}, true},
 		// The attribute records themselves aren't reveals.
 		{"class attribute", liveRecord{Type: "attributes", Target: alert, Attr: "class", Old: str("d-none")}, false},
 		{"style attribute", liveRecord{Type: "attributes", Target: plain, Attr: "style", Old: str("display:none")}, false},

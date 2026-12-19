@@ -4,6 +4,9 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // shadowChangesPage has the same controls in an open and in a closed shadow
@@ -23,6 +26,8 @@ for (const r of Object.values(roots)) {
   r.innerHTML = '<button id="more" aria-expanded="false">More</button>'
     + '<input id="name" aria-label="Name" aria-describedby="hint"><p id="hint">Your full name</p>'
     + '<div id="news" aria-live="polite"></div>'
+    + '<button id="mute" aria-labelledby="mlabel"></button><span id="mlabel">Mute</span>'
+    + '<input id="agree" type="checkbox" aria-label="Agree">'
     + '<button id="pick" aria-controls="fruit">Pick</button>'
     + '<div id="fruit" role="listbox" aria-label="Fruit"><div role="option" id="apple" aria-selected="true">Apple</div><div role="option" id="pear" aria-selected="false">Pear</div></div>';
 }
@@ -35,7 +40,14 @@ window.$s = (mode, id) => roots[mode].getElementById(id);
 // document.activeElement gives), whose state, description and controlled
 // selection changes it speaks (a selection as TestE2EControlsSelection
 // has it). Closed roots too (attachShadow, wrapped).
-// VoiceOver is left as it was: it hears none of it.
+// VoiceOver hears the same tree: Chromium's focus is the inner element, and
+// on macOS it posts its focus and expanded notifications for it, and the
+// live region's, as for the light DOM's (BrowserAccessibilityManagerMac).
+// So VoiceOver speaks the focus ("More", "collapsed", "button"), its
+// expanded change (the control read again) and the region. A description
+// change (DESCRIPTION_CHANGED, unused on Mac) and the selection in the list
+// the focus controls (NVDA's event_selection) stay NVDA's alone. Hints
+// come only after the step's pause.
 func TestE2EShadowDOMChanges(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, shadowChangesPage)
@@ -50,21 +62,50 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 		s := func(id, code string) string { return "$s('" + mode + "', '" + id + "')" + code }
 		for _, c := range []struct {
 			label, code string
-			nvda        []string
+			nvda, vo    []string
+			cut         []string // VoiceOver's speech cut off by live text
 		}{
-			{"a polite region's insertion", s("news", ".textContent = 'Saved'"), []string{"Saved"}},
-			{"focus on the disclosure button", s("more", ".focus()"), []string{"More", "button", "collapsed"}},
-			{"the focused button expanded", s("more", ".setAttribute('aria-expanded', 'true')"), []string{"expanded"}},
-			{"focus moving inside the root", s("name", ".focus()"), []string{"(sound: focus mode)", "Name", "edit", "Your full name", "blank"}},
-			{"the focused field's description changed", s("hint", ".textContent = 'First and last name'"), []string{"First and last name"}},
-			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}},
-			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}},
+			{"a polite region's insertion", s("news", ".textContent = 'Saved'"), []string{"Saved"}, []string{"Saved"}, nil},
+			{"focus on the disclosure button", s("more", ".focus()"), []string{"More", "button", "collapsed"}, []string{"More", "collapsed", "button", onPage("button"), buttonHint, exitHint}, nil},
+			{"the focused button expanded", s("more", ".setAttribute('aria-expanded', 'true')"), []string{"expanded"}, []string{"More", "expanded", "button"}, nil},
+			{"the focused button collapsed with live text in the same task", s("more", ".setAttribute('aria-expanded', 'false'); ") + s("news", ".textContent = 'Shown now'"), []string{"Shown now", "collapsed"}, []string{"Shown now"}, []string{"More", "collapsed", "button"}},
+			{"focus moving inside the root", s("name", ".focus()"), []string{"(sound: focus mode)", "Name", "edit", "Your full name", "blank"}, []string{"Name", "edit text", "Your full name", onPage("edit text"), fieldHint, exitHint}, nil},
+			{"the focused field's description changed", s("hint", ".textContent = 'First and last name'"), []string{"First and last name"}, nil, nil},
+			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}, []string{"Pick", "button", onPage("button"), buttonHint, exitHint}, nil},
+			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}, nil, nil},
+			{"focus on the button named by a span", s("mute", ".focus()"), []string{"Mute", "button"}, []string{"Mute", "button", onPage("button"), buttonHint, exitHint}, nil},
+			{"the focused button's naming text changed", s("mlabel", ".textContent = 'Unmute'"), []string{"Unmute"}, []string{"Unmute"}, nil},
+			{"focus on the check box", s("agree", ".focus()"), []string{"Agree", "check box", "not checked"}, []string{"Agree", "unchecked", "checkbox", onPage("checkbox"), "To select or deselect this checkbox, press Control-Option-Space.", exitHint}, nil},
+			{"a script checking the focused check box", s("agree", ".checked = true"), []string{"checked"}, nil, nil},
 		} {
-			nvda, vo, _ := browseStep(t, b, js(c.code))
-			if !reflect.DeepEqual(nvda, c.nvda) || len(vo) != 0 {
-				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", mode, c.label, nvda, vo, c.nvda)
+			do(t, b, js(c.code))
+			time.Sleep(200 * time.Millisecond)
+			said := TakeAnnouncements(b)
+			nvda, vo, cut := preset.NVDASaid(said), []string{}, []string{}
+			for _, it := range said {
+				if it.VoiceOver {
+					if it.VoiceOverCutOff {
+						cut = append(cut, it.Text)
+					} else {
+						vo = append(vo, it.Text)
+					}
+				}
+			}
+			if c.vo == nil {
+				c.vo = []string{}
+			}
+			if !reflect.DeepEqual(nvda, c.nvda) || !slices.Equal(vo, c.vo) || !slices.Equal(cut, c.cut) {
+				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q, cut off %q; want NVDA %q, VoiceOver %q, cut off %q", mode, c.label, nvda, vo, cut, c.nvda, c.vo, c.cut)
 			}
 		}
+		// Typing in the root's field: VoiceOver echoes it as in the light DOM.
+		browseStep(t, b, js("$s('"+mode+"', 'name').focus()"))
+		for _, k := range []struct{ key, want string }{{"a", "a"}, {"b", "b"}, {"Backspace", "b"}} {
+			if _, vo, _ := browseStep(t, b, press(k.key)); !reflect.DeepEqual(vo, []string{k.want}) {
+				t.Errorf("%s root, typing %s: VoiceOver %q, want %q", mode, k.key, vo, []string{k.want})
+			}
+		}
+		browseStep(t, b, js("$s('"+mode+"', 'pick').focus()")) // back to browse mode
 		browseStep(t, b, js("document.activeElement.blur()"))
 	}
 }
@@ -118,5 +159,75 @@ func TestE2EShadowDOMEditing(t *testing.T) {
 		}
 		b.active.Evaluate(`() => ` + field + `.value = ''`) //nolint:errcheck // reset for the next root
 		browseStep(t, b, js("document.activeElement.blur()"))
+	}
+}
+
+// An editable combo box inside a shadow root (open or closed) is read as in
+// the light DOM (TestE2EVoiceOverEditableComboBox): VoiceOver says the popup
+// before the typed "c", and Enter's change before the value's echo.
+func TestE2EShadowDOMEditableComboBox(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Combo</title>
+<p>Start</p>
+<div id="host"></div>
+<script>
+const mode = new URLSearchParams(location.search).get('mode') || 'open';
+const root = document.getElementById('host').attachShadow({ mode });
+root.innerHTML = '<label for="c">Country</label>'
+  + '<input id="c" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lb">'
+  + '<ul id="lb" role="listbox" aria-label="Countries" hidden></ul>';
+const names = ['Canada', 'Chile', 'China', 'Colombia', 'France', 'Germany'];
+const c = root.getElementById('c'), lb = root.getElementById('lb');
+let active = -1;
+c.addEventListener('input', () => {
+  const q = c.value.toLowerCase();
+  const items = q ? names.filter((n) => n.toLowerCase().startsWith(q)) : [];
+  lb.innerHTML = items.map((n, i) => '<li role="option" id="o' + i + '" aria-selected="false">' + n + '</li>').join('');
+  lb.hidden = items.length === 0;
+  c.setAttribute('aria-expanded', items.length > 0);
+  active = -1;
+  c.removeAttribute('aria-activedescendant');
+});
+c.addEventListener('keydown', (e) => {
+  const opts = lb.querySelectorAll('[role=option]');
+  if (e.key === 'ArrowDown' && opts.length) {
+    e.preventDefault();
+    if (active >= 0) opts[active].setAttribute('aria-selected', 'false');
+    active = Math.min(active + 1, opts.length - 1);
+    opts[active].setAttribute('aria-selected', 'true');
+    c.setAttribute('aria-activedescendant', opts[active].id);
+  } else if (e.key === 'Enter' && active >= 0) {
+    e.preventDefault();
+    c.value = opts[active].textContent;
+    c.removeAttribute('aria-activedescendant');
+    lb.hidden = true;
+    lb.innerHTML = '';
+    active = -1;
+    c.setAttribute('aria-expanded', 'false');
+  }
+});
+window.$c = c;
+</script>`)
+	for _, mode := range []string{"open", "closed"} {
+		b := openAnnouncing(t, srv, "/?mode="+mode)
+		// Loaded again with the page side installed, so it sees the closed root made.
+		if err := Navigate(b, srv.URL+"/?mode="+mode); err != nil {
+			t.Fatal(err)
+		}
+		TakeAnnouncements(b)
+		browseStep(t, b, js("$c.focus()"))
+		for _, s := range []struct {
+			key  string
+			want []string
+		}{
+			{"c", []string{"expanded", "list box", "Countries", "4 items", "c"}},
+			{"ArrowDown", []string{"Canada", "1 of 4"}},
+			{"ArrowDown", []string{"Chile", "2 of 4"}},
+			{"Enter", []string{"Chile", "Country", "list box pop-up", "collapsed", "combo box", "collapsed", "Chile"}},
+		} {
+			if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
+				t.Errorf("%s root, %s: VoiceOver %q, want %q", mode, s.key, vo, s.want)
+			}
+		}
 	}
 }

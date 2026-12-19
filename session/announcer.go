@@ -195,8 +195,10 @@ const announcerSignal = "__aclioAnnouncerSignal"
 //
 // Shadow roots (web components): the page's own, open or closed, get the
 // observers NVDA hears through and a focusin listener of their own (watch,
-// observeRoot); what they queue is NVDA's alone, and Go finds NVDA's focus
-// inside the host queued (addComponentFocus).
+// observeRoot); what they queue is NVDA's change or focus move, which Go
+// gives VoiceOver too (shadowVO), and their live regions' batches both
+// screen readers' rules read. Go finds the focus inside the host queued
+// (addComponentFocus).
 //
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
@@ -233,14 +235,14 @@ const announcerJS = `(() => {
   // The page's own shadow roots (web components). A MutationObserver on the
   // document never sees a change inside one, and document.activeElement is
   // the host when focus is inside one; Chromium builds its accessibility
-  // tree from the flat tree, so to NVDA their content is the page's like any
-  // other. Each root, open or closed, is noted as attachShadow makes it
-  // (wrapped below), open ones there already as the page side starts and
-  // as the document is parsed (declarative ones), and the watchers below
-  // that NVDA hears through (watch) observe it too. Its records are NVDA's
-  // alone: VoiceOver's feed stays as it was. ARIA set through
-  // ElementInternals (this.internals.ariaExpanded) changes no attribute, so
-  // no observer sees it: its setters are wrapped (see hook below).
+  // tree from the flat tree, so to NVDA and VoiceOver their content is the
+  // page's like any other. Each root, open or closed, is noted as
+  // attachShadow makes it (wrapped below), open ones there already as the
+  // page side starts and as the document is parsed (declarative ones), and
+  // the watchers below that NVDA hears through (watch) observe it too. ARIA
+  // set through ElementInternals (this.internals.ariaExpanded) changes no
+  // attribute, so no observer sees it: its setters are wrapped (see hook
+  // below).
   const shadowRoots = new WeakMap(); // host → its shadow root, a closed one too
   const rootOf = (el) => el.shadowRoot || shadowRoots.get(el) || null;
   // innerOf is the element focus is on inside el's shadow roots (nested
@@ -298,7 +300,7 @@ const announcerJS = `(() => {
   // focusin on the document (the event, retargeted, has the host as its
   // target and related target, and stops at the root), and
   // document.activeElement stays the host: Chromium's focus moves, so NVDA's
-  // does, alone (recordNVDA); VoiceOver's stays on the host, as before. A
+  // does (recordNVDA), then VoiceOver's (shadowVO). A
   // focusin the document saw (capturing first) is its own.
   const focusinSeen = new WeakSet();
   const shadowFocusin = (e) => {
@@ -382,10 +384,10 @@ const announcerJS = `(() => {
   // notification for it), and the states of the focus's ancestors
   // (event_stateChange on a focus ancestor).
   const NVDA_WATCH = WATCH.concat(['aria-sort', 'aria-current']);
-  const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
+  const recordNVDA = (prop) => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true, prop: prop === true }); };
   // The form popups (formpopup.go) call it when a popup opens, moves or
   // closes: NVDA alone has its rows as focus.
-  window[Symbol.for('aclio.announceFocusNVDA')] = recordNVDA;
+  window[Symbol.for('aclio.announceFocusNVDA')] = () => recordNVDA();
   // byId resolves an id as Chromium does for aria-controls, -describedby and
   // -activedescendant: within the element's own tree scope only, so from
   // inside a shadow root an id outside it has no relation.
@@ -399,8 +401,8 @@ const announcerJS = `(() => {
   };
   // Inside a shadow root the element NVDA has as its focus (deepFocused) or
   // its active descendant changing, or an ancestor of either, is NVDA's
-  // state change alone (recordNVDA): Go finds that element inside the host
-  // queued (focusedOf, NVDAFocus).
+  // state change (recordNVDA), and VoiceOver's (shadowVO): Go finds that
+  // element inside the host queued (focusedOf, NVDAFocus).
   watch((ms, shadow) => {
     if (shadow) {
       const d = deepFocused();
@@ -431,9 +433,11 @@ const announcerJS = `(() => {
   // event_valueChange). The setters are wrapped, and a change to the element
   // NVDA has as its focus (deepFocused), its active descendant or an ancestor
   // of either is queued for NVDA alone (recordNVDA), once for the changes
-  // made in a row; Go's same-element diff says what changed. A text field's
-  // value isn't: NVDA's EditableTextWithAutoSelectDetection.event_valueChange
-  // says nothing. VoiceOver's feed stays as it was.
+  // made in a row (a prop entry, propChange); Go's same-element diff says
+  // what changed. A text field's value isn't: NVDA's
+  // EditableTextWithAutoSelectDetection.event_valueChange says nothing.
+  // VoiceOver's feed stays as it was: it hears nothing of them, inside a
+  // shadow root too.
   {
     const touches = (el) => {
       if (!el) return false;
@@ -447,7 +451,7 @@ const announcerJS = `(() => {
       try {
         if (pending || !touches(el)) return;
         pending = true;
-        queueMicrotask(() => { pending = false; recordNVDA(); });
+        queueMicrotask(() => { pending = false; recordNVDA(true); });
       } catch (e) {}
     };
     // A radio checked unchecks the others of its group, the focused one too.
@@ -582,9 +586,9 @@ const announcerJS = `(() => {
   };
   // Attributes inside the targets count too (hidden, class, style,
   // aria-hidden, aria-label): Chromium's name changes with them. Inside a
-  // shadow root it is NVDA's alone, as the attribute watcher above; in the
-  // top document VoiceOver says the new name too (Chromium's Mac
-  // NAME_CHANGED is a title changed notification for every source of a name).
+  // shadow root VoiceOver says the new name too (recordNVDA, whose in-place
+  // change it hears on the inner element): Chromium's Mac NAME_CHANGED is a
+  // title changed notification for every source of a name.
   watch((ms, shadow) => {
     const el = deepFocused();
     if (!el || isFrame(el)) return;
@@ -872,10 +876,10 @@ const announcerJS = `(() => {
   };
   let liveObs = null;
   const popped = []; // popovers toggled since the last batch
-  // shadow says the records come from a shadow root: each is marked NVDA's
-  // alone (nvda), the focus is NVDA's (deepFocused), and the nodes' parents
-  // go on from the root to its host (flatParent), so Go finds a region
-  // around the component. A node the document holds has no shadow root
+  // shadow says the records come from a shadow root: the focus is the
+  // element inside it (deepFocused), and the nodes' parents go on from the
+  // root to its host (flatParent), so Go finds a region around the
+  // component. A node the document holds has no shadow root
   // above it, so the document's batches are as before.
   const flatParent = (n) => { const p = n.parentNode; return p && p.nodeType === 11 && p.host ? p.host : p; };
   const batchOf = (ms, shadow) => {
@@ -971,12 +975,11 @@ const announcerJS = `(() => {
     }
     const records = kept.map((m) => {
       // A reveal: the node and what revealed it (an attribute of
-      // SHOW_ATTRS, or "popover"); NVDA's alone from a shadow root.
+      // SHOW_ATTRS, or "popover").
       if (m.reveal) {
         record(m.reveal, true);
         ancestors(m.reveal);
         const v = { type: 'reveal', target: idOf(m.reveal), attr: m.cause };
-        if (shadow) v.nvda = true;
         return v;
       }
       m.removedNodes.forEach(subtree);
@@ -984,7 +987,6 @@ const announcerJS = `(() => {
         if (n) { record(n, true); ancestors(n); }
       }
       const r = { type: m.type, target: idOf(m.target) };
-      if (shadow) r.nvda = true;
       if (m.type === 'childList') {
         r.added = Array.from(m.addedNodes, idOf);
         r.removed = Array.from(m.removedNodes, idOf);
@@ -1013,9 +1015,9 @@ const announcerJS = `(() => {
     childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
     attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description', ...SHOW_ATTRS],
   };
-  // Each shadow root's changes are batches of their own, NVDA's alone
-  // (watchShadow), from DOMContentLoaded on as the document's; the open
-  // roots the parser made (declarative shadow DOM) are found then.
+  // Each shadow root's changes are batches of their own (watchShadow), from
+  // DOMContentLoaded on as the document's; the open roots the parser made
+  // (declarative shadow DOM) are found then.
   const observeLive = () => {
     seeShown(document.documentElement);
     liveObs = new MutationObserver((ms) => deliverLive(ms, false));
@@ -1334,7 +1336,7 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let lastNVDA = false, lastSelection = false, lastFollowed = false, lastFresh = false, lastT;
+  let lastNVDA = false, lastProp = false, lastSelection = false, lastFollowed = false, lastFresh = false, lastT;
   window.__aclioAnnouncer = {
     q,
     now: record,
@@ -1346,6 +1348,10 @@ const announcerJS = `(() => {
     // onlyNVDA reports whether the entry next() handed over last is a focus
     // entry NVDA alone hears of (recordNVDA).
     onlyNVDA: () => lastNVDA,
+    // propChange reports whether that entry is a script's change to a
+    // control's state or value that sets no attribute, which VoiceOver
+    // isn't told of.
+    propChange: () => lastProp,
     // selection reports whether that entry is an item selected inside what
     // the focused element controls, which NVDA reports as focus.
     selection: () => lastSelection,
@@ -1363,6 +1369,7 @@ const announcerJS = `(() => {
     next: () => {
       const e = q.shift();
       lastNVDA = !!(e && e.nvda);
+      lastProp = !!(e && e.prop);
       lastSelection = !!(e && e.selection);
       lastFresh = !!(e && e.fresh);
       lastT = e ? e.t : undefined;
@@ -1794,12 +1801,19 @@ func processLocked(a *announcer) {
 			prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
-		if !moved && preset.VoiceOverEditableComboBox(fe) && fe.Expanded != nil && *fe.Expanded &&
-			(a.last.Expanded == nil || !*a.last.Expanded) {
+		if vf, vl := preset.VoiceOverFocus(fe), preset.VoiceOverFocus(a.last); !moved && vf != nil && vl != nil && vf.NodeID == vl.NodeID &&
+			preset.VoiceOverEditableComboBox(vf) && vf.Expanded != nil && *vf.Expanded && (vl.Expanded == nil || !*vl.Expanded) {
 			// An editable combo box newly expanded: the popup it controls,
 			// which VoiceOver says after "expanded". Read only now, as it
-			// costs a few calls.
-			fe.VoiceOverPopup = controlledPopup(a.cdp, ev.Result.ObjectID)
+			// costs a few calls. Inside a web component's shadow root, the
+			// inner element's (addComponentFocus).
+			if fe.ComponentFocus {
+				if obj, err := resolveBackend(a.cdp, fe.NVDAFocus.NodeID, announcerGroup); err == nil && obj != "" {
+					fe.NVDAFocus.VoiceOverPopup = controlledPopup(a.cdp, obj)
+				}
+			} else {
+				fe.VoiceOverPopup = controlledPopup(a.cdp, ev.Result.ObjectID)
+			}
 		}
 		if menuHeld(a) && a.voLast != nil && fe.NodeID != 0 && fe.NodeID == a.voLast.NodeID && !freshFocus(a, src) {
 			// The page's focus, changed, while NVDA's is on a menu
@@ -1830,12 +1844,14 @@ func processLocked(a *announcer) {
 			continue
 		}
 		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) && (fe.ComponentFocus || a.last.ComponentFocus) {
-			// NVDA's focus moved inside a web component's shadow root, the
-			// page's focus staying on its host (shadowfocus.go,
-			// addComponentFocus): NVDA's alone, VoiceOver's staying on the
-			// host.
+			// Chromium's focus moved inside a web component's shadow root,
+			// the page's focus staying on its host (shadowfocus.go,
+			// addComponentFocus): NVDA's focus moves, then VoiceOver's, its
+			// cursor following (shadowVO).
+			voPrev := voHeard(a)
 			focusNVDA(a, fe)
-			a.nvdaChange = nil // NVDA's focus moved
+			shadowVO(a, fe, voPrev)
+			a.nvdaChange, a.voChange = nil, nil // NVDA's focus moved, and VoiceOver's
 			continue
 		}
 		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) {
@@ -1848,9 +1864,19 @@ func processLocked(a *announcer) {
 		}
 		from := len(a.said)
 		// A change inside a date, time or media element's shadow tree
-		// (a field's value, a control's name) is VoiceOver's too, its focus
-		// being there (shadowfocus.go).
-		shadow := nvdaOnly && !moved && fe.NVDAFocus != nil && !fe.ComponentFocus
+		// (a field's value, a control's name), or of the element focus is
+		// on inside a web component's shadow root (its expanded or checked
+		// state), is VoiceOver's too, its focus being there (shadowfocus.go).
+		// A script's change that sets no attribute (an input's checked, a
+		// range's value) is NVDA's alone, as in the light DOM (propChange).
+		var prop struct {
+			Result struct {
+				Value bool `json:"value"`
+			} `json:"result"`
+		}
+		inRoot := nvdaOnly && !moved && fe.NVDAFocus != nil
+		propOnly := inRoot && callQueue(a, src, "propChange", announcerGroup, &prop) == nil && prop.Result.Value
+		shadow := inRoot && !propOnly
 		var voPrev *preset.FocusedElement
 		if shadow {
 			voPrev = voHeard(a)
@@ -1860,7 +1886,9 @@ func processLocked(a *announcer) {
 		} else {
 			announceFocus(a, fe)
 		}
-		from = voEchoAfterChange(a, fe, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
+		if !(inRoot && fe.ComponentFocus) {
+			from = voEchoAfterChange(a, fe, a.last, from, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
+		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		// A new active descendant is a focus event for NVDA, pumped at once
 		// (internalWinEventHandler.py): no mark for it.
@@ -1872,7 +1900,14 @@ func processLocked(a *announcer) {
 		}
 		a.last = fe
 		if shadow {
+			shadowFrom := len(a.said)
 			shadowVO(a, fe, voPrev)
+			if fe.ComponentFocus && voPrev != nil {
+				// VoiceOver's speech came from shadowVO, for the inner
+				// element: live text cuts off its expanded change too.
+				noteChangeVOFor(a, stamp, preset.VoiceOverFocus(fe), preset.VoiceOverFocus(voPrev), shadowFrom)
+				voEchoAfterChange(a, fe, voPrev, from, shadowFrom, false)
+			}
 		}
 		if moved {
 			initAutoSelect(a) // NVDA's auto select detection starts on the new focus

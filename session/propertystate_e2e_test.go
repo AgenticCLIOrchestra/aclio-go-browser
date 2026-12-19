@@ -52,7 +52,7 @@ window.$toggle = () => document.getElementById('host').shadowRoot.getElementById
 // (event_stateChange, event_valueChange), in browse and focus mode alike; a
 // text field's value change it doesn't speak
 // (EditableTextWithAutoSelectDetection). VoiceOver is unchanged: it hears
-// none of it.
+// none of it, in a shadow root either.
 func TestE2ENVDAPropertyStateChange(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, propertyStatePage)
