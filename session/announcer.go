@@ -1884,7 +1884,7 @@ func processLocked(a *announcer) {
 		if shadow {
 			shadowFrom := len(a.said)
 			shadowVO(a, fe, voPrev)
-			if fe.ComponentFocus && !moved && voPrev != nil {
+			if fe.ComponentFocus && voPrev != nil {
 				// VoiceOver's speech came from shadowVO, for the inner
 				// element: live text cuts off its expanded change too.
 				noteChangeVOFor(a, stamp, preset.VoiceOverFocus(fe), preset.VoiceOverFocus(voPrev), shadowFrom)
