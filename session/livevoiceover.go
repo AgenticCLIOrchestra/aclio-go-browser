@@ -134,9 +134,6 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []
 	}
 	released := false
 	for _, m := range b.Records {
-		if m.NVDA {
-			continue // from a shadow root: NVDA's alone
-		}
 		// A reveal by CSS, a popover or <details> is to Chromium a hidden
 		// removal (OnIgnoredChanged): heard as one.
 		if m.Type == "attributes" || m.Type == liveReveal {

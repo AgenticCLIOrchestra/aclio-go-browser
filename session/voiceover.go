@@ -4715,7 +4715,9 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 	}
 	// Focus reaching a date, time or media element speaks the element, not
 	// the field or control inside it Chrome focused (preset.AnnounceWith):
-	// only a move inside the element it was on already spoke id.
+	// only a move inside the element it was on already spoke id. Focus
+	// inside a web component's shadow root speaks the inner element, id,
+	// itself (preset.VoiceOverFocus).
 	return page == nil || page.NVDAFocus == nil || page.ComponentFocus || page.NodeID == host, nil
 }
 
