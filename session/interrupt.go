@@ -585,13 +585,10 @@ type voChangeMark struct {
 // expanded change, so 20 ms is an assumption.
 const voLiveChangeWindow = 20.0
 
-// noteChangeVO keeps a.voChange after the focus entry, whose time stamp
-// `stamp` reads, was handed over and spoken from a.said[from] on, fe being
-// the element focused now: focus moved (moved) forgets it; fe expanded or
-// collapsed in place, VoiceOver saying something of it, marks that speech.
-// An editable combo box's expansion, said with its popup (voEchoAfterChange),
-// isn't marked: not measured, nor is a row or tree item's (Chromium posts
-// other notifications for them). Call it before a.last becomes fe.
+// noteChangeVO keeps a.voChange after the focus entry was handed over and
+// spoken from a.said[from] on, fe being the element focused now: focus moved
+// (moved) forgets it; otherwise noteChangeVOFor marks the speech. Call it
+// before a.last becomes fe.
 func noteChangeVO(a *announcer, stamp func() (float64, bool), fe *preset.FocusedElement, from int, moved bool) {
 	if moved {
 		a.voChange = nil
@@ -603,13 +600,16 @@ func noteChangeVO(a *announcer, stamp func() (float64, bool), fe *preset.Focused
 	noteChangeVOFor(a, stamp, fe, a.last, from)
 }
 
-// noteChangeVOFor is noteChangeVO for cur, the element VoiceOver's focus is
-// on, against prev, the one it last heard of: inside a web component these
-// are the inner elements, not the host.
+// noteChangeVOFor marks in a.voChange, whose time stamp `stamp` reads, the
+// speech from a.said[from] on when cur, the element VoiceOver's focus is on,
+// expanded or collapsed in place against prev, the one it last heard of, and
+// VoiceOver said something cuttable of it. Inside a web component these are
+// the inner elements, not the host. Not marked: an editable combo box's
+// expansion, said with its popup (voEchoAfterChange; not measured), nor a row
+// or tree item's (Chromium posts other notifications for them).
 func noteChangeVOFor(a *announcer, stamp func() (float64, bool), cur, prev *preset.FocusedElement, from int) {
-	fe := cur
-	if prev == nil || !expandedChanged(fe, prev) || preset.VoiceOverEditableComboBox(preset.VoiceOverFocus(fe)) ||
-		fe.Role != nil && (*fe.Role == "row" || *fe.Role == "treeitem") ||
+	if prev == nil || !expandedChanged(cur, prev) || preset.VoiceOverEditableComboBox(preset.VoiceOverFocus(cur)) ||
+		cur.Role != nil && (*cur.Role == "row" || *cur.Role == "treeitem") ||
 		!slices.ContainsFunc(a.said[min(from, len(a.said)):], voCuttable) {
 		return
 	}
