@@ -95,6 +95,14 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q, cut off %q; want NVDA %q, VoiceOver %q, cut off %q", mode, c.label, nvda, vo, cut, c.nvda, c.vo, c.cut)
 			}
 		}
+		// Typing in the root's field: VoiceOver echoes it as in the light DOM.
+		browseStep(t, b, js("$s('"+mode+"', 'name').focus()"))
+		for _, k := range []struct{ key, want string }{{"a", "a"}, {"b", "b"}, {"Backspace", "b"}} {
+			if _, vo, _ := browseStep(t, b, press(k.key)); !reflect.DeepEqual(vo, []string{k.want}) {
+				t.Errorf("%s root, typing %s: VoiceOver %q, want %q", mode, k.key, vo, []string{k.want})
+			}
+		}
+		browseStep(t, b, js("$s('"+mode+"', 'pick').focus()")) // back to browse mode
 		browseStep(t, b, js("document.activeElement.blur()"))
 	}
 }
