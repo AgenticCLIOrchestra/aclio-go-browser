@@ -53,7 +53,7 @@ var mcpCodexTools = []string{"observe", "act", "finish"}
 
 // mcpHostEnv are the host's variables the browser server may need, passed on
 // to it with Codex (which starts it with a cleared environment) when set: a
-// display for a headed browser, and where Playwright's browsers are.
+// display for a headed browser, and where Playwright's driver, its Node.js and the browsers are.
 var mcpHostEnv = []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODEJS_PATH", "PLAYWRIGHT_CLI_PATH", "LD_LIBRARY_PATH"}
 
 // The browser opens before the first tool call, and an act may wait on the
