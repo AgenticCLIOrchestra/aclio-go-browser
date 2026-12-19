@@ -658,16 +658,18 @@ type voEchoMark struct {
 // "Chile". The echo is VoiceOver's alone, so NVDA's order is unchanged. It
 // returns where the speech for fe starts now. The mark is forgotten once
 // focus moves or something is said for the focus; a focus change that says
-// nothing keeps it. Call it with a.mu held, before a.last becomes fe.
-func voEchoAfterChange(a *announcer, fe *preset.FocusedElement, from int, moved bool) int {
+// nothing keeps it. Call it with a.mu held. prev is where focus was, and
+// voFrom where VoiceOver's
+// speech starts (from, but after NVDA's for a component's inner element).
+func voEchoAfterChange(a *announcer, fe, prev *preset.FocusedElement, from, voFrom int, moved bool) int {
 	m := a.voEcho
 	if m == nil || (!moved && len(a.said) == from) {
 		return from
 	}
 	a.voEcho = nil
 	if moved || m.to != from || m.from > m.to || m.node != fe.NodeID || len(a.said) <= from ||
-		!preset.VoiceOverComboBoxChange(preset.VoiceOverFocus(fe), preset.VoiceOverFocus(a.last)) ||
-		!slices.ContainsFunc(a.said[from:], func(it preset.Announcement) bool { return it.VoiceOver }) {
+		!preset.VoiceOverComboBoxChange(preset.VoiceOverFocus(fe), preset.VoiceOverFocus(prev)) ||
+		!slices.ContainsFunc(a.said[voFrom:], func(it preset.Announcement) bool { return it.VoiceOver }) {
 		return from
 	}
 	echo := slices.Clone(a.said[m.from:m.to])
