@@ -3162,6 +3162,12 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 		t.root = 0
 	}
 	for i, n := range t.nodes {
+		// A <canvas> with fallback content is a group to Chromium, not an
+		// image (kCanvasHasFallback): no name word, its fallback items are
+		// the cursor's, as before.
+		if n.role == "Canvas" && len(n.children) > 0 {
+			t.nodes[i].name = ""
+		}
 		if n.role == "figure" && !n.ignored {
 			t.nodes[i].hasFigcaption = voFigcaption(t, i)
 		}

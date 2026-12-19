@@ -724,8 +724,9 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 		// A named <canvas> is an image to VoiceOver (TetraLogical: "image"
 		// with an aria-label; preset's voHeardWords), one item: the Item
 		// Chooser's and the Images rotor's "Chart image". One without a name
-		// has its fallback content read in its place, as before.
-		if voiceOver && b.nodes[i].field.ChromeRole == "Canvas" && b.nodes[i].field.Name != "" {
+		// has its fallback content read in its place, as before; so has one
+		// with fallback content (Chromium's group, not an image).
+		if voiceOver && b.nodes[i].field.ChromeRole == "Canvas" && b.nodes[i].field.Name != "" && len(b.nodes[i].children) == 0 {
 			b.nodes[i].cat = preset.BrowseSingleLine
 		}
 	}
