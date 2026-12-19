@@ -23,7 +23,8 @@ Until then, put the next batch of actions in `actions`, in the order they
 should run. Each action is a `{"type", "data"}` object; put only the fields
 that action uses in `data`. Leave out every optional field you aren't using,
 or set it to `null` where the schema lists it as required, never "" or 0. The
-examples below show the fields left out. An empty batch is fine when you just want to wait and look again.
+examples below show the fields left out. An empty batch is fine when you
+just want to wait and look again.
 
 Elements are picked with a `target`, which holds either a `selector` or a
 `point`, never both, and only the kinds the schema offers. Prefer a precise CSS
@@ -33,7 +34,8 @@ selector found in the DOM over coordinates.
 
 If the user asks you to find out or produce information (an answer, a value,
 extracted data, …), put it in `answer` in your final response, the one with
-`taskComplete: true`. Otherwise leave `answer` out (or `null`, if the schema requires it).
+`taskComplete: true`. Otherwise leave `answer` out (or `null`, if the schema
+requires it).
 
 Situations and examples:
 

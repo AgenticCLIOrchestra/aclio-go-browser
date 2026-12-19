@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Requires aclio-go v0.24.5 (from v0.20.0): its schema dialects, Codex's failure reasons in errors, field resolution and union fixes, and Claude-side fixes (a structured result without `structured_output` is an error, `claude.ErrNoStructuredOutput`, not a zero value)
+- The turn prompt (`agent/INITIAL_PROMPT.md`) has the agent leave out `actions`, `answer` and unused optional fields, or set them to `null` where the schema requires them (Codex's strict dialect), never `""` or `0`
 - `action.Schema`, `preset.Schema` and `agent.ResponseSchema` take a `jsonschema.Dialect`
 - The README (One session per task, the response schema's dialect, `action.Schema`, MCP mode's `act`, the e2e tests) describes it
 - New tests: `TestResponseSchemaClaudePinned`, `TestResponseSchemaStrict`, `TestResponseStrictDecode`, `TestPrepareSchemaDialect`, `TestSchemaStrictTargeting`, `TestE2ETurnsCodex`; updated: `TestSchemaErrors`, `TestNVDAModesRestriction`
