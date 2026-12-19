@@ -51,8 +51,9 @@ window.$toggle = () => document.getElementById('host').shadowRoot.getElementById
 // from its tree whatever changed it, and NVDA speaks them for the focus
 // (event_stateChange, event_valueChange), in browse and focus mode alike; a
 // text field's value change it doesn't speak
-// (EditableTextWithAutoSelectDetection). VoiceOver is unchanged: it hears
-// none of it.
+// (EditableTextWithAutoSelectDetection). VoiceOver hears none of it in
+// the light DOM, but does for the focused element inside a shadow root
+// (Chromium posts its notifications from the tree whatever changed it).
 func TestE2ENVDAPropertyStateChange(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, propertyStatePage)
