@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.370.0] - 2026-12-19
+
+### Added
+- NVDA hears two changes to the focused element (and its active descendant) that were silent while focus stayed put:
+  - A new `aria-current`, such as a keydown handler marking the already-focused nav link or pagination button with `aria-current="page"`: Chromium sends `ARIA_CURRENT_CHANGED` as `IA2_EVENT_OBJECT_ATTRIBUTE_CHANGED`, and ia2Web's `event_IA2AttributeChange` says "current page" for the focus; nothing when it is removed. The page side now watches `aria-current` for NVDA alone (`NVDA_WATCH`)
+  - A new name taken from a related element: the text of its `aria-labelledby` target or of its `<label>` changing ("Mute" / "Unmute" labelled by a span, a label gaining "(required)"). Chromium sends `EVENT_OBJECT_NAMECHANGE` for any name not from contents, and NVDA's `event_nameChange` speaks it. A new observer, beside the `aria-describedby` one, queues it for NVDA alone (`recordNVDA`)
+- VoiceOver is unchanged: Chromium posts no Mac notification for either
+- The README (Focus stayed on the same element) describes it
+- New test: `TestE2ENVDACurrentAndLabelChange`
+
 ## [0.369.0] - 2026-12-19
 
 ### Added
@@ -4886,6 +4896,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.370.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.369.0...v0.370.0
 [0.369.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.368.0...v0.369.0
 [0.368.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.367.0...v0.368.0
 [0.367.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.366.0...v0.367.0

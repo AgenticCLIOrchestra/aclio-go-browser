@@ -375,9 +375,13 @@ const announcerJS = `(() => {
     'aria-valuetext', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-description',
     'aria-hidden', 'aria-level', 'aria-posinset', 'aria-setsize', 'disabled', 'checked',
     'selected', 'value', 'required', 'readonly', 'hidden', 'open', 'title'];
-  // NVDA alone hears of more (recordNVDA): a header's aria-sort, and the
-  // states of the focus's ancestors (event_stateChange on a focus ancestor).
-  const NVDA_WATCH = WATCH.concat(['aria-sort']);
+  // NVDA alone hears of more (recordNVDA): a header's aria-sort, the
+  // focus's aria-current (Chromium's ARIA_CURRENT_CHANGED is
+  // IA2_EVENT_OBJECT_ATTRIBUTE_CHANGED, which ia2Web's IA2AttributeChange
+  // speaks for the focus as "current page"; Chromium posts no Mac
+  // notification for it), and the states of the focus's ancestors
+  // (event_stateChange on a focus ancestor).
+  const NVDA_WATCH = WATCH.concat(['aria-sort', 'aria-current']);
   const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
   // The form popups (formpopup.go) call it when a popup opens, moves or
   // closes: NVDA alone has its rows as focus.
@@ -470,6 +474,25 @@ const announcerJS = `(() => {
     if (!el) return;
     const ad = activeOf(el);
     const targets = describedBy(el).concat(ad ? describedBy(ad) : []);
+    if (!targets.length) return;
+    if (ms.some((m) => targets.some((t) => t.contains(m.target)))) recordNVDA();
+  }, { childList: true, characterData: true, subtree: true });
+  // The text of the focused element's (or its active descendant's)
+  // aria-labelledby targets or associated <label>s (el.labels) changing
+  // changes its name: Chromium sends EVENT_OBJECT_NAMECHANGE for it (it
+  // skips only a name from contents), and NVDA alone speaks the new name
+  // (event_nameChange); the element NVDA has as its focus (deepFocused),
+  // inside a shadow root too.
+  const labelledBy = (el) => {
+    const ids = (el.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean);
+    const root = el.getRootNode();
+    return ids.map((id) => byId(root, id)).filter(Boolean).concat(Array.from(el.labels || []));
+  };
+  watch((ms) => {
+    const el = deepFocused();
+    if (!el || isFrame(el)) return;
+    const ad = activeOf(el);
+    const targets = labelledBy(el).concat(ad ? labelledBy(ad) : []);
     if (!targets.length) return;
     if (ms.some((m) => targets.some((t) => t.contains(m.target)))) recordNVDA();
   }, { childList: true, characterData: true, subtree: true });
