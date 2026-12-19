@@ -14,10 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - a change in place of the inner element is heard: "More", "expanded", "button", the control read again, cut off by live text given with it as in the light DOM (`noteChangeVOFor`); a new name from an `aria-labelledby` target or `<label>` ("Unmute"), too (`aria-current` stays NVDA's alone)
   - a shadow root's live regions reach VoiceOver's live region rules ("Saved"), reveals by CSS, a popover or `<details>` included: the page side no longer marks a shadow root's records NVDA's alone (`liveRecord.NVDA` removed)
   - an editable combo box inside a component gets VoiceOver's selected-children behaviour (`preset.VoiceOverEditableComboBox` on the inner element, its controlled popup read from it)
+- Typing in a field inside a component is echoed as in the light DOM ("a", "b", "b" for Backspace; an editable combo box's "c" after its popup, Enter's value after the reread): `voiceOverCaretJS` goes through the inner element, and `voEchoAfterChange` runs after `shadowVO`
 - Kept as before, as Chromium posts nothing VoiceOver hears for them: a description change (DESCRIPTION_CHANGED is among the Mac manager's unused events) and the item selected in the list the focus controls (NVDA's `event_selection`)
 - NVDA is unchanged
 - The README (Shadow DOM, under the live regions) describes it
-- Updated tests: `TestE2EShadowDOMChanges` (VoiceOver's speech per step, open and closed roots), `TestVoiceOverLiveSpoken`, `TestLiveRevealed`; new test: `TestVoiceOverComponentFocus`
+- Updated tests: `TestE2EShadowDOMChanges` (VoiceOver's speech per step, open and closed roots), `TestVoiceOverLiveSpoken`, `TestLiveRevealed`; new tests: `TestVoiceOverComponentFocus`, `TestE2EShadowDOMEditableComboBox`
 
 ## [0.372.0] - 2026-12-19
 
