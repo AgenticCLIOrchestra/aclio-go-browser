@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.377.0] - 2026-12-19
+
+### Fixed
+- Turn mode (`ModeTurns`, the default) works on Codex: it failed at the first turn of every task, as Codex's `--output-schema` is OpenAI's strict structured output, which refused the response schema built in Claude's dialect before the model ran ("invalid_json_schema (400): … 'required' is required to be supplied and to be an array including every key in properties. Missing 'actions'."). The response schema is now built in the request provider's dialect (`aclio.SchemaDialect(Provider)`), sent by `agent.StartSession` and each turn and shown in the prompt as `{response_schema}`:
+  - Claude: unchanged, byte for byte
+  - Codex (`jsonschema.DialectOpenAIStrict`): every property required, `actions` (`anyOf` an array or `null`) and `answer` (`["string", "null"]`) nullable; each action an `anyOf` variant of its own, a closed `{type, data}` envelope whose `type` is that one action and whose `data` is its payload alone, every field required and the optional ones nullable, so the model can't pair one action's `type` with another's fields. The preset's targeting is applied inside each variant (a removed `selector`, `point` or `target` leaves `required` too, a nullable `target` restricted inside its `anyOf`), and `NVDAModes` narrows `nvdaChangeMode`'s `mode` enum, keeping its `null`. The schema is checked with `jsonschema.CheckStrict` before it is sent
+  - a strict answer's `null` fields decode as the fields a Claude answer leaves out, so `action.Validate` and `preset.Check` see the same values
+  - the MCP `act` tool's input schema stays in Claude's dialect on both providers (a tool input schema isn't a strict structured output)
+
+### Changed
+- Requires aclio-go v0.24.5 (from v0.20.0): its schema dialects, Codex's failure reasons in errors, field resolution and union fixes, and Claude-side fixes (a structured result without `structured_output` is an error, `claude.ErrNoStructuredOutput`, not a zero value)
+- The turn prompt (`agent/INITIAL_PROMPT.md`) has the agent leave out `actions`, `answer` and unused optional fields, or set them to `null` where the schema requires them (Codex's strict dialect), never `""` or `0`
+- `action.Schema`, `preset.Schema` and `agent.ResponseSchema` take a `jsonschema.Dialect`
+- The README (One session per task, the response schema's dialect, `action.Schema`, MCP mode's `act`, the e2e tests) describes it
+- New tests: `TestResponseSchemaClaudePinned`, `TestResponseSchemaStrict`, `TestResponseStrictDecode`, `TestPrepareSchemaDialect`, `TestSchemaStrictTargeting`, `TestE2ETurnsCodex`; updated: `TestSchemaErrors`, `TestNVDAModesRestriction`
+
 ## [0.376.0] - 2026-12-19
 
 ### Added
@@ -4992,6 +5008,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.377.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.376.0...v0.377.0
 [0.376.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.375.0...v0.376.0
 [0.375.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.374.0...v0.375.0
 [0.374.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.373.1...v0.374.0

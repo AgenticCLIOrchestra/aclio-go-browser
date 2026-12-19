@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -81,7 +83,7 @@ func TestCamelCase(t *testing.T) {
 			t.Errorf("type %q is not camelCase", typ)
 		}
 	}
-	s, err := Schema(All(), Targeting{Selector: true, Point: true})
+	s, err := Schema(All(), Targeting{Selector: true, Point: true}, jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +112,7 @@ func TestAllReturnsCopy(t *testing.T) {
 
 // Artifacts are create-only: no payload carries a way to overwrite one.
 func TestArtifactsAreCreateOnly(t *testing.T) {
-	s, err := Schema(ArtifactTypes(), Targeting{Selector: true, Point: true})
+	s, err := Schema(ArtifactTypes(), Targeting{Selector: true, Point: true}, jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +150,7 @@ func targetProps(t *testing.T, s map[string]any) (map[string]any, bool) {
 func TestSchemaTargeting(t *testing.T) {
 	types := []Type{TypeType, TypeScreenshot}
 
-	s, err := Schema(types, Targeting{Selector: true})
+	s, err := Schema(types, Targeting{Selector: true}, jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +165,7 @@ func TestSchemaTargeting(t *testing.T) {
 		t.Error("selector missing")
 	}
 
-	s, err = Schema(types, Targeting{})
+	s, err = Schema(types, Targeting{}, jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,6 +179,58 @@ func TestSchemaTargeting(t *testing.T) {
 	}
 }
 
+// In the strict dialect each type is an envelope of its own, its target
+// (nullable or not) restricted inside it, a removed name leaving required
+// too; nested in an object, it passes CheckStrict.
+func TestSchemaStrictTargeting(t *testing.T) {
+	types := []Type{TypeClick, TypeType, TypeScroll}
+	s, err := Schema(types, Targeting{Point: true}, jsonschema.DialectOpenAIStrict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped, _ := json.Marshal(map[string]any{
+		"type": "object", "additionalProperties": false, "required": []string{"a"},
+		"properties": map[string]any{"a": s},
+	})
+	if err := jsonschema.CheckStrict(wrapped); err != nil {
+		t.Fatal(err)
+	}
+	variants := s["anyOf"].([]any)
+	if len(variants) != len(types) {
+		t.Fatalf("%d variants", len(variants))
+	}
+	for i, v := range variants {
+		props := v.(map[string]any)["properties"].(map[string]any)
+		if enum := props["type"].(map[string]any)["enum"]; !reflect.DeepEqual(enum, []any{string(types[i])}) {
+			t.Errorf("variant %d type = %v", i, enum)
+		}
+		target, ok := props["data"].(map[string]any)["properties"].(map[string]any)["target"].(map[string]any)
+		if types[i] == TypeScroll {
+			if ok {
+				t.Error("scroll has a target")
+			}
+			continue
+		}
+		if anyOf, ok := target["anyOf"].([]any); ok {
+			target = anyOf[0].(map[string]any)
+		}
+		if _, ok := target["properties"].(map[string]any)["selector"]; ok || !reflect.DeepEqual(target["required"], []string{"point"}) {
+			t.Errorf("%s target = %v, want point alone", types[i], target)
+		}
+	}
+
+	s, err = Schema([]Type{TypeType, TypeScreenshot}, Targeting{}, jsonschema.DialectOpenAIStrict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range s["anyOf"].([]any) {
+		data := v.(map[string]any)["properties"].(map[string]any)["data"].(map[string]any)
+		if _, ok := data["properties"].(map[string]any)["target"]; ok || slices.Contains(data["required"].([]string), "target") {
+			t.Errorf("target offered with no targeting: %v", data)
+		}
+	}
+}
+
 func TestSchemaErrors(t *testing.T) {
 	cases := map[string][]Type{
 		"empty":                   nil,
@@ -185,9 +239,14 @@ func TestSchemaErrors(t *testing.T) {
 		"needs target, gets none": {TypeClick},
 	}
 	for name, types := range cases {
-		if _, err := Schema(types, Targeting{}); err == nil {
-			t.Errorf("%s: want error", name)
+		for _, d := range []jsonschema.Dialect{jsonschema.DialectClaude, jsonschema.DialectOpenAIStrict} {
+			if _, err := Schema(types, Targeting{}, d); err == nil {
+				t.Errorf("%s (dialect %d): want error", name, d)
+			}
 		}
+	}
+	if _, err := Schema([]Type{TypeWait}, Targeting{}, jsonschema.Dialect(9)); err == nil {
+		t.Error("unknown dialect: want error")
 	}
 }
 
@@ -293,7 +352,7 @@ func TestNVDAModes(t *testing.T) {
 	if m, err := ResolveNVDAMode(""); err != nil || m != NVDAModeFocus {
 		t.Errorf("zero = %q, %v", m, err)
 	}
-	s, err := Schema([]Type{TypeNVDAChangeMode}, Targeting{})
+	s, err := Schema([]Type{TypeNVDAChangeMode}, Targeting{}, jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}

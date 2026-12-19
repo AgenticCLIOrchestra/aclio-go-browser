@@ -13,6 +13,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
+	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
 func state(dir string) preset.State {
@@ -340,7 +341,7 @@ func TestLockDown(t *testing.T) {
 }
 
 func TestResponseSchemaAndDecode(t *testing.T) {
-	s, err := ResponseSchema(preset.Blind())
+	s, err := ResponseSchema(preset.Blind(), jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}

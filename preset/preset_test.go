@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -796,13 +797,23 @@ func TestNVDAModesRestriction(t *testing.T) {
 			t.Errorf("blind refuses %q: %v", m, err)
 		}
 	}
-	s, err := Schema(blind)
+	s, err := Schema(blind, jsonschema.DialectClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
 	enum := s["properties"].(map[string]any)["data"].(map[string]any)["properties"].(map[string]any)["mode"].(map[string]any)["enum"]
 	if want := []any{"Focus", "Browse", "One-key pass-through", "Input help", "Review", "Native selection"}; !reflect.DeepEqual(enum, want) {
 		t.Errorf("blind mode enum = %v, want %v", enum, want)
+	}
+	// In the strict dialect mode is nullable, in nvdaChangeMode's own variant:
+	// the narrowed enum keeps null.
+	s, err = Schema(blind, jsonschema.DialectOpenAIStrict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strictMode := schemaData(s, action.TypeNVDAChangeMode)["properties"].(map[string]any)["mode"].(map[string]any)
+	if want := []any{"Focus", "Browse", "One-key pass-through", "Input help", "Review", "Native selection", nil}; !reflect.DeepEqual(strictMode["enum"], want) {
+		t.Errorf("blind strict mode enum = %v, want %v", strictMode["enum"], want)
 	}
 	// Other presets aren't restricted: one without NVDAModes allows every mode.
 	open := Blind()

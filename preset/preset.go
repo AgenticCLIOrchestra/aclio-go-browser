@@ -22,6 +22,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
 // Preset is an agent persona. A preset shapes what the agent is offered (its
@@ -683,7 +684,7 @@ func Validate(p Preset) error {
 	if p.Describe == nil {
 		errs = append(errs, errors.New("describe is nil"))
 	}
-	if _, err := Schema(p); err != nil {
+	if _, err := Schema(p, jsonschema.DialectClaude); err != nil {
 		errs = append(errs, err)
 	}
 	if _, err := ResolveLanguage(p.Language); err != nil {
@@ -738,22 +739,47 @@ func Validate(p Preset) error {
 	return nil
 }
 
-// Schema returns the JSON schema of one action the agent may emit under p.
-// The nvdaChangeMode mode is limited to p.NVDAModes when set.
-func Schema(p Preset) (map[string]any, error) {
-	s, err := action.Schema(p.Actions, p.Targeting)
+// Schema returns the JSON schema of one action the agent may emit under p,
+// in dialect (see action.Schema). The nvdaChangeMode mode is limited to
+// p.NVDAModes when set; in jsonschema.DialectOpenAIStrict, where mode is
+// nullable, its enum keeps null.
+func Schema(p Preset, dialect jsonschema.Dialect) (map[string]any, error) {
+	s, err := action.Schema(p.Actions, p.Targeting, dialect)
 	if err != nil || p.NVDAModes == nil || !Allows(p, action.TypeNVDAChangeMode) {
 		return s, err
 	}
-	data, _ := s["properties"].(map[string]any)["data"].(map[string]any)
+	data := schemaData(s, action.TypeNVDAChangeMode)
 	if mode, ok := data["properties"].(map[string]any)["mode"].(map[string]any); ok {
-		enum := make([]any, len(p.NVDAModes))
-		for i, m := range p.NVDAModes {
-			enum[i] = string(m)
+		enum := make([]any, 0, len(p.NVDAModes)+1)
+		for _, m := range p.NVDAModes {
+			enum = append(enum, string(m))
+		}
+		if old, _ := mode["enum"].([]any); slices.Contains(old, nil) {
+			enum = append(enum, nil)
 		}
 		mode["enum"] = enum
 	}
 	return s, nil
+}
+
+// schemaData returns the data schema t's actions have in the action schema
+// s: the one data of a jsonschema.DialectClaude envelope, or the data of t's
+// own variant in a jsonschema.DialectOpenAIStrict anyOf (nil if s has none).
+func schemaData(s map[string]any, t action.Type) map[string]any {
+	variants, ok := s["anyOf"].([]any)
+	if !ok {
+		data, _ := s["properties"].(map[string]any)["data"].(map[string]any)
+		return data
+	}
+	for _, v := range variants {
+		props, _ := v.(map[string]any)["properties"].(map[string]any)
+		typ, _ := props["type"].(map[string]any)
+		if enum, _ := typ["enum"].([]any); slices.Equal(enum, []any{string(t)}) {
+			data, _ := props["data"].(map[string]any)
+			return data
+		}
+	}
+	return nil
 }
 
 // AllowedNVDAModes are the modes p lets an nvdaChangeMode action set:

@@ -35,6 +35,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
+	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
 // DefaultInitialPrompt is our template for the first turn. It uses every
@@ -192,23 +193,50 @@ func RenderSubsequent(req SubsequentRequest) (string, error) {
 	return text, err
 }
 
-// ResponseSchema returns the JSON schema of a Response under p: the actions
-// it may contain are p's.
-func ResponseSchema(p preset.Preset) (map[string]any, error) {
-	item, err := preset.Schema(p)
+// ResponseSchema returns the JSON schema of a Response under p, in dialect
+// (aclio.SchemaDialect gives a provider's): the actions it may contain are
+// p's (see preset.Schema). In jsonschema.DialectClaude only taskComplete is
+// required. In jsonschema.DialectOpenAIStrict (Codex) every property is
+// required, actions and answer being nullable instead, and the schema is
+// checked with jsonschema.CheckStrict.
+func ResponseSchema(p preset.Preset, dialect jsonschema.Dialect) (map[string]any, error) {
+	item, err := preset.Schema(p, dialect)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	if dialect != jsonschema.DialectOpenAIStrict {
+		return map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"taskComplete": map[string]any{"type": "boolean", "description": "true once the task is done"},
+				"actions":      map[string]any{"type": "array", "items": item, "description": "the next actions, in order; omit when taskComplete"},
+				"answer":       map[string]any{"type": "string", "description": "information the task asked for; only with taskComplete"},
+			},
+			"required":             []string{"taskComplete"},
+			"additionalProperties": false,
+		}, nil
+	}
+	s := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"taskComplete": map[string]any{"type": "boolean", "description": "true once the task is done"},
-			"actions":      map[string]any{"type": "array", "items": item, "description": "the next actions, in order; omit when taskComplete"},
-			"answer":       map[string]any{"type": "string", "description": "information the task asked for; only with taskComplete"},
+			"actions": map[string]any{
+				"anyOf":       []any{map[string]any{"type": "array", "items": item}, map[string]any{"type": "null"}},
+				"description": "the next actions, in order; null when taskComplete",
+			},
+			"answer": map[string]any{"type": []any{"string", "null"}, "description": "information the task asked for; only with taskComplete, else null"},
 		},
-		"required":             []string{"taskComplete"},
+		"required":             []string{"taskComplete", "actions", "answer"},
 		"additionalProperties": false,
-	}, nil
+	}
+	b, err := json.Marshal(s)
+	if err != nil {
+		return nil, fmt.Errorf("encoding the response schema: %w", err)
+	}
+	if err := jsonschema.CheckStrict(b); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 func run(base aclio.Request, text, schema, sessionID string, resumeTotals *aclio.Totals) (Turn, error) {
@@ -242,7 +270,7 @@ func StartSession(base aclio.Request, p preset.Preset) (*aclio.Session, error) {
 	if err := preset.Validate(p); err != nil {
 		return nil, fmt.Errorf("agent: %w", err)
 	}
-	s, err := ResponseSchema(p)
+	s, err := ResponseSchema(p, aclio.SchemaDialect(req.Provider))
 	if err != nil {
 		return nil, fmt.Errorf("agent: %w", err)
 	}

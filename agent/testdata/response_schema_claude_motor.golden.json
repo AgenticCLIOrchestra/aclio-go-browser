@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "actions": {
+      "description": "the next actions, in order; omit when taskComplete",
+      "items": {
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "description": "tabSwitch/tabClose: 1-based position of the tab",
+                "type": "integer"
+              },
+              "key": {
+                "description": "press: key or chord to press, e.g. Enter, Tab, Shift+Tab; VO+ArrowRight is a VoiceOver key",
+                "type": "string"
+              },
+              "milliseconds": {
+                "description": "wait: how long to wait, in milliseconds",
+                "type": "integer"
+              },
+              "text": {
+                "description": "type: the text to type",
+                "type": "string"
+              },
+              "url": {
+                "description": "goTo: absolute http(s) URL, about:blank, root-relative path, or path relative to the current page",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "type",
+              "press",
+              "wait",
+              "tabOpen",
+              "tabSwitch",
+              "tabClose",
+              "goTo"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "answer": {
+      "description": "information the task asked for; only with taskComplete",
+      "type": "string"
+    },
+    "taskComplete": {
+      "description": "true once the task is done",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "taskComplete"
+  ],
+  "type": "object"
+}

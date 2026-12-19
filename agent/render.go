@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	aclio "github.com/agenticcliorchestra/aclio-go"
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -26,7 +27,7 @@ func renderInitial(req InitialRequest) (text, schema string, err error) {
 	if strings.TrimSpace(req.Task) == "" {
 		return "", "", errors.New("agent: Task is required")
 	}
-	pageState, schema, err := prepare(req.Preset, req.State, req.Request.Dir)
+	pageState, schema, err := prepare(req.Preset, req.State, req.Request)
 	if err != nil {
 		return "", "", err
 	}
@@ -53,7 +54,7 @@ func renderSubsequent(req SubsequentRequest) (text, schema string, err error) {
 	if strings.TrimSpace(req.Prompt) == "" {
 		return "", "", errors.New("agent: Prompt is required (DefaultSubsequentPrompt is ours)")
 	}
-	pageState, schema, err := prepare(req.Preset, req.State, req.Request.Dir)
+	pageState, schema, err := prepare(req.Preset, req.State, req.Request)
 	if err != nil {
 		return "", "", err
 	}
@@ -70,19 +71,19 @@ func renderSubsequent(req SubsequentRequest) (text, schema string, err error) {
 }
 
 // prepare checks what every turn needs and returns the page description and
-// the response schema.
-func prepare(p preset.Preset, st preset.State, dir string) (pageState, schema string, err error) {
+// the response schema, in the dialect of base.Provider (the one sent to it).
+func prepare(p preset.Preset, st preset.State, base aclio.Request) (pageState, schema string, err error) {
 	if err := preset.Validate(p); err != nil {
 		return "", "", fmt.Errorf("agent: %w", err)
 	}
-	if err := checkDir(dir); err != nil {
+	if err := checkDir(base.Dir); err != nil {
 		return "", "", err
 	}
-	rel, err := relativeState(st, dir)
+	rel, err := relativeState(st, base.Dir)
 	if err != nil {
 		return "", "", err
 	}
-	s, err := ResponseSchema(p)
+	s, err := ResponseSchema(p, aclio.SchemaDialect(base.Provider))
 	if err != nil {
 		return "", "", fmt.Errorf("agent: %w", err)
 	}
