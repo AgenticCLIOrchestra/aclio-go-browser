@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -63,6 +64,48 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 			if !reflect.DeepEqual(nvda, c.nvda) || len(vo) != 0 {
 				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", mode, c.label, nvda, vo, c.nvda)
 			}
+		}
+		browseStep(t, b, js("document.activeElement.blur()"))
+	}
+}
+
+// NVDA's edit echoes in a field inside a shadow root, open or closed, as in
+// the light DOM (TestE2EFocusModeEditing): its focus is the inner <input>
+// (Chromium's FocusedElement), not the host document.activeElement gives,
+// so Backspace speaks the character it deleted, a caret key the character
+// at the caret, Delete the one now at the caret.
+func TestE2EShadowDOMEditing(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, shadowChangesPage)
+	b := openAnnouncing(t, srv, "/")
+	// Loaded again with the page side installed from the start, so it sees
+	// the closed root made.
+	if err := Navigate(b, srv.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	for _, mode := range []string{"open", "closed"} {
+		field := "$s('" + mode + "', 'name')"
+		// Focus mode stays on from the open root's field: its sound only the first time.
+		if nvda, _, _ := browseStep(t, b, js(field+".focus()")); !reflect.DeepEqual(slices.DeleteFunc(nvda, func(s string) bool { return s == "(sound: focus mode)" }), []string{"Name", "edit", "Your full name", "blank"}) {
+			t.Fatalf("%s root, focus: NVDA %q", mode, nvda)
+		}
+		for _, c := range []struct {
+			key  string
+			want []string
+		}{
+			{"a", []string{"a"}},
+			{"b", []string{"b"}},
+			{"Backspace", []string{"b"}}, // the character deleted
+			{"ArrowLeft", []string{"a"}},
+			{"Delete", []string{"blank"}}, // the character now at the caret
+		} {
+			if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+				t.Errorf("%s root, %s: NVDA %q, want %q", mode, c.key, nvda, c.want)
+			}
+		}
+		if v, _ := b.active.Evaluate(`() => ` + field + `.value`); v != "" {
+			t.Errorf("%s root: value %q, want empty", mode, v)
 		}
 		browseStep(t, b, js("document.activeElement.blur()"))
 	}

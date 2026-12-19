@@ -110,6 +110,21 @@ const componentInnerJS = `function () {
   return x === this ? null : x;
 }`
 
+// componentInner is the CDP object id, in group, of the element focus is on
+// inside the shadow roots the element with object id id hosts
+// (componentInnerJS); id itself when focus isn't inside them.
+func componentInner(s playwright.CDPSession, id, group string) string {
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{"objectId": id, "functionDeclaration": componentInnerJS, "objectGroup": group}, &res) != nil || res.Result.ObjectID == "" {
+		return id
+	}
+	return res.Result.ObjectID
+}
+
 // addComponentFocus sets fe.NVDAFocus to the element focus is on inside the
 // page's own shadow roots that fe (with CDP object id id) hosts, a web
 // component's, marked ComponentFocus: document.activeElement is the host

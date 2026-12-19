@@ -908,9 +908,9 @@ func evalValue(a *announcer, expr string, out any) error {
 	return unmarshalValue(res.Result.Value, out)
 }
 
-// callOnFocus calls fn on the focused element, inside the iframe that has
-// focus if one does, into out; with nothing focused, on the top document's
-// body.
+// callOnFocus calls fn on the focused element (see focusObject: inside the
+// iframe that has focus and the shadow roots it hosts) into out; with
+// nothing focused, on the top document's body.
 func callOnFocus(a *announcer, fn string, out any) error {
 	id, err := focusObject(a)
 	if err != nil {
@@ -920,11 +920,18 @@ func callOnFocus(a *announcer, fn string, out any) error {
 }
 
 // focusObject is the CDP object id of the focused element, inside the iframe
-// that has focus if one does; with nothing focused, the top document's body.
+// that has focus if one does and inside the page's own shadow roots (open
+// and closed, a web component's) the element hosts; with nothing focused,
+// the top document's body. In a shadow root document.activeElement is the
+// host, but focus is on the inner element (Chromium's FocusedElement, the
+// focus it exposes to screen readers), so that is the element read.
 func focusObject(a *announcer) (string, error) {
 	id, _, _, err := deepFocus(a.cdp, reportGroup)
-	if err != nil || id != "" {
-		return id, err
+	if err != nil {
+		return "", err
+	}
+	if id != "" {
+		return componentInner(a.cdp, id, reportGroup), nil
 	}
 	var res struct {
 		Result struct {
