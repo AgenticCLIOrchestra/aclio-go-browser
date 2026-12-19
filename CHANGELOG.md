@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.378.0] - 2026-12-19
+
+### Added
+- The NVDA key pressed twice is passed through, as NVDA does (keyboardHandler's `_processKeyDownEvent`: `bypassNVDAModifier`, `lastNVDAModifierReleaseTime`). The same key again, alone, with no other action between, in one batch (the repeat rule, within `multiPressTimeout`), is an ordinary key:
+  - Caps Lock with `NVDASettings.CapsLockNVDAKey`: the second press toggles Caps Lock through the plain toggle path, NVDA saying "caps lock on" / "caps lock off" (`reportExtra`, cut off and kept for NVDA+X as any toggle's; asleep, without a word), and typing then goes as with Caps Lock on (capitals, the lowercase beep)
+  - Insert (written `NVDA` too): the second press reaches the page as Insert
+  - presses alternate, as `_handleNVDAModifierKey` clears `lastNVDAModifier` for the passed press: kept, passed, kept, passed; `Shift+CapsLock` and the like are never passed
+  - in input help the first press is named "NVDA", the passed one by its own key ("caps lock", "insert"); the Input Gestures dialog's capture takes the passed press as that key's gesture and refuses the kept one as a lone modifier
+- VoiceOver is unchanged: its "caps lock on" / "caps lock off" (`Preset.VoiceOverCapsLockOff`) isn't said for the NVDA key's passed Caps Lock
+
+### Fixed
+- A lone Insert (or `NVDA`), and Insert with other modifiers, reached the page: NVDA traps the NVDA key when it has no script (`_executeKeyDownGesture`), asleep too, so it now does nothing and doesn't reach the page
+- In one-key pass-through (NVDA+F2), Caps Lock with `CapsLockNVDAKey` goes straight to the page, toggling without a word, as `_shouldPassKeyThrough` runs first; it was kept
+
+### Changed
+- The README (pressing twice or three times, Caps Lock, the toggle keys, typing alerts) and the agent's `SCREEN_READER.md` describe it
+- New test: `TestNVDAKeyDoublePress`; updated: `TestInsertForNVDAKey`, `TestE2EToggleKeys`, `TestE2ECapsLockBeep`
+
 ## [0.377.1] - 2026-12-19
 
 ### Changed
@@ -5013,6 +5031,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.378.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.1...v0.378.0
 [0.377.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.0...v0.377.1
 [0.377.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.376.0...v0.377.0
 [0.376.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.375.0...v0.376.0

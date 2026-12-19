@@ -371,6 +371,13 @@ func loneModifier(st *nvdaState, k key) bool {
 	return k.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey
 }
 
+// nvdaModifierKey reports whether k's key is an NVDA modifier
+// (KeyboardInputGesture.isNVDAModifierKey): Insert (written NVDA or
+// Insert), and Caps Lock when NVDASettings.CapsLockNVDAKey makes it one.
+func nvdaModifierKey(st *nvdaState, k key) bool {
+	return k.base == "NVDA" || k.base == "Insert" || k.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey
+}
+
 // sayAllLiveAt is where, in the feed, NVDA speaks a live region that speaks
 // while a say all of this batch is still being said, and false when none
 // is. Say all's speech is NVDA's normal priority, queued a reading chunk at

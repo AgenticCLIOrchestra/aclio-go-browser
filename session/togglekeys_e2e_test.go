@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,6 +19,8 @@ import (
 // does then; CapsLock+ is Caps Lock then the key, unless
 // NVDASettings.CapsLockNVDAKey makes it NVDA's. VoiceOver names a lone
 // modifier with "Announce when a modifier key is pressed" on; NVDA never.
+// The NVDA key (Insert, Caps Lock when it is one) does nothing alone, but
+// pressed twice in one batch the second press is an ordinary key.
 func TestE2EToggleKeys(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, editingServer(t), "/edit")
@@ -134,4 +137,32 @@ func TestE2EToggleKeys(t *testing.T) {
 	expect("Caps Lock as an NVDA key", []string{}, press("CapsLock"))
 	expect("a after it", []string{"a"}, press("a"))
 	value("AbCdaE8+5ca")
+	// Pressed twice in one batch (within multiPressTimeout), the second
+	// press is an ordinary key: it toggles Caps Lock, NVDA saying so,
+	// VoiceOver nothing; a third press is NVDA's again.
+	expect("Caps Lock twice as an NVDA key", []string{"caps lock on"}, press("CapsLock"), press("CapsLock"))
+	expect("b after it", []string{"B"}, press("b"))
+	expect("Caps Lock three times as an NVDA key", []string{"caps lock off"}, press("CapsLock"), press("CapsLock"), press("CapsLock"))
+	expect("c after it", []string{"c"}, press("c"))
+	value("AbCdaE8+5caBc")
+	SetNVDASettings(b, nil)
+
+	// Insert, the NVDA key, alone: NVDA keeps it; pressed twice in one
+	// batch, the second press reaches the page.
+	if _, err := b.active.Evaluate(`() => { window.inserts = 0; document.addEventListener('keydown', e => { if (e.key === 'Insert') window.inserts++ }, true) }`); err != nil {
+		t.Fatal(err)
+	}
+	inserts := func(label string, want int) {
+		t.Helper()
+		if n, err := b.active.Evaluate(`() => window.inserts`); err != nil || fmt.Sprint(n) != fmt.Sprint(want) {
+			t.Errorf("%s: the page got Insert %v times (%v), want %d", label, n, err, want)
+		}
+	}
+	expect("Insert", []string{}, press("Insert"))
+	inserts("Insert", 0)
+	expect("Insert twice", []string{}, press("Insert"), press("Insert"))
+	inserts("Insert twice", 1)
+	expect("NVDA three times", []string{}, press("NVDA"), press("NVDA"), press("NVDA"))
+	inserts("NVDA three times", 2)
+	value("AbCdaE8+5caBc")
 }

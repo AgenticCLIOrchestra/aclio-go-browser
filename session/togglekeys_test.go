@@ -1,6 +1,12 @@
 package session
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
 
 func TestSplitCapsLock(t *testing.T) {
 	for in, want := range map[string]string{
@@ -72,5 +78,114 @@ func TestCapsLockRune(t *testing.T) {
 		if got := capsLockRune(in); got != want {
 			t.Errorf("capsLockRune(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// The NVDA key pressed twice, with no other key between, in one batch
+// (within multiPressTimeout): NVDA keeps the first press and passes the
+// second through as an ordinary key (keyboardHandler's bypassNVDAModifier):
+// Caps Lock, an NVDA key, toggles, NVDA saying so, and Insert reaches the
+// page. Presses alternate: kept, passed, kept, passed.
+func TestNVDAKeyDoublePress(t *testing.T) {
+	newBrowser := func() *Browser {
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		b.nvda.settings.CapsLockNVDAKey = true
+		return b
+	}
+	press := func(b *Browser, key string) bool {
+		t.Helper()
+		handled, _, err := nvdaKey(b, key)
+		if err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		return handled
+	}
+
+	b := newBrowser()
+	if !press(b, "CapsLock") || b.nvda.keys.capsLock || len(b.announcer.said) != 0 {
+		t.Errorf("CapsLock once: caps lock %v, said %q", b.nvda.keys.capsLock, preset.NVDASaid(b.announcer.said))
+	}
+	if press(b, "CapsLock") || !b.nvda.keys.capsLock {
+		t.Errorf("CapsLock twice: kept, or caps lock %v", b.nvda.keys.capsLock)
+	}
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"caps lock on"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("CapsLock twice: NVDA said %q, want %q", got, want)
+	}
+	if got := preset.VoiceOverSaid(b.announcer.said); len(got) != 0 {
+		t.Errorf("CapsLock twice: VoiceOver said %q", got)
+	}
+	// The third press is NVDA's again, the fourth passed.
+	b.announcer.said = nil
+	if !press(b, "CapsLock") || !b.nvda.keys.capsLock {
+		t.Errorf("CapsLock a third time: not kept, or caps lock %v", b.nvda.keys.capsLock)
+	}
+	if press(b, "CapsLock") || b.nvda.keys.capsLock {
+		t.Errorf("CapsLock a fourth time: kept, or caps lock %v", b.nvda.keys.capsLock)
+	}
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"caps lock off"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("CapsLock four times: NVDA said %q, want %q", got, want)
+	}
+	// Another key between, or a new batch, and the next press is a first.
+	press(b, "CapsLock")
+	press(b, "Shift")
+	if !press(b, "CapsLock") || b.nvda.keys.capsLock {
+		t.Errorf("CapsLock, Shift, CapsLock: toggled")
+	}
+	resetRepeats(b)
+	if !press(b, "CapsLock") || b.nvda.keys.capsLock {
+		t.Errorf("CapsLock in the next batch: toggled")
+	}
+	// Shift+CapsLock is no lone press: kept every time.
+	b = newBrowser()
+	if !press(b, "Shift+CapsLock") || !press(b, "Shift+CapsLock") || b.nvda.keys.capsLock {
+		t.Errorf("Shift+CapsLock twice: toggled")
+	}
+	// Asleep: the second press toggles without a word.
+	b = newBrowser()
+	enterSleep(nil, b.nvda)
+	if !press(b, "CapsLock") || press(b, "CapsLock") || !b.nvda.keys.capsLock || len(b.announcer.said) != 0 {
+		t.Errorf("asleep, CapsLock twice: caps lock %v, said %q", b.nvda.keys.capsLock, preset.NVDASaid(b.announcer.said))
+	}
+	// In input help the first press is named "NVDA", the passed one by its own key, neither toggling.
+	b = newBrowser()
+	b.nvda.mode = action.NVDAModeInputHelp
+	press(b, "CapsLock")
+	press(b, "CapsLock")
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"NVDA", "caps lock"}; !reflect.DeepEqual(got, want) || b.nvda.keys.capsLock {
+		t.Errorf("input help, CapsLock twice: NVDA said %q, want %q; caps lock %v", got, want, b.nvda.keys.capsLock)
+	}
+	// One-key pass-through: Caps Lock goes straight to the page, toggling
+	// without a word.
+	b = newBrowser()
+	b.nvda.before, b.nvda.mode = action.NVDAModeBrowse, action.NVDAModeOneKeyPass
+	if press(b, "CapsLock") || !b.nvda.keys.capsLock || len(b.announcer.said) != 0 {
+		t.Errorf("pass-through CapsLock: caps lock %v, said %q", b.nvda.keys.capsLock, preset.NVDASaid(b.announcer.said))
+	}
+
+	// Insert (written NVDA too): kept, passed to the page, kept.
+	for _, keys := range [][]string{{"Insert", "Insert", "Insert"}, {"NVDA", "Insert", "NVDA"}} {
+		b = newBrowser()
+		b.nvda.settings.CapsLockNVDAKey = false
+		for i, k := range keys {
+			if got, want := press(b, k), i != 1; got != want {
+				t.Errorf("%q, press %d: kept %v, want %v", keys, i+1, got, want)
+			}
+		}
+		if len(b.announcer.said) != 0 {
+			t.Errorf("%q: NVDA said %q", keys, preset.NVDASaid(b.announcer.said))
+		}
+	}
+	b = newBrowser()
+	press(b, "Insert")
+	press(b, "Tab")
+	if !press(b, "Insert") {
+		t.Error("Insert, another key, Insert: passed")
+	}
+	// Caps Lock without CapsLockNVDAKey is the plain toggle, as before.
+	b = newBrowser()
+	b.nvda.settings.CapsLockNVDAKey = false
+	if press(b, "CapsLock") || !b.nvda.keys.capsLock {
+		t.Errorf("CapsLock, no NVDA key: kept, or caps lock %v", b.nvda.keys.capsLock)
 	}
 }

@@ -348,7 +348,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		key := d.Key
 		echoKey := key
 		if b.announcer != nil && !passing {
-			key = withoutNVDAKey(key)
+			// The NVDA key alone, pressed twice: Insert (insertForNVDAKey).
+			key = insertForNVDAKey(withoutNVDAKey(key))
 			echoKey = key
 		} else if passing {
 			// Windows gets Insert+h, but NVDA's keyboardHandler still

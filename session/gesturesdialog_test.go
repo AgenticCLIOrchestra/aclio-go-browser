@@ -8,6 +8,28 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
+// The NVDA key's passed second press, Insert or NVDA, is captured as kb:insert,
+// shown as "insert" (keyboardHandler.py l.340, mainKeyName).
+func TestPassedNVDAKeyGestureCapture(t *testing.T) {
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b)}
+	b.announcer = a
+	a.last = &preset.FocusedElement{}
+	s := preset.NVDADefaults()
+	SetNVDASettings(b, &s)
+	openGesturesDialog(a)
+	for _, k := range []string{"Insert", "NVDA"} {
+		d := b.nvda.settingsPanel
+		d.gestures.capturing = true
+		d.gestures.pending = &gestureScript{display: "x", script: "x"}
+		gestureCaptured(a, parseKey(k), true)
+		m := d.gestures.menu
+		if m == nil || m.ids[1] != "kb:insert" || m.labels[1] != "insert (keyboard, all layouts)" {
+			t.Errorf("%s: menu %+v", k, m)
+		}
+	}
+}
+
 // NVDA's Input Gestures dialog, with no page: the tree of the scripts a key
 // can be given, its filter, Add (a key captured, then the menu of its ids),
 // "Gesture already assigned", Delete, the context menu, OK saving to
@@ -38,7 +60,7 @@ func TestInputGesturesDialog(t *testing.T) {
 			t.Fatalf("%s: the dialog isn't waiting for a key", k)
 		}
 		from := len(a.said)
-		result := gestureCaptured(a, parseKey(k))
+		result := gestureCaptured(a, parseKey(k), false)
 		if got := said(from); want != nil && !reflect.DeepEqual(got, want) {
 			t.Errorf("capture %s: NVDA said %q, want %q", k, got, want)
 		}

@@ -1788,43 +1788,76 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	st := a.nvda
 	pressed := numLockKey(st, parseKey(key))
 	toggle := toggleKeys[pressed.base]
-	// Caps Lock as an NVDA key: on its own, a modifier NVDA keeps, which
-	// does nothing (NVDA passes the key through when it is pressed twice within
-	// multiPressTimeout, keyboardHandler's lastNVDAModifierReleaseTime; that
-	// double press isn't simulated, even for two presses in one batch).
-	if pressed.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey {
-		// In input help NVDA still names it, "NVDA" (executeGesture runs
-		// input help before it checks for a modifier).
-		if modeOf(st) == action.NVDAModeInputHelp {
-			var msg string
-			nvdaAlone := pressed // keeps its modifiers: shift+NVDA
-			nvdaAlone.base = "NVDA"
-			onDemand(st, func() { msg = inputHelpKey(a, st, nvdaAlone, nvdaAlone, false) })
-			return true, &msg, nil
-		}
-		msg := "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey): pressed alone it did nothing, and it didn't toggle Caps Lock."
-		return true, &msg, nil
-	}
-	skim := st.sayAllCut // the key came during say all
-	if !loneModifier(st, pressed) {
-		st.sayAllCut = false // a modifier leaves it to the next key
-	}
 	// The same key as just before, with no other action between, within one
 	// batch of actions, is a repeated press (NVDA+F10 twice, NVDA+T three
 	// times): presses in one batch are ActionDelay apart, within NVDA's
 	// multiPressTimeout, while the agent's turns are seconds apart, so
 	// Perform forgets the last key when a batch starts (resetRepeats).
-	if gestureID(pressed) == st.lastKey {
+	// NVDA alone and Insert are the same key.
+	id := gestureID(pressed)
+	if pressed.base == "NVDA" {
+		insert := pressed
+		insert.base = "Insert"
+		id = gestureID(insert)
+	}
+	if id == st.lastKey {
 		st.repeats++
 	} else {
 		st.repeats = 0
 	}
-	st.lastKey = gestureID(pressed)
+	st.lastKey = id
 	repeats := st.repeats
+	mode := modeOf(st)
+	// The NVDA key pressed again (Insert, Caps Lock when it is one), alone,
+	// with no key between, within multiPressTimeout of its release: NVDA
+	// passes it through as an ordinary key (keyboardHandler's
+	// _processKeyDownEvent: bypassNVDAModifier, lastNVDAModifierReleaseTime).
+	// The press it passes is no NVDA modifier, so the next one is again
+	// (_handleNVDAModifierKey clears lastNVDAModifier): kept, passed, kept,
+	// passed. Input help and the Input Gestures dialog's capture still see
+	// the passed press, as a key of its own ("caps lock", "insert"): NVDA
+	// decides (isNVDAModifierKey = False) before executeGesture runs them.
+	nvdaModifier := nvdaModifierKey(st, pressed)
+	bypass := nvdaModifier && pressed.plain() && repeats%2 == 1 && mode != action.NVDAModeOneKeyPass
+	capturing := gesturesCapturing(st) && a.cdp != nil
+	skim := st.sayAllCut // the key came during say all
+	if bypass || !loneModifier(st, pressed) {
+		st.sayAllCut = false // a modifier leaves it to the next key
+	}
+	// Caps Lock as an NVDA key: on its own, a modifier NVDA keeps, which
+	// does nothing, unless NVDA passes it through (NVDA+F2, below) or it is
+	// the second of a double press (bypass).
+	if pressed.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey && mode != action.NVDAModeOneKeyPass && !bypass {
+		// In input help NVDA still names it, "NVDA" (executeGesture runs
+		// input help before it checks for a modifier).
+		if mode == action.NVDAModeInputHelp {
+			var msg string
+			nvdaAlone := pressed // keeps its modifiers: shift+NVDA
+			nvdaAlone.base = "NVDA"
+			onDemand(st, func() { msg = inputHelpKey(a, st, nvdaAlone, nvdaAlone, false, false) })
+			return true, &msg, nil
+		}
+		if capturing {
+			msg := gestureCaptured(a, pressed, false)
+			return true, &msg, nil
+		}
+		msg := "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey): pressed alone it did nothing, and it didn't toggle Caps Lock. Pressed again right after, with no other key between, NVDA passes it through: it toggles Caps Lock."
+		return true, &msg, nil
+	}
+	// The second Caps Lock of a double press toggles Caps Lock and reaches
+	// the page, NVDA saying its new state (reportExtra), but asleep
+	// (executeGesture raises NoInputGestureAction first). VoiceOver's Caps
+	// Lock announcement (voToggleKey) is left out: the press is NVDA's.
+	if bypass && pressed.base == "CapsLock" && mode != action.NVDAModeInputHelp && !capturing {
+		on := flipToggle(&st.keys, pressed.base)
+		if mode != action.NVDAModeSleep {
+			reportToggleKey(a, pressed.base, on)
+		}
+		return false, nil, nil
+	}
 	// In the laptop layout a laptop key is read as its desktop key, and a
 	// desktop-only key does nothing (see laptop.go).
 	k, unbound := layoutKey(st.layout, pressed)
-	mode := modeOf(st)
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 
 	// One-key pass-through: this key goes straight to the page (false: not
@@ -1836,6 +1869,19 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		passThroughDone(st)
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
+	}
+	// Insert, the NVDA key, NVDA keeps, with or without other modifiers:
+	// it has no script, so keyboardHandler traps it (_executeKeyDownGesture),
+	// asleep too. Pressed again alone (bypass), it is an ordinary key that
+	// reaches the page; asleep, as every key does.
+	if nvdaModifier && pressed.base != "CapsLock" && mode != action.NVDAModeInputHelp && !capturing {
+		if !bypass {
+			return handled("Insert is NVDA's modifier key: pressed alone it did nothing, and it didn't reach the page. Pressed again right after, with no other key between, NVDA passes it through to the page.")
+		}
+		if mode != action.NVDAModeSleep {
+			msg := "NVDA passed Insert through to the page: the NVDA key pressed twice is an ordinary key."
+			return false, &msg, nil
+		}
 	}
 	// Sleep mode: every key reaches the page, except NVDA+Shift+S
 	// (NVDA+Shift+Z in the laptop layout), which wakes NVDA (and puts it to
@@ -1853,8 +1899,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// NVDA's Input Gestures dialog waiting for a gesture takes the next key
 	// before any of NVDA's commands, input help's and the sleep key's too
 	// (inputCore's captureFunc; see gesturesdialog.go).
-	if gesturesCapturing(st) && a.cdp != nil {
-		return handled(gestureCaptured(a, pressed))
+	if capturing {
+		return handled(gestureCaptured(a, pressed, bypass))
 	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
 		if !modeAllowed(st, action.NVDAModeSleep) {
@@ -1868,7 +1914,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// NVDA says so.
 	if mode == action.NVDAModeInputHelp && pressed.base != "NumLock" {
 		var msg string
-		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound) })
+		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound, bypass) })
 		return handled(msg)
 	}
 	// Speak command keys (NVDA+4): a command key's name, before it does
@@ -2874,12 +2920,13 @@ func withoutNVDAKey(s string) string {
 	return strings.Join(append(kept, base), "+")
 }
 
-// insertForNVDAKey is key s with its NVDA modifier named Insert, the NVDA
-// key's default, which is what Windows gets when NVDA passes a whole key
-// through (keyboardHandler) and a name Playwright knows.
+// insertForNVDAKey is key s with its NVDA key named Insert, the NVDA key's
+// default, which is what Windows gets when NVDA passes a whole key through
+// (keyboardHandler) or the NVDA key pressed twice, and a name Playwright
+// knows: "NVDA+h" is "Insert+h", "NVDA" "Insert".
 func insertForNVDAKey(s string) string {
 	parts := splitKeyParts(s)
-	for i, m := range parts[:len(parts)-1] {
+	for i, m := range parts {
 		if strings.EqualFold(m, "nvda") {
 			parts[i] = "Insert"
 		}
