@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.367.0] - 2026-12-19
+
+### Added
+- NVDA hears alerts and live-region content revealed by CSS, a popover or `<details>`: an element that goes from not rendered to rendered with no `hidden`, `aria-hidden` or `role` change (a `class` taken away, such as Bootstrap's `d-none`; `style.display` / `style.visibility` set; `showPopover()`; a `<details>` opened). To Chromium that is the tree change a `hidden` removal is (`ax_event_generator.cc`, `OnIgnoredChanged`: ALERT when an alert becomes unignored, the visibility:hidden→visible case), so:
+  - an alert revealed that way is NVDA's alert event (IAccessible `event_alert`: "alert", its text, its focusable parts; not when empty or with focus in it)
+  - content revealed inside an active `aria-live` / `status` / `log` region is text inserted into its parent for nvdaHelper's `ia2LiveRegions`, under the same rules as any insertion
+  - content still hidden, an `aria-busy` region root and identical text stay silent
+- The page side watches `class`, `style` and `open` too, and popovers through `beforetoggle` / `toggle`, and keeps each live area's rendering (`checkVisibility`) as last seen, as records carry only old attribute values. Such a reveal is a batch record of its own (`reveal`), marked NVDA's alone (`liveRecord.NVDA`)
+- VoiceOver is unchanged: it leaves these records out, so what it says and remembers stays as before
+- The README (NVDA's live region rules) describes it
+- Updated tests: `TestLiveRevealed`, `TestNVDALiveAlerts`, `TestNVDALiveSpoken`, `TestVoiceOverLiveSpoken`, `TestE2ELiveRegionNVDARules`
+
 ## [0.366.0] - 2026-12-18
 
 ### Added

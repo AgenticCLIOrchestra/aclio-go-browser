@@ -132,6 +132,9 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []
 	}
 	released := false
 	for _, m := range b.Records {
+		if m.NVDA {
+			continue // a reveal by CSS, a popover or <details>: NVDA's alone
+		}
 		if m.Type == "attributes" {
 			if m.Attr == "aria-label" || m.Attr == "aria-description" {
 				continue // NVDA's alone

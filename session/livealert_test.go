@@ -29,6 +29,12 @@ func TestNVDALiveAlerts(t *testing.T) {
 	addText(tb, given, "Now")
 	shownAlert := addEl(tb, body, "DIV", "block", "role", "alert")
 	addText(tb, shownAlert, "Shown")
+	// Revealed by CSS: a class taken away, and a wrapper popover shown.
+	cssAlert := addEl(tb, body, "DIV", "block", "role", "alert")
+	addText(tb, cssAlert, "Required")
+	popover := addEl(tb, body, "DIV", "block")
+	popAlert := addEl(tb, popover, "P", "block", "role", "alert")
+	addText(tb, popAlert, "Copied")
 	// Inserted but left out: empty, hidden, focus in it.
 	empty := addEl(tb, body, "DIV", "block", "role", "alert")
 	addText(tb, empty, "  ")
@@ -43,11 +49,16 @@ func TestNVDALiveAlerts(t *testing.T) {
 		{Type: "attributes", Target: given, Attr: "role", Old: str("status")},
 		{Type: "attributes", Target: shownAlert, Attr: "hidden", Old: str("")},
 		{Type: "attributes", Target: alert, Attr: "aria-hidden", Old: str("false")}, // not a reveal
+		{Type: liveReveal, Target: cssAlert, Attr: "class", NVDA: true},
+		{Type: liveReveal, Target: popover, Attr: "popover", NVDA: true},
+		{Type: liveReveal, Target: hidden, Attr: "style", NVDA: true}, // still hidden
 	}
 	want := []nvdaAlert{
 		{id: alert, parts: []nvdaAlertPart{{kind: 't', text: "Saved"}, {kind: 'f', id: undo}, {kind: 's', id: h}}},
 		{id: given},
 		{id: shownAlert},
+		{id: cssAlert},
+		{id: popAlert},
 	}
 	if got := nvdaLiveAlerts(tb.b); !reflect.DeepEqual(got, want) {
 		t.Errorf("alerts\n%+v\nwant\n%+v", got, want)
@@ -72,6 +83,15 @@ func TestLiveRevealed(t *testing.T) {
 		{"hidden taken away", liveRecord{Type: "attributes", Target: plain, Attr: "hidden", Old: str("")}, true},
 		{"hidden added", liveRecord{Type: "attributes", Target: stillHidden, Attr: "hidden", Old: nil}, false},
 		{"hidden changed", liveRecord{Type: "attributes", Target: stillHidden, Attr: "hidden", Old: str("")}, false},
+		// Rendered by CSS, a popover or <details> (the page's reveal records),
+		// as Chromium's OnIgnoredChanged sees a hidden removal.
+		{"class taken away", liveRecord{Type: liveReveal, Target: alert, Attr: "class", NVDA: true}, true},
+		{"style display set", liveRecord{Type: liveReveal, Target: plain, Attr: "style", NVDA: true}, true},
+		{"popover shown", liveRecord{Type: liveReveal, Target: alert, Attr: "popover", NVDA: true}, true},
+		{"details opened", liveRecord{Type: liveReveal, Target: plain, Attr: "open", NVDA: true}, true},
+		// The attribute records themselves aren't reveals.
+		{"class attribute", liveRecord{Type: "attributes", Target: alert, Attr: "class", Old: str("d-none")}, false},
+		{"style attribute", liveRecord{Type: "attributes", Target: plain, Attr: "style", Old: str("display:none")}, false},
 	} {
 		if got := liveRevealed(tb.b, c.r); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)

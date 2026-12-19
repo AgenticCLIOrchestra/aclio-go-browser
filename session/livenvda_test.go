@@ -147,6 +147,33 @@ func TestNVDALiveSpoken(t *testing.T) {
 			t.Errorf("editable: %+v, want nothing", got)
 		}
 	})
+	t.Run("content revealed by CSS or <details>", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		addText(tb, root, "Hello")
+		toast := addEl(tb, root, "DIV", "block")
+		addText(tb, toast, "Saved")
+		log := addEl(tb, 0, "DIV", "block", "role", "log")
+		details := addEl(tb, log, "DETAILS", "block")
+		addText(tb, addEl(tb, details, "SUMMARY", "block"), "More")
+		more := addText(tb, details, "Retried twice")
+		tb.b.Records = []liveRecord{
+			{Type: liveReveal, Target: toast, Attr: "style", NVDA: true},
+			{Type: liveReveal, Target: more, Attr: "open", NVDA: true},
+		}
+		// The details' new text follows its summary's embedded object, so
+		// Chromium's guess widens the insertion over it.
+		want := []liveSpoken{{Politeness: "polite", Text: "Saved"}, {Politeness: "polite", Text: "More Retried twice"}}
+		if got := nvdaLiveSpoken(tb.b); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+		// A busy root, and content still not rendered: silent.
+		setNode(tb, root, func(n *liveNode) { n.Attrs["aria-busy"] = "true" })
+		setNode(tb, details, func(n *liveNode) { n.Visible = false })
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("busy, hidden: %+v, want nothing", got)
+		}
+	})
 	t.Run("a name change", func(t *testing.T) {
 		tb := newTestBatch()
 		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")

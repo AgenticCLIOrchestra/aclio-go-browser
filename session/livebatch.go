@@ -43,19 +43,30 @@ type liveDocLangFacts struct {
 	Accept string `json:"accept"`
 }
 
-// liveRecord is one MutationRecord, its nodes by id (0 for none).
+// liveRecord is one MutationRecord, its nodes by id (0 for none), or a
+// reveal: a node the page saw go from not rendered to rendered without a
+// hidden, aria-hidden or role change (by a class or style change, a popover
+// shown or a <details> opened; announcerJS's shownBy), which only NVDA's
+// rules read (NVDA).
 type liveRecord struct {
-	Type    string `json:"type"` // "childList", "characterData" or "attributes"
+	Type    string `json:"type"` // "childList", "characterData", "attributes" or "reveal" (liveReveal)
 	Target  int    `json:"target"`
 	Added   []int  `json:"added"`   // childList
 	Removed []int  `json:"removed"` // childList
 	Prev    int    `json:"prev"`    // childList: the previous sibling of the nodes added or removed
 	Next    int    `json:"next"`    // childList: the next sibling
-	Attr    string `json:"attr"`    // attributes: the attribute's name
+	Attr    string `json:"attr"`    // attributes: the attribute's name; reveal: what revealed it ("class", "style", "open" or "popover")
 	// Old is the attribute's value or the text node's data before the
 	// change, nil for an attribute that wasn't there.
 	Old *string `json:"old"`
+	// NVDA marks a record only NVDA's rules read (a reveal): VoiceOver's
+	// (livevoiceover.go) leave it out, so what VoiceOver says and remembers
+	// stays as it was.
+	NVDA bool `json:"nvda"`
 }
+
+// liveReveal is the type of a reveal record (liveRecord).
+const liveReveal = "reveal"
 
 // liveNode is a node as a batch records it.
 type liveNode struct {

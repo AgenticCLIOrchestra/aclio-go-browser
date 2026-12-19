@@ -949,6 +949,26 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 	expect("same text, one node", `document.getElementById('r').textContent = 'Hello world'`, nil, nil)
 	expect("same text again", `document.getElementById('r').textContent = 'Hello world'`, nil, nil)
 	expect("removed", `document.getElementById('r').replaceChildren()`, nil, nil)
+
+	// Revealed with no hidden, aria-hidden or role change: by a class, a
+	// style, a popover or a <details>. To Chromium the node goes from
+	// ignored to shown as with a hidden removal (OnIgnoredChanged), so NVDA
+	// hears its alert event or the region's inserted text. VoiceOver's
+	// lines stay as they were.
+	expect("CSS-hidden set up", `document.body.insertAdjacentHTML('beforeend', '<style>.d-none{display:none}.is-hidden{visibility:hidden}</style>'
+		+ '<div role="alert" class="d-none" id="ca">Card declined</div>'
+		+ '<div role="alert" class="d-none is-hidden" id="cb">Still hidden</div>'
+		+ '<div aria-live="polite"><div id="toast" style="display:none">Saved to drafts</div></div>'
+		+ '<div popover="manual" role="alert" id="pa">Link copied</div>'
+		+ '<div role="log"><details id="dt"><summary>Show more</summary><p>Retried twice</p></details></div>')`, nil, nil)
+	expect("alert revealed by a class", `document.getElementById('ca').classList.remove('d-none')`,
+		nil, []string{"alert", "Card declined"})
+	expect("alert still hidden by another class", `document.getElementById('cb').classList.remove('d-none')`, nil, nil)
+	expect("region content revealed by a style", `document.getElementById('toast').style.display = 'block'`,
+		nil, []string{"Saved to drafts"})
+	expect("popover alert shown", `document.getElementById('pa').showPopover()`, nil, []string{"alert", "Link copied"})
+	expect("details opened in a log", `document.getElementById('dt').open = true`, nil, []string{"Retried twice"})
+	expect("revealed again by the same class change", `document.getElementById('ca').classList.remove('d-none')`, nil, nil)
 }
 
 // In a real multi-select listbox, NVDA says "not selected" for an unselected
