@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.371.1] - 2026-12-19
+
+### Fixed
+- Requires aclio-go v0.18.0. No API changes here. With Codex, every turn after the first resumes the thread in the read-only sandbox (`codex.SandboxReadOnly`), and aclio-go passed the sandbox to `codex exec resume` as `--sandbox`, a flag it doesn't have: a Codex task's second turn failed at once with exit status 2. aclio-go now passes it as `-c sandbox_mode="read-only"`
+- With Codex, `Result.InputTokens` and `OutputTokens` count each turn once: `codex exec resume` reports the thread's running total, so summing the turns counted every earlier turn again. A Codex turn's `InputTokens` now leaves out its cached and cache-write tokens, as a Claude turn's does
+- With Codex, `Result.CostUSD` is the task's cost, priced at LiteLLM's prices from Codex's session files (aclio-go reads them; an `--ephemeral` run keeps none, and costs 0); it was always 0
+
 ## [0.371.0] - 2026-12-19
 
 ### Added
@@ -4916,6 +4923,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.371.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.0...v0.371.1
 [0.371.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.1...v0.371.0
 [0.370.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.0...v0.370.1
 [0.370.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.369.0...v0.370.0
