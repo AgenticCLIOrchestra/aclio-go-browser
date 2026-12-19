@@ -421,8 +421,8 @@ const announcerJS = `(() => {
   }, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
   // A script's change to a control's state or value that changes no
   // attribute: an input's checked or indeterminate, a range's value (value,
-  // valueAsNumber, stepUp, stepDown), a <select>'s value or selectedIndex, an
-  // option's selected, and ARIA set through ElementInternals
+  // valueAsNumber, stepUp, stepDown), a <select>'s value or selectedIndex
+  // (also through select.options), an option's selected, a form's reset(), and ARIA set through ElementInternals
   // (this.internals.ariaExpanded). Chromium raises its events from the
   // accessibility tree whatever changed it (FireGeneratedEvent:
   // CHECKED_STATE_CHANGED, RANGE_VALUE_CHANGED, SELECTED_VALUE_CHANGED, ...),
@@ -481,6 +481,11 @@ const announcerJS = `(() => {
     hook(select, 'value', (el) => el);
     hook(select, 'selectedIndex', (el) => el);
     hook(window.HTMLOptionElement && HTMLOptionElement.prototype, 'selected', selectOf);
+    // select.options.selectedIndex: the collection has no link back to its
+    // <select>, so it is taken from the first option.
+    hook(window.HTMLOptionsCollection && HTMLOptionsCollection.prototype, 'selectedIndex', (c) => (c[0] ? selectOf(c[0]) : null));
+    // form.reset() restores its controls' state without an event.
+    hook(window.HTMLFormElement && HTMLFormElement.prototype, 'reset', (f) => f);
     // ElementInternals has no way back to its element: attachInternals is
     // wrapped to note it.
     const hosts = new WeakMap(); // ElementInternals → its element

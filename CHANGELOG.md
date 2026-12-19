@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - NVDA hears a script's change to the focused control that sets no attribute and dispatches no event, as Chromium raises its events from the accessibility tree whatever changed it (`BrowserAccessibilityManagerWin::FireGeneratedEvent`: `CHECKED_STATE_CHANGED`, `SELECTED_VALUE_CHANGED`, `RANGE_VALUE_CHANGED`, `SELECTED_CHANGED`) and NVDA's `event_stateChange` / `event_valueChange` speak them for the focus:
   - a checkbox's or radio's `.checked` (a keydown handler toggling it: "checked", "not checked") and `.indeterminate` ("half checked")
-  - a `<select>`'s `.value` / `.selectedIndex` and an option's `.selected` (the new option)
+  - a `<select>`'s `.value` / `.selectedIndex` (also `select.options.selectedIndex`) and an option's `.selected` (the new option)
+  - `form.reset()` restoring a control's state ("not checked")
   - a range's `.value`, `.valueAsNumber`, `stepUp()` / `stepDown()` (the new value)
   - ARIA set through `ElementInternals` (`ariaExpanded`: "expanded", `ariaChecked`, `ariaPressed`, `ariaValueNow`, every `aria*` property) on a custom element, in a shadow root too
 - The page side wraps those setters (and `attachInternals`, to know an `ElementInternals`' element) and queues the change for NVDA alone (`recordNVDA`) when it touches NVDA's focus (`deepFocused`), its active descendant or an ancestor of either; the same-element diff says only what changed. A text field's value set by script stays silent (`EditableTextWithAutoSelectDetection.event_valueChange`)

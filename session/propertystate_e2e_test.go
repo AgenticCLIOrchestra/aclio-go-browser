@@ -17,6 +17,11 @@ const propertyStatePage = `<!doctype html><title>Properties</title>
 <label for="size">Size</label><select id="size"><option>Small</option><option>Large</option></select>
 <label for="vol">Volume</label><input type="range" id="vol" min="0" max="100" value="20">
 <label for="q">Query</label><input id="q">
+<form id="f1"><label><input type="checkbox" id="cb2" checked> Remember</label></form>
+<label><input type="radio" name="g" id="ra" checked> A</label>
+<label><input type="radio" name="g" id="rb"> B</label>
+<label><input type="radio" name="h" id="rc"> C</label>
+<form id="f2"><label><input type="radio" name="g" id="rd"> D</label></form>
 <div id="host"></div>
 <script>
 document.getElementById('cb').addEventListener('keydown', (e) => {
@@ -70,7 +75,18 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 			{"keydown unchecking it", "", press("F2"), []string{"not checked"}},
 			{"indeterminate set", "", js("document.getElementById('cb').indeterminate = true"), []string{"half checked"}},
 			{"selectedIndex set", "document.getElementById('size')", js("document.getElementById('size').selectedIndex = 1"), []string{"Large"}},
+			{"options.selectedIndex set", "", js("document.getElementById('size').options.selectedIndex = 0"), []string{"Small"}},
+			{"option selected set", "", js("document.getElementById('size').options[1].selected = true"), []string{"Large"}},
+			{"select value set", "", js("document.getElementById('size').value = 'Small'"), []string{"Small"}},
 			{"range value set", "document.getElementById('vol')", js("document.getElementById('vol').value = 70"), []string{"70"}},
+			{"stepUp", "document.getElementById('vol')", js("document.getElementById('vol').stepUp(5)"), []string{"75"}},
+			{"valueAsNumber set", "", js("document.getElementById('vol').valueAsNumber = 90"), []string{"90"}},
+			{"radio of another group checked", "document.getElementById('ra')", js("document.getElementById('rc').checked = true"), nil},
+			{"same-name radio in another form checked", "", js("document.getElementById('rd').checked = true"), nil},
+			{"radio of the group checked", "", js("document.getElementById('rb').checked = true"), []string{"not checked"}},
+			{"focused radio checked again", "", js("document.getElementById('ra').checked = true"), []string{"checked"}},
+			{"checkbox unchecked", "document.getElementById('cb2')", js("document.getElementById('cb2').checked = false"), []string{"not checked"}},
+			{"form reset", "", js("document.getElementById('f1').reset()"), []string{"checked"}},
 			{"text field value set", "document.getElementById('q')", js("document.getElementById('q').value = 'abc'"), nil},
 			{"ElementInternals ariaExpanded set", "$toggle()", js("$toggle().internals.ariaExpanded = 'true'"), []string{"expanded"}},
 		} {
@@ -82,6 +98,6 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 				t.Errorf("%s mode, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", mode, c.label, nvda, vo, c.nvda)
 			}
 		}
-		browseStep(t, b, js("document.getElementById('cb').indeterminate = false; document.getElementById('cb').checked = false; document.getElementById('size').selectedIndex = 0; document.getElementById('vol').value = 20; document.getElementById('q').value = ''; $toggle().internals.ariaExpanded = 'false'; document.activeElement.blur()"))
+		browseStep(t, b, js("document.getElementById('cb').indeterminate = false; document.getElementById('cb').checked = false; document.getElementById('size').selectedIndex = 0; document.getElementById('vol').value = 20; document.getElementById('ra').checked = true; document.getElementById('rc').checked = false; document.getElementById('rd').checked = false; document.getElementById('cb2').checked = true; document.getElementById('q').value = ''; $toggle().internals.ariaExpanded = 'false'; document.activeElement.blur()"))
 	}
 }
