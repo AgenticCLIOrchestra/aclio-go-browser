@@ -1874,8 +1874,8 @@ func processLocked(a *announcer) {
 				Value bool `json:"value"`
 			} `json:"result"`
 		}
-		propOnly := nvdaOnly && callQueue(a, src, "propChange", announcerGroup, &prop) == nil && prop.Result.Value
 		inRoot := nvdaOnly && !moved && fe.NVDAFocus != nil
+		propOnly := inRoot && callQueue(a, src, "propChange", announcerGroup, &prop) == nil && prop.Result.Value
 		shadow := inRoot && !propOnly
 		var voPrev *preset.FocusedElement
 		if shadow {
