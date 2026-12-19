@@ -480,7 +480,7 @@ const announcerJS = `(() => {
   // The text of the focused element's (or its active descendant's)
   // aria-labelledby targets or associated <label>s (el.labels) changing
   // changes its name: Chromium sends EVENT_OBJECT_NAMECHANGE for it (it
-  // skips only a name from contents), and NVDA alone speaks the new name
+  // skips only a name from contents), and NVDA speaks the new name
   // (event_nameChange); the element NVDA has as its focus (deepFocused),
   // inside a shadow root too.
   const labelledBy = (el) => {
@@ -488,14 +488,23 @@ const announcerJS = `(() => {
     const root = el.getRootNode();
     return ids.map((id) => byId(root, id)).filter(Boolean).concat(Array.from(el.labels || []));
   };
-  watch((ms) => {
+  // Attributes inside the targets count too (hidden, class, style,
+  // aria-hidden, aria-label): Chromium's name changes with them. Inside a
+  // shadow root it is NVDA's alone, as the attribute watcher above; in the
+  // top document VoiceOver says the new name too (Chromium's Mac
+  // NAME_CHANGED is a title changed notification for every source of a name).
+  watch((ms, shadow) => {
     const el = deepFocused();
     if (!el || isFrame(el)) return;
     const ad = activeOf(el);
     const targets = labelledBy(el).concat(ad ? labelledBy(ad) : []);
     if (!targets.length) return;
-    if (ms.some((m) => targets.some((t) => t.contains(m.target)))) recordNVDA();
-  }, { childList: true, characterData: true, subtree: true });
+    // An attribute of the focus itself, inside a wrapping <label>, isn't a
+    // change to what the label says.
+    if (!ms.some((m) => !(m.type === 'attributes' && (m.target === el || m.target === ad)) &&
+      targets.some((t) => t.contains(m.target)))) return;
+    if (shadow || el !== focused()) recordNVDA(); else record();
+  }, { childList: true, characterData: true, attributes: true, subtree: true });
 
   // Live regions.
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
