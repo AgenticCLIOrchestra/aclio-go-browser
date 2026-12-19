@@ -2,8 +2,8 @@ package action
 
 // Payload structs, one per Type. Their json, enum and description tags drive
 // both decoding and the generated schema, so the two can't drift apart.
-// Descriptions are prefixed with the action type because the schema merges
-// every allowed payload's fields into one object.
+// Descriptions are prefixed with the action type because the Claude-dialect
+// schema merges every allowed payload's fields into one object.
 
 // Target picks an element: by CSS Selector or by the viewport Point it sits
 // at. Exactly one must be set. Which kinds an agent may use is controlled by

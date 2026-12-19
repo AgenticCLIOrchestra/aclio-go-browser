@@ -1,0 +1,120 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "actions": {
+      "description": "the next actions, in order; omit when taskComplete",
+      "items": {
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "gesture": {
+                "description": "voGesture: a VoiceOver trackpad gesture; voTwoFingerRotateClockwise (VO + two-finger rotate) turns VoiceOver's Trackpad Commander on, voTwoFingerRotateCounterclockwise off",
+                "enum": [
+                  "voTwoFingerRotateClockwise",
+                  "voTwoFingerRotateCounterclockwise",
+                  "threeFingerDoubleTap",
+                  "threeFingerTripleTap",
+                  "flickRight",
+                  "flickLeft",
+                  "threeFingerFlickRight",
+                  "threeFingerFlickLeft",
+                  "touch",
+                  "tap",
+                  "drag",
+                  "doubleTap",
+                  "splitTap",
+                  "twoFingerFlickRight",
+                  "twoFingerFlickLeft",
+                  "threeFingerFlickDown",
+                  "threeFingerFlickUp",
+                  "twoFingerScrub",
+                  "flickDown",
+                  "flickUp",
+                  "twoFingerFlickUp",
+                  "twoFingerFlickDown",
+                  "threeFingerTap",
+                  "twoFingerTap",
+                  "tripleTap",
+                  "twoFingerRotateClockwise",
+                  "twoFingerRotateCounterclockwise"
+                ],
+                "type": "string"
+              },
+              "index": {
+                "description": "tabSwitch/tabClose: 1-based position of the tab",
+                "type": "integer"
+              },
+              "key": {
+                "description": "press: key or chord to press, e.g. Enter, Tab, Shift+Tab; VO+ArrowRight is a VoiceOver key",
+                "type": "string"
+              },
+              "milliseconds": {
+                "description": "wait: how long to wait, in milliseconds",
+                "type": "integer"
+              },
+              "mode": {
+                "description": "nvdaChangeMode: NVDA's mode; Focus is the default; VoiceOver, a separate program, stays on in every mode",
+                "enum": [
+                  "Focus",
+                  "Browse",
+                  "One-key pass-through",
+                  "Input help",
+                  "Review",
+                  "Native selection"
+                ],
+                "type": "string"
+              },
+              "modifier": {
+                "description": "voGesture: a modifier held with the gesture, only for a gesture the preset's VoiceOver User command set assigns; omit it for the standard gestures",
+                "enum": [
+                  "Command",
+                  "Option",
+                  "Shift",
+                  "Control"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "type: the text to type",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "enum": [
+              "type",
+              "press",
+              "wait",
+              "tabOpen",
+              "tabSwitch",
+              "tabClose",
+              "nvdaChangeMode",
+              "voGesture"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "answer": {
+      "description": "information the task asked for; only with taskComplete",
+      "type": "string"
+    },
+    "taskComplete": {
+      "description": "true once the task is done",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "taskComplete"
+  ],
+  "type": "object"
+}

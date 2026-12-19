@@ -18,6 +18,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go-browser/session"
 	"github.com/agenticcliorchestra/aclio-go/claude"
+	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
 // mcpConfig is what Run hands the MCP server it starts, in mcpConfigEnv: the
@@ -226,9 +227,10 @@ func handleMCP(s *mcpServer, line []byte) {
 }
 
 // mcpTools are the browser tools: observe, act (its actions' schema is the
-// preset's, as a turn's) and finish.
+// preset's, as a turn's, in the Claude dialect on every provider: a tool
+// input schema isn't a strict structured output) and finish.
 func mcpTools(s *mcpServer) ([]map[string]any, error) {
-	item, err := preset.Schema(s.p)
+	item, err := preset.Schema(s.p, jsonschema.DialectClaude)
 	if err != nil {
 		return nil, err
 	}

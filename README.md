@@ -59,6 +59,7 @@ type Request struct {
 - **`Agent`** is an ordinary aclio-go request. You choose the provider, model, run name, streaming, log writer and the CLI's stderr; this library sets the working directory, the prompt, the schema and the session the task runs on, and **always** sets the agent's tools (see [agent](#agent)). Debug dumps go to `{WorkingDir}/debug` unless you set `ClaudeOpts.TempDir` / `CodexOpts.TempDir`.
 - **Each turn**, every action the agent returns goes through `preset.Check`. The first one the preset doesn't allow is refused (reported back as `refused: <reason>`) and the batch stops there, just as it stops at the first action that fails while running.
 - **One session per task.** `Run` and `Loop` open one aclio-go session for the whole task (`agent.StartSession`) and run every turn on it. With Claude, one `claude` process serves every turn, instead of a new process resuming the conversation each turn; if it dies, aclio-go resumes the conversation in a new one. With Codex, each turn is still a run resuming the previous thread.
+- **The response schema is in the provider's dialect** (`aclio.SchemaDialect`). Claude gets a `{type, data}` action whose `data` merges every allowed payload's fields, all optional. Codex's `--output-schema` is OpenAI's strict structured output, which needs every property required: it gets the strict dialect, each action an `anyOf` variant of its own (`type` fixed to that action, `data` its payload alone), every field required and the optional ones nullable (`null` decodes as the field left out), and `actions` and `answer` nullable. Turn mode works on both.
 - **`Result`** is filled in as far as the run got, even when an error comes back: `Completed`, `Answer`, `Turns`, `SessionID`, `Dirs`, and the cost and tokens summed over every turn. Reaching `MaxTurns` without finishing returns an error wrapping `browser.ErrTurnLimit`.
 
 ### MCP mode
@@ -68,7 +69,7 @@ type Request struct {
 | Tool                   | What it does                                                                                                                                                                                        |
 |------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `mcp__browser__observe` | The page state, as a turn shows it for the preset.                                                                                                                                                  |
-| `mcp__browser__act`     | A batch of actions, in order (the preset's action schema, each through `preset.Check`), answered with each action's outcome and the page state after them. A failed action stops the batch. |
+| `mcp__browser__act`     | A batch of actions, in order (the preset's action schema, in Claude's dialect on both providers, each through `preset.Check`), answered with each action's outcome and the page state after them. A failed action stops the batch. |
 | `mcp__browser__finish`  | Ends the task, with `answer` when it asked for information.                                                                                                                                         |
 
 - **The same presets, checks and page state as turns**; only the agent's way of asking changes.
@@ -145,7 +146,7 @@ turn, err := agent.Initial(agent.InitialRequest{
 - **Templates** may use any subset of the placeholders, which are exported as constants: `{task}` (required in the initial template), `{page_state}`, `{response_schema}`, `{examples}`, `{artifacts}` and `{screen_reader}` for the first turn; `{performed_actions}` and `{page_state}` after that. Any other `{snake_case}` token is an error, so a typo fails instead of reaching the model. `{artifacts}` and `{screen_reader}` are empty when the preset has nothing for them: `{screen_reader}` explains the screen readers' output and the focused element only to a preset that perceives the focused element, so Default and Motor aren't told about screen readers they don't hear.
 - **The agent's tools are fixed, whatever the request asks for.** Claude gets only `Read(./**)` and `Grep(./**)`, the Read and Grep tools limited to its working directory, and no MCP server: a request's `MCPServers` are dropped, and `StrictMCPConfig` keeps the user's and the project's own out too. Codex runs in a read-only sandbox with `--ignore-user-config`, so neither a request's MCP servers nor those of your `~/.codex/config.toml` start; that also skips its default model, reasoning effort and profiles, so set `Agent.Model` when the model matters. (In MCP mode, the browser tools are added: see MCP mode.) Your `ClaudeOpts` / `CodexOpts` are copied, never modified.
 - **Snapshot paths must be inside the agent's working directory.** They are shown to the agent relative to it, and a path outside it fails the turn up front, since the agent couldn't read it.
-- **Sessions.** `agent.StartSession(request, preset)` opens an aclio-go session for a whole task, with the agent's tools and the preset's response schema fixed as for a single turn. Set it as `InitialRequest.Session` and `SubsequentRequest.Session` to run every turn on it (`SubsequentRequest.SessionID` is then not needed), and close it with `aclio.CloseSession`. `Request.Dir` must still be the session's working dir, since snapshot paths are made relative to it. Without a session, each turn is its own CLI call, and `Subsequent` resumes `SessionID`.
+- **Sessions.** `agent.StartSession(request, preset)` opens an aclio-go session for a whole task, with the agent's tools and the preset's response schema (in the request provider's dialect) fixed as for a single turn. Set it as `InitialRequest.Session` and `SubsequentRequest.Session` to run every turn on it (`SubsequentRequest.SessionID` is then not needed), and close it with `aclio.CloseSession`. `Request.Dir` must still be the session's working dir, since snapshot paths are made relative to it. Without a session, each turn is its own CLI call, and `Subsequent` resumes `SessionID`.
 - **Examples** shown to the agent are filtered with `preset.Check`, so it never sees an example it isn't allowed to follow. `DefaultExamples()` are ours; pass your own in `InitialRequest.Examples`.
 
 ## action
@@ -164,10 +165,12 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 Elements are picked with a `Target`: a CSS `selector` **or** a viewport `point`, never both.
 
 ```go
-// What the agent may emit: any mix of types, plus which target kinds it may use.
+// What the agent may emit: any mix of types, plus which target kinds it may use,
+// in the schema dialect of the provider it goes to (Claude's, or Codex's strict one).
 schema, err := action.Schema(
     []action.Type{action.TypeClick, action.TypeType, action.TypeGoTo},
     action.Targeting{Selector: true},
+    aclio.SchemaDialect(aclio.Claude),
 )
 
 // What comes back is decoded from {"type": "...", "data": {...}}.
@@ -5111,7 +5114,7 @@ A single `*session.Browser` must be used by one goroutine at a time.
 ACLIO_BROWSER_E2E=1 go test ./session/...
 ```
 
-`TestE2EModeMCPCodex` runs a real Codex agent in MCP mode, so it also needs `ACLIO_BROWSER_CODEX_E2E=1` and the `codex` CLI with a login (`ACLIO_BROWSER_CODEX_MODEL` picks its model): `ACLIO_BROWSER_E2E=1 ACLIO_BROWSER_CODEX_E2E=1 go test . -run TestE2EModeMCPCodex`.
+`TestE2EModeMCPCodex` and `TestE2ETurnsCodex` run a real Codex agent, in MCP mode and in turn mode, so they also need `ACLIO_BROWSER_CODEX_E2E=1` and the `codex` CLI with a login (`ACLIO_BROWSER_CODEX_MODEL` picks its model): `ACLIO_BROWSER_E2E=1 ACLIO_BROWSER_CODEX_E2E=1 go test . -run 'TestE2EModeMCPCodex|TestE2ETurnsCodex'`.
 
 They need `browserinstall.Ensure` to have installed both browsers. CI runs them on every pull request, after `go test ./...`,
 installing Chromium and Firefox with `go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps chromium firefox`.
