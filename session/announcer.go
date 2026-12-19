@@ -384,10 +384,10 @@ const announcerJS = `(() => {
   // notification for it), and the states of the focus's ancestors
   // (event_stateChange on a focus ancestor).
   const NVDA_WATCH = WATCH.concat(['aria-sort', 'aria-current']);
-  const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
+  const recordNVDA = (prop) => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true, prop: prop === true }); };
   // The form popups (formpopup.go) call it when a popup opens, moves or
   // closes: NVDA alone has its rows as focus.
-  window[Symbol.for('aclio.announceFocusNVDA')] = recordNVDA;
+  window[Symbol.for('aclio.announceFocusNVDA')] = () => recordNVDA();
   // byId resolves an id as Chromium does for aria-controls, -describedby and
   // -activedescendant: within the element's own tree scope only, so from
   // inside a shadow root an id outside it has no relation.
@@ -433,9 +433,11 @@ const announcerJS = `(() => {
   // event_valueChange). The setters are wrapped, and a change to the element
   // NVDA has as its focus (deepFocused), its active descendant or an ancestor
   // of either is queued for NVDA alone (recordNVDA), once for the changes
-  // made in a row; Go's same-element diff says what changed. A text field's
-  // value isn't: NVDA's EditableTextWithAutoSelectDetection.event_valueChange
-  // says nothing. VoiceOver's feed stays as it was.
+  // made in a row (a prop entry, propChange); Go's same-element diff says
+  // what changed. A text field's value isn't: NVDA's
+  // EditableTextWithAutoSelectDetection.event_valueChange says nothing.
+  // VoiceOver's feed stays as it was: it hears nothing of them, inside a
+  // shadow root too.
   {
     const touches = (el) => {
       if (!el) return false;
@@ -449,7 +451,7 @@ const announcerJS = `(() => {
       try {
         if (pending || !touches(el)) return;
         pending = true;
-        queueMicrotask(() => { pending = false; recordNVDA(); });
+        queueMicrotask(() => { pending = false; recordNVDA(true); });
       } catch (e) {}
     };
     // A radio checked unchecks the others of its group, the focused one too.
@@ -1334,7 +1336,7 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let lastNVDA = false, lastSelection = false, lastFollowed = false, lastFresh = false, lastT;
+  let lastNVDA = false, lastProp = false, lastSelection = false, lastFollowed = false, lastFresh = false, lastT;
   window.__aclioAnnouncer = {
     q,
     now: record,
@@ -1346,6 +1348,10 @@ const announcerJS = `(() => {
     // onlyNVDA reports whether the entry next() handed over last is a focus
     // entry NVDA alone hears of (recordNVDA).
     onlyNVDA: () => lastNVDA,
+    // propChange reports whether that entry is a script's change to a
+    // control's state or value that sets no attribute, which VoiceOver
+    // isn't told of.
+    propChange: () => lastProp,
     // selection reports whether that entry is an item selected inside what
     // the focused element controls, which NVDA reports as focus.
     selection: () => lastSelection,
@@ -1363,6 +1369,7 @@ const announcerJS = `(() => {
     next: () => {
       const e = q.shift();
       lastNVDA = !!(e && e.nvda);
+      lastProp = !!(e && e.prop);
       lastSelection = !!(e && e.selection);
       lastFresh = !!(e && e.fresh);
       lastT = e ? e.t : undefined;
@@ -1860,7 +1867,16 @@ func processLocked(a *announcer) {
 		// (a field's value, a control's name), or of the element focus is
 		// on inside a web component's shadow root (its expanded or checked
 		// state), is VoiceOver's too, its focus being there (shadowfocus.go).
-		shadow := nvdaOnly && !moved && fe.NVDAFocus != nil
+		// A script's change that sets no attribute (an input's checked, a
+		// range's value) is NVDA's alone, as in the light DOM (propChange).
+		var prop struct {
+			Result struct {
+				Value bool `json:"value"`
+			} `json:"result"`
+		}
+		propOnly := nvdaOnly && callQueue(a, src, "propChange", announcerGroup, &prop) == nil && prop.Result.Value
+		inRoot := nvdaOnly && !moved && fe.NVDAFocus != nil
+		shadow := inRoot && !propOnly
 		var voPrev *preset.FocusedElement
 		if shadow {
 			voPrev = voHeard(a)
@@ -1870,7 +1886,7 @@ func processLocked(a *announcer) {
 		} else {
 			announceFocus(a, fe)
 		}
-		if !(shadow && fe.ComponentFocus) {
+		if !(inRoot && fe.ComponentFocus) {
 			from = voEchoAfterChange(a, fe, a.last, from, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
 		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)

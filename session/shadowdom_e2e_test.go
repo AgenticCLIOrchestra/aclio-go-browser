@@ -27,6 +27,7 @@ for (const r of Object.values(roots)) {
     + '<input id="name" aria-label="Name" aria-describedby="hint"><p id="hint">Your full name</p>'
     + '<div id="news" aria-live="polite"></div>'
     + '<button id="mute" aria-labelledby="mlabel"></button><span id="mlabel">Mute</span>'
+    + '<input id="agree" type="checkbox" aria-label="Agree">'
     + '<button id="pick" aria-controls="fruit">Pick</button>'
     + '<div id="fruit" role="listbox" aria-label="Fruit"><div role="option" id="apple" aria-selected="true">Apple</div><div role="option" id="pear" aria-selected="false">Pear</div></div>';
 }
@@ -74,6 +75,8 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}, nil, nil},
 			{"focus on the button named by a span", s("mute", ".focus()"), []string{"Mute", "button"}, []string{"Mute", "button", onPage("button"), buttonHint, exitHint}, nil},
 			{"the focused button's naming text changed", s("mlabel", ".textContent = 'Unmute'"), []string{"Unmute"}, []string{"Unmute"}, nil},
+			{"focus on the check box", s("agree", ".focus()"), []string{"Agree", "check box", "not checked"}, []string{"Agree", "unchecked", "checkbox", onPage("checkbox"), "To select or deselect this checkbox, press Control-Option-Space.", exitHint}, nil},
+			{"a script checking the focused check box", s("agree", ".checked = true"), []string{"checked"}, nil, nil},
 		} {
 			do(t, b, js(c.code))
 			time.Sleep(200 * time.Millisecond)
