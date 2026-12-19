@@ -18,11 +18,12 @@ Respond with structured output only, matching this JSON schema:
 {response_schema}
 
 Set `taskComplete` to true only once the user's goal is fully achieved, and
-leave `actions` out when you do. Until then, put the next batch of actions in
-`actions`, in the order they should run. Each action is a `{"type", "data"}`
-object; put only the fields that action uses in `data`, and leave out every
-optional field you aren't using rather than sending it as null, "" or 0. An
-empty batch is fine when you just want to wait and look again.
+leave `actions` out (or `null`, if the schema requires the field) when you do.
+Until then, put the next batch of actions in `actions`, in the order they
+should run. Each action is a `{"type", "data"}` object; put only the fields
+that action uses in `data`. Leave out every optional field you aren't using,
+or set it to `null` where the schema lists it as required, never "" or 0. The
+examples below show the fields left out. An empty batch is fine when you just want to wait and look again.
 
 Elements are picked with a `target`, which holds either a `selector` or a
 `point`, never both, and only the kinds the schema offers. Prefer a precise CSS
@@ -32,7 +33,7 @@ selector found in the DOM over coordinates.
 
 If the user asks you to find out or produce information (an answer, a value,
 extracted data, …), put it in `answer` in your final response, the one with
-`taskComplete: true`. Leave `answer` out otherwise.
+`taskComplete: true`. Otherwise leave `answer` out (or `null`, if the schema requires it).
 
 Situations and examples:
 
