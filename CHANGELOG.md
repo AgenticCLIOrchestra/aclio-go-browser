@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.370.1] - 2026-12-19
+
+### Fixed
+- Both readers speak the click that asked for a permission or showed a notification before the permission prompt or the notification. The page queues the click's focus first, as Chrome moves focus before the click's handler runs, but the prompt and the notification come through bindings on their own goroutines (`permissionRequested`, `toastShown`), which could take the announcer before it read the queue: the focus was then spoken after them, and VoiceOver's hint was the page button's ("inside of HTML content") instead of the prompt's. A binding from the active tab now reads what its page queued first (`catchUpBinding`)
+- `TestE2ENotifications` failed this way on slower machines (the location prompt, VoiceOver)
+
 ## [0.370.0] - 2026-12-19
 
 ### Added
@@ -4897,6 +4903,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.370.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.0...v0.370.1
 [0.370.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.369.0...v0.370.0
 [0.369.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.368.0...v0.369.0
 [0.368.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.367.0...v0.368.0

@@ -611,6 +611,20 @@ func focusPermPrompt(a *announcer, p *permPrompt) {
 	sayPermPromptVO(a, p)
 }
 
+// catchUpBinding speaks, with a.mu held, what the active page queued before
+// it called a binding (src), when the binding is that page's: the focus of
+// the click that asked for a permission or showed a notification, say. The
+// page queues the focus first, as Chrome moves it before the click's
+// handler runs, so both readers speak it before the prompt or the banner, as
+// on a real machine; but the binding, on its own goroutine, can take a.mu
+// before the announcer reads the queue, and the focus was then spoken after
+// them (VoiceOver's hint then for the page's button, not the prompt's).
+func catchUpBinding(a *announcer, src *playwright.BindingSource) {
+	if src != nil && src.Page != nil && src.Page == a.page {
+		processLocked(a)
+	}
+}
+
 // installNotifications installs the page side of web notifications and
 // permission prompts for a, on b's context: the bindings and the script, for
 // every new document (StartAnnouncing).
@@ -691,6 +705,7 @@ func permissionRequested(b *Browser, a *announcer, src *playwright.BindingSource
 	}
 	p := &permPrompt{id: r.ID, doc: r.Doc, page: src.Page, origin: r.Origin, kinds: undecided, answer: make(chan string, 1)}
 	if st.perm.open == nil {
+		catchUpBinding(a, src)
 		openPermPrompt(a, p)
 	} else {
 		st.perm.waiting = append(st.perm.waiting, p)
@@ -1209,6 +1224,7 @@ func toastShown(a *announcer, src *playwright.BindingSource, raw string) {
 		voDropAlert(a, n.ID)
 		return
 	}
+	catchUpBinding(a, src)
 	var said []preset.Announcement
 	if a.nvda.settings.ReportHelpBalloons {
 		for _, t := range toastSpeech(settingsOf(a), tr(a, "window"), n.Title, n.Body, n.Origin) {
