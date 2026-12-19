@@ -266,7 +266,9 @@ func send(s *aclio.Session, text string) (Turn, error) {
 // lockDown returns base with the agent's tools fixed, whatever base asked
 // for: Claude may only Read and Grep inside its working directory, with no MCP
 // server (none of the caller's, and strict, so none of the user's or the
-// project's either); Codex runs in a read-only sandbox. Every other provider
+// project's either); Codex runs in a read-only sandbox, with no MCP server
+// (none of the caller's, and the user's config.toml isn't loaded, so none of
+// the user's either). Every other provider
 // extra is kept. The caller's ClaudeOpts / CodexOpts are copied, never
 // modified.
 func lockDown(base aclio.Request) (aclio.Request, error) {
@@ -294,8 +296,12 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		c.Sandbox = codex.SandboxReadOnly
 		// The working dir is usually a fresh directory, not a git checkout.
 		c.SkipGitRepoCheck = true
+		// No MCP server, the caller's or the user's: the user's
+		// ~/.codex/config.toml (its MCP servers too) isn't loaded, and a
+		// request's servers are dropped.
+		c.IgnoreUserConfig = true
+		c.MCPServers = nil
 		base.CodexOpts = &c
-		// MCP servers are Claude only: a Codex request with them would fail.
 		base.MCPServers, base.StrictMCPConfig = nil, nil
 	default:
 		return aclio.Request{}, fmt.Errorf("agent: unknown provider %q", base.Provider)

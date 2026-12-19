@@ -63,7 +63,7 @@ type Request struct {
 
 ### MCP mode
 
-`Mode: browser.ModeMCP` (opt-in; Claude only) runs the task as **one** agent run with browser tools instead of turns. The tools are an MCP server that owns the browser: it opens the browser, the start URLs and the screen reader exactly as the turn loop does, and closes them when the run ends.
+`Mode: browser.ModeMCP` (opt-in; Claude or Codex) runs the task as **one** agent run with browser tools instead of turns. The tools are an MCP server that owns the browser: it opens the browser, the start URLs and the screen reader exactly as the turn loop does, and closes them when the run ends.
 
 | Tool                   | What it does                                                                                                                                                                                        |
 |------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -71,7 +71,9 @@ type Request struct {
 | `mcp__browser__act`     | A batch of actions, in order (the preset's action schema, each through `preset.Check`), answered with each action's outcome and the page state after them. A failed action stops the batch. |
 | `mcp__browser__finish`  | Ends the task, with `answer` when it asked for information.                                                                                                                                         |
 
-- **The same presets, checks and page state as turns**; only the agent's way of asking changes. Besides the browser tools it may only Read and Grep its working directory, and the CLI loads no other MCP server (strict MCP config).
+- **The same presets, checks and page state as turns**; only the agent's way of asking changes.
+- **Claude**: besides the browser tools it may only Read and Grep its working directory, and the CLI loads no other MCP server (strict MCP config). `MCP_TIMEOUT` / `MCP_TOOL_TIMEOUT` give the browser 120 s to open and an act 900 s.
+- **Codex**: the browser server is Codex's own (`CodexOpts.MCPServers`, passed as `-c mcp_servers.browser.…`), with only its three tools enabled and approved up front, and the same 120 s / 900 s timeouts. The run uses `--ignore-user-config`, so none of your own Codex MCP servers start, and a read-only sandbox, in which its shell can read files (the snapshots in its working directory, and anywhere else on the machine) but write none. Codex starts the server with a cleared environment, so the names of `Agent.Env`'s variables are passed on to it (`env_vars`), and of `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`, `PLAYWRIGHT_BROWSERS_PATH` and `LD_LIBRARY_PATH` when they are set. Unlike Claude's, the server's configuration is on Codex's command line, so it shows in the process list: the preset's name, start URLs, directories and options. `--ignore-user-config` also skips your `config.toml`'s default model, reasoning effort and profiles: set `Agent.Model` when the model matters.
 - **The server is your own executable**, started again by the CLI (`os.Executable()`), with the task's configuration in its environment. Call `browser.ServeMCPIfAsked(resolve)` first thing in `main`, and return when it reports `true`. `resolve` turns the preset's name back into the preset (nil: `browser.BuiltinPreset`), so a preset of your own must have a name `resolve` knows.
 - **`Result`** is as for turns: `Turns` counts the acts, and the cost and tokens are the run's.
 
@@ -84,7 +86,7 @@ func main() {
         Mode:      browser.ModeMCP,
         Task:      "Find the price of the cheapest plan",
         StartURLs: []string{"https://example.com/pricing"},
-        Agent:     aclio.Request{Provider: aclio.Claude},
+        Agent:     aclio.Request{Provider: aclio.Claude}, // or aclio.Codex
     })
     …
 }
@@ -141,7 +143,7 @@ turn, err := agent.Initial(agent.InitialRequest{
 
 - **The prompt is required** at this level; `DefaultInitialPrompt` and `DefaultSubsequentPrompt` are ours to pass in. `RenderInitial` / `RenderSubsequent` return the prompt text without running anything.
 - **Templates** may use any subset of the placeholders, which are exported as constants: `{task}` (required in the initial template), `{page_state}`, `{response_schema}`, `{examples}`, `{artifacts}` and `{screen_reader}` for the first turn; `{performed_actions}` and `{page_state}` after that. Any other `{snake_case}` token is an error, so a typo fails instead of reaching the model. `{artifacts}` and `{screen_reader}` are empty when the preset has nothing for them: `{screen_reader}` explains the screen readers' output and the focused element only to a preset that perceives the focused element, so Default and Motor aren't told about screen readers they don't hear.
-- **The agent's tools are fixed, whatever the request asks for.** Claude gets only `Read(./**)` and `Grep(./**)`, the Read and Grep tools limited to its working directory, and no MCP server: a request's `MCPServers` are dropped, and `StrictMCPConfig` keeps the user's and the project's own out too. Codex runs in a read-only sandbox. Your `ClaudeOpts` / `CodexOpts` are copied, never modified.
+- **The agent's tools are fixed, whatever the request asks for.** Claude gets only `Read(./**)` and `Grep(./**)`, the Read and Grep tools limited to its working directory, and no MCP server: a request's `MCPServers` are dropped, and `StrictMCPConfig` keeps the user's and the project's own out too. Codex runs in a read-only sandbox with `--ignore-user-config`, so neither a request's MCP servers nor those of your `~/.codex/config.toml` start; that also skips its default model, reasoning effort and profiles, so set `Agent.Model` when the model matters. (In MCP mode, the browser tools are added: see MCP mode.) Your `ClaudeOpts` / `CodexOpts` are copied, never modified.
 - **Snapshot paths must be inside the agent's working directory.** They are shown to the agent relative to it, and a path outside it fails the turn up front, since the agent couldn't read it.
 - **Sessions.** `agent.StartSession(request, preset)` opens an aclio-go session for a whole task, with the agent's tools and the preset's response schema fixed as for a single turn. Set it as `InitialRequest.Session` and `SubsequentRequest.Session` to run every turn on it (`SubsequentRequest.SessionID` is then not needed), and close it with `aclio.CloseSession`. `Request.Dir` must still be the session's working dir, since snapshot paths are made relative to it. Without a session, each turn is its own CLI call, and `Subsequent` resumes `SessionID`.
 - **Examples** shown to the agent are filtered with `preset.Check`, so it never sees an example it isn't allowed to follow. `DefaultExamples()` are ours; pass your own in `InitialRequest.Examples`.
@@ -5093,6 +5095,8 @@ A single `*session.Browser` must be used by one goroutine at a time.
 ```
 ACLIO_BROWSER_E2E=1 go test ./session/...
 ```
+
+`TestE2EModeMCPCodex` runs a real Codex agent in MCP mode, so it also needs `ACLIO_BROWSER_CODEX_E2E=1` and the `codex` CLI with a login (`ACLIO_BROWSER_CODEX_MODEL` picks its model): `ACLIO_BROWSER_E2E=1 ACLIO_BROWSER_CODEX_E2E=1 go test . -run TestE2EModeMCPCodex`.
 
 They need `browserinstall.Ensure` to have installed both browsers. CI runs them on every pull request, after `go test ./...`,
 installing Chromium and Firefox with `go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps chromium firefox`.
