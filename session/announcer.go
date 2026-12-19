@@ -1870,7 +1870,9 @@ func processLocked(a *announcer) {
 		} else {
 			announceFocus(a, fe)
 		}
-		from = voEchoAfterChange(a, fe, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
+		if !(shadow && fe.ComponentFocus) {
+			from = voEchoAfterChange(a, fe, a.last, from, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
+		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		// A new active descendant is a focus event for NVDA, pumped at once
 		// (internalWinEventHandler.py): no mark for it.
@@ -1888,6 +1890,7 @@ func processLocked(a *announcer) {
 				// VoiceOver's speech came from shadowVO, for the inner
 				// element: live text cuts off its expanded change too.
 				noteChangeVOFor(a, stamp, preset.VoiceOverFocus(fe), preset.VoiceOverFocus(voPrev), shadowFrom)
+				voEchoAfterChange(a, fe, voPrev, from, shadowFrom, false)
 			}
 		}
 		if moved {

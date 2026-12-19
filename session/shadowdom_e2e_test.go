@@ -158,3 +158,73 @@ func TestE2EShadowDOMEditing(t *testing.T) {
 		browseStep(t, b, js("document.activeElement.blur()"))
 	}
 }
+
+// An editable combo box inside a shadow root (open or closed) is read as in
+// the light DOM (TestE2EVoiceOverEditableComboBox): VoiceOver says the popup
+// before the typed "c", and Enter's change before the value's echo.
+func TestE2EShadowDOMEditableComboBox(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Combo</title>
+<p>Start</p>
+<div id="host"></div>
+<script>
+const mode = new URLSearchParams(location.search).get('mode') || 'open';
+const root = document.getElementById('host').attachShadow({ mode });
+root.innerHTML = '<label for="c">Country</label>'
+  + '<input id="c" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lb">'
+  + '<ul id="lb" role="listbox" aria-label="Countries" hidden></ul>';
+const names = ['Canada', 'Chile', 'China', 'Colombia', 'France', 'Germany'];
+const c = root.getElementById('c'), lb = root.getElementById('lb');
+let active = -1;
+c.addEventListener('input', () => {
+  const q = c.value.toLowerCase();
+  const items = q ? names.filter((n) => n.toLowerCase().startsWith(q)) : [];
+  lb.innerHTML = items.map((n, i) => '<li role="option" id="o' + i + '" aria-selected="false">' + n + '</li>').join('');
+  lb.hidden = items.length === 0;
+  c.setAttribute('aria-expanded', items.length > 0);
+  active = -1;
+  c.removeAttribute('aria-activedescendant');
+});
+c.addEventListener('keydown', (e) => {
+  const opts = lb.querySelectorAll('[role=option]');
+  if (e.key === 'ArrowDown' && opts.length) {
+    e.preventDefault();
+    if (active >= 0) opts[active].setAttribute('aria-selected', 'false');
+    active = Math.min(active + 1, opts.length - 1);
+    opts[active].setAttribute('aria-selected', 'true');
+    c.setAttribute('aria-activedescendant', opts[active].id);
+  } else if (e.key === 'Enter' && active >= 0) {
+    e.preventDefault();
+    c.value = opts[active].textContent;
+    c.removeAttribute('aria-activedescendant');
+    lb.hidden = true;
+    lb.innerHTML = '';
+    active = -1;
+    c.setAttribute('aria-expanded', 'false');
+  }
+});
+window.$c = c;
+</script>`)
+	for _, mode := range []string{"open", "closed"} {
+		b := openAnnouncing(t, srv, "/?mode="+mode)
+		// Loaded again with the page side installed, so it sees the closed root made.
+		if err := Navigate(b, srv.URL+"/?mode="+mode); err != nil {
+			t.Fatal(err)
+		}
+		TakeAnnouncements(b)
+		browseStep(t, b, js("$c.focus()"))
+		for _, s := range []struct {
+			key  string
+			want []string
+		}{
+			{"c", []string{"expanded", "list box", "Countries", "4 items", "c"}},
+			{"ArrowDown", []string{"Canada", "1 of 4"}},
+			{"ArrowDown", []string{"Chile", "2 of 4"}},
+			{"Enter", []string{"Chile", "Country", "list box pop-up", "collapsed", "combo box", "collapsed", "Chile"}},
+		} {
+			if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
+				t.Errorf("%s root, %s: VoiceOver %q, want %q", mode, s.key, vo, s.want)
+			}
+		}
+	}
+}
