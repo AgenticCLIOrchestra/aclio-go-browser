@@ -51,9 +51,8 @@ window.$toggle = () => document.getElementById('host').shadowRoot.getElementById
 // from its tree whatever changed it, and NVDA speaks them for the focus
 // (event_stateChange, event_valueChange), in browse and focus mode alike; a
 // text field's value change it doesn't speak
-// (EditableTextWithAutoSelectDetection). VoiceOver hears none of it in
-// the light DOM, but does for the focused element inside a shadow root
-// (Chromium posts its notifications from the tree whatever changed it).
+// (EditableTextWithAutoSelectDetection). VoiceOver is unchanged: it hears
+// none of it, in a shadow root either.
 func TestE2ENVDAPropertyStateChange(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, propertyStatePage)
@@ -98,14 +97,9 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 			if c.focus != "" {
 				focus(c.focus)
 			}
-			// A shadow root's change in place is heard by VoiceOver too.
-			var wantVO []string
-			if c.label == "ElementInternals ariaExpanded set" {
-				wantVO = []string{"Details", "expanded", "button"}
-			}
 			nvda, vo, _ := browseStep(t, b, c.act)
-			if (len(nvda) != 0 || len(c.nvda) != 0) && !reflect.DeepEqual(nvda, c.nvda) || (len(vo) != 0 || len(wantVO) != 0) && !reflect.DeepEqual(vo, wantVO) {
-				t.Errorf("%s mode, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver %q", mode, c.label, nvda, vo, c.nvda, wantVO)
+			if (len(nvda) != 0 || len(c.nvda) != 0) && !reflect.DeepEqual(nvda, c.nvda) || len(vo) != 0 {
+				t.Errorf("%s mode, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", mode, c.label, nvda, vo, c.nvda)
 			}
 		}
 		browseStep(t, b, js("document.getElementById('cb').indeterminate = false; document.getElementById('cb').checked = false; document.getElementById('size').selectedIndex = 0; document.getElementById('vol').value = 20; document.getElementById('ra').checked = true; document.getElementById('rc').checked = false; document.getElementById('rd').checked = false; document.getElementById('cb2').checked = true; document.getElementById('q').value = ''; $toggle().internals.ariaExpanded = 'false'; document.activeElement.blur()"))
