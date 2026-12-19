@@ -303,3 +303,22 @@ func TestVoiceOverEchoMisspelled(t *testing.T) {
 		t.Errorf("voCollapseMarked: %q %v", s, moved)
 	}
 }
+
+// A Chrome spelling marker under a page grammar highlight (textMarks.chrome)
+// is a spelling run for VoiceOver; a spelling+grammar overlap with no Chrome
+// marker is not.
+func TestVoSpellingRunsChrome(t *testing.T) {
+	runs := []markRun{
+		{start: 0, end: 3, marks: textMarks{chrome: true}},
+		{start: 4, end: 7, marks: textMarks{spelling: true, grammar: true}},
+		{start: 8, end: 11, marks: textMarks{spelling: true}},
+		{start: 12, end: 15, marks: textMarks{grammar: true}},
+	}
+	want := []markRun{
+		{start: 0, end: 3, marks: textMarks{spelling: true}},
+		{start: 8, end: 11, marks: textMarks{spelling: true}},
+	}
+	if got := voSpellingRuns(runs); !reflect.DeepEqual(got, want) {
+		t.Errorf("voSpellingRuns: %v, want %v", got, want)
+	}
+}
