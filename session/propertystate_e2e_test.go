@@ -205,21 +205,11 @@ window.$ = (id) => document.getElementById(id);
 	browseStep(t, b, press("VO+ArrowRight"))
 	step("ariaExpanded set", []string{"More", "expanded", "button"}, js("$('x').internals.ariaExpanded = 'true'"))
 	step("the checkbox, not under the cursor, changed", nil, js("$('c').internals.ariaChecked = 'false'"))
-	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight")) // the form, then radio A
-	// The radio is also the focus for NVDA, which says its own change.
-	for _, c := range []struct {
-		name string
-		vo   []string
-		act  string
-	}{
-		{"another radio of the group checked", []string{"unselected", "A", "radio button"}, "$('rb').checked = true"},
-		{"form reset checks the radio again", []string{"selected", "A", "radio button"}, "$('f').reset()"},
-	} {
-		_, vo, _ := browseStep(t, b, js(c.act))
-		if !sameSpeech(vo, c.vo) {
-			t.Errorf("%s: VoiceOver %q; want %q", c.name, vo, c.vo)
-		}
-	}
-	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")) // radio B, form, text field
+	// Radio A takes the focus too; blurred, the cursor alone holds it, so the
+	// speech comes from the setter hooks' cursor path (sameGroup, reset).
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), js("document.activeElement.blur()")) // the form, then radio A
+	step("another radio of the group checked", []string{"unselected", "A", "radio button"}, js("$('rb').checked = true"))
+	step("form reset checks the radio again", []string{"selected", "A", "radio button"}, js("$('f').reset()"))
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), js("document.activeElement.blur()")) // radio B, form, text field
 	step("text field's form reset", nil, js("$('q').value = 'abc'; $('f2').reset()"))
 }
