@@ -13,6 +13,26 @@ import (
 // "Gesture already assigned", Delete, the context menu, OK saving to
 // NVDASettings.Gestures (which NVDA+Control+R keeps), Reset to factory
 // defaults, and Cancel.
+func TestPassedNVDAKeyGestureCapture(t *testing.T) {
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b)}
+	b.announcer = a
+	a.last = &preset.FocusedElement{}
+	s := preset.NVDADefaults()
+	SetNVDASettings(b, &s)
+	openGesturesDialog(a)
+	for _, k := range []string{"Insert", "NVDA"} {
+		d := b.nvda.settingsPanel
+		d.gestures.capturing = true
+		d.gestures.pending = &gestureScript{display: "x", script: "x"}
+		gestureCaptured(a, parseKey(k), true)
+		m := d.gestures.menu
+		if m == nil || m.ids[1] != "kb:insert" || m.labels[1] != "insert (keyboard, all layouts)" {
+			t.Errorf("%s: menu %+v", k, m)
+		}
+	}
+}
+
 func TestInputGesturesDialog(t *testing.T) {
 	b := &Browser{}
 	a := &announcer{nvda: nvdaOf(b)}

@@ -337,7 +337,13 @@ func gestureDisplay(loc *nvdalocale.Locale, id string) string {
 	if layout != "" {
 		source = nvdalocale.TF(loc, "", "%s keyboard", nvdalocale.T(loc, "", layout))
 	}
-	return nvdalocale.TNamed(loc, "", "{main} ({source})", map[string]string{"main": keyDisplayName(loc, k), "source": source})
+	main := keyDisplayName(loc, k)
+	if k.base == "Insert" {
+		// kb:insert is the Insert key itself (the passed second press of the NVDA
+		// key, no NVDA modifier), named "insert" (mainKeyName), not "NVDA".
+		main = strings.TrimSuffix(main, "NVDA") + nvdalocale.T(loc, "", keyLabels["Insert"])
+	}
+	return nvdalocale.TNamed(loc, "", "{main} ({source})", map[string]string{"main": main, "source": source})
 }
 
 // gesturesListed are the categories the tree lists: those the filter keeps,
@@ -937,6 +943,9 @@ func gestureCaptured(a *announcer, pressed key, passed bool) string {
 		return "NVDA's Input Gestures dialog is waiting for a gesture: a modifier on its own isn't one (press it with another key). Nothing happened, and the key didn't reach the page."
 	}
 	gd.capturing = false
+	if passed && pressed.base == "NVDA" {
+		pressed.base = "Insert" // the passed press is the Insert key; NVDA has no kb:nvda
+	}
 	ids := capturedGestureIDs(st, pressed)
 	m := &gesturesMenu{choice: true, ids: ids, sel: -1, script: gd.pending}
 	for _, id := range ids {
