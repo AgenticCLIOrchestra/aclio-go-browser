@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BrowserSpellcheckOff` (`session.SetBrowserSpellcheck`) turns the markers off for VoiceOver too
 - NVDA is unchanged
 - The README (`BrowserSpellcheckOff`, VO+T, When encountering a misspelled word, Chrome's spell checker), `preset.Preset`'s doc, `agent/SCREEN_READER.md` and the agent's spell-check-off guide describe it
-- New tests: `TestVoiceOverEchoMisspelled`; updated `TestE2EVoiceOverTextCommands`
+- New tests: `TestVoiceOverEchoMisspelled`, `TestVoSpellingRunsChrome`. Updated tests: `TestE2EVoiceOverTextCommands`, `TestWithSpelling`
 
 ## [0.370.1] - 2026-12-19
 
