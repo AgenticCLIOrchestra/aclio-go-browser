@@ -1,12 +1,12 @@
 package session
 
 import (
-	"github.com/agenticcliorchestra/aclio-go-browser/action"
-	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"reflect"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // shadowChangesPage has the same controls in an open and in a closed shadow
@@ -72,7 +72,7 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}, []string{"Pick", "button", onPage("button"), buttonHint, exitHint}, nil},
 			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}, nil, nil},
 		} {
-			Perform(b, []action.Action{js(c.code)})
+			do(t, b, js(c.code))
 			time.Sleep(200 * time.Millisecond)
 			said := TakeAnnouncements(b)
 			nvda, vo, cut := preset.NVDASaid(said), []string{}, []string{}
