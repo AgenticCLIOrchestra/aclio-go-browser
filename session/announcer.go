@@ -193,6 +193,11 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // focused date, time or media element after each key and media event, for
 // Chromium's focus inside its shadow tree (shadowfocus.go).
 //
+// Shadow roots (web components): the page's own, open or closed, get the
+// observers NVDA hears through and a focusin listener of their own (watch,
+// observeRoot); what they queue is NVDA's alone, and Go finds NVDA's focus
+// inside the host queued (addComponentFocus).
+//
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
 // checkpoint) that changes an aria-live / alert / status / log region,
@@ -225,6 +230,30 @@ const announcerJS = `(() => {
     const el = document.activeElement;
     return el && el !== document.body && el !== document.documentElement ? el : null;
   };
+  // The page's own shadow roots (web components). A MutationObserver on the
+  // document never sees a change inside one, and document.activeElement is
+  // the host when focus is inside one; Chromium builds its accessibility
+  // tree from the flat tree, so to NVDA their content is the page's like any
+  // other. Each root, open or closed, is noted as attachShadow makes it
+  // (wrapped below), open ones there already as the page side starts and
+  // as the document is parsed (declarative ones), and the watchers below
+  // that NVDA hears through (watch) observe it too. Its records are NVDA's
+  // alone: VoiceOver's feed stays as it was. ARIA set through
+  // ElementInternals (this.internals.ariaExpanded) changes no attribute, so
+  // no observer sees it.
+  const shadowRoots = new WeakMap(); // host → its shadow root, a closed one too
+  const rootOf = (el) => el.shadowRoot || shadowRoots.get(el) || null;
+  // innerOf is the element focus is on inside el's shadow roots (nested
+  // ones too), as Chromium's accessibility focus has it; null when focus
+  // isn't inside them.
+  const innerOf = (el) => {
+    let x = el, r;
+    while (x && (r = rootOf(x)) && r.activeElement) x = r.activeElement;
+    return x === el ? null : x;
+  };
+  // deepFocused is focused() drilled into the shadow roots it hosts: the
+  // element NVDA has as its focus.
+  const deepFocused = () => { const el = focused(); return el && (innerOf(el) || el); };
   // Focus inside an iframe is recorded by the iframe's own document: its
   // <iframe> element, which is the parent's active element then, isn't.
   const isFrame = (el) => el.tagName === 'IFRAME' || el.tagName === 'FRAME';
@@ -234,10 +263,68 @@ const announcerJS = `(() => {
   let lastEl = null, had = false;
   // fresh marks the entry of a focusin, focus moving there (menustart.go).
   const record = (fresh) => { const el = focused(); if (el && !isFrame(el)) { lastEl = el; had = true; push({ kind: 'focus', el, fresh: fresh === true }); } };
+  // watch observes the document with cb and options opts, and each shadow
+  // root (observeRoot) with its own observer, the same cb and opts: cb gets
+  // the records and whether they come from a shadow root.
+  const shadowWatchers = []; // [cb, opts]
+  const shadowRefs = []; // WeakRefs to the shadow roots observed
+  const observedRoots = new WeakSet();
+  const observeIn = (root, cb, opts) => new MutationObserver((ms) => cb(ms, true)).observe(root, opts);
+  const watchShadow = (cb, opts) => {
+    shadowWatchers.push([cb, opts]);
+    for (const r of shadowRefs) { const root = r.deref(); if (root) observeIn(root, cb, opts); }
+  };
+  const watch = (cb, opts) => {
+    new MutationObserver((ms) => cb(ms, false)).observe(document, opts);
+    watchShadow(cb, opts);
+  };
+  const observeRoot = (root) => {
+    if (!root || observedRoots.has(root)) return;
+    observedRoots.add(root);
+    for (let i = shadowRefs.length - 1; i >= 0; i--) if (!shadowRefs[i].deref()) shadowRefs.splice(i, 1);
+    shadowRefs.push(new WeakRef(root));
+    for (const [cb, opts] of shadowWatchers) observeIn(root, cb, opts);
+    root.addEventListener('focusin', shadowFocusin, true);
+  };
+  // Focus moving between two elements inside one shadow root fires no
+  // focusin on the document (the event, retargeted, has the host as its
+  // target and related target, and stops at the root), and
+  // document.activeElement stays the host: Chromium's focus moves, so NVDA's
+  // does, alone (recordNVDA); VoiceOver's stays on the host, as before. A
+  // focusin the document saw (capturing first) is its own.
+  const focusinSeen = new WeakSet();
+  const shadowFocusin = (e) => {
+    if (focusinSeen.has(e)) return;
+    focusinSeen.add(e);
+    had = true;
+    recordNVDA();
+  };
+  // openRootsIn observes the open shadow roots in n's tree, nested ones too.
+  const openRootsIn = (n) => {
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT);
+    for (let el = w.currentNode; el; el = w.nextNode()) {
+      if (el.nodeType !== 1 || !el.shadowRoot) continue;
+      observeRoot(el.shadowRoot);
+      openRootsIn(el.shadowRoot);
+    }
+  };
+  {
+    const attach = Element.prototype.attachShadow;
+    if (typeof attach === 'function') {
+      // A Proxy keeps name, length and a native-looking toString.
+      Element.prototype.attachShadow = new Proxy(attach, {
+        apply(target, thisArg, args) {
+          const root = Reflect.apply(target, thisArg, args);
+          try { shadowRoots.set(thisArg, root); observeRoot(root); } catch (e) {}
+          return root;
+        },
+      });
+    }
+  }
   // The <select> emulation (selectmenu.go) calls it when its dropdown opens,
   // moves or closes, which no DOM event shows.
   window[Symbol.for('aclio.announceFocus')] = record;
-  document.addEventListener('focusin', () => { had = true; record(true); }, true);
+  document.addEventListener('focusin', (e) => { focusinSeen.add(e); had = true; record(true); }, true);
   // What Chrome's spell checker needs to know (spellcheck.go).
   ` + spellStateJS + `
   // Focus is lost when nothing in the page has it any more: Chromium makes
@@ -294,7 +381,18 @@ const announcerJS = `(() => {
     const root = el.getRootNode();
     return (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
   };
-  new MutationObserver((ms) => {
+  // Inside a shadow root the element NVDA has as its focus (deepFocused) or
+  // its active descendant changing, or an ancestor of either, is NVDA's
+  // state change alone (recordNVDA): Go finds that element inside the host
+  // queued (focusedOf, NVDAFocus).
+  watch((ms, shadow) => {
+    if (shadow) {
+      const d = deepFocused();
+      if (!d || isFrame(d)) return;
+      const ad = activeOf(d);
+      if (ms.some((m) => within(d, m.target) || (ad && within(ad, m.target)))) recordNVDA();
+      return;
+    }
     const el = focused();
     if (!el) return;
     const adId = el.getAttribute('aria-activedescendant');
@@ -304,7 +402,7 @@ const announcerJS = `(() => {
     }
     const ad = activeOf(el);
     if (ms.some((m) => m.target.contains(el) || (ad && m.target.contains(ad)))) recordNVDA();
-  }).observe(document, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
+  }, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
   // An item becoming selected (aria-selected="true") inside what the
   // focused element controls: any of its aria-controls targets that exist
   // (Chromium's IA2 CONTROLLER_FOR relations, all of which NVDA's
@@ -313,7 +411,9 @@ const announcerJS = `(() => {
   // EVENT_OBJECT_SELECTION on it, unless its container is multiselectable
   // with others selected (EVENT_OBJECT_SELECTIONADD, which NVDA doesn't
   // report), and NVDA reports it as focus (NVDAObject.event_selection). It is
-  // queued for NVDA alone, as a selection (selection()).
+  // queued for NVDA alone, as a selection (selection()). The focused element
+  // is NVDA's (deepFocused), inside a shadow root too, and so are its
+  // targets there.
   const controlled = (el) => {
     const root = el.getRootNode();
     return (el.getAttribute('aria-controls') || '').trim().split(/\s+/).filter(Boolean)
@@ -321,8 +421,8 @@ const announcerJS = `(() => {
   };
   const isSelected = (n) => (n.getAttribute('aria-selected') || '').trim().toLowerCase() === 'true';
   const SELECT_CONTAINERS = '[role~="listbox" i], [role~="grid" i], [role~="treegrid" i], [role~="tree" i], [role~="tablist" i]';
-  new MutationObserver((ms) => {
-    const el = focused();
+  watch((ms) => {
+    const el = deepFocused();
     if (!el || isFrame(el) || activeOf(el)) return;
     const targets = controlled(el);
     if (!targets.length) return;
@@ -339,35 +439,41 @@ const announcerJS = `(() => {
       if (multi && Array.from(box.querySelectorAll('[aria-selected]')).filter(isSelected).length > 1) continue;
       push({ kind: 'focus', el: t, nvda: true, selection: true });
     }
-  }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-selected'], attributeOldValue: true });
+  }, { attributes: true, subtree: true, attributeFilter: ['aria-selected'], attributeOldValue: true });
   // The text of the focused element's (or its active descendant's)
   // aria-describedby targets changing changes its description, which NVDA
-  // alone speaks (event_descriptionChange).
+  // alone speaks (event_descriptionChange); the element NVDA has as its
+  // focus (deepFocused), inside a shadow root too.
   const describedBy = (el) => {
     const ids = (el.getAttribute('aria-describedby') || '').trim().split(/\s+/).filter(Boolean);
     const root = el.getRootNode();
     return ids.map((id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id)).filter(Boolean);
   };
   // It also notices focus lost with no focusout: Chrome fires none when the
-  // focused element is removed (document.activeElement falls back to body).
-  new MutationObserver((ms) => {
-    if (had && (!focused() || (lastEl && !lastEl.isConnected))) lostCheck();
-    const el = focused();
+  // focused element is removed (document.activeElement falls back to body);
+  // from the document's records alone, as before.
+  watch((ms, shadow) => {
+    if (!shadow && had && (!focused() || (lastEl && !lastEl.isConnected))) lostCheck();
+    const el = deepFocused();
     if (!el) return;
     const ad = activeOf(el);
     const targets = describedBy(el).concat(ad ? describedBy(ad) : []);
     if (!targets.length) return;
     if (ms.some((m) => targets.some((t) => t.contains(m.target)))) recordNVDA();
-  }).observe(document, { childList: true, characterData: true, subtree: true });
+  }, { childList: true, characterData: true, subtree: true });
 
   // Live regions.
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
   const roleOf = (el) => (el.getAttribute('role') || '').trim().split(/\s+/)[0].toLowerCase();
   // regionOf is the live region n is in: the nearest element (n or an
   // ancestor) with a valid aria-live, else a live role. An explicit aria-live
-  // wins over the role's default.
-  const regionOf = (n) => {
-    for (let el = elOf(n); el; el = el.parentElement) {
+  // wins over the role's default. across goes on from a shadow root to its
+  // host (upOf), as the flat tree Chromium builds its tree from does: the
+  // batches' records (a node the document holds never has a shadow root
+  // above it, so theirs are as before).
+  const upOf = (el, across) => el.parentElement || (across && el.parentNode && el.parentNode.host) || null;
+  const regionOf = (n, across) => {
+    for (let el = elOf(n); el; el = upOf(el, across)) {
       const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
       if (live === 'assertive' || live === 'polite' || live === 'off') return { root: el, politeness: live };
       const role = roleOf(el);
@@ -585,7 +691,7 @@ const announcerJS = `(() => {
     });
     while (w.nextNode());
   };
-  const inArea = (el) => { for (let x = el; x; x = x.parentElement) if (liveArea(x)) return true; return false; };
+  const inArea = (el) => { for (let x = el; x; x = upOf(x, true)) if (liveArea(x)) return true; return false; };
   // watchedAt are the watched elements a change to el can reveal: el, when
   // it is in a live area, and the live areas inside it.
   const watchedAt = (el) => {
@@ -629,11 +735,17 @@ const announcerJS = `(() => {
   };
   let liveObs = null;
   const popped = []; // popovers toggled since the last batch
-  const batchOf = (ms) => {
+  // shadow says the records come from a shadow root: each is marked NVDA's
+  // alone (nvda), the focus is NVDA's (deepFocused), and the nodes' parents
+  // go on from the root to its host (flatParent), so Go finds a region
+  // around the component. A node the document holds has no shadow root
+  // above it, so the document's batches are as before.
+  const flatParent = (n) => { const p = n.parentNode; return p && p.nodeType === 11 && p.host ? p.host : p; };
+  const batchOf = (ms, shadow) => {
     const roots = new Set();
     const keyCache = new Map(); // regionKey's sibling places, for this batch
     const paths = []; // [region, the node it was inserted or revealed with]
-    const regionAt = (n) => { const r = regionOf(n); if (r) roots.add(r.root); return !!r; };
+    const regionAt = (n) => { const r = regionOf(n, true); if (r) roots.add(r.root); return !!r; };
     const regionsAt = (n) => {
       const a = n.isConnected ? regionsIn(n) : [];
       a.forEach((el) => { roots.add(el); paths.push([el, n]); });
@@ -688,7 +800,7 @@ const announcerJS = `(() => {
       if (had && (partial || !had.partial)) return id;
       if (!had && count >= BATCH_NODES) { truncated = true; return id; }
       if (!had) count++;
-      const p = n.parentNode;
+      const p = flatParent(n);
       const x = { t: n.nodeType, parent: p && p.nodeType === 1 ? idOf(p) : 0, connected: n.isConnected };
       if (n.nodeType === 3) x.data = n.data;
       if (n.nodeType === 1) {
@@ -713,12 +825,12 @@ const announcerJS = `(() => {
       return id;
     };
     const subtree = (n) => { record(n, false); n.childNodes.forEach(subtree); };
-    const ancestors = (n) => { for (let p = n && n.parentNode; p && p.nodeType === 1; p = p.parentNode) record(p, true); };
+    const ancestors = (n) => { for (let p = n && flatParent(n); p && p.nodeType === 1; p = flatParent(p)) record(p, true); };
     for (const root of roots) { subtree(root); ancestors(root); }
     // The elements between a region and the node inserted or revealed with
     // it, with their children listed, so the region can be found from it.
     for (const [el, top] of paths) {
-      for (let x = el; x !== top && x.parentNode && x.parentNode.nodeType === 1; x = x.parentNode) record(x.parentNode, false);
+      for (let x = el, p = flatParent(x); x !== top && p && p.nodeType === 1; x = p, p = flatParent(x)) record(p, false);
     }
     const records = kept.map((m) => {
       // A reveal (NVDA's alone): the node and what revealed it (an
@@ -733,6 +845,7 @@ const announcerJS = `(() => {
         if (n) { record(n, true); ancestors(n); }
       }
       const r = { type: m.type, target: idOf(m.target) };
+      if (shadow) r.nvda = true;
       if (m.type === 'childList') {
         r.added = Array.from(m.addedNodes, idOf);
         r.removed = Array.from(m.removedNodes, idOf);
@@ -744,7 +857,7 @@ const announcerJS = `(() => {
       }
       return r;
     });
-    const f = focused();
+    const f = shadow ? deepFocused() : focused();
     if (f) { record(f, true); ancestors(f); }
     // Every node the delivery added, kept records or not: a change inside
     // one is part of the addition.
@@ -753,17 +866,27 @@ const announcerJS = `(() => {
     return { doc: DOC, records, nodes, added, focus: idOf(f), dialogs: dialogFacts(null), truncated, docLang: docLangFacts() };
   };
 
-  const deliverLive = (ms) => {
-    const batch = batchOf(ms);
+  const deliverLive = (ms, shadow) => {
+    const batch = batchOf(ms, shadow === true);
     if (batch) push({ kind: 'batch', json: JSON.stringify(batch) });
   };
+  const LIVE_OPTS = {
+    childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
+    attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description', ...SHOW_ATTRS],
+  };
+  // Each shadow root's changes are batches of their own, NVDA's alone
+  // (watchShadow), from DOMContentLoaded on as the document's; the open
+  // roots the parser made (declarative shadow DOM) are found then.
   const observeLive = () => {
     seeShown(document.documentElement);
-    liveObs = new MutationObserver(deliverLive);
-    liveObs.observe(document, {
-      childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
-      attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description', ...SHOW_ATTRS],
-    });
+    liveObs = new MutationObserver((ms) => deliverLive(ms, false));
+    liveObs.observe(document, LIVE_OPTS);
+    openRootsIn(document);
+    for (const r of shadowRefs) {
+      const root = r.deref();
+      if (root) root.childNodes.forEach((n) => { if (n.nodeType === 1) seeShown(n); });
+    }
+    watchShadow((ms) => deliverLive(ms, true), LIVE_OPTS);
   };
   // A popover shown or hidden changes no attribute: its beforetoggle notes
   // the rendering before (seeShown), its toggle, once it is shown or
@@ -777,7 +900,7 @@ const announcerJS = `(() => {
     const el = e.target;
     if (!liveObs || el.nodeType !== 1 || !el.hasAttribute('popover')) return;
     popped.push(el);
-    deliverLive(liveObs.takeRecords());
+    deliverLive(liveObs.takeRecords(), false);
   }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
@@ -933,12 +1056,13 @@ const announcerJS = `(() => {
   // Range values: the ids of the elements whose aria-valuenow,
   // aria-valuetext or value attribute changed in one delivery (a
   // <progress>'s value reflects to its attribute), for Go to read their
-  // value from the accessibility tree (progress bar updates).
-  new MutationObserver((ms) => {
+  // value from the accessibility tree (progress bar updates, NVDA's alone),
+  // in shadow roots too.
+  watch((ms) => {
     const els = new Set();
     for (const m of ms) if (m.target.nodeType === 1 && m.target.isConnected) els.add(m.target);
     if (els.size) push({ kind: 'value', json: JSON.stringify({ ids: Array.from(els, idOf) }) });
-  }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-valuenow', 'aria-valuetext', 'value'] });
+  }, { attributes: true, subtree: true, attributeFilter: ['aria-valuenow', 'aria-valuetext', 'value'] });
   // The item under the VoiceOver cursor (Go marks it, cursor(), with a
   // token naming the mark; voWatchCursor): changes to it that Chromium
   // tells VoiceOver of for any element, not only the focused one
@@ -1016,7 +1140,7 @@ const announcerJS = `(() => {
   // Where focus already is, as if it had just moved there.
   {
     let f = document.activeElement;
-    while (f && f.shadowRoot && f.shadowRoot.activeElement) f = f.shadowRoot.activeElement;
+    f = f && (innerOf(f) || f);
     if (f && f !== document.body) focusMoved(f);
   }
 
@@ -1121,6 +1245,10 @@ const announcerJS = `(() => {
     },
     // node is the node a batch calls id, undefined once it is gone.
     node: nodeOf,
+    // inner is the element focus is on inside el's shadow roots, closed
+    // ones included, null when it isn't inside them: NVDA's focus in a web
+    // component (focusedOf, NVDAFocus).
+    inner: innerOf,
     // cursor marks n (its element, for a text node) as the item under the
     // VoiceOver cursor, its entries carrying token.
     cursor: (n, token) => {
@@ -1562,6 +1690,15 @@ func processLocked(a *announcer) {
 			a.nvdaChange = nil // NVDA's focus moved
 			continue
 		}
+		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) && (fe.ComponentFocus || a.last.ComponentFocus) {
+			// NVDA's focus moved inside a web component's shadow root, the
+			// page's focus staying on its host (shadowfocus.go,
+			// addComponentFocus): NVDA's alone, VoiceOver's staying on the
+			// host.
+			focusNVDA(a, fe)
+			a.nvdaChange = nil // NVDA's focus moved
+			continue
+		}
 		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) {
 			// Chromium's focus moved inside the shadow tree of the element the
 			// page's focus stays on: NVDA's focus moves, and VoiceOver's
@@ -1574,7 +1711,7 @@ func processLocked(a *announcer) {
 		// A change inside a date, time or media element's shadow tree
 		// (a field's value, a control's name) is VoiceOver's too, its focus
 		// being there (shadowfocus.go).
-		shadow := nvdaOnly && !moved && fe.NVDAFocus != nil
+		shadow := nvdaOnly && !moved && fe.NVDAFocus != nil && !fe.ComponentFocus
 		var voPrev *preset.FocusedElement
 		if shadow {
 			voPrev = voHeard(a)

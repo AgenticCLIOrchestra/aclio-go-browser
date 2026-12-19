@@ -97,6 +97,49 @@ func addShadowFocus(s playwright.CDPSession, fe *preset.FocusedElement) {
 	fe.NVDAFocus = in
 }
 
+// componentInnerJS is the element focus is on inside the shadow roots this
+// hosts (a web component's, nested ones too), null when it isn't inside
+// them: the page side's (announcerJS's inner), which knows the closed roots
+// too, else the open ones.
+const componentInnerJS = `function () {
+  const w = this.ownerDocument && this.ownerDocument.defaultView;
+  const a = w && w.__aclioAnnouncer;
+  if (a && a.inner) return a.inner(this);
+  let x = this;
+  while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement;
+  return x === this ? null : x;
+}`
+
+// addComponentFocus sets fe.NVDAFocus to the element focus is on inside the
+// page's own shadow roots that fe (with CDP object id id) hosts, a web
+// component's, marked ComponentFocus: document.activeElement is the host
+// then, but Chromium builds its accessibility tree from the flat tree and
+// fires its focus events for the inner element, so NVDA has that as its
+// focus (NVDA's focus speech, its state, description and selection changes
+// are that element's), its Context its own, the host among its ancestors.
+// VoiceOver stays on the host, as before (preset.VoiceOverFocus). Not when
+// fe has an inner focus already (a date, time or media element's), nor
+// when the inner element has one itself or is ignored.
+func addComponentFocus(s playwright.CDPSession, id string, fe *preset.FocusedElement) {
+	if fe == nil || fe.Ignored || fe.NVDAFocus != nil || fe.NVDAPopup != nil {
+		return
+	}
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{"objectId": id, "functionDeclaration": componentInnerJS}, &res) != nil || res.Result.ObjectID == "" {
+		return
+	}
+	defer s.Send("Runtime.releaseObject", map[string]any{"objectId": res.Result.ObjectID}) //nolint:errcheck // best-effort cleanup
+	in, err := focusedOf(s, res.Result.ObjectID)
+	if err != nil || in == nil || in.Ignored || in.NodeID == 0 || in.NodeID == fe.NodeID || in.NVDAFocus != nil || in.NVDAPopup != nil {
+		return
+	}
+	fe.NVDAFocus, fe.ComponentFocus = in, true
+}
+
 // prependContext puts ctx (the page and frames around an iframe's document)
 // before fe's context, and its NVDAFocus's.
 func prependContext(fe *preset.FocusedElement, ctx []preset.ContextItem) {

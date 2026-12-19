@@ -609,6 +609,9 @@ func AnnounceAtWith(cur, prev *FocusedElement, cursor []ContextItem, lang Langua
 // focus inside Blink's date and time page popups, AXNodeObject::ChooserPopup),
 // and TetraLogical has VoiceOver with Chrome arrowing through a datalist's
 // suggestions. Low confidence for the wording (see voPopupRow).
+//
+// The focus inside a web component's shadow root (ComponentFocus) isn't
+// VoiceOver's here: it stays on the host, as before.
 func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
 	if fe == nil || fe.Ignored {
 		return fe
@@ -616,7 +619,7 @@ func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
 	if fe.NVDAPopup != nil {
 		return voPopupRow(fe)
 	}
-	if fe.NVDAFocus == nil {
+	if fe.NVDAFocus == nil || fe.ComponentFocus {
 		return fe
 	}
 	in := *fe.NVDAFocus
@@ -674,7 +677,7 @@ func voFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
 		}
 		return c, p
 	}
-	if cur.NVDAFocus == nil {
+	if cur.NVDAFocus == nil || cur.ComponentFocus {
 		return cur, prev
 	}
 	in := VoiceOverFocus(cur)
@@ -947,7 +950,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 // box, tree or grid with its own active descendant gets a focus change.
 func VoiceOverEditableComboBox(fe *FocusedElement) bool {
 	return fe != nil && !fe.Ignored && deref(fe.Role) == "combobox" && fe.Editable && fe.VoiceOverTextField && !fe.SelectElement &&
-		fe.NVDAPopup == nil && fe.NVDAFocus == nil
+		fe.NVDAPopup == nil && (fe.NVDAFocus == nil || fe.ComponentFocus)
 }
 
 // VoiceOverComboBoxChange reports whether cur, an editable combo box

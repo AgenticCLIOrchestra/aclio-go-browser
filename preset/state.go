@@ -351,6 +351,17 @@ type FocusedElement struct {
 	// Not part of the JSON.
 	NVDAFocus *FocusedElement `json:"-"`
 
+	// ComponentFocus marks an NVDAFocus that is the element focus is on
+	// inside the page's own shadow roots (a web component: Lit, Shoelace,
+	// Ionic, LWC), the element itself being their host, which
+	// document.activeElement gives. Chromium builds its accessibility tree
+	// from the flat tree and fires its focus events for that inner element,
+	// so NVDA has it as its focus, as any NVDAFocus. VoiceOver is left as it
+	// was: its focus stays on the host (VoiceOverFocus leaves this one out).
+	// Its Context is its own, the host among its ancestors. Not part of the
+	// JSON.
+	ComponentFocus bool `json:"-"`
+
 	// NVDAPopup is the highlighted row of a popup Chrome draws for the
 	// element, while one is open and has a row highlighted: a <datalist>
 	// suggestion in Chrome's autofill popup, a day in a date input's

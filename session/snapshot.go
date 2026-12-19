@@ -213,7 +213,8 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := formPopupView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("form popup: %w", err)
 	}
-	addShadowFocus(s, &fe) // NVDA's focus inside a date, time or media element (shadowfocus.go)
+	addShadowFocus(s, &fe)        // NVDA's focus inside a date, time or media element (shadowfocus.go)
+	addComponentFocus(s, id, &fe) // and inside a web component's shadow root
 	return &fe, nil
 }
 

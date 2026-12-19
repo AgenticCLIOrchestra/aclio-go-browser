@@ -4713,7 +4713,7 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 	// Focus reaching a date, time or media element speaks the element, not
 	// the field or control inside it Chrome focused (preset.AnnounceWith):
 	// only a move inside the element it was on already spoke id.
-	return page == nil || page.NVDAFocus == nil || page.NodeID == host, nil
+	return page == nil || page.NVDAFocus == nil || page.ComponentFocus || page.NodeID == host, nil
 }
 
 // voGroupName is the CDP object group of the VoiceOver cursor's element
