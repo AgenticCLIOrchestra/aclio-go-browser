@@ -78,12 +78,19 @@ type voiceOverCaret struct {
 }
 
 // voiceOverCaretJS is fieldCaretJS with the focused element's mark (a random
-// number kept on it under a symbol of its own).
+// number kept on it under a symbol of its own). When the focused element is
+// a web component's host, it reads the element focus is on inside its shadow
+// roots (open or closed, the page side's inner), VoiceOver's focus there.
 const voiceOverCaretJS = `function () {
-  const r = (` + fieldCaretJS + `).call(this);
+  const w = this.ownerDocument && this.ownerDocument.defaultView;
+  const a = w && w.__aclioAnnouncer;
+  let el = this;
+  if (a && a.inner) el = a.inner(this) || this;
+  else { while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement; }
+  const r = (` + fieldCaretJS + `).call(el);
   const k = Symbol.for('aclio.voiceOverField');
-  if (!this[k]) this[k] = Math.random() + 1;
-  r.id = this[k];
+  if (!el[k]) el[k] = Math.random() + 1;
+  r.id = el[k];
   return r;
 }`
 
