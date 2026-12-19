@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -34,7 +35,14 @@ window.$s = (mode, id) => roots[mode].getElementById(id);
 // document.activeElement gives), whose state, description and controlled
 // selection changes it speaks (a selection as TestE2EControlsSelection
 // has it). Closed roots too (attachShadow, wrapped).
-// VoiceOver is left as it was: it hears none of it.
+// VoiceOver hears the same tree: Chromium's focus is the inner element, and
+// on macOS it posts its focus and expanded notifications for it, and the
+// live region's, as for the light DOM's (BrowserAccessibilityManagerMac).
+// So VoiceOver speaks the focus ("More", "collapsed", "button"), its
+// expanded change (the control read again) and the region. A description
+// change (DESCRIPTION_CHANGED, unused on Mac) and the selection in the list
+// the focus controls (NVDA's event_selection) stay NVDA's alone. Hints
+// come only after the step's pause.
 func TestE2EShadowDOMChanges(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, shadowChangesPage)
@@ -49,19 +57,19 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 		s := func(id, code string) string { return "$s('" + mode + "', '" + id + "')" + code }
 		for _, c := range []struct {
 			label, code string
-			nvda        []string
+			nvda, vo    []string
 		}{
-			{"a polite region's insertion", s("news", ".textContent = 'Saved'"), []string{"Saved"}},
-			{"focus on the disclosure button", s("more", ".focus()"), []string{"More", "button", "collapsed"}},
-			{"the focused button expanded", s("more", ".setAttribute('aria-expanded', 'true')"), []string{"expanded"}},
-			{"focus moving inside the root", s("name", ".focus()"), []string{"(sound: focus mode)", "Name", "edit", "Your full name", "blank"}},
-			{"the focused field's description changed", s("hint", ".textContent = 'First and last name'"), []string{"First and last name"}},
-			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}},
-			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}},
+			{"a polite region's insertion", s("news", ".textContent = 'Saved'"), []string{"Saved"}, []string{"Saved"}},
+			{"focus on the disclosure button", s("more", ".focus()"), []string{"More", "button", "collapsed"}, []string{"More", "collapsed", "button", onPage("button"), buttonHint, exitHint}},
+			{"the focused button expanded", s("more", ".setAttribute('aria-expanded', 'true')"), []string{"expanded"}, []string{"More", "expanded", "button"}},
+			{"focus moving inside the root", s("name", ".focus()"), []string{"(sound: focus mode)", "Name", "edit", "Your full name", "blank"}, []string{"Name", "edit text", "Your full name", onPage("edit text"), fieldHint, exitHint}},
+			{"the focused field's description changed", s("hint", ".textContent = 'First and last name'"), []string{"First and last name"}, nil},
+			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}, []string{"Pick", "button", onPage("button"), buttonHint, exitHint}},
+			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}, nil},
 		} {
 			nvda, vo, _ := browseStep(t, b, js(c.code))
-			if !reflect.DeepEqual(nvda, c.nvda) || len(vo) != 0 {
-				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", mode, c.label, nvda, vo, c.nvda)
+			if !reflect.DeepEqual(nvda, c.nvda) || !slices.Equal(vo, c.vo) {
+				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver %q", mode, c.label, nvda, vo, c.nvda, c.vo)
 			}
 		}
 		browseStep(t, b, js("document.activeElement.blur()"))

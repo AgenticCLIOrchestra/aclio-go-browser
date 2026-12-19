@@ -97,9 +97,14 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 			if c.focus != "" {
 				focus(c.focus)
 			}
+			// A shadow root's change in place is heard by VoiceOver too.
+			var wantVO []string
+			if c.label == "ElementInternals ariaExpanded set" {
+				wantVO = []string{"Details", "expanded", "button"}
+			}
 			nvda, vo, _ := browseStep(t, b, c.act)
-			if (len(nvda) != 0 || len(c.nvda) != 0) && !reflect.DeepEqual(nvda, c.nvda) || len(vo) != 0 {
-				t.Errorf("%s mode, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", mode, c.label, nvda, vo, c.nvda)
+			if (len(nvda) != 0 || len(c.nvda) != 0) && !reflect.DeepEqual(nvda, c.nvda) || (len(vo) != 0 || len(wantVO) != 0) && !reflect.DeepEqual(vo, wantVO) {
+				t.Errorf("%s mode, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver %q", mode, c.label, nvda, vo, c.nvda, wantVO)
 			}
 		}
 		browseStep(t, b, js("document.getElementById('cb').indeterminate = false; document.getElementById('cb').checked = false; document.getElementById('size').selectedIndex = 0; document.getElementById('vol').value = 20; document.getElementById('ra').checked = true; document.getElementById('rc').checked = false; document.getElementById('rd').checked = false; document.getElementById('cb2').checked = true; document.getElementById('q').value = ''; $toggle().internals.ariaExpanded = 'false'; document.activeElement.blur()"))

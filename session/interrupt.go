@@ -597,7 +597,7 @@ func noteChangeVO(a *announcer, stamp func() (float64, bool), fe *preset.Focused
 		a.voChange = nil
 		return
 	}
-	if a.last == nil || !expandedChanged(fe, a.last) || preset.VoiceOverEditableComboBox(fe) ||
+	if a.last == nil || !expandedChanged(fe, a.last) || preset.VoiceOverEditableComboBox(preset.VoiceOverFocus(fe)) ||
 		fe.Role != nil && (*fe.Role == "row" || *fe.Role == "treeitem") ||
 		!slices.ContainsFunc(a.said[min(from, len(a.said)):], voCuttable) {
 		return

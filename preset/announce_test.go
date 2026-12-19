@@ -1573,3 +1573,42 @@ func TestVoiceOverUnlabeledImage(t *testing.T) {
 		t.Errorf("NVDA = %q, want %q as without the status", got, want)
 	}
 }
+
+// Focus inside a web component's shadow root (ComponentFocus) is
+// VoiceOver's focus too: Chromium's focus is the inner element, never the
+// host, so VoiceOver speaks it as any focus ("More", "collapsed",
+// "button"), its expanded change as the control read again, and a move
+// to another element inside the host as a focus move.
+func TestVoiceOverComponentFocus(t *testing.T) {
+	host := func(in *FocusedElement) *FocusedElement {
+		in.Context = []ContextItem{{Role: "generic"}}
+		return &FocusedElement{Role: ptr("generic"), NodeID: 10, NVDAFocus: in, ComponentFocus: true}
+	}
+	more := func(expanded bool) *FocusedElement {
+		return host(&FocusedElement{Role: ptr("button"), Name: ptr("More"), NodeID: 11, AXState: AXState{Expanded: ptr(expanded)}})
+	}
+	field := host(&FocusedElement{Role: ptr("textbox"), Name: ptr("Name"), NodeID: 12, Description: ptr("Your full name"), AXState: AXState{Editable: true}, VoiceOverTextField: true})
+	start := &FocusedElement{Role: ptr("button"), Name: ptr("Start"), NodeID: 1}
+	if got := VoiceOverFocus(more(false)); got == nil || got.NodeID != 11 {
+		t.Errorf("VoiceOverFocus = %+v, want the inner button", got)
+	}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"focus reaching the host", more(false), start, []string{"More", "collapsed", "button"}},
+		{"from nothing", more(false), nil, []string{"More", "collapsed", "button"}},
+		{"expanded in place", more(true), more(false), []string{"More", "expanded", "button"}},
+		{"moving inside the host", field, more(true), []string{"Name", "edit text", "Your full name"}},
+		{"leaving the host", start, field, []string{"Start", "button"}},
+	} {
+		if got := Announce(c.cur, c.prev, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.name, got, c.want)
+		}
+	}
+	combo := host(&FocusedElement{Role: ptr("combobox"), NodeID: 13, AXState: AXState{Editable: true}, VoiceOverTextField: true})
+	if !VoiceOverEditableComboBox(VoiceOverFocus(combo)) || VoiceOverEditableComboBox(combo) {
+		t.Error("an editable combo box inside a component: VoiceOver's focus is it, the host isn't one")
+	}
+}

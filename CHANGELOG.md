@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.373.0] - 2026-12-19
+
+### Added
+- VoiceOver follows focus, state changes and live regions inside web components' shadow roots (Lit, Shoelace, Ionic, Salesforce LWC), as NVDA has since 0.368.0. Chromium builds one accessibility tree from the flat tree for every platform: its focus is the element inside the shadow root, not the host, and `BrowserAccessibilityManagerMac` posts `NSAccessibilityFocusedUIElementChangedNotification`, value changed, `kAXExpandedChangedNotification` and `kAXLiveRegionChangedNotification` for it as for the light DOM, so:
+  - `preset.VoiceOverFocus` returns the inner element for `ComponentFocus`, and VoiceOver speaks it from the moment focus reaches the host, never the host first: "More", "collapsed", "button"; a field's "Name", "edit text", "Your full name" (its description as custom content); its hint after the pause
+  - a focus move inside one root is VoiceOver's focus moving too (`shadowVO`), its cursor following
+  - a change in place of the inner element is heard: "More", "expanded", "button", the control read again
+  - a shadow root's live regions reach VoiceOver's live region rules ("Saved"), reveals by CSS, a popover or `<details>` included: the page side no longer marks a shadow root's records NVDA's alone (`liveRecord.NVDA` removed)
+  - an editable combo box inside a component gets VoiceOver's selected-children behaviour (`preset.VoiceOverEditableComboBox` on the inner element, its controlled popup read from it)
+- Kept as before, as Chromium posts nothing VoiceOver hears for them: a description change (DESCRIPTION_CHANGED is among the Mac manager's unused events) and the item selected in the list the focus controls (NVDA's `event_selection`)
+- NVDA is unchanged
+- The README (Shadow DOM, under the live regions) describes it
+- Updated tests: `TestE2EShadowDOMChanges` (VoiceOver's speech per step, open and closed roots), `TestVoiceOverLiveSpoken`, `TestLiveRevealed`; new test: `TestVoiceOverComponentFocus`
+
 ## [0.372.0] - 2026-12-19
 
 ### Added
@@ -4937,6 +4951,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.373.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.372.0...v0.373.0
 [0.372.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.1...v0.372.0
 [0.371.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.371.0...v0.371.1
 [0.371.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.370.1...v0.371.0

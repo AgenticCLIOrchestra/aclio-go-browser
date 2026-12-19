@@ -59,10 +59,6 @@ type liveRecord struct {
 	// Old is the attribute's value or the text node's data before the
 	// change, nil for an attribute that wasn't there.
 	Old *string `json:"old"`
-	// NVDA marks a record only NVDA's rules read (one from a shadow root):
-	// VoiceOver's (livevoiceover.go) leave it out, so what VoiceOver says and
-	// remembers stays as it was.
-	NVDA bool `json:"nvda"`
 }
 
 // liveReveal is the type of a reveal record (liveRecord).
