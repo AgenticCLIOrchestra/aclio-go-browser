@@ -1882,7 +1882,13 @@ func processLocked(a *announcer) {
 		}
 		a.last = fe
 		if shadow {
+			shadowFrom := len(a.said)
 			shadowVO(a, fe, voPrev)
+			if fe.ComponentFocus && !moved && voPrev != nil {
+				// VoiceOver's speech came from shadowVO, for the inner
+				// element: live text cuts off its expanded change too.
+				noteChangeVOFor(a, stamp, preset.VoiceOverFocus(fe), preset.VoiceOverFocus(voPrev), shadowFrom)
+			}
 		}
 		if moved {
 			initAutoSelect(a) // NVDA's auto select detection starts on the new focus

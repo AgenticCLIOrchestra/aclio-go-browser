@@ -1,9 +1,12 @@
 package session
 
 import (
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 )
 
 // shadowChangesPage has the same controls in an open and in a closed shadow
@@ -58,18 +61,35 @@ func TestE2EShadowDOMChanges(t *testing.T) {
 		for _, c := range []struct {
 			label, code string
 			nvda, vo    []string
+			cut         []string // VoiceOver's speech cut off by live text
 		}{
-			{"a polite region's insertion", s("news", ".textContent = 'Saved'"), []string{"Saved"}, []string{"Saved"}},
-			{"focus on the disclosure button", s("more", ".focus()"), []string{"More", "button", "collapsed"}, []string{"More", "collapsed", "button", onPage("button"), buttonHint, exitHint}},
-			{"the focused button expanded", s("more", ".setAttribute('aria-expanded', 'true')"), []string{"expanded"}, []string{"More", "expanded", "button"}},
-			{"focus moving inside the root", s("name", ".focus()"), []string{"(sound: focus mode)", "Name", "edit", "Your full name", "blank"}, []string{"Name", "edit text", "Your full name", onPage("edit text"), fieldHint, exitHint}},
-			{"the focused field's description changed", s("hint", ".textContent = 'First and last name'"), []string{"First and last name"}, nil},
-			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}, []string{"Pick", "button", onPage("button"), buttonHint, exitHint}},
-			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}, nil},
+			{"a polite region's insertion", s("news", ".textContent = 'Saved'"), []string{"Saved"}, []string{"Saved"}, nil},
+			{"focus on the disclosure button", s("more", ".focus()"), []string{"More", "button", "collapsed"}, []string{"More", "collapsed", "button", onPage("button"), buttonHint, exitHint}, nil},
+			{"the focused button expanded", s("more", ".setAttribute('aria-expanded', 'true')"), []string{"expanded"}, []string{"More", "expanded", "button"}, nil},
+			{"the focused button collapsed with live text in the same task", s("more", ".setAttribute('aria-expanded', 'false'); ") + s("news", ".textContent = 'Shown now'"), []string{"Shown now", "collapsed"}, []string{"Shown now"}, []string{"More", "collapsed", "button"}},
+			{"focus moving inside the root", s("name", ".focus()"), []string{"(sound: focus mode)", "Name", "edit", "Your full name", "blank"}, []string{"Name", "edit text", "Your full name", onPage("edit text"), fieldHint, exitHint}, nil},
+			{"the focused field's description changed", s("hint", ".textContent = 'First and last name'"), []string{"First and last name"}, nil, nil},
+			{"focus on the button controlling the list", s("pick", ".focus()"), []string{"(sound: browse mode)", "Pick", "button"}, []string{"Pick", "button", onPage("button"), buttonHint, exitHint}, nil},
+			{"an item selected in the list it controls", s("apple", ".setAttribute('aria-selected', 'false'); ") + s("pear", ".setAttribute('aria-selected', 'true')"), []string{"Pear", "2 of 2"}, nil, nil},
 		} {
-			nvda, vo, _ := browseStep(t, b, js(c.code))
-			if !reflect.DeepEqual(nvda, c.nvda) || !slices.Equal(vo, c.vo) {
-				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver %q", mode, c.label, nvda, vo, c.nvda, c.vo)
+			Perform(b, []action.Action{js(c.code)})
+			time.Sleep(200 * time.Millisecond)
+			said := TakeAnnouncements(b)
+			nvda, vo, cut := preset.NVDASaid(said), []string{}, []string{}
+			for _, it := range said {
+				if it.VoiceOver {
+					if it.VoiceOverCutOff {
+						cut = append(cut, it.Text)
+					} else {
+						vo = append(vo, it.Text)
+					}
+				}
+			}
+			if c.vo == nil {
+				c.vo = []string{}
+			}
+			if !reflect.DeepEqual(nvda, c.nvda) || !slices.Equal(vo, c.vo) || !slices.Equal(cut, c.cut) {
+				t.Errorf("%s root, %s: NVDA %q, VoiceOver %q, cut off %q; want NVDA %q, VoiceOver %q, cut off %q", mode, c.label, nvda, vo, cut, c.nvda, c.vo, c.cut)
 			}
 		}
 		browseStep(t, b, js("document.activeElement.blur()"))
