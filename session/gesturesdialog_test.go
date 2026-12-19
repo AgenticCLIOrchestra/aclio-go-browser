@@ -8,11 +8,8 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// NVDA's Input Gestures dialog, with no page: the tree of the scripts a key
-// can be given, its filter, Add (a key captured, then the menu of its ids),
-// "Gesture already assigned", Delete, the context menu, OK saving to
-// NVDASettings.Gestures (which NVDA+Control+R keeps), Reset to factory
-// defaults, and Cancel.
+// The NVDA key's passed second press, Insert or NVDA, is captured as kb:insert,
+// shown as "insert" (keyboardHandler.py l.340, mainKeyName).
 func TestPassedNVDAKeyGestureCapture(t *testing.T) {
 	b := &Browser{}
 	a := &announcer{nvda: nvdaOf(b)}
@@ -33,6 +30,11 @@ func TestPassedNVDAKeyGestureCapture(t *testing.T) {
 	}
 }
 
+// NVDA's Input Gestures dialog, with no page: the tree of the scripts a key
+// can be given, its filter, Add (a key captured, then the menu of its ids),
+// "Gesture already assigned", Delete, the context menu, OK saving to
+// NVDASettings.Gestures (which NVDA+Control+R keeps), Reset to factory
+// defaults, and Cancel.
 func TestInputGesturesDialog(t *testing.T) {
 	b := &Browser{}
 	a := &announcer{nvda: nvdaOf(b)}
