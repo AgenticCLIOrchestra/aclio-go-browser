@@ -443,7 +443,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   content the items; VO+Command+Q / W still find it. Chromium gives it the role description "blockquote"
   (`IDS_AX_ROLE_BLOCKQUOTE`), so this follows TetraLogical over Chromium's strings, as for `<summary>` and `<hr>`
   (medium-low confidence: no Chrome-specific note; `voHeardWords` in `preset/announce.go`). NVDA reads them as before.
-- **Outputs, abbreviations, videos, audio, embedded objects, canvases and option groups** are read as TetraLogical heard VoiceOver with Chrome 139 on
+- **Outputs, abbreviations, videos, audio, embedded objects, canvases and option groups** are read as TetraLogical
+  heard VoiceOver with Chrome 139 on
   macOS 15.5 (one table, `voHeardWords` in `preset/announce.go`, with each word's confidence), by the cursor and
   focus speech alike: a named `<output>` (or `role="status"`) is its value, its text, then "status", its name not
   said ("42", "status"; "VO only recognises the element as "output/status" if the output element has an accessible
@@ -459,10 +460,11 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   own, as a named video's; an `<embed>` and an `<object>` are a "frame" (its title or label first; "Announces as
   'frame'", medium confidence, where Chromium's role description would be "embedded object"), one item to the
   cursor (a group when what it shows is in the tree), in the rotor's Frames list and reached by VO+Command+F; a
-  `<canvas aria-label="Chart">` without fallback content is its name then "image" ("Chart", "image"; Chromium gives it as an `AXImage`, medium
-  confidence), one item, in the Item Chooser and the Images list; one with fallback content (Chromium's group) has that
-  content read in its place, as before, as does an unnamed one, and one with neither is skipped; the rotor, the Item Chooser and the hints ("You are currently on a frame")
-  word them the same; an `<optgroup>` in a list box
+  `<canvas aria-label="Chart">` without fallback content is its name then "image" ("Chart", "image"; Chromium gives
+  it as an `AXImage`, medium confidence), one item, in the Item Chooser and the Images list; one with fallback
+  content (Chromium's group) has that content read in its place, as before, as does an unnamed one, and one with
+  neither is skipped; the rotor, the Item Chooser and the hints ("You are currently on a frame") word them the
+  same; an `<optgroup>` in a list box
   labelled by `aria-label` or `aria-labelledby` is its label then "dimmed" ("Fruit", "dimmed", with no hint, as the
   cursor reaches it and as focus enters it; an ARIA group in a list box so labelled too; medium-low confidence), one
   labelled by its `label` attribute still a group. Chromium names a `<video>` it can't play "Unable to play
