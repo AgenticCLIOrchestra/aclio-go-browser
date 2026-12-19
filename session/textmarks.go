@@ -18,8 +18,9 @@ import (
 // attribute ("spelling", "grammar") or "mark" from its document markers,
 // which NVDA reads as invalid-spelling, invalid-grammar and marked format
 // fields. Here they come from the page's CSS Custom Highlight API ranges, of
-// type spelling-error, grammar-error, or another (a mark), and, for NVDA
-// alone, from Chrome's own spell checker, which the page can't see and is
+// type spelling-error, grammar-error, or another (a mark), and from
+// Chrome's own spell checker (VoiceOver hears those too, as misspelled
+// text), which the page can't see and is
 // emulated (spellcheck.go): its spelling markers in the editable fields it
 // has checked, a <textarea>'s and an <input>'s included. NVDA compares each
 // run's markers with those where its speech last ended (its
@@ -37,6 +38,11 @@ import (
 // textMarks are the markers over a run of text.
 type textMarks struct {
 	spelling, grammar, marked bool
+	// chrome is set where Chrome's spell checker marks text a page grammar
+	// highlight also covers: NVDA reads neither (marksAt drops it), but
+	// VoiceOver's Chromium hands it each document marker on its own, so it
+	// says misspelled (voSpellingRuns).
+	chrome bool
 }
 
 // markRun is a run of a text node's text, in runes, with its markers.
@@ -66,7 +72,7 @@ const textMarksJS = `function (spell) {
     if (!n) continue;
     if (!flags.has(n)) flags.set(n, new Uint8Array(n.data.length));
     const f = flags.get(n);
-    for (let k = s; k < e && k < f.length; k++) f[k] |= 1;
+    for (let k = s; k < e && k < f.length; k++) f[k] |= 9; // 8: Chrome's own marker (VoiceOver hears it under a grammar one)
   }
   for (const h of hs) {
     const bit = h.type === 'spelling-error' ? 1 : h.type === 'grammar-error' ? 2 : 4;
@@ -208,7 +214,9 @@ func textMarksWith(s playwright.CDPSession, spell [][3]int) map[int]markedText {
 			}
 			m := textMarks{spelling: r[2]&1 != 0, grammar: r[2]&2 != 0, marked: r[2]&4 != 0}
 			if m.spelling && m.grammar {
-				m = textMarks{} // "spelling,grammar": NVDA reads neither
+				// "spelling,grammar": NVDA reads neither; VoiceOver still
+				// hears Chrome's own spelling marker (bit 8) in it.
+				m = textMarks{chrome: r[2]&8 != 0}
 			} else if m.spelling || m.grammar {
 				m.marked = false
 			}
@@ -294,7 +302,9 @@ func alignMarks(mt markedText, text string) []markRun {
 func marksAt(buf *vbuf, n, i int) textMarks {
 	for _, r := range buf.nodes[n].marks {
 		if i >= r.start && i < r.end {
-			return r.marks
+			m := r.marks
+			m.chrome = false // NVDA reads neither marker there
+			return m
 		}
 	}
 	return textMarks{}

@@ -134,10 +134,11 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 // buildVoVbuf is buildVbuf for VoiceOver, which walks the page by NVDA's
 // buffer: a date or time input is one field there, its spin buttons inside
 // it (VoiceOver has the input as its focus), where NVDA's buffer has the
-// spin buttons as fields of their own (shadowfocus.go). Chrome's spell
-// checker's markers are NVDA's alone: VoiceOver's buffer hasn't them.
-func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string) (*vbuf, error) {
-	return buildVbufFor(s, set, false, contentLang, true, false)
+// spin buttons as fields of their own (shadowfocus.go). spell adds Chrome's
+// own spell checker's markers, which Chromium on a Mac hands VoiceOver as
+// misspelled text (spellcheck.go).
+func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool) (*vbuf, error) {
+	return buildVbufFor(s, set, false, contentLang, true, spell)
 }
 
 // buildVbufFor is buildVbufAt, for VoiceOver when voiceOver is set.
@@ -238,7 +239,7 @@ type pageDOM struct {
 	marks map[int]markedText
 	// spellFields are Chrome's spell checker's markers over the value of
 	// each <textarea> or <input> it has checked, by its backendDOMNodeId
-	// (NVDA's buffer only; see spellcheck.go).
+	// (NVDA's and, with spell, VoiceOver's buffer; see spellcheck.go).
 	spellFields map[int]markedText
 	// lang is each element's lang attribute (NVDA's language code root:
 	// "de"), by backendDOMNodeId.
@@ -689,9 +690,7 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 			}
 		}
 	}
-	if !voiceOver {
-		fieldSpelling(b, dom.spellFields)
-	}
+	fieldSpelling(b, dom.spellFields)
 	for i := range b.nodes {
 		b.nodes[i].field = browseField(b, i)
 		b.nodes[i].lang = nodeLang(b, i)

@@ -139,6 +139,34 @@ func voFormatOf(a *announcer, t *voTree, n int, element bool) *preset.TextFormat
 	return voFormatOfBackend(a, t.nodes[target].backend)
 }
 
+// voChromeMisspelled reports whether Chrome's own spell checker
+// (spellcheck.go) has a spelling marker in the text of t's item n that
+// voFormatOf reads (formatJS sees only the page's highlights): in its
+// static text in a contenteditable, else, for a <textarea> or <input>, in
+// the field's text (in its user agent shadow tree). Chromium on a Mac hands
+// VoiceOver the marker as misspelled text (ax_platform_node_cocoa.mm). None
+// with the emulation off (browserSpellOn).
+func voChromeMisspelled(a *announcer, t *voTree, n int) bool {
+	if !browserSpellOn(a) || a.cdp == nil {
+		return false
+	}
+	marks, fields := browserSpellMarks(a.cdp)
+	if s := voTextNode(t, n); s >= 0 {
+		if mt, ok := marks[t.nodes[s].backend]; ok && len(voSpellingRuns(alignMarks(mt, collapseSpace(t.nodes[s].name)))) > 0 {
+			return true
+		}
+	}
+	for _, e := range []int{n, voElementOf(t, n)} {
+		if e < 0 || t.nodes[e].backend == 0 {
+			continue
+		}
+		if mt, ok := fields[t.nodes[e].backend]; ok && len(voSpellingRuns(mt.runs)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // voFormatOfBackend is the formatting of the node with backendDOMNodeId id
 // (formatJS), nil when it can't be read.
 func voFormatOfBackend(a *announcer, id int) *preset.TextFormat {

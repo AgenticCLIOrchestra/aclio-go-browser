@@ -1478,7 +1478,7 @@ func voCount(m *voMenu) string {
 // voBuf builds the page's buffer as VoiceOver reads it: NVDA's settings and
 // reading cursor play no part.
 func voBuf(a *announcer) (*vbuf, error) {
-	buf, err := buildVoVbuf(a.cdp, nil, contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, nil, contentLangsOf(a), browserSpellOn(a))
 	voAnnotateBuf(a, buf) // Chrome's unlabeled images (voimage.go)
 	voLabelBuf(a, buf)    // VoiceOver's custom labels (volabel.go)
 	return buf, err
@@ -1496,7 +1496,7 @@ func voFindBuf(a *announcer, format bool) (*vbuf, error) {
 	if format {
 		set.ReportFontName, set.ReportFontSize, set.ReportFontAttributes, set.ReportColor = true, true, true, true
 	}
-	buf, err := buildVoVbuf(a.cdp, &set, contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, &set, contentLangsOf(a), browserSpellOn(a))
 	voAnnotateBuf(a, buf) // Chrome's unlabeled images (voimage.go)
 	voLabelBuf(a, buf)    // VoiceOver's custom labels (volabel.go)
 	return buf, err
@@ -2549,7 +2549,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		match = text
 	case "e":
 		match = func(n int) bool {
-			return text(n) && slices.ContainsFunc(buf.nodes[n].marks, func(r markRun) bool { return r.marks.spelling && !r.marks.grammar })
+			return text(n) && len(voSpellingRuns(buf.nodes[n].marks)) > 0
 		}
 	case "m":
 		h := voAncestor(buf, cur, "heading")
@@ -4435,6 +4435,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		f := voFormatOf(a, t, item, true)
 		if f == nil {
 			return msg("VoiceOver couldn't read the text attributes at the VoiceOver cursor: nothing was said. " + voHandled)
+		}
+		if !f.SpellingError && voChromeMisspelled(a, t, item) {
+			f.SpellingError = true // Chrome's own spell checker's marker
 		}
 		sayVOOwn(a, voAttributesSpeech(*f))
 		return msg("VoiceOver spoke the text attributes of the text at the VoiceOver cursor (its size, bold, italic, underline, strikethrough, a colour other than black, a spelling error; Chromium gives VoiceOver no font name). " + voHandled)

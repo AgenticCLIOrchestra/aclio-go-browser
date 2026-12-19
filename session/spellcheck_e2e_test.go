@@ -13,7 +13,8 @@ import (
 // <textarea> or <input>, typing a space after "teh" plays NVDA's error sound
 // (alertForSpellingErrors), and reading the word back, by word, by line, in
 // browse mode or with NVDA+F, says "spelling error". spellcheck="false" and
-// the emulation turned off silence both; VoiceOver hears none of it.
+// the emulation turned off silence both. VoiceOver at its default "When
+// encountering a misspelled word" (Do Nothing) says nothing of it.
 func TestE2EBrowserSpellcheck(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Spell</title>

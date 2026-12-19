@@ -265,3 +265,60 @@ func TestVoiceOverKeyByWord(t *testing.T) {
 		t.Errorf("by word: %q", got)
 	}
 }
+
+// The caret passing a misspelled word in an <input> or <textarea> (Chrome's
+// own spell checker's markers, spellcheck.go): "misspelled" (or its tone)
+// before it when "When encountering a misspelled word" says so, nothing at
+// Do Nothing; the line arrived on is marked as well.
+func TestVoiceOverEchoMisspelled(t *testing.T) {
+	text := "the teh\n  teh cat"
+	runs := spellRuns([]rune(text), -1)
+	speak := voSpeech{text: voTextSettings{misspelled: preset.VoiceOverMisspelledSpeak}}
+	tone := voSpeech{text: voTextSettings{misspelled: preset.VoiceOverMisspelledPlayTone}}
+	for _, c := range []struct {
+		name          string
+		v             voSpeech
+		line          bool
+		before, after int
+		want          []string
+	}{
+		{"word passed", speak, false, 4, 7, []string{"misspelled teh"}},
+		{"letter passed", speak, false, 4, 5, []string{"misspelled", "t"}},
+		{"word spelled right", speak, false, 0, 3, []string{"the"}},
+		{"tone", tone, false, 4, 7, []string{voMisspelledTone, "teh"}},
+		{"do nothing", voSpeech{}, false, 4, 7, []string{"teh"}},
+		{"line", speak, true, 0, 10, []string{"misspelled teh cat"}},
+		{"line, do nothing", voSpeech{}, true, 0, 10, []string{"  teh cat"}},
+	} {
+		before := fieldCaret{Text: text, Start: c.before, End: c.before}
+		after := fieldCaret{Text: text, Start: c.after, End: c.after}
+		if got := voiceOverEchoMarked(c.v, c.line, before, after, runs); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	// voCollapseMarked moves the runs onto the text with its white space
+	// collapsed, as VO+P / VO+S read a field's paragraph.
+	s, moved := voCollapseMarked([]rune("  the \n teh  cat "), spellRuns([]rune("  the \n teh  cat "), -1))
+	if want := []markRun{{start: 4, end: 7, marks: textMarks{spelling: true}}}; s != "the teh cat" || !reflect.DeepEqual(moved, want) {
+		t.Errorf("voCollapseMarked: %q %v", s, moved)
+	}
+}
+
+// A Chrome spelling marker under a page grammar highlight (textMarks.chrome)
+// is a spelling run for VoiceOver; a spelling+grammar overlap with no Chrome
+// marker is not.
+func TestVoSpellingRunsChrome(t *testing.T) {
+	runs := []markRun{
+		{start: 0, end: 3, marks: textMarks{chrome: true}},
+		{start: 4, end: 7, marks: textMarks{spelling: true, grammar: true}},
+		{start: 8, end: 11, marks: textMarks{spelling: true}},
+		{start: 12, end: 15, marks: textMarks{grammar: true}},
+	}
+	want := []markRun{
+		{start: 0, end: 3, marks: textMarks{spelling: true}},
+		{start: 8, end: 11, marks: textMarks{spelling: true}},
+	}
+	if got := voSpellingRuns(runs); !reflect.DeepEqual(got, want) {
+		t.Errorf("voSpellingRuns: %v, want %v", got, want)
+	}
+}
