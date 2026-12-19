@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.377.1] - 2026-12-19
+
+### Changed
+- Requires aclio-go v0.27.0 (from v0.24.5): `claude` constants for every model ID back to Claude 2.0 (each with the first Claude Code version that supports it), and `codex.Model` with constants for Codex's models (`codex.RunOpts.Model` is now a `codex.Model`). No API or behaviour change here: the Codex options this library builds set no model of their own
+
 ## [0.377.0] - 2026-12-19
 
 ### Fixed
@@ -5008,6 +5013,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.377.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.0...v0.377.1
 [0.377.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.376.0...v0.377.0
 [0.376.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.375.0...v0.376.0
 [0.375.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.374.0...v0.375.0
