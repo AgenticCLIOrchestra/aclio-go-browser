@@ -454,10 +454,14 @@ func domPoint(buf *vbuf, starts []int, pos int) (int, int, string, bool) {
 			within := min(max(off-at, 0), n)
 			name := ""
 			if full := buf.nodes[node].ax.Name; full != nil && !s.field {
+				// s.at is where s starts in the node's text, the white
+				// space it starts with left out (addTextLines).
 				name = full.Value
-				if idx := strings.Index(full.Value, s.text); idx >= 0 {
-					within += utf8.RuneCountInString(full.Value[:idx])
-				}
+				within += s.at + utf8.RuneCountInString(full.Value) - utf8.RuneCountInString(strings.TrimLeftFunc(full.Value, unicode.IsSpace))
+			} else if s.field && full != nil {
+				// A field cut over lines (wrapParagraph): s.at is where its
+				// piece starts in its text.
+				within = min(within+s.at, utf8.RuneCountInString(full.Value))
 			}
 			return id, within, name, true
 		}

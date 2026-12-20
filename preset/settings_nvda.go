@@ -375,9 +375,10 @@ type NVDASettings struct {
 	// Caps Lock pressed, then T. On, Caps Lock pressed alone does nothing.
 	CapsLockNVDAKey bool
 	// MaxLineLength is the most characters on one line of NVDA's browse
-	// mode buffer, past which a line wraps at a word
-	// (virtualBuffers.maxLineLength): 0 is NVDA's default, 100; NVDA's
-	// dialog takes up to 1000. NVDAMaxLineLengthUnbounded (-1) is NVDA's 0:
+	// mode buffer, the space after a word counted, past which a line wraps
+	// at the last word start or text edge within it, else right at it
+	// (virtualBuffers.maxLineLength; NVDA's getLineOffsets): 0 is NVDA's
+	// default, 100; NVDA's dialog takes up to 1000. NVDAMaxLineLengthUnbounded (-1) is NVDA's 0:
 	// "lines are no longer split by length" (NVDA 2027.2; VBuf_getLineOffsets
 	// wraps by length only when maxLineLength > 0).
 	MaxLineLength int

@@ -428,17 +428,13 @@ func sayFrom(a *announcer, buf *vbuf, l, off int) {
 		case s.text != "" && off < pos+n:
 			if off > pos && !s.field {
 				s.text = string([]rune(s.text)[off-pos:])
-			} else if off > pos && buf.nodes[s.node].field.Content == s.text {
-				// Inside a field read as one piece (a link): its role, and
-				// its text from the match on (a name that is its text too).
-				f := &buf.nodes[s.node].field
-				saved := *f
-				defer func() { *f = saved }()
-				tail := string([]rune(s.text)[off-pos:])
-				if f.Name == f.Content {
-					f.Name = tail
-				}
-				f.Content, f.ContentParts = tail, nil
+			} else if off > pos && (s.cut || buf.nodes[s.node].field.Content == s.text) {
+				// Inside a field read as one piece (a link), or the piece
+				// of it on this line: its role, and its text from the match
+				// on (a name that is its text too; see cutField).
+				s.text = string([]rune(s.text)[off-pos:])
+				s.at += off - pos
+				s.cut = true
 			}
 			segs = append(segs, s)
 		}
