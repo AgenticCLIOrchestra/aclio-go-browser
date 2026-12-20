@@ -246,6 +246,23 @@ func TestNVDALiveSpoken(t *testing.T) {
 			}
 		}
 	})
+	// Inline children join with no space in a name from contents, so the
+	// label equals the old name and the text events stay.
+	t.Run("a label equal to a name from inline children", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "Playing")
+		in := addEl(tb, button, "B", "inline")
+		addText(tb, in, "Play")
+		x := addText(tb, button, "ed")
+		tb.b.Records = []liveRecord{
+			{Type: "characterData", Target: x, Old: str("ing")},
+			{Type: "attributes", Target: button, Attr: "aria-label", Old: nil},
+		}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Play ed"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v (the text, not a name change)", got, want)
+		}
+	})
 	t.Run("a name changed twice in a batch is spoken once", func(t *testing.T) {
 		tb := newTestBatch()
 		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")

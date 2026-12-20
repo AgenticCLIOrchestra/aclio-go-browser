@@ -251,20 +251,6 @@ func nvdaNameChanged(b liveBatch, u liveUndo, el int, attr string) bool {
 	return now != was && jsTrim(now) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN"))
 }
 
-// nvdaLabelName is element el's name and whether it comes from its
-// aria-label, before the batch (old) or now; otherwise it is its contents.
-func nvdaLabelName(b liveBatch, u liveUndo, el int, old bool) (string, bool) {
-	label, _ := liveAttr(b, el, "aria-label")
-	if old {
-		label, _ = liveAttrBefore(b, u, el, "aria-label")
-	}
-	tag := b.Nodes[el].Tag
-	if jsTrim(label) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
-		return liveNorm(label), true
-	}
-	return liveNorm(nvdaContents(b, u, el, old)), false
-}
-
 // nvdaContents is element id's text with its children's, before the batch
 // (old) or now.
 func nvdaContents(b liveBatch, u liveUndo, id int, old bool) string {
@@ -274,7 +260,9 @@ func nvdaContents(b liveBatch, u liveUndo, id int, old bool) string {
 			s.WriteRune(t.ch)
 		} else {
 			s.WriteString(nvdaContents(b, u, t.obj, old))
-			s.WriteByte(' ')
+			if nvdaDisplay(b, t.obj) != "inline" || nvdaNotInlineBox[b.Nodes[t.obj].Tag] {
+				s.WriteByte(' ')
+			}
 		}
 	}
 	return s.String()
@@ -284,9 +272,16 @@ func nvdaContents(b liveBatch, u liveUndo, id int, old bool) string {
 // and now comes from its aria-label: Chromium then fires a name change and
 // no text events (a name from contents keeps them).
 func nvdaLabelRenamed(b liveBatch, u liveUndo, el int) bool {
-	now, fromLabel := nvdaLabelName(b, u, el, false)
-	was, _ := nvdaLabelName(b, u, el, true)
-	return fromLabel && now != was
+	label, _ := liveAttr(b, el, "aria-label")
+	tag := b.Nodes[el].Tag
+	if jsTrim(label) == "" || (liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
+		return false
+	}
+	was, _ := liveAttrBefore(b, u, el, "aria-label")
+	if jsTrim(was) == "" {
+		was = nvdaContents(b, u, el, true)
+	}
+	return liveNorm(label) != liveNorm(was)
 }
 
 // nvdaTextObject is the object Chromium puts the text of element obj in: the
