@@ -649,7 +649,7 @@ var keyboardCtls = []panelCtl{
 
 // mouseCtls are MouseSettingsPanel's controls.
 var mouseCtls = []panelCtl{
-	inertCheck("", "Report mouse &shape changes", preset.NVDAReportMouseShapeChanges),
+	check("", "Report mouse &shape changes", func(s *preset.NVDASettings) *bool { return &s.ReportMouseShapeChanges }),
 	check("", "Enable mouse &tracking", func(s *preset.NVDASettings) *bool { return &s.MouseTracking }),
 	enumCombo("", "Text &unit resolution:", []panelChoice{{id: "character"}, {id: "word"}, {id: "line"}, {id: "paragraph"}},
 		mouseTextUnitValues, preset.NVDAMouseParagraph, func(s *preset.NVDASettings) *preset.NVDAMouseTextUnit { return &s.MouseTextUnit }),

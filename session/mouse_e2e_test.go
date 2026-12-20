@@ -309,6 +309,82 @@ func TestE2EMouseNavigator(t *testing.T) {
 	}
 }
 
+// reportMouseShapeChanges: with it on, a pointer move onto another shape
+// (the CSS cursor Chrome shows there) says "<name> cursor" after the mouse
+// tracking speech, the name the Windows cursor object's ("Edit" for the
+// I-beam over text, "Unknown" for the hand over a link, "Normal" for the
+// arrow); the same shape again says nothing. Off (the default), nothing.
+// It is said with mouse tracking off and asleep (nothing on NVDA's path
+// checks them), not in on-demand speech mode (a timer's ui.message), as a
+// beep in beeps mode. VoiceOver says none of it.
+func TestE2EMouseShapeChanges(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	// The middle of "Read" in "Read the terms first.".
+	v, err := b.active.Evaluate(`() => { const t = document.querySelector('p').firstChild; const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 4); const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := v.([]any)
+	text := hoverAt(toFloat(pt[0]), toFloat(pt[1]))
+	type step struct {
+		name string
+		do   action.Action
+		want []string
+	}
+	run := func(steps []step) {
+		t.Helper()
+		for _, s := range steps {
+			nvda, vo, _ := browseStep(t, b, s.do)
+			if len(nvda)+len(s.want) > 0 && !reflect.DeepEqual(nvda, s.want) {
+				t.Errorf("%s: NVDA %q, want %q", s.name, nvda, s.want)
+			}
+			for _, l := range vo {
+				if strings.HasSuffix(l, " cursor") {
+					t.Errorf("%s: VoiceOver says %q", s.name, l)
+				}
+			}
+		}
+	}
+	// Off, the default: the mouse tracking speech alone.
+	run([]step{
+		{"off, text", text, []string{"Read the"}},
+		{"off, link", hover("a"), []string{"terms"}},
+	})
+	set := NVDASettings(b)
+	set.ReportMouseShapeChanges = true
+	SetNVDASettings(b, &set)
+	run([]step{
+		// The link's hand was heard with the setting off (curMouseShape):
+		// the same shape again says nothing.
+		{"on, the link again", hover("a"), nil},
+		// The middle of the heading's line, past its text: the arrow.
+		{"heading", hover("h2"), []string{"Search", "Normal cursor"}},
+		{"text", text, []string{"Read the", "Edit cursor"}},
+		{"text to link", hover("a"), []string{"terms", "Unknown cursor"}},
+		{"link again", hover("a"), nil},
+		{"field", hover("#q"), []string{"Edit cursor"}},
+	})
+	// Mouse tracking off, then asleep: the shape still.
+	browseStep(t, b, press("NVDA+m"))
+	run([]step{{"tracking off", hover("a"), []string{"Unknown cursor"}}})
+	browseStep(t, b, press("NVDA+m"), nvdaMode(action.NVDAModeSleep))
+	run([]step{{"asleep", text, []string{"Edit cursor"}}})
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	// On-demand speech mode drops it; beeps mode beeps.
+	browseStep(t, b, press("NVDA+s"))
+	if NVDASpeechMode(b) != preset.NVDASpeechOnDemand {
+		t.Fatalf("speech mode %q, want on-demand", NVDASpeechMode(b))
+	}
+	run([]step{{"on-demand", hover("a"), nil}})
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s"))
+	if NVDASpeechMode(b) != preset.NVDASpeechBeeps {
+		t.Fatalf("speech mode %q, want beeps", NVDASpeechMode(b))
+	}
+	run([]step{{"beeps", hover("h2"), []string{"(beep)", "(beep)"}}}) // "Search", then the shape
+}
+
 func toFloat(v any) float64 {
 	switch n := v.(type) {
 	case float64:

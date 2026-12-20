@@ -754,6 +754,8 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		// audioCoordinates_detectBrightness = boolean(default=False).
 		"AudioCoordinatesOnMouseMove":      {d.AudioCoordinatesOnMouseMove, false},
 		"AudioCoordinatesDetectBrightness": {d.AudioCoordinatesDetectBrightness, false},
+		// reportMouseShapeChanges = boolean(default=false).
+		"ReportMouseShapeChanges": {d.ReportMouseShapeChanges, false},
 	} {
 		if c.got != c.want {
 			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)
@@ -939,7 +941,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1,
 		NVDAReportEmphasis: 0, NVDAReportStyle: 0, NVDAReportLineNumber: 0, NVDAReportLineSpacing: 0, NVDAReportTooltips: 0,
 		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDAUseSpellingFunctionality: 1,
-		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
+		NVDAHandleInjectedKeys: 1, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
 		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1,
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,

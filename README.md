@@ -3446,7 +3446,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     interrupt for Enter key, Allow skim reading in Say All, Beep if typing lowercase letters when caps lock is on, Speak
     command keys, Play sound for spelling errors while typing (disabled with `ReportSpellingErrors` off), Handle keys
     from other applications (inert, on), Multiple key press timeout (ms) (inert; a spin control, 100 to 20000, 500).
-    Mouse: Report mouse shape changes (inert, off), Enable mouse tracking, Text unit resolution (character / word /
+    Mouse: Report mouse shape changes (`ReportMouseShapeChanges`), Enable mouse tracking, Text unit resolution (character / word /
     line / paragraph), Report object when mouse enters it, Play audio coordinates when mouse moves
     (`AudioCoordinatesOnMouseMove`), Brightness controls audio coordinates volume (`AudioCoordinatesDetectBrightness`), Ignore mouse input from other applications (inert, off). Review Cursor: Follow system
     focus, Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: the
@@ -3676,7 +3676,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   speaks: over "Read the terms first." by word "Read", then "the", by character "R". A line is the characters drawn on
   the pointer's line in that text. `AudioCoordinatesOnMouseMove` (NVDA's `audioCoordinatesOnMouseMove`, off) beeps as
   the pointer moves; `AudioCoordinatesDetectBrightness` (`audioCoordinates_detectBrightness`, off) sets the beep's
-  volume by the brightness under the pointer (see the mouse below).
+  volume by the brightness under the pointer (see the mouse below). `ReportMouseShapeChanges` (NVDA's
+  `reportMouseShapeChanges`, off) says the pointer's new shape as it moves ("Edit cursor", see the mouse below).
 - **Capitals:** `SayCapForCapitals` and `BeepForCapitals` (NVDA's synthesizer settings `sayCapForCapitals` and
   `beepForCapitals`, both off) spell a capital letter, wherever NVDA spells (moving by character, typing echo, review
   and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as
@@ -3849,6 +3850,29 @@ outside the page's viewport is taken at its nearest edge). The beep is a tone, n
 mode and nothing cuts it off. It plays as the hover moves the pointer with mouse tracking on, and on NVDA+Numpad Slash
 even with tracking off (the script runs `executeMouseMoveEvent` itself); never asleep, and never for the clicks or
 NVDA+Numpad Star, which don't move the pointer. VoiceOver hears none of it.
+
+With `ReportMouseShapeChanges` on ("Report mouse shape changes", NVDA's `reportMouseShapeChanges`, off by default),
+NVDA says the pointer's shape when it changes: "Edit cursor" as the hover or NVDA+Numpad Slash moves it onto text,
+"Unknown cursor" onto a link, "Normal cursor" onto the arrow. At each move the simulation reads the CSS `cursor` of the
+element under the pointer (`auto` resolved as Blink does: the I-beam over an editable element or over text that can be
+selected, else the arrow), takes the Windows cursor Chrome shows for it (`ui/base/cursor/cursor_loader_win.cc`), and
+that cursor's name as the Windows cursor object's accName gives it to NVDA (`IAccessibleHandler` passes the cursor's
+nameChange to `mouseHandler.updateMouseShape`). A shape other than the last one becomes the last one, with the setting
+off too (`curMouseShape`), and with the setting on NVDA says "<name> cursor" (`_reportShape`'s `ui.message`, 100 ms
+later, so after what mouse tracking says of the move); the same shape again says nothing. Nothing on that path checks
+mouse tracking or sleep mode, so it is said with tracking off and asleep too. The message comes from a timer, not a
+script, so on-demand speech mode drops it and beeps mode beeps. VoiceOver hears none of it. The names, in one table
+(`session`'s `mouseShapeNames`), are oleacc's from Microsoft's MSAA Cursor reference
+(https://learn.microsoft.com/en-us/windows/win32/winauto/cursor): "Normal" (the arrow: `default`, `auto` off text,
+`context-menu`), "Edit" (the I-beam: `text`, `auto` over text), "Wait", "App start" (`progress`), "Help", "Graphic"
+(`crosshair`), "Move" (`move`, `all-scroll`), "Forbidden" (`not-allowed`, `no-drop`), "Vertical size", "Horizontal
+size", "NESW size" and "NWSE size" (the resize cursors), and "Unknown" for every other cursor: the hand Chrome shows for
+`pointer` (links), which that table leaves out (NVDA's issue #3519 hears "unknown cursor" over a link), the cursors
+Chrome draws itself (`col-resize`, `row-resize`, `vertical-text`, `cell`, `zoom-in`, `zoom-out`, `grab`, `grabbing`,
+`copy`, `alias`, `none`) and a `url()` cursor. Low confidence: neither NVDA's nor Chromium's source has these names (NV
+Access's pages call the I-beam the "text cursor"), a localized Windows gives them in its language, and the shape is
+read only as the simulation moves the pointer (not when the page changes under a still pointer), the first move
+saying its shape even where Windows would have had it already.
 
 In browse mode only (they're browse mode scripts), NVDA+V toggles `UseScreenLayout` ("Use screen layout off" / "on"),
 and NVDA+F5 refreshes the buffer (`refreshBuffer`): "Refreshed", then the top line, the cursor there.
