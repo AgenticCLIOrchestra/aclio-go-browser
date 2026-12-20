@@ -301,7 +301,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	case action.Press:
 		// Chrome's context menu VO+Shift+M opened (the Mac's) has every key:
 		// it reaches neither VoiceOver's other commands, NVDA nor the page
-		// (see chromeui.go).
+		// (see chromeui.go). A braille chord (Braille Keyboard Input,
+		// vobraille.go) is the key it stands for there.
+		if handled, result, err := voBrailleChromeMenuKey(b, d.Key, typingTimed); handled {
+			return result, err
+		}
 		if handled, result, err := voChromeMenuKey(b, d.Key, typingTimed); handled {
 			return result, err
 		}

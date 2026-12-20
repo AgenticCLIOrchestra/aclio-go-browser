@@ -172,3 +172,221 @@ func TestVONumPadCommands(t *testing.T) {
 		t.Errorf("unassigned: %q", voNumPadUnassigned("Numpad3"))
 	}
 }
+
+// Braille Keyboard Input's dots are the Perkins layout on the home row
+// (AppleVis: F D S J K L A ; are dots 1-8), its characters uncontracted
+// English braille (UEB grade 1), and its chords are written as the session
+// writes two arrows together; every command chord is Apple's (103560).
+func TestVOBrailleDots(t *testing.T) {
+	for key, dot := range map[string]int{"f": 1, "d": 2, "s": 3, "j": 4, "k": 5, "l": 6, "a": 7, ";": 8} {
+		if voBrailleDotKeys[key] != dot || voBrailleKeyOf[dot] != key {
+			t.Errorf("%s: dot %d (key of the dot %q), want dot %d", key, voBrailleDotKeys[key], voBrailleKeyOf[dot], dot)
+		}
+	}
+	if len(voBrailleDotKeys) != 8 {
+		t.Errorf("%d dot keys, want 8", len(voBrailleDotKeys))
+	}
+	// The table: a = 1, b = 12, c = 14, d = 145, e = 15 … z = 1356, each
+	// letter once; the punctuation; no cell is an indicator too.
+	letters := map[string]rune{
+		"1": 'a', "12": 'b', "14": 'c', "145": 'd', "15": 'e', "124": 'f', "1245": 'g', "125": 'h', "24": 'i', "245": 'j',
+		"13": 'k', "123": 'l', "134": 'm', "1345": 'n', "135": 'o', "1234": 'p', "12345": 'q', "1235": 'r', "234": 's',
+		"2345": 't', "136": 'u', "1236": 'v', "2456": 'w', "1346": 'x', "13456": 'y', "1356": 'z',
+	}
+	for cell, r := range letters {
+		if got := voBrailleCells[cell]; got != r {
+			t.Errorf("cell %s: %q, want %q", cell, got, r)
+		}
+	}
+	seen := map[rune]string{}
+	for cell, r := range voBrailleCells {
+		if other, ok := seen[r]; ok {
+			t.Errorf("%q is cells %s and %s", r, other, cell)
+		}
+		seen[r] = cell
+		if cell == voBrailleCapital || cell == voBrailleNumeric {
+			t.Errorf("cell %s is a character and an indicator", cell)
+		}
+		for _, d := range cell {
+			if d < '1' || d > '6' {
+				t.Errorf("cell %s isn't six-dot braille", cell)
+			}
+		}
+	}
+	for cell, r := range map[string]rune{"2": ',', "256": '.', "236": '?', "235": '!', "3": '\'', "36": '-'} {
+		if voBrailleCells[cell] != r {
+			t.Errorf("cell %s: %q, want %q", cell, voBrailleCells[cell], r)
+		}
+	}
+	// Every command is Apple's: the chords once each, with Space but for
+	// dot 7 and dot 8 alone, the VO keys commands the session has.
+	chords := map[voBrailleChord]bool{}
+	for _, row := range voBrailleCommands {
+		c := voBrailleChordFor(row.dots, row.space)
+		if chords[c] {
+			t.Errorf("%s: listed twice", c.name())
+		}
+		chords[c] = true
+		if !row.space && row.dots != "7" && row.dots != "8" {
+			t.Errorf("%s: a command without Space", c.name())
+		}
+		if row.cmd.what == "" {
+			t.Errorf("%s: no description", c.name())
+		}
+		switch row.cmd.kind {
+		case voBrailleKey:
+			k := parseKey(row.cmd.key)
+			if !k.vo || voCommandDoc(k) == "" {
+				t.Errorf("%s: %q isn't a VO key with a command", c.name(), row.cmd.key)
+			}
+		case voBraillePage:
+			if !slices.Contains([]string{"Tab", "Backspace", "Enter"}, row.cmd.key) {
+				t.Errorf("%s: page key %q", c.name(), row.cmd.key)
+			}
+		case voBrailleEscape:
+			if row.cmd.key != "Escape" {
+				t.Errorf("%s: key %q, want Escape", c.name(), row.cmd.key)
+			}
+		default:
+			if row.cmd.key != "" {
+				t.Errorf("%s: key %q, want none", c.name(), row.cmd.key)
+			}
+		}
+	}
+	for written, want := range map[string]string{
+		"f+Space": "VO+ArrowLeft", "j+Space": "VO+ArrowRight", "s+Space": "VO+ArrowUp", "l+Space": "VO+ArrowDown",
+		"f+d+s+Space": "VO+Home", "j+k+l+Space": "VO+End", "d+s+l+Space": "VO+Shift+ArrowDown", "s+k+l+Space": "VO+Shift+ArrowUp",
+		"s+l+Space": "VO+Space", "d+s+Space": "VO+Command+ArrowLeft", "k+l+Space": "VO+Command+ArrowRight",
+		"f+d+Space": "Escape", "d+s+j+k+Space": "Tab", "d+j+Space": "VO+I", "d+s+j+Space": "VO+M", "d+k+Space": "VO+Shift+M",
+		"f+d+s+j+k+Space": "VO+Shift+Q", "f+j+k+Space": "Backspace", "a": "Backspace", "a+Space": "Backspace",
+		"f+k+Space": "Enter", ";": "Enter", ";+Space": "Enter",
+	} {
+		c, ok := voBrailleChordOf(written)
+		cmd, known := voBrailleCommandOf(c)
+		if !ok || !known || cmd.key != want || !voBrailleIsCommand(c) {
+			t.Errorf("%s: %+v (%v, %v), want %s", written, cmd, ok, known, want)
+		}
+	}
+	for _, written := range []string{"d+Space", "k+Space"} {
+		c, _ := voBrailleChordOf(written)
+		if cmd, _ := voBrailleCommandOf(c); cmd.kind != voBraillePan {
+			t.Errorf("%s: %+v, want panning", written, cmd)
+		}
+	}
+}
+
+// A chord is the dot keys and Space pressed together, each once, in any
+// order and case; its character comes from the table with UEB's capital
+// and numeric indicators; Space alone is a space.
+func TestVOBrailleChords(t *testing.T) {
+	for in, want := range map[string]string{
+		"f":           "f",
+		"F":           "f",
+		"f+d":         "f+d",
+		"d+f":         "f+d",
+		"j+f":         "f+j",
+		"d+k+Space":   "d+k+Space",
+		"Space+k+d":   "d+k+Space",
+		"Space":       "Space",
+		" ":           "Space",
+		"a":           "a",
+		";":           ";",
+		"Semicolon":   ";",
+		"a+;+f":       "f+a+;",
+		"f + j":       "f+j",
+		"f+f":         "",
+		"Space+Space": "",
+		"Shift+f":     "",
+		"VO+f":        "",
+		"g":           "",
+		"f+g":         "",
+		"ArrowLeft":   "",
+		"":            "",
+	} {
+		c, ok := voBrailleChordOf(in)
+		got := ""
+		if ok {
+			got = c.written()
+		}
+		if got != want {
+			t.Errorf("voBrailleChordOf(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"f": "Dot 1", "f+j": "Dots 1-4", "f+j+k+Space": "Dots 1-4-5 + Space", "j+Space": "Dot 4 + Space", "Space": "Space", "a": "Dot 7",
+	} {
+		if c, _ := voBrailleChordOf(in); c.name() != want {
+			t.Errorf("%s: name %q, want %q", in, c.name(), want)
+		}
+	}
+
+	// Off, nothing is taken; on, every chord, a command or not.
+	a := &announcer{vo: &voState{}}
+	if _, ok := voBrailleTakes(a, "f"); ok {
+		t.Error("Braille Keyboard Input off took f")
+	}
+	a.vo.braille = true
+	for _, in := range []string{"f", "f+d", "d+k+Space", "Space", "a", ";", "f+s+j+k+Space"} {
+		if _, ok := voBrailleTakes(a, in); !ok {
+			t.Errorf("voBrailleTakes(%q) didn't take it", in)
+		}
+	}
+	for _, in := range []string{"g", "Enter", "ArrowRight", "VO+ArrowRight", "Command+a", "Shift+f", "NVDA+f"} {
+		if _, ok := voBrailleTakes(a, in); ok {
+			t.Errorf("voBrailleTakes(%q) took it", in)
+		}
+	}
+
+	// Characters: f, f+d, f+j are a, b, c; Space a space; dot 6 makes the
+	// next letter a capital, dots 3-4-5-6 the letters a to j digits up to
+	// the next space.
+	typed := ""
+	for _, in := range []string{"f", "f+d", "f+j", "Space", "l", "d+s+j+k", "f+d+s", "Space", "s+j+k+l", "f", "f+d", "f+d+s", "Space", "f+d+s", "k+l"} {
+		c, _ := voBrailleChordOf(in)
+		if voBrailleIsCommand(c) {
+			t.Errorf("%s: a command", in)
+		}
+		text, why := voBrailleCharOf(a, c)
+		if text == "" && why == "" {
+			t.Errorf("%s: no character and no reason", in)
+		}
+		typed += text
+	}
+	if want := "abc Tl 12l l"; typed != want {
+		t.Errorf("typed %q, want %q", typed, want)
+	}
+	for _, in := range []string{"f+a", "j+k+l+;", "k"} {
+		c, _ := voBrailleChordOf(in)
+		if text, why := voBrailleCharOf(a, c); text != "" || why == "" {
+			t.Errorf("%s: %q (%q), want nothing typed and why", in, text, why)
+		}
+	}
+
+	// The Commands menu: Apple's commands in its order, named by their dots.
+	cmds := voBrailleMenuCommands()
+	if len(cmds) != len(voBrailleCommands) || cmds[0].key != "f+Space" || cmds[0].desc != "Move to previous item" || cmds[0].category != voBrailleCategory {
+		t.Errorf("voBrailleMenuCommands: %d, first %+v", len(cmds), cmds[0])
+	}
+	if it := voCommandItem(voCommand{"f+j+k+Space", voBrailleCategory, "Map Braille key to Delete key"}); it.text != "Map Braille key to Delete key, Dots 1-4-5 + Space" {
+		t.Errorf("the menu item: %q", it.text)
+	}
+	if c, _ := voBrailleChordOf("d+Space"); !strings.Contains(voBrailleNotDone(c, voBrailleCommand{kind: voBraillePan, what: "Pan braille to the left"}, true), "no braille display to pan") {
+		t.Error("panning doesn't say there is no display")
+	}
+
+	// VO+Y turns it on and off, saying so; NVDA hears nothing.
+	va := &announcer{vo: &voState{}}
+	for i, want := range []string{"Braille keyboard input on", "Braille keyboard input off"} {
+		va.said = nil
+		msg, ok := voVisualKey(va, parseKey("VO+Y"))
+		if !ok || va.vo.braille != (i == 0) || !strings.Contains(msg, "Turn Braille Keyboard Input on or off") {
+			t.Errorf("VO+Y: %q, %v, braille %v", msg, ok, va.vo.braille)
+		}
+		if len(va.said) != 1 || va.said[0].Text != want || !va.said[0].VoiceOver || va.said[0].NVDA {
+			t.Errorf("VO+Y said %+v, want %q", va.said, want)
+		}
+	}
+	if va.nvda != nil {
+		t.Errorf("VO+Y reached NVDA: %+v", va.nvda)
+	}
+}

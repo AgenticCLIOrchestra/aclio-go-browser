@@ -274,6 +274,11 @@ VoiceOver cursor is VoiceOver's own, apart from NVDA's: landing on a focusable i
 (Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
 key goes to VoiceOver alone: it never reaches the page, NVDA ignores it, and
 what it says is in VoiceOver's feed only, but for a focus change it makes.
+VO+Y turns VoiceOver's Braille Keyboard Input on or off: while it is on (and
+NVDA isn't in browse mode) the home-row keys f d s j k l a ; are braille dots
+1-8 pressed together as one key ("f+j"): without Space a chord types a
+braille character into the focused text field ("f+j" types "c"), with Space
+it is a braille command ("j+Space" the next item, "f+d+Space" Escape).
 VoiceOver is a separate program: it stays on, and its keys work, whatever
 NVDA's mode.`
 

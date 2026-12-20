@@ -97,6 +97,9 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+Fn+F9", "General", "Resize or move the braille panel"},
 	{"VO+Fn+F10", "General", "Tile visuals"},
 	{"VO+Clear", "General", "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"},
+	// Braille Keyboard Input on or off for the session (macOS 26,
+	// vo1caec52b00; session/vobraille.go).
+	{"VO+Y", "General", "Turn Braille Keyboard Input on or off"},
 	// Option-key commands on or off for the session (session/vocommands.go).
 	{"VO+Shift+K", "General", "Turn the option to control VoiceOver with Option keys on or off"},
 	// The general commands that leave the browser (session/voorient.go's voOSKeys), not simulated.

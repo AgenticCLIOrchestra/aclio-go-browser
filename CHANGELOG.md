@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.380.0] - 2026-12-20
+
+### Added
+- VoiceOver's Braille Keyboard Input (macOS 26; `session/vobraille.go`). Until now VO+Y did nothing, and the result said the key isn't simulated. Apple ([vo1caec52b00](https://support.apple.com/guide/voiceover/braille-keyboard-input-vo1caec52b00/mac)): "With VoiceOver on, press VO-Y to turn Braille Keyboard Input on or off", to "type braille and execute braille commands—just like you would on an external braille display", using "ASDF and JKL; for the 8 braille dots" and Space:
+  - VO+Y turns it on or off for the session, saying "Braille keyboard input on" / "Braille keyboard input off" (low confidence: Apple prints no words; in `voWords`). It is off by default. Keyboard help and the Commands menu list VO+Y under General as "Turn Braille Keyboard Input on or off"
+  - The dots are the Perkins layout (AppleVis: "F, D, S, J, K, L, A and semicolon act as braille dots 1–8"): `f` `d` `s` dots 1-3, `j` `k` `l` dots 4-6, `a` dot 7, `;` dot 8. Keys pressed together are written as arrow chords are (`f+j`, `d+k+Space`); a `type` action's characters go one at a time, each a key alone
+  - Without Space a chord types a character of uncontracted English braille (UEB grade 1, Apple's default: "uncontracted six-dot braille", [vo15607](https://support.apple.com/guide/voiceover/use-braille-displays-with-voiceover-vo15607/mac)), in one table (`voBrailleCells`): the letters, `, ; : . ! ? ' -`, the capital and numeric indicators; Space alone types a space. It goes into the focused text field as typed text (the field's input events fire, no key events), VoiceOver echoing it at `VoiceOverTypingEcho`. Outside a text field it does nothing. VoiceOver's open menus, Find and label fields take it as its key (the Item Chooser filters), and so do Chrome's context menu and the menu bar
+  - With Space a chord is one of Apple's [braille display commands](https://support.apple.com/en-us/103560) (`voBrailleCommands`), running the existing VO key's handler: previous / next item, up / down, first / last item, start / stop interacting, perform action, previous / next rotor setting, Item Chooser, menu bar, shortcut menu, QuickNav, Escape. Tab (Dots 2-3-4-5 + Space), Delete (Dots 1-4-5 + Space, or dot 7) and Return (Dots 1-5 + Space, or dot 8) reach the page, VoiceOver echoing what they did in a field. Panning (Dot 2 / Dot 5 + Space) has no display: nothing happens, and the result says so. Apple's other commands aren't simulated (the README lists them). The result starts "Braille keyboard input, <chord> (<dots>, <command>): "
+  - Keyboard help (VO+K) says a chord's name ("Dots 1-4-5 + Space", low confidence) and its command or character, and the Commands menu (VO+H+H) lists Apple's commands in a "Braille Keyboard Input" category after General (and Quick Nav and NumPad Commander), Return running one, while it is on
+  - NVDA is unchanged: with the mode off every key reaches NVDA and the page as before. While it is on the chords reach neither NVDA nor the page as keys, NVDA hearing only their effects through its own rules; where NVDA's browse mode (or another mode that looks at the keys) would take them, it wins, as over Quick Nav, and the keys are NVDA's
+- The README (NumPad Commander's neighbour, the VO keys, "When both readers would take a key"), `agent/SCREEN_READER.md` and the agent's prompt describe it
+- New tests: `TestVOBrailleDots`, `TestVOBrailleChords`, `TestE2EVoiceOverBrailleKeyboardInput`. Updated tests: `TestVoiceOverKeys` (VO+Y toggles it), `TestVoiceOverCommandNames` (a User command set can name it), `TestE2EVoiceOverHelpMenus` (VO+Y described; on, keyboard help on chords, the Commands menu's Braille Keyboard Input category; off), `TestVoiceOverCommandsInPrompt`
+
 ## [0.379.0] - 2026-12-20
 
 ### Added
@@ -5049,6 +5062,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.380.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.379.0...v0.380.0
 [0.379.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.378.0...v0.379.0
 [0.378.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.1...v0.378.0
 [0.377.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.0...v0.377.1

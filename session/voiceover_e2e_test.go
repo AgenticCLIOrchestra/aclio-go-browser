@@ -3695,6 +3695,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Shift+Fn+F9"), []string{"Control-Option-Shift-Fn-F9", "Resize or move the braille panel"}, "described this key")
 	step(press("VO+Fn+F10"), []string{"Control-Option-Fn-F10", "Tile visuals"}, "described this key")
 	step(press("VO+Clear"), []string{"Control-Option-Clear", "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)"}, "described this key")
+	step(press("VO+Y"), []string{"Control-Option-Y", "Turn Braille Keyboard Input on or off"}, "described this key")
 	if after := cursor(); after != before {
 		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)
 	}
@@ -3738,6 +3739,25 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowDown"), []string{"Go to menu bar, Keypad Equals"}, "")
 	step(press("Escape"), nil, "")
 	step(press("VO+NumLock"), []string{"NumPad Commander off"}, "turned NumPad Commander off")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Orientation")
+	step(press("Escape"), nil, "")
+	// VO-Y turns Braille Keyboard Input on (vobraille.go): keyboard help says
+	// a chord's name and its command or character, and the Commands menu
+	// lists Apple's braille commands after General, until VO-Y turns it off.
+	step(press("VO+Y"), []string{"Braille keyboard input on"}, "turned Braille Keyboard Input on")
+	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
+	step(press("f+j+k+Space"), []string{"Dots 1-4-5 + Space", "Map Braille key to Delete key"}, "Braille Keyboard Input's Map Braille key to Delete key")
+	step(press("j+Space"), []string{"Dot 4 + Space", "Move to next item"}, "Braille Keyboard Input's Move to next item")
+	step(press("f+j"), []string{"Dots 1-4", "c"}, "the braille character these keys type")
+	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+	if after := cursor(); after != before {
+		t.Errorf("keyboard help on braille chords moved the VoiceOver cursor from %d to %d", before, after)
+	}
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Braille Keyboard Input, Orientation")
+	step(press("ArrowRight"), []string{"Braille Keyboard Input", "Move to previous item, Dot 1 + Space"}, "")
+	step(press("ArrowDown"), []string{"Move to next item, Dot 4 + Space"}, "")
+	step(press("Escape"), nil, "")
+	step(press("VO+Y"), []string{"Braille keyboard input off"}, "turned Braille Keyboard Input off")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Orientation")
 	step(press("Escape"), nil, "")
 
