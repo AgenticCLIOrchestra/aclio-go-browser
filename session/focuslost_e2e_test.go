@@ -202,3 +202,25 @@ func TestE2EFocusLostWrapped(t *testing.T) {
 		t.Errorf("VoiceOver %q, want nothing", vo)
 	}
 }
+
+// Inline boxes that start on the first line but reach below the text's
+// bottom (vertical-align) stay on it: layout's line boxes keep them there.
+func TestE2EFocusLostWrappedInlineBoxes(t *testing.T) {
+	e2e(t)
+	for _, c := range []struct{ name, body, want string }{
+		{"raised tall box", `Hello <span role="img" aria-label="pic" style="display:inline-block;vertical-align:top;height:100px">x</span> world and more words here <button id="x">OK</button><p>Next</p>`, "Hello world and more words here"},
+		{"lowered sub", `Water H<sub style="font-size:30px;vertical-align:-20px">2</sub>O here <button id="x">OK</button><p>Next</p>`, "Water H O here"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			page := `<!doctype html><html lang="en"><head><title>Boxes</title><style>body{width:40em;font:16px sans-serif}</style></head><body>` + c.body + `</body></html>`
+			b := openAnnouncing(t, pageServer(t, page), "/")
+			do(t, b, js(`document.getElementById('x').focus()`))
+			heardBoth(t, b, "", 500*time.Millisecond)
+			do(t, b, js(`document.getElementById('x').blur()`))
+			_, nvda := heardBoth(t, b, c.want, 2*time.Second)
+			if len(nvda) < 3 || nvda[2] != c.want {
+				t.Errorf("NVDA %q, want the line %q", nvda, c.want)
+			}
+		})
+	}
+}
