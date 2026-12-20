@@ -550,3 +550,48 @@ func TestE2EDetailsCommentTreeShapes(t *testing.T) {
 		}
 	}
 }
+
+// Focused's role for an element Chromium gives an internal role with no
+// corresponding ARIA role (a <dl>, a <legend>, a <figcaption>, a <ruby>,
+// a <video>): generic, with Chromium's own role as chromeRole; an <svg>,
+// which Chromium maps, its ARIA role. Tabbing through, as the issue's
+// reproduction does.
+func TestE2EFocusedInternalRoles(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<svg tabindex="0" aria-label="Chart" width="20" height="20"><rect width="10" height="10"/></svg>'
+		+ '<dl tabindex="0" aria-label="Fruit"><dt>Apple</dt><dd>Red</dd></dl>'
+		+ '<fieldset><legend tabindex="0">Shipping</legend><input></fieldset>'
+		+ '<figure><img alt="x" src="data:,"><figcaption tabindex="0">Caption</figcaption></figure>'
+		+ '<ruby tabindex="0">漢<rt>kan</rt></ruby>'
+		+ '<video tabindex="0" aria-label="Clip"></video>'`))
+	if err := b.active.Focus("#start"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct{ role, chromeRole string }{
+		{"image", ""},
+		{"generic", "DescriptionList"},
+		{"generic", "Legend"},
+		{"textbox", ""}, // the fieldset's <input>
+		{"generic", "Figcaption"},
+		{"generic", "Ruby"},
+		{"generic", "Video"},
+	} {
+		browseStep(t, b, press("Tab"))
+		fe, err := Focused(b)
+		if err != nil || fe == nil {
+			t.Fatalf("Tab to the %s %s: Focused %+v, err %v", c.role, c.chromeRole, fe, err)
+		}
+		if derefString(fe.Role) != c.role || fe.ChromeRole != c.chromeRole {
+			t.Errorf("Tab: Focused role %q, chromeRole %q, want role %q, chromeRole %q", derefString(fe.Role), fe.ChromeRole, c.role, c.chromeRole)
+		}
+		// context still leaves out generic and internal-role ancestors.
+		for _, ctx := range fe.Context {
+			if ctx.Role == "" || ctx.Role == "generic" {
+				t.Errorf("%s %s: context %+v has a generic item", c.role, c.chromeRole, fe.Context)
+			}
+		}
+	}
+}

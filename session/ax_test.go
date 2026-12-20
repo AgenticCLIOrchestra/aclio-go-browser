@@ -186,14 +186,19 @@ func TestAXFromNodeDescription(t *testing.T) {
 }
 
 // ARIA roles pass through; known internal roles map to their ARIA stand-in;
-// an unknown internal role gives no role rather than a guess.
+// any other internal role of an element is generic; text, line breaks, list
+// markers and the document have none.
 func TestARIARole(t *testing.T) {
 	for raw, want := range map[string]*string{
 		`{"role":{"type":"role","value":"button"}}`:                     ptr("button"),
 		`{"role":{"type":"internalRole","value":"Date"}}`:               ptr("textbox"),
 		`{"role":{"type":"internalRole","value":"DisclosureTriangle"}}`: ptr("button"),
 		`{"role":{"type":"internalRole","value":"Video"}}`:              ptr("generic"),
-		`{"role":{"type":"internalRole","value":"SomethingNew"}}`:       nil,
+		`{"role":{"type":"internalRole","value":"DescriptionList"}}`:    ptr("generic"),
+		`{"role":{"type":"internalRole","value":"Legend"}}`:             ptr("generic"),
+		`{"role":{"type":"internalRole","value":"SomethingNew"}}`:       ptr("generic"),
+		`{"role":{"type":"internalRole","value":"StaticText"}}`:         nil,
+		`{"role":{"type":"internalRole","value":"RootWebArea"}}`:        nil,
 		`{}`: nil,
 	} {
 		var n cdpAXNode
@@ -202,6 +207,65 @@ func TestARIARole(t *testing.T) {
 		}
 		if got := ariaRole(n); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: role = %v, want %v", raw, got, want)
+		}
+	}
+}
+
+// chromiumInternalOnlyRoles are the internal roles Chromium's CDP reports as
+// such (type "internalRole"): those InternalRoleToAriaRole maps to no ARIA
+// role. Computed from the roles of
+// third_party/blink/renderer/core/html/aria_properties.json5 as
+// make_ax_utilities.py reads them (each non-abstract role maps its
+// internalRoles, by default "k" plus its name; a deprecated role only its
+// extra ones) against ui/accessibility/ax_enums.mojom's Role. Update it
+// when Chromium adds a role, and decide its ARIA stand-in.
+var chromiumInternalOnlyRoles = []string{
+	"Abbr", "Audio", "Canvas", "Caret", "Client", "ColorWell", "Column", "Date",
+	"DateTime", "DescriptionList", "DescriptionListDetailDeprecated",
+	"DescriptionListTermDeprecated", "Desktop", "DirectoryDeprecated",
+	"DisclosureTriangle", "EmbeddedObject", "Figcaption", "Iframe",
+	"IframePresentational", "ImeCandidate", "InlineTextBox", "InputTime",
+	"Keyboard", "LabelText", "LayoutTable", "LayoutTableCell", "LayoutTableRow",
+	"Legend", "LineBreak", "ListGrid", "ListMarker", "MenuListPopup", "Pane",
+	"PdfActionableHighlight", "PdfRoot", "PluginObject", "PortalDeprecated",
+	"PreDeprecated", "RootWebArea", "Ruby", "RubyAnnotation", "ScrollView",
+	"Section", "StaticText", "SvgRoot", "TableHeaderContainer", "TitleBar",
+	"Unknown", "Video", "WebView", "Window",
+}
+
+// Every internal-only role of Chromium's gets an ARIA role: its stand-in in
+// internalRoleARIA, else generic, except the nodes that aren't elements;
+// and each role those maps list is one of Chromium's.
+func TestARIARoleChromiumInternalRoles(t *testing.T) {
+	known := map[string]bool{}
+	for _, r := range chromiumInternalOnlyRoles {
+		known[r] = true
+		want, ok := internalRoleARIA[r]
+		if !ok {
+			want = "generic"
+		}
+		var n cdpAXNode
+		if err := json.Unmarshal([]byte(`{"role":{"type":"internalRole","value":"`+r+`"}}`), &n); err != nil {
+			t.Fatal(err)
+		}
+		got := ariaRole(n)
+		switch {
+		case internalNonElementRoles[r]:
+			if got != nil {
+				t.Errorf("%s: role = %q, want none", r, *got)
+			}
+		case got == nil || *got != want:
+			t.Errorf("%s: role = %v, want %q", r, got, want)
+		}
+	}
+	for r := range internalRoleARIA {
+		if !known[r] {
+			t.Errorf("internalRoleARIA: %s isn't an internal-only role of Chromium's", r)
+		}
+	}
+	for r := range internalNonElementRoles {
+		if !known[r] {
+			t.Errorf("internalNonElementRoles: %s isn't an internal-only role of Chromium's", r)
 		}
 	}
 }

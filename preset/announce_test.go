@@ -1662,3 +1662,26 @@ func TestVoiceOverComponentFocus(t *testing.T) {
 		t.Error("an editable combo box inside a component: VoiceOver's focus is it, the host isn't one")
 	}
 }
+
+// Focused reports "generic" for an element whose Chromium role is internal
+// and has no nearer ARIA role (a <dl>, a <legend>, a <ruby>, …), where it
+// once reported no role: what each screen reader says keys on its Chromium
+// role, and is the same either way.
+func TestGenericInternalRoleSpeech(t *testing.T) {
+	for _, chromeRole := range []string{"DescriptionList", "Legend", "Figcaption", "Ruby", "RubyAnnotation", "LayoutTable", "LayoutTableRow", "LayoutTableCell", "MenuListPopup", "IframePresentational", "SvgRoot"} {
+		none := &FocusedElement{ChromeRole: chromeRole, Name: ptr("Fruit")}
+		generic := &FocusedElement{Role: ptr("generic"), ChromeRole: chromeRole, Name: ptr("Fruit")}
+		if a, b := Announce(none, nil, DefaultLanguage), Announce(generic, nil, DefaultLanguage); !reflect.DeepEqual(a, b) {
+			t.Errorf("%s: VoiceOver says %q with role generic, %q with none", chromeRole, b, a)
+		}
+		if a, b := VoiceOverHint(none, nil, ""), VoiceOverHint(generic, nil, ""); !reflect.DeepEqual(a, b) {
+			t.Errorf("%s: VoiceOver's hint is %q with role generic, %q with none", chromeRole, b, a)
+		}
+		if a, b := AnnounceNVDA(nil, nil, none, nil), AnnounceNVDA(nil, nil, generic, nil); !reflect.DeepEqual(a, b) {
+			t.Errorf("%s: NVDA says %q with role generic, %q with none", chromeRole, b, a)
+		}
+		if a, b := NVDARoleName(none), NVDARoleName(generic); a != b {
+			t.Errorf("%s: NVDA's role is %q with role generic, %q with none", chromeRole, b, a)
+		}
+	}
+}
