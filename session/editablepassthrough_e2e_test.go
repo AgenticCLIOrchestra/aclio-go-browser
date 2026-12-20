@@ -1,9 +1,6 @@
 package session
 
 import (
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -16,21 +13,17 @@ import (
 // itself, focuses the editing host and switches too.
 func TestE2ENVDAContentEditablePassThrough(t *testing.T) {
 	e2e(t)
+	active := func(b *Browser) string {
+		v, _ := b.active.Evaluate(`() => document.activeElement.id`)
+		s, _ := v.(string)
+		return s
+	}
 	for _, editor := range []string{
 		`<div contenteditable="true" id="ed" aria-label="Notes"><p>Hello</p></div>`,
 		`<p contenteditable="true" id="ed">Hello</p>`,
 		`<h2 contenteditable="true" id="ed">Hello</h2>`,
 	} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/html")
-			fmt.Fprintf(w, `<!doctype html><title>Editor</title><p>Start</p>%s<p>End</p>`, editor)
-		}))
-		t.Cleanup(srv.Close)
-		active := func(b *Browser) string {
-			v, _ := b.active.Evaluate(`() => document.activeElement.id`)
-			s, _ := v.(string)
-			return s
-		}
+		srv := pageServer(t, `<!doctype html><title>Editor</title><p>Start</p>`+editor+`<p>End</p>`)
 
 		b := openAnnouncing(t, srv, "/")
 		browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))

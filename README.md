@@ -4413,9 +4413,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   whatever its role: a `<div contenteditable>`, `<p contenteditable>` or `<h2 contenteditable>` with no
   `role="textbox"` switches too, and Enter on its text, which can't take focus itself, focuses the editor (the
   focusable element at the cursor, as `_focusLastFocusableObject` does) and switches. Chromium clears the state on a
-  focusable tree item or option and on a native `<select>`'s options, so they decide by their role. A list item (`<li>`, `role="listitem"`), which Chromium makes read-only by
-  default, keeps NVDA in browse mode, and Enter or Space on it clicks it, unless its list is focusable (a `tabindex` on
-  the `<ul>` or `role="list"`): then the item with focus switches to focus mode, when focus lands on it or on Enter or
+  focusable tree item or option and on a native `<select>`'s options, so they decide by their role. A list item
+  (`<li>`, `role="listitem"`), which Chromium makes read-only by default, keeps NVDA in
+  browse mode, and Enter or Space on it clicks it, unless its list is focusable (a `tabindex` on the `<ul>` or
+  `role="list"`): then the item with focus switches to focus mode, when focus lands on it or on Enter or
   Space (NVDA's #13221). With a menu item (a check or radio menu item too) or a grid or table cell focused,
   though, Escape reaches the page and NVDA stays in focus mode, with no sound, as NVDA's
   `IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES` has it (ARIA menus get Escape unconditionally); a column or row
