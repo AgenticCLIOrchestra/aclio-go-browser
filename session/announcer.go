@@ -279,13 +279,23 @@ const announcerJS = `(() => {
     return v === null || v === undefined ? null : String(v);
   };
   // internalsHostsIn are the elements with internals inside n (a document
-  // or element, n itself left out) that keep(el) takes (tested first, as
-  // few are), in the same tree as a querySelectorAll
-  // on n finds: an attribute selector never finds them.
+  // or element, n itself left out) that keep(el) takes, in the same tree as
+  // a querySelectorAll on n finds: an attribute selector never finds them.
+  // Which hosts keep takes is worked out once per synchronous run (hostMemo,
+  // dropped by a microtask), as a batch asks for every node it changed; a
+  // page with many elements with internals, few of them live, then costs
+  // one contains test per node over a short, usually empty, list.
+  let hostMemo = null;
   const internalsHostsIn = (n, keep) => {
-    const out = [];
-    for (const r of internalsRefs) { const el = r.deref(); if (el && el !== n && keep(el) && n.contains(el)) out.push(el); }
-    return out;
+    if (!internalsRefs.length) return [];
+    if (!hostMemo) { hostMemo = new Map(); queueMicrotask(() => { hostMemo = null; }); }
+    let hosts = hostMemo.get(keep);
+    if (!hosts) {
+      hosts = [];
+      for (const r of internalsRefs) { const el = r.deref(); if (el && keep(el)) hosts.push(el); }
+      hostMemo.set(keep, hosts);
+    }
+    return hosts.length ? hosts.filter((el) => el !== n && n.contains(el)) : hosts;
   };
   // innerOf is the element focus is on inside el's shadow roots (nested
   // ones too), as Chromium's accessibility focus has it; null when focus
@@ -929,10 +939,10 @@ const announcerJS = `(() => {
   // it is in a live area, and the live areas inside it.
   const watchedAt = (el) => {
     if (!el || el.nodeType !== 1 || !el.isConnected) return [];
-    const out = inArea(el) ? [el] : [];
-    el.querySelectorAll('[aria-live], [role], output').forEach((x) => { if (liveArea(x)) out.push(x); });
-    for (const x of internalsHostsIn(el, liveArea)) if (!out.includes(x)) out.push(x);
-    return out;
+    const out = new Set(inArea(el) ? [el] : []);
+    el.querySelectorAll('[aria-live], [role], output').forEach((x) => { if (liveArea(x)) out.add(x); });
+    for (const x of internalsHostsIn(el, liveArea)) out.add(x);
+    return [...out];
   };
   // seeShown notes the rendering at el: the watched elements there, not
   // rendered (a top) or rendered (the tops below them).

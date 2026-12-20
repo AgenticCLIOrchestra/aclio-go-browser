@@ -22,11 +22,14 @@ import (
 // released after each read.
 const internalsGroup = "aclio-internals"
 
-// internalsAttrJS is this element's aria-current and aria-sort as Chromium
-// reads them (announcerJS's aria), null without the announcer.
-const internalsAttrJS = `function () {
-  const a = window.__aclioAnnouncer;
-  return a && a.aria ? [a.aria(this, 'aria-current'), a.aria(this, 'aria-sort')] : null;
+// internalsAttrJS are the aria-current and aria-sort of this element and of
+// the arguments, in that order, as Chromium reads them (announcerJS's aria);
+// nulls without the announcer.
+const internalsAttrJS = `function (...rest) {
+  return [this, ...rest].map((el) => {
+    const a = el.ownerDocument.defaultView && el.ownerDocument.defaultView.__aclioAnnouncer;
+    return a && a.aria ? [a.aria(el, 'aria-current'), a.aria(el, 'aria-sort')] : [null, null];
+  });
 }`
 
 // internalsHostsJS are the elements of this document whose ElementInternals
@@ -60,25 +63,46 @@ func isCustomElementName(name string) bool {
 	return strings.Contains(name, "-")
 }
 
-// internalsAttrsOf is the aria-current and aria-sort of the element with
-// backendDOMNodeId id, read through announcerJS's aria (the attribute, else
-// its ElementInternals'); ok is false when they can't be read.
-func internalsAttrsOf(s playwright.CDPSession, id int) (internalsAttrs, bool) {
+// internalsAttrsOf are the aria-current and aria-sort of the elements with
+// backendDOMNodeIds ids, read through announcerJS's aria (the attribute,
+// else their ElementInternals'), by id; one in one call, the group released
+// once. An element that can't be read is left out.
+func internalsAttrsOf(s playwright.CDPSession, ids []int) map[int]internalsAttrs {
+	out := map[int]internalsAttrs{}
+	if len(ids) == 0 {
+		return out
+	}
 	defer s.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": internalsGroup}) //nolint:errcheck // best-effort cleanup
-	obj, err := resolveBackend(s, id, internalsGroup)
-	if err != nil || obj == "" {
-		return internalsAttrs{}, false
+	var objs []string
+	var got []int
+	for _, id := range ids {
+		if obj, err := resolveBackend(s, id, internalsGroup); err == nil && obj != "" {
+			objs = append(objs, obj)
+			got = append(got, id)
+		}
+	}
+	if len(objs) == 0 {
+		return out
+	}
+	args := make([]map[string]any, 0, len(objs)-1)
+	for _, o := range objs[1:] {
+		args = append(args, map[string]any{"objectId": o})
 	}
 	var res struct {
 		Result struct {
-			Value []*string `json:"value"`
+			Value [][]*string `json:"value"`
 		} `json:"result"`
 	}
-	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{"objectId": obj, "functionDeclaration": internalsAttrJS, "returnByValue": true}, &res) != nil ||
-		len(res.Result.Value) != 2 {
-		return internalsAttrs{}, false
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{"objectId": objs[0], "functionDeclaration": internalsAttrJS, "arguments": args, "returnByValue": true}, &res) != nil ||
+		len(res.Result.Value) != len(got) {
+		return out
 	}
-	return internalsAttrs{current: res.Result.Value[0], sort: res.Result.Value[1]}, true
+	for i, v := range res.Result.Value {
+		if len(v) == 2 {
+			out[got[i]] = internalsAttrs{current: v[0], sort: v[1]}
+		}
+	}
+	return out
 }
 
 // internalsAttrsIn are, by backendDOMNodeId, the aria-current and aria-sort

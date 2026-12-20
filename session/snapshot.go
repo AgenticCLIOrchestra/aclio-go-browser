@@ -499,6 +499,12 @@ func selectedState(st preset.AXState) bool {
 // DetailsElement); and whether a figure has a <figcaption> child
 // (hasFigcaption), which VoiceOver reads as focus enters it.
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	type pending struct {
+		i                   int
+		header              bool
+		hasSort, hasCurrent bool
+	}
+	var todo []pending
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
 			continue
@@ -540,16 +546,25 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 		if (hasCurrent && (hasSort || !header)) || !isCustomElementName(desc.Node.NodeName) {
 			continue
 		}
-		in, ok := internalsAttrsOf(s, ids[i])
+		todo = append(todo, pending{i, header, hasSort, hasCurrent})
+	}
+	// All of them in one read (internalsAttrsOf).
+	var want []int
+	for _, p := range todo {
+		want = append(want, ids[p.i])
+	}
+	read := internalsAttrsOf(s, want)
+	for _, p := range todo {
+		in, ok := read[ids[p.i]]
 		if !ok {
 			continue
 		}
-		if !hasSort && header && in.sort != nil {
-			ctx[i].State.Sort = ariaSort(*in.sort)
+		if !p.hasSort && p.header && in.sort != nil {
+			ctx[p.i].State.Sort = ariaSort(*in.sort)
 		}
-		if !hasCurrent && in.current != nil {
+		if !p.hasCurrent && in.current != nil {
 			if c := ariaCurrent(*in.current); c != "" {
-				ctx[i].State.Current = &c
+				ctx[p.i].State.Current = &c
 			}
 		}
 	}
