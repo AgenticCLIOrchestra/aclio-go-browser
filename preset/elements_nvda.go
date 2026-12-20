@@ -14,8 +14,9 @@ import (
 // NVDA's defaults), its parts joined by "; ":
 //   - heading: its text;
 //   - landmark: its name and landmark word ("Primary; navigation"); a
-//     DPUB landmark (doc-chapter, …), which has no landmark word, its name
-//     alone ("One");
+//     DPUB landmark (doc-chapter, …) or a named region, which have no
+//     landmark word (aria.landmarkRoles has no region), its name alone
+//     ("One", "Sales");
 //   - link and button: its text, else its name, else "Unlabeled", and its
 //     states ("terms; visited");
 //   - formField: a button's text (else name, else "Unlabeled"), role and
@@ -39,8 +40,12 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string,
 			word = ""
 		case r.kind == "LANDMARK":
 			word = nvdalocale.T(loc, "aria", word)
+		case f.Role == "form": // named or not
+			word = nvdalocale.T(loc, "aria", "form")
 		default:
-			word = nvdalocale.T(loc, "aria", f.Role) // a form (named or not) or a named region
+			// A named region: aria.landmarkRoles has no region, so NVDA
+			// sets no landmark attribute and lists its name alone.
+			word = ""
 		}
 		parts = []string{f.Name, word}
 	default:

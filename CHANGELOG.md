@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.2] - 2026-12-21
+
+### Fixed
+- NVDA's Elements List (NVDA+F7), Landmarks: a named region (`<section aria-label>`, `role="region"`) is listed by its name alone ("Sales"), as NVDA lists it, not "Sales; region": NVDA's `aria.landmarkRoles` has no region, so it gives the region no landmark word. A form keeps its word ("Prefs; form", "form")
+- New test: `TestE2EElementsListRegions`; updated: `TestNVDAElementsListLabel` (a named region)
+
 ## [0.386.1] - 2026-12-21
 
 ### Fixed
@@ -5179,6 +5185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.1...v0.386.2
 [0.386.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.0...v0.386.1
 [0.386.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.1...v0.386.0
 [0.385.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.0...v0.385.1

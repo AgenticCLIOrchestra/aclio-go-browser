@@ -4523,7 +4523,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     in its language, goes to that control, and Alt+M presses Move to.
   - **The tree:** the type's elements in document order, as its quick navigation key finds them. Headings nest by
     level, the others inside the one containing them, all expanded. Each is labelled as NVDA labels it
-    (`preset.NVDAElementsListLabel`): a heading's text; "Primary; navigation"; "terms; visited"; "Query; edit;
+    (`preset.NVDAElementsListLabel`): a heading's text; "Primary; navigation"; a named region's name alone
+    ("Sales": NVDA's `aria.landmarkRoles` has no region); "terms; visited"; "Query; edit;
     cats"; "Go; button". It opens on the type last activated or moved to, focus in the tree, on the element at or
     before the cursor.
   - **In the tree:** ArrowUp / ArrowDown, Home / End; ArrowLeft / ArrowRight collapse / expand, or go to the parent /

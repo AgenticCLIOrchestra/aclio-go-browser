@@ -1,7 +1,11 @@
 package session
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,6 +105,33 @@ func TestE2EElementsList(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) == 0 || nvda[0] != "Doc" {
 		t.Errorf("Escape after the global commands: NVDA %q, want the document", nvda)
+	}
+}
+
+// The Landmarks type: a landmark by its name and landmark word, a named
+// region (<section aria-label> and role="region") by its name alone, as
+// NVDA's aria.landmarkRoles has no region.
+func TestE2EElementsListRegions(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Regions</title><nav aria-label="Primary"><a href="#a">A</a></nav><section aria-label="Sales"><p>x</p></section><div role="region" aria-label="Stats"><p>y</p></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browseStep(t, b, press("NVDA+F7"), press("Alt+D"))
+	for _, c := range []struct {
+		key  string
+		want string
+	}{
+		{"Tab", "Primary; navigation"},
+		{"ArrowDown", "Sales"},
+		{"ArrowDown", "Stats"},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !slices.Contains(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
 	}
 }
 
