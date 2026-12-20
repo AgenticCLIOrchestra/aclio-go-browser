@@ -423,6 +423,23 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(cmds); err == nil || !strings.Contains(err.Error(), `key "VO+Shift+Backquote" is VoiceOverCommands[0]'s input already`) {
 		t.Errorf("VO+~ and VO+Shift+Backquote: %v", err)
 	}
+	// Drag and drop (vo14056): "Drop Marked Item", which has no key, can be
+	// given one; VO-Less Than is VO-Shift-Comma, one input.
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
+		{Command: VoiceOverDropMarkedItemCommand, Input: VoiceOverInputKey, Key: "VO+Command+Comma"},
+		{Command: "Mark an item for drag and drop", Input: VoiceOverInputOptionKey, Key: "Option+Comma"},
+		{Command: "Drop the marked item after the cursor location", Input: VoiceOverInputTrackpad, Key: "Command+flickDown"},
+	}
+	if err := Validate(cmds); err != nil {
+		t.Errorf("User command set with the drag and drop commands: %v", err)
+	}
+	cmds.VoiceOverCommands = []VoiceOverCommandAssignment{
+		{Command: VoiceOverDropMarkedItemCommand, Input: VoiceOverInputKey, Key: "VO+<"},
+		{Command: VoiceOverDropMarkedItemCommand, Input: VoiceOverInputKey, Key: "VO+Shift+Comma"},
+	}
+	if err := Validate(cmds); err == nil || !strings.Contains(err.Error(), `key "VO+Shift+Comma" is VoiceOverCommands[0]'s input already`) {
+		t.Errorf("VO+< and VO+Shift+Comma: %v", err)
+	}
 	// Every earlier description names a command of the table.
 	for old, c := range VoiceOverCommandAliases() {
 		if !slices.Contains(voiceOverCommandTable, c) || c.Desc == old {

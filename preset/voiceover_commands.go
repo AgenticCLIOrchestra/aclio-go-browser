@@ -48,6 +48,13 @@ const VoiceOverToggleRegionCommand = "Toggle announcements for web region"
 // or a gesture.
 const VoiceOverToggleWebNavigationCommand = "Toggle Web Navigation DOM or Group"
 
+// VoiceOverDropMarkedItemCommand is the Interaction command Apple binds no
+// key to ("Drag and drop items", vo14056): given one in a User command set,
+// it asks for a hot spot's number key, drops the item VO-Comma marked on
+// that hot spot and returns the cursor to where it was. The Commands menu
+// runs it too.
+const VoiceOverDropMarkedItemCommand = "Drop Marked Item"
+
 // VoiceOverCommandTable returns every VO command the simulation performs, by
 // category, in the Commands menu's order; the find commands (VO-Command-letter,
 // VoiceOverFindTargets) aren't in it. A key doing another command while
@@ -194,6 +201,15 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Shift+Space", "Interaction", "Click the mouse"},
 	{"VO+Shift+Space+Space", "Interaction", "Double-click the mouse"},
 	{"VO+Command+Shift+Space", "Interaction", "Perform a sticky mouse down or mouse up"},
+	// Drag and drop (vo14056; session/vodragdrop.go), in Apple's words, low
+	// confidence: VO-Less Than / Greater Than are Shift-Comma / Period on a
+	// US keyboard. "Drop Marked Item" has no key: a User command set gives
+	// it one, and it asks for a hot spot's number.
+	{"VO+Comma", "Interaction", "Mark an item for drag and drop"},
+	{"VO+Period", "Interaction", "Drop the marked item on the cursor location"},
+	{"VO+<", "Interaction", "Drop the marked item in front of the cursor location"},
+	{"VO+>", "Interaction", "Drop the marked item after the cursor location"},
+	{"", "Interaction", VoiceOverDropMarkedItemCommand},
 	{"VO+Return", "Interaction", "Select a menu or list item"},
 	// Multiple selection (cpvokys07, vo2735; vomultiselect.go).
 	{"VO+Command+Return", "Interaction", "Start multiple selection in a list or table, and select each item"},
@@ -524,7 +540,8 @@ func voiceOverKeyBase(s string) string {
 // its modifiers (of allowed, lower case: "vo", "option", "shift",
 // "command", "fn"), sorted, then its key; a capital letter alone is Shift
 // with it, as is a shifted digit Quick Nav reads ("!" is Shift-1), and "?"
-// is Shift-Slash, "~" Shift-Grave Accent (Backquote). need is a modifier it must have, "" for none. It reports
+// is Shift-Slash, "~" Shift-Grave Accent (Backquote), and for a VO or
+// Option key "<" and ">" Shift-Comma and Shift-Period. need is a modifier it must have, "" for none. It reports
 // what is wrong with s, "" for nothing.
 func voiceOverKeyID(s string, allowed []string, need string) (string, string) {
 	parts := voiceOverKeyParts(strings.ReplaceAll(s, " ", ""))
@@ -563,6 +580,11 @@ func voiceOverKeyID(s string, allowed []string, need string) (string, string) {
 	}
 	if base == "~" {
 		base, mods["shift"] = "`", true // Tilde is Shift-Grave Accent
+	}
+	if need != "" && (base == "<" || base == ">") {
+		// Less Than and Greater Than are Shift-Comma and Shift-Period
+		// (VoiceOver's drop keys, VO-< and VO->).
+		base, mods["shift"] = map[string]string{"<": ",", ">": "."}[base], true
 	}
 	if need != "" && !mods[need] {
 		return "", fmt.Sprintf("it must be pressed with %s", need)

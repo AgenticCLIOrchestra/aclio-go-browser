@@ -29,6 +29,12 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Return", key{base: "Return", vo: true}},
 		{"VO+Shift+L", key{base: "l", shift: true, vo: true}},
 		{"VO+Shift+R", key{base: "r", shift: true, vo: true}}, // the image recognition menu
+		// Drag and drop: VO-Comma, VO-Period, VO-Less Than, VO-Greater Than.
+		{"VO+Comma", key{base: "Comma", vo: true}},
+		{"VO+Period", key{base: "Period", vo: true}},
+		{"VO+Shift+Comma", key{base: "Comma", shift: true, vo: true}},
+		{"VO+<", key{base: "<", vo: true}},
+		{"VO+>", key{base: ">", vo: true}},
 		{"VO+Shift+Escape", key{base: "Escape", shift: true, vo: true}},
 		{"VO+Command+Escape", key{base: "Escape", cmd: true, vo: true}},
 		// Apple's window and object keys: VO-Tilde, VO-Accent (Grave Accent).
@@ -937,6 +943,13 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Fn+0", "vo+fn+f10", "Control+Alt+0"},
 		{"VO+Clear", "vo+clear", "Control+Alt+Clear"},
 		{"VO+Y", "vo+y", "Control+Alt+y"},
+		// Drag and drop (vo14056).
+		{"VO+Comma", "vo+comma", "Control+Alt+Comma"},
+		{"VO+Period", "vo+period", "Control+Alt+Period"},
+		{"VO+Shift+Comma", "vo+shift+comma", "Control+Alt+Shift+Comma"},
+		{"VO+Shift+Period", "vo+shift+period", "Control+Alt+Shift+Period"},
+		{"VO+<", "vo+<", "Control+Alt+<"},
+		{"VO+>", "vo+>", "Control+Alt+>"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -1497,6 +1510,17 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+;", "Control-Option-Semicolon", "Lock and unlock the VoiceOver modifier"},
 		{"VO+Semicolon", "Control-Option-Semicolon", "Lock and unlock the VoiceOver modifier"},
 		{"VO+Command+Shift+Z", "Control-Option-Shift-Command-Z", ""},
+		// Drag and drop (vo14056): VO-Less Than / Greater Than are
+		// Shift-Comma / Shift-Period.
+		{"VO+Comma", "Control-Option-Comma", "Mark an item for drag and drop"},
+		{"VO+,", "Control-Option-Comma", "Mark an item for drag and drop"},
+		{"VO+Period", "Control-Option-Period", "Drop the marked item on the cursor location"},
+		{"VO+.", "Control-Option-Period", "Drop the marked item on the cursor location"},
+		{"VO+<", "Control-Option-Less Than", "Drop the marked item in front of the cursor location"},
+		{"VO+Shift+Comma", "Control-Option-Shift-Comma", "Drop the marked item in front of the cursor location"},
+		{"VO+>", "Control-Option-Greater Than", "Drop the marked item after the cursor location"},
+		{"VO+Shift+Period", "Control-Option-Shift-Period", "Drop the marked item after the cursor location"},
+		{"VO+Command+Comma", "Control-Option-Command-Comma", ""},
 		{"ArrowRight", "Right Arrow", ""},
 		{"Control+a", "Control-A", ""},
 	} {
@@ -1518,11 +1542,13 @@ func TestVoiceOverKeys(t *testing.T) {
 	unbound := 0
 	for _, c := range voAllCommands() {
 		if c.key == "" {
-			// Apple binds no key to Toggle announcements for web region
+			// Apple binds no key to Drop Marked Item (vo14056, under
+			// Interaction), Toggle announcements for web region
 			// (vo27972) or Toggle Web Navigation DOM or Group (vo2711,
 			// vo28035): the Commands menu lists them under Web, by their
-			// descriptions alone, in that order.
-			want := []voCommand{{"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
+			// descriptions alone, in that order (Drop Marked Item under
+			// Interaction, before them).
+			want := []voCommand{{"", "Interaction", "Drop Marked Item"}, {"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
 			unbound++
 			if unbound > len(want) || c != want[unbound-1] {
 				t.Errorf("unbound command %+v", c)
@@ -1561,8 +1587,8 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: category %q", c.key, c.category)
 		}
 	}
-	if unbound != 2 {
-		t.Errorf("%d commands without a key, want Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
+	if unbound != 3 {
+		t.Errorf("%d commands without a key, want Drop Marked Item, Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
 	}
 	if len(voFindCommands()) != 2*len(voFindKeys) {
 		t.Errorf("the Find Commands menu has %d commands, want %d", len(voFindCommands()), 2*len(voFindKeys))

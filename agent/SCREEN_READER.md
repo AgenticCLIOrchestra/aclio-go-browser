@@ -191,6 +191,11 @@ VO+Command+Shift+Space is the sticky mouse: pressed once it holds the mouse
 button down on the cursor's item, pressed again after you move the cursor it
 lets it go on the item there, dragging the one to the other. The pointer
 moves are VoiceOver's: NVDA's mouse tracking doesn't hear them.
+VO+Comma marks the cursor's item for drag and drop; move the cursor to the
+target, then VO+Period drops it on the item there, VO+< (VO+Shift+Comma) in
+front of it and VO+> (VO+Shift+Period) after it, with a real drag. The cursor
+stays, the item stays marked for another drop, and VoiceOver says nothing;
+with nothing marked a drop plays "(sound: not found)".
 VoiceOver can also be driven by trackpad gestures (its Trackpad Commander,
 the voGesture action, where you may make gestures): off until VO with a
 two-finger rotate clockwise turns it on ("Trackpad Commander on";

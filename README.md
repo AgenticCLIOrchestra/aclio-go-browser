@@ -731,6 +731,20 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     second moves it, still down, to the centre of the cursor's item then (VO-arrows in between move the cursor) and
     lets it go, so the page gets a real drag, with pointer and drag events (an HTML `draggable` item drops). Neither
     press says anything, and NVDA's mouse tracking doesn't hear the moves.
+  - Drag and drop ([Apple](https://support.apple.com/guide/voiceover/vo14056/mac)): **VO+Comma** ("Mark an item for
+    drag and drop") marks the item under the cursor, per tab. Move the cursor (VO-arrows) to the target, then
+    **VO+Period** ("Drop the marked item on the cursor location"), **VO+<** / VO+Shift+Comma ("… in front of the
+    cursor location") or **VO+>** / VO+Shift+Period ("… after the cursor location") drags it there: the mouse button
+    is pressed at the marked item's centre (scrolled into view), moved, still down, and let go at the centre of the
+    cursor's item, or just inside its top left / bottom right corner for VO+< / VO+> (where Apple doesn't say: low
+    confidence). The page gets a real drag, with pointer and drag events (an HTML `draggable` item drops), as with the
+    sticky mouse. The cursor stays where it is, and the item stays marked for another drop until another item is
+    marked, a new document loads, or the item is removed or hidden. Neither key says anything; with nothing marked a
+    drop plays the not-found sound (low confidence). Holding VO+Comma for the Drag and Drop menu of modifiers isn't
+    simulated. "Drop Marked Item" has no key: a User command set (`VoiceOverCommands`) can give it one, and the
+    Commands menu runs it; VoiceOver then asks for a hot spot's number ("Press the number key for the hot spot", low
+    confidence), and the number key drops the marked item on that hot spot, the cursor staying where it was. NVDA
+    hears only what the page does with the drag.
   - **VO+Return** ("Select a menu or list item") clicks an option, list item, menu item or tree item; anything else
     is left alone.
   - **VO+Command+Return** ("Start multiple selection in a list or table, and select each item") on a selectable item
