@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.6] - 2026-12-21
+
+### Fixed
+- NVDA browse mode: B and F, and the Elements List's Buttons and Form fields, no longer find a colour input (`<input type="color">`). Chromium gives NVDA's buffer its IA2 role, IA2_ROLE_COLOR_CHOOSER (not editable), which neither gecko_ia2's button search (PUSHBUTTON, BUTTONMENU, IA2_ROLE_TOGGLE_BUTTON) nor its formField search takes; the session matched the ARIA stand-in role `button` it reports for the input. B now matches NVDA's buffer role (`preset.NVDABrowseRole`: a button, menu button, toggle button or switch), and F leaves out ChromeRole `ColorWell` as it does a date or time input. Arrowing onto the input still reads it ("color chooser", its value, its name), and its focus speech is unchanged; VoiceOver is unchanged
+- The README's quick navigation and Roles passages say so
+- Tests: `TestQuickNavRoleSets` (a colour input for B and F, a toggle, menu and disclosure button for B, date and time inputs for F); `TestE2ENVDAWindowsRoles` (F and B pass the colour input, and the Elements List's Form fields leave it out)
+
 ## [0.386.5] - 2026-12-21
 
 ### Fixed
@@ -5207,6 +5214,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.5...v0.386.6
 [0.386.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.4...v0.386.5
 [0.386.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.3...v0.386.4
 [0.386.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.2...v0.386.3

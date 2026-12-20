@@ -865,6 +865,7 @@ func TestSleepKeyNotAllowed(t *testing.T) {
 // in Chrome's buffer.
 func TestQuickNavRoleSets(t *testing.T) {
 	ro := preset.AXState{ReadOnly: true}
+	pressed, menu := "false", "menu"
 	for _, c := range []struct {
 		key  string
 		f    preset.BrowseField
@@ -876,6 +877,10 @@ func TestQuickNavRoleSets(t *testing.T) {
 		{"b", preset.BrowseField{Role: "button"}, true},
 		{"b", preset.BrowseField{Role: "switch"}, true},
 		{"b", preset.BrowseField{Role: "checkbox"}, false},
+		{"b", preset.BrowseField{Role: "button", AXState: preset.AXState{Pressed: &pressed}}, true},
+		{"b", preset.BrowseField{Role: "button", AXState: preset.AXState{HasPopup: &menu}}, true},
+		{"b", preset.BrowseField{Role: "button", ChromeRole: "DisclosureTriangle"}, true}, // a <summary>
+		{"b", preset.BrowseField{Role: "button", ChromeRole: "ColorWell"}, false},
 		{"f", preset.BrowseField{Role: "button"}, true},
 		{"f", preset.BrowseField{Role: "checkbox"}, true},
 		{"f", preset.BrowseField{Role: "radio"}, true},
@@ -896,6 +901,9 @@ func TestQuickNavRoleSets(t *testing.T) {
 		{"f", preset.BrowseField{Role: "link"}, false},
 		{"f", preset.BrowseField{Role: "checkbox", AXState: ro}, false},
 		{"f", preset.BrowseField{Role: "button", AXState: ro}, false},
+		{"f", preset.BrowseField{Role: "button", ChromeRole: "ColorWell"}, false},
+		{"f", preset.BrowseField{Role: "textbox", ChromeRole: "Date"}, false},
+		{"f", preset.BrowseField{Role: "textbox", ChromeRole: "InputTime"}, false},
 		{"f", preset.BrowseField{Role: "textbox", AXState: ro}, true},
 		{"f", preset.BrowseField{Role: "combobox", AXState: ro}, true},
 	} {
