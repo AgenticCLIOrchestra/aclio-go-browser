@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The README (NVDA's focus speech table cells, browse mode tables) describes it
-- New test: `TestE2EFocusGridCellsIndexText`; updated: `TestAnnounceNVDAGridCell`, `TestAnnounceNVDAGridCellSettings`, `TestAnnounceNVDATrackedGridCell`, `TestAnnounceVoiceOverTableCell`
+- New tests: `TestE2EFocusGridCellsIndexText`, `TestE2EFocusGridCellsDeprecatedIndexText`; updated: `TestAnnounceNVDAGridCell`, `TestAnnounceNVDAGridCellSettings`, `TestAnnounceNVDATrackedGridCell`, `TestAnnounceVoiceOverTableCell`
 
 ## [0.378.0] - 2026-12-19
 
