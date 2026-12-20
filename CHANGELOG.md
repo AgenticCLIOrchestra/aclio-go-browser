@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.5] - 2026-12-21
+
+### Fixed
+- "required" was said, and `Focused().required` (and `IA2_STATE_REQUIRED` in the dev info) set, where Chromium exposes no required state: `aria-required="true"` on a role that doesn't support it (a `<button>`: neither NVDA nor VoiceOver says "required" now) or on an ARIA checkbox CDP reports no `required` for, and `required` on an `<input type="range">`. The DOM fallback in `focusedElementJS` now drops `aria-required` (CDP's answer is Chromium's own for ARIA widgets) and takes the `required` attribute only on a native control Blink takes it on (`IsRequiredFormControl`): a `<select>`, a `<textarea>`, an `<input>` other than hidden, range, color, button, submit, reset and image. A required native checkbox still says "required". The README and the `preset.AXState` doc say so
+- New test: `TestE2ERequiredOnlyWhereExposed`
+
 ## [0.386.4] - 2026-12-21
 
 ### Fixed
@@ -5201,6 +5207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.4...v0.386.5
 [0.386.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.3...v0.386.4
 [0.386.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.2...v0.386.3
 [0.386.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.1...v0.386.2
