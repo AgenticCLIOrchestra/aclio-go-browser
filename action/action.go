@@ -98,6 +98,11 @@ const (
 	VOGestureFlickLeft             VOGestureName = "flickLeft"             // the previous item
 	VOGestureThreeFingerFlickRight VOGestureName = "threeFingerFlickRight" // scroll
 	VOGestureThreeFingerFlickLeft  VOGestureName = "threeFingerFlickLeft"  // scroll
+	// Two-finger double-taps near the trackpad's edges.
+	VOGestureTwoFingerDoubleTapTop    VOGestureName = "twoFingerDoubleTapTop"    // the menu bar (VO+M)
+	VOGestureTwoFingerDoubleTapBottom VOGestureName = "twoFingerDoubleTapBottom" // the Dock (VO+D)
+	VOGestureTwoFingerDoubleTapLeft   VOGestureName = "twoFingerDoubleTapLeft"   // the Application Chooser (VO+Fn+F1+F1)
+	VOGestureTwoFingerDoubleTapRight  VOGestureName = "twoFingerDoubleTapRight"  // the Window Chooser (VO+Fn+F2+F2)
 	// Interaction.
 	VOGestureTouch                VOGestureName = "touch"                // speak the item in the VoiceOver cursor
 	VOGestureTap                  VOGestureName = "tap"                  // speak the item in the VoiceOver cursor
@@ -128,6 +133,7 @@ func VOGestures() []VOGestureName {
 	return []VOGestureName{
 		VOGestureVORotateClockwise, VOGestureVORotateCounterclockwise, VOGestureThreeFingerDoubleTap, VOGestureThreeFingerTripleTap,
 		VOGestureFlickRight, VOGestureFlickLeft, VOGestureThreeFingerFlickRight, VOGestureThreeFingerFlickLeft,
+		VOGestureTwoFingerDoubleTapTop, VOGestureTwoFingerDoubleTapBottom, VOGestureTwoFingerDoubleTapLeft, VOGestureTwoFingerDoubleTapRight,
 		VOGestureTouch, VOGestureTap, VOGestureDrag, VOGestureDoubleTap, VOGestureSplitTap,
 		VOGestureTwoFingerFlickRight, VOGestureTwoFingerFlickLeft, VOGestureThreeFingerFlickDown, VOGestureThreeFingerFlickUp,
 		VOGestureTwoFingerScrub, VOGestureFlickDown, VOGestureFlickUp,

@@ -1262,7 +1262,14 @@ on a slider or stepper VoiceOver interacts with, VO+ArrowDown / VO+ArrowUp),
 "twoFingerFlickDown" VO+A, "twoFingerFlickUp" reads the page from the top,
 "threeFingerTap" says the scroll page ("Page N of M", and the horizontal page when the page scrolls sideways), "tripleTap" VO+Fn+F3, "touch", "tap" or "drag" say
 the item in the VoiceOver cursor (a blank-area sound when none), "twoFingerScrub" Escape in
-VoiceOver's menus, Find field, label field, keyboard help and scroll mode (VO+Shift+S). Muting
+VoiceOver's menus, Find field, label field, keyboard help and scroll mode (VO+Shift+S).
+In VoiceOver's open menus (Actions menu, rotor menus, Item Chooser, choosers)
+"flickDown" / "flickUp" are ArrowDown / ArrowUp and "doubleTap" or "splitTap"
+Return, choosing the item; other gestures do nothing there. The two-finger
+double-taps near the trackpad's edges are keys too: "twoFingerDoubleTapTop"
+VO+M (the menu bar), "twoFingerDoubleTapBottom" VO+D (the Dock),
+"twoFingerDoubleTapLeft" VO+Fn+F1+F1 (the Application Chooser),
+"twoFingerDoubleTapRight" VO+Fn+F2+F2 (the Window Chooser). Muting
 ("threeFingerDoubleTap"), the screen curtain ("threeFingerTripleTap")
 and pausing speech ("twoFingerTap") have no simulated effect beyond cutting
 VoiceOver's speech off. The three-finger flicks ("threeFingerFlickDown" /

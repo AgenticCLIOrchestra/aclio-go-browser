@@ -42,24 +42,28 @@ func TestVOTrackpadCommands(t *testing.T) {
 		}
 	}
 	for g, want := range map[action.VOGestureName]string{
-		action.VOGestureFlickRight:             "VO+ArrowRight",
-		action.VOGestureFlickLeft:              "VO+ArrowLeft",
-		action.VOGestureDoubleTap:              "VO+Space",
-		action.VOGestureSplitTap:               "VO+Space",
-		action.VOGestureTouch:                  "",
-		action.VOGestureTap:                    "",
-		action.VOGestureDrag:                   "",
-		action.VOGestureTwoFingerFlickRight:    "VO+Shift+ArrowDown",
-		action.VOGestureTwoFingerFlickLeft:     "VO+Shift+ArrowUp",
-		action.VOGestureTwoFingerFlickDown:     "VO+A",
-		action.VOGestureTwoFingerFlickUp:       "VO+A",
-		action.VOGestureThreeFingerTap:         "",
-		action.VOGestureTripleTap:              "VO+Fn+F3",
-		action.VOGestureRotateClockwise:        "VO+Command+ArrowRight",
-		action.VOGestureRotateCounterclockwise: "VO+Command+ArrowLeft",
-		action.VOGestureFlickDown:              "VO+ArrowDown",
-		action.VOGestureFlickUp:                "VO+ArrowUp",
-		action.VOGestureTwoFingerScrub:         "Escape",
+		action.VOGestureFlickRight:               "VO+ArrowRight",
+		action.VOGestureFlickLeft:                "VO+ArrowLeft",
+		action.VOGestureDoubleTap:                "VO+Space",
+		action.VOGestureSplitTap:                 "VO+Space",
+		action.VOGestureTouch:                    "",
+		action.VOGestureTap:                      "",
+		action.VOGestureDrag:                     "",
+		action.VOGestureTwoFingerFlickRight:      "VO+Shift+ArrowDown",
+		action.VOGestureTwoFingerFlickLeft:       "VO+Shift+ArrowUp",
+		action.VOGestureTwoFingerFlickDown:       "VO+A",
+		action.VOGestureTwoFingerFlickUp:         "VO+A",
+		action.VOGestureThreeFingerTap:           "",
+		action.VOGestureTripleTap:                "VO+Fn+F3",
+		action.VOGestureRotateClockwise:          "VO+Command+ArrowRight",
+		action.VOGestureRotateCounterclockwise:   "VO+Command+ArrowLeft",
+		action.VOGestureFlickDown:                "VO+ArrowDown",
+		action.VOGestureFlickUp:                  "VO+ArrowUp",
+		action.VOGestureTwoFingerScrub:           "Escape",
+		action.VOGestureTwoFingerDoubleTapTop:    "VO+M",
+		action.VOGestureTwoFingerDoubleTapBottom: "VO+D",
+		action.VOGestureTwoFingerDoubleTapLeft:   "VO+Fn+F1+F1",
+		action.VOGestureTwoFingerDoubleTapRight:  "VO+Fn+F2+F2",
 	} {
 		if got := voTrackpadCommands[g].key; got != want {
 			t.Errorf("%s: key %q, want %q", g, got, want)
@@ -86,6 +90,32 @@ func TestVOTrackpadCommands(t *testing.T) {
 	} {
 		if got := voTrackpadCommands[g].kind; got != want {
 			t.Errorf("%s: kind %d, want %d", g, got, want)
+		}
+	}
+	// The edge double-taps are their keys, as NumPad Commander maps them.
+	for _, g := range []action.VOGestureName{action.VOGestureTwoFingerDoubleTapTop, action.VOGestureTwoFingerDoubleTapBottom, action.VOGestureTwoFingerDoubleTapLeft, action.VOGestureTwoFingerDoubleTapRight} {
+		if voTrackpadCommands[g].kind != voTrackpadKey || !voTrackpadEdgeTap(g) {
+			t.Errorf("%s: kind %d, want a VO key run as NumPad Commander runs it", g, voTrackpadCommands[g].kind)
+		}
+	}
+	if voNumPadCommands[voNumPadPlain]["Clear"].key != voTrackpadCommands[action.VOGestureTwoFingerDoubleTapBottom].key ||
+		voNumPadCommands[voNumPadPlain]["NumpadEqual"].key != voTrackpadCommands[action.VOGestureTwoFingerDoubleTapTop].key ||
+		voNumPadCommands[voNumPadPlain]["NumpadDivide"].key != voTrackpadCommands[action.VOGestureTwoFingerDoubleTapRight].key {
+		t.Error("the edge double-taps' keys differ from NumPad Commander's for the same commands")
+	}
+	// In VoiceOver's open menu: flicks move, double-tap and split-tap
+	// choose (voMenuKey's "Enter"), the scrub closes; nothing else.
+	for g, want := range map[action.VOGestureName]string{
+		action.VOGestureFlickDown: "ArrowDown", action.VOGestureFlickUp: "ArrowUp",
+		action.VOGestureDoubleTap: "Enter", action.VOGestureSplitTap: "Enter", action.VOGestureTwoFingerScrub: "Escape",
+	} {
+		if got, ok := voTrackpadMenuKey(g); !ok || got != want {
+			t.Errorf("%s in a menu: %q, %v; want %q", g, got, ok, want)
+		}
+	}
+	for _, g := range []action.VOGestureName{action.VOGestureFlickRight, action.VOGestureTap, action.VOGestureTwoFingerFlickRight, action.VOGestureTwoFingerDoubleTapTop} {
+		if k, ok := voTrackpadMenuKey(g); ok {
+			t.Errorf("%s in a menu: %q, want refused", g, k)
 		}
 	}
 	if voWords["trackpadOn"] != "Trackpad Commander on" || voWords["trackpadOff"] != "Trackpad Commander off" {
