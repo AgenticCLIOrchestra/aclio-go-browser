@@ -199,7 +199,12 @@ command and are said as that key (touch, tap and drag speak the cursor's item,
 and a two-finger flick up reads from the top): a flick right / left is VO+ArrowRight /
 VO+ArrowLeft, a double-tap VO+Space, a two-finger flick right / left starts /
 stops interacting, a two-finger rotate turns the rotor and a flick down / up
-moves by it. A three-finger flick down / up scrolls the page one viewport
+moves by it. In VoiceOver's open menus (the Actions menu, the rotor menus,
+the Item Chooser and the choosers) a flick down / up is ArrowDown / ArrowUp
+and a double-tap Return, choosing the item; a two-finger scrub is Escape. A
+two-finger double-tap near the top of the trackpad is VO+M (the menu bar),
+near the bottom VO+D (the Dock), on the left VO+Fn+F1+F1 (the Application
+Chooser), on the right VO+Fn+F2+F2 (the Window Chooser). A three-finger flick down / up scrolls the page one viewport
 down / up (right / left, sideways), silently, "(sound: boundary)" when it
 can't go further; a three-finger tap says the scroll page ("Page 2 of 5", and
 "and Horizontal page 1 of 2" when the page scrolls sideways). A two-finger

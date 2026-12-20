@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.383.0] - 2026-12-20
+
+### Added
+- VoiceOver's Trackpad Commander has Apple's four two-finger double-taps near the trackpad's edges (`action.VOGestures`, the `voGesture` action's schema): `twoFingerDoubleTapTop` is VO+M (Chrome's Mac menu bar: "menu bar", "Apple", "menu bar item"), `twoFingerDoubleTapBottom` VO+D (the Dock, which leaves the browser, as the key reports), `twoFingerDoubleTapLeft` VO+Fn+F1+F1 (the Application Chooser), `twoFingerDoubleTapRight` VO+Fn+F2+F2 (the Window Chooser). Each runs its key's handler as NumPad Commander runs the same key, so the words and results are the key's
+
+### Fixed
+- With Trackpad Commander on, VoiceOver's open menus (Chrome's Mac menu bar and context menu, the rotor menus, the Item Chooser, the Actions menu, the help, Commands and Notifications menus, the choosers) take `flickDown` / `flickUp` as ArrowDown / ArrowUp and `doubleTap` / `splitTap` as Return, said as the keys are: a double-tap performs the Actions menu's selected action or jumps to the rotor item. Until now every gesture but the scrub was refused there. The result names the menu's key (`flickDown (ArrowDown in VoiceOver's menu)`) and the refusal lists the menu gestures. Medium confidence for the Actions menu (AFB's macOS 27 notes), low for the other menus (by analogy). Other gestures are still refused in a menu, and the Find field, label field, keyboard help and scrolling still take only the scrub
+- Command-drag (`drag` with `modifier` `Command`), Apple's granularity change in a text field, isn't simulated: the result now says so, where it said VoiceOver had no command for it
+- The README no longer says the edge double-taps and Command-drag are outside the browser; `agent/SCREEN_READER.md` and the agent's gesture help describe the menus and the new gestures. NVDA is unchanged: gestures never reach it or the page
+- Tests: `TestE2EVoiceOverTrackpadCommander` (flicks, `doubleTap` and `splitTap` in the Actions menu of a slider and of a link, flicks and `doubleTap` in the rotor menu, a refused gesture and the scrub in a menu, each edge double-tap against its key), `TestVOTrackpadCommands` (the new gestures' keys match NumPad Commander's; the menu keys), `TestVOGestures`, `TestResponseSchemaClaudePinned` (golden regenerated)
+
 ## [0.382.4] - 2026-12-20
 
 ### Fixed
@@ -5120,6 +5131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.383.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.4...v0.383.0
 [0.382.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.3...v0.382.4
 [0.382.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.2...v0.382.3
 [0.382.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.1...v0.382.2

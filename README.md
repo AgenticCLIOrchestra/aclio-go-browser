@@ -1569,9 +1569,24 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     changed ("VoiceOver's speech is paused" / "resumed", "muted" / "unmuted").
   - `threeFingerTripleTap` ("Turn the screen curtain on or off") toggles VoiceOver's screen curtain, the one
     VO+Shift+Fn+F11 toggles: VoiceOver says nothing, and the action's result says it is now on or off and has no
-    audible effect. With a menu, Find, the label field, keyboard help or
-    scrolling open, gestures other than the scrub do nothing. Two-finger double-taps near the
-    trackpad's edges (menu bar, Dock, choosers) and Command-drag (granularity) are outside the browser and left out.
+    audible effect.
+  - The two-finger double-taps near the trackpad's edges run the key NumPad Commander maps to the same command, so the
+    words and results are that key's: `twoFingerDoubleTapTop` ("Two-finger double-tap near the top of the trackpad":
+    go to the menu bar) is VO+M, Chrome's Mac menu bar ("menu bar", "Apple", "menu bar item");
+    `twoFingerDoubleTapBottom` (go to the Dock) is VO+D, which leaves the browser and
+    says nothing, as the key does; `twoFingerDoubleTapLeft` (open the Application Chooser) is VO+Fn+F1+F1;
+    `twoFingerDoubleTapRight` (open the Window Chooser for open windows and system dialogs) is VO+Fn+F2+F2.
+  - In VoiceOver's open menus (Chrome's Mac menu bar VO+M and context menu VO+Shift+M open, the rotor menus, the Item Chooser, the Actions menu, the help, Commands and
+    Notifications menus, the Hot Spot, Activity, Window and Application Choosers) `flickDown` / `flickUp` are ArrowDown
+    / ArrowUp, moving the selection, and `doubleTap` / `splitTap` Return, choosing it (performing the action, jumping
+    to the rotor item), said as the keys are; `twoFingerScrub` is Escape. For the Actions menu this is medium
+    confidence ([AFB, macOS 27](https://afb.org/watchos-macos-features-27): "It is now possible to use the trackpad to
+    activate the Actions menu", a vertical swipe moving through it and a double-tap choosing); for the other menus it
+    is low confidence, by analogy. Other gestures do nothing in a menu, and with Find, the label field, keyboard help
+    or scrolling open, gestures other than the scrub do nothing.
+  - Command-drag (`drag` with `modifier` `Command`: "Press Command while dragging your finger around on the trackpad
+    in a text field" changes the granularity, word, line, sentence or paragraph) isn't simulated: unless the User
+    command set assigns it, nothing is said and the result says so (Apple prints no words for it).
 - **NumPad Commander** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac): VO-Clear
   "turn the option to control VoiceOver with numeric keypad keys on or off", "only available if your keyboard has a
   designated Clear key"; [VoiceOver Utility > Commanders > NumPad](https://support.apple.com/guide/voiceover/cpvounum/mac);

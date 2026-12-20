@@ -323,6 +323,135 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 	SetVoiceOverCommands(gest, nil)
 
+	// VoiceOver's open menus take the flicks down / up as ArrowDown / ArrowUp
+	// and the double-tap (and split-tap) as Return, said as the keys are
+	// (AFB, macOS 27: the Actions menu by trackpad); the edge two-finger
+	// double-taps are VO+M, VO+Fn+F2+F2, VO+Fn+F1+F1 and VO+D. Made on one
+	// page and pressed on the same page in the other browser.
+	for _, b := range []*Browser{keys, gest} {
+		do(t, b, js(`document.body.innerHTML = '<h1>Menus</h1><input type="range" id="v" aria-label="Volume" min="0" max="10" value="5"><h2>Second</h2><a id="l" href="#done">Done</a>'`))
+		TakeAnnouncements(b)
+	}
+	both := func(key string) []string {
+		t.Helper()
+		kNVDA, kVO, _ := browseStep(t, keys, press(key))
+		gNVDA, gVO, _ := browseStep(t, gest, press(key))
+		if !sameSpeech(gVO, kVO) || !sameSpeech(gNVDA, kNVDA) {
+			t.Errorf("%s: VoiceOver %q / %q, NVDA %q / %q in the two browsers", key, gVO, kVO, gNVDA, kNVDA)
+		}
+		return gVO
+	}
+	focus := func(sel string) {
+		t.Helper()
+		for _, b := range []*Browser{keys, gest} {
+			if err := b.active.Focus(sel); err != nil {
+				t.Fatal(err)
+			}
+			browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+			TakeAnnouncements(b)
+		}
+	}
+	// like makes gesture g and presses key, and checks both are heard alike,
+	// VoiceOver says want (nil: anything) and the gesture's result has res.
+	like := func(g action.VOGestureName, key string, want []string, res string) []string {
+		t.Helper()
+		kNVDA, kVO, _ := browseStep(t, keys, press(key))
+		gNVDA, gVO, results := browseStep(t, gest, voGesture(g))
+		if !sameSpeech(gVO, kVO) || !sameSpeech(gNVDA, kNVDA) || (want != nil && !reflect.DeepEqual(gVO, want)) || len(results) == 0 || !strings.Contains(results[len(results)-1], res) {
+			t.Errorf("%s: VoiceOver %q, NVDA %q, results %q; %s: VoiceOver %q, NVDA %q; want VoiceOver %q, a result with %q", g, gVO, gNVDA, results, key, kVO, kNVDA, want, res)
+		}
+		return gVO
+	}
+	value := func() []any {
+		t.Helper()
+		var out []any
+		for _, b := range []*Browser{keys, gest} {
+			v, err := b.active.Evaluate(`() => document.getElementById('v').value`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, v)
+		}
+		return out
+	}
+	focus("#v")
+	if vo := both("VO+Command+Space"); !reflect.DeepEqual(vo, []string{"Actions", "Decrement"}) {
+		t.Errorf("VO+Command+Space on the slider: VoiceOver %q", vo)
+	}
+	like(action.VOGestureFlickDown, "ArrowDown", []string{"Increment"}, "item 2 of 2")
+	like(action.VOGestureFlickDown, "ArrowDown", []string{}, "no item that way")
+	like(action.VOGestureFlickUp, "ArrowUp", []string{"Decrement"}, "item 1 of 2")
+	like(action.VOGestureFlickDown, "ArrowDown", []string{"Increment"}, "item 2 of 2")
+	like(action.VOGestureDoubleTap, "Enter", nil, `performed its "Increment" action`)
+	if v := value(); !reflect.DeepEqual(v, []any{"6", "6"}) {
+		t.Errorf("after doubleTap on Increment: values %v, want 6 in both", v)
+	}
+	both("VO+Command+Space")
+	like(action.VOGestureSplitTap, "Enter", nil, `performed its "Decrement" action`)
+	if v := value(); !reflect.DeepEqual(v, []any{"5", "5"}) {
+		t.Errorf("after splitTap on Decrement: values %v, want 5 in both", v)
+	}
+	// A gesture that stands for no menu key is refused there; the scrub
+	// closes it.
+	both("VO+Command+Space")
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickRight)); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "isn't simulated there") || !voMenuOpen(gest) {
+		t.Errorf("flickRight in the Actions menu: VoiceOver %q, NVDA %q, results %q; want it refused, the menu open", vo, nvda, results)
+	}
+	like(action.VOGestureTwoFingerScrub, "Escape", []string{}, "closed without moving")
+	// The link's Actions menu: Press, performed by a double-tap.
+	focus("#l")
+	if vo := both("VO+Command+Space"); !reflect.DeepEqual(vo, []string{"Actions", "Press"}) {
+		t.Errorf("VO+Command+Space on the link: VoiceOver %q", vo)
+	}
+	like(action.VOGestureFlickDown, "ArrowDown", []string{}, "no item that way")
+	like(action.VOGestureDoubleTap, "Enter", nil, `performed its "Press" action`)
+	if u := gest.active.URL(); !strings.HasSuffix(u, "#done") || voMenuOpen(gest) {
+		t.Errorf("after doubleTap on Press: URL %q, menu open %v; want the link followed", u, voMenuOpen(gest))
+	}
+	// The rotor menu: flicks move through its items, a double-tap jumps.
+	if vo := both("VO+U"); len(vo) == 0 {
+		t.Error("VO+U: VoiceOver said nothing")
+	}
+	if vo := like(action.VOGestureFlickDown, "ArrowDown", nil, "selected item 2"); len(vo) == 0 {
+		t.Error("flickDown in the rotor menu: VoiceOver said nothing")
+	}
+	like(action.VOGestureFlickUp, "ArrowUp", nil, "selected item 1")
+	like(action.VOGestureFlickDown, "ArrowDown", nil, "selected item 2")
+	like(action.VOGestureDoubleTap, "Enter", nil, "cursor moved to the item")
+	if voMenuOpen(gest) {
+		t.Error("the rotor menu is still open after doubleTap")
+	}
+	// The edge double-taps.
+	like(action.VOGestureTwoFingerDoubleTapTop, "VO+M", []string{"menu bar", "Apple", "menu bar item"}, "moved to the menu bar")
+	// Chrome's menu bar takes the menu gestures as its keys.
+	like(action.VOGestureFlickDown, "ArrowDown", nil, "ArrowDown in VoiceOver's menu")
+	// A gesture that stands for no key is refused there, the menu still open.
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickRight)); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "isn't simulated there") || !voChromeMenuOpen(gest) {
+		t.Errorf("flickRight in the menu bar: VoiceOver %q, NVDA %q, results %q; want it refused, the menu open", vo, nvda, results)
+	}
+	like(action.VOGestureTwoFingerScrub, "Escape", nil, "Escape in VoiceOver's menu")
+	like(action.VOGestureTwoFingerScrub, "Escape", nil, "Escape in VoiceOver's menu") // the first closed the Apple menu
+	if voChromeMenuOpen(gest) {
+		t.Error("the menu bar is still open after the scrub")
+	}
+	if vo := like(action.VOGestureTwoFingerDoubleTapRight, "VO+Fn+F2+F2", nil, "Window Chooser"); len(vo) == 0 || vo[0] != "Window Chooser" || !voMenuOpen(gest) {
+		t.Errorf("twoFingerDoubleTapRight: VoiceOver %q, want the Window Chooser open", vo)
+	}
+	both("Escape")
+	if vo := like(action.VOGestureTwoFingerDoubleTapLeft, "VO+Fn+F1+F1", nil, "Application Chooser"); len(vo) == 0 || vo[0] != "Application Chooser" || !voMenuOpen(gest) {
+		t.Errorf("twoFingerDoubleTapLeft: VoiceOver %q, want the Application Chooser open", vo)
+	}
+	both("Escape")
+	like(action.VOGestureTwoFingerDoubleTapBottom, "VO+D", []string{}, "to the Dock")
+	// Command-drag, the granularity change, isn't simulated and says so.
+	cmdDrag := action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureDrag, Modifier: action.VOGestureModifierCommand}}
+	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "isn't simulated") {
+		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying it isn't simulated", vo, nvda, results)
+	}
+	if got := takePageKeys(t, gest); len(got) != 0 {
+		t.Errorf("the page got %q from the menu gestures, want nothing", got)
+	}
+
 	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureVORotateCounterclockwise)); !reflect.DeepEqual(vo, []string{"Trackpad Commander off"}) || len(nvda) != 0 {
 		t.Errorf("VO + two-finger rotate counterclockwise: VoiceOver %q, NVDA %q", vo, nvda)
 	}

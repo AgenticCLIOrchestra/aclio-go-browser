@@ -455,6 +455,13 @@ func voiceOverUserGesture(b *Browser, g action.VOGestureName, mod action.VOGestu
 		return msg("VoiceOver's menu, Find field, custom label field, keyboard help or scrolling has the keys: the gesture isn't simulated there, and nothing happened (twoFingerScrub, Escape, closes it).")
 	}
 	u, ok := voUserGesture(a, mod, g)
+	if !ok && g == action.VOGestureDrag && mod == action.VOGestureModifierCommand {
+		// Apple's table: "Press Command while dragging your finger around
+		// on the trackpad in a text field" changes the granularity (word,
+		// line, sentence or paragraph). Apple prints no words for it, and
+		// it isn't simulated (low confidence it would say the unit's name).
+		return msg(fmt.Sprintf("Trackpad Commander, %s: in a text field VoiceOver changes the reading granularity (word, line, sentence or paragraph) with this gesture, but that isn't simulated: nothing happened, nothing was said, and it reached neither NVDA nor the page.", name))
+	}
 	if !ok {
 		return msg(fmt.Sprintf("Trackpad Commander, %s: VoiceOver has no command for this gesture with %s (a standard gesture takes no modifier; a preset's User command set, VoiceOverCommands, can assign one): nothing happened, and it reached neither NVDA nor the page.", name, mod))
 	}
