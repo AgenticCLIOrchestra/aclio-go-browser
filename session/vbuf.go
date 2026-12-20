@@ -212,6 +212,11 @@ type pageDOM struct {
 	// (ia2Web.Math._get_mathMl, hasMathMLJS): a data-mathml attribute, or
 	// exactly one <math> child.
 	imgMathML map[int]bool
+	// canvasFallback is set for each <canvas> with a DOM child, a white
+	// space text node among them: fallback content to Blink
+	// (CanvasHasFallbackContent), NVDA's canvas, not a graphic (see
+	// preset.AXState's CanvasFallback).
+	canvasFallback map[int]bool
 	// xmlRoles is each element's role attribute, lower case, by
 	// backendDOMNodeId: Chromium's IA2 xml-roles object attribute, which
 	// NVDA's buffer searches by word (article, grouping and figure; see
@@ -326,7 +331,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
 		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{},
-		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}}
+		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}, canvasFallback: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -365,6 +370,11 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				case "pre", "pre-wrap", "break-spaces":
 					dom.keepSpace[doc.Nodes.BackendNodeID[ni]] = true
 				}
+			}
+		}
+		for _, p := range doc.Nodes.ParentIndex {
+			if p >= 0 && p < len(doc.Nodes.BackendNodeID) && p < len(doc.Nodes.NodeName) && strings.EqualFold(str(doc.Nodes.NodeName[p]), "canvas") {
+				dom.canvasFallback[doc.Nodes.BackendNodeID[p]] = true
 			}
 		}
 		for i, attrs := range doc.Nodes.Attributes {
@@ -905,6 +915,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	f.Protected = b.dom.password[n.BackendNodeID]
 	// What VoiceOver's role word takes besides the role (preset's roleWord).
 	f.ChromeRole = ax.ChromeRole
+	f.CanvasFallback = f.ChromeRole == "Canvas" && b.dom.canvasFallback[n.BackendNodeID]
 	f.InputType = b.dom.inputType[n.BackendNodeID]
 	f.DetailsElement = b.dom.sets.details[n.BackendNodeID]
 	f.SelectElement = b.dom.selectEl[n.BackendNodeID]
@@ -1422,13 +1433,16 @@ func graphicContent(b *vbuf, i int) {
 }
 
 // graphicPart reports whether node n is a named graphic NVDA's buffer
-// renders as a field of its own, its name its text: an image (Chromium's
-// ROLE_SYSTEM_GRAPHIC) with a name, not an <img> with a <map> (an image map,
-// whose name isn't rendered).
+// renders as a field of its own, its name its text: an image, or a <canvas>
+// without fallback content (Chromium's ROLE_SYSTEM_GRAPHIC), with a name,
+// not an <img> with a <map> (an image map, whose name isn't rendered).
 func graphicPart(b *vbuf, n int) bool {
 	ax := b.nodes[n].ax
 	if ax.Name == nil || strings.TrimSpace(ax.Name.Value) == "" {
 		return false
+	}
+	if fn := b.nodes[n].field; fn.ChromeRole == "Canvas" {
+		return !fn.CanvasFallback
 	}
 	if r := roleOfNode(b, n); r != "image" && r != "img" {
 		return false

@@ -513,6 +513,15 @@ type AXState struct {
 	// it stays a graphic). VoiceOver's speech doesn't use it. Not part of
 	// the JSON.
 	ImageMap bool `json:"-"`
+	// CanvasFallback is set (by the session) on a <canvas> with fallback
+	// content, any DOM child (a whitespace text node among them): Blink's
+	// CanvasHasFallbackContent, which sets kCanvasHasFallback, Chromium's
+	// IA2_ROLE_CANVAS, NVDA's Role.CANVAS, "canvas". A canvas without it
+	// has no IA2 role, so NVDA has its MSAA role, ROLE_SYSTEM_GRAPHIC, a
+	// graphic. Set in NVDA's buffers and on focus; an ancestor of the focus
+	// has it by being one. VoiceOver's speech doesn't use it. Not part of
+	// the JSON.
+	CanvasFallback bool `json:"-"`
 	// Win32 is set (by the session) on a control of a native Windows dialog
 	// (the file chooser's, or a combo box of one of NVDA's own wx dialogs),
 	// an MSAA object: NVDA gets no IA2 states or attributes from it, so an

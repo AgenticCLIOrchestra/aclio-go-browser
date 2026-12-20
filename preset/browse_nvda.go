@@ -133,11 +133,12 @@ const (
 
 // browseElement is f as Announce's element, for the shared NVDA wording: a
 // date, time or colour input with its Chromium role (nvdaInputRoles), so
-// it is worded as on focus, a <math> with its own (MathMLMath) and a
-// <figcaption> with its own (Figcaption, NVDA's caption).
+// it is worded as on focus, a <math> with its own (MathMLMath), a
+// <figcaption> with its own (Figcaption, NVDA's caption) and a <canvas>
+// with its own (Canvas: a graphic, or with fallback content a canvas).
 func browseElement(f BrowseField) element {
 	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid, inBuffer: true}
-	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" {
+	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" || f.ChromeRole == "Canvas" {
 		e.chromeRole = f.ChromeRole
 	}
 	return e
@@ -163,6 +164,12 @@ func NVDABrowseRole(f BrowseField) string {
 func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" {
 		f.Role, f.ChromeRole = "", ""
+	}
+	// A <canvas>, NVDA's graphic or canvas, stays the generic container it
+	// was there; the session makes a named one without fallback content an
+	// item of its own.
+	if f.ChromeRole == "Canvas" {
+		f.ChromeRole = ""
 	}
 	if f.Role == "form" && f.Name == "" && NVDABrowseRole(f) == "FORM" {
 		return BrowseLayout

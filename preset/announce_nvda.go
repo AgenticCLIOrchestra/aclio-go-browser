@@ -278,8 +278,15 @@ func roleOfNVDA(e element) nvdaRole {
 			return nvdaRole{"SECTION", "section"}
 		case "Video", "Audio":
 			return nvdaRole{"GROUPING", "grouping"}
+		// A <canvas> is ROLE_SYSTEM_GRAPHIC, with IA2_ROLE_CANVAS over it
+		// only with fallback content (ax_platform_node_win.cc's
+		// kCanvasHasFallback), which IAccessibleHandler takes first: a
+		// canvas then, a graphic without.
 		case "Canvas":
-			return nvdaRole{"CANVAS", "canvas"}
+			if e.state.CanvasFallback {
+				return nvdaRole{"CANVAS", "canvas"}
+			}
+			return nvdaRoles["image"]
 		case "Abbr":
 			return nvdaTextFrame
 		case "LabelText":
@@ -1039,8 +1046,12 @@ func presentableNVDA(s NVDASettings, c ContextItem) bool {
 
 // contextRoleNVDA is ancestor c's role to NVDA: its ARIA role's, but the
 // date, time or media element an NVDAFocus is inside has the role Chromium
-// gives it on Windows (roleOfNVDA: a date editor, a grouping).
+// gives it on Windows (roleOfNVDA: a date editor, a grouping). A <canvas>
+// the focus is inside has fallback content, the focus among it: a canvas.
 func contextRoleNVDA(c ContextItem) nvdaRole {
+	if c.ChromeRole == "Canvas" {
+		c.State.CanvasFallback = true
+	}
 	if c.ChromeRole != "" {
 		return roleOfNVDA(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State})
 	}

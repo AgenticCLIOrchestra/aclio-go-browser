@@ -1473,6 +1473,26 @@ func nativeImageMap(s playwright.CDPSession, id int) bool {
 	return isNativeImageMap(desc.Node.NodeName, desc.Node.Attributes)
 }
 
+// hasChildNodes reports whether the element with object id id has a DOM
+// child, a white space text node among them: for a <canvas>, Blink's
+// CanvasHasFallbackContent (preset.AXState's CanvasFallback). DOM.describeNode's
+// childNodeCount leaves white space text out, so the DOM is asked.
+func hasChildNodes(s playwright.CDPSession, id string) bool {
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            id,
+		"functionDeclaration": "function () { return this.hasChildNodes(); }",
+		"returnByValue":       true,
+	}, &res) != nil {
+		return false
+	}
+	return res.Result.Value
+}
+
 // axHasChild reports whether the node with id has a child in nodes that
 // isn't ignored.
 func axHasChild(nodes []cdpAXNode, id string) bool {
@@ -1505,6 +1525,9 @@ func axNode(s playwright.CDPSession, id string, withContext bool) (axInfo, error
 		return axInfo{}, nil
 	}
 	ax := axFromNode(tree.Nodes[0])
+	if ax.ChromeRole == "Canvas" {
+		ax.State.CanvasFallback = hasChildNodes(s, id)
+	}
 	if !withContext || ax.State.Ignored {
 		return ax, nil
 	}
