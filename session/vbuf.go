@@ -231,10 +231,12 @@ type pageDOM struct {
 	// popover is set for an element with a popover attribute, which Blink
 	// gives kIsPopup (Chrome's details-roles "popover"; chromeDetailsRole).
 	popover map[int]bool
-	// readonly is set for an element with aria-readonly="true", which the
-	// tree CDP gives leaves out for some roles (a list box), though
-	// Chromium gives NVDA the read-only state.
-	readonly map[int]bool
+	// readOnly is what Blink's Restriction reads of each element with a
+	// readonly, aria-readonly or contenteditable attribute (readOnlyDOM),
+	// by backendDOMNodeId: the tree CDP gives leaves the read-only state
+	// out for most roles (a list box, a check box, a search or number
+	// field), though Chromium gives NVDA the read-only state (domReadOnly).
+	readOnly map[int]readOnlyDOM
 	// marks are the text nodes with text markers over them (see
 	// textmarks.go), by backendDOMNodeId.
 	marks map[int]markedText
@@ -323,7 +325,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, popover: map[int]bool{}, ariaDescription: map[int]string{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -425,8 +427,18 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 					}
 				case name == "popover":
 					dom.popover[id] = true
-				case name == "aria-readonly":
-					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
+				case name == "readonly" || name == "aria-readonly" || name == "contenteditable":
+					r := dom.readOnly[id]
+					r.Tag = tag
+					switch name {
+					case "readonly":
+						r.ReadOnlyAttr = true
+					case "aria-readonly":
+						r.AriaReadOnly = &value
+					default:
+						r.ContentEditable = &value
+					}
+					dom.readOnly[id] = r
 				case name == "aria-sort":
 					if s := ariaSort(value); s != nil {
 						dom.sort[id] = *s
@@ -887,8 +899,8 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if s, ok := b.dom.sort[n.BackendNodeID]; ok {
 		f.Sort = headerSort(&f.Role, &s)
 	}
-	if b.dom.readonly[n.BackendNodeID] {
-		f.ReadOnly = true
+	if d, ok := b.dom.readOnly[n.BackendNodeID]; ok {
+		f.ReadOnly = f.ReadOnly || domReadOnly(ax.Role, ax.ChromeRole, f.Disabled, b.dom.inputType[n.BackendNodeID], d)
 	}
 	f.Protected = b.dom.password[n.BackendNodeID]
 	// What VoiceOver's role word takes besides the role (preset's roleWord).

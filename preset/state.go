@@ -398,12 +398,17 @@ type NameSource struct {
 // appear at their top level in JSON. A field is set only when Chromium reports
 // it: pointers for the ones where false or 0 is worth saying (an unchecked
 // checkbox, a collapsed menu, a minimum of 0), plain bools omitted when false.
-// The one exception: Required is also set from the DOM's required attribute
+// The exceptions: Required is also set from the DOM's required attribute
 // when the tree leaves it out, as it does for a required checkbox, on a native
 // control Blink takes it on alone (a <select>, a <textarea>, an <input> other
 // than hidden, range, color, button, submit, reset and image). aria-required
 // counts only as Chromium reports it, so on a role that doesn't support it
 // (e.g. a button) Required stays false.
+// ReadOnly, which the tree has only for a grid, a grid cell, a text field, a
+// column or row header and a tree grid, is also worked out from the DOM as
+// Chromium does for screen readers (a read-only <textarea> or text-field
+// <input>, a search or number field too, else aria-readonly on a role that
+// supports it, never when disabled).
 //
 // Ignored means Chromium leaves the element out of the accessibility tree,
 // so a screen reader announces nothing for it; IgnoredReasons says why
@@ -435,7 +440,7 @@ type AXState struct {
 	Details         []string `json:"details,omitempty"`         // Chrome's details-roles for the aria-details targets, NVDA's object speech: one entry per kind, sorted ("*", "comment", "definition", "doc-endnote", "doc-footnote", "popover"). Browse mode speaks BrowseField.BufferDetails instead
 	IgnoredReasons  []string `json:"ignoredReasons,omitempty"`  // why, e.g. "ariaHiddenElement", "notRendered"
 	Disabled        bool     `json:"disabled,omitempty"`        // native or aria-disabled, incl. via a disabled fieldset
-	ReadOnly        bool     `json:"readOnly,omitempty"`        // read-only field
+	ReadOnly        bool     `json:"readOnly,omitempty"`        // read-only field or control (also from the DOM, see above)
 	Required        bool     `json:"required,omitempty"`        // required field (also from the DOM, see above)
 	Multiselectable bool     `json:"multiselectable,omitempty"` // listboxes, grids, … that allow several selected
 	Busy            bool     `json:"busy,omitempty"`            // aria-busy: being updated
