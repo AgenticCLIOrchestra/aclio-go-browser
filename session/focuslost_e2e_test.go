@@ -209,6 +209,7 @@ func TestE2EFocusLostWrappedInlineBoxes(t *testing.T) {
 	e2e(t)
 	for _, c := range []struct{ name, body, want string }{
 		{"raised tall box", `Hello <span role="img" aria-label="pic" style="display:inline-block;vertical-align:top;height:100px">x</span> world and more words here <button id="x">OK</button><p>Next</p>`, "Hello world and more words here"},
+		{"inline-flex box", `Hi <span role="img" aria-label="pic" style="display:inline-flex"><span>X</span></span> alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa <button id="x">OK</button><p>Next</p>`, "Hi alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november"},
 		{"lowered sub", `Water H<sub style="font-size:30px;vertical-align:-20px">2</sub>O here <button id="x">OK</button><p>Next</p>`, "Water H O here"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

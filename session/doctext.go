@@ -213,9 +213,21 @@ const docWrapJS = `function (ref, walk) {
   if (!walk) return one(this) || { ref, cut: -1 };
   const w = document.createTreeWalker(this.getRootNode(), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   w.currentNode = this;
-  for (let n = this; n; n = w.nextNode()) {
+  // An inline-block, -flex or -grid box is measured as one box: its children
+  // (blockified for flex and grid) lie inside it on the line, so its subtree
+  // is skipped.
+  let n = this;
+  while (n) {
     const got = one(n);
     if (got) return got;
+    w.currentNode = n;
+    const d = n.nodeType === Node.ELEMENT_NODE ? getComputedStyle(n).display : '';
+    if (d.startsWith('inline') && d !== 'inline') {
+      n = w.nextSibling();
+      while (!n && w.parentNode()) n = w.nextSibling();
+    } else {
+      n = w.nextNode();
+    }
   }
   return { ref, cut: -1 };
 }`
