@@ -1344,6 +1344,15 @@ func TestNVDAComboBoxPopup(t *testing.T) {
 		if got, want := AnnounceNVDA(nil, nil, fe, nil), []string{"City", "combo box", "collapsed", "has auto complete"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("autocomplete haspopup=%q focus: %q, want %q", deref(p), got, want)
 		}
+		// Browse mode reads the buffer, which keeps the popup.
+		popup := "opens list"
+		if p != nil && *p == "dialog" {
+			popup = "opens dialog"
+		}
+		f := BrowseField{Role: "combobox", Name: "City", AXState: AXState{Autocomplete: ptr("list"), Expanded: ptr(false), HasPopup: p}}
+		if got, want := NVDABrowseEnter(nil, nil, f, BrowseQuickNav), []string{"City", "combo box", "collapsed", "has auto complete", popup}; !reflect.DeepEqual(got, want) {
+			t.Errorf("autocomplete haspopup=%q quick nav: %q, want %q", deref(p), got, want)
+		}
 	}
 }
 

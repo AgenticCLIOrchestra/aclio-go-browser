@@ -1099,6 +1099,9 @@ type element struct {
 	// inTreeGrid is set for a row whose table is a treegrid
 	// (treeGridRowNVDA): a tree view item to NVDA.
 	inTreeGrid bool
+	// inBuffer is set for a browse mode field (browseElement): NVDA reads
+	// its states from the virtual buffer, not the focus object's IAccessible.
+	inBuffer   bool
 	role       string
 	chromeRole string // Chromium's internal role, when role stands in for one
 	name       string

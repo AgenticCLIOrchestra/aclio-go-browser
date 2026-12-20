@@ -1597,12 +1597,14 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	// aria.ariaHaspopupValuesToNVDAStates (true and menu stay HASPOPUP,
 	// "subMenu"; dialog, grid, listbox and tree become the typed
 	// HASPOPUP_DIALOG and so on), after IAccessible._get_states has dropped
-	// HASPOPUP with AUTOCOMPLETE. On a combo box processAndLabelStates drops
+	// HASPOPUP with AUTOCOMPLETE (the focus object only: the browse mode
+	// buffer maps the popup in gecko_ia2._normalizeControlField with no
+	// AUTOCOMPLETE check). On a combo box processAndLabelStates drops
 	// only the generic HASPOPUP, so a typed one is still said: "opens list"
 	// (popupNVDA gives a combo box Blink's implicit listbox).
 	kind := popupNVDA(e)
 	generic := kind == "true" || kind == "menu"
-	if st.Autocomplete != nil || (r.kind == "COMBOBOX" && generic) {
+	if (st.Autocomplete != nil && !e.inBuffer) || (r.kind == "COMBOBOX" && generic) {
 		kind = ""
 	}
 	popup := kind != ""
