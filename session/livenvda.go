@@ -26,7 +26,11 @@ import (
 // is and the object has an atomic ancestor, that ancestor's whole text
 // instead (findAriaAtomic). Removals are never spoken. An aria-label or
 // aria-description change speaks the new name or description
-// (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant. Busy
+// (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant, once
+// per element, by its value before the batch and now; an object whose
+// aria-label changed so has no text events at all, as Chromium leaves them
+// out when its name changed and doesn't come from contents (the name change
+// alone speaks it). Busy
 // ending says nothing. Content rendered by a class or style change, a popover
 // or a <details> (a reveal record, liveReveal) is to Chromium shown as by a
 // hidden removal: inserted into its parent's hypertext. Inserted alerts are
@@ -178,6 +182,9 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 	}
 	for _, obj := range objs {
+		if nvdaNameChanged(b, u, obj, "aria-label") {
+			continue // the name change speaks it (Chromium fires no text event)
+		}
 		s, ok := nvdaSpeakable(b, added, obj)
 		if !ok || (!s.text && !s.additions) {
 			continue
@@ -203,17 +210,18 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 		say(s.region.Politeness, text.String())
 	}
+	type elAttr struct {
+		el   int
+		attr string
+	}
+	done := map[elAttr]bool{}
 	for _, r := range named {
 		el := r.Target
-		now, _ := liveAttr(b, el, r.Attr)
-		was := ""
-		if r.Old != nil {
-			was = *r.Old
-		}
-		tag := b.Nodes[el].Tag
-		if now == was || jsTrim(now) == "" || (liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
+		if done[elAttr{el, r.Attr}] || !nvdaNameChanged(b, u, el, r.Attr) {
 			continue
 		}
+		done[elAttr{el, r.Attr}] = true
+		now, _ := liveAttr(b, el, r.Attr)
 		s, ok := nvdaSpeakable(b, added, el)
 		if !ok || !s.text {
 			continue
@@ -225,6 +233,18 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 	}
 	return out
+}
+
+// nvdaNameChanged reports whether batch b changed element el's attribute
+// attr (aria-label or aria-description) in a way Chromium fires a name or
+// description change for: its value now differs from its value before the
+// batch (u) and isn't blank, and el isn't a generic div or span with no role,
+// whose name Blink prohibits.
+func nvdaNameChanged(b liveBatch, u liveUndo, el int, attr string) bool {
+	now, _ := liveAttr(b, el, attr)
+	was, _ := liveAttrBefore(b, u, el, attr)
+	tag := b.Nodes[el].Tag
+	return now != was && jsTrim(now) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN"))
 }
 
 // nvdaLive is what NVDA's live region support makes of an object: its

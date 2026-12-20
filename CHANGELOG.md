@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.11] - 2026-12-21
+
+### Fixed
+- NVDA's live regions: when an element's `aria-label` and its text change in the same batch (a Play/Pause toggle), NVDA spoke the new name twice, once as inserted text and once as the name change. Chromium fires no text event on an object whose name changed and doesn't come from its contents (`BrowserAccessibilityComWin`), so only the name change is spoken now. An `aria-label` removed, or on a generic `<div>` / `<span>`, leaves the text spoken as before
+- NVDA's live regions: an `aria-label` or `aria-description` written more than once in a batch spoke the new value once per write; it is now spoken once per element, by its value before the batch and now (A to B and back to A says nothing)
+
+### Changed
+- The README's NVDA live region rules and the `livenvda.go` header comment describe it
+- New tests: `TestNVDALiveSpoken` "a name and text change together" and "a name changed twice in a batch is spoken once", `TestE2ELiveRegionRules` "aria-label and text changed" and "button text changed"
+
 ## [0.386.10] - 2026-12-21
 
 ### Fixed
@@ -5241,6 +5251,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.11]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.10...v0.386.11
 [0.386.10]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.9...v0.386.10
 [0.386.9]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.8...v0.386.9
 [0.386.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.7...v0.386.8
