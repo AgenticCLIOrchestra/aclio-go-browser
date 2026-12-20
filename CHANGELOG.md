@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - NVDA said "half pressed" for a toggle button with `aria-pressed="mixed"`, a state NVDA sets only on its UI Automation path. Chromium gives NVDA a half pressed toggle button as `STATE_SYSTEM_MIXED`, NVDA's "half checked", with no pressed state, so NVDA now says "Bold toggle button not pressed half checked" (NVDA+Tab: "… focused not pressed half checked"), as `_processNegativeStates` does
+- Browse mode and the Elements List build their states the same way, so a toggle button with `aria-pressed="mixed"` there also said "half pressed" and now says "not pressed half checked" (browse mode by line: "toggle button not pressed half checked Bold")
 - On a change, losing a half checked state with no checked state left now says "not checked", whatever the role (`_processNegativeStates`): a toggle button going from half pressed to not pressed says "not checked", to pressed "pressed not checked"; from pressed to half pressed it says "not pressed half checked". Check boxes, tree items and options are unchanged. VoiceOver is unchanged
 - The README's NVDA states describe a half pressed toggle button
-- New test: `TestAnnounceNVDAMixedToggleButton`; updated: `TestAnnounceNVDARoles`
+- New test: `TestAnnounceNVDAMixedToggleButton`; updated: `TestAnnounceNVDARoles`, `TestNVDABrowseEnter`
 
 ## [0.386.3] - 2026-12-21
 

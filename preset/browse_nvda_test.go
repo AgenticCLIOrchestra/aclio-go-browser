@@ -75,6 +75,8 @@ func TestNVDABrowseEnter(t *testing.T) {
 	}{
 		{"heading by line", BrowseField{Role: "heading", Name: "Welcome", Content: "Welcome", AXState: AXState{Level: ptr(1)}}, BrowseCaret, []string{"heading", "level 1", "Welcome"}},
 		{"heading by H", BrowseField{Role: "heading", Name: "Welcome", Content: "Welcome", AXState: AXState{Level: ptr(1)}}, BrowseQuickNav, []string{"Welcome", "heading", "level 1"}},
+		// A mixed toggle button is NVDA's half checked, with not pressed before it.
+		{"mixed toggle button by line", BrowseField{Role: "button", Name: "Bold", Content: "Bold", AXState: AXState{Pressed: ptr("mixed")}}, BrowseCaret, []string{"toggle button", "not pressed", "half checked", "Bold"}},
 		{"link by line", BrowseField{Role: "link", Name: "terms", Content: "terms"}, BrowseCaret, []string{"link", "terms"}},
 		{"link by K", BrowseField{Role: "link", Name: "terms", Content: "terms"}, BrowseQuickNav, []string{"terms", "link"}},
 		{"edit by E", BrowseField{Role: "textbox", Name: "Query", Value: "cats"}, BrowseQuickNav, []string{"Query", "edit", "cats"}},
