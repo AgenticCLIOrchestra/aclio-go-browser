@@ -560,11 +560,11 @@ type Preset struct {
 	// input and change events) changes only when an option is chosen there;
 	// ArrowLeft / ArrowRight, Home / End and Page Up / Page Down don't
 	// change or open it (they scroll), and Enter doesn't open it (it submits
-	// its form by the form's first enabled submit button, if any). Off, a closed
-	// <select> changes its value on the arrow keys, as Chrome on Windows and
-	// Linux does. It is the page's
-	// behaviour, not a VoiceOver setting: on, NVDA (which has no Mac
-	// version) hears the page behave as on a Mac, in its own unchanged words.
+	// its form by the form's first enabled submit button, if any). Off, a
+	// closed <select> changes its value on the arrow keys, as Chrome on
+	// Windows and Linux does. It is the page's behaviour, not a VoiceOver
+	// setting: on, NVDA (which has no Mac version) hears the page behave as
+	// on a Mac, in its own unchanged words.
 	VoiceOverMacSelectKeys bool
 	// VoiceOverDetectLanguagesOff turns off VoiceOver Utility's Speech >
 	// Voices > "Detect Languages" ("When VoiceOver recognizes the language

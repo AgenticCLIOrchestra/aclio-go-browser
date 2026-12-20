@@ -47,9 +47,9 @@ import (
 // mode Mac") and scroll as they do on an element that doesn't take them.
 // Enter doesn't open it (PopsMenuByReturnKey is false) but submits its form
 // implicitly, as SubmitImplicitly does: a click on the form's first enabled
-// submit button, nothing without one, on the keypress so the page can cancel it. Letters still pick an
-// option by type-ahead (the keypress path, left to Chromium). The open
-// dropdown is the same. NVDA's feed then follows the page as on a Mac,
+// submit button, nothing without one, on the keypress so the page can cancel
+// it. Letters still pick an option by type-ahead (the keypress path, left to
+// Chromium). The open dropdown is the same. NVDA's feed then follows the page as on a Mac,
 // where there is no NVDA.
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium

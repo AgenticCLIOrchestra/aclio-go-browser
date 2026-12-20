@@ -106,9 +106,9 @@ type Opts struct {
 	// Alt), Space and F4 open its dropdown, and the value changes only when
 	// an option is chosen there; ArrowLeft / ArrowRight, Home / End and Page
 	// Up / Page Down leave it alone (they scroll), and Enter doesn't open it
-	// (it submits the form by its first enabled submit button, if any). Off (the
-	// default), it takes Chromium's keys on Windows and Linux, and nothing
-	// changes for either screen reader. On, the page behaves as on a Mac,
+	// (it submits the form by its first enabled submit button, if any). Off
+	// (the default), it takes Chromium's keys on Windows and Linux, and
+	// nothing changes for either screen reader. On, the page behaves as on a Mac,
 	// where VoiceOver hears the menu open; NVDA, which has no Mac version,
 	// only follows the page (its wording is unchanged). It changes nothing
 	// with NativeSelectMenus or in Firefox.
