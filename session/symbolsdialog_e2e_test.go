@@ -49,7 +49,7 @@ func TestE2ENVDASymbolsDialog(t *testing.T) {
 	// The menu's Punctuation/symbol pronunciation...: focus on the list.
 	step("NVDA+n")
 	step("p")
-	step("p", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4772")
+	step("p", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
 	focus := step("NVDA+Tab")
 	checkNVDAWindowGlobals(t, b, "Symbol Pronunciation (English)", focus[:len(focus)-1])
 	// The filter: "@" lists it alone.
@@ -91,23 +91,23 @@ func TestE2ENVDASymbolsDialog(t *testing.T) {
 	step("NVDA+1")
 	step("NVDA+shift+j", "NVDA plus shift plus j", "Shows the NVDA symbol pronunciation dialog")
 	step("NVDA+1")
-	step("NVDA+shift+j", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
+	step("NVDA+shift+j", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4774")
 	for range 8 {
 		step("ArrowDown")
 	}
-	step("ArrowDown", "monkey ; Replacement: monkey; Level: none; Preserve: never", "10 of 4773")
+	step("ArrowDown", "monkey ; Replacement: monkey; Level: none; Preserve: never", "10 of 4774")
 	// The list's context menu: empty on a built-in symbol (the user's "@"
 	// changes one), so nothing pops up; on one the user added, Remove.
 	if got := step("ContextMenu", []string{}...); !strings.Contains(got[len(got)-1], "empty") {
 		t.Errorf("a built-in symbol's context menu: %q", got)
 	}
 	// ʘ (level all) isn't spoken at level some.
-	step("ArrowDown", "; Replacement: eye; Level: all; Preserve: never", "11 of 4773")
+	step("ArrowDown", "; Replacement: eye; Level: all; Preserve: never", "11 of 4774")
 	step("ContextMenu", "context", "menu")
 	step("ArrowDown", "Remove", "m")
-	step("Escape", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "; Replacement: eye; Level: all; Preserve: never", "11 of 4773")
+	step("Escape", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "; Replacement: eye; Level: all; Preserve: never", "11 of 4774")
 	step("Shift+F10", "context", "menu")
-	if got := step("m"); !strings.Contains(got[len(got)-1], "removed") || len(b.nvda.settingsPanel.symbols.symbols) != 4772 {
+	if got := step("m"); !strings.Contains(got[len(got)-1], "removed") || len(b.nvda.settingsPanel.symbols.symbols) != 4773 {
 		t.Errorf("the context menu's Remove: %q", got)
 	}
 	// Escape drops the removal.

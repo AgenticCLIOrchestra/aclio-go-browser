@@ -3193,7 +3193,7 @@ level most").
     symbols whose display name or replacement holds its text, ignoring case, the selected one kept selected when it
     still is listed. The "Symbols" list has every symbol the processor computed, complex ones first, then the user's,
     then `symbols.dic`'s and `cldr.dic`'s, an item read as NVDA reads a report list view's ("at ; Replacement: at;
-    Level: some; Preserve: never 51 of 4772"; columns Symbol, Replacement, Level, Preserve). Focus starts on it, its
+    Level: some; Preserve: never 51 of 4773"; columns Symbol, Replacement, Level, Preserve). Focus starts on it, its
     first symbol selected; the arrows, Home and End move the selection, Delete removes a symbol the user added. The
     Applications key, Shift+Applications and Shift+F10 pop up its context menu (`onContextMenu`, NVDA 2027.2): one
     item, "Remove", on a symbol the user added, which removes it as the Remove button does ("context menu" as it
