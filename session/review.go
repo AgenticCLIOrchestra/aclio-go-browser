@@ -892,6 +892,9 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 		if f := buf.nodes[cur].field; slices.Contains(tableRoles, f.Role) {
 			obj.TableRows, obj.TableColumns = f.Rows, f.Columns
 		}
+		// A table cell's place, for its coordinates text (aria-colindextext /
+		// aria-rowindextext), which the query says as NVDA+Tab's does.
+		obj.TableCell = buf.nodes[cur].field.Cell
 		obj.Unfocused = !chromiumFocused(a, buf, cur)
 		if err := callOnNode(a, buf, cur, offscreenJS, &obj.Offscreen); err != nil {
 			obj.Offscreen = false

@@ -133,6 +133,77 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 	if got, want := Announce(age, ann, ""), []string{"30", "Age", "row 2, column 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver: %q, want %q", got, want)
 	}
+
+	// aria-colindextext / aria-rowindextext (IAccessible's cellCoordsText):
+	// "column-text row-text" takes the numbers' place, the missing one the
+	// cell's grid number (not its aria-rowindex / aria-colindex); no row,
+	// column or "through" is said; header text still comes as the row or
+	// column changes.
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"both texts", coordsCell(11, 3, 2, "30", "B", "Monday"), nil, []string{"People", "table", "30", "B Monday", "Ann", "Age"}},
+		{"column text only", coordsCell(11, 3, 2, "30", "B", ""), nil, []string{"People", "table", "30", "B 3", "Ann", "Age"}},
+		{"row text only", coordsCell(11, 3, 2, "30", "", "Monday"), nil, []string{"People", "table", "30", "2 Monday", "Ann", "Age"}},
+		{"same row", coordsCell(12, 3, 3, "x", "C", "Monday"), coordsCell(11, 3, 2, "30", "B", "Monday"), []string{"x", "C Monday", "Age"}},
+		{"same cell's row and column", coordsCell(11, 3, 2, "30", "B", "Monday"), gridCell(13, 100, 3, 2, "y", "Age"), []string{"30", "B Monday"}},
+	} {
+		if got := AnnounceNVDA(nil, nil, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("index text, %s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	aria := coordsCell(11, 3, 2, "30", "B", "")
+	aria.TableCell.Row, aria.TableCell.Column = 10, 5 // aria-rowindex / aria-colindex
+	if got, want := AnnounceNVDA(nil, nil, aria, nil), []string{"People", "table", "30", "B 3", "Ann", "Age"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("index text, aria-rowindex: %q, want %q", got, want)
+	}
+	spanned := coordsCell(11, 3, 2, "Total", "B", "Monday")
+	spanned.Context, spanned.TableCell.RowSpan, spanned.TableCell.ColumnSpan = nil, 2, 2
+	if got, want := AnnounceNVDA(nil, nil, spanned, nil), []string{"Total", "B Monday", "Ann", "Age"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("index text, spanning: %q, want %q", got, want)
+	}
+	// After the description and keyboard shortcut, before aria-current.
+	richText := coordsCell(11, 3, 2, "30", "B", "Monday")
+	richText.Context, richText.Description, richText.KeyShortcuts, richText.Current = nil, ptr("Owner"), ptr("Alt+A"), ptr("true")
+	if got, want := AnnounceNVDA(nil, nil, richText, nil), []string{"30", "Owner", "Alt+A", "B Monday", "Ann", "Age", "current"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("index text, order: %q, want %q", got, want)
+	}
+	// It counts as a number for the role: an unnamed cell's stays unspoken.
+	unnamed := coordsCell(11, 3, 2, "", "B", "Monday")
+	unnamed.Context, unnamed.TableCell.RowHeaders, unnamed.TableCell.ColumnHeaders = nil, "", ""
+	if got, want := AnnounceNVDA(nil, nil, unnamed, nil), []string{"B Monday"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("index text, unnamed: %q, want %q", got, want)
+	}
+	// Browse mode's buffer never takes them: still the numbers.
+	f := BrowseField{Role: "cell", Cell: coordsCell(11, 3, 2, "30", "B", "Monday").TableCell}
+	if got, _ := NVDABrowseCell(nil, nil, f, NVDATableCellState{}); !reflect.DeepEqual(got, []string{"Ann", "row 3", "Age", "column 2"}) {
+		t.Errorf("index text, browse mode: %q, want the numbers", got)
+	}
+	// NVDA+Tab, NVDA+Numpad5 and say all over objects say it too.
+	if got, want := NVDAReportFocus(nil, nil, coordsCell(11, 3, 2, "30", "B", "Monday")), []string{"30", "cell", "focused", "B Monday"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("index text, query: %q, want %q", got, want)
+	}
+	if got := NVDAReportFocus(nil, nil, gridCell(11, 100, 3, 2, "30", "Age")); !reflect.DeepEqual(got, []string{"30", "cell", "focused"}) {
+		t.Errorf("query, no index text: %q, want %q", got, []string{"30", "cell", "focused"})
+	}
+	var st NVDATableCellState
+	if got, want := NVDASayAllObject(nil, nil, coordsCell(11, 3, 2, "30", "B", "Monday"), &st), []string{"30", "B Monday", "Ann", "Age"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("index text, say all: %q, want %q", got, want)
+	}
+	if want := (NVDATableCellState{Table: 100, Row: 3, RowSpan: 1, Column: 2, ColumnSpan: 1}); st != want {
+		t.Errorf("index text, say all: state %+v, want %+v", st, want)
+	}
+}
+
+// coordsCell is a focused grid cell named name at row, column of the
+// "People" grid (table 100), with aria-colindextext colText and
+// aria-rowindextext rowText, in row "Ann" and column "Age".
+func coordsCell(id, row, column int, name, colText, rowText string) *FocusedElement {
+	fe := gridCell(id, 100, row, column, name, "Age")
+	fe.TableCell.RowHeaders, fe.TableCell.ColumnText, fe.TableCell.RowText = "Ann", colText, rowText
+	return fe
 }
 
 // ReportTableHeaders, ReportTableCellCoords and ReportTables, as
@@ -174,6 +245,42 @@ func TestAnnounceNVDAGridCellSettings(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
+	// The coordinates text (aria-colindextext / aria-rowindextext) goes
+	// with coordinates off (cellCoordsText and includeTableCellCoords), not
+	// with tables off, which leaves it alone; it keeps an unnamed cell's
+	// role unspoken.
+	text := func(name string) *FocusedElement {
+		fe := cell(name)
+		fe.TableCell.ColumnText, fe.TableCell.RowText = "C", "Monday"
+		return fe
+	}
+	for _, c := range []struct {
+		name string
+		s    *NVDASettings
+		cell *FocusedElement
+		want []string
+	}{
+		{"index text", nil, text("30"), []string{"30", "C Monday", "Ann", "Age"}},
+		{"index text, headers off", set(NVDATableHeadersOff, true, true), text("30"), []string{"30", "C Monday"}},
+		{"index text, no coordinates", set(NVDATableHeadersRowsAndColumns, false, true), text("30"), []string{"30", "Ann", "Age"}},
+		{"index text, nothing", set(NVDATableHeadersOff, false, true), text("30"), []string{"30"}},
+		{"index text, tables off", set(NVDATableHeadersRowsAndColumns, true, false), text("30"), []string{"30", "C Monday"}},
+		{"index text, unnamed, tables off", set(NVDATableHeadersRowsAndColumns, true, false), text(""), []string{"C Monday"}},
+		{"index text, unnamed, nothing", set(NVDATableHeadersOff, false, true), text(""), []string{"cell"}},
+	} {
+		if got := AnnounceNVDA(nil, c.s, c.cell, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := NVDAReportFocus(nil, set(NVDATableHeadersRowsAndColumns, false, true), text("30")); slices.Contains(got, "C Monday") {
+		t.Errorf("query, no coordinates: %q, want no \"C Monday\"", got)
+	}
+	// With tables off the row and column aren't given, nor the table:
+	// NVDA's state stays as it was.
+	if st := NVDATableCellAfter(set(NVDATableHeadersRowsAndColumns, true, false), text("30"), nil); st != (NVDATableCellState{}) {
+		t.Errorf("index text, tables off: state after = %+v, want none", st)
+	}
+
 	// A number left out isn't remembered: with coordinates off and column
 	// headers only, the next cell in the same row still says its column.
 	s := set(NVDATableHeadersColumns, false, true)
@@ -195,6 +302,17 @@ func TestAnnounceNVDATrackedGridCell(t *testing.T) {
 	}
 	if got, want := NVDATableCellAfter(nil, age, nil), (NVDATableCellState{Table: 100, Row: 2, RowSpan: 1, Column: 2, ColumnSpan: 1}); got != want {
 		t.Errorf("NVDATableCellAfter = %+v, want %+v", got, want)
+	}
+
+	// A cell with a coordinates text updates the state as one with numbers:
+	// moving within its row then says only the column's header.
+	text := coordsCell(3, 2, 3, "41", "C", "Monday")
+	text.TrackTableCell, text.LastTableCell = true, NVDATableCellState{Table: 100, Row: 2, RowSpan: 1, Column: 2, ColumnSpan: 1}
+	if got, want := AnnounceNVDA(nil, nil, text, nil), []string{"People", "table", "41", "C Monday", "Age"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tracked, index text: %q, want %q", got, want)
+	}
+	if got, want := NVDATableCellAfter(nil, text, nil), (NVDATableCellState{Table: 100, Row: 2, RowSpan: 1, Column: 3, ColumnSpan: 1}); got != want {
+		t.Errorf("NVDATableCellAfter, index text = %+v, want %+v", got, want)
 	}
 
 	grid := func(ad *FocusedElement) *FocusedElement {

@@ -38,6 +38,20 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 		}
 	}
 
+	// aria-colindextext / aria-rowindextext are NVDA's alone: VoiceOver's
+	// words don't change with them.
+	for _, c := range []struct {
+		cur, prev *FocusedElement
+	}{{age, nil}, {age, ann}, {bob, age}} {
+		cur, prev := *c.cur, c.prev
+		cell := *cur.TableCell
+		cell.ColumnText, cell.RowText = "B", "Monday"
+		cur.TableCell = &cell
+		if got, want := Announce(&cur, prev, ""), Announce(c.cur, prev, ""); !reflect.DeepEqual(got, want) {
+			t.Errorf("index text, %s: %q, want %q", deref(cur.Name), got, want)
+		}
+	}
+
 	// Another table's cell says both headers again.
 	other := voCell(4, 2, 2, "x", "Age", "Ann")
 	other.TableCell.Table = 200

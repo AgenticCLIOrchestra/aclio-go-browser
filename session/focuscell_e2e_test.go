@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 )
 
@@ -352,5 +353,65 @@ func TestE2EFocusGridCellsAfterChange(t *testing.T) {
 	do(t, b, js(`document.getElementById('yo').focus()`))
 	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !slices.Contains(nvda, "row 4") {
 		t.Errorf("after a row was added: NVDA %q, want \"row 4\"", nvda)
+	}
+}
+
+// A focused cell's aria-colindextext and aria-rowindextext: NVDA says them
+// as its coordinates (IAccessible's cellCoordsText, from Chromium's IA2
+// coltext and rowtext) instead of "row 2" and "column 3", its header text
+// still coming as the row or column changes, on focus, NVDA+Tab and
+// NVDA+Numpad5 alike. Chromium gives rowtext only to a cell (a row's
+// aria-rowindextext stays on the row), so a cell with aria-colindextext
+// alone says its row number. Browse mode, whose buffer doesn't take them,
+// and VoiceOver are unchanged.
+func TestE2EFocusGridCellsIndexText(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="save">Save</button><div role="grid" aria-label="Week">'
+		+ '<div role="row"><span role="columnheader">Task</span><span role="columnheader">Hours</span></div>'
+		+ '<div role="row" aria-rowindextext="Monday"><span role="gridcell" tabindex="-1" id="m1" aria-colindextext="A" aria-rowindextext="Monday">Mail</span>'
+		+ '<span role="gridcell" tabindex="-1" id="m2" aria-colindextext="B">3</span></div>'
+		+ '<div role="row"><span role="gridcell" tabindex="-1" id="t1">Call</span>'
+		+ '<span role="gridcell" tabindex="-1" id="t2" aria-colindextext="B" aria-rowindextext="Tuesday">2</span></div>'
+		+ '</div>'`))
+	focus := func(id string) {
+		t.Helper()
+		do(t, b, js(`document.getElementById('`+id+`').focus()`))
+	}
+	focus("save")
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		id       string
+		vo, nvda []string
+	}{
+		{"m1", []string{"Week", "table", "2 columns, 3 rows", "Mail", "Task", "row 2 of 3, column 1 of 2"}, []string{"Week", "table", "Mail", "A Monday", "Task"}},
+		{"m2", []string{"3", "Hours", "row 2 of 3, column 2 of 2"}, []string{"3", "B 2", "Hours"}},
+		{"t2", []string{"2", "row 3 of 3, column 2 of 2"}, []string{"2", "B Tuesday"}},
+		{"t1", []string{"Call", "Task", "row 3 of 3, column 1 of 2"}, []string{"Call", "Task", "column 1"}},
+	} {
+		focus(c.id)
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.id, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("%s: NVDA %q, want %q", c.id, nvda, c.nvda)
+		}
+	}
+	// The text changed: read again (the grid's watch sees the attribute).
+	do(t, b, js(`document.getElementById('t2').setAttribute('aria-colindextext', 'C')`))
+	focus("t2")
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"2", "C Tuesday", "Hours"}) {
+		t.Errorf("t2 after its aria-colindextext changed: NVDA %q", nvda)
+	}
+	for _, key := range []string{"NVDA+Tab", "NVDA+Numpad5"} {
+		if nvda, _, _ := browseStep(t, b, press(key)); !reflect.DeepEqual(nvda, []string{"2", "cell", "focused", "C Tuesday"}) {
+			t.Errorf("%s: NVDA %q", key, nvda)
+		}
+	}
+	// Browse mode: the numbers.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Control+Alt+ArrowUp")); !reflect.DeepEqual(nvda, []string{"row 2", "3"}) {
+		t.Errorf("browse mode, Control+Alt+ArrowUp: NVDA %q", nvda)
 	}
 }

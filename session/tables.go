@@ -177,7 +177,8 @@ func tableCounts(b *vbuf, t, rows, columns int) (int, int) {
 // and columns) is, by node: its row and column (aria-rowindex, on the cell
 // or its row, and aria-colindex when set), spans, and the text of its row's
 // and column's header cells (each header's headerText), the cell itself
-// left out. A table with no rows or no columns gives its cells no place.
+// left out, and its column and row text (cellIndexText). A table with no
+// rows or no columns gives its cells no place.
 func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, headerText func(int) string) map[int]*preset.BrowseTableCell {
 	out := map[int]*preset.BrowseTableCell{}
 	if rows == 0 || columns == 0 {
@@ -232,9 +233,35 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 		if n := positiveAttr(b, c.node, "aria-colindex"); n > 0 {
 			cell.Column = n
 		}
+		cell.ColumnText, cell.RowText = cellIndexText(b, c.node)
 		out[c.node] = cell
 	}
 	return out
+}
+
+// cellIndexText is cell node c's column and row text, as NVDA reads them
+// (IAccessible's cellCoordsText): the IA2 attributes coltext and rowtext,
+// which Chromium gives only a cell or header cell (IsCellOrTableHeader),
+// from its aria-colindextext and aria-rowindextext when not empty. With no
+// row text of its own, NVDA takes its parent's rowtext; Chrome keeps a
+// row's aria-rowindextext on the row (Blink doesn't copy it onto the row's
+// cells), and a row has no rowtext, so only a parent that is a cell or
+// header cell itself gives one.
+func cellIndexText(b *vbuf, c int) (column, row string) {
+	attrs := b.dom.table[b.nodes[c].ax.BackendNodeID]
+	column, row = attrs["aria-colindextext"], attrs["aria-rowindextext"]
+	if row == "" {
+		// The parent in Chromium's platform tree: the nearest unignored
+		// ancestor.
+		p := b.nodes[c].parent
+		for p >= 0 && b.nodes[p].ax.Ignored {
+			p = b.nodes[p].parent
+		}
+		if p >= 0 && slices.Contains(cellRoles, roleOfNode(b, p)) {
+			row = b.dom.table[b.nodes[p].ax.BackendNodeID]["aria-rowindextext"]
+		}
+	}
+	return column, row
 }
 
 // focusedCell is where table cell node cell (its backendDOMNodeId) is in
@@ -350,7 +377,8 @@ func dropPlaces(c *placesCache, k gridKey) {
 }
 
 // tableChangedJS watches the table it is called on for a mutation inside it
-// that can move its cells or change its header cells' names (the first call
+// that can move its cells, change its header cells' names or change its
+// cells' aria-colindextext / aria-rowindextext (the first call
 // starts the watch and counts as a change), and says whether there was one
 // since the last call. Only the attributes that can do that are watched, so
 // a grid's roving tabindex or selection moving doesn't make it read again
@@ -369,7 +397,8 @@ const tableChangedJS = `function() {
     const o = new MutationObserver(() => { t.__aclioGridDirty = true; });
     o.observe(t, { childList: true, characterData: true, subtree: true, attributeFilter: [
       'role', 'aria-rowindex', 'aria-colindex', 'aria-rowspan', 'aria-colspan', 'rowspan', 'colspan',
-      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns'] });
+      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns',
+      'aria-rowindextext', 'aria-colindextext'] });
     t.__aclioGridWatch = o;
     t.__aclioGridRendered = new WeakMap();
   }
