@@ -3128,13 +3128,13 @@ func moveWord(a *announcer, buf *vbuf, forward bool) {
 	sayNVDA(a, append(items, browseWordSpeech(a, buf, st.line, text, s, e)...)...)
 }
 
-// charName is the character at off as NVDA says it, in loc, under set.
+// charName is the character at off as NVDA says it, in loc, under set: the
+// character looked up as itself (processSpeechSymbol), so a space is
+// "space", a tab "tab", and whitespace without a symbol (an em space) the
+// character itself.
 func charName(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, off int) string {
 	if off < 0 || off >= len(text) {
 		return nvdalocale.T(loc, "", "blank")
-	}
-	if unicode.IsSpace(text[off]) {
-		return spellName(loc, set, " ")
 	}
 	return spellName(loc, set, string(text[off]))
 }

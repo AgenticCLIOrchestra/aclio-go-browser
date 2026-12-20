@@ -109,3 +109,38 @@ func TestE2EBrowseIndentation(t *testing.T) {
 		t.Errorf("NVDA+Up arrow: NVDA %q", nvda)
 	}
 }
+
+// Moving by character onto a tab says "tab", its own symbol, as NVDA's
+// spelling (processSpeechSymbol) has it: in a text field and in a <pre> in
+// browse mode.
+func TestE2ETabCharacter(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, "<!doctype html><title>Tabs</title><textarea aria-label=\"Code\">a&#9;b</textarea><pre>x\ty</pre>")
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"), press("Control+Home"))
+	steps := []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowRight", []string{"tab"}},
+		{"ArrowRight", []string{"b"}},
+		{"ArrowLeft", []string{"tab"}},
+	}
+	for _, s := range steps {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("in the field, %s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+	// The <pre>'s line, "x", tab, "y", from its start.
+	browseStep(t, b, press("Escape"), nvdaMode(action.NVDAModeBrowse), press("Control+End"), press("Home"))
+	steps[1].want = []string{"y"}
+	for _, s := range steps {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("in the pre, %s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+}

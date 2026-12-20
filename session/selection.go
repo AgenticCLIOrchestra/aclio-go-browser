@@ -79,7 +79,8 @@ func moveCaretTo(st *nvdaState, buf *vbuf, starts []int, pos int) {
 // selectionText is how NVDA says a selected or unselected piece of text: a
 // single character spelled (getSpellingSpeech in getCurrentLanguage(): set's
 // NVDA default language's locale, see preset.SetNVDASpeechLocale, else
-// loc's), blank text as "blank", line breaks as spaces, in loc, under set.
+// loc's; a lone tab "tab", a lone line feed "line feed"), blank text as
+// "blank", line breaks in longer text as spaces, in loc, under set.
 func selectionText(loc *nvdalocale.Locale, set *preset.NVDASettings, t []rune) string {
 	if len(t) == 1 {
 		symLoc := loc
