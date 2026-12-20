@@ -197,7 +197,7 @@ func voTrackpadChromeMenu(b *Browser, g action.VOGestureName) (res *string, ok b
 		return nil, false, nil
 	}
 	if !has {
-		s := "VoiceOver's menu has the keys: this gesture isn't simulated there and nothing happened (flickDown / flickUp move, doubleTap or splitTap chooses, twoFingerScrub closes it)."
+		s := fmt.Sprintf("Trackpad Commander, %s (%s): VoiceOver's menu has the keys: this gesture isn't simulated there and nothing happened (flickDown / flickUp move, doubleTap or splitTap chooses, twoFingerScrub closes it).", g, voTrackpadCommands[g].what)
 		return &s, true, nil
 	}
 	handled, res, err := voChromeMenuKey(b, key, typingTimed)
