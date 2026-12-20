@@ -832,11 +832,11 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	ax := axFromNode(n)
 	f := preset.BrowseField{AXState: ax.State, InMenu: inMenu(b, i)}
-	// An internal role ariaRole reports as "generic" only by its fallback (a
-	// <dl>, a <legend>, a <ruby>, …) keeps no role in the buffers, as
+	// An internal role for which noBrowseRole holds (the "generic" fallback:
+	// a <dl>, a <legend>, a <ruby>, …; and <math>) keeps no role in the buffers, as
 	// before: NVDA's and VoiceOver's wording there (and in object
 	// navigation, objectElement) is modelled on that.
-	if ax.Role != nil && !genericFallback(n) {
+	if ax.Role != nil && !noBrowseRole(n) {
 		f.Role = *ax.Role
 	}
 	// Math on an <img> is a graphic in NVDA's buffer (gecko_ia2 forces

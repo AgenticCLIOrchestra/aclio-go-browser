@@ -1173,7 +1173,9 @@ func axRelations(n cdpAXNode, ax *axInfo) {
 // picker), become "button". The others have no corresponding ARIA role (per
 // HTML-AAM) and become "generic", as every other element's internal role
 // does (ariaRole); they are listed because the browse mode buffers give
-// them "generic" too (genericFallback), and wording there keys on it.
+// them "generic" too (noBrowseRole), and wording there keys on it.
+// MathMLMath is "math" (HTML-AAM maps <math> to it); the buffers still keep
+// it without a role (noBrowseRole).
 var internalRoleARIA = map[string]string{
 	"Date":               "textbox", // <input type=date>
 	"DateTime":           "textbox", // <input type=datetime-local|month|week>
@@ -1220,9 +1222,10 @@ func ariaRole(n cdpAXNode) *string {
 	return &r
 }
 
-// genericFallback reports whether ariaRole gives n "generic" only because
-// its internal role isn't in internalRoleARIA.
-func genericFallback(n cdpAXNode) bool {
+// noBrowseRole reports whether n is one of the roles the browse buffers keep
+// without a role: the "generic" fallback (an internal role not in
+// internalRoleARIA) and <math> (MathMLMath, which ariaRole maps to "math").
+func noBrowseRole(n cdpAXNode) bool {
 	if n.Role == nil || n.Role.Type != "internalRole" || n.Role.Value == "" || internalNonElementRoles[n.Role.Value] {
 		return false
 	}
