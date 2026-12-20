@@ -433,10 +433,14 @@ func NVDANameAndStates(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElem
 // (Chromium's focus, which an active descendant is; not with
 // cur.Unfocused, but always on a menu bar), "linked" on a link, "modal",
 // "off screen" (cur.Offscreen), "selected" and "read only" on any role, and
-// no "not selected". A table, grid or tree grid says its size ("with 3 rows
-// and 2 columns", cur.TableRows and TableColumns), after a cell's place and
-// before aria-current, NVDA's rowCount and columnCount, which only a query
-// allows (see NVDAReportFocusCell).
+// no "not selected". A table cell with aria-colindextext or
+// aria-rowindextext (cur.TableCell's ColumnText / RowText) says its
+// coordinates text ("B Monday") after its description and keyboard
+// shortcut, with coordinates on; its row and column, the ones NVDA spoke
+// last, aren't said again. A table, grid or tree grid says its size
+// ("with 3 rows and 2 columns", cur.TableRows and TableColumns), after a
+// cell's place and before aria-current, NVDA's rowCount and columnCount, which
+// only a query allows (see NVDAReportFocusCell).
 func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElement) []string {
 	e, ok := reportFocusElement(cur)
 	if !ok {
@@ -1111,7 +1115,9 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 // nvdaQuery or nvdaSayAll), saying where a table cell is when cell is set
 // (the table cell NVDA last spoke, then updated): its row's and column's
 // headers and numbers, as they changed, after the description and keyboard
-// shortcut (getPropertiesSpeech).
+// shortcut (getPropertiesSpeech). A cell's coordinates text
+// (aria-colindextext / aria-rowindextext, cellCoordsTextNVDA) takes the
+// numbers' place, and is said with cell nil too (a query).
 func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, reason nvdaReason, cell *NVDATableCellState) []string {
 	if e.ignored {
 		return nil
@@ -1122,6 +1128,11 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	numbered := false
 	if cell != nil {
 		place, numbered, *cell = focusCellNVDA(loc, s, e, *cell)
+	} else if t := cellCoordsTextNVDA(s, e); t != "" {
+		// A query's cell repeats the row and column NVDA spoke last, so
+		// only its coordinates text, which isn't checked against them, is
+		// said.
+		place, numbered = []string{t}, true
 	}
 	var out []string
 	// The level ("level 2": Chromium's hierarchical level, of a tree item,

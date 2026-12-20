@@ -43,6 +43,14 @@ type BrowseTableCell struct {
 	// focus speech (FocusedElement.TableCell), 0 in browse mode. NVDA's
 	// speech doesn't use them.
 	TableRows, TableColumns int
+	// ColumnText and RowText are the cell's aria-colindextext and
+	// aria-rowindextext, as Chromium gives them in its IA2 attributes
+	// coltext and rowtext (only on a cell or header cell), RowText falling
+	// back on its parent's as NVDA's cellCoordsText does; "" for none. NVDA
+	// speaks them as the cell's coordinates in object speech only (see
+	// cellCoordsTextNVDA): its browse mode buffer never takes them.
+	// VoiceOver doesn't use them.
+	ColumnText, RowText string
 }
 
 // NVDATableCellState is the cell NVDA spoke last (_speechState's
@@ -75,7 +83,7 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 	if c == nil || NVDABrowseCategory(&set, f) != BrowseCell {
 		return nil, st
 	}
-	out, st := cellPlaceNVDA(loc, set, *c, st, c.Row > 0, c.Column > 0)
+	out, st := cellPlaceNVDA(loc, set, *c, st, c.Row > 0, c.Column > 0, "")
 	e := browseElement(f)
 	out = append(out, stateWordsNVDA(loc, set, e, roleOfNVDA(e), nvdaSayAll)...)
 	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
@@ -88,13 +96,22 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 // when row is set and the row changed, the column's likewise when column
 // is set and the column changed, and "through row 4 column 5" for a cell
 // spanning both. row and column are whether the cell's row and column
-// numbers are given at all; with neither, nothing is said and st stays as
-// it was.
-func cellPlaceNVDA(loc *nvdalocale.Locale, s NVDASettings, c BrowseTableCell, st NVDATableCellState, row, column bool) ([]string, NVDATableCellState) {
-	if !row && !column {
-		return nil, st
+// numbers are given at all; with neither, nothing but coordsText is said
+// and st stays as it was. coordsText is the cell's coordinates text
+// (cellCoordsText, "" for none, as browse mode always has it): when given it
+// comes first, the header text still follows as the row or column changed,
+// and no row or column number or "through" is said.
+func cellPlaceNVDA(loc *nvdalocale.Locale, s NVDASettings, c BrowseTableCell, st NVDATableCellState, row, column bool, coordsText string) ([]string, NVDATableCellState) {
+	var out []string
+	if s.ReportTableCellCoords && coordsText != "" {
+		out = append(out, coordsText)
 	}
-	coords := s.ReportTableCellCoords
+	if !row && !column {
+		// No row or column number, so no table ID either (getObjectSpeech
+		// passes _tableID only with one): the state stays as it was.
+		return out, st
+	}
+	coords := s.ReportTableCellCoords && coordsText == ""
 	rowHeaders := s.ReportTableHeaders == NVDATableHeadersRowsAndColumns || s.ReportTableHeaders == NVDATableHeadersRows
 	columnHeaders := s.ReportTableHeaders == NVDATableHeadersRowsAndColumns || s.ReportTableHeaders == NVDATableHeadersColumns
 	// A span left out with its number counts as 1, as NVDA defaults it.
@@ -109,7 +126,6 @@ func cellPlaceNVDA(loc *nvdalocale.Locale, s NVDASettings, c BrowseTableCell, st
 	if c.Table != 0 {
 		st.Table = c.Table
 	}
-	var out []string
 	if row && (!same || c.Row != st.Row || rowSpan != st.RowSpan) {
 		if rowHeaders {
 			out = appendNonEmpty(out, c.RowHeaders)
@@ -151,16 +167,56 @@ var cellKindsNVDA = []string{"TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}
 // after st, and the state after it. Its row number and span are left out
 // with tables off, or with coordinates off and no row headers reported; its
 // column's likewise with no column headers (_objectSpeech_calculateAllowedProps).
-// numbered reports whether a row or column number is left in, which keeps
-// the cell's role unspoken (getPropertiesSpeech's silentRolesOnFocus).
+// With coordinates on, a cell with aria-colindextext or aria-rowindextext
+// says its coordinates text (cellCoordsTextNVDA) instead of its numbers,
+// even with tables off, which doesn't remove cellCoordsText. numbered
+// reports whether a row or column number or the coordinates text is left
+// in, which keeps the cell's role unspoken (getPropertiesSpeech's
+// silentRolesOnFocus).
 func focusCellNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, st NVDATableCellState) (out []string, numbered bool, after NVDATableCellState) {
-	c := e.cell
-	if c == nil || e.ignored || !slices.Contains(cellKindsNVDA, roleOfNVDA(e).kind) {
+	if !cellNVDA(e) {
 		return nil, false, st
 	}
+	c := e.cell
 	h := s.ReportTableHeaders
 	row := c.Row > 0 && s.ReportTables && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersRows)
 	column := c.Column > 0 && s.ReportTables && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersColumns)
-	out, after = cellPlaceNVDA(loc, s, *c, st, row, column)
-	return out, row || column, after
+	coordsText := cellCoordsTextNVDA(s, e)
+	out, after = cellPlaceNVDA(loc, s, *c, st, row, column, coordsText)
+	return out, row || column || coordsText != "", after
+}
+
+// cellNVDA reports whether e is a table cell NVDA speaks the place of: an
+// unignored cell, grid cell, row header or column header with a place.
+func cellNVDA(e element) bool {
+	return e.cell != nil && !e.ignored && slices.Contains(cellKindsNVDA, roleOfNVDA(e).kind)
+}
+
+// cellCoordsTextNVDA is the coordinates text NVDA speaks for table cell e
+// under s (IAccessible's cellCoordsText, which reportTableCellCoords off
+// removes): its column text and row text ("B Monday"), the one it lacks
+// its column or row number in the table's grid (IAccessibleTableCell's
+// columnIndex / rowIndex + 1, not aria-colindex / aria-rowindex: "B 3");
+// "" with neither text, coordinates off, or e not a cell.
+func cellCoordsTextNVDA(s NVDASettings, e element) string {
+	if !s.ReportTableCellCoords || !cellNVDA(e) {
+		return ""
+	}
+	col, row := e.cell.ColumnText, e.cell.RowText
+	if col == "" && row == "" {
+		return ""
+	}
+	if col == "" {
+		if e.cell.GridColumn < 1 {
+			return ""
+		}
+		col = strconv.Itoa(e.cell.GridColumn)
+	}
+	if row == "" {
+		if e.cell.GridRow < 1 {
+			return ""
+		}
+		row = strconv.Itoa(e.cell.GridRow)
+	}
+	return col + " " + row
 }

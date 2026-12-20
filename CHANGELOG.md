@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.379.0] - 2026-12-20
+
+### Added
+- NVDA speaks a table cell's `aria-colindextext` / `aria-rowindextext` as its coordinates in object speech, as NVDA's IAccessible `cellCoordsText` reads Chromium's IA2 `coltext` / `rowtext` and `getPropertiesSpeech` speaks it:
+  - "B Monday" (column text, then row text); with only one of them, the other is the cell's grid row or column number (IAccessibleTableCell's, not `aria-rowindex` / `aria-colindex`): "B 3"
+  - it comes where the numbers would, after the description and keyboard shortcut, and with it no "row 2", "column 3" or "through …" is said; the row's and column's header text still come as the row or column changed, and the last cell NVDA spoke (`NVDATableCellState`) is still updated
+  - it keeps an unnamed cell's role unspoken, as a number does
+  - `ReportTableCellCoords` off says no text; `ReportTables` off keeps it (NVDA doesn't remove `cellCoordsText` for that)
+  - on focus, focus entering a cell, say all over objects (NVDA+B), NVDA+Tab and NVDA+Numpad5; a query adds the text alone
+  - a cell without row text of its own takes its parent's, as NVDA does, but only a cell or header cell parent has one: real Chrome keeps a row's `aria-rowindextext` on the row, and Chromium gives a row no `rowtext`, so a cell with only `aria-colindextext` in such a row says "B 3"
+  - `aria-coltext` / `aria-rowtext`, the deprecated names Blink still reads (Google Sheets uses them), are the fallback for each when the new attribute is empty
+- `preset.BrowseTableCell.ColumnText` / `RowText`, filled by the session from the cell's attributes; the grid's watch now re-reads the table when `aria-colindextext` or `aria-rowindextext` changes
+- Browse mode and its table navigation still say the numbers, as NVDA's Chrome buffer never takes these attributes; VoiceOver is unchanged
+
+### Changed
+- The README (NVDA's focus speech table cells, browse mode tables) describes it
+- New tests: `TestE2EFocusGridCellsIndexText`, `TestE2EFocusGridCellsDeprecatedIndexText`; updated: `TestAnnounceNVDAGridCell`, `TestAnnounceNVDAGridCellSettings`, `TestAnnounceNVDATrackedGridCell`, `TestAnnounceVoiceOverTableCell`
+
 ## [0.378.0] - 2026-12-19
 
 ### Added
@@ -5031,6 +5049,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.379.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.378.0...v0.379.0
 [0.378.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.1...v0.378.0
 [0.377.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.377.0...v0.377.1
 [0.377.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.376.0...v0.377.0

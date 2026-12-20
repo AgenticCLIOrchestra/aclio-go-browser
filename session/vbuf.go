@@ -267,7 +267,8 @@ type pageDOM struct {
 var embeddedTags = map[string]bool{"embed": true, "object": true, "applet": true, "audio": true, "video": true, "figure": true}
 
 // tableAttrs are the attributes pageDOM.table keeps.
-var tableAttrs = []string{"rowspan", "colspan", "aria-rowspan", "aria-colspan", "aria-rowindex", "aria-colindex", "aria-rowcount", "aria-colcount"}
+var tableAttrs = []string{"rowspan", "colspan", "aria-rowspan", "aria-colspan", "aria-rowindex", "aria-colindex", "aria-rowcount", "aria-colcount",
+	"aria-rowindextext", "aria-colindextext", "aria-rowtext", "aria-coltext"}
 
 // graftFrame adds an iframe's accessibility nodes (its document's root
 // first) to nodes, under the node of its <iframe> element (backendDOMNodeId
