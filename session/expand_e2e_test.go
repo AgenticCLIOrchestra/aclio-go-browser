@@ -43,7 +43,7 @@ c.addEventListener('keydown', (e) => {
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	if nvda, _, _ := browseStep(t, b, press("Alt+ArrowDown")); !reflect.DeepEqual(nvda, []string{"City", "combo box", "collapsed", "editable"}) {
+	if nvda, _, _ := browseStep(t, b, press("Alt+ArrowDown")); !reflect.DeepEqual(nvda, []string{"City", "combo box", "collapsed", "editable", "opens list"}) {
 		t.Errorf("Alt+ArrowDown on text: NVDA %q, want the next sentence", nvda)
 	}
 	// On the label, NVDA moves by sentence too; F puts the cursor on the
@@ -60,7 +60,7 @@ c.addEventListener('keydown', (e) => {
 	// so, and forgets the expanded control), then focuses it again, NVDA
 	// staying in focus mode.
 	wait := action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 500}}
-	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"Expand", "document", "City", "combo box", "collapsed", "editable", "blank"}) { // an empty editable combo box
+	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"Expand", "document", "City", "combo box", "collapsed", "editable", "opens list", "blank"}) { // an empty editable combo box
 		t.Errorf("Enter, focus lost and back on it: NVDA %q", nvda)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
@@ -70,7 +70,7 @@ c.addEventListener('keydown', (e) => {
 	// "document" (getObjectSpeech, doctext.go); the paragraph before was an
 	// embedded object, unspoken.
 	browseStep(t, b, js(`document.body.prepend("Choose ")`))
-	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"Expand", "document", "Choose", "City", "combo box", "collapsed", "editable", "blank"}) {
+	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"Expand", "document", "Choose", "City", "combo box", "collapsed", "editable", "opens list", "blank"}) {
 		t.Errorf("Enter with text in the body: NVDA %q", nvda)
 	}
 	browseStep(t, b, js(`document.body.firstChild.remove()`))

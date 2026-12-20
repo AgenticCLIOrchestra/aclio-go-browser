@@ -215,7 +215,7 @@ func synthControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Focus
 	collapsed := false
 	fe := &preset.FocusedElement{Role: str("combobox"), Name: str(name), Value: str(choiceLabel(loc, d, ctlChoices(d, c)[d.vals[d.focus]])),
 		NodeID: nodeSynthChoice, Context: ctx}
-	fe.Expanded = &collapsed
+	fe.Expanded, fe.Win32 = &collapsed, true
 	fe.KeyShortcuts = accelOf(label)
 	return fe
 }

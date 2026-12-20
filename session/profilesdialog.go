@@ -428,7 +428,7 @@ func profilesControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		fe.Role, fe.Value = str("textbox"), str(d.texts[d.focus])
 	case ctlCombo:
 		collapsed := false
-		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, d, ctlChoices(d, c)[v])), &collapsed
+		fe.Role, fe.Value, fe.Expanded, fe.Win32 = str("combobox"), str(choiceLabel(loc, d, ctlChoices(d, c)[v])), &collapsed, true
 	}
 	return fe
 }

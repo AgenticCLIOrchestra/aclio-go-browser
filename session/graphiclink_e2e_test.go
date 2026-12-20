@@ -22,7 +22,7 @@ func TestE2EGraphicInLink(t *testing.T) {
 		// Inline markup inside the text adds no space.
 		{"same page", "link", "graphic", "Chart", "Save file"},
 		// A combo box has no children in the buffer: no graphic.
-		{"combo box", "collapsed", "UK flag United Kingdom", "United Kingdom"},
+		{"combo box", "collapsed", "opens list", "UK flag United Kingdom", "United Kingdom"},
 	} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
