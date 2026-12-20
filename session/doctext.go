@@ -367,12 +367,16 @@ func docLineHead(text, head string, mid bool) string {
 	if n == 0 {
 		return ""
 	}
+	lead := ""
+	if strings.TrimLeft(text, " \t\r\n\f") != text {
+		lead = " "
+	}
 	if !mid {
-		return strings.Join(words[:n], " ") + " "
+		return lead + strings.Join(words[:n], " ") + " "
 	}
 	last := []rune(words[n-1])
 	part := min(len([]rune(held[n-1])), len(last))
-	return strings.Join(append(words[:n-1:n-1], string(last[:part])), " ")
+	return lead + strings.Join(append(words[:n-1:n-1], string(last[:part])), " ")
 }
 
 // docResolveJS defines docEnd(r, start): the node the range's start or end
