@@ -407,8 +407,10 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say, sayVO func(*ann
 	case modeOf(st) == action.NVDAModeFocus:
 		say(a, fe)
 	case pass:
-		switchMode(a, st, action.NVDAModeFocus, true) // the field's own gainFocus
+		// The field's own gainFocus: the field, then the mode.
+		report := switchModeOnFocus(a, st, action.NVDAModeFocus, true)
 		say(a, fe)
+		report()
 	case !isRoot:
 		if sayVO != nil {
 			sayVO(a, fe) // VoiceOver hears it whatever NVDA's mode

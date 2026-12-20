@@ -67,7 +67,7 @@ func TestE2EEmbeddedApps(t *testing.T) {
 		if err := b.active.Focus("#s"); err != nil {
 			t.Fatal(err)
 		}
-		if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Search", "edit", "blank"}) {
+		if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"Search", "edit", "blank", "(sound: focus mode)"}) {
 			t.Errorf("focus on Search: NVDA %q", nvda)
 		}
 		steps := []struct {

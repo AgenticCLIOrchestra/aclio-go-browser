@@ -521,7 +521,7 @@ focused: role button, name "Before", value "-", expanded -
 
 ## Tab
 VoiceOver: ["Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of a form." "To display a list of options, press Control-Option-Space."]
-NVDA: ["(sound: focus mode)" "form landmark" "Fruit" "combo box" "Apples" "collapsed"]
+NVDA: ["form landmark" "Fruit" "combo box" "Apples" "collapsed" "(sound: focus mode)"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
 

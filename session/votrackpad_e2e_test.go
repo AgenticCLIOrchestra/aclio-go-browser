@@ -304,7 +304,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	// hears that focus change as any (its auto focus mode in a field).
 	browseStep(t, gest, nvdaMode(action.NVDAModeBrowse))
 	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickLeft)); !reflect.DeepEqual(vo, []string{"Note", "edit text", onPage("edit text"), fieldHint, exitHint}) ||
-		!reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Note", "edit", "blank"}) || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
+		!reflect.DeepEqual(nvda, []string{"Note", "edit", "blank", "(sound: focus mode)"}) || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("flickLeft in browse mode: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
 	}
 	browseStep(t, gest, nvdaMode(action.NVDAModeFocus))

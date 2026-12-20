@@ -68,7 +68,7 @@ func TestE2EBrowseTabPanel(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"Tab", []string{"(sound: browse mode)", "Details", "property page", "Details content."}},
+		{"Tab", []string{"Details", "property page", "Details content.", "(sound: browse mode)"}},
 		{"Tab", []string{"Plain content."}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {

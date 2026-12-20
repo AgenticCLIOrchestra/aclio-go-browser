@@ -4428,7 +4428,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   mode, so does the active descendant moving in browse mode, and Escape on an active cell reaches the page. With no
   active descendant, or a missing or hidden one, the widget itself decides. Focus mode set by hand (`nvdaChangeMode`, NVDA+Space, the default) stays
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA
-  feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
+  feed as `(sound: focus mode)` / `(sound: browse mode)`. A switch caused by focus moving plays it after the focus is
+  spoken (Tab onto a field: "Name", "edit", "blank", then `(sound: focus mode)`), as browse mode's `_set_selection`
+  queues the report "so that it will be spoken after the actual content"; one from a command (NVDA+Space, Enter
+  activating an element, Alt+ArrowDown, Escape) plays it first. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it. A `role="menu"` shown without focus moving takes NVDA's focus
   (see Menu shown without focus), so browse mode switches to focus mode for it too ("Menus sometimes get focus due to
   menuStart events": `shouldPassThrough` lets a menu through unfocusable), and back when the menu hides again.
