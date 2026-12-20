@@ -3855,7 +3855,7 @@ With `ReportMouseShapeChanges` on ("Report mouse shape changes", NVDA's `reportM
 NVDA says the pointer's shape when it changes: "Edit cursor" as the hover or NVDA+Numpad Slash moves it onto text,
 "Unknown cursor" onto a link, "Normal cursor" onto the arrow. At each move the simulation reads the CSS `cursor` of the
 element under the pointer (`auto` resolved as Blink does: the I-beam over an editable element or over text that can be
-selected, else the arrow), takes the Windows cursor Chrome shows for it (`ui/base/cursor/cursor_loader_win.cc`), and
+selected, else the arrow; the vertical-text cursor instead of the I-beam in a vertical `writing-mode`), takes the Windows cursor Chrome shows for it (`ui/base/win/win_cursor_factory.cc`), and
 that cursor's name as the Windows cursor object's accName gives it to NVDA (`IAccessibleHandler` passes the cursor's
 nameChange to `mouseHandler.updateMouseShape`). A shape other than the last one becomes the last one, with the setting
 off too (`curMouseShape`), and with the setting on NVDA says "<name> cursor" (`_reportShape`'s `ui.message`, 100 ms
@@ -3869,7 +3869,7 @@ script, so on-demand speech mode drops it and beeps mode beeps. VoiceOver hears 
 size", "NESW size" and "NWSE size" (the resize cursors), and "Unknown" for every other cursor: the hand Chrome shows for
 `pointer` (links), which that table leaves out (NVDA's issue #3519 hears "unknown cursor" over a link), the cursors
 Chrome draws itself (`col-resize`, `row-resize`, `vertical-text`, `cell`, `zoom-in`, `zoom-out`, `grab`, `grabbing`,
-`copy`, `alias`, `none`) and a `url()` cursor. Low confidence: neither NVDA's nor Chromium's source has these names (NV
+`copy`, `alias`) and a `url()` cursor. `cursor: none` hides the pointer and loads no cursor, so NVDA hears an empty name, which it ignores: nothing is said and the last shape stays. Low confidence: neither NVDA's nor Chromium's source has these names (NV
 Access's pages call the I-beam the "text cursor"), a localized Windows gives them in its language, and the shape is
 read only as the simulation moves the pointer (not when the page changes under a still pointer), the first move
 saying its shape even where Windows would have had it already.

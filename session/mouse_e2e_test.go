@@ -366,6 +366,29 @@ func TestE2EMouseShapeChanges(t *testing.T) {
 		{"link again", hover("a"), nil},
 		{"field", hover("#q"), []string{"Edit cursor"}},
 	})
+	// Vertical text is Chrome's own vertical-text cursor ("Unknown"), and
+	// cursor: none loads no cursor: nothing is said, the last shape stays.
+	if _, err := b.active.Evaluate(`() => { const d = document.createElement('div'); d.innerHTML = '<p id="vt" style="writing-mode:vertical-rl;position:fixed;left:0;top:0;margin:0">Vertical words</p><p id="nc" style="cursor:none;position:fixed;right:0;top:0;margin:0">Hidden pointer</p>'; document.body.appendChild(d); }`); err != nil {
+		t.Fatal(err)
+	}
+	cursors := func(name string, do action.Action) []string {
+		nvda, _, _ := browseStep(t, b, do)
+		var out []string
+		for _, l := range nvda {
+			if strings.HasSuffix(l, " cursor") {
+				out = append(out, l)
+			}
+		}
+		_ = name
+		return out
+	}
+	if got := cursors("vertical", hover("#vt")); !reflect.DeepEqual(got, []string{"Unknown cursor"}) {
+		t.Errorf("vertical text: cursor lines %q, want Unknown cursor", got)
+	}
+	if got := cursors("none", hover("#nc")); len(got) != 0 {
+		t.Errorf("cursor: none: cursor lines %q, want none", got)
+	}
+	run([]step{{"field again", hover("#q"), []string{"Edit cursor"}}})
 	// Mouse tracking off, then asleep: the shape still.
 	browseStep(t, b, press("NVDA+m"))
 	run([]step{{"tracking off", hover("a"), []string{"Unknown cursor"}}})

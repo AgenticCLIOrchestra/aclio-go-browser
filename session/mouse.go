@@ -108,12 +108,13 @@ func mouseMovedLocked(a *announcer, x, y float64) error {
 // for any other cursor. IDC_HAND isn't in that table: NVDA's issue #3519
 // reports the hand over a link spoken "unknown cursor". Which Windows
 // cursor each CSS cursor is comes from Chromium's
-// ui/base/cursor/cursor_loader_win.cc (GetCursorId,
-// https://chromium.googlesource.com/chromium/src/+/66.0.3359.158/ui/base/cursor/cursor_loader_win.cc;
-// not in the checked-out reference): the cursors it draws
-// from its own resources (col-resize, row-resize, vertical-text, cell,
-// zoom-in, zoom-out, grab, grabbing, copy, alias, none) are "Unknown";
-// context-menu is the arrow there. A url() cursor is taken as Chrome's
+// ui/base/win/win_cursor_factory.cc (GetCursorId,
+// https://chromium.googlesource.com/chromium/src/+/main/ui/base/win/win_cursor_factory.cc):
+// the cursors it draws from its own resources (col-resize, row-resize,
+// vertical-text, cell, zoom-in, zoom-out, grab, grabbing, copy, alias) are
+// "Unknown"; context-menu is the arrow there. For none Chrome loads no
+// cursor (the pointer is hidden), so its name is "": NVDA drops an empty
+// name (updateMouseShape), and so does mouseShapeLocked. A url() cursor is taken as Chrome's
 // custom cursor, "Unknown". Low confidence: neither NVDA's nor Chromium's
 // source has these names (NV Access's own pages call the I-beam the
 // "text cursor"), and a localized Windows names them in its language.
@@ -130,7 +131,7 @@ var mouseShapeNames = map[string]string{
 	"nw-resize": "NWSE size", "se-resize": "NWSE size", "nwse-resize": "NWSE size",
 	"col-resize": "Unknown", "row-resize": "Unknown", "vertical-text": "Unknown", "cell": "Unknown",
 	"zoom-in": "Unknown", "zoom-out": "Unknown", "grab": "Unknown", "grabbing": "Unknown",
-	"copy": "Unknown", "alias": "Unknown", "none": "Unknown", "url": "Unknown",
+	"copy": "Unknown", "alias": "Unknown", "none": "", "url": "Unknown",
 }
 
 // mouseCursorJS is the CSS cursor Chrome shows at (x, y), going on into a
@@ -160,8 +161,10 @@ const mouseCursorJS = `(([x, y]) => {
   const kw = c.split(',').pop().trim().toLowerCase();
   if (kw !== 'auto') return kw;
   const textish = /^(text|search|url|tel|email|password|number|date|datetime-local|month|time|week)$/;
+  // Blink picks the vertical-text cursor for the I-beam in a vertical writing mode.
+  const ibeam = win.getComputedStyle(el).writingMode === 'horizontal-tb' ? 'text' : 'vertical-text';
   if (el.isContentEditable || el.tagName === 'TEXTAREA' ||
-      (el.tagName === 'INPUT' && textish.test(el.type || 'text'))) return 'text';
+      (el.tagName === 'INPUT' && textish.test(el.type || 'text'))) return ibeam;
   const r = doc.caretRangeFromPoint ? doc.caretRangeFromPoint(px, py) : null;
   const t = r && r.startContainer;
   if (!t || t.nodeType !== 3 || !el.contains(t) || !t.parentElement) return 'default';
@@ -169,7 +172,7 @@ const mouseCursorJS = `(([x, y]) => {
   const range = doc.createRange();
   range.selectNodeContents(t);
   for (const b of range.getClientRects()) {
-    if (px >= b.left && px < b.right && py >= b.top && py < b.bottom) return 'text';
+    if (px >= b.left && px < b.right && py >= b.top && py < b.bottom) return ibeam;
   }
   return 'default';
 })`
@@ -212,7 +215,7 @@ func mouseShapeLocked(a *announcer, x, y float64) error {
 	if !ok {
 		name = "Unknown"
 	}
-	if name == st.mouseShape {
+	if name == "" || name == st.mouseShape {
 		return nil
 	}
 	st.mouseShape = name
