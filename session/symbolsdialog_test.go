@@ -39,7 +39,7 @@ func TestSymbolsDialog(t *testing.T) {
 		}
 	}
 	first := "dot sentence ending; Replacement: dot; Level: all; Preserve: always"
-	n := "4772"
+	n := "4773"
 	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of "+n)
 	d := a.nvda.settingsPanel
 	if got, want := settingsWindow(nil, d).title, "Symbol Pronunciation (English)"; got != want {
@@ -105,8 +105,8 @@ func TestSymbolsDialog(t *testing.T) {
 	for range 4 {
 		step("Backspace")
 	}
-	if got := symbolsListed(sd)[d.sel[symList]].Identifier; got != ". sentence ending" || len(symbolsListed(sd)) != 4772 {
-		t.Errorf("filter cleared: %q selected of %d, want . sentence ending of 4772", got, len(symbolsListed(sd)))
+	if got := symbolsListed(sd)[d.sel[symList]].Identifier; got != ". sentence ending" || len(symbolsListed(sd)) != 4773 {
+		t.Errorf("filter cleared: %q selected of %d, want . sentence ending of 4773", got, len(symbolsListed(sd)))
 	}
 
 	// Add: an identifier listed already is refused, that symbol then
@@ -125,7 +125,7 @@ func TestSymbolsDialog(t *testing.T) {
 	// A new one: last, selected, focus on the list; given a replacement.
 	step("Alt+a")
 	step("ʘ", "ʘ")
-	step("Enter", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʘ; Level: all; Preserve: never", "4773 of 4773")
+	step("Enter", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʘ; Level: all; Preserve: never", "4774 of 4774")
 	step("Alt+r", "Change selected symbol", "grouping", "Replacement", "edit", "Alt plus R", "blank")
 	for _, k := range []string{"e", "y", "e"} {
 		step(k, k)
@@ -138,7 +138,7 @@ func TestSymbolsDialog(t *testing.T) {
 	if !slices.Contains(panelTabOrder(d), symRemoveButton) {
 		t.Error("Remove disabled for a symbol the user added")
 	}
-	step("ArrowUp", "ʘ; Replacement: eye; Level: all; Preserve: never", "4773 of 4774")
+	step("ArrowUp", "ʘ; Replacement: eye; Level: all; Preserve: never", "4774 of 4775")
 	step("ArrowDown")
 	// The list's context menu on a symbol of the user's: Re&move alone.
 	// Escape closes it, nothing changed, focus back on the list.
@@ -147,16 +147,16 @@ func TestSymbolsDialog(t *testing.T) {
 	}
 	step("ArrowDown", "Remove", "m")
 	step("ArrowDown", "Remove", "m") // one item: Down wraps to it
-	if got := step("Escape", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʬ; Level: all; Preserve: never", "4774 of 4774"); !strings.Contains(got, "without choosing") {
+	if got := step("Escape", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʬ; Level: all; Preserve: never", "4775 of 4775"); !strings.Contains(got, "without choosing") {
 		t.Errorf("Escape in the context menu: %q", got)
 	}
-	if len(d.symbols.symbols) != 4774 || d.menu != nil || d.focus != symList {
+	if len(d.symbols.symbols) != 4775 || d.menu != nil || d.focus != symList {
 		t.Errorf("after Escape: %d symbols, menu %v, focus %d", len(d.symbols.symbols), d.menu, d.focus)
 	}
 	// Shift+F10 pops it up too; its access letter, M, chooses Remove
 	// (OnRemoveClick).
 	step("Shift+F10", "context", "menu")
-	step("m", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʘ; Replacement: eye; Level: all; Preserve: never", "4773 of 4773")
+	step("m", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʘ; Replacement: eye; Level: all; Preserve: never", "4774 of 4774")
 	if d.menu != nil || slices.ContainsFunc(d.symbols.symbols, func(s *symbolItem) bool { return s.Identifier == "ʬ" }) {
 		t.Error("the context menu's Remove didn't remove ʬ")
 	}
@@ -189,7 +189,7 @@ func TestSymbolsDialog(t *testing.T) {
 
 	// Reopened: the user's symbols are listed first (after the complex
 	// ones), with their fields; Cancel drops a change.
-	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
+	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4774")
 	d = a.nvda.settingsPanel
 	if got := symbolsListed(d.symbols)[9]; got.Identifier != "#" || got.Level != 0 || !got.Builtin {
 		t.Errorf("the user's # in tenth place: %+v", got.Symbol)
@@ -204,14 +204,14 @@ func TestSymbolsDialog(t *testing.T) {
 	for range 10 {
 		step("ArrowDown")
 	}
-	step("Delete", "null; Replacement: blank; Level: character; Preserve: never", "11 of 4772")
+	step("Delete", "null; Replacement: blank; Level: character; Preserve: never", "11 of 4773")
 	step("Escape")
 	if got := a.nvda.settings.UserSymbols; !reflect.DeepEqual(got, want) {
 		t.Errorf("after Cancel: %+v, want %+v", got, want)
 	}
 	// A symbol back to its built-in fields keeps the field the user set
 	// (updateSymbol sets the fields that differ), and one removed goes.
-	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
+	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4774")
 	for range 10 {
 		step("ArrowDown")
 	}

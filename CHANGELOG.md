@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.382.2] - 2026-12-20
+
+### Fixed
+- NVDA now names `☭` ("hammer and sickle", level none: spoken at every symbol level, and spelled so), as NVDA's current English `symbols.dic` does. It was missing from agb's copy (`preset.NVDAEnglishSymbols`, the level "none" group in `session/symbollevel.go`, and `nvdaSymbolOrder`, after `⇒`, where NVDA's symbol pronunciation dialog lists it), so `<p>☭ Party</p>` read "☭ Party" where NVDA says "hammer and sickle Party". `cldr.dic` is unchanged: ☭ isn't an emoji, so CLDR's annotations leave it out
+- VoiceOver's simulation, which falls back to NVDA's `symbols.dic` names for the symbols `cldr.dic` leaves out, says "hammer and sickle" for it too, where it gave the raw character
+- Tests: `TestProcessSymbols`, `TestSpellItems` and `TestVoiceOverSymbols` cover `☭`; `TestSymbolsDialog`, `TestE2ENVDASymbolsDialog` and the README count the dialog's list one longer (4773 symbols, "51 of 4773")
+
 ## [0.382.1] - 2026-12-20
 
 ### Changed
@@ -5096,6 +5103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.382.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.1...v0.382.2
 [0.382.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.0...v0.382.1
 [0.382.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.381.0...v0.382.0
 [0.381.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.380.0...v0.381.0

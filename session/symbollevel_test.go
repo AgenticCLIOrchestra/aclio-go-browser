@@ -34,6 +34,8 @@ func TestProcessSymbols(t *testing.T) {
 		// A negative number's minus, and some maths, at every level.
 		{"3.5 or -2", "3.5 or minus 2", "3.5 or minus 2", "3.5 or minus 2", "3.5 or minus 2"},
 		{"x ≠ y", "x not equal to y", "x not equal to y", "x not equal to y", "x not equal to y"},
+		// symbols.dic's ☭ (level none), which cldr.dic doesn't name.
+		{"☭ Party", "hammer and sickle Party", "hammer and sickle Party", "hammer and sickle Party", "hammer and sickle Party"},
 		{"Hello....", "Hello....", "Hello....", "Hello....", "Hello multiple dots...."},
 		{"****", "", "4 star", "4 star", "4 star"},
 		// A run shorter than 4 (symbolRepeatAnnounceThreshold): each symbol
@@ -168,6 +170,8 @@ func TestVoiceOverSymbols(t *testing.T) {
 		{"", none, "Press ⌘C", "Press command C"},
 		{"", some, "Party 🎉 time", "Party party popper time"},
 		{"", some, "🎉🎉", "party popper party popper"},
+		// symbols.dic's ☭, which cldr.dic leaves out (not an emoji): NVDA's name.
+		{"", some, "☭ Party", "hammer and sickle Party"},
 		{"", some, "line one\nline+two", "line one\nline plus two"},
 		{"", all, "She turned and stopped, then started walking again.", "She turned and stopped comma then started walking again period"},
 		{"", all, `Don't (go) "now"? Yes! a:b; well-known 3.5`, `Don apostrophe t left paren go right paren quote now quote question mark Yes exclamation point a colon b semicolon well hyphen known 3.5`},
