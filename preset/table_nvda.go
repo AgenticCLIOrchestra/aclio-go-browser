@@ -172,7 +172,8 @@ var cellKindsNVDA = []string{"TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}
 // even with tables off, which doesn't remove cellCoordsText. numbered
 // reports whether a row or column number or the coordinates text is left
 // in, which keeps the cell's role unspoken (getPropertiesSpeech's
-// silentRolesOnFocus).
+// silentRolesOnFocus), except that an aria-roledescription is still spoken,
+// before the place.
 func focusCellNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, st NVDATableCellState) (out []string, numbered bool, after NVDATableCellState) {
 	if !cellNVDA(e) {
 		return nil, false, st
