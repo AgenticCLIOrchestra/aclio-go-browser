@@ -9,12 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Read only is no longer lost where the tree CDP gives leaves it out. CDP has the `readonly` property only for a grid, a grid cell, a text field, a column or row header and a tree grid (`RoleAllowsReadonly`), while Chromium gives screen readers its read-only restriction on any role (`AXNodeObject::Restriction`). The session now works it out from the DOM as `Restriction` does, for the focused element, its active descendant and browse mode's fields (`domReadOnly`), and adds it to CDP's:
-  - a `<textarea>` or an `<input>` of a text-field type (text, search, email, tel, url, password, number) with `readonly`, whatever its `aria-readonly` says. A read-only search field now says "Search edit read only cats" to NVDA. A read-only number field stays "Qty spin button 3" on focus (NVDA's `processAndLabelStates` keeps READONLY only for an edit field and a check box), and says "read only" for NVDA+Tab
+  - a `<textarea>` or an `<input>` of a text-field type (text, search, email, tel, url, password, number; not a date or time input, as in Chromium) with `readonly`, whatever its `aria-readonly` says. A read-only search field now says "Search edit read only cats" to NVDA. A read-only number field stays "Qty spin button 3" on focus (NVDA's `processAndLabelStates` keeps READONLY only for an edit field and a check box), and says "read only" for NVDA+Tab
   - otherwise `aria-readonly` (any value but "false", empty or "undefined") on a role that supports it (`ui::IsReadOnlySupported`): a check box, combo box, list box, menu item check box or radio, radio button, radio group, search box, slider, spin button, switch, text field, grid, tree grid, and the date, time and colour inputs (an ARIA check box with `aria-readonly="true"` now says "Agree check box not checked read only" to NVDA); not with a `contenteditable` attribute that makes the element editable
   - never when disabled
   - neither NVDA nor VoiceOver treats a read-only search or number field as editable any more (`preset.NVDAEditable`, `preset.VoiceOverEditable`): typing in it isn't echoed
 - Browse mode no longer takes `aria-readonly` on a role that doesn't support it (a button, tab, tree, option, …), which Chromium ignores: the F quick navigation key now finds such a button, tab or tree
-- `<input type="date" readonly>` stays not read only, as in Chromium
 
 ### Changed
 - The README's `Focused` and quick navigation passages and `preset.AXState`'s doc comment describe it
