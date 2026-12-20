@@ -18,6 +18,8 @@ import "fmt"
 //     key (a Mac's numeric keypad: Chrome reports its key as "Clear", its
 //     code "NumLock"; vonumpad.go). VoiceOver says "NumPad Commander on" /
 //     "off" (voWords, low confidence), as for Trackpad Commander.
+//   - VO-Y turns Braille Keyboard Input on or off (vobraille.go): VoiceOver
+//     says "Braille keyboard input on" / "off" (voWords, low confidence).
 //
 // Apple prints no words VoiceOver speaks for the others, so VoiceOver says
 // nothing (low confidence: a real Mac may say "screen curtain on"). Like
@@ -36,9 +38,9 @@ var voVisualKeys = map[string]string{
 }
 
 // voVisualKey handles VO key k when it is the screen curtain key, one of
-// voVisualKeys or VO-Clear (NumPad Commander, vonumpad.go), with VoiceOver
-// on and a's lock held, and reports
-// what to report back; ok is false for any other key.
+// voVisualKeys, VO-Clear (NumPad Commander, vonumpad.go) or VO-Y (Braille
+// Keyboard Input, vobraille.go), with VoiceOver on and a's lock held, and
+// reports what to report back; ok is false for any other key.
 func voVisualKey(a *announcer, k key) (string, bool) {
 	const unchanged = " VoiceOver said nothing (Apple documents no words for it), and the key reached neither the page nor NVDA."
 	id := voCommandID(k)
@@ -47,6 +49,8 @@ func voVisualKey(a *announcer, k key) (string, bool) {
 		return fmt.Sprintf("VO+Shift+Fn+F11 (%q): %s", voCommandDoc(k), voToggleCurtain(a)) + unchanged, true
 	case "vo+clear":
 		return voToggleNumPad(a, k) + " The key reached neither the page nor NVDA.", true
+	case "vo+y":
+		return voToggleBraille(a, k) + " The key reached neither the page nor NVDA.", true
 	}
 	if what, ok := voVisualKeys[id]; ok {
 		return fmt.Sprintf("%s (%q) %s, which changes only what is shown on the screen: nothing audible changed, and the page is untouched.", voKeyWritten(id), voCommandDoc(k), what) + unchanged, true

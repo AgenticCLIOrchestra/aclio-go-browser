@@ -1196,6 +1196,10 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 			t.Errorf("prompt lacks %q", want)
 		}
 	}
+	// Braille Keyboard Input (VO+Y, macOS 26) is named, with its dots.
+	if !strings.Contains(got, "VO+Y turns VoiceOver's Braille Keyboard Input on or off") || !strings.Contains(got, "f d s j k l a ;") {
+		t.Error("prompt lacks Braille Keyboard Input")
+	}
 
 	// VoiceOver Utility's Commands > Quick Nav options: the defaults say
 	// nothing; each other value is described.

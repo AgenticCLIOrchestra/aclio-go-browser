@@ -45,6 +45,10 @@ func TestVoiceOverCommandNames(t *testing.T) {
 			t.Errorf("voCommandNamed(%q) = %+v, %v; want %+v", old, got, ok, want)
 		}
 	}
+	// VO-Y, Braille Keyboard Input (macOS 26): a User command set can name it.
+	if got, ok := voCommandNamed("Turn Braille Keyboard Input on or off"); !ok || got != (voCommand{"VO+Y", "General", "Turn Braille Keyboard Input on or off"}) {
+		t.Errorf("voCommandNamed(Turn Braille Keyboard Input on or off) = %+v, %v; want VO+Y under General", got, ok)
+	}
 	// The commands Apple's tables list that the simulation already did.
 	for _, n := range []string{"Double-click the mouse", "Spell the word at the cursor phonetically", "Read the column header in a table",
 		"Read the network status of your Mac", "Resize a window", "Move an object", "Read webpage statistics"} {

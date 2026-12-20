@@ -1616,6 +1616,59 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     0-Keypad 4") and command, and the Commands menu (VO+H+H) lists the assignments in a "NumPad Commander" category
     after General (and Quick Nav), Return running one; both only while it is on (the key names and the category are
     low confidence). A User command set's VO key doesn't change what a keypad key runs.
+- **Braille Keyboard Input** (macOS 26; Apple's [Braille Keyboard Input](https://support.apple.com/guide/voiceover/braille-keyboard-input-vo1caec52b00/mac):
+  "With VoiceOver on, press VO-Y to turn Braille Keyboard Input on or off", to "type braille and execute braille
+  commands—just like you would on an external braille display"; `session/vobraille.go`), VoiceOver driven by braille
+  chords on the home row. It is off by default. VO+Y turns it on or off for the session, said "Braille keyboard input
+  on" / "Braille keyboard input off" (Apple prints no words for them: low confidence, kept in `voWords`). The dots are
+  the Perkins layout ("On a U.S. English keyboard, use ASDF and JKL; for the 8 braille dots"; AppleVis's
+  [macOS Tahoe article](https://www.applevis.com/blog/macos-tahoe-new-features-changes-improvements-bugs-blind-deafblind-low-vision-users):
+  "F, D, S, J, K, L, A and semicolon act as braille dots 1–8"): `f` `d` `s` dots 1 2 3, `j` `k` `l` dots 4 5 6, `a`
+  dot 7, `;` dot 8. While it is on, the keys pressed together are written as one key, as arrow chords are (`f+j`,
+  `d+k+Space`; any order, each key once), and a `type` action's characters go one at a time, each a key alone (`fd`
+  is dot 1, then dot 2). The result starts "Braille keyboard input, d+k+Space (Dots 2-5 + Space, Open Shortcut
+  Menu): ".
+  - Without Space a chord types a character. "By default, VoiceOver uses uncontracted six-dot braille to display
+    braille output and interpret braille input" ([vo15607](https://support.apple.com/guide/voiceover/use-braille-displays-with-voiceover-vo15607/mac)),
+    so dots 1–6 are a cell of uncontracted English braille (UEB grade 1, kept in one table, `voBrailleCells`): a = 1,
+    b = 12, c = 14, d = 145, e = 15 … z = 1356, and `,` 2, `;` 23, `:` 25, `.` 256, `!` 235, `?` 236, `'` 3, `-` 36;
+    dot 6 alone (the capital indicator) makes the next letter a capital, dots 3-4-5-6 (the numeric indicator) make a
+    to j the digits 1 to 0 until a space (a comma and a period go on with the number, "1,3"; any other cell ends it); Space alone types a space. The character goes into the focused text field as
+    if typed: the field's input events fire (no key events: VoiceOver isn't a keyboard), and VoiceOver echoes it at its
+    typing echo (`Preset.VoiceOverTypingEcho`). Outside a text field, in Chrome's address bar or find bar, for a cell
+    with no character, or with dots 7 or 8 among others, nothing is typed, and the result says so. With VoiceOver's
+    menus, Find field, label field or scrolling open, the character goes to them as its key (it filters the Item
+    Chooser); in Chrome's context menu or the menu bar VO+Shift+M / VO+M opened, as that key too.
+  - With Space a chord is one of Apple's [braille display commands](https://support.apple.com/en-us/103560), each
+    running the session's handler for it, said as that key says it: Dot 1 / Dot 4 + Space the previous / next item
+    (VO+ArrowLeft / ArrowRight), Dot 3 / Dot 6 + Space up / down (VO+ArrowUp / ArrowDown), Dots 1-2-3 / 4-5-6 + Space
+    the first / last item (VO+Home / End), Dots 2-3-6 / 3-5-6 + Space start / stop interacting (VO+Shift+ArrowDown /
+    ArrowUp), Dots 3-6 + Space the item's action (VO+Space), Dots 2-3 / 5-6 + Space the previous / next rotor setting
+    (VO+Command+ArrowLeft / ArrowRight), Dots 2-4 + Space the Item Chooser (VO+I), Dots 2-3-4 + Space the menu bar
+    (VO+M), Dots 2-5 + Space the shortcut menu (VO+Shift+M), Dots 1-2-3-4-5 + Space QuickNav (VO+Shift+Q), Dots 1-2 +
+    Space Escape (closing VoiceOver's menu, Find field, label field or scrolling, or stopping multiple selection;
+    Escape sent on to the page isn't simulated, as with NumPad Commander). Dots 2-3-4-5 + Space is Tab, Dots 1-4-5 +
+    Space or dot 7 (alone or with Space) Delete, Dots 1-5 + Space or dot 8 (alone or with Space) Return: these keys
+    reach the page (VoiceOver echoing what they did in a field: Delete the deleted text, Return submitting a form),
+    NVDA not hearing them.
+  - Panning (Dot 2 / Dot 5 + Space) does nothing: there is no braille display to pan, and the result says so.
+  - Left out, doing nothing (the result says the command isn't simulated): Find (1-2-4), scrolling one page left /
+    right / up / down (2-4-6, 1-3-5, 3-4-5-6, 1-4-5-6), speak page number (3-4), volume up / down (3-4-5, 1-2-6), read
+    page from the top (2-4-5-6), read the VoiceOver cursor (1-2-3-5), read text attributes (2-3-4-5-6), select all /
+    left / right (2-3-5-6, 2-3-5, 2-5-6), VoiceOver Utility (1-3-6), screen curtain (1-2-3-4-5-6), pause speech
+    (1-2-3-4), speech on or off (1-3-4, 1-3-4-7), VoiceOver Help (1-2-5), keyboard help (1-3, 1-3-7), custom label
+    (1-2-3-4-6), announcement history (1-3-4-5), translate (4-5), contracted braille (1-2-4-5), the desktop (2-5-6-7),
+    and mapping a braille key to Shift, Command, Control, Option or Fn, held or toggled (4-7, 4-8, 1-7, 1-8, 3-7,
+    3-8, 2-7, 2-8, 5-7, 5-8), each + Space. A chord with Space Apple's list lacks does nothing either.
+  - Every chord cuts VoiceOver's speech off and reaches neither NVDA nor the page as a key; NVDA hears only its
+    effects through its own rules (the text a field got, a focus change). Where NVDA's browse mode (or another mode
+    that looks at the keys) would take the keys, it wins, as over Quick Nav (see "When both readers would take a key"):
+    the keys are NVDA's there, as with the mode off. Keys with a modifier, arrows, VO keys, Command keys and the other
+    letters keep their meaning. Off, every key reaches NVDA and the page as before. Keyboard help (VO+K) says a chord's
+    name ("Dots 1-4-5 + Space", "Dot 7", "Dots 1-4"; low confidence) and its command or the character it types, and the
+    Commands menu (VO+H+H) lists Apple's commands in a "Braille Keyboard Input" category after General (and Quick Nav
+    and NumPad Commander), Return running one; both only while it is on. A `type` action into Chrome's context menu,
+    menu bar, address bar or find bar still types its letters as letters.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
@@ -1683,6 +1736,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
 - **When both readers would take a key:** NVDA's browse mode wins. VoiceOver stays on in browse mode, but there (and in
   NVDA's other modes that look at the keys themselves: native selection, input help, one-key pass-through, review from
   browse mode) its Quick Nav waits, on or off, and every letter, arrow and arrow chord does what it does for NVDA.
+  So do Braille Keyboard Input's chords (VO+Y): the keys are NVDA's there.
   VO keys, and the keys VoiceOver's open menus, rotor, Find field, label field, keyboard help, scrolling or VO lock
   take, stay VoiceOver's in every mode. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
@@ -2756,7 +2810,8 @@ From Apple's VoiceOver guide (navigation and general commands):
   braille panels), VO+Fn+Command+F10 / VO+Shift+Fn+F10 (hide or show / resize or move the caption panel),
   VO+Fn+Command+F9 / VO+Shift+Fn+F9 (the braille panel's) and VO+Fn+F10 (tile visuals) change only what is shown on
   the screen, and the result says so. VO+Clear (`VO+NumLock` too, the Clear key's code on a Mac keypad) turns
-  NumPad Commander on or off (see NumPad Commander above). Fn with a number key stands
+  NumPad Commander on or off (see NumPad Commander above). VO+Y turns Braille Keyboard Input on or off (see Braille
+  Keyboard Input above). Fn with a number key stands
   in for F9 and F10 (`VO+Fn+0` is VO+Fn+F10); F11 is written `F11`. Apple prints no words VoiceOver speaks for the
   others, so it says nothing (low confidence); each cuts its speech off, drops a waiting hint and reaches neither the
   page nor NVDA. Keyboard help and the Commands menu (under General) give each Apple's description. NVDA's own screen

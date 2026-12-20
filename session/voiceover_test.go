@@ -936,6 +936,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Fn+F10", "vo+fn+f10", "Control+Alt+F10"},
 		{"VO+Fn+0", "vo+fn+f10", "Control+Alt+0"},
 		{"VO+Clear", "vo+clear", "Control+Alt+Clear"},
+		{"VO+Y", "vo+y", "Control+Alt+y"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -1057,6 +1058,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Fn+F10": "Tile visuals", "VO+Fn+0": "Tile visuals",
 		"VO+Clear":   "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)",
 		"VO+NumLock": "Turn the option to control VoiceOver with NumPad keys on or off (only if your keyboard has a Clear key)",
+		// VO-Y, Braille Keyboard Input (macOS 26, vo1caec52b00).
+		"VO+Y": "Turn Braille Keyboard Input on or off", "VO+y": "Turn Braille Keyboard Input on or off",
 	} {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)
@@ -1090,7 +1093,7 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("voVisualKey(%s) names the key as %q", s, msg)
 		}
 	}
-	for _, s := range []string{"VO+Shift+Fn+F11", "VO+Fn+Command+F11", "VO+Fn+Command+F10", "VO+Shift+Fn+F10", "VO+Fn+Command+F9", "VO+Shift+Fn+F9", "VO+Fn+F10", "VO+Clear"} {
+	for _, s := range []string{"VO+Shift+Fn+F11", "VO+Fn+Command+F11", "VO+Fn+Command+F10", "VO+Shift+Fn+F10", "VO+Fn+Command+F9", "VO+Shift+Fn+F9", "VO+Fn+F10", "VO+Clear", "VO+Y"} {
 		if !general[s] {
 			t.Errorf("%s isn't in the Commands menu under General", s)
 		}
@@ -1135,6 +1138,26 @@ func TestVoiceOverKeys(t *testing.T) {
 	va.said = nil
 	if va.nvda != nil {
 		t.Errorf("VO+Clear reached NVDA: %+v", va.nvda)
+	}
+	// VO-Y turns Braille Keyboard Input on and off, saying so (vobraille.go);
+	// NVDA hears nothing.
+	for i, s := range []string{"VO+Y", "VO+y"} {
+		va.said = nil
+		msg, ok := voVisualKey(va, parseKey(s))
+		want := []string{voWords["brailleOn"], "Braille keyboard input on"}
+		if i == 1 {
+			want = []string{voWords["brailleOff"], "Braille keyboard input off"}
+		}
+		if !ok || va.vo.braille != (i == 0) || !strings.Contains(msg, voCommandDoc(parseKey(s))) || !strings.Contains(msg, "reached neither the page nor NVDA") {
+			t.Errorf("voVisualKey(%s) = %q, %v; Braille Keyboard Input %v", s, msg, ok, va.vo.braille)
+		}
+		if want[0] != want[1] || len(va.said) != 1 || va.said[0].Text != want[1] || !va.said[0].VoiceOver || va.said[0].NVDA {
+			t.Errorf("%s said %+v, want %q", s, va.said, want[1])
+		}
+	}
+	va.said = nil
+	if va.nvda != nil {
+		t.Errorf("VO+Y reached NVDA: %+v", va.nvda)
 	}
 	// The keys a slider or text field VoiceOver interacts with takes are in
 	// the Commands menu under Interaction and Text too (Apple's words);

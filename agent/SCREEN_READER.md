@@ -207,6 +207,25 @@ and new speech or the end of the actions drops it. A three-finger double-tap
 mutes VoiceOver's speech (its sounds still play) until a second one. Neither
 says anything: the action's result says what changed. Like a VO key,
 a gesture cuts VoiceOver off, and NVDA's feed is empty for it.
+VoiceOver can also take braille typed on the keyboard (its Braille Keyboard
+Input, macOS 26): off until VO+Y turns it on ("Braille keyboard input on";
+again, "Braille keyboard input off"). Then the home-row keys are the eight
+braille dots, f d s dots 1 2 3, j k l dots 4 5 6, a dot 7 and ; dot 8, pressed
+together as one key written like an arrow chord ("f+j", "d+k+Space"); a type
+action's characters go one at a time, each a dot alone ("fd" is dot 1, then
+dot 2). Without Space a chord types a character of uncontracted English
+braille into the focused text field (f "a", f+d "b", f+j "c", Space a space;
+l, dot 6, makes the next letter a capital), VoiceOver echoing it as it echoes
+typing; outside a text field it does nothing. With Space it is a braille
+command: f+Space / j+Space the previous / next item (VO+ArrowLeft /
+VO+ArrowRight), s+Space / l+Space up / down, d+s+l+Space / s+k+l+Space start /
+stop interacting, s+l+Space the item's action (VO+Space), d+j+Space the Item
+Chooser, d+k+Space the shortcut menu, f+d+Space Escape; a alone (or
+f+j+k+Space) is Delete, ; alone (or f+k+Space) Return and d+s+j+k+Space Tab,
+reaching the page. NVDA hears none of these keys, only what they did (its
+feed is empty for them); where NVDA's browse mode takes the keys it still
+does, so the chords work in focus mode and text fields. Other keys keep their
+meaning.
 VO+Shift+S ("Interact with scroll bars") starts scrolling the page, or the
 scroll area the VoiceOver cursor's item is in ("Scrolling"): the arrow keys
 scroll a little, PageUp / PageDown a page (with Shift, sideways), silently,

@@ -561,6 +561,10 @@ func voCommandItem(c voCommand) voItem {
 		mod, base, _ := voNumPadKeyOf(c.key)
 		name = voNumPadName(mod, base) // "Keypad 0-Keypad 4"
 	}
+	if c.category == voBrailleCategory {
+		br, _ := voBrailleChordOf(c.key)
+		name = voBrailleName(br) // "Dots 1-4-5 + Space"
+	}
 	return voItem{text: c.desc + ", " + name, name: c.desc, key: c.key}
 }
 
@@ -596,7 +600,8 @@ func voCommandsCategories(arrows, single bool) []string {
 // voOpenCommands opens the Commands menu (VO-H-H): the simulated commands,
 // one list for each of Apple's categories, Quick Nav's commands while it is
 // on (voQuickNavCommands), and NumPad Commander's assignments while it is
-// (voNumPadMenuCommands), after General and Quick Nav.
+// (voNumPadMenuCommands), after General and Quick Nav, and Braille Keyboard
+// Input's commands while it is (voBrailleMenuCommands), after those.
 func voOpenCommands(a *announcer) (bool, *string, error) {
 	var lists []voList
 	arrows, single := a.vo != nil && a.vo.arrows, a.vo != nil && a.vo.single
@@ -609,6 +614,17 @@ func voOpenCommands(a *announcer) (bool, *string, error) {
 			at = 2
 		}
 		cats = slices.Insert(slices.Clone(cats), at, voNumPadCategory)
+	}
+	if a.vo != nil && a.vo.braille {
+		all = append(all, voBrailleMenuCommands()...)
+		at := 1
+		if arrows || single {
+			at++
+		}
+		if a.vo.numPad {
+			at++
+		}
+		cats = slices.Insert(slices.Clone(cats), at, voBrailleCategory)
 	}
 	for _, cat := range cats {
 		l := voList{name: cat}
@@ -702,6 +718,14 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 		if s, ok := voRunKeyless(a, it.name); ok {
 			return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, s), nil
 		}
+	}
+	if m.kind == voCommandsMenu && m.lists[m.list].name == voBrailleCategory {
+		// Braille Keyboard Input's command (vobraille.go): its command.
+		msg, err := voBrailleRun(a, it.key)
+		if err != nil || msg == nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s closed and VoiceOver ran %s (%s): %s", what, it.key, it.name, *msg), nil
 	}
 	if _, _, ok := voNumPadKeyOf(it.key); ok && m.kind == voCommandsMenu {
 		// NumPad Commander's assignment (vonumpad.go): its command.

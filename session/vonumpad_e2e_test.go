@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
 // VoiceOver's NumPad Commander: VO-Clear turns it on, and the keypad's keys
@@ -125,5 +127,177 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 	}
 	if nvda, vo, _ := browseStep(t, pad, press("Numpad8")); len(vo) != 0 || len(nvda) == 0 {
 		t.Errorf("Numpad8 with NumPad Commander off again: VoiceOver %q, NVDA %q; want NVDA's review key", vo, nvda)
+	}
+}
+
+// braillePage is voicePage with a search form at its end, counting the
+// field's input events and the form's submits.
+const braillePage = voicePage + `
+	document.body.insertAdjacentHTML('beforeend', '<form id="g"><label for="q">Search</label><input id="q"></form>');
+	window.inputs = 0; window.submits = 0;
+	document.getElementById('q').addEventListener('input', () => window.inputs++);
+	document.getElementById('g').addEventListener('submit', (e) => { e.preventDefault(); window.submits++; });`
+
+// VoiceOver's Braille Keyboard Input (macOS 26): VO+Y turns it on, and the
+// home-row keys are then braille dots. In a text field a chord types a
+// character of uncontracted English braille, VoiceOver echoing it, the
+// field's input events firing, and a chord with Space runs VoiceOver's
+// command, said as the VO key says it (pressed on the same page in another
+// browser). NVDA hears none of the chords; browse mode still wins where it
+// takes the keys. Off, the default, the keys are NVDA's and the page's.
+func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	keys := openAnnouncing(t, srv, "/blank")
+	br := openAnnouncing(t, srv, "/blank")
+	for _, b := range []*Browser{keys, br} {
+		do(t, b, js(braillePage))
+		TakeAnnouncements(b)
+	}
+	eval := func(expr string) any {
+		t.Helper()
+		v, err := br.active.Evaluate(`() => ` + expr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+
+	// Off (focus mode, nothing focused): f reaches the page, VoiceOver says
+	// nothing.
+	if _, vo, results := browseStep(t, br, press("f")); len(vo) != 0 || len(results) > 0 && strings.HasPrefix(results[0], "Braille keyboard input") {
+		t.Errorf("f with Braille Keyboard Input off: VoiceOver %q, results %q", vo, results)
+	}
+	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"f"}) {
+		t.Errorf("f with Braille Keyboard Input off: the page got keydowns %v", ks)
+	}
+	if nvda, vo, results := browseStep(t, br, press("VO+Y")); !reflect.DeepEqual(vo, []string{"Braille keyboard input on"}) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "turned Braille Keyboard Input on") {
+		t.Errorf("VO+Y: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	}
+	// Outside a text field a character chord does nothing.
+	if nvda, vo, results := browseStep(t, br, press("f+j")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "focus isn't in a text field") {
+		t.Errorf("f+j outside a text field: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	}
+	if ks := takePageKeys(t, br); len(ks) != 0 {
+		t.Errorf("f+j outside a text field: the page got keydowns %v", ks)
+	}
+	// Browse mode wins: f is still NVDA's (the next form field), as in the
+	// other browser.
+	for _, b := range []*Browser{keys, br} {
+		browseStep(t, b, press("NVDA+Space"))
+	}
+	kNVDA, kVO, _ := browseStep(t, keys, press("f"))
+	if nvda, vo, results := browseStep(t, br, press("f")); !sameSpeech(nvda, kNVDA) || !sameSpeech(vo, kVO) || len(nvda) == 0 || len(results) > 0 && strings.HasPrefix(results[len(results)-1], "Braille keyboard input") {
+		t.Errorf("f in browse mode: VoiceOver %q, NVDA %q (%q); want NVDA's as with it off: %q", vo, nvda, results, kNVDA)
+	}
+
+	// In the search field (focus mode), chords type uncontracted braille.
+	for _, b := range []*Browser{keys, br} {
+		do(t, b, js(`document.getElementById('q').focus()`))
+		TakeAnnouncements(b)
+		if m := NVDAMode(b); m != action.NVDAModeFocus {
+			t.Fatalf("NVDA's mode in the field: %v, want focus mode", m)
+		}
+	}
+	takePageKeys(t, br)
+	typed := func(act action.Action, wantVO []string, value, result string) {
+		t.Helper()
+		nvda, vo, results := browseStep(t, br, act)
+		if len(nvda) != 0 || !sameSpeech(vo, wantVO) || len(results) == 0 || !strings.Contains(results[len(results)-1], result) {
+			t.Errorf("%+v: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", act.Data, nvda, vo, results, wantVO, result)
+		}
+		if got := eval(`document.getElementById('q').value`); got != value {
+			t.Errorf("%+v: the field has %q, want %q", act.Data, got, value)
+		}
+	}
+	typed(press("f"), []string{"a"}, "a", `typed "a"`)
+	typed(press("f+d"), []string{"b"}, "ab", `typed "b"`)
+	typed(press("f+j"), []string{"c"}, "abc", `typed "c"`)
+	typed(press("Space"), []string{"abc"}, "abc ", `typed " "`)
+	if ks := takePageKeys(t, br); len(ks) != 0 {
+		t.Errorf("typing braille: the page got keydowns %v", ks)
+	}
+	// A type action's characters are each a key alone: f is dot 1.
+	typed(typeKeys("ff"), []string{"a", "a"}, "abc aa", "took 2 of the typed characters")
+	// Dot 7 is Delete and dots 1-4-5 + Space too; dot 8 is Return, dots
+	// 1-5 + Space too: the keys reach the page.
+	typed(press("a"), []string{"a"}, "abc a", "pressed Backspace")
+	typed(press("f+j+k+Space"), []string{"a"}, "abc ", "pressed Backspace")
+	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"Backspace", "Backspace"}) {
+		t.Errorf("Delete: the page got keydowns %v", ks)
+	}
+	typed(press(";"), nil, "abc ", "pressed Enter")
+	typed(press("f+k+Space"), nil, "abc ", "pressed Enter")
+	if v := eval(`window.submits`); v != 2 {
+		t.Errorf("the form was submitted %v times, want twice", v)
+	}
+	if v := eval(`window.inputs`); v != 8 {
+		t.Errorf("the field had %v input events, want 8", v)
+	}
+	takePageKeys(t, br)
+
+	// Commands, as the VO keys are heard, from the same empty field.
+	do(t, br, js(`document.getElementById('q').value = ''`))
+	step := func(chord, key string) []string {
+		t.Helper()
+		kNVDA, kVO, _ := browseStep(t, keys, press(key))
+		bNVDA, bVO, results := browseStep(t, br, press(chord))
+		if !sameSpeech(bVO, kVO) || !sameSpeech(bNVDA, kNVDA) {
+			t.Errorf("%s: VoiceOver %q, NVDA %q (%q); %s: VoiceOver %q, NVDA %q", chord, bVO, bNVDA, results, key, kVO, kNVDA)
+		}
+		if len(results) == 0 || !strings.HasPrefix(results[len(results)-1], "Braille keyboard input, "+chord+" (") {
+			t.Errorf("%s: results %q, want them to name the keys and their command", chord, results)
+		}
+		if ks := takePageKeys(t, br); len(ks) != 0 {
+			t.Errorf("%s: the page got keydowns %v", chord, ks)
+		}
+		return bVO
+	}
+	if vo := step("f+Space", "VO+ArrowLeft"); len(vo) == 0 {
+		t.Error("f+Space (Move to previous item) said nothing")
+	}
+	step("j+Space", "VO+ArrowRight")
+	// Open Shortcut Menu, then Escape closes it.
+	step("d+k+Space", "VO+Shift+M")
+	if !voChromeMenuOpen(br) {
+		t.Error("d+k+Space opened no shortcut menu")
+	}
+	step("f+d+Space", "Escape")
+	if voChromeMenuOpen(br) {
+		t.Error("f+d+Space left the shortcut menu open")
+	}
+	// Item Chooser: a character chord filters it as its letter, Escape
+	// closes it.
+	step("d+j+Space", "VO+I")
+	if !voMenuOpen(br) {
+		t.Fatal("d+j+Space opened no Item Chooser")
+	}
+	step("f+d+s", "l")
+	step("f+d+Space", "Escape")
+	if voMenuOpen(br) {
+		t.Error("f+d+Space left the Item Chooser open")
+	}
+	// The rotor's next setting, and the first item.
+	step("k+l+Space", "VO+Command+ArrowRight")
+	step("f+d+s+Space", "VO+Home")
+	// Panning has no display, and a chord Apple's list lacks does nothing.
+	for k, want := range map[string]string{"d+Space": "no braille display to pan", "k+Space": "no braille display to pan", "f+d+s+j+k+l+a+Space": "have no command for these keys", "f+d+j+Space": "isn't simulated"} {
+		if nvda, vo, results := browseStep(t, br, press(k)); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], want) {
+			t.Errorf("%s: VoiceOver %q, NVDA %q, results %q; want %q", k, vo, nvda, results, want)
+		}
+	}
+
+	// Off again: in the field f is typed as ever, NVDA echoing it.
+	if nvda, vo, _ := browseStep(t, br, press("VO+Y")); !reflect.DeepEqual(vo, []string{"Braille keyboard input off"}) || len(nvda) != 0 {
+		t.Errorf("VO+Y again: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	do(t, br, js(`document.getElementById('q').value = ''; document.getElementById('q').focus()`))
+	TakeAnnouncements(br)
+	takePageKeys(t, br)
+	if nvda, vo, results := browseStep(t, br, press("f")); !reflect.DeepEqual(nvda, []string{"f"}) || len(results) > 0 && strings.HasPrefix(results[0], "Braille keyboard input") {
+		t.Errorf("f with Braille Keyboard Input off: VoiceOver %q, NVDA %q, results %q; want NVDA's echo", vo, nvda, results)
+	}
+	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"f"}) || eval(`document.getElementById('q').value`) != "f" {
+		t.Errorf("f with Braille Keyboard Input off: the page got keydowns %v", ks)
 	}
 }
