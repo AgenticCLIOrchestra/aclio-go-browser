@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NVDA: a switch between browse and focus mode caused by focus moving now plays its sound (or says "Focus mode" / "Browse mode" with `PassThroughAudioIndication` off) after the focus speech, not before it, as browse mode's `event_gainFocus` speaks the focus and `_set_selection` queues `reportPassThrough` "so that it will be spoken after the actual content". Tab onto a field from browse mode gives `["Name" "edit" "blank" "(sound: focus mode)"]`, Tab off it `["Go" "button" "(sound: browse mode)"]`; so do an active descendant moving onto a grid row or cell and a field focused in a `role="document"`'s own document. A switch from a command (NVDA+Space, Enter activating an element, Alt+ArrowDown, Escape), a page load or tab switch, and a return from an inner document still report the mode first. VoiceOver is unchanged
 
 ### Changed
-- The README says the order
+- README: a switch caused by focus moving is reported after the focus speech, one from a command first
 - Updated tests: `TestE2ENVDAActiveDescendantGridPassThrough`, `TestE2EBrowseModeSwitching`, `TestE2EEmbeddedApps`, `TestE2EBrowseTabPanel`, `TestE2EMenuStartFocus`, `TestE2EShadowDOMChanges`, `TestE2EVoiceOverTrackpadCommander`, `testdata/select.golden`, `testdata/select_linux.golden`
 
 ## [0.386.20] - 2026-12-21

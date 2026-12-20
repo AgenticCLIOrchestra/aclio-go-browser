@@ -779,15 +779,7 @@ func sayNVDASymbolsAll(a *announcer, items ...string) {
 // as "(sound: focus mode)" / "(sound: browse mode)", or with that setting
 // off says "Focus mode" / "Browse mode" (browseMode.reportPassThrough).
 func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
-	old := modeOf(st)
-	st.mode, st.auto = m, auto
-	if a == nil || old == m {
-		return
-	}
-	reportPassThrough(a, st, old, m)
-	if m == action.NVDAModeBrowse {
-		docFirstFocus(a, st) // the start page's first browse mode, say
-	}
+	switchModeOnFocus(a, st, m, auto)()
 }
 
 // switchModeOnFocus is switchMode for a focus event (browseMode's
