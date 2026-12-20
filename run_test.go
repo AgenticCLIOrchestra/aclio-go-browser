@@ -147,12 +147,18 @@ func TestAgentRequest(t *testing.T) {
 func TestSessionOpts(t *testing.T) {
 	ud := "/profile"
 	o := sessionOpts(Options{Browser: Firefox, Headed: true, Viewport: &Size{Width: 800, Height: 600}, Locale: "cs-CZ"},
-		Dirs{Working: "/w", Artifacts: "/a", UserData: &ud})
+		preset.Preset{}, Dirs{Working: "/w", Artifacts: "/a", UserData: &ud})
 	if o.Browser != Firefox || !o.Headed || o.Viewport.Width != 800 || *o.UserDataDir != "/profile" || o.Locale != "cs-CZ" {
 		t.Errorf("opts = %+v", o)
 	}
 	if o.VideoDir != filepath.Join("/w", "video") || o.ArtifactsDir != "/a" {
 		t.Errorf("dirs = %q, %q", o.VideoDir, o.ArtifactsDir)
+	}
+	if o.MacSelectKeys {
+		t.Error("MacSelectKeys on by default")
+	}
+	if o := sessionOpts(Options{}, preset.Preset{VoiceOverMacSelectKeys: true}, Dirs{}); !o.MacSelectKeys {
+		t.Error("VoiceOverMacSelectKeys: MacSelectKeys off")
 	}
 }
 

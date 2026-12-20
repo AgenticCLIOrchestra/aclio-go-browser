@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.382.0] - 2026-12-20
+
+### Added
+- An opt-in Mac key map for a closed native `<select>`: a preset's `VoiceOverMacSelectKeys` (`session.Opts.MacSelectKeys`, off by default). Until now a closed `<select>` always changed its value on ArrowUp / ArrowDown, Home / End and PageUp / PageDown, as Chrome on Windows and Linux does, so VoiceOver said the new option ("Large") where a Mac user hears the menu open. With the mode on, `selectMenuJS` takes Chromium's macOS keys (`select_type.cc` with `LayoutThemeMac`: `PopsMenuByArrowKeys` true, `PopsMenuByReturnKey` false):
+  - ArrowUp, ArrowDown, Space, F4 and Alt+ArrowUp / ArrowDown open the dropdown as Space does, and VoiceOver says its existing opening speech: "menu", "3 items", "Medium", "checkmark". The value, with its input and change events, changes only when an option is chosen in the open menu (ArrowDown, ArrowDown, Enter fires input and change once)
+  - ArrowLeft / ArrowRight, Home / End and PageUp / PageDown leave a closed `<select>` alone (`DefaultEventHandler`'s early return "for non spatial navigation mode Mac") and scroll, as on an element that doesn't take them
+  - Enter doesn't open it; it submits the form implicitly, as `SubmitImplicitly` does (a click on the form's first enabled submit button). Type-ahead letters still pick an option
+  - The open menu is unchanged. NVDA's wording is unchanged; with the mode on, NVDA's feed follows the page as it behaves on a Mac. With it off, nothing changes for either reader
+- The agent's prompt says when dropdowns take a Mac's keys (`agent/render.go`), and `agent/SCREEN_READER.md`, the `selectmenu.go` header comment and the README's `<select>` paragraphs describe the mode
+- Tests: `TestE2ENativeSelectMacKeys`, `TestVoiceOverMacSelectKeysInPrompt`; `TestSessionOpts` checks the option is passed from the preset
+
 ## [0.381.0] - 2026-12-20
 
 ### Added
@@ -5077,6 +5088,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.382.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.381.0...v0.382.0
 [0.381.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.380.0...v0.381.0
 [0.380.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.379.0...v0.380.0
 [0.379.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.378.0...v0.379.0

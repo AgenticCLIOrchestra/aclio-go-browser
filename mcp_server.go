@@ -117,7 +117,7 @@ func serveMCP(in io.Reader, out io.Writer, cfg mcpConfig, p preset.Preset) error
 // screen reader.
 func openMCPBrowser(s *mcpServer) {
 	defer close(s.ready)
-	opts := sessionOpts(s.cfg.Options, s.cfg.Dirs)
+	opts := sessionOpts(s.cfg.Options, s.p, s.cfg.Dirs)
 	b, err := session.Open(opts)
 	if err != nil {
 		s.openErr = err

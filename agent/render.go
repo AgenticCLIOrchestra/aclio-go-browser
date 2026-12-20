@@ -162,6 +162,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverMuteSounds {
 		text += "\n\n" + voiceOverMuteSoundsGuide
 	}
+	if p.VoiceOverMacSelectKeys {
+		text += "\n\n" + voiceOverMacSelectKeysGuide
+	}
 	if p.VoiceOverDetectLanguagesOff {
 		text += "\n\n" + voiceOverDetectLanguagesOffGuide
 	}
@@ -356,6 +359,15 @@ effects"): VoiceOver plays none of its "(sound: …)" items, neither its sounds 
 character, …) nor the tones its "Play Tone" settings play (link, attribute, status, page loading, indentation, help
 tag, …), so VO+ArrowRight past the last item says nothing. Its speech is unchanged, and NVDA's sounds and beeps still
 play. An action's result words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.`
+
+// voiceOverMacSelectKeysGuide is the screen reader guide's note for a preset
+// with VoiceOverMacSelectKeys on.
+const voiceOverMacSelectKeysGuide = `Native dropdowns (` + "`<select>`" + `) take a Mac's keys here, not
+Windows': on a closed dropdown, ArrowUp, ArrowDown, Space, F4 and Alt+ArrowUp / ArrowDown open its menu, and
+VoiceOver says "menu", its count of items and the highlighted option ("menu, 3 items, Medium, checkmark"), as on a
+Mac; the value stays until you choose an option in the open menu (arrow keys, then Enter). ArrowLeft, ArrowRight,
+Home, End, PageUp and PageDown don't change a closed dropdown (they scroll the page), and Enter doesn't open it (it
+submits its form, if the form has an enabled submit button). NVDA hears the same page, as if it ran on a Mac.`
 
 // voiceOverDetectLanguagesOffGuide is the screen reader guide's note for a
 // preset with VoiceOver Utility's Speech > Voices > "Detect Languages" off.

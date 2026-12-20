@@ -552,6 +552,20 @@ type Preset struct {
 	// settings and "speak notification" help tags play) are left out of
 	// its feed. Its speech and NVDA's sounds and beeps are unaffected.
 	VoiceOverMuteSounds bool
+	// VoiceOverMacSelectKeys gives a closed native <select> the keys Chrome
+	// gives it on macOS (session.Opts.MacSelectKeys; off by default):
+	// ArrowUp / ArrowDown, Space, F4 and Alt+ArrowUp / ArrowDown open its
+	// menu, VoiceOver saying "menu", its count of items and the highlighted
+	// option ("menu, 3 items, Medium, checkmark"), and the value (with its
+	// input and change events) changes only when an option is chosen there;
+	// ArrowLeft / ArrowRight, Home / End and Page Up / Page Down don't
+	// change or open it (they scroll), and Enter doesn't open it (it submits
+	// its form by the form's first enabled submit button, if any). Off, a
+	// closed <select> changes its value on the arrow keys, as Chrome on
+	// Windows and Linux does. It is the page's behaviour, not a VoiceOver
+	// setting: on, NVDA (which has no Mac version) hears the page behave as
+	// on a Mac, in its own unchanged words.
+	VoiceOverMacSelectKeys bool
 	// VoiceOverDetectLanguagesOff turns off VoiceOver Utility's Speech >
 	// Voices > "Detect Languages" ("When VoiceOver recognizes the language
 	// of the text that it's reading, it automatically switches to a voice

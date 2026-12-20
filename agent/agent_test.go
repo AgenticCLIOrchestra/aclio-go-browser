@@ -834,6 +834,29 @@ func TestVoiceOverMuteSoundsInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says native dropdowns take a Mac's keys only when a preset
+// turns on VoiceOverMacSelectKeys.
+func TestVoiceOverMacSelectKeysInPrompt(t *testing.T) {
+	const want = "take a Mac's keys here"
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, want) {
+		t.Error("prompt says dropdowns take a Mac's keys at the default")
+	}
+	p.VoiceOverMacSelectKeys = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{want, `"menu, 3 items, Medium, checkmark"`, "the value stays until you choose an option", "NVDA hears the same page"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("prompt lacks %q", w)
+		}
+	}
+}
+
 // The prompt says VoiceOver doesn't switch voices only when a preset turns
 // "Detect Languages" off; the guide tells of the markers either way.
 func TestVoiceOverDetectLanguagesInPrompt(t *testing.T) {

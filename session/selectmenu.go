@@ -1,6 +1,8 @@
 package session
 
 import (
+	"strconv"
+
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -33,6 +35,22 @@ import (
 // hears what it does with Chrome there; VoiceOver hears the new option,
 // where on a Mac the arrow keys open the menu (as Space does here) and the
 // value stays, so its speech for them isn't a Mac's (one page can't do both).
+//
+// With Opts.MacSelectKeys (the preset's VoiceOverMacSelectKeys), a closed
+// <select> takes Chromium's macOS keys instead (select_type.cc's
+// MenuListSelectType with LayoutThemeMac): ArrowUp / ArrowDown (with or
+// without Alt), Space and F4 open the dropdown, as Space does above, so
+// VoiceOver says the menu's opening speech ("menu, 3 items, Medium,
+// checkmark") and the value stays until an option is chosen in it.
+// ArrowLeft / ArrowRight, Home / End and Page Up / Page Down don't touch the
+// <select> (DefaultEventHandler's early return "for non spatial navigation
+// mode Mac") and scroll as they do on an element that doesn't take them.
+// Enter doesn't open it (PopsMenuByReturnKey is false) but submits its form
+// implicitly, as SubmitImplicitly does: a click on the form's first enabled
+// submit button, nothing without one, on the keypress so the page can cancel
+// it. Letters still pick an option by type-ahead (the keypress path, left to
+// Chromium). The open dropdown is the same. NVDA's feed then follows the page
+// as on a Mac, where there is no NVDA.
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is
@@ -40,7 +58,9 @@ import (
 // behaviour on Linux.
 var emulateSelectMenus = true
 
-const selectMenuJS = `(() => {
+// selectMenuJS is a function of mac, Opts.MacSelectKeys: installSelectMenus
+// calls it.
+const selectMenuJS = `((mac) => {
   const KEY = Symbol.for('aclio.selectMenu');
   if (window[KEY]) return;
   // A native single-choice <select> that can take keys.
@@ -103,6 +123,39 @@ const selectMenuJS = `(() => {
   const announce = () => {
     const f = window[Symbol.for('aclio.announceFocus')];
     if (f) f();
+  };
+  // submitImplicitly is Chromium's HTMLFormElement::SubmitImplicitly for a
+  // <select> (no implicit submission trigger, so a disabled submit button is
+  // skipped): a click on el's form's first enabled submit button.
+  const submitImplicitly = (el) => {
+    const f = el.form;
+    if (!f) return;
+    const first = [...document.querySelectorAll('button, input')]
+      .find((c) => c.form === f && (c.type === 'submit' || c.type === 'image') && !c.matches(':disabled'));
+    if (first) first.click();
+  };
+  // scrollFor scrolls as Chromium does for a key no element took, from el:
+  // its nearest ancestor that can scroll that way, else the page; a line is
+  // 40 pixels, a page seven eighths of the box.
+  const scrollFor = (el, k) => {
+    const horiz = k === 'ArrowLeft' || k === 'ArrowRight';
+    const fwd = k === 'ArrowRight' || k === 'PageDown' || k === 'End';
+    const root = document.scrollingElement;
+    const can = (s) => {
+      const st = getComputedStyle(s);
+      if (s !== root && !/auto|scroll|overlay/.test(horiz ? st.overflowX : st.overflowY)) return false;
+      const pos = horiz ? s.scrollLeft : s.scrollTop;
+      const max = horiz ? s.scrollWidth - s.clientWidth : s.scrollHeight - s.clientHeight;
+      return fwd ? pos < max - 0.5 : pos > 0.5;
+    };
+    let s = el.parentElement || el.getRootNode().host || null;
+    while (s && s !== root && !can(s)) s = s.parentElement || s.getRootNode().host || null;
+    if (!s) s = root;
+    if (!s || !can(s)) return;
+    const box = s === root ? (horiz ? innerWidth : innerHeight) : (horiz ? s.clientWidth : s.clientHeight);
+    const size = horiz ? s.scrollWidth : s.scrollHeight;
+    const d = (k === 'Home' || k === 'End' ? size : k.startsWith('Page') ? Math.max(box * 0.875, 1) : 40) * (fwd ? 1 : -1);
+    s.scrollBy(horiz ? { left: d, behavior: 'instant' } : { top: d, behavior: 'instant' });
   };
 
   // The open dropdown: its <select> and highlighted option.
@@ -168,14 +221,21 @@ const selectMenuJS = `(() => {
   };
   for (const t of ['keydown', 'keypress', 'keyup']) window.addEventListener(t, capture, true);
   // Closed, after the page's own listeners (unless it handled the key): the
-  // keys Linux's Chromium uses change the value or open the dropdown, and
-  // none reaches Chromium's own dropdown (macOS's native menu).
+  // keys Linux's Chromium uses (macOS's, with mac) change the value or open
+  // the dropdown, and none reaches Chromium's own dropdown (macOS's native
+  // menu).
   window.addEventListener('keydown', (e) => {
     const el = e.composedPath()[0];
     if (open || e.defaultPrevented || !isMenu(el) || !el.matches(':focus') || e.ctrlKey || e.metaKey) return;
     const k = e.key;
     if (e.altKey) {
       if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); openMenu(el); }
+      return;
+    }
+    if (mac) {
+      if (k === 'ArrowDown' || k === 'ArrowUp' || k === ' ' || k === 'F4') { e.preventDefault(); openMenu(el); return; }
+      if (k === 'Enter') return; // the keypress below, as Chromium's is
+      if (['ArrowRight', 'ArrowLeft', 'Home', 'End', 'PageDown', 'PageUp'].includes(k)) { e.preventDefault(); scrollFor(el, k); }
       return;
     }
     if (k === 'Enter' || k === ' ' || k === 'F4') { e.preventDefault(); openMenu(el); return; }
@@ -186,6 +246,17 @@ const selectMenuJS = `(() => {
     const to = step(list, cur, k, 3); // a closed <select>'s page: Chromium's default list box size (4) less one
     if (to >= 0 && to !== cur) choose(el, list[to]);
   });
+  // With mac, Enter on a closed <select> submits its form from the keypress,
+  // after the page's listeners (which can cancel it), as Chromium does; the
+  // keydown left it alone so the keypress happens.
+  if (mac) {
+    window.addEventListener('keypress', (e) => {
+      const el = e.composedPath()[0];
+      if (open || e.defaultPrevented || e.key !== 'Enter' || !isMenu(el) || !el.matches(':focus') || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      submitImplicitly(el);
+    });
+  }
   // A click opens the dropdown (focusing the <select>); a click while it is
   // open closes it unchanged.
   window.addEventListener('mousedown', (e) => {
@@ -219,15 +290,16 @@ const selectMenuJS = `(() => {
       };
     },
   };
-})()`
+})`
 
 // installSelectMenus installs selectMenuJS on b's pages when b is Chromium,
-// unless opts.NativeSelectMenus keeps Chromium's own dropdowns.
+// unless opts.NativeSelectMenus keeps Chromium's own dropdowns, with macOS's
+// keys for a closed <select> when opts.MacSelectKeys.
 func installSelectMenus(b *Browser, opts Opts) error {
 	if b.engine != engine.Chromium || !emulateSelectMenus || opts.NativeSelectMenus {
 		return nil
 	}
-	script := selectMenuJS
+	script := selectMenuJS + "(" + strconv.FormatBool(opts.MacSelectKeys) + ")"
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return err
 	}
