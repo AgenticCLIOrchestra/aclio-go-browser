@@ -3656,6 +3656,11 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+}"), []string{"Control-Option-Right Brace", "Move to the next hot spot"}, "described this key")
 	step(press("VO+["), []string{"Control-Option-Left Bracket", "Move to the previous window spot (automatically created spots and spots you created)"}, "described this key")
 	step(press("VO+Command+Shift+Space"), []string{"Control-Option-Shift-Command-Space", "Perform a sticky mouse down or mouse up"}, "described this key")
+	// Drag and drop (vo14056), described, not done.
+	step(press("VO+Comma"), []string{"Control-Option-Comma", "Mark an item for drag and drop"}, "described this key")
+	step(press("VO+Period"), []string{"Control-Option-Period", "Drop the marked item on the cursor location"}, "described this key")
+	step(press("VO+<"), []string{"Control-Option-Less Than", "Drop the marked item in front of the cursor location"}, "described this key")
+	step(press("VO+Shift+Period"), []string{"Control-Option-Shift-Period", "Drop the marked item after the cursor location"}, "described this key")
 	// Multiple selection, described, not started; VO+Fn+Command+F4 keeps its own.
 	step(press("VO+Command+Return"), []string{"Control-Option-Command-Return", "Start multiple selection in a list or table, and select each item"}, "described this key")
 	step(press("VO+Command+F4"), []string{"Control-Option-Command-F4", "Deselect all items except the one in the VoiceOver cursor"}, "described this key")
@@ -3761,6 +3766,27 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Orientation")
 	step(press("Escape"), nil, "")
 
+	// The drag and drop commands (vo14056) are listed under Interaction,
+	// Drop Marked Item by its name alone; run, it asks for a hot spot's
+	// number, and a number with no hot spot drops nothing.
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Orientation")
+	for range 3 {
+		browseStep(t, b, press("ArrowRight"))
+	}
+	step(typeKeys("drag and drop"), []string{"Mark an item for drag and drop, Control-Option-Comma"}, "1 item")
+	step(press("Escape"), nil, "")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "categories are General, Orientation")
+	for range 3 {
+		browseStep(t, b, press("ArrowRight"))
+	}
+	// Typing narrows the list letter by letter: "mark" first finds VO+Comma.
+	step(typeKeys("marked item"), []string{"Mark an item for drag and drop, Control-Option-Comma", "Drop the marked item on the cursor location, Control-Option-Period"}, "4 items")
+	step(press("ArrowDown"), []string{"Drop the marked item in front of the cursor location, Control-Option-Less Than"}, "item 2 of 4")
+	step(press("ArrowDown"), []string{"Drop the marked item after the cursor location, Control-Option-Greater Than"}, "item 3 of 4")
+	step(press("ArrowDown"), []string{"Drop Marked Item"}, "item 4 of 4")
+	step(press("Enter"), []string{"Press the number key for the hot spot"}, "asks for the number key of the hot spot")
+	step(press("7"), []string{"(sound: not found)"}, "no hot spot 7")
+
 	// Find Commands: typing filters, Return finds as VO+Command+H does.
 	step(press("VO+Shift+F"), []string{"Find Commands", "Find the next bold text, Control-Option-Command-B"}, "40 items")
 	step(typeKeys("next heading"), []string{"Find the next heading, Control-Option-Command-H"}, "2 items")
@@ -3823,7 +3849,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowRight"), []string{"Navigation", "Move the VoiceOver cursor to the right, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (35 items")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (40 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (19 items")
 	// Web (vo27972) has the column commands and VO+Q (under General too),
 	// in Apple's words.

@@ -158,6 +158,9 @@ type voState struct {
 	// for the session: the User command set's Option keys then run their
 	// commands (vocommands.go).
 	optionKeys bool
+	// dropHotSpot is set while "Drop Marked Item" waits for a hot spot's
+	// number key (vodragdrop.go): the next key is VoiceOver's.
+	dropHotSpot bool
 	// find is the text VoiceOver searched last (VO-G finds it again);
 	// findField is the text of its Find field while it is open (findOpen).
 	find, findField string
@@ -347,6 +350,11 @@ type voCursor struct {
 	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
 	// the button down in the tab, until it is pressed again (mouse up).
 	stickyDown bool
+	// mark is the backendDOMNodeId of the item VO-Comma marked for drag and
+	// drop in the tab (vodragdrop.go), 0 for none: it stays through drops,
+	// until another item is marked, a new document loads, or the item is
+	// removed or hidden.
+	mark int
 	// window is set while the cursor is out of the page's web area, at the
 	// level of Chrome's window (VO-Shift-Up at the page's top level,
 	// VO-Shift-Escape; vowindow.go); item stays the page's item it left,
@@ -668,7 +676,7 @@ type voMenu struct {
 // custom label field, keyboard help, scrolling) or the VO lock has the keys:
 // they go to VoiceOver first, whatever NVDA's mode.
 func voOwnKeys(vo *voState) bool {
-	return vo != nil && (vo.findOpen || vo.labelOpen || vo.keyHelp || vo.locked || vo.scrolling)
+	return vo != nil && (vo.findOpen || vo.labelOpen || vo.keyHelp || vo.locked || vo.scrolling || vo.dropHotSpot)
 }
 
 // sayVO adds what VoiceOver alone says, one item per string. A language
@@ -792,7 +800,7 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 		}
 	}()
 	open := a.vo != nil && a.vo.menu != nil
-	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.scrolling)
+	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.scrolling || a.vo.dropHotSpot)
 	// Escape or Fn-Tab stops multiple selection (vomultiselect.go), then goes
 	// on as before.
 	stopMulti := !k.vo && !open && chord == "" && voMultiStopKey(k) && voMultiSelecting(a) &&
@@ -919,7 +927,7 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 	// VoiceOver's own windows (its Find and label fields, keyboard help,
 	// scrolling) and the Quick Nav toggle keeping theirs.
 	if vo := a.vo; !open && chromeFieldFocused(a.nvda) && chord == "" &&
-		(vo == nil || !vo.findOpen && !vo.labelOpen && !vo.keyHelp && !vo.scrolling) {
+		(vo == nil || !vo.findOpen && !vo.labelOpen && !vo.keyHelp && !vo.scrolling && !vo.dropHotSpot) {
 		isVO := k.vo || vo != nil && vo.locked && !k.nvda
 		if isVO && !voGlobalKey(k) && !voAtWindow(a) && !voOnAlert(a) {
 			return handled(voChromeFieldKey(a.nvda))
@@ -940,7 +948,7 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 	// With "Always allow keyboard commands to navigate websites" off, a
 	// Quick Nav key the focused widget handles itself goes on to NVDA and
 	// the page untouched, as with Quick Nav off (voweb.go).
-	if !k.vo && !open && !fast && !stopMulti && !a.vo.scrolling && !a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked &&
+	if !k.vo && !open && !fast && !stopMulti && !a.vo.scrolling && !a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked && !a.vo.dropHotSpot &&
 		voQuickNavLeavesKey(a, k, chord) {
 		return false, nil, nil
 	}
@@ -949,6 +957,12 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 	// stands for (voFnArrow). Keyboard help names the key as written.
 	raw := k
 	k = voFnArrow(k)
+	if a.vo.dropHotSpot {
+		// "Drop Marked Item" waits for a hot spot's number key
+		// (vodragdrop.go).
+		a.vo.dropHotSpot = false
+		return voDropHotSpotKey(a, k, chord)
+	}
 	if open {
 		msg, err := voMenuKey(a, k)
 		return true, &msg, err
@@ -3936,7 +3950,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Command+Return (multiple selection in a list or table, cursor tracking off: each press toggles the item; while it is on VO+Command+F4 deselects all but the cursor's item, Escape or Fn+Tab stop it), VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+Shift+R (the image recognition menu), VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+S (scroll mode: arrows, PageUp / PageDown, Shift+PageUp / Shift+PageDown; Escape or Fn+Tab stops), VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Command+Shift+arrows (the speech settings rotor), VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F1 (twice: the Application Chooser), VO+Fn+F2 (twice: the Window Chooser), VO+Fn+Command+F2 (the window's size and place, twice: its position and what overlaps it), VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon, VO+Shift+Fn+F11 (the screen curtain), VO+Fn+Command+F11, VO+Fn+Command+F10, VO+Shift+Fn+F10, VO+Fn+Command+F9, VO+Shift+Fn+F9, VO+Fn+F10, VO+Clear (NumPad Commander on or off: the keypad keys run VoiceOver's commands, Numpad8 / Numpad2 / Numpad4 / Numpad6 moving the cursor), VO+Y (Braille Keyboard Input on or off: the home-row keys f d s j k l a ; are braille dots 1-8, pressed together as one key, f+j typing c into a text field, j+Space moving to the next item), VO+Shift+K (Option-key commands on or off), VO+X (the Activity Chooser; twice: the previous activity) (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Command+Return (multiple selection in a list or table, cursor tracking off: each press toggles the item; while it is on VO+Command+F4 deselects all but the cursor's item, Escape or Fn+Tab stop it), VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+Shift+R (the image recognition menu), VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+S (scroll mode: arrows, PageUp / PageDown, Shift+PageUp / Shift+PageDown; Escape or Fn+Tab stops), VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Comma (mark the item for drag and drop), VO+Period / VO+< (VO+Shift+Comma) / VO+> (VO+Shift+Period) (drop the marked item on / in front of / after the item), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Command+Shift+arrows (the speech settings rotor), VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F1 (twice: the Application Chooser), VO+Fn+F2 (twice: the Window Chooser), VO+Fn+Command+F2 (the window's size and place, twice: its position and what overlaps it), VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon, VO+Shift+Fn+F11 (the screen curtain), VO+Fn+Command+F11, VO+Fn+Command+F10, VO+Shift+Fn+F10, VO+Fn+Command+F9, VO+Shift+Fn+F9, VO+Fn+F10, VO+Clear (NumPad Commander on or off: the keypad keys run VoiceOver's commands, Numpad8 / Numpad2 / Numpad4 / Numpad6 moving the cursor), VO+Y (Braille Keyboard Input on or off: the home-row keys f d s j k l a ; are braille dots 1-8, pressed together as one key, f+j typing c into a text field, j+Space moving to the next item), VO+Shift+K (Option-key commands on or off), VO+X (the Activity Chooser; twice: the previous activity) (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -4677,6 +4691,14 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	case voGestureID(k) == "vo+shift+cmd+space":
 		// "Perform a sticky mouse down or mouse up".
 		s, err := voStickyMouse(a, cur, t, voPointerTarget(t, cur, item))
+		if err != nil {
+			return nil, err
+		}
+		return msg(s)
+	case voIsDragKey(k):
+		// "Mark an item for drag and drop" (VO-Comma) and the drops
+		// (VO-Period, VO-Less Than, VO-Greater Than; vodragdrop.go).
+		s, _, err := voDragKey(a, cur, t, voPointerTarget(t, cur, item), k)
 		if err != nil {
 			return nil, err
 		}
@@ -5770,6 +5792,11 @@ var voWords = map[string]string{
 	// confidence: Apple prints no words for it).
 	"optionKeysOn":  "Option key commands on",
 	"optionKeysOff": "Option key commands off",
+
+	// "Drop Marked Item" asking for a hot spot's number (vodragdrop.go;
+	// low confidence: Apple says only that VoiceOver asks "you to press the
+	// number key for the hot spot").
+	"dropHotSpot": "Press the number key for the hot spot",
 
 	// VO-Shift-S starting scroll mode (voscroll.go; low confidence: Apple
 	// prints no words for it).

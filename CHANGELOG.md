@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.385.0] - 2026-12-20
+
+### Added
+- VoiceOver's drag and drop (Apple's "Drag and drop items", vo14056; `session/vodragdrop.go`):
+  - **VO+Comma** ("Mark an item for drag and drop") marks the item under the VoiceOver cursor, per tab, by its `backendDOMNodeId`, as hot spots are. The mark stays through drops, until another item is marked, a new document loads, or the item is removed or hidden
+  - **VO+Period** ("Drop the marked item on the cursor location"), **VO+<** / VO+Shift+Comma ("… in front of the cursor location") and **VO+>** / VO+Shift+Period ("… after the cursor location") drag the marked item with real pointer and drag events, as the sticky mouse does: the button is pressed at the marked item's centre (scrolled into view), moved with it held and released at the centre of the cursor's item, or 4 pixels inside its top left / bottom right corner for VO+< / VO+> (Apple doesn't say where: low confidence, kept in `voDropPoint`). The VoiceOver cursor doesn't move. An HTML `draggable` list can be reordered
+  - VoiceOver says nothing for the mark or the drop, as with the sticky mouse; the result says what was marked, or dragged from where to where. With nothing marked (or the mark's item gone), a drop plays `(sound: not found)` (low confidence). Each key cuts VoiceOver's speech off and drops a waiting hint, as other VO keys do
+  - "Drop Marked Item" has no key (`preset.VoiceOverDropMarkedItemCommand`): a User command set can give it one, and the Commands menu runs it. VoiceOver then asks for a hot spot's number ("Press the number key for the hot spot", low confidence: Apple prints no words), and the next number key drops the marked item on that hot spot, the cursor staying where it was; another key stops waiting
+  - Holding VO+Comma for the Drag and Drop menu of modifiers isn't simulated: the mark's result says so
+  - The commands are in `voiceOverCommandTable` under Interaction, in Apple's words, so keyboard help (VO+K: "Control-Option-Comma", "Control-Option-Less Than", …) and the Commands menu list them, and a User command set can name them. A User command set's `VO+<` is `VO+Shift+Comma` (one input), and `VO+>` `VO+Shift+Period`. NumPad Commander and Trackpad Commander bind none of them, as in VoiceOver
+  - The README, `agent/SCREEN_READER.md` and the VO keys list describe them. NVDA is unchanged: VO keys never reach it, and it hears only what the page does with the drag
+- Tests: `TestE2EVoiceOverDragAndDrop` (no mark, mark, drop after / in front of / on, a repeated drop of the same mark, Drop Marked Item on a hot spot from a User command set, the marked item removed), `TestVoiceOverDragKeys`; updated: `TestE2EVoiceOverHelpMenus` (keyboard help on the four keys, the Commands menu's Interaction list, Drop Marked Item run from it), `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestVoiceOverUserCommands`, `TestValidateCustom`
+
 ## [0.384.0] - 2026-12-20
 
 ### Added
@@ -5140,6 +5153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.385.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.384.0...v0.385.0
 [0.384.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.383.0...v0.384.0
 [0.383.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.4...v0.383.0
 [0.382.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.3...v0.382.4

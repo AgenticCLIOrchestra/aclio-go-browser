@@ -365,7 +365,8 @@ func voDoubleCommandIn(s string, inTable bool) (voCommand, bool) {
 
 // voCommandID names VO key k for looking up its command: voGestureID, with
 // the ways of writing a key made one (Enter is Return, "/" Slash, a
-// bracket by its character, Tilde Shift-Grave Accent, Fn with an arrow the
+// bracket by its character, Tilde Shift-Grave Accent, Comma and Period by
+// their characters, Less Than / Greater Than Shift with them, Fn with an arrow the
 // key it stands for: voFnArrow).
 func voCommandID(k key) string {
 	k = voFnArrow(k)
@@ -392,6 +393,14 @@ func voCommandID(k key) string {
 		k.base = ";"
 	case "Equal":
 		k.base = "="
+	case "Comma":
+		k.base = ","
+	case "Period":
+		k.base = "."
+	case "<":
+		k.base, k.shift = ",", true // Less Than is Shift-Comma (Apple's VO-Less Than)
+	case ">":
+		k.base, k.shift = ".", true // Greater Than is Shift-Period
 	case "NumLock":
 		k.base = "Clear" // a Mac keypad's Clear key, by its code
 	}
@@ -409,6 +418,7 @@ var voKeyNames = map[string]string{
 	"Backslash": "Backslash", `\`: "Backslash", ";": "Semicolon", "Semicolon": "Semicolon",
 	"[": "Left Bracket", "]": "Right Bracket", "BracketLeft": "Left Bracket", "BracketRight": "Right Bracket",
 	"{": "Left Brace", "}": "Right Brace", "|": "Vertical Line", ",": "Comma", ".": "Period",
+	"Comma": "Comma", "Period": "Period", "<": "Less Than", ">": "Greater Than",
 	"'": "Apostrophe", "-": "Hyphen", "=": "Equals", "Equal": "Equals", "`": "Grave Accent",
 	"Backquote": "Grave Accent", "~": "Tilde", "?": "Question Mark",
 	// The numeric keypad's (NumPad Commander, vonumpad.go), NumLock being

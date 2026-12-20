@@ -193,10 +193,28 @@ func TestVoiceOverUserCommands(t *testing.T) {
 
 	// A command runs as its built-in key does.
 	for name, key := range map[string]string{"Open the rotor": "VO+U", "Find the next button": "b", "Find the next heading": "VO+Command+H",
-		"Find the next heading level 2": "2", "Open the Commands menu": "VO+H+H", preset.VoiceOverToggleRegionCommand: "", preset.VoiceOverToggleWebNavigationCommand: ""} {
+		"Find the next heading level 2": "2", "Open the Commands menu": "VO+H+H", preset.VoiceOverToggleRegionCommand: "", preset.VoiceOverToggleWebNavigationCommand: "",
+		preset.VoiceOverDropMarkedItemCommand: "", "Mark an item for drag and drop": "VO+Comma", "Drop the marked item in front of the cursor location": "VO+<"} {
 		if c, ok := voCommandNamed(name); !ok || c.key != key {
 			t.Errorf("voCommandNamed(%q) = %+v, %v; want key %q", name, c, ok, key)
 		}
+	}
+
+	// "Drop Marked Item" (vo14056), given a key: the key matches it, keyboard
+	// help says it, and running it asks for a hot spot's number, the next
+	// key being VoiceOver's.
+	d := &announcer{vo: &voState{}, voCommands: []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverDropMarkedItemCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Comma"},
+	}}
+	if u, ok := voUserCommand(d, preset.VoiceOverInputKey, parseKey("VO+Command+,"), ""); !ok || u.Command != preset.VoiceOverDropMarkedItemCommand {
+		t.Errorf("VO+Command+, : %+v, %v", u, ok)
+	}
+	if doc, ok := voUserDoc(d, parseKey("VO+Command+Comma"), ""); !ok || doc != preset.VoiceOverDropMarkedItemCommand {
+		t.Errorf("keyboard help on VO+Command+Comma: %q, %v", doc, ok)
+	}
+	if s, ok := voRunKeyless(d, preset.VoiceOverDropMarkedItemCommand); !ok || !d.vo.dropHotSpot || !voOwnKeys(d.vo) || !strings.Contains(s, "hot spot") ||
+		len(d.said) != 1 || d.said[0].Text != "Press the number key for the hot spot" {
+		t.Errorf("Drop Marked Item: %q, %v, waiting %v, said %+v", s, ok, d.vo.dropHotSpot, d.said)
 	}
 
 	// The Built-in command set: nothing.

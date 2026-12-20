@@ -245,6 +245,8 @@ func voRunKeyless(a *announcer, desc string) (string, bool) {
 		return voToggleWebRegion(a), true
 	case voToggleWebNavDesc:
 		return voToggleWebNavigation(a), true
+	case preset.VoiceOverDropMarkedItemCommand:
+		return voAskDropHotSpot(a), true // vodragdrop.go
 	}
 	return "", false
 }
