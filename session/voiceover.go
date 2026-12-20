@@ -948,7 +948,7 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 	// With "Always allow keyboard commands to navigate websites" off, a
 	// Quick Nav key the focused widget handles itself goes on to NVDA and
 	// the page untouched, as with Quick Nav off (voweb.go).
-	if !k.vo && !open && !fast && !stopMulti && !a.vo.scrolling && !a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked &&
+	if !k.vo && !open && !fast && !stopMulti && !a.vo.scrolling && !a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked && !a.vo.dropHotSpot &&
 		voQuickNavLeavesKey(a, k, chord) {
 		return false, nil, nil
 	}

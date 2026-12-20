@@ -105,6 +105,20 @@ ul.addEventListener('drop', (e) => {
 	step("1", nil, "hot spot 1's item")
 	title("on Cherry 4")
 	onItem("VO+Fn+F3", "Banana")
+
+	// With single-key Quick Nav on and focus in a role="application", the
+	// number key still belongs to VoiceOver while it waits for one.
+	browseStep(t, b, press("VO+Q"))
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="application" aria-label="Editor"><button id="tool">Tool</button></div>');
+		document.getElementById('tool').focus()`))
+	TakeAnnouncements(b)
+	step("VO+Command+Comma", []string{"Press the number key for the hot spot"}, "asks for the number key of the hot spot")
+	if _, vo, res := browseStep(t, b, press("1")); len(vo) != 0 || len(res) == 0 || !strings.Contains(res[len(res)-1], "hot spot 1's item") {
+		t.Errorf("1 in an application: VoiceOver %q, results %q", vo, res)
+	}
+	title("on Cherry 5")
+	do(t, b, js(`document.querySelector('[role=application]').remove()`))
+	browseStep(t, b, press("VO+Q"))
 	SetVoiceOverCommands(b, nil)
 
 	// The marked item removed: no longer marked.
