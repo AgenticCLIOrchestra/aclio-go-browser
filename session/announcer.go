@@ -779,12 +779,15 @@ const announcerJS = `(() => {
   const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]:not([contenteditable="false" i])';
   // The batch: one delivery's changes as data, with no screen reader's rules
   // in it, for Go (liveBatch). Kept are the records inside a live region
-  // (an element with aria-live or a live role, "off" included), those that
-  // insert or reveal a live region (an alert, or one VoiceOver remembers
-  // the text of), and those that end an aria-busy. Recorded with them, each
-  // node by an id that stays the same while the document lives: the whole
-  // subtree of each such region (and, when an aria-busy ends, of every
-  // region in the document); the elements between a region and the node
+  // (an element with aria-live or a live role, "off" included), those
+  // inside an element that an element in a live region refers to through
+  // aria-labelledby or aria-describedby, those that insert or reveal a live
+  // region (an alert, or one VoiceOver remembers the text of), and those
+  // that end an aria-busy. Recorded with them, each node by an id that
+  // stays the same while the document lives: the whole subtree of each such
+  // region (and, when an aria-busy ends, of every region in the document),
+  // and of each element referred to by an element whose name or description
+  // may have changed (named); the elements between a region and the node
   // inserted or revealed with it; the subtrees the records removed
   // (detached, so with no styles); the ancestors of all those, and of the
   // focused element (attributes alone, "partial"); and the
@@ -804,7 +807,14 @@ const announcerJS = `(() => {
   // with the lang attributes gives a region's language (VoiceOver's Detect
   // Languages, volanguage.go).
   const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
-    'aria-label', 'aria-description', 'aria-modal', 'alt', 'title', 'lang', 'xml:lang', 'type'];
+    'aria-label', 'aria-description', 'aria-labelledby', 'aria-describedby', 'id', 'href', 'aria-modal', 'alt',
+    'title', 'lang', 'xml:lang', 'type'];
+  // NAME_ATTRS are the attributes an element's name or description comes
+  // from (Go's nvdaNameAttrs); REF_ATTRS those that refer to other elements
+  // for it, by id.
+  const NAME_ATTRS = ['aria-labelledby', 'aria-label', 'alt', 'title', 'aria-describedby', 'aria-description'];
+  const REF_ATTRS = ['aria-labelledby', 'aria-describedby'];
+  const idsIn = (v) => (v || '').trim().split(/\s+/).filter(Boolean);
   const docLangFacts = () => {
     let meta = '';
     document.querySelectorAll('meta[http-equiv]').forEach((m) => {
@@ -942,8 +952,60 @@ const announcerJS = `(() => {
       revealed.add(x);
       kept.push({ reveal: x, cause });
     };
+    // The elements whose name or description may have changed (by a
+    // NAME_ATTRS change, or a change inside an element they refer to), with
+    // the ids they referred to before: the elements they refer to, now and
+    // before, are recorded whole, so Go can work out the name and
+    // description on both sides (nvdaNameChanges).
+    const named = new Map();
+    const nameAt = (el, old) => {
+      if (!named.has(el)) named.set(el, []);
+      if (old) named.get(el).push(...idsIn(old));
+    };
+    // refsIn are the elements in a live region that refer to an id through
+    // aria-labelledby or aria-describedby, by id, in one tree scope; once
+    // per batch.
+    const refsCache = new Map();
+    const refsIn = (scope) => {
+      let m = refsCache.get(scope);
+      if (m) return m;
+      m = new Map();
+      if (scope.querySelectorAll) {
+        scope.querySelectorAll('[aria-labelledby], [aria-describedby]').forEach((el) => {
+          if (!regionOf(el, true)) return;
+          for (const a of REF_ATTRS) {
+            for (const id of idsIn(el.getAttribute(a))) {
+              if (!m.has(id)) m.set(id, []);
+              if (!m.get(id).includes(el)) m.get(id).push(el);
+            }
+          }
+        });
+      }
+      refsCache.set(scope, m);
+      return m;
+    };
+    // referredAt reports whether node n is in an element that an element in
+    // a live region refers to (Blink's AXRelationCache::UpdateRelatedText),
+    // noting each such element and its region.
+    const referredAt = (n) => {
+      const el = elOf(n);
+      if (!el || !el.isConnected) return false;
+      const refs = refsIn(el.getRootNode());
+      if (!refs.size) return false;
+      let found = false;
+      for (let x = el; x; x = x.parentElement) {
+        const by = x.id && refs.get(x.id);
+        if (!by) continue;
+        for (const r of by) { regionAt(r); nameAt(r, null); found = true; }
+      }
+      return found;
+    };
     const keepRecord = (m) => {
       let keep = regionAt(m.target);
+      if (referredAt(m.target)) keep = true;
+      if (m.type === 'attributes' && NAME_ATTRS.includes(m.attributeName) && keep && m.target.nodeType === 1) {
+        nameAt(m.target, REF_ATTRS.includes(m.attributeName) ? m.oldValue : null);
+      }
       if (m.type === 'childList') m.addedNodes.forEach((n) => { if (regionsAt(n)) keep = true; });
       // A removed region is kept too, so Go can drop what it remembers for it.
       if (m.type === 'childList') m.removedNodes.forEach((n) => { if (regionsIn(n).length) keep = true; });
@@ -1006,6 +1068,16 @@ const announcerJS = `(() => {
     const subtree = (n) => { record(n, false); n.childNodes.forEach(subtree); };
     const ancestors = (n) => { for (let p = n && flatParent(n); p && p.nodeType === 1; p = flatParent(p)) record(p, true); };
     for (const root of roots) { subtree(root); ancestors(root); }
+    // The elements a named one refers to, now and before.
+    for (const [el, old] of named) {
+      const scope = el.getRootNode();
+      const refIds = new Set(old);
+      for (const a of REF_ATTRS) idsIn(el.getAttribute(a)).forEach((id) => refIds.add(id));
+      for (const id of refIds) {
+        const t = byId(scope, id);
+        if (t) { subtree(t); ancestors(t); }
+      }
+    }
     // The elements between a region and the node inserted or revealed with
     // it, with their children listed, so the region can be found from it.
     for (const [el, top] of paths) {
@@ -1051,7 +1123,7 @@ const announcerJS = `(() => {
   };
   const LIVE_OPTS = {
     childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
-    attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description', ...SHOW_ATTRS],
+    attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', ...NAME_ATTRS, ...SHOW_ATTRS],
   };
   // Each shadow root's changes are batches of their own (watchShadow), from
   // DOMContentLoaded on as the document's; the open roots the parser made

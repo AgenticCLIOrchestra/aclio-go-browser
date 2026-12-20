@@ -24,13 +24,12 @@ import (
 // or "all"), the inserted objects' text when it has "additions"; or, when
 // the object is aria-atomic (its own aria-atomic, or the role's) or the root
 // is and the object has an atomic ancestor, that ancestor's whole text
-// instead (findAriaAtomic). Removals are never spoken. An aria-label or
-// aria-description change speaks the new name or description
-// (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant, once
-// per element, by its value before the batch and now; an object whose
-// aria-label changed so has no text events at all, as Chromium leaves them
-// out when its name changed and doesn't come from contents (the name change
-// alone speaks it). Busy
+// instead (findAriaAtomic). Removals are never spoken. An element's name or
+// description changed (by aria-labelledby, aria-label, alt, title,
+// aria-describedby or aria-description, or the text of an element its
+// aria-labelledby or aria-describedby refers to) speaks the new name, when
+// it isn't from contents, or description (EVENT_OBJECT_NAMECHANGE,
+// DESCRIPTIONCHANGE) when "text" is relevant (nvdaNameChanges). Busy
 // ending says nothing. Content rendered by a class or style change, a popover
 // or a <details> (a reveal record, liveReveal) is to Chromium shown as by a
 // hidden removal: inserted into its parent's hypertext. Inserted alerts are
@@ -166,7 +165,6 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 			objs = append(objs, id)
 		}
 	}
-	var named []liveRecord
 	for _, r := range b.Records {
 		switch {
 		case r.Type == "childList":
@@ -177,13 +175,14 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 			event(b.Nodes[r.Target].Parent)
 		case r.Type == liveReveal || r.Attr == "hidden" || r.Attr == "aria-hidden":
 			event(b.Nodes[r.Target].Parent)
-		case r.Attr == "aria-label" || r.Attr == "aria-description":
-			named = append(named, r)
 		}
 	}
+	descs, names := nvdaNameChanges(b, u, added)
 	for _, obj := range objs {
-		if nvdaLabelRenamed(b, u, nvdaTextObject(b, obj)) {
-			continue // the name change speaks it (Chromium fires no text event)
+		// Chromium leaves out the text events of an object whose name
+		// changed and isn't from its contents: its name change says it.
+		if slices.ContainsFunc(names, func(c nvdaNameChange) bool { return c.el == nvdaTextObject(b, obj) }) {
+			continue
 		}
 		s, ok := nvdaSpeakable(b, added, obj)
 		if !ok || (!s.text && !s.additions) {
@@ -210,78 +209,301 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 		say(s.region.Politeness, text.String())
 	}
-	type elAttr struct {
-		el   int
-		attr string
-	}
-	done := map[elAttr]bool{}
-	for _, r := range named {
-		el := r.Target
-		changed := nvdaNameChanged(b, u, el, r.Attr)
-		if r.Attr == "aria-label" {
-			changed = nvdaLabelRenamed(b, u, el)
-		}
-		if done[elAttr{el, r.Attr}] || !changed {
-			continue
-		}
-		done[elAttr{el, r.Attr}] = true
-		now, _ := liveAttr(b, el, r.Attr)
-		s, ok := nvdaSpeakable(b, added, el)
-		if !ok || !s.text {
-			continue
-		}
-		if atomic := nvdaAtomic(b, el, s.region.Root); atomic != 0 {
-			say(s.region.Politeness, nvdaObjText(b, atomic))
+	// Chromium fires DESCRIPTIONCHANGE as it updates its objects, with
+	// their text events, and NAMECHANGE after, from its event generator.
+	for _, c := range slices.Concat(descs, names) {
+		if atomic := nvdaAtomic(b, c.el, c.live.region.Root); atomic != 0 {
+			say(c.live.region.Politeness, nvdaObjText(b, atomic))
 		} else {
-			say(s.region.Politeness, now)
+			say(c.live.region.Politeness, c.text)
 		}
 	}
 	return out
 }
 
-// nvdaNameChanged reports whether batch b changed element el's attribute
-// attr (aria-label or aria-description) in a way Chromium fires a name or
-// description change for: its value now differs from its value before the
-// batch (u) and isn't blank, and el isn't a generic div or span with no role,
-// whose name Blink prohibits.
-func nvdaNameChanged(b liveBatch, u liveUndo, el int, attr string) bool {
-	now, _ := liveAttr(b, el, attr)
-	was, _ := liveAttrBefore(b, u, el, attr)
-	tag := b.Nodes[el].Tag
-	return now != was && jsTrim(now) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN"))
+// nvdaNameChange is an element in a live region whose name or description
+// NVDA speaks: the element, its region, and its new name or description.
+type nvdaNameChange struct {
+	el   int
+	live nvdaLive
+	text string
 }
 
-// nvdaContents is element id's text with its children's, before the batch
-// (old) or now.
-func nvdaContents(b liveBatch, u liveUndo, id int, old bool) string {
-	var s strings.Builder
-	for _, t := range nvdaHypertext(b, u, id, old) {
-		if t.obj == 0 {
-			s.WriteRune(t.ch)
-		} else {
-			s.WriteString(nvdaContents(b, u, t.obj, old))
-			if nvdaDisplay(b, t.obj) != "inline" || nvdaNotInlineBox[b.Nodes[t.obj].Tag] {
-				s.WriteByte(' ')
+// nvdaNameAttrs are the attributes an element's name or description is
+// worked out from (nvdaLiveName, nvdaLiveDescription).
+var nvdaNameAttrs = []string{"aria-labelledby", "aria-label", "alt", "title", "aria-describedby", "aria-description"}
+
+// nvdaNameChanges are the description changes and the name changes NVDA
+// speaks for batch b, each in the order its element first changed: an
+// element whose name or description attribute (nvdaNameAttrs) changed, or
+// the text in an element its aria-labelledby or aria-describedby refers
+// to (Blink's AXRelationCache::UpdateRelatedText), its name and
+// description compared with before the batch. Chromium fires NAMECHANGE
+// for a name changed that isn't from contents (a name from contents is
+// its text events) and DESCRIPTIONCHANGE for a description changed
+// (BrowserAccessibilityComWin::UpdateStep3FireEvents), not on a new
+// object; NVDA speaks the new one (get_accName, get_accDescription) when
+// "text" is relevant, the atomic ancestor's text instead when there is
+// one, and nothing for an empty one. A generic div or span's name isn't
+// spoken.
+func nvdaNameChanges(b liveBatch, u liveUndo, added map[int]bool) (descs, names []nvdaNameChange) {
+	refs := nvdaRefsOf(b)
+	var els []int
+	note := func(id int) {
+		if n, ok := b.Nodes[id]; ok && n.Type == 1 && !slices.Contains(els, id) {
+			els = append(els, id)
+		}
+	}
+	for _, r := range b.Records {
+		if r.Type == "attributes" && slices.Contains(nvdaNameAttrs, r.Attr) {
+			note(r.Target)
+		}
+		// Text, or anything else, changed inside an element referred to.
+		for x := liveElementOf(b, r.Target); x != 0; x = b.Nodes[x].Parent {
+			if id, ok := liveAttr(b, x, "id"); ok {
+				for _, el := range refs.referrers[id] {
+					note(el)
+				}
 			}
 		}
 	}
-	return s.String()
+	for _, el := range els {
+		tag := b.Nodes[el].Tag
+		if liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN") {
+			continue
+		}
+		s, ok := nvdaSpeakable(b, added, el)
+		if !ok || !s.text {
+			continue
+		}
+		name, from := nvdaLiveName(b, u, refs, el, false)
+		was, wasFrom := nvdaLiveName(b, u, refs, el, true)
+		if desc, before := nvdaLiveDescription(b, u, refs, el, false, from), nvdaLiveDescription(b, u, refs, el, true, wasFrom); desc != before && jsTrim(desc) != "" {
+			descs = append(descs, nvdaNameChange{el: el, live: s, text: desc})
+		}
+		if name != was && from != nvdaFromContents && jsTrim(name) != "" {
+			names = append(names, nvdaNameChange{el: el, live: s, text: name})
+		}
+	}
+	return descs, names
 }
 
-// nvdaLabelRenamed reports whether element el's name changed over the batch
-// and now comes from its aria-label: Chromium then fires a name change and
-// no text events (a name from contents keeps them).
-func nvdaLabelRenamed(b liveBatch, u liveUndo, el int) bool {
-	label, _ := liveAttr(b, el, "aria-label")
-	tag := b.Nodes[el].Tag
-	if jsTrim(label) == "" || (liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
-		return false
+// Where an element's name comes from (Blink's NameFrom), as far as
+// nvdaLiveName tells them apart.
+const (
+	nvdaFromNone      = ""
+	nvdaFromRelated   = "relatedElement" // aria-labelledby
+	nvdaFromAttribute = "attribute"      // aria-label, alt
+	nvdaFromContents  = "contents"
+	nvdaFromTitle     = "title"
+)
+
+// nvdaRefs are a batch's ids and aria-labelledby / aria-describedby
+// relations: the element with each id (a connected one first, then the
+// first recorded), and the elements referring to each id, in the order
+// recorded.
+type nvdaRefs struct {
+	byID      map[string]int
+	referrers map[string][]int
+}
+
+// nvdaRefsOf indexes batch b's ids and relations.
+func nvdaRefsOf(b liveBatch) nvdaRefs {
+	refs := nvdaRefs{byID: map[string]int{}, referrers: map[string][]int{}}
+	for _, id := range slices.Sorted(maps.Keys(b.Nodes)) {
+		n := b.Nodes[id]
+		if n.Type != 1 {
+			continue
+		}
+		if v, ok := n.Attrs["id"]; ok && v != "" {
+			if had, ok := refs.byID[v]; !ok || (!b.Nodes[had].Connected && n.Connected) {
+				refs.byID[v] = id
+			}
+		}
+		for _, a := range []string{"aria-labelledby", "aria-describedby"} {
+			for _, ref := range strings.FieldsFunc(n.Attrs[a], jsSpace) {
+				if !slices.Contains(refs.referrers[ref], id) {
+					refs.referrers[ref] = append(refs.referrers[ref], id)
+				}
+			}
+		}
 	}
-	was, _ := liveAttrBefore(b, u, el, "aria-label")
-	if jsTrim(was) == "" {
-		was = nvdaContents(b, u, el, true)
+	return refs
+}
+
+// liveAttrAt is element id's attribute name before the batch (old) or now,
+// and whether it has it.
+func liveAttrAt(b liveBatch, u liveUndo, id int, name string, old bool) (string, bool) {
+	if old {
+		return liveAttrBefore(b, u, id, name)
 	}
-	return liveNorm(label) != liveNorm(was)
+	return liveAttr(b, id, name)
+}
+
+// nvdaRelatedText is the text of the elements an id list attribute
+// (aria-labelledby, aria-describedby) of element id refers to, before the
+// batch or now: each one's text (nvdaRefText) joined by a space, white
+// space collapsed; "" for none, or none recorded.
+func nvdaRelatedText(b liveBatch, u liveUndo, refs nvdaRefs, id int, attr string, old bool) string {
+	v, _ := liveAttrAt(b, u, id, attr, old)
+	var parts []string
+	for _, ref := range strings.FieldsFunc(v, jsSpace) {
+		if t, ok := refs.byID[ref]; ok {
+			parts = append(parts, nvdaRefText(b, u, t, old))
+		}
+	}
+	return liveNorm(strings.Join(parts, " "))
+}
+
+// nvdaNameFromContentsRoles are the roles whose name comes from their
+// contents (ARIA's name from content, Blink's SupportsNameFromContents).
+var nvdaNameFromContentsRoles = map[string]bool{
+	"button": true, "cell": true, "checkbox": true, "columnheader": true, "comment": true, "gridcell": true,
+	"heading": true, "link": true, "menuitem": true, "menuitemcheckbox": true, "menuitemradio": true,
+	"option": true, "radio": true, "rowheader": true, "sectionhead": true, "switch": true, "tab": true,
+	"term": true, "tooltip": true, "treeitem": true,
+}
+
+// nvdaNameFromContents reports whether element id's name can come from its
+// contents: by its role, else by its tag's (a button, a link, a heading, a
+// cell, an option, a summary).
+func nvdaNameFromContents(b liveBatch, id int) bool {
+	if r := liveRoleOf(b, id); r != "" {
+		return nvdaNameFromContentsRoles[r]
+	}
+	switch tag := b.Nodes[id].Tag; tag {
+	case "BUTTON", "H1", "H2", "H3", "H4", "H5", "H6", "TD", "TH", "OPTION", "SUMMARY":
+		return true
+	case "A":
+		_, href := liveAttr(b, id, "href")
+		return href
+	}
+	return false
+}
+
+// nvdaLiveName is element id's accessible name before the batch (old) or
+// now, and where it comes from, in Blink's order (AXObject::TextAlternative):
+// its aria-labelledby targets' text when not blank, its aria-label when not
+// blank, an image's alt (even empty), its contents when its role takes its
+// name from them and they aren't blank, then its title.
+func nvdaLiveName(b liveBatch, u liveUndo, refs nvdaRefs, id int, old bool) (string, string) {
+	if t := nvdaRelatedText(b, u, refs, id, "aria-labelledby", old); t != "" {
+		return t, nvdaFromRelated
+	}
+	if l, _ := liveAttrAt(b, u, id, "aria-label", old); jsTrim(l) != "" {
+		return l, nvdaFromAttribute
+	}
+	tag := b.Nodes[id].Tag
+	if tag == "IMG" || tag == "AREA" || (tag == "INPUT" && liveToken(b, id, "type") == "image") {
+		if alt, ok := liveAttrAt(b, u, id, "alt", old); ok {
+			return alt, nvdaFromAttribute
+		}
+	}
+	if nvdaNameFromContents(b, id) {
+		if t := liveNorm(nvdaContentText(b, u, id, old)); t != "" {
+			return t, nvdaFromContents
+		}
+	}
+	if t, _ := liveAttrAt(b, u, id, "title", old); jsTrim(t) != "" {
+		return t, nvdaFromTitle
+	}
+	return "", nvdaFromNone
+}
+
+// nvdaLiveDescription is element id's accessible description before the
+// batch (old) or now, its name coming from nameFrom, in Blink's order
+// (AXNodeObject::Description): its aria-describedby targets' text when not
+// blank, its aria-description when not blank, then its title when that
+// isn't its name and, trimmed, isn't its text.
+func nvdaLiveDescription(b liveBatch, u liveUndo, refs nvdaRefs, id int, old bool, nameFrom string) string {
+	if t := nvdaRelatedText(b, u, refs, id, "aria-describedby", old); t != "" {
+		return t
+	}
+	if d, _ := liveAttrAt(b, u, id, "aria-description", old); jsTrim(d) != "" {
+		return d
+	}
+	if nameFrom == nvdaFromTitle {
+		return ""
+	}
+	if t, _ := liveAttrAt(b, u, id, "title", old); jsTrim(t) != "" && liveNorm(t) != liveNorm(nvdaContentText(b, u, id, old)) {
+		return t
+	}
+	return ""
+}
+
+// nvdaRefText is the text an element referred to by aria-labelledby or
+// aria-describedby gives, before the batch or now, hidden or not: its
+// aria-label when not blank, an image's alt, its contents when not blank,
+// else its title.
+func nvdaRefText(b liveBatch, u liveUndo, id int, old bool) string {
+	n, ok := b.Nodes[id]
+	if !ok || n.Type != 1 {
+		return ""
+	}
+	if l, _ := liveAttrAt(b, u, id, "aria-label", old); jsTrim(l) != "" {
+		return l
+	}
+	if n.Tag == "IMG" {
+		alt, _ := liveAttrAt(b, u, id, "alt", old)
+		return alt
+	}
+	if t := nvdaContentText(b, u, id, old); jsTrim(t) != "" {
+		return t
+	}
+	t, _ := liveAttrAt(b, u, id, "title", old)
+	return t
+}
+
+// nvdaContentText is element id's contents' text as a name takes it,
+// before the batch or now, raw: its child text, a child element's own
+// text (nvdaRefText, a block's set off by spaces), a <br> a space; hidden
+// children (aria-hidden="true", hidden, display:none) and scripts left
+// out.
+func nvdaContentText(b liveBatch, u liveUndo, id int, old bool) string {
+	var out strings.Builder
+	var walk func(id int, depth int)
+	walk = func(id int, depth int) {
+		kids := b.Nodes[id].Children
+		if old {
+			kids = liveChildrenBefore(b, u, id)
+		}
+		for _, c := range kids {
+			n, ok := b.Nodes[c]
+			if !ok {
+				continue
+			}
+			switch {
+			case n.Type == 3:
+				if old {
+					out.WriteString(liveDataBefore(b, u, c))
+				} else {
+					out.WriteString(n.Data)
+				}
+			case n.Type != 1 || liveSkip[n.Tag] || nvdaHiddenChild(b, u, c, old):
+			case n.Tag == "BR":
+				out.WriteString(" ")
+			default:
+				d := nvdaDisplay(b, c)
+				block := !strings.HasPrefix(d, "inline") && d != "contents"
+				if block {
+					out.WriteString(" ")
+				}
+				if l, _ := liveAttrAt(b, u, c, "aria-label", old); jsTrim(l) != "" {
+					out.WriteString(l)
+				} else if n.Tag == "IMG" {
+					alt, _ := liveAttrAt(b, u, c, "alt", old)
+					out.WriteString(alt)
+				} else if depth < 64 {
+					walk(c, depth+1)
+				}
+				if block {
+					out.WriteString(" ")
+				}
+			}
+		}
+	}
+	walk(id, 0)
+	return out.String()
 }
 
 // nvdaTextObject is the object Chromium puts the text of element obj in: the

@@ -278,6 +278,150 @@ func TestNVDALiveSpoken(t *testing.T) {
 			t.Errorf("%+v, want %+v (A to B and back is no change)", got, want)
 		}
 	})
+	// The computed name and description are compared, whatever their
+	// source: a name from contents isn't spoken (its text events are), a
+	// description always is (Chromium's NAMECHANGE, DESCRIPTIONCHANGE).
+	polite := func(texts ...string) []liveSpoken {
+		var out []liveSpoken
+		for _, x := range texts {
+			out = append(out, liveSpoken{Politeness: "polite", Text: x})
+		}
+		return out
+	}
+	t.Run("an image's alt changed", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		img := addEl(tb, root, "IMG", "inline", "alt", "Done")
+		tb.b.Records = []liveRecord{{Type: "attributes", Target: img, Attr: "alt", Old: str("Loading")}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Done"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+		// Behind an aria-label, alt isn't the name.
+		setNode(tb, img, func(n *liveNode) { n.Attrs["aria-label"] = "Status" })
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("behind aria-label: %+v, want nothing", got)
+		}
+	})
+	t.Run("a title changed: the description of a button named by its text", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "title", "New title")
+		addText(tb, button, "x")
+		tb.b.Records = []liveRecord{{Type: "attributes", Target: button, Attr: "title", Old: str("Old")}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("New title"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+		// A title that is the text is no description.
+		setNode(tb, button, func(n *liveNode) { n.Attrs["title"] = " x " })
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("title is the text: %+v, want nothing", got)
+		}
+	})
+	t.Run("a title changed: the name of an image with no alt", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		img := addEl(tb, root, "IMG", "inline", "title", "Chart, March")
+		tb.b.Records = []liveRecord{{Type: "attributes", Target: img, Attr: "title", Old: str("Chart, February")}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Chart, March"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("aria-describedby set", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-describedby", "dd")
+		addText(tb, button, "Save")
+		addText(tb, addEl(tb, root, "SPAN", "inline", "id", "dd"), "old hint")
+		tb.b.Records = []liveRecord{{Type: "attributes", Target: button, Attr: "aria-describedby"}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("old hint"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("aria-labelledby target's text changed outside the region", func(t *testing.T) {
+		tb := newTestBatch()
+		label := addEl(tb, 0, "SPAN", "inline", "id", "lbl")
+		text := addText(tb, label, "Stop")
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-labelledby", "lbl")
+		addText(tb, button, "■")
+		tb.b.Records = []liveRecord{{Type: "characterData", Target: text, Old: str("Start")}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Stop"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+		// With "text" not relevant, silent.
+		setNode(tb, root, func(n *liveNode) { n.Attrs["aria-relevant"] = "additions" })
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("additions only: %+v, want nothing", got)
+		}
+	})
+	t.Run("aria-describedby target's text changed, the target hidden", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-describedby", "h")
+		addText(tb, button, "Pay")
+		hint := addEl(tb, root, "SPAN", "inline", "id", "h", "hidden", "")
+		text := addText(tb, hint, "Card declined")
+		tb.b.Records = []liveRecord{{Type: "characterData", Target: text, Old: str("")}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Card declined"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("aria-label removed: the name falls back to contents", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "title", "Pause")
+		addText(tb, button, "▶")
+		tb.b.Records = []liveRecord{{Type: "attributes", Target: button, Attr: "aria-label", Old: str("Play")}}
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("%+v, want nothing", got)
+		}
+	})
+	t.Run("name and description changed together: the description first", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "Pause", "aria-description", "Playing")
+		tb.b.Records = []liveRecord{
+			{Type: "attributes", Target: button, Attr: "aria-label", Old: str("Play")},
+			{Type: "attributes", Target: button, Attr: "aria-description", Old: str("Stopped")},
+		}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Playing", "Pause"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+}
+
+// Blink's name and description order (nvdaLiveName, nvdaLiveDescription),
+// before the batch and now.
+func TestNVDALiveName(t *testing.T) {
+	tb := newTestBatch()
+	root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+	lbl := addEl(tb, root, "SPAN", "inline", "id", "lbl")
+	addText(tb, lbl, "  ")
+	link := addEl(tb, root, "A", "inline", "href", "/x", "aria-labelledby", "lbl", "title", "Opens a page")
+	addText(tb, link, "Go ")
+	addText(tb, addEl(tb, link, "SPAN", "inline", "aria-hidden", "true"), "→")
+	addText(tb, addEl(tb, link, "B", "inline"), "home")
+	tb.b.Records = []liveRecord{{Type: "attributes", Target: link, Attr: "title", Old: nil}}
+	u := liveUndoOf(tb.b)
+	refs := nvdaRefsOf(tb.b)
+	// The blank label is skipped; the hidden arrow left out of the contents.
+	if name, from := nvdaLiveName(tb.b, u, refs, link, false); name != "Go home" || from != nvdaFromContents {
+		t.Errorf("name %q from %q, want %q from contents", name, from, "Go home")
+	}
+	if d := nvdaLiveDescription(tb.b, u, refs, link, false, nvdaFromContents); d != "Opens a page" {
+		t.Errorf("description %q, want the title", d)
+	}
+	if d := nvdaLiveDescription(tb.b, u, refs, link, true, nvdaFromContents); d != "" {
+		t.Errorf("description before %q, want none", d)
+	}
+	// With no href, a link's name isn't from contents: the title is the name.
+	setNode(tb, link, func(n *liveNode) { delete(n.Attrs, "href") })
+	if name, from := nvdaLiveName(tb.b, u, refs, link, false); name != "Opens a page" || from != nvdaFromTitle {
+		t.Errorf("no href: name %q from %q, want the title", name, from)
+	}
+	if d := nvdaLiveDescription(tb.b, u, refs, link, false, nvdaFromTitle); d != "" {
+		t.Errorf("no href: description %q, want none (the title is the name)", d)
+	}
 }
 
 // White space alone between a log's block messages isn't in Chromium's
