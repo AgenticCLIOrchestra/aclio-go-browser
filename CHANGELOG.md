@@ -12,12 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - on focus and NVDA+Tab, `<canvas aria-label="Chart">` is "Chart", "graphic"
   - in browse mode it is a single-line graphic, its name its text: "graphic", "Chart" by line, "Chart", "graphic" by G; inside a link it is a graphic of its own ("same page", "link", "graphic", "Pie", "Pie chart")
   - a canvas with fallback content stays a "canvas" (IA2_ROLE_CANVAS), layout in browse mode, its content read; so is a canvas focus is inside. NVDA+F1 gives it IA2_ROLE_CANVAS
+  - object navigation, the mouse and NVDA+F1's role line (`objectElement` in `session/review.go`, and the Windows review paths that use it): a canvas is a graphic, or a canvas with fallback content, where it was a section ("Chart", "graphic"; "Sales", "canvas")
   - `preset.AXState.CanvasFallback` (set by the session from the DOM) tells the two apart
 - VoiceOver is unchanged
 
 ### Changed
 - The README (Roles; Outputs, abbreviations, videos, audio, embedded objects, canvases and option groups) describes it
-- New tests: `TestNVDABrowseCanvas`, `TestE2EQuickNavGraphicCanvas`; updated: `TestAnnounceNVDARoles`, `TestVoiceOverRoleWords`, `TestE2EVoiceOverRoleDescriptions`
+- New tests: `TestNVDABrowseCanvas`, `TestE2EQuickNavGraphicCanvas`; updated: `TestAnnounceNVDARoles`, `TestVoiceOverRoleWords`, `TestE2EVoiceOverRoleDescriptions`, `TestE2ENVDADevInfo`
 
 ## [0.386.14] - 2026-12-21
 
