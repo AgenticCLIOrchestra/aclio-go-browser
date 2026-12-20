@@ -140,7 +140,7 @@ func voBrailleChordFor(dots string, space bool) voBrailleChord {
 	return c
 }
 
-// list is c's dots, in order.
+// voBrailleList is c's dots, in order.
 func voBrailleList(c voBrailleChord) []int {
 	var out []int
 	for d := 1; d <= 8; d++ {
@@ -151,7 +151,7 @@ func voBrailleList(c voBrailleChord) []int {
 	return out
 }
 
-// cell is c's dots written in order ("145").
+// voBrailleCell is c's dots written in order ("145").
 func voBrailleCell(c voBrailleChord) string {
 	var b strings.Builder
 	for _, d := range voBrailleList(c) {
@@ -160,7 +160,7 @@ func voBrailleCell(c voBrailleChord) string {
 	return b.String()
 }
 
-// written is c as a press action writes it: its keys in dot order, then
+// voBrailleWritten is c as a press action writes it: its keys in dot order, then
 // Space ("f+j", "d+k+Space", "Space").
 func voBrailleWritten(c voBrailleChord) string {
 	var parts []string
@@ -173,7 +173,7 @@ func voBrailleWritten(c voBrailleChord) string {
 	return strings.Join(parts, "+")
 }
 
-// name is c as VoiceOver's keyboard help and Commands menu name it, as
+// voBrailleName is c as VoiceOver's keyboard help and Commands menu name it, as
 // Apple writes a braille display's keys: "Dot 1", "Dots 1-4", "Dots 1-4-5
 // + Space", "Space" (low confidence: Apple prints none of them).
 func voBrailleName(c voBrailleChord) string {
