@@ -122,6 +122,9 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 // reports what happened. It reaches neither NVDA nor the page.
 // What it left for Chrome to do (vowindow.go) runs once VoiceOver lets go.
 func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
+	if res, ok, err := voTrackpadChromeMenu(b, g); ok {
+		return voRunThen(b, res, err)
+	}
 	msg, err := voiceOverGestureTaken(b, g)
 	return voRunThen(b, msg, err)
 }
@@ -166,8 +169,36 @@ func voiceOverGestureTaken(b *Browser, g action.VOGestureName) (*string, error) 
 	if err != nil || res == nil {
 		return res, err
 	}
-	s := fmt.Sprintf("Trackpad Commander, %s (%s): %s", g, cmd.what, *res)
+	what := cmd.what
+	if _, w, ok := voTrackpadMenuKey(g); open && ok {
+		what = w // the menu's key, not the page command the gesture is outside it
+	}
+	s := fmt.Sprintf("Trackpad Commander, %s (%s): %s", g, what, *res)
 	return &s, nil
+}
+
+// voTrackpadChromeMenu gives gesture g to Chrome's Mac menu (the menu bar
+// VO+M and twoFingerDoubleTapTop open, or the context menu VO+Shift+M opens)
+// as the key it stands for there (voTrackpadMenuKey), when Trackpad
+// Commander is on and that menu is open; ok is whether it did.
+func voTrackpadChromeMenu(b *Browser, g action.VOGestureName) (res *string, ok bool, err error) {
+	key, what, has := voTrackpadMenuKey(g)
+	a := b.announcer
+	if !has || a == nil {
+		return nil, false, nil
+	}
+	a.mu.Lock()
+	on := a.vo != nil && a.vo.trackpad && a.vo.menu == nil
+	a.mu.Unlock()
+	if !on || !voChromeMenuOpen(b) {
+		return nil, false, nil
+	}
+	handled, res, err := voChromeMenuKey(b, key, typingTimed)
+	if !handled || err != nil || res == nil {
+		return res, handled, err
+	}
+	s := fmt.Sprintf("Trackpad Commander, %s (%s): %s", g, what, *res)
+	return &s, true, nil
 }
 
 // voTrackpadDo does gesture g's command cmd for voiceOverGesture, with
@@ -190,14 +221,14 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 	// and split-tap and the scrub as the keys they stand for
 	// (voTrackpadMenuKey), said as the menu says them.
 	if open {
-		if k, ok := voTrackpadMenuKey(g); ok {
+		if k, _, ok := voTrackpadMenuKey(g); ok {
 			s, err := voMenuKey(a, parseKey(k))
 			if err != nil {
 				return nil, err
 			}
 			return &s, nil
 		}
-		return msg("VoiceOver's menu, Find field, custom label field, keyboard help or scrolling has the keys: the gesture isn't simulated there, and nothing happened (twoFingerScrub, Escape, closes it).")
+		return msg("VoiceOver's menu has the keys: this gesture isn't simulated there and nothing happened (flickDown / flickUp move, doubleTap or splitTap chooses, twoFingerScrub closes it).")
 	}
 	// Its Find field, custom label field, keyboard help and scrolling
 	// (VO-Shift-S) take only the scrub, as the Escape it is.
@@ -339,16 +370,16 @@ func voTrackpadEdgeTap(g action.VOGestureName) bool {
 // moving through it and a double-tap activating the action. The rotor
 // menus, Item Chooser and VoiceOver's other menus and choosers behaving the
 // same is low confidence, by analogy: Apple's table says nothing of them.
-func voTrackpadMenuKey(g action.VOGestureName) (string, bool) {
+func voTrackpadMenuKey(g action.VOGestureName) (key, what string, ok bool) {
 	switch g {
 	case action.VOGestureFlickDown:
-		return "ArrowDown", true
+		return "ArrowDown", "ArrowDown in VoiceOver's menu", true
 	case action.VOGestureFlickUp:
-		return "ArrowUp", true
+		return "ArrowUp", "ArrowUp in VoiceOver's menu", true
 	case action.VOGestureDoubleTap, action.VOGestureSplitTap:
-		return "Enter", true
+		return "Enter", "Return in VoiceOver's menu", true
 	case action.VOGestureTwoFingerScrub:
-		return "Escape", true
+		return "Escape", "Escape in VoiceOver's menu", true
 	}
-	return "", false
+	return "", "", false
 }

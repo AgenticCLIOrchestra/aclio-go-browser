@@ -109,12 +109,12 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureFlickDown: "ArrowDown", action.VOGestureFlickUp: "ArrowUp",
 		action.VOGestureDoubleTap: "Enter", action.VOGestureSplitTap: "Enter", action.VOGestureTwoFingerScrub: "Escape",
 	} {
-		if got, ok := voTrackpadMenuKey(g); !ok || got != want {
+		if got, _, ok := voTrackpadMenuKey(g); !ok || got != want {
 			t.Errorf("%s in a menu: %q, %v; want %q", g, got, ok, want)
 		}
 	}
 	for _, g := range []action.VOGestureName{action.VOGestureFlickRight, action.VOGestureTap, action.VOGestureTwoFingerFlickRight, action.VOGestureTwoFingerDoubleTapTop} {
-		if k, ok := voTrackpadMenuKey(g); ok {
+		if k, _, ok := voTrackpadMenuKey(g); ok {
 			t.Errorf("%s in a menu: %q, want refused", g, k)
 		}
 	}

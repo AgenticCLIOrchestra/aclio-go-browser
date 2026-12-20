@@ -1576,7 +1576,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     `twoFingerDoubleTapBottom` (go to the Dock) is VO+D, which leaves the browser and
     says nothing, as the key does; `twoFingerDoubleTapLeft` (open the Application Chooser) is VO+Fn+F1+F1;
     `twoFingerDoubleTapRight` (open the Window Chooser for open windows and system dialogs) is VO+Fn+F2+F2.
-  - In VoiceOver's open menus (the rotor menus, the Item Chooser, the Actions menu, the help, Commands and
+  - In VoiceOver's open menus (Chrome's Mac menu bar VO+M and context menu VO+Shift+M open, the rotor menus, the Item Chooser, the Actions menu, the help, Commands and
     Notifications menus, the Hot Spot, Activity, Window and Application Choosers) `flickDown` / `flickUp` are ArrowDown
     / ArrowUp, moving the selection, and `doubleTap` / `splitTap` Return, choosing it (performing the action, jumping
     to the rotor item), said as the keys are; `twoFingerScrub` is Escape. For the Actions menu this is medium

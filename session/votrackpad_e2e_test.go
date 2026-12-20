@@ -423,7 +423,13 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 	// The edge double-taps.
 	like(action.VOGestureTwoFingerDoubleTapTop, "VO+M", []string{"menu bar", "Apple", "menu bar item"}, "moved to the menu bar")
-	both("Escape")
+	// Chrome's menu bar takes the menu gestures as its keys.
+	like(action.VOGestureFlickDown, "ArrowDown", nil, "ArrowDown in VoiceOver's menu")
+	like(action.VOGestureTwoFingerScrub, "Escape", nil, "Escape in VoiceOver's menu")
+	like(action.VOGestureTwoFingerScrub, "Escape", nil, "Escape in VoiceOver's menu") // the first closed the Apple menu
+	if voChromeMenuOpen(gest) {
+		t.Error("the menu bar is still open after the scrub")
+	}
 	if vo := like(action.VOGestureTwoFingerDoubleTapRight, "VO+Fn+F2+F2", nil, "Window Chooser"); len(vo) == 0 || vo[0] != "Window Chooser" || !voMenuOpen(gest) {
 		t.Errorf("twoFingerDoubleTapRight: VoiceOver %q, want the Window Chooser open", vo)
 	}
