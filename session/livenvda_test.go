@@ -202,6 +202,7 @@ func TestNVDALiveSpoken(t *testing.T) {
 			{"name and text", []string{"aria-live", "polite"}, "BUTTON", str("Pause"), true, str("Play"), []string{"Pause"}},
 			{"text alone", []string{"aria-live", "polite"}, "BUTTON", nil, false, nil, []string{"Pause"}},
 			{"name set where it came from contents", []string{"aria-live", "polite"}, "BUTTON", str("Pause"), true, nil, []string{"Pause"}},
+			{"label equal to the old name from contents", []string{"aria-live", "polite"}, "BUTTON", str("Play"), true, nil, []string{"Pause"}},
 			{"aria-label removed", []string{"aria-live", "polite"}, "BUTTON", nil, true, str("Play"), []string{"Pause"}},
 			{"atomic region", []string{"role", "status"}, "BUTTON", str("Pause"), true, str("Play"), []string{"Now: Pause"}},
 			{"additions alone", []string{"aria-live", "polite", "aria-relevant", "additions"}, "BUTTON", str("Pause"), true, str("Play"), nil},
@@ -226,6 +227,22 @@ func TestNVDALiveSpoken(t *testing.T) {
 			}
 			if got := nvdaLiveSpoken(tb.b); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: %+v, want %+v", c.name, got, want)
+			}
+		}
+	})
+	t.Run("the text in an inline child of the renamed button", func(t *testing.T) {
+		for _, tag := range []string{"B", "SPAN"} {
+			tb := newTestBatch()
+			root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+			button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "Pause")
+			in := addEl(tb, button, tag, "inline")
+			x := addText(tb, in, "Pause")
+			tb.b.Records = []liveRecord{
+				{Type: "characterData", Target: x, Old: str("Play")},
+				{Type: "attributes", Target: button, Attr: "aria-label", Old: str("Play")},
+			}
+			if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Pause"}}; !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: %+v, want %+v", tag, got, want)
 			}
 		}
 	})

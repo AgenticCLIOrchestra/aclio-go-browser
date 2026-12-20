@@ -182,7 +182,7 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 	}
 	for _, obj := range objs {
-		if nvdaNameChanged(b, u, obj, "aria-label") {
+		if nvdaLabelRenamed(b, u, nvdaTextObject(b, obj)) {
 			continue // the name change speaks it (Chromium fires no text event)
 		}
 		s, ok := nvdaSpeakable(b, added, obj)
@@ -217,7 +217,11 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 	done := map[elAttr]bool{}
 	for _, r := range named {
 		el := r.Target
-		if done[elAttr{el, r.Attr}] || !nvdaNameChanged(b, u, el, r.Attr) {
+		changed := nvdaNameChanged(b, u, el, r.Attr)
+		if r.Attr == "aria-label" {
+			changed = nvdaLabelRenamed(b, u, el)
+		}
+		if done[elAttr{el, r.Attr}] || !changed {
 			continue
 		}
 		done[elAttr{el, r.Attr}] = true
@@ -245,6 +249,61 @@ func nvdaNameChanged(b liveBatch, u liveUndo, el int, attr string) bool {
 	was, _ := liveAttrBefore(b, u, el, attr)
 	tag := b.Nodes[el].Tag
 	return now != was && jsTrim(now) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN"))
+}
+
+// nvdaLabelName is element el's name and whether it comes from its
+// aria-label, before the batch (old) or now; otherwise it is its contents.
+func nvdaLabelName(b liveBatch, u liveUndo, el int, old bool) (string, bool) {
+	label, _ := liveAttr(b, el, "aria-label")
+	if old {
+		label, _ = liveAttrBefore(b, u, el, "aria-label")
+	}
+	tag := b.Nodes[el].Tag
+	if jsTrim(label) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
+		return liveNorm(label), true
+	}
+	return liveNorm(nvdaContents(b, u, el, old)), false
+}
+
+// nvdaContents is element id's text with its children's, before the batch
+// (old) or now.
+func nvdaContents(b liveBatch, u liveUndo, id int, old bool) string {
+	var s strings.Builder
+	for _, t := range nvdaHypertext(b, u, id, old) {
+		if t.obj == 0 {
+			s.WriteRune(t.ch)
+		} else {
+			s.WriteString(nvdaContents(b, u, t.obj, old))
+			s.WriteByte(' ')
+		}
+	}
+	return s.String()
+}
+
+// nvdaLabelRenamed reports whether element el's name changed over the batch
+// and now comes from its aria-label: Chromium then fires a name change and
+// no text events (a name from contents keeps them).
+func nvdaLabelRenamed(b liveBatch, u liveUndo, el int) bool {
+	now, fromLabel := nvdaLabelName(b, u, el, false)
+	was, _ := nvdaLabelName(b, u, el, true)
+	return fromLabel && now != was
+}
+
+// nvdaTextObject is the object Chromium puts the text of element obj in: the
+// nearest of obj and its ancestors that isn't a roleless inline element,
+// which Blink ignores.
+func nvdaTextObject(b liveBatch, obj int) int {
+	for obj != 0 {
+		n := b.Nodes[obj]
+		if liveRoleOf(b, obj) != "" || nvdaDisplay(b, obj) != "inline" || nvdaNotInlineBox[n.Tag] {
+			break
+		}
+		if _, ok := b.Nodes[n.Parent]; !ok || n.Parent == 0 {
+			break
+		}
+		obj = n.Parent
+	}
+	return obj
 }
 
 // nvdaLive is what NVDA's live region support makes of an object: its
