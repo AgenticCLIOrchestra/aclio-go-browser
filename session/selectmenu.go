@@ -49,8 +49,8 @@ import (
 // implicitly, as SubmitImplicitly does: a click on the form's first enabled
 // submit button, nothing without one, on the keypress so the page can cancel
 // it. Letters still pick an option by type-ahead (the keypress path, left to
-// Chromium). The open dropdown is the same. NVDA's feed then follows the page as on a Mac,
-// where there is no NVDA.
+// Chromium). The open dropdown is the same. NVDA's feed then follows the page
+// as on a Mac, where there is no NVDA.
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is
