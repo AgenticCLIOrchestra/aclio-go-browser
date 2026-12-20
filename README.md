@@ -2214,10 +2214,11 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   documents, images, lists, list items, progress bars, toolbars, tool tips, …) and a submenu item's (`aria-haspopup`
   `true` or `menu`) expanded or collapsed state, in NVDA's state order ("Home link focused visited linked"), and never
   "not selected" ("not checked", "not pressed" and "off" stay). A table, grid or tree grid says its size ("Scores table
-  focused with 3 rows and 2 columns", `aria-rowcount` / `aria-colcount` first), and NVDA then forgets the table it spoke last, so the next
-  cell is read as entering a new one. With nothing focused it reads the document, Chromium's focus then: "<title>
-  document focused read only", in focus mode followed by its text, its first line or "selected …" (see focus lost's
-  "The document's text"; in browse mode NVDA reads no text for the root of its browse mode document).
+  focused with 3 rows and 2 columns", `aria-rowcount` / `aria-colcount` first), and NVDA then forgets the table it
+  spoke last, so the next cell is read as entering a new one. With nothing focused it reads the document,
+  Chromium's focus then: "<title> document focused read only", in focus mode followed by its text, its first line
+  or "selected …" (see focus lost's "The document's text"; in browse mode NVDA reads no text for the root of its
+  browse mode document).
 - **NVDA+T** (`title`) reads Chrome's window title, "<title> - Google Chrome", or the page's address when it has no
   title.
 - **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.";
