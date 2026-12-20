@@ -1577,9 +1577,12 @@ func wrapParagraph(p vbufLine, maxLen int) []vbufLine {
 			}
 			piece := string(r[from:to])
 			lead := utf8.RuneCountInString(piece) - utf8.RuneCountInString(strings.TrimLeftFunc(piece, unicode.IsSpace))
-			if t := strings.TrimSpace(piece); t != "" {
-				lines[l].segs = append(lines[l].segs, vbufSeg{node: s.node, text: t, field: s.field, at: s.at + from + lead, cut: s.field})
+			t := strings.TrimSpace(piece)
+			if t == "" {
+				// Only white space on this line: NVDA reads it "blank".
+				t, lead = " ", 0
 			}
+			lines[l].segs = append(lines[l].segs, vbufSeg{node: s.node, text: t, field: s.field, at: s.at + from + lead, cut: s.field})
 			from = to
 		}
 	}

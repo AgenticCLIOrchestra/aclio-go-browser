@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -335,5 +336,43 @@ func TestVbufLineWrapLikeNVDA(t *testing.T) {
 	vo := vbufFromNodesFor(nodes, pageDOM{display: map[int]string{2: "block", 4: "inline"}}, nil, false, true)
 	if len(vo.lines) != 1 || lineText(vo.lines[0]) != "See "+text {
 		t.Errorf("VoiceOver: lines = %d, want the link whole on one", len(vo.lines))
+	}
+}
+
+// A white-space-only line is kept as a "blank" segment, and a cut link's
+// selection point is mapped onto the static text holding it.
+func TestVbufCutLinkSelectionAndBlankLine(t *testing.T) {
+	wide := vbufLine{segs: []vbufSeg{{node: 1, text: "a" + strings.Repeat(" ", 200) + "b"}}}
+	got := wrapParagraph(wide, 100)
+	for i, l := range got {
+		if len(l.segs) == 0 {
+			t.Errorf("line %d has no segments", i+1)
+		}
+	}
+
+	t1, t2 := strings.Repeat("x", 100), strings.Repeat("y", 60)
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "paragraph", false, "", "4"),
+		axn("4", "2", "link", false, t1+t2, "41", "42"),
+		axn("41", "4", "StaticText", true, t1),
+		axn("42", "4", "StaticText", true, t2),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 4: "inline"}}, nil)
+	if len(buf.lines) < 2 {
+		t.Fatalf("%d lines, want a cut link", len(buf.lines))
+	}
+	starts := make([]int, len(buf.lines))
+	pos := 0
+	for i, l := range buf.lines {
+		starts[i] = pos
+		pos += utf8.RuneCountInString(lineText(l)) + 1
+	}
+	id, off, name, ok := domPoint(buf, starts, starts[1]+5)
+	if !ok || id != 5 || name != t2 || off != 5 {
+		t.Errorf("domPoint = %d, %d, %q, %v, want node 5 at 5 in its text", id, off, name, ok)
 	}
 }
