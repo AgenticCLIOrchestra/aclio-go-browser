@@ -59,6 +59,13 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Music"), AXState: AXState{Checked: ptr("false")}}, []string{"Music", "not checked"}},
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Photos"), AXState: AXState{Checked: ptr("mixed")}}, []string{"Photos", "half checked"}},
 		{&FocusedElement{Role: ptr("option"), Name: ptr("Red"), AXState: AXState{Selected: ptr(false), Checked: ptr("true")}}, []string{"Red", "not selected", "checked"}},
+		// An aria-roledescription is spoken even for the roles NVDA leaves
+		// unspoken on focus (getPropertiesSpeech's roleText).
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Apple"), AXState: AXState{RoleDescription: ptr("fruit"), Selected: ptr(false)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3},
+			[]string{"Apple", "fruit", "not selected", "1 of 3"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Bold"), AXState: AXState{RoleDescription: ptr("formatting command")}}, []string{"Bold", "formatting command"}},
+		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("src"), AXState: AXState{RoleDescription: ptr("folder"), Expanded: ptr(false)}}, []string{"src", "folder", "collapsed"}},
+		{&FocusedElement{Role: ptr("listitem"), Name: ptr("Milk"), AXState: AXState{RoleDescription: ptr("grocery")}}, []string{"Milk", "grocery"}},
 		// A focusable generic element is Chrome's IA2_ROLE_SECTION: "section".
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{"section"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("Copier")}, []string{"Copier", "section"}},
@@ -384,6 +391,13 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	}
 	if st := NVDATableCellAfter(nil, mail, ann); st != (NVDATableCellState{Table: 5, Row: 2, RowSpan: 1, Column: 2, ColumnSpan: 1}) {
 		t.Errorf("cell after = %+v", st)
+	}
+	// A named cell's aria-roledescription is spoken (getPropertiesSpeech's
+	// roleText wins over silentRolesOnFocus), before its place.
+	task := cell("Buy milk", 2, 1, "Name")
+	task.State.RoleDescription = ptr("task")
+	if got, want := AnnounceNVDA(nil, nil, link(34, "Edit", task), nil), []string{"People", "table", "Buy milk", "task", "row 2", "Name", "column 1", "Edit", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named cell with a role description = %q, want %q", got, want)
 	}
 	named := link(32, "Bob", cell("Bob", 3, 1, "Name"))
 	if got, want := AnnounceNVDA(nil, nil, named, mail), []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}; !reflect.DeepEqual(got, want) {
