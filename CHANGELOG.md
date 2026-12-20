@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.382.1] - 2026-12-20
 
 ### Changed
-- Requires aclio-go v0.28.0 (from v0.27.0): `codex.RunOpts.Config`, Codex configuration overrides passed as `-c key=value`, which apply with `--ignore-user-config` too. Turn mode and MCP mode run Codex with `--ignore-user-config`, so your `config.toml` isn't loaded there; a setting a run needs from it (a custom `model_provider` pointing at a proxy, say) can now be given as `CodexOpts.Config`, which reaches the runs as given (keys under `sandbox_mode`, `approval_policy`, `mcp_servers` and `model` are rejected by aclio-go, so the read-only sandbox and the MCP servers stay as set here). No code change here
+- Requires aclio-go v0.28.0 (from v0.27.0): `codex.RunOpts.Config`, Codex configuration overrides passed as `-c key=value`, which apply with `--ignore-user-config` too. Turn mode and MCP mode run Codex with `--ignore-user-config`, so your `config.toml` isn't loaded there; a setting a run needs from it (a custom `model_provider` pointing at a proxy, say) can now be given as `CodexOpts.Config`, which reaches the runs as given (keys under `sandbox_mode`, `approval_policy`, `mcp_servers` and `model` are rejected by aclio-go, so the read-only sandbox and the MCP servers stay as set here)
+- `agent.CheckCodexConfig`: turn mode and MCP mode return an error for a `CodexOpts.Config` key under `web_search`, `features` or `tools`, which could switch on a Codex tool (live web search, say) the agent's fixed tools exclude
 - The README's `--ignore-user-config` passages point to `CodexOpts.Config`
 - Tests: `TestLockDown` and `TestMCPRequestCodex` check a caller's `CodexOpts.Config` reaches the run, and the caller's map is unchanged
 

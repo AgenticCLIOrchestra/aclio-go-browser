@@ -207,6 +207,9 @@ func mcpRequest(base aclio.Request, prompt, exe string, cfg []byte, lookupEnv fu
 		if r.CodexOpts != nil {
 			c = *r.CodexOpts
 		}
+		if err := agent.CheckCodexConfig(c.Config); err != nil {
+			return aclio.Request{}, err
+		}
 		// Codex's own server rather than the shared one: its tools can be
 		// narrowed and its timeouts set.
 		c.MCPServers = map[string]codex.MCPServer{mcpServerName: {

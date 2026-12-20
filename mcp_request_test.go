@@ -99,3 +99,11 @@ func TestMCPRequestOtherProvider(t *testing.T) {
 		t.Error("runMCP gemini: no error")
 	}
 }
+
+func TestMCPRequestCodexToolConfig(t *testing.T) {
+	base := aclio.Request{Provider: aclio.Codex, Dir: "/w/agent",
+		CodexOpts: &codex.RunOpts{Config: map[string]string{"features.web_search_request": "true"}}}
+	if _, err := mcpRequest(base, "p", "/bin/me", []byte(`{}`), envOf(nil)); err == nil {
+		t.Error("a features.* Config key should fail")
+	}
+}

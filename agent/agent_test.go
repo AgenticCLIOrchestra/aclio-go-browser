@@ -1260,3 +1260,18 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckCodexConfigToolKeys(t *testing.T) {
+	for _, key := range []string{"web_search", "features.web_search_request", "features.web_search_cached", "tools.web_search", "tools"} {
+		cfg := map[string]string{"model_provider": `"proxy"`, key: "true"}
+		if err := CheckCodexConfig(cfg); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("%s: err = %v", key, err)
+		}
+		if _, err := lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", CodexOpts: &codex.RunOpts{Config: cfg}}); err == nil {
+			t.Errorf("%s: lockDown should fail", key)
+		}
+	}
+	if err := CheckCodexConfig(map[string]string{"model_provider": `"p"`, "model_providers.p.base_url": `"u"`, "web_search_mode": `"x"`}); err != nil {
+		t.Errorf("allowed keys: %v", err)
+	}
+}

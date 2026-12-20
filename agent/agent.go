@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -321,6 +322,9 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		if base.CodexOpts != nil {
 			c = *base.CodexOpts
 		}
+		if err := CheckCodexConfig(c.Config); err != nil {
+			return aclio.Request{}, err
+		}
 		c.Sandbox = codex.SandboxReadOnly
 		// The working dir is usually a fresh directory, not a git checkout.
 		c.SkipGitRepoCheck = true
@@ -335,6 +339,25 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		return aclio.Request{}, fmt.Errorf("agent: unknown provider %q", base.Provider)
 	}
 	return base, nil
+}
+
+// toolConfigKeys are the first key segments of a Codex Config key that would
+// switch one of Codex's own tools on or off (web_search, features.*, tools.*):
+// the agent's tools are fixed, so aclio-go's reserved keys aren't enough.
+var toolConfigKeys = []string{"web_search", "features", "tools"}
+
+// CheckCodexConfig reports an error for a CodexOpts.Config key whose first
+// segment is web_search, features or tools: such a key could give the agent a
+// tool (live web search, say) the library keeps out. Other keys (a custom
+// model_provider, say) are fine. The error names the key, never its value.
+func CheckCodexConfig(config map[string]string) error {
+	for _, key := range slices.Sorted(maps.Keys(config)) {
+		first, _, _ := strings.Cut(key, ".")
+		if slices.Contains(toolConfigKeys, strings.TrimSpace(first)) {
+			return fmt.Errorf("agent: CodexOpts.Config key %q would change the agent's tools, which are fixed", key)
+		}
+	}
+	return nil
 }
 
 func checkDir(dir string) error {
