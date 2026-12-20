@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.381.0] - 2026-12-20
+
+### Added
+- The list's context menu in three of NVDA's own dialogs. The Applications key, Shift+Applications and Shift+F10 (`wx.EVT_CONTEXT_MENU`) now pop up NVDA's menu, built as `onContextMenu` builds it. Until now the result said the menu "isn't simulated: nothing happened":
+  - Symbol Pronunciation (`SpeechSymbolsDialog.onContextMenu`, NVDA 2027.2): "Re&move" (`OnRemoveClick`), only on a symbol the user added (`isBuiltin`). On a built-in symbol the menu is empty, and nothing pops up, as with the Input Gestures dialog's empty menu
+  - Speech Dictionary (`DictionaryDialog.onContextMenu`): "&Edit" (`onEditClick`) and "&Remove" (`onRemoveClick`), whether or not an entry is selected. Edit with none selected does nothing, and focus is back on the list
+  - Configuration Profiles (`ProfilesDialog.onContextMenu`): "&New" and "&Triggers...", then, on a profile other than the normal configuration, "Manual deactivate" or "Manual activate" (by `isProfileManual`, with no letter), "&Rename" and "&Delete". The Profile Triggers dialog's list has no context menu, and the result says so
+  - Each item does what its button does. The menu works as the Input Gestures dialog's does: "context menu" as it opens, then its items with their letters; the arrows (wrapping), Home and End move, Enter or an item's letter chooses one, and Escape closes it, back on the list with nothing changed
+- The README's paragraphs on these dialogs and the agent-facing help strings describe the menus
+- VoiceOver is unchanged: these windows are NVDA's
+
+### Changed
+- The Input Gestures dialog's popup menus (the tree's context menu, the menu of a captured key's ids) now run on a shared popup menu (`session/popupmenu.go`) held by the dialog (`settingsPanel.menu`). Their behaviour and wording are unchanged. The tree's context menu also opens on Shift+Applications
+- Updated tests: `TestSymbolsDialog`, `TestSpeechDictDialog`, `TestProfilesDialog`, `TestPassedNVDAKeyGestureCapture`, `TestE2ENVDASymbolsDialog`, `TestE2ENVDASpeechDictDialogs`, `TestE2EInputGesturesDialog`
+
 ## [0.380.0] - 2026-12-20
 
 ### Added

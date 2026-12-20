@@ -103,12 +103,24 @@ func TestE2ENVDASpeechDictDialogs(t *testing.T) {
 		t.Fatal("the temporary dictionary dialog is still open after Escape")
 	}
 
-	// Remove the default dictionary's entry: Delete, then OK.
+	// Remove the default dictionary's entry: Delete, then OK (its context
+	// menu first).
 	step("NVDA+n")
 	step("p")
 	step("d")
 	step("d")
 	step("ArrowDown", "Pattern: welcome; Replacement: hello; case: off; Type: Whole word", "1 of 1")
+	// The list's context menu: Edit and Remove. Escape closes it; its E
+	// is the Edit button.
+	step("ContextMenu", "context", "menu")
+	step("ArrowDown", "Edit", "E")
+	step("ArrowDown", "Remove", "R")
+	step("Escape", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
+		"Pattern: welcome; Replacement: hello; case: off; Type: Whole word", "1 of 1")
+	step("Shift+F10", "context", "menu")
+	step("e", "Edit Dictionary Entry", "dialog", "Pattern", "edit", "Alt plus P", "welcome")
+	step("Escape", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
+		"Pattern: welcome; Replacement: hello; case: off; Type: Whole word", "1 of 1")
 	step("Delete", "Dictionary entries", "list", "Alt plus D")
 	for range 5 {
 		step("Tab")

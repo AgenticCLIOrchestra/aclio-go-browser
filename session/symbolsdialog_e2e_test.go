@@ -83,17 +83,34 @@ func TestE2ENVDASymbolsDialog(t *testing.T) {
 	// comes after the complex symbols.
 	s := NVDASettings(b)
 	s.Gestures = map[string]string{"kb:NVDA+shift+j": "activateSpeechSymbolsDialog"}
+	// A symbol of the user's own, which no built-in source has, after it.
+	want["en"] = append(want["en"], preset.NVDAUserSymbol{Symbol: "ʘ", Replacement: "eye", Level: preset.NVDASymbolAll, Preserve: preset.NVDAPreserveNever})
+	s.UserSymbols = map[string][]preset.NVDAUserSymbol{"en": slices.Clone(want["en"])}
 	SetNVDASettings(b, &s)
 	step("NVDA+p", "Symbol level some")
 	step("NVDA+1")
 	step("NVDA+shift+j", "NVDA plus shift plus j", "Shows the NVDA symbol pronunciation dialog")
 	step("NVDA+1")
-	step("NVDA+shift+j", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4772")
+	step("NVDA+shift+j", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
 	for range 8 {
 		step("ArrowDown")
 	}
-	step("ArrowDown", "monkey ; Replacement: monkey; Level: none; Preserve: never", "10 of 4772")
-	// Escape drops the change.
+	step("ArrowDown", "monkey ; Replacement: monkey; Level: none; Preserve: never", "10 of 4773")
+	// The list's context menu: empty on a built-in symbol (the user's "@"
+	// changes one), so nothing pops up; on one the user added, Remove.
+	if got := step("ContextMenu", []string{}...); !strings.Contains(got[len(got)-1], "empty") {
+		t.Errorf("a built-in symbol's context menu: %q", got)
+	}
+	// ʘ (level all) isn't spoken at level some.
+	step("ArrowDown", "; Replacement: eye; Level: all; Preserve: never", "11 of 4773")
+	step("ContextMenu", "context", "menu")
+	step("ArrowDown", "Remove", "m")
+	step("Escape", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "; Replacement: eye; Level: all; Preserve: never", "11 of 4773")
+	step("Shift+F10", "context", "menu")
+	if got := step("m"); !strings.Contains(got[len(got)-1], "removed") || len(b.nvda.settingsPanel.symbols.symbols) != 4772 {
+		t.Errorf("the context menu's Remove: %q", got)
+	}
+	// Escape drops the removal.
 	step("Home")
 	step("Escape")
 	if b.nvda.settingsPanel != nil {

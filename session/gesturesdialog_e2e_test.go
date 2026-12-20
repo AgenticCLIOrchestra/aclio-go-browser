@@ -60,6 +60,24 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	step("ArrowDown", "j (desktop keyboard)")
 	step("ArrowDown", "j (keyboard, all layouts)")
 	step("Enter", "Input Gestures", "dialog", "tree view", "j (keyboard, all layouts)", "1 of 1", "level 3")
+	// The tree's context menu on the new gesture: Change and Remove.
+	// Escape closes it, nothing changed; its R removes the gesture, and
+	// the context menu of the script then has Add.
+	step("ContextMenu", "context", "menu")
+	step("ArrowDown", "Change", "h")
+	step("ArrowDown", "Remove", "R")
+	step("Escape", "Input Gestures", "dialog", "tree view", "j (keyboard, all layouts)", "1 of 1", "level 3")
+	if got := step("Shift+F10", "context", "menu"); !strings.Contains(got, "Change, Remove") {
+		t.Errorf("a gesture's context menu: %q", got)
+	}
+	step("r", "Input Gestures", "dialog", "tree view", "level 2", "moves to the next article", "1 of 1")
+	if got := step("ContextMenu", "context", "menu"); !strings.Contains(got, "items: Add;") {
+		t.Errorf("a script's context menu: %q", got)
+	}
+	step("a", "Input Gestures", "dialog", "tree view", "level 3", "Enter input gesture:", "1 of 1")
+	step("j", "context", "menu")
+	step("End", "j (keyboard, all layouts)")
+	step("Enter", "Input Gestures", "dialog", "tree view", "j (keyboard, all layouts)", "1 of 1", "level 3")
 	// OK (Enter in the filter) saves it.
 	step("Shift+Tab")
 	if got := step("Enter"); !strings.Contains(got, "saved") || b.nvda.settingsPanel != nil {

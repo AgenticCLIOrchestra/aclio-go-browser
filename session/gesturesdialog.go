@@ -114,17 +114,6 @@ type gestureNode struct{ cat, script, gesture int }
 // noGestureNode is no item selected.
 var noGestureNode = gestureNode{-1, -1, -1}
 
-// gesturesMenu is a popup menu over the dialog: the tree's context menu, or
-// the menu of a key's ids (choice). sel is its highlighted item (-1 none).
-type gesturesMenu struct {
-	choice bool
-	labels []string
-	ids    []string                    // choice: the ids, in the labels' order
-	acts   []func(a *announcer) string // the context menu's items
-	sel    int
-	script *gestureScript // choice: the script the key goes to
-}
-
 // gesturesDialog is the open Input Gestures dialog.
 type gesturesDialog struct {
 	st       *nvdaState
@@ -139,7 +128,6 @@ type gesturesDialog struct {
 	// whose gesture is being entered (isExpectingNewGesture).
 	capturing bool
 	pending   *gestureScript
-	menu      *gesturesMenu
 }
 
 // The dialog's controls, by index.
@@ -175,13 +163,11 @@ var gesturesCtls = func() []panelCtl {
 
 // NodeIDs of the dialog's objects.
 const (
-	nodeGestOK       = 760
-	nodeGestCancel   = 761
-	nodeGestMenu     = 762
-	nodeGestTree     = 89999   // the tree, with no item
-	nodeGestControl  = 90000   // + a control's index * 100
-	nodeGestItem     = 5000000 // + the category's place * 100000 + (the script's + 1) * 100 + the gesture's + 1
-	nodeGestMenuItem = 6000000 // + the item's place
+	nodeGestOK      = 760
+	nodeGestCancel  = 761
+	nodeGestTree    = 89999   // the tree, with no item
+	nodeGestControl = 90000   // + a control's index * 100
+	nodeGestItem    = 5000000 // + the category's place * 100000 + (the script's + 1) * 100 + the gesture's + 1
 )
 
 // The dialog's messages.
@@ -510,7 +496,7 @@ func selectedScript(gd *gesturesDialog) *gestureScript {
 // with none selected, as Windows' tree view does as it takes the focus.
 func gesturesFocusTree(d *settingsPanel) {
 	gd := d.gestures
-	if d.msg == nil && gd.menu == nil && d.focus == gestTree && gd.sel.cat < 0 && len(gesturesListed(gd)) > 0 {
+	if d.msg == nil && d.menu == nil && d.focus == gestTree && gd.sel.cat < 0 && len(gesturesListed(gd)) > 0 {
 		gd.sel = gestureNode{0, -1, -1}
 	}
 }
@@ -555,14 +541,11 @@ func gesturesFilterChanged(d *settingsPanel) { gesturesFilter(d.gestures, d.text
 func gesturesWindowName(*settingsPanel) string { return "NVDA's Input Gestures dialog" }
 
 // gesturesControlElement is d's focus (the Input Gestures dialog's control,
-// or its popup menu's) as NVDA sees it, in loc.
+// the popup menu over it being settingsControlElement's) as NVDA sees it, in loc.
 func gesturesControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
 	num := func(n int) *int { return &n }
 	gd := d.gestures
-	if m := gd.menu; m != nil {
-		return gesturesMenuElement(loc, m)
-	}
 	ctx := []preset.ContextItem{{Role: "dialog", Name: nvdalocale.T(loc, "", gesturesTitle)}}
 	switch d.focus {
 	case panelOK:
@@ -601,30 +584,6 @@ func gesturesControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	return fe
 }
 
-// gesturesMenuElement is popup menu m's focus as NVDA sees it, in loc: the
-// menu, named "context" (as every popup menu of NVDA's is: appModules'
-// nvda.py), or its highlighted item, its access key with it.
-func gesturesMenuElement(loc *nvdalocale.Locale, m *gesturesMenu) *preset.FocusedElement {
-	str := func(s string) *string { return &s }
-	menu := preset.ContextItem{Role: "menu", Name: "context"}
-	if m.sel < 0 {
-		return &preset.FocusedElement{Role: str("menu"), Name: str("context"), NodeID: nodeGestMenu}
-	}
-	label := m.labels[m.sel]
-	name := label
-	if !m.choice {
-		label = nvdalocale.T(loc, "", label)
-		name, _ = stripAccel(label)
-	}
-	fe := &preset.FocusedElement{Role: str("menuitem"), Name: str(name), NodeID: nodeGestMenuItem + m.sel, Context: []preset.ContextItem{menu}}
-	if !m.choice {
-		if k := menuAccessKey(label); k != "" {
-			fe.KeyShortcuts = str(k)
-		}
-	}
-	return fe
-}
-
 // gesturesControls are the window's objects, as gesturesControlElement
 // makes them: the filter, the tree's items its expanded items show (the
 // tree alone when it has none), the buttons, a disabled one unavailable,
@@ -633,7 +592,7 @@ func gesturesControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 	at := func(focus int) *settingsPanel {
 		c := *d
 		gd := *d.gestures
-		gd.menu = nil
+		c.menu = nil
 		c.focus, c.msg, c.gestures = focus, nil, &gd
 		return &c
 	}
@@ -661,34 +620,11 @@ func gesturesControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 	return windowRoot(ok), append(ctls, ok, gesturesControlElement(loc, at(panelCancel)))
 }
 
-// sayGesturesMenu says the popup menu's focus as NVDA speaks a focus
-// change: the menu ("context menu") as it opens, then its items.
-func sayGesturesMenu(a *announcer, d *settingsPanel) {
-	fe := gesturesMenuElement(localeOf(a), d.gestures.menu)
-	var prev *preset.FocusedElement
-	if fe.NodeID != nodeGestMenu {
-		prev = &preset.FocusedElement{Context: fe.Context}
-	}
-	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, prev)...)
-	d.last = fe
-}
-
-// closeGesturesMenu closes the popup menu, focus back on the tree, which
-// NVDA speaks as focus coming back to the dialog.
-func closeGesturesMenu(a *announcer, d *settingsPanel) {
-	d.gestures.menu = nil
-	d.focus, d.last = gestTree, nil
-	saySettingsControl(a, d)
-}
-
 // gesturesKey handles k in the dialog before the settings dialog's
-// machinery does (a popup menu's keys, the tree's); ok is false for a key
-// it leaves to it.
+// machinery does (the tree's; a popup menu's keys are popupmenu.go's); ok is
+// false for a key it leaves to it.
 func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 	gd := d.gestures
-	if gd.menu != nil {
-		return gesturesMenuKey(a, d, k), true
-	}
 	if d.focus != gestTree {
 		return "", false
 	}
@@ -707,8 +643,10 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		saySettingsControl(a, d)
 		return name + ": selected another item in the tree.", true
 	}
-	shiftF10 := k.shift && !k.ctrl && !k.alt && !k.nvda && !k.meta && k.base == "F10"
-	if !k.plain() && !shiftF10 {
+	if contextMenuKey(k) {
+		return gesturesContextMenu(a, d), true
+	}
+	if !k.plain() {
 		return "", false
 	}
 	switch k.base {
@@ -751,10 +689,7 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 			return gesturesRemove(a, d), true
 		}
 		return name + ": Delete does nothing here (it removes a gesture, and a gesture isn't selected).", true
-	case "Enter", "Applications", "ContextMenu", "F10":
-		if k.base == "F10" && !shiftF10 {
-			return "", false
-		}
+	case "Enter":
 		return gesturesContextMenu(a, d), true
 	case "Tab", "Escape":
 		return "", false
@@ -771,93 +706,18 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 func gesturesContextMenu(a *announcer, d *settingsPanel) string {
 	gd := d.gestures
 	n := gd.sel
-	m := &gesturesMenu{sel: -1}
+	var labels []string
+	var acts []func(a *announcer) string
 	if n.cat >= 0 && gd.pending == nil {
 		switch {
 		case n.script >= 0 && n.gesture < 0:
-			m.labels, m.acts = append(m.labels, "&Add"), append(m.acts, func(a *announcer) string { return gesturesAdd(a, d) })
+			labels, acts = append(labels, "&Add"), append(acts, func(a *announcer) string { return gesturesAdd(a, d) })
 		case n.gesture >= 0:
-			m.labels = append(m.labels, "C&hange", "&Remove")
-			m.acts = append(m.acts, func(a *announcer) string { return gesturesChange(a, d) }, func(a *announcer) string { return gesturesRemove(a, d) })
+			labels = append(labels, "C&hange", "&Remove")
+			acts = append(acts, func(a *announcer) string { return gesturesChange(a, d) }, func(a *announcer) string { return gesturesRemove(a, d) })
 		}
 	}
-	if len(m.labels) == 0 {
-		return gesturesWindowName(d) + ": the selected item's context menu is empty (a category can't be given a gesture), so nothing popped up."
-	}
-	gd.menu = m
-	sayGesturesMenu(a, d)
-	return gesturesWindowName(d) + ": its context menu popped up, no item highlighted (Down arrow moves to its items: " + strings.Join(menuNames(m), ", ") +
-		"; Enter or an item's letter chooses one, Escape closes it)."
-}
-
-// menuNames are m's items' labels, without "&".
-func menuNames(m *gesturesMenu) []string {
-	var out []string
-	for _, l := range m.labels {
-		n, _ := stripAccel(l)
-		out = append(out, n)
-	}
-	return out
-}
-
-// gesturesMenuKey handles k in the popup menu: the arrows (wrapping), Home
-// and End move, Enter chooses the highlighted item, an item's access letter
-// chooses it, Escape closes the menu. The ids' menu chooses its first id
-// when it closes with none chosen (_addCaptured).
-func gesturesMenuKey(a *announcer, d *settingsPanel, k key) string {
-	gd := d.gestures
-	m := gd.menu
-	n := len(m.labels)
-	moveTo := func(i int) string {
-		m.sel = i
-		sayGesturesMenu(a, d)
-		return "NVDA's Input Gestures dialog's popup menu: moved to another item."
-	}
-	switch {
-	case !k.plain() && !(k.alt && singleChar(k)):
-		return "NVDA's Input Gestures dialog's popup menu is open: that key does nothing there, and it didn't reach the page."
-	case k.base == "ArrowDown":
-		return moveTo((m.sel + 1) % n)
-	case k.base == "ArrowUp":
-		if m.sel < 0 {
-			return moveTo(n - 1)
-		}
-		return moveTo((m.sel - 1 + n) % n)
-	case k.base == "Home":
-		return moveTo(0)
-	case k.base == "End":
-		return moveTo(n - 1)
-	case k.base == "Escape" || k.base == "Enter" && m.sel < 0:
-		gd.menu = nil
-		if m.choice {
-			return gestureChosen(a, d, m.script, m.ids[0])
-		}
-		closeGesturesMenu(a, d)
-		return "NVDA closed the context menu without choosing an item, back in its Input Gestures dialog's tree."
-	case k.base == "Enter":
-		return gesturesMenuChoose(a, d, m.sel)
-	case singleChar(k) && !m.choice:
-		r := strings.ToLower(k.base)
-		for i, l := range m.labels {
-			if strings.ToLower(menuAccessKey(nvdalocale.T(localeOf(a), "", l))) == r {
-				return gesturesMenuChoose(a, d, i)
-			}
-		}
-		return "NVDA's Input Gestures dialog's popup menu: no item has that letter."
-	}
-	return "NVDA's Input Gestures dialog's popup menu is open: that key does nothing there, and it didn't reach the page."
-}
-
-// gesturesMenuChoose chooses the popup menu's item i, closing it.
-func gesturesMenuChoose(a *announcer, d *settingsPanel, i int) string {
-	gd := d.gestures
-	m := gd.menu
-	gd.menu = nil
-	if m.choice {
-		return gestureChosen(a, d, m.script, m.ids[i])
-	}
-	d.focus, d.last = gestTree, nil // the menu closes, focus back on the tree
-	return m.acts[i](a)
+	return openContextMenu(a, d, "tree", labels, acts, "a category can't be given a gesture")
 }
 
 // startGestureCapture is onAdd and onChange's end: a pending item last
@@ -947,12 +807,14 @@ func gestureCaptured(a *announcer, pressed key, passed bool) string {
 		pressed.base = "Insert" // the passed press is the Insert key; NVDA has no kb:nvda
 	}
 	ids := capturedGestureIDs(st, pressed)
-	m := &gesturesMenu{choice: true, ids: ids, sel: -1, script: gd.pending}
+	s := gd.pending
+	m := &popupMenu{raw: true, ids: ids, back: gestTree, ctl: "tree", owner: gesturesWindowName(d),
+		dismiss: func(a *announcer) string { return gestureChosen(a, d, s, ids[0]) }}
 	for _, id := range ids {
 		m.labels = append(m.labels, gestureDisplay(localeOf(a), id))
+		m.acts = append(m.acts, func(a *announcer) string { return gestureChosen(a, d, s, id) })
 	}
-	gd.menu = m
-	sayGesturesMenu(a, d)
+	openPopupMenu(a, d, m)
 	return "NVDA's Input Gestures dialog took this key as the gesture for " + strconv.Quote(gd.pending.display) + " (" + gd.pending.script +
 		"); the key didn't reach the page. A popup menu asks which of its ids to use: " + strconv.Quote(m.labels[0]) + " (" + ids[0] +
 		", only in this keyboard layout) or " + strconv.Quote(m.labels[1]) + " (" + ids[1] +

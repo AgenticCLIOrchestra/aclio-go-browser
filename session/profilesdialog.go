@@ -32,10 +32,14 @@ import (
 //     active), manual and triggered for a profile activated by hand or by a
 //     trigger. The item being edited is selected, focused (SetFocus). The
 //     arrows, Home and End choose another (onProfileListChoice), F2 renames
-//     and Delete deletes a profile (onCharHook); its context menu isn't
-//     simulated. A list box item has no position information unless "Guess
-//     object position information when unavailable" is on (its MSAA child
-//     id and the list's child count).
+//     and Delete deletes a profile (onCharHook); its context menu
+//     (onContextMenu: Applications, Shift+Applications, Shift+F10; see
+//     popupmenu.go) has "&New" and "&Triggers...", then, on a profile,
+//     "Manual activate" (or "Manual deactivate"), "&Rename" and "&Delete",
+//     doing what the buttons do. A list box item has no position information
+//     unless "Guess object position information when unavailable" is on
+//     (its MSAA child id and the list's child count). The Triggers list has
+//     no context menu.
 //   - "Manual activate", or "Manual deactivate" for a profile activated by
 //     hand, the dialog's default button (Enter elsewhere than on a button),
 //     disabled on the normal configuration: it activates the profile by hand
@@ -339,7 +343,7 @@ func profilesOpened(d *settingsPanel) string {
 		names = append(names, strconv.Quote(l))
 	}
 	return "NVDA's Configuration Profiles dialog is open: keys go to it (its profile list, focused, has " + strings.Join(names, ", ") +
-		"; the arrows choose a profile, F2 renames it, Delete deletes it; Tab moves to Manual activate / Manual deactivate, New, Rename, Delete, Triggers..., " +
+		"; the arrows choose a profile, F2 renames it, Delete deletes it, the Applications key or Shift+F10 opens its context menu (New, Triggers..., and on a profile Manual activate or deactivate, Rename, Delete); Tab moves to Manual activate / Manual deactivate, New, Rename, Delete, Triggers..., " +
 		"the Temporarily disable all triggers check box and Close; Enter is Manual activate (or deactivate), Escape is Close)."
 }
 
@@ -453,7 +457,7 @@ func profileTriggerDisplay(loc *nvdalocale.Locale, t preset.NVDAProfileTrigger) 
 func profilesControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.FocusedElement, []*preset.FocusedElement) {
 	at := func(focus int) *settingsPanel {
 		c := *d
-		c.focus, c.msg = focus, nil
+		c.focus, c.msg, c.menu = focus, nil, nil
 		return &c
 	}
 	var ctls []*preset.FocusedElement
@@ -513,6 +517,12 @@ func profilesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		return "NVDA's Configuration Profiles dialog is already open (ProfilesDialog is a singleton): nothing changed, and the key didn't reach the page.", true
 	}
 	listAt := (pd.sub == profilesMain && d.focus == profList) || (pd.sub == profilesTriggers && d.focus == profTrigList)
+	if listAt && contextMenuKey(k) {
+		if pd.sub == profilesTriggers {
+			return name + ": the Triggers list has no context menu (TriggersDialog binds none): nothing happened.", true
+		}
+		return profilesContextMenu(a, d), true
+	}
 	if listAt && k.plain() {
 		n := len(pd.labels)
 		if pd.sub == profilesTriggers {
@@ -529,8 +539,6 @@ func profilesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 			to = 0
 		case "End":
 			to = n - 1
-		case "Applications":
-			return name + ": the list's context menu isn't simulated: nothing happened (its New, Triggers..., Manual activate, Rename and Delete are the dialog's buttons).", true
 		}
 		if to >= 0 {
 			if to == i {
@@ -553,9 +561,6 @@ func profilesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 			}
 		}
 	}
-	if listAt && k.shift && !k.ctrl && !k.alt && !k.nvda && !k.meta && k.base == "F10" {
-		return name + ": the list's context menu isn't simulated: nothing happened.", true
-	}
 	if pd.sub == profilesMain && k.base == "Enter" && !k.ctrl && !k.alt && !k.nvda && !k.meta &&
 		d.focus >= 0 && d.ctls[d.focus].kind != ctlButton {
 		// The default button, the change state button, when it is enabled.
@@ -565,6 +570,28 @@ func profilesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		return profilesChangeState(a, d), true
 	}
 	return "", false
+}
+
+// profilesContextMenu is the profile list's context menu (onContextMenu):
+// "&New" (onNew) and "&Triggers..." (onTriggers), then, with a profile
+// selected (Selection > 0), "Manual deactivate" for one activated by hand
+// (isProfileManual), else "Manual activate" (onChangeState), "&Rename"
+// (onRename) and "&Delete" (onDelete).
+func profilesContextMenu(a *announcer, d *settingsPanel) string {
+	act := func(f func(*announcer, *settingsPanel) string) func(*announcer) string {
+		return func(a *announcer) string { return f(a, d) }
+	}
+	labels := []string{"&New", "&Triggers..."}
+	acts := []func(*announcer) string{act(openNewProfile), act(openProfileTriggers)}
+	if i := d.sel[profList]; i > 0 {
+		state := profActivateLabel
+		if profileManualAt(d.profiles, i) {
+			state = profDeactivateLabel
+		}
+		labels = append(labels, state, "&Rename", "&Delete")
+		acts = append(acts, act(profilesChangeState), act(openRenameProfile), act(profilesDelete))
+	}
+	return openContextMenu(a, d, "list", labels, acts, "")
 }
 
 // profilesChangeState is the change state button (onChangeState): the

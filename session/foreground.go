@@ -387,7 +387,7 @@ func settingsObjects(loc *nvdalocale.Locale, d *settingsPanel) []fgObject {
 func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.FocusedElement, []*preset.FocusedElement) {
 	at := func(focus int) *settingsPanel {
 		c := *d
-		c.focus, c.msg = focus, nil
+		c.focus, c.msg, c.menu = focus, nil, nil
 		if focus != d.focus {
 			c.spinText = nil
 		}

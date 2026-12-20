@@ -23,7 +23,7 @@ func TestPassedNVDAKeyGestureCapture(t *testing.T) {
 		d.gestures.capturing = true
 		d.gestures.pending = &gestureScript{display: "x", script: "x"}
 		gestureCaptured(a, parseKey(k), true)
-		m := d.gestures.menu
+		m := d.menu
 		if m == nil || m.ids[1] != "kb:insert" || m.labels[1] != "insert (keyboard, all layouts)" {
 			t.Errorf("%s: menu %+v", k, m)
 		}
