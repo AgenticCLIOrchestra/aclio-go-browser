@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VoiceOver is unchanged: these windows are NVDA's
 
 ### Changed
-- The Input Gestures dialog's popup menus (the tree's context menu, the menu of a captured key's ids) now run on a shared popup menu (`session/popupmenu.go`) held by the dialog (`settingsPanel.menu`). Their behaviour and wording are unchanged. The tree's context menu also opens on Shift+Applications
-- Updated tests: `TestSymbolsDialog`, `TestSpeechDictDialog`, `TestProfilesDialog`, `TestPassedNVDAKeyGestureCapture`, `TestE2ENVDASymbolsDialog`, `TestE2ENVDASpeechDictDialogs`, `TestE2EInputGesturesDialog`
+- The Input Gestures dialog's popup menus (the tree's context menu, the menu of a captured key's ids) now run on a shared popup menu (`session/popupmenu.go`) held by the dialog (`settingsPanel.menu`). Their key handling and wording are unchanged, but NVDA's object navigation now follows focus into all four popup menus (`popupMenuTree`): NVDA+Numpad5 on the open menu says "context menu", and on the highlighted item "New menu item focused N" (it said the dialog's name before); NVDA+Numpad6/4 move between items, NVDA+Numpad8 goes up to the menu, and NVDA+NumpadEnter presses the item. The tree's context menu also opens on Shift+Applications
+- Updated tests: `TestSymbolsDialog`, `TestSpeechDictDialog`, `TestProfilesDialog` (also the navigator in the menu), `TestPassedNVDAKeyGestureCapture`, `TestE2ENVDASymbolsDialog`, `TestE2ENVDASpeechDictDialogs`, `TestE2EInputGesturesDialog`
 
 ## [0.380.0] - 2026-12-20
 

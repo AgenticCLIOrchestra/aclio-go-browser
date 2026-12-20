@@ -167,6 +167,28 @@ func TestProfilesDialog(t *testing.T) {
 		t.Errorf("the normal configuration's context menu: %q", got)
 	}
 	step("ArrowDown", "New", "N")
+	// The navigator follows focus into the menu: NVDA+Numpad5 reads the
+	// highlighted item, Numpad6 the next, Numpad8 the menu, and
+	// NVDA+NumpadEnter presses Enter on the item.
+	nav := func(cmd reviewCommand, want ...string) string {
+		t.Helper()
+		from := len(a.said)
+		_, press, err := windowReviewKey(a, st, popupMenuTree(a, st.settingsPanel, "profiles"), cmd, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := preset.NVDASaid(a.said[from:]); want != nil && !reflect.DeepEqual(got, want) {
+			t.Errorf("navigator %v: NVDA said %q, want %q", cmd, got, want)
+		}
+		return press
+	}
+	nav(navCurrent, "New", "menu item", "focused", "N")
+	nav(navNext, "Triggers dot dot dot", "T")
+	nav(navParent, "context", "menu")
+	nav(navFirstChild, "New", "N")
+	if press := nav(reviewActivate); press != "Enter" {
+		t.Errorf("NVDA+NumpadEnter in the menu pressed %q, want Enter", press)
+	}
 	step("ArrowDown", "Triggers dot dot dot", "T")
 	step("ArrowDown", "New", "N") // wrapping
 	if got := step("Escape", "Configuration Profiles", "dialog", "list", "(normal configuration)"); !strings.Contains(got, "without choosing") || st.settingsPanel.menu != nil {
