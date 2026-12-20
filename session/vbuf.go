@@ -3,6 +3,7 @@ package session
 import (
 	"net/url"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -96,9 +97,9 @@ type vbufLine struct {
 }
 
 // vbufMaxLineLength is NVDA's maximum line length in browse mode under set
-// (virtualBuffers.maxLineLength, 100 by default): longer lines wrap at a
-// word boundary. 0 is no limit (NVDA 2027.2's 0: VBuf_getLineOffsets wraps
-// by length only when maxLineLength > 0).
+// (virtualBuffers.maxLineLength, 100 by default): longer lines wrap as
+// wrapParagraph wraps them. 0 is no limit (NVDA 2027.2's 0:
+// VBuf_getLineOffsets wraps by length only when maxLineLength > 0).
 func vbufMaxLineLength(set *preset.NVDASettings) int {
 	if set == nil {
 		return preset.NVDAMaxLineLengthOf(preset.NVDADefaults())
@@ -1468,23 +1469,29 @@ func announcedOnFocus(b *vbuf, n int) bool {
 type vbufWalker struct {
 	b      *vbuf
 	maxLen int // the maximum line length (vbufMaxLineLength; 0: none)
-	cur    vbufLine
-	n      int // characters on cur
-	added  int // segments laid out so far
+	// cur is the paragraph being laid out (NVDA's buffer): its segments,
+	// whole, wrapped by length when it ends (flush). VoiceOver's buffer
+	// lays segments out as they come (addVoiceOver): cur is then the line.
+	cur   vbufLine
+	n     int // characters on cur (VoiceOver's buffer)
+	added int // segments laid out so far
 }
 
 func (w *vbufWalker) flush() {
-	if len(w.cur.segs) > 0 {
+	switch {
+	case len(w.cur.segs) > 0 && !w.b.voiceOver:
+		w.b.lines = append(w.b.lines, wrapParagraph(w.cur, w.maxLen)...)
+	case len(w.cur.segs) > 0:
 		w.b.lines = append(w.b.lines, w.cur)
-	} else if n := len(w.b.lines); n > 0 && !w.cur.wraps {
+	case len(w.b.lines) > 0 && !w.cur.wraps:
 		// A block ending right after a wrap ends the paragraph there.
-		w.b.lines[n-1].wraps = false
+		w.b.lines[len(w.b.lines)-1].wraps = false
 	}
 	w.cur, w.n = vbufLine{}, 0
 }
 
 // wrap ends the current line at the maximum line length: the next line goes
-// on with its paragraph.
+// on with its paragraph (VoiceOver's buffer).
 func (w *vbufWalker) wrap() {
 	w.cur.wraps = true
 	w.flush()
@@ -1492,6 +1499,100 @@ func (w *vbufWalker) wrap() {
 
 func (w *vbufWalker) add(s vbufSeg) {
 	w.added++
+	if w.b.voiceOver {
+		addVoiceOver(w, s)
+		return
+	}
+	w.cur.segs = append(w.cur.segs, s)
+}
+
+// wrapParagraph is paragraph p (its segments whole, joined by a space as
+// lineText joins them) in lines of at most maxLen characters, as NVDA's
+// VBufStorage_buffer_t::getLineOffsets wraps a line past maxLineLength:
+// its possible breaks are where each segment starts (a text node's edges)
+// and where a word starts after white space; every maxLen characters it
+// breaks at the last possible break inside that window (a word ending
+// right at the limit, the space after it the window's last character,
+// goes on to the next line), else right at the limit, so a word or a
+// link's text longer than the line is cut. A field cut so is cut (read as
+// its role and the piece of its text, at where the piece starts in its
+// text); a segment with no text goes on the line its place is on. Every
+// line but the last wraps; the first keeps p's indentation. maxLen 0 is
+// no limit.
+func wrapParagraph(p vbufLine, maxLen int) []vbufLine {
+	starts := make([]int, len(p.segs))
+	pos := 0
+	var possible []int // ascending
+	for i, s := range p.segs {
+		starts[i] = pos
+		r := []rune(s.text)
+		if len(r) == 0 {
+			continue
+		}
+		possible = append(possible, pos)
+		for j := 1; j < len(r); j++ {
+			if !unicode.IsSpace(r[j]) && unicode.IsSpace(r[j-1]) {
+				possible = append(possible, pos+j)
+			}
+		}
+		pos += len(r) + 1
+	}
+	total := max(pos-1, 0)
+	if maxLen <= 0 || total <= maxLen {
+		return []vbufLine{p}
+	}
+	var breaks []int
+	for i, c := 0, 0; i < total; i, c = i+1, c+1 {
+		if c != maxLen {
+			continue
+		}
+		// The last possible break at or before i, past the window's start.
+		if k := sort.SearchInts(possible, i+1) - 1; k >= 0 && possible[k] > i-maxLen {
+			i = possible[k]
+		}
+		breaks = append(breaks, i)
+		c = 0
+	}
+	breaks = append(breaks, total+1) // the end: a segment with no text there goes on the last line
+	lines := make([]vbufLine, len(breaks))
+	lines[0].indent = p.indent
+	for i := range lines[:len(lines)-1] {
+		lines[i].wraps = true
+	}
+	lineAt := func(o int) int {
+		return min(sort.SearchInts(breaks, o+1), len(breaks)-1)
+	}
+	for i, s := range p.segs {
+		r := []rune(s.text)
+		if len(r) == 0 {
+			l := lineAt(starts[i])
+			lines[l].segs = append(lines[l].segs, s)
+			continue
+		}
+		for l, from := lineAt(starts[i]), 0; from < len(r); l++ {
+			to := min(len(r), breaks[l]-starts[i])
+			if from == 0 && to == len(r) {
+				lines[l].segs = append(lines[l].segs, s) // whole (an empty cell's space)
+				break
+			}
+			piece := string(r[from:to])
+			lead := utf8.RuneCountInString(piece) - utf8.RuneCountInString(strings.TrimLeftFunc(piece, unicode.IsSpace))
+			t := strings.TrimSpace(piece)
+			if t == "" {
+				// Only white space on this line: NVDA reads it "blank".
+				t, lead = " ", 0
+			}
+			lines[l].segs = append(lines[l].segs, vbufSeg{node: s.node, text: t, field: s.field, at: s.at + from + lead, cut: s.field})
+			from = to
+		}
+	}
+	return lines
+}
+
+// addVoiceOver lays segment s out on VoiceOver's buffer, whose items aren't
+// NVDA's lines: a field (a link, a button, …) whole, longer text wrapped
+// at a word.
+func addVoiceOver(w *vbufWalker, s vbufSeg) {
 	if w.maxLen <= 0 {
 		// No maximum line length: lines aren't split by length.
 		w.cur.segs = append(w.cur.segs, s)
@@ -1506,8 +1607,7 @@ func (w *vbufWalker) add(s vbufSeg) {
 		}
 		return
 	}
-	// Wrap long text at a word boundary, as NVDA does past its maximum line
-	// length.
+	// Wrap long text at a word boundary.
 	words := strings.Fields(s.text)
 	var run []string
 	runLen := 0

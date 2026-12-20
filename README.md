@@ -3649,7 +3649,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms
   first.".
   `MaxLineLength` (NVDA's `virtualBuffers.maxLineLength`, 100; 0 is the default, up to 1000) is the most
-  characters on one browse mode line, longer text wrapping at a word; `preset.NVDAMaxLineLengthUnbounded` (-1) is NVDA
+  characters on one browse mode line, the space after a word counted, as NVDA counts it. A longer line breaks at the last word start or text edge within that many characters, or else right at the limit, so a longer word, or a link's or field's text, is cut there (NVDA's `getLineOffsets`). VoiceOver's buffer keeps a link or field whole. `preset.NVDAMaxLineLengthUnbounded` (-1) is NVDA
   2027.2's 0, "lines are no longer split by length" (`VBuf_getLineOffsets` wraps only when it is above 0); `LinesPerPage` (`linesPerPage`, 25; 0 is the
   default, else 5 to 150) is how far Page Up / Page Down move, selecting with Shift.
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
@@ -3846,7 +3846,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **The virtual buffer:** the active tab as lines, built from Chromium's accessibility tree (what NVDA
   reads through Chrome) and each element's CSS `display` (a block starts a new line, inline content stays on it),
   wrapping at 100 characters (`NVDASettings.MaxLineLength`; `NVDAMaxLineLengthUnbounded`: no wrapping by length). A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
-  buffer does, so code reads line by line. A link, button, heading or form field is read as one piece. Its text is
+  buffer does, so code reads line by line. A link, button, heading or form field is read as one piece, unless the 100-character limit cuts its text. The line it goes on to then says its role again with the rest of its text, as NVDA does. Its text is
   Chrome's hypertext, which NVDA's buffer copies: its text pieces as Chrome gives them, nothing added between them, apart
   only at a block child or a line break, white space then collapsed. So visually hidden (`sr-only`, out of flow) text
   runs on from the text before it, as layout drops the space next to it: `<a>Edit<span class="sr-only">revenue</span></a>`

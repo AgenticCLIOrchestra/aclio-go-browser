@@ -442,6 +442,11 @@ func domPoint(buf *vbuf, starts []int, pos int) (int, int, string, bool) {
 		n := utf8.RuneCountInString(s.text)
 		if off <= at+n || i == len(segs)-1 {
 			node := s.node
+			if s.field && s.cut {
+				if tn, w, name, ok := cutFieldPoint(buf, s, max(off-at, 0)); ok {
+					return tn, w, name, true
+				}
+			}
 			if s.field {
 				if t := firstText(buf, node); t >= 0 {
 					node = t
@@ -454,14 +459,50 @@ func domPoint(buf *vbuf, starts []int, pos int) (int, int, string, bool) {
 			within := min(max(off-at, 0), n)
 			name := ""
 			if full := buf.nodes[node].ax.Name; full != nil && !s.field {
+				// s.at is where s starts in the node's text, the white
+				// space it starts with left out (addTextLines).
 				name = full.Value
-				if idx := strings.Index(full.Value, s.text); idx >= 0 {
-					within += utf8.RuneCountInString(full.Value[:idx])
-				}
+				within += s.at + utf8.RuneCountInString(full.Value) - utf8.RuneCountInString(strings.TrimLeftFunc(full.Value, unicode.IsSpace))
+			} else if s.field && full != nil {
+				// A field cut over lines (wrapParagraph): s.at is where its
+				// piece starts in its text.
+				within = min(within+s.at, utf8.RuneCountInString(full.Value))
 			}
 			return id, within, name, true
 		}
 		at += n + 1
+	}
+	return 0, 0, "", false
+}
+
+// cutFieldPoint maps offset within (in characters) of a field's piece cut
+// over lines (wrapParagraph) onto the static text of the field holding it:
+// the backend id, the offset in that text and its text, as domPoint returns.
+func cutFieldPoint(buf *vbuf, s vbufSeg, within int) (int, int, string, bool) {
+	target := s.at + within
+	var texts []int
+	var collect func(n int)
+	collect = func(n int) {
+		for _, c := range buf.nodes[n].children {
+			if buf.nodes[c].internal == "StaticText" {
+				texts = append(texts, c)
+			} else {
+				collect(c)
+			}
+		}
+	}
+	collect(s.node)
+	base := 0
+	for i, t := range texts {
+		ax := buf.nodes[t].ax
+		if ax.Name == nil || ax.BackendNodeID == 0 {
+			continue
+		}
+		n := utf8.RuneCountInString(ax.Name.Value)
+		if target <= base+n || i == len(texts)-1 {
+			return ax.BackendNodeID, min(max(target-base, 0), n), ax.Name.Value, true
+		}
+		base += n
 	}
 	return 0, 0, "", false
 }

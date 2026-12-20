@@ -3,7 +3,10 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -251,5 +254,125 @@ func TestInsertForNVDAKey(t *testing.T) {
 		if got := insertForNVDAKey(in); got != want {
 			t.Errorf("insertForNVDAKey(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Lines wrap as NVDA's getLineOffsets wraps them past its maximum line
+// length (100): at the last word start or text edge within each 100
+// characters, the space after a word counted, else right at the limit, so
+// a long word or link is cut.
+func TestVbufLineWrapLikeNVDA(t *testing.T) {
+	linesOf := func(texts ...string) []string {
+		nodes := []cdpAXNode{axn("1", "", "RootWebArea", true, "", "2"), axn("2", "1", "paragraph", false, "", "3")}
+		nodes[1].ChildIDs = nil
+		for i, text := range texts {
+			id := strconv.Itoa(3 + i)
+			nodes[1].ChildIDs = append(nodes[1].ChildIDs, id)
+			nodes = append(nodes, axn(id, "2", "StaticText", true, text))
+		}
+		for i := range nodes {
+			nodes[i].BackendNodeID = i + 1
+		}
+		buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block"}}, nil)
+		var out []string
+		for i, l := range buf.lines {
+			out = append(out, lineText(l))
+			if l.wraps != (i < len(buf.lines)-1) {
+				t.Errorf("%q: line %d wraps = %v", texts, i+1, l.wraps)
+			}
+		}
+		return out
+	}
+	a := func(n int) string { return strings.Repeat("a", n) }
+	abcd := strings.Repeat("abcd ", 19)
+	for _, c := range []struct {
+		texts []string
+		want  []string
+	}{
+		{[]string{"Token: " + a(250) + " end"}, []string{"Token:", a(100), a(100), a(50) + " end"}},
+		{[]string{a(100)}, []string{a(100)}},
+		{[]string{a(100) + " end"}, []string{a(100), "end"}},
+		{[]string{a(101)}, []string{a(100), "a"}},
+		{[]string{abcd + "abcdx next words here"}, []string{strings.TrimSpace(abcd), "abcdx next words here"}},
+		{[]string{abcd + "abcdx"}, []string{abcd + "abcdx"}}, // the paragraph ends at 100: one line
+		// A text node's edge is a break too.
+		{[]string{a(60), a(60)}, []string{a(60), a(60)}},
+	} {
+		if got := linesOf(c.texts...); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: lines = %q, want %q", c.texts, got, c.want)
+		}
+	}
+
+	// A link's text is cut like any other: its role read again on the
+	// line it goes on to, with the rest of its text.
+	text := strings.TrimSpace(strings.Repeat("link text ", 15))[:149]
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "paragraph", false, "", "3", "4"),
+		axn("3", "2", "StaticText", true, "See"),
+		axn("4", "2", "link", false, text, "41"),
+		axn("41", "4", "StaticText", true, text),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 4: "inline"}}, nil)
+	if len(buf.lines) != 2 {
+		t.Fatalf("link: %d lines, want 2", len(buf.lines))
+	}
+	first, rest := text[:94], text[95:]
+	if got := lineText(buf.lines[0]); got != "See "+first {
+		t.Errorf("link: line 1 = %q, want %q", got, "See "+first)
+	}
+	if s := buf.lines[1].segs; len(s) != 1 || !s[0].field || !s[0].cut || s[0].text != rest || s[0].at != 95 {
+		t.Errorf("link: line 2 = %+v, want the link cut to %q at 95", s, rest)
+	}
+	items, _ := speakSegs(nil, buf, buf.lines[1].segs, nil, preset.BrowseCaret, nil)
+	if want := []string{"link", rest}; !reflect.DeepEqual(items, want) {
+		t.Errorf("link: line 2 read = %q, want %q", items, want)
+	}
+
+	// VoiceOver's buffer keeps a link whole.
+	vo := vbufFromNodesFor(nodes, pageDOM{display: map[int]string{2: "block", 4: "inline"}}, nil, false, true)
+	if len(vo.lines) != 1 || lineText(vo.lines[0]) != "See "+text {
+		t.Errorf("VoiceOver: lines = %d, want the link whole on one", len(vo.lines))
+	}
+}
+
+// A white-space-only line is kept as a "blank" segment, and a cut link's
+// selection point is mapped onto the static text holding it.
+func TestVbufCutLinkSelectionAndBlankLine(t *testing.T) {
+	wide := vbufLine{segs: []vbufSeg{{node: 1, text: "a" + strings.Repeat(" ", 200) + "b"}}}
+	got := wrapParagraph(wide, 100)
+	for i, l := range got {
+		if len(l.segs) == 0 {
+			t.Errorf("line %d has no segments", i+1)
+		}
+	}
+
+	t1, t2 := strings.Repeat("x", 100), strings.Repeat("y", 60)
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "paragraph", false, "", "4"),
+		axn("4", "2", "link", false, t1+t2, "41", "42"),
+		axn("41", "4", "StaticText", true, t1),
+		axn("42", "4", "StaticText", true, t2),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 4: "inline"}}, nil)
+	if len(buf.lines) < 2 {
+		t.Fatalf("%d lines, want a cut link", len(buf.lines))
+	}
+	starts := make([]int, len(buf.lines))
+	pos := 0
+	for i, l := range buf.lines {
+		starts[i] = pos
+		pos += utf8.RuneCountInString(lineText(l)) + 1
+	}
+	id, off, name, ok := domPoint(buf, starts, starts[1]+5)
+	if !ok || id != 5 || name != t2 || off != 5 {
+		t.Errorf("domPoint = %d, %d, %q, %v, want node 5 at 5 in its text", id, off, name, ok)
 	}
 }

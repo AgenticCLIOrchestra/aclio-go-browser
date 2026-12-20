@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.382.3] - 2026-12-20
+
+### Fixed
+- Browse mode now wraps long lines the way NVDA's `VBufStorage_buffer_t::getLineOffsets` does. With the default maximum line length of 100:
+  - A word or a link longer than the limit is cut every 100 characters. Until now it stayed whole on one line (250 a's were one line, not three). The line a link goes on to says "link" again, then the rest of its text. Fields, buttons and graphics are cut the same way, because NVDA's buffer holds their text as plain text.
+  - The limit counts the space after a word, as NVDA does. Each line breaks at the last word start or text edge within those 100 characters, or right at the limit if there is none. So a word ending exactly at character 100 now moves to the next line, unless the paragraph ends there. Until now lines held one character more, which moved every later wrap point.
+  - Line-by-line reading, line counts, paragraphs and Page Down follow from this. VoiceOver's buffer is laid out as before: links and fields stay whole and text wraps at a word.
+- A Find match inside the part of a cut link on the next line is read from the match on (`sayFrom`). Selection maps a cut link piece to the static text of the link that holds it, and wrapped text to the DOM by where the piece starts (`domPoint`). A line of white space only is kept, so it reads "blank".
+- The README and the `MaxLineLength` doc comment describe the new wrapping.
+- New tests: `TestVbufLineWrapLikeNVDA` covers the issue's three cases, tokens of 100 and 101 characters, a text node's edge, a cut link's second line, and a VoiceOver buffer that keeps the link whole. `TestVbufCutLinkSelectionAndBlankLine` covers selection in a cut link and a line of white space only reading "blank".
+
 ## [0.382.2] - 2026-12-20
 
 ### Fixed
@@ -5103,6 +5114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.382.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.2...v0.382.3
 [0.382.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.1...v0.382.2
 [0.382.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.0...v0.382.1
 [0.382.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.381.0...v0.382.0
