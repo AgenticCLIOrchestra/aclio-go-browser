@@ -371,7 +371,7 @@ func TestE2EMouseShapeChanges(t *testing.T) {
 	if _, err := b.active.Evaluate(`() => { const d = document.createElement('div'); d.innerHTML = '<p id="vt" style="writing-mode:vertical-rl;position:fixed;left:0;top:0;margin:0">Vertical words</p><p id="nc" style="cursor:none;position:fixed;right:0;top:0;margin:0">Hidden pointer</p>'; document.body.appendChild(d); }`); err != nil {
 		t.Fatal(err)
 	}
-	cursors := func(name string, do action.Action) []string {
+	cursors := func(do action.Action) []string {
 		nvda, _, _ := browseStep(t, b, do)
 		var out []string
 		for _, l := range nvda {
@@ -379,13 +379,12 @@ func TestE2EMouseShapeChanges(t *testing.T) {
 				out = append(out, l)
 			}
 		}
-		_ = name
 		return out
 	}
-	if got := cursors("vertical", hover("#vt")); !reflect.DeepEqual(got, []string{"Unknown cursor"}) {
+	if got := cursors(hover("#vt")); !reflect.DeepEqual(got, []string{"Unknown cursor"}) {
 		t.Errorf("vertical text: cursor lines %q, want Unknown cursor", got)
 	}
-	if got := cursors("none", hover("#nc")); len(got) != 0 {
+	if got := cursors(hover("#nc")); len(got) != 0 {
 		t.Errorf("cursor: none: cursor lines %q, want none", got)
 	}
 	run([]step{{"field again", hover("#q"), []string{"Edit cursor"}}})
