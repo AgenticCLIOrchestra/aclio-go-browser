@@ -62,7 +62,7 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string,
 		role := roleLabelNVDA(loc, r)
 		switch {
 		case kind == "formField" && slices.Contains([]string{"BUTTON", "TOGGLEBUTTON", "MENUBUTTON"}, behaviourKindNVDA(e, r)):
-			// A colour input too, its name its content (behaviourKindNVDA).
+			// A button-like control, its name its content (behaviourKindNVDA).
 			parts = []string{first(content, f.Name, unlabeled), role, states}
 		case kind == "formField":
 			parts = []string{first(f.Name, unlabeled), role, states, content}
