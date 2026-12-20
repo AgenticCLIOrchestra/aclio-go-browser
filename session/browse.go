@@ -276,11 +276,13 @@ type nvdaState struct {
 	noDoc    bool
 	noDocWas action.NVDAMode
 	// mouseX and mouseY are where the pointer is (in the page's CSS
-	// pixels), mouseChunk the chunk of text NVDA last spoke under it, and
-	// leftLocked / rightLocked whether NVDA holds a button down (see
-	// mouse.go).
+	// pixels), mouseChunk the chunk of text NVDA last spoke under it,
+	// mouseShape the pointer's shape NVDA last heard of (mouseHandler's
+	// curMouseShape, "" before any), and leftLocked / rightLocked whether
+	// NVDA holds a button down (see mouse.go).
 	mouseX, mouseY          float64
 	mouseChunk              string
+	mouseShape              string
 	mouseObj                int // the backend id of the object under the pointer
 	leftLocked, rightLocked bool
 	// treeLevel is the tree or list item level NVDA last said first

@@ -470,6 +470,32 @@ func TestNVDAAudioCoordinatesSettingsInPrompt(t *testing.T) {
 	}
 }
 
+// Report mouse shape changes is explained when a preset turns it on, and
+// not by default.
+func TestNVDAMouseShapeChangesInPrompt(t *testing.T) {
+	const want = "the mouse pointer's shape as it changes"
+	p := preset.Blind()
+	p.Name = "tuned"
+	s := preset.NVDADefaults()
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, want) {
+		t.Errorf("prompt says %q with the setting off", want)
+	}
+	s.ReportMouseShapeChanges = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{want, `"Unknown cursor" over a link`} {
+		if !strings.Contains(got, w) {
+			t.Errorf("prompt doesn't say %q", w)
+		}
+	}
+}
+
 // The OneCore voices installed besides English's are in the prompt; none
 // (the default), nothing is said of them.
 func TestNVDAOneCoreVoiceLanguagesInPrompt(t *testing.T) {

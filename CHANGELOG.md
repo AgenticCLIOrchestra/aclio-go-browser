@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.384.0] - 2026-12-20
+
+### Added
+- NVDA's "Report mouse shape changes" (`reportMouseShapeChanges`, off by default) now works. It is a field, `NVDASettings.ReportMouseShapeChanges`, and is no longer an inert setting: `preset.NVDAReportMouseShapeChanges` is gone. With it on, each pointer move (the hover action, NVDA+Numpad Slash) reads the CSS `cursor` under the pointer. `auto` is resolved as Blink does: the I-beam over editable or selectable text, else the arrow. When the shape differs from the last one, NVDA says "<name> cursor" (`mouseHandler.updateMouseShape`, `_reportShape`'s `ui.message`) after the mouse tracking speech for the move: "Edit cursor" over text, "Unknown cursor" over a link, "Normal cursor" for the arrow. The same shape again says nothing. The last shape is kept with the setting off too, as `curMouseShape` is
+  - As in NVDA, the report doesn't depend on mouse tracking and is spoken asleep too: nothing on its path checks either. It comes from a timer, so on-demand speech mode drops it and beeps mode beeps
+  - The names are the Windows cursor object's accName, from Microsoft's MSAA Cursor reference, in one table (`mouseShapeNames`). Chrome's Windows cursors come from its `ui/base/win/win_cursor_factory.cc`. The hand (`pointer`, "Unknown" as NVDA issue #3519 reports for links), the cursors Chrome draws itself (the vertical-text cursor too, which Blink picks for the I-beam in a vertical `writing-mode`) and `url()` cursors are "Unknown"; `cursor: none` loads no cursor, so nothing is said. Low confidence: neither NVDA's nor Chromium's source has these names
+  - The settings panel's Mouse check box sets the field. The README and the agent's prompt (when a preset turns it on) describe it. VoiceOver is unchanged
+- Tests: `TestE2EMouseShapeChanges` (off by default, text to link, the same shape again, a field, with tracking off, asleep, on-demand and beeps modes, nothing on VoiceOver's side), `TestNVDAMouseShapeChangesInPrompt`; updated: `TestNVDADefaultsConfigSpec`, `TestSettingsPanel`, `TestSettingsPanelInert`
+
 ## [0.383.0] - 2026-12-20
 
 ### Added
@@ -5131,6 +5140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.384.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.383.0...v0.384.0
 [0.383.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.4...v0.383.0
 [0.382.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.3...v0.382.4
 [0.382.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.2...v0.382.3

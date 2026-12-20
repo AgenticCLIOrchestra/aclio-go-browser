@@ -894,6 +894,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.FollowMouse }, "the review cursor following the mouse"},
 	{func(s preset.NVDASettings) bool { return s.AudioCoordinatesOnMouseMove }, `a beep as the mouse pointer moves ("(sound: audio coordinates 550 Hz, left 42, right 42)": pitch for its height, left/right for its place across) before the mouse speech`},
 	{func(s preset.NVDASettings) bool { return s.AudioCoordinatesDetectBrightness }, "the audio coordinates beep's volume following the brightness under the mouse pointer (quieter over dark)"},
+	{func(s preset.NVDASettings) bool { return s.ReportMouseShapeChanges }, `the mouse pointer's shape as it changes, after the mouse speech, with mouse tracking off too ("Edit cursor" over text, "Unknown cursor" over a link, "Normal cursor" for the arrow)`},
 	{func(s preset.NVDASettings) bool { return s.AllowSkimReadingInSayAll }, "say all going on after a move during it (skim reading)"},
 	{func(s preset.NVDASettings) bool { return s.SayAllReadingUnit == preset.NVDASayAllParagraph }, "say all reading a paragraph at a time, not a sentence"},
 	{func(s preset.NVDASettings) bool { return s.SayAllReadingUnit == preset.NVDASayAllLine }, "say all reading a line at a time, not a sentence"},

@@ -598,8 +598,8 @@ func TestSettingsPanel(t *testing.T) {
 	step(a, "Space")
 	a.last = &preset.FocusedElement{}
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
-	if s := a.nvda.settings; preset.NVDAInertOf(s, preset.NVDAReportMouseShapeChanges) != 0 || s.FollowFocus {
-		t.Errorf("Escape saved: mouse shape changes %d, follow focus %v", preset.NVDAInertOf(s, preset.NVDAReportMouseShapeChanges), s.FollowFocus)
+	if s := a.nvda.settings; s.ReportMouseShapeChanges || s.FollowFocus {
+		t.Errorf("Escape saved: mouse shape changes %v, follow focus %v", s.ReportMouseShapeChanges, s.FollowFocus)
 	}
 
 	// Advanced, the last category: its warning check box (unchecked), the
@@ -1274,18 +1274,18 @@ func TestSettingsPanelInert(t *testing.T) {
 		t.Error("Report tooltips off after Alt+T and OK")
 	}
 
-	// Mouse: Report mouse shape changes and Ignore mouse input from other
-	// applications stay inert; the audio coordinates check boxes between
-	// them are NVDASettings' fields now.
+	// Mouse: Ignore mouse input from other applications stays inert;
+	// Report mouse shape changes and the audio coordinates check boxes
+	// are NVDASettings' fields now.
 	openSettingsPanel(a, panelMouse)
 	step(a, "Space")
 	step(a, "Alt+P")
 	step(a, "Alt+A")
 	saveAndClose(a)
-	if preset.NVDAInertOf(st.settings, preset.NVDAReportMouseShapeChanges) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAIgnoreInjectedMouseInput) != 1 ||
+	if !st.settings.ReportMouseShapeChanges || preset.NVDAInertOf(st.settings, preset.NVDAIgnoreInjectedMouseInput) != 1 ||
 		!st.settings.AudioCoordinatesOnMouseMove || st.settings.AudioCoordinatesDetectBrightness {
-		t.Errorf("Mouse after OK: shape changes %d, ignore injected %d, audio coordinates %v, brightness %v; want 1, 1, on, off",
-			preset.NVDAInertOf(st.settings, preset.NVDAReportMouseShapeChanges), preset.NVDAInertOf(st.settings, preset.NVDAIgnoreInjectedMouseInput),
+		t.Errorf("Mouse after OK: shape changes %v, ignore injected %d, audio coordinates %v, brightness %v; want on, 1, on, off",
+			st.settings.ReportMouseShapeChanges, preset.NVDAInertOf(st.settings, preset.NVDAIgnoreInjectedMouseInput),
 			st.settings.AudioCoordinatesOnMouseMove, st.settings.AudioCoordinatesDetectBrightness)
 	}
 

@@ -133,9 +133,18 @@ type NVDASettings struct {
 	// whole for white (mouse.audioCoordinates_detectBrightness, off by
 	// default).
 	AudioCoordinatesDetectBrightness bool
-	IgnoreBlankLinesForRLI           bool
-	SayCapForCapitals                bool // "cap" with it: "cap", "A" (sayCapForCapitals)
-	BeepForCapitals                  bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
+	// ReportMouseShapeChanges: as the pointer moves onto another shape
+	// (the CSS cursor under it, as Chrome sets the Windows cursor), NVDA
+	// says "<name> cursor" (mouse.reportMouseShapeChanges, off by default;
+	// mouseHandler.updateMouseShape on the cursor object's nameChange,
+	// then _reportShape's ui.message), with mouse tracking off too. The
+	// names are the cursor object's accName: "Normal" for the arrow,
+	// "Edit" for the I-beam, "Unknown" for Chrome's hand over a link
+	// (session's mouseShapeNames).
+	ReportMouseShapeChanges bool
+	IgnoreBlankLinesForRLI  bool
+	SayCapForCapitals       bool // "cap" with it: "cap", "A" (sayCapForCapitals)
+	BeepForCapitals         bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
 	// AutoLanguageSwitching: text in another language (its lang attribute)
 	// is read in it: with its symbols, and, when the synthesizer has no
 	// voice for it (OneCore's English voices, without
@@ -611,8 +620,8 @@ const (
 	// Keyboard.
 	NVDAHandleInjectedKeys NVDAInertSetting = "handleInjectedKeys"
 	NVDAMultiPressTimeout  NVDAInertSetting = "multiPressTimeout"
-	// Mouse.
-	NVDAReportMouseShapeChanges  NVDAInertSetting = "reportMouseShapeChanges"
+	// Mouse. reportMouseShapeChanges isn't inert: it is
+	// NVDASettings.ReportMouseShapeChanges.
 	NVDAIgnoreInjectedMouseInput NVDAInertSetting = "ignoreInjectedMouseInput"
 	// Object Presentation.
 	NVDAReportTooltips                 NVDAInertSetting = "reportTooltips"
@@ -673,7 +682,7 @@ var nvdaInertSettings = [...]struct {
 	// boolean(default=false).
 	{NVDALoggingLevel, 1}, {NVDAAllowUsageStats, 0},
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
-	{NVDAReportMouseShapeChanges, 0}, {NVDAIgnoreInjectedMouseInput, 0},
+	{NVDAIgnoreInjectedMouseInput, 0},
 	{NVDAReportTooltips, 0}, {NVDAGuessPositionInfo, 0}, {NVDAReportBackgroundProgressBars, 0},
 	{NVDAReportAutoSuggestionsWithSound, 1},
 	{NVDAReportSmallCaps, 0}, {NVDAReportEmphasis, 0}, {NVDAReportStyle, 0}, {NVDAReportComments, 1}, {NVDAReportBookmarks, 1},

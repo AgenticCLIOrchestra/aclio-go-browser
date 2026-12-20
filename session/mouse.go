@@ -60,7 +60,8 @@ const mouseUnitJS = `function (unit) {
 }`
 
 // mouseMoved is the pointer moving to (x, y): NVDA speaks the chunk under
-// it if it changed (see above), unless tracking is off or NVDA sleeps.
+// it if it changed (see above), unless tracking is off or NVDA sleeps, and
+// with ReportMouseShapeChanges on a new shape of the pointer.
 func mouseMoved(b *Browser, x, y float64) error {
 	st := nvdaOf(b)
 	st.mouseX, st.mouseY = x, y
@@ -85,13 +86,157 @@ func mouseMoved(b *Browser, x, y float64) error {
 	return voSpeakUnderMouse(a, x, y)
 }
 
-// mouseMovedLocked is mouseMoved with a.mu held: with mouse audio
-// coordinates on, NVDA beeps first (playAudioCoordinates); with
+// mouseMovedLocked is mouseMoved with a.mu held: NVDA's mouse tracking
+// (mouseTrackLocked), then the pointer's shape (mouseShapeLocked).
+func mouseMovedLocked(a *announcer, x, y float64) error {
+	if err := mouseTrackLocked(a, x, y); err != nil {
+		return err
+	}
+	return mouseShapeLocked(a, x, y)
+}
+
+// mouseShapeNames are the names of the Windows cursors Chrome shows for
+// the page's CSS cursors, as NVDA hears them: the accName of the cursor
+// object (OBJID_CURSOR), whose nameChange IAccessibleHandler hands to
+// mouseHandler.updateMouseShape. They are oleacc's names, from Microsoft's
+// MSAA Cursor reference
+// (https://learn.microsoft.com/en-us/windows/win32/winauto/cursor):
+// IDC_ARROW "Normal", IDC_IBEAM "Edit", IDC_WAIT "Wait", IDC_CROSS
+// "Graphic", IDC_SIZENWSE "NWSE size", IDC_SIZENESW "NESW size", IDC_SIZEWE
+// "Horizontal size", IDC_SIZENS "Vertical size", IDC_SIZEALL "Move", IDC_NO
+// "Forbidden", IDC_APPSTARTING "App start", IDC_HELP "Help", and "Unknown"
+// for any other cursor. IDC_HAND isn't in that table: NVDA's issue #3519
+// reports the hand over a link spoken "unknown cursor". Which Windows
+// cursor each CSS cursor is comes from Chromium's
+// ui/base/win/win_cursor_factory.cc (GetCursorId,
+// https://chromium.googlesource.com/chromium/src/+/main/ui/base/win/win_cursor_factory.cc):
+// the cursors it draws from its own resources (col-resize, row-resize,
+// vertical-text, cell, zoom-in, zoom-out, grab, grabbing, copy, alias) are
+// "Unknown"; context-menu is the arrow there. For none Chrome loads no
+// cursor (the pointer is hidden), so its name is "": NVDA drops an empty
+// name (updateMouseShape), and so does mouseShapeLocked. A url() cursor is taken as Chrome's
+// custom cursor, "Unknown". Low confidence: neither NVDA's nor Chromium's
+// source has these names (NV Access's own pages call the I-beam the
+// "text cursor"), and a localized Windows names them in its language.
+var mouseShapeNames = map[string]string{
+	"default": "Normal", "context-menu": "Normal",
+	"pointer": "Unknown", // IDC_HAND
+	"text":    "Edit",
+	"wait":    "Wait", "progress": "App start", "help": "Help",
+	"crosshair": "Graphic", "move": "Move", "all-scroll": "Move",
+	"not-allowed": "Forbidden", "no-drop": "Forbidden",
+	"n-resize": "Vertical size", "s-resize": "Vertical size", "ns-resize": "Vertical size",
+	"e-resize": "Horizontal size", "w-resize": "Horizontal size", "ew-resize": "Horizontal size",
+	"ne-resize": "NESW size", "sw-resize": "NESW size", "nesw-resize": "NESW size",
+	"nw-resize": "NWSE size", "se-resize": "NWSE size", "nwse-resize": "NWSE size",
+	"col-resize": "Unknown", "row-resize": "Unknown", "vertical-text": "Unknown", "cell": "Unknown",
+	"zoom-in": "Unknown", "zoom-out": "Unknown", "grab": "Unknown", "grabbing": "Unknown",
+	"copy": "Unknown", "alias": "Unknown", "none": "", "url": "Unknown",
+}
+
+// mouseCursorJS is the CSS cursor Chrome shows at (x, y), going on into a
+// same-origin frame under the point: the element's computed cursor (the
+// first of a list, "url" for an image), and for auto what Blink's
+// EventHandler::SelectAutoCursor picks: the I-beam ("text") over an
+// editable element or over a text node's text that can be selected
+// (user-select not none), else the arrow ("default"). "" when nothing is
+// there or a cross-origin frame is.
+const mouseCursorJS = `(([x, y]) => {
+  let doc = document, px = x, py = y, el = null;
+  for (let depth = 0; depth < 10; depth++) {
+    el = doc.elementFromPoint(px, py);
+    if (!el) return '';
+    if (el.tagName !== 'IFRAME' && el.tagName !== 'FRAME') break;
+    let next = null;
+    try { next = el.contentDocument; } catch (e) { next = null; }
+    if (!next) return '';
+    const r = el.getBoundingClientRect();
+    px -= r.left + el.clientLeft;
+    py -= r.top + el.clientTop;
+    doc = next;
+  }
+  const win = doc.defaultView || window;
+  const c = win.getComputedStyle(el).cursor.trim();
+  if (/^url\(/i.test(c)) return 'url';
+  const kw = c.split(',').pop().trim().toLowerCase();
+  if (kw !== 'auto') return kw;
+  const textish = /^(text|search|url|tel|email|password|number|date|datetime-local|month|time|week)$/;
+  // Blink picks the vertical-text cursor for the I-beam in a vertical writing mode.
+  const ibeam = win.getComputedStyle(el).writingMode === 'horizontal-tb' ? 'text' : 'vertical-text';
+  if (el.isContentEditable || el.tagName === 'TEXTAREA' ||
+      (el.tagName === 'INPUT' && textish.test(el.type || 'text'))) return ibeam;
+  const r = doc.caretRangeFromPoint ? doc.caretRangeFromPoint(px, py) : null;
+  const t = r && r.startContainer;
+  if (!t || t.nodeType !== 3 || !el.contains(t) || !t.parentElement) return 'default';
+  if (win.getComputedStyle(t.parentElement).userSelect === 'none') return 'default';
+  const range = doc.createRange();
+  range.selectNodeContents(t);
+  for (const b of range.getClientRects()) {
+    if (px >= b.left && px < b.right && py >= b.top && py < b.bottom) return ibeam;
+  }
+  return 'default';
+})`
+
+// mouseShapeLocked is the pointer's shape at (x, y) as NVDA hears it
+// (mouseHandler.updateMouseShape): the Windows cursor Chrome shows for the
+// CSS cursor there (mouseShapeNames). A shape other than the last one
+// (curMouseShape, kept with the setting off too) becomes the last, and
+// with ReportMouseShapeChanges on NVDA says "<name> cursor" (_reportShape's
+// ui.message, after SHAPE_REPORT_DELAY, so after what mouse tracking said
+// of the move). It doesn't hang on mouse tracking, and nothing on this path
+// checks sleep mode, so it is said with tracking off and asleep too. The
+// message comes from a timer, not a script: on-demand speech mode drops
+// it, beeps mode beeps. VoiceOver hears none of it.
+func mouseShapeLocked(a *announcer, x, y float64) error {
+	st := a.nvda
+	if a.cdp == nil {
+		return nil
+	}
+	on := nvdaSettingsOf(st).ReportMouseShapeChanges
+	var res struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	arg, _ := json.Marshal([]float64{x, y})
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression": mouseCursorJS + "(" + string(arg) + ")", "returnByValue": true,
+	}, &res); err != nil {
+		if on {
+			return err
+		}
+		return nil // the setting off: nothing would be said anyway
+	}
+	kw := res.Result.Value
+	if kw == "" {
+		return nil
+	}
+	name, ok := mouseShapeNames[kw]
+	if !ok {
+		name = "Unknown"
+	}
+	if name == "" || name == st.mouseShape {
+		return nil
+	}
+	st.mouseShape = name
+	if !on {
+		return nil
+	}
+	was := st.onDemand
+	st.onDemand = false // a timer's message, not a speakOnDemand script's
+	defer func() { st.onDemand = was }()
+	// speakUtterances: spoken asleep too (appendUtterances would drop it).
+	speakUtterances(a, 1, preset.Announcement{Text: nvdalocale.TF(localeOf(a), "", "%s cursor", name), NVDA: true})
+	return nil
+}
+
+// mouseTrackLocked is NVDA's mouse tracking with a.mu held: with mouse
+// audio coordinates on, NVDA beeps first (playAudioCoordinates); with
 // reportObjectRoleOnMouseEnter on, an object the pointer enters is said
 // next (its role and states, preset.NVDAMouseObject), then the chunk under
 // the pointer when it changed, each cutting off what NVDA was saying (not
 // the beep).
-func mouseMovedLocked(a *announcer, x, y float64) error {
+func mouseTrackLocked(a *announcer, x, y float64) error {
 	st := a.nvda
 	st.mouseX, st.mouseY = x, y
 	if !nvdaSettingsOf(st).MouseTracking || modeOf(st) == action.NVDAModeSleep || a.cdp == nil {
