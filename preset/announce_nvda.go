@@ -1578,7 +1578,13 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		add(7, "read only")
 	}
 	popup := hasPopup(e) && r.kind != "COMBOBOX" && st.Autocomplete == nil
-	if st.Expanded != nil && (query || !(r.kind == "MENUITEM" && popup)) {
+	// A menu item drops its expanded state only for the generic popup
+	// (processAndLabelStates: State.HASPOPUP, from aria-haspopup true or
+	// menu, "subMenu"); one opening a dialog, grid, list or tree keeps it, as
+	// Ia2Web._get_states has made its popup HASPOPUP_DIALOG and the like. A
+	// query keeps it for every value.
+	submenu := popup && (*st.HasPopup == "true" || *st.HasPopup == "menu")
+	if st.Expanded != nil && (query || !(r.kind == "MENUITEM" && submenu)) {
 		if *st.Expanded {
 			add(8, "expanded")
 		} else {
