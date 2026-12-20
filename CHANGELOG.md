@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `ReportTableCellCoords` off says no text; `ReportTables` off keeps it (NVDA doesn't remove `cellCoordsText` for that)
   - on focus, focus entering a cell, say all over objects (NVDA+B), NVDA+Tab and NVDA+Numpad5; a query adds the text alone
   - a cell without row text of its own takes its parent's, as NVDA does, but only a cell or header cell parent has one: real Chrome keeps a row's `aria-rowindextext` on the row, and Chromium gives a row no `rowtext`, so a cell with only `aria-colindextext` in such a row says "B 3"
+  - `aria-coltext` / `aria-rowtext`, the deprecated names Blink still reads (Google Sheets uses them), are the fallback for each when the new attribute is empty
 - `preset.BrowseTableCell.ColumnText` / `RowText`, filled by the session from the cell's attributes; the grid's watch now re-reads the table when `aria-colindextext` or `aria-rowindextext` changes
 - Browse mode and its table navigation still say the numbers, as NVDA's Chrome buffer never takes these attributes; VoiceOver is unchanged
 

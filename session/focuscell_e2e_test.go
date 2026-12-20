@@ -415,3 +415,30 @@ func TestE2EFocusGridCellsIndexText(t *testing.T) {
 		t.Errorf("browse mode, Control+Alt+ArrowUp: NVDA %q", nvda)
 	}
 }
+
+// TestE2EFocusGridCellsDeprecatedIndexText: aria-coltext / aria-rowtext, the
+// deprecated names Blink still reads (Google Sheets uses them), give the same
+// coordinates text when the new attributes are empty or absent.
+func TestE2EFocusGridCellsDeprecatedIndexText(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="save">Save</button><div role="grid" aria-label="Week">'
+		+ '<div role="row"><span role="columnheader">Task</span><span role="columnheader">Hours</span></div>'
+		+ '<div role="row"><span role="gridcell" tabindex="-1" id="m1" aria-coltext="A" aria-rowtext="Mon">Mail</span>'
+		+ '<span role="gridcell" tabindex="-1" id="m2" aria-colindextext="" aria-coltext="B" aria-rowtext="Mon">3</span></div>'
+		+ '</div>'`))
+	do(t, b, js(`document.getElementById('save').focus()`))
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		id   string
+		nvda []string
+	}{
+		{"m1", []string{"Week", "table", "Mail", "A Mon", "Task"}},
+		{"m2", []string{"3", "B Mon", "Hours"}},
+	} {
+		do(t, b, js(`document.getElementById('`+c.id+`').focus()`))
+		if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("%s: NVDA %q, want %q", c.id, nvda, c.nvda)
+		}
+	}
+}

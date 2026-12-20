@@ -249,7 +249,7 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 // header cell itself gives one.
 func cellIndexText(b *vbuf, c int) (column, row string) {
 	attrs := b.dom.table[b.nodes[c].ax.BackendNodeID]
-	column, row = attrs["aria-colindextext"], attrs["aria-rowindextext"]
+	column, row = indexTextAttr(attrs, "aria-colindextext", "aria-coltext"), indexTextAttr(attrs, "aria-rowindextext", "aria-rowtext")
 	if row == "" {
 		// The parent in Chromium's platform tree: the nearest unignored
 		// ancestor.
@@ -258,7 +258,7 @@ func cellIndexText(b *vbuf, c int) (column, row string) {
 			p = b.nodes[p].parent
 		}
 		if p >= 0 && slices.Contains(cellRoles, roleOfNode(b, p)) {
-			row = b.dom.table[b.nodes[p].ax.BackendNodeID]["aria-rowindextext"]
+			row = indexTextAttr(b.dom.table[b.nodes[p].ax.BackendNodeID], "aria-rowindextext", "aria-rowtext")
 		}
 	}
 	return column, row
@@ -398,7 +398,7 @@ const tableChangedJS = `function() {
     o.observe(t, { childList: true, characterData: true, subtree: true, attributeFilter: [
       'role', 'aria-rowindex', 'aria-colindex', 'aria-rowspan', 'aria-colspan', 'rowspan', 'colspan',
       'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns',
-      'aria-rowindextext', 'aria-colindextext'] });
+      'aria-rowindextext', 'aria-colindextext', 'aria-rowtext', 'aria-coltext'] });
     t.__aclioGridWatch = o;
     t.__aclioGridRendered = new WeakMap();
   }
@@ -642,4 +642,14 @@ func cellTable(role *string, ctx []preset.ContextItem, ids []int) int {
 		}
 	}
 	return 0
+}
+
+// indexTextAttr is attrs' value of attribute name, or when it is empty of the
+// deprecated attribute old, as Blink does (aria-rowtext / aria-coltext, which
+// Google Sheets still uses, fill the same index text).
+func indexTextAttr(attrs map[string]string, name, old string) string {
+	if v := attrs[name]; v != "" {
+		return v
+	}
+	return attrs[old]
 }

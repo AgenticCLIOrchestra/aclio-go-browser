@@ -97,10 +97,10 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 // is set and the column changed, and "through row 4 column 5" for a cell
 // spanning both. row and column are whether the cell's row and column
 // numbers are given at all; with neither, nothing but coordsText is said
-// and st stays as it was. coordsText is the cell's coordinates text (cellCoordsText, ""
-// for none, as browse mode always has it): when given it comes first, the
-// header text still follows as the row or column changed, and no row or
-// column number or "through" is said.
+// and st stays as it was. coordsText is the cell's coordinates text
+// (cellCoordsText, "" for none, as browse mode always has it): when given it
+// comes first, the header text still follows as the row or column changed,
+// and no row or column number or "through" is said.
 func cellPlaceNVDA(loc *nvdalocale.Locale, s NVDASettings, c BrowseTableCell, st NVDATableCellState, row, column bool, coordsText string) ([]string, NVDATableCellState) {
 	var out []string
 	if s.ReportTableCellCoords && coordsText != "" {

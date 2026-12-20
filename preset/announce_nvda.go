@@ -437,10 +437,10 @@ func NVDANameAndStates(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElem
 // aria-rowindextext (cur.TableCell's ColumnText / RowText) says its
 // coordinates text ("B Monday") after its description and keyboard
 // shortcut, with coordinates on; its row and column, the ones NVDA spoke
-// last, aren't said again. A table, grid or tree grid says its size ("with 3 rows
-// and 2 columns", cur.TableRows and TableColumns), after a cell's place and
-// before aria-current, NVDA's rowCount and columnCount, which only a query
-// allows (see NVDAReportFocusCell).
+// last, aren't said again. A table, grid or tree grid says its size
+// ("with 3 rows and 2 columns", cur.TableRows and TableColumns), after a
+// cell's place and before aria-current, NVDA's rowCount and columnCount, which
+// only a query allows (see NVDAReportFocusCell).
 func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElement) []string {
 	e, ok := reportFocusElement(cur)
 	if !ok {

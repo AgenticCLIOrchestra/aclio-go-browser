@@ -4186,9 +4186,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   counts that grid too. A column header heads each column it spans and a row header each row, never itself. Explicit
   `aria-rowindex` (on the cell or its row), `aria-colindex`, `aria-rowcount` and `aria-colcount` give the numbers NVDA
   says, as its presentational ones; `aria-colindextext` / `aria-rowindextext` don't replace them here, as NVDA's Chrome
-  buffer never takes them (focus speech says them: see the table cells of `preset.AnnounceNVDA`). `NVDASettings.ReportTableHeaders` (rows and columns, rows, columns, or off) and
-  `ReportTableCellCoords` (on) choose what's said, as NVDA's `reportTableHeaders` and `reportTableCellCoords` do. An
-  empty cell is a space in NVDA's buffer, so it has a line too, read "blank".
+  buffer never takes them (focus speech says them: see the table cells of `preset.AnnounceNVDA`).
+  `NVDASettings.ReportTableHeaders` (rows and columns, rows, columns, or off) and `ReportTableCellCoords` (on) choose
+  what's said, as NVDA's `reportTableHeaders` and `reportTableCellCoords` do. An empty cell is a space in NVDA's
+  buffer, so it has a line too, read "blank".
 - **Table navigation** (NVDA's `DocumentWithTableNavigation`, with its virtual buffer's cell lookup), from the cell the
   cursor is in, reading the whole cell it lands on as above. It is browse mode's, and a rich text editor's in focus
   mode (see Rich text editors); otherwise, in focus mode, an ARIA grid's Control+Alt+arrows reach the page, as NVDA's
