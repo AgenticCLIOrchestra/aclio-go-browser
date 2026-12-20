@@ -441,4 +441,20 @@ func TestE2EFocusGridCellsDeprecatedIndexText(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.id, nvda, c.nvda)
 		}
 	}
+	// The grid's watch must pick up a change to the deprecated attribute.
+	do(t, b, js(`document.getElementById('save').focus()`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('m2').setAttribute('aria-coltext', 'C')`))
+	for _, c := range []struct {
+		id   string
+		nvda []string
+	}{
+		{"m1", []string{"Week", "table", "Mail", "A Mon", "Task"}},
+		{"m2", []string{"3", "C Mon", "Hours"}},
+	} {
+		do(t, b, js(`document.getElementById('`+c.id+`').focus()`))
+		if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("after change, %s: NVDA %q, want %q", c.id, nvda, c.nvda)
+		}
+	}
 }
