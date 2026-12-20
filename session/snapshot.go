@@ -184,7 +184,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if json.Unmarshal(res.Result.Value, &caret) == nil {
 		fe.Caret = caret.Caret
 	}
-	if err := addAX(s, id, &fe); err != nil {
+	if err := addAX(s, id, &fe, &caret.describedFrom, caret.Descendant); err != nil {
 		return nil, fmt.Errorf("accessibility node: %w", err)
 	}
 	if fe.Description != nil {
@@ -241,8 +241,11 @@ func descriptionFromAria(desc, ariaDesc string) bool {
 type describedFrom struct {
 	AriaDescription string `json:"ariaDescription"`
 	Title           string `json:"title"`
-	DescribedBy     bool   `json:"describedBy"` // its aria-describedby targets have text
-	Fieldset        bool   `json:"fieldset"`
+	// DescribedBy is set when the tree CDP gives lists aria-describedby
+	// targets for it (its describedby relation, set by addAX): from the
+	// attribute or from element reflection.
+	DescribedBy bool `json:"-"`
+	Fieldset    bool `json:"fieldset"`
 	// InputType, DetailsElement and SelectElement are preset.AXState's,
 	// from the DOM (domRole in focusedElementJS).
 	InputType      string `json:"inputType"`
@@ -289,10 +292,15 @@ func ariaPosition(pos, size *int, role *string, chromeRole string, d describedFr
 
 // descriptionFrom is where an element's accessible description desc came
 // from (preset.AXState's DescriptionFrom), in Blink's order: its
-// aria-describedby when the targets give text, else its aria-description,
+// aria-describedby when it has targets, else its aria-description,
 // else its title when desc is it, else another native source ("other").
-// The tree CDP gives doesn't say which, so it is told from the attributes
-// in d. "" for no description.
+// The tree CDP gives doesn't say which source, only the describedby
+// relation, so it is told from d. The relation lists the targets that have
+// an accessibility object (AccessibilityChildrenFromAttribute), which are
+// those whose text Blink computes (TextFromElements: an <img>'s alt, a
+// nested label, hidden targets too): with any listed, Blink's description is
+// theirs, empty when they have no text, so a non-empty desc came from them.
+// "" for no description.
 func descriptionFrom(desc string, d describedFrom) string {
 	switch {
 	case strings.TrimSpace(desc) == "":
@@ -334,11 +342,16 @@ func ariaSort(v string) *string {
 // description and the states and properties of the element with object id
 // id and of its active descendant, and the element's context (its announced
 // ancestors), from Chromium's accessibility tree. An element the tree ignores
-// is reduced to that fact and its reasons.
-func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
+// is reduced to that fact and its reasons. d and adD (either may be nil)
+// get whether the element and its active descendant have a describedby
+// relation (describedFrom's DescribedBy).
+func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement, d, adD *describedFrom) error {
 	ax, err := axNode(s, id, true)
 	if err != nil {
 		return err
+	}
+	if d != nil {
+		d.DescribedBy = len(ax.DescribedByIDs) > 0
 	}
 	if ax.State.Ignored {
 		// A screen reader gets nothing for it, so nothing else is reported.
@@ -394,6 +407,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		}
 		if ax, err = axNode(s, adID, true); err != nil {
 			return err
+		}
+		if adD != nil {
+			adD.DescribedBy = len(ax.DescribedByIDs) > 0
 		}
 		if ax.State.Ignored {
 			*ad = preset.ActiveDescendant{AXState: ax.State, NodeID: ax.NodeID}
@@ -1093,8 +1109,12 @@ type axInfo struct {
 	// ActionIDs are the backendDOMNodeIds of its aria-actions targets as
 	// Chromium keeps them (kActionsIds: the "actions" property's related
 	// nodes), which the session turns into State.Actions.
-	ActionIDs  []int
-	ContextIDs []int // each Context item's backendDOMNodeId
+	ActionIDs []int
+	// DescribedByIDs are the backendDOMNodeIds of its aria-describedby
+	// targets (the attribute's or element reflection's), which tell
+	// descriptionFrom the description may be theirs.
+	DescribedByIDs []int
+	ContextIDs     []int // each Context item's backendDOMNodeId
 	// ContextDetails are each Context item's aria-details targets'
 	// backendDOMNodeIds.
 	ContextDetails [][]int
@@ -1174,7 +1194,8 @@ func axFromNode(n cdpAXNode) axInfo {
 }
 
 // axRelations fills in what axFromNode leaves to the session: n's link
-// destination and its aria-details / aria-errormessage targets.
+// destination and its aria-details / aria-errormessage / aria-describedby
+// targets.
 func axRelations(n cdpAXNode, ax *axInfo) {
 	for _, p := range n.Properties {
 		var ids []int
@@ -1192,6 +1213,8 @@ func axRelations(n cdpAXNode, ax *axInfo) {
 			ax.ErrorIDs = ids
 		case "actions":
 			ax.ActionIDs = ids
+		case "describedby":
+			ax.DescribedByIDs = ids
 		}
 	}
 }
@@ -1560,17 +1583,11 @@ const focusedElementJS = `function () {
 
   const scope = el.getRootNode && el.getRootNode().getElementById ? el.getRootNode() : document;
   const byId = (id) => scope.getElementById(id) || document.getElementById(id);
-  // describedFrom notes in o what descriptionFrom needs of n: its title,
-  // whether its aria-describedby targets (hidden ones too) have text, and
-  // whether it is a <fieldset>.
+  // describedFrom notes in o what descriptionFrom needs of n from the DOM:
+  // its title, and whether it is a <fieldset> (its aria-describedby
+  // targets are the tree's describedby relation, addAX).
   const describedFrom = (n, o) => {
     if (n.getAttribute('title')) o.title = n.getAttribute('title');
-    const ids = (n.getAttribute('aria-describedby') || '').trim().split(/\s+/).filter(Boolean);
-    const root = n.getRootNode && n.getRootNode().getElementById ? n.getRootNode() : document;
-    if (ids.some((id) => {
-      const t = root.getElementById(id) || document.getElementById(id);
-      return t && ((t.textContent || '').trim() || (t.getAttribute('aria-label') || '').trim());
-    })) o.describedBy = true;
     if (n.tagName === 'FIELDSET') o.fieldset = true;
   };
   // domRole notes in o what preset.AXState's InputType, DetailsElement,
