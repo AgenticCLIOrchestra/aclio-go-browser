@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.382.4] - 2026-12-20
+
+### Fixed
+- `Focused` reports `role` `generic` (and its active descendant likewise) for every element Chromium gives an internal role with no ARIA counterpart, as the README says, where it reported no `role` for those the mapping didn't list: `<dl>` (`DescriptionList`), `<legend>`, `<figcaption>`, `<ruby>` and `<rt>`, a layout table and its rows and cells, `<select>`'s popup (`MenuListPopup`), an unnamed `<svg>` (`SvgRoot`) and the like. `chromeRole` still names Chromium's role. `<math>` (`MathMLMath`) reports `math`, as HTML-AAM maps it. Chromium's nodes that aren't elements (`StaticText`, `InlineTextBox`, `LineBreak`, `ListMarker`, `RootWebArea`) still have no role. What NVDA and VoiceOver say is unchanged: the browse mode buffers and object navigation keep these elements without a role, as before, and focus speech keys on `chromeRole`
+- New tests: `TestARIARoleChromiumInternalRoles` (Chromium's 73 internal-only roles, the 22 MathML ones included, from `aria_properties.json5` and `ax_enums.mojom`, each gets its stand-in (`math` for `MathMLMath`), `generic` or, for a non-element, none; every role the mappings list is one of them), `TestGenericInternalRoleSpeech` (NVDA's and VoiceOver's speech and hint, and NVDA's role name, are the same for these roles with `generic` as with no role), `TestE2EFocusedInternalRoles` (the issue's reproduction: `<svg>`, `<dl>`, `<legend>`, `<figcaption>`, `<ruby>`, `<video>`); updated: `TestARIARole`
+
 ## [0.382.3] - 2026-12-20
 
 ### Fixed
@@ -5114,6 +5120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.382.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.3...v0.382.4
 [0.382.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.2...v0.382.3
 [0.382.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.1...v0.382.2
 [0.382.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.0...v0.382.1

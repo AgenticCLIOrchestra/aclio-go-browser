@@ -1167,17 +1167,23 @@ func axRelations(n cdpAXNode, ax *axInfo) {
 
 // internalRoleARIA maps the internal roles Chromium gives some elements (no
 // ARIA role, Chromium's own name instead) to the ARIA role reported in their
-// place. Most have no corresponding ARIA role (per HTML-AAM) and become
-// "generic"; the date and time inputs, which take typed text, become
-// "textbox" (as Playwright's role computation has them); <summary> and the
-// colour input, which act as buttons from the keyboard (toggle open, open a
-// picker), become "button".
+// place. The date and time inputs, which take typed text, become "textbox"
+// (as Playwright's role computation has them); <summary> and the colour
+// input, which act as buttons from the keyboard (toggle open, open a
+// picker), become "button". The others have no corresponding ARIA role (per
+// HTML-AAM) and become "generic", as every other element's internal role
+// does (ariaRole); they are listed because the browse mode buffers give
+// them "generic" too, unlike the fallback (noBrowseRole), and wording
+// there keys on it.
+// MathMLMath is "math" (HTML-AAM maps <math> to it); the buffers still keep
+// it without a role (noBrowseRole).
 var internalRoleARIA = map[string]string{
 	"Date":               "textbox", // <input type=date>
 	"DateTime":           "textbox", // <input type=datetime-local|month|week>
 	"InputTime":          "textbox", // <input type=time>
 	"ColorWell":          "button",  // <input type=color>
 	"DisclosureTriangle": "button",  // <summary>
+	"MathMLMath":         "math",    // <math> (HTML-AAM: the math role)
 	"LabelText":          "generic", // <label>
 	"Abbr":               "generic", // <abbr>
 	"Video":              "generic", // <video>
@@ -1188,9 +1194,18 @@ var internalRoleARIA = map[string]string{
 	"EmbeddedObject":     "generic", // <embed>
 }
 
+// internalNonElementRoles are the internal roles of Chromium's nodes that
+// aren't elements: text, a line break, a list item's marker and the
+// document. They have no ARIA role, not even "generic".
+var internalNonElementRoles = map[string]bool{
+	"StaticText": true, "InlineTextBox": true, "LineBreak": true, "ListMarker": true, "RootWebArea": true,
+}
+
 // ariaRole is n's role as an ARIA role: Chromium's role when it is one,
-// otherwise its internal role mapped by internalRoleARIA, and nil for an
-// internal role the map doesn't know.
+// otherwise its internal role mapped by internalRoleARIA, "generic" for any
+// other internal role of an element (<dl>, <legend>, <figcaption>, <ruby>,
+// …: Chromium's InternalRoleToAriaRole maps none of them to an ARIA role),
+// and nil for a node that isn't an element (internalNonElementRoles).
 func ariaRole(n cdpAXNode) *string {
 	if n.Role == nil || n.Role.Value == "" {
 		return nil
@@ -1201,7 +1216,27 @@ func ariaRole(n cdpAXNode) *string {
 	if r, ok := internalRoleARIA[n.Role.Value]; ok {
 		return &r
 	}
-	return nil
+	if internalNonElementRoles[n.Role.Value] {
+		return nil
+	}
+	r := "generic"
+	return &r
+}
+
+// noBrowseRole reports whether n is one of the roles the browse buffers keep
+// without a role: the "generic" fallback (an internal role not in
+// internalRoleARIA) and <math> (MathMLMath, which ariaRole maps to "math").
+func noBrowseRole(n cdpAXNode) bool {
+	if n.Role == nil || n.Role.Type != "internalRole" || n.Role.Value == "" || internalNonElementRoles[n.Role.Value] {
+		return false
+	}
+	if n.Role.Value == "MathMLMath" {
+		// "math" is reported for it, but the browse buffers model it on the
+		// internal role, so it stays out of them like the fallback.
+		return true
+	}
+	_, ok := internalRoleARIA[n.Role.Value]
+	return !ok
 }
 
 // axState reads the states and properties we report out of n's property
