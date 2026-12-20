@@ -2609,10 +2609,19 @@ containers not entered again), then its hint after the pause. Low confidence for
 VoiceOver in these popups was found (the table is in `preset/announce.go`'s `voPopupRow`). The colour input's chooser
 is the native macOS colour panel on a Mac, not simulated: VoiceOver hears only the input's new value. Nor is the native
 `<select>` menu (see [`NativeSelectMenus`](#options)): on a Mac ArrowUp, ArrowDown and Space on a closed `<select>`
-open Chrome's macOS menu and leave the value as it is, which changes only when an option is chosen there; the
-simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for
+open Chrome's macOS menu and leave the value as it is, which changes only when an option is chosen there; by default
+the simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for
 a Small / Medium / Large `<select>` on Medium, "Large"), so its speech for a `<select>` driven by the arrow keys
-isn't what a Mac user hears. Firefox is left alone.
+isn't what a Mac user hears. A preset's `VoiceOverMacSelectKeys` (off by default; `session.Opts.MacSelectKeys`) gives
+a closed `<select>` Chrome's macOS keys instead (`select_type.cc`, `LayoutThemeMac::PopsMenuByArrowKeys` true and
+`PopsMenuByReturnKey` false): ArrowUp, ArrowDown, Space, F4 and Alt+ArrowUp / ArrowDown open the menu as Space does,
+VoiceOver saying "menu", "3 items", "Medium", "checkmark", and the value, with its input and change events, changes
+only when an option is chosen there (ArrowDown, ArrowDown, Enter). ArrowLeft / ArrowRight, Home / End and PageUp /
+PageDown leave a closed `<select>` alone and scroll as on any element that doesn't take them, Enter doesn't open it
+but submits its form implicitly (a click on the form's first submit button, when enabled), and type-ahead letters
+still pick an option. The open menu is unchanged, and the agent's prompt says the mode is on. It is the page's
+behaviour, so NVDA, which has no Mac version, then hears the page behave as on a Mac, in its unchanged words; off,
+nothing changes for either reader. Firefox is left alone.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
@@ -5078,7 +5087,8 @@ type Options struct {
     hear the menu's opening speech, as for Space below; for a Small / Medium / Large `<select>` on Medium: "menu, 3
     items, Medium, checkmark"), and it changes only when an option is chosen. The arrow keys don't open it here (one
     page can't do both), so VoiceOver's "Large" for that `<select>` driven by the arrow keys isn't what a Mac user
-    hears. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA says "expanded, Apples, 1 of
+    hears, unless a preset's `VoiceOverMacSelectKeys` gives a closed `<select>` the macOS keys (see the screen
+    reader section; `session.Opts.MacSelectKeys`). Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown. NVDA says "expanded, Apples, 1 of
     6". VoiceOver reads it as the native macOS menu Chrome shows on a Mac: "menu, 6 items, Apples, checkmark" ("tick"
     in en-GB). The count is the menu's items: the options and the group labels, not the separators.
   - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and

@@ -101,6 +101,18 @@ type Opts struct {
 	// menu that, in an automated browser, isn't shown and gets no keys. It
 	// changes nothing in Firefox.
 	NativeSelectMenus bool
+	// MacSelectKeys gives a closed native single-choice <select> Chromium's
+	// macOS keys (see selectmenu.go): ArrowUp / ArrowDown (with or without
+	// Alt), Space and F4 open its dropdown, and the value changes only when
+	// an option is chosen there; ArrowLeft / ArrowRight, Home / End and Page
+	// Up / Page Down leave it alone (they scroll), and Enter doesn't open it
+	// (it submits the form by its first submit button, if any). Off (the
+	// default), it takes Chromium's keys on Windows and Linux, and nothing
+	// changes for either screen reader. On, the page behaves as on a Mac,
+	// where VoiceOver hears the menu open; NVDA, which has no Mac version,
+	// only follows the page (its wording is unchanged). It changes nothing
+	// with NativeSelectMenus or in Firefox.
+	MacSelectKeys bool
 }
 
 // Browser is one live browser session. Its fields are private: use the

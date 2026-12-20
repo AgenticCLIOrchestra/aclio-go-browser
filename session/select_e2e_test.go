@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -298,5 +299,128 @@ func TestE2ESelectMenusLeaveOthersAlone(t *testing.T) {
 	t.Cleanup(func() { _ = Close(off) })
 	if off.selectMenus {
 		t.Error("NativeSelectMenus: the emulation is installed")
+	}
+}
+
+// With Opts.MacSelectKeys, a closed native <select> takes Chromium's macOS
+// keys (select_type.cc with LayoutThemeMac): ArrowUp / ArrowDown, Space, F4
+// and Alt+arrows open the dropdown, VoiceOver saying the menu's opening
+// speech, and the value changes only when an option is chosen there; the
+// other navigation keys leave it alone and scroll, and Enter submits the
+// form instead of opening it.
+func TestE2ENativeSelectMacKeys(t *testing.T) {
+	e2e(t)
+	dir := t.TempDir()
+	b, err := Open(Opts{Browser: engine.Chromium, VideoDir: filepath.Join(dir, "video"), ArtifactsDir: filepath.Join(dir, "artifacts"), MacSelectKeys: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close(b) })
+	if err := Navigate(b, pageServer(t, selectPage).URL); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartAnnouncing(b, ""); err != nil {
+		t.Fatal(err)
+	}
+	// The page is tall enough to scroll, and its form has a submit button
+	// that logs its clicks.
+	do(t, b, js(`(() => {
+  document.body.style.height = '5000px';
+  const go = document.createElement('button');
+  go.id = 'go'; go.textContent = 'Go';
+  go.addEventListener('click', () => selectEvents.push('submit click'));
+  document.querySelector('form').append(go);
+})()`))
+	state := func() (value string, events []string, expanded bool) {
+		t.Helper()
+		ds := Perform(b, []action.Action{js(`(() => JSON.stringify({value: s.value, events: selectEvents.splice(0)}))()`)})
+		if len(ds) != 1 || !ds[0].Succeeded || ds[0].Result == nil {
+			t.Fatalf("reading the select: %+v", ds)
+		}
+		var st struct {
+			Value  string   `json:"value"`
+			Events []string `json:"events"`
+		}
+		var raw string // the result is the returned string, JSON-quoted
+		if err := json.Unmarshal([]byte(*ds[0].Result), &raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(raw), &st); err != nil {
+			t.Fatal(err)
+		}
+		fe, err := Focused(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Value, st.Events, fe != nil && fe.Expanded != nil && *fe.Expanded
+	}
+	reset := func() {
+		t.Helper()
+		do(t, b, selectReset.actions...)
+		heardBoth(t, b, "", 400*time.Millisecond)
+		state()
+	}
+	opening := []string{"menu", "6 items", "Apples", "checkmark"}
+
+	// Each opening key opens the dropdown, as Space does, with the value
+	// unchanged; Escape closes it.
+	for _, k := range []string{"ArrowDown", "ArrowUp", "Space", "F4", "Alt+ArrowDown", "Alt+ArrowUp"} {
+		reset()
+		do(t, b, press(k))
+		vo, _ := heardBoth(t, b, "checkmark", 2*time.Second)
+		if fmt.Sprint(vo) != fmt.Sprint(opening) {
+			t.Errorf("%s: VoiceOver said %q, want %q", k, vo, opening)
+		}
+		value, events, expanded := state()
+		if value != "Apples" || !expanded || strings.Contains(strings.Join(events, "|"), "change") {
+			t.Errorf("%s: value %q, expanded %v, events %q; want Apples, open, no change", k, value, expanded, events)
+		}
+		do(t, b, press("Escape"))
+		heardBoth(t, b, "", 400*time.Millisecond)
+		if value, _, expanded := state(); value != "Apples" || expanded {
+			t.Errorf("%s, Escape: value %q, expanded %v", k, value, expanded)
+		}
+	}
+
+	// ArrowDown, ArrowDown, Enter chooses the next option: input and change
+	// fire once, when it is chosen.
+	reset()
+	do(t, b, press("ArrowDown"))
+	heardBoth(t, b, "checkmark", 2*time.Second)
+	if value, events, _ := state(); value != "Apples" || fmt.Sprint(events) != "[keydown ArrowDown]" {
+		t.Errorf("ArrowDown: value %q, events %q", value, events)
+	}
+	do(t, b, press("ArrowDown"), press("Enter"))
+	heardBoth(t, b, "", 400*time.Millisecond)
+	if value, events, expanded := state(); value != "Bananas" || expanded || fmt.Sprint(events) != "[input Bananas change Bananas]" {
+		t.Errorf("ArrowDown, Enter: value %q, expanded %v, events %q; want Bananas, closed, one input and change", value, expanded, events)
+	}
+
+	// The other navigation keys leave a closed <select> alone and scroll
+	// the page; Enter doesn't open it but clicks the form's submit button.
+	reset()
+	for _, k := range []string{"ArrowRight", "ArrowLeft", "PageDown", "PageUp", "Home", "End", "Enter"} {
+		do(t, b, press(k))
+		time.Sleep(100 * time.Millisecond)
+		value, events, expanded := state()
+		want := "[keydown " + k + "]"
+		if k == "Enter" {
+			want = "[keydown Enter submit click]"
+		}
+		if value != "Apples" || expanded || fmt.Sprint(events) != want {
+			t.Errorf("%s: value %q, expanded %v, events %q; want Apples, closed, %s", k, value, expanded, events, want)
+		}
+	}
+	got, err := b.active.Evaluate(`() => window.scrollY > 0`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != true {
+		t.Errorf("End: page scrolled: %v", got)
+	}
+	do(t, b, press("Home"))
+	time.Sleep(100 * time.Millisecond)
+	if got, err := b.active.Evaluate(`() => window.scrollY === 0`); err != nil || got != true {
+		t.Errorf("Home: scrollY is 0: %v (%v)", got, err)
 	}
 }

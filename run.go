@@ -115,7 +115,7 @@ func Run(req Request) (Result, error) {
 	}
 	res := Result{Dirs: dirs}
 
-	opts := sessionOpts(req.Options, dirs)
+	opts := sessionOpts(req.Options, p, dirs)
 	now := time.Now()
 	if !req.Options.NoConsoleLog {
 		opts.ConsoleLog = debugLogPath(req.Agent, dirs, now, "console")
@@ -342,7 +342,7 @@ func checkBrowserOptions(o Options) error {
 	return nil
 }
 
-func sessionOpts(o Options, dirs Dirs) session.Opts {
+func sessionOpts(o Options, p preset.Preset, dirs Dirs) session.Opts {
 	return session.Opts{
 		Browser:           o.Browser,
 		Headed:            o.Headed,
@@ -352,6 +352,7 @@ func sessionOpts(o Options, dirs Dirs) session.Opts {
 		VideoDir:          filepath.Join(dirs.Working, videoSubdir),
 		ArtifactsDir:      dirs.Artifacts,
 		NativeSelectMenus: o.NativeSelectMenus,
+		MacSelectKeys:     p.VoiceOverMacSelectKeys,
 	}
 }
 
