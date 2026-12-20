@@ -341,20 +341,25 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 	return base, nil
 }
 
-// toolConfigKeys are the first key segments of a Codex Config key that would
-// switch one of Codex's own tools on or off (web_search, features.*, tools.*):
-// the agent's tools are fixed, so aclio-go's reserved keys aren't enough.
-var toolConfigKeys = []string{"web_search", "features", "tools"}
+// allowedConfigKeys are the first key segments of a Codex Config key a run may
+// set: provider, reasoning and retry settings that --ignore-user-config would
+// otherwise drop. Anything else is refused, since Codex keeps adding keys
+// (agents, plugins, apps, features, ...) that give the agent a tool or an MCP
+// server, and the agent's tools are fixed.
+var allowedConfigKeys = []string{
+	"model_provider", "model_providers", "model_reasoning_effort", "model_reasoning_summary",
+	"model_verbosity", "model_context_window", "request_max_retries", "stream_max_retries",
+	"stream_idle_timeout_ms",
+}
 
 // CheckCodexConfig reports an error for a CodexOpts.Config key whose first
-// segment is web_search, features or tools: such a key could give the agent a
-// tool (live web search, say) the library keeps out. Other keys (a custom
-// model_provider, say) are fine. The error names the key, never its value.
+// segment isn't in the allow-list (see allowedConfigKeys). The error names the
+// key, never its value.
 func CheckCodexConfig(config map[string]string) error {
 	for _, key := range slices.Sorted(maps.Keys(config)) {
 		first, _, _ := strings.Cut(key, ".")
-		if slices.Contains(toolConfigKeys, strings.TrimSpace(first)) {
-			return fmt.Errorf("agent: CodexOpts.Config key %q would change the agent's tools, which are fixed", key)
+		if !slices.Contains(allowedConfigKeys, first) {
+			return fmt.Errorf("agent: CodexOpts.Config key %q isn't allowed: only %s settings may be given, so the agent's tools stay fixed", key, strings.Join(allowedConfigKeys, ", "))
 		}
 	}
 	return nil

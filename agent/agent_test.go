@@ -1262,7 +1262,10 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 }
 
 func TestCheckCodexConfigToolKeys(t *testing.T) {
-	for _, key := range []string{"web_search", "features.web_search_request", "features.web_search_cached", "tools.web_search", "tools"} {
+	for _, key := range []string{"web_search", "features.web_search_request", "features.web_search_cached", "tools.web_search", "tools",
+		"agents.enabled", "agents.r.config_file", "plugins.p.enabled", "plugins.p.mcp_servers.s.enabled", "marketplaces.m.source",
+		"apps.a.enabled", "skills.config", "tool_suggest.x", "browser_use.x", "computer_use.x", "permissions.p.network.x",
+		"experimental_use_unified_exec_tool", "web_search_mode", "mcp_servers.x.command"} {
 		cfg := map[string]string{"model_provider": `"proxy"`, key: "true"}
 		if err := CheckCodexConfig(cfg); err == nil || !strings.Contains(err.Error(), key) {
 			t.Errorf("%s: err = %v", key, err)
@@ -1271,7 +1274,7 @@ func TestCheckCodexConfigToolKeys(t *testing.T) {
 			t.Errorf("%s: lockDown should fail", key)
 		}
 	}
-	if err := CheckCodexConfig(map[string]string{"model_provider": `"p"`, "model_providers.p.base_url": `"u"`, "web_search_mode": `"x"`}); err != nil {
+	if err := CheckCodexConfig(map[string]string{"model_provider": `"p"`, "model_providers.p.base_url": `"u"`, "model_reasoning_effort": `"low"`, "stream_idle_timeout_ms": "1000"}); err != nil {
 		t.Errorf("allowed keys: %v", err)
 	}
 }

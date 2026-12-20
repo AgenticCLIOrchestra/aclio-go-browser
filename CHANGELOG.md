@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Requires aclio-go v0.28.0 (from v0.27.0): `codex.RunOpts.Config`, Codex configuration overrides passed as `-c key=value`, which apply with `--ignore-user-config` too. Turn mode and MCP mode run Codex with `--ignore-user-config`, so your `config.toml` isn't loaded there; a setting a run needs from it (a custom `model_provider` pointing at a proxy, say) can now be given as `CodexOpts.Config`, which reaches the runs as given (keys under `sandbox_mode`, `approval_policy`, `mcp_servers` and `model` are rejected by aclio-go, so the read-only sandbox and the MCP servers stay as set here)
-- `agent.CheckCodexConfig`: turn mode and MCP mode return an error for a `CodexOpts.Config` key under `web_search`, `features` or `tools`, which could switch on a Codex tool (live web search, say) the agent's fixed tools exclude
+- `agent.CheckCodexConfig`: turn mode and MCP mode accept only `CodexOpts.Config` keys whose first segment is `model_provider`, `model_providers`, `model_reasoning_effort`, `model_reasoning_summary`, `model_verbosity`, `model_context_window`, `request_max_retries`, `stream_max_retries` or `stream_idle_timeout_ms`, and return an error for any other (`web_search`, `features`, `tools`, `agents`, `plugins`, `apps` and the like could give the agent a Codex tool or MCP server the fixed tools exclude)
 - The README's `--ignore-user-config` passages point to `CodexOpts.Config`
 - Tests: `TestLockDown` and `TestMCPRequestCodex` check a caller's `CodexOpts.Config` reaches the run, and the caller's map is unchanged
 
