@@ -340,6 +340,9 @@ func focusedWindowTree(a *announcer, st *nvdaState) *winTree {
 		return t
 	case st.settingsPanel != nil:
 		d := st.settingsPanel
+		if d.menu != nil {
+			return popupMenuTree(a, d, key(d))
+		}
 		root, ctls := settingsControls(loc, d)
 		t := ctlsTree(key(d), settingsWindow(loc, d).what, root, settingsControlElement(loc, d), ctls...)
 		if d.msg == nil {
@@ -517,6 +520,30 @@ func menuTree(a *announcer, m *nvdaMenu, key string) *winTree {
 			sayMenu(a, m)
 		}
 		if m.path[level] == i {
+			t.focus = j
+		}
+	}
+	return t
+}
+
+// popupMenuTree is a popup menu's objects over a settings dialog: the menu,
+// named "context", and its items. Focus is on the highlighted item, or on the
+// menu while none is.
+func popupMenuTree(a *announcer, d *settingsPanel, key string) *winTree {
+	loc := localeOf(a)
+	m := d.menu
+	t := &winTree{key: key + "menu", what: "NVDA's context menu", focus: 0}
+	t.add(-1, popupMenuElement(loc, &popupMenu{sel: -1}), false)
+	for i := range m.labels {
+		c := *m
+		c.sel = i
+		j := t.add(0, popupMenuElement(loc, &c), false)
+		t.objs[j].press = "Enter"
+		t.objs[j].focus = func() {
+			m.sel = i
+			sayPopupMenu(a, d)
+		}
+		if m.sel == i {
 			t.focus = j
 		}
 	}
