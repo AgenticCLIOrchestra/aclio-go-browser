@@ -53,10 +53,14 @@ func liveToken(b liveBatch, id int, name string) string {
 }
 
 // liveRoleOf is element id's role: the first token of its role attribute,
-// lower-cased (roleOf).
+// lower-cased; an <output> without one is a status, as Chromium maps it, so
+// a polite, atomic live region (roleOf).
 func liveRoleOf(b liveBatch, id int) string {
 	f := strings.FieldsFunc(liveToken(b, id, "role"), jsSpace)
 	if len(f) == 0 {
+		if b.Nodes[id].Tag == "OUTPUT" {
+			return "status"
+		}
 		return ""
 	}
 	return f[0]

@@ -61,6 +61,10 @@ func TestLiveRegionOf(t *testing.T) {
 	beatsRole := addEl(tb, body, "DIV", "block", "role", "status", "aria-live", "assertive")
 	rude := addEl(tb, polite, "SPAN", "inline", "aria-live", "rude")
 	timer := addEl(tb, body, "DIV", "block", "role", "timer")
+	output := addEl(tb, body, "OUTPUT", "inline")
+	inOutput := addText(tb, output, "42")
+	outputOff := addEl(tb, body, "OUTPUT", "inline", "aria-live", "off")
+	outputRole := addEl(tb, body, "OUTPUT", "inline", "role", "alert")
 	for _, c := range []struct {
 		name string
 		id   int
@@ -75,6 +79,9 @@ func TestLiveRegionOf(t *testing.T) {
 		{"aria-live beats the role", beatsRole, liveRegion{beatsRole, "assertive"}, true},
 		{"an invalid aria-live is passed over", rude, liveRegion{polite, "polite"}, true},
 		{"timer isn't one", timer, liveRegion{}, false},
+		{"an output is a status", inOutput, liveRegion{output, "polite"}, true},
+		{"off beats an output's status", outputOff, liveRegion{outputOff, "off"}, true},
+		{"an output's explicit role wins", outputRole, liveRegion{outputRole, "assertive"}, true},
 		{"not in a region", body, liveRegion{}, false},
 		{"unknown node", 999, liveRegion{}, false},
 	} {

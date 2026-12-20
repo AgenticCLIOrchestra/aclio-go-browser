@@ -288,6 +288,9 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"off beats the role", `<div role="status" aria-live="off" id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"not a region", `<div id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"timer is off", `<div role="timer" id="x"></div>`, `x.textContent = '0:01'`, nil},
+		{"output is a status", `<label for="x">Total</label><output id="x">0</output>`, `x.textContent = '42'`, said("42")},
+		{"output's aria-live off wins", `<output aria-live="off" id="x">0</output>`, `x.textContent = '42'`, nil},
+		{"output is atomic", `<output>Total: <span id="x">0</span> items</output>`, `x.textContent = '42'`, said("Total: 42 items")},
 
 		{"atomic speaks the whole region", `<div role="status">Page <span id="x">2</span> of 5</div>`,
 			`x.textContent = '3'`, said("Page 3 of 5")},
