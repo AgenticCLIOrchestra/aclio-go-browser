@@ -1173,7 +1173,8 @@ func axRelations(n cdpAXNode, ax *axInfo) {
 // picker), become "button". The others have no corresponding ARIA role (per
 // HTML-AAM) and become "generic", as every other element's internal role
 // does (ariaRole); they are listed because the browse mode buffers give
-// them "generic" too (noBrowseRole), and wording there keys on it.
+// them "generic" too, unlike the fallback (noBrowseRole), and wording
+// there keys on it.
 // MathMLMath is "math" (HTML-AAM maps <math> to it); the buffers still keep
 // it without a role (noBrowseRole).
 var internalRoleARIA = map[string]string{
