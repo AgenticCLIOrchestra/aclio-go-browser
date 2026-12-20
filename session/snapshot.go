@@ -1180,6 +1180,7 @@ var internalRoleARIA = map[string]string{
 	"InputTime":          "textbox", // <input type=time>
 	"ColorWell":          "button",  // <input type=color>
 	"DisclosureTriangle": "button",  // <summary>
+	"MathMLMath":         "math",    // <math> (HTML-AAM: the math role)
 	"LabelText":          "generic", // <label>
 	"Abbr":               "generic", // <abbr>
 	"Video":              "generic", // <video>
@@ -1224,6 +1225,11 @@ func ariaRole(n cdpAXNode) *string {
 func genericFallback(n cdpAXNode) bool {
 	if n.Role == nil || n.Role.Type != "internalRole" || n.Role.Value == "" || internalNonElementRoles[n.Role.Value] {
 		return false
+	}
+	if n.Role.Value == "MathMLMath" {
+		// "math" is reported for it, but the browse buffers model it on the
+		// internal role, so it stays out of them like the fallback.
+		return true
 	}
 	_, ok := internalRoleARIA[n.Role.Value]
 	return !ok

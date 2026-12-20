@@ -197,6 +197,8 @@ func TestARIARole(t *testing.T) {
 		`{"role":{"type":"internalRole","value":"DescriptionList"}}`:    ptr("generic"),
 		`{"role":{"type":"internalRole","value":"Legend"}}`:             ptr("generic"),
 		`{"role":{"type":"internalRole","value":"SomethingNew"}}`:       ptr("generic"),
+		`{"role":{"type":"internalRole","value":"MathMLMath"}}`:         ptr("math"),
+		`{"role":{"type":"internalRole","value":"MathMLFraction"}}`:     ptr("generic"),
 		`{"role":{"type":"internalRole","value":"StaticText"}}`:         nil,
 		`{"role":{"type":"internalRole","value":"RootWebArea"}}`:        nil,
 		`{}`: nil,
@@ -231,6 +233,13 @@ var chromiumInternalOnlyRoles = []string{
 	"PreDeprecated", "RootWebArea", "Ruby", "RubyAnnotation", "ScrollView",
 	"Section", "StaticText", "SvgRoot", "TableHeaderContainer", "TitleBar",
 	"Unknown", "Video", "WebView", "Window",
+	// ax_enums.mojom's MathML roles: none is in a role's internalRoles.
+	"MathMLFraction", "MathMLIdentifier", "MathMLMath", "MathMLMultiscripts",
+	"MathMLNoneScript", "MathMLNumber", "MathMLOperator", "MathMLOver",
+	"MathMLPrescriptDelimiter", "MathMLRoot", "MathMLRow", "MathMLSquareRoot",
+	"MathMLStringLiteral", "MathMLSub", "MathMLSubSup", "MathMLSup",
+	"MathMLTable", "MathMLTableCell", "MathMLTableRow", "MathMLText",
+	"MathMLUnder", "MathMLUnderOver",
 }
 
 // Every internal-only role of Chromium's gets an ARIA role: its stand-in in
