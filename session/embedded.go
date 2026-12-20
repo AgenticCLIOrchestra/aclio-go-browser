@@ -234,6 +234,15 @@ func appFocus(st *nvdaState, fe *preset.FocusedElement) bool {
 	return in && !st.appBrowse
 }
 
+// inAppNoDoc reports whether focus is in an application with no browse mode
+// document (NVDA+Space didn't make one): the focus has no tree interceptor,
+// so NVDA runs none of browse mode's scripts or events there (scriptHandler
+// finds them only through focus.treeInterceptor), and every key, Escape
+// included, reaches the page.
+func inAppNoDoc(st *nvdaState) bool {
+	return st.inApp && !st.appBrowse
+}
+
 // leaveApp puts NVDA back in the mode it was in before focus went into an
 // application, silently.
 func leaveApp(st *nvdaState) {

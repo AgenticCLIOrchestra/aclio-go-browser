@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.10] - 2026-12-21
+
+### Fixed
+- NVDA: Escape with focus in a `role="application"` (or a dialog in one) reaches the page, with nothing said and focus mode kept. Until now it was taken for leaving the focus mode NVDA entered by itself: it played "(sound: browse mode)", never reached the application, and the arrows after it read the outer document. An application has no tree interceptor (`ChromeVBuf.__contains__`), so browse mode's `script_disablePassThrough` is never found there
+- NVDA: NVDA+F7 in an application is unbound, as browse mode's Elements List script isn't there; until now it opened the page's Elements List. It opens again once NVDA+Space makes the application a browse mode document of its own
+- NVDA: an arrow that can't move the caret of a field in an application no longer switches to browse mode (`event_caretMovementFailed` is a tree interceptor's event)
+- New test: `TestE2EEmbeddedAppKeys` (Escape and ArrowDown reach the application, checked with its key log; NVDA+F7; Escape after NVDA+Space twice)
+
 ## [0.386.9] - 2026-12-21
 
 ### Fixed
@@ -5234,6 +5242,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.10]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.9...v0.386.10
 [0.386.9]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.8...v0.386.9
 [0.386.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.7...v0.386.8
 [0.386.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.6...v0.386.7

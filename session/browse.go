@@ -2336,9 +2336,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// NVDA+F7 opens the Elements List, in any mode with a document.
 	if st.recog == nil && k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
-		if st.noDoc && mode != action.NVDAModeBrowse {
-			// No browse mode document (editabledoc.go): browse mode's script
-			// isn't there, so the key is unbound.
+		if st.noDoc && mode != action.NVDAModeBrowse || inAppNoDoc(st) {
+			// No browse mode document (editabledoc.go, or focus in an
+			// application, see appFocus): browse mode's script isn't there,
+			// so the key is unbound.
 			return unboundNVDAKey()
 		}
 		buf, err := vbufFor(a)
@@ -2476,11 +2477,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA switched to browse mode: NVDA keeps the reading keys.")
-	case k.plain() && k.base == "Escape" && mode == action.NVDAModeFocus && st.auto && !preset.NVDAEscapeGoesToPage(a.last):
+	case k.plain() && k.base == "Escape" && mode == action.NVDAModeFocus && st.auto && !preset.NVDAEscapeGoesToPage(a.last) && !inAppNoDoc(st):
 		// With a menu item or table cell focused, script_disablePassThrough
 		// sends the key instead (IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES):
 		// the page gets Escape and NVDA stays in focus mode, as in focus mode
-		// turned on by hand.
+		// turned on by hand. In an application with no browse mode document
+		// the script isn't there at all: Escape reaches the page, silently.
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA left the focus mode it entered by itself, back to browse mode.")
@@ -3628,10 +3630,11 @@ func caretPassThrough(a *announcer, buf *vbuf) error {
 // that can't move the focused field's caret puts NVDA's cursor at that
 // edge of the field (its start going back, else its last character),
 // switches to browse mode and reports true, for the key to run again
-// there. Home and End never do.
+// there. Home and End never do, nor a field in an application with no
+// browse mode document (an event of a tree interceptor it doesn't have).
 func leaveFieldAtEdge(a *announcer, k key) bool {
 	st := a.nvda
-	if modeOf(st) != action.NVDAModeFocus || !nvdaSettingsOf(st).AutoPassThroughOnCaretMove || k.shift || k.alt || a.last == nil {
+	if modeOf(st) != action.NVDAModeFocus || inAppNoDoc(st) || !nvdaSettingsOf(st).AutoPassThroughOnCaretMove || k.shift || k.alt || a.last == nil {
 		return false
 	}
 	back := false

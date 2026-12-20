@@ -146,6 +146,73 @@ func TestE2EEmbeddedApps(t *testing.T) {
 	})
 }
 
+// Focus in an application has no tree interceptor, so none of browse mode's
+// scripts run there: Escape and the arrows reach the application, with
+// nothing said and no mode sound, and NVDA+F7 (the Elements List) is
+// unbound. After NVDA+Space twice (browse mode in the application's own
+// document, then focus mode by hand), Escape reaches the page too.
+func TestE2EEmbeddedAppKeys(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/appkeys")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	keys := func() string {
+		v, err := b.active.Evaluate(`() => window.keys.join(',')`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, _ := v.(string)
+		return s
+	}
+	reset := func() {
+		if _, err := b.active.Evaluate(`() => { window.keys = [] }`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, k := range []string{"Control+Home", "Tab", "Tab"} {
+		browseStep(t, b, press(k))
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Fatalf("in the application: mode %q, want focus", got)
+	}
+	reset()
+	for _, k := range []string{"Escape", "ArrowDown"} {
+		if nvda, _, _ := browseStep(t, b, press(k)); len(nvda) != 0 {
+			t.Errorf("%s: NVDA %q, want nothing", k, nvda)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeFocus {
+			t.Errorf("%s: mode %q, want focus", k, got)
+		}
+	}
+	if got := keys(); got != "Escape,ArrowDown" {
+		t.Errorf("the application's keys %q, want Escape,ArrowDown", got)
+	}
+	// NVDA+F7: no Elements List; Escape afterwards still reaches the page.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+F7")); len(nvda) != 0 {
+		t.Errorf("NVDA+F7: NVDA %q, want nothing", nvda)
+	}
+	reset()
+	browseStep(t, b, press("Escape"))
+	if got := keys(); got != "Escape" {
+		t.Errorf("Escape after NVDA+F7: the application's keys %q, want Escape", got)
+	}
+	// NVDA+Space twice: focus mode by hand in the application's own
+	// document, which Escape doesn't leave (disableAutoPassThrough).
+	browseStep(t, b, press("NVDA+Space"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) {
+		t.Errorf("NVDA+Space again: NVDA %q", nvda)
+	}
+	reset()
+	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) != 0 {
+		t.Errorf("Escape after NVDA+Space twice: NVDA %q, want nothing", nvda)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("Escape after NVDA+Space twice: mode %q, want focus", got)
+	}
+	if got := keys(); got != "Escape" {
+		t.Errorf("Escape after NVDA+Space twice: the application's keys %q, want Escape", got)
+	}
+}
+
 // A modal dialog opened from a button in browse mode: focus entering its
 // own document says the dialog once, its description with it, then the
 // focus; closing it, the page's tree interceptor gaining focus again says
