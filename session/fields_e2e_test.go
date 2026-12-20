@@ -598,8 +598,9 @@ func TestE2EFocusedInternalRoles(t *testing.T) {
 
 // Required is said only where Chromium exposes it: a native control Blink
 // takes required on (IsRequiredFormControl), or aria-required on a role that
-// supports it. aria-required on a button or tab and required on a range input are
-// not exposed, so neither Focused nor NVDA says "required" for them.
+// supports it. aria-required on a button or tab and required on a range
+// input are not exposed, so neither Focused, NVDA nor VoiceOver says
+// "required" for them.
 func TestE2ERequiredOnlyWhereExposed(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
