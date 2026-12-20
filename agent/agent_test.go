@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -318,7 +319,8 @@ func TestLockDown(t *testing.T) {
 		t.Errorf("nil ClaudeOpts: %+v, %v", got.ClaudeOpts, err)
 	}
 
-	callerCodex := &codex.RunOpts{Sandbox: codex.SandboxDangerFull, TempDir: "/tmp/dbg", MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}}}
+	callerCodex := &codex.RunOpts{Sandbox: codex.SandboxDangerFull, TempDir: "/tmp/dbg", MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}},
+		Config: map[string]string{"model_provider": `"proxy"`, "model_providers.proxy.base_url": `"http://proxy/v1"`}}
 	got, err = lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", CodexOpts: callerCodex})
 	if err != nil {
 		t.Fatal(err)
@@ -326,6 +328,11 @@ func TestLockDown(t *testing.T) {
 	if got.CodexOpts.Sandbox != codex.SandboxReadOnly || got.CodexOpts.TempDir != "/tmp/dbg" || !got.CodexOpts.SkipGitRepoCheck ||
 		!got.CodexOpts.IgnoreUserConfig || got.CodexOpts.MCPServers != nil {
 		t.Errorf("codex opts = %+v", got.CodexOpts)
+	}
+	// The caller's Config overrides reach the run (they apply with
+	// IgnoreUserConfig), and the caller's map is left as it was.
+	if want := map[string]string{"model_provider": `"proxy"`, "model_providers.proxy.base_url": `"http://proxy/v1"`}; !maps.Equal(got.CodexOpts.Config, want) || !maps.Equal(callerCodex.Config, want) {
+		t.Errorf("Config = %v, the caller's %v", got.CodexOpts.Config, callerCodex.Config)
 	}
 	if callerCodex.Sandbox != codex.SandboxDangerFull || callerCodex.IgnoreUserConfig || callerCodex.SkipGitRepoCheck || len(callerCodex.MCPServers) != 1 {
 		t.Error("the caller's CodexOpts were modified")

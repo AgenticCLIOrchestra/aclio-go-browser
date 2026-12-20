@@ -1,5 +1,5 @@
-github.com/agenticcliorchestra/aclio-go v0.27.0 h1:uopaiQo5bVtFgG00h5kZW9MukPUzZ6D/aC5mbVY6vt8=
-github.com/agenticcliorchestra/aclio-go v0.27.0/go.mod h1:X9zq8CJr5PkFnMzcSKM3eDwnd8wgsLnmMg46ZDi0Css=
+github.com/agenticcliorchestra/aclio-go v0.28.0 h1:XMmmVg8aVXHT0S60vZAQVfUbfdLSFQuirydfz/OduI4=
+github.com/agenticcliorchestra/aclio-go v0.28.0/go.mod h1:X9zq8CJr5PkFnMzcSKM3eDwnd8wgsLnmMg46ZDi0Css=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/deckarep/golang-set/v2 v2.8.0 h1:swm0rlPCmdWn9mESxKOjWk8hXSqoxOp+ZlfuyaAdFlQ=
