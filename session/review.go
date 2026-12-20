@@ -1049,7 +1049,9 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	}
 	// A <figcaption> in NVDA's buffer: Chromium's IA2_ROLE_CAPTION, NVDA's
 	// caption.
-	if !buf.voiceOver && f.ChromeRole == "Figcaption" {
+	// A <canvas> likewise: ROLE_SYSTEM_GRAPHIC, IA2_ROLE_CANVAS with fallback
+	// content (roleOfNVDA).
+	if !buf.voiceOver && (f.ChromeRole == "Figcaption" || f.ChromeRole == "Canvas") {
 		fe.ChromeRole = f.ChromeRole
 	}
 	// Math on an <img>, a graphic field in NVDA's buffer, is math as an
