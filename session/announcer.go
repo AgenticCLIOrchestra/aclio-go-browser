@@ -1022,12 +1022,19 @@ const announcerJS = `(() => {
       n.querySelectorAll('[id]').forEach((x) => ids.push(x.id));
       return ids.length > 0 && idsAt(m.target, ids);
     };
+    // trims are the childList records kept only for the referred ids moved
+    // by them: just the nodes holding those ids are recorded, not every
+    // node the record added or removed.
+    const trims = new Map();
     const keepRecord = (m) => {
       let keep = regionAt(m.target);
       if (referredAt(m.target)) keep = true;
       if (m.type === 'childList') {
-        m.addedNodes.forEach((n) => { if (movedIn(m, n)) keep = true; });
-        m.removedNodes.forEach((n) => { if (movedIn(m, n)) keep = true; });
+        const trim = { added: Array.from(m.addedNodes).filter((n) => movedIn(m, n)), removed: Array.from(m.removedNodes).filter((n) => movedIn(m, n)) };
+        if (trim.added.length || trim.removed.length) {
+          if (!keep) trims.set(m, trim);
+          keep = true;
+        }
       }
       if (m.type === 'attributes' && m.attributeName === 'id') {
         // An id moves: the elements referring to the old and the new one.
@@ -1040,9 +1047,9 @@ const announcerJS = `(() => {
       if (m.type === 'attributes' && NAME_ATTRS.includes(m.attributeName) && keep && m.target.nodeType === 1) {
         nameAt(m.target, REF_ATTRS.includes(m.attributeName) ? m.oldValue : null);
       }
-      if (m.type === 'childList') m.addedNodes.forEach((n) => { if (regionsAt(n)) keep = true; });
+      if (m.type === 'childList') m.addedNodes.forEach((n) => { if (regionsAt(n)) { keep = true; trims.delete(m); } });
       // A removed region is kept too, so Go can drop what it remembers for it.
-      if (m.type === 'childList') m.removedNodes.forEach((n) => { if (regionsIn(n).length) keep = true; });
+      if (m.type === 'childList') m.removedNodes.forEach((n) => { if (regionsIn(n).length) { keep = true; trims.delete(m); } });
       if (m.type !== 'attributes') return keep;
       const el = m.target;
       if (m.attributeName === 'aria-busy') {
@@ -1127,14 +1134,17 @@ const announcerJS = `(() => {
         const v = { type: 'reveal', target: idOf(m.reveal), attr: m.cause };
         return v;
       }
-      m.removedNodes.forEach(subtree);
-      for (const n of [m.target, ...m.addedNodes, m.previousSibling, m.nextSibling]) {
+      const trim = trims.get(m);
+      const gone = trim ? trim.removed : m.removedNodes;
+      const came = trim ? trim.added : m.addedNodes;
+      gone.forEach(subtree);
+      for (const n of [m.target, ...came, m.previousSibling, m.nextSibling]) {
         if (n) { record(n, true); ancestors(n); }
       }
       const r = { type: m.type, target: idOf(m.target) };
       if (m.type === 'childList') {
-        r.added = Array.from(m.addedNodes, idOf);
-        r.removed = Array.from(m.removedNodes, idOf);
+        r.added = Array.from(came, idOf);
+        r.removed = Array.from(gone, idOf);
         r.prev = idOf(m.previousSibling);
         r.next = idOf(m.nextSibling);
       } else {
