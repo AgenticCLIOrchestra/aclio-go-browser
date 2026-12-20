@@ -1267,7 +1267,7 @@ func childControlCount(b *vbuf, i int) int {
 // bufferHasContent reports whether node i has any length in NVDA's buffer
 // (storage.cpp counts a child by it): text, or a field the buffer renders
 // without any: a named graphic (its name), a link, button or form field (an
-// EMPTY_TEXT_NODE space when empty), a marker.
+// EMPTY_TEXT_NODE space when empty), a marker, or a name or description.
 func bufferHasContent(b *vbuf, i int) bool {
 	if nvdaTextOf(b, i) != "" {
 		return true
@@ -1276,6 +1276,12 @@ func bufferHasContent(b *vbuf, i int) bool {
 	walk = func(n int) bool {
 		vn := b.nodes[n]
 		if !vn.ax.Ignored && (vn.cat == preset.BrowseSingleLine || vn.cat == preset.BrowseMarker) {
+			return true
+		}
+		// A node still empty but named or described gets an
+		// EMPTY_TEXT_NODE (gecko_ia2.cpp).
+		if !vn.ax.Ignored && vn.internal != "StaticText" && vn.internal != "InlineTextBox" && vn.internal != "LineBreak" &&
+			((vn.ax.Name != nil && vn.ax.Name.Value != "") || (vn.ax.Description != nil && vn.ax.Description.Value != "")) {
 			return true
 		}
 		for _, c := range vn.children {
