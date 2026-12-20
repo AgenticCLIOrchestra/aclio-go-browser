@@ -112,15 +112,14 @@ func voBrailleChordOf(s string) (voBrailleChord, bool) {
 	}
 	parts := strings.Split(strings.ReplaceAll(s, " ", ""), "+")
 	for _, p := range parts {
-		p = strings.ToLower(p)
-		if p == "space" {
+		if p == "Space" {
 			if c.space {
 				return voBrailleChord{}, false
 			}
 			c.space = true
 			continue
 		}
-		if p == "semicolon" {
+		if p == "Semicolon" {
 			p = ";"
 		}
 		dot, ok := voBrailleDotKeys[p]
@@ -142,7 +141,7 @@ func voBrailleChordFor(dots string, space bool) voBrailleChord {
 }
 
 // list is c's dots, in order.
-func (c voBrailleChord) list() []int {
+func voBrailleList(c voBrailleChord) []int {
 	var out []int
 	for d := 1; d <= 8; d++ {
 		if c.dots&(1<<(d-1)) != 0 {
@@ -153,9 +152,9 @@ func (c voBrailleChord) list() []int {
 }
 
 // cell is c's dots written in order ("145").
-func (c voBrailleChord) cell() string {
+func voBrailleCell(c voBrailleChord) string {
 	var b strings.Builder
-	for _, d := range c.list() {
+	for _, d := range voBrailleList(c) {
 		b.WriteString(strconv.Itoa(d))
 	}
 	return b.String()
@@ -163,9 +162,9 @@ func (c voBrailleChord) cell() string {
 
 // written is c as a press action writes it: its keys in dot order, then
 // Space ("f+j", "d+k+Space", "Space").
-func (c voBrailleChord) written() string {
+func voBrailleWritten(c voBrailleChord) string {
 	var parts []string
-	for _, d := range c.list() {
+	for _, d := range voBrailleList(c) {
 		parts = append(parts, voBrailleKeyOf[d])
 	}
 	if c.space {
@@ -177,8 +176,8 @@ func (c voBrailleChord) written() string {
 // name is c as VoiceOver's keyboard help and Commands menu name it, as
 // Apple writes a braille display's keys: "Dot 1", "Dots 1-4", "Dots 1-4-5
 // + Space", "Space" (low confidence: Apple prints none of them).
-func (c voBrailleChord) name() string {
-	ds := c.list()
+func voBrailleName(c voBrailleChord) string {
+	ds := voBrailleList(c)
 	var s string
 	switch len(ds) {
 	case 0:
@@ -348,7 +347,7 @@ func voBrailleCharOf(a *announcer, c voBrailleChord) (string, string) {
 		vo.brailleCap, vo.brailleNum = false, false
 		return "", "dots 7 and 8 with others aren't a character in uncontracted six-dot braille, so VoiceOver typed nothing"
 	}
-	switch cell := c.cell(); cell {
+	switch cell := voBrailleCell(c); cell {
 	case voBrailleCapital:
 		vo.brailleCap = true
 		return "", "it is the capital indicator: VoiceOver typed nothing, and the next letter is a capital"
@@ -366,7 +365,9 @@ func voBrailleCharOf(a *announcer, c voBrailleChord) (string, string) {
 		if d, ok := voBrailleDigits[r]; number && ok {
 			return string(d), ""
 		}
-		vo.brailleNum = false
+		if r != ',' && r != '.' {
+			vo.brailleNum = false
+		}
 		if capital {
 			return strings.ToUpper(string(r)), ""
 		}
@@ -377,9 +378,9 @@ func voBrailleCharOf(a *announcer, c voBrailleChord) (string, string) {
 // voBrailleLabel starts a result for chord c (with command cmd, if any).
 func voBrailleLabel(c voBrailleChord, cmd voBrailleCommand) string {
 	if cmd.what == "" {
-		return fmt.Sprintf("Braille keyboard input, %s (%s): ", c.written(), c.name())
+		return fmt.Sprintf("Braille keyboard input, %s (%s): ", voBrailleWritten(c), voBrailleName(c))
 	}
-	return fmt.Sprintf("Braille keyboard input, %s (%s, %s): ", c.written(), c.name(), cmd.what)
+	return fmt.Sprintf("Braille keyboard input, %s (%s, %s): ", voBrailleWritten(c), voBrailleName(c), cmd.what)
 }
 
 // voBrailleNotDone is the result for command chord c that does nothing:
@@ -413,7 +414,7 @@ func voToggleBraille(a *announcer, k key) string {
 // Input is on: VoiceOver says its name and its command or character, doing
 // nothing (low confidence).
 func voBrailleHelp(a *announcer, c voBrailleChord) string {
-	sayVOOwn(a, c.name())
+	sayVOOwn(a, voBrailleName(c))
 	const rest = "nothing happened, and they reached neither the page nor NVDA (Escape leaves keyboard help)."
 	if cmd, ok := voBrailleCommandOf(c); ok {
 		sayVOOwn(a, cmd.what)
@@ -423,7 +424,7 @@ func voBrailleHelp(a *announcer, c voBrailleChord) string {
 		sayVOOwn(a, voiceOverCharName(voSpeechOf(a).lang, ' '))
 		return "VoiceOver's keyboard help said the braille character Space types (a space) instead of typing it: " + rest
 	}
-	if r, ok := voBrailleCells[c.cell()]; ok && !c.space {
+	if r, ok := voBrailleCells[voBrailleCell(c)]; ok && !c.space {
 		sayVOOwn(a, voiceOverCharName(voSpeechOf(a).lang, r))
 		return fmt.Sprintf("VoiceOver's keyboard help said the braille character these keys type (%q) instead of typing it: %s", string(r), rest)
 	}
@@ -441,7 +442,7 @@ const voBrailleCategory = "Braille Keyboard Input"
 func voBrailleMenuCommands() []voCommand {
 	var out []voCommand
 	for _, row := range voBrailleCommands {
-		out = append(out, voCommand{key: voBrailleChordFor(row.dots, row.space).written(), category: voBrailleCategory, desc: row.cmd.what})
+		out = append(out, voCommand{key: voBrailleWritten(voBrailleChordFor(row.dots, row.space)), category: voBrailleCategory, desc: row.cmd.what})
 	}
 	return out
 }

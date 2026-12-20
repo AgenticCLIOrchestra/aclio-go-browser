@@ -1633,7 +1633,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     so dots 1–6 are a cell of uncontracted English braille (UEB grade 1, kept in one table, `voBrailleCells`): a = 1,
     b = 12, c = 14, d = 145, e = 15 … z = 1356, and `,` 2, `;` 23, `:` 25, `.` 256, `!` 235, `?` 236, `'` 3, `-` 36;
     dot 6 alone (the capital indicator) makes the next letter a capital, dots 3-4-5-6 (the numeric indicator) make a
-    to j the digits 1 to 0 until a space; Space alone types a space. The character goes into the focused text field as
+    to j the digits 1 to 0 until a space (a comma and a period go on with the number, "1,3"; any other cell ends it); Space alone types a space. The character goes into the focused text field as
     if typed: the field's input events fire (no key events: VoiceOver isn't a keyboard), and VoiceOver echoes it at its
     typing echo (`Preset.VoiceOverTypingEcho`). Outside a text field, in Chrome's address bar or find bar, for a cell
     with no character, or with dots 7 or 8 among others, nothing is typed, and the result says so. With VoiceOver's

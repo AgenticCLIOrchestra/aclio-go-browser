@@ -563,7 +563,7 @@ func voCommandItem(c voCommand) voItem {
 	}
 	if c.category == voBrailleCategory {
 		br, _ := voBrailleChordOf(c.key)
-		name = br.name() // "Dots 1-4-5 + Space"
+		name = voBrailleName(br) // "Dots 1-4-5 + Space"
 	}
 	return voItem{text: c.desc + ", " + name, name: c.desc, key: c.key}
 }

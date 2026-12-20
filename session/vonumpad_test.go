@@ -224,32 +224,32 @@ func TestVOBrailleDots(t *testing.T) {
 	for _, row := range voBrailleCommands {
 		c := voBrailleChordFor(row.dots, row.space)
 		if chords[c] {
-			t.Errorf("%s: listed twice", c.name())
+			t.Errorf("%s: listed twice", voBrailleName(c))
 		}
 		chords[c] = true
 		if !row.space && row.dots != "7" && row.dots != "8" {
-			t.Errorf("%s: a command without Space", c.name())
+			t.Errorf("%s: a command without Space", voBrailleName(c))
 		}
 		if row.cmd.what == "" {
-			t.Errorf("%s: no description", c.name())
+			t.Errorf("%s: no description", voBrailleName(c))
 		}
 		switch row.cmd.kind {
 		case voBrailleKey:
 			k := parseKey(row.cmd.key)
 			if !k.vo || voCommandDoc(k) == "" {
-				t.Errorf("%s: %q isn't a VO key with a command", c.name(), row.cmd.key)
+				t.Errorf("%s: %q isn't a VO key with a command", voBrailleName(c), row.cmd.key)
 			}
 		case voBraillePage:
 			if !slices.Contains([]string{"Tab", "Backspace", "Enter"}, row.cmd.key) {
-				t.Errorf("%s: page key %q", c.name(), row.cmd.key)
+				t.Errorf("%s: page key %q", voBrailleName(c), row.cmd.key)
 			}
 		case voBrailleEscape:
 			if row.cmd.key != "Escape" {
-				t.Errorf("%s: key %q, want Escape", c.name(), row.cmd.key)
+				t.Errorf("%s: key %q, want Escape", voBrailleName(c), row.cmd.key)
 			}
 		default:
 			if row.cmd.key != "" {
-				t.Errorf("%s: key %q, want none", c.name(), row.cmd.key)
+				t.Errorf("%s: key %q, want none", voBrailleName(c), row.cmd.key)
 			}
 		}
 	}
@@ -281,7 +281,7 @@ func TestVOBrailleDots(t *testing.T) {
 func TestVOBrailleChords(t *testing.T) {
 	for in, want := range map[string]string{
 		"f":           "f",
-		"F":           "f",
+		"F":           "",
 		"f+d":         "f+d",
 		"d+f":         "f+d",
 		"j+f":         "f+j",
@@ -306,7 +306,7 @@ func TestVOBrailleChords(t *testing.T) {
 		c, ok := voBrailleChordOf(in)
 		got := ""
 		if ok {
-			got = c.written()
+			got = voBrailleWritten(c)
 		}
 		if got != want {
 			t.Errorf("voBrailleChordOf(%q) = %q, want %q", in, got, want)
@@ -315,8 +315,8 @@ func TestVOBrailleChords(t *testing.T) {
 	for in, want := range map[string]string{
 		"f": "Dot 1", "f+j": "Dots 1-4", "f+j+k+Space": "Dots 1-4-5 + Space", "j+Space": "Dot 4 + Space", "Space": "Space", "a": "Dot 7",
 	} {
-		if c, _ := voBrailleChordOf(in); c.name() != want {
-			t.Errorf("%s: name %q, want %q", in, c.name(), want)
+		if c, _ := voBrailleChordOf(in); voBrailleName(c) != want {
+			t.Errorf("%s: name %q, want %q", in, voBrailleName(c), want)
 		}
 	}
 
@@ -341,7 +341,7 @@ func TestVOBrailleChords(t *testing.T) {
 	// next letter a capital, dots 3-4-5-6 the letters a to j digits up to
 	// the next space.
 	typed := ""
-	for _, in := range []string{"f", "f+d", "f+j", "Space", "l", "d+s+j+k", "f+d+s", "Space", "s+j+k+l", "f", "f+d", "f+d+s", "Space", "f+d+s", "k+l"} {
+	for _, in := range []string{"f", "f+d", "f+j", "Space", "l", "d+s+j+k", "f+d+s", "Space", "s+j+k+l", "f", "f+d", "f+d+s", "Space", "f+d+s", "k+l", "Space", "s+j+k+l", "f", "d", "f+j"} {
 		c, _ := voBrailleChordOf(in)
 		if voBrailleIsCommand(c) {
 			t.Errorf("%s: a command", in)
@@ -352,7 +352,7 @@ func TestVOBrailleChords(t *testing.T) {
 		}
 		typed += text
 	}
-	if want := "abc Tl 12l l"; typed != want {
+	if want := "abc Tl 12l l 1,3"; typed != want {
 		t.Errorf("typed %q, want %q", typed, want)
 	}
 	for _, in := range []string{"f+a", "j+k+l+;", "k"} {
