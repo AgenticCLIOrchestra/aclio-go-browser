@@ -46,9 +46,12 @@ import (
 // The line is Chromium's line boundary on the root's text
 // (IA2_TEXT_BOUNDARY_LINE): its text children, and its inline children as
 // embedded characters, up to the first child laid out as a block, or a line
-// break; a first child laid out as a block is the line alone. Not
-// modelled: a long text child of the root wrapped over several lines on
-// screen, read here whole.
+// break; a first child laid out as a block is the line alone. Chromium
+// maps IA2_TEXT_BOUNDARY_LINE to kLineStart (ax_platform_text_boundary.cc),
+// whose line starts come from the inline text boxes layout makes, so the
+// line also ends where the root's text wraps on screen (a soft line break,
+// which adds no white space): only the first drawn line is read
+// (docMarkWrap, docWrapJS).
 //
 // The editable top document (designMode, editabledoc.go) is Chromium's
 // Editor overlay instead, read as a rich text editor (richFocusLine).
@@ -64,6 +67,11 @@ type docPiece struct {
 	text     string
 	embedded bool
 	block    bool
+	// wrap: the root's first drawn line ends in this piece, which adds
+	// head to it (a text piece's words before the wrap; nothing for an
+	// inline child drawn on a later line).
+	wrap bool
+	head string
 }
 
 // docPieces is buf's top root web area's hypertext, piece by piece (its
@@ -117,6 +125,10 @@ func docFirstLine(pieces []docPiece) string {
 			}
 			break
 		}
+		if p.wrap {
+			line.WriteString(p.head)
+			break
+		}
 		if before, _, ok := strings.Cut(p.text, "\n"); ok {
 			line.WriteString(before + "\n")
 			break
@@ -156,6 +168,87 @@ const docSelectionJS = `function() {
 }`
 
 var docSpaces = regexp.MustCompile(`[ \t\n\r\f]+`)
+
+// docWrapJS, called on a root web area's text or inline child with ref
+// (the bottom of the root's first drawn line, null before it is known),
+// gives the first line's bottom as known after it, and where in it a later
+// drawn line starts: cut, -1 when none does (0 for an element drawn on a
+// later line), with a text node's data before the cut (head) and whether
+// the cut falls inside a word (mid). A character is on a later line when
+// its middle is below the first line's bottom, so taller inline boxes on
+// the same line (a button, a larger font) stay on it.
+const docWrapJS = `function (ref) {
+  const t = this;
+  const later = (b) => ref !== null && (b.top + b.bottom) / 2 > ref;
+  if (t.nodeType !== Node.TEXT_NODE) {
+    const b = t.getClientRects();
+    if (!b.length) return { ref, cut: -1 };
+    if (later(b[0])) return { ref, cut: 0 };
+    return { ref: ref === null ? b[0].bottom : ref, cut: -1 };
+  }
+  const s = t.data, r = document.createRange();
+  for (let i = 0; i < s.length; i++) {
+    if (/\s/.test(s[i])) continue;
+    r.setStart(t, i); r.setEnd(t, i + 1);
+    const b = r.getClientRects();
+    if (!b.length) continue;
+    if (ref === null) { ref = b[0].bottom; continue; }
+    if (later(b[0])) return { ref, cut: i, head: s.slice(0, i), mid: i > 0 && !/\s/.test(s[i - 1]) };
+  }
+  return { ref, cut: -1 };
+}`
+
+// docMarkWrap marks the piece the root's first drawn line ends in (wrap and
+// head), measuring the page's layout of the first line's pieces, up to a
+// block child or a line break.
+func docMarkWrap(a *announcer, buf *vbuf, pieces []docPiece) {
+	ref := "null"
+	for i := range pieces {
+		p := &pieces[i]
+		if p.block || strings.Contains(p.text, "\n") {
+			return
+		}
+		var got struct {
+			Ref  *float64 `json:"ref"`
+			Cut  int      `json:"cut"`
+			Head string   `json:"head"`
+			Mid  bool     `json:"mid"`
+		}
+		fn := "function () { return (" + docWrapJS + ").call(this, " + ref + "); }"
+		if callOnNode(a, buf, p.node, fn, &got) != nil {
+			return
+		}
+		if got.Ref == nil {
+			continue
+		}
+		if got.Cut >= 0 {
+			p.wrap = true
+			if !p.embedded {
+				p.head = docLineHead(p.text, got.Head, got.Mid)
+			}
+			return
+		}
+		ref = strconv.FormatFloat(*got.Ref, 'f', -1, 64)
+	}
+}
+
+// docLineHead is the part of text (a text piece's text: its name, white
+// space collapsed) that head (its DOM data up to the wrap) holds: as many
+// words, the last one cut as head's is when the wrap falls inside a word
+// (mid).
+func docLineHead(text, head string, mid bool) string {
+	words, held := strings.Fields(text), strings.Fields(head)
+	n := min(len(held), len(words))
+	if n == 0 {
+		return ""
+	}
+	if !mid {
+		return strings.Join(words[:n], " ") + " "
+	}
+	last := []rune(words[n-1])
+	part := min(len([]rune(held[n-1])), len(last))
+	return strings.Join(append(words[:n-1:n-1], string(last[:part])), " ")
+}
 
 // docResolveJS defines docEnd(r, start): the node the range's start or end
 // is at. A text node's container is itself; an element container at an
@@ -369,6 +462,7 @@ func docTextSpeech(a *announcer, buf *vbuf) (string, bool) {
 		}
 		return strings.TrimSpace(nvdalocale.TF(loc, "", "selected %s", docSpoken(text))), true
 	}
+	docMarkWrap(a, buf, pieces)
 	line := docFirstLine(pieces)
 	if docBlank(line) {
 		return nvdalocale.T(loc, "", "blank"), true
