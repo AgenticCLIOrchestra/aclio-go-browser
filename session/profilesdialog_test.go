@@ -161,6 +161,39 @@ func TestProfilesDialog(t *testing.T) {
 	// Rename and Delete: Tab passes them.
 	step("Tab", "New", "button", "Alt plus N")
 	step("Shift+Tab", "list", "(normal configuration)")
+	// The list's context menu (onContextMenu) on the normal configuration:
+	// New and Triggers... alone. Escape closes it, nothing changed.
+	if got := step("Applications", "context", "menu"); !strings.Contains(got, "(Down arrow moves to its items: New, Triggers...;") || st.settingsPanel.menu == nil {
+		t.Errorf("the normal configuration's context menu: %q", got)
+	}
+	step("ArrowDown", "New", "N")
+	// The navigator follows focus into the menu: NVDA+Numpad5 reads the
+	// highlighted item, Numpad6 the next, Numpad8 the menu, and
+	// NVDA+NumpadEnter presses Enter on the item.
+	nav := func(cmd reviewCommand, want ...string) string {
+		t.Helper()
+		from := len(a.said)
+		_, press, err := windowReviewKey(a, st, popupMenuTree(a, st.settingsPanel, "profiles"), cmd, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := preset.NVDASaid(a.said[from:]); want != nil && !reflect.DeepEqual(got, want) {
+			t.Errorf("navigator %v: NVDA said %q, want %q", cmd, got, want)
+		}
+		return press
+	}
+	nav(navCurrent, "New", "menu item", "focused", "N")
+	nav(navNext, "Triggers dot dot dot", "T")
+	nav(navParent, "context", "menu")
+	nav(navFirstChild, "New", "N")
+	if press := nav(reviewActivate); press != "Enter" {
+		t.Errorf("NVDA+NumpadEnter in the menu pressed %q, want Enter", press)
+	}
+	step("ArrowDown", "Triggers dot dot dot", "T")
+	step("ArrowDown", "New", "N") // wrapping
+	if got := step("Escape", "Configuration Profiles", "dialog", "list", "(normal configuration)"); !strings.Contains(got, "without choosing") || st.settingsPanel.menu != nil {
+		t.Errorf("Escape in the context menu: %q", got)
+	}
 	if got := step("Enter"); !strings.Contains(got, "disabled") {
 		t.Errorf("Enter on the normal configuration: %q", got)
 	}
@@ -174,6 +207,11 @@ func TestProfilesDialog(t *testing.T) {
 	step("Tab", "Temporarily disable all triggers", "check box", "not checked", "Alt plus I")
 	step("Tab", "Close", "button")
 	step("Tab", "list", "Say all")
+	// On a profile, it adds Manual activate, Rename and Delete.
+	if got := step("Applications", "context", "menu"); !strings.Contains(got, "New, Triggers..., Manual activate, Rename, Delete") {
+		t.Errorf("a profile's context menu: %q", got)
+	}
+	step("Escape", "Configuration Profiles", "dialog", "list", "Say all")
 	// Enter is the default button, Manual activate: Say all on top, by
 	// hand, Chrome's under it.
 	if got := step("Enter"); !strings.Contains(got, "activated the Say all profile by hand") || st.settingsPanel != nil {
@@ -197,11 +235,22 @@ func TestProfilesDialog(t *testing.T) {
 	open("Configuration Profiles", "dialog", "list", "Say all left paren(editing comma, manual right paren)")
 	step("ArrowUp", "chrome left paren(triggered right paren)")
 	step("ArrowDown", "Say all left paren(editing comma, manual right paren)")
-	step("Tab", "Manual deactivate", "button")
-	if got := step("Space"); !strings.Contains(got, "deactivated the Say all profile") || editedProfileName(st) != "chrome" {
+	// On a profile activated by hand, the context menu says Manual
+	// deactivate (isProfileManual), which deactivates it as the button does.
+	if got := step("Applications", "context", "menu"); !strings.Contains(got, "New, Triggers..., Manual deactivate, Rename, Delete") {
+		t.Errorf("a manual profile's context menu: %q", got)
+	}
+	step("End", "Delete", "D")
+	step("ArrowUp", "Rename", "R")
+	step("ArrowUp", "Manual deactivate")
+	if got := step("Enter"); !strings.Contains(got, "deactivated the Say all profile") || editedProfileName(st) != "chrome" {
 		t.Errorf("Manual deactivate: %q, edited %q", got, editedProfileName(st))
 	}
 	open("Configuration Profiles", "dialog", "list", "chrome (editing, triggered)")
+	// The context menu's New opens the New Profile dialog.
+	step("Shift+F10", "context", "menu")
+	step("n", "New Profile", "dialog", "Profile name:", "edit", "blank")
+	step("Escape", "Configuration Profiles", "dialog", "list", "chrome (editing, triggered)")
 
 	// New: an empty name, then one a profile has (ignoring case).
 	step("Alt+n", "New Profile", "dialog", "Profile name:", "edit", "blank")
@@ -254,12 +303,22 @@ func TestProfilesDialog(t *testing.T) {
 	}
 	step("Delete", "Confirm Deletion", "dialog", "The profile web will be permanently deleted. This action cannot be undone.", "Cancel", "button")
 	step("Escape", "Configuration Profiles", "dialog", "list", "web")
-	step("Delete")
+	// The list's context menu's Delete is the Delete button.
+	step("Applications", "context", "menu")
+	step("d", "Confirm Deletion", "dialog", "The profile web will be permanently deleted. This action cannot be undone.", "Cancel", "button")
 	step("Tab", "OK", "button")
 	step("Enter", "Configuration Profiles", "dialog", "list", "(normal configuration)")
 	if profileNamed(st, "web") != nil || len(st.profiles.list) != 2 {
 		t.Errorf("web wasn't deleted: %d profiles", len(st.profiles.list))
 	}
+	// The context menu's Triggers... opens the Profile Triggers dialog,
+	// whose list has no context menu.
+	step("Applications", "context", "menu")
+	step("t", "Profile Triggers", "dialog", "Triggers", "list", "Current application (chrome)")
+	if got := step("Applications", []string{}...); !strings.Contains(got, "no context menu") || st.settingsPanel.menu != nil {
+		t.Errorf("Applications in the Triggers list: %q", got)
+	}
+	step("Escape", "Configuration Profiles", "dialog", "list", "(normal configuration)")
 
 	// Triggers...: Say all's trigger given to Gmail.
 	step("Alt+t", "Profile Triggers", "dialog", "Triggers", "list", "Current application (chrome)")

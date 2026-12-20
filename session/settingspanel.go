@@ -1267,9 +1267,12 @@ type settingsPanel struct {
 	// profiles: the Configuration Profiles dialog is open, with the window
 	// it opened (see profilesdialog.go).
 	profiles *profilesDialog
-	// gestures: the Input Gestures dialog is open, with its popup menu
-	// (see gesturesdialog.go).
+	// gestures: the Input Gestures dialog is open (see gesturesdialog.go).
 	gestures *gesturesDialog
+	// menu is the popup menu open over the dialog, if one is (see
+	// popupmenu.go): a list's or tree's context menu, the Input Gestures
+	// dialog's menu of a key's ids.
+	menu *popupMenu
 	// nvda is the NVDA whose settings dialog or Select Synthesizer dialog
 	// this is (nil for the others): the synthesizer it shows, and the one
 	// whose settings the Speech panel's driver settings change at once.
@@ -1543,6 +1546,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 			return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", no)), NodeID: nodeMsgNo, Context: ctx}
 		}
 		return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", yes)), NodeID: nodeMsgYes, Context: ctx}
+	}
+	if m := d.menu; m != nil {
+		return popupMenuElement(loc, m)
 	}
 	if d.dict != nil {
 		return dictControlElement(loc, d)
@@ -1843,6 +1849,10 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	if d.msg != nil {
 		return panelMessageKey(a, d, k)
 	}
+	if d.menu != nil {
+		// A popup menu over the dialog (see popupmenu.go).
+		return popupMenuKey(a, d, k)
+	}
 	name := settingsPanelName(d)
 	if d.dict != nil && d.dict.entry == nil && d.focus == dictList {
 		// The dictionary dialog's list (see speechdictdialog.go).
@@ -1865,7 +1875,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		}
 	}
 	if d.gestures != nil {
-		// The Input Gestures dialog's popup menu and tree (see
+		// The Input Gestures dialog's tree (see
 		// gesturesdialog.go).
 		if msg, ok := gesturesKey(a, d, k); ok {
 			return msg

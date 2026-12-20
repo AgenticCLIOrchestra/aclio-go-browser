@@ -3026,7 +3026,12 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   NVDA's own like the settings dialog (global commands work in it; the profile stays as it opened): titled
   "Configuration Profiles", focus on its unnamed profile list, "(normal configuration)" then the profiles' names
   (sorted ignoring case), each with its states ("Reading (editing, manual)", "Web (triggered)"), the edited one
-  selected. The arrows, Home and End choose, F2 renames and Delete deletes (its context menu isn't simulated). Then
+  selected. The arrows, Home and End choose, F2 renames and Delete deletes. The Applications key, Shift+Applications
+  and Shift+F10 pop up its context menu (`onContextMenu`): "New" and "Triggers...", then, on a profile (not the normal
+  configuration), "Manual activate" (or "Manual deactivate" for one activated by hand, with no letter), "Rename" and
+  "Delete". NVDA says "context menu" as it opens, then its items with their letters; the arrows move (wrapping), Enter
+  or an item's letter chooses one, doing what its button does, and Escape closes it, back on the list. The Profile
+  Triggers dialog's list has none. Then
   Manual activate / Manual deactivate (the default button: Enter on the list), &New, &Rename, &Delete, &Triggers...,
   the "Temporarily d&isable all triggers" check box and Close (Escape too), which disables or enables the triggers as
   the check box says and goes back to the page. Rename, Delete and Manual activate are disabled on the normal
@@ -3108,8 +3113,11 @@ and `DefaultDictionary`, all empty by default.
     ("Default Dictionary dialog Dictionary entries list Alt plus D"), an item read as NVDA reads a report list view's:
     its columns that aren't empty, "; " between them, headed while table headers are reported for columns ("Pattern:
     lol; Replacement: laughing; case: off; Type: Whole word 1 of 2"). The arrows, Home and End move the selection,
-    Enter on an entry edits it, Delete removes it (focus going to the entry after it, not selected); the context
-    menu isn't simulated. Then the "Add", "Edit", "Remove" and "Remove all" buttons (Alt+A, Alt+E, Alt+R press them),
+    Enter on an entry edits it, Delete removes it (focus going to the entry after it, not selected). The
+    Applications key, Shift+Applications and Shift+F10 pop up its context menu (`onContextMenu`), "Edit" and
+    "Remove", whether or not an entry is selected: "context menu" as it opens, then its items with their letters; the
+    arrows move (wrapping), Enter or an item's letter chooses one, doing what its button does, and Escape closes it,
+    back on the list. Then the "Add", "Edit", "Remove" and "Remove all" buttons (Alt+A, Alt+E, Alt+R press them),
     OK and Cancel. Edit does nothing without a selected entry; Remove all asks "Are you sure you want to remove all
     the entries in this dictionary?" ("Remove all", Yes and No, No focused). OK (Enter) replaces the dictionary's
     entries with the list when it changed, so the next utterance goes through them; Cancel (Escape) drops it.
@@ -3177,8 +3185,12 @@ level most").
     still is listed. The "Symbols" list has every symbol the processor computed, complex ones first, then the user's,
     then `symbols.dic`'s and `cldr.dic`'s, an item read as NVDA reads a report list view's ("at ; Replacement: at;
     Level: some; Preserve: never 51 of 4772"; columns Symbol, Replacement, Level, Preserve). Focus starts on it, its
-    first symbol selected; the arrows, Home and End move the selection, Delete removes a symbol the user added; its
-    context menu and type-ahead search aren't simulated. In the "Change selected symbol" group, the "Replacement"
+    first symbol selected; the arrows, Home and End move the selection, Delete removes a symbol the user added. The
+    Applications key, Shift+Applications and Shift+F10 pop up its context menu (`onContextMenu`, NVDA 2027.2): one
+    item, "Remove", on a symbol the user added, which removes it as the Remove button does ("context menu" as it
+    opens, then "Remove m"; Enter or M chooses it, Escape closes it, back on the list); on a built-in symbol it is
+    empty, and nothing pops up. Its type-ahead search isn't simulated.
+    In the "Change selected symbol" group, the "Replacement"
     edit and the "Level" (none, some, most, all, character) and "Send actual symbol to synthesizer" (never, always,
     only below symbol's level) combo boxes change the selected symbol; with nothing listed they are disabled. "Add"
     opens "Add Symbol" ("Symbol:" edit, OK, Cancel): a symbol listed already is refused (`Symbol "#" is already

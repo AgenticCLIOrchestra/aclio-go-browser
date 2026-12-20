@@ -52,6 +52,11 @@ func TestSymbolsDialog(t *testing.T) {
 	if got := step("Delete"); !strings.Contains(got, "built-in symbol can't be removed") {
 		t.Errorf("Delete on a built-in symbol: %q", got)
 	}
+	// Its context menu (onContextMenu) is empty on a built-in symbol:
+	// nothing pops up.
+	if got := step("Applications", []string{}...); !strings.Contains(got, "empty") || d.menu != nil {
+		t.Errorf("a built-in symbol's context menu: %q", got)
+	}
 	step("Tab", "Change selected symbol", "grouping", "Replacement", "edit", "Alt plus R", "selected dot")
 	step("Tab", "Level", "combo box", "all", "collapsed", "Alt plus L")
 	step("Tab", "Send actual symbol to synthesizer", "combo box", "always", "collapsed", "Alt plus S")
@@ -135,7 +140,26 @@ func TestSymbolsDialog(t *testing.T) {
 	}
 	step("ArrowUp", "ʘ; Replacement: eye; Level: all; Preserve: never", "4773 of 4774")
 	step("ArrowDown")
-	step("Delete", "ʘ; Replacement: eye; Level: all; Preserve: never", "4773 of 4773")
+	// The list's context menu on a symbol of the user's: Re&move alone.
+	// Escape closes it, nothing changed, focus back on the list.
+	if got := step("Applications", "context", "menu"); !strings.Contains(got, "Remove") || d.menu == nil {
+		t.Errorf("context menu: %q", got)
+	}
+	step("ArrowDown", "Remove", "m")
+	step("ArrowDown", "Remove", "m") // one item: Down wraps to it
+	if got := step("Escape", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʬ; Level: all; Preserve: never", "4774 of 4774"); !strings.Contains(got, "without choosing") {
+		t.Errorf("Escape in the context menu: %q", got)
+	}
+	if len(d.symbols.symbols) != 4774 || d.menu != nil || d.focus != symList {
+		t.Errorf("after Escape: %d symbols, menu %v, focus %d", len(d.symbols.symbols), d.menu, d.focus)
+	}
+	// Shift+F10 pops it up too; its access letter, M, chooses Remove
+	// (OnRemoveClick).
+	step("Shift+F10", "context", "menu")
+	step("m", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", "ʘ; Replacement: eye; Level: all; Preserve: never", "4773 of 4773")
+	if d.menu != nil || slices.ContainsFunc(d.symbols.symbols, func(s *symbolItem) bool { return s.Identifier == "ʬ" }) {
+		t.Error("the context menu's Remove didn't remove ʬ")
+	}
 	if a.nvda.settings.UserSymbols != nil {
 		t.Error("the symbols were applied before OK")
 	}

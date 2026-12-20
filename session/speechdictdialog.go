@@ -38,16 +38,17 @@ import (
 // columns, or columns). The arrows, Home and End move the focus and the
 // selection; Space selects the focused item; Enter on an item edits it
 // (EVT_LIST_ITEM_ACTIVATED), Delete removes it (onCharHook); its context
-// menu (Applications, Shift+F10) isn't simulated. Then come the buttons
-// "&Add", "&Edit", "&Remove" and "Remove all", then OK and Cancel. Add and
-// Edit (nothing unless an item is selected) open the entry dialog; Remove
-// removes the selected item, focus going to the list (the item after it
-// focused, not selected, as the list view moves its focus); Remove all asks
-// first, "Are you sure you want to remove all the entries in this
-// dictionary?" (titled "Remove all"; Yes and No, No the default). OK
-// replaces the dictionary's entries with the copy if they differ (the next
-// utterance is processed with them), Cancel drops it; either way NVDA speaks
-// the document's focus again. The dialogs are a class each
+// menu (onContextMenu: Applications, Shift+Applications, Shift+F10; see
+// popupmenu.go) has "&Edit" and "&Remove", doing what the buttons do. Then
+// come the buttons "&Add", "&Edit", "&Remove" and "Remove all", then OK
+// and Cancel. Add and Edit (nothing unless an item is selected) open the
+// entry dialog; Remove removes the selected item, focus going to the list
+// (the item after it focused, not selected, as the list view moves its
+// focus); Remove all asks first, "Are you sure you want to remove all the
+// entries in this dictionary?" (titled "Remove all"; Yes and No, No the
+// default). OK replaces the dictionary's entries with the copy if they
+// differ (the next utterance is processed with them), Cancel drops it; either
+// way NVDA speaks the document's focus again. The dialogs are a class each
 // (DefaultDictionaryDialog, …): opening one already open goes back to it
 // (MultiInstanceErrorWithDialog); opening one alongside another of NVDA's
 // windows isn't simulated.
@@ -299,7 +300,7 @@ func dictOpened(d *settingsPanel) string {
 	n := len(d.dict.entries)
 	return dictDialogName(d) + " is open (" + strconv.Itoa(n) + " entries; speech dictionaries aren't applied while it is open): keys go to it " +
 		"(Tab and Shift+Tab between the Dictionary entries list, the Add, Edit, Remove and Remove all buttons, OK and Cancel; " +
-		"arrows move in the list, Enter on an entry edits it, Delete removes it; Alt+A adds an entry; " +
+		"arrows move in the list, Enter on an entry edits it, Delete removes it, the Applications key or Shift+F10 opens its context menu (Edit, Remove); Alt+A adds an entry; " +
 		"Enter is OK, applying the entries, Escape is Cancel, dropping them)."
 }
 
@@ -426,7 +427,9 @@ func dictListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		return name + ": moved to another entry in the list (selected).", true
 	}
 	switch {
-	case !k.plain() && !(k.shift && !k.ctrl && !k.alt && !k.nvda && !k.meta && k.base == "F10"):
+	case contextMenuKey(k):
+		return dictContextMenu(a, d), true
+	case !k.plain():
 		return "", false
 	case k.base == "ArrowDown" || k.base == "ArrowUp" || k.base == "Home" || k.base == "End":
 		if n == 0 {
@@ -454,10 +457,24 @@ func dictListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 	case k.base == "Enter" && row >= 0:
 		// EVT_LIST_ITEM_ACTIVATED: onEditClick.
 		return dictEdit(a, d), true
-	case k.base == "Applications" || k.base == "F10":
-		return name + ": the list's context menu (Edit, Remove) isn't simulated: nothing happened (Enter edits the entry, Delete removes it).", true
 	}
 	return "", false
+}
+
+// dictContextMenu is the list's context menu (onContextMenu): "&Edit"
+// (onEditClick) and "&Remove" (onRemoveClick), whether or not an entry is
+// selected.
+func dictContextMenu(a *announcer, d *settingsPanel) string {
+	edit := func(a *announcer) string {
+		if d.sel[dictList] < 0 || !d.dict.selected {
+			// onEditClick does nothing: focus is back on the list.
+			saySettingsControl(a, d)
+			return dictDialogName(d) + ": Edit did nothing: no entry is selected; focus is back on the list."
+		}
+		return dictEdit(a, d)
+	}
+	remove := func(a *announcer) string { return dictRemove(a, d) }
+	return openContextMenu(a, d, "list", []string{"&Edit", "&Remove"}, []func(a *announcer) string{edit, remove}, "")
 }
 
 // dictEdit is the Edit button (onEditClick): the entry dialog on the

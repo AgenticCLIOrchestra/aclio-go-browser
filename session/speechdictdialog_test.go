@@ -90,6 +90,24 @@ func TestSpeechDictDialog(t *testing.T) {
 	}
 	step("Enter", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
 		"hi; Pattern: lol; Replacement: l; case: off; Type: Whole word", "1 of 1")
+	// The list's context menu (onContextMenu): Edit and Remove; Escape
+	// closes it, nothing changed, focus back on the list.
+	if got := step("Applications", "context", "menu"); !strings.Contains(got, "Edit, Remove") || d.menu == nil {
+		t.Errorf("context menu: %q", got)
+	}
+	step("ArrowDown", "Edit", "E")
+	step("ArrowDown", "Remove", "R")
+	step("ArrowDown", "Edit", "E") // wrapping
+	step("Escape", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
+		"hi; Pattern: lol; Replacement: l; case: off; Type: Whole word", "1 of 1")
+	if d.menu != nil || len(d.dict.entries) != 1 || d.focus != dictList {
+		t.Errorf("after Escape: menu %v, %d entries, focus %d", d.menu, len(d.dict.entries), d.focus)
+	}
+	// Its E (Shift+F10 pops it up too) is the Edit button: the entry dialog.
+	step("Shift+F10", "context", "menu")
+	step("e", "Edit Dictionary Entry", "dialog", "Pattern", "edit", "Alt plus P", "lol")
+	step("Escape", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
+		"hi; Pattern: lol; Replacement: l; case: off; Type: Whole word", "1 of 1")
 	// Cancel in the entry dialog changes nothing, focus going back where
 	// it was.
 	step("Tab", "Add", "button", "Alt plus A")
@@ -132,6 +150,17 @@ func TestSpeechDictDialog(t *testing.T) {
 	d.texts[entryReplacement] = `\1\1`
 	step("Enter", "Temporary dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
 		"Pattern: (a); Replacement: 1 1; case: off; Type: Regular expression", "1 of 1")
+	// The context menu's Remove removes the selected entry, focus on the
+	// list (nothing selected); its Edit then does nothing.
+	step("Applications", "context", "menu")
+	if got := step("r", "Temporary dictionary", "dialog", "Dictionary entries", "list", "Alt plus D"); !strings.Contains(got, "removed the entry") || len(d.dict.entries) != 0 {
+		t.Errorf("the context menu's Remove: %q, %d entries", got, len(d.dict.entries))
+	}
+	step("Applications", "context", "menu")
+	step("ArrowDown", "Edit", "E")
+	if got := step("Enter", "Temporary dictionary", "dialog", "Dictionary entries", "list", "Alt plus D"); !strings.Contains(got, "no entry is selected") || d.dict.entry != nil {
+		t.Errorf("the context menu's Edit with no entry: %q", got)
+	}
 	step("Escape")
 	if len(a.nvda.settings.TemporaryDictionary) != 0 {
 		t.Errorf("Cancel applied the entry: %+v", a.nvda.settings.TemporaryDictionary)

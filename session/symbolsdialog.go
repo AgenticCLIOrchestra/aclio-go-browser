@@ -38,9 +38,12 @@ import (
 //     that aren't empty, "; " between them, each after the first headed
 //     while table headers are reported for columns). Focus starts on it,
 //     its first symbol selected (postInit). The arrows, Home and End move
-//     the selection, Delete removes a symbol the user added (onCharHook);
-//     its context menu (Applications, Shift+F10), with the same Re&move,
-//     and type-ahead search aren't simulated. Enter is OK.
+//     the selection, Delete removes a symbol the user added (onCharHook),
+//     and so does its context menu's one item, "Re&move" (onContextMenu,
+//     NVDA 2027.2: Applications, Shift+Applications, Shift+F10; see
+//     popupmenu.go), for a symbol the user added: on a built-in one it is
+//     empty, and nothing pops up. Type-ahead search isn't simulated. Enter is
+//     OK.
 //   - In the "Change selected symbol" group: "&Replacement" (an edit), and
 //     the "&Level" (none, some, most, all, character:
 //     SPEECH_SYMBOL_LEVEL_LABELS) and "&Send actual symbol to synthesizer"
@@ -254,7 +257,7 @@ func symbolsOpened(d *settingsPanel) string {
 	n := len(d.symbols.symbols)
 	return symbolsDialogName(d) + " is open (" + strconv.Itoa(n) + " symbols; the user's are NVDASettings.UserSymbols[" + strconv.Quote(d.symbols.code) + "]): keys go to it " +
 		"(Tab and Shift+Tab between the Filter by edit, the Symbols list, the Replacement edit, the Level and Send actual symbol to synthesizer combo boxes, " +
-		"the Add and Remove buttons, OK and Cancel; arrows move in the list, Delete removes a symbol you added; Alt+A adds a symbol; " +
+		"the Add and Remove buttons, OK and Cancel; arrows move in the list, Delete removes a symbol you added (as does Remove in the context menu the Applications key or Shift+F10 opens); Alt+A adds a symbol; " +
 		"Enter is OK, applying the changes, Escape is Cancel, dropping them)."
 }
 
@@ -459,7 +462,9 @@ func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		return name + ": moved to another symbol in the list (selected; the Replacement, Level and Send actual symbol to synthesizer controls show it).", true
 	}
 	switch {
-	case !k.plain() && !(k.shift && !k.ctrl && !k.alt && !k.nvda && !k.meta && k.base == "F10"):
+	case contextMenuKey(k):
+		return symbolsContextMenu(a, d), true
+	case !k.plain():
 		return "", false
 	case k.base == "ArrowDown" || k.base == "ArrowUp" || k.base == "Home" || k.base == "End":
 		if n == 0 {
@@ -484,14 +489,29 @@ func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 			return name + ": the list has no symbols.", true
 		}
 		return name + ": the focused symbol is already selected.", true
-	case k.base == "Applications" || k.base == "F10":
-		return name + ": the list's context menu (Remove, for a symbol you added) isn't simulated: nothing happened (Delete removes a symbol you added).", true
 	case k.base == "Enter" || k.base == "Escape" || k.base == "Tab":
 		return "", false
 	case singleChar(k) || k.base == "PageUp" || k.base == "PageDown":
 		return name + ": that key isn't simulated in the list (its type-ahead search and paging): nothing happened. The arrows, Home and End move in it; the Filter by edit (Alt+F) narrows it.", true
 	}
 	return "", false
+}
+
+// symbolsContextMenu is the list's context menu (onContextMenu, NVDA
+// 2027.2): "Re&move" (OnRemoveClick) for a selected symbol no built-in
+// source has (isBuiltin); otherwise it is empty, and nothing pops up.
+func symbolsContextMenu(a *announcer, d *settingsPanel) string {
+	list := symbolsListed(d.symbols)
+	row := d.sel[symList]
+	if row < 0 || row >= len(list) || list[row].Builtin {
+		why := "a built-in symbol can't be removed"
+		if row < 0 || row >= len(list) {
+			why = "no symbol is selected"
+		}
+		return openContextMenu(a, d, "list", nil, nil, why)
+	}
+	remove := func(a *announcer) string { return symbolRemove(a, d) }
+	return openContextMenu(a, d, "list", []string{"Re&move"}, []func(a *announcer) string{remove}, "")
 }
 
 // symbolRemove is the Remove button and Delete (OnRemoveClick): the
