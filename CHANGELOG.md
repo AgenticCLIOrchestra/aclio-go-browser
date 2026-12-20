@@ -8,12 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.386.11] - 2026-12-21
 
 ### Fixed
-- NVDA's live regions: when an element's `aria-label` and its text change in the same batch (a Play/Pause toggle), NVDA spoke the new name twice, once as inserted text and once as the name change. Chromium fires no text event on an object whose name changed and doesn't come from its contents (`BrowserAccessibilityComWin`), so only the name change is spoken now. An `aria-label` removed, or on a generic `<div>` / `<span>`, leaves the text spoken as before
+- NVDA's live regions: when an element's `aria-label` and its text change in the same batch (a Play/Pause toggle), NVDA spoke the new name twice, once as inserted text and once as the name change. Chromium fires no text event on an object whose name changed and doesn't come from its contents (`BrowserAccessibilityComWin`), so only the name change is spoken now. The name is compared before and after the batch (the old `aria-label`, else the element's contents, against the new `aria-label`), so it also applies to text in a roleless inline child (`<button aria-label><span>…`), and an `aria-label` set equal to the old name from contents keeps the text spoken. An `aria-label` removed, or on a generic `<div>` / `<span>`, leaves the text spoken as before
 - NVDA's live regions: an `aria-label` or `aria-description` written more than once in a batch spoke the new value once per write; it is now spoken once per element, by its value before the batch and now (A to B and back to A says nothing)
 
 ### Changed
 - The README's NVDA live region rules and the `livenvda.go` header comment describe it
-- New tests: `TestNVDALiveSpoken` "a name and text change together" and "a name changed twice in a batch is spoken once", `TestE2ELiveRegionRules` "aria-label and text changed" and "button text changed"
+- New tests: `TestNVDALiveSpoken` "a name and text change together" and "a name changed twice in a batch is spoken once", `TestNVDALiveSpoken` "the text in an inline child of the renamed button" and "label equal to the old name from contents", `TestE2ELiveRegionRules` "aria-label and text changed", "button text changed", "label equal to the old name from contents" and "aria-label and inline child text changed"
 
 ## [0.386.10] - 2026-12-21
 
