@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -16,7 +17,8 @@ func envOf(m map[string]string) func(string) (string, bool) {
 
 func TestMCPRequestCodex(t *testing.T) {
 	caller := &codex.RunOpts{Model: "gpt-x", Sandbox: codex.SandboxDangerFull, TempDir: "/w/debug",
-		MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}}}
+		MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}},
+		Config:     map[string]string{"model_provider": `"proxy"`, "model_providers.proxy.env_key": `"PROXY_KEY"`}}
 	strict := false
 	base := aclio.Request{Provider: aclio.Codex, Dir: "/w/agent", CodexOpts: caller, JSONSchema: "{}", ResumeID: "old",
 		Env:        []string{"TOKEN=x", "LANG=C", "TOKEN=y", "NOEQUALS", "BAD\xff=1", "=v", mcpConfigEnv + "=z"},
@@ -32,6 +34,11 @@ func TestMCPRequestCodex(t *testing.T) {
 	c := r.CodexOpts
 	if !c.IgnoreUserConfig || c.Sandbox != codex.SandboxReadOnly || !c.SkipGitRepoCheck || c.Model != "gpt-x" || c.TempDir != "/w/debug" {
 		t.Errorf("codex opts = %+v", c)
+	}
+	// The caller's Config overrides reach the run (they apply with
+	// IgnoreUserConfig), and the caller's map is left as it was.
+	if want := map[string]string{"model_provider": `"proxy"`, "model_providers.proxy.env_key": `"PROXY_KEY"`}; !maps.Equal(c.Config, want) || !maps.Equal(caller.Config, want) {
+		t.Errorf("Config = %v, the caller's %v", c.Config, caller.Config)
 	}
 	if len(c.MCPServers) != 1 {
 		t.Fatalf("servers = %v", c.MCPServers)
@@ -90,5 +97,13 @@ func TestMCPRequestOtherProvider(t *testing.T) {
 	}
 	if _, err := runMCP(Request{Task: "x", Agent: aclio.Request{Provider: "gemini"}}, preset.Preset{Name: "blind"}, Dirs{Working: t.TempDir()}); err == nil {
 		t.Error("runMCP gemini: no error")
+	}
+}
+
+func TestMCPRequestCodexToolConfig(t *testing.T) {
+	base := aclio.Request{Provider: aclio.Codex, Dir: "/w/agent",
+		CodexOpts: &codex.RunOpts{Config: map[string]string{"features.web_search_request": "true"}}}
+	if _, err := mcpRequest(base, "p", "/bin/me", []byte(`{}`), envOf(nil)); err == nil {
+		t.Error("a features.* Config key should fail")
 	}
 }

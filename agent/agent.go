@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -321,6 +322,9 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		if base.CodexOpts != nil {
 			c = *base.CodexOpts
 		}
+		if err := CheckCodexConfig(c.Config); err != nil {
+			return aclio.Request{}, err
+		}
 		c.Sandbox = codex.SandboxReadOnly
 		// The working dir is usually a fresh directory, not a git checkout.
 		c.SkipGitRepoCheck = true
@@ -335,6 +339,30 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		return aclio.Request{}, fmt.Errorf("agent: unknown provider %q", base.Provider)
 	}
 	return base, nil
+}
+
+// allowedConfigKeys are the first key segments of a Codex Config key a run may
+// set: provider, reasoning and retry settings that --ignore-user-config would
+// otherwise drop. Anything else is refused, since Codex keeps adding keys
+// (agents, plugins, apps, features, ...) that give the agent a tool or an MCP
+// server, and the agent's tools are fixed.
+var allowedConfigKeys = []string{
+	"model_provider", "model_providers", "model_reasoning_effort", "model_reasoning_summary",
+	"model_verbosity", "model_context_window", "request_max_retries", "stream_max_retries",
+	"stream_idle_timeout_ms",
+}
+
+// CheckCodexConfig reports an error for a CodexOpts.Config key whose first
+// segment isn't in the allow-list (see allowedConfigKeys). The error names the
+// key, never its value.
+func CheckCodexConfig(config map[string]string) error {
+	for _, key := range slices.Sorted(maps.Keys(config)) {
+		first, _, _ := strings.Cut(key, ".")
+		if !slices.Contains(allowedConfigKeys, first) {
+			return fmt.Errorf("agent: CodexOpts.Config key %q isn't allowed: only %s settings may be given, so the agent's tools stay fixed", key, strings.Join(allowedConfigKeys, ", "))
+		}
+	}
+	return nil
 }
 
 func checkDir(dir string) error {

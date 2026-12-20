@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -318,7 +319,8 @@ func TestLockDown(t *testing.T) {
 		t.Errorf("nil ClaudeOpts: %+v, %v", got.ClaudeOpts, err)
 	}
 
-	callerCodex := &codex.RunOpts{Sandbox: codex.SandboxDangerFull, TempDir: "/tmp/dbg", MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}}}
+	callerCodex := &codex.RunOpts{Sandbox: codex.SandboxDangerFull, TempDir: "/tmp/dbg", MCPServers: map[string]codex.MCPServer{"fs": {Command: "fs-server"}},
+		Config: map[string]string{"model_provider": `"proxy"`, "model_providers.proxy.base_url": `"http://proxy/v1"`}}
 	got, err = lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", CodexOpts: callerCodex})
 	if err != nil {
 		t.Fatal(err)
@@ -326,6 +328,11 @@ func TestLockDown(t *testing.T) {
 	if got.CodexOpts.Sandbox != codex.SandboxReadOnly || got.CodexOpts.TempDir != "/tmp/dbg" || !got.CodexOpts.SkipGitRepoCheck ||
 		!got.CodexOpts.IgnoreUserConfig || got.CodexOpts.MCPServers != nil {
 		t.Errorf("codex opts = %+v", got.CodexOpts)
+	}
+	// The caller's Config overrides reach the run (they apply with
+	// IgnoreUserConfig), and the caller's map is left as it was.
+	if want := map[string]string{"model_provider": `"proxy"`, "model_providers.proxy.base_url": `"http://proxy/v1"`}; !maps.Equal(got.CodexOpts.Config, want) || !maps.Equal(callerCodex.Config, want) {
+		t.Errorf("Config = %v, the caller's %v", got.CodexOpts.Config, callerCodex.Config)
 	}
 	if callerCodex.Sandbox != codex.SandboxDangerFull || callerCodex.IgnoreUserConfig || callerCodex.SkipGitRepoCheck || len(callerCodex.MCPServers) != 1 {
 		t.Error("the caller's CodexOpts were modified")
@@ -1251,5 +1258,23 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 				t.Errorf("prompt lacks %q", want)
 			}
 		}
+	}
+}
+
+func TestCheckCodexConfigToolKeys(t *testing.T) {
+	for _, key := range []string{"web_search", "features.web_search_request", "features.web_search_cached", "tools.web_search", "tools",
+		"agents.enabled", "agents.r.config_file", "plugins.p.enabled", "plugins.p.mcp_servers.s.enabled", "marketplaces.m.source",
+		"apps.a.enabled", "skills.config", "tool_suggest.x", "browser_use.x", "computer_use.x", "permissions.p.network.x",
+		"experimental_use_unified_exec_tool", "web_search_mode", "mcp_servers.x.command"} {
+		cfg := map[string]string{"model_provider": `"proxy"`, key: "true"}
+		if err := CheckCodexConfig(cfg); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("%s: err = %v", key, err)
+		}
+		if _, err := lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", CodexOpts: &codex.RunOpts{Config: cfg}}); err == nil {
+			t.Errorf("%s: lockDown should fail", key)
+		}
+	}
+	if err := CheckCodexConfig(map[string]string{"model_provider": `"p"`, "model_providers.p.base_url": `"u"`, "model_reasoning_effort": `"low"`, "stream_idle_timeout_ms": "1000"}); err != nil {
+		t.Errorf("allowed keys: %v", err)
 	}
 }
