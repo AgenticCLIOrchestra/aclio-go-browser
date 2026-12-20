@@ -216,6 +216,7 @@ func TestE2EQuickNavDescriptionList(t *testing.T) {
 		+ '<dl><dt>Apple</dt><dd>Red</dd><dt>Pear</dt><dd>Green</dd></dl>'
 		+ '<p>Middle</p>'
 		+ '<dl><div><dt>Plum</dt><dd>Purple</dd></div></dl>'
+		+ '<dl><dt>A</dt><dd><img alt=pic></dd><dt>B</dt><dd></dd><dt>C</dt><dd><input aria-label=field></dd></dl>'
 		+ '<p>End</p>'`))
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	for _, c := range []struct {
@@ -224,7 +225,9 @@ func TestE2EQuickNavDescriptionList(t *testing.T) {
 	}{
 		{"l", []string{"list", "with 4 items", "Apple"}},
 		{"l", []string{"list", "with 2 items", "Plum"}},
+		{"l", []string{"list", "with 5 items", "A"}}, // the empty <dd> has no length
 		{"l", []string{"no next list"}},
+		{"Shift+L", []string{"list", "with 2 items", "Plum"}},
 		{"Shift+L", []string{"list", "with 4 items", "Apple"}},
 		{"Shift+L", []string{"no previous list"}},
 	} {

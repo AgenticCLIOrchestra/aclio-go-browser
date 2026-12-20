@@ -754,6 +754,12 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 			b.nodes[i].cat = preset.BrowseSingleLine
 		}
 	}
+	// A <dl>'s items, counted by what its children render, so by category.
+	for i := range b.nodes {
+		if f := &b.nodes[i].field; f.Role == "" && f.ChromeRole == "DescriptionList" {
+			f.Items = childControlCount(b, i)
+		}
+	}
 	if root >= 0 {
 		w := &vbufWalker{b: b, maxLen: vbufMaxLineLength(set)}
 		w.visit(root)
@@ -938,10 +944,6 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Items = b.countDescendants(i, "listitem", "list")
 	case "listbox": // a read-only one is a list container to NVDA, its options its items
 		f.Items = b.countDescendants(i, "option", "listbox")
-	case "":
-		if f.ChromeRole == "DescriptionList" {
-			f.Items = childControlCount(b, i)
-		}
 	}
 	// A table's rows and columns, and its cells' places, are worked out for
 	// the whole table (assignTableCells).
@@ -1253,13 +1255,37 @@ func childControlCount(b *vbuf, i int) int {
 			case vn.ax.Ignored:
 				walk(c)
 			case vn.internal == "StaticText" || vn.internal == "LineBreak" || vn.internal == "InlineTextBox":
-			case len(vn.children) > 0 && nvdaTextOf(b, c) != "":
+			case bufferHasContent(b, c):
 				n++
 			}
 		}
 	}
 	walk(i)
 	return n
+}
+
+// bufferHasContent reports whether node i has any length in NVDA's buffer
+// (storage.cpp counts a child by it): text, or a field the buffer renders
+// without any: a named graphic (its name), a link, button or form field (an
+// EMPTY_TEXT_NODE space when empty), a marker.
+func bufferHasContent(b *vbuf, i int) bool {
+	if nvdaTextOf(b, i) != "" {
+		return true
+	}
+	var walk func(int) bool
+	walk = func(n int) bool {
+		vn := b.nodes[n]
+		if !vn.ax.Ignored && (vn.cat == preset.BrowseSingleLine || vn.cat == preset.BrowseMarker) {
+			return true
+		}
+		for _, c := range vn.children {
+			if walk(c) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(i)
 }
 
 // countDescendants counts i's descendants with role, not looking inside
