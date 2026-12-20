@@ -427,6 +427,44 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 	if !NVDAShouldPassThrough(&FocusedElement{Role: ptr("option"), Context: []ContextItem{{Role: "listbox"}}}) {
 		t.Error("an option should switch")
 	}
+	// NVDA checks the EDITABLE state whatever the role, ahead of the
+	// read-only check: a contenteditable <div>, <p> or <h2> switches.
+	// Disabled (UNAVAILABLE), the read-only check comes first: a read-only
+	// one stays, another switches by its EDITABLE state among the
+	// always-switch conditions, as a disabled edit field does.
+	for _, role := range []string{"generic", "paragraph", "heading"} {
+		fe := &FocusedElement{Role: ptr(role), Name: ptr("Notes"), AXState: AXState{Editable: true}}
+		if !NVDAShouldPassThrough(fe) {
+			t.Errorf("a contenteditable %s should switch", role)
+		}
+		fe.ReadOnly = true
+		if !NVDAShouldPassThrough(fe) {
+			t.Errorf("a read-only contenteditable %s should switch", role)
+		}
+		fe.Disabled = true
+		if NVDAShouldPassThrough(fe) {
+			t.Errorf("a disabled read-only contenteditable %s shouldn't switch", role)
+		}
+		fe.ReadOnly = false
+		if !NVDAShouldPassThrough(fe) {
+			t.Errorf("a disabled contenteditable %s should switch", role)
+		}
+		if NVDAShouldPassThrough(&FocusedElement{Role: ptr(role)}) {
+			t.Errorf("a plain %s shouldn't switch", role)
+		}
+	}
+	// Chromium clears the editable state on a focusable tree item or option
+	// (aria-activedescendant in an editor), so a read-only one stays in
+	// browse mode as without it; and on a native <select>'s options.
+	for _, role := range []string{"treeitem", "option"} {
+		fe := &FocusedElement{Role: ptr(role), AXState: AXState{Editable: true, ReadOnly: true}}
+		if NVDAShouldPassThrough(fe) {
+			t.Errorf("a focused read-only %s in an editor shouldn't switch", role)
+		}
+	}
+	if NVDAShouldPassThrough(&FocusedElement{Role: ptr("generic"), ChromeRole: "MenuListOption", AXState: AXState{Editable: true, ReadOnly: true}}) {
+		t.Error("a native select's option has no editable state")
+	}
 }
 
 // A grid or tree grid keeping DOM focus switches by its active descendant,
@@ -489,6 +527,17 @@ func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
 	inToolbar := &FocusedElement{Role: ptr("button"), Context: []ContextItem{{Role: "toolbar"}}}
 	if NVDAShouldPassThroughOnActivate(inToolbar) {
 		t.Error("a button in a toolbar should be clicked")
+	}
+	// Editable text, a contenteditable or what is inside it (a paragraph of
+	// the editor, which Chromium makes editable too), switches.
+	for _, role := range []string{"generic", "paragraph", "heading"} {
+		if !NVDAShouldPassThroughOnActivate(&FocusedElement{Role: ptr(role), AXState: AXState{Editable: true}}) {
+			t.Errorf("activating editable %s should switch", role)
+		}
+	}
+	// A tree item that isn't focused keeps its editable state.
+	if !NVDAShouldPassThroughOnActivate(&FocusedElement{Role: ptr("treeitem"), AXState: AXState{Editable: true, ReadOnly: true}}) {
+		t.Error("activating a read-only editable tree item should switch")
 	}
 	// A list item, read-only by default, is clicked, unless it has focus and
 	// its list is focusable (#13221: NVDA tests the focused state).

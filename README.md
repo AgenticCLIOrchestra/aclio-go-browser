@@ -4409,7 +4409,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Switching:** like NVDA, it switches to focus mode by itself when focus lands on a text field or a widget it can't
   operate in browse mode (combo box, list box, option, slider, tab list, menu, menu item, tree, tree item, spin button,
   grid cell, radio button, tab, or anything in a toolbar), with VoiceOver back on, and back to browse mode when focus
-  moves on to something else or on Escape. A list item (`<li>`, `role="listitem"`), which Chromium makes read-only by
+  moves on to something else or on Escape. A text field is anything with Chromium's editable state (NVDA's EDITABLE),
+  whatever its role: a `<div contenteditable>`, `<p contenteditable>` or `<h2 contenteditable>` with no
+  `role="textbox"` switches too, and Enter on its text, which can't take focus itself, focuses the editor (the
+  focusable element at the cursor, as `_focusLastFocusableObject` does) and switches. Chromium clears the state on a
+  focusable tree item or option and on a native `<select>`'s options, so they decide by their role. A list item (`<li>`, `role="listitem"`), which Chromium makes read-only by
   default, keeps NVDA in browse mode, and Enter or Space on it clicks it, unless its list is focusable (a `tabindex` on
   the `<ul>` or `role="list"`): then the item with focus switches to focus mode, when focus lands on it or on Enter or
   Space (NVDA's #13221). With a menu item (a check or radio menu item too) or a grid or table cell focused,
