@@ -938,6 +938,10 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Items = b.countDescendants(i, "listitem", "list")
 	case "listbox": // a read-only one is a list container to NVDA, its options its items
 		f.Items = b.countDescendants(i, "option", "listbox")
+	case "":
+		if f.ChromeRole == "DescriptionList" {
+			f.Items = childControlCount(b, i)
+		}
 	}
 	// A table's rows and columns, and its cells' places, are worked out for
 	// the whole table (assignTableCells).
@@ -1232,6 +1236,30 @@ func fillOrder(b *vbuf) {
 			walk(n)
 		}
 	}
+}
+
+// childControlCount is node i's _childcontrolcount in NVDA's buffer
+// (VBufStorage_fieldNode_t::generateAttributesForMarkupOpeningTag): its
+// direct children (through ignored nodes, which the buffer doesn't have)
+// that are elements with text, not text themselves. A <dl>'s items: each
+// <dt> and <dd> (a plain <div> around a pair is ignored, so not counted).
+func childControlCount(b *vbuf, i int) int {
+	n := 0
+	var walk func(int)
+	walk = func(p int) {
+		for _, c := range b.nodes[p].children {
+			vn := b.nodes[c]
+			switch {
+			case vn.ax.Ignored:
+				walk(c)
+			case vn.internal == "StaticText" || vn.internal == "LineBreak" || vn.internal == "InlineTextBox":
+			case len(vn.children) > 0 && nvdaTextOf(b, c) != "":
+				n++
+			}
+		}
+	}
+	walk(i)
+	return n
 }
 
 // countDescendants counts i's descendants with role, not looking inside
