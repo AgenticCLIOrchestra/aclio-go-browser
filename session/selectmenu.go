@@ -46,8 +46,8 @@ import (
 // <select> (DefaultEventHandler's early return "for non spatial navigation
 // mode Mac") and scroll as they do on an element that doesn't take them.
 // Enter doesn't open it (PopsMenuByReturnKey is false) but submits its form
-// implicitly, as SubmitImplicitly does: a click on the form's first submit
-// button when that is enabled, nothing without one. Letters still pick an
+// implicitly, as SubmitImplicitly does: a click on the form's first enabled
+// submit button, nothing without one, on the keypress so the page can cancel it. Letters still pick an
 // option by type-ahead (the keypress path, left to Chromium). The open
 // dropdown is the same. NVDA's feed then follows the page as on a Mac,
 // where there is no NVDA.
@@ -125,14 +125,14 @@ const selectMenuJS = `((mac) => {
     if (f) f();
   };
   // submitImplicitly is Chromium's HTMLFormElement::SubmitImplicitly for a
-  // <select> (no implicit submission trigger): a click on el's form's first
-  // submit button, when that is enabled.
+  // <select> (no implicit submission trigger, so a disabled submit button is
+  // skipped): a click on el's form's first enabled submit button.
   const submitImplicitly = (el) => {
     const f = el.form;
     if (!f) return;
     const first = [...document.querySelectorAll('button, input')]
-      .find((c) => c.form === f && (c.type === 'submit' || c.type === 'image'));
-    if (first && !first.matches(':disabled')) first.click();
+      .find((c) => c.form === f && (c.type === 'submit' || c.type === 'image') && !c.matches(':disabled'));
+    if (first) first.click();
   };
   // scrollFor scrolls as Chromium does for a key no element took, from el:
   // its nearest ancestor that can scroll that way, else the page; a line is
@@ -234,7 +234,7 @@ const selectMenuJS = `((mac) => {
     }
     if (mac) {
       if (k === 'ArrowDown' || k === 'ArrowUp' || k === ' ' || k === 'F4') { e.preventDefault(); openMenu(el); return; }
-      if (k === 'Enter') { e.preventDefault(); submitImplicitly(el); return; }
+      if (k === 'Enter') return; // the keypress below, as Chromium's is
       if (['ArrowRight', 'ArrowLeft', 'Home', 'End', 'PageDown', 'PageUp'].includes(k)) { e.preventDefault(); scrollFor(el, k); }
       return;
     }
@@ -246,6 +246,17 @@ const selectMenuJS = `((mac) => {
     const to = step(list, cur, k, 3); // a closed <select>'s page: Chromium's default list box size (4) less one
     if (to >= 0 && to !== cur) choose(el, list[to]);
   });
+  // With mac, Enter on a closed <select> submits its form from the keypress,
+  // after the page's listeners (which can cancel it), as Chromium does; the
+  // keydown left it alone so the keypress happens.
+  if (mac) {
+    window.addEventListener('keypress', (e) => {
+      const el = e.composedPath()[0];
+      if (open || e.defaultPrevented || e.key !== 'Enter' || !isMenu(el) || !el.matches(':focus') || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      submitImplicitly(el);
+    });
+  }
   // A click opens the dropdown (focusing the <select>); a click while it is
   // open closes it unchanged.
   window.addEventListener('mousedown', (e) => {

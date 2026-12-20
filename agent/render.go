@@ -367,7 +367,7 @@ Windows': on a closed dropdown, ArrowUp, ArrowDown, Space, F4 and Alt+ArrowUp / 
 VoiceOver says "menu", its count of items and the highlighted option ("menu, 3 items, Medium, checkmark"), as on a
 Mac; the value stays until you choose an option in the open menu (arrow keys, then Enter). ArrowLeft, ArrowRight,
 Home, End, PageUp and PageDown don't change a closed dropdown (they scroll the page), and Enter doesn't open it (it
-submits its form, if the form has a submit button). NVDA hears the same page, as if it ran on a Mac.`
+submits its form, if the form has an enabled submit button). NVDA hears the same page, as if it ran on a Mac.`
 
 // voiceOverDetectLanguagesOffGuide is the screen reader guide's note for a
 // preset with VoiceOver Utility's Speech > Voices > "Detect Languages" off.

@@ -560,7 +560,7 @@ type Preset struct {
 	// input and change events) changes only when an option is chosen there;
 	// ArrowLeft / ArrowRight, Home / End and Page Up / Page Down don't
 	// change or open it (they scroll), and Enter doesn't open it (it submits
-	// its form by the form's first submit button, if any). Off, a closed
+	// its form by the form's first enabled submit button, if any). Off, a closed
 	// <select> changes its value on the arrow keys, as Chrome on Windows and
 	// Linux does. It is the page's
 	// behaviour, not a VoiceOver setting: on, NVDA (which has no Mac

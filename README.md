@@ -2618,7 +2618,7 @@ a closed `<select>` Chrome's macOS keys instead (`select_type.cc`, `LayoutThemeM
 VoiceOver saying "menu", "3 items", "Medium", "checkmark", and the value, with its input and change events, changes
 only when an option is chosen there (ArrowDown, ArrowDown, Enter). ArrowLeft / ArrowRight, Home / End and PageUp /
 PageDown leave a closed `<select>` alone and scroll as on any element that doesn't take them, Enter doesn't open it
-but submits its form implicitly (a click on the form's first submit button, when enabled), and type-ahead letters
+but submits its form implicitly (a click on the form's first enabled submit button), and type-ahead letters
 still pick an option. The open menu is unchanged, and the agent's prompt says the mode is on. It is the page's
 behaviour, so NVDA, which has no Mac version, then hears the page behave as on a Mac, in its unchanged words; off,
 nothing changes for either reader. Firefox is left alone.
