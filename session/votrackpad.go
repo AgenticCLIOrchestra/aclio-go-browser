@@ -184,14 +184,21 @@ func voiceOverGestureTaken(b *Browser, g action.VOGestureName) (*string, error) 
 func voTrackpadChromeMenu(b *Browser, g action.VOGestureName) (res *string, ok bool, err error) {
 	key, what, has := voTrackpadMenuKey(g)
 	a := b.announcer
-	if !has || a == nil {
+	if a == nil {
 		return nil, false, nil
+	}
+	if cmd, known := voTrackpadCommands[g]; !has && (!known || cmd.kind == voTrackpadOn || cmd.kind == voTrackpadOff) {
+		return nil, false, nil // the switch for the gestures is VoiceOver's, not the menu's
 	}
 	a.mu.Lock()
 	on := a.vo != nil && a.vo.trackpad && a.vo.menu == nil
 	a.mu.Unlock()
 	if !on || !voChromeMenuOpen(b) {
 		return nil, false, nil
+	}
+	if !has {
+		s := "VoiceOver's menu has the keys: this gesture isn't simulated there and nothing happened (flickDown / flickUp move, doubleTap or splitTap chooses, twoFingerScrub closes it)."
+		return &s, true, nil
 	}
 	handled, res, err := voChromeMenuKey(b, key, typingTimed)
 	if !handled || err != nil || res == nil {

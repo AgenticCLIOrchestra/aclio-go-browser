@@ -425,6 +425,10 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	like(action.VOGestureTwoFingerDoubleTapTop, "VO+M", []string{"menu bar", "Apple", "menu bar item"}, "moved to the menu bar")
 	// Chrome's menu bar takes the menu gestures as its keys.
 	like(action.VOGestureFlickDown, "ArrowDown", nil, "ArrowDown in VoiceOver's menu")
+	// A gesture that stands for no key is refused there, the menu still open.
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickRight)); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "isn't simulated there") || !voChromeMenuOpen(gest) {
+		t.Errorf("flickRight in the menu bar: VoiceOver %q, NVDA %q, results %q; want it refused, the menu open", vo, nvda, results)
+	}
 	like(action.VOGestureTwoFingerScrub, "Escape", nil, "Escape in VoiceOver's menu")
 	like(action.VOGestureTwoFingerScrub, "Escape", nil, "Escape in VoiceOver's menu") // the first closed the Apple menu
 	if voChromeMenuOpen(gest) {
