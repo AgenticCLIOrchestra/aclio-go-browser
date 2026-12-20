@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Line-by-line reading, line counts, paragraphs and Page Down follow from this. VoiceOver's buffer is laid out as before: links and fields stay whole and text wraps at a word.
 - A Find match inside the part of a cut link on the next line is read from the match on (`sayFrom`). Selection maps a cut link piece to the static text of the link that holds it, and wrapped text to the DOM by where the piece starts (`domPoint`). A line of white space only is kept, so it reads "blank".
 - The README and the `MaxLineLength` doc comment describe the new wrapping.
-- New test: `TestVbufLineWrapLikeNVDA` covers the issue's three cases, tokens of 100 and 101 characters, a text node's edge, a cut link's second line, and a VoiceOver buffer that keeps the link whole.
+- New tests: `TestVbufLineWrapLikeNVDA` covers the issue's three cases, tokens of 100 and 101 characters, a text node's edge, a cut link's second line, and a VoiceOver buffer that keeps the link whole. `TestVbufCutLinkSelectionAndBlankLine` covers selection in a cut link and a line of white space only reading "blank".
 
 ## [0.382.2] - 2026-12-20
 
