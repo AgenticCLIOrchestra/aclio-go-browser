@@ -180,7 +180,8 @@ func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bo
 
 // pageDOM is what the buffer takes from the page besides its accessibility
 // tree, which leaves these out: each element's CSS display, aria-current (as
-// Chromium reads it) and password inputs, by backendDOMNodeId; the
+// Chromium reads it, a custom element's ElementInternals' too, see
+// internals.go) and password inputs, by backendDOMNodeId; the
 // addresses the tab has been to (for visited links); and the top
 // document's address (for same page links).
 type pageDOM struct {
@@ -227,7 +228,8 @@ type pageDOM struct {
 	// (DOMSnapshot's isClickable, WillRespondToMouseClickEvents: a mouse
 	// button listener, contenteditable, a link or form control).
 	clickable map[int]bool
-	// sort is each element's aria-sort as Chromium reads it (ariaSort).
+	// sort is each element's aria-sort as Chromium reads it (ariaSort; its
+	// ElementInternals' too, see internals.go).
 	sort map[int]string
 	// ariaDescription is each element's non-empty aria-description, white
 	// space collapsed, by backendDOMNodeId: the tree doesn't say where a
@@ -347,6 +349,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		dom.rootLang = normalizeLang(accept.Result.Value)
 	}
 	mathKids := map[int]int{} // each <img>'s <math> children, by backendDOMNodeId
+	var docIDs []int          // each document's backendDOMNodeId
 	for _, doc := range snap.Documents {
 		// The document's own language (see doclang.go): its <html>'s lang,
 		// its last content-language meta, its header.
@@ -479,6 +482,21 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				lang = normalizeLang(htmlLang)
 			}
 			dom.docLang[doc.Nodes.BackendNodeID[0]] = lang
+			docIDs = append(docIDs, doc.Nodes.BackendNodeID[0])
+		}
+	}
+	// A custom element's aria-current and aria-sort set through its
+	// ElementInternals, which no snapshot sees (internals.go).
+	for id, in := range internalsAttrsIn(s, docIDs) {
+		if in.current != nil {
+			if c := ariaCurrent(*in.current); c != "" {
+				dom.current[id] = c
+			}
+		}
+		if in.sort != nil {
+			if v := ariaSort(*in.sort); v != nil {
+				dom.sort[id] = *v
+			}
 		}
 	}
 	for id, n := range mathKids {

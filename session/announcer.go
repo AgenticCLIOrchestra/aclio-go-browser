@@ -247,6 +247,46 @@ const announcerJS = `(() => {
   // below).
   const shadowRoots = new WeakMap(); // host → its shadow root, a closed one too
   const rootOf = (el) => el.shadowRoot || shadowRoots.get(el) || null;
+  // ARIA a custom element sets through ElementInternals (this.internals.role
+  // = 'status', internals.ariaCurrent = 'page') is no attribute: Chromium
+  // reads it as the default whenever the content attribute is absent
+  // (AXObject::AriaAttribute, GetInternalsAttribute). attachInternals is
+  // wrapped (below) to note each element's internals, so ariaOf reads attr
+  // as Chromium does: the attribute when present (even empty), else the
+  // matching internals property, else null. Internals made before the page
+  // side started can't be seen.
+  const internalsOf = new WeakMap(); // element → its ElementInternals
+  const internalsRefs = []; // WeakRefs to those elements
+  let internalsSweep = 64;
+  const noteInternals = (el, internals) => {
+    if (!el || !internals || internalsOf.has(el)) return;
+    internalsOf.set(el, internals);
+    if (internalsRefs.length >= internalsSweep) {
+      const live = internalsRefs.filter((r) => r.deref());
+      internalsRefs.length = 0;
+      internalsRefs.push(...live);
+      internalsSweep = Math.max(64, internalsRefs.length * 2);
+    }
+    internalsRefs.push(new WeakRef(el));
+  };
+  const INTERNALS_ARIA = { 'role': 'role', 'aria-current': 'ariaCurrent', 'aria-sort': 'ariaSort', 'aria-live': 'ariaLive',
+    'aria-atomic': 'ariaAtomic', 'aria-relevant': 'ariaRelevant', 'aria-busy': 'ariaBusy' };
+  const ariaOf = (el, attr) => {
+    if (!el || el.nodeType !== 1) return null;
+    if (el.hasAttribute(attr)) return el.getAttribute(attr);
+    const p = INTERNALS_ARIA[attr], i = p && internalsOf.get(el);
+    const v = i ? i[p] : null;
+    return v === null || v === undefined ? null : String(v);
+  };
+  // internalsHostsIn are the elements with internals inside n (a document
+  // or element, n itself left out) that keep(el) takes (tested first, as
+  // few are), in the same tree as a querySelectorAll
+  // on n finds: an attribute selector never finds them.
+  const internalsHostsIn = (n, keep) => {
+    const out = [];
+    for (const r of internalsRefs) { const el = r.deref(); if (el && el !== n && keep(el) && n.contains(el)) out.push(el); }
+    return out;
+  };
   // innerOf is the element focus is on inside el's shadow roots (nested
   // ones too), as Chromium's accessibility focus has it; null when focus
   // isn't inside them.
@@ -532,15 +572,16 @@ const announcerJS = `(() => {
     }, (f, cur) => cur.form === f && (cur instanceof HTMLSelectElement ||
       (cur instanceof HTMLInputElement && /^(checkbox|radio|range)$/i.test(cur.type))));
     // ElementInternals has no way back to its element: attachInternals is
-    // wrapped to note it. Not heard for an element whose internals were made
-    // before the session started announcing on that page (it is, after a reload).
+    // wrapped to note it, and each element's internals (noteInternals, for
+    // ariaOf). Not heard for an element whose internals were made before the
+    // session started announcing on that page (it is, after a reload).
     const hosts = new WeakMap(); // ElementInternals → its element
     const attach = window.HTMLElement && HTMLElement.prototype.attachInternals;
     if (typeof attach === 'function' && window.ElementInternals) {
       HTMLElement.prototype.attachInternals = new Proxy(attach, {
         apply(f, thisArg, args) {
           const internals = Reflect.apply(f, thisArg, args);
-          try { hosts.set(internals, thisArg); } catch (e) {}
+          try { hosts.set(internals, thisArg); noteInternals(thisArg, internals); } catch (e) {}
           return internals;
         },
       });
@@ -641,8 +682,10 @@ const announcerJS = `(() => {
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
   // roleOf is el's role: the first token of its role attribute, lower-cased;
   // an <output> without one is a status, as Chromium maps it, so a polite,
-  // atomic live region.
-  const roleOf = (el) => (el.getAttribute('role') || '').trim().split(/\s+/)[0].toLowerCase() || (el.tagName === 'OUTPUT' ? 'status' : '');
+  // atomic live region. It and the live region lookups below read role,
+  // aria-live, aria-atomic and aria-busy through ariaOf, ElementInternals'
+  // too, as Chromium does.
+  const roleOf = (el) => (ariaOf(el, 'role') || '').trim().split(/\s+/)[0].toLowerCase() || (el.tagName === 'OUTPUT' ? 'status' : '');
   // regionOf is the live region n is in: the nearest element (n or an
   // ancestor) with a valid aria-live, else a live role. An explicit aria-live
   // wins over the role's default. across goes on from a shadow root to its
@@ -652,7 +695,7 @@ const announcerJS = `(() => {
   const upOf = (el, across) => el.parentElement || (across && el.parentNode && el.parentNode.host) || null;
   const regionOf = (n, across) => {
     for (let el = elOf(n); el; el = upOf(el, across)) {
-      const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
+      const live = (ariaOf(el, 'aria-live') || '').trim().toLowerCase();
       if (live === 'assertive' || live === 'polite' || live === 'off') return { root: el, politeness: live };
       const role = roleOf(el);
       if (role === 'alert') return { root: el, politeness: 'assertive' };
@@ -667,7 +710,7 @@ const announcerJS = `(() => {
   // tags from the root, each by its place among its siblings of that tag.
   const LIVE_ROLES = ['alert', 'status', 'log', 'marquee', 'timer'];
   const liveArea = (el) => {
-    const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
+    const live = (ariaOf(el, 'aria-live') || '').trim().toLowerCase();
     return live === 'polite' || live === 'assertive' || LIVE_ROLES.includes(roleOf(el));
   };
   // cache (optional, one per batch while the document stays as it is) holds
@@ -767,14 +810,14 @@ const announcerJS = `(() => {
   // are spoken inserted; VoiceOver remembers the others' text
   // (livevoiceover.go). Other regions inserted filled stay out of the batch.
   const isRegionRoot = (el) => {
-    const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
+    const live = (ariaOf(el, 'aria-live') || '').trim().toLowerCase();
     const role = roleOf(el);
     if (!(live === 'assertive' || live === 'polite' || live === 'off' || ['alert', 'status', 'log'].includes(role))) return false;
-    const atomic = (el.getAttribute('aria-atomic') || '').trim().toLowerCase();
+    const atomic = (ariaOf(el, 'aria-atomic') || '').trim().toLowerCase();
     return role === 'alert' || atomic === 'true' || (role === 'status' && atomic !== 'false');
   };
   const regionsIn = (n) => n.nodeType !== 1 ? []
-    : [n, ...n.querySelectorAll('[aria-atomic], [role~="alert" i], [role~="status" i], output')].filter(isRegionRoot);
+    : [...new Set([n, ...n.querySelectorAll('[aria-atomic], [role~="alert" i], [role~="status" i], output'), ...internalsHostsIn(n, isRegionRoot)])].filter(isRegionRoot);
   // FOCUSABLE matches the elements focusable natively or by tabindex.
   const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]:not([contenteditable="false" i])';
   // The batch: one delivery's changes as data, with no screen reader's rules
@@ -794,7 +837,8 @@ const announcerJS = `(() => {
   // records' other nodes. A reveal (shownBy) is a record of its own,
   // {type: 'reveal', target, attr: its cause}, in the place of the change
   // that made it, the popovers' last. Each element has its
-  // attributes that matter to the rules (BATCH_ATTRS), its tag,
+  // attributes that matter to the rules (BATCH_ATTRS, read through ariaOf:
+  // those set through ElementInternals too), its tag,
   // editability, focusability, its key when it has aria-live or a live role
   // (regionKey), and, while
   // attached, its computed display and visibility, whether it is rendered
@@ -887,6 +931,7 @@ const announcerJS = `(() => {
     if (!el || el.nodeType !== 1 || !el.isConnected) return [];
     const out = inArea(el) ? [el] : [];
     el.querySelectorAll('[aria-live], [role], output').forEach((x) => { if (liveArea(x)) out.push(x); });
+    for (const x of internalsHostsIn(el, liveArea)) if (!out.includes(x)) out.push(x);
     return out;
   };
   // seeShown notes the rendering at el: the watched elements there, not
@@ -1053,9 +1098,11 @@ const announcerJS = `(() => {
       if (m.type !== 'attributes') return keep;
       const el = m.target;
       if (m.attributeName === 'aria-busy') {
-        const ended = (m.oldValue || '').trim().toLowerCase() === 'true' && (el.getAttribute('aria-busy') || '').trim().toLowerCase() !== 'true';
+        const ended = (m.oldValue || '').trim().toLowerCase() === 'true' && (ariaOf(el, 'aria-busy') || '').trim().toLowerCase() !== 'true';
         if (!ended) return keep;
-        document.querySelectorAll('[aria-live], [role], output').forEach((x) => { const r = regionOf(x); if (r && r.root === x) roots.add(x); });
+        const addRoot = (x) => { const r = regionOf(x); if (r && r.root === x) roots.add(x); };
+        document.querySelectorAll('[aria-live], [role], output').forEach(addRoot);
+        internalsHostsIn(document, () => true).forEach(addRoot);
         return true;
       }
       if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden' || m.attributeName === 'role') {
@@ -1088,10 +1135,10 @@ const announcerJS = `(() => {
       if (n.nodeType === 1) {
         x.tag = n.tagName;
         x.attrs = {};
-        for (const a of BATCH_ATTRS) if (n.hasAttribute(a)) x.attrs[a] = n.getAttribute(a);
+        for (const a of BATCH_ATTRS) { const v = ariaOf(n, a); if (v !== null) x.attrs[a] = v; }
         x.editable = n.isContentEditable;
         x.focusable = n.matches(FOCUSABLE) && !n.matches(':disabled');
-        if (n.isConnected && (n.hasAttribute('aria-live') || LIVE_ROLES.includes(roleOf(n)))) x.key = regionKey(n, keyCache);
+        if (n.isConnected && (ariaOf(n, 'aria-live') !== null || LIVE_ROLES.includes(roleOf(n)))) x.key = regionKey(n, keyCache);
         if (n.isConnected) {
           const s = getComputedStyle(n);
           x.display = s.display;
@@ -1499,6 +1546,14 @@ const announcerJS = `(() => {
     // regionAt is the live region a node is on or in, for VoiceOver's
     // "Toggle announcements for web region" (voweb.go).
     regionAt,
+    // aria is an element's ARIA attribute as Chromium reads it: the content
+    // attribute, else what its ElementInternals set (ariaOf), else null; for
+    // the focus's aria-current and aria-sort (focusedElementJS), its
+    // ancestors' and browse mode's (internals.go).
+    aria: ariaOf,
+    // internalsHosts are the connected elements whose ElementInternals were
+    // noted, in shadow roots too: for browse mode (internalsAttrsIn).
+    internalsHosts: () => internalsRefs.map((r) => r.deref()).filter((el) => el && el.isConnected),
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
     // onlyNVDA reports whether the entry next() handed over last is a focus
