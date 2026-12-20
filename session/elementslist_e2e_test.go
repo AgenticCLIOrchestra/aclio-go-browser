@@ -1,11 +1,7 @@
 package session
 
 import (
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -113,23 +109,18 @@ func TestE2EElementsList(t *testing.T) {
 // NVDA's aria.landmarkRoles has no region.
 func TestE2EElementsListRegions(t *testing.T) {
 	e2e(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, `<!doctype html><title>Regions</title><nav aria-label="Primary"><a href="#a">A</a></nav><section aria-label="Sales"><p>x</p></section><div role="region" aria-label="Stats"><p>y</p></div>`)
-	}))
-	t.Cleanup(srv.Close)
-	b := openAnnouncing(t, srv, "/")
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Regions</title><nav aria-label="Primary"><a href="#a">A</a></nav><section aria-label="Sales"><p>x</p></section><div role="region" aria-label="Stats"><p>y</p></div>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	browseStep(t, b, press("NVDA+F7"), press("Alt+D"))
 	for _, c := range []struct {
 		key  string
-		want string
+		want []string
 	}{
-		{"Tab", "Primary; navigation"},
-		{"ArrowDown", "Sales"},
-		{"ArrowDown", "Stats"},
+		{"Tab", []string{"tree view", "Primary; navigation", "1 of 3", "level 1"}},
+		{"ArrowDown", []string{"Sales", "2 of 3", "level 1"}},
+		{"ArrowDown", []string{"Stats", "3 of 3", "level 1"}},
 	} {
-		if nvda, _, _ := browseStep(t, b, press(c.key)); !slices.Contains(nvda, c.want) {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
 	}
