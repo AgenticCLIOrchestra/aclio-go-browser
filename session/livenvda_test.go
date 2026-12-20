@@ -403,7 +403,7 @@ func TestNVDALiveName(t *testing.T) {
 	addText(tb, addEl(tb, link, "B", "inline"), "home")
 	tb.b.Records = []liveRecord{{Type: "attributes", Target: link, Attr: "title", Old: nil}}
 	u := liveUndoOf(tb.b)
-	refs := nvdaRefsOf(tb.b)
+	refs := nvdaRefsOf(tb.b, u)
 	// The blank label is skipped; the hidden arrow left out of the contents.
 	if name, from := nvdaLiveName(tb.b, u, refs, link, false); name != "Go home" || from != nvdaFromContents {
 		t.Errorf("name %q from %q, want %q from contents", name, from, "Go home")
@@ -505,6 +505,90 @@ func TestNVDAHypertextSpaces(t *testing.T) {
 		addText(tb, z, "b")
 		if got, want := nvdaHypertext(tb.b, liveUndo{}, root, false), hyper("##", a, z); !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+}
+
+func TestNVDALiveRefsMoved(t *testing.T) {
+	str := func(s string) *string { return &s }
+	polite := func(texts ...string) []liveSpoken {
+		var out []liveSpoken
+		for _, s := range texts {
+			out = append(out, liveSpoken{Politeness: "polite", Text: s})
+		}
+		return out
+	}
+	t.Run("an id moved to another element", func(t *testing.T) {
+		tb := newTestBatch()
+		wrap := addEl(tb, 0, "SPAN", "inline")
+		was := addEl(tb, wrap, "SPAN", "inline")
+		addText(tb, was, "Start")
+		now := addEl(tb, wrap, "SPAN", "inline", "id", "y")
+		addText(tb, now, "Stop")
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-labelledby", "y")
+		addText(tb, button, "■")
+		tb.b.Records = []liveRecord{
+			{Type: "attributes", Target: was, Attr: "id", Old: str("y")},
+			{Type: "attributes", Target: now, Attr: "id"},
+		}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Stop"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("the element referred to replaced", func(t *testing.T) {
+		tb := newTestBatch()
+		wrap := addEl(tb, 0, "SPAN", "inline")
+		gone := addNode(tb, 0, liveNode{Type: 1, Tag: "SPAN", Attrs: map[string]string{"id": "y"}, Display: "inline", Children: []int{}})
+		addText(tb, gone, "Start")
+		now := addEl(tb, wrap, "SPAN", "inline", "id", "y")
+		addText(tb, now, "Stop")
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-labelledby", "y")
+		addText(tb, button, "■")
+		tb.b.Records = []liveRecord{{Type: "childList", Target: wrap, Added: []int{now}, Removed: []int{gone}}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Stop"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("a title on an input button is its description", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		input := addEl(tb, root, "INPUT", "inline-block", "type", "button", "value", "Go", "title", "Opens")
+		tb.b.Records = []liveRecord{{Type: "attributes", Target: input, Attr: "title"}}
+		if got, want := nvdaLiveSpoken(tb.b), polite("Opens"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+		// A text field is editable: silent.
+		setNode(tb, input, func(n *liveNode) { n.Attrs["type"] = "text" })
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("text field: %+v, want nothing", got)
+		}
+	})
+	t.Run("a name change drops the text events, spoken or not", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite", "aria-relevant", "additions")
+		group := addEl(tb, root, "DIV", "block", "role", "group", "aria-label", "B")
+		img := addEl(tb, group, "IMG", "inline", "alt", "pic")
+		tb.b.Records = []liveRecord{
+			{Type: "attributes", Target: group, Attr: "aria-label", Old: str("A")},
+			{Type: "childList", Target: group, Added: []int{img}},
+		}
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("additions only: %+v, want nothing", got)
+		}
+		// A name emptied, text appended.
+		tb = newTestBatch()
+		root = addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		group = addEl(tb, root, "DIV", "block", "role", "group", "aria-label", "")
+		addText(tb, group, "one")
+		two := addText(tb, group, " two")
+		tb.b.Records = []liveRecord{
+			{Type: "attributes", Target: group, Attr: "aria-label", Old: str("x")},
+			{Type: "childList", Target: group, Added: []int{two}},
+		}
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("name emptied: %+v, want nothing", got)
 		}
 	})
 }

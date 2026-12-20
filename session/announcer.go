@@ -1000,9 +1000,43 @@ const announcerJS = `(() => {
       }
       return found;
     };
+    // idsAt notes the elements in a live region that refer to one of ids in
+    // the tree scope of node n, with their regions (Blink's
+    // MaybeNewRelationTarget and UpdateRelatedTreeAfterChange); true if any.
+    const idsAt = (n, ids) => {
+      const refs = refsIn(n.getRootNode());
+      let found = false;
+      for (const id of ids) {
+        for (const r of refs.get(id) || []) { regionAt(r); nameAt(r, null); found = true; }
+      }
+      return found;
+    };
+    // The elements an id moved off, recorded whole.
+    const lost = new Set();
+    // movedIn: a node added or removed holds an id an element in a live
+    // region refers to.
+    const movedIn = (m, n) => {
+      if (n.nodeType !== 1 || !refsIn(m.target.getRootNode()).size) return false;
+      const ids = [];
+      if (n.id) ids.push(n.id);
+      n.querySelectorAll('[id]').forEach((x) => ids.push(x.id));
+      return ids.length > 0 && idsAt(m.target, ids);
+    };
     const keepRecord = (m) => {
       let keep = regionAt(m.target);
       if (referredAt(m.target)) keep = true;
+      if (m.type === 'childList') {
+        m.addedNodes.forEach((n) => { if (movedIn(m, n)) keep = true; });
+        m.removedNodes.forEach((n) => { if (movedIn(m, n)) keep = true; });
+      }
+      if (m.type === 'attributes' && m.attributeName === 'id') {
+        // An id moves: the elements referring to the old and the new one.
+        if (m.target.isConnected && idsAt(m.target, [m.oldValue, m.target.id].filter(Boolean))) {
+          keep = true;
+          lost.add(m.target);
+        }
+        return keep;
+      }
       if (m.type === 'attributes' && NAME_ATTRS.includes(m.attributeName) && keep && m.target.nodeType === 1) {
         nameAt(m.target, REF_ATTRS.includes(m.attributeName) ? m.oldValue : null);
       }
@@ -1078,6 +1112,7 @@ const announcerJS = `(() => {
         if (t) { subtree(t); ancestors(t); }
       }
     }
+    for (const t of lost) { subtree(t); ancestors(t); }
     // The elements between a region and the node inserted or revealed with
     // it, with their children listed, so the region can be found from it.
     for (const [el, top] of paths) {
@@ -1123,7 +1158,7 @@ const announcerJS = `(() => {
   };
   const LIVE_OPTS = {
     childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
-    attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', ...NAME_ATTRS, ...SHOW_ATTRS],
+    attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'id', ...NAME_ATTRS, ...SHOW_ATTRS],
   };
   // Each shadow root's changes are batches of their own (watchShadow), from
   // DOMContentLoaded on as the document's; the open roots the parser made

@@ -177,11 +177,12 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 			event(b.Nodes[r.Target].Parent)
 		}
 	}
-	descs, names := nvdaNameChanges(b, u, added)
+	descs, names, renamed := nvdaNameChanges(b, u, added)
 	for _, obj := range objs {
 		// Chromium leaves out the text events of an object whose name
-		// changed and isn't from its contents: its name change says it.
-		if slices.ContainsFunc(names, func(c nvdaNameChange) bool { return c.el == nvdaTextObject(b, obj) }) {
+		// changed and isn't from its contents, whether or not NVDA ends up
+		// speaking the name change.
+		if renamed[nvdaTextObject(b, obj)] {
 			continue
 		}
 		s, ok := nvdaSpeakable(b, added, obj)
@@ -245,9 +246,22 @@ var nvdaNameAttrs = []string{"aria-labelledby", "aria-label", "alt", "title", "a
 // object; NVDA speaks the new one (get_accName, get_accDescription) when
 // "text" is relevant, the atomic ancestor's text instead when there is
 // one, and nothing for an empty one. A generic div or span's name isn't
-// spoken.
-func nvdaNameChanges(b liveBatch, u liveUndo, added map[int]bool) (descs, names []nvdaNameChange) {
-	refs := nvdaRefsOf(b)
+// spoken. renamed is every element whose name changed and doesn't come from
+// its contents, spoken or not: Chromium drops its text events (a new or
+// hidden object, or a generic div or span, aside).
+//
+// An id added, removed or moved changes what the elements referring to it
+// are named or described by (Blink's MaybeNewRelationTarget): their
+// referrers are noted too.
+func nvdaNameChanges(b liveBatch, u liveUndo, added map[int]bool) (descs, names []nvdaNameChange, renamed map[int]bool) {
+	renamed = map[int]bool{}
+	refs := nvdaRefsOf(b, u)
+	removed := map[int]bool{}
+	for _, r := range b.Records {
+		for _, id := range r.Removed {
+			removed[id] = true
+		}
+	}
 	var els []int
 	note := func(id int) {
 		if n, ok := b.Nodes[id]; ok && n.Type == 1 && !slices.Contains(els, id) {
@@ -258,10 +272,32 @@ func nvdaNameChanges(b liveBatch, u liveUndo, added map[int]bool) (descs, names 
 		if r.Type == "attributes" && slices.Contains(nvdaNameAttrs, r.Attr) {
 			note(r.Target)
 		}
+		if r.Type == "attributes" && r.Attr == "id" {
+			if r.Old != nil {
+				for _, el := range refs.referrers[*r.Old] {
+					note(el)
+				}
+			}
+			if id, ok := liveAttr(b, r.Target, "id"); ok {
+				for _, el := range refs.referrers[id] {
+					note(el)
+				}
+			}
+		}
 		// Text, or anything else, changed inside an element referred to.
 		for x := liveElementOf(b, r.Target); x != 0; x = b.Nodes[x].Parent {
 			if id, ok := liveAttr(b, x, "id"); ok {
 				for _, el := range refs.referrers[id] {
+					note(el)
+				}
+			}
+		}
+	}
+	// An id on an element added or removed by the batch.
+	for _, id := range slices.Sorted(maps.Keys(b.Nodes)) {
+		if n := b.Nodes[id]; n.Type == 1 && (liveInsideAdded(b, added, id) || liveInsideAdded(b, removed, id)) {
+			if v := n.Attrs["id"]; v != "" {
+				for _, el := range refs.referrers[v] {
 					note(el)
 				}
 			}
@@ -272,12 +308,15 @@ func nvdaNameChanges(b liveBatch, u liveUndo, added map[int]bool) (descs, names 
 		if liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN") {
 			continue
 		}
-		s, ok := nvdaSpeakable(b, added, el)
+		name, from := nvdaLiveName(b, u, refs, el, false)
+		was, wasFrom := nvdaLiveName(b, u, refs, el, true)
+		if !liveInsideAdded(b, added, el) && !liveHidden(b, el) && name != was && from != nvdaFromContents {
+			renamed[el] = true
+		}
+		s, ok := nvdaSpeakableName(b, added, el)
 		if !ok || !s.text {
 			continue
 		}
-		name, from := nvdaLiveName(b, u, refs, el, false)
-		was, wasFrom := nvdaLiveName(b, u, refs, el, true)
 		if desc, before := nvdaLiveDescription(b, u, refs, el, false, from), nvdaLiveDescription(b, u, refs, el, true, wasFrom); desc != before && jsTrim(desc) != "" {
 			descs = append(descs, nvdaNameChange{el: el, live: s, text: desc})
 		}
@@ -285,7 +324,7 @@ func nvdaNameChanges(b liveBatch, u liveUndo, added map[int]bool) (descs, names 
 			names = append(names, nvdaNameChange{el: el, live: s, text: name})
 		}
 	}
-	return descs, names
+	return descs, names, renamed
 }
 
 // Where an element's name comes from (Blink's NameFrom), as far as
@@ -303,20 +342,27 @@ const (
 // first recorded), and the elements referring to each id, in the order
 // recorded.
 type nvdaRefs struct {
-	byID      map[string]int
+	byID      map[string]int // now
+	was       map[string]int // before the batch: ids as they were, nodes it added left out
 	referrers map[string][]int
 }
 
-// nvdaRefsOf indexes batch b's ids and relations.
-func nvdaRefsOf(b liveBatch) nvdaRefs {
-	refs := nvdaRefs{byID: map[string]int{}, referrers: map[string][]int{}}
+// nvdaRefsOf indexes batch b's ids and relations, now and before it.
+func nvdaRefsOf(b liveBatch, u liveUndo) nvdaRefs {
+	refs := nvdaRefs{byID: map[string]int{}, was: map[string]int{}, referrers: map[string][]int{}}
+	added := liveAdded(b)
 	for _, id := range slices.Sorted(maps.Keys(b.Nodes)) {
 		n := b.Nodes[id]
 		if n.Type != 1 {
 			continue
 		}
-		if v, ok := n.Attrs["id"]; ok && v != "" {
-			if had, ok := refs.byID[v]; !ok || (!b.Nodes[had].Connected && n.Connected) {
+		if v, ok := liveAttrBefore(b, u, id, "id"); ok && v != "" && !liveInsideAdded(b, added, id) {
+			if _, ok := refs.was[v]; !ok {
+				refs.was[v] = id
+			}
+		}
+		if v, ok := n.Attrs["id"]; ok && v != "" && n.Connected {
+			if _, ok := refs.byID[v]; !ok {
 				refs.byID[v] = id
 			}
 		}
@@ -348,7 +394,11 @@ func nvdaRelatedText(b liveBatch, u liveUndo, refs nvdaRefs, id int, attr string
 	v, _ := liveAttrAt(b, u, id, attr, old)
 	var parts []string
 	for _, ref := range strings.FieldsFunc(v, jsSpace) {
-		if t, ok := refs.byID[ref]; ok {
+		ids := refs.byID
+		if old {
+			ids = refs.was
+		}
+		if t, ok := ids[ref]; ok {
 			parts = append(parts, nvdaRefText(b, u, t, old))
 		}
 	}
@@ -536,7 +586,25 @@ type nvdaLive struct {
 // in no region, an "off" one or one whose root is aria-busy.
 func nvdaSpeakable(b liveBatch, added map[int]bool, obj int) (nvdaLive, bool) {
 	n := b.Nodes[obj]
-	if liveInsideAdded(b, added, obj) || liveHidden(b, obj) || n.Editable || n.Tag == "INPUT" || n.Tag == "TEXTAREA" {
+	if n.Tag == "INPUT" || n.Tag == "TEXTAREA" {
+		return nvdaLive{}, false
+	}
+	return nvdaSpeakableName(b, added, obj)
+}
+
+// nvdaNotTextInput are the types of input that aren't text fields.
+var nvdaNotTextInput = map[string]bool{
+	"button": true, "submit": true, "reset": true, "image": true, "checkbox": true, "radio": true,
+	"range": true, "color": true, "file": true, "hidden": true,
+}
+
+// nvdaSpeakableName is nvdaSpeakable for a name or description change: NVDA
+// skips only editable objects (IA2_STATE_EDITABLE), so an input button,
+// checkbox or image is spoken for, a text field or textarea isn't.
+func nvdaSpeakableName(b liveBatch, added map[int]bool, obj int) (nvdaLive, bool) {
+	n := b.Nodes[obj]
+	if liveInsideAdded(b, added, obj) || liveHidden(b, obj) || n.Editable || n.Tag == "TEXTAREA" ||
+		(n.Tag == "INPUT" && !nvdaNotTextInput[liveToken(b, obj, "type")]) {
 		return nvdaLive{}, false
 	}
 	r, ok := liveRegionOf(b, obj)

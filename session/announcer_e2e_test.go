@@ -463,6 +463,16 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`y.textContent = 'Stop'`, nil},
 		{"aria-label removed: name from contents", `<div aria-live="polite"><button id="x" aria-label="Play">Pause</button></div>`,
 			`x.removeAttribute('aria-label')`, nil},
+		{"aria-labelledby target replaced outside the region", `<span id="w"><span id="y">Start</span></span><div aria-live="polite"><button aria-labelledby="y">X</button></div>`,
+			`w.innerHTML = '<span id="y">Stop</span>'`, nil},
+		{"id moved to another element", `<span id="y">Start</span><span id="z">Stop</span><div aria-live="polite"><button aria-labelledby="y">X</button></div>`,
+			`y.removeAttribute('id'); z.id = 'y'`, nil},
+		{"title on an input button", `<div aria-live="polite"><input type="button" id="x" value="Go"></div>`,
+			`x.title = 'Opens'`, nil},
+		{"name changed, text events dropped, additions only", `<div aria-live="polite" aria-relevant="additions"><div role="group" id="g" aria-label="A">one</div></div>`,
+			`g.setAttribute('aria-label', 'B'); g.appendChild(Object.assign(document.createElement('img'), {alt: 'pic'}))`, said("pic")},
+		{"name emptied, text appended", `<div aria-live="polite"><div role="group" id="g" aria-label="A">one</div></div>`,
+			`g.setAttribute('aria-label', ''); g.append(' two')`, said("two")},
 		{"editable region", `<div aria-live="polite" contenteditable id="x"></div>`, `x.textContent = 'typed'`,
 			said("typed")},
 		{"alert with a button", `<div id="x"></div>`,
@@ -517,7 +527,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 //   - the aria-atomic element is the changed object or, when the root is
 //     atomic, its nearest atomic ancestor, whatever aria-atomic="false" is
 //     in between;
-//   - "additions" alone speaks the elements added, not text, and an
+//   - "additions" alone speaks the elements added, not text, and a
 //     name or description change in a region is spoken;
 //   - an editable object's changes aren't;
 //   - an alert inserted is reported as an object ("alert", its text, then
@@ -550,6 +560,11 @@ var nvdaDiffers = map[string][]string{
 	"title changed: the description":                             {"New title"},
 	"aria-describedby set":                                       {"old hint"},
 	"aria-labelledby target changed outside the region":          {"Stop"},
+	"aria-labelledby target replaced outside the region":         {"Stop"},
+	"id moved to another element":                                {"Stop"},
+	"title on an input button":                                   {"Opens"},
+	"name changed, text events dropped, additions only":          nil,
+	"name emptied, text appended":                                nil,
 	"editable region":                                            nil,
 	"alert inserted filled is spoken":                            {"alert", "Error: required"},
 	"alert inside an inserted wrapper":                           {"alert", "Failed"},
