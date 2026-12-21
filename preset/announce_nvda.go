@@ -1534,12 +1534,17 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	if st.Busy && r.kind != "DOCUMENT" {
 		add(3, "busy")
 	}
+	// aria-pressed="mixed" is Chromium's CheckedState::kMixed, which it
+	// gives NVDA as STATE_SYSTEM_MIXED (State.HALFCHECKED) on any role. NVDA
+	// sets HALF_PRESSED only on its UIA path, so with none here it says "not
+	// pressed" too (_processNegativeStates): "not pressed half checked".
 	if r.kind == "TOGGLEBUTTON" {
 		switch *st.Pressed {
 		case "true":
 			add(4, "pressed")
 		case "mixed":
-			add(45, "half pressed")
+			add(4, "not pressed")
+			add(6, "half checked")
 		default:
 			add(4, "not pressed")
 		}
@@ -1672,6 +1677,11 @@ func notSortedNVDA(loc *nvdalocale.Locale) string {
 	return nvdalocale.TF(loc, "", "not %s", nvdalocale.T(loc, "", "sorted"))
 }
 
+// hasStateNVDA reports whether ss has a state of NVDA's value order.
+func hasStateNVDA(ss []nvdaState, order int) bool {
+	return slices.ContainsFunc(ss, func(st nvdaState) bool { return st.order == order })
+}
+
 // gainedStatesNVDA is what NVDA says of e's states on a change from was
 // (OutputReason.CHANGE), in its state order: the words e has that was
 // hadn't, and "not sorted" when was was sorted (aria-sort ascending,
@@ -1679,17 +1689,27 @@ func notSortedNVDA(loc *nvdalocale.Locale) string {
 // State.SORTED to the negatives when a sorted state was lost and none is
 // left (going from ascending to descending says only "sorted descending").
 // Chromium tells NVDA of a header's sort change (SORT_CHANGED, an IA2
-// attribute change).
+// attribute change). And "not checked" when was was half checked and e
+// is neither checked nor half checked: _processNegativeStates adds
+// State.CHECKED to the negatives then, whatever the role, so a toggle
+// button going from mixed to not pressed says "not checked", and from
+// mixed to pressed "pressed not checked".
 func gainedStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, e, was element) []string {
-	prev := stateWordsNVDA(loc, s, was, roleOfNVDA(was), nvdaChange)
+	before := statesNVDA(loc, s, was, roleOfNVDA(was), nvdaChange)
+	now := statesNVDA(loc, s, e, roleOfNVDA(e), nvdaChange)
 	var ss []nvdaState
-	for _, st := range statesNVDA(loc, s, e, roleOfNVDA(e), nvdaChange) {
-		if !slices.Contains(prev, st.word) {
+	for _, st := range now {
+		if !slices.ContainsFunc(before, func(b nvdaState) bool { return b.word == st.word }) {
 			ss = append(ss, st)
 		}
 	}
 	if was.state.Sort != nil && e.state.Sort == nil {
 		ss = append(ss, nvdaState{31, notSortedNVDA(loc)})
+	}
+	// State.HALFCHECKED (6) lost and no State.CHECKED (5) left; a "not
+	// checked" e already has is among ss.
+	if hasStateNVDA(before, 6) && !hasStateNVDA(now, 6) && !hasStateNVDA(now, 5) {
+		ss = append(ss, nvdaState{5, nvdalocale.T(loc, "", "not checked")})
 	}
 	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
 	out := make([]string, len(ss))

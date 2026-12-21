@@ -34,6 +34,7 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "button", "opens dialog"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "toggle button", "pressed"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Italic"), AXState: AXState{Pressed: ptr("false")}}, []string{"Italic", "toggle button", "not pressed"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("mixed")}}, []string{"Bold", "toggle button", "not pressed", "half checked"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Next"), AXState: AXState{RoleDescription: ptr("slide"), Disabled: true}}, []string{"Next", "slide", "unavailable"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{KeyShortcuts: ptr("Control+S")}}, []string{"Save", "button", "Control+S"}},
 		// The keyboard shortcut as getKeyboardShortcutsSpeech speaks it: a
@@ -931,6 +932,51 @@ func TestAnnounceNVDASilence(t *testing.T) {
 	}
 	if got := AnnounceNVDA(nil, nil, &FocusedElement{AXState: AXState{Ignored: true}}, nil); len(got) != 0 {
 		t.Errorf("ignored = %q", got)
+	}
+}
+
+// aria-pressed="mixed" is Chromium's STATE_SYSTEM_MIXED, NVDA's
+// HALFCHECKED (HALF_PRESSED is UIA's only), so NVDA says "not pressed
+// half checked", and on a change what _processNegativeStates gives.
+func TestAnnounceNVDAMixedToggleButton(t *testing.T) {
+	bold := func(pressed string) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Bold"), NodeID: 5, AXState: AXState{Pressed: ptr(pressed)}}
+	}
+	if got, want := AnnounceNVDA(nil, nil, bold("mixed"), nil), []string{"Bold", "toggle button", "not pressed", "half checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus = %q, want %q", got, want)
+	}
+	if got, want := NVDAReportFocus(nil, nil, bold("mixed")), []string{"Bold", "toggle button", "focused", "not pressed", "half checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Tab = %q, want %q", got, want)
+	}
+	for _, c := range []struct {
+		from, to string
+		want     []string
+	}{
+		{"true", "mixed", []string{"not pressed", "half checked"}},
+		{"false", "mixed", []string{"half checked"}},
+		{"mixed", "false", []string{"not checked"}},
+		{"mixed", "true", []string{"pressed", "not checked"}},
+		{"true", "false", []string{"not pressed"}},
+		{"false", "true", []string{"pressed"}},
+	} {
+		if got := AnnounceNVDA(nil, nil, bold(c.to), bold(c.from)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s to %s = %q, want %q", c.from, c.to, got, c.want)
+		}
+	}
+	// A check box's lost half checked state needs no extra word.
+	box := func(checked string) *FocusedElement {
+		return &FocusedElement{Role: ptr("checkbox"), Name: ptr("All"), NodeID: 6, AXState: AXState{Checked: ptr(checked)}}
+	}
+	for _, c := range []struct {
+		from, to string
+		want     []string
+	}{
+		{"mixed", "false", []string{"not checked"}},
+		{"mixed", "true", []string{"checked"}},
+	} {
+		if got := AnnounceNVDA(nil, nil, box(c.to), box(c.from)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("check box %s to %s = %q, want %q", c.from, c.to, got, c.want)
+		}
 	}
 }
 
