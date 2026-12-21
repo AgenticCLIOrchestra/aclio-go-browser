@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The README's NVDA live region "Names" bullet, now "Names and descriptions", describes this
-- New tests: `TestNVDALiveName`, `TestNVDALiveRefsMoved`, and `TestLiveMerge` cases (alt, title as name and as description, `aria-describedby` set, a labelledby / describedby target's text changed, `aria-label` removed, name and description together). New `TestE2ELiveRegionRules` cases: "alt changed", "title changed: the description", "aria-describedby set", "aria-labelledby target changed outside the region" and "aria-label removed: name from contents"
+- New tests: `TestNVDALiveName`, `TestNVDALiveRefsMoved`, and `TestNVDALiveSpoken` cases (alt, title as name and as description, `aria-describedby` set, a labelledby / describedby target's text changed, `aria-label` removed, name and description together). New `TestE2ELiveRegionRules` cases: the issue's three cases ("alt changed", "title changed: the description", "aria-describedby set"), "aria-labelledby target changed outside the region", "aria-label removed: name from contents", "aria-labelledby target replaced outside the region", "id moved to another element", "title on an input button", and the two name-change cases ("name changed, text events dropped, additions only" and "name emptied, text appended")
 
 ## [0.386.17] - 2026-12-21
 
