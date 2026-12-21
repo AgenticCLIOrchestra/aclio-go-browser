@@ -794,7 +794,7 @@ func switchModeOnFocus(a *announcer, st *nvdaState, m action.NVDAMode, auto bool
 		return func() {}
 	}
 	if m == action.NVDAModeBrowse {
-		docFirstFocus(a, st)
+		docFirstFocus(a, st) // the start page's first browse mode, say
 	}
 	return func() { reportPassThrough(a, st, old, m) }
 }
