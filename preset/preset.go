@@ -53,6 +53,21 @@ type Preset struct {
 	// it (VoiceOverHint); VO+Shift+N and VO+Shift+H still read them. The
 	// zero value is VoiceOver's default: hints on.
 	VoiceOverHintsOff bool
+	// VoiceOverBraille turns on a simulated refreshable braille display for
+	// VoiceOver, for a preset that perceives the focused element: each item
+	// the VoiceOver cursor or focus lands on is shown on it as well as
+	// spoken, as an Announcement with Braille set (rendered "VoiceOver
+	// braille: …" by DescribeAnnouncement). The line is what VoiceOver
+	// speaks of the item, its parts joined by spaces, with the name
+	// replaced by the element's aria-braillelabel and the role word by its
+	// aria-brailleroledescription when present (Chromium gives both to
+	// VoiceOver verbatim: AXBrailleLabel, AXBrailleRoleDescription).
+	// Braille Keyboard Input's panning chords (VO+Y, then d+Space /
+	// k+Space) pan along it, VoiceOverBrailleCells cells at a time. Apple
+	// prints no cell contents, so beyond the two attributes the rendering
+	// is low confidence (VoiceOverBrailleLine). NVDA is unaffected. The
+	// zero value is off: no braille display, and nothing changes.
+	VoiceOverBraille bool
 	// VoiceOverInstructionsOff turns off VoiceOver Utility's Verbosity >
 	// Hints > "Speak instructions for using the item in the VoiceOver
 	// cursor" ("Have VoiceOver automatically read instructions, if

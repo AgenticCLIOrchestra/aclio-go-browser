@@ -150,6 +150,11 @@ type voState struct {
 	// brailleCap and brailleNum are its capital and numeric indicators,
 	// typed and waiting for the next letters.
 	braille, brailleCap, brailleNum bool
+	// brailleLine is the line VoiceOver's braille display shows for the
+	// item it last landed on, and braillePan the cell the display starts
+	// at, as panning moved it (vobraille.go; preset's VoiceOverBraille).
+	brailleLine string
+	braillePan  int
 	// curtain is on while VoiceOver's screen curtain is (VO-Shift-Fn-F11,
 	// the three-finger triple-tap; vovisual.go), for the session. NVDA's
 	// screen curtain (screencurtain.go) is apart.
@@ -906,6 +911,9 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 				return handled(label + why + "; the keys reached neither NVDA nor the page.")
 			}
 			key = voBrailleCharKey(text) // what VoiceOver's window has typed
+		case known && cmd.kind == voBraillePan && a.brailleOut:
+			voTakeKey(a)
+			return handled(voBraillePanned(a, br, cmd))
 		case !known || cmd.kind == voBraillePan || cmd.kind == voBrailleNotSimulated:
 			voTakeKey(a)
 			return handled(voBrailleNotDone(br, cmd, known))

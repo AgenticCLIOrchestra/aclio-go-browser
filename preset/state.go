@@ -52,6 +52,11 @@ type Announcement struct {
 	NVDA            bool   `json:"nvda"`
 	NVDACutOff      bool   `json:"nvdaCutOff,omitempty"`
 	VoiceOverCutOff bool   `json:"voiceOverCutOff,omitempty"`
+	// Braille marks what VoiceOver shows on its braille display
+	// (Preset.VoiceOverBraille), Text being the cells shown: neither reader
+	// speaks it, so VoiceOver and NVDA are false and it is in neither
+	// feed. Only with VoiceOverBraille on.
+	Braille bool `json:"braille,omitempty"`
 	// Lang is the language NVDA reads NVDA's text in, its language code
 	// ("de"), when it isn't NVDA's own: its symbols are that language's
 	// (NVDA's autoLanguageSwitching). Set by the session as it speaks.
@@ -476,6 +481,15 @@ type AXState struct {
 	// (see VoiceOverHint); "" it speaks with the element too. Not part of
 	// the JSON.
 	DescriptionFrom string `json:"-"`
+	// BrailleLabel and BrailleRoleDescription are the element's
+	// aria-braillelabel and aria-brailleroledescription attributes as they
+	// are ("" when absent or empty), which Chromium gives VoiceOver for
+	// braille alone (kAXBrailleLabelAttribute,
+	// kAXBrailleRoleDescriptionAttribute): VoiceOver's braille display
+	// shows them in place of the name and the role word
+	// (VoiceOverBrailleLine). Nothing speaks them. Not part of the JSON.
+	BrailleLabel           string `json:"-"`
+	BrailleRoleDescription string `json:"-"`
 	// Fieldset is set on a <fieldset>, whose description Chromium gives
 	// VoiceOver as the help tag whatever its source, as VoiceOver doesn't
 	// speak custom content on a fieldset. Not part of the JSON.
