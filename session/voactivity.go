@@ -51,6 +51,7 @@ type voActivitySettings struct {
 	text           voTextSettings
 	hintsOff       bool
 	helpTags       preset.VoiceOverHelpTags
+	customActions  preset.VoiceOverCustomActions
 	detectLangsOff bool
 	web            voWebSettings
 	sizeUnits      preset.VoiceOverSizeUnits
@@ -112,12 +113,12 @@ func voActivityOf(a *announcer, name string) (preset.VoiceOverActivity, bool) {
 
 // voActivityGet is a's settings an activity can carry.
 func voActivityGet(a *announcer) voActivitySettings {
-	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, sizeUnits: a.voAnnounce.sizeUnits}
+	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, customActions: a.customActions, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, sizeUnits: a.voAnnounce.sizeUnits}
 }
 
 // voActivityPut makes s a's settings, as their setters do.
 func voActivityPut(a *announcer, s voActivitySettings) {
-	a.voText, a.helpTags, a.voWeb, a.voAnnounce.sizeUnits = s.text, s.helpTags, s.web, s.sizeUnits
+	a.voText, a.helpTags, a.customActions, a.voWeb, a.voAnnounce.sizeUnits = s.text, s.helpTags, s.customActions, s.web, s.sizeUnits
 	if s.hintsOff {
 		a.hint = nil
 	}
@@ -154,6 +155,7 @@ func voActivityValues(s voActivitySettings, act preset.VoiceOverActivity) voActi
 	set(act.PhoneticCharacters != nil, func() { t.phonetic = *act.PhoneticCharacters })
 	set(act.Hints != nil, func() { s.hintsOff = !*act.Hints })
 	set(act.HelpTags != "", func() { s.helpTags = act.HelpTags })
+	set(act.CustomActions != "", func() { s.customActions = act.CustomActions })
 	set(act.DetectLanguages != nil, func() { s.detectLangsOff = !*act.DetectLanguages })
 	set(act.NavigateBy != "", func() { s.web.navigateBy = act.NavigateBy })
 	set(act.NavigateImages != "", func() { s.web.images = act.NavigateImages })
@@ -192,6 +194,7 @@ func voActivityRestore(s, base voActivitySettings, act preset.VoiceOverActivity)
 	set(act.PhoneticCharacters != nil, func() { t.phonetic = bt.phonetic })
 	set(act.Hints != nil, func() { s.hintsOff = b.hintsOff })
 	set(act.HelpTags != "", func() { s.helpTags = b.helpTags })
+	set(act.CustomActions != "", func() { s.customActions = b.customActions })
 	set(act.DetectLanguages != nil, func() { s.detectLangsOff = b.detectLangsOff })
 	set(act.NavigateBy != "", func() { s.web.navigateBy = b.web.navigateBy })
 	set(act.NavigateImages != "", func() { s.web.images = b.web.images })

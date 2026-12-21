@@ -534,6 +534,7 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	session.SetVoiceOverHints(b, !p.VoiceOverHintsOff)
 	session.SetVoiceOverInstructions(b, !p.VoiceOverInstructionsOff)
 	session.SetVoiceOverHelpTags(b, p.VoiceOverHelpTags)
+	session.SetVoiceOverCustomActions(b, p.VoiceOverCustomActions)
 	session.SetVoiceOverPhoneticCharacters(b, p.VoiceOverPhoneticCharacters)
 	session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
 	session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)

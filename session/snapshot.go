@@ -704,10 +704,12 @@ func axChildren(s playwright.CDPSession, id int, budget *int) []cdpAXNode {
 // relations: Chrome's details-roles for the aria-details targets
 // (detailsKinds: "*", "comment", "definition", "doc-endnote",
 // "doc-footnote", "popover", each once, sorted), the text of the
-// aria-errormessage target while the element is invalid, and whether a link
-// goes to a page the tab has been to (its navigation history).
+// aria-errormessage target while the element is invalid, its aria-actions
+// targets (axActions), and whether a link goes to a page the tab has been
+// to (its navigation history).
 func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
 	st.Details = append(st.Details, detailsKinds(s, ax.DetailsIDs)...)
+	st.Actions = axActions(s, ax.ActionIDs)
 	if st.Invalid != nil && len(ax.ErrorIDs) > 0 {
 		if obj, err := resolveBackend(s, ax.ErrorIDs[0], ""); err == nil && obj != "" {
 			var res struct {
@@ -726,6 +728,28 @@ func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
 	if ax.URL != "" {
 		st.Visited = visitedURLs(s)[ax.URL]
 	}
+}
+
+// axActions are the custom actions Chromium on macOS gives VoiceOver for the
+// aria-actions targets with backendDOMNodeIds ids (Chromium's kActionsIds,
+// which Blink already keeps to targets that are named, clickable,
+// focusable and not ignored, each once): one for each target with a
+// non-empty accessible name, named by it, in their order, as
+// browser_accessibility_cocoa.mm's accessibilityCustomActions makes them.
+func axActions(s playwright.CDPSession, ids []int) []preset.AXAction {
+	var out []preset.AXAction
+	for _, id := range ids {
+		var tree struct {
+			Nodes []cdpAXNode `json:"nodes"`
+		}
+		if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
+			continue
+		}
+		if n := tree.Nodes[0]; n.Name != nil && n.Name.Value != "" {
+			out = append(out, preset.AXAction{Name: n.Name.Value, NodeID: id})
+		}
+	}
+	return out
 }
 
 // detailsKinds is Chrome's details-roles for the aria-details targets
@@ -1065,7 +1089,11 @@ type axInfo struct {
 	// which the session turns into State.Details and State.ErrorMessage.
 	URL                  string
 	DetailsIDs, ErrorIDs []int
-	ContextIDs           []int // each Context item's backendDOMNodeId
+	// ActionIDs are the backendDOMNodeIds of its aria-actions targets as
+	// Chromium keeps them (kActionsIds: the "actions" property's related
+	// nodes), which the session turns into State.Actions.
+	ActionIDs  []int
+	ContextIDs []int // each Context item's backendDOMNodeId
 	// ContextDetails are each Context item's aria-details targets'
 	// backendDOMNodeIds.
 	ContextDetails [][]int
@@ -1161,6 +1189,8 @@ func axRelations(n cdpAXNode, ax *axInfo) {
 			ax.DetailsIDs = ids
 		case "errormessage":
 			ax.ErrorIDs = ids
+		case "actions":
+			ax.ActionIDs = ids
 		}
 	}
 }

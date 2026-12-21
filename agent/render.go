@@ -240,7 +240,8 @@ VO+Shift+L describes an image (its name; real VoiceOver describes it
 with Apple Intelligence; whether it also reads the alt text isn't documented). VO+Shift+R opens the image
 recognition menu (Image Description, as VO+Shift+L; Screen Description and Ask
 About Image aren't simulated). VO+Command+Space opens the item's
-Actions menu (Press, Increment / Decrement, Show menu, as the item has them):
+Actions menu (Press, Increment / Decrement, Show menu, as the item has them,
+then one action per aria-actions target, named by it: Return clicks the target):
 ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
 go to it while it is open. VO+Shift+Escape, and VO+Shift+ArrowUp at the page's
 top level, leave the web area for Chrome's window ("out of HTML content"): there
@@ -303,23 +304,49 @@ pause on an item. VO+Shift+N and VO+Shift+H still read them.`
 
 // voiceOverHintsDiffGuide says which of VoiceOver's other Verbosity > Hints
 // settings p sets apart from the defaults ("Speak instructions for using the
-// item in the VoiceOver cursor", "When an item has a help tag", "Append
-// phonetic pronunciation to single characters"), "" for none. The
-// instructions and help tag settings aren't named when the hints are off
-// altogether.
+// item in the VoiceOver cursor", "When an item has a help tag", "When an
+// item has custom actions", "Append phonetic pronunciation to single
+// characters"), "" for none. The instructions, help tag and custom actions
+// settings aren't named when the hints are off altogether.
 func voiceOverHintsDiffGuide(p preset.Preset) string {
 	var lines []string
+	// What is left of the hint with the instructions off: the custom
+	// actions item, as its own setting has it.
+	actions := ""
+	switch p.VoiceOverCustomActions {
+	case preset.VoiceOverCustomActionsDoNothing:
+	case preset.VoiceOverCustomActionsPlaySound:
+		actions = `"` + preset.VoiceOverActionsSound + `" for an item with custom actions (aria-actions)`
+	default:
+		actions = `"` + preset.VoiceOverActionsAvailable + `" for an item with custom actions (aria-actions)`
+	}
 	if !p.VoiceOverHintsOff && p.VoiceOverInstructionsOff && p.VoiceOverHelpTags == preset.VoiceOverHelpTagsDoNothing {
-		lines = append(lines, "VoiceOver speaks no hint after a pause here (no instructions, no help tag): VO+Shift+N and VO+Shift+H still read them.")
+		if actions == "" {
+			lines = append(lines, "VoiceOver speaks no hint after a pause here (no instructions, no help tag): VO+Shift+N and VO+Shift+H still read them.")
+		} else {
+			lines = append(lines, "VoiceOver speaks no hint after a pause here (no instructions, no help tag), but for "+actions+": VO+Shift+N and VO+Shift+H still read them.")
+		}
 	} else if !p.VoiceOverHintsOff {
 		if p.VoiceOverInstructionsOff {
-			lines = append(lines, "VoiceOver speaks no instructions here: its hint after a pause on an item has only the item's help tag (a title), not where the item is, how to use it or its access key. VO+Shift+N still reads the whole hint.")
+			also := ""
+			if actions != "" {
+				also = " (and " + actions + ")"
+			}
+			lines = append(lines, "VoiceOver speaks no instructions here: its hint after a pause on an item has only the item's help tag (a title)"+also+", not where the item is, how to use it or its access key. VO+Shift+N still reads the whole hint.")
 		}
 		switch p.VoiceOverHelpTags {
 		case preset.VoiceOverHelpTagsDoNothing:
 			lines = append(lines, "VoiceOver's hint after a pause leaves out the item's help tag (a title) here: VO+Shift+H still reads it.")
 		case preset.VoiceOverHelpTagsSpeakNotification:
 			lines = append(lines, `VoiceOver's hint after a pause has "`+preset.VoiceOverHelpTagNotification+`" in place of the item's help tag (a title) here: VO+Shift+H reads it.`)
+		}
+	}
+	if !p.VoiceOverHintsOff {
+		switch p.VoiceOverCustomActions {
+		case preset.VoiceOverCustomActionsDoNothing:
+			lines = append(lines, `VoiceOver's hint after a pause leaves out "`+preset.VoiceOverActionsAvailable+`" for an item with custom actions (aria-actions) here: VO+Shift+N still says it, and VO+Command+Space still lists the actions.`)
+		case preset.VoiceOverCustomActionsPlaySound:
+			lines = append(lines, `VoiceOver's hint after a pause plays "`+preset.VoiceOverActionsSound+`" in place of "`+preset.VoiceOverActionsAvailable+`" for an item with custom actions (aria-actions) here: VO+Command+Space lists the actions.`)
 		}
 	}
 	if p.VoiceOverPhoneticCharacters {

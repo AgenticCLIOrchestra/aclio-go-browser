@@ -646,6 +646,38 @@ Control-Option-Shift-Up Arrow."`} {
 	}
 	p.VoiceOverHelpTags = ""
 
+	// "When an item has custom actions" (aria-actions), only when set.
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "custom actions (aria-actions) here") {
+		t.Error("prompt names the custom actions setting at its default")
+	}
+	if !strings.Contains(got, `"Actions available" for an item with
+aria-actions`) {
+		t.Error("prompt doesn't give the custom actions hint")
+	}
+	for actions, want := range map[preset.VoiceOverCustomActions]string{
+		preset.VoiceOverCustomActionsDoNothing: `leaves out "Actions available" for an item with custom actions (aria-actions) here`,
+		preset.VoiceOverCustomActionsPlaySound: `plays "(sound: actions available)" in place of "Actions available"`,
+	} {
+		p.VoiceOverCustomActions = actions
+		if got, err = RenderInitial(initial(t, p)); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, want) {
+			t.Errorf("custom actions %q: prompt doesn't say %q", actions, want)
+		}
+	}
+	p.VoiceOverHintsOff = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "custom actions (aria-actions) here") {
+		t.Error("hints off: prompt names the custom actions setting")
+	}
+	p.VoiceOverHintsOff, p.VoiceOverCustomActions = false, ""
+
 	// "Speak instructions for using the item in the VoiceOver cursor" off,
 	// only then, and not with the hints off altogether.
 	const noInstructions = "VoiceOver speaks no instructions here"

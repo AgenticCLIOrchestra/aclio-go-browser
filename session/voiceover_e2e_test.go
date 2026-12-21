@@ -3335,6 +3335,68 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 	if nvda, vo, results := browseStep(t, c, press("VO+Command+Space")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "has no actions") {
 		t.Errorf("span in a clickable div, VO+Command+Space: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
+
+	// aria-actions: Chromium on macOS gives VoiceOver a custom action per
+	// target (accessibilityCustomActions), named by it, after Press; Return
+	// clicks the target, focus staying on the tab. ariaActionsElements on
+	// ElementInternals gives them too; a target that isn't focusable is
+	// dropped, as Blink drops it.
+	d := openAnnouncing(t, pageServer(t, `<!doctype html><title>Tabs</title>
+<div role="tablist">
+<div role="tab" id="t" tabindex="0" aria-selected="true" aria-actions="close1 nofocus">Inbox <button id="close1" aria-label="Close" onclick="window.closeClicks = (window.closeClicks || 0) + 1">x</button><span id="nofocus" role="button" aria-label="Pin">p</span></div>
+<x-tab id="x" tabindex="-1">Drafts</x-tab><button id="del" onclick="window.deleted = true">Delete</button>
+<div role="tab" id="plain" tabindex="-1">Sent</div>
+</div>
+<script>
+customElements.define('x-tab', class extends HTMLElement {
+  constructor() { super(); const i = this.attachInternals(); i.role = 'tab'; i.ariaActionsElements = [document.getElementById('del')]; }
+});
+</script>`), "/")
+	if err := d.active.Focus("#t"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, d)
+	for _, s := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Command+Space", []string{"Actions", "Press"}, "2 items"},
+		{"ArrowDown", []string{"Close"}, "item 2 of 2"},
+		{"Enter", nil, `performed its "Close" action`},
+	} {
+		nvda, vo, results := browseStep(t, d, press(s.key))
+		if s.want != nil && (len(nvda) != 0 || !reflect.DeepEqual(vo, s.want)) || len(results) == 0 || !strings.Contains(results[len(results)-1], s.result) {
+			t.Errorf("aria-actions %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", s.key, nvda, vo, results, s.want, s.result)
+		}
+	}
+	if v, _ := d.active.Evaluate(`() => [window.closeClicks, document.activeElement.id].join()`); v != "1,close1" {
+		t.Errorf("after Close: clicks, focus %v, want 1,close1 (the close button clicked once, focus moves to it, as Chromium's native click does)", v)
+	}
+	// A tab with no aria-actions: Press alone.
+	for _, s := range []struct {
+		sel, count string
+	}{{"#x", "2 items"}, {"#plain", "1 item"}} {
+		if err := d.active.Focus(s.sel); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, d)
+		nvda, vo, results := browseStep(t, d, press("VO+Command+Space"))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Actions", "Press"}) || len(results) == 0 || !strings.Contains(results[len(results)-1], s.count) {
+			t.Errorf("%s VO+Command+Space: NVDA %q, VoiceOver %q, results %q; want VoiceOver Actions, Press, %q", s.sel, nvda, vo, results, s.count)
+		}
+		if s.sel == "#plain" {
+			browseStep(t, d, press("Escape"))
+			continue
+		}
+		if _, vo, _ := browseStep(t, d, press("ArrowDown")); !reflect.DeepEqual(vo, []string{"Delete"}) {
+			t.Errorf("ElementInternals' action: VoiceOver %q, want Delete", vo)
+		}
+		browseStep(t, d, press("Enter"))
+		if v, _ := d.active.Evaluate(`() => [window.deleted, document.activeElement.id].join()`); v != "true,del" {
+			t.Errorf("ElementInternals' Delete: deleted, focus %v, want true,del (focus moves to the target)", v)
+		}
+	}
 }
 
 // roleWordsPage has the roles Chromium describes to VoiceOver by its own

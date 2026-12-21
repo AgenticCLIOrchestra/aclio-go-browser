@@ -160,7 +160,9 @@ VO+Shift+L describes an image (real VoiceOver with Apple
 Intelligence; the simulation says its name), VO+Shift+R
 opens the image recognition menu (Image Description, Screen Description, Ask
 About Image; only the first is simulated), VO+Command+Space opens its Actions menu (Press,
-Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
+Increment, Decrement, Show menu, then one action per aria-actions target,
+named by the target ("Close"), which Return clicks; keys go to the menu until
+Return or Escape)
 and VO+Shift+Escape (or VO+Shift+ArrowUp at the page's top level) leaves the
 web area for Chrome's window: "out of HTML content", then the page's title
 and "HTML content". They say nothing themselves but as noted; what the page
@@ -571,9 +573,10 @@ a toggle button, checkbox or switch "To select or deselect this checkbox,
 …", a radio button "To select this option, …", a menu item "To choose this
 menu item, …"), or "This item is dimmed." in place of that for a disabled
 one, then, for an item on the page itself, "To exit this web area, press
-Control-Option-Shift-Up Arrow.", and then its help tag, a description that
-isn't from aria-describedby or aria-description (a title), which VoiceOver
-doesn't speak with the element. An item with nothing to do (a heading, a
+Control-Option-Shift-Up Arrow.", "Actions available" for an item with
+aria-actions (its targets are in the Actions menu), and then its help tag, a
+description that isn't from aria-describedby or aria-description (a title),
+which VoiceOver doesn't speak with the element. An item with nothing to do (a heading, a
 landmark, an image) has no instructions. A group its cursor is on without
 interacting (a list, a table) has the hint to interact with it
 ("To enter this list, press Control-Option-Shift-Down Arrow."), as a slider
@@ -582,7 +585,8 @@ a navigation." alone. It skips the hint when something else is said, or a key
 pressed, in the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
 VoiceOver's keys, which NVDA and the page don't get. When this preset has the
-hint leave out the help tag, or say a notification in its place, or has
+hint leave out the help tag, or say a notification in its place, or leave
+out "Actions available" or play a sound in its place, or has
 VoiceOver append the phonetic word to each single character it says
 ("a alpha"), you are told below.
 

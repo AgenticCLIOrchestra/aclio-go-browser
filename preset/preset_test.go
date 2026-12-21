@@ -158,6 +158,7 @@ func TestValidateCustom(t *testing.T) {
 	vo.VoiceOverDetectLanguagesOff = true // Speech > Voices > "Detect Languages", a switch
 	vo.VoiceOverInstructionsOff = true    // Hints > "Speak instructions for using the item in the VoiceOver cursor", a switch
 	vo.VoiceOverHelpTags = VoiceOverHelpTagsSpeakHelp
+	vo.VoiceOverCustomActions = VoiceOverCustomActionsPlaySound // Hints > "When an item has custom actions"
 	if err := Validate(vo); err != nil {
 		t.Fatalf("valid VoiceOver text settings: %v", err)
 	}
@@ -174,6 +175,7 @@ func TestValidateCustom(t *testing.T) {
 	vo.VoiceOverMisspelled = "speak"
 	vo.VoiceOverNumbers = "Digits"
 	vo.VoiceOverSpeechVerbosity = "Medium"
+	vo.VoiceOverCustomActions = "speak"
 	err = Validate(vo)
 	if err == nil {
 		t.Fatal("want error for unknown VoiceOver text settings")
@@ -183,7 +185,8 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverTextAttributes: unknown setting "speak"`, `VoiceOverRepeatedPunctuation: unknown setting "count"`,
 		`VoiceOverRepeatedSpaces: unknown setting "tone"`, `VoiceOverIndentation: unknown setting "level"`,
 		`VoiceOverMovingCursor: unknown setting "right"`, `VoiceOverMisspelled: unknown setting "speak"`,
-		`VoiceOverNumbers: unknown setting "Digits"`, `VoiceOverSpeechVerbosity: unknown setting "Medium"`} {
+		`VoiceOverNumbers: unknown setting "Digits"`, `VoiceOverSpeechVerbosity: unknown setting "Medium"`,
+		`VoiceOverCustomActions: unknown setting "speak"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
@@ -459,7 +462,7 @@ func TestValidateCustom(t *testing.T) {
 	acts.VoiceOverActivities = []VoiceOverActivity{
 		{Name: "Docs", Websites: []string{"https://example.com", "http://127.0.0.1:8080/docs/"}, Punctuation: VoiceOverPunctuationAll,
 			TypingEcho: VoiceOverTypingNothing, Links: VoiceOverLinksPlayTone, TextAttributes: VoiceOverTextAttributesSpeak,
-			SpeechVerbosity: VoiceOverSpeechVerbosityLow, SizeUnits: VoiceOverSizePoints, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, DetectLanguages: &off,
+			SpeechVerbosity: VoiceOverSpeechVerbosityLow, SizeUnits: VoiceOverSizePoints, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, CustomActions: VoiceOverCustomActionsDoNothing, DetectLanguages: &off,
 			NavigateBy: VoiceOverNavigateGrouping, NavigateImages: VoiceOverImagesNever, WebAnnouncements: &on},
 		{Name: "Code", Punctuation: "Code"},
 	}
@@ -470,7 +473,7 @@ func TestValidateCustom(t *testing.T) {
 		{Name: "", Websites: []string{"example.com"}, Punctuation: "most"},
 		{Name: " Docs", Websites: []string{"ftp://example.com"}, TypingEcho: "Words"},
 		{Name: "default", NavigateBy: "dom"},
-		{Name: "Mail", Websites: []string{"https://mail.example.com/"}, HelpTags: "beep", SpeechVerbosity: "Medium", SizeUnits: "cm"},
+		{Name: "Mail", Websites: []string{"https://mail.example.com/"}, HelpTags: "beep", CustomActions: "beep", SpeechVerbosity: "Medium", SizeUnits: "cm"},
 		{Name: "mail", Websites: []string{"https://MAIL.example.com"}, NavigateImages: "all"},
 		{Name: "Empty", Websites: []string{"https://"}},
 	}
@@ -485,6 +488,7 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverActivities[2]: name "default" is the Activity Chooser's name for VoiceOver's own settings`,
 		`VoiceOverActivities[2].NavigateBy: unknown setting "dom"`,
 		`VoiceOverActivities[3].HelpTags: unknown setting "beep"`,
+		`VoiceOverActivities[3].CustomActions: unknown setting "beep"`,
 		`VoiceOverActivities[3].SpeechVerbosity: unknown setting "Medium"`,
 		`VoiceOverActivities[3].SizeUnits: unknown setting "cm"`,
 		`VoiceOverActivities[4]: name "mail" is VoiceOverActivities[3]'s already`,

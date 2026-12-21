@@ -613,6 +613,89 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 	}
 }
 
+// A tab with aria-actions (Chromium's custom actions on macOS): its hint
+// has "Actions available" where the access key goes, after it, before the
+// help tag, as "When an item has custom actions" has it; NVDA's speech and
+// VoiceOver's own speech don't change.
+func TestVoiceOverHintCustomActions(t *testing.T) {
+	// <div role="tab" aria-actions="close1">Inbox</div>, its close button
+	// <button id="close1" aria-label="Close">.
+	tab := func(actions ...AXAction) *FocusedElement {
+		return &FocusedElement{Role: ptr("tab"), Name: ptr("Inbox"), NodeID: 4, Context: []ContextItem{{Role: "tablist"}},
+			AXState: AXState{Selected: ptr(true), Actions: actions}}
+	}
+	closeAct := AXAction{Name: "Close", NodeID: 7}
+	base := []string{"You are currently on a tab, inside of a tab group.", "To select this tab, press Control-Option-Space."}
+	with := func(extra ...string) []string { return append(slices.Clone(base), extra...) }
+	if got := VoiceOverHint(tab(closeAct), nil, ""); !reflect.DeepEqual(got, with(VoiceOverActionsAvailable)) {
+		t.Errorf("default: VoiceOverHint = %q", got)
+	}
+	if VoiceOverActionsAvailable != "Actions available" {
+		t.Errorf("VoiceOverActionsAvailable = %q", VoiceOverActionsAvailable)
+	}
+	for actions, want := range map[VoiceOverCustomActions][]string{
+		"":                                 with(VoiceOverActionsAvailable),
+		VoiceOverCustomActionsSpeakActions: with(VoiceOverActionsAvailable),
+		VoiceOverCustomActionsPlaySound:    with("(sound: actions available)"),
+		VoiceOverCustomActionsDoNothing:    base,
+	} {
+		if got := VoiceOverHintWith(tab(closeAct), nil, "", actions, true); !reflect.DeepEqual(got, want) {
+			t.Errorf("custom actions %q: VoiceOverHintWith = %q, want %q", actions, got, want)
+		}
+		// Two targets: still one item.
+		if got := VoiceOverHintWith(tab(closeAct, AXAction{Name: "Pin", NodeID: 8}), nil, "", actions, true); !reflect.DeepEqual(got, want) {
+			t.Errorf("custom actions %q, two targets: VoiceOverHintWith = %q, want %q", actions, got, want)
+		}
+		// None: no item.
+		if got := VoiceOverHintWith(tab(), nil, "", actions, true); !reflect.DeepEqual(got, base) {
+			t.Errorf("custom actions %q, no actions: VoiceOverHintWith = %q, want %q", actions, got, base)
+		}
+	}
+	// After the access key, before the help tag.
+	both := tab(closeAct)
+	both.AccessKey = "i"
+	both.Description, both.DescriptionFrom = ptr("Your mail"), "title"
+	if got := VoiceOverHint(both, nil, ""); !reflect.DeepEqual(got, with("Access key available: I", VoiceOverActionsAvailable, "Your mail")) {
+		t.Errorf("with an access key and a help tag: VoiceOverHint = %q", got)
+	}
+	// Instructions off: it stays, as its own setting has it, with the help
+	// tag (low confidence).
+	if got := VoiceOverHintWith(both, nil, VoiceOverHelpTagsDoNothing, "", false); !reflect.DeepEqual(got, []string{VoiceOverActionsAvailable}) {
+		t.Errorf("instructions off: VoiceOverHintWith = %q", got)
+	}
+	if got := VoiceOverHintWith(both, nil, "", VoiceOverCustomActionsDoNothing, false); !reflect.DeepEqual(got, []string{"Your mail"}) {
+		t.Errorf("instructions off, do nothing: VoiceOverHintWith = %q", got)
+	}
+	if got := VoiceOverInstructionlessHint(both, nil, ""); !reflect.DeepEqual(got, []string{VoiceOverActionsAvailable, "Your mail"}) {
+		t.Errorf("VoiceOverInstructionlessHint = %q", got)
+	}
+	// VO+Shift+N reads it whatever the setting.
+	if got := VoiceOverItemHint(tab(closeAct)); !reflect.DeepEqual(got, with(VoiceOverActionsAvailable)) {
+		t.Errorf("VoiceOverItemHint = %q", got)
+	}
+	// Focus stayed: no hint.
+	if got := VoiceOverHint(tab(closeAct), tab(closeAct), ""); got != nil {
+		t.Errorf("focus stayed: VoiceOverHint = %q, want none", got)
+	}
+	// An active descendant's own.
+	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Mail"), NodeID: 9,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Hello"), NodeID: 2, AXState: AXState{Actions: []AXAction{{Name: "Delete", NodeID: 3}}}}}
+	if got := VoiceOverItemHint(lb); !reflect.DeepEqual(got, []string{VoiceOverActionsAvailable}) {
+		t.Errorf("active descendant: VoiceOverItemHint = %q", got)
+	}
+	// Nothing else speaks it.
+	if got, before := Announce(tab(closeAct), nil, ""), Announce(tab(), nil, ""); !reflect.DeepEqual(got, before) {
+		t.Errorf("Announce = %q, want %q", got, before)
+	}
+	if got, before := AnnounceNVDA(nil, nil, tab(closeAct), nil), AnnounceNVDA(nil, nil, tab(), nil); !reflect.DeepEqual(got, before) {
+		t.Errorf("AnnounceNVDA = %q, want %q (unchanged)", got, before)
+	}
+	// The setting's values, in VoiceOver Utility's order.
+	if got := VoiceOverCustomActionsSettings(); !reflect.DeepEqual(got, []VoiceOverCustomActions{"do nothing", "speak actions", "play sound"}) {
+		t.Errorf("VoiceOverCustomActionsSettings = %q", got)
+	}
+}
+
 // An item of Chrome's window outside the web area (VoiceOver's cursor out of
 // the page with VO-Shift-Up Arrow) has the same location sentence, inside
 // of the window by its title or of the group it is in, its instructions,

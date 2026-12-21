@@ -79,6 +79,19 @@ type Preset struct {
 	// silences the whole hint, VoiceOverInstructionsOff leaves the help tag
 	// alone in it.
 	VoiceOverHelpTags VoiceOverHelpTags
+	// VoiceOverCustomActions is VoiceOver Utility's Verbosity > Hints >
+	// "When an item has custom actions", for a preset that perceives the
+	// focused element: what VoiceOver's hint after a pause has for an item
+	// with custom actions, which Chrome on macOS gives an element for its
+	// aria-actions targets (VoiceOverHintWith). "speak actions" (the zero
+	// value, taken as VoiceOver's default; low confidence) says
+	// VoiceOverActionsAvailable, "Actions available" (low confidence: Apple
+	// doesn't print it); "play sound" plays VoiceOverActionsSound in its
+	// place (low confidence); "do nothing" leaves it out. VO+Shift+N reads
+	// it either way, and VO+Command+Space's Actions menu lists the actions
+	// whatever the setting; VoiceOverHintsOff silences the whole hint.
+	// NVDA is unaffected.
+	VoiceOverCustomActions VoiceOverCustomActions
 	// VoiceOverPhoneticCharacters turns on VoiceOver Utility's Verbosity >
 	// Hints > "Append phonetic pronunciation to single characters", for a
 	// preset that perceives the focused element: "when VoiceOver reads text
