@@ -1243,9 +1243,10 @@ func fillOrder(b *vbuf) {
 // childControlCount is node i's _childcontrolcount in NVDA's buffer
 // (VBufStorage_fieldNode_t::generateAttributesForMarkupOpeningTag): its
 // direct children (through ignored nodes, which the buffer doesn't have)
-// that are not text nodes and have any length in the buffer
-// (bufferHasContent, as storage.cpp's length>0 check).
-// A <dl>'s items: each <dt> and <dd> (a plain <div> around a pair is ignored, so not counted).
+// that are not text (StaticText, InlineTextBox, LineBreak) and have any
+// length in the buffer (bufferHasContent, as storage.cpp's length>0
+// check). A <dl>'s items: each <dt> and <dd> (a plain <div> around a
+// pair is ignored, so not counted).
 func childControlCount(b *vbuf, i int) int {
 	n := 0
 	var walk func(int)

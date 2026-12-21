@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.387.0] - 2026-12-21
+## [0.386.17] - 2026-12-21
 
 ### Fixed
 - NVDA's browse mode treats a `<dl>` description list as a list, as Chrome exposes it to NVDA (Chromium's `DescriptionList`, which has no ARIA role, is `ROLE_SYSTEM_LIST` with no IA2 role, read-only by default). L and Shift+L found only a list or list box, by the ARIA role, so they skipped a `<dl>` ("no next list"); they now match NVDA's buffer role, LIST, as gecko_ia2's list search does. Entering a `<dl>` says "list with 4 items", its items counted as NVDA's `_childcontrolcount` counts them (its `<dt>`s and `<dd>`s; a plain `<div>` around a pair is ignored by Chromium, so isn't one), and leaving it "out of list"; the container keys take it as a container. Focus speech and focus ancestors have it as NVDA's list too, and NVDA+F1 reports LIST (`preset.NVDARoleName`). NVDA's Elements List has no lists, so it is unchanged; so is VoiceOver, whose buffer reads a `<dl>` itself (`VoiceOverBufferCategory` keeps it layout)
@@ -5314,7 +5314,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.387.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.16...v0.387.0
+[0.386.17]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.16...v0.386.17
 [0.386.16]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.15...v0.386.16
 [0.386.15]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.14...v0.386.15
 [0.386.14]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.13...v0.386.14
