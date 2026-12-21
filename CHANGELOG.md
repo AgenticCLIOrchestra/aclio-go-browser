@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.22] - 2026-12-21
+
+### Fixed
+- VoiceOver echoes the text a script puts into or takes out of the focused text field with no key (`VALUE_IN_TEXT_FIELD_CHANGED`), which was silent: a `.value` set on a text input or a textarea, `setRangeText`, `execCommand('insertText')`, a contenteditable editor changed by script, an inline autocompletion or input mask a timer applies. Chromium on macOS diffs every changed editable's old and new value by their common start and end (`OnAtomicUpdateFinished`, `computeTextEdit`) and posts the text inserted and deleted with the value changed notification (`AXTextEditTypeTyping` for one inserted character, `AXTextEditTypeInsert` for more, `AXTextEditTypeDelete`), whatever caused it and with no focus check. VoiceOver says it as it says a key's: `el.value = 'Hello'` on an empty field says "Hello"; `el.value = ''` on "abc" says "abc" ("delete", "abc" with "When deleting text: Speak", the delete tone with Play Tone, nothing with Do Nothing); one character put in is echoed as typed; through VoiceOver's punctuation, numbers and pronunciation. A password field plays `(sound: secure character)` for each character put in, nothing for one taken out. Apple prints no words: medium-low confidence; "delete" stays in `voWords`
+  - The page side wraps the text fields' `value` setters, `setRangeText` and `document.execCommand`, and watches the focused contenteditable's mutations, queuing a text entry with the field's text before the change; text a key typed, deleted or pasted (a trusted `input` event outside `execCommand`) is queued as already heard
+  - `voScriptEdit` (`session/voiceover_editing.go`) diffs the field now against the text VoiceOver last heard (`voTextEdit`), refreshed around each key it echoes, so a change a key's handler made (an input mask) is said once, in the key's echo; else against the page's text before the change
+  - NVDA is unchanged: `EditableTextWithAutoSelectDetection.event_valueChange` says nothing, and the entry is VoiceOver's alone
+
+### Changed
+- README §"Focus stayed on the same element": VoiceOver's echo of a script's text change replaces "what VoiceOver says for `VALUE_IN_TEXT_FIELD_CHANGED` isn't known"
+- New tests: `TestVoTextEdit`, `TestVoiceOverScriptEcho`, `TestE2EVoiceOverScriptTextEdit`; updated: `TestE2ENVDAPropertyStateChange` (a text field's value set says "abc" to VoiceOver), `TestE2EVoiceOverBrailleKeyboardInput` (its field cleared by script says "abc")
+
 ## [0.386.21] - 2026-12-21
 
 ### Fixed
@@ -5354,6 +5366,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.22]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.21...v0.386.22
 [0.386.21]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.20...v0.386.21
 [0.386.20]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.19...v0.386.20
 [0.386.19]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.18...v0.386.19

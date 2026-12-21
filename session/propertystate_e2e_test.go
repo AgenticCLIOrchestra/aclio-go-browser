@@ -80,10 +80,11 @@ window.$ = (id) => document.getElementById(id);
 // focus check, so it says what it says for the same change made by an
 // attribute: a toggled control's state word, name and role, an expanded
 // control read again, a tree item's "row 1 expanded", a range's or
-// <select>'s new value. Nothing for a state Chromium posts nothing for on
-// macOS (aria-selected, aria-disabled, aria-required, aria-haspopup set
-// through ElementInternals), a text field's value, nor a focus ancestor's
-// change; live text given with an expanded change cuts it off.
+// <select>'s new value; for a text field's value, the text put in (its
+// VALUE_IN_TEXT_FIELD_CHANGED edit, voScriptEdit). Nothing for a state
+// Chromium posts nothing for on macOS (aria-selected, aria-disabled,
+// aria-required, aria-haspopup set through ElementInternals), nor a focus
+// ancestor's change; live text given with an expanded change cuts it off.
 func TestE2ENVDAPropertyStateChange(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, propertyStatePage)
@@ -124,7 +125,7 @@ func TestE2ENVDAPropertyStateChange(t *testing.T) {
 			{"form reset", "", js("$('f1').reset()"), []string{"checked"}, []string{"checked", "Remember", "checkbox"}, nil},
 			{"form-owned checkbox outside the form unchecked", "$('cb3')", js("$('cb3').checked = false"), []string{"not checked"}, []string{"unchecked", "Outside", "checkbox"}, nil},
 			{"reset of the form owning it", "", js("$('f3').reset()"), []string{"checked"}, []string{"checked", "Outside", "checkbox"}, nil},
-			{"text field value set", "$('q')", js("$('q').value = 'abc'"), nil, nil, nil},
+			{"text field value set", "$('q')", js("$('q').value = 'abc'"), nil, []string{"abc"}, nil}, // VoiceOver: the text put in (voScriptEdit)
 			{"switch checked", "$('sw')", js("$('sw').checked = true"), []string{"on"}, []string{"on", "Dark mode", "switch"}, nil},
 			{"ElementInternals ariaExpanded set", "$toggle()", js("$toggle().internals.ariaExpanded = 'true'"), []string{"expanded"}, []string{"Details", "expanded", "button"}, nil},
 			{"ElementInternals ariaExpanded cleared with live text", "", js("$toggle().internals.ariaExpanded = 'false'; $('log').textContent = 'Closed'"), []string{"Closed", "collapsed"}, []string{"Closed"}, []string{"Details", "collapsed", "button"}},

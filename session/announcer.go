@@ -98,6 +98,11 @@ type announcer struct {
 	// before it (voEchoAfterChange). Nil when there is none, or a.said was
 	// taken.
 	voEcho *voEchoMark
+	// voHeardText is the focused field's text as VoiceOver last heard it
+	// (read around a key it echoes, or for a change the page queued), the
+	// baseline of its echo of a change no key made (voScriptEdit). Nil once
+	// focus moved or was lost.
+	voHeardText *voHeardField
 	// hint is VoiceOver's hint for the item its cursor landed on last, waiting
 	// for VoiceOver's pause (hints.go); hintsOff is the preset's
 	// VoiceOverHintsOff, instructionsOff its VoiceOverInstructionsOff,
@@ -176,15 +181,17 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // top document scrolled to a fragment's target, scrolledToAnchor), {kind:
 // "select", el} entries (the focused field's selection changed, for NVDA's
 // auto select detection, autoselect.go), {kind: "clip", text} entries
-// (text the page put on the clipboard, for NVDA+C) and {kind: "menu", json}
-// entries (a role="menu" element shown or hidden, menustart.go); next()
-// hands over a focus entry's element (the document when focus was lost), a
-// focusin's JSON behind 'm', a batch's behind 'd', a value entry's behind
-// 'v', a cursor entry's behind 'u', a load entry's behind 'l', an anchor
-// entry's behind 'a', a select entry as 's1' when focus has moved on since
-// (its entry queued after) or 's0', a clipboard entry's text behind 'c' and
-// a menu entry's JSON behind 'M'; node(id) the node a batch, value, cursor
-// or menu entry calls id.
+// (text the page put on the clipboard, for NVDA+C), {kind: "menu", json}
+// entries (a role="menu" element shown or hidden, menustart.go) and {kind:
+// "text", el, id, old, sync} entries (the focused text field's text changed,
+// for VoiceOver's echo of it, voScriptEdit); next() hands over a focus
+// entry's element (the document when focus was lost), a focusin's JSON
+// behind 'm', a batch's behind 'd', a value entry's behind 'v', a cursor
+// entry's behind 'u', a load entry's behind 'l', an anchor entry's behind
+// 'a', a select entry as 's1' when focus has moved on since (its entry
+// queued after) or 's0', a clipboard entry's text behind 'c', a menu
+// entry's JSON behind 'M' and a text entry's behind 't'; node(id) the node
+// a batch, value, cursor or menu entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -490,7 +497,9 @@ const announcerJS = `(() => {
   // no focus check (NSAccessibilityValueChangedNotification,
   // kAXExpandedChangedNotification, ...), in a shadow root too. A text
   // field's value isn't: NVDA's
-  // EditableTextWithAutoSelectDetection.event_valueChange says nothing.
+  // EditableTextWithAutoSelectDetection.event_valueChange says nothing;
+  // VoiceOver's echo of the text inserted or deleted comes from a text
+  // entry of its own (below).
   // A change to the item under the VoiceOver cursor that isn't the focus or
   // its active descendant is queued as the cursor's state change
   // (pushCursor, voCursorChange), as an attribute's is.
@@ -600,6 +609,88 @@ const announcerJS = `(() => {
         if (/^aria[A-Z]/.test(name)) hook(proto, name, (internals) => hosts.get(internals) || null);
       }
     }
+  }
+  // The text of the focused text field (an input of a text type, a
+  // textarea, a contenteditable editor) changed with no key: Chromium on
+  // macOS diffs the field's old and new value (computeTextEdit) and posts
+  // the text inserted and deleted with VALUE_IN_TEXT_FIELD_CHANGED, whatever
+  // changed it, which VoiceOver echoes (voScriptEdit, voiceover_editing.go).
+  // NVDA's event_valueChange on an editable says nothing, so the entry is
+  // VoiceOver's alone. A text entry carries the field's mark (the one
+  // voiceOverCaretJS gives it) and its text before the change, read by the
+  // setter hooks (.value of an input and a textarea, setRangeText,
+  // execCommand), else the text last queued (seen) for a contenteditable's
+  // mutations; Go diffs it against the field now. The text a key typed,
+  // deleted or pasted (a trusted input event outside execCommand) is
+  // queued as sync: VoiceOver's key echo said it, so Go only takes the text
+  // as heard. A change a key's handler made (an input mask) is in the key
+  // echo's diff, and Go's own record of the text heard then keeps it from
+  // being said again.
+  {
+    const FIELD_MARK = Symbol.for('aclio.voiceOverField');
+    const NOT_TEXT = /^(checkbox|radio|range|button|submit|reset|image|file|color|hidden|date|datetime-local|month|week|time)$/i;
+    const isTextField = (el) => (el instanceof HTMLInputElement && !NOT_TEXT.test(el.type)) ||
+      el instanceof HTMLTextAreaElement || !!(el && el.isContentEditable);
+    const textOf = (el) => ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
+      ? (el.type === 'password' ? '\u2022'.repeat(el.value.length) : el.value) : el.innerText);
+    const markOf = (el) => { if (!el[FIELD_MARK]) el[FIELD_MARK] = Math.random() + 1; return el[FIELD_MARK]; };
+    const field = () => { const d = deepFocused(); return d && !isFrame(d) && isTextField(d) ? d : null; };
+    const seen = new WeakMap(); // field → its text as last queued
+    let scripted = 0; // inside execCommand
+    const pushText = (el, old, sync) => {
+      const now = textOf(el);
+      seen.set(el, now);
+      if (!sync && old === now) return;
+      const last = q[q.length - 1];
+      if (last && last.kind === 'text' && last.el === el && last.sync === sync) return; // one entry for the changes in a row
+      push({ kind: 'text', el, id: markOf(el), old: typeof old === 'string' ? old : null, sync });
+    };
+    // changeBy runs fn on thisArg, the focused field, queuing what it did.
+    const changeBy = (f, thisArg, args) => {
+      let el = null, old = null;
+      try { el = field(); if (el && (el === thisArg || el.ownerDocument === thisArg)) old = textOf(el); else el = null; } catch (e) { el = null; }
+      const r = Reflect.apply(f, thisArg, args);
+      if (el) { try { pushText(el, old, false); } catch (e) {} }
+      return r;
+    };
+    const hookText = (proto, name) => {
+      const d = proto && Object.getOwnPropertyDescriptor(proto, name);
+      if (!d || !d.configurable) return;
+      const wrap = (fn) => new Proxy(fn, { apply: changeBy });
+      if (typeof d.set === 'function') Object.defineProperty(proto, name, Object.assign({}, d, { set: wrap(d.set) }));
+      else if (typeof d.value === 'function') Object.defineProperty(proto, name, Object.assign({}, d, { value: wrap(d.value) }));
+    };
+    for (const proto of [window.HTMLInputElement && HTMLInputElement.prototype, window.HTMLTextAreaElement && HTMLTextAreaElement.prototype]) {
+      hookText(proto, 'value');
+      hookText(proto, 'setRangeText');
+    }
+    {
+      const d = Object.getOwnPropertyDescriptor(Document.prototype, 'execCommand');
+      if (d && d.configurable && typeof d.value === 'function') {
+        Object.defineProperty(Document.prototype, 'execCommand', Object.assign({}, d, { value: new Proxy(d.value, {
+          apply(f, thisArg, args) {
+            scripted++;
+            try { return changeBy(f, thisArg, args); } finally { scripted--; }
+          },
+        }) }));
+      }
+    }
+    document.addEventListener('focusin', () => { try { const el = field(); if (el) seen.set(el, textOf(el)); } catch (e) {} }, true);
+    // On the window, capturing, so it runs before the page's own listeners
+    // (an input mask's).
+    window.addEventListener('input', (e) => {
+      if (!e.isTrusted || scripted) return;
+      try { const el = field(); if (el && e.composedPath().includes(el)) pushText(el, null, true); } catch (err) {}
+    }, true);
+    // A contenteditable editor changed by script (innerHTML, a node added,
+    // a text node's data).
+    watch((ms) => {
+      try {
+        const el = field();
+        if (!el || !el.isContentEditable || !ms.some((m) => within(m.target, el))) return;
+        pushText(el, seen.has(el) ? seen.get(el) : null, false);
+      } catch (e) {}
+    }, { childList: true, characterData: true, subtree: true });
   }
   // An item becoming selected (aria-selected="true") inside what the
   // focused element controls: any of its aria-controls targets that exist
@@ -1605,6 +1696,7 @@ const announcerJS = `(() => {
       if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
       if (e.kind === 'menu') return 'M' + e.json;
+      if (e.kind === 'text') return 't' + JSON.stringify({ id: e.id, old: e.old, sync: e.sync });
       // A selection entry comes out as 's', then '1' when focus has moved
       // on to another element since (its entry still queued), else '0'.
       if (e.kind === 'select') return 's' + (q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== e.el) ? '1' : '0');
@@ -1837,6 +1929,10 @@ func processLocked(a *announcer) {
 				voCursorChange(a, src, v[1:])
 				continue
 			}
+			if v != "" && v[0] == 't' { // the focused field's text changed: VoiceOver's echo of a change no key made
+				voScriptEdit(a, v[1:])
+				continue
+			}
 			if v != "" && v[0] == 'M' { // a menu shown or hidden: NVDA's menuStart, menuEnd
 				menuChanged(a, src, v[1:], func(fe *preset.FocusedElement) {
 					if src.frame != nil {
@@ -1963,7 +2059,7 @@ func processLocked(a *announcer) {
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
-			a.nvdaChange, a.voChange = nil, nil
+			a.nvdaChange, a.voChange, a.voHeardText = nil, nil, nil
 			if docHeld(a) {
 				continue // NVDA's focus is the editable document already: no change (editabledoc.go)
 			}
@@ -2022,6 +2118,9 @@ func processLocked(a *announcer) {
 			prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+		if moved {
+			a.voHeardText = nil // the text VoiceOver heard was another field's, or this one's before it left
+		}
 		if vf, vl := preset.VoiceOverFocus(fe), preset.VoiceOverFocus(a.last); !moved && vf != nil && vl != nil && vf.NodeID == vl.NodeID &&
 			preset.VoiceOverEditableComboBox(vf) && vf.Expanded != nil && *vf.Expanded && (vl.Expanded == nil || !*vl.Expanded) {
 			// An editable combo box newly expanded: the popup it controls,

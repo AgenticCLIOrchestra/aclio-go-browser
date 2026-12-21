@@ -170,6 +170,70 @@ func TestVoiceOverEcho(t *testing.T) {
 	}
 }
 
+// The text inserted and deleted between a field's old and new text, as
+// Chromium's computeTextEdit finds it: what lies between the common start
+// and the common end.
+func TestVoTextEdit(t *testing.T) {
+	for _, c := range []struct {
+		old, now          string
+		at                int
+		inserted, deleted string
+	}{
+		{"", "Hello", 0, "Hello", ""},
+		{"abc", "", 0, "", "abc"},
+		{"abc", "abc", 3, "", ""},
+		{"hello world", "hello there world", 6, "there ", ""},
+		{"5551234", "555-1234", 3, "-", ""},
+		{"555-1234", "5551234", 3, "", "-"},
+		{"Chi", "Chile", 3, "le", ""},
+		{"abc", "xyz", 0, "xyz", "abc"},
+		{"aXb", "aYb", 1, "Y", "X"},
+		{"aa", "aaa", 2, "a", ""},       // the common end can't overlap the common start
+		{"héllo", "héllo!", 5, "!", ""}, // in runes, not bytes
+		{"a b", "a\u00a0b", 3, "", ""},  // whitespace is whitespace
+		{"a  b", "a b", 2, "", " "},
+	} {
+		at, ins, del := voTextEdit(c.old, c.now)
+		if at != c.at || string(ins) != c.inserted || string(del) != c.deleted {
+			t.Errorf("%q → %q: at %d, inserted %q, deleted %q; want %d, %q, %q", c.old, c.now, at, string(ins), string(del), c.at, c.inserted, c.deleted)
+		}
+	}
+}
+
+// VoiceOver's echo of a field's text changed with no key: the text
+// inserted (one character as typed), the text deleted as "When deleting
+// text" says, a sound for each character put in a password field.
+func TestVoiceOverScriptEcho(t *testing.T) {
+	text := func(s string) fieldCaret { return fieldCaret{Text: s, OK: true} }
+	pw := func(s string) fieldCaret { return fieldCaret{Text: s, OK: true, Protected: true} }
+	for _, c := range []struct {
+		name          string
+		set           voTextSettings
+		before, after fieldCaret
+		want          []string
+	}{
+		{"value set on an empty field", voTextSettings{}, text(""), text("Hello"), []string{"Hello"}},
+		{"cleared", voTextSettings{}, text("abc"), text(""), []string{"abc"}},
+		{"cleared, deleting speak", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, text("abc"), text(""), []string{"delete", "abc"}},
+		{"cleared, deleting play tone", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, text("abc"), text(""), []string{voDeleteTone}},
+		{"cleared, deleting do nothing", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, text("abc"), text(""), nil},
+		{"inline autocompletion", voTextSettings{}, text("Chi"), text("Chile"), []string{"le"}},
+		{"one character, as typed: the word it ends too", voTextSettings{}, text("555123"), text("555-123"), []string{"555", "hyphen"}},
+		{"one letter, as typed", voTextSettings{}, text("ab"), text("abc"), []string{"c"}},
+		{"replaced: the text put in", voTextSettings{}, text("abc"), text("xyz"), []string{"xyz"}},
+		{"unchanged", voTextSettings{}, text("abc"), text("abc"), nil},
+		{"whitespace swapped", voTextSettings{}, text("a b"), text("a\u00a0b"), nil},
+		{"emoji is not one character typed", voTextSettings{}, text("Hi"), text("Hi😀"), []string{"😀"}},
+		{"password filled", voTextSettings{}, pw(""), pw("•••"), []string{voSoundSecureCharacter, voSoundSecureCharacter, voSoundSecureCharacter}},
+		{"password cleared", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, pw("•••"), pw(""), nil},
+		{"password, typing nothing", voTextSettings{typing: preset.VoiceOverTypingNothing}, pw(""), pw("••"), nil},
+	} {
+		if got := voiceOverScriptEcho(voSpeech{text: c.set}, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // Which keys VoiceOver may echo, and which move by line.
 func TestVoiceOverKeyEchoes(t *testing.T) {
 	for _, c := range []struct {
