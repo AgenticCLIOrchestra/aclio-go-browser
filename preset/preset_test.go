@@ -594,6 +594,12 @@ func TestDescribeAnnouncement(t *testing.T) {
 		{"NVDA alone cut off", []Announcement{
 			{Text: "First", VoiceOver: true, NVDA: true, NVDACutOff: true}, both("Second")},
 			"VoiceOver said, in order:\n- First\n- Second\nNVDA said, in order:\n- First (cut off)\n- Second"},
+		// VoiceOver's braille display (Preset.VoiceOverBraille): its lines
+		// after VoiceOver's feed, in neither reader's.
+		{"braille", []Announcement{both("Okay"), both("button"), {Text: "OK btn", Braille: true}},
+			"VoiceOver said, in order:\n- Okay\n- button\nVoiceOver braille: OK btn\nNVDA said the same."},
+		{"braille panned alone", []Announcement{{Text: "dog.", Braille: true}},
+			"VoiceOver said nothing this turn.\nVoiceOver braille: dog.\nNVDA said the same."},
 	}
 	for _, c := range cases {
 		if got := DescribeAnnouncement(State{Announcement: c.said}); got != c.want {

@@ -201,6 +201,7 @@ type Preset struct {
     Describe  func(preset.State) string // how the page state is put to the agent
     Language  preset.Language    // the screen reader's wording: LanguageEnUS (default) or LanguageEnGB
     VoiceOverHintsOff bool       // VoiceOver speaks no hints after a pause (on by default, as in VoiceOver)
+    VoiceOverBraille bool        // VoiceOver also shows each item its cursor or focus lands on on a braille display, "VoiceOver braille: …": aria-braillelabel / aria-brailleroledescription in place of the name / role word (off by default; low confidence beyond the two attributes)
     VoiceOverInstructionsOff bool // Hints > "Speak instructions for using the item in the VoiceOver cursor" off: the hint is the help tag alone (on by default)
     VoiceOverHelpTags preset.VoiceOverHelpTags // Hints > "When an item has a help tag": "speak help" (default), "speak notification", "do nothing"
     VoiceOverCustomActions preset.VoiceOverCustomActions // Hints > "When an item has custom actions" (aria-actions): "speak actions" (default), "play sound", "do nothing"
@@ -1700,7 +1701,10 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     Space or dot 7 (alone or with Space) Delete, Dots 1-5 + Space or dot 8 (alone or with Space) Return: these keys
     reach the page (VoiceOver echoing what they did in a field: Delete the deleted text, Return submitting a form),
     NVDA not hearing them.
-  - Panning (Dot 2 / Dot 5 + Space) does nothing: there is no braille display to pan, and the result says so.
+  - Panning (Dot 2 / Dot 5 + Space) does nothing with `Preset.VoiceOverBraille` off: there is no braille display to
+    pan, and the result says so. With it on, it moves the display 40 cells left or right along the line VoiceOver
+    shows (see **Braille display output** below), saying nothing; at the line's start or end the display stays
+    (moving on to the previous or next item isn't simulated).
   - Left out, doing nothing (the result says the command isn't simulated): Find (1-2-4), scrolling one page left /
     right / up / down (2-4-6, 1-3-5, 3-4-5-6, 1-4-5-6), speak page number (3-4), volume up / down (3-4-5, 1-2-6), read
     page from the top (2-4-5-6), read the VoiceOver cursor (1-2-3-5), read text attributes (2-3-4-5-6), select all /
@@ -1718,6 +1722,25 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     Commands menu (VO+H+H) lists Apple's commands in a "Braille Keyboard Input" category after General (and Quick Nav
     and NumPad Commander), Return running one; both only while it is on. A `type` action into Chrome's context menu,
     menu bar, address bar or find bar still types its letters as letters.
+- **Braille display output** (`Preset.VoiceOverBraille`, `session.SetVoiceOverBraille`; off by default, and with it
+  off every feed is unchanged). VoiceOver shows the VoiceOver cursor's item on a refreshable braille display
+  ([vo15607](https://support.apple.com/guide/voiceover/vo15607/mac),
+  [vo15620](https://support.apple.com/guide/voiceover/vo15620/mac),
+  [vo15621](https://support.apple.com/guide/voiceover/vo15621/mac)). With it on, each item the VoiceOver cursor or
+  focus lands on, VoiceOver speaking it, is shown too: an announcement with `Braille` set (in neither reader's
+  feed), which `DescribeAnnouncement` gives as "VoiceOver braille: …" after VoiceOver's feed. The line is the parts
+  VoiceOver speaks, joined by spaces, its sounds left out, with the name replaced by the element's
+  `aria-braillelabel` and the role word by its `aria-brailleroledescription` when present: Chromium gives VoiceOver
+  both verbatim, for braille alone (`kAXBrailleLabelAttribute` / `AXBrailleLabel`,
+  `kAXBrailleRoleDescriptionAttribute` / `AXBrailleRoleDescription` in `ax_platform_node_cocoa.mm`; read from the
+  DOM into `preset.AXState.BrailleLabel` / `BrailleRoleDescription`, not in the JSON). So
+  `<button aria-braillelabel="OK" aria-brailleroledescription="btn">Okay</button>` reached by VO+ArrowRight is said
+  "Okay", "button" and shown "OK btn". Apple prints no cell contents or role abbreviations, so beyond the two
+  attributes the rendering is low confidence, kept in one table (`preset/voiceover_braille.go`): VoiceOver Utility's
+  Default Braille Verbosity High ([cpvouverbbraille](https://support.apple.com/guide/voiceover/cpvouverbbraille/mac)),
+  one cell a character (uncontracted), a 40-cell display, and no status cells (they are optional:
+  [cpvoubrastatus](https://support.apple.com/guide/voiceover/cpvoubrastatus/mac)). Braille verbosity and status
+  cells can't be set. NVDA is unchanged: its braille keys stay as they are, and it never speaks either attribute.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >

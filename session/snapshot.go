@@ -203,6 +203,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.PosInSet, fe.SetSize = ariaPosition(fe.PosInSet, fe.SetSize, fe.Role, fe.ChromeRole, caret.describedFrom, fe.NVDAPosInSet, fe.NVDASetSize)
 		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
 		fe.AccessKey = caret.AccessKey
+		fe.BrailleLabel, fe.BrailleRoleDescription = caret.BrailleLabel, caret.BrailleRoleDescription
 		fe.VoiceOverTextField = caret.TextField
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
@@ -213,6 +214,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		ad.Fieldset = caret.Descendant.Fieldset
 		ad.InputType, ad.DetailsElement, ad.SelectElement = caret.Descendant.InputType, caret.Descendant.DetailsElement, caret.Descendant.SelectElement
 		ad.AccessKey = caret.Descendant.AccessKey
+		ad.BrailleLabel, ad.BrailleRoleDescription = caret.Descendant.BrailleLabel, caret.Descendant.BrailleRoleDescription
 		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
@@ -264,6 +266,11 @@ type describedFrom struct {
 	// AccessKey is preset.AXState's: the accesskey attribute, trimmed
 	// (domRole in focusedElementJS).
 	AccessKey string `json:"accessKey"`
+	// BrailleLabel and BrailleRoleDescription are preset.AXState's: the
+	// aria-braillelabel and aria-brailleroledescription attributes as they
+	// are (domRole in focusedElementJS).
+	BrailleLabel           string `json:"brailleLabel"`
+	BrailleRoleDescription string `json:"brailleRoleDescription"`
 	// What its read-only state is worked out from where the tree leaves
 	// it out (domReadOnly; domRole in focusedElementJS).
 	readOnlyDOM
@@ -1677,6 +1684,12 @@ const focusedElementJS = `function () {
     if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') o.textField = true;
     const k = (n.getAttribute('accesskey') || '').trim();
     if (k) o.accessKey = k;
+    // aria-braillelabel and aria-brailleroledescription as they are, which
+    // Chromium gives VoiceOver for braille alone (vobraille.go).
+    const bl = n.getAttribute('aria-braillelabel');
+    if (bl) o.brailleLabel = bl;
+    const brd = n.getAttribute('aria-brailleroledescription');
+    if (brd) o.brailleRoleDescription = brd;
     // What Blink's Restriction reads to tell whether n is read only, which
     // the tree leaves out for most roles (readOnlyDOM in Go).
     o.tag = n.tagName.toLowerCase();

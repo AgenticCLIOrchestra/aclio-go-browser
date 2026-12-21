@@ -491,7 +491,8 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	said := voFocusItems(a, fe, voPrev)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 	cancelForFocus(a, fe, a.last, from)
-	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
+	voBrailleFocus(a, fe, said) // VoiceOver's braille display, when on (vobraille.go)
+	noteHint(a, fe, voPrev)     // VoiceOver's hint, after its pause (hints.go)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
 	}
@@ -518,6 +519,7 @@ func sayFocusVO(a *announcer, fe *preset.FocusedElement) {
 	voPrev := voFocusPrev(a, fe)
 	if vo := voOnly(voFocusItems(a, fe, voPrev)); len(vo) > 0 {
 		speakUtterances(a, 1, vo...)
+		voBrailleFocus(a, fe, vo) // VoiceOver's braille display, when on (vobraille.go)
 	}
 	noteHint(a, fe, voPrev)
 }

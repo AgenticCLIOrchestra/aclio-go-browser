@@ -135,6 +135,9 @@ type Browser struct {
 	contentLangs *sync.Map
 	// voiceOverHintsOff turns VoiceOver's hints off (SetVoiceOverHints).
 	voiceOverHintsOff bool
+	// voiceOverBraille turns VoiceOver's braille display output on
+	// (SetVoiceOverBraille, vobraille.go).
+	voiceOverBraille bool
 	// voiceOverInstructionsOff turns VoiceOver's "Speak instructions for
 	// using the item in the VoiceOver cursor" off (SetVoiceOverInstructions).
 	voiceOverInstructionsOff bool

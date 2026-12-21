@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.387.0] - 2026-12-21
+
+### Added
+- VoiceOver's braille display output, opt-in: `Preset.VoiceOverBraille` (off by default: with it off every feed, golden and result is byte-identical) and `session.SetVoiceOverBraille`. With it on, each item the VoiceOver cursor or focus lands on, VoiceOver speaking it, is also shown on a simulated refreshable braille display (Apple's vo15607, vo15620, vo15621): an announcement with the new `preset.Announcement.Braille` set, in neither reader's feed, rendered by `DescribeAnnouncement` as "VoiceOver braille: …" after VoiceOver's feed
+  - The line is the parts VoiceOver speaks, joined by spaces, sounds left out, with the name replaced by the element's `aria-braillelabel` and the role word by its `aria-brailleroledescription` when present, as Chromium gives VoiceOver both verbatim for braille alone (`kAXBrailleLabelAttribute` / `AXBrailleLabel`, `kAXBrailleRoleDescriptionAttribute` / `AXBrailleRoleDescription`, `ax_platform_node_cocoa.mm`). The session reads them from the DOM into `preset.AXState.BrailleLabel` and `BrailleRoleDescription` (not in the JSON). `<button aria-braillelabel="OK" aria-brailleroledescription="btn">Okay</button>` reached by VO+ArrowRight says "Okay", "button" and shows "OK btn"
+  - Braille Keyboard Input's panning chords (d+Space / k+Space) move the display 40 cells along that line, saying nothing, where they said there was no braille display to pan (still so with the setting off)
+  - Confidence: the two attributes high (Chromium's code); the rest low, as Apple prints no cell contents or role abbreviations, kept in one table (`preset/voiceover_braille.go`): Default Braille Verbosity High (cpvouverbbraille), one cell a character, a 40-cell display, no status cells (optional, cpvoubrastatus); verbosity and status cells can't be set
+  - NVDA is unchanged: its braille keys stay as they are, and neither attribute reaches its speech
+- The README's preset field list, its Braille Keyboard Input panning and a "Braille display output" entry, and the agent's prompt (with the setting on) describe it
+- Tests: `TestVoiceOverBrailleLine`, `TestVoiceOverBrailleSubstitutions`, `TestVoiceOverBrailleWindow`, `TestVOBraillePanned`, `TestE2EVoiceOverBrailleOutput`; `TestDescribeAnnouncement` has braille cases
+
 ## [0.386.22] - 2026-12-21
 
 ### Fixed
@@ -5366,6 +5377,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.387.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.22...v0.387.0
 [0.386.22]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.21...v0.386.22
 [0.386.21]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.20...v0.386.21
 [0.386.20]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.19...v0.386.20

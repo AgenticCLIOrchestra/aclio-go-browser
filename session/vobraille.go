@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's Braille Keyboard Input (macOS 26), Apple's
@@ -46,8 +49,10 @@ import (
 //     (https://support.apple.com/en-us/103560, voBrailleCommands): most run
 //     the session's VO key for them, said as that key says it; Escape,
 //     Delete, Return and Tab are those keys (the last three reaching the
-//     page, VoiceOver echoing a field's change); panning has no braille
-//     display to pan; the rest aren't simulated. Dot 7 alone is Delete and
+//     page, VoiceOver echoing a field's change); panning moves the braille
+//     display along its line with preset.Preset's VoiceOverBraille on
+//     (voBraillePanned), and has no braille display to pan with it off;
+//     the rest aren't simulated. Dot 7 alone is Delete and
 //     dot 8 alone Return, as on Apple's 8-dot list.
 //
 // NVDA hears none of the keys, only their effects through its own rules (a
@@ -204,7 +209,7 @@ const (
 	voBrailleKey          voBrailleKind = iota // the VO key's command (as the key does)
 	voBrailleEscape                            // Escape
 	voBraillePage                              // a key reaching the page (Tab, Delete, Return)
-	voBraillePan                               // panning the braille display, which there isn't
+	voBraillePan                               // panning the braille display (VoiceOverBraille on; else there is none)
 	voBrailleNotSimulated                      // Apple's command, which the session has no key for
 )
 
@@ -552,6 +557,8 @@ func voBrailleRun(a *announcer, s string) (*string, error) {
 	c, _ := voBrailleChordOf(s)
 	cmd, ok := voBrailleCommandOf(c)
 	switch {
+	case ok && cmd.kind == voBraillePan && a.brailleOut:
+		return msg(voBraillePanned(a, c, cmd))
 	case !ok, cmd.kind == voBraillePan, cmd.kind == voBrailleNotSimulated:
 		return msg(voBrailleNotDone(c, cmd, ok))
 	case cmd.kind == voBrailleEscape:
@@ -606,6 +613,11 @@ func voBrailleChromeMenuKey(b *Browser, s string, typing vkTyping) (bool, *strin
 			return true, &msg, nil
 		}
 		key = voBrailleCharKey(text)
+	case known && cmd.kind == voBraillePan && a.brailleOut:
+		voTakeKey(a)
+		msg := voBraillePanned(a, c, cmd)
+		a.mu.Unlock()
+		return true, &msg, nil
 	case !known || cmd.kind == voBraillePan || cmd.kind == voBrailleNotSimulated:
 		voTakeKey(a)
 		a.mu.Unlock()
@@ -619,4 +631,116 @@ func voBrailleChromeMenuKey(b *Browser, s string, typing vkTyping) (bool, *strin
 		msg = &s
 	}
 	return handled, msg, err
+}
+
+// VoiceOver's braille display output (preset.Preset's VoiceOverBraille,
+// preset/voiceover_braille.go), off by default: with it on, each item the
+// VoiceOver cursor (voSayItem) or focus (appendFocus, sayFocusVO) lands on,
+// VoiceOver speaking it, is shown on a simulated braille display as well, an
+// announcement with Braille set: the parts VoiceOver speaks, the name and
+// the role word replaced by the element's aria-braillelabel and
+// aria-brailleroledescription (preset.AXState's BrailleLabel and
+// BrailleRoleDescription, which Chromium gives VoiceOver alone, verbatim).
+// The panning chords of Braille Keyboard Input (d+Space, k+Space) move the
+// display along that line (voBraillePanned). NVDA never sees any of it.
+
+// SetVoiceOverBraille turns VoiceOver's braille display output on or off
+// for b (preset.Preset's VoiceOverBraille). Off, nothing is shown, and
+// panning says there is no braille display.
+func SetVoiceOverBraille(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.brailleOut = on
+		if !on && a.vo != nil {
+			a.vo.brailleLine, a.vo.braillePan = "", 0
+		}
+	}
+	b.voiceOverBraille = on
+}
+
+// VoiceOverBraille reports whether b's VoiceOver shows what it lands on on
+// a braille display.
+func VoiceOverBraille(b *Browser) bool {
+	return b != nil && b.voiceOverBraille
+}
+
+// voShowBraille puts line on a's braille display, from its first cell, and
+// adds what it shows to what a said, as a braille announcement. Nothing
+// with the display off or line empty.
+func voShowBraille(a *announcer, line string) {
+	if a == nil || !a.brailleOut || line == "" {
+		return
+	}
+	if a.vo == nil {
+		a.vo = &voState{}
+	}
+	a.vo.brailleLine, a.vo.braillePan = line, 0
+	a.said = append(a.said, preset.Announcement{Text: preset.VoiceOverBrailleWindow(line, 0), Braille: true})
+}
+
+// voBrailleItem shows on the braille display t's node n, the VoiceOver
+// cursor having landed on it and VoiceOver spoken items of it.
+func voBrailleItem(a *announcer, t *voTree, n int, items []string) {
+	if a == nil || !a.brailleOut || n < 0 || n >= len(t.nodes) {
+		return
+	}
+	var sub map[string]string
+	if t.nodes[n].role != "StaticText" {
+		o := voOptions(a)
+		o.Cursor = true
+		sub = preset.VoiceOverBrailleSubstitutions(voElementWith(a, t, n, nil), a.lang, o)
+	}
+	voShowBraille(a, preset.VoiceOverBrailleLine(items, sub))
+}
+
+// voBrailleFocus shows on the braille display fe, focused now, VoiceOver
+// having said its share of said (VoiceOver's labelled copy of fe, as
+// voFocusItems words it). Nothing when VoiceOver said nothing of it.
+func voBrailleFocus(a *announcer, fe *preset.FocusedElement, said []preset.Announcement) {
+	if a == nil || !a.brailleOut || fe == nil {
+		return
+	}
+	var spoken []string
+	for _, it := range said {
+		if it.VoiceOver {
+			spoken = append(spoken, it.Text)
+		}
+	}
+	if len(spoken) == 0 {
+		return
+	}
+	sub := preset.VoiceOverBrailleSubstitutions(voLabelOnly(a, fe), a.lang, voOptions(a))
+	voShowBraille(a, preset.VoiceOverBrailleLine(spoken, sub))
+}
+
+// voBraillePanned is panning command chord c (cmd) with the braille display
+// on: the display moves preset.VoiceOverBrailleCells cells along its line,
+// left or right, showing them (a braille announcement), VoiceOver saying
+// nothing; at the line's start or end it stays (VoiceOver moving on to the
+// next or previous item isn't simulated). It reports what happened.
+func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) string {
+	label := voBrailleLabel(c, cmd)
+	const rest = " Nothing was said, and the keys reached neither NVDA nor the page."
+	if a.vo == nil || a.vo.brailleLine == "" {
+		return label + "the braille display shows nothing yet (it shows the item the VoiceOver cursor or focus lands on): nothing happened." + rest
+	}
+	line, cells := a.vo.brailleLine, preset.VoiceOverBrailleCells
+	total := utf8.RuneCountInString(line)
+	start := a.vo.braillePan
+	if cmd.what == "Pan braille to the left" {
+		if start == 0 {
+			return label + fmt.Sprintf("the braille display already shows the start of the line (%q): it didn't move (moving on to the previous item isn't simulated).", preset.VoiceOverBrailleWindow(line, 0)) + rest
+		}
+		start = max(start-cells, 0)
+	} else {
+		if start+cells >= total {
+			return label + fmt.Sprintf("the braille display already shows the end of the line (%q): it didn't move (moving on to the next item isn't simulated).", preset.VoiceOverBrailleWindow(line, start)) + rest
+		}
+		start += cells
+	}
+	a.vo.braillePan = start
+	shown := preset.VoiceOverBrailleWindow(line, start)
+	a.said = append(a.said, preset.Announcement{Text: shown, Braille: true})
+	return label + fmt.Sprintf("the braille display panned to cells %d-%d of the line's %d: %q.", start+1, start+utf8.RuneCountInString(shown), total, shown) + rest
 }

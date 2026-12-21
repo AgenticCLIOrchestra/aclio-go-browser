@@ -275,6 +275,7 @@ func voItemInLang(a *announcer, t *voTree, n int, items []string) []string {
 // (voSpeak), its text in n's language.
 func voSayItem(a *announcer, t *voTree, n int, items []string) {
 	sayVO(a, voItemInLang(a, t, n, items)...)
+	voBrailleItem(a, t, n, items) // and shows it on the braille display, when on (vobraille.go)
 }
 
 // voCommandInLang marks, in items, what VO+L, VO+P, VO+S or VO+W (cmd "l",
