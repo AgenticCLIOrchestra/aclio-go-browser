@@ -189,7 +189,18 @@ func TestCaretUnits(t *testing.T) {
 			t.Errorf("word at %d = %q, want %q", caret, got, want)
 		}
 	}
-	for r, want := range map[rune]string{'a': "a", ' ': "space", ',': "comma", '*': "star", '#': "number", '⠃': "braille 1 2"} {
+	// Whitespace by its own symbol (processSpeechSymbol), as spelling has
+	// it: a tab "tab", not "space"; one without a symbol as itself.
+	tabbed := []rune("a\tb c\u00a0d\u2003e")
+	for caret, want := range map[int]string{1: "tab", 3: "space", 5: "space", 7: "\u2003"} {
+		if got := charAtCaret(nil, nil, tabbed, caret); got != want {
+			t.Errorf("char at %d of %q = %q, want %q", caret, string(tabbed), got, want)
+		}
+	}
+	if got := wordAtCaret(nil, nil, []rune("\tb"), 0); got != "tab" {
+		t.Errorf("word of a lone tab = %q, want tab", got)
+	}
+	for r, want := range map[rune]string{'a': "a", ' ': "space", ',': "comma", '*': "star", '#': "number", '⠃': "braille 1 2", '\u00a0': "space", '\u2003': "\u2003", '\t': "tab"} {
 		if got := typedEcho(nil, nil, r, false); !reflect.DeepEqual(got, []string{want}) {
 			t.Errorf("typedEcho(%q) = %q, want %q", r, got, want)
 		}

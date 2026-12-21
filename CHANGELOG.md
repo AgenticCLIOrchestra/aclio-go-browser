@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.7] - 2026-12-21
+
+### Fixed
+- NVDA names a whitespace character by its own symbol, as `getSpellingSpeech` takes `processSpeechSymbol`'s name: moving by character onto a tab (in a text field, or in a `<pre>` in browse mode) says "tab", not "space". `charName` no longer folds every Unicode space into a space, so the character at the caret, a one-character word, typed echo, a single selected character and a normalized character's parts follow suit: a space or no-break space is still "space", a lone selected line feed "line feed", and whitespace without a symbol (an em space) its normalized form ("space normalized", as before) with Unicode normalization on, NVDA's default, or the character itself with it off
+- New test: `TestE2ETabCharacter`; updated: `TestCaretUnits`, `TestSelectionWords` (tab, line feed, no-break space and em space), `TestSpellItemsLocale` (a localized tab)
+
 ## [0.386.6] - 2026-12-21
 
 ### Fixed
@@ -5214,6 +5220,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.6...v0.386.7
 [0.386.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.5...v0.386.6
 [0.386.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.4...v0.386.5
 [0.386.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.3...v0.386.4

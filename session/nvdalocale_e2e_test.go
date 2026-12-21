@@ -38,7 +38,7 @@ msgctxt "speechModes"
 msgid "on-demand"
 msgstr "ON DEMAND"
 `),
-			Symbols:               []byte("symbols:\n&\tUND\tsome\n"),
+			Symbols:               []byte("symbols:\n\\t\tTAB\tchar\n&\tUND\tsome\n"),
 			CharacterDescriptions: []byte("a\tAACHEN\tANTON\n"),
 		},
 		nvdalocale.Files{Code: "en",
@@ -154,5 +154,12 @@ func TestSpellItemsLocale(t *testing.T) {
 	}
 	if got := preset.NVDASaid([]preset.Announcement{{Text: charName(loc, nil, []rune(" "), 0), NVDA: true}}); !reflect.DeepEqual(got, []string{"space"}) {
 		t.Errorf("a space: %q, want English's name", got)
+	}
+	// Each character looked up as itself (processSpeechSymbol): a tab by
+	// the locale's name for it, whitespace without a symbol as itself.
+	for in, want := range map[string]string{"\t": "TAB", "\u2003": "\u2003"} {
+		if got := charName(loc, nil, []rune(in), 0); got != want {
+			t.Errorf("charName(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

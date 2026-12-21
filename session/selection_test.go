@@ -106,7 +106,7 @@ func TestSelectionWords(t *testing.T) {
 	}
 	// A single character is spelled, as in any of NVDA's selection messages
 	// ("selected", "unselected", "selected instead").
-	for in, want := range map[string]string{"a": "a", " ": "space", ",": "comma"} {
+	for in, want := range map[string]string{"a": "a", " ": "space", ",": "comma", "\t": "tab", "\n": "line feed", "\u2003": "\u2003"} {
 		if got := selectionText(nil, nil, []rune(in)); got != want {
 			t.Errorf("selectionText(%q) = %q, want %q", in, got, want)
 		}
