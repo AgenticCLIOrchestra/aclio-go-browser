@@ -3240,10 +3240,12 @@ func headingAt(level int) func(preset.BrowseField) bool {
 // that isn't editable, or a tree grid (a table to NVDA). A read-only text
 // field or combo box is still found. A date or time input (Chromium's
 // ROLE_SYSTEM_DROPLIST or ROLE_SYSTEM_GROUPING, neither editable) isn't,
-// nor are its spin buttons; its picker button is.
+// nor are its spin buttons; its picker button is. Nor is a colour input
+// (IA2_ROLE_COLOR_CHOOSER, not editable), though the session reports it as
+// a button.
 func formFieldNVDA(f preset.BrowseField) bool {
 	switch f.ChromeRole {
-	case "Date", "DateTime", "InputTime":
+	case "Date", "DateTime", "InputTime", "ColorWell":
 		return false
 	}
 	switch f.Role {
@@ -3280,9 +3282,12 @@ var quickNavKeys = map[string]quickNavKey{
 	// ROLE_SYSTEM_LISTITEM: listitem, option, doc-biblioentry, doc-endnote;
 	// not doc-footnote, which the buffer stores as IA2_ROLE_FOOTNOTE.
 	"i": {"list item", nvdaRoleIs("LISTITEM")},
-	// Chrome's switch is an IA2_ROLE_TOGGLE_BUTTON, which gecko_ia2's button
-	// search takes; its checkBox search takes the ARIA role switch.
-	"b": {"button", roleIn("button", "switch")},
+	// gecko_ia2's button search: ROLE_SYSTEM_PUSHBUTTON, BUTTONMENU (a menu
+	// button) and IA2_ROLE_TOGGLE_BUTTON (a toggle button; Chrome's switch,
+	// which its checkBox search takes by the ARIA role switch), as the
+	// buffer stores them. Not a colour input, the buffer's
+	// IA2_ROLE_COLOR_CHOOSER, though the session reports it as a button.
+	"b": {"button", nvdaRoleIs("BUTTON", "MENUBUTTON", "TOGGLEBUTTON", "SWITCH")},
 	"e": {"edit field", func(f preset.BrowseField) bool {
 		return f.Role == "textbox" || f.Role == "searchbox" || f.Editable
 	}},

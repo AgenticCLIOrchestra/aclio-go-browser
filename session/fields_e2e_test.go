@@ -391,8 +391,9 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	// Chrome's buffer has them. The date editor is layout, its spin buttons
 	// single-line fields (their text Chrome's: "mm", the day typed, "yyyy")
 	// and its picker a menu button, the one form field among them; the time
-	// input a grouping around its own. A timer, comment or suggestion is
-	// layout.
+	// input a grouping around its own. The colour input is read by line but
+	// found by neither F nor B (IA2_ROLE_COLOR_CHOOSER is in neither
+	// search). A timer, comment or suggestion is layout.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	dateLine := []string{"Month Month", "spin button", "mm", "slash", "Day Day", "spin button", "25", "slash", "Year Year", "spin button", "yyyy",
 		"menu button", "sub Menu", "Show date picker Show date picker"}
@@ -409,7 +410,11 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		{"Control+Home", []string{"button", "Start"}},
 		{"f", []string{"Show date picker Show date picker", "menu button", "sub Menu"}},
 		{"f", []string{"At", "grouping", "Show time picker Show time picker", "menu button", "sub Menu"}},
-		{"f", []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}},
+		{"f", []string{"Reply", "button"}},
+		{"Control+Home", []string{"button", "Start"}},
+		{"b", []string{"Show date picker Show date picker", "menu button", "sub Menu"}},
+		{"b", []string{"At", "grouping", "Show time picker Show time picker", "menu button", "sub Menu"}},
+		{"b", []string{"Reply", "button"}},
 		{"Control+Home", []string{"button", "Start"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
@@ -417,7 +422,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		}
 	}
 	browseStep(t, b, press("NVDA+F7"), press("Alt+F"), press("Tab"))
-	for _, want := range []string{"Show date picker Show date picker; menu button; sub Menu", "Show time picker Show time picker; menu button; sub Menu", "Ink; color chooser"} {
+	for _, want := range []string{"Show date picker Show date picker; menu button; sub Menu", "Show time picker Show time picker; menu button; sub Menu", "Reply; button"} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 || nvda[0] != want {
 			t.Errorf("Elements List's form fields: NVDA %q, want %q first", nvda, want)
 		}
