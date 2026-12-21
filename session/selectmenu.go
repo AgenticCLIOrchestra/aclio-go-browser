@@ -55,13 +55,13 @@ import (
 // A customizable select (computed appearance base-select on the select and on
 // its ::picker(select), Chrome 135 on) is left alone in both modes: its
 // picker is the in-page popover on every platform, never a native menu
-// (select_type.cc: IsAppearanceBasePicker, PickerIsPopover). A select alone
-// with base-select still gets the native popup, so it is emulated. Chromium's own keys
-// open (select_type.cc: the arrow keys, Alt+arrows, F4 and Space; Enter only
-// where PopsMenuByReturnKey) and which moves focus to the selected option, so
+// (select_type.cc: IsAppearanceBasePicker, PickerIsPopover). Chromium's own
+// keys open it (the arrow keys, Alt+arrows, F4 and Space; Enter only where
+// PopsMenuByReturnKey), and opening moves focus to the selected option, so
 // both readers hear the page's tree: the combo box, then the focused option
 // in its list box. It never opens here, so selectMenuView never reports it
-// open.
+// open. A select with base-select on itself alone still gets the native
+// popup, so it is emulated.
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is
