@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.8] - 2026-12-21
+
+### Fixed
+- NVDA keeps "collapsed"/"expanded" on a menu item whose `aria-haspopup` is `dialog`, `listbox`, `grid` or `tree` ("Settings… collapsed opens dialog"; it said "Settings… opens dialog"), in focus speech, browse mode, the Elements List and on a state change. As NVDA's `processAndLabelStates` does, only the generic popup (`true` or `menu`, said "subMenu") drops them; `Ia2Web._get_states` has made the others `HASPOPUP_DIALOG`, `HASPOPUP_LIST`, `HASPOPUP_GRID` and `HASPOPUP_TREE`. A query (NVDA+Tab) says them for every value, as before. VoiceOver is unchanged
+- The README's NVDA States and NVDA+Tab passages say which menu items drop the state
+- New test: `TestNVDAMenuItemPopupExpanded`
+
 ## [0.386.7] - 2026-12-21
 
 ### Fixed
@@ -5220,6 +5227,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.7...v0.386.8
 [0.386.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.6...v0.386.7
 [0.386.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.5...v0.386.6
 [0.386.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.4...v0.386.5

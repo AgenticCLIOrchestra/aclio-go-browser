@@ -1342,3 +1342,55 @@ func TestAnnounceNVDAComboBoxPopup(t *testing.T) {
 		t.Errorf("native Windows combo box = %q, want %q", got, want)
 	}
 }
+
+// A menu item drops "collapsed"/"expanded" only for the generic popup
+// (processAndLabelStates: State.HASPOPUP, from aria-haspopup true or menu);
+// one opening a dialog, grid, list or tree keeps it (Ia2Web._get_states made
+// it HASPOPUP_DIALOG and the like), in focus, browse mode and on a change. A
+// query keeps it for every value.
+func TestNVDAMenuItemPopupExpanded(t *testing.T) {
+	for _, c := range []struct {
+		popup string
+		word  string
+		keeps bool
+	}{
+		{"true", "subMenu", false},
+		{"menu", "subMenu", false},
+		{"dialog", "opens dialog", true},
+		{"grid", "opens grid", true},
+		{"listbox", "opens list", true},
+		{"tree", "opens tree", true},
+	} {
+		inMenu := []ContextItem{{Role: "menu", Name: "Edit"}}
+		closed := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Settings…"), NodeID: 5, Context: inMenu,
+			AXState: AXState{HasPopup: ptr(c.popup), Expanded: ptr(false)}}
+		open := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Settings…"), NodeID: 5, Context: inMenu,
+			AXState: AXState{HasPopup: ptr(c.popup), Expanded: ptr(true)}}
+		focus := []string{"Settings…", c.word}
+		if c.keeps {
+			focus = []string{"Settings…", "collapsed", c.word}
+		}
+		if got := AnnounceNVDA(nil, nil, closed, nil); !reflect.DeepEqual(got, focus) {
+			t.Errorf("aria-haspopup=%q focus: %q, want %q", c.popup, got, focus)
+		}
+		query := []string{"Settings…", "menu item", "focused", "collapsed", c.word}
+		if got := NVDAReportFocus(nil, nil, closed); !reflect.DeepEqual(got, query) {
+			t.Errorf("aria-haspopup=%q query: %q, want %q", c.popup, got, query)
+		}
+		var change []string
+		if c.keeps {
+			change = []string{"expanded"}
+		}
+		if got := AnnounceNVDA(nil, nil, open, closed); !slices.Equal(got, change) {
+			t.Errorf("aria-haspopup=%q expanded: %q, want %q", c.popup, got, change)
+		}
+		f := BrowseField{Role: "menuitem", Name: "Settings…", Content: "Settings…", AXState: closed.AXState}
+		browse := []string{"menu item", c.word, "Settings…"}
+		if c.keeps {
+			browse = []string{"menu item", "collapsed", c.word, "Settings…"}
+		}
+		if got := NVDABrowseEnter(nil, nil, f, BrowseCaret); !reflect.DeepEqual(got, browse) {
+			t.Errorf("aria-haspopup=%q by line: %q, want %q", c.popup, got, browse)
+		}
+	}
+}
