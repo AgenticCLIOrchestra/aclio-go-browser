@@ -133,7 +133,7 @@ func toggleCurtainCheck(a *announcer, d *settingsPanel) string {
 		sayNVDA(a, curtainWarnBeep)
 		saySettingsControl(a, d)
 		sayCurtainControl(a, w)
-		return name + ": checked Make screen black; NVDA opened its screen curtain warning dialog (\"Warning\") over the settings dialog, on its No button: keys go to it (Tab moves between its \"Always show a warning when enabling Screen Curtain\" check box, Yes and No; Space toggles the check box or presses a button; Alt+Y is Yes, Alt+N No; Escape does nothing). Yes enables the screen curtain until NVDA restarts, No unchecks the box."
+		return name + ": checked Make screen black; NVDA opened its screen curtain warning dialog (\"Warning\") over the settings dialog, on its No button: keys go to it (Tab moves between its \"Always show a warning when enabling Screen Curtain\" check box, Yes and No; Space toggles the check box or presses a button; Alt+Y is Yes, Alt+N No; Escape and Alt+F4 do nothing). Yes enables the screen curtain until NVDA restarts, No unchecks the box."
 	case on && !st.curtain.running:
 		startCurtain(a, st) // enable(persist=False)
 		d.privacy.changed = true
@@ -247,5 +247,5 @@ func confirmLogLevel(a *announcer, buf *vbuf, d *settingsPanel) string {
 			return "NVDA's \"" + title + "\" message box: answered " + answer + ". " + closeSettingsPanel(a, buf, d, true)
 		},
 	})
-	return "NVDA's \"" + title + "\" message box asks whether to set the logging level above info (focus on Yes; Tab moves to No; Escape does nothing): Yes saves it, No keeps the level as it was; either way the settings dialog is then applied and closed."
+	return "NVDA's \"" + title + "\" message box asks whether to set the logging level above info (focus on Yes; Tab moves to No; Escape and Alt+F4 do nothing): Yes saves it, No keeps the level as it was; either way the settings dialog is then applied and closed."
 }

@@ -212,4 +212,29 @@ func TestInputGesturesDialog(t *testing.T) {
 	if st.settingsPanel != nil || NVDASettings(b).Gestures != nil {
 		t.Errorf("after Cancel: dialog %v, gestures %v", st.settingsPanel, NVDASettings(b).Gestures)
 	}
+
+	// Alt+F4 (WM_CLOSE) is as Escape: the "Reset gestures" box, a Yes/No
+	// message box with no Cancel, has no fallback action, so it stays
+	// (MessageDialog._onCloseEvent vetoes the close) as it does on Escape;
+	// in the dialog it is Cancel (wxDialog's close handler), dropping the
+	// gesture just added.
+	openGesturesDialog(a)
+	step("Alt+f")
+	for _, k := range []string{"N", "e", "x", "t", "Space", "a", "r", "t"} {
+		step(k)
+	}
+	step("Tab")
+	step("ArrowDown", "level 2", "moves to the next article", "1 of 1")
+	step("Alt+a")
+	capture("j", "context", "menu")
+	step("Enter", "Input Gestures", "dialog", "tree view", "j (desktop keyboard)", "1 of 1", "level 3")
+	step("Alt+d", "Reset gestures", "dialog", strings.Join(strings.Fields(gestureResetAsk), " "), "No", "button")
+	esc := step("Escape", []string{}...)
+	if got := step("Alt+F4", []string{}...); got != esc || st.settingsPanel == nil || st.settingsPanel.msg == nil {
+		t.Errorf("Alt+F4 in the Reset gestures box: %q, want %q as Escape, the box still open", got, esc)
+	}
+	step("Enter", "Input Gestures", "dialog", "Reset to factory defaults", "button", "Alt plus D")
+	if got := step("Alt+F4"); st.settingsPanel != nil || NVDASettings(b).Gestures != nil || !strings.Contains(got, "Cancel") {
+		t.Errorf("Alt+F4 in the dialog: %q, dialog %v, gestures %v", got, st.settingsPanel, NVDASettings(b).Gestures)
+	}
 }

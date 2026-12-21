@@ -1366,7 +1366,7 @@ func settingsPanelOpened(kind settingsPanelKind) string {
 	if len(settingsPanels[kind].ctls) == 0 {
 		note = " (none of that panel's controls is simulated: focus is on the categories list)"
 	}
-	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel" + note + ": keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, typing goes into an edit box, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
+	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel" + note + ": keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, typing goes into an edit box, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape or Alt+F4 is Cancel, dropping them)."
 }
 
 // showPanel shows category kind's panel, made from the settings the dialog
@@ -1845,6 +1845,18 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	// NVDA's report commands, at the focused control (see nvdawindow.go).
 	if cmd := windowReportCommand(k); cmd != reportNone {
 		return nvdaWindowReport(a, settingsWindow(localeOf(a), d), cmd, a.nvda.repeats)
+	}
+	// Alt+F4 (WM_CLOSE) closes the active window as Escape does: a wx
+	// dialog's close handler presses its Cancel button (SettingsDialog's
+	// and MultiCategorySettingsDialog's onCancel, dropping unsaved
+	// changes; the entry, Add Symbol, profile and synthesizer dialogs'
+	// wx.ID_CANCEL), Close where that is the escape button (the triggers
+	// dialog, the Configuration Profiles dialog), and a message box takes
+	// its fallback action, Escape's (gui.message.MessageDialog.
+	// _onCloseEvent, vetoed where Escape does nothing). A popup menu over
+	// the dialog keeps its own keys.
+	if k.altF4() && d.menu == nil {
+		k = key{base: "Escape"}
 	}
 	if d.msg != nil {
 		return panelMessageKey(a, d, k)

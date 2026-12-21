@@ -34,8 +34,10 @@ import (
 // "<site> says  dialog  Saved", "OK  button", as for NVDA's own message boxes
 // (see find.go's sayNotFound). Keys go to the dialog while it is open:
 // Enter or Space press the focused button (Enter in the field presses OK,
-// the default button), Escape is Cancel (alert's OK). A prompt's field is a
-// views Textfield, which reaches NVDA through AXPlatformNodeWin with
+// the default button), Escape is Cancel (alert's OK), and so is Alt+F4,
+// Windows' close key (a views dialog closes cancelled on WM_CLOSE: Chrome
+// dismisses alert, cancels confirm and prompt, and stays on the page for
+// beforeunload). A prompt's field is a views Textfield, which reaches NVDA through AXPlatformNodeWin with
 // IAccessibleText: NVDA treats it as any editable text, as a page's field
 // (editing.go): typing is echoed as NVDA echoes typing (characters, words),
 // the caret keys, Backspace and Delete speak as its editableText scripts do,
@@ -570,14 +572,14 @@ func jsDialogResult(jd *jsDialog) string {
 	if jd.kind == colorChooserKind {
 		return colorChooserResult(jd)
 	}
-	keys := "Enter or Space presses OK, Escape dismisses it"
+	keys := "Enter or Space presses OK, Escape or Alt+F4 dismisses it"
 	switch jd.kind {
 	case "confirm":
-		keys = "Enter or Space presses the focused button (OK, which has focus, or Cancel: Tab moves between them), Escape cancels"
+		keys = "Enter or Space presses the focused button (OK, which has focus, or Cancel: Tab moves between them), Escape or Alt+F4 cancels"
 	case "prompt":
-		keys = "type the answer into its field (it starts with the default text, selected; the arrows, Home, End, Backspace and Delete edit it), Enter presses OK, Tab moves to the OK and Cancel buttons, Escape cancels"
+		keys = "type the answer into its field (it starts with the default text, selected; the arrows, Home, End, Backspace and Delete edit it), Enter presses OK, Tab moves to the OK and Cancel buttons, Escape or Alt+F4 cancels"
 	case "beforeunload":
-		keys = "Enter or Space presses the focused button (Leave, which has focus, or Cancel: Tab moves between them), Escape cancels and keeps the page"
+		keys = "Enter or Space presses the focused button (Leave, which has focus, or Cancel: Tab moves between them), Escape or Alt+F4 cancels and keeps the page"
 	}
 	return fmt.Sprintf("The page opened a JavaScript %s dialog (%q), which NVDA read: it is open, the page waits for it, and keys go to it until it closes (%s).", jd.kind, jd.title, keys)
 }
@@ -697,12 +699,12 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 		return perform(b, act)
 	}
 	if jd := openDialogOf(b); jd != nil && jd.kind == colorChooserKind {
-		return nil, fmt.Errorf("the page's colour input opened Windows' Color dialog, and keys go to it, so %s can't act on the page: close the dialog first (Enter presses OK, choosing the colour, Escape cancels)", act.Type)
+		return nil, fmt.Errorf("the page's colour input opened Windows' Color dialog, and keys go to it, so %s can't act on the page: close the dialog first (Enter presses OK, choosing the colour, Escape or Alt+F4 cancels)", act.Type)
 	}
 	if fileChooserShown(b) {
-		return nil, fmt.Errorf("the page's file input opened Windows' Open dialog, and keys go to it, so %s can't act on the page: close the dialog first (type an artifact's name and press Enter to upload it, or Escape to cancel)", act.Type)
+		return nil, fmt.Errorf("the page's file input opened Windows' Open dialog, and keys go to it, so %s can't act on the page: close the dialog first (type an artifact's name and press Enter to upload it, or Escape or Alt+F4 to cancel)", act.Type)
 	}
-	return nil, fmt.Errorf("a JavaScript dialog is open and the page waits for it, so %s can't act on the page: close the dialog first (Enter presses its focused button, Escape cancels it)", act.Type)
+	return nil, fmt.Errorf("a JavaScript dialog is open and the page waits for it, so %s can't act on the page: close the dialog first (Enter presses its focused button, Escape or Alt+F4 cancels it)", act.Type)
 }
 
 // jsDialogKey handles key while a JavaScript dialog is open, and returns
@@ -1094,6 +1096,13 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 			return "Escape: the Open dialog closed, and no file was chosen.", false, true
 		}
 		return fmt.Sprintf("Escape: %s closed, dismissed.", what), false, true
+	case k.altF4():
+		// Windows' close key: Chrome's views dialog, and Windows' Open
+		// dialog, close cancelled, as on Escape.
+		if jd.kind == fileChooserKind {
+			return "Alt+F4: the Open dialog closed, and no file was chosen.", false, true
+		}
+		return fmt.Sprintf("Alt+F4: %s closed, dismissed.", what), false, true
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
 		i := 0
 		for j, c := range ctrls {

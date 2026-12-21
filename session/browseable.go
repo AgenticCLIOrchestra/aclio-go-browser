@@ -235,7 +235,7 @@ func windowGlobal(k key) bool {
 
 // browseableResult is what an action that opened a message window reports.
 func browseableResult(what string) string {
-	return "NVDA showed " + what + " in a window of its own (a browseable message) and read it: keys go to it (the arrows, Control+arrows, Home and End read it as browse mode does, Shift selects, Control+C copies the selection; Tab reaches its Copy and Close buttons, Alt+C copies the message, Escape closes it)."
+	return "NVDA showed " + what + " in a window of its own (a browseable message) and read it: keys go to it (the arrows, Control+arrows, Home and End read it as browse mode does, Shift selects, Control+C copies the selection; Tab reaches its Copy and Close buttons, Alt+C copies the message, Escape or Alt+F4 closes it)."
 }
 
 // sayMessageFocus says message window m's focus as focus moves to it: its
@@ -315,7 +315,9 @@ func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 		return "NVDA copied the message to the clipboard."
 	}
 	switch {
-	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
+	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda, k.altF4():
+		// Alt+F4 closes the window as Escape does (its close handler, the
+		// Close button's).
 		return closeIt()
 	case k.alt && !k.ctrl && !k.nvda && strings.EqualFold(k.base, "c"):
 		return copyIt()

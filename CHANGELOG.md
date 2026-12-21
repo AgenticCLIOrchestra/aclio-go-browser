@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.13] - 2026-12-21
+
+### Fixed
+- Alt+F4 (no other modifier), Windows' close key, now closes the active window that isn't the page exactly as Escape or Cancel does there, with the same outcome and NVDA speech (it did nothing, or was "not simulated"): NVDA's Elements List, its Find dialog and "0 matches" box, the settings dialog (dropping unsaved changes), the speech dictionary, symbol pronunciation, Input Gestures and Configuration Profiles dialogs and the dialogs they open (Close where that is the escape button), their message boxes (the fallback action), its message windows and Log Viewer, the NVDA menu (submenus and all), the Exit dialog (Cancel) and the "Factory Defaults Restored" box (Undo). A wx dialog's close handler is its Cancel / escape button (`settingsDialogs.py`'s `wx.ID_CANCEL`, `EscapeId`), and `gui.message.MessageDialog._onCloseEvent` takes Escape's fallback action: the screen curtain's warning has none, so there Alt+F4 does nothing, as Escape. While the Input Gestures dialog waits for a gesture, Alt+F4 is captured as any key
+- Chrome's JavaScript dialogs close on Alt+F4 as on Escape (alert dismissed, confirm and prompt cancelled, `beforeunload` staying on the page), and so do Windows' Open dialog (no file chosen; its "File not found" box back in File name) and Color dialog (the input keeps its colour), and Chrome's permission prompt (closed unanswered). VoiceOver hears what it hears after Escape, the page's focus again, with no new wording
+- On the page, Alt+F4 would close Chrome's window: the result says it isn't simulated, and the page gets no keydown. Input help still only names it ("alt plus f 4"). The Mac's Option+F4 is unchanged
+- Each window's key help mentions Alt+F4 next to Escape, as do the README and `agent/SCREEN_READER.md`
+- New test: `TestJSDialogAltF4`; updated: `TestSpeechDictDialog`, `TestSymbolsDialog`, `TestProfilesDialog`, `TestInputGesturesDialog`, `TestE2EJavaScriptDialogs`, `TestE2EFileChooser`, `TestE2EColorChooser`, `TestE2EElementsList`, `TestE2EFind`, `TestE2ENVDASettingsPanels`, `TestE2ENVDAMenu`, `TestE2ENVDASpeechDictDialogs`, `TestE2ENVDASymbolsDialog`, `TestE2EInputGesturesDialog`, `TestE2ENotifications`
+
 ## [0.386.12] - 2026-12-21
 
 ### Fixed
@@ -5257,6 +5266,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.13]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.12...v0.386.13
 [0.386.12]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.11...v0.386.12
 [0.386.11]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.10...v0.386.11
 [0.386.10]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.9...v0.386.10

@@ -132,6 +132,45 @@ func TestE2ENVDAMenu(t *testing.T) {
 	if got := step("Escape"); !slices.Contains(got, "document") {
 		t.Errorf("Escape from the Exit dialog: %q, want the document again", got)
 	}
+	// Alt+F4 (WM_CLOSE) closes each as Escape (or Cancel) does: the menu,
+	// from a submenu too (it ends the menu, as Escape does from the menu
+	// itself), the Exit dialog (Cancel), the "Factory Defaults Restored" box
+	// (Undo, its fallback action) and the Log Viewer, NVDA back in the page;
+	// the screen curtain's warning has no fallback action, and stays.
+	step("NVDA+n")
+	step("ArrowDown")
+	step("ArrowDown")
+	step("ArrowRight", "View log", "l")
+	if got := step("Alt+F4"); !slices.Contains(got, "document") || got[len(got)-1] != "Alt+F4: NVDA closed its menu, back in the page." || b.nvda.nvdaMenu != nil {
+		t.Errorf("Alt+F4 in the menu's submenu: %q", got)
+	}
+	step("NVDA+q", "Exit NVDA", "dialog", "What would you like to do?", "combo box", "Exit", "collapsed", "Alt plus D")
+	if got := step("Alt+F4"); !slices.Contains(got, "document") || !strings.Contains(got[len(got)-1], "closed its Exit dialog (Cancel)") || b.nvda.exitDialog != nil {
+		t.Errorf("Alt+F4 in the Exit dialog: %q, want the document again", got)
+	}
+	step("NVDA+n")
+	step("f", "Factory Defaults Restored", "dialog",
+		"Your configuration has been reset to factory defaults. Choose OK to keep factory defaults, or Undo to restore your previous configuration.", "OK", "button")
+	if got := step("Alt+F4"); got[len(got)-2] != "Factory reset undone. Previous configuration restored." || !NVDASettings(b).ReportArticles || b.nvda.factoryUndo != nil {
+		t.Errorf("Alt+F4 in the Factory Defaults Restored box: %q (articles %v)", got, NVDASettings(b).ReportArticles)
+	}
+	step("NVDA+n")
+	step("t")
+	if got := step("l"); got[0] != logViewerTitle {
+		t.Errorf("View log: %q, want the Log Viewer", got)
+	}
+	if got := step("Alt+F4"); !slices.Contains(got, "document") || got[len(got)-1] != "NVDA closed its Log Viewer, back in the page." {
+		t.Errorf("Alt+F4 in the Log Viewer: %q, want the document again", got)
+	}
+	if got := step("NVDA+Control+Escape"); !slices.Contains(got, "Warning") {
+		t.Fatalf("NVDA+Control+Escape: %q, want the Warning dialog", got)
+	}
+	if got := step("Alt+F4", []string{}...); !strings.Contains(got[0], "Alt+F4 does nothing") || b.nvda.curtain.dialog == nil {
+		t.Errorf("Alt+F4 in the screen curtain's warning: %q, want it to stay", got)
+	}
+	if got := step("Alt+n"); !slices.Contains(got, "document") || b.nvda.curtain.dialog != nil {
+		t.Errorf("No in the screen curtain's warning: %q", got)
+	}
 	// The menu's Exit opens it too; OK on Exit doesn't end the session.
 	step("NVDA+n")
 	step("x", "Exit NVDA", "dialog", "What would you like to do?", "combo box", "Exit", "collapsed", "Alt plus D")

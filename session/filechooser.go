@@ -41,7 +41,8 @@ import (
 // isn't a plain name: no folder can be browsed to) opens Windows' "File not
 // found" message box over the dialog, read as any dialog with its text, its
 // OK button focused; closing it puts focus back in File name, its text
-// selected. Escape or Cancel closes the dialog choosing nothing (Chrome
+// selected. Escape, Alt+F4 (Windows closes a common dialog cancelled on
+// WM_CLOSE) or Cancel closes the dialog choosing nothing (Chrome
 // fires the input's cancel event). Closing it, NVDA speaks the page's focus
 // again (returnToDocument), as after a JavaScript dialog; the page's change,
 // input or cancel reaction is heard after it, as any page change is. NVDA+T
@@ -297,7 +298,7 @@ func fileChooserOpen(a *announcer, jd *jsDialog) (msg string, accept, closes boo
 			if jd.multiple {
 				how += "; several each in double quotes"
 			}
-			return fmt.Sprintf("Windows found no file %q: it opened its \"File not found\" message box over the Open dialog (Enter, Space or Escape closes it). The file must be %s.", name, how), false, false
+			return fmt.Sprintf("Windows found no file %q: it opened its \"File not found\" message box over the Open dialog (Enter, Space, Escape or Alt+F4 closes it). The file must be %s.", name, how), false, false
 		}
 		if err != nil {
 			return fmt.Sprintf("The Open dialog can't pick %q: %v. It is still open.", name, err), false, false
@@ -346,7 +347,7 @@ func closeFileNotFound(a *announcer, jd *jsDialog) {
 func fileChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
 	switch {
-	case bare && (k.base == "Enter" || k.base == "Escape" || (k.base == "Space" && k.plain())):
+	case bare && (k.base == "Enter" || k.base == "Escape" || (k.base == "Space" && k.plain())), k.altF4():
 		closeFileNotFound(a, jd)
 		return "The \"File not found\" message box closed: focus is back in the Open dialog's File name field, its text selected.", false, false
 	case bare && k.base == "Tab":
@@ -402,7 +403,7 @@ func fileChooserResult(jd *jsDialog) string {
 	if jd.multiple {
 		several = ", or several, each in double quotes"
 	}
-	return fmt.Sprintf("The page's file input opened Windows' %q dialog, which NVDA read: it is open, and keys go to it until it closes. Type an artifact's plain name into its File name field (listArtifacts lists them%s) and press Enter to upload it; Tab moves to the Open and Cancel buttons, Escape cancels.", fileChooserTitle, several)
+	return fmt.Sprintf("The page's file input opened Windows' %q dialog, which NVDA read: it is open, and keys go to it until it closes. Type an artifact's plain name into its File name field (listArtifacts lists them%s) and press Enter to upload it; Tab moves to the Open and Cancel buttons, Escape or Alt+F4 cancels.", fileChooserTitle, several)
 }
 
 // fileChooserOpened reports the file chooser an action opened after it

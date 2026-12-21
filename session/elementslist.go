@@ -314,7 +314,9 @@ func elementsListKey(a *announcer, buf *vbuf, k key) string {
 	d := st.dialog
 	burst := st.typingBurst
 	switch {
-	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
+	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda, k.altF4():
+		// Alt+F4 closes the dialog as its wx.ID_CANCEL button does
+		// (browseMode.ElementsListDialog; wxDialog's close handler).
 		return closeElementsList(a, buf, d, ctlCancel)
 	case windowReportCommand(k) != reportNone:
 		// NVDA's report commands, at the focused control (see nvdawindow.go).

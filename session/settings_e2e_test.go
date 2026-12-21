@@ -399,6 +399,11 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if got, want := articles("Escape"), []string{"Hello"}; !reflect.DeepEqual(got, want) || NVDASettings(b).ReportArticles {
 		t.Errorf("Escape: the top line %q, want %q (articles %v)", got, want, NVDASettings(b).ReportArticles)
 	}
+	// Alt+F4 (WM_CLOSE) is Cancel as Escape is (SettingsDialog.onCancel):
+	// the change dropped, NVDA back in the document.
+	if got, want := articles("Alt+F4"), []string{"Hello"}; !reflect.DeepEqual(got, want) || NVDASettings(b).ReportArticles || b.nvda.settingsPanel != nil {
+		t.Errorf("Alt+F4: the top line %q, want %q (articles %v)", got, want, NVDASettings(b).ReportArticles)
+	}
 	if got, want := articles("Enter"), []string{"article", "Hello"}; !reflect.DeepEqual(got, want) || !NVDASettings(b).ReportArticles {
 		t.Errorf("Enter: the top line %q, want %q (articles %v)", got, want, NVDASettings(b).ReportArticles)
 	}
@@ -535,6 +540,9 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	}
 	if got, want := typedChars("Escape"), []string{"x"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("typing after Escape: NVDA %q, want %q", got, want)
+	}
+	if got, want := typedChars("Alt+F4"), []string{"x"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("typing after Alt+F4: NVDA %q, want %q", got, want)
 	}
 	if got := typedChars("Enter"); len(got) != 0 || NVDASettings(b).SpeakTypedCharacters != preset.NVDAEchoOff {
 		t.Errorf("typing after Enter: NVDA %q, want nothing (typed characters %q)", got, NVDASettings(b).SpeakTypedCharacters)

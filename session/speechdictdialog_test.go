@@ -217,4 +217,41 @@ func TestSpeechDictDialog(t *testing.T) {
 	if got := preset.NVDAProcessSpeechDicts(a.nvda.settings, ringVoices[0], "Q"); got != "" {
 		t.Errorf("the voice dictionary processes Q to %q, want it removed", got)
 	}
+
+	// Alt+F4 (WM_CLOSE) is Cancel, as Escape (wxDialog's close handler):
+	// the entry dialog closes, focus back on Add; then the dictionary dialog
+	// closes, dropping the entry it added, NVDA speaking focus back in the
+	// document. NVDA says the same for either key, and the results match.
+	type closed struct {
+		said    []string
+		results []string
+	}
+	closeWith := func(key string) closed {
+		t.Helper()
+		var c closed
+		open(dictTemporary, "Temporary dictionary", "dialog", "Dictionary entries", "list", "Alt plus D")
+		step("Alt+A")
+		step("q")
+		step("Enter")
+		step("Tab", "Add", "button", "Alt plus A")
+		step("Enter", "Add Dictionary Entry", "dialog", "Pattern", "edit", "Alt plus P", "blank")
+		step("z", "z")
+		from := len(a.said)
+		c.results = append(c.results, step(key, "Temporary dictionary", "dialog", "Add", "button", "Alt plus A"))
+		if d := a.nvda.settingsPanel; d == nil || d.dict == nil || d.dict.entry != nil || len(d.dict.entries) != 1 {
+			t.Fatalf("%s in the entry dialog: it didn't close, back in the dictionary dialog", key)
+		}
+		c.results = append(c.results, step(key))
+		c.said = preset.NVDASaid(a.said[from:])
+		if a.nvda.settingsPanel != nil || speechDictsOff(a.nvda) {
+			t.Fatalf("%s: the dictionary dialog is still open", key)
+		}
+		if len(a.nvda.settings.TemporaryDictionary) != 0 {
+			t.Errorf("%s applied the entry: %+v", key, a.nvda.settings.TemporaryDictionary)
+		}
+		return c
+	}
+	if esc, altF4 := closeWith("Escape"), closeWith("Alt+F4"); !reflect.DeepEqual(esc, altF4) {
+		t.Errorf("Alt+F4 closed the dialogs as %+v, Escape as %+v", altF4, esc)
+	}
 }

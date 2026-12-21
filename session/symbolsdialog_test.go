@@ -230,4 +230,36 @@ func TestSymbolsDialog(t *testing.T) {
 	if got := st.settings.UserSymbols; !reflect.DeepEqual(got, want) {
 		t.Errorf("after NVDA+Control+R: %+v, want %+v", got, want)
 	}
+
+	// Alt+F4 (WM_CLOSE) is Cancel, as Escape (wxDialog's close handler):
+	// the Add Symbol dialog closes adding nothing, focus back on Add; then
+	// the dialog closes dropping the symbol it removed, NVDA speaking focus
+	// back in the document as for Escape.
+	closeWith := func(key string) (said, results []string) {
+		t.Helper()
+		open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of "+n)
+		step("Alt+a", "Add Symbol", "dialog", "Symbol:", "edit", "Alt plus S", "blank")
+		step("ʭ")
+		from := len(a.said)
+		results = append(results, step(key, "Symbol Pronunciation (English)", "dialog", "Add", "button", "Alt plus A"))
+		if d := a.nvda.settingsPanel; d == nil || d.symbols == nil || d.symbols.add != nil || len(d.symbols.symbols) != 4773 {
+			t.Fatalf("%s in the Add Symbol dialog: it didn't close adding nothing", key)
+		}
+		for range 10 {
+			step("ArrowDown")
+		}
+		step("Delete")
+		results = append(results, step(key))
+		if a.nvda.settingsPanel != nil {
+			t.Fatalf("%s: the dialog is still open", key)
+		}
+		if got := a.nvda.settings.UserSymbols; !reflect.DeepEqual(got, want) {
+			t.Errorf("after %s: %+v, want %+v", key, got, want)
+		}
+		return preset.NVDASaid(a.said[from:]), results
+	}
+	escSaid, escResults := closeWith("Escape")
+	if said, results := closeWith("Alt+F4"); !reflect.DeepEqual(said, escSaid) || !reflect.DeepEqual(results, escResults) {
+		t.Errorf("Alt+F4 closed the dialogs saying %q (%q), Escape %q (%q)", said, results, escSaid, escResults)
+	}
 }

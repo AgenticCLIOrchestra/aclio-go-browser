@@ -138,6 +138,26 @@ func TestE2ENVDASpeechDictDialogs(t *testing.T) {
 	step("d")
 	step("v", "Voice dictionary (oneCore-Microsoft David - English (United States) dot dic)", "dialog", "Dictionary entries", "list", "Alt plus D")
 	step("Escape")
+	// Alt+F4 (WM_CLOSE) is Cancel, as Escape: the entry dialog closes, back
+	// on the list, then the dictionary dialog closes dropping the entry it
+	// added, NVDA back in the document, the page spoken as before.
+	step("NVDA+n")
+	step("p")
+	step("d")
+	step("d", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D")
+	step("Alt+a", "Add Dictionary Entry", "dialog", "Pattern", "edit", "Alt plus P", "blank")
+	typeText("welcome")
+	step("Enter", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
+		"Pattern: welcome; case: off; Type: Anywhere", "1 of 1")
+	step("Enter", "Edit Dictionary Entry", "dialog", "Pattern", "edit", "Alt plus P", "welcome")
+	step("Alt+F4", "Default Dictionary", "dialog", "Dictionary entries", "list", "Alt plus D",
+		"Pattern: welcome; case: off; Type: Anywhere", "1 of 1")
+	if got := step("Alt+F4"); !slices.Contains(got, "document") || b.nvda.settingsPanel != nil || len(NVDASettings(b).DefaultDictionary) != 0 {
+		t.Errorf("Alt+F4 in the dictionary dialog: %q, entries %+v", got, NVDASettings(b).DefaultDictionary)
+	}
+	if got := step("Control+Home"); !slices.Contains(got, "Welcome") {
+		t.Errorf("Control+Home after Alt+F4: %q, want Welcome", got)
+	}
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)
 	}

@@ -323,7 +323,8 @@ Control+F5, Control+Shift+R or Shift+F5 reloads it ignoring the cache, Control+T
 Control+PageDown goes to the next tab and Control+Shift+Tab or
 Control+PageUp to the previous one (wrapping round), Control+1 to
 Control+8 go to that tab and Control+9 to the last one (the numpad digits too, only with Num Lock on), and Control+W or Control+F4
-closes the tab (not the only one). The result says what Chrome did
+closes the tab (not the only one). Alt+F4 would close Chrome's window: that
+isn't simulated, nothing happens and the page doesn't get the key. The result says what Chrome did
 ("Chrome went back to …"), or why nothing happened (no page to go back to,
 or the page's own key handler cancelled it: a page can cancel back,
 forward, reload and Control+1-9, not the other tab keys). You then hear
@@ -379,7 +380,7 @@ dialog, NVDA+F3 finds the next match and NVDA+Shift+F3 the previous one.
 When NVDA+F3 or NVDA+Shift+F3 finds nothing, NVDA just says "No next
 occurrence" or "No previous occurrence": no window opens and its cursor
 stays. Only the dialog's Enter, finding nothing, opens NVDA's "0 matches"
-message box, which Enter closes.
+message box, which Enter, Escape or Alt+F4 closes.
 
 Chrome's context menu opens when you press the Applications key (ContextMenu)
 or Shift+F10 and the page doesn't cancel its contextmenu event (in browse
@@ -448,7 +449,7 @@ prompt, which takes focus: NVDA says the site and "wants to:" with what
 it asks ("Show notifications", "Know your location", "Use your cameras", "Use
 your microphones"), "dialog", the lines, then the first button ("Allow", "button").
 Tab and Shift+Tab move between Allow and Block, Enter or Space presses the
-focused one, and Escape closes the prompt without answering (the page may ask
+focused one, and Escape or Alt+F4 closes the prompt without answering (the page may ask
 again). The location, camera and microphone prompts have three buttons instead:
 "Allow while visiting the site", "Allow this time" (remembered only until the last tab of the site navigates to another site or closes) and "Never
 allow". The result of the action that opened the prompt says it has focus.
@@ -788,7 +789,9 @@ NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
 Elements List, Find dialog, settings dialog, message windows, NVDA menu and
 Exit dialog) keep every
-key from the page, but NVDA's global commands run there as in any window:
+key from the page (Alt+F4 closes each of them as Escape or Cancel does, NVDA
+reading where you are again; in the screen curtain's warning it does nothing, as
+Escape), but NVDA's global commands run there as in any window:
 NVDA+Tab says the focused control, NVDA+T the window's title ("Elements
 List", "Find", "NVDA Settings: Browse Mode (normal configuration)"), NVDA+Up
 arrow the focused field's text and NVDA+Shift+Up arrow its selection, and
@@ -877,7 +880,7 @@ Shift+Tab from the first control reaches the categories list, where the
 arrows choose another panel (Review Cursor, with Follow system focus, and
 Document Navigation, with Paragraph style, have no key of their own) and Tab
 goes into it; Control+Tab moves to the next panel from anywhere. Enter (OK)
-saves the settings of every panel you changed, at once; Escape (Cancel)
+saves the settings of every panel you changed, at once; Escape or Alt+F4 (Cancel)
 drops them; either way NVDA reads where you are in the page again.
 VoiceOver hears none of it.
 
@@ -901,7 +904,7 @@ defaults, Save configuration, Donate, Exit), read as NVDA reads a menu item:
 its name, "subMenu" for a submenu, its access letter ("Preferences",
 "subMenu", "P"). Right arrow or Enter opens a submenu, Left arrow or Escape
 closes one, an item's access letter chooses it, Enter runs it; Escape in
-the menu closes it, back where you were. Settings... (under Preferences)
+the menu, or Alt+F4, closes it, back where you were. Settings... (under Preferences)
 opens the settings dialog on its General panel, View log (under Tools)
 NVDA's Log Viewer, Save and Revert do as NVDA+Control+C and NVDA+Control+R,
 and Reset configuration to factory defaults resets, then offers OK (keep)
@@ -910,7 +913,7 @@ Configuration Profiles dialog, as NVDA+Control+P does. The other items
 aren't simulated:
 the menu closes and the action's result says so. NVDA+Q, or Exit, opens the
 "Exit NVDA" dialog: a combo box of what to do (Exit, Restart, …), then OK
-and Cancel; Escape cancels. OK doesn't end anything: the dialog closes and
+and Cancel; Escape or Alt+F4 cancels. OK doesn't end anything: the dialog closes and
 the result says NVDA would have exited (or restarted). While one of NVDA's
 message boxes waits for an answer, NVDA+N only says "Action unavailable
 while a dialog requires a response"; NVDA+Q would open the Exit dialog over
@@ -920,7 +923,7 @@ NVDA+Control+P opens NVDA's "Configuration Profiles" dialog: a list of
 "(normal configuration)" and the preset's profiles, each with its states
 ("Reading (editing, manual)"), then Manual activate, New, Rename, Delete,
 Triggers..., the "Temporarily disable all triggers" check box and Close
-(Escape). A profile overrides some settings while it is active: by hand
+(Escape or Alt+F4). A profile overrides some settings while it is active: by hand
 (Manual activate), as Chrome has the focus (an "app:chrome" trigger) or
 during say all (a "sayAll" trigger). The keys that change a setting change
 the profile being edited, the synthesizer and its voice, rate, pitch and volume
@@ -936,7 +939,7 @@ warning when enabling Screen Curtain" check box and Yes. Yes (Alt+Y) turns
 the curtain on, "(sound: screen curtain on)", then "Temporary Screen
 curtain, enabled until next restart"; press the key twice in the same list of actions (the second press
 reads the dialog again) and Yes says "Screen curtain enabled", kept in
-NVDA's configuration. No (Alt+N, or Enter on No) says nothing; Escape does
+NVDA's configuration. No (Alt+N, or Enter on No) says nothing; Escape and Alt+F4 do
 nothing there. With the curtain on the key says "Screen curtain disabled".
 The sounds play in every speech mode.
 
@@ -948,7 +951,7 @@ default answer, selected. NVDA reads it as focus lands in it ("example.com
 says", "dialog", "Delete?", "OK", "button"), and the action that opened it
 says a dialog is open. Until it closes the page is frozen and the dialog
 keeps every key: Tab and Shift+Tab move between its controls, Enter or Space
-presses the focused button, Escape cancels, and in `prompt()` you type the
+presses the focused button, Escape or Alt+F4 cancels, and in `prompt()` you type the
 answer (Enter is OK). Any other action on the page fails meanwhile. NVDA's review
 cursor and object navigation work in it as anywhere: if focus skipped the
 message, NVDA+Numpad8 goes up to the dialog ("example.com says", "dialog",
@@ -971,7 +974,7 @@ is open. Until it closes it keeps every key: type the name of one of your
 artifacts (a plain name, as `listArtifacts` lists them; for an input that
 takes several files, each name in double quotes: `"a.txt" "b.txt"`) and
 press Enter to upload it; Tab and Shift+Tab move between File name, Open and
-Cancel; Escape cancels. A name that isn't an artifact gives Windows' "File
+Cancel; Escape or Alt+F4 cancels. A name that isn't an artifact gives Windows' "File
 not found" message: Enter closes it, back in File name. When the dialog
 closes NVDA speaks where focus is in the page again, then you hear what the
 page did with the file. VoiceOver reads this dialog as it reads a

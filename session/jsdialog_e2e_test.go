@@ -362,6 +362,61 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		t.Errorf("NVDA+Numpad5 after the confirm: NVDA %q", nvda)
 	}
 
+	// Alt+F4, Windows' close key, closes each dialog as Escape does: alert
+	// dismissed, confirm and prompt cancelled (false, null), both readers
+	// saying what they say after Escape, the page's focus again; the page
+	// gets no keydown for it. On the page, it would close Chrome's window:
+	// not simulated, nothing said, the page gets no keydown.
+	keydowns := func() any {
+		v, err := b.active.Evaluate(`() => window.keydowns`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if _, err := b.active.Evaluate(`() => { window.keydowns = 0; addEventListener("keydown", () => window.keydowns++, true); }`); err != nil {
+		t.Fatal(err)
+	}
+	for _, sel := range []string{"#a", "#c", "#p"} {
+		// Each run starts with focus on another button, so VoiceOver comes
+		// back to a new item (and gives its hint) both times.
+		other := "#c"
+		if sel == "#c" {
+			other = "#a"
+		}
+		reset := func() {
+			if _, err := b.active.Evaluate(`() => { window.r = "unset"; }`); err != nil {
+				t.Fatal(err)
+			}
+			browseStep(t, b, js(`document.querySelector("`+other+`").focus()`))
+		}
+		reset()
+		browseStep(t, b, click(sel))
+		escNVDA, escVO, _ := browseStep(t, b, press("Escape"))
+		escR := result()
+		reset()
+		browseStep(t, b, click(sel))
+		nvda, vo, results := browseStep(t, b, press("Alt+F4"))
+		if !reflect.DeepEqual(nvda, escNVDA) || !reflect.DeepEqual(vo, escVO) || len(nvda) == 0 || len(results) != 1 || !strings.HasPrefix(results[0], "Alt+F4: ") || !strings.Contains(results[0], "dismissed") {
+			t.Errorf("Alt+F4 in %s's dialog: NVDA %q, VoiceOver %q, results %q; after Escape NVDA %q, VoiceOver %q", sel, nvda, vo, results, escNVDA, escVO)
+		}
+		if r := result(); dialogOpen(gateOf(b)) || !reflect.DeepEqual(r, escR) || r == "unset" {
+			t.Errorf("Alt+F4 in %s's dialog: open %v, answer %v, want %v as Escape", sel, dialogOpen(gateOf(b)), r, escR)
+		}
+	}
+	nvda, vo, results = browseStep(t, b, press("Alt+F4"))
+	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "isn't simulated") || !strings.Contains(results[0], "didn't reach the page") {
+		t.Errorf("Alt+F4 on the page: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	// Input help only names it.
+	nvda, _, _ = browseStep(t, b, press("NVDA+1"), press("Alt+F4"), press("NVDA+1"))
+	if !slices.Contains(nvda, "alt plus f 4") {
+		t.Errorf("Alt+F4 in input help: NVDA %q", nvda)
+	}
+	if n := keydowns(); n != 0.0 && n != 0 {
+		t.Errorf("the page got %v keydowns for Alt+F4 (and Escape) in and out of its dialogs and in input help", n)
+	}
+
 	// While it is open, an action on the page fails rather than hang.
 	browseStep(t, b, click("#a"))
 	if d := Perform(b, []action.Action{click("#c")}); d[0].Succeeded {
@@ -387,5 +442,17 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	browseStep(t, b, press("Enter"))
 	if u := b.active.URL(); !strings.HasSuffix(u, "/leave") {
 		t.Errorf("Cancel left the page: %s", u)
+	}
+	// Alt+F4 is Cancel there too: the page stays, both readers back on its
+	// focus as after Escape.
+	browseStep(t, b, click("#away"))
+	escNVDA, escVO, _ := browseStep(t, b, press("Escape"))
+	browseStep(t, b, click("#away"))
+	nvda, vo, results = browseStep(t, b, press("Alt+F4"))
+	if !reflect.DeepEqual(nvda, escNVDA) || !reflect.DeepEqual(vo, escVO) || len(results) != 1 || !strings.HasPrefix(results[0], "Alt+F4: ") || dialogOpen(gateOf(b)) {
+		t.Errorf("Alt+F4 in beforeunload: NVDA %q, VoiceOver %q, results %q; after Escape NVDA %q, VoiceOver %q", nvda, vo, results, escNVDA, escVO)
+	}
+	if u := b.active.URL(); !strings.HasSuffix(u, "/leave") {
+		t.Errorf("Alt+F4 left the page: %s", u)
 	}
 }

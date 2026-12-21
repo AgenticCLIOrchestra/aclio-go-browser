@@ -102,6 +102,23 @@ func TestE2EElementsList(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) == 0 || nvda[0] != "Doc" {
 		t.Errorf("Escape after the global commands: NVDA %q, want the document", nvda)
 	}
+
+	// Alt+F4 (WM_CLOSE) closes it as Escape, its Cancel button, does: NVDA
+	// says the same, back in the document, and the page gets no keydown.
+	if _, err := b.active.Evaluate(`() => { window.keydowns = 0; addEventListener("keydown", () => window.keydowns++, true); }`); err != nil {
+		t.Fatal(err)
+	}
+	escNVDA, _, escResults := browseStep(t, b, press("NVDA+F7"), press("Tab"), typeKeys("se"), press("Escape"))
+	nvda, vo, results := browseStep(t, b, press("NVDA+F7"), press("Tab"), typeKeys("se"), press("Alt+F4"))
+	if !reflect.DeepEqual(nvda, escNVDA) || len(vo) != 0 || len(nvda) == 0 || results[len(results)-1] != escResults[len(escResults)-1] {
+		t.Errorf("Alt+F4 in the Elements List: NVDA %q (VoiceOver %q), results %q; after Escape NVDA %q, results %q", nvda, vo, results, escNVDA, escResults)
+	}
+	if st := b.nvda; st == nil || st.dialog != nil || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Error("Alt+F4 left the Elements List open, or out of browse mode")
+	}
+	if v, err := b.active.Evaluate(`() => window.keydowns`); err != nil || (v != 0 && v != 0.0) {
+		t.Errorf("the page got %v keydowns (%v)", v, err)
+	}
 }
 
 // The Landmarks type: a landmark by its name and landmark word, a named
