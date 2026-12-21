@@ -569,7 +569,7 @@ func voImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElem
 		// A link only matters when it may hold an image: ask the page first,
 		// as building the whole tree costs more on a large page.
 		var has bool
-		if voCallBackendInto(a, fe.NodeID, "function () { return !!this.querySelector('img, svg, [role=img], [role=graphics-document]'); }", &has) == nil && !has {
+		if voCallBackendInto(a, fe.NodeID, "function () { return !!this.querySelector('img, svg, [role=img], [role=graphics-document], [role=graphics-symbol]'); }", &has) == nil && !has {
 			return fe
 		}
 	}

@@ -434,6 +434,14 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("doc-chapter"), Name: ptr("One")}, []string{"One", "chapter"}},
 		{&FocusedElement{Role: ptr("doc-noteref"), Name: ptr("1")}, []string{"1", "note reference"}},
 		{&FocusedElement{Role: ptr("doc-backlink"), Name: ptr("Back")}, []string{"Back", "back link"}},
+		// WAI-ARIA Graphics: Chromium's IDS_AX_ROLE_GRAPHICS_DOCUMENT, _OBJECT,
+		// _SYMBOL, said named or not (a graphics-symbol is an AXImage, but
+		// keeps its own word, not AppKit's "image").
+		{&FocusedElement{Role: ptr("graphics-document"), Name: ptr("Sales chart")}, []string{"Sales chart", "graphics document"}},
+		{&FocusedElement{Role: ptr("graphics-document"), Name: ptr("")}, []string{"graphics document"}},
+		{&FocusedElement{Role: ptr("graphics-object"), Name: ptr("Bar")}, []string{"Bar", "graphics object"}},
+		{&FocusedElement{Role: ptr("graphics-object"), Name: ptr("")}, []string{"graphics object"}},
+		{&FocusedElement{Role: ptr("graphics-symbol"), Name: ptr("Star")}, []string{"Star", "graphics symbol"}},
 		// TetraLogical (VoiceOver with Chrome 139): a progress bar's value as a
 		// percentage of its range, its value text as it is, an indeterminate
 		// one's none; a meter's value before its name, none when

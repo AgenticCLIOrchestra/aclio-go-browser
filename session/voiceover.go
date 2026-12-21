@@ -2644,7 +2644,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 			return voStop(buf, n) && (slices.Contains(voFindControlRoles, f(n).Role) || f(n).Editable)
 		}
 	case "g":
-		match = func(n int) bool { return role("img", "image")(n) || voStop(buf, n) && f(n).ChromeRole == voSvgRole }
+		match = func(n int) bool { return voStop(buf, n) && (voIsImage(f(n).Role) || f(n).ChromeRole == voSvgRole) }
 	case "h":
 		match = role("heading")
 	case "l":
@@ -3140,7 +3140,7 @@ var voGroupRoles = preset.VoiceOverGroupRoles
 
 // voLeafRoles are the roles VoiceOver reads as one item.
 var voLeafRoles = map[string]bool{
-	"heading": true, "link": true, "button": true, "image": true, "img": true, voSvgRole: true, "textbox": true,
+	"heading": true, "link": true, "button": true, "image": true, "img": true, voSvgRole: true, "graphics-symbol": true, "textbox": true,
 	"searchbox": true, "combobox": true, "checkbox": true, "radio": true, "switch": true,
 	"slider": true, "spinbutton": true, "listitem": true, "cell": true, "gridcell": true,
 	"columnheader": true, "rowheader": true, "option": true, "menuitem": true,
@@ -3157,7 +3157,8 @@ var voLeafRoles = map[string]bool{
 // a name of another role is named by its text (a list item, a cell).
 var voControlRoles = map[string]bool{
 	"textbox": true, "searchbox": true, "combobox": true, "slider": true, "spinbutton": true,
-	"progressbar": true, "meter": true, "image": true, "img": true, voSvgRole: true, "separator": true,
+	"progressbar": true, "meter": true, "image": true, "img": true, voSvgRole: true, "graphics-symbol": true,
+	"separator": true,
 }
 
 // voSvgRole is Chromium's internal role for an <svg> root, which CDP gives
@@ -3170,10 +3171,14 @@ var voControlRoles = map[string]bool{
 const voSvgRole = "SvgRoot"
 
 // voIsImage reports whether role is one VoiceOver gets as an image
-// (NSAccessibilityImageRole): an <img> or role="img", or an <svg> root
-// (voSvgRole).
+// (NSAccessibilityImageRole): an <img> or role="img", an <svg> root
+// (voSvgRole), or role="graphics-symbol", the one WAI-ARIA Graphics role
+// Chromium's macOS mapping hands VoiceOver as NSAccessibilityImageRole
+// (nativeRoleFromAXRole:) and counts as an image (IsImage,
+// ax_role_properties.cc). It keeps its own role word, "graphics symbol"
+// (preset's roleWords). Medium confidence, from the source: no recording.
 func voIsImage(role string) bool {
-	return role == "image" || role == "img" || role == voSvgRole
+	return role == "image" || role == "img" || role == voSvgRole || role == "graphics-symbol"
 }
 
 // buildVoTree reads the accessibility tree of a's tab.
