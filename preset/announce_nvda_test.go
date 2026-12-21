@@ -27,7 +27,7 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("checkbox"), Name: ptr("All"), AXState: AXState{Checked: ptr("mixed")}}, []string{"All", "check box", "half checked"}},
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Settings"), AXState: AXState{Level: ptr(2)}}, []string{"Settings", "heading", "level 2"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false), HasPopup: ptr("listbox")}},
-			[]string{"Size", "combo box", "Large", "collapsed"}},
+			[]string{"Size", "combo box", "Large", "collapsed", "opens list"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list"), Expanded: ptr(false), HasPopup: ptr("listbox")}},
 			[]string{"City", "combo box", "collapsed", "has auto complete"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu button", "expanded", "subMenu"}},
@@ -1287,6 +1287,71 @@ func TestNVDAButtonPopupRoles(t *testing.T) {
 		}
 		if got := NVDABrowseEnter(nil, nil, f, BrowseQuickNav); !reflect.DeepEqual(got, c.quick) {
 			t.Errorf("aria-haspopup=%q quick nav: %q, want %q", c.popup, got, c.quick)
+		}
+	}
+}
+
+// A combo box's popup, as Ia2Web._get_states and processAndLabelStates give
+// it: the generic HASPOPUP (aria-haspopup true or menu, a native <select>'s
+// menu) is dropped on a combo box, a typed one ("opens list", "opens
+// dialog") is said. A combo box with no aria-haspopup (or false) has Blink's
+// implicit listbox; a native <select> has menu; autocomplete drops the
+// popup in focus mode; a native Windows dialog's combo box has no IA2
+// haspopup. On focus and in browse mode by quick navigation.
+func TestNVDAComboBoxPopup(t *testing.T) {
+	for _, c := range []struct {
+		label  string
+		name   string
+		value  string
+		state  AXState
+		focus  []string
+		browse []string
+	}{
+		{"implicit listbox", "Size", "Large", AXState{Expanded: ptr(false)},
+			[]string{"Size", "combo box", "Large", "collapsed", "opens list"}, []string{"Size", "combo box", "collapsed", "opens list", "Large"}},
+		{"haspopup false", "Size", "Large", AXState{Expanded: ptr(false), HasPopup: ptr("false")},
+			[]string{"Size", "combo box", "Large", "collapsed", "opens list"}, []string{"Size", "combo box", "collapsed", "opens list", "Large"}},
+		{"haspopup dialog", "Date", "", AXState{Expanded: ptr(false), HasPopup: ptr("dialog")},
+			[]string{"Date", "combo box", "collapsed", "opens dialog"}, []string{"Date", "combo box", "collapsed", "opens dialog"}},
+		{"haspopup grid", "Date", "", AXState{Expanded: ptr(false), HasPopup: ptr("grid")},
+			[]string{"Date", "combo box", "collapsed", "opens grid"}, []string{"Date", "combo box", "collapsed", "opens grid"}},
+		{"haspopup tree", "Folder", "", AXState{Expanded: ptr(false), HasPopup: ptr("tree")},
+			[]string{"Folder", "combo box", "collapsed", "opens tree"}, []string{"Folder", "combo box", "collapsed", "opens tree"}},
+		{"haspopup menu", "Size", "Large", AXState{Expanded: ptr(false), HasPopup: ptr("menu")},
+			[]string{"Size", "combo box", "Large", "collapsed"}, []string{"Size", "combo box", "collapsed", "Large"}},
+		{"haspopup true", "Size", "Large", AXState{Expanded: ptr(false), HasPopup: ptr("true")},
+			[]string{"Size", "combo box", "Large", "collapsed"}, []string{"Size", "combo box", "collapsed", "Large"}},
+		{"native select", "Fruit", "Apples", AXState{Expanded: ptr(false), SelectElement: true},
+			[]string{"Fruit", "combo box", "Apples", "collapsed"}, []string{"Fruit", "combo box", "collapsed", "Apples"}},
+		{"native select menu", "Fruit", "Apples", AXState{Expanded: ptr(false), SelectElement: true, HasPopup: ptr("menu")},
+			[]string{"Fruit", "combo box", "Apples", "collapsed"}, []string{"Fruit", "combo box", "collapsed", "Apples"}},
+	} {
+		fe := &FocusedElement{Role: ptr("combobox"), Name: ptr(c.name), AXState: c.state}
+		if c.value != "" {
+			fe.Value = ptr(c.value)
+		}
+		if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, c.focus) {
+			t.Errorf("%s focus: %q, want %q", c.label, got, c.focus)
+		}
+		f := BrowseField{Role: "combobox", Name: c.name, Content: c.value, AXState: c.state}
+		if got := NVDABrowseEnter(nil, nil, f, BrowseQuickNav); !reflect.DeepEqual(got, c.browse) {
+			t.Errorf("%s quick nav: %q, want %q", c.label, got, c.browse)
+		}
+	}
+	// Autocomplete drops the popup, implicit or typed, in focus mode.
+	for _, p := range []*string{nil, ptr("listbox"), ptr("dialog")} {
+		fe := &FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list"), Expanded: ptr(false), HasPopup: p}}
+		if got, want := AnnounceNVDA(nil, nil, fe, nil), []string{"City", "combo box", "collapsed", "has auto complete"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("autocomplete haspopup=%q focus: %q, want %q", deref(p), got, want)
+		}
+		// Browse mode reads the buffer, which keeps the popup.
+		popup := "opens list"
+		if p != nil && *p == "dialog" {
+			popup = "opens dialog"
+		}
+		f := BrowseField{Role: "combobox", Name: "City", AXState: AXState{Autocomplete: ptr("list"), Expanded: ptr(false), HasPopup: p}}
+		if got, want := NVDABrowseEnter(nil, nil, f, BrowseQuickNav), []string{"City", "combo box", "collapsed", "has auto complete", popup}; !reflect.DeepEqual(got, want) {
+			t.Errorf("autocomplete haspopup=%q quick nav: %q, want %q", deref(p), got, want)
 		}
 	}
 }

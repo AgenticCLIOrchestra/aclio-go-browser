@@ -1619,7 +1619,7 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		fe.Role, fe.Checked = str("checkbox"), str(strconv.FormatBool(v == 1))
 	case ctlCombo:
 		collapsed := false
-		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, d, ctlChoices(d, c)[v])), &collapsed
+		fe.Role, fe.Value, fe.Expanded, fe.Win32 = str("combobox"), str(choiceLabel(loc, d, ctlChoices(d, c)[v])), &collapsed, true
 	case ctlButton:
 		fe.Role = str("button")
 	case ctlText:

@@ -97,7 +97,7 @@ func findElement(loc *nvdalocale.Locale, d *findDialog) *preset.FocusedElement {
 		label := nvdalocale.T(loc, "", "Type the text you wish to find")
 		fe := &preset.FocusedElement{Role: str("textbox"), Name: str(label), Value: str(string(d.text)), NodeID: 400, Context: dialog}
 		if d.combo { // the combo box's edit
-			fe.Context = append(dialog, preset.ContextItem{Role: "combobox", Name: label})
+			fe.Context = append(dialog, preset.ContextItem{Role: "combobox", Name: label, State: preset.AXState{Win32: true}})
 		}
 		fe.Editable = true
 		return fe

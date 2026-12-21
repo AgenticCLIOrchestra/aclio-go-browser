@@ -645,7 +645,7 @@ func exitElement(loc *nvdalocale.Locale, d *exitDialog) *preset.FocusedElement {
 	collapsed := false
 	fe := &preset.FocusedElement{Role: str("combobox"), Name: str(name), Value: str(nvdalocale.T(loc, "", exitActions[d.choice].label)),
 		NodeID: exitNodeChoice, Context: ctx}
-	fe.Expanded = &collapsed
+	fe.Expanded, fe.Win32 = &collapsed, true
 	fe.KeyShortcuts = accelOf(label)
 	return fe
 }

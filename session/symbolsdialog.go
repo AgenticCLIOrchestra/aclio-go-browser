@@ -435,7 +435,7 @@ func symbolsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Foc
 	switch c.kind {
 	case ctlCombo:
 		collapsed := false
-		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, d, c.choices[d.vals[d.focus]])), &collapsed
+		fe.Role, fe.Value, fe.Expanded, fe.Win32 = str("combobox"), str(choiceLabel(loc, d, c.choices[d.vals[d.focus]])), &collapsed, true
 	case ctlButton:
 		fe.Role = str("button")
 	case ctlEdit:

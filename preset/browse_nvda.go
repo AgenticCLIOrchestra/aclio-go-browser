@@ -136,7 +136,7 @@ const (
 // it is worded as on focus, a <math> with its own (MathMLMath) and a
 // <figcaption> with its own (Figcaption, NVDA's caption).
 func browseElement(f BrowseField) element {
-	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid}
+	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid, inBuffer: true}
 	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" {
 		e.chromeRole = f.ChromeRole
 	}

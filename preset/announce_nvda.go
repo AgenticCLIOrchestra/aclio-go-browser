@@ -332,6 +332,22 @@ func hasPopup(e element) bool {
 	return e.state.HasPopup != nil && *e.state.HasPopup != "" && *e.state.HasPopup != "false"
 }
 
+// popupNVDA is the IA2 haspopup value Chromium gives NVDA for e, "" for
+// none: its aria-haspopup (AXState.HasPopup), else, as Blink's
+// ComputeHasPopupForSerialization does, "listbox" for a combo box that
+// isn't a native <select> (a <select> gets "menu", which NVDA doesn't say on
+// a combo box either). A native Windows dialog's combo box (Win32) is an
+// MSAA object with no IA2 attributes, so it gets none.
+func popupNVDA(e element) string {
+	if hasPopup(e) {
+		return *e.state.HasPopup
+	}
+	if isComboBox(e) && !e.state.Win32 {
+		return "listbox"
+	}
+	return ""
+}
+
 // popUpButtonNVDA is whether a button's popup makes it Chromium's
 // kPopUpButton (ROLE_SYSTEM_BUTTONMENU, NVDA's MENUBUTTON): any popup but a
 // dialog, which Blink's AXObject::ButtonRoleType leaves a kButton (NVDA's
@@ -1577,13 +1593,27 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	case st.ReadOnly && (behaviourKindNVDA(e, r) == "EDITABLETEXT" || r.kind == "CHECKBOX"):
 		add(7, "read only")
 	}
-	popup := hasPopup(e) && r.kind != "COMBOBOX" && st.Autocomplete == nil
+	// The popup NVDA says: Ia2Web._get_states maps IA2's haspopup through
+	// aria.ariaHaspopupValuesToNVDAStates (true and menu stay HASPOPUP,
+	// "subMenu"; dialog, grid, listbox and tree become the typed
+	// HASPOPUP_DIALOG and so on), after IAccessible._get_states has dropped
+	// HASPOPUP with AUTOCOMPLETE (the focus object only: the browse mode
+	// buffer maps the popup in gecko_ia2._normalizeControlField with no
+	// AUTOCOMPLETE check). On a combo box processAndLabelStates drops
+	// only the generic HASPOPUP, so a typed one is still said: "opens list"
+	// (popupNVDA gives a combo box Blink's implicit listbox).
+	kind := popupNVDA(e)
+	generic := kind == "true" || kind == "menu"
+	if (st.Autocomplete != nil && !e.inBuffer) || (r.kind == "COMBOBOX" && generic) {
+		kind = ""
+	}
+	popup := kind != ""
 	// A menu item drops its expanded state only for the generic popup
 	// (processAndLabelStates: State.HASPOPUP, from aria-haspopup true or
 	// menu, "subMenu"); one opening a dialog, grid, list or tree keeps it, as
 	// Ia2Web._get_states has made its popup HASPOPUP_DIALOG and the like. A
 	// query keeps it for every value.
-	submenu := popup && (*st.HasPopup == "true" || *st.HasPopup == "menu")
+	submenu := popup && generic
 	if st.Expanded != nil && (query || !(r.kind == "MENUITEM" && submenu)) {
 		if *st.Expanded {
 			add(8, "expanded")
@@ -1592,7 +1622,7 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		}
 	}
 	if popup {
-		switch *st.HasPopup {
+		switch kind {
 		case "dialog":
 			add(47, "opens dialog")
 		case "grid":

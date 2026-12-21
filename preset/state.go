@@ -509,9 +509,11 @@ type AXState struct {
 	// the JSON.
 	ImageMap bool `json:"-"`
 	// Win32 is set (by the session) on a control of a native Windows dialog
-	// (the file chooser's), an MSAA object: NVDA gets no IA2 states from it,
-	// so an editable one has no EDITABLE (IAccessibleHandler maps it from
-	// IA2_STATE_EDITABLE alone). Not part of the JSON.
+	// (the file chooser's, or a combo box of one of NVDA's own wx dialogs),
+	// an MSAA object: NVDA gets no IA2 states or attributes from it, so an
+	// editable one has no EDITABLE (IAccessibleHandler maps it from
+	// IA2_STATE_EDITABLE alone) and a combo box has no IA2 haspopup (no
+	// "opens list"). Not part of the JSON.
 	Win32 bool `json:"-"`
 }
 
