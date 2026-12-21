@@ -172,18 +172,22 @@ func TestE2EVoiceOverGraphicsRoles(t *testing.T) {
 <p>Legend</p>
 <svg role="graphics-symbol" aria-label="Star" width="10" height="10"><path d="M0 0h10v10z"/></svg>
 <svg role="graphics-symbol" width="10" height="10"><path d="M0 0h10v10z"/></svg>
+<svg role="graphics-document" aria-label="Bars" width="10" height="10"><g role="graphics-object" aria-label="Bar 1"><path d="M0 0h10v10z"/></g><g role="graphics-object" aria-label="Bar 2"><path d="M0 0h10v10z"/></g></svg>
 <p>End</p>`)
 	heading := []string{"Sales", "heading level 1", onPage("heading level 1"), exitHint}
 	chart := []string{"Sales chart", "graphics document", onPage("graphics document"), exitHint}
 	star := []string{"Star", "graphics symbol", onPage("graphics symbol"), exitHint}
 	legend, end := []string{"Legend"}, []string{"End"}
+	bars := []string{"Bars", "graphics document", onPage("graphics document"), "To enter this graphics document, press Control-Option-Shift-Down Arrow.", exitHint}
+	bar1 := []string{"Bar 1", "graphics object", "You are currently on a graphics object, inside of a graphics document."}
+	bar2 := []string{"Bar 2", "graphics object", "You are currently on a graphics object, inside of a graphics document."}
 	for _, c := range []struct {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{heading, chart, legend, star, end}},
-		{preset.VoiceOverImagesNever, [][]string{heading, chart, legend, end}},
-		{preset.VoiceOverImagesAlways, [][]string{heading, chart, legend, star, {"graphics symbol", onPage("graphics symbol"), exitHint}, end}},
+		{"", [][]string{heading, chart, legend, star, bars, bar1, bar2, end}},
+		{preset.VoiceOverImagesNever, [][]string{heading, chart, legend, bars, bar1, bar2, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, chart, legend, star, {"graphics symbol", onPage("graphics symbol"), exitHint}, bars, bar1, bar2, end}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -205,7 +209,7 @@ func TestE2EVoiceOverGraphicsRoles(t *testing.T) {
 		items = append(items, it.text)
 	}
 	a.mu.Unlock()
-	if want := []string{"Sales heading level 1", "Sales chart graphics document", "Legend", "Star graphics symbol", "graphics symbol", "End"}; !reflect.DeepEqual(items, want) {
+	if want := []string{"Sales heading level 1", "Sales chart graphics document", "Legend", "Star graphics symbol", "graphics symbol", "Bar 1 graphics object", "Bar 2 graphics object", "End"}; !reflect.DeepEqual(items, want) {
 		t.Errorf("Item Chooser: %q, want %q", items, want)
 	}
 	browseStep(t, b, press("Escape"))

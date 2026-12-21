@@ -777,11 +777,25 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 	// no text or item in it is one item to VoiceOver, as the cursor reads it
 	// (voTreeKindOf): the Item Chooser's "Sales chart graphics document". One
 	// with text or items in it stays layout, they its items.
+	// Children are settled before their parent, so a document holding
+	// graphics-objects keeps them as items and is layout itself.
 	if voiceOver {
-		for i := range b.nodes {
+		done := make([]bool, len(b.nodes))
+		var settle func(i int)
+		settle = func(i int) {
+			if done[i] {
+				return
+			}
+			done[i] = true
+			for _, c := range b.nodes[i].children {
+				settle(c)
+			}
 			if r := b.nodes[i].field.Role; (r == "graphics-document" || r == "graphics-object") && !b.nodes[i].ax.Ignored && b.nodes[i].field.Content == "" && !voBufHasItem(b, i) {
 				b.nodes[i].cat = preset.BrowseSingleLine
 			}
+		}
+		for i := range b.nodes {
+			settle(i)
 		}
 	}
 	// A <dl>'s items, counted by what its children render, so by category.
