@@ -8,7 +8,8 @@ import (
 )
 
 // descriptionFrom tells the description's source apart in Blink's order:
-// aria-describedby (when its targets have text), aria-description, a title,
+// aria-describedby (when the tree lists its targets: their text, typed in or
+// computed, as an <img>'s alt), aria-description, a title,
 // then another native source.
 func TestDescriptionFrom(t *testing.T) {
 	for _, c := range []struct {
@@ -18,6 +19,8 @@ func TestDescriptionFrom(t *testing.T) {
 	}{
 		{"", describedFrom{Title: "Saves"}, ""},
 		{"Enter your name", describedFrom{DescribedBy: true, Title: "Enter your name"}, "aria-describedby"},
+		{"opens in a new window", describedFrom{DescribedBy: true}, "aria-describedby"},
+		{"Saves the draft", describedFrom{DescribedBy: true, AriaDescription: "Saves the draft", Title: "Saves the draft"}, "aria-describedby"},
 		{"Work  address", describedFrom{AriaDescription: "Work address", Title: "Work address"}, "aria-description"},
 		{"Saves the draft", describedFrom{Title: " Saves\nthe draft "}, "title"},
 		{"Saves the draft", describedFrom{Title: "Other"}, "other"},

@@ -557,3 +557,41 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 	}
 	SetVoiceOverCustomActions(b, "")
 }
+
+const describedByRelationPage = `<!doctype html><title>Described by</title>
+<p><button id="start">Start</button></p>
+<p><a href="#x" aria-describedby="newwin">Docs</a><img id="newwin" alt="opens in a new window" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></p>
+<p><button id="reflected">Send</button><span id="rd">Sends the form</span></p>
+<p><button aria-describedby="empty" title="Saves the draft">Save</button><span id="empty"></span></p>
+<script>document.getElementById('reflected').ariaDescribedByElements = [document.getElementById('rd')];</script>`
+
+// A description from aria-describedby targets whose text Chromium computes
+// (an <img>'s alt) or that are set by element reflection
+// (ariaDescribedByElements) is from the related element, which Chromium on
+// macOS gives VoiceOver as the description, spoken with the element, not as
+// the help tag. A target with no text gives an empty description, the
+// title left out (Blink takes no other source). NVDA reads them as before.
+func TestE2EVoiceOverDescribedByRelation(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, describedByRelationPage), "/")
+	if err := b.active.Focus("#start"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		what     string
+		nvda, vo []string
+	}{
+		{"an <img alt> target", []string{"Docs", "link", "opens in a new window"},
+			[]string{"link", "Docs", "opens in a new window", onPage("link"), linkHint, exitHint}},
+		{"ariaDescribedByElements", []string{"Send", "button", "Sends the form"},
+			[]string{"Send", "button", "Sends the form", onPage("button"), buttonHint, exitHint}},
+		{"an empty target and a title", []string{"Save", "button"},
+			[]string{"Save", "button", onPage("button"), buttonHint, exitHint}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press("Tab"))
+		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", c.what, nvda, vo, c.nvda, c.vo)
+		}
+	}
+}

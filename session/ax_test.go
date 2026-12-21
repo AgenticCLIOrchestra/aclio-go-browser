@@ -185,6 +185,23 @@ func TestAXFromNodeDescription(t *testing.T) {
 	}
 }
 
+// The describedby relation's targets (CDP's relatedNodes) are kept, for
+// descriptionFrom; a node without one has none.
+func TestAXFromNodeDescribedBy(t *testing.T) {
+	for raw, want := range map[string][]int{
+		`{"description":{"value":"opens in a new window"},"properties":[{"name":"describedby","value":{"type":"idrefList","value":"newwin","relatedNodes":[{"backendDOMNodeId":7},{"backendDOMNodeId":9}]}}]}`: {7, 9},
+		`{"description":{"value":"Saves the draft"},"properties":[{"name":"details","value":{"type":"idrefList","relatedNodes":[{"backendDOMNodeId":4}]}}]}`:                                                   nil,
+	} {
+		var n cdpAXNode
+		if err := json.Unmarshal([]byte(raw), &n); err != nil {
+			t.Fatal(err)
+		}
+		if got := axFromNode(n).DescribedByIDs; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: describedby = %v, want %v", raw, got, want)
+		}
+	}
+}
+
 // ARIA roles pass through; known internal roles map to their ARIA stand-in;
 // any other internal role of an element is generic; text, line breaks, list
 // markers and the document have none.

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.9] - 2026-12-21
+
+### Fixed
+- VoiceOver: a description from `aria-describedby` targets whose text Chromium computes (an `<img>`'s `alt`, a nested label) or that are set by element reflection (`ariaDescribedByElements`) was taken for another source ("other"), so it was the help tag, left out of focus speech and spoken last in the hint. It now counts as from `aria-describedby`, as Blink's `kRelatedElement`, which Chromium on macOS gives VoiceOver as the description: `<a aria-describedby="newwin">Docs</a><img id="newwin" alt="opens in a new window">` says "link", "Docs", "opens in a new window". The source is now told by the tree's `describedby` relation (CDP's related nodes, those Blink takes the text of) instead of a DOM check of the targets' text and `aria-label`. NVDA is unchanged. Targets set only on `ElementInternals` aren't in CDP's relation and still count as another source
+- The README's VoiceOver descriptions paragraph says the tree gives the relation, not the source
+- New tests: `TestE2EVoiceOverDescribedByRelation` (an `<img alt>` target, `ariaDescribedByElements`, an empty target next to a title), `TestAXFromNodeDescribedBy`; updated: `TestDescriptionFrom`
+
 ## [0.386.8] - 2026-12-21
 
 ### Fixed
@@ -5227,6 +5234,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.9]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.8...v0.386.9
 [0.386.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.7...v0.386.8
 [0.386.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.6...v0.386.7
 [0.386.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.5...v0.386.6
