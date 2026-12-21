@@ -923,7 +923,8 @@ func contextElement(c ContextItem) element {
 // presents (presentableNVDA) is spoken as getObjectSpeech speaks it with
 // OutputReason.FOCUSENTERED, as on focus but without its value, its level
 // and its keyboard shortcut (but a list's): its name, its role (its
-// aria-roledescription, if any; a named cell's left unspoken, as on focus),
+// aria-roledescription, if any, spoken even for a named cell; otherwise a
+// named cell's role is left unspoken, as on focus),
 // its states, its description (not one equal to its name, which
 // getObjectPropertiesSpeech drops), and for a table cell its place (its row's
 // header text and number, its column's, as they changed since the cell
@@ -946,7 +947,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 		place, numbered, *cell = focusCellNVDA(loc, s, e, *cell)
 	}
 	out := appendNonEmpty(nil, c.Name)
-	if !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (c.Name == "" && !numbered) {
+	if deref(c.State.RoleDescription) != "" || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (c.Name == "" && !numbered) {
 		word := roleWordNVDA(loc, e, r)
 		if r.kind == "FORM" && c.Role == "form" && c.Name == "" && deref(c.State.RoleDescription) == "" {
 			// Chromium gives every form the xml-roles "form", so NVDA's
@@ -1154,9 +1155,12 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name || navigable {
 		value = ""
 	}
+	// A role NVDA leaves unspoken on focus (silentRolesOnFocus) is spoken
+	// when the element has no name, value or place, or has an
+	// aria-roledescription (getPropertiesSpeech's roleText, which wins).
 	// Say all leaves math's role out (getPropertiesSpeech, for CARET and
 	// SAYALL): its MathCAT speech follows.
-	if (query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !numbered)) &&
+	if (query || deref(e.state.RoleDescription) != "" || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !numbered)) &&
 		(reason != nvdaSayAll || r.kind != "MATH") {
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}

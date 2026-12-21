@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.1] - 2026-12-21
+
+### Fixed
+- NVDA speaks an `aria-roledescription` on the roles it leaves unspoken on focus (`silentRolesOnFocus`: a named option, list item, menu item, tree item or table cell), as `getPropertiesSpeech` does, where its `roleText` wins over the silent-role rule. A focused option "Apple" with `aria-roledescription="fruit"` now says "Apple", "fruit", "not selected", "1 of 3" (until now "Apple", "not selected", "1 of 3"); a menu item "Bold", "formatting command"; a tree item "src", "folder", "collapsed". Say all reads them the same way. A named cell focus enters says its role description too ("Buy milk", "task", then its place). Query (NVDA+Tab) and VoiceOver are unchanged
+- The README's NVDA Roles and Table cells paragraphs, and the `focusEnteredNVDA` and `focusCellNVDA` comments, say so
+- Tests: new `TestAnnounceNVDARoles` cases (an option, a menu item, a tree item and a list item with a role description) and a `TestAnnounceNVDAContext` case (an entered named cell with one)
+
 ## [0.386.0] - 2026-12-21
 
 ### Added
@@ -5172,6 +5179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.0...v0.386.1
 [0.386.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.1...v0.386.0
 [0.385.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.0...v0.385.1
 [0.385.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.384.0...v0.385.0
