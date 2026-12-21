@@ -123,6 +123,10 @@ lb.addEventListener('keydown', (e) => {
 <div role="application" aria-label="Editor"><button id="b">Bold</button></div>
 <div role="dialog" aria-label="Settings"><button id="d">OK</button></div>
 <p>After</p>`,
+		"/appkeys": `<!doctype html><title>App keys</title>
+<p>Start</p><button>Go</button>
+<div role="application" aria-label="Editor" tabindex="0" id="app"><p>Inside app</p></div><p>End</p>
+<script>window.keys = []; app.addEventListener('keydown', (e) => window.keys.push(e.key))</script>`,
 		"/modal": `<!doctype html><title>Dashboards</title>
 <p>Before</p>
 <p><button id="open" onclick="openD('d')">Delete dashboard&hellip;</button></p>

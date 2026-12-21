@@ -4438,8 +4438,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     it was, and its line there is spoken first, in caret order ("button", "Delete"), then the focus.
   - **An application** has no browse mode document, and neither has a dialog inside one: with focus in it, NVDA
     passes every key to the page, in focus mode but with no mode sound, as nothing reports pass-through outside a
-    document. NVDA+Space makes it (or the dialog in it focus is in) a browse mode document of its own ("(sound:
-    browse mode)"), reading only inside it. Leaving it, NVDA is back in the mode it was in, silently.
+    document. None of browse mode's commands run there: Escape and the arrows reach the application (Escape doesn't
+    switch to browse mode), NVDA+F7 is unbound, and a field's caret at its edge doesn't leave it. NVDA+Space makes it
+    (or the dialog in it focus is in) a browse mode document of its own ("(sound: browse mode)"), reading only inside
+    it. Leaving it, NVDA is back in the mode it was in, silently.
   - **A `role=document` in an application** (the message pane of a mail or chat app) is a browse mode document of
     its own, rooted at it: Chromium gives a `role=document` `STATE_SYSTEM_READONLY`, which NVDA's web `Document` wants
     for one (`shouldCreateTreeInterceptor`). Not an article, nor an editable one (`contenteditable`, which Chromium
