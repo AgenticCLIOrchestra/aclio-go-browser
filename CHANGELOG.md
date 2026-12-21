@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - README: a switch caused by focus moving is reported after the focus speech, one from a command first
-- Updated tests: `TestE2ENVDAActiveDescendantGridPassThrough`, `TestE2EBrowseModeSwitching`, `TestE2EEmbeddedApps`, `TestE2EBrowseTabPanel`, `TestE2EMenuStartFocus`, `TestE2EShadowDOMChanges`, `TestE2EVoiceOverTrackpadCommander`, `testdata/select.golden`, `testdata/select_linux.golden`
+- Updated tests: `TestE2ENVDAActiveDescendantGridPassThrough`, `TestE2EBrowseModeSwitching`, `TestE2EEmbeddedApps`, `TestE2EBrowseTabPanel`, `TestE2EMenuStartFocus`, `TestE2ENVDAContentEditablePassThrough`, `TestE2EActiveDescendantComboBox`, `TestE2EShadowDOMChanges`, `TestE2EVoiceOverTrackpadCommander`, `testdata/select.golden`, `testdata/select_linux.golden`
 
 ## [0.386.20] - 2026-12-21
 
