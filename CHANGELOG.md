@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.20] - 2026-12-21
+
+### Fixed
+- NVDA reads only the first drawn line of the page's root text when it speaks the document as focus in focus mode (focus lost, a page load with browse mode off on load, coming back to a tab, returning from NVDA's or Chrome's dialogs, NVDA+Tab with nothing focused). Before, a long bare text run directly in the body, followed by a block, was read whole even when it wrapped over several lines on screen. NVDA reads the root's text by line through `IA2TextTextInfo` (`IA2_TEXT_BOUNDARY_LINE`). Chromium maps that to `kLineStart` (`ax_platform_text_boundary.cc`), whose lines come from layout's inline text boxes, so the line ends where the text wraps. `docMarkWrap` in `session/doctext.go` measures the first line's text and inline children on the page with a DOM Range and `getClientRects()`, and cuts the line at the first one drawn below it. The existing rules are kept: the line stops at a block child or a line break, and a block child that comes first is the line alone. VoiceOver is unchanged
+- The first line's bottom is the largest bottom seen on it, and a box counts as on a later line only when its top is at or below it, so a raised or lowered inline box (`vertical-align`) that starts on the first line stays on it. One page call walks the DOM for it, not one call per piece
+- Tests: `TestDocFirstLine` has wrapped cases; new `TestDocLineHead`, `TestE2EFocusLostWrappedInlineBoxes` and `TestE2EFocusLostWrapped` (a `width: 10em` body: "Wrapped", "document", then the first drawn line)
+
 ## [0.386.19] - 2026-12-21
 
 ### Fixed
@@ -5338,6 +5345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.20]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.19...v0.386.20
 [0.386.19]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.18...v0.386.19
 [0.386.18]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.17...v0.386.18
 [0.386.17]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.16...v0.386.17
