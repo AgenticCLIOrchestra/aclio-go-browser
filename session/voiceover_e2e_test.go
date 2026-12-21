@@ -3370,8 +3370,8 @@ customElements.define('x-tab', class extends HTMLElement {
 			t.Errorf("aria-actions %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", s.key, nvda, vo, results, s.want, s.result)
 		}
 	}
-	if v, _ := d.active.Evaluate(`() => [window.closeClicks, document.activeElement.id].join()`); v != "1,t" {
-		t.Errorf("after Close: clicks, focus %v, want 1,t (the close button clicked once, focus on the tab)", v)
+	if v, _ := d.active.Evaluate(`() => [window.closeClicks, document.activeElement.id].join()`); v != "1,close1" {
+		t.Errorf("after Close: clicks, focus %v, want 1,close1 (the close button clicked once, focus moves to it, as Chromium's native click does)", v)
 	}
 	// A tab with no aria-actions: Press alone.
 	for _, s := range []struct {
@@ -3393,8 +3393,8 @@ customElements.define('x-tab', class extends HTMLElement {
 			t.Errorf("ElementInternals' action: VoiceOver %q, want Delete", vo)
 		}
 		browseStep(t, d, press("Enter"))
-		if v, _ := d.active.Evaluate(`() => [window.deleted, document.activeElement.id].join()`); v != "true,x" {
-			t.Errorf("ElementInternals' Delete: deleted, focus %v, want true,x", v)
+		if v, _ := d.active.Evaluate(`() => [window.deleted, document.activeElement.id].join()`); v != "true,del" {
+			t.Errorf("ElementInternals' Delete: deleted, focus %v, want true,del (focus moves to the target)", v)
 		}
 	}
 }

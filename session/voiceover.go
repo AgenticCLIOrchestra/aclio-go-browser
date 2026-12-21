@@ -1383,7 +1383,11 @@ func voMenuKey(a *announcer, k key) (string, error) {
 			if i < len(m.targets) && m.targets[i] != 0 {
 				target = m.targets[i] // a custom action: its aria-actions target
 			}
-			if err := voPerform(a, target, m.actions[i]); err != nil {
+			do := voPerform
+			if m.actions[i] == voCustomAction {
+				do = voPerformCustom
+			}
+			if err := do(a, target, m.actions[i]); err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("%s closed and VoiceOver performed its %q action on the item (it says nothing itself: what the page does is heard as any change).", what, m.lists[m.list].items[i].text), nil
@@ -6178,6 +6182,18 @@ func voPerform(a *announcer, id int, act voAction) error {
 		return voCallBackend(a, id, voStepJS, act == voIncrementAction)
 	}
 	return voCallBackend(a, id, voActivateJS)
+}
+
+// voPerformCustom does a custom action's default action on its aria-actions
+// target (id): Chromium's OnNativeClickAction focuses a focusable target
+// before it clicks it, so the target takes focus, then is clicked.
+func voPerformCustom(a *announcer, id int, _ voAction) error {
+	return voCallBackend(a, id, `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return;
+  if (el.focus) el.focus();
+  el.click();
+}`)
 }
 
 // voLineJS is the drawn line of a text node its first character is on,

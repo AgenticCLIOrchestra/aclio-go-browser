@@ -525,8 +525,8 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 	// aria-actions on an item the cursor lands on: "Actions available"
 	// after its instructions, as "When an item has custom actions" has it
 	// (Do Nothing leaves it out); VO+Shift+N reads it either way, and the
-	// Actions menu lists the target, which Return clicks, the cursor
-	// staying.
+	// Actions menu lists the target, which Return focuses and clicks, the
+	// cursor following focus.
 	SetVoiceOverInstructions(b, true)
 	SetVoiceOverHelpTags(b, "")
 	msgHint := []string{onPage("button"), buttonHint, exitHint, preset.VoiceOverActionsAvailable}
@@ -538,9 +538,8 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+Shift+N", msgHint},
 		{"VO+Command+Space", []string{"Actions", "Press"}},
 		{"ArrowDown", []string{"Delete"}},
-		{"Enter", []string{}},
-		{"VO+Shift+N", msgHint},
-		{"VO+ArrowRight", []string{"Delete", "button", onPage("button"), buttonHint, exitHint}},
+		{"Enter", []string{"Delete", "button", onPage("button"), buttonHint, exitHint}}, // focus moves to the target, the cursor follows
+		{"VO+Shift+N", []string{onPage("button"), buttonHint, exitHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("aria-actions, %s: VoiceOver %q, want %q", s.key, vo, s.want)
