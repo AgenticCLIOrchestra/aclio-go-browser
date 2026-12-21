@@ -779,15 +779,24 @@ func sayNVDASymbolsAll(a *announcer, items ...string) {
 // as "(sound: focus mode)" / "(sound: browse mode)", or with that setting
 // off says "Focus mode" / "Browse mode" (browseMode.reportPassThrough).
 func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
+	switchModeOnFocus(a, st, m, auto)()
+}
+
+// switchModeOnFocus is switchMode for a focus event (browseMode's
+// event_gainFocus): the mode is set at once, but its report is queued
+// after the focus speech (_set_selection queues reportPassThrough "so that
+// it will be spoken after the actual content"). The caller speaks the
+// focus, then calls the returned func to report the change.
+func switchModeOnFocus(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) func() {
 	old := modeOf(st)
 	st.mode, st.auto = m, auto
 	if a == nil || old == m {
-		return
+		return func() {}
 	}
-	reportPassThrough(a, st, old, m)
 	if m == action.NVDAModeBrowse {
 		docFirstFocus(a, st) // the start page's first browse mode, say
 	}
+	return func() { reportPassThrough(a, st, old, m) }
 }
 
 // reportPassThrough is browseMode.reportPassThrough for a change from mode
@@ -1062,9 +1071,10 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 	case mode == action.NVDAModeBrowse && same && pass && activeDescendantID(fe) != activeDescendantID(a.last):
 		// Its active descendant moved: Chromium's focus event for the new
 		// one, which NVDA's gainFocus decides pass-through on (a grid's
-		// row or cell switches to focus mode).
-		switchMode(a, st, action.NVDAModeFocus, true)
+		// row or cell switches to focus mode), the mode reported after it.
+		report := switchModeOnFocus(a, st, action.NVDAModeFocus, true)
 		say(a, fe)
+		report()
 	case mode == action.NVDAModeBrowse && same:
 		// The focused element changed in place (e.g. a check box ticked):
 		// NVDA says what changed, and VoiceOver, in its own words.
@@ -1073,18 +1083,22 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		}
 		sayFocusNVDA(a, fe)
 	case mode == action.NVDAModeBrowse && pass:
-		switchMode(a, st, action.NVDAModeFocus, true)
+		// The field is spoken, then the switch to focus mode reported.
+		report := switchModeOnFocus(a, st, action.NVDAModeFocus, true)
 		say(a, fe)
+		report()
 	case mode == action.NVDAModeBrowse || (mode == action.NVDAModeFocus && st.auto && !pass):
 		// NVDA reads fe in browse mode's wording; VoiceOver, whatever
-		// NVDA's mode, in its own.
+		// NVDA's mode, in its own. A switch back to browse mode is
+		// reported after the focus speech.
 		if sayVO != nil {
 			sayVO(a, fe)
 		}
-		switchMode(a, st, action.NVDAModeBrowse, false)
+		report := switchModeOnFocus(a, st, action.NVDAModeBrowse, false)
 		if !browseFocus(a, fe) {
 			sayFocusNVDA(a, fe)
 		}
+		report()
 	default:
 		say(a, fe)
 	}

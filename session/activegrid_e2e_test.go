@@ -58,7 +58,7 @@ func TestE2ENVDAActiveDescendantGridPassThrough(t *testing.T) {
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	browseStep(t, b, js(activeGridPage("grid", "r0")), nvdaMode(action.NVDAModeBrowse))
 	nvda, _, _ := browseStep(t, b, press("Tab"))
-	if want := []string{"(sound: focus mode)", "main landmark", "Scheduled exports", "table", "Weekly revenue", "row"}; NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, want) {
+	if want := []string{"main landmark", "Scheduled exports", "table", "Weekly revenue", "row", "(sound: focus mode)"}; NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, want) {
 		t.Fatalf("Tab: mode %q, NVDA %q, want %q", NVDAMode(b), nvda, want)
 	}
 	for _, c := range []struct {
@@ -87,7 +87,7 @@ func TestE2ENVDAActiveDescendantGridPassThrough(t *testing.T) {
 
 	// A tree grid's active row, a tree view item to NVDA, switches too.
 	browseStep(t, b, js(activeGridPage("treegrid", "r1")), nvdaMode(action.NVDAModeBrowse))
-	if nvda, _, _ := browseStep(t, b, press("Tab")); NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" {
+	if nvda, _, _ := browseStep(t, b, press("Tab")); NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[len(nvda)-1] != "(sound: focus mode)" {
 		t.Errorf("Tab into a tree grid: mode %q, NVDA %q", NVDAMode(b), nvda)
 	}
 
@@ -100,7 +100,7 @@ func TestE2ENVDAActiveDescendantGridPassThrough(t *testing.T) {
 
 	// The active descendant moving by script in browse mode: Chromium's
 	// focus event for the new row, which NVDA switches on.
-	if nvda, _, _ := browseStep(t, b, js(`document.getElementById('g').setAttribute('aria-activedescendant', 'r2')`)); NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" {
+	if nvda, _, _ := browseStep(t, b, js(`document.getElementById('g').setAttribute('aria-activedescendant', 'r2')`)); NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[len(nvda)-1] != "(sound: focus mode)" {
 		t.Errorf("active descendant set in browse mode: mode %q, NVDA %q", NVDAMode(b), nvda)
 	}
 }

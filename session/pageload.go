@@ -59,7 +59,7 @@ func pageLoad(a *announcer, js string) {
 	st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil // focus is in none of its role="document"s yet
 	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in:
 	// loaded while reviewing, it has it at the first switch to browse mode
-	// after (switchMode's docFirstFocus).
+	// after (switchModeOnFocus's docFirstFocus).
 	delete(st.focusedDocs, a.page)
 	delete(st.sleepLoads, a.page)
 	if !e.Focused {

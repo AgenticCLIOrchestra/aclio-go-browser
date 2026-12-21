@@ -68,7 +68,7 @@ func TestE2EMenuStartFocus(t *testing.T) {
 
 	// Browse mode: the menu shown, NVDA in focus mode.
 	nvda, vo, _ := browseStep(t, b, show)
-	check("menu shown in browse mode", nvda, vo, []string{"(sound: focus mode)", "Actions", "menu"}, nil)
+	check("menu shown in browse mode", nvda, vo, []string{"Actions", "menu", "(sound: focus mode)"}, nil)
 	if got := menuActive(t, b); got != "trigger" {
 		t.Errorf("menu shown: document.activeElement %q, want trigger", got)
 	}
@@ -80,7 +80,7 @@ func TestE2EMenuStartFocus(t *testing.T) {
 	check("NVDA+Tab on the menu", nvda, vo, []string{"Actions", "menu"}, nil)
 	// Hidden: the button again, back in browse mode.
 	nvda, vo, _ = browseStep(t, b, hide)
-	check("menu hidden", nvda, vo, []string{"(sound: browse mode)", "Actions", "button"}, nil)
+	check("menu hidden", nvda, vo, []string{"Actions", "button", "(sound: browse mode)"}, nil)
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("menu hidden: mode %q, want browse", got)
 	}

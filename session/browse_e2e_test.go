@@ -227,7 +227,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 		t.Errorf("in focus mode the field got %q, want cats", v)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
-	if NVDAMode(b) != action.NVDAModeBrowse || !reflect.DeepEqual(nvda, []string{"(sound: browse mode)", "Go", "button"}) || !reflect.DeepEqual(vo, []string{"Go", "button", onIn("button", "main"), buttonHint}) {
+	if NVDAMode(b) != action.NVDAModeBrowse || !reflect.DeepEqual(nvda, []string{"Go", "button", "(sound: browse mode)"}) || !reflect.DeepEqual(vo, []string{"Go", "button", onIn("button", "main"), buttonHint}) {
 		t.Errorf("Tab to the button: mode %q, NVDA %q, VoiceOver %q", NVDAMode(b), nvda, vo)
 	}
 	browseStep(t, b, press("Enter"))
@@ -328,7 +328,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	}
 	browseStep(t, b, goTo(srv.URL+"/focusablelist"), nvdaMode(action.NVDAModeBrowse), press("Tab"))
 	nvda, _, _ = browseStep(t, b, press("Tab"))
-	if want := []string{"(sound: focus mode)", "Messages", "list", "level 1", "Todd Kloots Hello all. At 1:30 PM", "1 of 1"}; NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, want) {
+	if want := []string{"Messages", "list", "level 1", "Todd Kloots Hello all. At 1:30 PM", "1 of 1", "(sound: focus mode)"}; NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Tab to a focusable list's item: mode %q, NVDA %q, want %q", NVDAMode(b), nvda, want)
 	}
 }
