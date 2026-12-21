@@ -51,6 +51,15 @@ import (
 // it. Letters still pick an option by type-ahead (the keypress path, left to
 // Chromium). The open dropdown is the same. NVDA's feed then follows the page
 // as on a Mac, where there is no NVDA.
+//
+// A customizable select (computed appearance base-select, Chrome 135 on) is
+// left alone in both modes: its picker is the in-page ::picker(select)
+// popover on every platform, never a native menu, which Chromium's own keys
+// open (select_type.cc: the arrow keys, Alt+arrows, F4 and Space; Enter only
+// where PopsMenuByReturnKey) and which moves focus to the selected option, so
+// both readers hear the page's tree: the combo box, then the focused option
+// in its list box. It never opens here, so selectMenuView never reports it
+// open.
 
 // emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
 // (unless Opts.NativeSelectMenus): on every platform, so the dropdown is
@@ -63,8 +72,11 @@ var emulateSelectMenus = true
 const selectMenuJS = `((mac) => {
   const KEY = Symbol.for('aclio.selectMenu');
   if (window[KEY]) return;
-  // A native single-choice <select> that can take keys.
-  const isMenu = (el) => el instanceof HTMLSelectElement && !el.multiple && el.size <= 1 && !el.matches(':disabled');
+  // A native single-choice <select> that can take keys, unless it is a
+  // customizable select (appearance: base-select), whose picker Chromium
+  // draws in the page: its own keys and picker run, and the readers hear the
+  // page's tree. Asked at event time, as stylesheets change.
+  const isMenu = (el) => el instanceof HTMLSelectElement && !el.multiple && el.size <= 1 && !el.matches(':disabled') && getComputedStyle(el).appearance !== 'base-select';
   // items are the <select>'s list items, as Chromium counts them: options,
   // groups and separators, in order.
   const items = (el) => {

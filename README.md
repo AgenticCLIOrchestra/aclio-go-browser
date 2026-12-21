@@ -2650,7 +2650,11 @@ PageDown leave a closed `<select>` alone and scroll as on any element that doesn
 but submits its form implicitly (a click on the form's first enabled submit button), and type-ahead letters
 still pick an option. The open menu is unchanged, and the agent's prompt says the mode is on. It is the page's
 behaviour, so NVDA, which has no Mac version, then hears the page behave as on a Mac, in its unchanged words; off,
-nothing changes for either reader. Firefox is left alone.
+nothing changes for either reader. Firefox is left alone. So is a customizable `<select>` (computed `appearance:
+base-select`, Chrome 135 on), in either mode: Chrome never shows a macOS menu for it but its in-page
+`::picker(select)` popover, which Chromium's own keys open (the arrow keys, Space, F4, Alt+arrows, a click) and which
+moves focus to the selected option, so VoiceOver reads Chromium's tree, the combo box and then the focused option
+("Green, selected, 2 of 3"), not "menu", "checkmark" or "Closing menu" (see [`NativeSelectMenus`](#options)).
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
@@ -5163,6 +5167,18 @@ type Options struct {
   (`session/testdata/select_linux.golden`), and both readers' speech against `session/testdata/select.golden`, which is
   the same on every platform. List boxes (`multiple`, or `size` over 1), custom combo boxes and Firefox are left alone
   (`session.Opts.NativeSelectMenus`).
+
+  So is a customizable `<select>` (Chrome 135 on: its computed `appearance` is `base-select`, e.g. with
+  `select, ::picker(select) { appearance: base-select }`), with or without `MacSelectKeys`, checked at each key or
+  click since stylesheets change. Its picker is the in-page `::picker(select)` popover holding the real `<option>`s,
+  on a Mac too, never a native menu, so Chromium's own keys and picker run (`select_type.cc`): the four arrow keys,
+  Alt+ArrowUp / ArrowDown, F4, Space and a click open it, never changing the value while closed, and Enter opens it
+  only where Chromium's theme pops menus on Return (on Linux and Windows; on a Mac it submits the form; the browser's
+  own platform decides, `MacSelectKeys` or not). Opening moves
+  focus to the selected option, so both readers hear the page's tree through their ordinary focus speech: VoiceOver
+  "Colour, combo box, Green, selected, 2 of 3", then "Blue, 3 of 3" on ArrowDown; NVDA "Colour, combo box, expanded,
+  Green, 2 of 3". No "menu", "checkmark" or "Closing menu" is said, and the focused element is never reported
+  `expanded` by the emulation. NVDA's speech for a classic `<select>` is unchanged.
 - **Nothing is ever deleted.** Working directories, artifacts and recordings all stay after the run; cleaning them up is your call.
 
 Set a path field to choose it, or leave it nil for the default. A pointer to `""` is an error, not a default. `browser.ResolveDirs(opts)` returns the absolute paths a run will use.

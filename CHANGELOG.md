@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.385.1] - 2026-12-21
+
+### Fixed
+- A customizable `<select>` (computed `appearance: base-select`, Chrome 135 on, e.g. `select, ::picker(select) { appearance: base-select }`) is no longer taken over by the native-menu emulation (`session/selectmenu.go`), with or without `Opts.MacSelectKeys`. The check is made at each key or click, as stylesheets change. Chrome never shows a native menu for such a select, only its in-page `::picker(select)` popover. So Chromium's own keys and picker now run (`select_type.cc`): the arrow keys, Alt+arrows, F4, Space and a click open it, Enter too on Linux and Windows, and opening moves focus to the selected option. VoiceOver now hears Chromium's tree through its ordinary focus speech: the combo box, then the focused option with "selected" and its position ("Green, selected, 2 of 3"; "Blue, 3 of 3" on ArrowDown). It no longer hears "menu", "N items", "checkmark" or "Closing menu", and the emulation never reports the select `expanded`. Classic `<select>`s are still emulated as before
+- NVDA: only customizable selects change, toward what Chrome on Windows really does, since it also draws their picker in the page: NVDA now hears the page's combo box and focused option ("Colour, combo box, expanded, Green, 2 of 3"). Its speech for classic `<select>`s is unchanged (`select.golden` and `select_linux.golden` are unchanged)
+- The README's `NativeSelectMenus` section and its VoiceOver `<select>` paragraph describe it
+- Tests: `TestE2ECustomizableSelect` (Space and ArrowDown open the picker on the selected option, ArrowDown moves, Escape closes, a click opens; no menu words; a classic select on the same page is still the emulated menu; with and without `MacSelectKeys`); updated: `TestE2ESelectMenusLeaveOthersAlone` (a base-select's ArrowDown is left to Chromium, opening its picker)
+
 ## [0.385.0] - 2026-12-20
 
 ### Added

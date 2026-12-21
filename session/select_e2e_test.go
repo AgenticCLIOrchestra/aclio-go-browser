@@ -249,14 +249,17 @@ func TestE2ENativeSelectLinux(t *testing.T) {
 
 // otherSelectsPage has the elements the emulation leaves alone: list boxes
 // (<select multiple>, <select size="4">), which Chromium draws in the page
-// everywhere, and a custom combo box. Each logs its keys and changes, and
-// whether its keydown was left to the page (not defaultPrevented: the page's
-// window listener runs after the emulation's).
+// everywhere, a custom combo box and a customizable select (appearance:
+// base-select), whose picker Chromium draws in the page. Each logs its keys
+// and changes, and whether its keydown was left to the page (not
+// defaultPrevented: the page's window listener runs after the emulation's).
 const otherSelectsPage = `<!doctype html>
 <title>Other selects</title>
+<style>#base, #base::picker(select) { appearance: base-select }</style>
 <select id="multi" multiple><option>A</option><option>B</option><option>C</option></select>
 <select id="sized" size="4"><option>A</option><option>B</option><option>C</option></select>
 <div id="custom" role="combobox" tabindex="0" aria-expanded="false">A</div>
+<select id="base"><option id="baseA">A</option><option id="baseB">B</option><option id="baseC">C</option></select>
 <script>
 window.log = [];
 for (const el of document.querySelectorAll('#multi, #sized, #custom')) {
@@ -266,8 +269,8 @@ window.addEventListener('keyup', (e) => log.push(e.target.id + ' ' + e.key + (e.
 window.addEventListener('keydown', (e) => { if (e.defaultPrevented) log.push(e.target.id + ' ' + e.key + ' prevented'); });
 </script>`
 
-// The emulation leaves list boxes and custom combo boxes alone, and
-// Opts.NativeSelectMenus turns it off.
+// The emulation leaves list boxes, custom combo boxes and customizable
+// selects alone, and Opts.NativeSelectMenus turns it off.
 func TestE2ESelectMenusLeaveOthersAlone(t *testing.T) {
 	e2e(t)
 	b, _ := open(t, engine.Chromium)
@@ -289,6 +292,28 @@ func TestE2ESelectMenusLeaveOthersAlone(t *testing.T) {
 	want := "multi change A|multi ArrowDown|multi  |sized change A|sized ArrowDown|sized  |custom ArrowDown|custom  "
 	if got != want {
 		t.Errorf("log = %q, want %q", got, want)
+	}
+
+	// The customizable select: Chromium's ArrowDown opens its in-page picker,
+	// focusing the selected option, which gets the keyup; nothing is
+	// prevented. Escape closes it, the value unchanged.
+	do(t, b, js(`(() => { log.length = 0; document.getElementById('base').focus(); })()`), press("ArrowDown"))
+	time.Sleep(100 * time.Millisecond)
+	got, err = b.active.Evaluate(`() => [log.join('|'), base.matches(':open'), document.activeElement.id].join(' / ')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "baseA ArrowDown / true / baseA"; got != want {
+		t.Errorf("base-select, ArrowDown: log / open / focused = %q, want %q", got, want)
+	}
+	do(t, b, press("Escape"))
+	time.Sleep(100 * time.Millisecond)
+	got, err = b.active.Evaluate(`() => [base.matches(':open'), document.activeElement.id, base.value].join(' / ')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "false / base / A"; got != want {
+		t.Errorf("base-select, Escape: open / focused / value = %q, want %q", got, want)
 	}
 
 	dir := t.TempDir()
@@ -422,5 +447,108 @@ func TestE2ENativeSelectMacKeys(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if got, err := b.active.Evaluate(`() => window.scrollY === 0`); err != nil || got != true {
 		t.Errorf("Home: scrollY is 0: %v (%v)", got, err)
+	}
+}
+
+// customizableSelectPage has a customizable select (appearance: base-select,
+// its picker too) and a classic one, after a button.
+const customizableSelectPage = `<!doctype html>
+<title>Customizable select</title>
+<style>#colour, #colour::picker(select) { appearance: base-select }</style>
+<main>
+<button id="before">Before</button>
+<label for="colour">Colour</label>
+<select id="colour"><option>Red</option><option selected>Green</option><option>Blue</option></select>
+<label for="size">Size</label>
+<select id="size"><option>Small</option><option>Medium</option></select>
+</main>`
+
+// A customizable select is left to Chromium's own keys and in-page picker,
+// with the emulation in either mode: Space, the arrow keys or a click open
+// the picker, focusing the selected option, and VoiceOver says it as
+// Chromium exposes it (name, "selected", position), never the native menu's
+// "menu", "checkmark" or "Closing menu". A classic select on the same page
+// is still emulated.
+func TestE2ECustomizableSelect(t *testing.T) {
+	e2e(t)
+	for _, mac := range []bool{false, true} {
+		t.Run(fmt.Sprintf("MacSelectKeys=%v", mac), func(t *testing.T) {
+			dir := t.TempDir()
+			b, err := Open(Opts{Browser: engine.Chromium, VideoDir: filepath.Join(dir, "video"), ArtifactsDir: filepath.Join(dir, "artifacts"), MacSelectKeys: mac})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = Close(b) })
+			if err := Navigate(b, pageServer(t, customizableSelectPage).URL); err != nil {
+				t.Fatal(err)
+			}
+			if err := StartAnnouncing(b, ""); err != nil {
+				t.Fatal(err)
+			}
+			TakeAnnouncements(b)
+			state := func() string {
+				t.Helper()
+				got, err := b.active.Evaluate(`() => [colour.matches(':open'), document.activeElement.textContent, colour.value].join(' / ')`)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return fmt.Sprint(got)
+			}
+			menuWords := func(what string, vo []string) {
+				t.Helper()
+				for _, w := range vo {
+					if w == "menu" || w == "checkmark" || w == "Closing menu" || strings.HasSuffix(w, " items") {
+						t.Errorf("%s: VoiceOver said the native menu's %q: %q", what, w, vo)
+					}
+				}
+			}
+			focusColour := func() {
+				t.Helper()
+				do(t, b, js(`document.getElementById('before').focus()`), press("Tab"))
+				heardBoth(t, b, "", 400*time.Millisecond)
+			}
+			opened := []string{"Green", "selected", "2 of 3"}
+			for _, k := range []string{"Space", "ArrowDown"} {
+				focusColour()
+				do(t, b, press(k))
+				vo, _ := heardBoth(t, b, "2 of 3", 2*time.Second)
+				if len(vo) < 3 || fmt.Sprint(vo[len(vo)-3:]) != fmt.Sprint(opened) {
+					t.Errorf("%s: VoiceOver said %q, want it to end %q", k, vo, opened)
+				}
+				menuWords(k, vo)
+				if got, want := state(), "true / Green / Green"; got != want {
+					t.Errorf("%s: open / focused / value = %q, want %q", k, got, want)
+				}
+				do(t, b, press("ArrowDown"))
+				vo, _ = heardBoth(t, b, "3 of 3", 2*time.Second)
+				if fmt.Sprint(vo) != fmt.Sprint([]string{"Blue", "3 of 3"}) {
+					t.Errorf("%s, ArrowDown: VoiceOver said %q, want [Blue 3 of 3]", k, vo)
+				}
+				do(t, b, press("Escape"))
+				vo, _ = heardBoth(t, b, "", 600*time.Millisecond)
+				menuWords(k+", Escape", vo)
+				if got, want := state(), "false / RedGreenBlue / Green"; got != want {
+					t.Errorf("%s, Escape: open / focused / value = %q, want %q", k, got, want)
+				}
+			}
+			// A click opens it too.
+			do(t, b, click("#colour"))
+			vo, _ := heardBoth(t, b, "2 of 3", 2*time.Second)
+			menuWords("click", vo)
+			if got, want := state(), "true / Green / Green"; got != want {
+				t.Errorf("click: open / focused / value = %q, want %q", got, want)
+			}
+			do(t, b, press("Escape"))
+			heardBoth(t, b, "", 400*time.Millisecond)
+
+			// The classic select is still the emulated native menu.
+			do(t, b, js(`document.getElementById('size').focus()`))
+			heardBoth(t, b, "", 400*time.Millisecond)
+			do(t, b, press("Space"))
+			vo, _ = heardBoth(t, b, "checkmark", 2*time.Second)
+			if want := []string{"menu", "2 items", "Small", "checkmark"}; fmt.Sprint(vo) != fmt.Sprint(want) {
+				t.Errorf("classic select, Space: VoiceOver said %q, want %q", vo, want)
+			}
+		})
 	}
 }
