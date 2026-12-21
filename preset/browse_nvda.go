@@ -134,11 +134,12 @@ const (
 // browseElement is f as Announce's element, for the shared NVDA wording: a
 // date, time or colour input with its Chromium role (nvdaInputRoles), so
 // it is worded as on focus, a <math> with its own (MathMLMath), a
-// <figcaption> with its own (Figcaption, NVDA's caption) and a <canvas>
-// with its own (Canvas: a graphic, or with fallback content a canvas).
+// <figcaption> with its own (Figcaption, NVDA's caption), a <canvas>
+// with its own (Canvas: a graphic, or with fallback content a canvas) and a
+// <dl> with its own (DescriptionList, NVDA's list).
 func browseElement(f BrowseField) element {
 	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid, inBuffer: true}
-	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" || f.ChromeRole == "Canvas" {
+	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" || f.ChromeRole == "Canvas" || f.ChromeRole == "DescriptionList" {
 		e.chromeRole = f.ChromeRole
 	}
 	return e
@@ -157,12 +158,13 @@ func NVDABrowseRole(f BrowseField) string {
 // VoiceOverBufferCategory is NVDABrowseCategory for the session's VoiceOver
 // buffer, which lays its lines out by it: the roles NVDA has only from
 // Chromium's Windows roles (a DPUB doc-* role, a table's <caption>, a
-// <figcaption>) are left without a role there, as they were before NVDA
-// had them, so VoiceOver's reading doesn't change with NVDA's. An unnamed
+// <figcaption>, a <dl>'s list) are left without a role there, as they
+// were before NVDA had them, so VoiceOver's reading doesn't change with
+// NVDA's (its own buffer has a <dl> as a list, voIsList). An unnamed
 // form stays layout there, as it was before NVDA's buffer had it as a
 // section container.
 func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
-	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" {
+	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" || f.ChromeRole == "DescriptionList" {
 		f.Role, f.ChromeRole = "", ""
 	}
 	// A <canvas>, NVDA's graphic or canvas, stays the generic container it

@@ -1468,3 +1468,11 @@ func TestNVDAMenuItemPopupExpanded(t *testing.T) {
 		}
 	}
 }
+
+// A focused <dl> (Chromium's DescriptionList, no ARIA role) is NVDA's LIST in
+// its developer info, as roleOfNVDA says it.
+func TestNVDARoleNameDescriptionList(t *testing.T) {
+	if got := NVDARoleName(&FocusedElement{ChromeRole: "DescriptionList"}); got != "LIST" {
+		t.Errorf("NVDARoleName: %q, want LIST", got)
+	}
+}

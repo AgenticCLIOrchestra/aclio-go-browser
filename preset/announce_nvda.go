@@ -263,6 +263,12 @@ func roleOfNVDA(e element) nvdaRole {
 	if e.chromeRole == "Figcaption" {
 		return nvdaCaption
 	}
+	// A <dl>, which has no ARIA role: Chromium's DescriptionList is
+	// ROLE_SYSTEM_LIST with no IA2 role (ax_platform_node_win.cc), NVDA's
+	// Role.LIST, so L finds it and browse mode reads it as a list.
+	if e.chromeRole == "DescriptionList" {
+		return nvdaRoles["list"]
+	}
 	// role="math" on an <img> with no MathML: NVDA's Math object is a
 	// graphic (ia2Web.Math._get_role, #16007: publishers setting role=math
 	// on images with alt text).

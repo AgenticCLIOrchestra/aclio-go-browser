@@ -4050,7 +4050,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   F skip a colour input (`<input type="color">`, IA2_ROLE_COLOR_CHOOSER, though `Focused` reports it as a button), as F
   does a date or time input.
   G skips an image map (an `<img usemap>` with its `<map>`, IA2_ROLE_IMAGE_MAP, not ROLE_SYSTEM_GRAPHIC). The Elements
-  List's Buttons and Form fields lists are the same.
+  List's Buttons and Form fields lists are the same. L finds a list, a list box and a `<dl>` description list
+  (Chromium's ROLE_SYSTEM_LIST for each); entering a `<dl>` says "list with 4 items" as for any list, its items its
+  `<dt>`s and `<dd>`s, and leaving it "out of list".
 - **Container keys** (NVDA's `moveToStartOfContainer` / `movePastEndOfContainer`): `<` (Shift+,) moves to the start of
   the innermost container around the cursor, and `,` just past its end. A container is a field NVDA presents as one (a
   list, table, block quote, frame, named grouping or region, …; lists, tables, block quotes and frames even with their

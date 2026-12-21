@@ -3292,7 +3292,9 @@ var quickNavKeys = map[string]quickNavKey{
 	// only from an anchor with an href (State::kLinked).
 	"k": {"link", linkNVDA},
 	"f": {"form field", formFieldNVDA},
-	"l": {"list", roleIn("list", "listbox")},
+	// ROLE_SYSTEM_LIST: list, listbox, and a <dl> (Chromium's
+	// DescriptionList, which has no ARIA role).
+	"l": {"list", nvdaRoleIs("LIST")},
 	// ROLE_SYSTEM_LISTITEM: listitem, option, doc-biblioentry, doc-endnote;
 	// not doc-footnote, which the buffer stores as IA2_ROLE_FOOTNOTE.
 	"i": {"list item", nvdaRoleIs("LISTITEM")},

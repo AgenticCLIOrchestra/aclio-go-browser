@@ -6,9 +6,9 @@ package preset
 // "role: {self.role.name}"), from the same table NVDA's speech uses: how
 // Chrome exposes each role to NVDA. "" when the table has no role for it.
 func NVDARoleName(fe *FocusedElement) string {
-	// A <figcaption> has no ARIA role, but its Chromium role is NVDA's
-	// CAPTION (roleOfNVDA).
-	if fe == nil || (fe.Role == nil && fe.ChromeRole != "Figcaption") {
+	// A <figcaption> or <dl> has no ARIA role, but its Chromium role is
+	// NVDA's CAPTION or LIST (roleOfNVDA).
+	if fe == nil || (fe.Role == nil && fe.ChromeRole != "Figcaption" && fe.ChromeRole != "DescriptionList") {
 		return ""
 	}
 	return roleOfNVDA(elementOf(fe)).kind

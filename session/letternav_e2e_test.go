@@ -203,3 +203,45 @@ func TestE2EQuickNavGraphicCanvas(t *testing.T) {
 		t.Errorf("focus: NVDA %q, want \"Chart\", \"graphic\"", nvda)
 	}
 }
+
+// A <dl> (Chromium's DescriptionList, ROLE_SYSTEM_LIST on Windows, with no
+// ARIA role) is a list to NVDA's buffer: L and Shift+L find it, entering it
+// says "list with 4 items" (its <dt> and <dd>, _childcontrolcount), leaving
+// it "out of list". A plain <div> around a pair is ignored by Chromium, so
+// not in the buffer: its <dt> and <dd> are the items.
+func TestE2EQuickNavDescriptionList(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Start</p>'
+		+ '<dl><dt>Apple</dt><dd>Red</dd><dt>Pear</dt><dd>Green</dd></dl>'
+		+ '<p>Middle</p>'
+		+ '<dl><div><dt>Plum</dt><dd>Purple</dd></div></dl>'
+		+ '<dl><dt>A</dt><dd><img alt=pic></dd><dt>B</dt><dd></dd><dt>C</dt><dd><input aria-label=field></dd></dl>'
+		+ '<dl><dt>N</dt><dd aria-label=named></dd><dt>D</dt><dd aria-description=desc></dd><dt>E</dt><dd></dd></dl>'
+		+ '<p>End</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"l", []string{"list", "with 4 items", "Apple"}},
+		{"l", []string{"list", "with 2 items", "Plum"}},
+		{"l", []string{"list", "with 5 items", "A"}}, // the empty <dd> has no length
+		{"l", []string{"list", "with 5 items", "N"}}, // named or described empty <dd>s count
+		{"l", []string{"no next list"}},
+		{"Shift+L", []string{"list", "with 5 items", "A"}},
+		{"Shift+L", []string{"list", "with 2 items", "Plum"}},
+		{"Shift+L", []string{"list", "with 4 items", "Apple"}},
+		{"Shift+L", []string{"no previous list"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("Control+Home"))
+	for _, want := range [][]string{{"list", "with 4 items", "Apple"}, {"Red"}, {"Pear"}, {"Green"}, {"out of list", "Middle"}} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
+		}
+	}
+}

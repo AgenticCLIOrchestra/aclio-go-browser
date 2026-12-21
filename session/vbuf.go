@@ -754,6 +754,12 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 			b.nodes[i].cat = preset.BrowseSingleLine
 		}
 	}
+	// A <dl>'s items, counted by what its children render, so by category.
+	for i := range b.nodes {
+		if f := &b.nodes[i].field; f.Role == "" && f.ChromeRole == "DescriptionList" {
+			f.Items = childControlCount(b, i)
+		}
+	}
 	if root >= 0 {
 		w := &vbufWalker{b: b, maxLen: vbufMaxLineLength(set)}
 		w.visit(root)
@@ -1232,6 +1238,62 @@ func fillOrder(b *vbuf) {
 			walk(n)
 		}
 	}
+}
+
+// childControlCount is node i's _childcontrolcount in NVDA's buffer
+// (VBufStorage_fieldNode_t::generateAttributesForMarkupOpeningTag): its
+// direct children (through ignored nodes, which the buffer doesn't have)
+// that are not text (StaticText, InlineTextBox, LineBreak) and have any
+// length in the buffer (bufferHasContent, as storage.cpp's length>0
+// check). A <dl>'s items: each <dt> and <dd> (a plain <div> around a
+// pair is ignored, so not counted).
+func childControlCount(b *vbuf, i int) int {
+	n := 0
+	var walk func(int)
+	walk = func(p int) {
+		for _, c := range b.nodes[p].children {
+			vn := b.nodes[c]
+			switch {
+			case vn.ax.Ignored:
+				walk(c)
+			case vn.internal == "StaticText" || vn.internal == "LineBreak" || vn.internal == "InlineTextBox":
+			case bufferHasContent(b, c):
+				n++
+			}
+		}
+	}
+	walk(i)
+	return n
+}
+
+// bufferHasContent reports whether node i has any length in NVDA's buffer
+// (storage.cpp counts a child by it): text, or a field the buffer renders
+// without any: a named graphic (its name), a link, button or form field (an
+// EMPTY_TEXT_NODE space when empty), a marker, or a name or description.
+func bufferHasContent(b *vbuf, i int) bool {
+	if nvdaTextOf(b, i) != "" {
+		return true
+	}
+	var walk func(int) bool
+	walk = func(n int) bool {
+		vn := b.nodes[n]
+		if !vn.ax.Ignored && (vn.cat == preset.BrowseSingleLine || vn.cat == preset.BrowseMarker) {
+			return true
+		}
+		// A node still empty but named or described gets an
+		// EMPTY_TEXT_NODE (gecko_ia2.cpp).
+		if !vn.ax.Ignored && vn.internal != "StaticText" && vn.internal != "InlineTextBox" && vn.internal != "LineBreak" &&
+			((vn.ax.Name != nil && vn.ax.Name.Value != "") || (vn.ax.Description != nil && vn.ax.Description.Value != "")) {
+			return true
+		}
+		for _, c := range vn.children {
+			if walk(c) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(i)
 }
 
 // countDescendants counts i's descendants with role, not looking inside

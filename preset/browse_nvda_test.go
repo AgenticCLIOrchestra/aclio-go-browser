@@ -115,6 +115,10 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"named group, aria-label", BrowseField{Role: "group", Name: "Ship", NameExplicit: true}, BrowseCaret, []string{"Ship", "grouping"}},
 		{"plain list", BrowseField{Role: "list", Items: 3}, BrowseCaret, []string{"list", "with 3 items"}},
 		{"one item", BrowseField{Role: "list", Items: 1}, BrowseCaret, []string{"list", "with 1 item"}},
+		// A <dl> (Chromium's DescriptionList, ROLE_SYSTEM_LIST, read-only by
+		// default) is a list to NVDA's buffer.
+		{"dl by line", BrowseField{ChromeRole: "DescriptionList", Items: 4}, BrowseCaret, []string{"list", "with 4 items"}},
+		{"dl by L", BrowseField{ChromeRole: "DescriptionList", Items: 4, Content: "Apple"}, BrowseQuickNav, []string{"list", "with 4 items"}},
 		{"table, aria-label", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns", "Prices"}},
 		{"table, caption", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, LabelVisible: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns"}},
 		{"table by T", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseQuickNav, []string{"Prices", "table", "with 3 rows and 4 columns"}},
@@ -211,6 +215,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{BrowseField{Role: "doc-chapter", Name: "One"}, nil},
 		{BrowseField{Role: "doc-footnote"}, nil},
 		{BrowseField{ChromeRole: "Figcaption"}, []string{"out of caption"}},
+		{BrowseField{ChromeRole: "DescriptionList", Items: 4}, []string{"out of list"}},
 		{BrowseField{Role: "form"}, []string{"out of section"}},
 		{BrowseField{Role: "form", Name: "Prefs"}, []string{"out of form"}},
 		{BrowseField{Role: "caption"}, []string{"out of caption"}},
@@ -264,7 +269,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 	}
 	// VoiceOver's buffer keeps these roles as it had them: layout.
 	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {Role: "doc-noteref", Content: "1"}, {Role: "doc-footnote"},
-		{ChromeRole: "Figcaption"}, {Role: "caption"}, {Role: "form"}} {
+		{ChromeRole: "Figcaption"}, {Role: "caption"}, {Role: "form"}, {ChromeRole: "DescriptionList", Items: 4}} {
 		if got := VoiceOverBufferCategory(nil, f); got != BrowseLayout {
 			t.Errorf("VoiceOver %s %s: category %v, want layout", f.Role, f.ChromeRole, got)
 		}
