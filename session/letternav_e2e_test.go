@@ -169,3 +169,37 @@ func TestE2EQuickNavGraphicImageMap(t *testing.T) {
 		}
 	}
 }
+
+// A named <canvas> without fallback content is a graphic in NVDA's buffer
+// (Chromium's ROLE_SYSTEM_GRAPHIC: IA2_ROLE_CANVAS only with fallback
+// content), read by line and found by G as an image is, and a graphic of
+// its own inside a link; focused, it is a "graphic". A canvas with fallback
+// content, white space alone among it, is a canvas: layout, its content
+// read.
+func TestE2EQuickNavGraphicCanvas(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Start</p>'
+		+ '<div><canvas aria-label="Chart" width="50" height="50" tabindex="0"></canvas></div>'
+		+ '<div><canvas aria-label="Sales" width="50" height="50"><p>Fallback text</p></canvas></div>'
+		+ '<div><canvas aria-label="Blank" width="50" height="50"> </canvas></div>'
+		+ '<p><a href="#x"><canvas aria-label="Pie" width="10" height="10"></canvas> Pie chart</a></p>'
+		+ '<p>End</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, want := range [][]string{{"graphic", "Chart"}, {"Fallback text"}, {"same page", "link", "graphic", "Pie", "Pie chart"}, {"End"}} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
+		}
+	}
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, []string{"Chart", "graphic"}) {
+		t.Errorf("g: NVDA %q, want \"Chart\", \"graphic\"", nvda)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("canvas"); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"Chart", "graphic"}) {
+		t.Errorf("focus: NVDA %q, want \"Chart\", \"graphic\"", nvda)
+	}
+}

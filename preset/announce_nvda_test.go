@@ -77,7 +77,10 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{"section"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("Copier")}, []string{"Copier", "section"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro")}, []string{"Intro", "grouping"}},
-		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{"Chart", "canvas"}},
+		// A <canvas> is ROLE_SYSTEM_GRAPHIC, IA2_ROLE_CANVAS only with fallback
+		// content (kCanvasHasFallback): a graphic without, a canvas with.
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{"Chart", "graphic"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart"), AXState: AXState{CanvasFallback: true}}, []string{"Chart", "canvas"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "LabelText", Name: ptr("Name")}, []string{"Name", "label"}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
 		// Chrome's Windows roles for the date, time and colour inputs

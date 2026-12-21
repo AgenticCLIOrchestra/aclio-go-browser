@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.15] - 2026-12-21
+
+### Fixed
+- NVDA: a `<canvas>` without fallback content is a graphic, as Chromium gives it NVDA (ROLE_SYSTEM_GRAPHIC, with IA2_ROLE_CANVAS only when `kCanvasHasFallback` is set, which Blink's `CanvasHasFallbackContent` sets for a canvas with any DOM child, white space too). It was a "canvas" on focus and a section in browse mode, where a named one wasn't read and G said "no next graphic":
+  - on focus and NVDA+Tab, `<canvas aria-label="Chart">` is "Chart", "graphic"
+  - in browse mode it is a single-line graphic, its name its text: "graphic", "Chart" by line, "Chart", "graphic" by G; inside a link it is a graphic of its own ("same page", "link", "graphic", "Pie", "Pie chart")
+  - a canvas with fallback content stays a "canvas" (IA2_ROLE_CANVAS), layout in browse mode, its content read; so is a canvas focus is inside. NVDA+F1 gives it IA2_ROLE_CANVAS
+  - object navigation, the mouse and NVDA+F1's role line (`objectElement` in `session/review.go`, and the Windows review paths that use it): a canvas is a graphic, or a canvas with fallback content, where it was a section ("Chart", "graphic"; "Sales", "canvas")
+  - `preset.AXState.CanvasFallback` (set by the session from the DOM) tells the two apart
+- VoiceOver is unchanged
+
+### Changed
+- The README (Roles; Outputs, abbreviations, videos, audio, embedded objects, canvases and option groups) describes it
+- New tests: `TestNVDABrowseCanvas`, `TestE2EQuickNavGraphicCanvas`; updated: `TestAnnounceNVDARoles`, `TestVoiceOverRoleWords`, `TestE2EVoiceOverRoleDescriptions`, `TestE2ENVDADevInfo`
+
 ## [0.386.14] - 2026-12-21
 
 ### Fixed
@@ -5280,6 +5295,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.15]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.14...v0.386.15
 [0.386.14]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.13...v0.386.14
 [0.386.13]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.12...v0.386.13
 [0.386.12]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.11...v0.386.12

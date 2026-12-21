@@ -1338,7 +1338,8 @@ func TestVoiceOverRoleWords(t *testing.T) {
 	// words as TetraLogical heard them ("out of audio", "out of group",
 	// "out of frame"): the role alone (the session's voRoleWords) and a
 	// named one's word (VoiceOverNamedRoleWord). NVDA keeps its own
-	// ("grouping", "embedded object", "canvas").
+	// ("grouping", "embedded object", and "graphic" for a canvas without
+	// fallback content).
 	for _, c := range []struct {
 		chromeRole string
 		vo         []string // the role alone, unnamed
@@ -1349,7 +1350,7 @@ func TestVoiceOverRoleWords(t *testing.T) {
 		{"Audio", []string{"group"}, "Podcast", "audio", []string{"Podcast", "grouping"}},
 		{"EmbeddedObject", []string{"frame"}, "", "", []string{"embedded object"}},
 		{"PluginObject", []string{"frame"}, "", "", []string{"embedded object"}},
-		{"Canvas", []string{}, "Chart", "image", []string{"Chart", "canvas"}},
+		{"Canvas", []string{}, "Chart", "image", []string{"Chart", "graphic"}},
 	} {
 		if got := VoiceOverRoleWords(&FocusedElement{Role: ptr("generic"), ChromeRole: c.chromeRole}, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.vo) {
 			t.Errorf("VoiceOver %s = %q, want %q", c.chromeRole, got, c.vo)

@@ -2,6 +2,7 @@ package preset
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -607,5 +608,45 @@ func TestNVDAMenuStartRoles(t *testing.T) {
 	menu := &FocusedElement{Role: ptr("menu"), ActiveDescendant: &ActiveDescendant{Role: ptr("option")}}
 	if NVDAMenuFocus(menu) {
 		t.Error("an active descendant option is no menu focus")
+	}
+}
+
+// A <canvas> without fallback content is a graphic in NVDA's buffer
+// (Chromium's ROLE_SYSTEM_GRAPHIC with no IA2 role): one line, its name
+// its content, found by G, read as an image is. One with fallback
+// content is a canvas (IA2_ROLE_CANVAS), layout around its content.
+// VoiceOver's buffer keeps a canvas as it was, a generic container.
+func TestNVDABrowseCanvas(t *testing.T) {
+	canvas := BrowseField{Role: "generic", ChromeRole: "Canvas", Name: "Chart", NameExplicit: true, Content: "Chart"}
+	image := BrowseField{Role: "image", Name: "Chart", NameExplicit: true, Content: "Chart"}
+	if got := NVDABrowseRole(canvas); got != "GRAPHIC" {
+		t.Errorf("canvas: role %q, want GRAPHIC", got)
+	}
+	if got := NVDABrowseCategory(nil, canvas); got != BrowseSingleLine {
+		t.Errorf("canvas: category %v, want single-line", got)
+	}
+	if !NVDANameIsContent(canvas) {
+		t.Error("canvas: name isn't its content, want it is (a graphic's)")
+	}
+	for _, reason := range []BrowseReason{BrowseCaret, BrowseQuickNav} {
+		got, want := NVDABrowseEnter(nil, nil, canvas, reason), NVDABrowseEnter(nil, nil, image, reason)
+		if !reflect.DeepEqual(got, want) || !slices.Contains(got, "graphic") {
+			t.Errorf("canvas, reason %v: enter %q, want %q as an image, with \"graphic\"", reason, got, want)
+		}
+	}
+	fallback := BrowseField{Role: "generic", ChromeRole: "Canvas", Content: "Sales", AXState: AXState{CanvasFallback: true}}
+	if got := NVDABrowseRole(fallback); got != "CANVAS" {
+		t.Errorf("canvas with fallback: role %q, want CANVAS", got)
+	}
+	if got := NVDABrowseCategory(nil, fallback); got != BrowseLayout {
+		t.Errorf("canvas with fallback: category %v, want layout", got)
+	}
+	if got := NVDABrowseEnter(nil, nil, fallback, BrowseCaret); got != nil {
+		t.Errorf("canvas with fallback: enter %q, want nothing", got)
+	}
+	for _, f := range []BrowseField{canvas, fallback} {
+		if got := VoiceOverBufferCategory(nil, f); got != BrowseLayout {
+			t.Errorf("VoiceOver canvas %+v: category %v, want layout", f, got)
+		}
 	}
 }

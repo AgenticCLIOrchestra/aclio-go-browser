@@ -775,6 +775,10 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		if f.ImageMap { // ComputeIA2Role's IsImageWithMap: NVDA's IMAGEMAP
 			r.ia2 = "IA2_ROLE_IMAGE_MAP"
 		}
+	case "Canvas":
+		if f.CanvasFallback { // kCanvasHasFallback: NVDA's CANVAS, a GRAPHIC without
+			r.ia2 = "IA2_ROLE_CANVAS"
+		}
 	}
 	o.accRole, o.ia2Role = r.msaa, r.ia2
 	o.role = preset.NVDARoleName(fe)

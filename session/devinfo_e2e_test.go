@@ -27,6 +27,7 @@ func TestE2ENVDADevInfo(t *testing.T) {
 <table role="treegrid" aria-label="Files" id="tg" tabindex="-1"><tr role="row" id="src" tabindex="-1" aria-level="1" aria-expanded="true"><td role="gridcell">src</td></tr></table>
 <div role="progressbar" aria-label="Loading" id="busy" tabindex="-1"></div>
 <img id="plan" tabindex="-1" alt="Floor plan" usemap="#m" width="100" height="100" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><map name="m"><area shape="rect" coords="0,0,50,50" href="#end" alt="Kitchen"></map>
+<canvas id="cv" tabindex="0" aria-label="Chart"></canvas> <canvas id="cvf" tabindex="0" aria-label="Plot"><p>Fallback</p></canvas>
 <p id="end">End</p>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	type check struct {
@@ -77,6 +78,14 @@ func TestE2ENVDADevInfo(t *testing.T) {
 		// An <img> with a <map>: IA2_ROLE_IMAGE_MAP, NVDA's IMAGEMAP.
 		{"#plan", []string{
 			"name: 'Floor plan'", "role: IMAGEMAP", "IAccessible accRole: ROLE_SYSTEM_GRAPHIC", "IAccessible2 role: IA2_ROLE_IMAGE_MAP",
+		}},
+		// A <canvas>: ROLE_SYSTEM_GRAPHIC, NVDA's GRAPHIC; with fallback
+		// content IA2_ROLE_CANVAS, NVDA's CANVAS.
+		{"#cv", []string{
+			"name: 'Chart'", "role: GRAPHIC", "IAccessible2 role: ROLE_SYSTEM_GRAPHIC",
+		}},
+		{"#cvf", []string{
+			"name: 'Plot'", "role: CANVAS", "IAccessible2 role: IA2_ROLE_CANVAS",
 		}},
 		{"#who", []string{
 			"name: 'Name'", "role: EDITABLETEXT", "states: FOCUSED, REQUIRED, FOCUSABLE, EDITABLE",

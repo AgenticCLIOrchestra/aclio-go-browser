@@ -3574,7 +3574,8 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	// then "audio", an <embed> and an <object> a "frame" (not Chromium's
 	// "embedded object"), a named <canvas> an "image"; the Item Chooser
 	// words them the same, an unnamed canvas's fallback content in its
-	// place. NVDA keeps its own words.
+	// place. NVDA keeps its own words: a <canvas> without fallback content
+	// is a "graphic" (ROLE_SYSTEM_GRAPHIC, no IA2_ROLE_CANVAS).
 	m := openAnnouncing(t, mediaServer(t), "/")
 	for _, c := range []struct {
 		sel      string
@@ -3583,7 +3584,7 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		{`audio`, []string{"Podcast", "audio"}, []string{"Podcast", "grouping"}},
 		{`embed`, []string{"Player", "frame"}, []string{"Player", "embedded object"}},
 		{`object`, []string{"Movie", "frame"}, []string{"Movie", "embedded object"}},
-		{`canvas`, []string{"Chart", "image"}, []string{"Chart", "canvas"}},
+		{`canvas`, []string{"Chart", "image"}, []string{"Chart", "graphic"}},
 	} {
 		if err := m.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
