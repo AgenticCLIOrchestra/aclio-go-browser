@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"runtime"
 	"slices"
 	"strings"
@@ -262,7 +263,121 @@ func voiceOverStartIn(a *announcer, moves, typed bool) *voiceOverCaret {
 		}
 	}
 	c.typed = typed
+	noteVOHeard(a, c)
 	return &c
+}
+
+// voHeardField is a field's text as VoiceOver last heard it, with the field's
+// mark (voiceOverCaret.ID).
+type voHeardField struct {
+	id   float64
+	text string
+}
+
+// noteVOHeard notes c, just read, as the focused field's text VoiceOver heard
+// (a.voHeardText).
+func noteVOHeard(a *announcer, c voiceOverCaret) {
+	if c.OK {
+		a.voHeardText = &voHeardField{id: c.ID, text: c.Text}
+	}
+}
+
+// voTextEntry is the page's text entry (announcerJS): the focused field's
+// mark, its text before the change as the page read it (nil when it
+// couldn't), and whether a key (or text the session put in) made it.
+type voTextEntry struct {
+	ID   float64 `json:"id"`
+	Old  *string `json:"old"`
+	Sync bool    `json:"sync"`
+}
+
+// voScriptEdit is VoiceOver's echo of the focused field's text changed with
+// no key (the page's text entry data): a value or setRangeText set by
+// script, execCommand, a contenteditable changed by script, an inline
+// autocompletion or input mask a timer applied. Chromium on macOS diffs
+// every editable's old and new value as its tree updates
+// (BrowserAccessibilityManagerMac::OnAtomicUpdateFinished, computeTextEdit)
+// and posts the text inserted and deleted with
+// NSAccessibilityValueChangedNotification (VALUE_IN_TEXT_FIELD_CHANGED,
+// AXTextStateChangeTypeEdit; AXTextEditTypeTyping for one inserted
+// character, AXTextEditTypeInsert for more, AXTextEditTypeDelete), with no
+// focus check: the same data a key's echo comes from, so VoiceOver says it
+// as it does then (voiceOverScriptEcho). Apple doesn't print the words:
+// medium-low confidence. The baseline is the text VoiceOver last heard
+// (a.voHeardText: around a key it echoed, so a change the key's handler
+// made isn't said again), else the page's text before the change. A
+// change a key made (sync) is taken as heard. NVDA isn't told: its
+// event_valueChange on an editable says nothing. Call it with a.mu held.
+func voScriptEdit(a *announcer, data string) {
+	var e voTextEntry
+	if json.Unmarshal([]byte(data), &e) != nil || a.cdp == nil ||
+		!preset.VoiceOverEditable(preset.VoiceOverFocus(voPageFocus(a))) {
+		return
+	}
+	now := voiceOverCaretOf(a)
+	if !now.OK || now.ID != e.ID {
+		return // focus moved on since: its field is read when it changes
+	}
+	heard := a.voHeardText
+	noteVOHeard(a, now)
+	if e.Sync {
+		return
+	}
+	var old string
+	switch {
+	case heard != nil && heard.id == now.ID:
+		old = heard.text
+	case e.Old != nil:
+		old = *e.Old
+	default:
+		return
+	}
+	if old == now.Text {
+		return
+	}
+	before := fieldCaret{OK: true, Text: old, Protected: now.Protected}
+	sayVO(a, voEchoInText(a, voiceOverScriptEcho(voSpeechOf(a), before, now.fieldCaret), old, now.Text)...)
+}
+
+// voiceOverScriptEcho is what VoiceOver says for a field's text going from
+// before's to after's with no key: the text inserted or deleted, as
+// voiceOverEdit has it (one inserted character as typed, longer text as
+// it is, deleted text as "When deleting text" says). In a password field
+// it plays voSoundSecureCharacter for each character inserted, nothing for
+// a deletion or with "While typing speak: Nothing", as for keys
+// (voiceOverSecureEcho).
+func voiceOverScriptEcho(v voSpeech, before, after fieldCaret) []string {
+	if before.Text == after.Text {
+		return nil
+	}
+	if before.Protected || after.Protected {
+		if v.text.typing == preset.VoiceOverTypingNothing {
+			return nil
+		}
+		_, inserted, _ := voTextEdit(before.Text, after.Text)
+		var out []string
+		for range inserted {
+			out = append(out, voSoundSecureCharacter)
+		}
+		return out
+	}
+	return voiceOverEdit(v, before, after)
+}
+
+// voTextEdit is the text inserted and the text deleted going from old to
+// now, as Chromium's computeTextEdit finds them: what lies between their
+// common start (at, in runes) and their common end.
+func voTextEdit(old, now string) (at int, inserted, deleted []rune) {
+	o, n := []rune(old), []rune(now)
+	p := 0
+	for p < len(o) && p < len(n) && o[p] == n[p] {
+		p++
+	}
+	s := 0
+	for s < len(o)-p && s < len(n)-p && o[len(o)-1-s] == n[len(n)-1-s] {
+		s++
+	}
+	return p, n[p : len(n)-s], o[p : len(o)-s]
 }
 
 // voiceOverEnd reads the field again after the key and speaks VoiceOver's
@@ -277,6 +392,7 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
 	if !after.OK || after.ID != before.ID {
 		return
 	}
+	noteVOHeard(a, after) // what the key did is said here, not again from the page's text entry
 	v := voSpeechOf(a)
 	if word {
 		// A move or delete by word reads text by word, not by character:
@@ -468,19 +584,10 @@ func voiceOverSecureEcho(v voSpeech, before, after fieldCaret) []string {
 // Play Tone or Do Nothing; at Speak after VoiceOver's own "delete", an item
 // of its wording that the text settings leave alone).
 func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
-	old, now := []rune(before.Text), []rune(after.Text)
-	p := 0
-	for p < len(old) && p < len(now) && old[p] == now[p] {
-		p++
-	}
-	s := 0
-	for s < len(old)-p && s < len(now)-p && old[len(old)-1-s] == now[len(now)-1-s] {
-		s++
-	}
-	inserted, deleted := now[p:len(now)-s], old[p:len(old)-s]
+	p, inserted, deleted := voTextEdit(before.Text, after.Text)
 	switch {
 	case len(inserted) == 1:
-		return voiceOverTyped(v, now, p, inserted[0])
+		return voiceOverTyped(v, []rune(after.Text), p, inserted[0])
 	case len(inserted) > 1:
 		return voiceOverText(v, inserted)
 	case voDeleteTonePlayed(v.text):

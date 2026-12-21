@@ -237,7 +237,10 @@ func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
 	takePageKeys(t, br)
 
 	// Commands, as the VO keys are heard, from the same empty field.
-	do(t, br, js(`document.getElementById('q').value = ''`))
+	// VoiceOver echoes the text the script deleted (voScriptEdit).
+	if _, vo, _ := browseStep(t, br, js(`document.getElementById('q').value = ''`)); !reflect.DeepEqual(vo, []string{"abc"}) {
+		t.Errorf("the field cleared by script: VoiceOver %q, want the text deleted", vo)
+	}
 	step := func(chord, key string) []string {
 		t.Helper()
 		kNVDA, kVO, _ := browseStep(t, keys, press(key))

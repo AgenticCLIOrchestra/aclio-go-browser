@@ -1691,7 +1691,8 @@ func popupWord(e element) string {
 // The value of an editable field (one VoiceOverEditable accepts) isn't spoken:
 // Chromium tells VoiceOver only the text inserted or deleted
 // (AXTextChangeValues), which VoiceOver echoes as its typing settings say
-// (the session's VoiceOver echo), never the whole value.
+// (the session's VoiceOver echo, of a key or of a change no key made),
+// never the whole value.
 func changedItems(e, before element, w wording, editable bool) []string {
 	if e.ignored {
 		return nil
