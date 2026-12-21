@@ -789,7 +789,7 @@ NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
 Elements List, Find dialog, settings dialog, message windows, NVDA menu and
 Exit dialog) keep every
-key from the page (Alt+F4 closes each of them as Escape or Cancel does, NVDA
+key from the page (Alt+F4 closes each of them, except the NVDA menu, as Escape or Cancel does, NVDA
 reading where you are again; in the screen curtain's warning it does nothing, as
 Escape), but NVDA's global commands run there as in any window:
 NVDA+Tab says the focused control, NVDA+T the window's title ("Elements
