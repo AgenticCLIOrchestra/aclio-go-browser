@@ -132,17 +132,22 @@ func TestE2ENVDAMenu(t *testing.T) {
 	if got := step("Escape"); !slices.Contains(got, "document") {
 		t.Errorf("Escape from the Exit dialog: %q, want the document again", got)
 	}
-	// Alt+F4 (WM_CLOSE) closes each as Escape (or Cancel) does: the menu,
-	// from a submenu too (it ends the menu, as Escape does from the menu
-	// itself), the Exit dialog (Cancel), the "Factory Defaults Restored" box
-	// (Undo, its fallback action) and the Log Viewer, NVDA back in the page;
-	// the screen curtain's warning has no fallback action, and stays.
+	// Alt+F4 (WM_CLOSE) closes the Exit dialog (Cancel), the "Factory
+	// Defaults Restored" box (Undo, its fallback action) and the Log Viewer
+	// as Escape (or Cancel) does, NVDA back in the page; the screen curtain's
+	// warning has no fallback action, and stays. In the NVDA menu it isn't
+	// simulated (the menu's close path ends in the main frame's onExitCommand,
+	// or Chrome's window): the menu, submenu included, stays open.
 	step("NVDA+n")
 	step("ArrowDown")
 	step("ArrowDown")
 	step("ArrowRight", "View log", "l")
-	if got := step("Alt+F4"); !slices.Contains(got, "document") || got[len(got)-1] != "Alt+F4: NVDA closed its menu, back in the page." || b.nvda.nvdaMenu != nil {
-		t.Errorf("Alt+F4 in the menu's submenu: %q", got)
+	if got := step("Alt+F4"); !strings.Contains(got[len(got)-1], "Alt+F4 isn't simulated") || b.nvda.nvdaMenu == nil || len(b.nvda.nvdaMenu.path) < 2 {
+		t.Errorf("Alt+F4 in the menu's submenu: %q, want it not simulated, the submenu open", got)
+	}
+	step("Escape")
+	if got := step("Escape"); !slices.Contains(got, "document") || b.nvda.nvdaMenu != nil {
+		t.Errorf("Escape closing the menu after Alt+F4: %q", got)
 	}
 	step("NVDA+q", "Exit NVDA", "dialog", "What would you like to do?", "combo box", "Exit", "collapsed", "Alt plus D")
 	if got := step("Alt+F4"); !slices.Contains(got, "document") || !strings.Contains(got[len(got)-1], "closed its Exit dialog (Cancel)") || b.nvda.exitDialog != nil {

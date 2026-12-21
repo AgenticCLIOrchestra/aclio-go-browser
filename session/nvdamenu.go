@@ -297,7 +297,7 @@ func openNVDAMenu(a *announcer) string {
 	m := &nvdaMenu{path: []int{-1}, title: foregroundTitle(a)}
 	a.nvda.nvdaMenu = m
 	sayMenu(a, m)
-	return "NVDA opened its menu (the NVDA menu): keys go to it (Up and Down arrow move between its items, Right arrow or Enter opens a submenu, Left arrow or Escape closes one, an item's access letter chooses it, Enter runs an item, Escape or Alt+F4 closes the menu)."
+	return "NVDA opened its menu (the NVDA menu): keys go to it (Up and Down arrow move between its items, Right arrow or Enter opens a submenu, Left arrow or Escape closes one, an item's access letter chooses it, Enter runs an item, Escape closes the menu; Alt+F4 isn't simulated there)."
 }
 
 // nvdaWindowName is the NVDA window focus goes back to when NVDA's menu,
@@ -476,16 +476,15 @@ func nvdaMenuKey(a *announcer, buf *vbuf, k key) string {
 			return "NVDA closed the submenu, back on its item in the menu."
 		}
 		if k.base == "ArrowLeft" {
-			return "NVDA's menu: Left arrow does nothing in the menu itself (Escape or Alt+F4 closes it)."
+			return "NVDA's menu: Left arrow does nothing in the menu itself (Escape closes it)."
 		}
 		st.nvdaMenu = nil
 		return "NVDA closed its menu, back in " + returnFocus(a, buf) + "."
 	case k.altF4():
-		// Alt+F4 ends the popup menu's modal loop (Alt leaves menu mode),
-		// submenus and all, as Escape does from the menu itself; NVDA then
-		// speaks focus returning.
-		st.nvdaMenu = nil
-		return "Alt+F4: NVDA closed its menu, back in " + returnFocus(a, buf) + "."
+		// Not simulated: the menu is popped up from NVDA's hidden main
+		// frame, whose close handler is onExitCommand, so where Alt+F4
+		// ends up (the Exit dialog, or Chrome's window) isn't known.
+		return "NVDA's menu: Alt+F4 isn't simulated there (nothing happened, the menu stays open, and the key didn't reach the page)."
 	case !k.ctrl && !k.alt && !k.meta && !k.nvda && singleChar(k):
 		r, _ := utf8.DecodeRuneInString(k.base)
 		r = unicode.ToLower(r)

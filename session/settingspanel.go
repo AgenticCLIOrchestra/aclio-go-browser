@@ -1853,8 +1853,8 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	// wx.ID_CANCEL), Close where that is the escape button (the triggers
 	// dialog, the Configuration Profiles dialog), and a message box takes
 	// its fallback action, Escape's (gui.message.MessageDialog.
-	// _onCloseEvent, vetoed where Escape does nothing). A popup menu over
-	// the dialog keeps its own keys.
+	// _onCloseEvent, vetoed where Escape does nothing). Over a popup menu
+	// Alt+F4 isn't simulated, as in NVDA's menu (see popupMenuKey).
 	if k.altF4() && d.menu == nil {
 		k = key{base: "Escape"}
 	}

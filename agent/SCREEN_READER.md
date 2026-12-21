@@ -904,7 +904,7 @@ defaults, Save configuration, Donate, Exit), read as NVDA reads a menu item:
 its name, "subMenu" for a submenu, its access letter ("Preferences",
 "subMenu", "P"). Right arrow or Enter opens a submenu, Left arrow or Escape
 closes one, an item's access letter chooses it, Enter runs it; Escape in
-the menu, or Alt+F4, closes it, back where you were. Settings... (under Preferences)
+the menu closes it, back where you were (Alt+F4 in it isn't simulated). Settings... (under Preferences)
 opens the settings dialog on its General panel, View log (under Tools)
 NVDA's Log Viewer, Save and Revert do as NVDA+Control+C and NVDA+Control+R,
 and Reset configuration to factory defaults resets, then offers OK (keep)

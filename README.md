@@ -4617,7 +4617,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     its role is silent on focus, and no position is guessed. A submenu opening says only its first item.
   - **Keys:** ArrowDown / ArrowUp move (wrapping; the first press selects the first or last item), Home / End go to
     the first / last; ArrowRight or Enter opens a submenu on its first item, ArrowLeft or Escape closes one, back on
-    its item; Escape in the menu itself, or Alt+F4 anywhere in it (ending the menu, submenus and all), closes it, back where focus was (the page, as the Elements List's Escape
+    its item; Escape in the menu itself closes it (Alt+F4 there is not simulated: nothing happens, as in a settings popup menu), back where focus was (the page, as the Elements List's Escape
     goes back, or the NVDA window it was over). An access letter chooses its item. NVDA's global commands that don't
     look at the page run there as in the Elements List; NVDA+T says the foreground window's title ("NVDA", NVDA's
     main frame, or the window the menu is over) and NVDA+Tab the selected item.
