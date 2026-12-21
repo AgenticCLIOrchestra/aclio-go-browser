@@ -162,7 +162,8 @@ func NVDABrowseRole(f BrowseField) string {
 // were before NVDA had them, so VoiceOver's reading doesn't change with
 // NVDA's (its own buffer has a <dl> as a list, voIsList). An unnamed
 // form stays layout there, as it was before NVDA's buffer had it as a
-// section container.
+// section container. A graphics-symbol, which NVDA's tables don't have, is
+// one item there, as VoiceOver gets it as an image.
 func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" || f.ChromeRole == "DescriptionList" {
 		f.Role, f.ChromeRole = "", ""
@@ -175,6 +176,11 @@ func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	}
 	if f.Role == "form" && f.Name == "" && NVDABrowseRole(f) == "FORM" {
 		return BrowseLayout
+	}
+	// A graphics-symbol is an AXImage to VoiceOver (Chromium's
+	// nativeRoleFromAXRole:): one item, as an image is, named or not.
+	if f.Role == "graphics-symbol" {
+		return BrowseSingleLine
 	}
 	return NVDABrowseCategory(s, f)
 }

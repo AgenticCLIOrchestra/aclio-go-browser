@@ -772,6 +772,18 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 			b.nodes[i].cat = preset.BrowseSingleLine
 		}
 	}
+	// A graphics-document or graphics-object (Chromium's AXGroup with
+	// "graphics document" or "graphics object" as its role description) with
+	// no text or item in it is one item to VoiceOver, as the cursor reads it
+	// (voTreeKindOf): the Item Chooser's "Sales chart graphics document". One
+	// with text or items in it stays layout, they its items.
+	if voiceOver {
+		for i := range b.nodes {
+			if r := b.nodes[i].field.Role; (r == "graphics-document" || r == "graphics-object") && !b.nodes[i].ax.Ignored && b.nodes[i].field.Content == "" && !voBufHasItem(b, i) {
+				b.nodes[i].cat = preset.BrowseSingleLine
+			}
+		}
+	}
 	// A <dl>'s items, counted by what its children render, so by category.
 	for i := range b.nodes {
 		if f := &b.nodes[i].field; f.Role == "" && f.ChromeRole == "DescriptionList" {
@@ -1019,6 +1031,17 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Name = f.Content
 	}
 	return f
+}
+
+// voBufHasItem reports whether a node under i, not ignored, is anything but
+// layout in VoiceOver's buffer (an image, a link, a group).
+func voBufHasItem(b *vbuf, i int) bool {
+	for _, c := range b.nodes[i].children {
+		if !b.nodes[c].ax.Ignored && b.nodes[c].cat != preset.BrowseLayout || voBufHasItem(b, c) {
+			return true
+		}
+	}
+	return false
 }
 
 // sameButSpaces reports whether a and b are the same text but for their

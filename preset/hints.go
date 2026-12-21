@@ -109,6 +109,11 @@ var VoiceOverGroupRoles = map[string]bool{
 	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
 	"application": true, "document": true, "DescriptionList": true, "Iframe": true,
 	"MathMLMath": true,
+	// WAI-ARIA Graphics: Chromium gives VoiceOver a graphics-document and a
+	// graphics-object as an AXGroup (nativeRoleFromAXRole:,
+	// ax_platform_node_cocoa.mm), said with its role word named or not
+	// (roleWords). A graphics-symbol is an AXImage, not a group.
+	"graphics-document": true, "graphics-object": true,
 }
 
 // A <blockquote> isn't among VoiceOverGroupRoles: TetraLogical heard

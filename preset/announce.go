@@ -128,6 +128,19 @@ var roleWords = map[string]string{
 	"doc-preface": "preface", "doc-prologue": "prologue", "doc-pullquote": "pullquote",
 	"doc-qna": "Q&A", "doc-subtitle": "subtitle", "doc-tip": "tip",
 	"doc-toc": "table of contents",
+	// WAI-ARIA Graphics: each graphics-x is Chromium's IDS_AX_ROLE_GRAPHICS_X
+	// ("graphics document", "graphics object", "graphics symbol"), which
+	// accessibilityRoleDescription returns for them (ax_platform_node_cocoa.mm;
+	// GetLocalizedStringForRoleDescription, browser_accessibility.cc). A
+	// graphics-document is an AXGroup with the AXDocument subrole, a
+	// graphics-object an AXGroup: groups to the VoiceOver cursor
+	// (VoiceOverGroupRoles), their word said named or not, as Chromium gives
+	// it either way (as a "group"'s). A graphics-symbol is an AXImage, an
+	// image to VoiceOver's image commands, said with its own word (only kImage
+	// is left to AppKit's "image"). Medium confidence, from the source: no
+	// recording of VoiceOver saying them was found.
+	"graphics-document": "graphics document", "graphics-object": "graphics object",
+	"graphics-symbol": "graphics symbol",
 }
 
 // VoiceOver's words for the roles Chromium leaves to AppKit

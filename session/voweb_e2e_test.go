@@ -157,6 +157,81 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 	}
 }
 
+// The WAI-ARIA Graphics roles: Chromium hands VoiceOver a graphics-document
+// as an AXGroup with "graphics document" as its role description, and a
+// graphics-symbol as an AXImage described "graphics symbol"
+// (ax_platform_node_cocoa.mm, IDS_AX_ROLE_GRAPHICS_*). The document is an
+// item of the VoiceOver cursor and the Item Chooser; the symbol is an image
+// to VO+Command+G, Quick Nav I, the rotor's Images list and Navigate Images
+// (an unnamed one is skipped "With Descriptions").
+func TestE2EVoiceOverGraphicsRoles(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Graphics</title>
+<h1>Sales</h1>
+<svg role="graphics-document" aria-label="Sales chart" width="10" height="10"><path d="M0 0h10v10z"/></svg>
+<p>Legend</p>
+<svg role="graphics-symbol" aria-label="Star" width="10" height="10"><path d="M0 0h10v10z"/></svg>
+<svg role="graphics-symbol" width="10" height="10"><path d="M0 0h10v10z"/></svg>
+<p>End</p>`)
+	heading := []string{"Sales", "heading level 1", onPage("heading level 1"), exitHint}
+	chart := []string{"Sales chart", "graphics document", onPage("graphics document"), exitHint}
+	star := []string{"Star", "graphics symbol", onPage("graphics symbol"), exitHint}
+	legend, end := []string{"Legend"}, []string{"End"}
+	for _, c := range []struct {
+		images preset.VoiceOverNavigateImages
+		want   [][]string
+	}{
+		{"", [][]string{heading, chart, legend, star, end}},
+		{preset.VoiceOverImagesNever, [][]string{heading, chart, legend, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, chart, legend, star, {"graphics symbol", onPage("graphics symbol"), exitHint}, end}},
+	} {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverNavigateImages(b, c.images)
+		for i, want := range c.want {
+			_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+			if !reflect.DeepEqual(vo, want) {
+				t.Errorf("%q, step %d: VoiceOver %q, want %q (%q)", c.images, i+1, vo, want, results)
+			}
+		}
+	}
+
+	// The Item Chooser.
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("VO+I"))
+	a := b.announcer
+	a.mu.Lock()
+	var items []string
+	for _, it := range a.vo.menu.lists[0].items {
+		items = append(items, it.text)
+	}
+	a.mu.Unlock()
+	if want := []string{"Sales heading level 1", "Sales chart graphics document", "Legend", "Star graphics symbol", "graphics symbol", "End"}; !reflect.DeepEqual(items, want) {
+		t.Errorf("Item Chooser: %q, want %q", items, want)
+	}
+	browseStep(t, b, press("Escape"))
+
+	// The rotor's Images list: the symbol, not the document.
+	b = openAnnouncing(t, srv, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages})
+	if _, vo, results := browseStep(t, b, press("VO+U")); !reflect.DeepEqual(vo, []string{"Images menu", "Star graphics symbol"}) {
+		t.Errorf("Images list: VoiceOver %q (%q)", vo, results)
+	}
+	browseStep(t, b, press("Escape"))
+
+	// VO+Command+G and single-key Quick Nav's I find the symbol alone.
+	for _, keys := range [][]string{{"VO+Command+G"}, {"VO+q", "i"}} {
+		b = openAnnouncing(t, srv, "/")
+		var vo []string
+		var results []string
+		for _, k := range keys {
+			_, vo, results = browseStep(t, b, press(k))
+		}
+		if !reflect.DeepEqual(vo, star) {
+			t.Errorf("%q: VoiceOver %q, want %q (%q)", keys, vo, star, results)
+		}
+	}
+}
+
 // With VoiceOver's "Enable Web Announcements" off, VoiceOver says nothing
 // for live regions and ariaNotify, and VO-N doesn't list them; NVDA's feed
 // is as with it on, and focus speech is VoiceOver's as ever.

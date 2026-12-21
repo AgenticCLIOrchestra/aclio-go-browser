@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.387.1] - 2026-12-21
+
+### Fixed
+- VoiceOver says Chromium's words for the WAI-ARIA Graphics roles, which had no role word: `role="graphics-document"` is a "graphics document", `role="graphics-object"` a "graphics object", `role="graphics-symbol"` a "graphics symbol" (`IDS_AX_ROLE_GRAPHICS_DOCUMENT`, `_OBJECT`, `_SYMBOL`, which `accessibilityRoleDescription` returns for them, `ax_platform_node_cocoa.mm`, `browser_accessibility.cc`). `<svg role="graphics-document" aria-label="Sales chart">`, said "Sales chart" alone and never reached by the VoiceOver cursor, is "Sales chart", "graphics document" on the cursor and in the Item Chooser
+  - A graphics-document and a graphics-object are `AXGroup`s to VoiceOver: groups to the VoiceOver cursor (`preset.VoiceOverGroupRoles`), their word said named or not, one item (in the Item Chooser too) when nothing in them is
+  - A graphics-symbol is an `AXImage` (`nativeRoleFromAXRole:`; Chromium's `IsImage`), so VoiceOver counts it as an image (`voIsImage`): Navigate Images (an unnamed one skipped "With Descriptions"), the rotor's Images list, single-key Quick Nav I and VO+Command+G find it, as "Star", "graphics symbol"
+  - Medium confidence, from the source: no recording of VoiceOver saying them was found
+  - NVDA is unchanged
+- README: VoiceOver's wording section names the three roles
+- Tests: `TestAnnounceRoles` has the three roles; new `TestE2EVoiceOverGraphicsRoles`
+
 ## [0.387.0] - 2026-12-21
 
 ### Added
