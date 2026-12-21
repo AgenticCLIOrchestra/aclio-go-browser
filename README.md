@@ -802,7 +802,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     `kActionsIds`; `aria-actions` ships on desktop in Chrome 151), each named by the target's name, and its handler
     does the target's default action. So `<div role="tab" aria-actions="close1">Inbox <button id="close1"
     aria-label="Close">x</button></div>` lists "Press" then "Close", and Return on "Close" clicks the close button,
-    focusing it and clicking it, as Chromium's default action does; the VoiceOver cursor stays. The targets are those
+    focusing it and clicking it, as Chromium's default action does; focus moves to the target and the VoiceOver cursor follows it. The targets are those
     Chromium keeps (Blink's `ActionsForSerialization`: each once, named, clickable, focusable and not ignored; a
     role such as generic or paragraph has none), read from Chromium's tree (its `actions` property) for the focused
     element, its active descendant and the item the VoiceOver cursor lands on (`AXState.Actions`, not in the JSON);

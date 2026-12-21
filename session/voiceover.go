@@ -6191,7 +6191,7 @@ func voPerformCustom(a *announcer, id int, _ voAction) error {
 	return voCallBackend(a, id, `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (!el) return;
-  if (el.focus) el.focus();
+  if (el.focus) el.focus({ focusVisible: false });
   el.click();
 }`)
 }
