@@ -494,10 +494,17 @@ func selectedState(st preset.AXState) bool {
 // what Chromium's tree for CDP leaves out of its states, read from its
 // attributes as Chromium reads them: a row or column header's aria-sort
 // (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
-// focus enters it; whether it is a <details> (preset.AXState's
+// focus enters it, a custom element's set through its ElementInternals
+// too (internalsAttrsOf); whether it is a <details> (preset.AXState's
 // DetailsElement); and whether a figure has a <figcaption> child
 // (hasFigcaption), which VoiceOver reads as focus enters it.
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	type pending struct {
+		i                   int
+		header              bool
+		hasSort, hasCurrent bool
+	}
+	var todo []pending
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
 			continue
@@ -519,14 +526,45 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 		if ctx[i].Role == "figure" {
 			ctx[i].HasFigcaption = hasFigcaption(s, ids[i])
 		}
+		var hasSort, hasCurrent bool
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
 			switch name := strings.ToLower(desc.Node.Attributes[j]); {
-			case name == "aria-sort" && header:
-				ctx[i].State.Sort = ariaSort(desc.Node.Attributes[j+1])
+			case name == "aria-sort":
+				hasSort = true
+				if header {
+					ctx[i].State.Sort = ariaSort(desc.Node.Attributes[j+1])
+				}
 			case name == "aria-current":
+				hasCurrent = true
 				if c := ariaCurrent(desc.Node.Attributes[j+1]); c != "" {
 					ctx[i].State.Current = &c
 				}
+			}
+		}
+		// A custom element's own, set through its ElementInternals, where
+		// the attribute is absent (internals.go).
+		if (hasCurrent && (hasSort || !header)) || !isCustomElementName(desc.Node.NodeName) {
+			continue
+		}
+		todo = append(todo, pending{i, header, hasSort, hasCurrent})
+	}
+	// All of them in one read (internalsAttrsOf).
+	var want []int
+	for _, p := range todo {
+		want = append(want, ids[p.i])
+	}
+	read := internalsAttrsOf(s, want)
+	for _, p := range todo {
+		in, ok := read[ids[p.i]]
+		if !ok {
+			continue
+		}
+		if !p.hasSort && p.header && in.sort != nil {
+			ctx[p.i].State.Sort = ariaSort(*in.sort)
+		}
+		if !p.hasCurrent && in.current != nil {
+			if c := ariaCurrent(*in.current); c != "" {
+				ctx[p.i].State.Current = &c
 			}
 		}
 	}
@@ -1661,17 +1699,25 @@ const focusedElementJS = `function () {
     'aria-modal', 'aria-hidden', 'aria-description', 'aria-posinset', 'aria-setsize',
     'aria-current', 'aria-details', 'aria-errormessage', 'aria-placeholder', 'aria-sort',
   ]);
+  // attrOf is n's attribute a as Chromium reads aria-current and aria-sort:
+  // the content attribute, else what a custom element set through its
+  // ElementInternals (internals.ariaCurrent), which the announcer's page
+  // side notes (its aria), so only while announcing.
+  const attrOf = (n, a) => {
+    const an = window.__aclioAnnouncer;
+    return an && an.aria ? an.aria(n, a) : n.getAttribute(a);
+  };
   // aria-sort as Chromium reads it (ariaSort in Go): kept for a header only
   // (headerSort).
   const sortOf = (n) => {
-    const v = (n.getAttribute('aria-sort') || '').trim().toLowerCase();
+    const v = (attrOf(n, 'aria-sort') || '').trim().toLowerCase();
     if (!v || v === 'none') return undefined;
     return v === 'ascending' || v === 'descending' ? v : 'other';
   };
   // aria-current as Chromium reads it: one of its tokens, true for any other
   // value but false.
   const currentOf = (n) => {
-    const v = (n.getAttribute('aria-current') || '').trim().toLowerCase();
+    const v = (attrOf(n, 'aria-current') || '').trim().toLowerCase();
     if (!v || v === 'false') return undefined;
     return ['page', 'step', 'location', 'date', 'time'].includes(v) ? v : 'true';
   };

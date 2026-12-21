@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.19] - 2026-12-21
+
+### Fixed
+- ARIA a custom element sets through its `ElementInternals` is read as Chromium reads it (`AXObject::AriaAttribute`, which falls back to `GetInternalsAttribute` when the content attribute is absent). Until now agb read `role`, `aria-current`, `aria-sort`, `aria-live`, `aria-atomic`, `aria-relevant` and `aria-busy` from attributes only, so for such elements:
+  - `internals.ariaCurrent = 'page'` was never said: a focused element's now is (NVDA "Home", "link", "current page"; VoiceOver "current page", "link", "Home"), and so is a focus ancestor's as focus enters it ("Size", "grouping", "current step") and browse mode's ("link", "current page", "Home"), with a header's `ariaSort`
+  - an element whose internals make it `role = 'status'` (or set `ariaLive`, `ariaAtomic`) was no live region, so its changes were silent in both feeds; now "Saved" is heard from both, by each reader's rules, and VoiceOver's "Toggle announcements for web region" can silence it
+- The page side keeps each element's internals where its `attachInternals` hook already noted them, and reads those attributes through one accessor (`ariaOf`, exposed as `window.__aclioAnnouncer.aria`): `roleOf`, `regionOf`, `liveArea`, `isRegionRoot`, the region lookups by selector (which now take the elements with internals too) and the batch's node attributes, so `liveRegionOf`, `nvdaOwnAtomic` and the other rules see them. `focusedElementJS`'s `currentOf` / `sortOf` use it; `contextAttributes` and browse mode's `pageDOMOf` ask it for custom elements without the attribute (`session/internals.go`). A content attribute still wins
+- The README says so, and that internals made before the page side started, or read while the session isn't announcing, can't be seen
+- New tests: `TestE2EInternalsCurrent`, `TestE2EInternalsLiveRegion`, `TestE2EInternalsBrowseCurrent`, `TestE2EInternalsContextCurrent`
+
 ## [0.386.18] - 2026-12-21
 
 ### Fixed
@@ -5328,6 +5338,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.19]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.18...v0.386.19
 [0.386.18]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.17...v0.386.18
 [0.386.17]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.16...v0.386.17
 [0.386.16]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.15...v0.386.16
