@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.18] - 2026-12-21
+
+### Fixed
+- NVDA live regions: a changed name or description is spoken whatever its source, not only for `aria-label` and `aria-description`. A name changed through `alt`, `title` or `aria-labelledby`, a description changed through `title` or `aria-describedby`, and a text change inside an element an `aria-labelledby` / `aria-describedby` points to (even outside the region, Blink's `AXRelationCache::UpdateRelatedText`) used to be silent. So `img.alt = 'Done'` now says "Done", a new `title` on `<button>x</button>` says it as the description, and `setAttribute('aria-describedby', 'dd')` says the hint's text
+  - The page's live-region observer also watches `alt`, `title`, `aria-labelledby` and `aria-describedby`. It keeps records inside elements that an element in a live region refers to, and it records those elements whole along with the `id`, `aria-labelledby`, `aria-describedby` and `href` attributes
+  - `nvdaLiveSpoken` compares each element's computed name and description before and after the batch, in Blink's order (`aria-labelledby`, `aria-label`, an image's `alt`, contents, `title`; `aria-describedby`, `aria-description`, then `title` when it isn't the name or the text). It speaks a name change only when the name doesn't come from contents, as Chromium fires `EVENT_OBJECT_NAMECHANGE` only then (`browser_accessibility_manager_win.cc`). It speaks a description change whenever the description differs. Descriptions come before names, and an object whose name changed has no text events, as in Chromium. Removing a button's `aria-label` so its name falls back to its text still says nothing
+  - VoiceOver is unchanged: it skips the new records, as it does `aria-label` and `aria-description`
+  - A referred element added, removed or whose `id` moves (`innerHTML` replacing it, an `id` set on another element) counts too, as Blink's `MaybeNewRelationTarget` does: the page also watches `id`, and Go notes the referrers of the old and the new `id`
+  - An element whose name changed and doesn't come from contents loses its text events whether or not NVDA speaks the name change (an "additions" only region, an emptied name). A name or description change on an input button, checkbox or image is spoken; only editable objects (text fields, textareas) are skipped
+
+### Changed
+- The README's NVDA live region "Names" bullet, now "Names and descriptions", describes this
+- New tests: `TestNVDALiveName`, `TestNVDALiveRefsMoved`, and `TestNVDALiveSpoken` cases (alt, title as name and as description, `aria-describedby` set, a labelledby / describedby target's text changed, `aria-label` removed, name and description together). New `TestE2ELiveRegionRules` cases: the issue's three cases ("alt changed", "title changed: the description", "aria-describedby set"), "aria-labelledby target changed outside the region", "aria-label removed: name from contents", "aria-labelledby target replaced outside the region", "id moved to another element", "title on an input button", and the two name-change cases ("name changed, text events dropped, additions only" and "name emptied, text appended")
+
 ## [0.386.17] - 2026-12-21
 
 ### Fixed
@@ -5314,6 +5328,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.18]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.17...v0.386.18
 [0.386.17]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.16...v0.386.17
 [0.386.16]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.15...v0.386.16
 [0.386.15]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.14...v0.386.15

@@ -137,8 +137,8 @@ func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []voSource, []
 		// A reveal by CSS, a popover or <details> is to Chromium a hidden
 		// removal (OnIgnoredChanged): heard as one.
 		if m.Type == "attributes" || m.Type == liveReveal {
-			if m.Attr == "aria-label" || m.Attr == "aria-description" {
-				continue // NVDA's alone
+			if slices.Contains(nvdaNameAttrs, m.Attr) || m.Attr == "id" {
+				continue // a name or description change: NVDA's alone
 			}
 			was := ""
 			if m.Old != nil {

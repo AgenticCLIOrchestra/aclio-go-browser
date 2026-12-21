@@ -453,6 +453,26 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`x.setAttribute('aria-label', 'Pause'); x.firstChild.textContent = 'Pause'`, said("Pause")},
 		{"button text changed", `<div aria-live="polite"><button id="x">Play</button></div>`,
 			`x.textContent = 'Pause'`, said("Pause")},
+		{"alt changed", `<div aria-live="polite"><img id="x" alt="Loading" width="16" height="16" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="></div>`,
+			`x.alt = 'Done'`, nil},
+		{"title changed: the description", `<div aria-live="polite"><button id="x" title="Old">x</button></div>`,
+			`x.title = 'New title'`, nil},
+		{"aria-describedby set", `<div aria-live="polite"><button id="x">Save</button><span id="dd">old hint</span></div>`,
+			`x.setAttribute('aria-describedby', 'dd')`, nil},
+		{"aria-labelledby target changed outside the region", `<span id="y">Start</span><div aria-live="polite"><button aria-labelledby="y">■</button></div>`,
+			`y.textContent = 'Stop'`, nil},
+		{"aria-label removed: name from contents", `<div aria-live="polite"><button id="x" aria-label="Play">Pause</button></div>`,
+			`x.removeAttribute('aria-label')`, nil},
+		{"aria-labelledby target replaced outside the region", `<span id="w"><span id="y">Start</span></span><div aria-live="polite"><button aria-labelledby="y">X</button></div>`,
+			`w.innerHTML = '<span id="y">Stop</span>'`, nil},
+		{"id moved to another element", `<span id="y">Start</span><span id="z">Stop</span><div aria-live="polite"><button aria-labelledby="y">X</button></div>`,
+			`y.removeAttribute('id'); z.id = 'y'`, nil},
+		{"title on an input button", `<div aria-live="polite"><input type="button" id="x" value="Go"></div>`,
+			`x.title = 'Opens'`, nil},
+		{"name changed, text events dropped, additions only", `<div aria-live="polite" aria-relevant="additions"><div role="group" id="g" aria-label="A">one</div></div>`,
+			`g.setAttribute('aria-label', 'B'); g.appendChild(Object.assign(document.createElement('img'), {alt: 'pic'}))`, said("pic")},
+		{"name emptied, text appended", `<div aria-live="polite"><div role="group" id="g" aria-label="A">one</div></div>`,
+			`g.setAttribute('aria-label', ''); g.append(' two')`, said("two")},
 		{"editable region", `<div aria-live="polite" contenteditable id="x"></div>`, `x.textContent = 'typed'`,
 			said("typed")},
 		{"alert with a button", `<div id="x"></div>`,
@@ -507,8 +527,8 @@ func TestE2ELiveRegionRules(t *testing.T) {
 //   - the aria-atomic element is the changed object or, when the root is
 //     atomic, its nearest atomic ancestor, whatever aria-atomic="false" is
 //     in between;
-//   - "additions" alone speaks the elements added, not text, and an
-//     aria-label change in a region is spoken;
+//   - "additions" alone speaks the elements added, not text, and a
+//     name or description change in a region is spoken;
 //   - an editable object's changes aren't;
 //   - an alert inserted is reported as an object ("alert", its text, then
 //     its focusable parts), not read as a live region;
@@ -536,6 +556,15 @@ var nvdaDiffers = map[string][]string{
 	"text appended to text":                                      {"Hello world"},
 	"additions only, text added":                                 nil,
 	"aria-label changed":                                         {"Pause"},
+	"alt changed":                                                {"Done"},
+	"title changed: the description":                             {"New title"},
+	"aria-describedby set":                                       {"old hint"},
+	"aria-labelledby target changed outside the region":          {"Stop"},
+	"aria-labelledby target replaced outside the region":         {"Stop"},
+	"id moved to another element":                                {"Stop"},
+	"title on an input button":                                   {"Opens"},
+	"name changed, text events dropped, additions only":          nil,
+	"name emptied, text appended":                                nil,
 	"editable region":                                            nil,
 	"alert inserted filled is spoken":                            {"alert", "Error: required"},
 	"alert inside an inserted wrapper":                           {"alert", "Failed"},
