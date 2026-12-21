@@ -187,6 +187,13 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := addAX(s, id, &fe, &caret.describedFrom, caret.Descendant); err != nil {
 		return nil, fmt.Errorf("accessibility node: %w", err)
 	}
+	// The read-only state the tree gives only some roles (see readOnlyDOM).
+	if !fe.Ignored {
+		fe.ReadOnly = fe.ReadOnly || domReadOnly(fe.Role, fe.ChromeRole, fe.Disabled, caret.InputType, caret.readOnlyDOM)
+	}
+	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
+		ad.ReadOnly = ad.ReadOnly || domReadOnly(ad.Role, ad.ChromeRole, ad.Disabled, caret.Descendant.InputType, caret.Descendant.readOnlyDOM)
+	}
 	if fe.Description != nil {
 		fe.DescriptionFromAria = descriptionFromAria(*fe.Description, collapseSpace(caret.AriaDescription))
 		fe.DescriptionFrom = descriptionFrom(*fe.Description, caret.describedFrom)
@@ -257,6 +264,9 @@ type describedFrom struct {
 	// AccessKey is preset.AXState's: the accesskey attribute, trimmed
 	// (domRole in focusedElementJS).
 	AccessKey string `json:"accessKey"`
+	// What its read-only state is worked out from where the tree leaves
+	// it out (domReadOnly; domRole in focusedElementJS).
+	readOnlyDOM
 	// AriaPosInSet and AriaSetSize are its aria-posinset and aria-setsize
 	// attributes as they are, nil when absent (addPos in focusedElementJS),
 	// to tell whether Chromium gives VoiceOver its position (ariaPosition).
@@ -1594,7 +1604,8 @@ const focusedElementJS = `function () {
   // SelectElement and AccessKey take from the DOM, which Chromium gives
   // VoiceOver: an <input>'s type attribute (lower case) and whether n is a
   // <details> or a <select>, which it words some roles by, and its
-  // accesskey attribute (trimmed), its AXAccessKey.
+  // accesskey attribute (trimmed), its AXAccessKey; and what its read-only
+  // state is worked out from (readOnlyDOM in Go).
   const domRole = (n, o) => {
     if (n.tagName === 'INPUT') {
       const t = (n.getAttribute('type') || '').trim().toLowerCase();
@@ -1605,6 +1616,12 @@ const focusedElementJS = `function () {
     if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') o.textField = true;
     const k = (n.getAttribute('accesskey') || '').trim();
     if (k) o.accessKey = k;
+    // What Blink's Restriction reads to tell whether n is read only, which
+    // the tree leaves out for most roles (readOnlyDOM in Go).
+    o.tag = n.tagName.toLowerCase();
+    if (n.hasAttribute('readonly')) o.readonlyAttr = true;
+    if (n.hasAttribute('aria-readonly')) o.ariaReadOnly = n.getAttribute('aria-readonly');
+    if (n.hasAttribute('contenteditable')) o.contentEditable = n.getAttribute('contenteditable');
   };
   // aria-* attributes another field already covers: the name and its sources,
   // the value, the states and properties from the accessibility tree (incl.

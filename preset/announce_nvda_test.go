@@ -50,6 +50,12 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("false")}}, []string{"Wi-Fi", "switch", "off"}},
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), Value: ptr("30"), Aria: map[string]string{"aria-valuetext": "30 percent"}}, []string{"Vol", "slider", "30 percent"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c"), AXState: AXState{ReadOnly: true}}, []string{"Email", "edit", "read only", "a@b.c"}}, // its text after the rest (getObjectSpeech's text content)
+		// Read only whatever the role (the session works it out where the
+		// tree CDP gives leaves it out): said for an edit field and a check
+		// box, not a spin button (processAndLabelStates drops it there).
+		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Search"), Value: ptr("cats"), AXState: AXState{ReadOnly: true}}, []string{"Search", "edit", "read only", "cats"}},
+		{&FocusedElement{Role: ptr("spinbutton"), Name: ptr("Qty"), Value: ptr("3"), AXState: AXState{ReadOnly: true}}, []string{"Qty", "spin button", "3"}},
+		{&FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), AXState: AXState{Checked: ptr("false"), ReadOnly: true}}, []string{"Agree", "check box", "not checked", "read only"}},
 		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), Value: ptr("https://example.com/")}, []string{"Home", "link"}},
 		{&FocusedElement{Role: ptr("tab"), Name: ptr("General"), AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3}, []string{"General", "tab", "selected", "1 of 3"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Copy"), PosInSet: ptr(2), SetSize: ptr(4), NVDAPosInSet: 2, NVDASetSize: 4}, []string{"Copy", "2 of 4"}},

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 const fieldsPage = `<!doctype html><title>Fields</title><main>
@@ -647,6 +648,81 @@ func TestE2ERequiredOnlyWhereExposed(t *testing.T) {
 		}
 		if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); slices.Contains(nvda, "required") != c.want {
 			t.Errorf("%s: NVDA %q, want required %v", c.sel, nvda, c.want)
+		}
+	}
+}
+
+// A read-only field or control is read only to both readers though the
+// tree CDP gives has the state only for some roles (a text field, not a
+// search or number field or an ARIA check box): NVDA says "read only" on
+// focus for an edit field and a check box (not for a spin button, whose
+// READONLY processAndLabelStates drops), and treats no read-only field as
+// editable (no echo of typing); VoiceOver neither. aria-readonly on a role
+// that doesn't take it (a button), and readonly on a date input, aren't
+// read only. Browse mode reads the same.
+func TestE2EReadOnlyFields(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Read only</title>
+<p>Start</p>
+<p><label>Search <input id="s" type="search" readonly value="cats"></label></p>
+<p><label>Qty <input id="q" type="number" readonly value="3"></label></p>
+<div role="checkbox" aria-checked="false" aria-readonly="true" tabindex="0">Agree</div>
+<p><label>Email <input id="e" type="email" readonly value="a@b.c"></label></p>
+<p><button aria-readonly="true">Go</button></p>
+<p><label>Born <input id="d" type="date" readonly value="2020-01-02"></label></p>
+<p>End</p>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	for _, c := range []struct {
+		nvda     []string
+		readOnly bool
+	}{
+		{[]string{"Search", "edit", "read only", "selected cats"}, true}, // Tab selects its text
+		{[]string{"Qty", "spin button", "3"}, true},
+		{[]string{"Agree", "check box", "not checked", "read only"}, true},
+		{[]string{"Email", "edit", "read only", "a at b dot c"}, true},
+		{[]string{"Go", "button"}, false},
+	} {
+		nvda, _, _ := browseStep(t, b, press("Tab"))
+		fe, err := Focused(b)
+		if err != nil || fe == nil || !reflect.DeepEqual(nvda, c.nvda) || fe.ReadOnly != c.readOnly {
+			t.Errorf("Tab: NVDA %q, read only %v (err %v), want %q, %v", nvda, fe != nil && fe.ReadOnly, err, c.nvda, c.readOnly)
+		}
+	}
+	for _, sel := range []string{"#s", "#q"} {
+		if err := b.active.Focus(sel); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+		fe, err := Focused(b)
+		if err != nil || fe == nil || preset.NVDAEditable(fe) || preset.VoiceOverEditable(fe) {
+			t.Errorf("%s: editable to NVDA or VoiceOver (err %v)", sel, err)
+		}
+		if nvda, vo, _ := browseStep(t, b, press("x")); len(nvda) != 0 || len(vo) != 0 {
+			t.Errorf("%s: typing x echoed: NVDA %q VoiceOver %q", sel, nvda, vo)
+		}
+	}
+	if err := b.active.Focus("#d"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	if fe, err := Focused(b); err != nil || fe == nil || fe.ReadOnly {
+		t.Errorf("date input read only (err %v)", err)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, want := range [][]string{
+		{"Search", "edit", "read only", "cats"},
+		{"Qty", "spin button", "3"},
+		{"check box", "not checked", "read only", "Agree"},
+		{"Email", "edit", "read only", "a at b dot c"},
+		{"button", "Go"},
+	} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("browse mode: NVDA %q, want %q", nvda, want)
 		}
 	}
 }
