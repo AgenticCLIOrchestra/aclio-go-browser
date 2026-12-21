@@ -595,3 +595,53 @@ func TestE2EFocusedInternalRoles(t *testing.T) {
 		}
 	}
 }
+
+// Required is said only where Chromium exposes it: a native control Blink
+// takes required on (IsRequiredFormControl), or aria-required on a role that
+// supports it. aria-required on a button or tab and required on a range
+// input are not exposed, so neither Focused, NVDA nor VoiceOver says
+// "required" for them.
+func TestE2ERequiredOnlyWhereExposed(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Required</title><main>
+<button id="btn" aria-required="true">Send</button>
+<div id="ariatab" role="tab" aria-selected="false" aria-required="true" tabindex="0">X</div>
+<label>Vol <input id="range" type="range" required></label>
+<label>Agree <input id="box" type="checkbox" required></label>
+<label>Size <select id="sel" required><option value="">Pick</option><option>Small</option></select></label>
+<label>Notes <textarea id="notes" required></textarea></label>
+<div id="tb" role="textbox" contenteditable="true" aria-label="Name" aria-required="true"></div>
+</main>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	for _, c := range []struct {
+		sel  string
+		want bool
+	}{
+		{"#btn", false},
+		{"#ariatab", false},
+		{"#range", false},
+		{"#box", true},
+		{"#sel", true},
+		{"#notes", true},
+		{"#tb", true},
+	} {
+		if err := b.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		_, vo, _ := browseStep(t, b)
+		if slices.Contains(vo, "required") != c.want {
+			t.Errorf("%s: VoiceOver %q, want required %v", c.sel, vo, c.want)
+		}
+		if fe, err := Focused(b); err != nil || fe == nil || fe.Required != c.want {
+			t.Errorf("%s: Focused %+v, err %v, want required %v", c.sel, fe, err, c.want)
+		}
+		if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); slices.Contains(nvda, "required") != c.want {
+			t.Errorf("%s: NVDA %q, want required %v", c.sel, nvda, c.want)
+		}
+	}
+}

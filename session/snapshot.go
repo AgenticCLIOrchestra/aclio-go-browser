@@ -346,7 +346,8 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		return nil
 	}
 	// The DOM's required (see focusedElementJS) stands in when the tree leaves
-	// it out, as it does for a required checkbox.
+	// it out, as it does for a required checkbox; it is set only for a native
+	// control Blink takes required on.
 	domRequired, current, protected, sort := fe.Required, fe.Current, fe.Protected, fe.Sort
 	fe.Role, fe.Name, fe.NameSources, fe.Value, fe.Description, fe.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
 	fe.Required = fe.Required || domRequired
@@ -1682,8 +1683,14 @@ const focusedElementJS = `function () {
     if (text) out.text = text;
   }
   // Chromium's accessibility tree leaves required out for some controls (e.g.
-  // a required checkbox); this stands in for it then (see addAX).
-  if (el.required === true || el.getAttribute('aria-required') === 'true') out.required = true;
+  // a required checkbox); this stands in for it then (see addAX). Only for a
+  // native control Blink takes required on (IsRequiredFormControl: <select>,
+  // <textarea>, an <input> whose type supports it): aria-required, and
+  // required on a range or a button-like input, are Chromium's to expose, and
+  // CDP already says what it exposes.
+  const NO_REQUIRED = new Set(['hidden', 'range', 'color', 'button', 'submit', 'reset', 'image']);
+  if (el.required === true && (el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' ||
+      el.tagName === 'INPUT' && !NO_REQUIRED.has(el.type))) out.required = true;
   // What the accessibility tree CDP gives doesn't carry: aria-current, and
   // a password field's protected state (see addAX).
   if (currentOf(el)) out.current = currentOf(el);

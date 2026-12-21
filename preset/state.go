@@ -398,9 +398,12 @@ type NameSource struct {
 // appear at their top level in JSON. A field is set only when Chromium reports
 // it: pointers for the ones where false or 0 is worth saying (an unchecked
 // checkbox, a collapsed menu, a minimum of 0), plain bools omitted when false.
-// The one exception: Required is also set from the DOM (the required
-// attribute or aria-required="true") when the tree leaves it out, as it does
-// for a required checkbox.
+// The one exception: Required is also set from the DOM's required attribute
+// when the tree leaves it out, as it does for a required checkbox, on a native
+// control Blink takes it on alone (a <select>, a <textarea>, an <input> other
+// than hidden, range, color, button, submit, reset and image). aria-required
+// counts only as Chromium reports it, so on a role that doesn't support it
+// (e.g. a button) Required stays false.
 //
 // Ignored means Chromium leaves the element out of the accessibility tree,
 // so a screen reader announces nothing for it; IgnoredReasons says why
