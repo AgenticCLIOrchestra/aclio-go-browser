@@ -639,7 +639,10 @@ const announcerJS = `(() => {
 
   // Live regions.
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
-  const roleOf = (el) => (el.getAttribute('role') || '').trim().split(/\s+/)[0].toLowerCase();
+  // roleOf is el's role: the first token of its role attribute, lower-cased;
+  // an <output> without one is a status, as Chromium maps it, so a polite,
+  // atomic live region.
+  const roleOf = (el) => (el.getAttribute('role') || '').trim().split(/\s+/)[0].toLowerCase() || (el.tagName === 'OUTPUT' ? 'status' : '');
   // regionOf is the live region n is in: the nearest element (n or an
   // ancestor) with a valid aria-live, else a live role. An explicit aria-live
   // wins over the role's default. across goes on from a shadow root to its
@@ -771,7 +774,7 @@ const announcerJS = `(() => {
     return role === 'alert' || atomic === 'true' || (role === 'status' && atomic !== 'false');
   };
   const regionsIn = (n) => n.nodeType !== 1 ? []
-    : [n, ...n.querySelectorAll('[aria-atomic], [role~="alert" i], [role~="status" i]')].filter(isRegionRoot);
+    : [n, ...n.querySelectorAll('[aria-atomic], [role~="alert" i], [role~="status" i], output')].filter(isRegionRoot);
   // FOCUSABLE matches the elements focusable natively or by tabindex.
   const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]:not([contenteditable="false" i])';
   // The batch: one delivery's changes as data, with no screen reader's rules
@@ -873,7 +876,7 @@ const announcerJS = `(() => {
   const watchedAt = (el) => {
     if (!el || el.nodeType !== 1 || !el.isConnected) return [];
     const out = inArea(el) ? [el] : [];
-    el.querySelectorAll('[aria-live], [role]').forEach((x) => { if (liveArea(x)) out.push(x); });
+    el.querySelectorAll('[aria-live], [role], output').forEach((x) => { if (liveArea(x)) out.push(x); });
     return out;
   };
   // seeShown notes the rendering at el: the watched elements there, not
@@ -949,7 +952,7 @@ const announcerJS = `(() => {
       if (m.attributeName === 'aria-busy') {
         const ended = (m.oldValue || '').trim().toLowerCase() === 'true' && (el.getAttribute('aria-busy') || '').trim().toLowerCase() !== 'true';
         if (!ended) return keep;
-        document.querySelectorAll('[aria-live], [role]').forEach((x) => { const r = regionOf(x); if (r && r.root === x) roots.add(x); });
+        document.querySelectorAll('[aria-live], [role], output').forEach((x) => { const r = regionOf(x); if (r && r.root === x) roots.add(x); });
         return true;
       }
       if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden' || m.attributeName === 'role') {

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.3] - 2026-12-21
+
+### Fixed
+- `<output>` is a live region: Chromium gives an `<output>` without a `role` the role `status` (`ax_node_object.cc`), so it is polite and atomic (`ax_object.cc`, `LiveRegionStatus` and `LiveRegionAtomic`), and changing its text is spoken by NVDA and VoiceOver ("42" for `o.textContent = '42'`, the whole output when only part of it changes). Until now the live region code read only the `role` and `aria-live` attributes, so such a change was silent in both feeds. The page's `roleOf` and Go's `liveRoleOf` now give such an `<output>` the role `status`; an explicit `aria-live` (`off` included), `aria-atomic` or `role` still wins. (An `<output>` with a role Chromium doesn't recognise stays as before.)
+- The README's live region rules list `<output>`
+- New tests: `TestE2ELiveRegionRules` cases "output is a status", "output's aria-live off wins" and "output is atomic"; `TestLiveRegionOf` cases for an `<output>`
+
 ## [0.386.2] - 2026-12-21
 
 ### Fixed
@@ -5185,6 +5192,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.2...v0.386.3
 [0.386.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.1...v0.386.2
 [0.386.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.0...v0.386.1
 [0.386.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.1...v0.386.0
