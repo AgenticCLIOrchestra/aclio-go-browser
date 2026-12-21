@@ -187,6 +187,97 @@ func TestNVDALiveSpoken(t *testing.T) {
 			t.Errorf("%+v, want %+v (a generic div's name isn't spoken)", got, want)
 		}
 	})
+	// Chromium fires no text event on an object whose name changed and
+	// doesn't come from contents: the name change alone speaks it.
+	t.Run("a name and text change together", func(t *testing.T) {
+		for _, c := range []struct {
+			name      string
+			rootAttrs []string
+			tag       string
+			label     *string // the aria-label now, nil for none
+			rec       bool    // whether the batch changed the aria-label
+			old       *string // its value before, nil for none
+			want      []string
+		}{
+			{"name and text", []string{"aria-live", "polite"}, "BUTTON", str("Pause"), true, str("Play"), []string{"Pause"}},
+			{"text alone", []string{"aria-live", "polite"}, "BUTTON", nil, false, nil, []string{"Pause"}},
+			{"name set where it came from contents", []string{"aria-live", "polite"}, "BUTTON", str("Pause"), true, nil, []string{"Pause"}},
+			{"label equal to the old name from contents", []string{"aria-live", "polite"}, "BUTTON", str("Play"), true, nil, []string{"Pause"}},
+			{"aria-label removed", []string{"aria-live", "polite"}, "BUTTON", nil, true, str("Play"), []string{"Pause"}},
+			{"atomic region", []string{"role", "status"}, "BUTTON", str("Pause"), true, str("Play"), []string{"Now: Pause"}},
+			{"additions alone", []string{"aria-live", "polite", "aria-relevant", "additions"}, "BUTTON", str("Pause"), true, str("Play"), nil},
+			{"a generic div's text", []string{"aria-live", "polite"}, "DIV", str("Pause"), true, str("Play"), []string{"Pause"}},
+		} {
+			tb := newTestBatch()
+			root := addEl(tb, 0, "DIV", "block", c.rootAttrs...)
+			addText(tb, root, "Now: ")
+			var attrs []string
+			if c.label != nil {
+				attrs = []string{"aria-label", *c.label}
+			}
+			el := addEl(tb, root, c.tag, "inline-block", attrs...)
+			x := addText(tb, el, "Pause")
+			tb.b.Records = []liveRecord{{Type: "characterData", Target: x, Old: str("Play")}}
+			if c.rec {
+				tb.b.Records = append(tb.b.Records, liveRecord{Type: "attributes", Target: el, Attr: "aria-label", Old: c.old})
+			}
+			var want []liveSpoken
+			for _, w := range c.want {
+				want = append(want, liveSpoken{Politeness: "polite", Text: w})
+			}
+			if got := nvdaLiveSpoken(tb.b); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: %+v, want %+v", c.name, got, want)
+			}
+		}
+	})
+	t.Run("the text in an inline child of the renamed button", func(t *testing.T) {
+		for _, tag := range []string{"B", "SPAN"} {
+			tb := newTestBatch()
+			root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+			button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "Pause")
+			in := addEl(tb, button, tag, "inline")
+			x := addText(tb, in, "Pause")
+			tb.b.Records = []liveRecord{
+				{Type: "characterData", Target: x, Old: str("Play")},
+				{Type: "attributes", Target: button, Attr: "aria-label", Old: str("Play")},
+			}
+			if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Pause"}}; !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: %+v, want %+v", tag, got, want)
+			}
+		}
+	})
+	// Inline children join with no space in a name from contents, so the
+	// label equals the old name and the text events stay.
+	t.Run("a label equal to a name from inline children", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "Playing")
+		in := addEl(tb, button, "B", "inline")
+		addText(tb, in, "Play")
+		x := addText(tb, button, "ed")
+		tb.b.Records = []liveRecord{
+			{Type: "characterData", Target: x, Old: str("ing")},
+			{Type: "attributes", Target: button, Attr: "aria-label", Old: nil},
+		}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "Play ed"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v (the text, not a name change)", got, want)
+		}
+	})
+	t.Run("a name changed twice in a batch is spoken once", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "C")
+		back := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "A")
+		tb.b.Records = []liveRecord{
+			{Type: "attributes", Target: button, Attr: "aria-label", Old: str("A")},
+			{Type: "attributes", Target: button, Attr: "aria-label", Old: str("B")},
+			{Type: "attributes", Target: back, Attr: "aria-label", Old: str("A")},
+			{Type: "attributes", Target: back, Attr: "aria-label", Old: str("B")},
+		}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{Politeness: "polite", Text: "C"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v (A to B and back is no change)", got, want)
+		}
+	})
 }
 
 // White space alone between a log's block messages isn't in Chromium's

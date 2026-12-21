@@ -26,7 +26,11 @@ import (
 // is and the object has an atomic ancestor, that ancestor's whole text
 // instead (findAriaAtomic). Removals are never spoken. An aria-label or
 // aria-description change speaks the new name or description
-// (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant. Busy
+// (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant, once
+// per element, by its value before the batch and now; an object whose
+// aria-label changed so has no text events at all, as Chromium leaves them
+// out when its name changed and doesn't come from contents (the name change
+// alone speaks it). Busy
 // ending says nothing. Content rendered by a class or style change, a popover
 // or a <details> (a reveal record, liveReveal) is to Chromium shown as by a
 // hidden removal: inserted into its parent's hypertext. Inserted alerts are
@@ -178,6 +182,9 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 	}
 	for _, obj := range objs {
+		if nvdaLabelRenamed(b, u, nvdaTextObject(b, obj)) {
+			continue // the name change speaks it (Chromium fires no text event)
+		}
 		s, ok := nvdaSpeakable(b, added, obj)
 		if !ok || (!s.text && !s.additions) {
 			continue
@@ -203,17 +210,22 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 		say(s.region.Politeness, text.String())
 	}
+	type elAttr struct {
+		el   int
+		attr string
+	}
+	done := map[elAttr]bool{}
 	for _, r := range named {
 		el := r.Target
-		now, _ := liveAttr(b, el, r.Attr)
-		was := ""
-		if r.Old != nil {
-			was = *r.Old
+		changed := nvdaNameChanged(b, u, el, r.Attr)
+		if r.Attr == "aria-label" {
+			changed = nvdaLabelRenamed(b, u, el)
 		}
-		tag := b.Nodes[el].Tag
-		if now == was || jsTrim(now) == "" || (liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
+		if done[elAttr{el, r.Attr}] || !changed {
 			continue
 		}
+		done[elAttr{el, r.Attr}] = true
+		now, _ := liveAttr(b, el, r.Attr)
 		s, ok := nvdaSpeakable(b, added, el)
 		if !ok || !s.text {
 			continue
@@ -225,6 +237,68 @@ func nvdaLiveSpoken(b liveBatch) []liveSpoken {
 		}
 	}
 	return out
+}
+
+// nvdaNameChanged reports whether batch b changed element el's attribute
+// attr (aria-label or aria-description) in a way Chromium fires a name or
+// description change for: its value now differs from its value before the
+// batch (u) and isn't blank, and el isn't a generic div or span with no role,
+// whose name Blink prohibits.
+func nvdaNameChanged(b liveBatch, u liveUndo, el int, attr string) bool {
+	now, _ := liveAttr(b, el, attr)
+	was, _ := liveAttrBefore(b, u, el, attr)
+	tag := b.Nodes[el].Tag
+	return now != was && jsTrim(now) != "" && !(liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN"))
+}
+
+// nvdaContents is element id's text with its children's, before the batch
+// (old) or now.
+func nvdaContents(b liveBatch, u liveUndo, id int, old bool) string {
+	var s strings.Builder
+	for _, t := range nvdaHypertext(b, u, id, old) {
+		if t.obj == 0 {
+			s.WriteRune(t.ch)
+		} else {
+			s.WriteString(nvdaContents(b, u, t.obj, old))
+			if nvdaDisplay(b, t.obj) != "inline" || nvdaNotInlineBox[b.Nodes[t.obj].Tag] {
+				s.WriteByte(' ')
+			}
+		}
+	}
+	return s.String()
+}
+
+// nvdaLabelRenamed reports whether element el's name changed over the batch
+// and now comes from its aria-label: Chromium then fires a name change and
+// no text events (a name from contents keeps them).
+func nvdaLabelRenamed(b liveBatch, u liveUndo, el int) bool {
+	label, _ := liveAttr(b, el, "aria-label")
+	tag := b.Nodes[el].Tag
+	if jsTrim(label) == "" || (liveRoleOf(b, el) == "" && (tag == "DIV" || tag == "SPAN")) {
+		return false
+	}
+	was, _ := liveAttrBefore(b, u, el, "aria-label")
+	if jsTrim(was) == "" {
+		was = nvdaContents(b, u, el, true)
+	}
+	return liveNorm(label) != liveNorm(was)
+}
+
+// nvdaTextObject is the object Chromium puts the text of element obj in: the
+// nearest of obj and its ancestors that isn't a roleless inline element,
+// which Blink ignores.
+func nvdaTextObject(b liveBatch, obj int) int {
+	for obj != 0 {
+		n := b.Nodes[obj]
+		if liveRoleOf(b, obj) != "" || nvdaDisplay(b, obj) != "inline" || nvdaNotInlineBox[n.Tag] {
+			break
+		}
+		if _, ok := b.Nodes[n.Parent]; !ok || n.Parent == 0 {
+			break
+		}
+		obj = n.Parent
+	}
+	return obj
 }
 
 // nvdaLive is what NVDA's live region support makes of an object: its
