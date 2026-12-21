@@ -163,6 +163,28 @@ func TestE2EFind(t *testing.T) {
 		t.Errorf("ArrowDown, history back on: NVDA %q, want WELCOME (terms not added)", nvda)
 	}
 	browseStep(t, b, press("Escape"))
+
+	// Alt+F4 (WM_CLOSE) closes the "0 matches" box and the Find dialog as
+	// Escape does (the box's fallback action, the dialog's Cancel), NVDA
+	// saying the same, back in the document; the page gets none of the keys.
+	// (A first run puts "zzz" last in the history, so each run opens on it.)
+	closeWith := func(key string) ([]string, []string) {
+		nvda, _, results := browseStep(t, b, press("NVDA+Control+F"), typeKeys("zzz"), press("Enter"), press(key), press("NVDA+Control+F"), press(key))
+		return nvda, results
+	}
+	closeWith("Escape")
+	b.active.Evaluate(`() => window.keys.splice(0)`)
+	escNVDA, escResults := closeWith("Escape")
+	nvda, results := closeWith("Alt+F4")
+	if !reflect.DeepEqual(nvda, escNVDA) || !slices.Contains(nvda, "text zzz not found") || !reflect.DeepEqual(results, escResults) {
+		t.Errorf("Alt+F4 in the Find dialog and its box: NVDA %q, results %q; after Escape NVDA %q, results %q", nvda, results, escNVDA, escResults)
+	}
+	if st := b.nvda; st == nil || st.find != nil || st.notFound != "" {
+		t.Error("Alt+F4 left the Find dialog or its box open")
+	}
+	if v, err := b.active.Evaluate(`() => window.keys.length`); err != nil || v != 0 {
+		t.Errorf("the page got keys: %v (%v)", v, err)
+	}
 }
 
 // The find keys are browse mode's: in focus mode NVDA has no command for

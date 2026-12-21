@@ -301,7 +301,7 @@ func dictOpened(d *settingsPanel) string {
 	return dictDialogName(d) + " is open (" + strconv.Itoa(n) + " entries; speech dictionaries aren't applied while it is open): keys go to it " +
 		"(Tab and Shift+Tab between the Dictionary entries list, the Add, Edit, Remove and Remove all buttons, OK and Cancel; " +
 		"arrows move in the list, Enter on an entry edits it, Delete removes it, the Applications key or Shift+F10 opens its context menu (Edit, Remove); Alt+A adds an entry; " +
-		"Enter is OK, applying the entries, Escape is Cancel, dropping them)."
+		"Enter is OK, applying the entries, Escape or Alt+F4 is Cancel, dropping them)."
 }
 
 // setDictPage shows p's controls in d.
@@ -547,7 +547,7 @@ func openDictEntry(a *announcer, d *settingsPanel, row int) string {
 		sel:   make([]int, len(dictEntryCtls)), focus: entryPattern})
 	d.setFocus = true
 	saySettingsControl(a, d)
-	return dictDialogName(d) + " is open over the dictionary dialog: keys go to it (Tab between Pattern, Replacement, Comment, Case sensitive, the Type radio buttons (arrows choose one), OK and Cancel; type into an edit; Enter is OK, Escape is Cancel)."
+	return dictDialogName(d) + " is open over the dictionary dialog: keys go to it (Tab between Pattern, Replacement, Comment, Case sensitive, the Type radio buttons (arrows choose one), OK and Cancel; type into an edit; Enter is OK, Escape or Alt+F4 is Cancel)."
 }
 
 // closeDictEntry closes the entry dialog: with ok, checked first (onOk),

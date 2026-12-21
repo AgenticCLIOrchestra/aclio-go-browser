@@ -35,7 +35,8 @@ import (
 // the dialog choosing the colour the fields make (a number over 255 is
 // 255, anything else not a number 0): the input gets it, firing input then
 // change when it changed (ColorInputType::DidChooseColor, then
-// DidEndChooser's change); Escape, or Cancel, closes it leaving the input
+// DidEndChooser's change); Escape, Alt+F4 (WM_CLOSE: a common dialog's
+// Cancel), or Cancel, closes it leaving the input
 // as it was. Closing it, NVDA speaks the page's focus again
 // (returnToDocument), as after the Open dialog; the input's new value is
 // then heard as any value change ("0% red 50% green 100% blue"). NVDA+T says
@@ -158,7 +159,7 @@ func openColorChooser(a *announcer, value string) *jsDialog {
 
 // colorChooserResult is what an action that opened the Color dialog reports.
 func colorChooserResult(jd *jsDialog) string {
-	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape cancels. VoiceOver hears nothing of it.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
+	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape or Alt+F4 cancels. VoiceOver hears nothing of it.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
 }
 
 // colorChooserHex is the colour the Color dialog's fields make, "#rrggbb":
@@ -203,6 +204,8 @@ func colorChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accep
 	switch {
 	case bare && k.base == "Escape":
 		return "Escape: the Color dialog closed, and the colour input kept its colour.", false, true
+	case k.altF4():
+		return "Alt+F4: the Color dialog closed, and the colour input kept its colour.", false, true
 	case bare && k.base == "Tab":
 		i := 0
 		for j, c := range ctrls {

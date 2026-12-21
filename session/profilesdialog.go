@@ -344,7 +344,7 @@ func profilesOpened(d *settingsPanel) string {
 	}
 	return "NVDA's Configuration Profiles dialog is open: keys go to it (its profile list, focused, has " + strings.Join(names, ", ") +
 		"; the arrows choose a profile, F2 renames it, Delete deletes it, the Applications key or Shift+F10 opens its context menu (New, Triggers..., and on a profile Manual activate or deactivate, Rename, Delete); Tab moves to Manual activate / Manual deactivate, New, Rename, Delete, Triggers..., " +
-		"the Temporarily disable all triggers check box and Close; Enter is Manual activate (or deactivate), Escape is Close)."
+		"the Temporarily disable all triggers check box and Close; Enter is Manual activate (or deactivate), Escape or Alt+F4 is Close)."
 }
 
 // profilesWindowName is d's window that has the focus, for the agent.
@@ -663,7 +663,7 @@ func openNewProfile(a *announcer, d *settingsPanel) string {
 	setDictPage(d, dictPage{ctls: newProfileCtls, vals: []int{0, 0}, texts: []string{"", ""}, sel: []int{0, 0}, focus: profNewName})
 	d.setFocus = true
 	saySettingsControl(a, d)
-	return profilesWindowName(d) + " is open: keys go to it (type the profile's name in its Profile name edit; Tab to the Use this profile for radio buttons (arrows choose Manual activation, Current application (chrome) or Say all), OK and Cancel; Enter is OK, creating the profile, Escape is Cancel)."
+	return profilesWindowName(d) + " is open: keys go to it (type the profile's name in its Profile name edit; Tab to the Use this profile for radio buttons (arrows choose Manual activation, Current application (chrome) or Say all), OK and Cancel; Enter is OK, creating the profile, Escape or Alt+F4 is Cancel)."
 }
 
 // newProfileTriggerChoice is the New Profile dialog's onTriggerChoice: the
@@ -771,7 +771,7 @@ func openRenameProfile(a *announcer, d *settingsPanel) string {
 	pd.renaming = d.sel[profList]
 	pd.under = &dictPage{ctls: d.ctls, vals: d.vals, texts: d.texts, sel: d.sel, focus: d.focus}
 	showRenameProfile(a, d)
-	return profilesWindowName(d) + " is open: keys go to it (type the new name in its New name edit, the old one selected; Enter is OK, Escape is Cancel)."
+	return profilesWindowName(d) + " is open: keys go to it (type the new name in its New name edit, the old one selected; Enter is OK, Escape or Alt+F4 is Cancel)."
 }
 
 // showRenameProfile shows a new Rename Profile dialog on the profile
@@ -859,7 +859,7 @@ func openProfileTriggers(a *announcer, d *settingsPanel) string {
 	setDictPage(d, dictPage{ctls: profileTriggersCtls, vals: []int{0, 0}, texts: []string{"", ""}, sel: []int{0, 0}, focus: profTrigList})
 	profileTriggerSelected(d)
 	saySettingsControl(a, d)
-	return profilesWindowName(d) + " is open: keys go to it (its Triggers list, focused, has Current application (chrome) and Say all: the arrows choose one; Tab to its Profile combo box, whose arrows give the trigger another profile, and Close; Enter or Escape closes it, saving the triggers)."
+	return profilesWindowName(d) + " is open: keys go to it (its Triggers list, focused, has Current application (chrome) and Say all: the arrows choose one; Tab to its Profile combo box, whose arrows give the trigger another profile, and Close; Enter, Escape or Alt+F4 closes it, saving the triggers)."
 }
 
 // profileTriggerSelected is the Profile Triggers dialog's

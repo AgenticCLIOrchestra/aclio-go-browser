@@ -258,7 +258,7 @@ func symbolsOpened(d *settingsPanel) string {
 	return symbolsDialogName(d) + " is open (" + strconv.Itoa(n) + " symbols; the user's are NVDASettings.UserSymbols[" + strconv.Quote(d.symbols.code) + "]): keys go to it " +
 		"(Tab and Shift+Tab between the Filter by edit, the Symbols list, the Replacement edit, the Level and Send actual symbol to synthesizer combo boxes, " +
 		"the Add and Remove buttons, OK and Cancel; arrows move in the list, Delete removes a symbol you added (as does Remove in the context menu the Applications key or Shift+F10 opens); Alt+A adds a symbol; " +
-		"Enter is OK, applying the changes, Escape is Cancel, dropping them)."
+		"Enter is OK, applying the changes, Escape or Alt+F4 is Cancel, dropping them)."
 }
 
 // symbolsFilter is the dialog's filter (filter): the symbols whose display
@@ -551,7 +551,7 @@ func openAddSymbol(a *announcer, d *settingsPanel) string {
 	setDictPage(d, dictPage{ctls: addSymbolCtls, vals: []int{0}, texts: []string{""}, sel: []int{0}, focus: 0})
 	d.setFocus = true
 	saySettingsControl(a, d)
-	return symbolsDialogName(d) + " is open over the symbol pronunciation dialog: keys go to it (type the symbol into its Symbol field; Tab to OK and Cancel; Enter is OK, Escape is Cancel)."
+	return symbolsDialogName(d) + " is open over the symbol pronunciation dialog: keys go to it (type the symbol into its Symbol field; Tab to OK and Cancel; Enter is OK, Escape or Alt+F4 is Cancel)."
 }
 
 // closeAddSymbol closes the Add Symbol dialog: with ok and a symbol typed,

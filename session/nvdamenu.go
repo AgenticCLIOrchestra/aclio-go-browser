@@ -297,7 +297,7 @@ func openNVDAMenu(a *announcer) string {
 	m := &nvdaMenu{path: []int{-1}, title: foregroundTitle(a)}
 	a.nvda.nvdaMenu = m
 	sayMenu(a, m)
-	return "NVDA opened its menu (the NVDA menu): keys go to it (Up and Down arrow move between its items, Right arrow or Enter opens a submenu, Left arrow or Escape closes one, an item's access letter chooses it, Enter runs an item, Escape closes the menu)."
+	return "NVDA opened its menu (the NVDA menu): keys go to it (Up and Down arrow move between its items, Right arrow or Enter opens a submenu, Left arrow or Escape closes one, an item's access letter chooses it, Enter runs an item, Escape closes the menu; Alt+F4 isn't simulated there)."
 }
 
 // nvdaWindowName is the NVDA window focus goes back to when NVDA's menu,
@@ -480,6 +480,11 @@ func nvdaMenuKey(a *announcer, buf *vbuf, k key) string {
 		}
 		st.nvdaMenu = nil
 		return "NVDA closed its menu, back in " + returnFocus(a, buf) + "."
+	case k.altF4():
+		// Not simulated: the menu is popped up from NVDA's hidden main
+		// frame, whose close handler is onExitCommand, so where Alt+F4
+		// ends up (the Exit dialog, or Chrome's window) isn't known.
+		return "NVDA's menu: Alt+F4 isn't simulated there (nothing happened, the menu stays open, and the key didn't reach the page)."
 	case !k.ctrl && !k.alt && !k.meta && !k.nvda && singleChar(k):
 		r, _ := utf8.DecodeRuneInString(k.base)
 		r = unicode.ToLower(r)
@@ -558,7 +563,7 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 			return "NVDA closed its menu; View log would open its Log Viewer alongside " + nvdaWindowName(st) + ", which isn't simulated: back in " + returnFocus(a, buf) + "."
 		}
 		openLogViewer(a, st.logText)
-		return "NVDA opened its Log Viewer, a window of its own, on its log (the simulation logs only NVDA+F1's developer info entries): keys go to its read-only text (Up and Down arrow read its lines), Escape closes it."
+		return "NVDA opened its Log Viewer, a window of its own, on its log (the simulation logs only NVDA+F1's developer info entries): keys go to its read-only text (Up and Down arrow read its lines), Escape or Alt+F4 closes it."
 	case menuRevert:
 		where := returnFocus(a, buf)
 		resetConfig(st, false)
@@ -575,7 +580,7 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 		applyResetConfig(a, st)
 		st.factoryUndo = &factoryUndoBox{}
 		sayFactoryUndo(a, st.factoryUndo, true)
-		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
+		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, Escape or Alt+F4) goes back to the saved configuration."
 	case menuExit:
 		return exitCommand(a, buf, true)
 	}
@@ -627,7 +632,7 @@ func exitCommand(a *announcer, buf *vbuf, fromMenu bool) string {
 	d := &exitDialog{}
 	st.exitDialog = d
 	sayExitControl(a, d)
-	return "NVDA opened its Exit dialog (\"Exit NVDA\"): keys go to it (Up and Down arrow choose what to do: Exit, Restart, Restart with add-ons disabled and debug logging enabled, Restart with debug logging enabled; Tab moves to OK and Cancel; Enter is OK, Escape Cancel). OK doesn't end the session: the result says what NVDA would have done."
+	return "NVDA opened its Exit dialog (\"Exit NVDA\"): keys go to it (Up and Down arrow choose what to do: Exit, Restart, Restart with add-ons disabled and debug logging enabled, Restart with debug logging enabled; Tab moves to OK and Cancel; Enter is OK, Escape or Alt+F4 Cancel). OK doesn't end the session: the result says what NVDA would have done."
 }
 
 // exitElement is d's focused control as NVDA sees it, in loc.
@@ -676,7 +681,9 @@ func exitDialogKey(a *announcer, buf *vbuf, k key) string {
 		return exitCommand(a, buf, false)
 	case k.nvda || k.meta:
 		return "NVDA's Exit dialog is open: that command isn't simulated there, and the key didn't reach the page."
-	case k.plain() && k.base == "Escape":
+	case k.plain() && k.base == "Escape", k.altF4():
+		// Alt+F4 is Cancel too (ExitDialog's wx.ID_CANCEL, wxDialog's
+		// close handler).
 		st.exitDialog = nil
 		return "NVDA closed its Exit dialog (Cancel), back in " + returnFocus(a, buf) + ": nothing else happened."
 	case k.plain() && (k.base == "Enter" || k.base == "Space" && d.focus != exitChoice):
@@ -794,8 +801,10 @@ func factoryUndoKey(a *announcer, buf *vbuf, k key) string {
 		return "NVDA's \"Factory Defaults Restored\" message box is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.plain() && (k.base == "Enter" || k.base == "Space"):
 		return press(b.undo)
-	case k.plain() && k.base == "Escape":
-		return press(true) // Undo is the fallback action
+	case k.plain() && k.base == "Escape", k.altF4():
+		// Undo is the fallback action, which Alt+F4 (MessageDialog.
+		// _onCloseEvent) takes as Escape does.
+		return press(true)
 	case !k.ctrl && !k.meta && !k.shift && strings.EqualFold(k.base, "u"):
 		return press(true)
 	case !k.ctrl && !k.alt && !k.meta && (k.base == "Tab" || k.base == "ArrowLeft" || k.base == "ArrowRight" || k.base == "ArrowUp" || k.base == "ArrowDown"):

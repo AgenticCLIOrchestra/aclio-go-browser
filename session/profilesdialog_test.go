@@ -337,6 +337,44 @@ func TestProfilesDialog(t *testing.T) {
 	if !st.profiles.disabled || len(st.profiles.stack) != 0 || editedProfileName(st) != "" {
 		t.Errorf("after Close: disabled %v, %d profiles, edited %q", st.profiles.disabled, len(st.profiles.stack), editedProfileName(st))
 	}
+
+	// Alt+F4 (WM_CLOSE) closes each of its dialogs as Escape does
+	// (wxDialog's close handler: Cancel, or Close where that is the escape
+	// button; a message box's fallback action): New Profile, Profile
+	// Triggers, Confirm Deletion and Rename Profile, back in the dialog,
+	// nothing changed, then the dialog itself.
+	openProfilesDialog(a)
+	step("Alt+n", "New Profile", "dialog", "Profile name:", "edit", "blank")
+	step("x")
+	step("Alt+F4", "Configuration Profiles", "dialog", "New", "button", "Alt plus N")
+	step("Alt+t", "Profile Triggers", "dialog", "Triggers", "list", "Current application (chrome)")
+	step("ArrowDown", "Say all")
+	step("Tab", "Profile", "combo box", "Gmail", "collapsed")
+	step("ArrowDown")
+	step("Alt+F4", "Configuration Profiles", "dialog", "Triggers dot dot dot", "button", "Alt plus T")
+	// The Triggers dialog's escape button is Close (EscapeId = wx.ID_CLOSE),
+	// which keeps the change, as Escape does.
+	if got := st.profiles.triggers[preset.NVDATriggerSayAll]; got != "Say all" {
+		t.Errorf("Alt+F4 in Profile Triggers: Say all's trigger is %q's, want Say all's (Close)", got)
+	}
+	if got := step("Alt+F4"); st.settingsPanel != nil || !strings.Contains(got, "closed") {
+		t.Fatalf("Alt+F4 in the Configuration Profiles dialog: %q", got)
+	}
+	openProfilesDialog(a)
+	step("Home")
+	step("ArrowDown", "Gmail")
+	step("Delete", "Confirm Deletion", "dialog", "The profile Gmail will be permanently deleted. This action cannot be undone.", "Cancel", "button")
+	step("Alt+F4", "Configuration Profiles", "dialog", "list", "Gmail")
+	step("F2", "Rename Profile", "dialog", "New name:", "edit", "selected Gmail")
+	step("z")
+	step("Alt+F4", "Configuration Profiles", "dialog", "list", "Gmail")
+	if profileNamed(st, "Gmail") == nil || len(st.profiles.list) != 2 {
+		t.Errorf("Alt+F4 in Confirm Deletion or Rename Profile changed the profiles: %d", len(st.profiles.list))
+	}
+	step("Alt+F4")
+	if st.settingsPanel != nil {
+		t.Error("Alt+F4 left the Configuration Profiles dialog open")
+	}
 }
 
 // The synthesizer and its settings are a profile's, as the rest of the

@@ -284,6 +284,29 @@ for (const id of ['f', 'm']) {
 		t.Fatal("the Open dialog is still open after Escape, dialog text off")
 	}
 
+	// Alt+F4, Windows' close key, is Escape there: it closes the "File not
+	// found" box as Escape does (NVDA and VoiceOver back in File name), then
+	// the dialog, choosing nothing (the input keeps its file, its cancel
+	// event fires), both readers back on the page's focus; the page gets no keydown.
+	eval(`() => { window.keydowns = 0; addEventListener("keydown", () => window.keydowns++, true); }`)
+	cancels := eval(`() => window.cancelled`)
+	browseStep(t, b, click("#f"))
+	browseStep(t, b, typeKeys("no.txt"), press("Enter"))
+	escNVDA, escVO, _ := browseStep(t, b, press("Escape"))
+	browseStep(t, b, press("Enter"))
+	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); !slices.Equal(nvda, escNVDA) || !slices.Equal(vo, escVO) || len(nvda) == 0 || !dialogOpen(gateOf(b)) || len(results) != 1 || !strings.Contains(results[0], "File not found") {
+		t.Errorf("Alt+F4 in the File not found box: NVDA %q, VoiceOver %q, results %q; after Escape NVDA %q, VoiceOver %q", nvda, vo, results, escNVDA, escVO)
+	}
+	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); len(nvda) == 0 || slices.Contains(nvda, "File name:") || !slices.Contains(vo, "Photo") || slices.Contains(vo, "File name:") || len(results) != 1 || !strings.HasPrefix(results[0], "Alt+F4: ") || !strings.Contains(results[0], "no file was chosen") {
+		t.Errorf("Alt+F4 in the Open dialog: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the Open dialog is still open after Alt+F4")
+	}
+	if v := eval(`() => [document.getElementById('f').files[0].name, window.cancelled, window.keydowns]`); !reflect.DeepEqual(v, []any{"cv.txt", cancels.(int) + 1, 0}) {
+		t.Errorf("after Alt+F4: the file, cancel events, keydowns %v (cancel events before: %v)", v, cancels)
+	}
+
 	// A folder input (webkitdirectory) would open Chromium's folder picker,
 	// not the Open dialog, which isn't simulated: nothing opens, and no
 	// action fails for a dialog that is gone.

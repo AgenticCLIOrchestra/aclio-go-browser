@@ -2347,7 +2347,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		openElementsList(a, buf)
-		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape closes it).")
+		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape or Alt+F4 closes it).")
 	}
 	// NVDA+Control+G, V, U, W, K, M, O, B and D open NVDA's settings dialog
 	// on its General, Speech, Audio, Magnifier, Keyboard, Mouse, Object
@@ -2578,7 +2578,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	switch {
 	case k.nvda && k.ctrl && !k.shift && !k.alt && strings.EqualFold(k.base, "f"):
 		openFind(a, false)
-		return handled("NVDA opened its Find dialog: keys go to it (type the text, Tab to the Case sensitive check box and the buttons; Enter searches from the cursor, Escape closes it).")
+		return handled("NVDA opened its Find dialog: keys go to it (type the text, Tab to the Case sensitive check box and the buttons; Enter searches from the cursor, Escape or Alt+F4 closes it).")
 	case k.nvda && !k.ctrl && !k.alt && k.base == "F3":
 		return handled(findAgain(a, buf, k.shift))
 	// NVDA+V toggles screen layout (virtualBuffers' toggleScreenLayout);
@@ -2880,6 +2880,18 @@ type key struct {
 }
 
 func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo }
+
+// altF4 reports whether k is Alt+F4 with no other modifier: Windows' close
+// key (WM_CLOSE) for the active top-level window. A wx dialog's default
+// close handler (wxDialog::OnCloseWindow) acts as its Cancel button
+// (wx.ID_CANCEL, as Escape), and Chrome's views dialogs and Windows' common
+// dialogs close cancelled, so each non-page window closes on it exactly as
+// on Escape. On the page it would close Chrome's window, which isn't
+// simulated (browserkeys.go's cmdCloseWindow). The Mac's Option key is no
+// Alt here: Option+F4 is no Windows key.
+func (k key) altF4() bool {
+	return strings.EqualFold(k.base, "F4") && k.alt && !k.option && !k.shift && !k.ctrl && !k.meta && !k.nvda && !k.vo && !k.cmd && !k.fn
+}
 
 // isChar reports whether k types a character (a letter, digit or symbol,
 // with Shift at most).

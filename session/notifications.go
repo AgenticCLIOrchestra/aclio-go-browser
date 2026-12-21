@@ -39,7 +39,7 @@ import (
 // confidence: Chrome's PermissionPromptBubbleBaseView isn't in the chromium
 // reference). It is Chrome's own UI, outside the page (nativeUIOpen): Tab and
 // Shift+Tab go between its buttons, Enter or Space press the focused
-// button, Escape closes it unanswered (dismissed: the page's promise settles
+// button, Escape or Alt+F4 (Windows' close key) closes it unanswered (dismissed: the page's promise settles
 // as "default" and the page may ask again), and NVDA's keys are focus
 // mode's, its report commands reporting the button, as in Chrome's address
 // bar (omnibox.go). F6 and Shift+F6 go round the panes with it while it is
@@ -921,7 +921,7 @@ func rememberPermission(b *Browser, origin string, kinds []string, ans string) {
 // as F6 reaches it.
 func permPromptResult(p *permPrompt) string {
 	p.told = true
-	return fmt.Sprintf("Chrome's permission prompt has focus (%q): Tab and Shift+Tab move between its buttons (%s), Enter or Space presses the focused button, Escape closes it unanswered.", permTitle(p.origin, p.kinds), strings.Join(permButtons(p), ", "))
+	return fmt.Sprintf("Chrome's permission prompt has focus (%q): Tab and Shift+Tab move between its buttons (%s), Enter or Space presses the focused button, Escape or Alt+F4 closes it unanswered.", permTitle(p.origin, p.kinds), strings.Join(permButtons(p), ", "))
 }
 
 // permPromptOpened is what the action reports of a prompt that opened during
@@ -1020,6 +1020,12 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 		return report(paneCommand(b, c))
 	case bare && !k.shift && k.base == "Escape":
 		return answerPermPrompt(b, a, unlock, p, permDismissed, report)
+	case k.altF4():
+		// Windows' close key: Chrome's views bubble closes unanswered, as
+		// on Escape (the views dialog's Cancel / close).
+		return answerPermPrompt(b, a, unlock, p, permDismissed, func(msg string) (*string, error) {
+			return report("Alt+F4" + strings.TrimPrefix(msg, "Escape"))
+		})
 	case bare && !k.shift && (k.base == "Enter" || k.base == "NumpadEnter" || k.base == "Space"):
 		return answerPermPrompt(b, a, unlock, p, permButtonAnswer(p), report)
 	}

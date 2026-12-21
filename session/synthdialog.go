@@ -245,7 +245,7 @@ func synthCommand(a *announcer) string {
 // synthDialogOpened is the result for the agent of opening the dialog.
 func synthDialogOpened() string {
 	return synthDialogName + " is open: keys go to it (its Synthesizer combo box, focused, lists eSpeak NG, the two Microsoft Speech API version 5, Windows OneCore voices and No speech: " +
-		"the arrows choose one; Tab to OK and Cancel; Enter is OK, switching NVDA's synthesizer, Escape is Cancel). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
+		"the arrows choose one; Tab to OK and Cancel; Enter is OK, switching NVDA's synthesizer, Escape or Alt+F4 is Cancel). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
 }
 
 // changeSynth is the Speech panel's Change... button, and Enter in its
@@ -265,9 +265,9 @@ func openSynthOverPanel(a *announcer, d *settingsPanel, modal bool) string {
 	setDictPage(d, synthDialogPage(a.nvda, sd))
 	saySettingsControl(a, d)
 	if !modal {
-		return synthDialogName + " is open over the settings dialog (modeless): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once and rebuilding the Speech panel's voice controls, but not its Synthesizer edit; Escape is Cancel; either goes back to the settings dialog's focused control). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
+		return synthDialogName + " is open over the settings dialog (modeless): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once and rebuilding the Speech panel's voice controls, but not its Synthesizer edit; Escape or Alt+F4 is Cancel; either goes back to the settings dialog's focused control). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
 	}
-	return synthDialogName + " is open over the settings dialog (modal): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once, Escape is Cancel; either goes back to the control that opened it). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
+	return synthDialogName + " is open over the settings dialog (modal): keys go to it (the arrows choose a synthesizer in its Synthesizer combo box; Enter is OK, switching NVDA's synthesizer at once, Escape or Alt+F4 is Cancel; either goes back to the control that opened it). Windows OneCore voices and No speech are simulated, eSpeak NG for its languages only (its voices and settings stay OneCore's)."
 }
 
 // speechOwnCtls is how many of the Speech panel's controls are

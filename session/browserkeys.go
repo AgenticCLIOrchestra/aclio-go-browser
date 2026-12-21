@@ -119,6 +119,7 @@ const (
 	cmdShowAppMenu                                  // IDC_SHOW_APP_MENU: Alt+F, Alt+E
 	cmdFocusToolbar                                 // IDC_FOCUS_TOOLBAR: Shift+Alt+T
 	cmdFocusInactivePopup                           // IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY: the Mac's Command+Shift+Option+A
+	cmdCloseWindow                                  // Alt+F4: Windows closes Chrome's window (WM_CLOSE), not simulated
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -142,7 +143,7 @@ type browserKeyCmd struct {
 // keydown can't cancel it (kReservedCommandIds).
 func (c browserKeyCmd) reserved() bool {
 	switch c.cmd {
-	case cmdNextTab, cmdPrevTab, cmdCloseTab, cmdNewTab, cmdRestoreTab, cmdNewWindow, cmdNewIncognito:
+	case cmdNextTab, cmdPrevTab, cmdCloseTab, cmdNewTab, cmdRestoreTab, cmdNewWindow, cmdNewIncognito, cmdCloseWindow:
 		return true
 	}
 	return false
@@ -162,7 +163,11 @@ func (c browserKeyCmd) reserved() bool {
 // match), Shift+F3 and Control+Shift+G (its previous match), the
 // Applications key (Shift too) and Shift+F10 (the context menu); Alt
 // pressed alone and F10 (the app menu button), Alt+F and Alt+E (the app
-// menu) and Shift+Alt+T (the toolbar), Windows' keys (see the file comment).
+// menu) and Shift+Alt+T (the toolbar), Windows' keys (see the file comment);
+// and Alt+F4, Windows' close key, which would close Chrome's window: that
+// isn't simulated, and the page never gets the key (reserved: Windows
+// takes it as WM_CLOSE, while NVDA's and Chrome's dialogs close on it
+// as on Escape, see key.altF4).
 // Control+Numpad1 … 9 aren't here: with Num Lock off (as the session
 // starts) the numpad sends End, arrow keys and so on, which Chrome doesn't
 // bind, and with it on numLockPress already turns them into Control+1 … 9.
@@ -195,6 +200,10 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdHome}, true
 		case "f", "keyf", "e", "keye":
 			return browserKeyCmd{cmd: cmdShowAppMenu}, true
+		case "f4":
+			if k.altF4() {
+				return browserKeyCmd{cmd: cmdCloseWindow}, true
+			}
 		}
 	case k.alt:
 		if k.shift && !k.ctrl && (base == "t" || base == "keyt") {
@@ -527,6 +536,8 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 		return "Chrome would open a new window (Control+N), which isn't simulated: nothing happened.", nil
 	case cmdNewIncognito:
 		return "Chrome would open a new Incognito window (Control+Shift+N), which isn't simulated: nothing happened.", nil
+	case cmdCloseWindow:
+		return "Alt+F4 would close Chrome's window, which isn't simulated: nothing happened, and the key didn't reach the page.", nil
 	case cmdFind, cmdFindNext, cmdFindPrev:
 		return findCommand(b, c) // its find bar (chromeui.go)
 	case cmdFocusMenuBar, cmdFocusToolbar:

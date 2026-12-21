@@ -225,7 +225,7 @@ func gesturesOpened(d *settingsPanel) string {
 		" scripts a key can be given here; the user's gestures are NVDASettings.Gestures): keys go to it (Tab and Shift+Tab between the Filter by edit, " +
 		"the tree, the Add, Change, Remove and Reset to factory defaults buttons, OK and Cancel; in the tree the arrows move, Right arrow expands, " +
 		"Left arrow collapses, Delete removes a gesture, Enter or the Applications key opens its context menu (Add, Change, Remove); " +
-		"Add waits for the next key and binds it to the selected script; OK saves the gestures, Escape is Cancel)."
+		"Add waits for the next key and binds it to the selected script; OK saves the gestures, Escape or Alt+F4 is Cancel)."
 }
 
 // gestureCats are the tree's categories, in the order NVDA sorts them, each

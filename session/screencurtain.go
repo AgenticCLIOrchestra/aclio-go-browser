@@ -169,7 +169,7 @@ func toggleScreenCurtain(a *announcer, repeats int) string {
 	c.dialog = d
 	sayNVDA(a, curtainWarnBeep)
 	sayCurtainControl(a, d)
-	return "NVDA opened its screen curtain warning dialog (\"Warning\"), a modal dialog of its own, on its No button: keys go to it (Tab moves between its \"Always show a warning when enabling Screen Curtain\" check box, Yes and No; Space toggles the check box or presses a button, Enter presses the focused button, No on the check box; Alt+Y is Yes, Alt+N No; Escape does nothing). Yes enables the screen curtain, " +
+	return "NVDA opened its screen curtain warning dialog (\"Warning\"), a modal dialog of its own, on its No button: keys go to it (Tab moves between its \"Always show a warning when enabling Screen Curtain\" check box, Yes and No; Space toggles the check box or presses a button, Enter presses the focused button, No on the check box; Alt+Y is Yes, Alt+N No; Escape and Alt+F4 do nothing). Yes enables the screen curtain, " +
 		map[bool]string{true: "until NVDA restarts (pressed once)", false: "until it is disabled (pressed twice)"}[c.temp] + "."
 }
 
@@ -320,10 +320,16 @@ func curtainDialogKey(a *announcer, buf *vbuf, k key) string {
 		return toggleScreenCurtain(a, st.repeats)
 	case k.nvda || k.meta:
 		return "NVDA's screen curtain warning dialog is open: that command isn't simulated there, and the key didn't reach the page."
-	case k.plain() && k.base == "Escape":
+	case k.plain() && k.base == "Escape", k.altF4():
 		// No Cancel button and no fallback action (EscapeCode's default
-		// finds neither a Cancel nor an OK button): the dialog stays.
-		return "NVDA's screen curtain warning dialog has no Cancel button: Escape does nothing there (choose Yes or No; the dialog keeps its focus), and the key didn't reach the page."
+		// finds neither a Cancel nor an OK button): the dialog stays. Alt+F4
+		// (WM_CLOSE) finds the same none: MessageDialog._onCloseEvent vetoes
+		// the close.
+		what := "Escape does"
+		if k.altF4() {
+			what = "Alt+F4 does"
+		}
+		return "NVDA's screen curtain warning dialog has no Cancel button: " + what + " nothing there (choose Yes or No; the dialog keeps its focus), and the key didn't reach the page."
 	case k.plain() && k.base == "Space" && d.focus == curtainCheck:
 		return toggle()
 	case k.plain() && (k.base == "Space" || k.base == "Enter"):

@@ -119,6 +119,24 @@ func TestE2ENVDASymbolsDialog(t *testing.T) {
 	if got := NVDASettings(b).UserSymbols; !reflect.DeepEqual(got, want) {
 		t.Errorf("user symbols after Cancel: %+v, want %+v", got, want)
 	}
+	// Alt+F4 (WM_CLOSE) is Cancel, as Escape: the Add Symbol dialog closes
+	// adding nothing, focus back on Add; the dialog closes dropping a
+	// change, NVDA back in the document.
+	step("NVDA+shift+j", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4774")
+	step("Alt+a", "Add Symbol", "dialog", "Symbol:", "edit", "Alt plus S", "blank")
+	step("ʭ")
+	step("Alt+F4", "Symbol Pronunciation (English)", "dialog", "Add", "button", "Alt plus A")
+	if d := b.nvda.settingsPanel; d == nil || d.symbols == nil || d.symbols.add != nil || len(d.symbols.symbols) != 4774 {
+		t.Fatal("Alt+F4 in the Add Symbol dialog didn't go back to the dialog, adding nothing")
+	}
+	step("Alt+r")
+	step("x")
+	if got := step("Alt+F4"); !slices.Contains(got, "document") || b.nvda.settingsPanel != nil {
+		t.Errorf("Alt+F4 in the dialog: %q, want the document again", got)
+	}
+	if got := NVDASettings(b).UserSymbols; !reflect.DeepEqual(got, want) {
+		t.Errorf("user symbols after Alt+F4: %+v, want %+v", got, want)
+	}
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)
 	}

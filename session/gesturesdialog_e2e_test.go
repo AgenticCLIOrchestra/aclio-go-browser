@@ -98,4 +98,34 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	step("NVDA+Control+r")
 	browseStep(t, b, press("Control+Home"))
 	step("j", "First news line", "Second news line")
+
+	// Alt+F4: while the dialog waits for a gesture, NVDA captures it as any
+	// key (captureFunc has every key first); in the dialog it is Cancel, as
+	// Escape (wxDialog's close handler), dropping that new gesture, NVDA
+	// back in the document. The page gets neither.
+	b.active.Evaluate(`() => window.keys.splice(0)`)
+	step("NVDA+n")
+	step("p")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Browse mode", "collapsed", "1 of 12")
+	step("Alt+f")
+	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
+		step(k)
+	}
+	step("Tab")
+	step("ArrowDown", "level 2", "moves to the next article", "collapsed", "1 of 1")
+	step("Alt+a")
+	if got := step("Alt+F4", "context", "menu"); !strings.Contains(got, "kb:alt+f4") || b.nvda.settingsPanel == nil {
+		t.Errorf("Alt+F4 captured: %q", got)
+	}
+	step("ArrowDown")
+	step("Enter")
+	if got := step("Alt+F4"); !strings.Contains(got, "Cancel") || b.nvda.settingsPanel != nil {
+		t.Errorf("Alt+F4 in the dialog: %q", got)
+	}
+	if got, want := NVDASettings(b).Gestures, map[string]string{"kb:j": "nextArticle"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("gestures after Alt+F4: %v, want %v", got, want)
+	}
+	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
+		t.Errorf("the page got %v (%v), want no key", v, err)
+	}
 }

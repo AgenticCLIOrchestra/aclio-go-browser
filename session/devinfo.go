@@ -1169,7 +1169,7 @@ func navigatorDevInfo(a *announcer, st *nvdaState) (string, error) {
 	}
 	st.logText += text
 	openLogViewer(a, text)
-	return "NVDA logged developer info for its navigator object (its role, states, IAccessible2 role, states, attributes and relations, as Chrome exposes them) and opened its Log Viewer on it, a window of its own: keys go to its read-only text (the arrows, Control+arrows, Home / End and Control+Home / End move its caret and NVDA reads there; Shift selects; Control+C copies), Escape closes it.", nil
+	return "NVDA logged developer info for its navigator object (its role, states, IAccessible2 role, states, attributes and relations, as Chrome exposes them) and opened its Log Viewer on it, a window of its own: keys go to its read-only text (the arrows, Control+arrows, Home / End and Control+Home / End move its caret and NVDA reads there; Shift selects; Control+C copies), Escape or Alt+F4 closes it.", nil
 }
 
 // openLogViewer shows text, NVDA's new log entry, in the Log Viewer
@@ -1375,7 +1375,8 @@ func logViewerKey(a *announcer, buf *vbuf, k key, repeats int) string {
 	anchor, active := logSel(m)
 	old := selection{anchor, active}
 	switch {
-	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda && !k.shift:
+	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda && !k.shift, k.altF4():
+		// Alt+F4 closes the frame as Escape does (LogViewer.onClose).
 		st.message = nil
 		returnToDocument(a, buf)
 		return "NVDA closed its Log Viewer, back in the page."

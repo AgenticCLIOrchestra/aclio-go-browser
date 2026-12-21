@@ -146,7 +146,9 @@ func findKey(a *announcer, buf *vbuf, k key) string {
 	st := a.nvda
 	d := st.find
 	switch {
-	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
+	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda, k.altF4():
+		// Alt+F4 is the dialog's Cancel button too (wxDialog's close
+		// handler, as Escape).
 		st.find = nil
 		returnToDocument(a, buf)
 		return "NVDA closed its Find dialog without searching, back in the document."
@@ -310,7 +312,7 @@ func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog
 		returnToDocument(a, buf)
 		st.notFound = nvdalocale.TF(localeOf(a), "", `text "%s" not found`, text)
 		sayNotFound(a)
-		return "NVDA didn't find the text and showed its \"0 matches\" message box: Enter or Escape closes it."
+		return "NVDA didn't find the text and showed its \"0 matches\" message box: Enter, Escape or Alt+F4 closes it."
 	}
 	l, off := storyPos(buf, starts, at)
 	sayFrom(a, buf, l, off)
@@ -464,16 +466,16 @@ func notFoundElement(a *announcer) *preset.FocusedElement {
 }
 
 // notFoundKey handles key k while NVDA's "0 matches" message box is open:
-// Enter, Space or Escape closes it, back in the document; NVDA's report
+// Enter, Space, Escape or Alt+F4 closes it, back in the document; NVDA's report
 // commands answer at its OK button.
 func notFoundKey(a *announcer, buf *vbuf, k key) string {
 	if cmd := windowReportCommand(k); cmd != reportNone {
 		return nvdaWindowReport(a, notFoundWindow(a), cmd, a.nvda.repeats)
 	}
-	if (k.base == "Enter" || k.base == "Escape" || k.base == "Space") && !k.ctrl && !k.alt && !k.nvda && !k.meta {
+	if (k.base == "Enter" || k.base == "Escape" || k.base == "Space") && !k.ctrl && !k.alt && !k.nvda && !k.meta || k.altF4() {
 		a.nvda.notFound = ""
 		returnToDocument(a, buf)
 		return "NVDA closed its \"0 matches\" message box, back in the document."
 	}
-	return "NVDA's \"0 matches\" message box is open: only Enter, Space or Escape (closing it) and NVDA's global commands do anything, and the key didn't reach the page."
+	return "NVDA's \"0 matches\" message box is open: only Enter, Space, Escape or Alt+F4 (closing it) and NVDA's global commands do anything, and the key didn't reach the page."
 }

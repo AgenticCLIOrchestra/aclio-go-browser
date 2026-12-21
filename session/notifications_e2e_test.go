@@ -136,6 +136,15 @@ func TestE2ENotifications(t *testing.T) {
 		t.Errorf("Escape, dialog text off: results %q", results)
 	}
 	SetVoiceOverDialogText(b, true)
+	// Alt+F4, Windows' close key, closes it unanswered as Escape does, both
+	// readers back on the page's focus; the page may ask again.
+	browseStep(t, b, click("#ask"))
+	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); len(results) != 1 || !strings.HasPrefix(results[0], "Alt+F4: Chrome closed its permission prompt unanswered") || len(nvda) == 0 || len(vo) == 0 {
+		t.Errorf("Alt+F4 in the prompt: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if got := value(`() => Notification.permission`); got != "default" {
+		t.Errorf("Notification.permission after Alt+F4 = %v, want default", got)
+	}
 
 	// The page asks: the prompt takes focus, NVDA reads it as a dialog.
 	nvda, vo, askResults := browseStep(t, b, click("#ask"))

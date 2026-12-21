@@ -1111,7 +1111,14 @@ Control+Shift+R and Shift+F5 reload ignoring the cache, Control+Tab / Control+Pa
 the next / previous tab, wrapping round, Control+1 … 8 to that tab, Control+9 to the last one (the numpad digits too, but only with Num Lock on, where they are Control+1 … 9; off, the numpad sends End, arrows and so on, which Chrome doesn't bind), and Control+W or Control+F4 close the
 active tab. The action's result says what Chrome did (`Chrome went back to "Doc" (…)`, `Chrome switched to tab 1 of 2,
 …`), or why nothing happened: no history entry that way, no such tab, already on it, or Control+W on the only tab
-(Chrome would close its window; here the tab stays). What the screen readers say is what they say for the same change
+(Chrome would close its window; here the tab stays). Alt+F4 (no other modifier), Windows' close key, would close
+Chrome's window on the page: that isn't simulated (the result says so, and nothing happens), and the page gets no keydown
+for it, as Windows takes it (`WM_CLOSE`); in input help it is only named ("alt plus f 4"). In a window that isn't the
+page it closes that window as Escape or Cancel does there, with the same outcome and speech: NVDA's own windows (a wx
+dialog's close handler is its Cancel / escape button, a message box's its fallback action; the screen curtain's warning
+has none and stays, as on Escape), the JavaScript dialogs, the Open and Color dialogs and Chrome's permission prompt
+(views dialogs and Windows' common dialogs close cancelled), NVDA then speaking the focus coming back; VoiceOver, where
+it reads such a window, hears what it hears after Escape, the page's focus again. The Mac's Option+F4 is no such key. What the screen readers say is what they say for the same change
 by other means: a back, forward or reload is a page load (NVDA's say all or "<title> document", the mode's sound, the
 cursor kept per address; VoiceOver's "<title>", "HTML content" while NVDA is in focus mode), and a tab key is
 `tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
@@ -1281,7 +1288,7 @@ Dialog behaviour): "http: slash slash 127.0.0.1:8080 wants to: Show notification
 "dialog", "Show notifications", "Allow", "button" (the site as Chrome's `FormatUrlForSecurityDisplay` shows it with
 `OMIT_CRYPTOGRAPHIC`, "example.com" for https; "Know your location", "Use your microphones", "Use your cameras" for
 the others, microphone before camera when both are asked). Tab and Shift+Tab go between Allow and Block, Enter or
-Space press the focused one, Escape closes it unanswered (the promise settles "default", the page may ask again). The
+Space press the focused one, Escape or Alt+F4 closes it unanswered (the promise settles "default", the page may ask again). The
 location, camera and microphone prompts are Chrome's one-time permission prompts, with three buttons: "Allow while
 visiting the site", "Allow this time" (granted like Allow, until the last tab of the site navigates to another site or closes, then it asks again) and "Never allow". The action during
 which a prompt opened reports that it has focus, so a VoiceOver agent knows where its keys go. It is Chrome's UI, outside the page, as the address bar: NVDA's
@@ -2420,7 +2427,7 @@ opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none
     - NVDA+Up arrow reads the line (spelled pressed twice), NVDA+Down arrow reads on to the end, NVDA+Shift+Up arrow
       reports the selection ("No selection" with none), NVDA+T says the title. Object review reads the edit from its
       caret, which it follows (`review.handleCaretMove`).
-    - Escape closes it (`onOutputKeyDown`), and focus comes back as from NVDA's other windows: the focused element in
+    - Escape (`onOutputKeyDown`) or Alt+F4 (the frame's `onClose`) closes it, and focus comes back as from NVDA's other windows: the focused element in
       focus mode, "<title> document" and the cursor's line in browse mode.
     - Alt+Up and Down arrow and other keys aren't simulated there. The global commands that work in
       a message window work there too.
@@ -2483,7 +2490,7 @@ cursor ending on its last line. Keys go to it, not the page:
     selection" (`script_copyToClipboard`).
 - **Its buttons:** Tab and Shift+Tab move between the document and its buttons ("Copy", "button", "Alt plus C";
   "Close", "button"; back in it, "<title> document" and its line). Alt+C or Copy copies the whole message ("Copied to
-  clipboard"), and Escape or Close closes it, back in the page ("<title> document" and the cursor's line), or, opened
+  clipboard"), and Escape, Alt+F4 or Close closes it, back in the page ("<title> document" and the cursor's line), or, opened
   over a JavaScript dialog, back on the dialog's focused control (see **JavaScript dialogs** below).
 - **NVDA's global commands** work there: those that don't look at the page as anywhere (NVDA+X, NVDA+Control+X,
   NVDA+C, NVDA+End, NVDA+F12, NVDA+S, the setting keys, NVDA+Control+C and NVDA+Control+R), the report commands at the
@@ -2508,7 +2515,7 @@ in one place (`session/jsdialog.go`), with medium confidence. The action that op
 is open and which keys close it: the page is frozen until it closes, so nothing reads it meanwhile (the snapshot has no
 screenshot or DOM then, and its focused element is the dialog's control) and any other action on the page fails. Keys go
 to the dialog: Tab and Shift+Tab move between its controls, NVDA speaking each ("Cancel", "button"); Enter or Space
-presses the focused button (OK or Leave accepts, Cancel dismisses; Enter in the field is OK), Escape dismisses; in
+presses the focused button (OK or Leave accepts, Cancel dismisses; Enter in the field is OK), Escape or Alt+F4 dismisses (`beforeunload`: Cancel, staying); in
 `prompt()` OK passes the field's text to the page. The field is a views text field, which reaches NVDA through
 `AXPlatformNodeWin` with IAccessibleText, so NVDA treats it as any editable text (its `editableText` scripts and
 `EditableTextWithAutoSelectDetection`), as a page's field in focus mode: its default text starts selected with the caret
@@ -2527,7 +2534,7 @@ in the "Last spoken information" window, NVDA+Control+X copies it ("Copied to cl
 NVDA+End, NVDA+F12, NVDA+S and the setting keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as
 anywhere. The page is frozen, so NVDA writes the clipboard itself: NVDA+C and Chrome's Paste have the text at once, the
 page's system clipboard once the dialog closes. The message window opens over the dialog and has the keys (see
-**Browseable messages**); Escape or its Close button gives the focus back to the dialog's control, NVDA saying the
+**Browseable messages**); Escape, Alt+F4 or its Close button gives the focus back to the dialog's control, NVDA saying the
 dialog again, then the control ("127.0.0.1:8080 says", "dialog", "Name?", "edit", "selected Ann"), as focus returns. So do the review cursor and object navigation (the numpad keys, NVDA+NumpadEnter, NVDA+NumpadSubtract, NVDA+F9 / F10, NVDA+Shift+F), over the dialog's objects: the dialog, its message as a static text, its controls (see **Outside the page** under the review cursor); NVDA+NumpadEnter on a button presses it. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, in any NVDA mode, reads the same dialog as Chrome on macOS
@@ -2567,8 +2574,8 @@ read only through the `os.Root` on the artifacts directory (a symlink out of it 
 `multiple` input, several names each in double quotes (`"a.txt" "b.txt"`). A folder input (`webkitdirectory`) opens a
 folder picker in Chromium, which isn't simulated: nothing opens for it, and its `cancel` event fires, as when the browser's own picker is dismissed. The same goes for a chooser from another tab, or one while a dialog is open. A name that isn't there opens Windows'
 "File not found" message box over the dialog ("Open", "dialog", "a.txt File not found. Check the file name and try
-again.", "OK", "button"); Enter, Space or Escape closes it, back in File name with its text selected. Escape or Cancel
-closes the dialog choosing nothing (the input's `cancel` event fires). As it closes NVDA speaks the page's focus again,
+again.", "OK", "button"); Enter, Space, Escape or Alt+F4 closes it, back in File name with its text selected. Escape, Alt+F4 or
+Cancel closes the dialog choosing nothing (the input's `cancel` event fires). As it closes NVDA speaks the page's focus again,
 as after a JavaScript dialog, then the page's `change` / `input` reaction is heard like any page change. NVDA+T says
 the dialog's title ("Open"); its report commands report the focused control; input help, sleep mode, NVDA+F2 and
 NVDA's global commands behave as in a JavaScript dialog. The Windows strings ("Open", "File name:", "Cancel", the
@@ -2633,7 +2640,7 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   Green: and Blue: fields (0 to 255, the input's colour) are simulated, Tab and Shift+Tab going round them; tabbing
   into a field selects its number ("Red:", "edit", "selected 255"), and typing is echoed as in a page's field. Enter, or
   OK, gives the input the fields' colour (a number over 255 is 255, anything else 0), firing `input` and `change`;
-  Escape, or Cancel, leaves it as it was. Closing it NVDA speaks the page's focus again, then the new value. NVDA+T says
+  Escape, Alt+F4 or Cancel leaves it as it was. Closing it NVDA speaks the page's focus again, then the new value. NVDA+T says
   "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated.
 
 The wording is NVDA's own focus speech (medium confidence); the names come from Chromium's and Blink's source (the
@@ -3090,7 +3097,7 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   or an item's letter chooses one, doing what its button does, and Escape closes it, back on the list. The Profile
   Triggers dialog's list has none. Then
   Manual activate / Manual deactivate (the default button: Enter on the list), &New, &Rename, &Delete, &Triggers...,
-  the "Temporarily d&isable all triggers" check box and Close (Escape too), which disables or enables the triggers as
+  the "Temporarily d&isable all triggers" check box and Close (Escape and Alt+F4 too), which disables or enables the triggers as
   the check box says and goes back to the page. Rename, Delete and Manual activate are disabled on the normal
   configuration.
   - **New** opens "New Profile": "Profile name:", "Use this profile for:" (Manual activation, "Current application
@@ -3177,7 +3184,7 @@ and `DefaultDictionary`, all empty by default.
     back on the list. Then the "Add", "Edit", "Remove" and "Remove all" buttons (Alt+A, Alt+E, Alt+R press them),
     OK and Cancel. Edit does nothing without a selected entry; Remove all asks "Are you sure you want to remove all
     the entries in this dictionary?" ("Remove all", Yes and No, No focused). OK (Enter) replaces the dictionary's
-    entries with the list when it changed, so the next utterance goes through them; Cancel (Escape) drops it.
+    entries with the list when it changed, so the next utterance goes through them; Cancel (Escape or Alt+F4) drops it.
   - **The entry dialog** ("Add Dictionary Entry", "Edit Dictionary Entry"): the "Pattern", "Replacement" and
     "Comment" edits (focus on Pattern, its text not selected; Tab into an edit selects its text), "Case sensitive"
     (unchecked) and the "Type" radio box (Anywhere, Whole word, Part of word, Start of word, End of word, Regular
@@ -3255,7 +3262,7 @@ level most").
     "Remove" (Alt+M) is enabled for a symbol the user added only.
   - OK (Enter) removes the removed symbols' entries and sets in each symbol's entry the fields that differ from what
     the processor computed (all of them for one added; a symbol left without a replacement is dropped), as
-    `updateSymbol` does, and writes them at once: NVDA's next utterance goes through them. Cancel (Escape) drops it
+    `updateSymbol` does, and writes them at once: NVDA's next utterance goes through them. Cancel (Escape or Alt+F4) drops it
     all. NVDA's global commands that don't look at the page, NVDA+N, NVDA+Q, the report commands, input help and
     sleep work there as in its settings dialog.
 
@@ -3585,7 +3592,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     control with it. Enter is OK (the default button) from any control: the panels shown are checked (`isValid`) and
     their settings applied as each `onSave` writes them (not saved: NVDA+Control+C saves, and NVDA+Control+R undoes
     them), as `session.SetNVDASettings` (and `session.SetNVDAKeyboardLayout`, `session.SetNVDASpeechModes`) would
-    set them, and take effect at once. Escape (or
+    set them, and take effect at once. Escape, Alt+F4 (or
     Cancel) drops them. Either way NVDA speaks the document's focus again, as the Elements List's Escape does. NVDA's
     global commands work there, as in any of NVDA's windows (see the Elements List): NVDA+T says the dialog's title as
     `_getDialogTitle` makes it ("NVDA Settings: Browse Mode (normal configuration)"; a message box's own, "Warning"),
@@ -3628,7 +3635,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     panel then shows the new description and its voice panel is made anew (`refreshGui`: its controls from the
     configuration, changes not yet applied dropped; the voice dictionary named for the new synthesizer), and focus goes
     back to the control that opened it, NVDA speaking the settings dialog anew; on its own, focus goes back to the page.
-    Cancel (Escape) changes nothing. NVDA+Control+S inside the settings dialog opens it over the dialog, modeless as in NVDA (OK rebuilds the voice controls but not the Synthesizer edit, which Change... refreshes, and focus goes back to the control that has it); inside the Select Synthesizer dialog it focuses it again. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
+    Cancel (Escape or Alt+F4) changes nothing. NVDA+Control+S inside the settings dialog opens it over the dialog, modeless as in NVDA (OK rebuilds the voice controls but not the Synthesizer edit, which Change... refreshes, and focus goes back to the control that has it); inside the Select Synthesizer dialog it focuses it again. NVDA's global commands, input help and sleep work there as in NVDA's other windows.
     Simulated are Windows OneCore voices and **No speech** (`silence`): no settings (the synth settings ring says "No
     settings"; the Speech panel has no driver settings; the voice dictionary is "silence.dic"), and its `speak` drops
     everything, so nothing NVDA speaks is recorded while it is the synthesizer, but NVDA's sounds and beeps (browse and
@@ -3835,7 +3842,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
       `gestures.ini`): from the next key on they work as a preset's do, in browse mode, input help and NVDA's global
       commands. A key binds one script here: a key another script had is the new script's. A layout's gesture
       (`kb(laptop):j`) works in that layout only, and before an every-layout one for the same key, as NVDA looks a
-      gesture's ids up in turn (a preset still gives only `kb:` ids). Cancel (Escape) drops the changes. Saving never
+      gesture's ids up in turn (a preset still gives only `kb:` ids). Cancel (Escape or Alt+F4) drops the changes. Saving never
       fails here: "Error saving user defined gestures" isn't simulated. NVDA's global commands that don't look at the
       page, NVDA+N, NVDA+Q, the report commands, input help and sleep work there as in its settings dialog, but for a
       key being entered.
@@ -4539,7 +4546,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     selection stays when it still matches, else goes to the first.
   - **Closing:** Enter presses the default button (Activate for links and buttons, else Move to). Activate activates
     the element. Move to reads it as quick navigation does and moves the cursor there; in focus mode it focuses a
-    focusable element instead, or reads it and switches to browse mode. Escape or Cancel goes back to the document:
+    focusable element instead, or reads it and switches to browse mode. Escape, Alt+F4 or Cancel goes back to the document:
     "<title> document" and the cursor's line in browse mode, the focused element in focus mode.
   - **Speech:** NVDA speaks the controls as it speaks any object ("Elements List dialog tree view level 1 terms;
     same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). F2 in the tree does
@@ -4570,7 +4577,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     box (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
     and NVDA says so ("Find dialog … edit selected terms"). Typing is echoed as NVDA echoes it, and ArrowDown /
     ArrowUp go through the search history (most recent first, at most 20, kept across pages). Enter (or OK) searches,
-    Escape (or Cancel) goes back to the document.
+    Escape or Alt+F4 (or Cancel) goes back to the document.
   - **Keep search history:** `FindHistory` (NVDA's `virtualBuffers.findHistory`, a BoolFlag feature flag on by
     default; `preset.NVDAFindHistory` / `SetNVDAFindHistory` tell Default (Enabled) from Enabled) off, the field is a
     plain edit (`wx.TextCtrl`: "Find dialog Type the text you wish to find edit selected terms"), still on the text
@@ -4583,7 +4590,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     start and NVDA reads from there to the end of its line, announcing the containers it enters; a match inside a
     link reads "link" and the link's text from the match on.
   - **Not found:** from the dialog's OK (Enter), NVDA's "0 matches" message box opens ('text "…" not found', its OK
-    button focused), after "<title> document" and the cursor's line. Enter, Space or Escape closes it, back in the
+    button focused), after "<title> document" and the cursor's line. Enter, Space, Escape or Alt+F4 closes it, back in the
     document. NVDA's global commands run there as in the dialog, NVDA+T saying its own title, "0 matches", and
     NVDA+Tab its OK button. NVDA+F3 and NVDA+Shift+F3 open no box (`doFindText`'s `shouldUseNotFoundDialog=False`;
     NVDA 2027.2, #7422): see **Again**.
@@ -4610,7 +4617,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     its role is silent on focus, and no position is guessed. A submenu opening says only its first item.
   - **Keys:** ArrowDown / ArrowUp move (wrapping; the first press selects the first or last item), Home / End go to
     the first / last; ArrowRight or Enter opens a submenu on its first item, ArrowLeft or Escape closes one, back on
-    its item; Escape in the menu itself closes it, back where focus was (the page, as the Elements List's Escape
+    its item; Escape in the menu itself closes it (Alt+F4 there is not simulated: nothing happens, as in a settings popup menu), back where focus was (the page, as the Elements List's Escape
     goes back, or the NVDA window it was over). An access letter chooses its item. NVDA's global commands that don't
     look at the page run there as in the Elements List; NVDA+T says the foreground window's title ("NVDA", NVDA's
     main frame, or the window the menu is over) and NVDA+Tab the selected item.
@@ -4627,7 +4634,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     defaults isn't NVDA+Control+R pressed three times: it resets and opens the modal "Factory Defaults Restored"
     message box (`FactoryResetUndoDialog`: "Your configuration has been reset to factory defaults. Choose OK to keep
     factory defaults, or Undo to restore your previous configuration.", OK focused, then Undo): OK keeps the
-    defaults, Undo (Alt+U, or Escape, its fallback action) goes back to the saved configuration, "Factory reset
+    defaults, Undo (Alt+U, or Escape or Alt+F4, its fallback action) goes back to the saved configuration, "Factory reset
     undone. Previous configuration restored." Exit is NVDA+Q's. Every other item closes the menu, back where focus
     was, and the result says it isn't simulated (and what NVDA would do). Settings..., View log and the dictionaries over another of
     NVDA's windows would open a second window beside it, which isn't simulated: they say so and go back to it.
@@ -4636,7 +4643,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   NVDA" (`askToExit`, on) on: "Exit NVDA dialog What would you like to do? combo box Exit collapsed Alt plus D". Its
   choices (outside secure mode, with no pending update): Exit, Restart, Restart with add-ons disabled and debug
   logging enabled, Restart with debug logging enabled; ArrowDown / ArrowUp, Home / End choose, Tab moves to OK and
-  Cancel. Enter is OK, Escape (or Cancel) closes it, back where focus was. OK doesn't end the session or restart:
+  Cancel. Enter is OK, Escape or Alt+F4 (or Cancel) closes it, back where focus was. OK doesn't end the session or restart:
   the dialog closes, NVDA says nothing, and the result says what NVDA would have done. With `askToExit` off, NVDA
   would exit at once: nothing is said, and the result says so. The dialog is a singleton: NVDA+Q with it open leaves
   it as it is. NVDA+N opens the menu over it.
@@ -4650,8 +4657,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     screen of your computer completely black. Ensure you will be able to navigate without any use of your screen
     before continuing. Do you wish to continue? No button Alt plus N". Its controls: the "Always show a warning when
     enabling Screen Curtain" check box (ticked from `warnOnLoad`; Space or Alt+S toggles it), Yes and No (Tab, Shift+Tab or the arrows;
-    Enter presses the focused button, No on the check box; Alt+Y, Alt+N). Escape does nothing: the dialog has no Cancel
-    button and no fallback action. Yes stores the check box in `warnOnLoad`, gives the focus back (the page, or the
+    Enter presses the focused button, No on the check box; Alt+Y, Alt+N). Escape and Alt+F4 do nothing: the dialog has no Cancel
+    button and no fallback action (`MessageDialog._onCloseEvent` vetoes the close). Yes stores the check box in `warnOnLoad`, gives the focus back (the page, or the
     Result) and enables the curtain: "(sound: screen curtain on)", then "Temporary Screen curtain, enabled until next
     restart" (pressed once) or "Screen curtain enabled" (pressed twice, the second press reading the open dialog again
     and leaving it to enable the curtain for good). No says nothing more. With `warnOnLoad` off NVDA enables at once; a

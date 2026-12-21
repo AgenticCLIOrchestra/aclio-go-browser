@@ -269,6 +269,23 @@ func TestE2EColorChooser(t *testing.T) {
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ')`); v != "#ff8000 " {
 		t.Errorf("Escape: %q", v)
 	}
+	// Alt+F4, Windows' close key, cancels as Escape does, from a field with a
+	// colour typed into it: the input keeps its colour, NVDA says the same,
+	// VoiceOver nothing, and the page gets no keydown.
+	if _, err := b.active.Evaluate(`window.keydowns = 0; addEventListener("keydown", () => window.keydowns++, true)`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, click("#c"), press("Tab"), press("Tab"), typeKeys("9"))
+	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); !slices.Equal(nvda, []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || len(vo) != 0 ||
+		len(results) != 1 || results[0] != "Alt+F4: the Color dialog closed, and the colour input kept its colour." {
+		t.Errorf("Alt+F4: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the Color dialog is still open after Alt+F4")
+	}
+	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ') + window.keydowns`); v != "#ff8000 0" {
+		t.Errorf("Alt+F4: %q", v)
+	}
 }
 
 // monthWeekPage has a month, a week and a datetime-local input, each

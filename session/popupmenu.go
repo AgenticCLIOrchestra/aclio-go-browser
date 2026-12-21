@@ -149,6 +149,8 @@ func popupMenuKey(a *announcer, d *settingsPanel, k key) string {
 		return where + ": moved to another item."
 	}
 	switch {
+	case k.altF4():
+		return where + ": Alt+F4 isn't simulated there (nothing happened, the menu stays open, and the key didn't reach the page)."
 	case !k.plain() && !(k.alt && singleChar(k)):
 		return where + " is open: that key does nothing there, and it didn't reach the page."
 	case k.base == "ArrowDown":
