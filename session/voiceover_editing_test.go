@@ -190,6 +190,8 @@ func TestVoTextEdit(t *testing.T) {
 		{"aXb", "aYb", 1, "Y", "X"},
 		{"aa", "aaa", 2, "a", ""},       // the common end can't overlap the common start
 		{"héllo", "héllo!", 5, "!", ""}, // in runes, not bytes
+		{"a b", "a\u00a0b", 3, "", ""},  // whitespace is whitespace
+		{"a  b", "a b", 2, "", " "},
 	} {
 		at, ins, del := voTextEdit(c.old, c.now)
 		if at != c.at || string(ins) != c.inserted || string(del) != c.deleted {
@@ -220,6 +222,8 @@ func TestVoiceOverScriptEcho(t *testing.T) {
 		{"one letter, as typed", voTextSettings{}, text("ab"), text("abc"), []string{"c"}},
 		{"replaced: the text put in", voTextSettings{}, text("abc"), text("xyz"), []string{"xyz"}},
 		{"unchanged", voTextSettings{}, text("abc"), text("abc"), nil},
+		{"whitespace swapped", voTextSettings{}, text("a b"), text("a\u00a0b"), nil},
+		{"emoji is not one character typed", voTextSettings{}, text("Hi"), text("Hi😀"), []string{"😀"}},
 		{"password filled", voTextSettings{}, pw(""), pw("•••"), []string{voSoundSecureCharacter, voSoundSecureCharacter, voSoundSecureCharacter}},
 		{"password cleared", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, pw("•••"), pw(""), nil},
 		{"password, typing nothing", voTextSettings{typing: preset.VoiceOverTypingNothing}, pw(""), pw("••"), nil},

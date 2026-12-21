@@ -17,6 +17,7 @@ const scriptEditPage = `<!doctype html><title>Script edits</title>
 <label for="ta">Notes</label> <textarea id="ta"></textarea>
 <div contenteditable id="ce" aria-label="Body"><p>Hi</p></div>
 <label for="ph">Phone</label> <input id="ph">
+<label for="cb">Country</label> <input id="cb" role="combobox" aria-autocomplete="list">
 <script>
 // An input mask applied in the field's own input handler, within the key.
 const ph = document.getElementById('ph');
@@ -91,6 +92,16 @@ func TestE2EVoiceOverScriptTextEdit(t *testing.T) {
 		const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 		document.execCommand('insertText', false, ' you');
 	}`, []string{"you"})
+
+	focus("#cb")
+	script("combo box, short text", `() => { document.getElementById('cb').value = 'Ch'; }`, []string{"Ch"})
+	script("combo box, whole value", `() => { document.getElementById('cb').value = 'Chile'; }`, []string{"Chile"})
+	script("combo box cleared", `() => { document.getElementById('cb').value = ''; }`, nil)
+
+	focus("#t")
+	script("non-breaking space for a space", `() => { document.getElementById('t').value = 'a b'; }`, []string{"a b"})
+	script("whitespace only", `() => { document.getElementById('t').value = 'a\u00a0b'; }`, nil)
+	script("emoji appended", `() => { document.getElementById('t').value += '😀'; }`, []string{"grinning face"})
 
 	// The mask's hyphen comes in the fourth key's echo, once.
 	focus("#ph")

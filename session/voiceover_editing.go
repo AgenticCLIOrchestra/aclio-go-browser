@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -310,8 +311,11 @@ type voTextEntry struct {
 // event_valueChange on an editable says nothing. Call it with a.mu held.
 func voScriptEdit(a *announcer, data string) {
 	var e voTextEntry
-	if json.Unmarshal([]byte(data), &e) != nil || a.cdp == nil ||
-		!preset.VoiceOverEditable(preset.VoiceOverFocus(voPageFocus(a))) {
+	var focus *preset.FocusedElement
+	if a.cdp != nil {
+		focus = preset.VoiceOverFocus(voPageFocus(a))
+	}
+	if json.Unmarshal([]byte(data), &e) != nil || a.cdp == nil || !preset.VoiceOverEditable(focus) {
 		return
 	}
 	now := voiceOverCaretOf(a)
@@ -336,8 +340,21 @@ func voScriptEdit(a *announcer, data string) {
 		return
 	}
 	before := fieldCaret{OK: true, Text: old, Protected: now.Protected}
+	// Chromium's computeTextEdit, for an <input role="combobox"> whose caret
+	// ends at the end of the field and more than one character changed:
+	// the whole new value is inserted and nothing deleted (nothing at all
+	// when it is empty).
+	if preset.VoiceOverEditableComboBox(focus) && now.Start == now.End && now.End == len([]rune(now.Text)) {
+		_, ins, del := voTextEdit(old, now.Text)
+		if voUTF16Len(ins) > 1 || voUTF16Len(del) > 1 {
+			before = fieldCaret{OK: true, Protected: now.Protected}
+		}
+	}
 	sayVO(a, voEchoInText(a, voiceOverScriptEcho(voSpeechOf(a), before, now.fieldCaret), old, now.Text)...)
 }
+
+// voUTF16Len is the length of r in UTF-16 code units, which Chromium counts.
+func voUTF16Len(r []rune) int { return len(utf16.Encode(r)) }
 
 // voiceOverScriptEcho is what VoiceOver says for a field's text going from
 // before's to after's with no key: the text inserted or deleted, as
@@ -366,15 +383,17 @@ func voiceOverScriptEcho(v voSpeech, before, after fieldCaret) []string {
 
 // voTextEdit is the text inserted and the text deleted going from old to
 // now, as Chromium's computeTextEdit finds them: what lies between their
-// common start (at, in runes) and their common end.
+// common start (at, in runes) and their common end, any two whitespace
+// characters counting as equal.
 func voTextEdit(old, now string) (at int, inserted, deleted []rune) {
 	o, n := []rune(old), []rune(now)
+	same := func(a, b rune) bool { return a == b || unicode.IsSpace(a) && unicode.IsSpace(b) }
 	p := 0
-	for p < len(o) && p < len(n) && o[p] == n[p] {
+	for p < len(o) && p < len(n) && same(o[p], n[p]) {
 		p++
 	}
 	s := 0
-	for s < len(o)-p && s < len(n)-p && o[len(o)-1-s] == n[len(n)-1-s] {
+	for s < len(o)-p && s < len(n)-p && same(o[len(o)-1-s], n[len(n)-1-s]) {
 		s++
 	}
 	return p, n[p : len(n)-s], o[p : len(o)-s]
@@ -586,9 +605,10 @@ func voiceOverSecureEcho(v voSpeech, before, after fieldCaret) []string {
 func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 	p, inserted, deleted := voTextEdit(before.Text, after.Text)
 	switch {
-	case len(inserted) == 1:
+	case len(inserted) > 0 && voUTF16Len(inserted) == 1:
 		return voiceOverTyped(v, []rune(after.Text), p, inserted[0])
-	case len(inserted) > 1:
+	case len(inserted) > 0:
+		// More than one UTF-16 unit, an emoji too: AXTextEditTypeInsert.
 		return voiceOverText(v, inserted)
 	case voDeleteTonePlayed(v.text):
 		if len(deleted) == 0 {
