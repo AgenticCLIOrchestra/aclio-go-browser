@@ -28,8 +28,8 @@ func TestE2ENVDAContentEditablePassThrough(t *testing.T) {
 		b := openAnnouncing(t, srv, "/")
 		browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 		nvda, _, _ := browseStep(t, b, press("Tab"))
-		if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" || len(nvda) < 2 {
-			t.Errorf("%s, Tab: mode %q, NVDA %q, want focus mode with its sound first, then the editor spoken", editor, NVDAMode(b), nvda)
+		if NVDAMode(b) != action.NVDAModeFocus || len(nvda) < 2 || nvda[len(nvda)-1] != "(sound: focus mode)" {
+			t.Errorf("%s, Tab: mode %q, NVDA %q, want focus mode with the editor spoken, then its sound", editor, NVDAMode(b), nvda)
 		}
 		browseStep(t, b, press("a"))
 		if v, _ := b.active.Evaluate(`() => document.getElementById('ed').textContent`); v == "Hello" {

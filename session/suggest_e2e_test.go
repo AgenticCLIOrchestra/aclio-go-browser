@@ -133,8 +133,13 @@ r.addEventListener('keydown', (e) => {
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
 	nvda, _, _ := browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
-	if want := []string{"Country", "combo box", "collapsed", "has auto complete", "editable", "blank"}; len(nvda) < len(want) || !reflect.DeepEqual(nvda[len(nvda)-len(want):], want) {
-		t.Errorf("Tab: NVDA %q, want it to end %q", nvda, want)
+	// Tab switches to focus mode itself, so its sound comes after the focus speech.
+	got := nvda
+	if n := len(got); n > 0 && got[n-1] == "(sound: focus mode)" {
+		got = got[:n-1]
+	}
+	if want := []string{"Country", "combo box", "collapsed", "has auto complete", "editable", "blank"}; len(got) < len(want) || !reflect.DeepEqual(got[len(got)-len(want):], want) {
+		t.Errorf("Tab: NVDA %q, want it to end %q then the focus mode sound", nvda, want)
 	}
 	for _, s := range []struct {
 		key  string
