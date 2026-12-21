@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.385.1] - 2026-12-21
+
+### Fixed
+- A customizable `<select>` (computed `appearance: base-select` on the select and on its `::picker(select)`, Chrome 135 on, e.g. `select, ::picker(select) { appearance: base-select }`) is no longer taken over by the native-menu emulation (`session/selectmenu.go`), with or without `Opts.MacSelectKeys`. The check is made at each key or click, as stylesheets change. Chrome never shows a native menu for such a select, only its in-page `::picker(select)` popover. So Chromium's own keys and picker now run (`select_type.cc`): the arrow keys, Alt+arrows, F4, Space and a click open it, Enter too on Linux and Windows, and opening moves focus to the selected option. VoiceOver now hears Chromium's tree through its ordinary focus speech: the combo box, then the focused option with "selected" and its position ("Green, selected, 2 of 3"; "Blue, 3 of 3" on ArrowDown). It no longer hears "menu", "N items", "checkmark" or "Closing menu", and the emulation never reports the select `expanded`. A select with `appearance: base-select` on itself alone (its picker computes to `none`) gets Chromium's native popup, so it is still emulated. Classic `<select>`s are still emulated as before
+- NVDA: only customizable selects change, toward what Chrome on Windows really does, since it also draws their picker in the page: NVDA now hears the page's combo box and focused option ("Colour, combo box, expanded, Green, 2 of 3"). Its speech for classic `<select>`s is unchanged (`select.golden` and `select_linux.golden` are unchanged)
+- The README's `NativeSelectMenus` section and its VoiceOver `<select>` paragraph describe it
+- Tests: `TestE2ECustomizableSelect` (Space and ArrowDown open the picker on the selected option, ArrowDown moves, Escape closes, a click opens; no menu words; a classic select and a select-only base-select on the same page are still the emulated menu; with and without `MacSelectKeys`); updated: `TestE2ESelectMenusLeaveOthersAlone` (a base-select's ArrowDown is left to Chromium, opening its picker)
+
 ## [0.385.0] - 2026-12-20
 
 ### Added
@@ -5153,6 +5161,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.385.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.0...v0.385.1
 [0.385.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.384.0...v0.385.0
 [0.384.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.383.0...v0.384.0
 [0.383.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.382.4...v0.383.0
