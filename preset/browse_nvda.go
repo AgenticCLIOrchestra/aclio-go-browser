@@ -590,7 +590,9 @@ func NVDABrowseExitDetail(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField
 
 // NVDAShouldPassThrough reports whether NVDA switches from browse mode to
 // focus mode by itself when focus lands on fe (browseMode.shouldPassThrough,
-// for a focus change): an editable field, and a widget NVDA can't operate in
+// for a focus change): anything editable (Chromium's editable state, which
+// NVDA checks whatever the role: an edit field, or a contenteditable <div>,
+// <p> or <h2> and what is inside it), and a widget NVDA can't operate in
 // browse mode (a combo box, list box, slider, tab list, menu, tree, spin
 // button, grid cell, …), a radio button, tab, menu item or option, or
 // anything inside a toolbar. A list item, read-only by default in Chromium,
@@ -642,7 +644,9 @@ func NVDAMenuFocus(fe *FocusedElement) bool {
 // NVDAShouldPassThroughOnActivate reports whether activating fe in browse
 // mode (Enter or Space on it) focuses it and switches to focus mode instead
 // of clicking it, as browseMode's _activatePosition does when
-// shouldPassThrough (with no reason) holds: an editable field, or a widget
+// shouldPassThrough (with no reason) holds: anything editable (Chromium's
+// editable state, whatever the role: an edit field, or a contenteditable and
+// what is inside it), or a widget
 // NVDA can't operate in browse mode (a combo box, list box, option, slider,
 // tab list, menu, tree, spin button, grid cell, …). Unlike on a focus change,
 // a radio button, tab or menu item, or anything inside a toolbar, is clicked.
@@ -730,6 +734,26 @@ func nvdaFocusObjectOf(fe *FocusedElement) (element, []ContextItem, bool) {
 	return elementOf(fe), fe.Context, true
 }
 
+// editableStateNVDA reports whether NVDA gets State.EDITABLE for e
+// (IA2_STATE_EDITABLE): Chromium's editable state, which everything inside
+// a contenteditable has, whatever its role, except where Chromium clears it
+// (AXPlatformNodeWin::IA2State): on a tree item or list box option that is
+// focusable (focusable; the Google Slides workaround for
+// aria-activedescendant), and on a native <select>'s popup and options.
+func editableStateNVDA(e element, focusable bool) bool {
+	if !e.state.Editable {
+		return false
+	}
+	switch e.chromeRole {
+	case "MenuListPopup", "MenuListOption":
+		return false
+	}
+	if e.role == "treeitem" || e.role == "option" {
+		return !focusable
+	}
+	return true
+}
+
 // shouldPassThroughNVDA is browseMode.shouldPassThrough for fe: on a focus
 // change (focus) or a manual activation. A focus change is decided on
 // NVDA's focus object, fe's active descendant when it has one
@@ -748,7 +772,10 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	// time input's spin button, NVDA's focus in its place (nvdaFocusOf), is
 	// always passed through.
 	r := nvdaRole{kind: behaviourKindNVDA(e, roleOfNVDA(e))}
-	editable := r.kind == "EDITABLETEXT"
+	// EDITABLE and not UNAVAILABLE switches, whatever the role, ahead of the
+	// focusable and read-only checks: a contenteditable <div>, <p> or <h2>
+	// as well as an edit field.
+	editable := r.kind == "EDITABLETEXT" || editableStateNVDA(e, focused)
 	if editable && !e.state.Disabled {
 		return true
 	}
@@ -771,7 +798,7 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 			return false
 		}
 	}
-	if slices.Contains(always, r.kind) {
+	if slices.Contains(always, r.kind) || editableStateNVDA(e, focused) {
 		return true
 	}
 	if !focus {

@@ -3424,7 +3424,9 @@ const activateJS = `function () {
 // activate activates the element under the reading cursor (Enter or Space in
 // browse mode), as browseMode's _activatePosition does: a field or widget
 // NVDA can't operate in browse mode is focused and NVDA switches to focus
-// mode, even when it already had focus; anything else is clicked, except
+// mode, even when it already had focus (editable text that can't take focus,
+// inside a contenteditable, focuses its editing host, the focusable element
+// at the cursor); anything else is clicked, except
 // the document itself (text right in <body> or <html>), to which nothing
 // happens.
 func activate(a *announcer, buf *vbuf) (bool, error) {
@@ -3465,19 +3467,28 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 		return false, err
 	}
 	if preset.NVDAShouldPassThroughOnActivate(fe) {
-		var focused struct {
-			Result struct {
-				Value bool `json:"value"`
-			} `json:"result"`
-		}
-		if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
-			"objectId":            res.Object.ObjectID,
-			"functionDeclaration": focusJS,
-			"returnByValue":       true,
-		}, &focused); err != nil {
+		focused, err := focusByID(a, res.Object.ObjectID)
+		if err != nil {
 			return false, err
 		}
-		if focused.Result.Value {
+		if !focused && fe.Editable {
+			// Text inside a contenteditable (a <p> in the editor), which
+			// can't take focus itself: NVDA has focused the innermost
+			// focusable element at its cursor first, the editing host
+			// (_focusLastFocusableObject), and passes through on the
+			// editable text whether or not its own focus took. The host's
+			// focus event comes in focus mode, so it is spoken.
+			n, obj, _, err := focusableAtCursor(a, buf)
+			if err != nil {
+				return false, err
+			}
+			if n >= 0 {
+				if focused, err = focusByID(a, obj); err != nil {
+					return false, err
+				}
+			}
+		}
+		if focused {
 			switchMode(a, a.nvda, action.NVDAModeFocus, true)
 			return true, nil
 		}
@@ -3490,6 +3501,23 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// focusByID focuses the element with CDP object id obj (focusJS),
+// reporting whether it has focus then. Its focus event is handled later,
+// as any.
+func focusByID(a *announcer, obj string) (bool, error) {
+	var focused struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": focusJS,
+		"returnByValue":       true,
+	}, &focused)
+	return focused.Result.Value, err
 }
 
 // collapseOrExpand is browseMode's collapseOrExpandControl, for

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.16] - 2026-12-21
+
+### Fixed
+- NVDA now switches to focus mode on a contenteditable that has no `role="textbox"`, such as a plain `<div contenteditable>` editor, `<p contenteditable>` or `<h2 contenteditable>`. NVDA's `browseMode.shouldPassThrough` checks the EDITABLE state, whatever the role and before the focusable and read-only checks. Chromium gives that state to everything inside a contenteditable (`IA2_STATE_EDITABLE`). agb used to decide by the role alone, so it stayed in browse mode: Tab to the editor said `"Notes" "Hello"` with no sound, and `a` ran quick navigation ("no next annotation") where it should type. `shouldPassThroughNVDA` now uses Chromium's editable state too (`editableStateNVDA`). As in Chromium, that state is cleared on a focusable tree item or list box option and on a native `<select>`'s popup and options. The fix covers focus changes, page load, embedded objects and caret moves with `AutoPassThroughOnCaretMove`
+- Enter or Space on a contenteditable's text in browse mode focuses the editor and switches to focus mode, with its sound and then the editor's focus speech. Before, nothing happened. The innermost element there, a `<p>` in the editor, can't take focus, so `activate` now focuses the focusable element at the cursor (the editing host), as NVDA's `_focusLastFocusableObject` does before `_activatePosition`
+
+### Changed
+- The doc comments on `NVDAShouldPassThrough` and `NVDAShouldPassThroughOnActivate`, and the README's browse mode switching paragraph, now say that any editable element switches
+- Tests: new `TestE2ENVDAContentEditablePassThrough` (Tab, typing and Enter on a contenteditable `div`, `p` and `h2`); updated `TestNVDAShouldPassThrough` and `TestNVDAShouldPassThroughOnActivate` (contenteditable generic, paragraph and heading cases; disabled, read-only and cleared-state cases)
+
 ## [0.386.15] - 2026-12-21
 
 ### Fixed
@@ -5295,6 +5305,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.16]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.15...v0.386.16
 [0.386.15]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.14...v0.386.15
 [0.386.14]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.13...v0.386.14
 [0.386.13]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.12...v0.386.13
