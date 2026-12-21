@@ -52,9 +52,11 @@ import (
 // Chromium). The open dropdown is the same. NVDA's feed then follows the page
 // as on a Mac, where there is no NVDA.
 //
-// A customizable select (computed appearance base-select, Chrome 135 on) is
-// left alone in both modes: its picker is the in-page ::picker(select)
-// popover on every platform, never a native menu, which Chromium's own keys
+// A customizable select (computed appearance base-select on the select and on
+// its ::picker(select), Chrome 135 on) is left alone in both modes: its
+// picker is the in-page popover on every platform, never a native menu
+// (select_type.cc: IsAppearanceBasePicker, PickerIsPopover). A select alone
+// with base-select still gets the native popup, so it is emulated. Chromium's own keys
 // open (select_type.cc: the arrow keys, Alt+arrows, F4 and Space; Enter only
 // where PopsMenuByReturnKey) and which moves focus to the selected option, so
 // both readers hear the page's tree: the combo box, then the focused option
@@ -72,11 +74,14 @@ var emulateSelectMenus = true
 const selectMenuJS = `((mac) => {
   const KEY = Symbol.for('aclio.selectMenu');
   if (window[KEY]) return;
-  // A native single-choice <select> that can take keys, unless it is a
-  // customizable select (appearance: base-select), whose picker Chromium
-  // draws in the page: its own keys and picker run, and the readers hear the
-  // page's tree. Asked at event time, as stylesheets change.
-  const isMenu = (el) => el instanceof HTMLSelectElement && !el.multiple && el.size <= 1 && !el.matches(':disabled') && getComputedStyle(el).appearance !== 'base-select';
+  // A customizable select: appearance base-select on the select and on its
+  // ::picker(select), the only case where Chromium draws the picker in the
+  // page (a select alone gets the native popup). Its own keys and picker run,
+  // and the readers hear the page's tree. Asked at event time, as
+  // stylesheets change.
+  const customizable = (el) => getComputedStyle(el).appearance === 'base-select' && getComputedStyle(el, '::picker(select)').appearance === 'base-select';
+  // A native single-choice <select> that can take keys, unless it is customizable.
+  const isMenu = (el) => el instanceof HTMLSelectElement && !el.multiple && el.size <= 1 && !el.matches(':disabled') && !customizable(el);
   // items are the <select>'s list items, as Chromium counts them: options,
   // groups and separators, in order.
   const items = (el) => {

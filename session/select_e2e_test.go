@@ -461,6 +461,9 @@ const customizableSelectPage = `<!doctype html>
 <select id="colour"><option>Red</option><option selected>Green</option><option>Blue</option></select>
 <label for="size">Size</label>
 <select id="size"><option>Small</option><option>Medium</option></select>
+<style>#only { appearance: base-select }</style>
+<label for="only">Only</label>
+<select id="only"><option>Red</option><option selected>Green</option><option>Blue</option></select>
 </main>`
 
 // A customizable select is left to Chromium's own keys and in-page picker,
@@ -548,6 +551,19 @@ func TestE2ECustomizableSelect(t *testing.T) {
 			vo, _ = heardBoth(t, b, "checkmark", 2*time.Second)
 			if want := []string{"menu", "2 items", "Small", "checkmark"}; fmt.Sprint(vo) != fmt.Sprint(want) {
 				t.Errorf("classic select, Space: VoiceOver said %q, want %q", vo, want)
+			}
+			do(t, b, press("Escape"))
+			heardBoth(t, b, "", 600*time.Millisecond)
+
+			// appearance: base-select on the select alone (its picker computes
+			// to none) is not customizable: Chromium opens its native popup, so
+			// it is still the emulated menu.
+			do(t, b, js(`document.getElementById('only').focus()`))
+			heardBoth(t, b, "", 400*time.Millisecond)
+			do(t, b, press("Space"))
+			vo, _ = heardBoth(t, b, "checkmark", 2*time.Second)
+			if want := []string{"menu", "3 items", "Green", "checkmark"}; fmt.Sprint(vo) != fmt.Sprint(want) {
+				t.Errorf("select-only base-select, Space: VoiceOver said %q, want %q", vo, want)
 			}
 		})
 	}

@@ -2651,7 +2651,7 @@ but submits its form implicitly (a click on the form's first enabled submit butt
 still pick an option. The open menu is unchanged, and the agent's prompt says the mode is on. It is the page's
 behaviour, so NVDA, which has no Mac version, then hears the page behave as on a Mac, in its unchanged words; off,
 nothing changes for either reader. Firefox is left alone. So is a customizable `<select>` (computed `appearance:
-base-select`, Chrome 135 on), in either mode: Chrome never shows a macOS menu for it but its in-page
+base-select` on the select and on its `::picker(select)`, Chrome 135 on), in either mode: Chrome never shows a macOS menu for it but its in-page
 `::picker(select)` popover, which Chromium's own keys open (the arrow keys, Space, F4, Alt+arrows, a click) and which
 moves focus to the selected option, so VoiceOver reads Chromium's tree, the combo box and then the focused option
 ("Green, selected, 2 of 3"), not "menu", "checkmark" or "Closing menu" (see [`NativeSelectMenus`](#options)).
@@ -5168,9 +5168,9 @@ type Options struct {
   the same on every platform. List boxes (`multiple`, or `size` over 1), custom combo boxes and Firefox are left alone
   (`session.Opts.NativeSelectMenus`).
 
-  So is a customizable `<select>` (Chrome 135 on: its computed `appearance` is `base-select`, e.g. with
+  So is a customizable `<select>` (Chrome 135 on: its computed `appearance` and its `::picker(select)`'s are `base-select`, e.g. with
   `select, ::picker(select) { appearance: base-select }`), with or without `MacSelectKeys`, checked at each key or
-  click since stylesheets change. Its picker is the in-page `::picker(select)` popover holding the real `<option>`s,
+  click since stylesheets change. `appearance: base-select` on the select alone is not enough: Chromium then opens its native popup, so it is still emulated. Its picker is the in-page `::picker(select)` popover holding the real `<option>`s,
   on a Mac too, never a native menu, so Chromium's own keys and picker run (`select_type.cc`): the four arrow keys,
   Alt+ArrowUp / ArrowDown, F4, Space and a click open it, never changing the value while closed, and Enter opens it
   only where Chromium's theme pops menus on Return (on Linux and Windows; on a Mac it submits the form; the browser's
