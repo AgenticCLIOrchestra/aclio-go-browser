@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The README's NVDA live region rules and the `livenvda.go` header comment describe it
-- New tests: `TestNVDALiveSpoken` "a name and text change together" and "a name changed twice in a batch is spoken once", `TestNVDALiveSpoken` "the text in an inline child of the renamed button" and "label equal to the old name from contents", `TestE2ELiveRegionRules` "aria-label and text changed", "button text changed", "label equal to the old name from contents" and "aria-label and inline child text changed"
+- New tests: `TestNVDALiveSpoken` "a name and text change together" and "a name changed twice in a batch is spoken once", `TestNVDALiveSpoken` "the text in an inline child of the renamed button" and "a label equal to a name from inline children", `TestE2ELiveRegionRules` "aria-label and text changed", "button text changed", "label equal to the old name from contents" and "aria-label and inline child text changed"
 
 ## [0.386.10] - 2026-12-21
 
