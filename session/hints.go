@@ -52,6 +52,24 @@ func SetVoiceOverHelpTags(b *Browser, v preset.VoiceOverHelpTags) {
 	b.voiceOverHelpTags = v
 }
 
+// SetVoiceOverCustomActions sets VoiceOver Utility's Verbosity > Hints >
+// "When an item has custom actions" for b (preset.Preset's
+// VoiceOverCustomActions; "" is Speak Actions, the default): what the hint
+// after a pause has for an item with custom actions, which Chrome on macOS
+// gives an element for its aria-actions targets ("Actions available", a
+// sound, or nothing; preset.VoiceOverHintWith). VO+Shift+N reads it either
+// way, and the Actions menu (VO+Command+Space) lists the actions whatever
+// it is. A hint already waiting for VoiceOver's pause keeps what it had.
+// NVDA is unaffected.
+func SetVoiceOverCustomActions(b *Browser, v preset.VoiceOverCustomActions) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.customActions = v
+	}
+	b.voiceOverCustomActions = v
+}
+
 // SetVoiceOverInstructions sets VoiceOver Utility's Verbosity > Hints >
 // "Speak instructions for using the item in the VoiceOver cursor" for b
 // (preset.Preset's VoiceOverInstructionsOff turns it off): off, the hint
@@ -89,16 +107,13 @@ func noteHint(a *announcer, fe, prev *preset.FocusedElement) {
 
 // voHintOf is the hint VoiceOver speaks after a pause for fe, focused now
 // after VoiceOver last heard of prev (nil: the item its cursor landed on),
-// as a's Verbosity > Hints settings have it: nil with hints off, the help
-// tag alone with instructions off.
+// as a's Verbosity > Hints settings have it: nil with hints off, the custom
+// actions and help tag alone with instructions off.
 func voHintOf(a *announcer, fe, prev *preset.FocusedElement) []string {
-	switch {
-	case a.hintsOff:
+	if a.hintsOff {
 		return nil
-	case a.instructionsOff:
-		return preset.VoiceOverInstructionlessHint(fe, prev, a.helpTags)
 	}
-	return preset.VoiceOverHint(fe, prev, a.helpTags)
+	return preset.VoiceOverHintWith(fe, prev, a.helpTags, a.customActions, !a.instructionsOff)
 }
 
 // voHintNeedsGroup reports whether the hint a speaks after a pause depends

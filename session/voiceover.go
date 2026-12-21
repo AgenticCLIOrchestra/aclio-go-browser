@@ -659,6 +659,10 @@ type voMenu struct {
 	// backendDOMNodeId target; nil for the rotor and Item Chooser.
 	actions []voAction
 	target  int
+	// targets are, for each of actions, the backendDOMNodeId of the element
+	// a custom action (voCustomAction) is done to, its aria-actions target;
+	// 0 for the others, done to target.
+	targets []int
 	// alert is the notification alert the Actions menu is for (voalert.go),
 	// whose actions are alertWords', nil for an item of the page.
 	alert *voAlert
@@ -1375,7 +1379,11 @@ func voMenuKey(a *announcer, k key) (string, error) {
 			if m.alert != nil {
 				return voAlertPerform(a, m.alert, m.actions[i], what), nil
 			}
-			if err := voPerform(a, m.target, m.actions[i]); err != nil {
+			target := m.target
+			if i < len(m.targets) && m.targets[i] != 0 {
+				target = m.targets[i] // a custom action: its aria-actions target
+			}
+			if err := voPerform(a, target, m.actions[i]); err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("%s closed and VoiceOver performed its %q action on the item (it says nothing itself: what the page does is heard as any change).", what, m.lists[m.list].items[i].text), nil
@@ -4433,15 +4441,13 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if el < 0 {
 			return msg("The VoiceOver cursor isn't on an item: there are no actions, and the Actions menu didn't open. " + voHandled)
 		}
-		acts := voActionsOf(t.nodes[el].role, voIsSelect(t, el), voElement(a, t, el))
+		fe := voElement(a, t, el)
+		acts := voActionsOf(t.nodes[el].role, voIsSelect(t, el), fe)
 		if len(acts) == 0 || t.nodes[el].backend == 0 {
 			return msg("The item under the VoiceOver cursor has no actions: VoiceOver's Actions menu didn't open, and nothing was said. " + voHandled)
 		}
-		var items []voItem
-		for _, act := range acts {
-			items = append(items, voItem{node: -1, text: voWords[string(act)]})
-		}
-		m := &voMenu{url: a.page.URL(), lists: []voList{{name: voWords["actions"], items: items}}, actions: acts, target: t.nodes[el].backend}
+		items, targets := voActionItems(acts, fe)
+		m := &voMenu{url: a.page.URL(), lists: []voList{{name: voWords["actions"], items: items}}, actions: acts, target: t.nodes[el].backend, targets: targets}
 		a.vo.menu = m
 		voFilter(m)
 		sayVO(a, m.lists[0].name, voSelected(m))
@@ -5697,6 +5703,11 @@ const (
 	voDecrementAction voAction = "decrement" // NSAccessibilityDecrementAction
 	voIncrementAction voAction = "increment" // NSAccessibilityIncrementAction
 	voShowMenuAction  voAction = "showMenu"  // NSAccessibilityShowMenuAction
+	// voCustomAction is one of the custom actions Chromium gives an element
+	// for its aria-actions targets (accessibilityCustomActions, keyed on
+	// kActionsIds; preset.AXState.Actions): named by the target's
+	// accessible name, performed by the target's default action.
+	voCustomAction voAction = "custom"
 )
 
 // voWords is what VoiceOver says for its interaction commands where Apple
@@ -6033,7 +6044,12 @@ var voClickableRoles = map[string]bool{
 // A context menu's own Show menu (kShowContextMenu) isn't known from the
 // page, so it isn't listed. An element Chromium finds clickable by its click
 // handler alone (fe.VoiceOverClickable, a <div onclick>) gets Press too:
-// Chromium adds it for HasImplicitAction, AXNodeData::IsClickable.
+// Chromium adds it for HasImplicitAction, AXNodeData::IsClickable. After
+// them comes a voCustomAction for each of fe.Actions, its aria-actions
+// targets, in their order: Chromium on macOS gives them VoiceOver as
+// custom actions (browser_accessibility_cocoa.mm's
+// accessibilityCustomActions), which its Actions menu lists after the
+// standard ones.
 func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voAction {
 	if fe != nil && fe.Ignored {
 		return nil
@@ -6050,7 +6066,32 @@ func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voActi
 	if popup && slices.Contains(out, voPressAction) {
 		out = append(out, voShowMenuAction)
 	}
+	if fe != nil {
+		for range fe.Actions {
+			out = append(out, voCustomAction)
+		}
+	}
 	return out
+}
+
+// voActionItems are the Actions menu's items for acts (voActionsOf, for the
+// element fe), each said in voWords, and for each the element it is done
+// to: a custom action (voCustomAction) is named by its aria-actions
+// target's accessible name (fe.Actions, in order) and done to that target;
+// the others are done to the element itself (0).
+func voActionItems(acts []voAction, fe *preset.FocusedElement) ([]voItem, []int) {
+	items := make([]voItem, 0, len(acts))
+	targets := make([]int, len(acts))
+	custom := 0
+	for i, act := range acts {
+		text := voWords[string(act)]
+		if act == voCustomAction && fe != nil && custom < len(fe.Actions) {
+			text, targets[i] = fe.Actions[custom].Name, fe.Actions[custom].NodeID
+			custom++
+		}
+		items = append(items, voItem{node: -1, text: text})
+	}
+	return items, targets
 }
 
 // voClickableListenerTypes are the listener types that make an element

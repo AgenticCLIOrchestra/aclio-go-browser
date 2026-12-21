@@ -438,13 +438,79 @@ const VoiceOverHelpTagNotification = "this item has a help tag"
 // Deprecated: use VoiceOverHelpTagNotification.
 const VoiceOverHelpTagSound = VoiceOverHelpTagNotification
 
-// validateVoiceOverHints reports p's VoiceOverHelpTags when it is neither
-// empty (the default) nor one of VoiceOver's.
+// VoiceOverCustomActions is VoiceOver Utility's Verbosity > Hints > "When
+// an item has custom actions" setting
+// (https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac):
+// what VoiceOver's hint after a pause has for an item with custom actions,
+// which Chromium on macOS gives an element for its aria-actions targets
+// (AXState.Actions). Each value is Apple's menu wording in lower case; the
+// empty string is the default, taken to be Speak Actions (low confidence:
+// Apple doesn't print it).
+type VoiceOverCustomActions string
+
+const (
+	VoiceOverCustomActionsDoNothing    VoiceOverCustomActions = "do nothing"
+	VoiceOverCustomActionsSpeakActions VoiceOverCustomActions = "speak actions" // the default (low confidence)
+	VoiceOverCustomActionsPlaySound    VoiceOverCustomActions = "play sound"
+)
+
+// VoiceOverCustomActionsSettings returns every VoiceOverCustomActions, in
+// VoiceOver Utility's order.
+func VoiceOverCustomActionsSettings() []VoiceOverCustomActions {
+	return []VoiceOverCustomActions{VoiceOverCustomActionsDoNothing, VoiceOverCustomActionsSpeakActions, VoiceOverCustomActionsPlaySound}
+}
+
+// VoiceOverActionsAvailable is the item of VoiceOver's hint after a pause for
+// an item with custom actions, with "When an item has custom actions" set to
+// Speak Actions. Apple doesn't print it: low confidence, VoiceOver's iOS and
+// macOS wording as users quote it. It is VoiceOver's own speech.
+const VoiceOverActionsAvailable = "Actions available"
+
+// VoiceOverActionsSound is that item with the setting at Play Sound: the
+// sound VoiceOver plays in its place (low confidence: Apple names no sound).
+// "Mute sound effects" silences it, as it does VoiceOver's other sounds.
+const VoiceOverActionsSound = "(sound: actions available)"
+
+// validateVoiceOverHints reports p's VoiceOverHelpTags and
+// VoiceOverCustomActions when either is neither empty (the default) nor one
+// of VoiceOver's.
 func validateVoiceOverHints(p Preset) []error {
+	var errs []error
 	if p.VoiceOverHelpTags != "" && !slices.Contains(VoiceOverHelpTagsSettings(), p.VoiceOverHelpTags) {
-		return []error{fmt.Errorf("VoiceOverHelpTags: unknown setting %q", p.VoiceOverHelpTags)}
+		errs = append(errs, fmt.Errorf("VoiceOverHelpTags: unknown setting %q", p.VoiceOverHelpTags))
 	}
-	return nil
+	if p.VoiceOverCustomActions != "" && !slices.Contains(VoiceOverCustomActionsSettings(), p.VoiceOverCustomActions) {
+		errs = append(errs, fmt.Errorf("VoiceOverCustomActions: unknown setting %q", p.VoiceOverCustomActions))
+	}
+	return errs
+}
+
+// hintSettings are the VoiceOver Utility Verbosity > Hints settings a hint
+// depends on: "When an item has a help tag" (tags), "When an item has
+// custom actions" (actions) and "Speak instructions for using the item in
+// the VoiceOver cursor" (instructions).
+type hintSettings struct {
+	tags         VoiceOverHelpTags
+	actions      VoiceOverCustomActions
+	instructions bool
+}
+
+// customActionsOf is the item of e's hint for its custom actions
+// (AXState.Actions) as actions ("When an item has custom actions") has it:
+// VoiceOverActionsAvailable (Speak Actions, the default),
+// VoiceOverActionsSound (Play Sound) or nothing (Do Nothing); "" when e has
+// none.
+func customActionsOf(e element, actions VoiceOverCustomActions) string {
+	if len(e.state.Actions) == 0 {
+		return ""
+	}
+	switch actions {
+	case VoiceOverCustomActionsDoNothing:
+		return ""
+	case VoiceOverCustomActionsPlaySound:
+		return VoiceOverActionsSound
+	}
+	return VoiceOverActionsAvailable
 }
 
 // hintOf is e's hint, e in ctx (its ancestors, outermost first),
@@ -453,17 +519,20 @@ func validateVoiceOverHints(p Preset) []error {
 // (or voiceOverDimmed), voiceOverExitWebArea when its container is the
 // web area (after the instructions, which the recording has none of:
 // low confidence for the order), its access key (accessKeyOf: "Access
-// key available: S"), then its help tag as tags ("When an item has a
-// help tag") has it: the help tag itself (Speak Help, the default),
-// VoiceOverHelpTagNotification in its place (Speak Notification) or
-// nothing (Do Nothing). A landmark VoiceOver reads through has
-// voiceOverInLandmark in place of the location, instructions and exit.
-// With instructions false ("Speak instructions for
-// using the item in the VoiceOver cursor" off) it is the help tag alone:
-// the location, instructions, the web area's exit and access key are taken
-// for instructions (low confidence for the location and the access key:
+// key available: S"), its custom actions as s.actions ("When an item has
+// custom actions") has them (customActionsOf: "Actions available"; after
+// the access key, low confidence for the order), then its help tag as
+// s.tags ("When an item has a help tag") has it: the help tag itself
+// (Speak Help, the default), VoiceOverHelpTagNotification in its place
+// (Speak Notification) or nothing (Do Nothing). A landmark VoiceOver reads
+// through has voiceOverInLandmark in place of the location, instructions
+// and exit. With s.instructions false ("Speak instructions for using the
+// item in the VoiceOver cursor" off) it is the custom actions and the help
+// tag alone, each as its own setting has it: the location, instructions,
+// the web area's exit and access key are taken for instructions (low
+// confidence for the location, the access key and the custom actions:
 // Apple doesn't say).
-func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions bool) []string {
+func hintOf(e element, ctx []ContextItem, s hintSettings) []string {
 	if e.ignored {
 		return nil
 	}
@@ -472,20 +541,21 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags, instructions b
 		// interact with, no role to place. Low confidence.
 		return nil
 	}
-	tag := hintTagOf(e, tags)
-	if !instructions {
-		return appendNonEmpty(nil, tag)
+	tag := hintTagOf(e, s.tags)
+	actions := customActionsOf(e, s.actions)
+	if !s.instructions {
+		return appendNonEmpty(nil, actions, tag)
 	}
 	if role := roleWord(e, wordings[DefaultLanguage]); e.group && e.landmark && role != "" {
 		in := strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role).Replace(voiceOverInLandmark)
-		return appendNonEmpty(nil, in, accessKeyOf(e), tag)
+		return appendNonEmpty(nil, in, accessKeyOf(e), actions, tag)
 	}
 	location, inWebArea := locationOf(e, ctx)
 	exit := ""
 	if location != "" && inWebArea {
 		exit = voiceOverExitWebArea
 	}
-	return appendNonEmpty(nil, location, instructionsOf(e), exit, accessKeyOf(e), tag)
+	return appendNonEmpty(nil, location, instructionsOf(e), exit, accessKeyOf(e), actions, tag)
 }
 
 // hintTagOf is what e's hint has for its help tag as tags ("When an item
@@ -575,29 +645,42 @@ func accessKeyOf(e element) string {
 // VoiceOverHint is the hint VoiceOver speaks, after a pause, once Announce
 // (cur, prev) has put its cursor on an item: where the item is
 // (voiceOverLocation, its container taken from cur's Context), its
-// instructions (voiceOverInstructions), its access key (accessKeyOf), then
-// its help tag (a description Chromium gives it as AXHelp: a title the name
-// didn't use, say) as tags, VoiceOver's "When an item has a help tag", has
-// it (hintOf; "" is the default, Speak Help). It is nil when VoiceOver's
-// cursor didn't land on an item (focus stayed on the element and its active
-// descendant didn't move), or the item has no hint. With prev nil it is the
-// hint of the item the cursor is on with cur focused. The session speaks it
-// only if nothing else is said in the meantime.
+// instructions (voiceOverInstructions), its access key (accessKeyOf), its
+// custom actions ("Actions available", customActionsOf), then its help tag
+// (a description Chromium gives it as AXHelp: a title the name didn't use,
+// say) as tags, VoiceOver's "When an item has a help tag", has it (hintOf;
+// "" is the default, Speak Help). "When an item has custom actions" is at
+// its default, Speak Actions (VoiceOverHintWith sets it). It is nil when
+// VoiceOver's cursor didn't land on an item (focus stayed on the element
+// and its active descendant didn't move), or the item has no hint. With
+// prev nil it is the hint of the item the cursor is on with cur focused.
+// The session speaks it only if nothing else is said in the meantime.
 func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
-	return voiceOverHint(cur, prev, tags, true)
+	return voiceOverHint(cur, prev, hintSettings{tags: tags, instructions: true})
 }
 
 // VoiceOverInstructionlessHint is VoiceOverHint with VoiceOver Utility's
 // "Speak instructions for using the item in the VoiceOver cursor" off
-// (Preset.VoiceOverInstructionsOff): the item's help tag alone, as tags has
-// it (the help tag, or VoiceOverHelpTagNotification; nil for Do Nothing), without
-// where the item is, its instructions and its access key.
+// (Preset.VoiceOverInstructionsOff): the item's custom actions ("Actions
+// available") and help tag alone, the help tag as tags has it (the help
+// tag, or VoiceOverHelpTagNotification; nil for Do Nothing), without where
+// the item is, its instructions and its access key.
 func VoiceOverInstructionlessHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
-	return voiceOverHint(cur, prev, tags, false)
+	return voiceOverHint(cur, prev, hintSettings{tags: tags})
 }
 
-// voiceOverHint is VoiceOverHint, with or without the instructions.
-func voiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags, instructions bool) []string {
+// VoiceOverHintWith is VoiceOverHint (instructions true) or
+// VoiceOverInstructionlessHint (false) with "When an item has custom
+// actions" set to actions ("" is the default, Speak Actions): the item's
+// custom actions (AXState.Actions, from aria-actions) are
+// VoiceOverActionsAvailable, VoiceOverActionsSound, or left out (Do
+// Nothing).
+func VoiceOverHintWith(cur, prev *FocusedElement, tags VoiceOverHelpTags, actions VoiceOverCustomActions, instructions bool) []string {
+	return voiceOverHint(cur, prev, hintSettings{tags: tags, actions: actions, instructions: instructions})
+}
+
+// voiceOverHint is VoiceOverHint, with the hint settings s.
+func voiceOverHint(cur, prev *FocusedElement, s hintSettings) []string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
@@ -609,25 +692,26 @@ func voiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags, instructio
 		if voToAncestorRow(cur, prev) {
 			return nil // VoiceOver says nothing of a move to the parent row
 		}
-		return hintOf(itemOf(cur), itemContextOf(cur), tags, instructions)
+		return hintOf(itemOf(cur), itemContextOf(cur), s)
 	}
 	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
 	if ad != nil && (pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID) {
-		return hintOf(descendantIn(cur, ad), itemContextOf(cur), tags, instructions)
+		return hintOf(descendantIn(cur, ad), itemContextOf(cur), s)
 	}
 	return nil
 }
 
 // VoiceOverItemHint is the hint of the item the VoiceOver cursor is on with
 // fe focused, as VO-Shift-N reads it: where it is, its instructions, its
-// access key, then its help tag, whatever "Speak instructions for using the
-// item in the VoiceOver cursor" and "When an item has a help tag" are. nil
-// when fe is nil or the item has none.
+// access key, its custom actions ("Actions available"), then its help tag,
+// whatever "Speak instructions for using the item in the VoiceOver
+// cursor", "When an item has custom actions" and "When an item has a help
+// tag" are. nil when fe is nil or the item has none.
 func VoiceOverItemHint(fe *FocusedElement) []string {
 	if fe == nil || fe.Ignored {
 		return nil
 	}
-	return hintOf(itemOf(fe), itemContextOf(fe), VoiceOverHelpTagsSpeakHelp, true)
+	return hintOf(itemOf(fe), itemContextOf(fe), hintSettings{tags: VoiceOverHelpTagsSpeakHelp, actions: VoiceOverCustomActionsSpeakActions, instructions: true})
 }
 
 // VoiceOverHelpTag is the help tag of the item the VoiceOver cursor is on

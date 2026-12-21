@@ -449,6 +449,17 @@ type AXState struct {
 	// aria-describedby, a title or another source: NVDA reads only that one
 	// as an annotation (reportAriaDescription). Not part of the JSON.
 	DescriptionFromAria bool `json:"-"`
+	// Actions are the element's aria-actions targets (the attribute's
+	// IDREFs, or ariaActionsElements on it or on its ElementInternals) as
+	// Chromium keeps them (Blink's ActionsForSerialization, kActionsIds: each
+	// once, with a name, clickable, focusable and not ignored; not on a role
+	// such as generic or paragraph), in their order, each with a non-empty
+	// accessible name. Chromium on macOS gives them VoiceOver as custom
+	// actions (browser_accessibility_cocoa.mm's accessibilityCustomActions),
+	// named by the target's name: VoiceOver's Actions menu lists them after
+	// the standard actions, and its hint says "Actions available"
+	// (VoiceOverCustomActions). NVDA doesn't use them. Not part of the JSON.
+	Actions []AXAction `json:"-"`
 	// DescriptionFrom is where the element's description came from, in
 	// Chromium's order: "aria-describedby", "aria-description", "title" (a
 	// title the name didn't use) or "other" (another native source); "" when
@@ -499,6 +510,16 @@ type AXState struct {
 	// so an editable one has no EDITABLE (IAccessibleHandler maps it from
 	// IA2_STATE_EDITABLE alone). Not part of the JSON.
 	Win32 bool `json:"-"`
+}
+
+// AXAction is one of an element's aria-actions targets (AXState.Actions):
+// Name is the target's accessible name, which names the custom action
+// Chromium gives VoiceOver for it, and NodeID its backendDOMNodeId, the
+// element performing the action clicks (Chromium's handler does the
+// target's default action).
+type AXAction struct {
+	Name   string
+	NodeID int
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,

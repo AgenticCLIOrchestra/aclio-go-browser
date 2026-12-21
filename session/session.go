@@ -141,6 +141,9 @@ type Browser struct {
 	// voiceOverHelpTags is VoiceOver's "When an item has a help tag"
 	// (SetVoiceOverHelpTags).
 	voiceOverHelpTags preset.VoiceOverHelpTags
+	// voiceOverCustomActions is VoiceOver's "When an item has custom
+	// actions" (SetVoiceOverCustomActions).
+	voiceOverCustomActions preset.VoiceOverCustomActions
 	// voiceOverMuteSounds is VoiceOver's "Mute sound effects"
 	// (SetVoiceOverMuteSounds).
 	voiceOverMuteSounds bool

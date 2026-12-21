@@ -2191,6 +2191,8 @@ func TestVoNoneWords(t *testing.T) {
 // button, Show menu for a pop-up button or a <select>.
 func TestVoActionsOf(t *testing.T) {
 	menu := "menu"
+	closeAct := []preset.AXAction{{Name: "Close", NodeID: 7}}
+	twoActs := []preset.AXAction{{Name: "Close", NodeID: 7}, {Name: "Pin", NodeID: 8}}
 	for _, c := range []struct {
 		role     string
 		isSelect bool
@@ -2214,6 +2216,13 @@ func TestVoActionsOf(t *testing.T) {
 		{"slider", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction, voDecrementAction, voIncrementAction}},
 		{"generic", false, &preset.FocusedElement{}, nil},
 		{"generic", false, &preset.FocusedElement{VoiceOverClickable: true, AXState: preset.AXState{Ignored: true}}, nil},
+		// aria-actions targets (Chromium's custom actions on macOS): one
+		// each, after the standard actions.
+		{"tab", false, &preset.FocusedElement{AXState: preset.AXState{Actions: closeAct}}, []voAction{voPressAction, voCustomAction}},
+		{"heading", false, &preset.FocusedElement{AXState: preset.AXState{Actions: twoActs}}, []voAction{voCustomAction, voCustomAction}},
+		{"button", false, &preset.FocusedElement{AXState: preset.AXState{HasPopup: &menu, Actions: closeAct}}, []voAction{voPressAction, voShowMenuAction, voCustomAction}},
+		{"slider", false, &preset.FocusedElement{AXState: preset.AXState{Actions: closeAct}}, []voAction{voDecrementAction, voIncrementAction, voCustomAction}},
+		{"tab", false, &preset.FocusedElement{AXState: preset.AXState{Ignored: true, Actions: closeAct}}, nil},
 	} {
 		if got := voActionsOf(c.role, c.isSelect, c.fe); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s (select %v): %q, want %q", c.role, c.isSelect, got, c.want)
@@ -2223,6 +2232,17 @@ func TestVoActionsOf(t *testing.T) {
 		if voWords[string(act)] == "" {
 			t.Errorf("no words for %q", act)
 		}
+	}
+	// The menu's items: the standard actions in voWords, a custom action
+	// named by its target, done to it.
+	fe := &preset.FocusedElement{AXState: preset.AXState{Actions: twoActs}}
+	items, targets := voActionItems(voActionsOf("tab", false, fe), fe)
+	var texts []string
+	for _, it := range items {
+		texts = append(texts, it.text)
+	}
+	if !reflect.DeepEqual(texts, []string{"Press", "Close", "Pin"}) || !reflect.DeepEqual(targets, []int{0, 7, 8}) {
+		t.Errorf("voActionItems = %q, %v", texts, targets)
 	}
 }
 

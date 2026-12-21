@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.386.0] - 2026-12-21
+
+### Added
+- VoiceOver's custom actions for `aria-actions` (Chrome 151 on desktop). Chromium on macOS gives VoiceOver one `NSAccessibilityCustomAction` per `aria-actions` target (`accessibilityCustomActions` in `ui/accessibility/platform/browser_accessibility_cocoa.mm`, keyed on `kActionsIds`; `AriaActions` is stable on Mac). Each action is named by the target's accessible name, and its handler does the target's default action. The simulation now does the same:
+  - The session reads the targets Chromium keeps from its tree (the `actions` property: each once, named, clickable, focusable and not ignored; the attribute's IDREFs, or `ariaActionsElements` on the element or its `ElementInternals`). It reads them for the focused element, its active descendant and the item the VoiceOver cursor lands on (`preset.AXState.Actions`, `preset.AXAction`, not in the JSON), as `AXState.AccessKey` is read
+  - **VO+Command+Space**'s Actions menu lists one action per target, named by it, after Chromium's standard actions: `<div role="tab" aria-actions="close1">` with `<button id="close1" aria-label="Close">` lists "Press", "Close". Return (or Space) on one clicks its target, as Press clicks the item; focus and the VoiceOver cursor stay unless the page moves them
+  - VoiceOver's hint after the pause has "Actions available" as an item of its own, after the access key and before the help tag (`preset.VoiceOverActionsAvailable`; Apple doesn't print the words: low confidence, VoiceOver's iOS and macOS wording). `VO+Shift+N` reads it
+  - VoiceOver Utility's Verbosity > Hints > "When an item has custom actions" is `Preset.VoiceOverCustomActions` (`session.SetVoiceOverCustomActions`, `VoiceOverActivity.CustomActions`, checked by `preset.Validate`). Its values are "speak actions" (the zero value, taken as the default: low confidence, as Apple doesn't print it), "play sound" (`(sound: actions available)` in its place, `preset.VoiceOverActionsSound`, low confidence; "Mute sound effects" silences it) and "do nothing" (left out). With "Speak instructions…" off the item stays, as its own setting has it (low confidence); `VoiceOverHintsOff` silences it. `preset.VoiceOverHintWith` gives the hint with the setting. `VoiceOverHint` and `VoiceOverInstructionlessHint` keep their signatures and take the default
+  - The README (the Actions menu, the hints and their settings: "When an item has custom actions" is no longer listed as not simulated), `agent/SCREEN_READER.md` and the agent's prompt (when a preset sets the setting apart from its default) describe it. NVDA is unchanged: its Windows mapping of `aria-actions` (IA2 / UIA) is a separate question, left untouched
+- Tests: `TestVoiceOverHintCustomActions`; updated: `TestVoActionsOf`, `TestE2EVoiceOverActionsMenu` (a tab's "Close" after Press, which Return clicks with focus staying; `ElementInternals`' `ariaActionsElements`; a target that isn't focusable dropped; a tab without them), `TestE2EVoiceOverHints` (the default, each setting, `VO+Shift+N`, instructions and hints off, NVDA without it), `TestE2EVoiceOverCursorHints` (the cursor landing on an item with them, the Actions menu from the cursor, "do nothing"), `TestVoiceOverHintsInPrompt`, `TestValidateCustom`
+
 ## [0.385.1] - 2026-12-21
 
 ### Fixed
@@ -5161,6 +5172,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.386.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.1...v0.386.0
 [0.385.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.385.0...v0.385.1
 [0.385.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.384.0...v0.385.0
 [0.384.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.383.0...v0.384.0

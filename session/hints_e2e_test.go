@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -347,6 +348,70 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Save", "button", onPage("button"), buttonHint, exitHint, "Saves the draft"}) {
 		t.Errorf("browse mode: VoiceOver %q, want the button, its hint and help tag", vo)
 	}
+
+	// aria-actions (Chromium's custom actions on macOS): "Actions
+	// available" ends the tab's hint, as "When an item has custom actions"
+	// has it; a tab without them has none. VO+Shift+N reads it whatever the
+	// setting; NVDA's feed doesn't have it.
+	c := openAnnouncing(t, pageServer(t, `<!doctype html><title>Tabs</title>
+<p><button id="start">Start</button></p>
+<div role="tablist">
+<div role="tab" id="t" tabindex="0" aria-selected="true" aria-actions="close1">Inbox <button id="close1" tabindex="-1" aria-label="Close">x</button></div>
+<div role="tab" id="u" tabindex="0" aria-selected="false">Sent</div>
+</div>`), "/")
+	tabHint := []string{onIn("tab", "tab group"), "To select this tab, press Control-Option-Space."}
+	endsWith := func(what string, nvda, vo, tail []string) {
+		t.Helper()
+		if len(vo) < len(tail) || !reflect.DeepEqual(vo[len(vo)-len(tail):], tail) || slices.Contains(vo[:len(vo)-len(tail)], tabHint[0]) {
+			t.Errorf("%s: VoiceOver %q, want it to end with %q", what, vo, tail)
+		}
+		if slices.Contains(nvda, preset.VoiceOverActionsAvailable) || slices.Contains(nvda, preset.VoiceOverActionsSound) {
+			t.Errorf("%s: NVDA %q has VoiceOver's custom actions hint", what, nvda)
+		}
+	}
+	focusTab := func() ([]string, []string) {
+		t.Helper()
+		if err := c.active.Focus("#start"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, c)
+		nvda, vo, _ := browseStep(t, c, press("Tab"))
+		return nvda, vo
+	}
+	withActions := append(slices.Clone(tabHint), preset.VoiceOverActionsAvailable)
+	nvda, vo = focusTab()
+	endsWith("aria-actions tab", nvda, vo, withActions)
+	nvda, vo, _ = browseStep(t, c, press("VO+Shift+N"))
+	check("aria-actions tab VO+Shift+N", nvda, vo, []string{}, withActions)
+	nvda, vo, _ = browseStep(t, c, press("Tab"))
+	endsWith("tab without aria-actions", nvda, vo, tabHint)
+	for _, s := range []struct {
+		actions preset.VoiceOverCustomActions
+		tail    []string
+	}{
+		{preset.VoiceOverCustomActionsSpeakActions, withActions},
+		{preset.VoiceOverCustomActionsPlaySound, append(slices.Clone(tabHint), preset.VoiceOverActionsSound)},
+		{preset.VoiceOverCustomActionsDoNothing, tabHint},
+	} {
+		SetVoiceOverCustomActions(c, s.actions)
+		nvda, vo = focusTab()
+		endsWith("custom actions "+string(s.actions), nvda, vo, s.tail)
+		nvda, vo, _ = browseStep(t, c, press("VO+Shift+N"))
+		check("VO+Shift+N, custom actions "+string(s.actions), nvda, vo, []string{}, withActions)
+	}
+	SetVoiceOverCustomActions(c, "")
+	// Instructions off: it stays, as its own setting has it.
+	SetVoiceOverInstructions(c, false)
+	nvda, vo = focusTab()
+	endsWith("instructions off", nvda, vo, []string{preset.VoiceOverActionsAvailable})
+	SetVoiceOverInstructions(c, true)
+	// Hints off: none.
+	SetVoiceOverHints(c, false)
+	nvda, vo = focusTab()
+	if slices.Contains(vo, preset.VoiceOverActionsAvailable) || slices.Contains(vo, tabHint[0]) {
+		t.Errorf("hints off: VoiceOver %q, want no hint", vo)
+	}
+	SetVoiceOverHints(c, true)
 }
 
 // VO+Shift+N and VO+Shift+H read the item in VoiceOver's cursor, which moves
@@ -366,7 +431,9 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 <div role="button" title="Opens help">Help</div>
 <div role="spinbutton" tabindex="0" aria-label="Seats" aria-valuenow="2"></div>
 <div role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>
-<p><a href="#y" accesskey="k">Keyed</a></p>`)
+<p><a href="#y" accesskey="k">Keyed</a></p>
+<div role="button" tabindex="0" aria-actions="del">Message</div>
+<button id="del" onclick="window.deleted = true">Delete</button>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
@@ -455,4 +522,39 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 			}
 		}
 	}
+	// aria-actions on an item the cursor lands on: "Actions available"
+	// after its instructions, as "When an item has custom actions" has it
+	// (Do Nothing leaves it out); VO+Shift+N reads it either way, and the
+	// Actions menu lists the target, which Return clicks, the cursor
+	// staying.
+	SetVoiceOverInstructions(b, true)
+	SetVoiceOverHelpTags(b, "")
+	msgHint := []string{onPage("button"), buttonHint, exitHint, preset.VoiceOverActionsAvailable}
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", append([]string{"Message", "button"}, msgHint...)},
+		{"VO+Shift+N", msgHint},
+		{"VO+Command+Space", []string{"Actions", "Press"}},
+		{"ArrowDown", []string{"Delete"}},
+		{"Enter", []string{}},
+		{"VO+Shift+N", msgHint},
+		{"VO+ArrowRight", []string{"Delete", "button", onPage("button"), buttonHint, exitHint}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
+			t.Errorf("aria-actions, %s: VoiceOver %q, want %q", s.key, vo, s.want)
+		}
+	}
+	if v, _ := b.active.Evaluate(`() => window.deleted === true`); v != true {
+		t.Errorf("the Actions menu's Delete didn't click the target")
+	}
+	SetVoiceOverCustomActions(b, preset.VoiceOverCustomActionsDoNothing)
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !reflect.DeepEqual(vo, []string{"Message", "button", onPage("button"), buttonHint, exitHint}) {
+		t.Errorf("custom actions do nothing, VO+ArrowLeft: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+N")); !reflect.DeepEqual(vo, msgHint) {
+		t.Errorf("custom actions do nothing, VO+Shift+N: VoiceOver %q, want %q", vo, msgHint)
+	}
+	SetVoiceOverCustomActions(b, "")
 }
