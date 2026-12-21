@@ -25,7 +25,10 @@ import "strings"
 // by spaces, its sounds left out, the name and the role word replaced by
 // the two attributes; one character is one cell (uncontracted, as
 // VoiceOver's default); the display is VoiceOverBrailleCells cells wide;
-// no status cells are shown.
+// no status cells are shown. Known limit: on focus, only the focused element's
+// own aria-braillelabel / aria-brailleroledescription are substituted, not
+// those of the ancestor context VoiceOver speaks with it (a group's role
+// word shows as VoiceOver says it, not as its braille role description).
 var voBrailleTable = struct {
 	cells     int    // the display's width in cells
 	separator string // between the spoken parts

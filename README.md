@@ -1740,7 +1740,10 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   Default Braille Verbosity High ([cpvouverbbraille](https://support.apple.com/guide/voiceover/cpvouverbbraille/mac)),
   one cell a character (uncontracted), a 40-cell display, and no status cells (they are optional:
   [cpvoubrastatus](https://support.apple.com/guide/voiceover/cpvoubrastatus/mac)). Braille verbosity and status
-  cells can't be set. NVDA is unchanged: its braille keys stay as they are, and it never speaks either attribute.
+  cells can't be set. Known limit: when focus lands on an element, only its own two attributes are substituted, not
+  those of the ancestor context VoiceOver speaks with it (a group's `aria-brailleroledescription` shows on the
+  VoiceOver cursor but not as context of a focused child). NVDA is unchanged: its braille keys stay as they are, and
+  it never speaks either attribute.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >

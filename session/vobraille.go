@@ -728,7 +728,7 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 	line, cells := a.vo.brailleLine, preset.VoiceOverBrailleCells
 	total := utf8.RuneCountInString(line)
 	start := a.vo.braillePan
-	if cmd.what == "Pan braille to the left" {
+	if c == voBrailleChordFor("2", true) { // d+Space pans left, k+Space (dot 5) right
 		if start == 0 {
 			return label + fmt.Sprintf("the braille display already shows the start of the line (%q): it didn't move (moving on to the previous item isn't simulated).", preset.VoiceOverBrailleWindow(line, 0)) + rest
 		}

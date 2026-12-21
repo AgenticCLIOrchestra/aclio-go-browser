@@ -300,8 +300,6 @@ const browserSpellcheckOffGuide = `Chrome's spell checker is off here: NVDA repo
 VoiceOver no misspelled words, in the words typed or read in editable fields,
 only those the page itself marks.`
 
-// voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
-// off that it won't hear them.
 // voiceOverBrailleGuide tells an agent whose preset turns on VoiceOver's
 // braille display output (preset.Preset's VoiceOverBraille) what it shows.
 const voiceOverBrailleGuide = `VoiceOver shows each item its cursor or focus lands on on a braille display
@@ -310,6 +308,8 @@ speaks, with aria-braillelabel in place of the name and
 aria-brailleroledescription in place of the role word. With Braille Keyboard
 Input on (VO+Y), d+Space and k+Space pan the display left and right.`
 
+// voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
+// off that it won't hear them.
 const voiceOverHintsOffGuide = `VoiceOver's hints are off here: it speaks no instructions or help tag after a
 pause on an item. VO+Shift+N and VO+Shift+H still read them.`
 
