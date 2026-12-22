@@ -331,9 +331,10 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		switch cmd {
 		case reviewPreviousLine, reviewCurrentLine, reviewNextLine, reviewTop, reviewBottom, reviewSayAll,
 			reviewCurrentWord, reviewCurrentCharacter, reviewLineStart, reviewLineEnd:
-			// NVDA tethers braille to review where the review cursor moves by
-			// line (_reviewLineHelper, setReviewPosition); reads that leave it
-			// alone (api.getReviewPosition) don't.
+			// NVDA tethers braille to review where the review cursor moves or its
+			// line, word or character is read (_reviewLineHelper, the current word
+			// and character scripts' handleReviewMove, setReviewPosition); reads of
+			// the position alone (api.getReviewPosition) don't.
 			nvdaBrailleAutoTether(a, true)
 		}
 		switch cmd {
