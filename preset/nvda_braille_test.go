@@ -230,8 +230,9 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 		{"blank line", area, NVDABrailleCaret{Value: "one\n", Line: "", Cursor: 0}, "\n⣀"},
 		// The selection past the line's end: its blank cell too.
 		{"line break selected", area, NVDABrailleCaret{Value: "one\ntwo", Line: "one", First: true, Cursor: -1, SelStart: 2, SelEnd: 4}, "Notes mln edt one\n                ⣀⣀"},
-		// Leading blanks left out, as the line is trimmed.
-		{"indented", area, NVDABrailleCaret{Value: "x\n  two", Line: "  two", Cursor: 3}, "two\n ⣀"},
+		// Leading blanks stay as cells.
+		{"indented", area, NVDABrailleCaret{Value: "x\n  two", Line: "  two", Cursor: 3}, "  two\n   ⣀"},
+		{"context", input, NVDABrailleCaret{Value: "c", Line: "c", First: true, Cursor: 1, Context: "F lmk form"}, "F lmk form Name edt c\n                     ⣀"},
 	} {
 		if got := NVDABrailleField(nil, nil, c.fe, c.c); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

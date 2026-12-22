@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
@@ -397,6 +396,11 @@ type NVDABrailleCaret struct {
 	// line shown alone.
 	Line  string
 	First bool
+	// Context is the focus context the display's buffer still has in front
+	// of the field (the regions _doNewObject added; a caret move updates
+	// only the field's region). Shown with a single-line field's first
+	// line; a multiline field's window starts at its own region.
+	Context string
 	// Cursor is the caret's offset in Line (runes), -1 with a selection
 	// (TextInfoRegion has no cursorPos then). Past the line's end it is
 	// on the blank cell TextInfoRegion adds after the text.
@@ -427,16 +431,18 @@ func NVDABrailleField(loc *nvdalocale.Locale, s *NVDASettings, fe *FocusedElemen
 		props, _ = nvdaBrailleProperties(loc, settingsOrDefaults(s), e, roleOfNVDA(e))
 	}
 	line := []rune(c.Line)
-	lead := len(line) - len([]rune(strings.TrimLeftFunc(c.Line, unicode.IsSpace)))
-	text := strings.TrimSpace(c.Line)
+	text := strings.TrimRight(c.Line, " \t")
 	base := 0
+	if c.First && c.Context != "" && !e.state.Multiline {
+		props = strings.TrimSpace(c.Context + " " + props)
+	}
 	if props != "" {
 		base = len([]rune(props)) + 1
-		text = strings.TrimRight(props+" "+text, " ")
+		text = strings.TrimRight(props+" "+c.Line, " \t")
 	}
-	// col is the cell of offset i in Line, the line's leading blanks being
-	// left out as the text is trimmed.
-	col := func(i int) int { return base + max(i-lead, 0) }
+	// A line's leading blanks stay as cells (TextInfoRegion.update strips
+	// only its line ending).
+	col := func(i int) int { return base + i }
 	var marks []rune
 	mark := func(at int, shape rune) {
 		for len(marks) <= at {

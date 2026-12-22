@@ -267,8 +267,10 @@ func nvdaBrailleCaret(a *announcer, fe *preset.FocusedElement) bool {
 	if !c.OK {
 		return false
 	}
-	text := preset.NVDABrailleField(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), nvdaBrailleCaretOf(c))
 	st := &a.nvda.braille
+	cc := nvdaBrailleCaretOf(c)
+	cc.Context = st.ctx
+	text := preset.NVDABrailleField(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), cc)
 	nvdaBrailleMessageEnded(a)
 	if st.field == fe.NodeID && text == st.shown && !st.msg {
 		return true
@@ -300,7 +302,7 @@ func nvdaBrailleCaretOf(c fieldCaret) preset.NVDABrailleCaret {
 	}
 	out.SelStart = max(s, l.start) - l.start
 	out.SelEnd = min(e, l.end) - l.start
-	if e > l.end {
+	if e > l.end && l.brk {
 		out.SelEnd = l.end - l.start + 1
 	}
 	return out
