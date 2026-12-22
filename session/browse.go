@@ -3451,15 +3451,18 @@ func quickNavMatch(buf *vbuf, n int, q quickNavKey) bool {
 // an SVG element, which has none, by the simulated click SVGElement's
 // AccessKeyAction dispatches (EventDispatcher::DispatchSimulatedClick, from
 // accessibility): pointerdown, then mousedown (unless pointerdown was
-// cancelled), pointerup, then mouseup (likewise), then click, all bubbling
+// cancelled), pointerup, then mouseup (also skipped if pointerdown was
+// cancelled; pointerup's result is not checked), then click, all bubbling
 // and composed; the pointer events and click are PointerEvents of a primary
 // mouse pointer, and only click has detail 1. Any other element (MathML,
 // whose Element::AccessKeyAction does nothing) is only focused.
 const clickElJS = `if (el instanceof HTMLElement) el.click();
   else if (el instanceof SVGElement) {
     const fire = (C, type, buttons, detail) => el.dispatchEvent(new C(type, { bubbles: true, cancelable: true, composed: true, view: window, detail, button: 0, buttons, pointerType: 'mouse', pointerId: 1, isPrimary: true }));
-    if (fire(PointerEvent, 'pointerdown', 1, 0)) fire(MouseEvent, 'mousedown', 1, 0);
-    if (fire(PointerEvent, 'pointerup', 0, 0)) fire(MouseEvent, 'mouseup', 0, 0);
+    const down = fire(PointerEvent, 'pointerdown', 1, 0);
+    if (down) fire(MouseEvent, 'mousedown', 1, 0);
+    fire(PointerEvent, 'pointerup', 0, 0);
+    if (down) fire(MouseEvent, 'mouseup', 0, 0);
     fire(PointerEvent, 'click', 1, 1);
   } else if (el.focus) el.focus();`
 

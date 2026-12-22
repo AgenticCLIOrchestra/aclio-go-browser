@@ -1578,11 +1578,11 @@ func TestE2EDialogPopupButtonNVDA(t *testing.T) {
 	}
 }
 
+// nonHTMLButtonsPage has a chart's data point, an SVG <path role="button">
 // whose click opens a menu and focuses its first item; a MathML
 // <math role="button">, which Chromium only focuses; and an HTML <button>.
 // Each records the pointer and mouse events it gets in window.events (the
 // SVG one its click's constructor and detail too).
-// it gets in window.events.
 const nonHTMLButtonsPage = `<!doctype html><title>Chart</title>
 <p>Top</p>
 <svg width="100" height="40"><path id="pt" role="button" aria-haspopup="menu" aria-expanded="false" tabindex="0" aria-label="Date - Year: 2021, Total Sales: $642." d="M10 10 h20 v20 h-20 z"/></svg>
