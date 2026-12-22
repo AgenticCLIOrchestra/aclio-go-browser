@@ -3,6 +3,7 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -323,5 +324,128 @@ func TestE2EModalDialogNestedSiblingBrowse(t *testing.T) {
 	want := []string{"button", "Cancel", "button", "Delete", "button", "More", "More", "button"}
 	if !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Escape: NVDA %q, want %q", nvda, want)
+	}
+}
+
+// dialogFocusModePage has a "More actions" button opening a non-modal
+// dialog holding a menu, its first item focused, Escape closing it and
+// focusing the button again; and a "Pick dates" button before a non-modal
+// "Date range" dialog holding a text field, then a group of toggle buttons.
+const dialogFocusModePage = `<!doctype html><title>Report</title>
+<p>Top</p>
+<p><button id="more" aria-haspopup="dialog" aria-expanded="false">More actions</button></p>
+<div role="dialog" id="actions" aria-label="Actions" hidden><div role="menu" aria-label="Actions"><div role="menuitem" tabindex="-1">Rename</div><div role="menuitem" tabindex="-1">Duplicate</div></div></div>
+<p><button id="pick">Pick dates</button></p>
+<div role="dialog" aria-label="Date range"><p><label>From <input id="from"></label></p>
+<div role="group" aria-label="Custom period type"><button aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Static period</button> <button aria-pressed="false">Relative period</button></div></div>
+<script>
+const more = document.getElementById('more'), dlg = document.getElementById('actions');
+more.addEventListener('click', () => {
+  dlg.hidden = false;
+  more.setAttribute('aria-expanded', 'true');
+  dlg.querySelector('[role=menuitem]').focus();
+});
+dlg.addEventListener('keydown', e => {
+  if (e.key == 'Escape') {
+    dlg.hidden = true;
+    more.setAttribute('aria-expanded', 'false');
+    more.focus();
+  }
+});
+</script>`
+
+// withoutSounds is said without its mode sounds.
+func withoutSounds(said []string) []string {
+	out := []string{}
+	for _, s := range said {
+		if !strings.HasPrefix(s, "(sound: ") {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Focus entering a dialog in focus mode (its menu item, focused by the
+// page, not by NVDA) is in the dialog's own document: leaving it, back on
+// its opener, the page's tree interceptor gaining focus again says the line
+// at its cursor (still on the opener) first, then the focus, as from browse
+// mode in the dialog.
+func TestE2EDialogFocusModeMenuItemLeave(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, dialogFocusModePage), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#more"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	nvda, _, _ := browseStep(t, b, js(`document.getElementById("more").click()`))
+	if want := []string{"Actions", "dialog", "Rename", "1 of 2"}; !reflect.DeepEqual(withoutSounds(nvda), want) {
+		t.Errorf("Opening the dialog: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("Opening the dialog: mode %q, want focus", got)
+	}
+	nvda, _, _ = browseStep(t, b, press("Escape"))
+	want := []string{"button", "collapsed", "opens dialog", "More actions", "More actions", "button", "collapsed", "opens dialog"}
+	if !reflect.DeepEqual(withoutSounds(nvda), want) {
+		t.Errorf("Escape: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("Escape: mode %q, want browse", got)
+	}
+}
+
+// Focus entering a dialog in focus mode (its text field), then leaving it
+// for the page: the page's line at its cursor first, then the focus.
+func TestE2EDialogFocusModeFieldLeave(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, dialogFocusModePage), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#pick"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	nvda, _, _ := browseStep(t, b, press("Tab"))
+	if want := []string{"Date range", "dialog", "From", "edit", "blank"}; !reflect.DeepEqual(withoutSounds(nvda), want) {
+		t.Errorf("Tab: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("Tab: mode %q, want focus", got)
+	}
+	nvda, _, _ = browseStep(t, b, press("Shift+Tab"))
+	want := []string{"button", "Pick dates", "Pick dates", "button"}
+	if !reflect.DeepEqual(withoutSounds(nvda), want) {
+		t.Errorf("Shift+Tab: NVDA %q, want %q", nvda, want)
+	}
+}
+
+// From focus mode in a dialog (its text field) to browse mode in it (a
+// toggle button): the same document, so the dialog isn't said again.
+func TestE2EDialogFocusModeToBrowseInside(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, dialogFocusModePage), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#pick"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	nvda, _, _ := browseStep(t, b, press("Tab"))
+	if want := []string{"Date range", "dialog", "From", "edit", "blank"}; !reflect.DeepEqual(withoutSounds(nvda), want) {
+		t.Errorf("Tab: NVDA %q, want %q", nvda, want)
+	}
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Tab", []string{"Custom period type", "grouping", "Static period", "toggle button", "not pressed", "collapsed", "opens dialog"}},
+		{"Tab", []string{"Relative period", "toggle button", "not pressed"}},
+	} {
+		nvda, _, _ := browseStep(t, b, press(s.key))
+		if !reflect.DeepEqual(withoutSounds(nvda), s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("%s: mode %q, want browse", s.key, got)
+		}
 	}
 }

@@ -32,6 +32,10 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
+	// dialogCursorDoc is the document (docRoot) whose cursor is owed the
+	// focus: a focus move inside one dialog skips the buffer build, and the
+	// next vbufFor puts the cursor on the then focus (passFocusDoc). 0: none.
+	dialogCursorDoc int
 	// keySent is set when NVDA sent the key it got now straight to the page
 	// (gesture.send, as collapseOrExpand does), so no script of the focused
 	// field runs for it (see pressInField).
@@ -1096,6 +1100,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 	case mode == action.NVDAModeBrowse && pass:
 		// The field is spoken, then the switch to focus mode reported.
 		report := switchModeOnFocus(a, st, action.NVDAModeFocus, true)
+		passFocusDoc(a, fe)
 		say(a, fe)
 		report()
 	case mode == action.NVDAModeBrowse || (mode == action.NVDAModeFocus && st.auto && !pass):
@@ -1111,7 +1116,73 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		}
 		report()
 	default:
+		if !same {
+			passFocusDoc(a, fe)
+		}
 		say(a, fe)
+	}
+}
+
+// passFocusDoc keeps NVDA's focused browse mode document (docRoot) in step
+// with a focus spoken in focus mode, which browseFocus doesn't see: NVDA
+// picks the focus's tree interceptor on every focus change, pass-through or
+// not (api.setFocusObject, doPreGainFocus), so focus landing in focus mode in
+// a dialog's own document is in that document, and leaving it, in either
+// mode, is back to the page's (or an outer dialog's), whose cursor stayed
+// where it was. The dialog's cursor follows the focus, silently
+// (event_gainFocus's _set_selection). Only a focus into, inside or out of a
+// dialog's document rebuilds the buffer for it.
+func passFocusDoc(a *announcer, fe *preset.FocusedElement) {
+	st := a.nvda
+	if st == nil || a.cdp == nil {
+		return
+	}
+	inDialog := func(f *preset.FocusedElement) bool {
+		r, _ := innermostApp(f, innerDocs(st))
+		return r == "dialog" || r == "alertdialog"
+	}
+	into := inDialog(fe)
+	if !into && !inDialog(a.last) {
+		return
+	}
+	if into && a.last != nil && st.docRoot != 0 {
+		// Inside the same dialog: the document doesn't change, so no tree
+		// fetch; the cursor follows the focus at the next buffer use.
+		r, item := innermostApp(fe, innerDocs(st))
+		pr, pitem := innermostApp(a.last, innerDocs(st))
+		if r == pr && item.Role == pitem.Role && item.Name == pitem.Name &&
+			item.Description == pitem.Description && len(fe.Context) == len(a.last.Context) {
+			st.dialogCursorDoc = st.docRoot
+			return
+		}
+	}
+	prev := st.docRoot
+	buf, err := vbufFor(a)
+	if err != nil {
+		return
+	}
+	if st.docRoot != prev {
+		noteDocMove(a, buf, prev)
+	}
+	if !into {
+		return
+	}
+	dialogCursorTo(st, buf, fe)
+	st.dialogCursorDoc = 0
+}
+
+// dialogCursorTo puts the dialog's cursor on fe, silently.
+func dialogCursorTo(st *nvdaState, buf *vbuf, fe *preset.FocusedElement) {
+	n, ok := buf.byBackend[nvdaNodeID(fe)]
+	if !ok {
+		n, ok = buf.byBackend[fe.NodeID]
+	}
+	if !ok {
+		return
+	}
+	if l, ok := buf.lineOf[n]; ok {
+		setCursor(st, buf, l, segOffset(buf, l, n))
+		st.stack = backendIDs(buf, buf.stackOf(n))
 	}
 }
 
@@ -1350,6 +1421,12 @@ func vbufFor(a *announcer) (*vbuf, error) {
 					break
 				}
 			}
+		}
+	}
+	if d := st.dialogCursorDoc; d != 0 {
+		st.dialogCursorDoc = 0
+		if d == st.docRoot && a.last != nil {
+			dialogCursorTo(st, buf, a.last)
 		}
 	}
 	st.line = max(0, min(st.line, len(buf.lines)-1))
