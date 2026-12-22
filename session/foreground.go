@@ -239,6 +239,7 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		}
 		if i := fg.tree.findNth(lf, n); i >= 0 {
 			winSync(a, st, fg.tree)
+			st.brailleConf.autoReview = true
 			winReviewAt(st, fg.tree, i) // api.setNavigatorObject
 		}
 	}

@@ -716,7 +716,6 @@ func winSync(a *announcer, st *nvdaState, t *winTree) int {
 // winReviewAt makes object i the navigator object, the review cursor at its
 // caret (a field's), else its text's start.
 func winReviewAt(st *nvdaState, t *winTree, i int) {
-	st.brailleConf.autoReview = true // the navigator object moved: braille follows it (event_becomeNavigatorObject)
 	w := &st.winNav
 	w.id, w.inPage, w.line, w.offset = t.objs[i].id, false, 0, 0
 	w.docMode = "" // api.setNavigatorObject clears the review position
@@ -889,6 +888,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			}
 			return navMoved, "", nil
 		}
+		st.brailleConf.autoReview = true // the user moved the navigator object
 		winReviewAt(st, t, to)
 		sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), t.objs[to].fe, nil)...)
 		return navMoved, "", nil
@@ -967,6 +967,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			navigateToFocusIn(a, st, buf)
 			return navMoved, "", nil
 		}
+		st.brailleConf.autoReview = true // the user moved the navigator object
 		winReviewAt(st, t, to)
 		sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), t.objs[to].fe, nil)...)
 		return navMoved, "", nil
@@ -1271,6 +1272,7 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 	}
 	st.reviewMode = reviewModeLabels[i].id
 	st.winNav.docMode = "" // the review position moves to the navigator object
+	st.brailleConf.autoReview = true // the user moved the navigator object
 	winReviewAt(st, t, cur)
 	label := reviewModeLabels[i].label
 	sayNVDA(a, tr(a, label))
@@ -1410,6 +1412,7 @@ func navUpToChrome(a *announcer, st *nvdaState, simple bool) {
 		to = winSimpleParent(t, slices.IndexFunc(t.objs, func(o winObj) bool { return o.doc }))
 	}
 	st.winNav = winNavState{window: chromeWindowKey, focusID: focusID}
+	st.brailleConf.autoReview = true // the user moved the navigator object
 	winReviewAt(st, t, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), t.objs[to].fe, nil)...)
 }
