@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -387,6 +388,77 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	}
 	nvdaBrailleStep(t, on, press("Escape"))
 	SetNVDASettings(on, nil)
+
+	// braille_reportFormatting: the formatting of the text under the cell,
+	// as NVDA+F says it (and as a braille message, ui.message).
+	do(t, on, nvdaMode(action.NVDAModeFocus))
+	do(t, on, js(`document.body.innerHTML = '<p>Hello <b>bold</b> world</p><nav aria-label="Main"><input aria-label="Name" value="kitchen"></nav>'`))
+	do(t, on, nvdaMode(action.NVDAModeBrowse))
+	nvdaBrailleStep(t, on)
+	if _, got, _, _, _ := nvdaBrailleStep(t, on, press("Control+Home")); !reflect.DeepEqual(got, []string{browse("Hello bold world", 0)}) {
+		t.Errorf("Control+Home: %q", got)
+	}
+	_, shown, _, nvda, results := nvdaBrailleStep(t, on, press("braille:reportFormatting8"))
+	if len(nvda) != 1 || !strings.Contains(nvda[0], "bold") || len(shown) != 1 || !strings.HasPrefix(nvda[0], shown[0]) || len(results) != 1 || !strings.Contains(results[0], "cell 8") {
+		t.Errorf("reportFormatting on bold: NVDA %q, braille %q, results %q", nvda, shown, results)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:reportFormatting2")); len(nvda) != 1 || strings.Contains(nvda[0], "bold") {
+		t.Errorf("reportFormatting on Hello: NVDA %q", nvda)
+	}
+	// braille_selectRange in browse mode: NVDA's selection, from the first
+	// cell's character up to the last's (not it), the change said.
+	nvdaBrailleStep(t, on, press("ArrowLeft"), press("ArrowRight"))
+	if _, _, _, nvda, results := nvdaBrailleStep(t, on, press("braille:routing6+routing1")); !reflect.DeepEqual(nvda, []string{"Hello selected"}) || len(results) != 1 || !strings.Contains(results[0], `"Hello"`) {
+		t.Errorf("selectRange Hello: NVDA %q, results %q", nvda, results)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:routing1+routing3")); !reflect.DeepEqual(nvda, []string{"llo unselected"}) {
+		t.Errorf("selectRange He: NVDA %q", nvda)
+	}
+	// In native selection mode the page's selection is NVDA's.
+	nvdaBrailleStep(t, on, press("NVDA+Shift+F10"))
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:routing7+routing11")); !reflect.DeepEqual(nvda, []string{"bold selected", "He unselected"}) {
+		t.Errorf("selectRange bold: NVDA %q", nvda)
+	}
+	if v, err := on.active.Evaluate(`() => window.getSelection().toString()`); err != nil || v != "bold" {
+		t.Errorf("the page's selection in native selection mode: %v %v, want bold", v, err)
+	}
+	nvdaBrailleStep(t, on, press("NVDA+Shift+F10"))
+	// In a focused field: the field's selection, which NVDA's auto select
+	// detection says; a cell off its text (the landmark's) can't start it.
+	do(t, on, nvdaMode(action.NVDAModeFocus))
+	do(t, on, js(`document.querySelector('input').focus(); document.querySelector('input').setSelectionRange(0, 0)`))
+	_, shown, _, _, _ = nvdaBrailleStep(t, on)
+	if len(shown) == 0 || !strings.Contains(shown[len(shown)-1], "Main lmk") || !strings.Contains(shown[len(shown)-1], "kitchen") {
+		t.Fatalf("the field focused: braille %q", shown)
+	}
+	at := len([]rune(strings.Split(shown[len(shown)-1], "\n")[0][:strings.Index(shown[len(shown)-1], "kitchen")])) + 1 // "kitchen"'s first cell
+	if _, _, _, nvda, results := nvdaBrailleStep(t, on, press(fmt.Sprintf("braille:routing%d+routing%d", at, at+4))); !reflect.DeepEqual(nvda, []string{"kitc selected"}) || len(results) != 1 || !strings.Contains(results[0], "focused field") {
+		t.Errorf("selectRange in a field: NVDA %q, results %q", nvda, results)
+	}
+	if v, err := on.active.Evaluate(`() => { const i = document.querySelector('input'); return i.selectionStart + ',' + i.selectionEnd; }`); err != nil || v != "0,4" {
+		t.Errorf("the field's selection: %v %v, want 0,4", v, err)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press(fmt.Sprintf("braille:routing1+routing%d", at+2))); !reflect.DeepEqual(nvda, []string{"Selection must start and end in text"}) {
+		t.Errorf("selectRange from the landmark: NVDA %q", nvda)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:routing1+routing3")); !reflect.DeepEqual(nvda, []string{"No selectable text under routing keys"}) {
+		t.Errorf("selectRange on the landmark: NVDA %q", nvda)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:reportFormatting2")); !reflect.DeepEqual(nvda, []string{"No formatting information"}) {
+		t.Errorf("reportFormatting on the landmark: NVDA %q", nvda)
+	}
+	// The braille keyboard with Control held (braille:toggleControl): dots
+	// 1 (a) is Control+A, selecting the field's text, not typing "a".
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:toggleControl")); !reflect.DeepEqual(nvda, []string{"ctrl"}) {
+		t.Errorf("toggleControl: NVDA %q", nvda)
+	}
+	nvdaBrailleStep(t, on, press("braille:dots1"))
+	if v, err := on.active.Evaluate(`() => { const i = document.querySelector('input'); return i.value + ',' + i.selectionStart + ',' + i.selectionEnd; }`); err != nil || v != "kitchen,0,7" {
+		t.Errorf("Control+A from the braille keyboard: %v %v, want kitchen,0,7", v, err)
+	}
+	if len(on.announcer.nvda.braille.input.mods) != 0 {
+		t.Errorf("modifiers held after the character: %q", on.announcer.nvda.braille.input.mods)
+	}
 
 	// Asleep, the display's keys do nothing.
 	do(t, on, nvdaMode(action.NVDAModeSleep))

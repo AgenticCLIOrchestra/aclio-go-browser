@@ -60,7 +60,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	s.Gestures = map[string]string{}
 	keys := map[string]string{}
 	for i, script := range preset.NVDAGlobalScripts {
-		id := fmt.Sprintf("kb:%sf%d", []string{"nvda+alt+", "nvda+ctrl+alt+", "nvda+shift+alt+", "nvda+ctrl+shift+alt+"}[i/24], i%24+1)
+		id := fmt.Sprintf("kb:%sf%d", []string{"nvda+alt+", "nvda+ctrl+alt+", "nvda+shift+alt+", "nvda+ctrl+shift+alt+", "nvda+ctrl+shift+"}[i/24], i%24+1)
 		s.Gestures[id] = script
 		keys[script] = id
 	}
@@ -320,6 +320,41 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		}
 	}
 	covered["toggleKeyboardLayout"] = true
+	// The braille display's routing scripts: a keyboard key presses no
+	// braille cell, so they do nothing. The braille keyboard's modifier
+	// toggles hold and let go of their modifiers, display or not.
+	for _, script := range []string{"braille_reportFormatting", "braille_selectRange"} {
+		if got := press(script); len(got) != 0 {
+			t.Errorf("%s from a keyboard key said %q", script, got)
+		}
+		covered[script] = true
+	}
+	for _, c := range []struct {
+		script string
+		want   []string
+	}{
+		{"braille_toggleShift", []string{"shift"}},
+		{"braille_toggleShift", []string{"shift released"}},
+		{"braille_toggleControl", []string{"ctrl"}},
+		{"braille_toggleAlt", []string{"alt"}},
+		{"braille_toggleWindows", []string{"left windows"}},
+		{"braille_toggleNVDAKey", []string{"nvda"}},
+		{"braille_toggleControlAlt", []string{"ctrl released", "alt released"}},
+		{"braille_toggleControlShift", []string{"ctrl", "shift"}},
+		{"braille_toggleAltShift", []string{"alt", "shift released"}},
+		{"braille_toggleWindowsShift", []string{"shift", "left windows released"}},
+		{"braille_toggleNVDAKeyShift", []string{"nvda released", "shift released"}},
+		{"braille_toggleControlAltShift", []string{"shift", "ctrl released", "alt released"}},
+	} {
+		if got := press(c.script); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s said %q, want %q", c.script, got, c.want)
+		}
+		covered[c.script] = true
+	}
+	if got := b.nvda.braille.input.mods; !reflect.DeepEqual(got, []string{"shift"}) {
+		t.Errorf("held %q, want shift", got)
+	}
+	b.nvda.braille.input.flush()
 	// A kb: binding works in every layout: on a desktop-only key it still
 	// toggles in the laptop layout, so the agent can switch back.
 	{

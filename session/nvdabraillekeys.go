@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,19 @@ import (
 //     and speaks the line (_speakOnNavigatingByUnit); else nothing is said.
 //   - braille:toFocus (braille_toFocus): braille tethered to focus
 //     (automatically), the display back on the focus.
+//   - braille:reportFormatting1 to braille:reportFormattingN
+//     (braille_reportFormatting): the formatting of the text under the cell
+//     said as NVDA+F says the caret's, or "No formatting information" where
+//     there is none (getTextInfoForWindowPos: an object's region, a message
+//     up).
+//   - braille:routing3+routing9, two or more routing keys at once
+//     (braille_selectRange, a driver's multiRouting): the text from the
+//     lowest cell's character up to the highest's selected and the change
+//     spoken (nvdaBrailleSelect).
+//   - braille:toggleShift … braille:toggleControlAltShift (the
+//     braille_toggle* scripts, SCRCAT_KBEMU, preset.NVDABrailleToggles):
+//     modifiers held for the next braille keyboard character
+//     (nvdabrailleinput.go); bypassInputHelp, so they run in input help.
 //   - braille:dots1+2 (bk:dots, braille_dots), braille:space, and
 //     braille:eraseLastCell (bk:dot7), braille:enter (bk:dot8),
 //     braille:translate (bk:dot7+dot8): braille keyboard input
@@ -58,8 +72,8 @@ import (
 //
 // They do nothing asleep (NVDA's scripts don't run in sleep mode), nor with
 // the braille mode on speech output (that display isn't simulated). In
-// input help they are described instead (the scroll keys,
-// bypassInputHelp, still scroll). Braille display gestures aren't keyboard
+// input help they are described instead (the scroll keys and the toggles,
+// bypassInputHelp, still run). Braille display gestures aren't keyboard
 // keys: they don't count as keys that dismiss a message
 // (keyboardHandler.keyCounter).
 
@@ -77,6 +91,11 @@ const (
 	nvdaBrailleEraseLastCell
 	nvdaBrailleEnter
 	nvdaBrailleTranslate
+	nvdaBrailleReportFormatting
+	nvdaBrailleSelectRange
+	// nvdaBrailleToggle is one of the braille_toggle* scripts
+	// (preset.NVDABrailleToggles, its index the key's arg).
+	nvdaBrailleToggle
 )
 
 // nvdaBrailleScriptDocs are the scripts' descriptions (globalCommands'),
@@ -92,6 +111,11 @@ var nvdaBrailleScriptDocs = map[nvdaBrailleScript]string{
 	nvdaBrailleEraseLastCell: "Erases the last entered braille cell or character",
 	nvdaBrailleEnter:         "Translates any braille input and presses the enter key",
 	nvdaBrailleTranslate:     "Translates any braille input",
+	// SCRCAT_BRAILLE's scripts a display binds to its routing keys with
+	// another key (braille_reportFormatting) or to several routing keys at
+	// once (braille_selectRange: multiRouting).
+	nvdaBrailleReportFormatting: "Reports formatting info for the text under this braille cell",
+	nvdaBrailleSelectRange:      "Selects the text from the first up to the last braille cell",
 }
 
 // nvdaBrailleCommands are the display keys by name, as written after
@@ -103,30 +127,70 @@ var nvdaBrailleCommands = map[string]nvdaBrailleScript{
 	"enter": nvdaBrailleEnter, "translate": nvdaBrailleTranslate, "space": nvdaBrailleDots,
 }
 
+// nvdaBrailleToggleIndex is the braille_toggle* script named name after
+// "braille:" (lower case: "toggleshift"), its index in
+// preset.NVDABrailleToggles, and whether it is one.
+func nvdaBrailleToggleIndex(name string) (int, bool) {
+	for i, t := range preset.NVDABrailleToggles {
+		if strings.EqualFold("braille_"+name, t.Script) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // nvdaBrailleKeyPrefix starts a display key's name.
 const nvdaBrailleKeyPrefix = "braille:"
 
 // nvdaBrailleKeyGuide lists the display keys, for a key that isn't one.
-const nvdaBrailleKeyGuide = "braille:scrollBack, braille:scrollForward, braille:routing1 to braille:routing%d, braille:previousLine, braille:nextLine, braille:toFocus, braille:dots1+2 (any dots 1 to 8), braille:space, braille:eraseLastCell, braille:enter, braille:translate"
+const nvdaBrailleKeyGuide = "braille:scrollBack, braille:scrollForward, braille:routing1 to braille:routing%d, braille:routing3+routing9 (two or more routing keys at once: select from the first up to the last), braille:reportFormatting1 to braille:reportFormatting%d, braille:previousLine, braille:nextLine, braille:toFocus, braille:dots1+2 (any dots 1 to 8), braille:space, braille:eraseLastCell, braille:enter, braille:translate, braille:toggleShift, braille:toggleControl, braille:toggleAlt, braille:toggleWindows, braille:toggleNVDAKey, braille:toggleControlShift, braille:toggleAltShift, braille:toggleWindowsShift, braille:toggleNVDAKeyShift, braille:toggleControlAlt, braille:toggleControlAltShift"
 
 // nvdaBrailleKeyOf is key s as a display key: its script, the routing key's
-// cell (1-based) or the dots typed (bit n-1 for dot n), and whether s is
+// cell (1-based; for braille:routing3+routing9 the first cell, last the
+// last: min and max of the cells), the dots typed (bit n-1 for dot n) or
+// the toggle (its index in preset.NVDABrailleToggles), and whether s is
 // written as one at all ("braille:…"); bad is why it isn't a key the
 // display has ("" when it is).
-func nvdaBrailleKeyOf(s string) (script nvdaBrailleScript, arg int, isKey bool, bad string) {
+func nvdaBrailleKeyOf(s string) (script nvdaBrailleScript, arg, last int, isKey bool, bad string) {
 	if len(s) < len(nvdaBrailleKeyPrefix) || !strings.EqualFold(s[:len(nvdaBrailleKeyPrefix)], nvdaBrailleKeyPrefix) {
-		return 0, 0, false, ""
+		return 0, 0, 0, false, ""
 	}
-	name := strings.ToLower(strings.TrimSpace(s[len(nvdaBrailleKeyPrefix):]))
+	script, arg, last, bad = nvdaBrailleKeyName(s, strings.ToLower(strings.TrimSpace(s[len(nvdaBrailleKeyPrefix):])))
+	return script, arg, last, true, bad
+}
+
+// nvdaBrailleKeyName is nvdaBrailleKeyOf for the key's name after
+// "braille:", lower case.
+func nvdaBrailleKeyName(s, name string) (script nvdaBrailleScript, arg, last int, bad string) {
 	if sc, ok := nvdaBrailleCommands[name]; ok {
-		return sc, 0, true, ""
+		return sc, 0, 0, ""
 	}
-	if n, ok := strings.CutPrefix(name, "routing"); ok {
+	if i, ok := nvdaBrailleToggleIndex(name); ok {
+		return nvdaBrailleToggle, i, 0, ""
+	}
+	if n, ok := strings.CutPrefix(name, "reportformatting"); ok {
 		cell, err := strconv.Atoi(n)
 		if err != nil || cell < 1 {
-			return 0, 0, true, fmt.Sprintf("%q isn't a routing key: write braille:routing1 for the first cell", s)
+			return 0, 0, 0, fmt.Sprintf("%q isn't a report formatting key: write braille:reportFormatting1 for the first cell", s)
 		}
-		return nvdaBrailleRouteTo, cell, true, ""
+		return nvdaBrailleReportFormatting, cell, cell, ""
+	}
+	if strings.HasPrefix(name, "routing") {
+		// One routing key (braille_routeTo), or several at once
+		// (multiRouting: braille_selectRange).
+		var cells []int
+		for _, part := range strings.Split(name, "+") {
+			n, ok := strings.CutPrefix(part, "routing")
+			cell, err := strconv.Atoi(n)
+			if !ok || err != nil || cell < 1 || slices.Contains(cells, cell) {
+				return 0, 0, 0, fmt.Sprintf("%q isn't a routing key: write braille:routing1 for the first cell, or braille:routing3+routing9 for two (or more) different ones pressed at once", s)
+			}
+			cells = append(cells, cell)
+		}
+		if len(cells) == 1 {
+			return nvdaBrailleRouteTo, cells[0], cells[0], ""
+		}
+		return nvdaBrailleSelectRange, slices.Min(cells), slices.Max(cells), ""
 	}
 	if d, ok := strings.CutPrefix(name, "dots"); ok || strings.HasPrefix(name, "dot") {
 		if !ok {
@@ -135,26 +199,26 @@ func nvdaBrailleKeyOf(s string) (script nvdaBrailleScript, arg int, isKey bool, 
 		dots := 0
 		for _, r := range strings.ReplaceAll(strings.ReplaceAll(d, "+", ""), "-", "") {
 			if r < '1' || r > '8' || dots&(1<<(r-'1')) != 0 {
-				return 0, 0, true, fmt.Sprintf("%q isn't a braille keyboard chord: write the dots 1 to 8, each once, as braille:dots1+2", s)
+				return 0, 0, 0, fmt.Sprintf("%q isn't a braille keyboard chord: write the dots 1 to 8, each once, as braille:dots1+2", s)
 			}
 			dots |= 1 << (r - '1')
 		}
 		if dots == 0 {
-			return 0, 0, true, fmt.Sprintf("%q has no dots: write them as braille:dots1+2, or braille:space for the space bar", s)
+			return 0, 0, 0, fmt.Sprintf("%q has no dots: write them as braille:dots1+2, or braille:space for the space bar", s)
 		}
 		// bk:dot7, bk:dot8 and bk:dot7+dot8 have scripts of their own
 		// (BrailleInputGesture's identifiers: the chord's own first).
 		switch dots {
 		case 1 << 6:
-			return nvdaBrailleEraseLastCell, dots, true, ""
+			return nvdaBrailleEraseLastCell, dots, 0, ""
 		case 1 << 7:
-			return nvdaBrailleEnter, dots, true, ""
+			return nvdaBrailleEnter, dots, 0, ""
 		case 1<<6 | 1<<7:
-			return nvdaBrailleTranslate, dots, true, ""
+			return nvdaBrailleTranslate, dots, 0, ""
 		}
-		return nvdaBrailleDots, dots, true, ""
+		return nvdaBrailleDots, dots, 0, ""
 	}
-	return 0, 0, true, fmt.Sprintf("%q isn't one of the braille display's keys", s)
+	return 0, 0, 0, fmt.Sprintf("%q isn't one of the braille display's keys", s)
 }
 
 // nvdaBrailleDotNumbers is formatDotNumbers: the dots of cell, "1 2 4".
@@ -172,7 +236,7 @@ func nvdaBrailleDotNumbers(dots int) string {
 // keys ("braille:…"), and reports whether it was: with the display off it
 // says there is none.
 func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
-	script, arg, isKey, bad := nvdaBrailleKeyOf(s)
+	script, arg, last, isKey, bad := nvdaBrailleKeyOf(s)
 	if !isKey {
 		return false, nil, nil
 	}
@@ -190,10 +254,13 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 	size := nvdaBrailleSize(a)
 	if bad != "" {
 		a.mu.Unlock()
-		return msg(bad + ". The braille display's keys are " + fmt.Sprintf(nvdaBrailleKeyGuide, size) + "; nothing happened.")
+		return msg(bad + ". The braille display's keys are " + fmt.Sprintf(nvdaBrailleKeyGuide, size, size) + "; nothing happened.")
 	}
+	// A routing key's cell (the last of several) the display has: one past
+	// its cells is a key it doesn't have.
+	cellsFit := last <= size
 	mode := modeOf(st)
-	if mode != action.NVDAModeSleep && (script != nvdaBrailleRouteTo || arg <= size) && nvdaBrailleKeyCancelsSpeech(nvdaSettingsOf(st), script) {
+	if mode != action.NVDAModeSleep && cellsFit && nvdaBrailleKeyCancelsSpeech(nvdaSettingsOf(st), script) {
 		// inputCore.executeGesture: the gesture's speech effect, before
 		// its script runs or input help describes it (asleep it raises
 		// NoInputGestureAction first).
@@ -206,7 +273,7 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 	case st.brailleConf.speechOutput:
 		a.mu.Unlock()
 		return msg("NVDA's braille mode is speech output (NVDA+Alt+T): its display shows NVDA's speech, which isn't simulated, so " + s + " did nothing.")
-	case mode == action.NVDAModeInputHelp && script != nvdaBrailleScrollBack && script != nvdaBrailleScrollForward:
+	case mode == action.NVDAModeInputHelp && !nvdaBrailleBypassesInputHelp(script):
 		onDemand(st, func() {
 			switch script {
 			case nvdaBrailleDots, nvdaBrailleEraseLastCell, nvdaBrailleEnter, nvdaBrailleTranslate:
@@ -221,9 +288,9 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 		a.mu.Unlock()
 		return msg("NVDA input help described this braille display key instead of performing it: nothing happened.")
 	}
-	if script == nvdaBrailleRouteTo && arg > size {
+	if !cellsFit {
 		a.mu.Unlock()
-		return msg(fmt.Sprintf("The braille display has %d cells, so it has no routing key %d (braille:routing1 to braille:routing%d): nothing happened.", size, arg, size))
+		return msg(fmt.Sprintf("The braille display has %d cells, so it has no routing key %d (braille:routing1 to braille:routing%d): nothing happened.", size, last, size))
 	}
 	var result string
 	var after func() (*string, error)
@@ -239,6 +306,15 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 		result, err = nvdaBrailleLineKey(a, true, false)
 	case nvdaBrailleToFocus:
 		result, err = nvdaBrailleToFocusKey(a)
+	case nvdaBrailleReportFormatting:
+		result, err = nvdaBrailleReportFormat(a, arg-1)
+	case nvdaBrailleSelectRange:
+		result, err = nvdaBrailleSelect(a, arg-1, last-1)
+	case nvdaBrailleToggle:
+		result = nvdaBrailleToggleModifiers(a, preset.NVDABrailleToggles[arg].Modifiers)
+		if mode == action.NVDAModeInputHelp {
+			result = "In input help too (bypassInputHelp): " + result
+		}
 	default:
 		result, after = nvdaBrailleInputKey(b, a, script, arg)
 	}
@@ -256,6 +332,13 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 		}
 	}
 	return msg(result)
+}
+
+// nvdaBrailleBypassesInputHelp reports whether script runs in input help
+// instead of being described (bypassInputHelp): the scroll keys and the
+// keyboard emulation toggles.
+func nvdaBrailleBypassesInputHelp(script nvdaBrailleScript) bool {
+	return script == nvdaBrailleScrollBack || script == nvdaBrailleScrollForward || script == nvdaBrailleToggle
 }
 
 // nvdaBrailleKeyCancelsSpeech reports whether a display key running script
@@ -587,23 +670,7 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 	if bst.shown == "" {
 		return "NVDA's braille display shows nothing yet: nothing happened.", nil, nil
 	}
-	size := nvdaBrailleSize(a)
-	end, _ := preset.NVDABrailleWindowEnd(bst.shown, bst.pan, size)
-	if n := len(bst.regions); n > 0 && end >= len([]rune(preset.NVDABrailleCellsOf(bst.shown))) {
-		// Every region ends with a blank cell the trimmed text lacks: the
-		// window's last cell, where a key past the text lands.
-		end = min(max(end, bst.regions[n-1].end), bst.pan+size)
-	}
-	// windowPosToBufferPos: a cell past the window's text is its last.
-	pos := min(bst.pan+cell, end-1)
-	var r nvdaBrailleRegion
-	found := false
-	for _, reg := range bst.regions {
-		if pos >= reg.start && pos < reg.end {
-			r, found = reg, true
-			break
-		}
-	}
+	r, pos, found := nvdaBrailleCellRegion(a, cell)
 	if !found {
 		return fmt.Sprintf("Routing key %d is on text with nothing to route to: nothing happened.", cell+1), nil, nil
 	}
@@ -730,6 +797,291 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 		return fmt.Sprintf("NVDA routed its review cursor to the character under routing key %d (%q): its braille display shows %s.%s%s", cell+1, under, nvdaBrailleShown(a), moved, nvdaBrailleRoutingSaid(speak)), nil, nil
 	}
 	return fmt.Sprintf("Routing key %d is on text with nothing to route to: nothing happened.", cell+1), nil, nil
+}
+
+// nvdaBrailleCellRegion is the main buffer's region under the window's
+// cell (0-based), the cell's position in the buffer, and whether there is
+// one (windowPosToBufferPos, bufferPosToRegionPos): a cell past the
+// window's text is its last.
+func nvdaBrailleCellRegion(a *announcer, cell int) (nvdaBrailleRegion, int, bool) {
+	bst := &a.nvda.braille
+	size := nvdaBrailleSize(a)
+	end, _ := preset.NVDABrailleWindowEnd(bst.shown, bst.pan, size)
+	if n := len(bst.regions); n > 0 && end >= len([]rune(preset.NVDABrailleCellsOf(bst.shown))) {
+		// Every region ends with a blank cell the trimmed text lacks: the
+		// window's last cell, where a key past the text lands.
+		end = min(max(end, bst.regions[n-1].end), bst.pan+size)
+	}
+	pos := min(bst.pan+cell, end-1)
+	for _, reg := range bst.regions {
+		if pos >= reg.start && pos < reg.end {
+			return reg, pos, true
+		}
+	}
+	return nvdaBrailleRegion{}, pos, false
+}
+
+// nvdaBrailleTextAt is braille.handler.getTextInfoForWindowPos(cell): the
+// text region (a TextInfoRegion: the focused field's, browse mode's or the
+// review cursor's) under the window's cell (0-based), the offset of the
+// cell's character in its text (runes; TextInfoRegion.
+// getTextInfoForBraillePos, a collapsed position) and the line of its
+// buffer it is on, and whether there is one: none with a message up (the
+// message buffer isn't the main one), nor on an object's region or text
+// routing does nothing on.
+func nvdaBrailleTextAt(a *announcer, cell int) (r nvdaBrailleRegion, off, line int, ok bool) {
+	bst := &a.nvda.braille
+	if bst.msg || bst.shown == "" {
+		return r, 0, 0, false
+	}
+	r, pos, found := nvdaBrailleCellRegion(a, cell)
+	if !found || len(r.offs) == 0 {
+		return r, 0, 0, false
+	}
+	switch r.kind {
+	case nvdaRegionField, nvdaRegionBrowse, nvdaRegionReview:
+	default:
+		return r, 0, 0, false
+	}
+	return r, r.offs[min(pos-r.start, len(r.offs)-1)], r.lineAt(pos - r.start), true
+}
+
+// nvdaBrailleReportFormat is braille_reportFormatting on the window's cell
+// (0-based), with a's lock held: the formatting of the text under it
+// spoken as NVDA+F speaks the caret's (_reportFormattingHelper(info,
+// False): one message, ui.message, so shown as a braille message too), or
+// "No formatting information" where there is no text (an object's region,
+// a message up: getTextInfoForWindowPos gives none).
+func nvdaBrailleReportFormat(a *announcer, cell int) (string, error) {
+	st := a.nvda
+	nvdaBrailleMessageEnded(a)
+	if st.braille.shown == "" && !st.braille.msg {
+		return "NVDA's braille display shows nothing yet: nothing happened.", nil
+	}
+	none := func(why string) (string, error) {
+		messageNVDA(a, tr(a, "No formatting information"))
+		return fmt.Sprintf("NVDA said \"No formatting information\": %s. Nothing changed.", why), nil
+	}
+	r, off, line, ok := nvdaBrailleTextAt(a, cell)
+	if !ok {
+		return none(fmt.Sprintf("there is no text under cell %d (getTextInfoForWindowPos gives none on an object, or with a message up)", cell+1))
+	}
+	if a.cdp == nil {
+		return none("there is no page")
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	var id string
+	var err error
+	spelling, paraIndent := false, false
+	switch r.kind {
+	case nvdaRegionField:
+		c := caretOf(a)
+		if !c.OK || focusNodeOf(a) != r.node {
+			return "The field the braille display shows doesn't have focus any more: nothing happened.", nil
+		}
+		// Focused text: its paragraph indentation too, and Chrome's spell
+		// checker's marker at the cell's character.
+		paraIndent = true
+		spelling = browserSpellOn(a) && !c.Rich && spellingAt(fieldSpellRuns(a, c), off)
+		id, err = focusObject(a)
+	default:
+		buf := r.buf
+		if r.kind == nvdaRegionBrowse {
+			if buf, err = vbufFor(a); err != nil {
+				return "", err
+			}
+		}
+		if buf == nil || line < 0 || line >= len(buf.lines) {
+			return none("the line the display shows isn't there any more")
+		}
+		s, found := segAt(buf, line, off)
+		if !found {
+			return none(fmt.Sprintf("there is no text under cell %d", cell+1))
+		}
+		n := s.node
+		for n >= 0 && buf.nodes[n].ax.BackendNodeID == 0 {
+			n = buf.nodes[n].parent
+		}
+		if n < 0 {
+			return none(fmt.Sprintf("there is no text under cell %d", cell+1))
+		}
+		if browserSpellOn(a) {
+			f, ok := segFormatAt(buf, line, off)
+			spelling = ok && f.SpellingError
+		}
+		id, err = resolveBackend(a.cdp, buf.nodes[n].ax.BackendNodeID, reportGroup)
+	}
+	if err != nil {
+		return "", err
+	}
+	f, err := formatAt(a, id, paraIndent, spelling)
+	if err != nil {
+		return "", err
+	}
+	if f == nil {
+		return none(fmt.Sprintf("NVDA found no formatting for the text under cell %d", cell+1))
+	}
+	messageNVDA(a, preset.NVDAFormatting(localeOf(a), *f))
+	return fmt.Sprintf("NVDA reported the formatting of the text under cell %d, as NVDA+F reports the caret's (and showed it as a braille message). Nothing changed.", cell+1), nil
+}
+
+// nvdaBrailleSelect is braille_selectRange on the window's cells first to
+// last (0-based, first < last), with a's lock held: the text from the
+// first cell's character up to the last's (setEndPoint "endToEnd" of two
+// collapsed positions: the last cell's character itself isn't selected)
+// selected (updateSelection) and the change spoken as speakSelectionChange
+// does (reportSelectionChange): in browse mode NVDA's own selection,
+// mirrored into the page in native selection mode; in a focused field the
+// field's, which NVDA's auto select detection speaks. Neither cell on text:
+// "No selectable text under routing keys"; one: "Selection must start and
+// end in text"; text NVDA can't select (screen review's):
+// "Unable to select text in this control".
+func nvdaBrailleSelect(a *announcer, first, last int) (string, error) {
+	st := a.nvda
+	nvdaBrailleMessageEnded(a)
+	if st.braille.shown == "" && !st.braille.msg {
+		return "NVDA's braille display shows nothing yet: nothing happened.", nil
+	}
+	keys := fmt.Sprintf("routing keys %d and %d", first+1, last+1)
+	r1, off1, line1, ok1 := nvdaBrailleTextAt(a, first)
+	r2, off2, line2, ok2 := nvdaBrailleTextAt(a, last)
+	switch {
+	case !ok1 && !ok2:
+		messageNVDA(a, tr(a, "No selectable text under routing keys"))
+		return "Neither of " + keys + " is on text (an object's region, or a message up), so NVDA said \"No selectable text under routing keys\": nothing was selected.", nil
+	case !ok1 || !ok2:
+		messageNVDA(a, tr(a, "Selection must start and end in text"))
+		return "Only one of " + keys + " is on text, so NVDA said \"Selection must start and end in text\": nothing was selected.", nil
+	}
+	unable := func(why string) (string, error) {
+		messageNVDA(a, tr(a, "Unable to select text in this control"))
+		return "NVDA said \"Unable to select text in this control\" (" + why + "): nothing was selected.", nil
+	}
+	if r1.kind != r2.kind || r1.start != r2.start {
+		return unable("the two cells aren't in the same text")
+	}
+	// selectField selects text[start:end] in the focused field (setEndPoint:
+	// an end before the start moves it too), as NVDA's auto select detection
+	// speaks it.
+	selectField := func(c fieldCaret, start, end int) (string, error) {
+		text := []rune(c.Text)
+		start, end = min(start, len(text)), min(end, len(text))
+		start = min(start, end)
+		seedAutoSelect(a)
+		var set bool
+		if err := callOnFocus(a, fmt.Sprintf(`function () { try { this.setSelectionRange(%d, %d, 'forward'); return true; } catch (e) { return false; } }`,
+			utf16Offset(text, start), utf16Offset(text, end)), &set); err != nil {
+			return "", err
+		}
+		if !set {
+			return "Chrome's field doesn't let a script select in it (setSelectionRange): selecting there with routing keys isn't simulated, so nothing happened.", nil
+		}
+		// The field's caret event: NVDA's auto select detection speaks the
+		// change; the display shows the selection.
+		detectSelectionChange(a)
+		nvdaBrailleCaret(a, nil)
+		reviewFollowField(a)
+		return fmt.Sprintf("NVDA selected the focused field's text from the character under routing key %d up to the one under routing key %d (%q), and spoke the change; its braille display shows %s.",
+			first+1, last+1, string(text[start:end]), nvdaBrailleShown(a)), nil
+	}
+	switch r1.kind {
+	case nvdaRegionField:
+		c := caretOf(a)
+		if !c.OK || focusNodeOf(a) != r1.node {
+			return "The field the braille display shows doesn't have focus any more: nothing happened.", nil
+		}
+		if c.Rich {
+			return "Selecting with routing keys in a rich text editor isn't simulated: nothing happened.", nil
+		}
+		return selectField(c, off1, off2)
+	case nvdaRegionReview:
+		switch reviewModeOf(st) {
+		case reviewScreen:
+			// DisplayModelTextInfo raises NotImplementedError on a selection
+			// that isn't collapsed.
+			return unable("screen review's text can't be selected")
+		case reviewObject:
+			rbuf := r1.buf
+			if rbuf == nil || line1 < 0 || line2 < 0 || line1 >= len(rbuf.lines) || line2 >= len(rbuf.lines) {
+				return "The review cursor's line isn't there any more: nothing happened.", nil
+			}
+			// The focused field as the navigator object: EditorTextInfo
+			// focuses it and sets its selection (updateSelection), which
+			// auto select detection speaks.
+			if a.cdp == nil {
+				return "There is no page to select in: nothing happened.", nil
+			}
+			if c := caretOf(a); a.last != nil && c.OK && (st.nav == 0 || st.nav == a.last.NodeID) && preset.NVDAEditable(a.last) {
+				if c.Rich {
+					return "Selecting with routing keys in a rich text editor isn't simulated: nothing happened.", nil
+				}
+				lines := fieldLines([]rune(c.Text), c.Wraps)
+				if line1 < len(lines) && line2 < len(lines) {
+					return selectField(c, lines[line1].start+off1, lines[line2].start+off2)
+				}
+			}
+			// Any other object (IA2TextTextInfo: AddSelection): the page's
+			// selection is set, with nothing said (no reportSelectionChange).
+			text, starts := flatText(rbuf)
+			start := min(starts[line1]+off1, len(text))
+			end := min(starts[line2]+off2, len(text))
+			start = min(start, end)
+			if err := setPageSelection(a, rbuf, &selection{anchor: start, active: end}); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("NVDA selected the navigator object's text from the character under routing key %d up to the one under routing key %d (%q) in the page; nothing was said, and its caret and browse mode's selection didn't move.",
+				first+1, last+1, string(text[start:end])), nil
+		}
+	}
+	// Browse mode's document (or document review's, the same text): the
+	// virtual buffer's selection (VBuf_setSelectionOffsets), its caret at
+	// the selection's start.
+	buf, err := vbufFor(a)
+	if err != nil {
+		return "", err
+	}
+	if r1.kind == nvdaRegionBrowse && modeOf(st) != action.NVDAModeBrowse {
+		return "NVDA isn't in browse mode any more: nothing happened.", nil
+	}
+	if line1 < 0 || line2 < 0 || line1 >= len(buf.lines) || line2 >= len(buf.lines) {
+		return "The line the braille display shows isn't in the document any more: nothing happened.", nil
+	}
+	text, starts := flatText(buf)
+	start := min(starts[line1]+off1, len(text))
+	end := min(starts[line2]+off2, len(text))
+	start = min(start, end)
+	old := selection{caretPos(st, starts), caretPos(st, starts)}
+	if st.sel != nil {
+		old = *st.sel
+	}
+	sel := selection{anchor: start, active: end}
+	// In document review too the document's caret, not the review cursor,
+	// goes to the selection's start.
+	speakSelectionChange(a, text, old, sel, false) // reportSelectionChange
+	setSelection(st, sel)
+	moveCaretTo(st, buf, starts, start)
+	if s, ok := segAt(buf, st.line, st.offset); ok {
+		st.stack = backendIDs(buf, segStack(buf, s))
+	}
+	st.caretByFocus = false
+	if r1.kind == nvdaRegionBrowse {
+		// braille.handler.handleCaretMove: the display shows the caret's
+		// line.
+		nvdaBrailleCursorMoved(a, buf)
+	}
+	if err := syncAppSelection(a, buf); err != nil {
+		return "", err
+	}
+	what := "its browse mode document"
+	if r1.kind == nvdaRegionReview {
+		what = "the document (document review)"
+	}
+	native := ""
+	if st.native {
+		native = " In native selection mode, the page's own selection is the same."
+	}
+	return fmt.Sprintf("NVDA selected the text of %s from the character under routing key %d up to the one under routing key %d (%q), its caret at the start, and spoke the change; its braille display shows %s.%s",
+		what, first+1, last+1, string(text[start:end]), nvdaBrailleShown(a), native), nil
 }
 
 // nvdaBrailleRoutingSaid ends a routing result: what NVDA said.

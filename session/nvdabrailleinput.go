@@ -2,9 +2,11 @@ package session
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -23,18 +25,34 @@ import (
 // the key it is (emulateKey: in browse mode a quick navigation key). A cell
 // that makes none (a sign) is spoken ("dot 6", with speakTypedCharacters)
 // and shown in the field's line between ⣏ and ⣹ until the next cell.
+//
+// The keyboard emulation toggles (braille:toggleShift … braille:toggleControlAltShift,
+// globalCommands' braille_toggle* scripts, SCRCAT_KBEMU: toggleModifiers)
+// hold modifiers for the next character: any text pending is translated
+// first (_translate(True), which ends the word and lets go of the
+// modifiers held), then each modifier toggles, NVDA saying the one added
+// ("shift", "ctrl", "alt", "left windows", "nvda":
+// keyLabels.getKeyCombinationLabel) or "{modifier} released". With
+// modifiers held the next character is emulated as the key it is with them
+// ("control+a", emulateKey), in a text field too, not typed (sendChars),
+// and its echo isn't spoken (_suppressSpeakTypedCharacters); more than one
+// character at once is dropped; then the modifiers are let go. A focus
+// change lets go of them too (handleGainFocus, flushBuffer).
 
 // nvdaBrailleInput is BrailleInputHandler's state: the cells entered since
 // the word started (bufferBraille), the text they made (bufferText), which
 // cells made text (cellsWithText), where the untranslated cells start
-// (untranslatedStart) and the cursor in them (untranslatedCursorPos);
-// focus is the focus node they were entered in (handleGainFocus flushes
-// the buffer).
+// (untranslatedStart) and the cursor in them (untranslatedCursorPos), the
+// modifiers held for the next character (currentModifiers, in the order
+// toggled, named as toggleModifiers takes them: "control", "alt", "shift",
+// "leftWindows", "NVDA"); focus is the focus node they were entered in
+// (handleGainFocus flushes the buffer).
 type nvdaBrailleInput struct {
 	cells         []int
 	text          string
 	withText      map[int]bool
 	start, cursor int
+	mods          []string
 	focus         int
 }
 
@@ -111,9 +129,11 @@ func nvdaBrailleTextObj(a *announcer) bool {
 // translate is _translate: the cells up to the cursor back-translated, the
 // text they make beyond what they made before returned (to send), and
 // whether there was text or the word ended; textObj is
-// currentFocusIsTextObj (off a text field more than one character at once
-// can't be emulated).
+// currentFocusIsTextObj (off a text field, or with modifiers held, the
+// text is emulated as a key, and more than one character at once can't
+// be). The modifiers held are let go of with the word.
 func (in *nvdaBrailleInput) translate(endWord, textObj bool) (string, bool) {
+	emulated := !textObj || len(in.mods) > 0
 	old := utf8.RuneCountInString(in.text)
 	pos := in.start + in.cursor
 	in.text = nvdaBrailleBackTranslate(in.cells[:pos])
@@ -123,17 +143,97 @@ func (in *nvdaBrailleInput) translate(endWord, textObj bool) (string, bool) {
 	}
 	if newText != "" {
 		in.start, in.cursor = pos, 0
-		if !textObj && utf8.RuneCountInString(newText) > 1 {
+		if emulated && utf8.RuneCountInString(newText) > 1 {
 			newText = ""
 		}
 	}
-	if endWord || newText != "" && !textObj {
+	if endWord || newText != "" && emulated {
 		in.cells = in.cells[pos:]
 		in.text = ""
 		in.withText = nil
 		in.start, in.cursor = 0, 0
+		in.mods = nil
 	}
 	return newText, newText != "" || endWord
+}
+
+// nvdaBrailleModifierLabel is modifier m (as toggleModifiers names it) as
+// NVDA says it (keyLabels.getKeyCombinationLabel), in a's language: "ctrl",
+// "left windows"; the NVDA key has no label there, so its name lower-cased,
+// "nvda".
+func nvdaBrailleModifierLabel(a *announcer, m string) string {
+	switch m {
+	case "control":
+		return tr(a, "ctrl")
+	case "leftWindows":
+		return tr(a, "left windows")
+	case "NVDA":
+		return "nvda"
+	}
+	return tr(a, m)
+}
+
+// nvdaBrailleModifiedKey is ch pressed with modifiers mods, as a key for
+// the session ("Control+Shift+a"): the left Windows key is Meta.
+func nvdaBrailleModifiedKey(mods []string, ch string) string {
+	parts := make([]string, 0, len(mods)+1)
+	for _, m := range mods {
+		switch m {
+		case "control":
+			parts = append(parts, "Control")
+		case "alt":
+			parts = append(parts, "Alt")
+		case "shift":
+			parts = append(parts, "Shift")
+		case "leftWindows":
+			parts = append(parts, "Meta")
+		case "NVDA":
+			parts = append(parts, "NVDA")
+		}
+	}
+	if ch == " " {
+		ch = "Space"
+	}
+	return strings.Join(append(parts, ch), "+")
+}
+
+// nvdaBrailleToggleModifiers is braille.input.handler.toggleModifiers(mods)
+// (a braille_toggle* script), with a's lock held: text pending is
+// translated first (_translate(True): for an uncontracted table it makes
+// none it hadn't, but it ends the word, letting go of the modifiers held),
+// then each of mods is held if it wasn't, let go of if it was; NVDA says
+// each one held ("shift") and each one let go of ("shift released"). It
+// returns the result for the agent.
+func nvdaBrailleToggleModifiers(a *announcer, mods []string) string {
+	in := &a.nvda.braille.input
+	if in.focus != focusNodeOf(a) {
+		in.flush() // handleGainFocus
+		in.focus = focusNodeOf(a)
+	}
+	if in.text != "" {
+		in.translate(true, nvdaBrailleTextObj(a))
+	}
+	var added, removed []string
+	for _, m := range mods {
+		if slices.Contains(in.mods, m) {
+			removed = append(removed, m)
+		} else {
+			added = append(added, m)
+		}
+	}
+	in.mods = slices.DeleteFunc(in.mods, func(m string) bool { return slices.Contains(removed, m) })
+	in.mods = append(in.mods, added...)
+	for _, m := range added {
+		sayNVDA(a, nvdaBrailleModifierLabel(a, m)) // speech.speakMessage
+	}
+	for _, m := range removed {
+		sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "{modifier} released", map[string]string{"modifier": nvdaBrailleModifierLabel(a, m)}))
+	}
+	if len(in.mods) == 0 {
+		return "NVDA's braille input holds no modifier now: the next character typed on the braille keyboard is typed as it is."
+	}
+	return fmt.Sprintf("NVDA's braille input now holds %s for the next character typed on the braille keyboard, which it emulates as that key with them (%s for a), not typing it.",
+		strings.Join(in.mods, "+"), nvdaBrailleModifiedKey(in.mods, "a"))
 }
 
 // nvdaBrailleInputKey runs a braille keyboard script (braille_dots with
@@ -148,9 +248,16 @@ func nvdaBrailleInputKey(b *Browser, a *announcer, script nvdaBrailleScript, dot
 		in.focus = focusNodeOf(a)
 	}
 	textObj := nvdaBrailleTextObj(a)
+	// The modifiers held for the character (translate lets go of them).
+	mods := slices.Clone(in.mods)
 	send := func(text string) func() (*string, error) {
 		if text == "" {
 			return nil
+		}
+		if len(mods) > 0 {
+			// emulateKey with the modifiers held: its echo isn't spoken.
+			key := nvdaBrailleModifiedKey(mods, text)
+			return func() (*string, error) { return nvdaBrailleEmulateKey(b, key) }
 		}
 		return func() (*string, error) {
 			if !nvdaTakesKeys(b) {
@@ -167,7 +274,10 @@ func nvdaBrailleInputKey(b *Browser, a *announcer, script nvdaBrailleScript, dot
 			return rest
 		}
 		how := "as typed characters (sendChars), echoed as typing is"
-		if !textObj {
+		switch {
+		case len(mods) > 0:
+			how = fmt.Sprintf("as the key it is with the modifiers it held, %s (emulateKey), which NVDA's own commands get first; it let go of the modifiers", nvdaBrailleModifiedKey(mods, text))
+		case !textObj:
 			how = "as the key it is (emulateKey), which NVDA's own commands get first"
 		}
 		return fmt.Sprintf("NVDA's braille input translated it to %q and typed it %s.%s", text, how, rest)

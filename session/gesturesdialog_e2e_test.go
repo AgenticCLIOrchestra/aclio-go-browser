@@ -45,7 +45,7 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	// The menu's Preferences > Input gestures...: focus on the tree.
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 13")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
 	// The filter finds the script; Add waits for a key.
 	step("Alt+f", "Filter by:", "edit", "Alt plus F", "blank")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
@@ -106,7 +106,7 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	b.active.Evaluate(`() => window.keys.splice(0)`)
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 13")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
 	step("Alt+f")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
 		step(k)
@@ -128,4 +128,35 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)
 	}
+
+	// The Emulated system keyboard keys category (SCRCAT_KBEMU): the braille
+	// keyboard's modifier toggles, bound as any script. The key holds Alt
+	// and Shift for the next braille character, and lets go of them pressed
+	// again, in input help too (bypassInputHelp).
+	step("NVDA+n")
+	step("p")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
+	step("Alt+f")
+	for _, k := range []string{"t", "o", "g", "g", "l", "e", "s", "Space", "a", "l", "t", "Space", "s", "h", "i", "f", "t"} {
+		step(k)
+	}
+	step("Tab", "tree view", "Emulated system keyboard keys (2 results)", "expanded", "1 of 1", "level 1")
+	step("ArrowDown", "level 2", "Virtually toggles the alt and shift keys to emulate a keyboard shortcut with braille input", "1 of 2")
+	step("Alt+a")
+	step("NVDA+Shift+F11", "context", "menu")
+	step("End")
+	step("Enter")
+	step("Shift+Tab")
+	if got := step("Enter"); !strings.Contains(got, "saved") || b.nvda.settingsPanel != nil {
+		t.Fatalf("OK: %q", got)
+	}
+	if got := NVDASettings(b).Gestures["kb:f11+nvda+shift"]; got != "braille_toggleAltShift" {
+		t.Errorf("gestures after OK: %v", NVDASettings(b).Gestures)
+	}
+	if got := step("NVDA+Shift+F11", "alt", "shift"); !strings.Contains(got, "alt+shift") {
+		t.Errorf("braille_toggleAltShift: %q", got)
+	}
+	step("NVDA+1", "input help on. Press NVDA plus 1 again to turn it off.")
+	step("NVDA+Shift+F11", "alt released", "shift released")
+	step("NVDA+1", "NVDA plus 1", "input help off")
 }

@@ -1873,9 +1873,41 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     `NVDASettings.BrailleSpeakOnNavigatingByUnit`, off by default) NVDA cancels its speech and says the line moved to,
     as moving by line does (`_speakOnNavigatingByUnit`: `speakTextInfo` by line, reason caret; the field's line in a
     field); the scroll keys moving on to a line do the same. `previousLine` on the first line does nothing, saying
-    nothing. `braille:toFocus` shows the focus again (`braille_toFocus`). In input help
+    nothing. `braille:toFocus` shows the focus again (`braille_toFocus`).
+    `braille:reportFormatting1` … `braille:reportFormatting40` (`braille_reportFormatting`, a routing key with
+    another key on most displays) say the formatting of the text under that cell as NVDA+F says the caret's
+    (`_reportFormattingHelper(info, False)`: one message, shown as a braille message too): in a focused field the
+    field's, in browse mode and review the text node's under the cell. On an object's region, or with a message up
+    (`getTextInfoForWindowPos` gives no text), NVDA says "No formatting information".
+    Two or more routing keys at once, `braille:routing3+routing9` (`braille_selectRange`, the `multiRouting`
+    gesture NVDA 2026.3 binds on most drivers), select the text from the first cell's character up to the last's (the
+    lowest and highest cell; the two `getTextInfoForBraillePos` positions are collapsed, so the last cell's character
+    isn't selected): in browse mode NVDA's own selection (`VBuf_setSelectionOffsets`, the caret at its start, the
+    display showing its line), put into the page's selection in native selection mode (NVDA+Shift+F10); in document
+    review the same; in a focused text field the field's selection (`setSelectionRange`), which NVDA's auto select
+    detection then says. The change is spoken as `speech.speakSelectionChange` speaks it (`reportSelectionChange`,
+    NVDA 2027.1's #21086): "Hello selected", "llo unselected", a single character spelt. Neither cell on text: "No
+    selectable text under routing keys"; only one: "Selection must start and end in text"; screen review's text, which NVDA can't select
+    (`DisplayModelTextInfo.updateSelection` raises `NotImplementedError`): "Unable to
+    select text in this control" (each a message, `ui.message`). A rich text editor's selection by routing keys isn't
+    simulated. In input help
     (NVDA+1) each says its `globalCommands` description, the scroll keys still scrolling (`bypassInputHelp`). Asleep
     they do nothing; braille gestures aren't counted as keys for messages (`keyboardHandler.keyCounter`).
+  - The braille keyboard's modifier toggles (`SCRCAT_KBEMU`, "Emulated system keyboard keys"): `braille:toggleShift`,
+    `braille:toggleControl`, `braille:toggleAlt`, `braille:toggleWindows` (the left Windows key),
+    `braille:toggleNVDAKey`, `braille:toggleControlShift`, `braille:toggleAltShift`, `braille:toggleWindowsShift`,
+    `braille:toggleNVDAKeyShift`, `braille:toggleControlAlt` and `braille:toggleControlAltShift` (`braille_toggle…`,
+    `braille.input.handler.toggleModifiers`). Text pending is translated first (`_translate(True)`, which lets go of
+    the modifiers held); then each modifier is held, NVDA saying it ("shift", "ctrl", "alt", "left windows", "nvda":
+    `keyLabels.getKeyCombinationLabel`), or, held already, let go of ("ctrl released"). The next character typed on
+    the braille keyboard is then pressed as a shortcut with them (`emulateKey`: `braille:toggleControl` then
+    `braille:dots1` is Control+A), in a text field too, its echo not spoken; more than one character at once is
+    dropped; then the modifiers are let go of, as on a focus change (`flushBuffer`). They run in input help too
+    (`bypassInputHelp`).
+  - The Input Gestures dialog lists `braille_reportFormatting` and `braille_selectRange` under Braille and the toggles
+    under "Emulated system keyboard keys", and `NVDASettings.Gestures` can bind a keyboard key to any of them: a
+    toggle then works from the keyboard (in input help too), while the two routing scripts do nothing (a keyboard key
+    has no braille cells, `gesture.cellIndexes`).
   - Each display key cancels NVDA's speech as a keyboard key does (`inputCore.executeGesture`, the gesture's
     `speechEffectWhenExecuted`), in input help too; not asleep, nor a key the display doesn't have (an unknown
     name, a routing key past the width). With the Braille panel's "Interrupt speech while scrolling" Disabled
@@ -4048,7 +4080,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     - It lists the scripts a key can be given here, those `Gestures` binds: browse mode's quick navigation without a key
       (under "Browse mode") and `preset.NVDAGlobalScripts`, each under its category ("Document formatting", "System
       caret", …; `preset.NVDAScriptCategory`). NVDA's other scripts, whose keys aren't simulated as bindable (validation
-      refuses them), and the "Emulated system keyboard keys" category aren't listed. Its controls: the "Filter by:" edit,
+      refuses them), aren't listed; "Emulated system keyboard keys" lists the braille keyboard's modifier toggles alone (not the
+      system keys NVDA lets a gesture emulate). Its controls: the "Filter by:" edit,
       the tree, "Add", "Change", "Remove" and "Reset to factory defaults", then OK and Cancel.
     - The tree (`_GesturesTree`) has the focus as it opens, on its first category (a tree view takes its first item as
       it gets the focus with none selected): categories in their names' order, each script by its description ("moves to
@@ -4510,6 +4543,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     enabled" (see NVDA's configuration profiles).
   - **reportScreenCurtainState:** "Temporary Screen curtain, enabled until next restart", "Screen curtain enabled" or
     "Screen curtain disabled" (see the screen curtain, under Keys).
+  - **braille_reportFormatting, braille_selectRange** (`SCRCAT_BRAILLE`): a braille display's routing scripts; a
+    keyboard key has no braille cells (`gesture.cellIndexes`), so bound to one they do nothing.
+  - **braille_toggleShift, braille_toggleControl, … braille_toggleControlAltShift** (`SCRCAT_KBEMU`, "Emulated
+    system keyboard keys", `bypassInputHelp`): hold or let go of those modifiers for the next character typed on the
+    braille keyboard, from a keyboard key too, in input help as well (see **NVDA braille display output**).
 
   With no page, those that need one say nothing. In on-demand speech mode the scripts `globalCommands.py` marks
   `speakOnDemand` speak (the line parts, the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
