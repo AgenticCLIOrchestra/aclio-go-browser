@@ -443,13 +443,54 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 	both("Escape")
 	like(action.VOGestureTwoFingerDoubleTapBottom, "VO+D", []string{}, "to the Dock")
-	// Command-drag, the granularity change, isn't simulated and says so.
+	// Command-drag, the granularity change, does nothing outside a text
+	// field VoiceOver interacts with, and says so.
 	cmdDrag := action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureDrag, Modifier: action.VOGestureModifierCommand}}
-	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "isn't simulated") {
-		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying it isn't simulated", vo, nvda, results)
+	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "only a text field VoiceOver is interacting with is simulated") {
+		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying only a text field VoiceOver interacts with is simulated", vo, nvda, results)
 	}
 	if got := takePageKeys(t, gest); len(got) != 0 {
 		t.Errorf("the page got %q from the menu gestures, want nothing", got)
+	}
+	// In a text area VoiceOver interacts with, Command-drag steps the
+	// granularity (word, line, sentence, paragraph, round again), saying
+	// the unit's name; flickRight / flickLeft then read by it from
+	// VoiceOver's position. NVDA hears none of it, the page gets no key.
+	do(t, gest, js(`document.body.innerHTML = '<textarea id="n" aria-label="Notes" cols="40" rows="4">Hi there. Bye now.\nSecond line</textarea>'`))
+	if err := gest.active.Focus("#n"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, gest)
+	TakeAnnouncements(gest)
+	for _, c := range []struct {
+		act    action.Action
+		want   []string
+		result string
+	}{
+		{voGesture(action.VOGestureTwoFingerFlickRight), []string{voSoundInteract}, "interacting with the text field"},
+		{cmdDrag, []string{"Line"}, "by line now"},
+		{voGesture(action.VOGestureFlickRight), []string{"Hi there. Bye now."}, "next line"},
+		{voGesture(action.VOGestureFlickRight), []string{"Second line"}, "next line"},
+		{voGesture(action.VOGestureFlickRight), []string{voSoundBoundary}, "no next line"},
+		{cmdDrag, []string{"Sentence"}, "by sentence now"},
+		{voGesture(action.VOGestureFlickLeft), []string{"Bye now."}, "previous sentence"},
+		{voGesture(action.VOGestureFlickLeft), []string{"Hi there."}, "previous sentence"},
+		{voGesture(action.VOGestureFlickRight), []string{"Bye now."}, "next sentence"},
+		{cmdDrag, []string{"Paragraph"}, "by paragraph now"},
+		{voGesture(action.VOGestureFlickRight), []string{"Second line"}, "next paragraph"},
+		{cmdDrag, []string{"Word"}, "by word now"},
+		{voGesture(action.VOGestureFlickLeft), []string{"now"}, "previous word"},
+		{cmdDrag, []string{"Line"}, "by line now"},
+		{voGesture(action.VOGestureTwoFingerFlickLeft), []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
+		{cmdDrag, []string{}, "only a text field VoiceOver is interacting with is simulated"},
+	} {
+		nvda, vo, results := browseStep(t, gest, c.act)
+		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("text area %v: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, a result with %q", c.act.Data, nvda, vo, results, c.want, c.result)
+		}
+	}
+	if got := takePageKeys(t, gest); len(got) != 0 {
+		t.Errorf("the page got %q from the text field gestures, want nothing", got)
 	}
 
 	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureVORotateCounterclockwise)); !reflect.DeepEqual(vo, []string{"Trackpad Commander off"}) || len(nvda) != 0 {

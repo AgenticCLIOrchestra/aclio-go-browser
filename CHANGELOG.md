@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.399.0] - 2026-12-22
+
+### Added
+- VoiceOver's Trackpad Commander: Command-drag (`drag` with `modifier` `Command`; Apple: "Press Command while dragging your finger around on the trackpad in a text field or while interacting with a text element", "Change the granularity with which VoiceOver reads text (by word, line, sentence, or paragraph)"), in a text field VoiceOver interacts with (VO+Shift+ArrowDown, `twoFingerFlickRight`), steps that field's reading granularity word → line → sentence → paragraph → word, saying the new unit's name ("Line", "Sentence", "Paragraph", "Word"; `voWords`, low confidence: Apple prints no words for it). `flickRight` / `flickLeft` then read the next / previous line, sentence or paragraph from VoiceOver's own position in the text, as VO+L, VO+S and VO+P read it ("blank" for an empty one, the boundary sound past either end, the caret left alone); at word they read words, as before. The granularity starts at word each time VoiceOver starts interacting with the field; VO+ArrowRight / VO+ArrowLeft on the keyboard keep to words (low confidence). Also low confidence: that the flicks are what reads by the chosen unit (Apple's row names no flick and lists them as "Move the VoiceOver cursor to the next / previous item"; they were chosen as the gestures that step through text). Known gap: Apple also takes the gesture on a text element under the cursor without interacting; here only while VoiceOver interacts with the field. Elsewhere the gesture still does nothing unless the User command set assigns it, and the result says it isn't simulated there; with VoiceOver's menus, Find field, label field, keyboard help or scrolling open it is refused as before. It reaches neither NVDA nor the page; NVDA is unchanged
+- README: Trackpad Commander's Command-drag; the agent's guide names the gesture
+- Tests: new cases in `TestVOTrackpadCommands` and `TestE2EVoiceOverTrackpadCommander` (which expected the "isn't simulated" result)
+
 ## [0.398.1] - 2026-12-22
 
 ### Fixed
@@ -5598,6 +5605,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.399.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.1...v0.399.0
 [0.398.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.0...v0.398.1
 [0.398.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.397.1...v0.398.0
 [0.397.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.397.0...v0.397.1

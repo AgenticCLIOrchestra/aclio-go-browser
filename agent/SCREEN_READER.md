@@ -206,7 +206,9 @@ command and are said as that key (touch, tap and drag speak the cursor's item,
 and a two-finger flick up reads from the top): a flick right / left is VO+ArrowRight /
 VO+ArrowLeft, a double-tap VO+Space, a two-finger flick right / left starts /
 stops interacting, a two-finger rotate turns the rotor and a flick down / up
-moves by it. In VoiceOver's open menus (the Actions menu, the rotor menus,
+moves by it. In a text field VoiceOver interacts with, Command-drag (drag
+with modifier Command) changes what a flick right / left reads: word, line,
+sentence, paragraph, round again, saying the unit ("Line"). In VoiceOver's open menus (the Actions menu, the rotor menus,
 the Item Chooser and the choosers) a flick down / up is ArrowDown / ArrowUp
 and a double-tap Return, choosing the item; a two-finger scrub is Escape. A
 two-finger double-tap near the top of the trackpad is VO+M (the menu bar),

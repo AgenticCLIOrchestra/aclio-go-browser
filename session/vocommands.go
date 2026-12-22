@@ -459,10 +459,28 @@ func voiceOverUserGesture(b *Browser, g action.VOGestureName, mod action.VOGestu
 	u, ok := voUserGesture(a, mod, g)
 	if !ok && g == action.VOGestureDrag && mod == action.VOGestureModifierCommand {
 		// Apple's table: "Press Command while dragging your finger around
-		// on the trackpad in a text field" changes the granularity (word,
-		// line, sentence or paragraph). Apple prints no words for it, and
-		// it isn't simulated (low confidence it would say the unit's name).
-		return msg(fmt.Sprintf("Trackpad Commander, %s: in a text field VoiceOver changes the reading granularity (word, line, sentence or paragraph) with this gesture, but that isn't simulated: nothing happened, nothing was said, and it reached neither NVDA nor the page.", name))
+		// on the trackpad in a text field or while interacting with a text
+		// element" changes the granularity (word, line, sentence or
+		// paragraph) VoiceOver reads text by: in the text field VoiceOver
+		// interacts with, the next of voGranularities, for the flicks right
+		// / left (vocontrol.go). Apple prints no words for it: the unit's
+		// name is said (low confidence).
+		cur := voCursorOf(a)
+		if cur.control != "" {
+			t, n, err := voCursorItem(a)
+			if err != nil {
+				return nil, err
+			}
+			if n >= 0 && t.nodes[n].id == cur.control && voInteractKindOf(a, t, voElementOf(t, n)) == voTextControl {
+				a.hint = nil
+				voTakeKey(a)
+				cur.text.gran = (cur.text.gran + 1) % len(voGranularities)
+				unit := voGranularities[cur.text.gran]
+				sayVOOwn(a, voWords[voGranularityWords[unit]])
+				return msg(fmt.Sprintf("Trackpad Commander, %s (change the granularity with which VoiceOver reads text): VoiceOver reads the text field by %s now: flickRight / flickLeft read the next / previous %s from its position in the text (the VO arrows on the keyboard still read by word and line). It reached neither NVDA nor the page.", name, voTextUnits[unit], voTextUnits[unit]))
+			}
+		}
+		return msg(fmt.Sprintf("Trackpad Commander, %s: VoiceOver changes the reading granularity (word, line, sentence or paragraph) with this gesture in a text field or while interacting with a text element, but only a text field VoiceOver is interacting with is simulated (twoFingerFlickRight, VO+Shift+ArrowDown, starts interacting with one; a text element under the cursor without interacting is a known gap, low confidence): nothing happened, nothing was said, and it reached neither NVDA nor the page.", name))
 	}
 	if !ok {
 		return msg(fmt.Sprintf("Trackpad Commander, %s: VoiceOver has no command for this gesture with %s (a standard gesture takes no modifier; a preset's User command set, VoiceOverCommands, can assign one): nothing happened, and it reached neither NVDA nor the page.", name, mod))
