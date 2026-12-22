@@ -1096,6 +1096,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 	case mode == action.NVDAModeBrowse && pass:
 		// The field is spoken, then the switch to focus mode reported.
 		report := switchModeOnFocus(a, st, action.NVDAModeFocus, true)
+		passFocusDoc(a, fe)
 		say(a, fe)
 		report()
 	case mode == action.NVDAModeBrowse || (mode == action.NVDAModeFocus && st.auto && !pass):
@@ -1111,7 +1112,56 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		}
 		report()
 	default:
+		if !same {
+			passFocusDoc(a, fe)
+		}
 		say(a, fe)
+	}
+}
+
+// passFocusDoc keeps NVDA's focused browse mode document (docRoot) in step
+// with a focus spoken in focus mode, which browseFocus doesn't see: NVDA
+// picks the focus's tree interceptor on every focus change, pass-through or
+// not (api.setFocusObject, doPreGainFocus), so focus landing in focus mode in
+// a dialog's own document is in that document, and leaving it, in either
+// mode, is back to the page's (or an outer dialog's), whose cursor stayed
+// where it was. The dialog's cursor follows the focus, silently
+// (event_gainFocus's _set_selection). Only a focus into, inside or out of a
+// dialog's document rebuilds the buffer for it.
+func passFocusDoc(a *announcer, fe *preset.FocusedElement) {
+	st := a.nvda
+	if st == nil || a.cdp == nil {
+		return
+	}
+	inDialog := func(f *preset.FocusedElement) bool {
+		r, _ := innermostApp(f, innerDocs(st))
+		return r == "dialog" || r == "alertdialog"
+	}
+	into := inDialog(fe)
+	if !into && !inDialog(a.last) {
+		return
+	}
+	prev := st.docRoot
+	buf, err := vbufFor(a)
+	if err != nil {
+		return
+	}
+	if st.docRoot != prev {
+		noteDocMove(a, buf, prev)
+	}
+	if !into {
+		return
+	}
+	n, ok := buf.byBackend[nvdaNodeID(fe)]
+	if !ok {
+		n, ok = buf.byBackend[fe.NodeID]
+	}
+	if !ok {
+		return
+	}
+	if l, ok := buf.lineOf[n]; ok {
+		setCursor(st, buf, l, segOffset(buf, l, n))
+		st.stack = backendIDs(buf, buf.stackOf(n))
 	}
 }
 

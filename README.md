@@ -4786,7 +4786,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     document of its own (NVDA's `WebDialog` gets one when its parent is in one): focus moving into it says the dialog
     ("Settings", "dialog", its description or an alert dialog's text too) once, then the focus, and browse mode reads
     only inside it, with its own cursor; focus back in the page (or an outer dialog), that document's cursor is where
-    it was, and its line there is spoken first, in caret order ("button", "Delete"), then the focus.
+    it was, and its line there is spoken first, in caret order ("button", "Delete"), then the focus. That holds in
+    focus mode too (NVDA picks the focus's tree interceptor on every focus change): focus landing in the dialog on a
+    menu item or a field is in its document, so leaving it from there speaks the page's line first, and a focus moving
+    on to browse mode inside it doesn't say the dialog again.
   - **An application** has no browse mode document, and neither has a dialog inside one: with focus in it, NVDA
     passes every key to the page, in focus mode but with no mode sound, as nothing reports pass-through outside a
     document. None of browse mode's commands run there: Escape and the arrows reach the application (Escape doesn't
