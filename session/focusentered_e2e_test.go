@@ -77,6 +77,67 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 	}
 }
 
+// Focus landing on an element with an aria-activedescendant: Chromium fires
+// the focus event on the active descendant, so NVDA's focus is the item and
+// the element an ancestor focus enters. A menu says nothing (NVDA cancels
+// its speech, cutting off the dialog entered before it); a list box and a
+// grid are said as ancestors entered.
+func TestE2EFocusEnteredActiveDescendantContainer(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="before">Before</button>'
+		+ '<div role="menu" id="drill" aria-label="Choose drill action" tabindex="0" aria-activedescendant="rating">'
+		+ '<div role="group" aria-label="Drill down"><div role="menuitem" id="rating" aria-haspopup="dialog">Product rating</div>'
+		+ '<div role="menuitem">Price</div></div></div>'
+		+ '<div role="dialog" aria-label="Column chart"><div role="menu" id="opts" aria-label="Options" tabindex="0" aria-activedescendant="sum">'
+		+ '<div role="menuitem" id="sum" aria-posinset="1" aria-setsize="5">Summarize</div></div></div>'
+		+ '<div role="listbox" id="fruit" aria-label="Fruit" tabindex="0" aria-activedescendant="apple">'
+		+ '<div role="option" id="apple" aria-selected="true">Apple</div><div role="option" aria-selected="false">Pear</div></div>'
+		+ '<div role="grid" id="files" aria-label="Files" tabindex="0" aria-activedescendant="lib">'
+		+ '<div role="row"><div role="gridcell" id="lib">lib</div><div role="gridcell">src</div></div></div>'`))
+	do(t, b, js(`document.getElementById('before').focus()`))
+	TakeAnnouncements(b)
+
+	do(t, b, js(`document.getElementById('drill').focus()`))
+	_, nvda := heardBoth(t, b, "1 of 2", 2*time.Second)
+	if want := []string{"Drill down", "grouping", "Product rating", "opens dialog", "1 of 2"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("drill menu: NVDA %q, want %q", nvda, want)
+	}
+
+	do(t, b, js(`document.getElementById('opts').focus()`))
+	cut := map[string]bool{}
+	deadline := time.Now().Add(2 * time.Second)
+	for _, heard := cut["Summarize"]; !heard && time.Now().Before(deadline); _, heard = cut["Summarize"] {
+		for _, a := range TakeAnnouncements(b) {
+			if a.NVDA {
+				cut[a.Text] = a.NVDACutOff
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, ok := cut["Options"]; ok {
+		t.Errorf("widget menu: NVDA said its name (%v)", cut)
+	}
+	if c, ok := cut["Summarize"]; !ok || c {
+		t.Errorf("widget menu: Summarize heard %v, cut off %v; want heard whole (%v)", ok, c, cut)
+	}
+	if c, ok := cut["Column chart"]; !ok || !c {
+		t.Errorf("widget menu: the dialog heard %v, cut off %v; want cut off (%v)", ok, c, cut)
+	}
+
+	do(t, b, js(`document.getElementById('fruit').focus()`))
+	_, nvda = heardBoth(t, b, "1 of 2", 2*time.Second)
+	if want := []string{"Fruit", "list", "Apple", "1 of 2"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("list box: NVDA %q, want %q", nvda, want)
+	}
+
+	do(t, b, js(`document.getElementById('files').focus()`))
+	_, nvda = heardBoth(t, b, "", 2*time.Second)
+	if len(nvda) < 2 || nvda[0] != "Files" || nvda[1] != "table" || !slices.Contains(nvda, "lib") {
+		t.Errorf("grid: NVDA %q, want Files · table, then lib", nvda)
+	}
+}
+
 // Tabbing to a link in a data table's cell: NVDA says the cell as focus
 // enters it, before the link: its name (Chromium names a cell from its
 // contents, and NVDA leaves a named cell's role unsaid), its row's and
