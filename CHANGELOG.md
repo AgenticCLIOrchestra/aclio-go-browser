@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.391.0] - 2026-12-22
+
+### Changed
+- VoiceOver reads the colour input's chooser, the simulated Windows "Color" dialog, as it reads the file chooser's Open dialog, instead of going silent while the dialog took every key. On a Mac Chrome opens AppKit's shared colour panel and makes it key (`[[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil]`, `components/remote_cocoa/app_shim/color_panel_bridge.mm`), so VoiceOver speaks there; that panel ("Colors") isn't simulated, so VoiceOver gets the Windows dialog with its Windows strings, worded with low confidence (Apple prints none)
+  - As it opens: "Color", "dialog", then "OK", "button" and its hint (`sayJSDialogVO`); with `VoiceOverDialogTextOff`, OK alone
+  - Tab / Shift+Tab: each control in VoiceOver's focus wording, a field as "Red:", "255", "edit text" and its hint (no "selected": VoiceOver's focus wording has none for the selected number, as for the Open dialog's File name); typing, Backspace and the caret keys echoed as in `prompt()`'s field (`voiceOverEdit`, `voiceOverEcho`)
+  - VO+ArrowRight / VO+ArrowLeft go over the title and the controls, focus following onto a control (a field's number selected, as Tab has it); VO+Space presses the button the cursor is on (OK chooses the colour, Cancel leaves it) or focuses the field
+  - Closing it, VoiceOver speaks the page's focus again (`voDescribeFocus`), then the input's value change as before
+  - Control+A (Windows) and Command+A (a Mac) in a field select its number, for both readers, as in `prompt()`'s field (`jsIsSelectAll` / `jsSelectAllKey`, shared with it); before, Control+A did nothing in the Color dialog's fields, and NVDA now says "255 selected", as a Windows edit control does
+  - NVDA is otherwise unchanged: its speech, keys and results in the Color dialog are the same
+- Removed `quietVO` / `voCutOffs`, which muted VoiceOver in the dialog; the action's report says VoiceOver read it
+- README: the colour chooser's paragraph; `TestE2EColorChooser` asserts VoiceOver's feed for opening, Tab, typing, VO+ArrowRight / VO+ArrowLeft, VO+Space on OK and Cancel, and closing, plus Command+A, VO+ArrowRight / VO+Space with VoiceOver's cursor tracking off, and `VoiceOverDialogTextOff`
+
 ## [0.390.0] - 2026-12-22
 
 ### Added
@@ -5439,6 +5452,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.391.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.390.0...v0.391.0
 [0.390.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.389.0...v0.390.0
 [0.389.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.388.0...v0.389.0
 [0.388.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.387.1...v0.388.0

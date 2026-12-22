@@ -201,16 +201,26 @@ func TestE2EDatePickerPopup(t *testing.T) {
 	}
 }
 
-// A colour input opens Windows' Color dialog, which NVDA alone reads: "Color",
-// "dialog", then OK; Tab goes round OK, Cancel and the Red:, Green: and
-// Blue: fields; Enter gives the input the colour (input, change), Escape
-// leaves it. VoiceOver hears only the input's new value.
+// A colour input opens Windows' Color dialog: NVDA reads "Color", "dialog",
+// then OK; Tab goes round OK, Cancel and the Red:, Green: and Blue: fields;
+// Enter gives the input the colour (input, change), Escape leaves it.
+// VoiceOver reads the same dialog as it reads the Open dialog: its title,
+// "dialog", the focused control in its words, its typing echo, its cursor
+// over the dialog (VO+Space pressing a button), and the page's focus again
+// as it closes, then the input's new value.
 func TestE2EColorChooser(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "c")
+	voButton := func(name string) []string {
+		return []string{name, "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}
+	}
+	voField := func(name, value string) []string {
+		return []string{name, value, "edit text", onIn("edit text", "dialog"), "To enter text in this field, type."}
+	}
+	voOpened := append([]string{"Color", "dialog"}, voButton("OK")...)
 	nvda, vo, results := browseStep(t, b, press("Space"))
-	if want := []string{"Color", "dialog", "OK", "button"}; !slices.Equal(nvda, want) || len(vo) != 0 {
-		t.Errorf("Space on the colour input: NVDA %q, VoiceOver %q, want %q, nothing", nvda, vo, want)
+	if want := []string{"Color", "dialog", "OK", "button"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voOpened) {
+		t.Errorf("Space on the colour input: NVDA %q, VoiceOver %q, want %q, %q", nvda, vo, want, voOpened)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], `"Color" dialog (red 255, green 0, blue 0)`) {
 		t.Errorf("Space on the colour input: results %q", results)
@@ -222,18 +232,18 @@ func TestE2EColorChooser(t *testing.T) {
 		t.Error("a click with the Color dialog open succeeded")
 	}
 	for _, s := range []struct {
-		key  string
-		nvda []string
+		key      string
+		nvda, vo []string
 	}{
-		{"Tab", []string{"Cancel", "button"}},
-		{"Tab", []string{"Red:", "edit", "selected 255"}},
-		{"Tab", []string{"Green:", "edit", "selected 0"}},
-		{"Shift+Tab", []string{"Red:", "edit", "selected 255"}},
-		{"Tab", []string{"Green:", "edit", "selected 0"}},
-		{"NVDA+t", []string{"Color"}},
+		{"Tab", []string{"Cancel", "button"}, voButton("Cancel")},
+		{"Tab", []string{"Red:", "edit", "selected 255"}, voField("Red:", "255")},
+		{"Tab", []string{"Green:", "edit", "selected 0"}, voField("Green:", "0")},
+		{"Shift+Tab", []string{"Red:", "edit", "selected 255"}, voField("Red:", "255")},
+		{"Tab", []string{"Green:", "edit", "selected 0"}, voField("Green:", "0")},
+		{"NVDA+t", []string{"Color"}, nil},
 	} {
-		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || len(vo) != 0 {
-			t.Errorf("%s in the Color dialog: NVDA %q, VoiceOver %q, want %q, nothing", s.key, nvda, vo, s.nvda)
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || !slices.Equal(vo, s.vo) {
+			t.Errorf("%s in the Color dialog: NVDA %q, VoiceOver %q, want %q, %q", s.key, nvda, vo, s.nvda, s.vo)
 		}
 	}
 	// The window over the dialog gives focus back to the field, its number
@@ -242,12 +252,25 @@ func TestE2EColorChooser(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("Escape")); !slices.Equal(nvda, []string{"Color", "dialog", "Green:", "edit", "selected 0"}) || len(vo) != 0 {
 		t.Errorf("Escape from the window over the Color dialog: NVDA %q, VoiceOver %q", nvda, vo)
 	}
-	if nvda, vo, _ := browseStep(t, b, typeKeys("128")); !slices.Equal(nvda, []string{"1", "selection removed", "2", "8"}) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, typeKeys("128")); !slices.Equal(nvda, []string{"1", "selection removed", "2", "8"}) || !slices.Equal(vo, []string{"1", "2", "8"}) {
 		t.Errorf("typing in Green: NVDA %q, VoiceOver %q", nvda, vo)
 	}
+	// VoiceOver's cursor goes over the dialog, focus following it onto a
+	// field (its number selected), to the title at the start.
+	for _, s := range []struct {
+		key      string
+		nvda, vo []string
+	}{
+		{"VO+ArrowRight", []string{"Blue:", "edit", "selected 0"}, voField("Blue:", "0")},
+		{"VO+ArrowLeft", []string{"Green:", "edit", "selected 128"}, voField("Green:", "128")},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || !slices.Equal(vo, s.vo) {
+			t.Errorf("%s in the Color dialog: NVDA %q, VoiceOver %q, want %q, %q", s.key, nvda, vo, s.nvda, s.vo)
+		}
+	}
 	nvda, vo, results = browseStep(t, b, press("Enter"))
-	if want := []string{"main landmark", "Paint", "color chooser", "100 percent red 0 percent green 0 percent blue", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, []string{"number sign ff8000"}) {
-		t.Errorf("OK: NVDA %q, VoiceOver %q, want %q, the new value", nvda, vo, want)
+	if want := []string{"main landmark", "Paint", "color chooser", "100 percent red 0 percent green 0 percent blue", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, []string{"Paint", "number sign ff0000", "color well", "number sign ff8000"}) {
+		t.Errorf("OK: NVDA %q, VoiceOver %q, want %q, the page's focus then the new value", nvda, vo, want)
 	}
 	if len(results) != 1 || results[0] != "Pressed OK: the Color dialog closed, choosing #ff8000." {
 		t.Errorf("OK: results %q", results)
@@ -258,25 +281,53 @@ func TestE2EColorChooser(t *testing.T) {
 	if dialogOpen(gateOf(b)) {
 		t.Fatal("the Color dialog is still open")
 	}
+	voBack := []string{"Paint", "number sign ff8000", "color well"}
 	// A click opens it too; Escape leaves the colour.
-	if nvda, _, _ := browseStep(t, b, click("#c")); !slices.Equal(nvda, []string{"Color", "dialog", "OK", "button"}) {
-		t.Errorf("clicking the colour input: NVDA %q", nvda)
+	if nvda, vo, _ := browseStep(t, b, click("#c")); !slices.Equal(nvda, []string{"Color", "dialog", "OK", "button"}) || !slices.Equal(vo, voOpened) {
+		t.Errorf("clicking the colour input: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Escape"))
-	if want := []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || len(vo) != 0 {
-		t.Errorf("Escape: NVDA %q, VoiceOver %q, want %q, nothing", nvda, vo, want)
+	if want := []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) {
+		t.Errorf("Escape: NVDA %q, VoiceOver %q, want %q, %q", nvda, vo, want, voBack)
 	}
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ')`); v != "#ff8000 " {
 		t.Errorf("Escape: %q", v)
 	}
+	// VO+Space presses the button VoiceOver's cursor is on: OK, where it
+	// starts, chooses the colour; Cancel leaves it.
+	browseStep(t, b, click("#c"))
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !slices.Equal(vo, []string{"Color"}) {
+		t.Errorf("VO+ArrowLeft onto the title: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !slices.Equal(vo, voButton("OK")) {
+		t.Errorf("VO+ArrowRight back onto OK: VoiceOver %q", vo)
+	}
+	nvda, vo, results = browseStep(t, b, press("VO+Space"))
+	if !slices.Equal(nvda, []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || !slices.Equal(vo, voBack) ||
+		len(results) != 1 || results[0] != "VoiceOver pressed OK: the Color dialog closed, choosing #ff8000." {
+		t.Errorf("VO+Space on OK: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	browseStep(t, b, click("#c"))
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !slices.Equal(nvda, []string{"Cancel", "button"}) || !slices.Equal(vo, voButton("Cancel")) {
+		t.Errorf("VO+ArrowRight onto Cancel: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if _, vo, results := browseStep(t, b, press("VO+Space")); !slices.Equal(vo, voBack) || len(results) != 1 || results[0] != "VoiceOver pressed Cancel: the Color dialog closed, and the colour input kept its colour." {
+		t.Errorf("VO+Space on Cancel: VoiceOver %q, results %q", vo, results)
+	}
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the Color dialog is still open after VO+Space")
+	}
+	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ')`); v != "#ff8000 " {
+		t.Errorf("VO+Space: %q", v)
+	}
 	// Alt+F4, Windows' close key, cancels as Escape does, from a field with a
-	// colour typed into it: the input keeps its colour, NVDA says the same,
-	// VoiceOver nothing, and the page gets no keydown.
+	// colour typed into it: the input keeps its colour, NVDA and VoiceOver
+	// say the same, and the page gets no keydown.
 	if _, err := b.active.Evaluate(`window.keydowns = 0; addEventListener("keydown", () => window.keydowns++, true)`); err != nil {
 		t.Fatal(err)
 	}
 	browseStep(t, b, click("#c"), press("Tab"), press("Tab"), typeKeys("9"))
-	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); !slices.Equal(nvda, []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || len(vo) != 0 ||
+	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); !slices.Equal(nvda, []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || !slices.Equal(vo, voBack) ||
 		len(results) != 1 || results[0] != "Alt+F4: the Color dialog closed, and the colour input kept its colour." {
 		t.Errorf("Alt+F4: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
@@ -286,6 +337,45 @@ func TestE2EColorChooser(t *testing.T) {
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ') + window.keydowns`); v != "#ff8000 0" {
 		t.Errorf("Alt+F4: %q", v)
 	}
+	// Command+A, as a Mac sends select all, selects a field's number as it
+	// does in prompt()'s field.
+	browseStep(t, b, click("#c"), press("Tab"), press("Tab"), press("ArrowRight"))
+	nvda, vo, _ = browseStep(t, b, press("Meta+a"))
+	if !slices.Equal(nvda, []string{"255 selected"}) || !slices.Equal(vo, []string{"255", "selected"}) {
+		t.Errorf("Command+A in Red: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, press("Escape"))
+	// With VoiceOver's cursor tracking off, VO+ArrowRight reads the next
+	// control without moving focus; VO+Space on a field focuses it; typing
+	// goes there, and OK then chooses the colour.
+	browseStep(t, b, press("VO+Shift+Fn+F3"), click("#c"))
+	if nvda, vo, _ = browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !slices.Equal(vo, voButton("Cancel")) {
+		t.Errorf("tracking off, VO+ArrowRight onto Cancel: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, press("VO+ArrowRight"))
+	if nvda, vo, _ = browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !slices.Equal(vo, voField("Green:", "128")) {
+		t.Errorf("tracking off, VO+ArrowRight onto Green: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ = browseStep(t, b, press("VO+Space")); !slices.Equal(nvda, []string{"Green:", "edit", "selected 128"}) || !slices.Equal(vo, voField("Green:", "128")) {
+		t.Errorf("tracking off, VO+Space on Green: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ = browseStep(t, b, typeKeys("1")); !slices.Equal(nvda, []string{"1", "selection removed"}) {
+		t.Errorf("tracking off, typing in Green: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, press("VO+ArrowLeft"), press("VO+ArrowLeft"), press("VO+ArrowLeft"))
+	_, vo, results = browseStep(t, b, press("VO+Space"))
+	if !slices.Equal(vo, []string{"Paint", "number sign ff8000", "color well", "number sign ff0100"}) || len(results) != 1 || results[0] != "VoiceOver pressed OK: the Color dialog closed, choosing #ff0100." {
+		t.Errorf("tracking off, VO+Space on OK: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, b, press("VO+Shift+Fn+F3"))
+	// With VoiceOverDialogTextOff it says only OK as the dialog opens.
+	SetVoiceOverDialogText(b, false)
+	_, vo, _ = browseStep(t, b, click("#c"))
+	if !slices.Equal(vo, voButton("OK")) {
+		t.Errorf("dialog text off: VoiceOver %q, want %q", vo, voButton("OK"))
+	}
+	browseStep(t, b, press("Escape"))
+	SetVoiceOverDialogText(b, true)
 }
 
 // monthWeekPage has a month, a week and a datetime-local input, each

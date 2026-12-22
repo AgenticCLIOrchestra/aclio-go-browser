@@ -45,12 +45,29 @@ import (
 // (comdlg32's resources, which neither reference holds): low confidence;
 // Chrome's ChooseColor flags (CC_FULLOPEN) are medium confidence.
 //
-// VoiceOver hears none of it: on a Mac Chrome opens AppKit's colour panel
-// (NSColorPanel), which isn't simulated, and VoiceOver's speech for the
-// page goes on as before: the dialog's speech is NVDA's alone
-// (colorChooserKeyLocked keeps VoiceOver out of what a key says there), and
-// VoiceOver hears the colour the input gets as the value change it hears
-// today.
+// VoiceOver, whatever NVDA's mode, reads the dialog as it reads the file
+// chooser's Open dialog (filechooser.go) and a JavaScript dialog (see
+// jsdialog.go). On a Mac, Chrome opens AppKit's shared colour panel and
+// makes it key ([[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil],
+// components/remote_cocoa/app_shim/color_panel_bridge.mm), so VoiceOver speaks there;
+// that panel (titled "Colors" in AppKit, with controls of its own) isn't
+// simulated: VoiceOver gets the same simulated Windows Color dialog, its
+// strings Windows' as the file chooser keeps Windows' Open strings, so its
+// wording is of low confidence (Apple prints none). With "Automatically
+// speak text in dialog boxes" taken as on, it says as the dialog opens its
+// title, its role word (voWords["jsDialog"]), then the focused OK button in
+// its focus wording (sayJSDialogVO, voAnnounce: "OK", "button", …); with it
+// off (VoiceOverDialogTextOff), OK alone. Tab and Shift+Tab are spoken as
+// any focus change, a field as its name, value and role ("Red:", "255",
+// "edit text", …: VoiceOver's focus wording has no word for the number
+// selected in it, as for the Open dialog's File name); typing, the deleting
+// keys, the caret and selection keys are echoed as in a prompt's field
+// (voiceOverEdit, voiceOverEcho). VO+ArrowRight / VO+ArrowLeft go over the
+// title and the controls, focus following onto a control, and VO+Space
+// presses the button the cursor is on, or focuses the field it is on
+// (jsDialogVOKey, jsVOItems). Closing the dialog, VoiceOver speaks the
+// page's focus again (voDescribeFocus), then hears the input's value change
+// as any.
 
 // colorChooserKind is the Color dialog's jsDialog kind.
 const colorChooserKind = "colorchooser"
@@ -141,8 +158,8 @@ func colorChooserOpened(b *Browser) *string {
 }
 
 // openColorChooser makes the Color dialog NVDA's to handle, its fields
-// holding value's red, green and blue, focus on OK, and NVDA says it.
-// VoiceOver isn't told.
+// holding value's red, green and blue, focus on OK, and NVDA says it, then
+// VoiceOver.
 func openColorChooser(a *announcer, value string) *jsDialog {
 	jd := &jsDialog{kind: colorChooserKind, title: colorChooserTitle, focus: jsOK}
 	c, err := strconv.ParseUint(strings.TrimPrefix(value, "#"), 16, 32)
@@ -153,13 +170,15 @@ func openColorChooser(a *announcer, value string) *jsDialog {
 		jd.colors[i] = strconv.Itoa(int(c >> (16 - 8*i) & 255))
 	}
 	a.nvda.jsDialog = jd
+	a.hint = nil // VoiceOver's pending hint is for the page, frozen now
 	sayJSDialogControl(a, jd)
+	sayJSDialogVO(a, jd)
 	return jd
 }
 
 // colorChooserResult is what an action that opened the Color dialog reports.
 func colorChooserResult(jd *jsDialog) string {
-	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape or Alt+F4 cancels. VoiceOver hears nothing of it.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
+	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape or Alt+F4 cancels. VoiceOver read it too (Chrome's colour panel on a Mac isn't simulated: VoiceOver gets the same dialog, worded with low confidence); VO+ArrowRight / VO+ArrowLeft go over it, and VO+Space presses the button VoiceOver's cursor is on.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
 }
 
 // colorChooserHex is the colour the Color dialog's fields make, "#rrggbb":
@@ -195,10 +214,9 @@ func colorFocus(a *announcer, jd *jsDialog, c jsControl) {
 
 // colorChooserKeyLocked handles k in the Color dialog jd with a.mu held (the
 // report commands and NVDA's typing echo done): what to report back, and
-// when it closes the dialog, whether it chooses the colour. VoiceOver says
-// nothing of it.
+// when it closes the dialog, whether it chooses the colour. VoiceOver
+// speaks a focus change, and echoes a field's editing (jsFieldKey).
 func colorChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
-	defer quietVO(a, len(a.said), voCutOffs(a))
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
 	ctrls := colorChooserControls
 	switch {
@@ -219,20 +237,26 @@ func colorChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accep
 			i = (i + 1) % len(ctrls)
 		}
 		colorFocus(a, jd, ctrls[i])
+		sayJSDialogVO(a, jd) // after colorFocus: jd.focus is the control again, not jsField
 		return "The Color dialog: focus moved.", false, false
 	case bare && (k.base == "Enter" || (k.base == "Space" && k.plain() && colorField(jd.focus) < 0)):
 		if jd.focus == jsCancel {
 			return "Pressed Cancel: the Color dialog closed, and the colour input kept its colour.", false, true
 		}
 		return fmt.Sprintf("Pressed OK: the Color dialog closed, choosing %s.", colorChooserHex(jd)), true, true
-	case colorField(jd.focus) >= 0 && !k.nvda && !k.meta:
+	case colorField(jd.focus) >= 0 && (jsIsSelectAll(k) || (!k.nvda && !k.meta)):
 		i, c := colorField(jd.focus), jd.focus
 		if jd.colorAt != i {
 			jd.colorAt, jd.text = i, []rune(jd.colors[i])
 			jsSelectAll(jd, false)
 		}
 		jd.focus = jsField
-		msg := jsFieldKey(a, jd, k)
+		var msg string
+		if jsIsSelectAll(k) {
+			msg = jsSelectAllKey(a, jd, "the Color dialog")
+		} else {
+			msg = jsFieldKey(a, jd, k)
+		}
 		jd.focus = c
 		jd.colors[i] = string(jd.text)
 		return msg, false, false
@@ -242,45 +266,12 @@ func colorChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accep
 	return "The Color dialog: that key does nothing here, and it didn't reach the page.", false, false
 }
 
-// voCutOffs is which of the current batch's items VoiceOver's speech was
-// cut off on, so quietVO can put them back.
-func voCutOffs(a *announcer) []bool {
-	from := min(a.batchFrom, len(a.said))
-	out := make([]bool, len(a.said)-from)
-	for i := range out {
-		out[i] = a.said[from+i].VoiceOverCutOff
-	}
-	return out
-}
-
-// quietVO takes VoiceOver out of what was said from from on, and puts back
-// its cut-off marks on the batch before (cut, from voCutOffs): in the Color
-// dialog, VoiceOver hears nothing.
-func quietVO(a *announcer, from int, cut []bool) {
-	start := min(a.batchFrom, len(a.said))
-	for i, c := range cut {
-		if start+i < from && start+i < len(a.said) {
-			a.said[start+i].VoiceOverCutOff = c
-		}
-	}
-	if from > len(a.said) {
-		return
-	}
-	kept := a.said[:from]
-	for _, it := range a.said[from:] {
-		it.VoiceOver, it.VoiceOverCutOff = false, false
-		if it.NVDA {
-			kept = append(kept, it)
-		}
-	}
-	a.said = kept
-}
-
 // closeColorChooser closes the Color dialog jd, giving the colour input the
 // colour its fields make with accept. Focus back in the page, NVDA speaks
-// the page's focus again (returnToDocument); VoiceOver, which didn't hear
-// the dialog, isn't told. The colour is set after that, so the input's
-// value change is heard after it, by both readers.
+// the page's focus again (returnToDocument), and VoiceOver too, whatever
+// NVDA's mode (voDescribeFocus), as after the Open dialog. The colour is set
+// after that, so the input's value change is heard after it, by both
+// readers.
 func closeColorChooser(b *Browser, jd *jsDialog, accept bool) error {
 	a := b.announcer
 	if pending := releaseDialog(a.gate); pending != nil {
@@ -295,9 +286,14 @@ func closeColorChooser(b *Browser, jd *jsDialog, accept bool) error {
 	last := a.last
 	processLocked(a)
 	syncClipboard(a)
-	if a.cdp != nil && a.last == last && modeOf(a.nvda) != action.NVDAModeSleep {
-		if buf, err := vbufFor(a); err == nil {
-			returnToDocument(a, buf)
+	if a.cdp != nil && a.last == last {
+		if modeOf(a.nvda) != action.NVDAModeSleep {
+			if buf, err := vbufFor(a); err == nil {
+				returnToDocument(a, buf)
+			}
+		}
+		if items, err := voDescribeFocus(a); err == nil {
+			sayVO(a, items...)
 		}
 	}
 	a.mu.Unlock()
