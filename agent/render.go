@@ -304,9 +304,15 @@ only those the page itself marks.`
 // braille display output (preset.Preset's VoiceOverBraille) what it shows.
 const voiceOverBrailleGuide = `VoiceOver shows each item its cursor or focus lands on on a braille display
 here, given as "VoiceOver braille: …" after what VoiceOver said: the parts it
-speaks, with aria-braillelabel in place of the name and
-aria-brailleroledescription in place of the role word. With Braille Keyboard
-Input on (VO+Y), d+Space and k+Space pan the display left and right.`
+speaks of each item, with aria-braillelabel in place of the name and
+aria-brailleroledescription in place of the role word. Unless the preset
+turns VoiceOver Utility's "Show multiple items" off, the line also has the
+items beside it on the same visual line of the page, with a second row of ⣀
+(dots 7 and 8) under the cursor's item; ⢀ and ⡀ (dots 8 and 7) either side
+of a text field's insertion point. With Braille Keyboard Input on (VO+Y),
+d+Space and k+Space pan the display left and right, a word never split, on
+to the previous or next line at either end, without moving the VoiceOver
+cursor.`
 
 // voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
 // off that it won't hear them.

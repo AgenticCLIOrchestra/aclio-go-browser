@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.388.0] - 2026-12-22
+
+### Added
+- VoiceOver's braille display output (`Preset.VoiceOverBraille`) follows what Apple documents as VoiceOver's default (vo15607), where it showed only the spoken parts of the one item under the cursor. Off, every feed, golden and result is byte-identical
+  - Multiple items: "By default, VoiceOver shows multiple items on a braille display and not just where the VoiceOver cursor is focused". The line is the items VO+ArrowLeft / VO+ArrowRight walk through on the same visual line of the page as the cursor's (their line boxes overlapping), each its text and role word with `aria-braillelabel` / `aria-brailleroledescription` swapped in, joined by one blank cell. With `<a>Home</a> <button aria-braillelabel="OK" aria-brailleroledescription="btn">Okay</button> <a>News</a>` on one line, VO+ArrowRight onto the button shows "Home link OK btn News link"
+  - The cursor: "In multi-item mode VoiceOver raises dots 7 and 8 to indicate the position of the VoiceOver cursor". The braille announcement has a second row, after a newline, of `⣀` (dots 7-8) under the cursor's item's cells, which `DescribeAnnouncement` lines up under them. A focused text field's insertion point is dot 8 (`⢀`) under the cell before it and dot 7 (`⡀`) under the cell after it
+  - Word wrap: "VoiceOver wraps long words that don't fit on the current braille line to the next line, which is displayed after you pan". A window never ends inside a word (`preset.VoiceOverBrailleWindows`). The display shows the window the cursor (or insertion point) is in, as it "pans when necessary to follow" the cursor
+  - A text field's insertion point is read when focus lands in it; moving the caret or typing afterwards doesn't refresh it. On focus the cursor's item is worded as its neighbours are (name, then role word), not as the focus speech with its context. A line reads at most 20 items each side of the cursor's item, to bound the per-item page reads (not the focus cost: with the display on, each focus change also reads the whole VoiceOver tree, about 0.5-1.2 s per Tab press on a page of 4,000 items against 0.17-0.2 s with it off). Panning past a line cut at 20 items goes on with the rest of that line
+  - Panning crosses lines, "even wrapping to the previous or next line": Dot 5 + Space past a line's end shows the next line, Dot 2 + Space past its start the previous one. It says nothing and doesn't move the VoiceOver cursor. This replaces "moving on to the next/previous item isn't simulated". At the page's first or last line the display stays
+  - `Preset.VoiceOverBrailleLayout` (`session.SetVoiceOverBrailleLayout`), VoiceOver Utility > Braille > Layout (cpvoubralayout), each on by default: `SingleItem` turns "Show multiple items" off ("only the item in the VoiceOver cursor is shown", the line as before, no dots 7-8), `CursorDotsOff` turns "Use dots 7 and 8 to indicate VoiceOver cursor" off, `WordWrapOff` turns "Use word wrap" off. Auto Advance Duration isn't simulated
+  - Confidence: the quoted behaviour is Apple's; the rest stays low, in `voBrailleTable` (`preset/voiceover_braille.go`): 40 cells, uncontracted, one blank cell between items, the dots row's characters
+  - NVDA is unchanged: its braille keys and speech stay as they are, and nothing here reaches its feed
+
+### Fixed
+- VoiceOver's braille display: on focus, the ancestor context VoiceOver speaks with the element has its `aria-braillelabel` / `aria-brailleroledescription` substituted too, not only the focused element's. Focus on a button in `<div role="group" aria-label="Sort by" aria-brailleroledescription="grp">` shows "grp" where VoiceOver says "group". This removes the known limit
+
+### Changed
+- README: "Braille display output" and Braille Keyboard Input's panning describe multi-item lines, dots 7-8, word wrap, line-crossing pans and the Layout settings; the agent's prompt (with the setting on) too
+- Tests: `TestVoiceOverBrailleLine`, `TestVoiceOverBrailleSubstitutions`, `TestVoiceOverBrailleWindow` (word wrap), new `TestVoiceOverBrailleItems`, `TestVoiceOverBrailleContextSubstitutions`; `TestVOBraillePanned`, new `TestVOBraillePannedLines`; `TestE2EVoiceOverBrailleFocusWording`, `TestE2EVoiceOverBrailleOutput` (a multi-item line, cursor dots, line-crossing pans, a group's context, a text field's insertion point); `TestDescribeAnnouncement` has a dots row
+
 ## [0.387.1] - 2026-12-21
 
 ### Fixed
@@ -5389,6 +5409,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.388.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.387.1...v0.388.0
 [0.387.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.387.0...v0.387.1
 [0.387.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.22...v0.387.0
 [0.386.22]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.386.21...v0.386.22
