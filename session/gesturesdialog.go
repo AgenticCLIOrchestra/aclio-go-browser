@@ -24,8 +24,10 @@ import (
 // It lists the scripts a gesture can be given here, those
 // NVDASettings.Gestures binds (preset.NVDAGestureItems' quick navigation,
 // preset.NVDAGlobalScripts), not NVDA's other scripts, whose keys aren't
-// simulated as bindable (preset.Validate refuses them), nor the "Emulated
-// system keyboard keys" category. Titled "Input Gestures", its controls, in
+// simulated as bindable (preset.Validate refuses them). Its "Emulated
+// system keyboard keys" category (SCRCAT_KBEMU) lists the braille
+// keyboard's modifier toggles (braille_toggleShift, …), not the system
+// keys NVDA lets a gesture emulate. Titled "Input Gestures", its controls, in
 // tab order:
 //   - "&Filter by:" (pgettext "inputGestures"), an edit: typing in it
 //     unselects the tree and lists the scripts whose name holds every word

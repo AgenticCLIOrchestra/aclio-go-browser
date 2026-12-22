@@ -344,10 +344,20 @@ end to the next or previous line), braille:routing1 to braille:routing40 route
 to that cell (moving a field's caret, browse mode's caret or the review cursor
 there, silently; on the cursor's own cell, or on an object with an action, they activate it),
 braille:previousLine and braille:nextLine move by line silently,
-braille:toFocus shows the focus again. Its braille keyboard types: braille:dots1+2
+braille:toFocus shows the focus again. Two or more routing keys at once,
+braille:routing3+routing9, select the text from the first cell up to the last
+(in browse mode or a focused field) and NVDA says what is selected;
+braille:reportFormatting3 says the formatting of the text under that cell, as
+NVDA+F does. Its braille keyboard types: braille:dots1+2
 presses those dots (uncontracted English braille), braille:space a space,
 braille:dot7 erases the last cell, braille:dot8 enters, braille:dot7+8 translates
-what is pending. The keys do nothing while NVDA sleeps.`
+what is pending. braille:toggleControl (also toggleShift, toggleAlt,
+toggleWindows, toggleNVDAKey, toggleControlShift, toggleAltShift,
+toggleWindowsShift, toggleNVDAKeyShift, toggleControlAlt,
+toggleControlAltShift) holds that modifier for the next character typed on the
+braille keyboard, which then is pressed as a shortcut (braille:toggleControl
+then braille:dots1 is Control+A); pressed again it lets go. The keys do nothing
+while NVDA sleeps.`
 
 // voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
 // off that it won't hear them.

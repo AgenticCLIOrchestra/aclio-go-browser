@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -69,7 +70,7 @@ func TestInputGesturesDialog(t *testing.T) {
 
 	from := len(a.said)
 	openGesturesDialog(a)
-	if got, want := said(from), []string{"Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 13"}; !reflect.DeepEqual(got, want) {
+	if got, want := said(from), []string{"Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("open: NVDA said %q, want %q", got, want)
 	}
 	if got := settingsWindow(nil, st.settingsPanel).title; got != "Input Gestures" {
@@ -80,17 +81,40 @@ func TestInputGesturesDialog(t *testing.T) {
 	for _, c := range st.settingsPanel.gestures.all {
 		cats = append(cats, c.name)
 	}
-	if want := []string{"Braille", "Browse mode", "Configuration", "Document formatting", "Input", "Miscellaneous", "Mouse", "Object navigation",
+	if want := []string{"Braille", "Browse mode", "Configuration", "Document formatting", "Emulated system keyboard keys", "Input", "Miscellaneous", "Mouse", "Object navigation",
 		"Speech", "System caret", "System focus", "Text review", "Tools"}; !reflect.DeepEqual(cats, want) {
 		t.Errorf("categories %q, want %q", cats, want)
 	}
-	step("ArrowDown", "Browse mode", "collapsed", "2 of 13", "level 1")
-	step("ArrowDown", "Configuration", "collapsed", "3 of 13", "level 1")
-	step("ArrowDown", "Document formatting", "collapsed", "4 of 13", "level 1")
+	// The braille display's routing scripts under Braille, the braille
+	// keyboard's modifier toggles under Emulated system keyboard keys
+	// (SCRCAT_KBEMU), by their descriptions.
+	listed := func(cat string) []string {
+		var out []string
+		for _, c := range st.settingsPanel.gestures.all {
+			if c.name == cat {
+				for _, s := range c.scripts {
+					out = append(out, s.display)
+				}
+			}
+		}
+		return out
+	}
+	for _, want := range []string{"Reports formatting info for the text under this braille cell", "Selects the text from the first up to the last braille cell"} {
+		if got := listed("Braille"); !slices.Contains(got, want) {
+			t.Errorf("Braille lists %q, without %q", got, want)
+		}
+	}
+	if got := listed("Emulated system keyboard keys"); len(got) != 11 || got[0] != "Virtually toggles the alt and shift keys to emulate a keyboard shortcut with braille input" ||
+		!slices.Contains(got, "Virtually toggles the left windows key to emulate a keyboard shortcut with braille input") {
+		t.Errorf("Emulated system keyboard keys lists %q", got)
+	}
+	step("ArrowDown", "Browse mode", "collapsed", "2 of 14", "level 1")
+	step("ArrowDown", "Configuration", "collapsed", "3 of 14", "level 1")
+	step("ArrowDown", "Document formatting", "collapsed", "4 of 14", "level 1")
 	step("ArrowRight", "expanded")
 	step("ArrowDown")
 	// A category's context menu is empty: nothing pops up.
-	step("ArrowLeft", "level 1", "Document formatting", "expanded", "4 of 13")
+	step("ArrowLeft", "level 1", "Document formatting", "expanded", "4 of 14")
 	if got := step("Applications", []string{}...); !strings.Contains(got, "empty") {
 		t.Errorf("a category's context menu: %q", got)
 	}

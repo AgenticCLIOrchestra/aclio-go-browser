@@ -1216,6 +1216,14 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // to speech output", and braille_cycleUnicodeNormalization
 // (BrailleUnicodeNormalization), which isn't blocked. So is
 // toggleReportSpellingErrorsInBraille, reportSpellingErrors2's braille bit.
+// So are the braille display's braille_reportFormatting and
+// braille_selectRange, which a display's routing keys run (the session's
+// braille:reportFormattingN and braille:routingN+routingM keys): a keyboard
+// key has no braille cells (gesture.cellIndexes), so bound to one they do
+// nothing. And the braille keyboard's modifier toggles (NVDABrailleToggles:
+// braille_toggleShift, braille_toggleControl, …, SCRCAT_KBEMU), which hold
+// modifiers for the next character typed on the braille keyboard and,
+// bypassInputHelp, run in input help too.
 var NVDAGlobalScripts = []string{
 	"readLineStartToCaret", "readCaretToLineEnd",
 	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
@@ -1247,6 +1255,49 @@ var NVDAGlobalScripts = []string{
 	"reportLinkDestinationInWindow", "toggleConfigProfileTriggers", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
+	"braille_reportFormatting", "braille_selectRange",
+	"braille_toggleShift", "braille_toggleControl", "braille_toggleAlt", "braille_toggleWindows", "braille_toggleNVDAKey",
+	"braille_toggleControlShift", "braille_toggleAltShift", "braille_toggleWindowsShift", "braille_toggleNVDAKeyShift",
+	"braille_toggleControlAlt", "braille_toggleControlAltShift",
+}
+
+// NVDABrailleToggles are globalCommands' braille_toggle* scripts
+// (SCRCAT_KBEMU), with the modifiers each toggles (the names
+// braille.input.handler.toggleModifiers takes), in globalCommands' order.
+var NVDABrailleToggles = []struct {
+	Script    string
+	Modifiers []string
+}{
+	{"braille_toggleShift", []string{"shift"}},
+	{"braille_toggleControl", []string{"control"}},
+	{"braille_toggleAlt", []string{"alt"}},
+	{"braille_toggleWindows", []string{"leftWindows"}},
+	{"braille_toggleNVDAKey", []string{"NVDA"}},
+	{"braille_toggleControlShift", []string{"control", "shift"}},
+	{"braille_toggleAltShift", []string{"alt", "shift"}},
+	{"braille_toggleWindowsShift", []string{"leftWindows", "shift"}},
+	{"braille_toggleNVDAKeyShift", []string{"NVDA", "shift"}},
+	{"braille_toggleControlAlt", []string{"control", "alt"}},
+	{"braille_toggleControlAltShift", []string{"control", "alt", "shift"}},
+}
+
+// NVDABrailleToggleModifiers are the modifiers script, one of
+// NVDABrailleToggles, toggles, and whether it is one.
+func NVDABrailleToggleModifiers(script string) ([]string, bool) {
+	for _, t := range NVDABrailleToggles {
+		if t.Script == script {
+			return t.Modifiers, true
+		}
+	}
+	return nil, false
+}
+
+// NVDAGlobalScriptBypassesInputHelp reports whether script, one of
+// NVDAGlobalScripts, is marked bypassInputHelp in globalCommands: in input
+// help it runs instead of being described (the NVDABrailleToggles).
+func NVDAGlobalScriptBypassesInputHelp(script string) bool {
+	_, ok := NVDABrailleToggleModifiers(script)
+	return ok
 }
 
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
@@ -1268,6 +1319,11 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"activateInputGesturesDialog":      true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 	"reportScreenCurtainState": true, "toggleConfigProfileTriggers": true,
+	"braille_reportFormatting": true, "braille_selectRange": true,
+	"braille_toggleShift": true, "braille_toggleControl": true, "braille_toggleAlt": true, "braille_toggleWindows": true,
+	"braille_toggleNVDAKey": true, "braille_toggleControlShift": true, "braille_toggleAltShift": true,
+	"braille_toggleWindowsShift": true, "braille_toggleNVDAKeyShift": true, "braille_toggleControlAlt": true,
+	"braille_toggleControlAltShift": true,
 }
 
 // IsNVDAGlobalSettingScript reports whether script is one of
@@ -1403,6 +1459,21 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"braille_cycleShowSelection":                 "Cycle through the braille show selection states",
 	"braille_cycleUnicodeNormalization":          "Cycle through the braille Unicode normalization states",
 	"toggleAutomaticRefreshOfRecogResult":        "Toggle periodical refresh of a Windows OCR result",
+	"braille_reportFormatting":                   "Reports formatting info for the text under this braille cell",
+	"braille_selectRange":                        "Selects the text from the first up to the last braille cell",
+	"braille_toggleShift":                        "Virtually toggles the shift key to emulate a keyboard shortcut with braille input",
+	"braille_toggleControl":                      "Virtually toggles the control key to emulate a keyboard shortcut with braille input",
+	"braille_toggleAlt":                          "Virtually toggles the alt key to emulate a keyboard shortcut with braille input",
+	"braille_toggleWindows":                      "Virtually toggles the left windows key to emulate a keyboard shortcut with braille input",
+	"braille_toggleNVDAKey":                      "Virtually toggles the NVDA key to emulate a keyboard shortcut with braille input",
+	"braille_toggleControlShift":                 "Virtually toggles the control and shift keys to emulate a keyboard shortcut with braille input",
+	"braille_toggleAltShift":                     "Virtually toggles the alt and shift keys to emulate a keyboard shortcut with braille input",
+	"braille_toggleWindowsShift": "Virtually toggles the left windows and shift keys to emulate a " +
+		"keyboard shortcut with braille input",
+	"braille_toggleNVDAKeyShift": "Virtually toggles the NVDA and shift keys to emulate a keyboard shortcut with braille input",
+	"braille_toggleControlAlt":   "Virtually toggles the control and alt keys to emulate a keyboard shortcut with braille input",
+	"braille_toggleControlAltShift": "Virtually toggles the control, alt, and shift keys to emulate a " +
+		"keyboard shortcut with braille input",
 	// pgettext("reportLanguage", …): see NVDAGlobalScriptDocContext.
 	"reportCaretLanguage": "Reports the language for the text under the caret. " +
 		"If pressed twice, presents the information in browse mode",
@@ -1425,19 +1496,20 @@ func NVDAGlobalScriptDoc(script string) string { return nvdaGlobalScriptDocs[scr
 // NVDA's script categories (globalCommands' and inputCore's SCRCAT_*), as
 // its Input Gestures dialog groups the scripts under them, in English.
 const (
-	NVDAScriptCategoryBrowseMode         = "Browse mode"         // inputCore.SCRCAT_BROWSEMODE: browse mode's quick navigation
-	NVDAScriptCategoryBraille            = "Braille"             // SCRCAT_BRAILLE
-	NVDAScriptCategoryConfig             = "Configuration"       // SCRCAT_CONFIG
-	NVDAScriptCategoryDocumentFormatting = "Document formatting" // SCRCAT_DOCUMENTFORMATTING
-	NVDAScriptCategoryFocus              = "System focus"        // SCRCAT_FOCUS
-	NVDAScriptCategoryInput              = "Input"               // SCRCAT_INPUT
-	NVDAScriptCategoryMisc               = "Miscellaneous"       // inputCore.SCRCAT_MISC: a script with no category
-	NVDAScriptCategoryMouse              = "Mouse"               // SCRCAT_MOUSE
-	NVDAScriptCategoryObjectNavigation   = "Object navigation"   // SCRCAT_OBJECTNAVIGATION
-	NVDAScriptCategorySpeech             = "Speech"              // SCRCAT_SPEECH
-	NVDAScriptCategorySystemCaret        = "System caret"        // SCRCAT_SYSTEMCARET
-	NVDAScriptCategoryTextReview         = "Text review"         // SCRCAT_TEXTREVIEW
-	NVDAScriptCategoryTools              = "Tools"               // SCRCAT_TOOLS, in context "script category"
+	NVDAScriptCategoryBrowseMode         = "Browse mode"                   // inputCore.SCRCAT_BROWSEMODE: browse mode's quick navigation
+	NVDAScriptCategoryBraille            = "Braille"                       // SCRCAT_BRAILLE
+	NVDAScriptCategoryConfig             = "Configuration"                 // SCRCAT_CONFIG
+	NVDAScriptCategoryDocumentFormatting = "Document formatting"           // SCRCAT_DOCUMENTFORMATTING
+	NVDAScriptCategoryFocus              = "System focus"                  // SCRCAT_FOCUS
+	NVDAScriptCategoryInput              = "Input"                         // SCRCAT_INPUT
+	NVDAScriptCategoryKeyboardEmulation  = "Emulated system keyboard keys" // inputCore.SCRCAT_KBEMU
+	NVDAScriptCategoryMisc               = "Miscellaneous"                 // inputCore.SCRCAT_MISC: a script with no category
+	NVDAScriptCategoryMouse              = "Mouse"                         // SCRCAT_MOUSE
+	NVDAScriptCategoryObjectNavigation   = "Object navigation"             // SCRCAT_OBJECTNAVIGATION
+	NVDAScriptCategorySpeech             = "Speech"                        // SCRCAT_SPEECH
+	NVDAScriptCategorySystemCaret        = "System caret"                  // SCRCAT_SYSTEMCARET
+	NVDAScriptCategoryTextReview         = "Text review"                   // SCRCAT_TEXTREVIEW
+	NVDAScriptCategoryTools              = "Tools"                         // SCRCAT_TOOLS, in context "script category"
 )
 
 // nvdaGlobalScriptCategories are NVDAGlobalScripts' categories (their
@@ -1462,7 +1534,11 @@ var nvdaGlobalScriptCategories = func() map[string]string {
 			"toggleignoreBlankLinesForReportLineIndentation"},
 		NVDAScriptCategoryBraille: {"braille_cycleCursorShape", "braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleShowMessages",
 			"braille_cycleShowSelection", "braille_cycleUnicodeNormalization", "braille_toggleFocusContextPresentation",
-			"braille_toggleShowCursor", "braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit"},
+			"braille_toggleShowCursor", "braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit",
+			"braille_reportFormatting", "braille_selectRange"},
+		NVDAScriptCategoryKeyboardEmulation: {"braille_toggleShift", "braille_toggleControl", "braille_toggleAlt",
+			"braille_toggleWindows", "braille_toggleNVDAKey", "braille_toggleControlShift", "braille_toggleAltShift",
+			"braille_toggleWindowsShift", "braille_toggleNVDAKeyShift", "braille_toggleControlAlt", "braille_toggleControlAltShift"},
 		NVDAScriptCategoryFocus: {"reportFocusObjectLocation"},
 		NVDAScriptCategoryInput: {"toggleKeyboardLayout"},
 		NVDAScriptCategoryMisc:  {"cycleOcrLanguage", "reportScreenCurtainState", "toggleAutomaticRefreshOfRecogResult"},

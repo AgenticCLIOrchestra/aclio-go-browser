@@ -237,6 +237,17 @@ func cycleIndex[T comparable](values []T, v, dflt T) int {
 // report what they report (runGlobalReport). It returns the result for the
 // agent.
 func runGlobalScript(a *announcer, st *nvdaState, script string, mode action.NVDAMode, repeats int) (string, error) {
+	switch script {
+	case "braille_reportFormatting", "braille_selectRange":
+		// A keyboard key has no braille cells (gesture.cellIndexes): the
+		// script returns at once.
+		return "NVDA ran " + script + ", the script NVDASettings.Gestures binds this key to, but a keyboard key presses no braille cell, so it did nothing (a braille display's routing keys run it: braille:reportFormattingN, braille:routingN+routingM). The key didn't reach the page.", nil
+	}
+	if mods, ok := preset.NVDABrailleToggleModifiers(script); ok {
+		// braille.input.handler.toggleModifiers, whether a display is
+		// connected or not.
+		return "NVDA ran " + script + ", the script NVDASettings.Gestures binds this key to; the key didn't reach the page. " + nvdaBrailleToggleModifiers(a, mods), nil
+	}
 	if !preset.IsNVDAGlobalSettingScript(script) {
 		if preset.NVDAGlobalScriptSpeaksOnDemand(script) {
 			var result string

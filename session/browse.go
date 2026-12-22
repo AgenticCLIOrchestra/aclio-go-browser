@@ -2006,6 +2006,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// Num Lock, which bypasses it (_get_bypassInputHelp): it toggles, and
 	// NVDA says so.
 	if mode == action.NVDAModeInputHelp && pressed.base != "NumLock" {
+		// A globalCommands script marked bypassInputHelp the user bound the
+		// key to (the braille keyboard's modifier toggles) runs instead.
+		if script, ok := boundGlobalScript(st, pressed); ok && preset.NVDAGlobalScriptBypassesInputHelp(script) &&
+			globalScriptRuns(a, st, pressed, k, st.before) {
+			result, err := runGlobalScript(a, st, script, st.before, repeats)
+			if err != nil {
+				return true, nil, err
+			}
+			return handled(result)
+		}
 		var msg string
 		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound, bypass) })
 		return handled(msg)

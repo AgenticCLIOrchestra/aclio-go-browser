@@ -251,7 +251,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"braille_cycleShowMessages": "Braille", "toggleSpeakingOnNavigatingByUnit": "Braille", "braille_toggleSpeakOnRouting": "Braille",
 		"braille_toggleShowCursor": "Braille", "braille_cycleCursorShape": "Braille", "braille_cycleShowSelection": "Braille",
 		"braille_toggleFocusContextPresentation": "Braille", "braille_cycleReviewRoutingMovesSystemCaret": "Braille",
-		"braille_cycleUnicodeNormalization": "Braille", "toggleReportSpellingErrorsInBraille": "Document formatting"} {
+		"braille_cycleUnicodeNormalization": "Braille", "toggleReportSpellingErrorsInBraille": "Document formatting",
+		"braille_reportFormatting": "Braille", "braille_selectRange": "Braille", "braille_toggleShift": "Emulated system keyboard keys",
+		"braille_toggleControlAltShift": "Emulated system keyboard keys", "braille_toggleNVDAKey": "Emulated system keyboard keys"} {
 		if got, _ := NVDAScriptCategory(script); got != want {
 			t.Errorf("NVDAScriptCategory(%s) = %q, want %q", script, got, want)
 		}
@@ -534,6 +536,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		// controls, and the mouse wheel.
 		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
 		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
+		// The braille display's routing scripts (a keyboard key has no
+		// cells: they do nothing) and the braille keyboard's modifier
+		// toggles.
+		"braille_reportFormatting", "braille_selectRange",
+		"braille_toggleShift", "braille_toggleControl", "braille_toggleAlt", "braille_toggleWindows", "braille_toggleNVDAKey",
+		"braille_toggleControlShift", "braille_toggleAltShift", "braille_toggleWindowsShift", "braille_toggleNVDAKeyShift",
+		"braille_toggleControlAlt", "braille_toggleControlAltShift",
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:nvda+alt+j": script, "kb:j": "nextArticle"} })
 		if err := Validate(p); err != nil {
@@ -548,8 +557,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 91 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 91", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 104 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 104", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -611,6 +620,19 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"mouseScrollRight", "Scroll right at the mouse position", "", false, false},
 		{"activateBrailleSettingsDialog", "Shows NVDA's braille settings", "", false, false},
 		{"activateInputCompositionDialog", "Shows NVDA's input composition settings", "", false, false},
+		{"braille_reportFormatting", "Reports formatting info for the text under this braille cell", "", false, false},
+		{"braille_selectRange", "Selects the text from the first up to the last braille cell", "", false, false},
+		{"braille_toggleShift", "Virtually toggles the shift key to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleControl", "Virtually toggles the control key to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleAlt", "Virtually toggles the alt key to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleWindows", "Virtually toggles the left windows key to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleNVDAKey", "Virtually toggles the NVDA key to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleControlShift", "Virtually toggles the control and shift keys to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleAltShift", "Virtually toggles the alt and shift keys to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleWindowsShift", "Virtually toggles the left windows and shift keys to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleNVDAKeyShift", "Virtually toggles the NVDA and shift keys to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleControlAlt", "Virtually toggles the control and alt keys to emulate a keyboard shortcut with braille input", "", false, false},
+		{"braille_toggleControlAltShift", "Virtually toggles the control, alt, and shift keys to emulate a keyboard shortcut with braille input", "", false, false},
 	} {
 		if got := NVDAGlobalScriptDoc(c.script); got != c.doc {
 			t.Errorf("NVDAGlobalScriptDoc(%s) = %q, want %q", c.script, got, c.doc)
@@ -624,6 +646,20 @@ func TestValidateNVDASettings(t *testing.T) {
 		if got := NVDAGlobalScriptSpeaksOnDemand(c.script); got != c.onDemand {
 			t.Errorf("NVDAGlobalScriptSpeaksOnDemand(%s) = %v, want %v", c.script, got, c.onDemand)
 		}
+	}
+	// The toggles alone are bypassInputHelp, each with its modifiers
+	// (braille/input toggleModifier's names).
+	var bypass []string
+	for _, script := range NVDAGlobalScripts {
+		if NVDAGlobalScriptBypassesInputHelp(script) {
+			bypass = append(bypass, script)
+		}
+	}
+	if len(bypass) != 11 || slices.Contains(bypass, "braille_toggleShowCursor") || !slices.Contains(bypass, "braille_toggleControlAltShift") {
+		t.Errorf("bypassInputHelp: %q", bypass)
+	}
+	if mods, _ := NVDABrailleToggleModifiers("braille_toggleWindowsShift"); !reflect.DeepEqual(mods, []string{"leftWindows", "shift"}) {
+		t.Errorf("braille_toggleWindowsShift toggles %q", mods)
 	}
 	// No script is both bindable and refused.
 	for _, script := range NVDAGlobalScripts {

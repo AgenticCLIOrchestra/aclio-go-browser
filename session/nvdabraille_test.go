@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,6 +88,90 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	if res := press("braille:routing41"); !strings.Contains(res, "has 40 cells") {
 		t.Errorf("routing41: %q", res)
 	}
+	// braille_reportFormatting and braille_selectRange on an object's
+	// region: no text there (getTextInfoForWindowPos gives none).
+	said := func() []string { return preset.NVDASaid(a.said) }
+	if res := press("braille:reportFormatting3"); !strings.Contains(res, "No formatting information") || !reflect.DeepEqual(said(), []string{"No formatting information"}) {
+		t.Errorf("reportFormatting on a landmark: %q, NVDA %q", res, said())
+	}
+	if !a.nvda.braille.msg {
+		t.Error("No formatting information isn't shown as a braille message (ui.message)")
+	}
+	a.nvda.braille.msg = false
+	if res := press("braille:routing3+routing9"); !strings.Contains(res, "Neither") || !reflect.DeepEqual(said(), []string{"No selectable text under routing keys"}) {
+		t.Errorf("selectRange on objects: %q, NVDA %q", res, said())
+	}
+	a.nvda.braille.msg = false
+	for _, key := range []string{"braille:routing3+routing41", "braille:reportFormatting41"} {
+		if res := press(key); !strings.Contains(res, "has 40 cells") || len(said()) != 0 {
+			t.Errorf("%s: %q, NVDA %q", key, res, said())
+		}
+	}
+	for _, key := range []string{"braille:routing3+routing3", "braille:routing3+9", "braille:reportFormatting0", "braille:reportFormatting"} {
+		if res := press(key); !strings.Contains(res, "isn't a") || !strings.Contains(res, "braille:reportFormatting1 to braille:reportFormatting40") {
+			t.Errorf("%s: %q", key, res)
+		}
+	}
+	// An object's region, then the review cursor's text (object review):
+	// one cell on text, then text NVDA can't select.
+	nvdaShowWrite(a, nvdaBrailleWrite{text: "Main lmk abc", cursor: -1, sel: -1, regions: []nvdaBrailleRegion{
+		{start: 0, end: 9, kind: nvdaRegionObject},
+		{start: 9, end: 13, kind: nvdaRegionReview, offs: []int{0, 1, 2, 3}, buf: &vbuf{}},
+	}})
+	if res := press("braille:routing11+routing2"); !strings.Contains(res, "Only one") || !reflect.DeepEqual(said(), []string{"Selection must start and end in text"}) {
+		t.Errorf("selectRange half on text: %q, NVDA %q", res, said())
+	}
+	a.nvda.braille.msg = false
+	if res := press("braille:routing10+routing12+routing11"); !reflect.DeepEqual(said(), []string{"Unable to select text in this control"}) {
+		t.Errorf("selectRange in object review: %q, NVDA %q", res, said())
+	}
+	a.nvda.braille.msg = false
+	// The braille keyboard's modifier toggles: each said as it is held,
+	// "… released" as it is let go of.
+	in := &a.nvda.braille.input
+	for _, c := range []struct {
+		key  string
+		said []string
+		mods []string
+	}{
+		{"braille:toggleControlShift", []string{"ctrl", "shift"}, []string{"control", "shift"}},
+		{"braille:toggleShift", []string{"shift released"}, []string{"control"}},
+		{"braille:toggleNVDAKey", []string{"nvda"}, []string{"control", "NVDA"}},
+		{"braille:toggleWindowsShift", []string{"left windows", "shift"}, []string{"control", "NVDA", "leftWindows", "shift"}},
+		{"braille:toggleControlAltShift", []string{"alt", "ctrl released", "shift released"}, []string{"NVDA", "leftWindows", "alt"}},
+	} {
+		if res := press(c.key); !reflect.DeepEqual(said(), c.said) || !reflect.DeepEqual(in.mods, c.mods) || !strings.Contains(res, "holds") {
+			t.Errorf("%s: %q, NVDA %q, held %q", c.key, res, said(), in.mods)
+		}
+	}
+	if got := nvdaBrailleModifiedKey(in.mods, "a"); got != "NVDA+Meta+Alt+a" {
+		t.Errorf("modified key %q", got)
+	}
+	// The next character goes with them (emulateKey), and lets go of them.
+	in.cells, in.start, in.cursor, in.text = []int{1}, 0, 1, ""
+	if text, ok := in.translate(false, true); text != "a" || !ok || in.mods != nil || len(in.cells) != 0 {
+		t.Errorf("a with modifiers: %q %v, held %q, cells %v", text, ok, in.mods, in.cells)
+	}
+	// More than one character at once can't be emulated.
+	in.mods = []string{"control"}
+	in.cells, in.start, in.cursor, in.text = []int{0x3c, 1, 3}, 0, 3, ""
+	if text, _ := in.translate(false, true); text != "" {
+		t.Errorf("two characters with modifiers: %q", text)
+	}
+	// Text pending ends its word first, letting go of what was held.
+	in.mods = []string{"control"}
+	in.cells, in.start, in.cursor, in.text, in.focus = []int{1}, 1, 0, "a", focusNodeOf(a)
+	if press("braille:toggleAlt"); !reflect.DeepEqual(in.mods, []string{"alt"}) || !reflect.DeepEqual(said(), []string{"alt"}) {
+		t.Errorf("toggle with text pending: held %q, NVDA %q", in.mods, said())
+	}
+	in.flush()
+	if in.mods != nil {
+		t.Errorf("flushBuffer kept %q", in.mods)
+	}
+	nvdaShowWrite(a, nvdaBrailleWrite{text: "Main lmk navi Home lnk", cursor: -1, sel: -1, regions: []nvdaBrailleRegion{
+		{start: 0, end: 14, kind: nvdaRegionObject},
+		{start: 14, end: 23, kind: nvdaRegionObject},
+	}})
 	// A message up: scrolled, and dismissed by a routing key.
 	messageNVDA(a, strings.Repeat("message ", 7))
 	if res := press("braille:scrollForward"); !strings.Contains(res, "through the message") || !reflect.DeepEqual(nvdaBrailleShownNow(a), []string{"message message"}) {
@@ -113,7 +198,9 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 		return a.said[0].NVDACutOff
 	}
 	for key, want := range map[string]bool{"braille:scrollForward": true, "braille:scrollBack": true, "braille:toFocus": true,
-		"braille:routing2": true, "braille:routing41": false, "braille:wiggle": false} {
+		"braille:routing2": true, "braille:routing41": false, "braille:wiggle": false,
+		"braille:reportFormatting2": true, "braille:routing2+routing5": true, "braille:routing2+routing41": false,
+		"braille:toggleShift": true} {
 		if got := cuts(key); got != want {
 			t.Errorf("%s cut speech off: %v, want %v", key, got, want)
 		}
@@ -148,6 +235,17 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	if res := press("braille:scrollBack"); strings.Contains(res, "described") {
 		t.Errorf("input help, scrollBack (bypassInputHelp): %q", res)
 	}
+	for key, doc := range map[string]string{"braille:reportFormatting2": "Reports formatting info for the text under this braille cell",
+		"braille:routing2+routing5": "Selects the text from the first up to the last braille cell"} {
+		if res := press(key); !strings.Contains(res, "described") || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{doc}) {
+			t.Errorf("input help, %s: %q, NVDA %q", key, res, preset.NVDASaid(a.said))
+		}
+	}
+	// The toggles still run (bypassInputHelp).
+	a.nvda.braille.input.mods = nil
+	if res := press("braille:toggleControl"); !strings.Contains(res, "input help too") || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"ctrl"}) {
+		t.Errorf("input help, toggleControl: %q, NVDA %q", res, preset.NVDASaid(a.said))
+	}
 	nvdaKey(b, "NVDA+1")
 	// Asleep: nothing.
 	if err := setNVDAMode(b, action.NVDAModeSleep); err != nil {
@@ -159,11 +257,30 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	if cuts("braille:scrollForward") {
 		t.Error("asleep, scrollForward cut speech off")
 	}
+	for _, key := range []string{"braille:toggleShift", "braille:reportFormatting2", "braille:routing2+routing5"} {
+		held := slices.Clone(a.nvda.braille.input.mods)
+		if res := press(key); !strings.Contains(res, "asleep") || len(a.said) != 0 || !reflect.DeepEqual(a.nvda.braille.input.mods, held) {
+			t.Errorf("asleep, %s: %q, %+v", key, res, a.said)
+		}
+	}
 	setNVDAMode(b, action.NVDAModeFocus)
+	// The braille mode on speech output: nothing.
+	a.nvda.brailleConf.speechOutput = true
+	for _, key := range []string{"braille:toggleShift", "braille:reportFormatting2", "braille:routing2+routing5"} {
+		if res := press(key); !strings.Contains(res, "speech output") || len(preset.NVDASaid(a.said)) != 0 {
+			t.Errorf("speech output, %s: %q, NVDA %q", key, res, preset.NVDASaid(a.said))
+		}
+	}
+	a.nvda.brailleConf.speechOutput = false
 	// The display off: none.
 	SetNVDABraille(b, false)
 	if res := press("braille:scrollForward"); !strings.Contains(res, "There is no braille display") {
 		t.Errorf("display off: %q", res)
+	}
+	for _, key := range []string{"braille:toggleShift", "braille:reportFormatting2", "braille:routing2+routing5"} {
+		if res := press(key); !strings.Contains(res, "There is no braille display") || len(a.said) != 0 {
+			t.Errorf("display off, %s: %q", key, res)
+		}
 	}
 	// Not a display key: not handled.
 	if handled, _, _ := nvdaBrailleKey(b, "ArrowDown"); handled {
@@ -230,6 +347,26 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 	if st.review.offset != 8 || st.braille.reviewing {
 		t.Errorf("review cursor at %d (reviewing %v), want 8", st.review.offset, st.braille.reviewing)
 	}
+	// The review cursor's text is a TextInfoRegion's: both routing keys on
+	// it, in object review (NVDAObjectTextInfo can't updateSelection),
+	// "Unable to select text in this control", whichever order they come in.
+	for _, key := range []string{"braille:routing13+routing1", "braille:routing1+routing40"} {
+		a.said = nil
+		handled, res, err = nvdaBrailleKey(b, key)
+		if !handled || err != nil || res == nil || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"Unable to select text in this control"}) {
+			t.Errorf("%s in object review: %v %v, NVDA %q", key, res, err, preset.NVDASaid(a.said))
+		}
+		st.braille.msg = false
+		if st.review.offset != 8 || st.sel != nil {
+			t.Errorf("%s moved the review cursor (%d) or selected %+v", key, st.review.offset, st.sel)
+		}
+	}
+	// Its formatting (with no page to ask, none).
+	a.said = nil
+	if _, res, err = nvdaBrailleKey(b, "braille:reportFormatting4"); err != nil || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"No formatting information"}) {
+		t.Errorf("reportFormatting on the review cursor's text: %v %v, NVDA %q", res, err, preset.NVDASaid(a.said))
+	}
+	st.braille.msg = false
 	// speakOnNavigatingByUnit: speech cancelled, then the line read as
 	// moving by line reads it (speakLine).
 	a.batching, a.batchFrom = true, 0

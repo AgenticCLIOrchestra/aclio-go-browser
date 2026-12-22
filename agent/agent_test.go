@@ -1347,7 +1347,8 @@ func TestNVDABrailleGuide(t *testing.T) {
 	}
 	p.NVDABraille = true
 	got := screenReaderText(p)
-	for _, want := range []string{"40 cells wide", "braille:scrollForward", "braille:routing1 to braille:routing40", "braille:dots1+2", "⢀ (dot 8) for the review cursor"} {
+	for _, want := range []string{"40 cells wide", "braille:scrollForward", "braille:routing1 to braille:routing40", "braille:dots1+2", "⢀ (dot 8) for the review cursor",
+		"braille:routing3+routing9", "braille:reportFormatting3", "braille:toggleControl", "toggleControlAltShift"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("guide lacks %q", want)
 		}
