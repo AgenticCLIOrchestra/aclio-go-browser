@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.400.0] - 2026-12-22
+
+### Fixed
+- The agent's screen reader guide (`agent/SCREEN_READER.md`) no longer tells the agent VoiceOver says "3 rows" when the row count under its VoiceOver cursor changes: VoiceOver says the difference with a verb, "2 rows added" or "2 rows removed" ("1 row added" for one row), as `session/vocursorchange.go` speaks it and the README words it, the words marked uncertain as the README rates them. No behaviour changes; NVDA is unaffected
+
 ## [0.399.0] - 2026-12-22
 
 ### Added
@@ -5605,6 +5610,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.400.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.0...v0.400.0
 [0.399.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.1...v0.399.0
 [0.398.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.0...v0.398.1
 [0.398.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.397.1...v0.398.0
