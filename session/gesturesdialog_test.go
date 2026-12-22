@@ -161,7 +161,6 @@ func TestInputGesturesDialog(t *testing.T) {
 	}
 	found := false
 	for _, sc := range gd.all[3].scripts {
-
 		if sc.script == "toggleReportLinks" {
 			found = reflect.DeepEqual(sc.gestures, []string{"kb:j+nvda+shift"})
 		}

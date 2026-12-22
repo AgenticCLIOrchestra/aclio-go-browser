@@ -235,6 +235,7 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 	a.batching, a.batchFrom = true, 0
 	a.said = nil
 	sayNVDA(a, "speaking")
+	nvdaBrailleCancelSpeech(a) // the key does it before the cursor moves
 	withReview(st, func() { nvdaBrailleSpeakLine(a, buf, nil) })
 	a.batching = false
 	if !a.said[0].NVDACutOff || a.said[1].NVDACutOff {

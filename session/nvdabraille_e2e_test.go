@@ -316,6 +316,20 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 		t.Errorf("ArrowUp then nextLine, interruption disabled: NVDA %+v, want First line cut off", said)
 	}
 
+	// Say all with interruption Disabled: the scroll key moves the caret on
+	// and the line it moved to is spoken, not the say all mark's.
+	noInterruptByUnit := noInterrupt
+	noInterruptByUnit.BrailleSpeakOnNavigatingByUnit = true
+	SetNVDASettings(on, &noInterruptByUnit)
+	nvdaBrailleStep(t, on, press("Control+Home"))
+	all, _, _, _, _ = nvdaBrailleStep(t, on, press("NVDA+ArrowDown"), press("braille:scrollForward"))
+	if said := nvdaItems(all); len(said) == 0 || said[len(said)-1].Text != "Second line" {
+		t.Errorf("say all then scrollForward, interruption disabled: NVDA %+v, want Second line last", said)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Second line"}) {
+		t.Errorf("NVDA+ArrowUp after say all and scrollForward: NVDA %q, want Second line", nvda)
+	}
+
 	// A focused textarea: its caret moves by line, the line said.
 	SetNVDASettings(on, &byUnit)
 	do(t, on, nvdaMode(action.NVDAModeFocus))

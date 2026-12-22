@@ -1130,7 +1130,6 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		if !preset.NVDABrailleInterruptsSpeechWhileScrolling(s) {
 			lines = append(lines, `NVDA's "Interrupt speech while scrolling" is Disabled: braille:scrollForward and braille:scrollBack leave NVDA's speech running.`)
 		}
-
 		switch preset.NVDABrailleShowMessagesOf(s) {
 		case preset.NVDABrailleMessagesDisabled:
 			lines = append(lines, `NVDA's braille display shows no messages (Show messages "Disabled"): no live region text and nothing NVDA says of a command.`)

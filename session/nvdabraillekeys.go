@@ -57,7 +57,6 @@ import (
 // BrailleDisplayGesture._get_speechEffectWhenExecuted).
 //
 // They do nothing asleep (NVDA's scripts don't run in sleep mode), nor with
-
 // the braille mode on speech output (that display isn't simulated). In
 // input help they are described instead (the scroll keys,
 // bypassInputHelp, still scroll). Braille display gestures aren't keyboard
@@ -295,7 +294,6 @@ func nvdaBrailleSpeaksUnit(a *announcer) bool {
 // since from, the cursor's stack before the move, then its text).
 func nvdaBrailleSpeakLine(a *announcer, buf *vbuf, from []int) {
 	st := a.nvda
-	nvdaBrailleCancelSpeech(a)
 	l := st.line
 	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, from), preset.BrowseCaret, &st.cell, &st.format)
 	items = append(indentationSpeech(a, buf.lines[l].indent, strings.TrimSpace(lineText(buf.lines[l])) == "", &st.browseIndent), items...)
@@ -425,11 +423,15 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 		if to < 0 {
 			return "The focused field's caret is on its first line already: nothing happened.", nil
 		}
+		if speak {
+			// Say all stops before the caret moves: it stays where braille
+			// put it, not back at say all's mark.
+			nvdaBrailleCancelSpeech(a)
+		}
 		nvdaBrailleSetFieldCaret(a, text, to)
 		if speak {
 			// The field's line at the caret, as moving the caret by line
 			// reads it.
-			nvdaBrailleCancelSpeech(a)
 			if after := caretOf(a); after.OK {
 				speakEdit(a, editMoveLine, c, after)
 			}
@@ -442,6 +444,9 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 		buf, err := vbufFor(a)
 		if err != nil {
 			return "", err
+		}
+		if speak && (next || st.line > 0) {
+			nvdaBrailleCancelSpeech(a) // before the cursor moves, as in a field
 		}
 		from := st.stack
 		if !nvdaBrailleMoveLine(a, buf, next, start) {
@@ -462,6 +467,9 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 			rbuf := reviewText(a, st, full)
 			if len(rbuf.lines) == 0 {
 				return
+			}
+			if speak && (next || st.line > 0) {
+				nvdaBrailleCancelSpeech(a)
 			}
 			from := st.stack
 			if moved = nvdaBrailleMoveLine(a, rbuf, next, start); moved {

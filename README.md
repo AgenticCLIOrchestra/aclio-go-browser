@@ -1885,7 +1885,6 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     cancel it. A display key cancelling say all doesn't make the next keyboard key resume it (skim reading is the
     keyboard's). The agent's prompt names either setting when it differs from NVDA's default (with
     `Preset.NVDABraille` on).
-
   - Braille keyboard input (`brailleInput.handler`, the default uncontracted English table `en-ueb-g1`):
     `braille:dots1+2` (one key per chord, dots 1 to 8), `braille:space`, `braille:dot7` (`eraseLastCell`),
     `braille:dot8` (`enter`), `braille:dot7+8` (`translate`). Each cell is back-translated at once and typed into
@@ -1896,7 +1895,6 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     always), a rich text editor's fields on its line, formatting, automatic scrolling's movement (NVDA+Alt+K's
     state is kept, the window doesn't move by itself), contracted braille input, the display's own key names in
     input help, and reading by paragraph (`readByParagraph`: the reading unit is always the line).
-
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >

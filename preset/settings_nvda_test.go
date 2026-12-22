@@ -978,7 +978,6 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	if !IsNVDAProfileKey("BrailleSpeakOnNavigatingByUnit") || !IsNVDAProfileKey("BrailleInterruptSpeechWhileScrolling") {
 		t.Error("the braille speech settings aren't profile keys")
 	}
-
 	if n := NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{SymbolRepeatAnnounceThreshold: NVDASymbolRepeatAnnounceOff}); n != 0 {
 		t.Errorf("symbol repeat threshold off = %d, want NVDA's 0", n)
 	}

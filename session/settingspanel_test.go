@@ -1999,6 +1999,5 @@ func TestSettingsPanelBraille(t *testing.T) {
 			t.Errorf("speech output mode: %s (%d) enabled %v, want %v", c.label, i, c.enabled == nil || c.enabled(d), want)
 		}
 	}
-
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
 }
