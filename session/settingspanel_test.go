@@ -2116,3 +2116,33 @@ func TestSettingsPanelBraille(t *testing.T) {
 	}
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
 }
+
+// A cursor shape that isn't one of NVDA's three shows with no selection
+// and no value; ArrowDown goes to the first, and OK with no change saves
+// cursorShapes[-1] (All dots, 255).
+func TestSettingsPanelBrailleUnknownShape(t *testing.T) {
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	st := a.nvda
+	st.settings.BrailleCursorShapeFocus = 0x01
+	step := func(k string) []string {
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	openSettingsPanel(a, panelBraille)
+	got := step("Tab")
+	if len(got) < 3 || got[0] != "Cursor shape for focus:" || got[1] != "combo box" || got[2] != "collapsed" {
+		t.Errorf("Tab to the focus shape: %q, want no value between combo box and collapsed", got)
+	}
+	saveAndClose(a)
+	if st.settings.BrailleCursorShapeFocus != 0xFF {
+		t.Errorf("OK saved the focus shape %#x, want 0xff", st.settings.BrailleCursorShapeFocus)
+	}
+	st.settings.BrailleCursorShapeFocus = 0x01
+	openSettingsPanel(a, panelBraille)
+	step("Tab")
+	first := step("ArrowDown")
+	if len(first) != 1 || first[0] != "Dots 7 and 8" {
+		t.Errorf("ArrowDown: %q, want the first shape (Dots 7 and 8)", first)
+	}
+}

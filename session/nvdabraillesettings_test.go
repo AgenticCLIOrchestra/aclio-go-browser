@@ -50,7 +50,7 @@ func TestNVDABrailleCursorSettings(t *testing.T) {
 	// The review cursor's shape is cursorShapeReview's.
 	st.settings.BrailleCursorShapeReview = 0xC0
 	a.said = nil
-	withReview(st, func() {
+	withReview(a, st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
@@ -222,7 +222,7 @@ func TestNVDABrailleReviewRoutingMovesCaret(t *testing.T) {
 	buf := nvdaBrailleTestBuf("now")
 	st.settings.BrailleReviewRoutingMovesSystemCaret = preset.NVDAReviewRoutingAutoTethered
 	setCursor(st, buf, 0, 0)
-	withReview(st, func() {
+	withReview(a, st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
@@ -240,12 +240,76 @@ func TestNVDABrailleReviewRoutingMovesCaret(t *testing.T) {
 	}
 	// Tethered to review, only Always moves it.
 	st.brailleConf.tether = tetherReview
-	withReview(st, func() {
+	withReview(a, st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
 	setCursor(st, buf, 0, 0)
 	if _, res, _ := nvdaBrailleKey(b, "braille:routing13"); res == nil || !strings.Contains(*res, "didn't move (reviewRoutingMovesSystemCaret is Only when tethered automatically)") || st.offset != 0 {
 		t.Errorf("tethered to review: %v, caret at %d", res, st.offset)
+	}
+}
+
+// TestNVDABrailleAutoTether: the cursor shape script changes the shape of
+// the automatic tether: review after a review move, focus again after a
+// focus change, a caret move or the document gaining focus; with no
+// display or the braille mode on speech output the tether stays as it was.
+func TestNVDABrailleAutoTether(t *testing.T) {
+	cycled := func(a *announcer) (focus, review int) {
+		st := a.nvda
+		st.settings.BrailleCursorShapeFocus, st.settings.BrailleCursorShapeReview = 0xC0, 0x80
+		runGlobalSetting(a, st, "braille_cycleCursorShape")
+		return st.settings.BrailleCursorShapeFocus, st.settings.BrailleCursorShapeReview
+	}
+	review := func(a *announcer) {
+		withReview(a, a.nvda, func() {})
+	}
+	newA := func() *announcer {
+		_, a := nvdaBrailleTestBrowser()
+		a.nvda.mode = action.NVDAModeBrowse
+		return a
+	}
+	isReview := func(t *testing.T, name string, a *announcer, want bool) {
+		t.Helper()
+		if got := nvdaBrailleTetheredReview(a); got != want {
+			t.Errorf("%s: tethered to review %v, want %v", name, got, want)
+		}
+	}
+
+	a := newA()
+	isReview(t, "start", a, false)
+	review(a)
+	isReview(t, "review move", a, true)
+	if f, r := cycled(a); f != 0xC0 || r == 0x80 {
+		t.Errorf("after a review move: focus %#x review %#x, want the review shape changed", f, r)
+	}
+	nvdaBrailleFocusFrom(a, &preset.FocusedElement{NodeID: 1}, nil)
+	isReview(t, "focus change", a, false)
+	if f, r := cycled(a); f == 0xC0 || r != 0x80 {
+		t.Errorf("after a focus change: focus %#x review %#x, want the focus shape changed", f, r)
+	}
+	review(a)
+	nvdaBrailleNavigator(a, &preset.FocusedElement{NodeID: 2})
+	isReview(t, "navigator move", a, true)
+
+	// No display: the tether stays at focus.
+	b, a := nvdaBrailleTestBrowser()
+	a.nvda.mode = action.NVDAModeBrowse
+	SetNVDABraille(b, false)
+	review(a)
+	isReview(t, "no display", a, false)
+	if f, r := cycled(a); f == 0xC0 || r != 0x80 {
+		t.Errorf("no display: focus %#x review %#x, want the focus shape changed", f, r)
+	}
+
+	// Speech output: a review move leaves the tether, and so does setting
+	// the mode back.
+	a = newA()
+	a.nvda.brailleConf.speechOutput = true
+	review(a)
+	a.nvda.brailleConf.speechOutput = false
+	isReview(t, "review move in speech output", a, false)
+	if f, r := cycled(a); f == 0xC0 || r != 0x80 {
+		t.Errorf("speech output: focus %#x review %#x, want the focus shape changed", f, r)
 	}
 }

@@ -90,10 +90,10 @@ type winObj struct {
 	selEnd          int
 	setCaret        func(pos int)
 	setSel          func(anchor, caret int) // selects from anchor to caret (nil as setCaret)
-	focus           func() // moves focus to it, NVDA saying it; nil: it can't take focus
-	press           string // the key pressing it once focused ("Space", "Enter"), "" for none
-	doc             bool   // the page's document, in Chrome's client pane
-	nodeID, roleKey string // what bind matches it by
+	focus           func()                  // moves focus to it, NVDA saying it; nil: it can't take focus
+	press           string                  // the key pressing it once focused ("Space", "Enter"), "" for none
+	doc             bool                    // the page's document, in Chrome's client pane
+	nodeID, roleKey string                  // what bind matches it by
 	// inDoc is set for a message window's document and the objects in it,
 	// which have a tree interceptor (its browse mode document): document
 	// review reads the document's text there (winTree.docText), from line
@@ -888,7 +888,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			}
 			return navMoved, "", nil
 		}
-		st.brailleConf.autoReview = true // the user moved the navigator object
+		nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 		winReviewAt(st, t, to)
 		sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), t.objs[to].fe, nil)...)
 		return navMoved, "", nil
@@ -967,7 +967,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			navigateToFocusIn(a, st, buf)
 			return navMoved, "", nil
 		}
-		st.brailleConf.autoReview = true // the user moved the navigator object
+		nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 		winReviewAt(st, t, to)
 		sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), t.objs[to].fe, nil)...)
 		return navMoved, "", nil
@@ -1271,8 +1271,8 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 		return "NVDA's review mode didn't change."
 	}
 	st.reviewMode = reviewModeLabels[i].id
-	st.winNav.docMode = "" // the review position moves to the navigator object
-	st.brailleConf.autoReview = true // the user moved the navigator object
+	st.winNav.docMode = ""         // the review position moves to the navigator object
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	winReviewAt(st, t, cur)
 	label := reviewModeLabels[i].label
 	sayNVDA(a, tr(a, label))
@@ -1412,7 +1412,7 @@ func navUpToChrome(a *announcer, st *nvdaState, simple bool) {
 		to = winSimpleParent(t, slices.IndexFunc(t.objs, func(o winObj) bool { return o.doc }))
 	}
 	st.winNav = winNavState{window: chromeWindowKey, focusID: focusID}
-	st.brailleConf.autoReview = true // the user moved the navigator object
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	winReviewAt(st, t, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), t.objs[to].fe, nil)...)
 }

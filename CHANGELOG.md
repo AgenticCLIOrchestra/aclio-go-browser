@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.396.0] - 2026-12-22
 
 ### Fixed
-- NVDA braille: the cursor shape (`braille_cycleCursorShape`, the cursor row) follows NVDA's automatic tether, kept as state (`brailleConf.autoReview`): it points at review after a user review-cursor or navigator move, and back at focus on a focus change, a document gaining focus, a caret move or a browse-mode line show
+- NVDA braille: the cursor shape (`braille_cycleCursorShape`, the cursor row) follows NVDA's automatic tether, kept as state (`brailleConf.autoReview`): it points at review after a user review-cursor or navigator move, and back at focus on a focus change, a document gaining focus, a caret move or a browse-mode line show; with no braille display or the braille mode on speech output the tether stays as it was (`nvdaBrailleAutoTether`)
 - The Braille panel's cursor shape lists show a shape that isn't one of NVDA's three with no selection and no value, as NVDA's list does; OK saves it as `cursorShapes[-1]` (All dots)
 
 ## [0.395.2] - 2026-12-22

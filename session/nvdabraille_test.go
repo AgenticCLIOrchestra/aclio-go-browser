@@ -211,7 +211,7 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 	}
 	// The review cursor at its start: dot 8.
 	a.said = nil
-	withReview(st, func() {
+	withReview(a, st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
@@ -236,14 +236,14 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 	a.said = nil
 	sayNVDA(a, "speaking")
 	nvdaBrailleCancelSpeech(a) // the key does it before the cursor moves
-	withReview(st, func() { nvdaBrailleSpeakLine(a, buf, nil) })
+	withReview(a, st, func() { nvdaBrailleSpeakLine(a, buf, nil) })
 	a.batching = false
 	if !a.said[0].NVDACutOff || a.said[1].NVDACutOff {
 		t.Errorf("speakOnNavigatingByUnit: the speech before not cut off, or the line cut off: %+v", a.said)
 	}
 	spoken := a.said[1:]
 	a.said = nil
-	withReview(st, func() {
+	withReview(a, st, func() {
 		st.stack = nil
 		speakLine(a, buf, 0)
 	})

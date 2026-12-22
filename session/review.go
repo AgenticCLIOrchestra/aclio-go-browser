@@ -72,10 +72,10 @@ func loadCursor(st *nvdaState, c cursorState) {
 // withReview runs fn with the review cursor standing in for the browse mode
 // cursor (the helpers that read and move move st's cursor), then puts the
 // browse mode cursor back.
-func withReview(st *nvdaState, fn func()) {
+func withReview(a *announcer, st *nvdaState, fn func()) {
 	browse := saveCursor(st)
 	loadCursor(st, st.review)
-	st.brailleConf.autoReview = true // a review move tethers braille to review (api.setReviewPosition)
+	nvdaBrailleAutoTether(a, true) // a review move tethers braille to review (api.setReviewPosition)
 	was := st.braille.reviewing
 	st.braille.reviewing = true // what it reads is the review cursor's, for NVDA's braille (nvdabraille.go)
 	defer func() {
@@ -124,12 +124,12 @@ func enterReview(a *announcer, st *nvdaState) {
 	st.before = modeOf(st)
 	st.mode = action.NVDAModeReview
 	st.inReview = true
-	st.brailleConf.autoReview = true
+	nvdaBrailleAutoTether(a, true)
 	st.reviewMode, st.reviewStale = reviewDocument, false
 	if st.before == action.NVDAModeBrowse {
 		st.review, st.nav = saveCursor(st), 0
 	} else if a != nil {
-		withReview(st, func() { cursorToFocus(a) })
+		withReview(a, st, func() { cursorToFocus(a) })
 	}
 	if a != nil {
 		sayNVDA(a, tr(a, "Document review"))
@@ -314,14 +314,14 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		return formattingResult(shown, repeats), nil
 	case reviewSymbol:
 		var shown bool
-		withReview(st, func() { shown = reviewCurrentSymbol(a, reviewText(a, st, full), st.line, st.offset, repeats) })
+		withReview(a, st, func() { shown = reviewCurrentSymbol(a, reviewText(a, st, full), st.line, st.offset, repeats) })
 		if shown {
 			return browseableResult("the character at its review cursor and its symbol replacement"), nil
 		}
 		return "NVDA reported this; nothing changed, and the key didn't reach the page.", nil
 	}
 	result := moved
-	withReview(st, func() {
+	withReview(a, st, func() {
 		buf := reviewText(a, st, full)
 		if len(buf.lines) == 0 {
 			sayNVDA(a, tr(a, "blank"))
@@ -579,7 +579,7 @@ func navNode(a *announcer, st *nvdaState, buf *vbuf) int {
 	}
 	if reviewModeOf(st) == reviewDocument && len(buf.lines) > 0 {
 		var n = -1
-		withReview(st, func() {
+		withReview(a, st, func() {
 			l := max(0, min(st.line, len(buf.lines)-1))
 			if s, ok := segAt(buf, l, st.offset); ok {
 				n = s.node
@@ -612,7 +612,7 @@ func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
 	if n >= 0 && n < len(buf.nodes) {
 		st.nav = buf.nodes[n].ax.BackendNodeID
 	}
-	withReview(st, func() {
+	withReview(a, st, func() {
 		st.url = a.page.URL()
 		switch reviewModeOf(st) {
 		case reviewDocument:
@@ -705,7 +705,7 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 	st.winNav.docMode = ""
 	reviewAt(a, st, buf, n)
 	sayNVDA(a, tr(a, reviewModeLabels[i].label))
-	withReview(st, func() {
+	withReview(a, st, func() {
 		text := reviewText(a, st, buf)
 		if len(text.lines) == 0 {
 			sayNVDA(a, tr(a, "blank"))
@@ -1118,7 +1118,7 @@ func activateReview(a *announcer, st *nvdaState, buf *vbuf) (string, error) {
 // the navigator object when its text is empty.
 func reviewNodeAt(a *announcer, st *nvdaState, full *vbuf) int {
 	n := -1
-	withReview(st, func() {
+	withReview(a, st, func() {
 		buf := reviewText(a, st, full)
 		if len(buf.lines) > 0 {
 			if s, ok := segAt(buf, st.line, st.offset); ok {
@@ -1165,7 +1165,7 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	mode := reviewModeOf(st)
 	var text []rune
 	pos := 0
-	withReview(st, func() {
+	withReview(a, st, func() {
 		buf := reviewText(a, st, full)
 		var starts []int
 		text, starts = flatText(buf)
@@ -1187,7 +1187,7 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 			sayNVDA(a, tr(a, "No start marker set"))
 			return done, nil
 		}
-		withReview(st, func() {
+		withReview(a, st, func() {
 			buf := reviewText(a, st, full)
 			_, starts := flatText(buf)
 			moveCaretTo(st, buf, starts, m.pos)

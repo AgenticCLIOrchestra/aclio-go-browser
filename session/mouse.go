@@ -447,7 +447,7 @@ func reviewToMouse(a *announcer, m mouseAt) {
 			}
 		}
 	}
-	withReview(st, func() {
+	withReview(a, st, func() {
 		switch reviewModeOf(st) {
 		case reviewObject:
 			place(objectText(full, n))

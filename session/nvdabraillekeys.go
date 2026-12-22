@@ -483,7 +483,7 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 			return "", err
 		}
 		moved := false
-		withReview(st, func() {
+		withReview(a, st, func() {
 			rbuf := reviewText(a, st, full)
 			if len(rbuf.lines) == 0 {
 				return
@@ -713,7 +713,7 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 			}
 			return fmt.Sprintf("Routing key %d is on the review cursor already, so NVDA activated the position there (TextInfo.activate).%s Nothing was said.", cell+1, moved), nil, nil
 		}
-		withReview(st, func() {
+		withReview(a, st, func() {
 			setCursor(st, rbuf, line, 0)
 			st.offset = off
 			nvdaBrailleCursorMoved(a, rbuf)

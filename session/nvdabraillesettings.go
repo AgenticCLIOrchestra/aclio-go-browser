@@ -426,3 +426,14 @@ func nvdaBrailleBrowseDoc(st *nvdaState) bool {
 	m := modeOf(st)
 	return m == action.NVDAModeBrowse || m == action.NVDAModeReview && st.before == action.NVDAModeBrowse
 }
+
+// nvdaBrailleAutoTether points the automatic tether at review or focus
+// (setTether(auto=True)). NVDA's handlers return early with no display or
+// with the braille mode on speech output, and setTether does nothing
+// unless the display is enabled, so then the tether stays as it was.
+func nvdaBrailleAutoTether(a *announcer, review bool) {
+	if a == nil || a.nvda == nil || !a.nvdaBrailleOut || a.nvda.brailleConf.speechOutput {
+		return
+	}
+	a.nvda.brailleConf.autoReview = review
+}
