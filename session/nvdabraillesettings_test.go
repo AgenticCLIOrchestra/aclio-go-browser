@@ -297,6 +297,12 @@ func TestNVDABrailleAutoTether(t *testing.T) {
 	isReview(t, "navigator move", a, true)
 	nvdaBrailleCaret(a, &preset.FocusedElement{NodeID: 3})
 	isReview(t, "caret move", a, false)
+	// braille:toFocus clears the tether even when it draws nothing new.
+	review(a)
+	if _, err := nvdaBrailleToFocusKey(a); err != nil {
+		t.Logf("toFocus: %v", err)
+	}
+	isReview(t, "braille toFocus", a, false)
 
 	// No display: the tether stays at focus.
 	b, a := nvdaBrailleTestBrowser()

@@ -764,6 +764,8 @@ func nvdaBrailleActivate(a *announcer, id int) error {
 // (handleGainFocus).
 func nvdaBrailleToFocusKey(a *announcer) (string, error) {
 	st := a.nvda
+	// NVDA's script starts with setTether(FOCUS, auto=True).
+	nvdaBrailleAutoTether(a, false)
 	if st.brailleConf.tether == tetherReview {
 		res, err := reviewKey(a, st, navToFocus, 0)
 		if err != nil {
