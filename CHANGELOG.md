@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.389.0] - 2026-12-22
+
+### Added
+- NVDA's braille display output, opt-in: `Preset.NVDABraille` (off by default: with it off every feed, golden and result is byte-identical) and `session.SetNVDABraille`, the counterpart of `Preset.VoiceOverBraille`. With it on, what NVDA reports on focus, in browse mode (by line, quick navigation, a focus change, say all), with its review cursor (its line, object navigation) and for a live region is also shown as NVDA's braille: an announcement with the new `preset.Announcement.NVDABraille` set, in neither reader's feed, rendered by `DescribeAnnouncement` as "NVDA braille: …" after NVDA's feed. Before, NVDA had no braille output, so testing `aria-brailleroledescription` gave it nothing
+  - Worded as NVDA's braille, from its source, the tables in one place (`preset/nvda_braille.go`): `braille/labels.py`'s `roleLabels` ("btn", "lnk", "edt", "chk", "rbtn", "cbo", "lst", "dlg", "mnuitem", "tvitem", "gra", "prgbar", …), `positiveStateLabels` / `negativeStateLabels` (checked "⣏⣿⣹", not checked "⣏⣀⣹", half checked "⣏⣸⣹", "sel" / "nsel", …) and `landmarkLabels` ("lmk navi"); `braille/regions/properties.py`'s `getPropertiesBraille` order (name, value, states, role, error message, description, details, keyboard shortcut, position, current, placeholder), with "h2" for a heading, "vlnk" for a visited link, "mslst" for a multi-select list and a browse mode list's item count ("lst3"); "lst end" where a container ends on a browse mode line
+  - The author's `aria-brailleroledescription` replaces the role: Chromium's IA2 attribute `brailleroledescription`, read by `Ia2Web._get_roleTextBraille` on focus and kept by `virtualBuffers/gecko_ia2.py` in browse mode; the session reads it from the DOM, the focus ancestors' too. `aria-braillelabel` is never used, as NVDA's source has no reference to it: `<button aria-braillelabel="OK" aria-brailleroledescription="bttn">Okay</button>` shows "Okay bttn" for NVDA, while VoiceOver's display still shows "OK bttn"
+  - On focus the display starts at the first new focus ancestor (`braille.focusContextPresentation`'s default "changedContext"), menus included; the focused object changing shows it again
+  - Live region text is brailled as a message (`nvdaControllerInternal_reportLiveRegion`, `braille.reportLiveRegions` on by default)
+  - `braille.tetherTo` (NVDA+Control+T) decides what it follows; with the braille mode on speech output (NVDA+Alt+T) nothing is added. NVDA+Control+T, NVDA+Alt+T, NVDA+Alt+K, NVDA+Alt+L and NVDA+Alt+J no longer say there is no braille display when it is on. NVDA+Control+A stays not simulated
+  - Not simulated: the display's width, NVDA's other braille messages (`ui.message`), the caret and selection on the display, formatting
+  - VoiceOver is unchanged: its braille output and every feed are byte-identical
+
+### Changed
+- README: the preset field list, a "NVDA braille display output" entry, and NVDA's "Braille" keys; the agent's prompt (with the setting on)
+- Tests: new `TestNVDABrailleRoleLabels`, `TestNVDABrailleStateCells`, `TestNVDABrailleRoleDescription` (with `aria-braillelabel` ignored), `TestNVDABrailleFocusContext`, `TestNVDABrailleFields`, `TestDescribeAnnouncementNVDABraille`, `TestNVDABrailleKeys`, `TestE2ENVDABrailleOutput` (focus, browse mode line, quick navigation, review, live region, tether)
+
 ## [0.388.0] - 2026-12-22
 
 ### Added

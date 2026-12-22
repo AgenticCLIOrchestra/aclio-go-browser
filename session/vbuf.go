@@ -235,6 +235,12 @@ type pageDOM struct {
 	// space collapsed, by backendDOMNodeId: the tree doesn't say where a
 	// description came from (see ariaDescribed).
 	ariaDescription map[int]string
+	// brailleRole is each element's non-empty aria-brailleroledescription,
+	// as it is, by backendDOMNodeId: Chromium's IA2 attribute
+	// brailleroledescription (ax_platform_node_base.cc), which NVDA's buffer
+	// keeps as roleTextBraille (gecko_ia2's _normalizeControlField) for its
+	// braille display (nvdabraille.go).
+	brailleRole map[int]string
 	// popover is set for an element with a popover attribute, which Blink
 	// gives kIsPopup (Chrome's details-roles "popover"; chromeDetailsRole).
 	popover map[int]bool
@@ -332,7 +338,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{}, brailleRole: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}, canvasFallback: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -438,6 +444,8 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 					if d := strings.Join(strings.Fields(value), " "); d != "" {
 						dom.ariaDescription[id] = d
 					}
+				case name == "aria-brailleroledescription" && value != "":
+					dom.brailleRole[id] = value
 				case name == "popover":
 					dom.popover[id] = true
 				case name == "readonly" || name == "aria-readonly" || name == "contenteditable":
@@ -963,6 +971,12 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.ReadOnly = f.ReadOnly || domReadOnly(ax.Role, ax.ChromeRole, f.Disabled, b.dom.inputType[n.BackendNodeID], d)
 	}
 	f.Protected = b.dom.password[n.BackendNodeID]
+	if !b.voiceOver {
+		// NVDA's buffer's roleTextBraille; VoiceOver reads its braille
+		// attributes from the DOM itself (vobraille.go).
+		f.BrailleRoleDescription = b.dom.brailleRole[n.BackendNodeID]
+	}
+
 	// What VoiceOver's role word takes besides the role (preset's roleWord).
 	f.ChromeRole = ax.ChromeRole
 	f.CanvasFallback = f.ChromeRole == "Canvas" && b.dom.canvasFallback[n.BackendNodeID]

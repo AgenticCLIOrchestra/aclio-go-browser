@@ -176,3 +176,44 @@ func TestMagnifierAndBrailleKeys(t *testing.T) {
 		t.Errorf("input help, NVDA+Shift+W: %q", got)
 	}
 }
+
+// With NVDA's braille display on (SetNVDABraille), braille's keys tell of
+// the display instead of saying there is none; NVDA says the same.
+func TestNVDABrailleKeys(t *testing.T) {
+	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.Local)
+	saved := clock
+	clock = func() time.Time { return now }
+	t.Cleanup(func() { clock = saved })
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	SetNVDABraille(b, true)
+	for _, c := range []struct{ key, want, said string }{
+		{"NVDA+Control+t", "its braille display now follows focus and the browse mode caret, not the review cursor", "Braille tethered to focus"},
+		{"NVDA+Alt+t", "its braille display now shows what NVDA speaks", "Braille mode display speech output"},
+		{"NVDA+Alt+t", "its braille display follows focus and the review cursor again", "Braille mode follow cursors"},
+		{"NVDA+Alt+k", "the simulated braille display gives each thing it shows whole", "Automatic scrolling enabled"},
+		{"NVDA+Alt+k", "nothing changes on its braille display", "Automatic scrolling disabled"},
+		{"NVDA+Alt+l", "the simulated braille display gives each thing it shows whole, so nothing scrolls", "Scroll rate 50"},
+	} {
+		b.announcer.said = nil
+		handled, result, err := nvdaKey(b, c.key)
+		if err != nil || !handled || result == nil {
+			t.Fatalf("%s: handled %v, result %v, err %v", c.key, handled, result, err)
+		}
+		if !strings.Contains(*result, c.want) || strings.Contains(*result, "there is no braille display") {
+			t.Errorf("%s: result %q, want it to say %q", c.key, *result, c.want)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{c.said}) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, got, c.said)
+		}
+	}
+	// Speech output mode: nothing on the display, as it shows the speech.
+	b.nvda.brailleConf.speechOutput = true
+	if nvdaBrailleShows(b.announcer, false, false) || nvdaBrailleShows(b.announcer, false, true) {
+		t.Error("speech output mode: the display still follows cursors")
+	}
+	b.nvda.brailleConf = brailleConfig{tether: tetherReview}
+	if nvdaBrailleShows(b.announcer, false, false) || !nvdaBrailleShows(b.announcer, true, false) || !nvdaBrailleShows(b.announcer, false, true) {
+		t.Error("tethered to review: focus shown, or review or a live region not")
+	}
+}

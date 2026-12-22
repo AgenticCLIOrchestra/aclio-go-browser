@@ -198,6 +198,10 @@ type nvdaState struct {
 	magnifierConf        magnifierConfig
 	brailleConf          brailleConfig
 	brailleScrollPending time.Time
+	// braille is what NVDA's braille display shows (nvdabraille.go), with
+	// preset.Preset's NVDABraille on.
+	braille nvdaBrailleState
+
 	// logText is NVDA's log as the simulation keeps it: NVDA+F1's entries
 	// (see devinfo.go), which the menu's View log shows.
 	logText string
@@ -492,6 +496,7 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 	cancelForFocus(a, fe, a.last, from)
 	voBrailleFocus(a, fe, said) // VoiceOver's braille display, when on (vobraille.go)
+	nvdaBrailleFocus(a, fe)     // NVDA's, when on (nvdabraille.go)
 	noteHint(a, fe, voPrev)     // VoiceOver's hint, after its pause (hints.go)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
@@ -638,6 +643,7 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 		appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 		cancelForFocus(a, fe, a.last, from)
 	}
+	nvdaBrailleFocus(a, fe) // NVDA's braille display, when on (nvdabraille.go)
 }
 
 // appendUtterances is appendSaid for items that NVDA speaks as n separate
@@ -1687,6 +1693,7 @@ func speakLine(a *announcer, buf *vbuf, l int) {
 		items = append(indentationSpeech(a, buf.lines[l].indent, strings.TrimSpace(lineText(buf.lines[l])) == "", &st.browseIndent), items...)
 	}
 	sayNVDA(a, items...)
+	nvdaBrailleLine(a, buf, l, false) // NVDA's braille display, when on (nvdabraille.go)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, 0)
 }
@@ -1716,6 +1723,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 		items = append(items, rest...)
 	}
 	sayNVDA(a, items...)
+	nvdaBrailleLine(a, buf, l, false) // NVDA's braille display, when on (nvdabraille.go)
 	st.stack = backendIDs(buf, to)
 	setCursor(st, buf, l, segOffset(buf, l, n))
 }

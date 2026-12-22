@@ -1,0 +1,200 @@
+package preset
+
+import (
+	"strings"
+	"testing"
+)
+
+// nvdaBrailleOf is what NVDA's braille display shows for fe focused from
+// nothing: its context and its object, as the session joins them.
+func nvdaBrailleOf(s *NVDASettings, fe *FocusedElement) string {
+	ctx, obj, _ := NVDABrailleFocus(nil, s, fe, nil)
+	return strings.TrimSpace(ctx + " " + obj)
+}
+
+// NVDA's braille role labels are labels.py's roleLabels.
+func TestNVDABrailleRoleLabels(t *testing.T) {
+	for _, c := range []struct {
+		role, name string
+		state      AXState
+		want       string
+	}{
+		{"button", "Okay", AXState{}, "Okay btn"},
+		{"link", "Home", AXState{}, "Home lnk"},
+		{"textbox", "City", AXState{Editable: true}, "City edt"},
+		// A combo box's typed popup has no braille label: its spoken one.
+		{"combobox", "Fruit", AXState{Expanded: ptr(false)}, "Fruit + opens list cbo"},
+		{"listbox", "Fruits", AXState{}, "Fruits lst"},
+		{"dialog", "Settings", AXState{}, "Settings dlg"},
+		{"treeitem", "", AXState{}, "tvitem"},
+		{"img", "Logo", AXState{}, "Logo gra"},
+		{"progressbar", "Upload", AXState{ValueText: ptr("50%")}, "Upload 50% prgbar"},
+		{"tab", "General", AXState{Selected: ptr(true)}, "General sel tab"},
+		{"switch", "Wi-Fi", AXState{Checked: ptr("true")}, "Wi-Fi ⣏⣿⣹ swtch"},
+		{"heading", "Top", AXState{Level: ptr(2)}, "Top h2"},
+		{"link", "Old", AXState{Visited: true}, "Old vlnk"},
+		{"listbox", "Picks", AXState{Multiselectable: true}, "Picks lst"}, // reportMultiSelect off, NVDA's default
+		{"menuitem", "Open", AXState{}, "Open"},                           // a silent role with a name
+		{"menuitem", "", AXState{}, "mnuitem"},
+		{"region", "News", AXState{}, "News rgn"},
+		{"button", "Go", AXState{RoleDescription: ptr("action")}, "Go action"},
+	} {
+		role, name := c.role, c.name
+		fe := &FocusedElement{Role: &role, Name: &name, AXState: c.state}
+		if got := nvdaBrailleOf(nil, fe); got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.role, c.name, got, c.want)
+		}
+	}
+	multi := NVDADefaults()
+	multi.ReportMultiSelect = true
+	listbox, picks := "listbox", "Picks"
+	if got := nvdaBrailleOf(&multi, &FocusedElement{Role: &listbox, Name: &picks, AXState: AXState{Multiselectable: true}}); got != "Picks mslst" {
+		t.Errorf("multi-select list with reportMultiSelect: %q, want \"Picks mslst\"", got)
+	}
+	// A radio button and a check box, with their state cells.
+	radio, check := "radio", "checkbox"
+	name := "Small"
+	if got := nvdaBrailleOf(nil, &FocusedElement{Role: &radio, Name: &name, AXState: AXState{Checked: ptr("false")}}); got != "Small ⣏⣀⣹ rbtn" {
+		t.Errorf("radio: %q", got)
+	}
+	if got := nvdaBrailleOf(nil, &FocusedElement{Role: &check, Name: &name, AXState: AXState{Checked: ptr("true")}}); got != "Small ⣏⣿⣹ chk" {
+		t.Errorf("check box: %q", got)
+	}
+}
+
+// NVDA's braille state labels are labels.py's positiveStateLabels and
+// negativeStateLabels, in NVDA's state order.
+func TestNVDABrailleStateCells(t *testing.T) {
+	for _, c := range []struct {
+		role  string
+		state AXState
+		want  string
+	}{
+		{"checkbox", AXState{Checked: ptr("true")}, "Agree ⣏⣿⣹ chk"},
+		{"checkbox", AXState{Checked: ptr("false")}, "Agree ⣏⣀⣹ chk"},
+		{"checkbox", AXState{Checked: ptr("mixed")}, "Agree ⣏⣸⣹ chk"},
+		{"checkbox", AXState{Checked: ptr("false"), Required: true, Disabled: true}, "Agree unavailable ⣏⣀⣹ req chk"},
+		{"button", AXState{Pressed: ptr("true")}, "Agree ⢎⣿⡱ tgbtn"},
+		{"button", AXState{Pressed: ptr("false")}, "Agree ⢎⣀⡱ tgbtn"},
+		{"button", AXState{HasPopup: ptr("true"), Expanded: ptr(true)}, "Agree - submnu mnubtn"},
+		{"option", AXState{Selected: ptr(false)}, "Agree nsel"},
+		{"option", AXState{Selected: ptr(true)}, "Agree"}, // a selected list item's "sel" isn't shown on focus
+		{"textbox", AXState{Editable: true, Required: true, Invalid: ptr("true"), ReadOnly: true, Multiline: true}, "Agree ro req invalid mln edt"},
+		{"textbox", AXState{Editable: true, Autocomplete: ptr("list")}, "Agree ... edt"},
+	} {
+		role, name := c.role, "Agree"
+		fe := &FocusedElement{Role: &role, Name: &name, AXState: c.state}
+		if got := nvdaBrailleOf(nil, fe); got != c.want {
+			t.Errorf("%s %+v: %q, want %q", c.role, c.state, got, c.want)
+		}
+	}
+}
+
+// The author's aria-brailleroledescription replaces the role label
+// (ia2Web's roleTextBraille); aria-braillelabel is never used by NVDA, so
+// the name stays: VoiceOver shows both.
+func TestNVDABrailleRoleDescription(t *testing.T) {
+	role, name := "button", "Okay"
+	fe := &FocusedElement{Role: &role, Name: &name}
+	fe.BrailleLabel, fe.BrailleRoleDescription = "OK", "bttn"
+	if got := nvdaBrailleOf(nil, fe); got != "Okay bttn" {
+		t.Errorf("NVDA braille %q, want \"Okay bttn\"", got)
+	}
+	sub := VoiceOverBrailleSubstitutions(fe, "", VoiceOverOptions{})
+	if got := VoiceOverBrailleLine(AnnounceWith(fe, nil, "", VoiceOverOptions{}), sub); got != "OK bttn" {
+		t.Errorf("VoiceOver braille %q, want \"OK bttn\"", got)
+	}
+	// aria-braillelabel alone changes nothing for NVDA.
+	fe.BrailleRoleDescription = ""
+	if got := nvdaBrailleOf(nil, fe); got != "Okay btn" {
+		t.Errorf("NVDA braille with aria-braillelabel alone %q, want \"Okay btn\"", got)
+	}
+	// It wins over aria-roledescription, which wins over the role.
+	fe.RoleDescription, fe.BrailleRoleDescription = ptr("push button"), "pbtn"
+	if got := nvdaBrailleOf(nil, fe); got != "Okay pbtn" {
+		t.Errorf("both role descriptions: %q, want \"Okay pbtn\"", got)
+	}
+	// Speech is unchanged: NVDA says neither braille attribute.
+	if said := strings.Join(AnnounceNVDA(nil, nil, fe, nil), ", "); strings.Contains(said, "OK") || strings.Contains(said, "pbtn") {
+		t.Errorf("NVDA says %q, with a braille attribute", said)
+	}
+	// A focus ancestor's too.
+	cell := &FocusedElement{Role: &role, Name: &name, Context: []ContextItem{
+		{Role: "group", Name: "Sort by", State: AXState{BrailleRoleDescription: "grp2", BrailleLabel: "Sort"}},
+	}}
+	if got := nvdaBrailleOf(nil, cell); got != "Sort by grp2 Okay btn" {
+		t.Errorf("ancestor: %q, want \"Sort by grp2 Okay btn\"", got)
+	}
+}
+
+// On focus the display starts at the first focus ancestor that is new
+// (focusContextPresentation "changedContext"); a landmark is "lmk navi".
+func TestNVDABrailleFocusContext(t *testing.T) {
+	link, home, news := "link", "Home", "News"
+	nav := ContextItem{Role: "navigation", Name: "Main"}
+	list := ContextItem{Role: "list"}
+	prev := &FocusedElement{Role: &link, Name: &home, NodeID: 1, Context: []ContextItem{nav, list}}
+	ctx, obj, moved := NVDABrailleFocus(nil, nil, prev, nil)
+	if ctx != "Main lmk navi lst" || obj != "Home lnk" || !moved {
+		t.Errorf("first focus: %q %q %v", ctx, obj, moved)
+	}
+	cur := &FocusedElement{Role: &link, Name: &news, NodeID: 2, Context: []ContextItem{nav, list}}
+	if ctx, obj, moved := NVDABrailleFocus(nil, nil, cur, prev); ctx != "" || obj != "News lnk" || !moved {
+		t.Errorf("same context: %q %q %v", ctx, obj, moved)
+	}
+	// The same element changed: its text now, not moved.
+	check, name := "checkbox", "Agree"
+	was := &FocusedElement{Role: &check, Name: &name, NodeID: 3, AXState: AXState{Checked: ptr("false")}}
+	now := &FocusedElement{Role: &check, Name: &name, NodeID: 3, AXState: AXState{Checked: ptr("true")}}
+	if ctx, obj, moved := NVDABrailleFocus(nil, nil, now, was); ctx != "" || obj != "Agree ⣏⣿⣹ chk" || moved {
+		t.Errorf("changed: %q %q %v", ctx, obj, moved)
+	}
+}
+
+// A browse mode field's text where it starts and ends on the line.
+func TestNVDABrailleFields(t *testing.T) {
+	for _, c := range []struct {
+		f       BrowseField
+		cat     BrowseCategory
+		content string
+		start   string
+		end     string
+	}{
+		{BrowseField{Role: "link", Name: "Home", Content: "Home"}, BrowseSingleLine, "Home", "lnk", ""},
+		{BrowseField{Role: "heading", Name: "Top", Content: "Top", AXState: AXState{Level: ptr(2)}}, BrowseSingleLine, "Top", "h2", ""},
+		{BrowseField{Role: "list", Items: 3}, BrowseContainer, "", "lst3", "lst end"},
+		{BrowseField{Role: "navigation", Name: "Main"}, BrowseContainer, "", "Main lmk navi", ""},
+		{BrowseField{Role: "button", Name: "Okay", Content: "Okay", AXState: AXState{BrailleRoleDescription: "bttn", BrailleLabel: "OK"}}, BrowseSingleLine, "Okay", "bttn", ""},
+		{BrowseField{Role: "checkbox", Name: "Agree", NameExplicit: true, LabelVisible: true, AXState: AXState{Checked: ptr("true")}}, BrowseSingleLine, "", "⣏⣿⣹ chk", ""},
+		{BrowseField{Role: "textbox", Name: "City", NameExplicit: true, Editable: true}, BrowseSingleLine, "", "City edt", ""},
+		{BrowseField{Role: "textbox", Name: "Notes", NameExplicit: true, Editable: true, AXState: AXState{Multiline: true}}, BrowseContainer, "", "Notes mln edt", "edt end"},
+		{BrowseField{Role: "separator"}, BrowseMarker, "", "⠤⠤⠤⠤⠤", ""},
+		{BrowseField{Role: "table", Rows: 2, Columns: 2}, BrowseContainer, "", "tbl", "tbl end"},
+		{BrowseField{Role: "cell", Cell: &BrowseTableCell{Row: 2, Column: 1, RowSpan: 1, ColumnSpan: 1, ColumnHeaders: "Name"}}, BrowseCell, "", "r2 Name c1", ""},
+	} {
+		if got := NVDABrailleFieldStart(nil, nil, c.f, c.cat, c.content); got != c.start {
+			t.Errorf("%s start: %q, want %q", c.f.Role, got, c.start)
+		}
+		if got := NVDABrailleFieldEnd(nil, c.f, c.cat); got != c.end {
+			t.Errorf("%s end: %q, want %q", c.f.Role, got, c.end)
+		}
+	}
+}
+
+// DescribeAnnouncement renders NVDA's braille after NVDA's feed.
+func TestDescribeAnnouncementNVDABraille(t *testing.T) {
+	s := State{Announcement: []Announcement{
+		{Text: "Okay", VoiceOver: true, NVDA: true},
+		{Text: "button", VoiceOver: true, NVDA: true},
+		{Text: "OK bttn", Braille: true},
+		{Text: "Okay bttn", NVDABraille: true},
+	}}
+	want := "VoiceOver said, in order:\n- Okay\n- button\nVoiceOver braille: OK bttn\nNVDA said the same.\nNVDA braille: Okay bttn"
+	if got := DescribeAnnouncement(s); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	alone := State{Announcement: []Announcement{{Text: "Saved", NVDABraille: true}}}
+	if got := DescribeAnnouncement(alone); got != "VoiceOver said nothing this turn.\nNVDA said the same.\nNVDA braille: Saved" {
+		t.Errorf("braille alone: %q", got)
+	}
+}

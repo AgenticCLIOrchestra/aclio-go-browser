@@ -141,6 +141,10 @@ type Browser struct {
 	// voiceOverBrailleLayout is VoiceOver Utility's Braille > Layout for
 	// that display (SetVoiceOverBrailleLayout).
 	voiceOverBrailleLayout preset.VoiceOverBrailleLayout
+	// nvdaBraille turns NVDA's braille display output on (SetNVDABraille,
+	// nvdabraille.go).
+	nvdaBraille bool
+
 	// voiceOverInstructionsOff turns VoiceOver's "Speak instructions for
 	// using the item in the VoiceOver cursor" off (SetVoiceOverInstructions).
 	voiceOverInstructionsOff bool

@@ -203,6 +203,7 @@ type Preset struct {
     VoiceOverHintsOff bool       // VoiceOver speaks no hints after a pause (on by default, as in VoiceOver)
     VoiceOverBraille bool        // VoiceOver also shows each item its cursor or focus lands on on a braille display, "VoiceOver braille: …", with the items beside it on its visual line and dots 7-8 under it: aria-braillelabel / aria-brailleroledescription in place of the name / role word (off by default; low confidence beyond the two attributes)
     VoiceOverBrailleLayout preset.VoiceOverBrailleLayout // Braille > Layout: SingleItem ("Show multiple items" off), CursorDotsOff ("Use dots 7 and 8" off), WordWrapOff ("Use word wrap" off); each on by default
+    NVDABraille bool             // NVDA also shows what it reports (focus, browse mode lines, review, live regions) on a braille display, "NVDA braille: …", in NVDA's braille: "btn", "lnk", "edt", "h2", "⣏⣿⣹" / "⣏⣀⣹", aria-brailleroledescription in place of the role, never aria-braillelabel (off by default)
     VoiceOverInstructionsOff bool // Hints > "Speak instructions for using the item in the VoiceOver cursor" off: the hint is the help tag alone (on by default)
     VoiceOverHelpTags preset.VoiceOverHelpTags // Hints > "When an item has a help tag": "speak help" (default), "speak notification", "do nothing"
     VoiceOverCustomActions preset.VoiceOverCustomActions // Hints > "When an item has custom actions" (aria-actions): "speak actions" (default), "play sound", "do nothing"
@@ -1767,7 +1768,48 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     (uncontracted), a 40-cell display, one blank cell between items, the dots 7-8 row's characters, and no status
     cells (they are optional: [cpvoubrastatus](https://support.apple.com/guide/voiceover/cpvoubrastatus/mac)).
     Braille verbosity and status cells can't be set.
-  - NVDA is unchanged: its braille keys stay as they are, and it never speaks either attribute.
+  - NVDA never speaks either attribute. Its own braille display, with its own wording, is `Preset.NVDABraille`
+    (**NVDA braille display output** below); it shows `aria-brailleroledescription` but never `aria-braillelabel`.
+- **NVDA braille display output** (`Preset.NVDABraille`, `session.SetNVDABraille`; off by default, and with it off
+  every feed, result and golden is unchanged; VoiceOver's braille is the same either way). NVDA's braille differs from
+  its speech, and with it on what NVDA's braille handler shows is given as an announcement with `NVDABraille` set (in
+  neither reader's feed), which `DescribeAnnouncement` gives as "NVDA braille: …" after NVDA's feed. Its wording is
+  NVDA's own (`preset/nvda_braille.go`, from `source/braille/labels.py` and `braille/regions/properties.py`):
+  - Roles are `roleLabels`' abbreviations: "btn", "lnk", "edt", "chk", "rbtn", "cbo", "lst", "dlg", "mnuitem",
+    "tvitem", "gra", "prgbar", "lmk navi" for a navigation landmark (`landmarkLabels`), and so on; a role it has
+    none for shows its spoken label. A heading with a level is "h2", a visited link "vlnk" (its visited state
+    dropped), a multi-select list "mslst" (with `reportMultiSelect`), a browse mode list its item count after it
+    ("lst3"); a silent role (a named list item, menu item or tree item) shows none.
+  - States are `positiveStateLabels` / `negativeStateLabels`: checked "⣏⣿⣹", not checked "⣏⣀⣹", half checked
+    "⣏⣸⣹", pressed "⢎⣿⡱", not pressed "⢎⣀⡱", on / off "⣏⣿⣹" / "⣏⣀⣹", "sel" / "nsel", "ro", "-" / "+" (expanded /
+    collapsed), "submnu", "req", "invalid", "...", "mln", "smp" (a same page link); one with no label shows its
+    spoken label ("unavailable", "opens list").
+  - The order is `getPropertiesBraille`'s: name, value, states, role, error message, description, details ("has
+    cmnt"), keyboard shortcut, position ("2 of 5", "lv 3"), current, placeholder; a text field's text at its caret
+    follows. So `<button aria-braillelabel="OK" aria-brailleroledescription="bttn">Okay</button>` focused shows
+    "Okay bttn" for NVDA, where VoiceOver's display shows "OK bttn".
+  - The author's `aria-brailleroledescription` replaces the role: Chromium gives NVDA the IA2 attribute
+    `brailleroledescription` (`ax_platform_node_base.cc`), which `Ia2Web._get_roleTextBraille` reads on focus and
+    `virtualBuffers/gecko_ia2.py` keeps as the buffer's `roleTextBraille` in browse mode. It wins over a landmark's
+    label, which wins over `aria-roledescription`. `aria-braillelabel` is never used: NVDA's source has no reference
+    to it, so the name stays the accessible name.
+  - Focus, in focus mode: the focus ancestors that changed (`braille.focusContextPresentation`'s default
+    "changedContext": the display scrolls back only to the first new ancestor), each its own text, then the focused
+    object: Tab into `<nav aria-label="Main">` onto a link shows "Main lmk navi Home lnk", the next link "News lnk".
+    The focused object changing (a check box checked) shows it again after the context (`handleUpdate`). Menus,
+    which NVDA's speech cancels for, are shown.
+  - Browse mode: the line at the caret, as moving by line, quick navigation, a focus change and say all (each line
+    it reaches) take it there: each field's text where it starts, before its content ("h1 Top", "Main lmk navi smp
+    lnk Home bttn Okay", "⣏⣿⣹ chk Agree"), "clk" before a clickable element that is otherwise layout, "lst end" /
+    "tbl end" where a container ends on the line, a table cell its "r2 c3" and column header text.
+  - Review: the line the review cursor moves to, and the object object navigation moves the navigator to.
+  - Live regions: their text (`nvdaControllerInternal_reportLiveRegion`'s `braille.handler.message`, and
+    `braille.reportLiveRegions` on by default), asleep too, as NVDA speaks them.
+  - `braille.tetherTo` (NVDA+Control+T) decides what it follows: automatically (the default) focus, the caret and
+    the review cursor; to focus not the review cursor; to review not focus or the caret. With the braille mode on
+    speech output (NVDA+Alt+T) the display shows NVDA's speech, already its feed, so nothing is added.
+  - Not simulated: the display's width (the announcement is the whole text from where the display starts), its
+    other messages (`ui.message`'s "Browse mode" and the like), the selection and caret position, and formatting.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
@@ -4765,14 +4807,18 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Configuration:** NVDA+Control+C saves `magnifier.enabled`, `zoom` and `filter`; a configuration reset stops the
     magnifier and starts it again, silently, if the configuration has it enabled (not under the screen curtain,
     which turns `magnifier.enabled` off instead).
-- **Braille** (no braille display is connected): NVDA+Control+T (`braille_toggleTether`) says "Braille tethered to
+- **Braille** (no braille display is connected, unless `Preset.NVDABraille` is on: see **NVDA braille display
+  output**): NVDA+Control+T (`braille_toggleTether`) says "Braille tethered to
   focus", "to review", "automatically" (`braille.tetherTo`), and with the braille mode on speech output "Action
   unavailable while the braille mode is set to speech output"; NVDA+Alt+T (`toggleBrailleMode`) says "Braille mode
   display speech output" / "Braille mode follow cursors"; NVDA+Alt+K (`toggleBrailleAutoScroll`) says "Automatic
   scrolling enabled", and "Automatic scrolling disabled" only when pressed again within the 4 seconds its call waits
   (`messageTimeout`; at once with the mode on speech output), as no display ever scrolls; NVDA+Alt+L / NVDA+Alt+J move
   `autoScrollRate` by 0.5 within 1 and 20 and say "Scroll rate 50" (the rate as a percentage of its range, 47 by
-  default). NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate.
+  default). NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate. With
+  `Preset.NVDABraille` on, their results tell of the simulated display instead of "there is no braille display":
+  what it follows after NVDA+Control+T, that it shows NVDA's speech (so no "NVDA braille" lines) after NVDA+Alt+T,
+  and that it gives each thing whole, so nothing scrolls, for NVDA+Alt+K, NVDA+Alt+L and NVDA+Alt+J.
 - **Touch and plugins:** NVDA+Control+Alt+T (`toggleTouchSupport`) says "Touch interaction not supported": the
   simulated desktop has no touch screen, so `touch.enabled` is left as it was. NVDA+Control+F3 (`reloadPlugins`) says
   "Plugins reloaded".
