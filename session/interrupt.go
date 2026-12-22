@@ -180,6 +180,13 @@ func cutOffForKey(b *Browser, k string) {
 	if !cancelsSpeech(set, pk, inputHelp) {
 		return
 	}
+	cancelSpeechNVDA(a)
+}
+
+// cancelSpeechNVDA is speech.cancelSpeech, with a's lock held: what NVDA
+// said so far in the batch is cut off, its pause ends and its say all
+// stops (SayAllHandler.stop).
+func cancelSpeechNVDA(a *announcer) {
 	if a.nvda != nil {
 		a.nvda.paused = nil // cancelSpeech: nothing is paused any more
 	}

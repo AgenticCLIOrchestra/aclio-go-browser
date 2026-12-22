@@ -247,7 +247,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		}
 	}
 	for script, want := range map[string]string{"nextArticle": "Browse mode", "toggleReportLinks": "Document formatting",
-		"cycleOcrLanguage": "Miscellaneous", "reportLinkDestinationInWindow": "Tools", "toggleFollowMouse": ""} {
+		"cycleOcrLanguage": "Miscellaneous", "reportLinkDestinationInWindow": "Tools", "toggleFollowMouse": "",
+		"braille_cycleShowMessages": "Braille", "toggleSpeakingOnNavigatingByUnit": "Braille", "braille_toggleSpeakOnRouting": "Braille"} {
 		if got, _ := NVDAScriptCategory(script); got != want {
 			t.Errorf("NVDAScriptCategory(%s) = %q, want %q", script, got, want)
 		}
@@ -284,6 +285,13 @@ func TestValidateNVDASettings(t *testing.T) {
 			s.BrailleShowMessages, s.BrailleMessageTimeout = NVDABrailleMessagesUseTimeout, 20
 		},
 		func(s *NVDASettings) { s.BrailleShowMessages = NVDABrailleMessagesShowIndefinitely },
+		// braille.speakOnNavigatingByUnit, and
+		// interruptSpeechWhileScrolling's three values and "".
+		func(s *NVDASettings) {
+			s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling = true, NVDABoolFlagDisabled
+		},
+		func(s *NVDASettings) { s.BrailleInterruptSpeechWhileScrolling = NVDABoolFlagEnabled },
+		func(s *NVDASettings) { s.BrailleInterruptSpeechWhileScrolling = "" },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err != nil {
@@ -301,6 +309,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"BrailleShowMessages":                func(s *NVDASettings) { s.BrailleShowMessages = "always" },
 		"BrailleMessageTimeout":              func(s *NVDASettings) { s.BrailleMessageTimeout = 21 },
 		"BrailleMessageTimeout (-1)":         func(s *NVDASettings) { s.BrailleMessageTimeout = -1 },
+		"BrailleInterruptSpeechWhileScrolling": func(s *NVDASettings) {
+			s.BrailleInterruptSpeechWhileScrolling = "off"
+		},
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
@@ -468,6 +479,10 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
 		// The keyboard layout, the session's (not one of NVDASettings).
 		"toggleKeyboardLayout",
+		// Braille's settings that change NVDA's speech or its messages
+		// (BrailleSpeakOnRouting, BrailleSpeakOnNavigatingByUnit,
+		// BrailleShowMessages).
+		"braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages",
 		// Its setting is NVDASettings.SimpleReviewMode.
 		"toggleSimpleReviewMode",
 		// And those that report something or open a settings panel.
@@ -497,8 +512,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 81 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 81", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 84 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 84", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -518,6 +533,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"toggleReportCellBorders", "Cycles through the cell border reporting settings", "", true, false},
 		{"toggleReportComments", "Toggles on and off the reporting of comments", "", true, false},
 		{"speech_cycleUnicodeNormalization", "Cycle through the speech Unicode normalization states", "", true, false},
+		{"braille_toggleSpeakOnRouting", "Toggles speaking the character under the cursor when routing cursor in text", "", true, false},
+		{"toggleSpeakingOnNavigatingByUnit", "Toggles on and off speaking when navigating by lines or paragraph with braille", "", true, false},
+		{"braille_cycleShowMessages", "Cycle through the braille show messages modes", "", true, false},
 		{"reportReviewCursorLocation", "Reports information about the location of the text at the review cursor, or location of the navigator object if there is no text under review cursor.", "", false, true},
 		{"reportCurrentNavigatorObjectLocation", "Reports information about the location of the current navigator object.", "", false, true},
 		{"reportCaretLocation", "Reports information about the location of the text at the caret, or location of the currently focused object if there is no caret.", "", false, true},
@@ -600,12 +618,12 @@ func TestValidateNVDASettings(t *testing.T) {
 		"lower case toggle":      {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
 		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
 		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
-		"speaking by unit":       {map[string]string{"kb:j": "toggleSpeakingOnNavigatingByUnit"}, "isn't simulated"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
 		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
 		"speech viewer":          {map[string]string{"kb:j": "toggleSpeechViewer"}, "Speech Viewer"},
 		"braille viewer":         {map[string]string{"kb:j": "toggleBrailleViewer"}, "braille"},
+		"braille cursor shape":   {map[string]string{"kb:j": "braille_cycleCursorShape"}, "braille"},
 		"magnifier tracking":     {map[string]string{"kb:j": "cycleTrackingModes"}, "magnifier"},
 		// Settings panels whose settings aren't simulated.
 		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
@@ -944,6 +962,23 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	if !IsNVDAProfileKey("BrailleShowMessages") || !IsNVDAProfileKey("BrailleMessageTimeout") {
 		t.Error("the braille message settings aren't profile keys")
 	}
+	// [braille] speakOnNavigatingByUnit = boolean(default=false),
+	// interruptSpeechWhileScrolling = featureFlag(optionsEnum="BoolFlag",
+	// behaviorOfDefault="enabled"): Default, which "" stands for too,
+	// interrupts; only Disabled doesn't.
+	if d.BrailleSpeakOnNavigatingByUnit || d.BrailleInterruptSpeechWhileScrolling != NVDABoolFlagDefault {
+		t.Errorf("NVDADefaults() braille speak on navigating %v, interrupt while scrolling %q; want false, DEFAULT",
+			d.BrailleSpeakOnNavigatingByUnit, d.BrailleInterruptSpeechWhileScrolling)
+	}
+	for v, want := range map[NVDABoolFlag]bool{"": true, NVDABoolFlagDefault: true, NVDABoolFlagEnabled: true, NVDABoolFlagDisabled: false} {
+		if got := NVDABrailleInterruptsSpeechWhileScrolling(NVDASettings{BrailleInterruptSpeechWhileScrolling: v}); got != want {
+			t.Errorf("NVDABrailleInterruptsSpeechWhileScrolling(%q) = %v, want %v", v, got, want)
+		}
+	}
+	if !IsNVDAProfileKey("BrailleSpeakOnNavigatingByUnit") || !IsNVDAProfileKey("BrailleInterruptSpeechWhileScrolling") {
+		t.Error("the braille speech settings aren't profile keys")
+	}
+
 	if n := NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{SymbolRepeatAnnounceThreshold: NVDASymbolRepeatAnnounceOff}); n != 0 {
 		t.Errorf("symbol repeat threshold off = %d, want NVDA's 0", n)
 	}

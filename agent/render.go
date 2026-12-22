@@ -1124,6 +1124,13 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		if s.BrailleSpeakOnRouting {
 			lines = append(lines, `NVDA's "Speak character when routing cursor in text" is on: a routing key that moves a cursor in text says the character it lands on.`)
 		}
+		if s.BrailleSpeakOnNavigatingByUnit {
+			lines = append(lines, `NVDA's "Speak when navigating by line or paragraph" is on: braille:previousLine and braille:nextLine (and the scroll keys past either end) cut NVDA's speech off and say the line they move to.`)
+		}
+		if !preset.NVDABrailleInterruptsSpeechWhileScrolling(s) {
+			lines = append(lines, `NVDA's "Interrupt speech while scrolling" is Disabled: braille:scrollForward and braille:scrollBack leave NVDA's speech running.`)
+		}
+
 		switch preset.NVDABrailleShowMessagesOf(s) {
 		case preset.NVDABrailleMessagesDisabled:
 			lines = append(lines, `NVDA's braille display shows no messages (Show messages "Disabled"): no live region text and nothing NVDA says of a command.`)

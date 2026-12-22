@@ -209,6 +209,9 @@ var (
 	// strings of the last two (BoolFlag's _displayStringLabels).
 	nvdaBoolFlagCycle  = []preset.NVDABoolFlag{preset.NVDABoolFlagDefault, preset.NVDABoolFlagDisabled, preset.NVDABoolFlagEnabled}
 	nvdaBoolFlagLabels = []string{"", "Disabled", "Enabled"}
+	// ShowMessages' display strings, in NVDABrailleShowMessagesValues'
+	// order.
+	nvdaBrailleShowMessagesLabels = []string{"Disabled", "Use timeout", "Show indefinitely"}
 )
 
 // cycleIndex is the index of v in values, or of dflt when v isn't there
@@ -278,6 +281,37 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		return done
 	}
 	switch script {
+	case "braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages":
+		// @gui.blockAction.when(BRAILLE_MODE_SPEECH_OUTPUT): with the braille
+		// mode on speech output the script doesn't run.
+		if st.brailleConf.speechOutput {
+			say(tr(a, "Action unavailable while the braille mode is set to speech output"))
+			return "NVDA didn't run " + script + ", the script NVDASettings.Gestures binds this key to: the braille mode is set to speech output (NVDA+Alt+T changes it), so the setting stays as it was. The key didn't reach the page."
+
+		}
+		switch script {
+		case "braille_toggleSpeakOnRouting":
+			s.BrailleSpeakOnRouting = !s.BrailleSpeakOnRouting
+			if s.BrailleSpeakOnRouting {
+				say(tr(a, "Enabled speak character when routing cursor in text"))
+			} else {
+				say(tr(a, "Disabled speak character when routing cursor in text"))
+			}
+		case "toggleSpeakingOnNavigatingByUnit":
+			// toggleBooleanValue.
+			s.BrailleSpeakOnNavigatingByUnit = !s.BrailleSpeakOnNavigatingByUnit
+			if s.BrailleSpeakOnNavigatingByUnit {
+				say(tr(a, "Speak when navigating by line or paragraph with braille on"))
+			} else {
+				say(tr(a, "Speak when navigating by line or paragraph with braille off"))
+			}
+		default:
+			// ShowMessages' next value, wrapping, said by its display string.
+			values := preset.NVDABrailleShowMessagesValues
+			i := (slices.Index(values, preset.NVDABrailleShowMessagesOf(*s)) + 1) % len(values)
+			s.BrailleShowMessages = values[i]
+			say(nvdalocale.TF(loc, "", "Braille show messages %s", tr(a, nvdaBrailleShowMessagesLabels[i])))
+		}
 	case "toggleReportCellBorders":
 		// ReportCellBorders: off, styles, both colors and styles, and back.
 		v := (preset.NVDAInertOf(*s, preset.NVDAReportCellBorders) + 1) % len(nvdaCellBordersLabels)
