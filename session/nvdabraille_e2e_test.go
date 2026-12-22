@@ -148,6 +148,9 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	// messages too (browseMode.reportPassThrough).
 	quiet := preset.NVDADefaults()
 	quiet.PassThroughAudioIndication = false
+	// Longer than the steps below take: a message's timeout ending shows
+	// what went behind it.
+	quiet.BrailleMessageTimeout = 20
 	for _, b := range []*Browser{off, on} {
 		SetNVDASettings(b, &quiet)
 	}

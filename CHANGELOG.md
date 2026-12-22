@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.395.2] - 2026-12-22
+
+### Fixed
+- Tests: `TestE2ENVDABrailleOutput` was flaky on slow runners: a braille message could time out mid-test and show the text behind it. The test now uses a 20 second message timeout
+
 ## [0.395.1] - 2026-12-22
 
 ### Fixed
@@ -5537,6 +5542,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.395.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.1...v0.395.2
 [0.395.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.0...v0.395.1
 [0.395.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.394.0...v0.395.0
 [0.394.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.1...v0.394.0
