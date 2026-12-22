@@ -1116,7 +1116,8 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 }
 
 // browseFocus reads fe as NVDA does in browse mode, moving the reading
-// cursor to it. It reports false when fe isn't in the virtual buffer.
+// cursor to its start: the whole of it (speakFocusNode), every line a
+// container spans. It reports false when fe isn't in the virtual buffer.
 func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	prev := a.nvda.docRoot
 	buf, err := vbufFor(a)
@@ -1162,7 +1163,7 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 			speakLine(a, buf, a.nvda.line)
 		}
 	}
-	speakNode(a, buf, n)
+	speakFocusNode(a, buf, n)
 	a.nvda.caretByFocus = true
 	a.nvda.focusMoves++
 	return true
@@ -1267,7 +1268,7 @@ func tabOverride(a *announcer, buf *vbuf, back bool) (bool, error) {
 	}
 	id := buf.nodes[target].ax.BackendNodeID
 	if a.last != nil && a.last.NodeID == id {
-		speakNode(a, buf, target)
+		speakFocusNode(a, buf, target)
 		st.caretByFocus = true
 		return true, nil
 	}
@@ -1759,7 +1760,8 @@ func speakLine(a *announcer, buf *vbuf, l int) {
 }
 
 // speakNode moves the cursor to node n and reads it, as a quick navigation
-// key and a focus change in browse mode do: a single-line field whole,
+// key does (and a focus change in browse mode, for what speakFocusNode
+// doesn't read whole): a single-line field whole,
 // content first, then the single-line fields around it (enclosingEnd); a
 // container (or a named tab panel: announcedOnFocus) announced, then the
 // rest of its first line; a single-line field whose children are laid out
@@ -1771,7 +1773,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case (cat == preset.BrowseSingleLine && !buf.nodes[n].encloses) || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))):
+	case readsWhole(buf, n):
 		items = append(transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
 		items = append(items, buf.math(n)...)
@@ -1793,6 +1795,33 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	nvdaBrailleLine(a, buf, l, segOffset(buf, l, n), false) // NVDA's braille display, when on (nvdabraille.go)
 	st.stack = backendIDs(buf, to)
 	setCursor(st, buf, l, segOffset(buf, l, n))
+}
+
+// speakFocusNode reads node n as a focus change in browse mode does
+// (event_gainFocus, and Tab onto the focus itself: _tabOverride): NVDA
+// speaks a text range over the whole focused object (speakTextInfo over
+// makeTextInfo(obj)), so a container spanning several lines (a skip link's
+// target region) is read to its end, the fields inside it along the way, as
+// speakNodeWhole reads it, the cursor put at its start. What speakNode
+// reads as one piece (a single-line field, a childless or embedded marker,
+// collapsed math), a node on one line, and the document's root (a dialog's
+// own document focused), are read as speakNode reads them.
+func speakFocusNode(a *announcer, buf *vbuf, n int) {
+	if n == buf.root || readsWhole(buf, n) {
+		speakNode(a, buf, n)
+		return
+	}
+	if start, whole := speakNodeWhole(a, buf, n); whole {
+		nvdaBrailleLine(a, buf, start.line, start.offset, false) // NVDA's braille display, when on (nvdabraille.go)
+	}
+}
+
+// readsWhole reports whether speakNode reads node n in one piece: a
+// single-line field whose children are not laid out, a childless or embedded
+// marker, collapsed math.
+func readsWhole(buf *vbuf, n int) bool {
+	nd := buf.nodes[n]
+	return (nd.cat == preset.BrowseSingleLine && !nd.encloses) || (nd.cat == preset.BrowseMarker && (len(nd.children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n)))
 }
 
 // segsIn is line l's segments inside node n.

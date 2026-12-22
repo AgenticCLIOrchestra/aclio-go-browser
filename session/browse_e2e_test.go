@@ -200,6 +200,61 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 	}
 }
 
+// Focus landing on a container spanning several lines (a skip link's
+// target region, tabindex="-1") in browse mode: NVDA speaks the whole
+// focused object (event_gainFocus: speakTextInfo over makeTextInfo(obj)),
+// its fields along the way, and leaves the cursor at its start, so the
+// next ArrowDown reads its second line; a key right after cuts the rest
+// off. Focus on a one-line element, and quick navigation onto the heading
+// (the heading is one line), read as before.
+func TestE2EBrowseFocusMultiLineContainer(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<nav aria-label="Skip navigation"><a href="#c46-content">Skip to dashboard content</a></nav>'
+		+ '<div role="region" aria-label="Dashboard content" id="c46-content" tabindex="-1">'
+		+ '<h3>Accessibility audit 2027</h3><p>Time zone: Prague</p>'
+		+ '<button type="button">Share dashboard</button><p>Net sales: 1,204,000</p></div>'
+		+ '<p><a href="/next">Next</a></p>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	whole := []string{"Dashboard content", "region", "Accessibility audit 2027", "heading", "level 3",
+		"Time zone: Prague", "Share dashboard", "button", "Net sales: 1,204,000"}
+	browseStep(t, b, press("Control+Home"))
+	nvda, _, _ := browseStep(t, b, press("Enter"))
+	if len(nvda) < len(whole) || !reflect.DeepEqual(nvda[len(nvda)-len(whole):], whole) {
+		t.Errorf("Enter on the skip link: NVDA %q, want it to end with %q", nvda, whole)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Time zone: Prague"}) {
+		t.Errorf("ArrowDown after the focus: NVDA %q, want the region's second line", nvda)
+	}
+	// A key right after the focus cuts the rest of it off.
+	browseStep(t, b, press("Control+Home"))
+	for _, d := range Perform(b, []action.Action{press("Enter"), press("ArrowDown")}) {
+		if !d.Succeeded {
+			t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	cut := false
+	for _, it := range TakeAnnouncements(b) {
+		if it.NVDA && it.Text == "Net sales: 1,204,000" {
+			cut = it.NVDACutOff
+		}
+	}
+	if !cut {
+		t.Errorf("Enter, then ArrowDown: the rest of the region's focus speech not cut off")
+	}
+	// Quick navigation onto the heading reads its line only.
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Dashboard content", "region", "Accessibility audit 2027", "heading", "level 3"}) {
+		t.Errorf("h: NVDA %q, want the heading's line", nvda)
+	}
+	// Focus on a one-line element: as before.
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Share dashboard", "button"}) {
+		t.Errorf("Tab to the button: NVDA %q", nvda)
+	}
+}
+
 // NVDA switches to focus mode by itself in a field (activating it, or focus
 // landing on it), and back to browse mode when focus
 // moves on to a button; typing in browse mode is quick navigation, not text.
