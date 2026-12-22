@@ -4166,7 +4166,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   only at a block child or a line break, white space then collapsed. So visually hidden (`sr-only`, out of flow) text
   runs on from the text before it, as layout drops the space next to it: `<a>Edit<span class="sr-only">revenue</span></a>`
   is "Editrevenue · same page · link" (VoiceOver reads the accessible name, "Edit revenue"). The name Chrome computed
-  from that content isn't said again. Iframes' documents
+  from that content isn't said again. A heading, link or other such field whose name is its content (no `aria-label`
+  or `aria-labelledby`) and that holds a focusable element (a `role="button"` `<div>`, a link) has its content laid
+  out as text and fields of their own inside it instead, as NVDA's buffer renders its children: the focusable element
+  has its own place, so focus moving to it puts the cursor on it and Enter activates it. By line the heading comes
+  first ("heading · level 1 · button · Rename"); on focus and quick navigation, its content first and then the heading
+  ("Rename · button · heading · level 1"). One with an explicit name stays one piece, a focusable element in it out of
+  the buffer, as in NVDA's. Iframes' documents
   (same-origin, cross-origin and `srcdoc` alike) are in it, inside their `<iframe>`, as in NVDA's Chrome buffer: an
   iframe is a frame container ("Pay frame" entering it, named by its `title`, "out of frame" leaving), and its
   document is layout. Reading, quick navigation, selection (native selection selects in the frame's own document),

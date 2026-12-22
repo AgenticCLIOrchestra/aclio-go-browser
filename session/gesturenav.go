@@ -240,9 +240,10 @@ func gestureDoc(loc *nvdalocale.Locale, item string, forward bool) string {
 // speakNodeWhole reads node n as quick navigation reads an item with no
 // readUnit (speakTextInfo over the whole item): every line of it, and puts
 // the cursor at its start. A field read as one piece is read as speakNode
-// reads it.
+// reads it; one whose children are laid out (vbufNode.encloses), as its
+// lines, then what it is.
 func speakNodeWhole(a *announcer, buf *vbuf, n int) {
-	if buf.nodes[n].cat == preset.BrowseSingleLine {
+	if buf.nodes[n].cat == preset.BrowseSingleLine && !buf.nodes[n].encloses {
 		speakNode(a, buf, n)
 		return
 	}
@@ -253,7 +254,7 @@ func speakNodeWhole(a *announcer, buf *vbuf, n int) {
 	}
 	st := a.nvda
 	to := buf.stackOf(n)
-	if c := buf.nodes[n].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || announcedOnFocus(buf, n) {
+	if c := buf.nodes[n].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || announcedOnFocus(buf, n) || buf.nodes[n].encloses {
 		to = append(to, n)
 	}
 	items := transition(localeOf(a), buf, focusFrom(nodesOf(buf, st.stack), to), to, preset.BrowseQuickNav, &st.cell)

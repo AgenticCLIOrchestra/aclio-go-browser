@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.396.1] - 2026-12-22
+
+### Fixed
+- NVDA's browse mode gives a focusable element inside a heading, link or other single-line field whose name is its content (a `role="button"` `<div>` in a heading, a link in an `<h2>`) a place of its own in the buffer, inside that field, as gecko_ia2 renders the children of a field whose name isn't explicit. Before, the field was one piece and the element had no line: Tab onto it spoke it as object focus ("… heading · … button"), the cursor stayed on the line before, NVDA+ArrowUp read that line and Enter activated what was there. Now Tab says "Rename document Audit walkthrough document · button · heading · level 1" and puts the cursor on it, and Enter activates it. Quick navigation (B, K) reaches it too
+- The field around it is read as NVDA reads a control field: by line (and NVDA+ArrowUp from inside it) its role and level before its content ("heading · level 1 · button · Rename …"), on focus and quick navigation (H included) after it, nothing leaving it; by character it is entered as a field. A heading with nothing focusable in it, and one with an `aria-label` or `aria-labelledby` (whose children NVDA's buffer doesn't render), read as before. VoiceOver's buffer is unchanged
+- NVDA's focus speech no longer enters a focus ancestor again when it is the same node with the same role, its name or description changed (NVDA compares the objects): a heading named by its content, its button swapped for a text field, isn't said again on focusing the field
+- README: the virtual buffer's fields with a focusable element inside
+- Tests: new `TestE2EFocusableInHeadingNVDA`, `TestE2EFieldsInHeadingNVDA`, `TestVbufFocusableInHeading`, `TestVbufFocusableInNamedHeading` and `TestNVDAEnteredContextSameNode`
+
 ## [0.396.0] - 2026-12-22
 
 ### Fixed
@@ -5548,6 +5557,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.396.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.396.0...v0.396.1
 [0.396.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.2...v0.396.0
 [0.395.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.1...v0.395.2
 [0.395.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.0...v0.395.1

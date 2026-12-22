@@ -1476,3 +1476,33 @@ func TestNVDARoleNameDescriptionList(t *testing.T) {
 		t.Errorf("NVDARoleName: %q, want LIST", got)
 	}
 }
+
+// A focus ancestor that is the same node with the same role isn't entered
+// again though its name changed (NVDA compares the objects): a heading named
+// by its content, its button swapped for a text field. Another node with the
+// same role and name, or the same node with another role, is entered.
+func TestNVDAEnteredContextSameNode(t *testing.T) {
+	heading := func(id int, name string) []ContextItem {
+		return []ContextItem{{Role: "heading", Name: name, NodeID: id, State: AXState{Level: ptr(1)}}}
+	}
+	for _, c := range []struct {
+		cur, prev []ContextItem
+		entered   int
+	}{
+		{heading(7, "Audit walkthrough document"), heading(7, "Rename document Audit walkthrough document"), 0},
+		{heading(7, "Audit"), heading(8, "Audit"), 0}, // same role and name: as before
+		{heading(7, "Audit"), heading(8, "Other"), 1},
+		{heading(0, "Audit"), heading(0, "Other"), 1}, // no node to go by
+		{[]ContextItem{{Role: "group", Name: "Audit", NodeID: 7}}, heading(7, "Other"), 1},
+	} {
+		if got := enteredContextNVDA(c.cur, c.prev); len(got) != c.entered {
+			t.Errorf("enteredContextNVDA(%+v, %+v) = %+v, want %d entered", c.cur, c.prev, got, c.entered)
+		}
+	}
+	prev := &FocusedElement{Role: ptr("button"), Name: ptr("Rename document Audit walkthrough document"), NodeID: 20,
+		Context: heading(7, "Rename document Audit walkthrough document")}
+	cur := &FocusedElement{Role: ptr("textbox"), Name: ptr("Rename"), NodeID: 21, Context: heading(7, "Audit walkthrough document")}
+	if got := AnnounceNVDA(nil, nil, cur, prev); len(got) == 0 || got[0] != "Rename" || slices.Contains(got, "heading") {
+		t.Errorf("AnnounceNVDA = %q, want no heading", got)
+	}
+}

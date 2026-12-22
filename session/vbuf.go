@@ -68,6 +68,11 @@ type vbufNode struct {
 	// lang is the node's language, as Chromium gives it: the nearest lang
 	// attribute on it or around it ("" for none; see language.go).
 	lang string
+	// encloses is set for a single-line field of NVDA's buffer (a heading,
+	// a link, …) whose children are laid out as fields and text of their
+	// own, the field around them: one with a focusable element inside it
+	// (enclosesFocusable).
+	encloses bool
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field
@@ -804,6 +809,15 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 		}
 		for i := range b.nodes {
 			settle(i)
+		}
+	}
+	// A single-line field with a focusable element inside it has its
+	// children laid out, once every category is known.
+	if !voiceOver {
+		for i := range b.nodes {
+			if b.nodes[i].cat == preset.BrowseSingleLine && i != root && enclosesFocusable(b, i) {
+				b.nodes[i].encloses = true
+			}
 		}
 	}
 	// A <dl>'s items, counted by what its children render, so by category.
@@ -1563,6 +1577,50 @@ func graphicContent(b *vbuf, i int) {
 	f.Content, f.ContentParts = strings.Join(texts, " "), parts
 }
 
+// enclosesFocusable reports whether single-line field i of NVDA's buffer
+// has its children laid out as fields and text of their own, itself a field
+// around them: when an element inside it can take focus (a role="button"
+// <div> in a heading). gecko_ia2 renders the children of a field whose name
+// isn't explicit (renderChildren is false only for nameIsContent &&
+// nameIsExplicit), each embedded object (Chromium's hypertext's U+FFFC) a
+// control field of its own, so the focusable element has a place in the
+// buffer that focus and activation reach. A field with nothing focusable in
+// it stays one piece, as graphicContent reads it; so does one that renders
+// no children the same way (see graphicContent): an explicit name, an
+// editable field, a list box, a tree or a combo box. A focusable element in
+// a field with an explicit name has no place in NVDA's buffer either.
+func enclosesFocusable(b *vbuf, i int) bool {
+	f := b.nodes[i].field
+	if f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
+		preset.NVDABrowseRole(f) == "COMBOBOX" {
+		return false
+	}
+	var has func(n int) bool
+	has = func(n int) bool {
+		for _, c := range b.nodes[n].children {
+			if (!b.nodes[c].ax.Ignored && isFocusable(b, c)) || has(c) {
+				return true
+			}
+		}
+		return false
+	}
+	return has(i)
+}
+
+// enclosingField is enclosing field f (vbufNode.encloses) as NVDA speaks it
+// around its content, which is read on its own: its role, states and level
+// ("heading", "level 1"), without its text, nor a name that is its text.
+func enclosingField(f preset.BrowseField) preset.BrowseField {
+	if f.Description == f.Content {
+		f.Description = "" // the buffer's descriptionIsContent
+	}
+	f.Content, f.ContentParts = "", nil
+	if preset.NVDANameIsContent(f) {
+		f.Name = ""
+	}
+	return f
+}
+
 // graphicPart reports whether node n is a named graphic NVDA's buffer
 // renders as a field of its own, its name its text: an image, or a <canvas>
 // without fallback content (Chromium's ROLE_SYSTEM_GRAPHIC), with a name,
@@ -1599,11 +1657,12 @@ func ariaDescribed(dom pageDOM, id int, description string) bool {
 // aria-description, which NVDA says entering them, a treegrid's rows,
 // tree view items whose start says their expanded state and level, and a
 // named tab panel, said on focus and quick navigation: see
-// announcedOnFocus), outermost first.
+// announcedOnFocus, and a single-line field whose children are laid out:
+// vbufNode.encloses), outermost first.
 func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
-		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable ||
+		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable || b.nodes[p].encloses ||
 			(c == preset.BrowseLayout && (b.nodes[p].field.DescriptionFromAria || b.nodes[p].field.InTreeGrid)) || announcedOnFocus(b, p) {
 			out = append(out, p)
 		}
@@ -1892,7 +1951,9 @@ func (w *vbufWalker) visit(i int) {
 		}
 	}()
 	switch {
-	case n.cat == preset.BrowseSingleLine:
+	// A single-line field with a focusable element inside it has its
+	// children laid out (enclosesFocusable), as the default case does.
+	case n.cat == preset.BrowseSingleLine && !n.encloses:
 		text := n.field.Content
 		if text == "" {
 			text = n.field.Name
