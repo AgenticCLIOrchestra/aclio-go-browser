@@ -1148,29 +1148,41 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 		return press(jd.focus)
 	case k.base == "Space" && k.plain() && jd.focus != jsField:
 		return press(jd.focus)
-	case jd.focus == jsField && strings.EqualFold(k.base, "a") && (k.ctrl || k.meta) && !k.shift && !k.alt && !k.nvda:
-		// Select all (Control+A, or Command+A as a Mac sends it).
-		if len(jd.text) == 0 {
-			return fmt.Sprintf("The %s's field is empty.", strings.TrimPrefix(what, "the ")), false, false
-		}
-		// NVDA speaks the selection's change (speakSelectionChange) only
-		// when it changed.
-		old, before := jsSel(jd), jsFieldCaret(jd)
-		jsSelectAll(jd, false)
-		if os, oe := selectionBounds(old); os != 0 || oe != len(jd.text) {
-			if modeOf(a.nvda) != action.NVDAModeSleep {
-				speakSelectionChange(a, jd.text, old, jsSel(jd), false)
-			}
-			sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
-		}
-		w := dialogWhat(jd)
-		return strings.ToUpper(w[:1]) + w[1:] + ": the field's text is selected.", false, false
+	case jd.focus == jsField && jsIsSelectAll(k):
+		return jsSelectAllKey(a, jd, what), false, false
 	case jd.focus == jsField && !k.nvda && !k.meta:
 		return jsFieldKey(a, jd, k), false, false
 	case k.nvda || k.meta || k.ctrl || k.alt:
 		return fmt.Sprintf("%s is open: that key isn't simulated there, and it didn't reach the page.", what), false, false
 	}
 	return fmt.Sprintf("%s: that key does nothing here, and it didn't reach the page.", what), false, false
+}
+
+// jsIsSelectAll reports whether k is select all (Control+A, or Command+A as a
+// Mac sends it).
+func jsIsSelectAll(k key) bool {
+	return strings.EqualFold(k.base, "a") && (k.ctrl || k.meta) && !k.shift && !k.alt && !k.nvda
+}
+
+// jsSelectAllKey selects all of the dialog field's text (jd.focus is jsField),
+// speaks it as NVDA and VoiceOver do, and returns the result.
+func jsSelectAllKey(a *announcer, jd *jsDialog, what string) string {
+	// Select all (Control+A, or Command+A as a Mac sends it).
+	if len(jd.text) == 0 {
+		return fmt.Sprintf("The %s's field is empty.", strings.TrimPrefix(what, "the "))
+	}
+	// NVDA speaks the selection's change (speakSelectionChange) only
+	// when it changed.
+	old, before := jsSel(jd), jsFieldCaret(jd)
+	jsSelectAll(jd, false)
+	if os, oe := selectionBounds(old); os != 0 || oe != len(jd.text) {
+		if modeOf(a.nvda) != action.NVDAModeSleep {
+			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
+		}
+		sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
+	}
+	w := dialogWhat(jd)
+	return strings.ToUpper(w[:1]) + w[1:] + ": the field's text is selected."
 }
 
 // jsFieldKey handles k in a prompt's field, a views Textfield, as NVDA's

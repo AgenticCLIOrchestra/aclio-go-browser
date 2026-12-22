@@ -2750,7 +2750,7 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   Escape, Alt+F4 or Cancel leaves it as it was. Closing it NVDA speaks the page's focus again, then the new value. NVDA+T says
   "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated. VoiceOver reads the same dialog
   as it reads the file chooser's Open dialog: on a Mac Chrome opens AppKit's shared colour panel and makes it key
-  (`[[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil]`, `chrome/browser/ui/cocoa/color_chooser_mac.mm`), so
+  (`[[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil]`, `components/remote_cocoa/app_shim/color_panel_bridge.mm`), so
   VoiceOver speaks there, but that panel (titled "Colors" in AppKit) isn't simulated: VoiceOver gets the Windows
   dialog, its strings Windows'. As it opens VoiceOver says "Color", "dialog", then "OK", "button" and the button's
   hint (with `VoiceOverDialogTextOff`, OK alone); Tab and Shift+Tab are spoken in its focus wording, a field as

@@ -337,6 +337,45 @@ func TestE2EColorChooser(t *testing.T) {
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ') + window.keydowns`); v != "#ff8000 0" {
 		t.Errorf("Alt+F4: %q", v)
 	}
+	// Command+A, as a Mac sends select all, selects a field's number as it
+	// does in prompt()'s field.
+	browseStep(t, b, click("#c"), press("Tab"), press("Tab"), press("ArrowRight"))
+	nvda, vo, _ = browseStep(t, b, press("Meta+a"))
+	if !slices.Equal(nvda, []string{"255 selected"}) || !slices.Equal(vo, []string{"255", "selected"}) {
+		t.Errorf("Command+A in Red: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, press("Escape"))
+	// With VoiceOver's cursor tracking off, VO+ArrowRight reads the next
+	// control without moving focus; VO+Space on a field focuses it; typing
+	// goes there, and OK then chooses the colour.
+	browseStep(t, b, press("VO+Shift+Fn+F3"), click("#c"))
+	if nvda, vo, _ = browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !slices.Equal(vo, voButton("Cancel")) {
+		t.Errorf("tracking off, VO+ArrowRight onto Cancel: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, press("VO+ArrowRight"))
+	if nvda, vo, _ = browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !slices.Equal(vo, voField("Green:", "128")) {
+		t.Errorf("tracking off, VO+ArrowRight onto Green: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ = browseStep(t, b, press("VO+Space")); !slices.Equal(nvda, []string{"Green:", "edit", "selected 128"}) || !slices.Equal(vo, voField("Green:", "128")) {
+		t.Errorf("tracking off, VO+Space on Green: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ = browseStep(t, b, typeKeys("1")); !slices.Equal(nvda, []string{"1", "selection removed"}) {
+		t.Errorf("tracking off, typing in Green: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, press("VO+ArrowLeft"), press("VO+ArrowLeft"), press("VO+ArrowLeft"))
+	_, vo, results = browseStep(t, b, press("VO+Space"))
+	if !slices.Equal(vo, []string{"Paint", "number sign ff8000", "color well", "number sign ff0100"}) || len(results) != 1 || results[0] != "VoiceOver pressed OK: the Color dialog closed, choosing #ff0100." {
+		t.Errorf("tracking off, VO+Space on OK: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, b, press("VO+Shift+Fn+F3"))
+	// With VoiceOverDialogTextOff it says only OK as the dialog opens.
+	SetVoiceOverDialogText(b, false)
+	_, vo, _ = browseStep(t, b, click("#c"))
+	if !slices.Equal(vo, voButton("OK")) {
+		t.Errorf("dialog text off: VoiceOver %q, want %q", vo, voButton("OK"))
+	}
+	browseStep(t, b, press("Escape"))
+	SetVoiceOverDialogText(b, true)
 }
 
 // monthWeekPage has a month, a week and a datetime-local input, each

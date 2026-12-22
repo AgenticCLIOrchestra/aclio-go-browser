@@ -49,7 +49,7 @@ import (
 // chooser's Open dialog (filechooser.go) and a JavaScript dialog (see
 // jsdialog.go). On a Mac, Chrome opens AppKit's shared colour panel and
 // makes it key ([[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil],
-// chrome/browser/ui/cocoa/color_chooser_mac.mm), so VoiceOver speaks there;
+// components/remote_cocoa/app_shim/color_panel_bridge.mm), so VoiceOver speaks there;
 // that panel (titled "Colors" in AppKit, with controls of its own) isn't
 // simulated: VoiceOver gets the same simulated Windows Color dialog, its
 // strings Windows' as the file chooser keeps Windows' Open strings, so its
@@ -244,14 +244,19 @@ func colorChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accep
 			return "Pressed Cancel: the Color dialog closed, and the colour input kept its colour.", false, true
 		}
 		return fmt.Sprintf("Pressed OK: the Color dialog closed, choosing %s.", colorChooserHex(jd)), true, true
-	case colorField(jd.focus) >= 0 && !k.nvda && !k.meta:
+	case colorField(jd.focus) >= 0 && (jsIsSelectAll(k) || (!k.nvda && !k.meta)):
 		i, c := colorField(jd.focus), jd.focus
 		if jd.colorAt != i {
 			jd.colorAt, jd.text = i, []rune(jd.colors[i])
 			jsSelectAll(jd, false)
 		}
 		jd.focus = jsField
-		msg := jsFieldKey(a, jd, k)
+		var msg string
+		if jsIsSelectAll(k) {
+			msg = jsSelectAllKey(a, jd, "the Color dialog")
+		} else {
+			msg = jsFieldKey(a, jd, k)
+		}
 		jd.focus = c
 		jd.colors[i] = string(jd.text)
 		return msg, false, false
