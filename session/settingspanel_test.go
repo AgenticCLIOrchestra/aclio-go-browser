@@ -1954,6 +1954,18 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "Space"), []string{"checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Space: %q, want %q", got, want)
 	}
+	// Text wrap, after the follow cursors group (BrailleTextWrapFlag's
+	// display strings, pgettext "braille text wrap").
+	if got, want := step(a, "Tab"), []string{"Text wrap", "combo box", "Default (At word boundaries)", "collapsed", "Alt plus W"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Text wrap: %q, want %q", got, want)
+	}
+	for _, want := range []string{"Off", "Show mark when words are cut", "At word boundaries", "At word or syllable boundaries"} {
+		if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("ArrowDown on Text wrap: %q, want %q", got, want)
+		}
+	}
+	step(a, "ArrowUp")
+	step(a, "ArrowUp") // Show mark when words are cut
 	if got, want := step(a, "Tab"), []string{"Unicode normalization", "combo box", "Default (Disabled)", "collapsed", "Alt plus Z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to Unicode normalization: %q, want %q", got, want)
 	}
@@ -1970,6 +1982,9 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if s := st.settings; !s.BrailleSpeakOnRouting || !s.BrailleSpeakOnNavigatingByUnit || s.BrailleInterruptSpeechWhileScrolling != preset.NVDABoolFlagDisabled {
 		t.Errorf("after OK: speak on routing %v, speak on navigating %v, interrupt %q; want true, true, DISABLED",
 			s.BrailleSpeakOnRouting, s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling)
+	}
+	if s := st.settings; s.BrailleTextWrap != preset.NVDABrailleTextWrapMarkWordCuts {
+		t.Errorf("after OK: text wrap %q, want MARK_WORD_CUTS", s.BrailleTextWrap)
 	}
 	saveConfig(st) // NVDA+Control+C
 
@@ -1994,6 +2009,11 @@ func TestSettingsPanelBraille(t *testing.T) {
 	step(a, "Space") // speak on routing off
 	step(a, "Tab")
 	step(a, "Space") // speak on navigating off
+	if got, want := step(a, "Tab"), []string{"Text wrap", "combo box", "Show mark when words are cut", "collapsed", "Alt plus W"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Text wrap: %q, want %q (saved)", got, want)
+	}
+	step(a, "ArrowDown")
+	step(a, "ArrowDown") // At word or syllable boundaries
 	tabTo(a, "Interrupt speech while scrolling")
 	if got, want := step(a, "ArrowDown"), []string{"Enabled"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowDown on interrupt speech: %q, want %q", got, want)
@@ -2004,7 +2024,13 @@ func TestSettingsPanelBraille(t *testing.T) {
 		t.Errorf("after OK: show messages %q, speak on routing %v, speak on navigating %v, interrupt %q; want showIndefinitely, false, false, ENABLED",
 			s.BrailleShowMessages, s.BrailleSpeakOnRouting, s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling)
 	}
+	if st.settings.BrailleTextWrap != preset.NVDABrailleTextWrapSyllableBoundaries {
+		t.Errorf("after OK: text wrap %q, want AT_WORD_OR_SYLLABLE_BOUNDARIES", st.settings.BrailleTextWrap)
+	}
 	resetConfig(st, false) // NVDA+Control+R
+	if st.settings.BrailleTextWrap != preset.NVDABrailleTextWrapMarkWordCuts {
+		t.Errorf("after NVDA+Control+R: text wrap %q, want the saved MARK_WORD_CUTS", st.settings.BrailleTextWrap)
+	}
 	if preset.NVDABrailleShowMessagesOf(st.settings) != preset.NVDABrailleMessagesUseTimeout || st.settings.BrailleMessageTimeout != 5 {
 		t.Errorf("after NVDA+Control+R: show messages %q, timeout %d; want the saved useTimeout, 5", st.settings.BrailleShowMessages, st.settings.BrailleMessageTimeout)
 	}
@@ -2108,9 +2134,9 @@ func TestSettingsPanelBraille(t *testing.T) {
 	openSettingsPanel(a, panelBraille)
 	d = st.settingsPanel
 	for i, c := range d.ctls {
-		// Unicode normalization and Interrupt speech while scrolling are
-		// outside the group.
-		if want := c.label == "I&nterrupt speech while scrolling" || c.label == "Unicode normali&zation"; c.enabled != nil && c.enabled(d) != want || c.enabled == nil && !want {
+		// Text wrap, Unicode normalization and Interrupt speech while
+		// scrolling are outside the group (added to sHelper).
+		if want := c.label == "I&nterrupt speech while scrolling" || c.label == "Unicode normali&zation" || c.label == "Text &wrap"; c.enabled != nil && c.enabled(d) != want || c.enabled == nil && !want {
 			t.Errorf("speech output mode: %s (%d) enabled %v, want %v", c.label, i, c.enabled == nil || c.enabled(d), want)
 		}
 	}

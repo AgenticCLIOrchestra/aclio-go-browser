@@ -474,6 +474,19 @@ type NVDASettings struct {
 	// back over them) or NVDABrailleContextScroll ("Only when scrolling
 	// back": every focus ancestor, the display on the focus object).
 	BrailleFocusContextPresentation NVDABrailleFocusContext
+	// BrailleTextWrap is braille.textWrap (the Braille panel's "Text
+	// wrap", a feature flag whose default behaviour is At word
+	// boundaries, featureFlagEnums' BrailleTextWrapFlag): "" or
+	// NVDABrailleTextWrapDefault, NVDABrailleTextWrapNone ("Off": every
+	// cell filled, no mark), NVDABrailleTextWrapMarkWordCuts ("Show mark
+	// when words are cut": every cell filled, but for the last when a word
+	// is cut there, which shows the continuation mark),
+	// NVDABrailleTextWrapWordBoundaries ("At word boundaries": the window
+	// ends after its last blank cell) or
+	// NVDABrailleTextWrapSyllableBoundaries ("At word or syllable
+	// boundaries", which here wraps as At word boundaries: see
+	// NVDABrailleWindowEnd). See NVDABrailleTextWrapOf.
+	BrailleTextWrap NVDABrailleTextWrap
 	// BrailleUnicodeNormalization is braille.unicodeNormalization (the
 	// Braille panel's "Unicode normalization", a BoolFlag feature flag
 	// whose default behaviour is disabled): Enabled, what the display shows
@@ -1016,6 +1029,40 @@ func NVDABrailleFocusContextOf(s NVDASettings) NVDABrailleFocusContext {
 		return NVDABrailleContextChanged
 	}
 	return s.BrailleFocusContextPresentation
+}
+
+// NVDABrailleTextWrap is braille.textWrap (featureFlagEnums'
+// BrailleTextWrapFlag).
+type NVDABrailleTextWrap string
+
+const (
+	NVDABrailleTextWrapDefault            NVDABrailleTextWrap = "DEFAULT"                        // its default behaviour, At word boundaries
+	NVDABrailleTextWrapNone               NVDABrailleTextWrap = "NONE"                           // "Off"
+	NVDABrailleTextWrapMarkWordCuts       NVDABrailleTextWrap = "MARK_WORD_CUTS"                 // "Show mark when words are cut"
+	NVDABrailleTextWrapWordBoundaries     NVDABrailleTextWrap = "AT_WORD_BOUNDARIES"             // "At word boundaries"
+	NVDABrailleTextWrapSyllableBoundaries NVDABrailleTextWrap = "AT_WORD_OR_SYLLABLE_BOUNDARIES" // "At word or syllable boundaries"
+)
+
+// NVDABrailleTextWrapValues are NVDABrailleTextWrap's values in NVDA's
+// order, and NVDABrailleTextWrapLabels the display strings of all but
+// Default, in English (pgettext context NVDABrailleTextWrapContext).
+var (
+	NVDABrailleTextWrapValues = []NVDABrailleTextWrap{NVDABrailleTextWrapDefault, NVDABrailleTextWrapNone,
+		NVDABrailleTextWrapMarkWordCuts, NVDABrailleTextWrapWordBoundaries, NVDABrailleTextWrapSyllableBoundaries}
+	NVDABrailleTextWrapLabels = []string{"", "Off", "Show mark when words are cut", "At word boundaries", "At word or syllable boundaries"}
+)
+
+// NVDABrailleTextWrapContext is NVDABrailleTextWrapLabels' pgettext
+// context.
+const NVDABrailleTextWrapContext = "braille text wrap"
+
+// NVDABrailleTextWrapOf is s's BrailleTextWrap as NVDA calculates it: ""
+// and Default behave as At word boundaries.
+func NVDABrailleTextWrapOf(s NVDASettings) NVDABrailleTextWrap {
+	if s.BrailleTextWrap == "" || s.BrailleTextWrap == NVDABrailleTextWrapDefault {
+		return NVDABrailleTextWrapWordBoundaries
+	}
+	return s.BrailleTextWrap
 }
 
 // NVDAReviewRouting is braille.reviewRoutingMovesSystemCaret
@@ -2103,6 +2150,7 @@ func NVDADefaults() NVDASettings {
 		BrailleCursorShapeReview:               nvdaBrailleCursorShapeReview,
 		BrailleShowSelection:                   NVDABoolFlagDefault,
 		BrailleFocusContextPresentation:        NVDABrailleContextChanged,
+		BrailleTextWrap:                        NVDABrailleTextWrapDefault,
 		BrailleUnicodeNormalization:            NVDABoolFlagDefault,
 		BrailleReviewRoutingMovesSystemCaret:   NVDAReviewRoutingDefault,
 		UseDefaultDictionary:                   true,
@@ -2353,6 +2401,9 @@ func validateNVDASettings(s NVDASettings) error {
 	}
 	if v := s.BrailleReviewRoutingMovesSystemCaret; v != "" && !slices.Contains(NVDAReviewRoutingValues, v) {
 		errs = append(errs, fmt.Errorf("NVDASettings.BrailleReviewRoutingMovesSystemCaret: unknown value %q (DEFAULT, NEVER, ONLY_WHEN_AUTO_TETHERED or ALWAYS, or \"\" for NVDA's default)", v))
+	}
+	if v := s.BrailleTextWrap; v != "" && !slices.Contains(NVDABrailleTextWrapValues, v) {
+		errs = append(errs, fmt.Errorf("NVDASettings.BrailleTextWrap: unknown value %q (DEFAULT, NONE, MARK_WORD_CUTS, AT_WORD_BOUNDARIES or AT_WORD_OR_SYLLABLE_BOUNDARIES, or \"\" for NVDA's default)", v))
 	}
 	if !slices.Contains(NVDAParagraphStartMarkers, s.BrailleParagraphStartMarker) {
 		errs = append(errs, fmt.Errorf("NVDASettings.BrailleParagraphStartMarker: unknown value %q (\"\", \" \" or \"¶\")", s.BrailleParagraphStartMarker))

@@ -251,11 +251,12 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 	}
 }
 
-// NVDA's braille window (braille/buffers.py, textWrap AT_WORD_BOUNDARIES):
+// NVDA's braille window (braille/buffers.py), textWrap by default
+// (AT_WORD_BOUNDARIES):
 // a display's width at a time, broken after a blank cell rather than in a
 // word, a word longer than the display cut a cell early with the
 // continuation mark (dots 7-8); scrolling back breaks after the first
-// blank cells; the cursor's shapes.
+// blank cells; the cursor's shapes. Then each textWrap value.
 func TestNVDABrailleWindow(t *testing.T) {
 	if NVDABrailleDisplaySize(0) != 40 || NVDABrailleDisplaySize(20) != 20 {
 		t.Errorf("display size: %d, %d", NVDABrailleDisplaySize(0), NVDABrailleDisplaySize(20))
@@ -268,56 +269,123 @@ func TestNVDABrailleWindow(t *testing.T) {
 	if n := NVDABrailleLength(line); n != 69 {
 		t.Fatalf("length %d", n)
 	}
-	end, cont := NVDABrailleWindowEnd(line, 0, 40)
+	end, cont := NVDABrailleWindowEnd(line, 0, 40, "")
 	// Cell 40 is inside "abcdefg" (cells 36-42): the window ends after the
 	// blank cell at 35.
 	if end != 36 || cont {
 		t.Errorf("first window ends at %d (continued %v), want 36", end, cont)
 	}
-	if got, want := NVDABrailleWindow(line, 0, 40), line[:35]; got != want {
+	if got, want := NVDABrailleWindow(line, 0, 40, ""), line[:35]; got != want {
 		t.Errorf("first window %q, want %q", got, want)
 	}
-	if got, want := NVDABrailleWindow(line, end, 40), line[36:]; got != want {
+	if got, want := NVDABrailleWindow(line, end, 40, ""), line[36:]; got != want {
 		t.Errorf("second window %q, want %q", got, want)
 	}
 	// The window just fitting: no cut.
-	if end, cont := NVDABrailleWindowEnd(line, 36, 40); end != 69 || cont {
+	if end, cont := NVDABrailleWindowEnd(line, 36, 40, ""); end != 69 || cont {
 		t.Errorf("last window ends at %d (%v)", end, cont)
 	}
 	// A blank cell right after the window: it ends at the display's width.
 	exact := strings.Repeat("x", 40) + " y"
-	if end, _ := NVDABrailleWindowEnd(exact, 0, 40); end != 40 {
+	if end, _ := NVDABrailleWindowEnd(exact, 0, 40, ""); end != 40 {
 		t.Errorf("exact: ends at %d, want 40", end)
 	}
 	// No blank cell: cut a cell early, the continuation mark after it.
 	long := strings.Repeat("w", 50)
-	if end, cont := NVDABrailleWindowEnd(long, 0, 40); end != 39 || !cont {
+	if end, cont := NVDABrailleWindowEnd(long, 0, 40, ""); end != 39 || !cont {
 		t.Errorf("long word: %d %v, want 39 true", end, cont)
 	}
-	if got, want := NVDABrailleWindow(long, 0, 40), strings.Repeat("w", 39)+"⣀"; got != want {
+	if got, want := NVDABrailleWindow(long, 0, 40, ""), strings.Repeat("w", 39)+"⣀"; got != want {
 		t.Errorf("long word window %q, want %q", got, want)
 	}
 	// Scrolling back from the second window: 40 back, then after the first
 	// blank cells from a cell before.
-	if got := NVDABrailleWindowBack(line, 36, 40, 0); got != 0 {
+	if got := NVDABrailleWindowBack(line, 36, 40, 0, ""); got != 0 {
 		t.Errorf("back from 36: %d, want 0", got)
 	}
-	if got := NVDABrailleWindowBack(line, 69, 40, 0); got != 36 {
+	if got := NVDABrailleWindowBack(line, 69, 40, 0, ""); got != 36 {
 		t.Errorf("back from the end: %d, want 36 (after the blank at 35)", got)
 	}
-	if got := NVDABrailleWindowBack(line, 69, 40, 50); got != 50 {
+	if got := NVDABrailleWindowBack(line, 69, 40, 50, ""); got != 50 {
 		t.Errorf("back with focusToHardLeft at 50: %d", got)
+	}
+	// braille.textWrap (_calculateWindowRowBufferOffsets,
+	// _set_windowEndPos), by value: where the first window ends and whether
+	// the continuation mark shows, what it shows, where the next starts
+	// (_nextWindow: at the end), and where scrolling back from the end and
+	// from the second window starts.
+	for _, c := range []struct {
+		wrap        NVDABrailleTextWrap
+		end         int
+		cont        bool
+		shown       string
+		back, back2 int
+	}{
+		// Default, its behaviour At word boundaries.
+		{"", 36, false, line[:35], 36, 0},
+		{NVDABrailleTextWrapDefault, 36, false, line[:35], 36, 0},
+		{NVDABrailleTextWrapWordBoundaries, 36, false, line[:35], 36, 0},
+		// No hyphenation data: as At word boundaries (getHyphenPositions
+		// gives no positions).
+		{NVDABrailleTextWrapSyllableBoundaries, 36, false, line[:35], 36, 0},
+		// Off: every cell filled, the word cut with no mark; back a
+		// display's width exactly.
+		{NVDABrailleTextWrapNone, 40, false, line[:40], 29, 0},
+		// Show mark when words are cut: cells 39 and 40 ("d", "e") both
+		// non-blank, so a cell early with the mark; back a display's width.
+		{NVDABrailleTextWrapMarkWordCuts, 39, true, line[:39] + "⣀", 29, 0},
+	} {
+		end, cont := NVDABrailleWindowEnd(line, 0, 40, c.wrap)
+		if end != c.end || cont != c.cont {
+			t.Errorf("%q: first window ends at %d (continued %v), want %d (%v)", c.wrap, end, cont, c.end, c.cont)
+		}
+		if got := NVDABrailleWindow(line, 0, 40, c.wrap); got != c.shown {
+			t.Errorf("%q: first window %q, want %q", c.wrap, got, c.shown)
+		}
+		if got, want := NVDABrailleWindow(line, end, 40, c.wrap), line[end:]; got != want {
+			t.Errorf("%q: second window %q, want %q", c.wrap, got, want)
+		}
+		if got := NVDABrailleWindowBack(line, 69, 40, 0, c.wrap); got != c.back {
+			t.Errorf("%q: back from the end: %d, want %d", c.wrap, got, c.back)
+		}
+		if got := NVDABrailleWindowBack(line, end, 40, 0, c.wrap); got != c.back2 {
+			t.Errorf("%q: back from the second window: %d, want %d", c.wrap, got, c.back2)
+		}
+		if got := NVDABrailleWindowBack(line, 69, 40, 50, c.wrap); got != 50 {
+			t.Errorf("%q: back with focusToHardLeft at 50: %d", c.wrap, got)
+		}
+		if got, want := NVDABrailleWrapsAtWords(c.wrap), c.wrap != NVDABrailleTextWrapNone && c.wrap != NVDABrailleTextWrapMarkWordCuts; got != want {
+			t.Errorf("%q: wraps at words %v, want %v", c.wrap, got, want)
+		}
+	}
+	// A word longer than the display: Off cuts it with no mark, the others
+	// a cell early with it.
+	if end, cont := NVDABrailleWindowEnd(long, 0, 40, NVDABrailleTextWrapNone); end != 40 || cont {
+		t.Errorf("Off, long word: %d %v, want 40 false", end, cont)
+	}
+	if got, want := NVDABrailleWindow(long, 0, 40, NVDABrailleTextWrapNone), strings.Repeat("w", 40); got != want {
+		t.Errorf("Off, long word window %q, want %q", got, want)
+	}
+	if got, want := NVDABrailleWindow(long, 0, 40, NVDABrailleTextWrapMarkWordCuts), strings.Repeat("w", 39)+"⣀"; got != want {
+		t.Errorf("mark word cuts, long word window %q, want %q", got, want)
+	}
+	// Show mark when words are cut: a blank cell after the window or
+	// ending it is no cut, nor is the buffer's end.
+	for _, text := range []string{exact, strings.Repeat("x", 39) + " yz", strings.Repeat("x", 40)} {
+		if end, cont := NVDABrailleWindowEnd(text, 0, 40, NVDABrailleTextWrapMarkWordCuts); end != 40 || cont {
+			t.Errorf("mark word cuts, %q: %d %v, want 40 false", text, end, cont)
+		}
 	}
 	// The row of shapes goes with its cells.
 	marked := NVDABrailleWithCursor(line, 40, '⣀')
-	if got := NVDABrailleWindow(marked, 0, 40); strings.Contains(got, "\n") {
+	if got := NVDABrailleWindow(marked, 0, 40, ""); strings.Contains(got, "\n") {
 		t.Errorf("cursor in the next window shown in the first: %q", got)
 	}
-	if got, want := NVDABrailleWindow(marked, 36, 40), line[36:]+"\n    ⣀"; got != want {
+	if got, want := NVDABrailleWindow(marked, 36, 40, ""), line[36:]+"\n    ⣀"; got != want {
 		t.Errorf("cursor's window %q, want %q", got, want)
 	}
 	// The cursor on the blank cell after the text.
-	if got, want := NVDABrailleWindow(NVDABrailleWithCursor("cat", 3, '⢀'), 0, 40), "cat\n   ⢀"; got != want {
+	if got, want := NVDABrailleWindow(NVDABrailleWithCursor("cat", 3, '⢀'), 0, 40, ""), "cat\n   ⢀"; got != want {
 		t.Errorf("cursor after the text %q, want %q", got, want)
 	}
 }

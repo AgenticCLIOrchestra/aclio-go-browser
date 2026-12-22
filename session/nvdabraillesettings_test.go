@@ -198,16 +198,23 @@ func TestNVDABrailleReadByParagraph(t *testing.T) {
 // "changedContext" scroll back over it as far as fits.
 func TestNVDABrailleFocusContextWindow(t *testing.T) {
 	text := "Main lmk navi lst Home lnk"
-	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, true); got != 18 {
+	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, true, ""); got != 18 {
 		t.Errorf("scroll: window at %d, want 18", got)
 	}
-	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, false); got != 0 {
+	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, false, ""); got != 0 {
 		t.Errorf("fill: window at %d, want 0", got)
 	}
 	// The paragraph start marker: a window starting within it starts at
 	// the region's start.
-	if got := nvdaBrailleBack("¶ "+strings.Repeat("ab ", 20), 42, 40, 0, 1); got != 0 {
+	if got := nvdaBrailleBack("¶ "+strings.Repeat("ab ", 20), 42, 40, 0, 1, ""); got != 0 {
 		t.Errorf("marker: window back at %d, want 0", got)
+	}
+	// Off and Show mark when words are cut return before that step
+	// (_set_windowEndPos): a display's width back.
+	for _, wrap := range []preset.NVDABrailleTextWrap{preset.NVDABrailleTextWrapNone, preset.NVDABrailleTextWrapMarkWordCuts} {
+		if got := nvdaBrailleBack("¶ "+strings.Repeat("ab ", 20), 42, 40, 0, 1, wrap); got != 2 {
+			t.Errorf("%q, marker: window back at %d, want 2", wrap, got)
+		}
 	}
 }
 

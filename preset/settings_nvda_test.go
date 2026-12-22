@@ -314,6 +314,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = NVDAReviewRoutingAutoTethered },
 		func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = NVDAReviewRoutingAlways },
 		func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = "" },
+		// braille.textWrap, each value.
+		func(s *NVDASettings) { s.BrailleTextWrap = NVDABrailleTextWrapNone },
+		func(s *NVDASettings) { s.BrailleTextWrap = NVDABrailleTextWrapMarkWordCuts },
+		func(s *NVDASettings) { s.BrailleTextWrap = NVDABrailleTextWrapWordBoundaries },
+		func(s *NVDASettings) { s.BrailleTextWrap = NVDABrailleTextWrapSyllableBoundaries },
+		func(s *NVDASettings) { s.BrailleTextWrap = NVDABrailleTextWrapDefault },
+		func(s *NVDASettings) { s.BrailleTextWrap = "" },
 		func(s *NVDASettings) { s.BrailleReadByParagraph, s.BrailleParagraphStartMarker = true, "¶" },
 		func(s *NVDASettings) { s.BrailleReadByParagraph, s.BrailleParagraphStartMarker = true, " " },
 	} {
@@ -343,6 +350,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		"BrailleFocusContextPresentation":      func(s *NVDASettings) { s.BrailleFocusContextPresentation = "changed" },
 		"BrailleReviewRoutingMovesSystemCaret": func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = "SOMETIMES" },
 		"BrailleParagraphStartMarker":          func(s *NVDASettings) { s.BrailleParagraphStartMarker = "#" },
+		"BrailleTextWrap":                      func(s *NVDASettings) { s.BrailleTextWrap = "WORD_WRAP" },
+		"BrailleTextWrap (lower case)":         func(s *NVDASettings) { s.BrailleTextWrap = "none" },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
@@ -1092,8 +1101,29 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 			t.Errorf("%q: routing moves the caret (auto, review) = %v, want %v", v, got, want)
 		}
 	}
+	// textWrap = featureFlag(optionsEnum="BrailleTextWrapFlag",
+	// behaviorOfDefault="AT_WORD_BOUNDARIES"): Default, calculated as At word
+	// boundaries; the others as they are.
+	if d.BrailleTextWrap != NVDABrailleTextWrapDefault {
+		t.Errorf("NVDADefaults() text wrap %q, want DEFAULT", d.BrailleTextWrap)
+	}
+	for _, v := range NVDABrailleTextWrapValues {
+		want := v
+		if v == NVDABrailleTextWrapDefault {
+			want = NVDABrailleTextWrapWordBoundaries
+		}
+		if got := NVDABrailleTextWrapOf(NVDASettings{BrailleTextWrap: v}); got != want {
+			t.Errorf("text wrap %q calculated %q, want %q", v, got, want)
+		}
+	}
+	if NVDABrailleTextWrapOf(NVDASettings{}) != NVDABrailleTextWrapWordBoundaries {
+		t.Error("the empty text wrap isn't At word boundaries")
+	}
+	if got, want := NVDABrailleTextWrapLabels, []string{"", "Off", "Show mark when words are cut", "At word boundaries", "At word or syllable boundaries"}; !slices.Equal(got, want) || NVDABrailleTextWrapContext != "braille text wrap" {
+		t.Errorf("text wrap labels %q (%q), want %q (braille text wrap)", got, NVDABrailleTextWrapContext, want)
+	}
 	for _, k := range []string{"BrailleShowCursor", "BrailleCursorShapeFocus", "BrailleCursorShapeReview", "BrailleShowSelection",
-		"BrailleFocusContextPresentation", "BrailleUnicodeNormalization", "BrailleReviewRoutingMovesSystemCaret",
+		"BrailleFocusContextPresentation", "BrailleTextWrap", "BrailleUnicodeNormalization", "BrailleReviewRoutingMovesSystemCaret",
 		"BrailleReadByParagraph", "BrailleParagraphStartMarker"} {
 		if !IsNVDAProfileKey(k) {
 			t.Errorf("%s isn't a profile key", k)

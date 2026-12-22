@@ -220,6 +220,45 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 		}
 		return nvda, results
 	}
+	// braille.textWrap, a line whose 40th and 41st cells are in one word
+	// ("cellular", cells 36-43): At word boundaries (the default, and At
+	// word or syllable boundaries, no hyphenation data here) ends the
+	// window after "braille "; Off fills the 40 cells; Show mark when words
+	// are cut 39 and the mark. braille:scrollForward goes on from the
+	// window's end, braille:scrollBack back to the start; routing key 40
+	// lands on the window's last cell.
+	const wrapLine = "lnk Read about refreshable braille cellular and dot pins."
+	for _, c := range []struct {
+		wrap        preset.NVDABrailleTextWrap
+		first, from string
+		end         int
+		routed      int
+	}{
+		{"", wrapLine[:34], "cells 36-", 35, -1},
+		{preset.NVDABrailleTextWrapSyllableBoundaries, wrapLine[:34], "cells 36-", 35, -1},
+		{preset.NVDABrailleTextWrapNone, wrapLine[:40], "cells 41-", 40, 39},
+		{preset.NVDABrailleTextWrapMarkWordCuts, wrapLine[:39] + "⣀", "cells 40-", 39, 38},
+	} {
+		s := preset.NVDADefaults()
+		s.BrailleTextWrap = c.wrap
+		SetNVDASettings(on, &s)
+		do(t, on, js(`document.body.innerHTML = '<p><a href="/x">Read about refreshable braille cellular and dot pins.</a></p>'`))
+		do(t, on, nvdaMode(action.NVDAModeBrowse))
+		nvdaBrailleStep(t, on)
+		if _, got, _, _, _ := nvdaBrailleStep(t, on, press("Control+Home")); !reflect.DeepEqual(got, []string{browse(c.first, 4)}) {
+			t.Errorf("text wrap %q: the long line %q, want %q", c.wrap, got, browse(c.first, 4))
+		}
+		if nvda, results := key("braille:scrollForward", []string{wrapLine[c.end:]}); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "scrolled forward to "+c.from) {
+			t.Errorf("text wrap %q: scrollForward: NVDA %q, results %q, want %s", c.wrap, nvda, results, c.from)
+		}
+		key("braille:scrollBack", []string{browse(c.first, 4)})
+		if c.routed >= 0 {
+			if nvda, _ := key("braille:routing40", []string{browse(c.first, c.routed)}); len(nvda) != 0 {
+				t.Errorf("text wrap %q: routing said %q", c.wrap, nvda)
+			}
+		}
+	}
+	SetNVDASettings(on, nil)
 	// A 60 cell line on a 40 cell display: the window holds its first 40
 	// cells, not cut (the 41st is a space: _calculateWindowRowBufferOffsets
 	// finds it at the window's end), braille:scrollForward the rest from

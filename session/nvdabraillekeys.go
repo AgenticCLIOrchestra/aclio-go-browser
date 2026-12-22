@@ -424,14 +424,15 @@ func nvdaBrailleShowWindow(a *announcer) {
 func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
 	st := &a.nvda.braille
 	size := nvdaBrailleSize(a)
+	wrap := nvdaBrailleWrap(a)
 	nvdaBrailleMessageEnded(a)
 	way := map[bool]string{false: "back", true: "forward"}[forward]
 	if st.msg {
 		// The message buffer scrolls; its TextRegion has no lines.
 		nvdaBrailleResetMessageTimer(a)
-		pan, ok := nvdaBraillePrevious(st.msgText, st.msgPan, size, 0, 0)
+		pan, ok := nvdaBraillePrevious(st.msgText, st.msgPan, size, 0, 0, wrap)
 		if forward {
-			pan, ok = nvdaBrailleNext(st.msgText, st.msgPan, size)
+			pan, ok = nvdaBrailleNext(st.msgText, st.msgPan, size, wrap)
 		}
 		if !ok {
 			return fmt.Sprintf("NVDA's braille display shows a message, already at its %s (%s): it didn't move; the message stays its timeout again.", map[bool]string{false: "start", true: "end"}[forward], nvdaBrailleShown(a)), nil
@@ -444,7 +445,7 @@ func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
 		return "NVDA's braille display shows nothing yet: nothing happened.", nil
 	}
 	if forward {
-		if pan, ok := nvdaBrailleNext(st.shown, st.pan, size); ok {
+		if pan, ok := nvdaBrailleNext(st.shown, st.pan, size, wrap); ok {
 			st.pan = pan
 			nvdaBrailleShowWindow(a)
 			return nvdaBraillePanned(a, way), nil
@@ -452,7 +453,7 @@ func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
 		res, err := nvdaBrailleLineKey(a, true, false)
 		return "NVDA's braille display already showed the end of what it shows, so it moved to the next line (the last region's nextLine): " + res, err
 	}
-	if pan, ok := nvdaBraillePrevious(st.shown, st.pan, size, st.hardLeft, st.marker); ok {
+	if pan, ok := nvdaBraillePrevious(st.shown, st.pan, size, st.hardLeft, st.marker, wrap); ok {
 		st.pan = pan
 		nvdaBrailleShowWindow(a)
 		return nvdaBraillePanned(a, way), nil
@@ -464,7 +465,7 @@ func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
 // nvdaBraillePanned is the result for the main buffer's window panned way.
 func nvdaBraillePanned(a *announcer, way string) string {
 	st := &a.nvda.braille
-	end, _ := preset.NVDABrailleWindowEnd(st.shown, st.pan, nvdaBrailleSize(a))
+	end, _ := preset.NVDABrailleWindowEnd(st.shown, st.pan, nvdaBrailleSize(a), nvdaBrailleWrap(a))
 	return fmt.Sprintf("NVDA's braille display scrolled %s to cells %d-%d of the %d it holds: %s. Nothing was said, and no cursor moved.", way, st.pan+1, end, preset.NVDABrailleLength(st.shown), nvdaBrailleShown(a))
 }
 
@@ -806,7 +807,7 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 func nvdaBrailleCellRegion(a *announcer, cell int) (nvdaBrailleRegion, int, bool) {
 	bst := &a.nvda.braille
 	size := nvdaBrailleSize(a)
-	end, _ := preset.NVDABrailleWindowEnd(bst.shown, bst.pan, size)
+	end, _ := preset.NVDABrailleWindowEnd(bst.shown, bst.pan, size, nvdaBrailleWrap(a))
 	if n := len(bst.regions); n > 0 && end >= len([]rune(preset.NVDABrailleCellsOf(bst.shown))) {
 		// Every region ends with a blank cell the trimmed text lacks: the
 		// window's last cell, where a key past the text lands.
@@ -1129,9 +1130,10 @@ func nvdaBrailleToFocusKey(a *announcer) (string, error) {
 	if r, ok := nvdaBrailleLastRegion(a); ok && !r.review && r.kind != nvdaRegionReview && r.kind != nvdaRegionText {
 		size := nvdaBrailleSize(a)
 		scroll := preset.NVDABrailleFocusContextOf(nvdaSettingsOf(st)) == preset.NVDABrailleContextScroll
-		pan := nvdaBrailleFocusWindow(bst.shown, r.start, bst.hardLeft, size, bst.marker, scroll)
+		wrap := nvdaBrailleWrap(a)
+		pan := nvdaBrailleFocusWindow(bst.shown, r.start, bst.hardLeft, size, bst.marker, scroll, wrap)
 		if bst.cursor >= 0 {
-			pan = nvdaBrailleScrollTo(bst.shown, pan, bst.cursor, size, bst.hardLeft, bst.marker)
+			pan = nvdaBrailleScrollTo(bst.shown, pan, bst.cursor, size, bst.hardLeft, bst.marker, wrap)
 		}
 		bst.pan = pan
 		nvdaBrailleMessageEnded(a)

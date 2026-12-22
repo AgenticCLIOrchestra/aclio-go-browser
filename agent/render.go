@@ -1156,6 +1156,14 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		case preset.NVDABrailleContextScroll:
 			lines = append(lines, `NVDA's braille focus context presentation is "Only when scrolling back": a new object's window starts at the object, its containers a braille:scrollBack away.`)
 		}
+		switch preset.NVDABrailleTextWrapOf(s) {
+		case preset.NVDABrailleTextWrapNone:
+			lines = append(lines, `NVDA's braille "Text wrap" is "Off": each window fills every cell, cutting words with no mark, and braille:scrollBack goes back a display's width exactly.`)
+		case preset.NVDABrailleTextWrapMarkWordCuts:
+			lines = append(lines, `NVDA's braille "Text wrap" is "Show mark when words are cut": each window fills its cells, and where it cuts a word it ends a cell early with ⣀ (dots 7-8) after it; braille:scrollBack goes back a display's width exactly.`)
+		case preset.NVDABrailleTextWrapSyllableBoundaries:
+			lines = append(lines, `NVDA's braille "Text wrap" is "At word or syllable boundaries": windows end at a word start (shown here as At word boundaries, without hyphenation data).`)
+		}
 		if preset.NVDABrailleNormalizes(s) {
 			lines = append(lines, `NVDA's braille Unicode normalization is Enabled: the display shows text NFKC-normalised ("ﬁ" as "fi").`)
 		}

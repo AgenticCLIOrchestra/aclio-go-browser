@@ -585,10 +585,14 @@ var soundSplitChoices = func() []panelChoice {
 // (focusContextPresentations' labels), "Show selection" (a
 // FeatureFlagCombo, default Enabled), "Speak character when routing cursor
 // in text" and "Speak when navigating by line or paragraph". After the
-// group, "Unicode normalization" (a FeatureFlagCombo, default Disabled)
-// and "Interrupt speech while scrolling" (one whose default is Enabled),
-// always enabled. The panel's other controls (the display, the tables, the
-// mode, the cursor's blinking, the tether, formatting display, text wrap,
+// group, "Text wrap" (a FeatureFlagCombo, BrailleTextWrapFlag's "Off",
+// "Show mark when words are cut", "At word boundaries" and "At word or
+// syllable boundaries", default At word boundaries), "Unicode
+// normalization" (a FeatureFlagCombo, default Disabled) and "Interrupt
+// speech while scrolling" (one whose default is Enabled), always enabled:
+// they are added to the panel, not the group, so the speech output mode
+// leaves them enabled. The panel's other controls (the display, the
+// tables, the mode, the cursor's blinking, the tether, formatting display,
 // …) are left out.
 var brailleCtls = []panelCtl{
 	enabledWith(check("", "&Show cursor",
@@ -652,6 +656,10 @@ var brailleCtls = []panelCtl{
 		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnRouting }), brailleFollowCursors),
 	enabledWith(check("", "Speak when navigating by &line or paragraph",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnNavigatingByUnit }), brailleFollowCursors),
+	// BrailleTextWrapFlag's Default, Off, Show mark when words are cut, At
+	// word boundaries and At word or syllable boundaries.
+	enumCombo("", "Text &wrap", brailleTextWrapChoices, preset.NVDABrailleTextWrapValues, preset.NVDABrailleTextWrapDefault,
+		func(s *preset.NVDASettings) *preset.NVDABrailleTextWrap { return &s.BrailleTextWrap }),
 	{kind: ctlCombo, label: "Unicode normali&zation",
 		choices: []panelChoice{featureDefault("", "Disabled"), {id: "Disabled"}, {id: "Enabled"}},
 		get: func(s panelSettings) int {
@@ -665,6 +673,18 @@ var brailleCtls = []panelCtl{
 		},
 		set: func(s *panelSettings, v int) { s.BrailleInterruptSpeechWhileScrolling = nvdaBoolFlagCycle[v] }},
 }
+
+// brailleTextWrapChoices are the Braille panel's "Text wrap" combo box's
+// choices: BrailleTextWrapFlag's display strings (pgettext context "braille
+// text wrap"), after Default (At word boundaries).
+var brailleTextWrapChoices = func() []panelChoice {
+	ctx := preset.NVDABrailleTextWrapContext
+	out := []panelChoice{featureDefault(ctx, preset.NVDABrailleTextWrapLabels[3])}
+	for _, l := range preset.NVDABrailleTextWrapLabels[1:] {
+		out = append(out, panelChoice{ctx: ctx, id: l})
+	}
+	return out
+}()
 
 // brailleShapeCombo is one of the Braille panel's cursor shape combo
 // boxes, labelled label, for the shape field (of, its value with 0 as
