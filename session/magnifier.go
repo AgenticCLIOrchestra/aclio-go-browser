@@ -338,7 +338,7 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 				// scrolling (autoScroll sets _autoScrollCallLater): it stays
 				// active until cancelled.
 				again = " (with braille messages disabled it starts at once, and pressed again it says it disabled it)"
-				st.brailleScrollPending = now.Add(100 * 365 * 24 * time.Hour)
+				st.brailleScrollPending = now.Add(brailleScrollRunning)
 			case preset.NVDABrailleShowMessagesOf(set) == preset.NVDABrailleMessagesDisabled:
 				again = " (with braille messages disabled it starts at once, so pressed again it starts it again)"
 			case !st.brailleConf.speechOutput:
@@ -350,7 +350,13 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 			return "NVDA would start braille's automatic scrolling, but there is no braille display, so nothing scrolls" + again + "." + kept, true, nil
 		}
 		messageNVDA(a, tr(a, "Automatic scrolling disabled"))
+		// The marker set with messages Disabled: the scrolling had already
+		// started, and this press stops it.
+		started := st.brailleScrollPending.After(now.Add(brailleScrollRunning / 2))
 		st.brailleScrollPending = time.Time{}
+		if started && a.nvdaBrailleOut {
+			return "NVDA stopped braille's automatic scrolling, which had started at once; the simulated braille display gives each thing it shows whole, so nothing else changes." + kept, true, nil
+		}
 		if a.nvdaBrailleOut {
 			return "NVDA cancelled braille's automatic scrolling before it began; nothing changes on its braille display." + kept, true, nil
 		}
@@ -558,3 +564,7 @@ func panMagnifier(a *announcer, st *nvdaState, dx, dy int, toEdge bool, mode act
 	m.x, m.y = clamp(x, y)
 	return moved, nil
 }
+
+// brailleScrollRunning marks NVDA+Alt+K's automatic scrolling as active until
+// cancelled (messages Disabled: autoScroll ran at once).
+const brailleScrollRunning = 100 * 365 * 24 * time.Hour

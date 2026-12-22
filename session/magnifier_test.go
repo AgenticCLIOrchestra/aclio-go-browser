@@ -316,7 +316,7 @@ func TestNVDABrailleKeys(t *testing.T) {
 		t.Errorf("NVDA+Alt+K with messages disabled: %v, pending %v", result, st.brailleScrollPending)
 	}
 	// With a display the scroll stays active: pressed again it cancels.
-	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "cancelled") || !st.brailleScrollPending.IsZero() {
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "stopped") || !st.brailleScrollPending.IsZero() {
 		t.Errorf("NVDA+Alt+K again with messages disabled: %v, pending %v", result, st.brailleScrollPending)
 	}
 	st.settings.BrailleShowMessages = ""

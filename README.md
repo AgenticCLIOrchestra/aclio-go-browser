@@ -1805,7 +1805,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   - Review: the line the review cursor moves to, and the object object navigation moves the navigator to.
   - Messages (`braille.handler.message`): what NVDA says through `ui.message`, which always brailles it too
     (`ui.py`), whatever the tether: quick navigation's "no next heading" (and the other quick navigation errors),
-    "Pass next key through" (NVDA+F2), "No next occurrence" (NVDA+F3), the toggle keys' "caps lock on", the
+    "Pass next key through" (NVDA+F2), "Speech mode …" (NVDA+S), "Sleep mode on/off" (NVDA+Shift+Z), NVDA+F12's time and date, "No next occurrence" (NVDA+F3), the toggle keys' "caps lock on", the
     setting toggles' messages (NVDA+5 "report dynamic content changes off", those bound with
     `NVDASettings.Gestures`), "Focus mode" / "Browse mode" with `passThroughAudioIndication` off (with it on, the
     default, only the sound plays: nothing is shown), braille's, the magnifier's and the configuration's keys'
