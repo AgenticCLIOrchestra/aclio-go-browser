@@ -118,10 +118,13 @@ type announcer struct {
 	brailleLayout preset.VoiceOverBrailleLayout
 	// nvdaBrailleOut is the preset's NVDABraille: NVDA shows what it
 	// reports on a braille display (nvdabraille.go).
-	nvdaBrailleOut  bool
-	instructionsOff bool
-	helpTags        preset.VoiceOverHelpTags
-	customActions   preset.VoiceOverCustomActions
+	nvdaBrailleOut bool
+	// nvdaBrailleCells is the preset's NVDABrailleCells: how many cells
+	// that display has (0: preset.NVDABrailleDefaultCells).
+	nvdaBrailleCells int
+	instructionsOff  bool
+	helpTags         preset.VoiceOverHelpTags
+	customActions    preset.VoiceOverCustomActions
 	// voMuteSounds is the preset's VoiceOverMuteSounds, VoiceOver Utility's
 	// "Mute sound effects" (SetVoiceOverMuteSounds, muteVoiceOverSounds).
 	voMuteSounds bool
@@ -1769,7 +1772,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, nvdaBrailleOut: b.nvdaBraille,
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, nvdaBrailleOut: b.nvdaBraille, nvdaBrailleCells: b.nvdaBrailleCells,
 		instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, voQuickNav: b.voiceOverQuickNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS

@@ -424,6 +424,12 @@ type NVDASettings struct {
 	// (braille.messageTimeout, the Braille panel's "Message timeout
 	// (sec)"): 0 is NVDA's default, 4; configSpec takes 1 to 20.
 	BrailleMessageTimeout int
+	// BrailleSpeakOnRouting is braille.speakOnRouting (the Braille panel's
+	// "Speak character when routing cursor in text"): with
+	// Preset.NVDABraille on, routing the cursor in text with a routing key
+	// (braille:routing3) spells the character it lands on
+	// (_speakOnRouting). Off, NVDA's default, routing says nothing.
+	BrailleSpeakOnRouting bool
 	// UseDefaultDictionary and UseVoiceDictionary: NVDA applies the default
 	// speech dictionary (DefaultDictionary) and the voice's (VoiceDictionaries)
 	// to its speech: the Speech panel's "Speech dictionaries" check list

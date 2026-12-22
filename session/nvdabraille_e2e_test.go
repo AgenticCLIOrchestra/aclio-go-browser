@@ -107,18 +107,22 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	step(press("Space"), []string{"Agree ⣏⣿⣹ chk"})
 
 	// Browse mode: the line at the caret, each field's text before its
-	// content.
+	// content, with the caret's dots 7-8 (cursorShapeFocus) under its cell;
+	// the review cursor's line with dot 8 (cursorShapeReview).
+	const navLine = "Main lmk navi smp lnk Home bttn Okay"
+	browse := func(text string, col int) string { return text + "\n" + strings.Repeat(" ", col) + "⣀" }
+	review := func(text string, col int) string { return text + "\n" + strings.Repeat(" ", col) + "⢀" }
 	both(nvdaMode(action.NVDAModeBrowse))
-	step(press("Control+Home"), []string{"h1 Top"})
+	step(press("Control+Home"), []string{browse("h1 Top", 3)})
 	// href="#home" is a same page link in the buffer: "smp" (INTERNAL_LINK).
-	step(press("ArrowDown"), []string{"Main lmk navi smp lnk Home bttn Okay"})
-	step(press("ArrowDown"), []string{"⣏⣿⣹ chk Agree"})
+	step(press("ArrowDown"), []string{browse(navLine, 22)})
+	step(press("ArrowDown"), []string{browse("⣏⣿⣹ chk Agree", 8)})
 	// Quick navigation shows the line it lands on.
-	step(press("Shift+H"), []string{"h1 Top"})
+	step(press("Shift+H"), []string{browse("h1 Top", 3)})
 
 	// The review cursor's line (document review, following the caret).
-	step(press("Numpad8"), []string{"h1 Top"})
-	step(press("Numpad9"), []string{"Main lmk navi smp lnk Home bttn Okay"})
+	step(press("Numpad8"), []string{review("h1 Top", 3)})
+	step(press("Numpad9"), []string{review(navLine, 22)})
 
 	// A live region's text, as a braille message.
 	step(js(`document.getElementById('s').textContent = 'Saved'`), []string{"Saved"})
@@ -130,16 +134,16 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	// Tethered to focus, the review cursor's moves aren't shown; the
 	// caret's are.
 	step(press("Numpad7"), nil)
-	step(press("ArrowDown"), []string{"Main lmk navi smp lnk Home bttn Okay"}) // the caret was on Top
+	step(press("ArrowDown"), []string{browse(navLine, 22)}) // the caret was on Top
 
 	// NVDA's messages (ui.message's braille.handler.message), whatever
 	// the tether: quick navigation's error, one-key pass-through. The next
 	// thing shown after a key dismisses the message.
 	step(press("h"), []string{"no next heading"})
-	step(press("ArrowUp"), []string{"h1 Top"})
+	step(press("ArrowUp"), []string{browse("h1 Top", 3)})
 	step(press("NVDA+F2"), []string{"Pass next key through"})
 	step(press("Shift"), nil) // passed through: no key NVDA got
-	step(press("ArrowDown"), []string{"Main lmk navi smp lnk Home bttn Okay"})
+	step(press("ArrowDown"), []string{browse(navLine, 22)})
 	// passThroughAudioIndication off: "Focus mode" / "Browse mode" are
 	// messages too (browseMode.reportPassThrough).
 	quiet := preset.NVDADefaults()
@@ -177,7 +181,9 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 		}
 		return text + "\n" + string(row)
 	}
-	step(press("Tab"), []string{"Name edt"})
+	// The field's region shows its cursor on focus, on the blank cell after
+	// its (empty) text.
+	step(press("Tab"), []string{marks("Name edt", 9)})
 	step(press("c"), []string{marks("Name edt c", 10)})
 	step(press("a"), []string{marks("Name edt ca", 11)})
 	// After "t": on the blank cell after the text.
@@ -191,11 +197,74 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	// Typing through the type action (typeInField).
 	step(typeText("input", "s"), []string{marks("Name edt scat", 10)})
 	step(press("Backspace"), []string{marks("Name edt cat", 9)})
-	// A textarea's other line is shown alone (hidePreviousRegions).
-	step(press("Tab"), []string{"Notes mln edt one"})
+	// A textarea's region is focusToHardLeft: the window starts at its text,
+	// the line at the caret, "Notes mln edt " before it scrolled back to.
+	step(press("Tab"), []string{marks("one", 0)})
 	step(press("ArrowDown"), []string{marks("two", 0)})
 	step(press("End"), []string{marks("two", 3)})
 	// Shift+ArrowUp: the line break after "one" selected, the line the
-	// caret is on (the first: the properties again), its blank cell marked.
-	step(press("Shift+ArrowUp"), []string{marks("Notes mln edt one", 17)})
+	// caret is on (the first), its blank cell marked.
+	step(press("Shift+ArrowUp"), []string{marks("one", 3)})
+
+	// The display's own keys (braille:…), on the browser with it on alone:
+	// with it off they do nothing, so the two would part.
+	key := func(k string, want []string) (nvda, results []string) {
+		t.Helper()
+		_, got, _, nvda, results := nvdaBrailleStep(t, on, press(k))
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: NVDA braille %q, want %q (results %q)", k, got, want, results)
+		}
+		return nvda, results
+	}
+	// A 60 cell line on a 40 cell display: the window holds its first 40
+	// cells, not cut (the 41st is a space: _calculateWindowRowBufferOffsets
+	// finds it at the window's end), braille:scrollForward the rest from
+	// that blank cell (_nextWindow), the caret's cell not in it;
+	// braille:scrollBack the start.
+	// Nothing is said.
+	do(t, on, js(`document.body.innerHTML = '<p><a href="/x">Read about refreshable braille cells and their dot pins.</a></p><p><input aria-label="Name" value="kitchen"></p>'`))
+	do(t, on, nvdaMode(action.NVDAModeBrowse))
+	nvdaBrailleStep(t, on)
+	if _, got, _, _, _ := nvdaBrailleStep(t, on, press("Control+Home")); !reflect.DeepEqual(got, []string{browse("lnk Read about refreshable braille cells", 4)}) {
+		t.Errorf("the long line: %q", got)
+	}
+	if nvda, results := key("braille:scrollForward", []string{" and their dot pins."}); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "scrolled forward to cells 41-60 of the 60") {
+		t.Errorf("scrollForward: NVDA %q, results %q", nvda, results)
+	}
+	key("braille:scrollBack", []string{browse("lnk Read about refreshable braille cells", 4)})
+	// Routing key 10 is on "about"'s "a": browse mode's caret moves there,
+	// silently; the next character key goes on from it.
+	if nvda, _ := key("braille:routing10", []string{browse("lnk Read about refreshable braille cells", 9)}); len(nvda) != 0 {
+		t.Errorf("routing in browse mode said %q", nvda)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("ArrowRight")); !reflect.DeepEqual(nvda, []string{"b"}) {
+		t.Errorf("ArrowRight after routing: NVDA %q, want b", nvda)
+	}
+	// A focused field: routing key 12 on "kitchen"'s first "t" puts the
+	// caret there (setSelectionRange), silently; ArrowRight goes on to "c".
+	do(t, on, nvdaMode(action.NVDAModeFocus))
+	do(t, on, js(`document.querySelector('input').focus(); document.querySelector('input').setSelectionRange(0, 0)`))
+	nvdaBrailleStep(t, on)
+	if nvda, _ := key("braille:routing12", []string{marks("Name edt kitchen", 11)}); len(nvda) != 0 {
+		t.Errorf("routing in a field said %q", nvda)
+	}
+	if _, got, _, nvda, _ := nvdaBrailleStep(t, on, press("ArrowRight")); !reflect.DeepEqual(nvda, []string{"c"}) || !reflect.DeepEqual(got, []string{marks("Name edt kitchen", 12)}) {
+		t.Errorf("ArrowRight after routing: NVDA %q, braille %q; want c at cell 13", nvda, got)
+	}
+	// Speak character when routing cursor in text: the character said.
+	spoken := preset.NVDADefaults()
+	spoken.BrailleSpeakOnRouting = true
+	SetNVDASettings(on, &spoken)
+	if nvda, _ := key("braille:routing11", []string{marks("Name edt kitchen", 10)}); !reflect.DeepEqual(nvda, []string{"i"}) {
+		t.Errorf("speakOnRouting: NVDA %q, want i", nvda)
+	}
+	SetNVDASettings(on, nil)
+	// The braille keyboard: dots 1 2 (uncontracted, "b") typed at the caret.
+	key("braille:dots1+2", []string{marks("Name edt kbitchen", 11)})
+	// Asleep, the display's keys do nothing.
+	do(t, on, nvdaMode(action.NVDAModeSleep))
+	nvdaBrailleStep(t, on)
+	if nvda, results := key("braille:routing9", nil); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "asleep") {
+		t.Errorf("asleep: NVDA %q, results %q", nvda, results)
+	}
 }

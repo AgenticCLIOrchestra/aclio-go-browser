@@ -299,6 +299,12 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, el.Fill(d.Value)
 	case action.Press:
+		// NVDA's braille display's keys ("braille:scrollForward",
+		// "braille:routing3", "braille:dots1+2"): no keyboard key, so
+		// neither VoiceOver nor the page gets them (see nvdabraillekeys.go).
+		if handled, result, err := nvdaBrailleKey(b, d.Key); handled {
+			return result, err
+		}
 		// Chrome's context menu VO+Shift+M opened (the Mac's) has every key:
 		// it reaches neither VoiceOver's other commands, NVDA nor the page
 		// (see chromeui.go). A braille chord (Braille Keyboard Input,

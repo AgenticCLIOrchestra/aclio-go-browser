@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -49,34 +50,204 @@ import (
 // not the review cursor, "to review" not focus or the caret. With the
 // braille mode set to speech output (NVDA+Alt+T) the display shows NVDA's
 // speech, already in NVDA's feed, so nothing is added. Asleep (NVDA+Shift+S)
-// NVDA shows nothing, live regions included. The display's
-// width isn't simulated: the announcement is the whole text from where
-// the display starts (the first new focus ancestor, the line's start),
-// which a display shows a display's width at a time.
+// NVDA shows nothing, live regions included.
+//
+// The display is a.nvdaBrailleCells cells wide (preset.NVDABrailleCells,
+// NVDA's brailleViewer.defaultCellCount 40 by default): what the main
+// buffer gets is held whole, and the announcement is the window of it the
+// display shows (braille/buffers.py, preset.NVDABrailleWindow): on focus
+// the window shows the focus object, scrolled back as far as fits but not
+// past the region with focusToHardLeft (BrailleBuffer.focus), then to the
+// cursor (scrollToCursorOrSelection); a region updated (a caret move, the
+// review cursor's) keeps the window where it was (saveWindow /
+// restoreWindow) and scrolls it to the cursor. The cursor is marked under
+// its cell (_displayWithCursor): cursorShapeFocus (⣀) for the caret,
+// cursorShapeReview (⢀) for the review cursor. The display's keys
+// (nvdabraillekeys.go) pan the window, route, and move by line.
 
 // nvdaBrailleState is what NVDA's braille display shows: ctx the regions
 // of the focus context the display starts with on focus, obj the focus
-// object's text after it, shown the last text its main buffer got (what
-// the display shows when no message is up); reviewing is set while the
-// review cursor stands in for the browse mode cursor (withReview), so what
-// it reads is the review cursor's.
+// object's text after it, shown the whole main buffer (its cells and the
+// row of cursor and selection shapes; the display shows its window from
+// cell pan when no message is up); regions are its regions (for routing
+// and line movement), hardLeft where the display never scrolls back past
+// (the region with focusToHardLeft), cursor the cursor's cell (-1 for
+// none). reviewing is set while the review cursor stands in for the
+// browse mode cursor (withReview), so what it reads is the review
+// cursor's.
 //
-// msg is set while a braille message is up (its messageBuffer shown):
-// msgKeys is the key count when it came (_keyCountForLastMessage), msgEnd
-// when its timeout dismisses it (zero: shown indefinitely), and under
-// what the main buffer had when it came: shown differing from it when the
-// message goes, the display shows the text that went behind it.
+// msg is set while a braille message is up (its messageBuffer shown, msgText
+// from cell msgPan): msgKeys is the key count when it came
+// (_keyCountForLastMessage), msgEnd when its timeout dismisses it (zero:
+// shown indefinitely), and under what the main buffer had when it came:
+// shown differing from it when the message goes, the display shows the
+// text that went behind it.
 //
 // field is the node of the focused field whose caret the display follows
 // (nvdaBrailleCaret) since its caret moved or its text changed, 0 for
 // none: its region is then updated with its caret, not as the focus
-// object changing (handleUpdate) shows it.
+// object changing (handleUpdate) shows it. ctxRegions are the context's
+// regions, which a field's first line still has in front of it.
+//
+// input is braille keyboard input's state (brailleInput's handler).
 type nvdaBrailleState struct {
 	ctx, obj, shown, under string
 	reviewing, msg         bool
 	msgKeys                int
 	msgEnd                 time.Time
 	field                  int
+	pan, hardLeft, cursor  int
+	regions, ctxRegions    []nvdaBrailleRegion
+	msgText                string
+	msgPan                 int
+	input                  nvdaBrailleInput
+}
+
+// nvdaBrailleKind is what a region of the main buffer is.
+type nvdaBrailleKind int
+
+const (
+	// nvdaRegionText is text routing does nothing on (a TextRegion).
+	nvdaRegionText nvdaBrailleKind = iota
+	// nvdaRegionObject is an NVDAObjectRegion (a focus ancestor, the focus
+	// object, a field's properties, the navigator object): routing onto it
+	// does its default action, if it has one.
+	nvdaRegionObject
+	// nvdaRegionField is the focused field's TextInfoRegion, in focus mode.
+	nvdaRegionField
+	// nvdaRegionBrowse is browse mode's CursorManagerRegion.
+	nvdaRegionBrowse
+	// nvdaRegionReview is the review cursor's ReviewTextInfoRegion (or
+	// ReviewCursorManagerRegion).
+	nvdaRegionReview
+)
+
+// nvdaBrailleRegion is a region of the main buffer: its cells start to end
+// (excluded, the blank cell after it included), its kind, the DOM node
+// (backendDOMNodeId) of its object and whether that has a default action
+// (an object region), and for a text region each cell's offset in its text
+// (offs, runes: a field's value, or line line's text of buf), the text
+// cells content (a field's text before the content it maps to, the blank
+// cells between, map to that content's offset, as TextInfoRegion's
+// _rawToContentPos does).
+type nvdaBrailleRegion struct {
+	start, end int
+	kind       nvdaBrailleKind
+	node       int
+	acts       bool
+	offs       []int
+	line       int
+	buf        *vbuf
+	// review is set for the navigator object's region (braille tethered to
+	// review), which braille:toFocus leaves for the focus.
+	review bool
+}
+
+// nvdaBrailleWrite is what a write to the main buffer holds: its text, its
+// regions, hardLeft (the cell of the region with focusToHardLeft), the
+// cursor's cell (-1 for none), the selection's first cell with no cursor
+// (-1 for none), and update, set when it updates the region the display
+// had (_handlePendingUpdate: the window restored) rather than showing a new
+// object (_doNewObject: the last region focused).
+type nvdaBrailleWrite struct {
+	text     string
+	regions  []nvdaBrailleRegion
+	hardLeft int
+	cursor   int
+	sel      int
+	update   bool
+}
+
+// nvdaBrailleSize is how many cells a's NVDA braille display has.
+func nvdaBrailleSize(a *announcer) int {
+	return preset.NVDABrailleDisplaySize(a.nvdaBrailleCells)
+}
+
+// SetNVDABrailleCells sets how many cells b's NVDA braille display has
+// (preset.Preset's NVDABrailleCells; 0: preset.NVDABrailleDefaultCells),
+// from the next thing it shows.
+func SetNVDABrailleCells(b *Browser, n int) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.nvdaBrailleCells = n
+	}
+	b.nvdaBrailleCells = n
+}
+
+// nvdaBrailleFocusWindow is where the window starts for a new object's
+// buffer text whose last region starts at cell last
+// (BrailleBuffer.focus): there, or, when that region isn't the one with
+// focusToHardLeft and what follows it doesn't fill the display, scrolled
+// back to show as much as fits, not past hardLeft.
+func nvdaBrailleFocusWindow(text string, last, hardLeft, size int) int {
+	if last <= hardLeft {
+		return last
+	}
+	if end, _ := preset.NVDABrailleWindowEnd(text, last, size); end-last < size {
+		return preset.NVDABrailleWindowBack(text, end, size, hardLeft)
+	}
+	return last
+}
+
+// nvdaBrailleNext is _nextWindow: the window after the one at pan, and
+// whether there is one.
+func nvdaBrailleNext(text string, pan, size int) (int, bool) {
+	end, _ := preset.NVDABrailleWindowEnd(text, pan, size)
+	if end < preset.NVDABrailleLength(text) && end > pan {
+		return end, true
+	}
+	return pan, false
+}
+
+// nvdaBraillePrevious is _previousWindow: the window before the one at pan
+// (_set_windowEndPos), never back past hardLeft (nor, with no
+// focusToHardLeft region before it, the buffer's start), and whether it
+// moved.
+func nvdaBraillePrevious(text string, pan, size, hardLeft int) (int, bool) {
+	if pan <= 0 {
+		return pan, false
+	}
+	restrict := 0
+	if hardLeft < pan {
+		restrict = hardLeft
+	}
+	start := preset.NVDABrailleWindowBack(text, pan, size, restrict)
+	return start, start != pan
+}
+
+// nvdaBrailleScrollTo is BrailleBuffer.scrollTo: the window from pan moved
+// on or back until cell pos is in it, as far as it goes.
+func nvdaBrailleScrollTo(text string, pan, pos, size, hardLeft int) int {
+	for {
+		end, _ := preset.NVDABrailleWindowEnd(text, pan, size)
+		if pos < end {
+			break
+		}
+		next, ok := nvdaBrailleNext(text, pan, size)
+		if !ok {
+			break
+		}
+		pan = next
+	}
+	for pos < pan {
+		prev, ok := nvdaBraillePrevious(text, pan, size, hardLeft)
+		if !ok {
+			break
+		}
+		pan = prev
+	}
+	return pan
+}
+
+// nvdaBrailleWindowText is what a's display shows now: the message's
+// window while one is up, else the main buffer's.
+func nvdaBrailleWindowText(a *announcer) string {
+	st := &a.nvda.braille
+	if st.msg {
+		return preset.NVDABrailleWindow(st.msgText, st.msgPan, nvdaBrailleSize(a))
+	}
+	return preset.NVDABrailleWindow(st.shown, st.pan, nvdaBrailleSize(a))
 }
 
 // SetNVDABraille turns NVDA's braille display output on or off for b
@@ -87,7 +258,7 @@ func SetNVDABraille(b *Browser, on bool) {
 		defer a.mu.Unlock()
 		a.nvdaBrailleOut = on
 		if a.nvda != nil {
-			a.nvda.braille = nvdaBrailleState{reviewing: a.nvda.braille.reviewing}
+			a.nvda.braille = nvdaBrailleState{reviewing: a.nvda.braille.reviewing, cursor: -1}
 		}
 	}
 	b.nvdaBraille = on
@@ -129,24 +300,53 @@ func nvdaBrailleShows(a *announcer, review, live bool) bool {
 // empty text. With a message up and no key NVDA got since it came, it goes
 // behind the message, not shown yet; after a key it dismisses the message.
 func nvdaShowBraille(a *announcer, text string) {
+	nvdaShowWrite(a, nvdaBrailleWrite{text: text, cursor: -1, sel: -1})
+}
+
+// nvdaShowWrite writes w to NVDA's braille display's main buffer and adds
+// the window of it the display shows to what a said (nvdaShowBraille):
+// for a new object the window on its last region (BrailleBuffer.focus), for
+// an update where it was, either way then on the cursor or the selection's
+// start (scrollToCursorOrSelection).
+func nvdaShowWrite(a *announcer, w nvdaBrailleWrite) {
+	text := w.text
 	if cells, row, ok := strings.Cut(text, "\n"); ok && strings.TrimSpace(row) != "" {
-		// A field's line with its cursor's or selection's row
-		// (preset.NVDABrailleField), lined up already: a blank line shows
-		// its cursor alone.
+		// A line with its cursor's or selection's row, lined up already: a
+		// blank line shows its cursor alone.
 		text = strings.TrimRight(cells, " ") + "\n" + strings.TrimRight(row, " ")
+	} else if w.regions != nil {
+		// The regions' cells stay where they are.
+		if text = strings.TrimRight(cells, " "); strings.TrimSpace(text) == "" {
+			return
+		}
 	} else if text = strings.TrimSpace(text); text == "" {
 		return
 	}
 	nvdaBrailleMessageEnded(a)
 	st := &a.nvda.braille
-	st.shown = text
+	size := nvdaBrailleSize(a)
+	last := 0
+	if n := len(w.regions); n > 0 {
+		last = w.regions[n-1].start
+	}
+	pan := nvdaBrailleFocusWindow(text, last, w.hardLeft, size)
+	if w.update && st.shown != "" {
+		pan = nvdaBrailleRestoreWindow(st, w.regions, text, last)
+	}
+	if to := w.cursor; to >= 0 || w.sel >= 0 {
+		if to < 0 {
+			to = w.sel
+		}
+		pan = nvdaBrailleScrollTo(text, pan, to, size, w.hardLeft)
+	}
+	st.shown, st.pan, st.regions, st.hardLeft, st.cursor = text, pan, w.regions, w.hardLeft, w.cursor
 	if st.msg {
 		if a.nvda.keyCount <= st.msgKeys {
 			return // behind the message
 		}
 		st.msg = false // _dismissMessage
 	}
-	a.said = append(a.said, preset.Announcement{Text: text, NVDABraille: true})
+	a.said = append(a.said, preset.Announcement{Text: preset.NVDABrailleWindow(text, pan, size), NVDABraille: true})
 }
 
 // nvdaBrailleMessage is braille.handler.message: text, what NVDA says
@@ -180,10 +380,19 @@ func nvdaBrailleMessage(a *announcer, text string) {
 		st.under = st.shown
 	}
 	st.msg, st.msgKeys, st.msgEnd = true, a.nvda.keyCount, time.Time{}
-	if show == preset.NVDABrailleMessagesUseTimeout {
-		st.msgEnd = clock().Add(time.Duration(preset.NVDABrailleMessageTimeoutOf(set)) * time.Second) // _resetMessageTimer
+	st.msgText, st.msgPan = text, 0
+	nvdaBrailleResetMessageTimer(a)
+	a.said = append(a.said, preset.Announcement{Text: preset.NVDABrailleWindow(text, 0, nvdaBrailleSize(a)), NVDABraille: true})
+}
+
+// nvdaBrailleResetMessageTimer is _resetMessageTimer: the message up stays
+// braille.messageTimeout seconds from now, but shown indefinitely.
+func nvdaBrailleResetMessageTimer(a *announcer) {
+	set := nvdaSettingsOf(a.nvda)
+	st := &a.nvda.braille
+	if preset.NVDABrailleShowMessagesOf(set) == preset.NVDABrailleMessagesUseTimeout {
+		st.msgEnd = clock().Add(time.Duration(preset.NVDABrailleMessageTimeoutOf(set)) * time.Second)
 	}
-	a.said = append(a.said, preset.Announcement{Text: text, NVDABraille: true})
 }
 
 // nvdaBrailleMessageEnded dismisses the braille message whose timeout has
@@ -200,7 +409,7 @@ func nvdaBrailleMessageEnded(a *announcer) {
 	}
 	st.msg = false
 	if st.shown != st.under && st.shown != "" && a.nvdaBrailleOut && !a.nvda.brailleConf.speechOutput {
-		a.said = append(a.said, preset.Announcement{Text: st.shown, NVDABraille: true})
+		a.said = append(a.said, preset.Announcement{Text: nvdaBrailleWindowText(a), NVDABraille: true})
 	}
 }
 
@@ -218,11 +427,25 @@ func messageNVDA(a *announcer, text string) {
 // shown. In browse mode a change of the focused element is shown by the
 // line instead.
 func nvdaBrailleFocus(a *announcer, fe *preset.FocusedElement) {
+	nvdaBrailleFocusFrom(a, fe, a.last)
+}
+
+// nvdaBrailleFocusFrom is nvdaBrailleFocus with prev the focus the display
+// showed before (nil: none, every focus ancestor new).
+func nvdaBrailleFocusFrom(a *announcer, fe, prev *preset.FocusedElement) {
 	if fe == nil || !nvdaBrailleShows(a, false, false) {
 		return
 	}
 	st := &a.nvda.braille
-	ctx, obj, moved := preset.NVDABrailleFocus(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), a.last)
+	regions, moved := preset.NVDABrailleFocusRegions(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), prev)
+	if len(regions) == 0 {
+		return
+	}
+	ctxTexts := make([]string, 0, len(regions)-1)
+	for _, r := range regions[:len(regions)-1] {
+		ctxTexts = append(ctxTexts, r.Text)
+	}
+	ctx, obj := strings.Join(ctxTexts, " "), regions[len(regions)-1].Text
 	if !moved {
 		if obj == st.obj || modeOf(a.nvda) == action.NVDAModeBrowse {
 			return
@@ -234,9 +457,117 @@ func nvdaBrailleFocus(a *announcer, fe *preset.FocusedElement) {
 			return
 		}
 		ctx = st.ctx
+	} else {
+		// The context's regions, each with its separator.
+		st.ctxRegions = nil
+		at := 0
+		for _, r := range regions[:len(regions)-1] {
+			n := utf8.RuneCountInString(r.Text) + 1
+			st.ctxRegions = append(st.ctxRegions, nvdaBrailleRegion{start: at, end: at + n, kind: nvdaRegionObject, node: r.NodeID, acts: r.Acts})
+			at += n
+		}
 	}
 	st.ctx, st.obj, st.field = ctx, obj, 0
-	nvdaShowBraille(a, ctx+" "+obj)
+	// A focused editable field: its properties and its TextInfoRegion,
+	// with its cursor or selection, right on focus (getFocusRegions,
+	// _doNewObject's scrollToCursorOrSelection).
+	if moved && nvdaBrailleFieldFocus(a, fe) {
+		return
+	}
+	// The context's regions, then the focus object's, the last: the window
+	// shows it, scrolled back over the context as far as fits.
+	last := regions[len(regions)-1]
+	w := nvdaBrailleWrite{text: strings.TrimLeft(ctx+" "+obj, " "), cursor: -1, sel: -1}
+	at := 0
+	if ctx != "" {
+		w.regions = slices.Clone(st.ctxRegions)
+		if n := len(w.regions); n > 0 {
+			at = w.regions[n-1].end
+		}
+	}
+	w.regions = append(w.regions, nvdaBrailleRegion{start: at, end: at + utf8.RuneCountInString(obj) + 1, kind: nvdaRegionObject, node: last.NodeID, acts: last.Acts})
+	nvdaShowWrite(a, w)
+}
+
+// nvdaBrailleFieldFocus shows fe, newly focused, on NVDA's braille display
+// when it is an editable field in focus mode whose caret can be read: the
+// context (st.ctx), its properties and its line at the caret, with the
+// cursor or selection marked, as a caret move shows them (nvdaBrailleCaret).
+// It reports whether it did.
+func nvdaBrailleFieldFocus(a *announcer, fe *preset.FocusedElement) bool {
+	if fe == nil || fe.NodeID == 0 || !nvdaTyping(a) || !preset.NVDAEditable(fe) {
+		return false
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		return false
+	}
+	c := caretOf(a)
+	if c.OK && c.Rich {
+		c = richCaretOf(a)
+	}
+	if !c.OK {
+		return false
+	}
+	nvdaBrailleShowField(a, fe, c, false)
+	return true
+}
+
+// nvdaBrailleShowField writes focused field fe's region at caret c to NVDA's
+// braille display: the context and its properties on its first line, the
+// line at the caret, the cursor or selection marked; update set for its
+// region updated (a caret move), else shown as a new object (focus). A
+// multiline field's line is the region with focusToHardLeft
+// (TextInfoRegion._isMultiline): the window never scrolls back past it.
+func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret, update bool) {
+	st := &a.nvda.braille
+	cc, lineStart := nvdaBrailleCaretAt(c)
+	cc.Context = st.ctx
+	cc.Untranslated = nvdaBrailleUntranslated(a)
+	attrs := nvdaBrailleContextAttrs(a, fe)
+	text, base := preset.NVDABrailleFieldLayout(localeOf(a), settingsOf(a), attrs, cc)
+	st.field = fe.NodeID
+	w := nvdaBrailleWrite{text: text, cursor: -1, sel: -1, update: update}
+	if base > 0 {
+		at := 0
+		if cc.Context != "" {
+			w.regions = slices.Clone(st.ctxRegions)
+			if n := len(w.regions); n > 0 {
+				at = w.regions[n-1].end
+			}
+		}
+		w.regions = append(w.regions, nvdaBrailleRegion{start: at, end: base, kind: nvdaRegionObject, node: fe.NodeID, acts: true})
+	}
+	// The line's cells, the untranslated braille's among them, and the
+	// blank cell after them.
+	line := []rune(cc.Line)
+	cursor := cc.Cursor
+	inserted := 0
+	if cc.Untranslated != "" && cc.SelStart >= cc.SelEnd && cc.Cursor >= 0 {
+		inserted = utf8.RuneCountInString("⣏" + cc.Untranslated + " ⣹") // INPUT_START_IND, INPUT_END_IND
+		cursor = min(cc.Cursor, len(line)) + 1 + utf8.RuneCountInString(cc.Untranslated)
+	}
+	n := len(line) + inserted + 1
+	offs := make([]int, n)
+	for i := range offs {
+		switch {
+		case inserted > 0 && i >= cc.Cursor && i < cc.Cursor+inserted:
+			offs[i] = lineStart + cc.Cursor
+		case inserted > 0 && i >= cc.Cursor+inserted:
+			offs[i] = lineStart + min(i-inserted, len(line))
+		default:
+			offs[i] = lineStart + min(i, len(line))
+		}
+	}
+	w.regions = append(w.regions, nvdaBrailleRegion{start: base, end: base + n, kind: nvdaRegionField, node: fe.NodeID, offs: offs})
+	if cc.SelStart < cc.SelEnd {
+		w.sel = base + cc.SelStart
+	} else if cursor >= 0 {
+		w.cursor = base + min(cursor, len(line)+inserted)
+	}
+	if fe.Multiline || c.Rich {
+		w.hardLeft = base
+	}
+	nvdaShowWrite(a, w)
 }
 
 // nvdaBrailleCaret is BrailleHandler.handleCaretMove for the focused
@@ -268,16 +599,41 @@ func nvdaBrailleCaret(a *announcer, fe *preset.FocusedElement) bool {
 		return false
 	}
 	st := &a.nvda.braille
-	cc := nvdaBrailleCaretOf(c)
+	cc, _ := nvdaBrailleCaretAt(c)
 	cc.Context = st.ctx
+	cc.Untranslated = nvdaBrailleUntranslated(a)
 	text := preset.NVDABrailleField(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), cc)
 	nvdaBrailleMessageEnded(a)
 	if st.field == fe.NodeID && text == st.shown && !st.msg {
 		return true
 	}
-	st.field = fe.NodeID
-	nvdaShowBraille(a, text)
+	// The field's region updated (_handlePendingUpdate) when it is the
+	// display's last; shown anew otherwise (handleCaretMove after the
+	// review cursor's: _doNewObject).
+	update := st.field == fe.NodeID && len(st.regions) > 0 && st.regions[len(st.regions)-1].kind == nvdaRegionField
+	nvdaBrailleShowField(a, fe, c, update)
 	return true
+}
+
+// nvdaBrailleCaretAt is nvdaBrailleCaretOf and where its line starts in the
+// field's text (runes).
+func nvdaBrailleCaretAt(c fieldCaret) (preset.NVDABrailleCaret, int) {
+	cc := nvdaBrailleCaretOf(c)
+	text := []rune(c.Text)
+	lines := fieldLines(text, c.Wraps)
+	return cc, lines[fieldLineAt(lines, nvdaBrailleCaretPos(c))].start
+}
+
+// nvdaBrailleCaretPos is where field c's reading unit is read at: its
+// caret, or with a selection its unanchored end (one character back when
+// anchored at its start).
+func nvdaBrailleCaretPos(c fieldCaret) int {
+	n := utf8.RuneCountInString(c.Text)
+	s, e := min(max(c.Start, 0), n), min(max(c.End, 0), n)
+	if e > s && !c.Backward {
+		return e - 1
+	}
+	return s
 }
 
 // nvdaBrailleCaretOf is field c's reading unit at its caret as NVDA's
@@ -366,41 +722,131 @@ func nvdaBrailleContextAttrs(a *announcer, fe *preset.FocusedElement) *preset.Fo
 
 // nvdaBrailleLine shows buf's line l on NVDA's braille display, the browse
 // mode caret (or the review cursor, reading for withReview) having moved
-// to it. once leaves out a line the display already shows (say all
-// moving on within it).
-func nvdaBrailleLine(a *announcer, buf *vbuf, l int, once bool) {
+// to offset off of it, marked under its cell (cursorShapeFocus, or
+// cursorShapeReview for the review cursor). once leaves out a line the
+// display already shows (say all moving on within it), whatever its
+// cursor.
+func nvdaBrailleLine(a *announcer, buf *vbuf, l, off int, once bool) {
 	if buf == nil || l < 0 || l >= len(buf.lines) || !nvdaBrailleShows(a, a.nvda.braille.reviewing, false) {
 		return
 	}
-	text := nvdaBrailleLineText(a, buf, l)
+	w := nvdaBrailleLineWrite(a, buf, l, off)
 	nvdaBrailleMessageEnded(a)
-	if once && text == a.nvda.braille.shown && !a.nvda.braille.msg {
+	if once && preset.NVDABrailleCellsOf(w.text) == preset.NVDABrailleCellsOf(a.nvda.braille.shown) && nvdaBrailleLastKind(a) == w.regions[0].kind && !a.nvda.braille.msg {
 		// Shown already; a message up still goes when a key came since.
 		return
 	}
-	nvdaShowBraille(a, text)
+	nvdaShowWrite(a, w)
+}
+
+// nvdaBrailleCursorMoved shows the browse mode caret's line again (or the
+// review cursor's, reading for withReview) after it moved within or off
+// the line some other way than a line read (by character or word: the
+// region's cursor updated), unless the display shows it already.
+func nvdaBrailleCursorMoved(a *announcer, buf *vbuf) {
+	st := a.nvda
+	if buf == nil || st.line < 0 || st.line >= len(buf.lines) || !nvdaBrailleShows(a, st.braille.reviewing, false) {
+		return
+	}
+	w := nvdaBrailleLineWrite(a, buf, st.line, st.offset)
+	nvdaBrailleMessageEnded(a)
+	if w.text == st.braille.shown && nvdaBrailleLastKind(a) == w.regions[0].kind && !st.braille.msg {
+		return
+	}
+	nvdaShowWrite(a, w)
+}
+
+// nvdaBrailleLastKind is the kind of the main buffer's last region
+// (nvdaRegionText for none).
+func nvdaBrailleLastKind(a *announcer) nvdaBrailleKind {
+	if r := a.nvda.braille.regions; len(r) > 0 {
+		return r[len(r)-1].kind
+	}
+	return nvdaRegionText
+}
+
+// nvdaBrailleLineWrite is buf's line l as a write to the main buffer, the
+// cursor at offset off: the line (nvdaBrailleLineCells) as one region,
+// browse mode's CursorManagerRegion (or the review cursor's, reading),
+// with focusToHardLeft (_isMultiline), the cursor on the first cell of
+// content at or after off (TextInfoRegion moves it off field text onto the
+// content), or on the blank cell after the text. An update when the
+// display's last region is the same kind (the same document's region,
+// _handlePendingUpdate), else a new object.
+func nvdaBrailleLineWrite(a *announcer, buf *vbuf, l, off int) nvdaBrailleWrite {
+	text, offs, content := nvdaBrailleLineCells(a, buf, l)
+	review := a.nvda.braille.reviewing
+	kind := nvdaRegionBrowse
+	if review {
+		kind = nvdaRegionReview
+	}
+	n := utf8.RuneCountInString(text)
+	cursor := -1
+	for i, o := range offs {
+		if content[i] && o >= off {
+			cursor = i
+			break
+		}
+	}
+	if cursor < 0 {
+		cursor = n // the blank cell after the text
+	}
+	// The blank cell after the text maps to the line's end.
+	end := 0
+	if len(offs) > 0 {
+		end = offs[len(offs)-1] + 1
+	}
+	offs = append(offs, end)
+	return nvdaBrailleWrite{
+		text:    preset.NVDABrailleWithCursor(text, cursor, preset.NVDABrailleCursorShape(review)),
+		regions: []nvdaBrailleRegion{{start: 0, end: n + 1, kind: kind, offs: offs, line: l, buf: buf}},
+		cursor:  cursor, sel: -1,
+		update: nvdaBrailleLastKind(a) == kind,
+	}
 }
 
 // nvdaBrailleLineText is buf's line l as NVDA's braille display shows it
+// (nvdaBrailleLineCells).
+func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
+	text, _, _ := nvdaBrailleLineCells(a, buf, l)
+	return text
+}
+
+// nvdaBrailleLineCells is buf's line l as NVDA's braille display shows it
 // (TextInfoRegion._addTextWithFields over the line): each field that
 // starts on the line its text (preset.NVDABrailleFieldStart) before its
 // content, "clk" before a clickable layout field outside another
 // (reportClickable), a container ending on the line "… end"
-// (preset.NVDABrailleFieldEnd), the text between, joined by spaces.
-func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
+// (preset.NVDABrailleFieldEnd), the text between, joined by spaces. offs
+// is each cell's offset in the line's text (lineText's), content whether
+// the cell is the line's content: a field's text maps to where its content
+// starts, a field's end text to its content's last character, a blank
+// cell between to the content before (_rawToContentPos).
+func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool) {
 	loc := localeOf(a)
 	set := preset.NVDADefaults()
 	if buf.settings != nil {
 		set = *buf.settings
 	}
-	var out []string
+	// part is a piece of the line: its text and, for content, its offset in
+	// the line's text; a field's text maps whole to off.
+	type part struct {
+		text    string
+		off     int
+		content bool
+	}
+	var out []part
 	var stack []int
 	inClickable := false
-	field := func(n int, content string) string {
-		return preset.NVDABrailleFieldStart(loc, buf.settings, buf.nodes[n].field, buf.nodes[n].cat, content)
+	// next is where the next content starts in the line's text, last where
+	// the content so far ended (lineText joins the segments' texts with a
+	// space).
+	next, last := 0, 0
+	field := func(n int, content string) part {
+		return part{text: preset.NVDABrailleFieldStart(loc, buf.settings, buf.nodes[n].field, buf.nodes[n].cat, content), off: next}
 	}
 	end := func(n int) {
-		out = append(out, preset.NVDABrailleFieldEnd(loc, buf.nodes[n].field, buf.nodes[n].cat))
+		out = append(out, part{text: preset.NVDABrailleFieldEnd(loc, buf.nodes[n].field, buf.nodes[n].cat), off: max(last-1, 0)})
 	}
 	clickable := func(n int) {
 		if inClickable || !buf.nodes[n].field.Clickable {
@@ -408,8 +854,14 @@ func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
 		}
 		inClickable = true
 		if set.ReportClickable && buf.nodes[n].cat == preset.BrowseLayout {
-			out = append(out, preset.NVDABrailleClickable(loc))
+			out = append(out, part{text: preset.NVDABrailleClickable(loc), off: next})
 		}
+	}
+	content := func(text string) part {
+		p := part{text: text, off: next, content: true}
+		last = next + utf8.RuneCountInString(text)
+		next = last + 1
+		return p
 	}
 	segs := buf.lines[l].segs
 	for _, s := range segs {
@@ -435,40 +887,80 @@ func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
 		switch {
 		case s.field:
 			clickable(s.node)
-			out = append(out, field(s.node, s.text), s.text)
+			out = append(out, field(s.node, s.text))
+			if s.text != "" {
+				out = append(out, content(s.text))
+			}
 		case s.text != "":
 			inClickable = false
-			out = append(out, s.text)
+			out = append(out, content(s.text))
 		}
 	}
 	// The containers whose end is on this line: the next line's text isn't
 	// inside them.
-	var next []int
+	var nextStack []int
 	if l+1 < len(buf.lines) && len(buf.lines[l+1].segs) > 0 {
-		next = segStack(buf, buf.lines[l+1].segs[0])
+		nextStack = segStack(buf, buf.lines[l+1].segs[0])
 	}
 	for i := len(stack) - 1; i >= 0; i-- {
-		if !slices.Contains(next, stack[i]) {
+		if !slices.Contains(nextStack, stack[i]) {
 			end(stack[i])
 		}
 	}
-	var parts []string
+	var b strings.Builder
+	var offs []int
+	var isContent []bool
+	prevContent := false
 	for _, p := range out {
-		if p = strings.TrimSpace(p); p != "" {
-			parts = append(parts, p)
+		t := strings.TrimSpace(p.text)
+		if t == "" {
+			continue
 		}
+		lead := utf8.RuneCountInString(p.text) - utf8.RuneCountInString(strings.TrimLeft(p.text, " \t\n\r\v\f"))
+		if b.Len() > 0 {
+			// The blank cell between: a field's text's own (its offset), else
+			// the content's (after a field, its start; after content, the
+			// space lineText has between them).
+			b.WriteByte(' ')
+			switch {
+			case !p.content:
+				offs, isContent = append(offs, p.off), append(isContent, false)
+			case prevContent:
+				offs, isContent = append(offs, p.off+lead-1), append(isContent, true)
+			default:
+				offs, isContent = append(offs, p.off+lead), append(isContent, false)
+			}
+		}
+		b.WriteString(t)
+		for i := range utf8.RuneCountInString(t) {
+			if p.content {
+				offs, isContent = append(offs, p.off+lead+i), append(isContent, true)
+			} else {
+				offs, isContent = append(offs, p.off), append(isContent, false)
+			}
+		}
+		prevContent = p.content
 	}
-	return strings.Join(parts, " ")
+	return b.String(), offs, isContent
 }
 
 // nvdaBrailleNavigator shows fe, the object object navigation moved the
 // navigator object to, on NVDA's braille display (braille tethered to
-// review).
+// review): a new object (_doNewObject), one region, a
+// ReviewNVDAObjectRegion, whose routing does the object's default action,
+// if it has one.
 func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
 	if !nvdaBrailleShows(a, true, false) {
 		return
 	}
-	nvdaShowBraille(a, preset.NVDABrailleObject(localeOf(a), settingsOf(a), fe))
+	text := preset.NVDABrailleObject(localeOf(a), settingsOf(a), fe)
+	node, acts := 0, false
+	if fe != nil {
+		node = fe.NodeID
+		acts = preset.NVDABrailleActs(derefString(fe.Role))
+	}
+	nvdaShowWrite(a, nvdaBrailleWrite{text: text, cursor: -1, sel: -1,
+		regions: []nvdaBrailleRegion{{start: 0, end: utf8.RuneCountInString(text) + 1, kind: nvdaRegionObject, node: node, acts: acts, review: true}}})
 }
 
 // nvdaBrailleLive shows a live region's text on NVDA's braille display, as
@@ -485,4 +977,34 @@ func focusNodeOf(a *announcer) int {
 		return 0
 	}
 	return a.last.NodeID
+}
+
+// nvdaBrailleRestoreWindow is restoreWindow after saveWindow: the window
+// start st had, as a position in the region it was in (bufferPosToRegionPos),
+// found again in the updated regions (the same object's region of the same
+// kind) at that position, or at that region's start for a position it no
+// longer has; for a region no longer shown, the start of the last (last).
+// Without regions, where it was while the text still has that cell.
+func nvdaBrailleRestoreWindow(st *nvdaBrailleState, regions []nvdaBrailleRegion, text string, last int) int {
+	if len(st.regions) == 0 || len(regions) == 0 {
+		if st.pan < preset.NVDABrailleLength(text) {
+			return st.pan
+		}
+		return last
+	}
+	for _, old := range st.regions {
+		if st.pan >= old.end {
+			continue
+		}
+		for _, r := range regions {
+			if r.kind == old.kind && r.node == old.node && r.review == old.review {
+				if pos := st.pan - old.start; pos < r.end-r.start {
+					return r.start + pos
+				}
+				return r.start
+			}
+		}
+		break
+	}
+	return last
 }

@@ -137,6 +137,9 @@ func screenReaderText(p preset.Preset) string {
 	}
 	if p.NVDABraille {
 		text += "\n\n" + nvdaBrailleGuide
+		if n := preset.NVDABrailleDisplaySize(p.NVDABrailleCells); n != preset.NVDABrailleDefaultCells {
+			text += " " + fmt.Sprintf(`NVDA's braille display is %d cells wide here (40 by default): its window holds %d cells, and its routing keys are braille:routing1 to braille:routing%d.`, n, n, n)
+		}
 	}
 	if g := voiceOverHintsDiffGuide(p); g != "" {
 		text += "\n\n" + g
@@ -323,15 +326,28 @@ const nvdaBrailleGuide = `NVDA shows what it reports on a braille display here, 
 …" after what NVDA said: on focus the ancestors that changed and the focused
 object, in browse mode the line at the caret (by line, quick navigation and
 say all), in a focused text field after each key that types, deletes, moves the
-caret or selects its line at the caret again (with a second row of ⣀, dots 7
-and 8, under the cursor's cell or each selected cell), with its review cursor
-the line or object reviewed, and as messages live region text and what NVDA
+caret or selects its line at the caret again, with its review cursor the line
+or object reviewed, and as messages live region text and what NVDA
 says of a command ("no next heading", "Pass next key through", "caps lock
 on"). A message stays 4 seconds, or until the
 next thing shown after a key. It is worded as NVDA's braille is: abbreviated
 roles ("btn", "lnk", "edt", "h2", "lst end"), state cells (⣏⣿⣹ checked, ⣏⣀⣹
 not checked, ⣏⣸⣹ half checked), and the author's aria-brailleroledescription
-in place of the role. NVDA never reads aria-braillelabel.`
+in place of the role. NVDA never reads aria-braillelabel.
+
+The display is 40 cells wide: you are given only the window it shows, a long
+line cut at a word with the rest a scroll away. A second row marks the cursor
+under its cell: ⣀ (dots 7 and 8) for a text field's caret, browse mode's caret
+and each selected cell, ⢀ (dot 8) for the review cursor. Press its keys as
+keys: braille:scrollForward and braille:scrollBack pan the window (past either
+end to the next or previous line), braille:routing1 to braille:routing40 route
+to that cell (moving a field's caret, browse mode's caret or the review cursor
+there, silently; on the cursor's own cell, or on an object with an action, they activate it),
+braille:previousLine and braille:nextLine move by line silently,
+braille:toFocus shows the focus again. Its braille keyboard types: braille:dots1+2
+presses those dots (uncontracted English braille), braille:space a space,
+braille:dot7 erases the last cell, braille:dot8 enters, braille:dot7+8 translates
+what is pending. The keys do nothing while NVDA sleeps.`
 
 // voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
 // off that it won't hear them.
@@ -1103,6 +1119,11 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if m := nvdaMathGuide(s); m != "" {
 		lines = append(lines, m)
+	}
+	if p.NVDABraille {
+		if s.BrailleSpeakOnRouting {
+			lines = append(lines, `NVDA's "Speak character when routing cursor in text" is on: a routing key that moves a cursor in text says the character it lands on.`)
+		}
 	}
 	if p.NVDABraille {
 		switch preset.NVDABrailleShowMessagesOf(s) {

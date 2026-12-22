@@ -355,14 +355,14 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 				st.brailleScrollPending = now.Add(time.Duration(secs) * time.Second)
 			}
 			if a.nvdaBrailleOut {
-				return "NVDA starts braille's automatic scrolling; the simulated braille display gives each thing it shows whole (\"NVDA braille: …\"), so nothing else changes" + again + "." + kept, true, nil
+				return "NVDA starts braille's automatic scrolling; the simulated braille display doesn't scroll by itself (automatic scrolling isn't simulated; braille:scrollForward pans it), so nothing else changes" + again + "." + kept, true, nil
 			}
 			return "NVDA would start braille's automatic scrolling, but there is no braille display, so nothing scrolls" + again + "." + kept, true, nil
 		}
 		messageNVDA(a, tr(a, "Automatic scrolling disabled"))
 		st.brailleScrollPending = time.Time{}
 		if running {
-			return "NVDA stopped braille's automatic scrolling, which had started; the simulated braille display gives each thing it shows whole, so nothing else changes." + kept, true, nil
+			return "NVDA stopped braille's automatic scrolling, which had started; the simulated braille display doesn't scroll by itself, so nothing else changes." + kept, true, nil
 		}
 		if a.nvdaBrailleOut {
 			return "NVDA cancelled braille's automatic scrolling before it began; nothing changes on its braille display." + kept, true, nil
@@ -379,7 +379,7 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 		pct := int(math.RoundToEven((c.scrollRate - brailleMinScrollRate) / (brailleMaxScrollRate - brailleMinScrollRate) * 100))
 		messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Scroll rate {rate}", map[string]string{"rate": fmt.Sprint(pct)}))
 		if a.nvdaBrailleOut {
-			return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); the simulated braille display gives each thing it shows whole, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
+			return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); the simulated braille display doesn't scroll by itself (braille:scrollForward pans it), so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
 		}
 		return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); there is no braille display, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
 	case is("NVDA+control+alt+t"):

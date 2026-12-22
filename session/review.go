@@ -424,6 +424,13 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			}
 			result = fmt.Sprintf("NVDA read %d %s with the review cursor's say all; focus, the page and the browse mode cursor didn't move.", n, sayAllUnits(nvdaSettingsOf(st)))
 		}
+		switch cmd {
+		case reviewPreviousCharacter, reviewNextCharacter, reviewStartOfLine, reviewEndOfLine, reviewPreviousWord, reviewNextWord:
+			// The review cursor moved within (or off) its line:
+			// handleReviewMove updates its region, the cursor marked
+			// (nvdabraille.go).
+			nvdaBrailleCursorMoved(a, buf)
+		}
 	})
 	return result, nil
 }
