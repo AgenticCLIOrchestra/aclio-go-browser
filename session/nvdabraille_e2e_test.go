@@ -345,6 +345,31 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	}
 	SetNVDASettings(on, nil)
 
+	// The cursor shape script follows the automatic tether: a review move
+	// (Numpad8) tethers it to review, the document gaining focus (Shift+Tab
+	// onto it) back to focus.
+	tether := preset.NVDADefaults()
+	tether.BrailleCursorShapeFocus, tether.BrailleCursorShapeReview = 0xC0, 0x80
+	tether.Gestures = map[string]string{"kb:nvda+alt+s": "braille_cycleCursorShape"}
+	SetNVDASettings(on, &tether)
+	do(t, on, js(`document.body.innerHTML = '<p>Intro</p><button>Go</button>'`))
+	do(t, on, nvdaMode(action.NVDAModeBrowse))
+	// NVDA+Control+T above set the tether to focus: twice more is automatic.
+	nvdaBrailleStep(t, on, press("NVDA+Control+T"), press("NVDA+Control+T"))
+	nvdaBrailleStep(t, on, press("Control+Home"), press("Numpad8"))
+	nvdaBrailleStep(t, on, press("NVDA+Alt+s"))
+	if got := NVDASettings(on); got.BrailleCursorShapeFocus != 0xC0 || got.BrailleCursorShapeReview == 0x80 {
+		t.Errorf("shape script after Numpad8: focus %#x review %#x, want the review shape changed", got.BrailleCursorShapeFocus, got.BrailleCursorShapeReview)
+	}
+	SetNVDASettings(on, &tether)
+	do(t, on, nvdaMode(action.NVDAModeFocus))
+	nvdaBrailleStep(t, on, press("Tab"), press("Numpad8"), press("Shift+Tab"))
+	nvdaBrailleStep(t, on, press("NVDA+Alt+s"))
+	if got := NVDASettings(on); got.BrailleCursorShapeFocus == 0xC0 || got.BrailleCursorShapeReview != 0x80 {
+		t.Errorf("shape script after Shift+Tab onto the document: focus %#x review %#x, want the focus shape changed", got.BrailleCursorShapeFocus, got.BrailleCursorShapeReview)
+	}
+	SetNVDASettings(on, nil)
+
 	// Asleep, the display's keys do nothing.
 	do(t, on, nvdaMode(action.NVDAModeSleep))
 	nvdaBrailleStep(t, on)

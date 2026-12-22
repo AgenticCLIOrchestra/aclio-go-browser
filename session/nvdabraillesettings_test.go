@@ -252,8 +252,8 @@ func TestNVDABrailleReviewRoutingMovesCaret(t *testing.T) {
 
 // TestNVDABrailleAutoTether: the cursor shape script changes the shape of
 // the automatic tether: review after a review move, focus again after a
-// focus change, a caret move or the document gaining focus; with no
-// display or the braille mode on speech output the tether stays as it was.
+// focus change or a caret move (the document gaining focus is in
+// TestE2ENVDABrailleOutput); with no display or the braille mode on speech output the tether stays as it was.
 func TestNVDABrailleAutoTether(t *testing.T) {
 	cycled := func(a *announcer) (focus, review int) {
 		st := a.nvda
@@ -293,9 +293,6 @@ func TestNVDABrailleAutoTether(t *testing.T) {
 	isReview(t, "navigator move", a, true)
 	nvdaBrailleCaret(a, &preset.FocusedElement{NodeID: 3})
 	isReview(t, "caret move", a, false)
-	review(a)
-	nvdaBrailleAutoTether(a, false) // the document gaining focus (announcer.go)
-	isReview(t, "document focus", a, false)
 
 	// No display: the tether stays at focus.
 	b, a := nvdaBrailleTestBrowser()
