@@ -138,6 +138,9 @@ type Browser struct {
 	// voiceOverBraille turns VoiceOver's braille display output on
 	// (SetVoiceOverBraille, vobraille.go).
 	voiceOverBraille bool
+	// voiceOverBrailleLayout is VoiceOver Utility's Braille > Layout for
+	// that display (SetVoiceOverBrailleLayout).
+	voiceOverBrailleLayout preset.VoiceOverBrailleLayout
 	// voiceOverInstructionsOff turns VoiceOver's "Speak instructions for
 	// using the item in the VoiceOver cursor" off (SetVoiceOverInstructions).
 	voiceOverInstructionsOff bool

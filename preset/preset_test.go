@@ -600,6 +600,9 @@ func TestDescribeAnnouncement(t *testing.T) {
 			"VoiceOver said, in order:\n- Okay\n- button\nVoiceOver braille: OK btn\nNVDA said the same."},
 		{"braille panned alone", []Announcement{{Text: "dog.", Braille: true}},
 			"VoiceOver said nothing this turn.\nVoiceOver braille: dog.\nNVDA said the same."},
+		// The cursor's dots 7 and 8 lined up under its cells.
+		{"braille cursor dots", []Announcement{{Text: "Home OK btn\n     ⣀⣀⣀⣀⣀⣀", Braille: true}},
+			"VoiceOver said nothing this turn.\nVoiceOver braille: Home OK btn\n                        ⣀⣀⣀⣀⣀⣀\nNVDA said the same."},
 	}
 	for _, c := range cases {
 		if got := DescribeAnnouncement(State{Announcement: c.said}); got != c.want {

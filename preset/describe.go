@@ -29,7 +29,8 @@ func DescribeFocused(s State) string {
 // (State.Announcement), VoiceOver's feed then NVDA's, each one spoken item per
 // line, in order, an item a reader cut itself off from marked "(cut off)".
 // What VoiceOver showed on its braille display (Preset.VoiceOverBraille) is
-// one "VoiceOver braille: …" line each, after VoiceOver's feed.
+// one "VoiceOver braille: …" line each (its dots 7-8 row lined up under it),
+// after VoiceOver's feed.
 // NVDA's part is one line when it said the same, and the
 // whole is one line when neither said anything. NVDA's mode
 // (State.NVDAMode) doesn't change it: VoiceOver, a separate program, speaks
@@ -66,13 +67,15 @@ func describeAnnouncement(s State) string {
 
 // brailleLines is what VoiceOver showed on its braille display
 // (Preset.VoiceOverBraille), one "VoiceOver braille: …" line each, each
-// after a newline, in order; "" when it showed nothing (always, with the
-// display off).
+// after a newline, in order, the row of raised dots 7 and 8 under its cells
+// (VoiceOverBrailleShow) on a line of its own, lined up under them; "" when
+// it showed nothing (always, with the display off).
 func brailleLines(as []Announcement) string {
+	const prefix = "VoiceOver braille: "
 	var b strings.Builder
 	for _, a := range as {
 		if a.Braille {
-			b.WriteString("\nVoiceOver braille: " + a.Text)
+			b.WriteString("\n" + prefix + strings.ReplaceAll(a.Text, "\n", "\n"+strings.Repeat(" ", len(prefix))))
 		}
 	}
 	return b.String()

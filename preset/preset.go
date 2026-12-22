@@ -57,17 +57,27 @@ type Preset struct {
 	// VoiceOver, for a preset that perceives the focused element: each item
 	// the VoiceOver cursor or focus lands on is shown on it as well as
 	// spoken, as an Announcement with Braille set (rendered "VoiceOver
-	// braille: …" by DescribeAnnouncement). The line is what VoiceOver
-	// speaks of the item, its parts joined by spaces, with the name
-	// replaced by the element's aria-braillelabel and the role word by its
+	// braille: …" by DescribeAnnouncement). As VoiceOver's default, the
+	// line shows multiple items: the item and its neighbours VO+Left /
+	// VO+Right walk to on the same visual line of the page, each the parts
+	// VoiceOver speaks of it joined by spaces, with the name replaced by
+	// the element's aria-braillelabel and the role word by its
 	// aria-brailleroledescription when present (Chromium gives both to
-	// VoiceOver verbatim: AXBrailleLabel, AXBrailleRoleDescription).
-	// Braille Keyboard Input's panning chords (VO+Y, then d+Space /
-	// k+Space) pan along it, VoiceOverBrailleCells cells at a time. Apple
-	// prints no cell contents, so beyond the two attributes the rendering
-	// is low confidence (VoiceOverBrailleLine). NVDA is unaffected. The
-	// zero value is off: no braille display, and nothing changes.
+	// VoiceOver verbatim: AXBrailleLabel, AXBrailleRoleDescription); dots 7
+	// and 8 under the cursor's item. Braille Keyboard Input's panning
+	// chords (VO+Y, then d+Space / k+Space) pan along it,
+	// VoiceOverBrailleCells cells at a time, a word never split, on to the
+	// next or previous line at its end. VoiceOverBrailleLayout sets
+	// VoiceOver Utility's Braille > Layout. Apple prints no cell contents,
+	// so beyond the two attributes the rendering is low confidence
+	// (preset/voiceover_braille.go). NVDA is unaffected. The zero value is
+	// off: no braille display, and nothing changes.
 	VoiceOverBraille bool
+	// VoiceOverBrailleLayout is VoiceOver Utility's Braille > Layout, for
+	// VoiceOverBraille's display: "Show multiple items", "Use dots 7 and 8
+	// to indicate VoiceOver cursor" and "Use word wrap". The zero value is
+	// Apple's default, each on. Without VoiceOverBraille it does nothing.
+	VoiceOverBrailleLayout VoiceOverBrailleLayout
 	// VoiceOverInstructionsOff turns off VoiceOver Utility's Verbosity >
 	// Hints > "Speak instructions for using the item in the VoiceOver
 	// cursor" ("Have VoiceOver automatically read instructions, if

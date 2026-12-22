@@ -150,11 +150,10 @@ type voState struct {
 	// brailleCap and brailleNum are its capital and numeric indicators,
 	// typed and waiting for the next letters.
 	braille, brailleCap, brailleNum bool
-	// brailleLine is the line VoiceOver's braille display shows for the
-	// item it last landed on, and braillePan the cell the display starts
-	// at, as panning moved it (vobraille.go; preset's VoiceOverBraille).
-	brailleLine string
-	braillePan  int
+	// brailleShown is what VoiceOver's braille display shows, the line of
+	// the item it last landed on as panning left it (vobraille.go;
+	// preset's VoiceOverBraille); nil for nothing yet.
+	brailleShown *voBrailleDisplay
 	// curtain is on while VoiceOver's screen curtain is (VO-Shift-Fn-F11,
 	// the three-finger triple-tap; vovisual.go), for the session. NVDA's
 	// screen curtain (screencurtain.go) is apart.

@@ -11,12 +11,16 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// brailleOutPage has a button with a braille label and role description,
-// and a paragraph longer than the braille display.
+// brailleOutPage has a line of three items, a button with a braille label
+// and role description between two links, a paragraph longer than the
+// braille display, a button, a group with a braille role description
+// around a button, and a text field.
 const brailleOutPage = `document.body.innerHTML = '<h1>Top</h1>'
-	+ '<button aria-braillelabel="OK" aria-brailleroledescription="btn">Okay</button>'
+	+ '<div><a href="#home">Home</a> <button aria-braillelabel="OK" aria-brailleroledescription="btn">Okay</button> <a href="#news">News</a></div>'
 	+ '<p>The quick brown fox jumps over the lazy dog and then runs far away.</p>'
-	+ '<button>Plain</button>';`
+	+ '<button>Plain</button>'
+	+ '<div role="group" aria-label="Sort by" aria-brailleroledescription="grp"><button>Name</button></div>'
+	+ '<input aria-label="City" value="Paris">';`
 
 // brailleStep is browseStep with the braille display's lines too.
 func brailleStep(t *testing.T, b *Browser, as ...action.Action) (all []preset.Announcement, nvda, vo, braille, results []string) {
@@ -39,11 +43,20 @@ func brailleStep(t *testing.T, b *Browser, as ...action.Action) (all []preset.An
 	return all, preset.NVDASaid(all), preset.VoiceOverSaid(all), braille, results
 }
 
+// brailleDots is the row of dots 7 and 8 under cells from to to (0-based,
+// to excluded), after a newline, as preset.VoiceOverBrailleShow gives it.
+func brailleDots(from, to int) string {
+	return "\n" + strings.Repeat(" ", from) + strings.Repeat("⣀", to-from)
+}
+
 // VoiceOver's braille display output (preset's VoiceOverBraille): with it
 // on, the item the VoiceOver cursor or focus lands on is shown in braille
-// too, aria-braillelabel and aria-brailleroledescription in place of the
-// name and role word; the panning chords move along the line. With it off
-// nothing changes. NVDA never reads the braille attributes.
+// too, with the items beside it on the same visual line, dots 7 and 8
+// under it, aria-braillelabel and aria-brailleroledescription in place of
+// the name and role word (an ancestor group's too, on focus); the panning
+// chords move along the line, a word never split, and on to the next or
+// previous line, the cursor staying put. With it off nothing changes. NVDA
+// never reads the braille attributes.
 func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -58,65 +71,95 @@ func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 		do(t, b, js(brailleOutPage))
 		TakeAnnouncements(b)
 	}
+	// both does as on and off, and checks off's feed is on's without its
+	// braille, NVDA never saying a braille label.
+	both := func(as ...action.Action) (vo, braille, results []string) {
+		t.Helper()
+		offAll, _, _, offBraille, offResults := brailleStep(t, off, as...)
+		onAll, nvda, vo, braille, results := brailleStep(t, on, as...)
+		if slices.Contains(nvda, "OK") || slices.Contains(nvda, "btn") || slices.Contains(nvda, "grp") {
+			t.Errorf("%v: NVDA %q, with a braille attribute", as[0].Type, nvda)
+		}
+		if len(offBraille) != 0 {
+			t.Errorf("%v with the display off: braille %q, want none", as[0].Type, offBraille)
+		}
+		spoken := slices.DeleteFunc(slices.Clone(onAll), func(a preset.Announcement) bool { return a.Braille })
+		if !reflect.DeepEqual(offAll, spoken) || !reflect.DeepEqual(offResults, results) {
+			t.Errorf("%v: off %+v (%q), on without braille %+v (%q)", as[0].Type, offAll, offResults, spoken, results)
+		}
+		return vo, braille, results
+	}
 	step := func(key string, wantVO, wantBraille []string) {
 		t.Helper()
-		offAll, _, _, offBraille, offResults := brailleStep(t, off, press(key))
-		onAll, nvda, vo, braille, results := brailleStep(t, on, press(key))
-		// The cursor moving focus onto the button, NVDA says it by its
-		// name, never its braille label.
-		if !reflect.DeepEqual(vo, wantVO) || slices.Contains(nvda, "OK") {
-			t.Errorf("%s: VoiceOver %q, NVDA %q; want VoiceOver %q", key, vo, nvda, wantVO)
+		vo, braille, _ := both(press(key))
+		if !reflect.DeepEqual(vo, wantVO) {
+			t.Errorf("%s: VoiceOver %q, want %q", key, vo, wantVO)
 		}
 		if !reflect.DeepEqual(braille, wantBraille) {
 			t.Errorf("%s: braille %q, want %q", key, braille, wantBraille)
 		}
-		if len(offBraille) != 0 {
-			t.Errorf("%s with the display off: braille %q, want none", key, offBraille)
-		}
-		// Off, the feed is the same as on without its braille.
-		spoken := slices.DeleteFunc(slices.Clone(onAll), func(a preset.Announcement) bool { return a.Braille })
-		if !reflect.DeepEqual(offAll, spoken) || !reflect.DeepEqual(offResults, results) {
-			t.Errorf("%s: off %+v (%q), on without braille %+v (%q)", key, offAll, offResults, spoken, results)
-		}
 	}
+	const items = "Home link OK btn News link"
 	browseStep(t, off, press("VO+Home"))
 	browseStep(t, on, press("VO+Home"))
-	step("VO+ArrowRight", []string{"Okay", "button"}, []string{"OK btn"})
-	step("VO+ArrowRight", []string{"The quick brown fox jumps over the lazy dog and then runs far away."}, []string{"The quick brown fox jumps over the lazy "})
+	// The three items share a line: each shown with the others, dots 7 and
+	// 8 under the cursor's.
+	step("VO+ArrowRight", []string{"Home", "link"}, []string{items + brailleDots(0, 9)})
+	step("VO+ArrowRight", []string{"Okay", "button"}, []string{items + brailleDots(10, 16)})
+	step("VO+ArrowRight", []string{"News", "link"}, []string{items + brailleDots(17, 26)})
+	// The paragraph is alone on its lines; its first window ends before
+	// the word that doesn't fit.
+	long := "The quick brown fox jumps over the lazy "
+	step("VO+ArrowRight", []string{"The quick brown fox jumps over the lazy dog and then runs far away."}, []string{long + brailleDots(0, 40)})
 
 	// Panning (Braille Keyboard Input's d+Space / k+Space) moves along the
-	// line, saying nothing; off, there is no display to pan.
+	// line, then on to the next or previous one, saying nothing and leaving
+	// the VoiceOver cursor where it is; off, there is no display to pan.
 	for _, b := range []*Browser{off, on} {
 		browseStep(t, b, press("VO+Y"))
 	}
-	if _, _, vo, braille, results := brailleStep(t, on, press("k+Space")); len(vo) != 0 || !reflect.DeepEqual(braille, []string{"dog and then runs far away."}) || len(results) != 1 || !strings.Contains(results[0], "panned to cells 41-67 of the line's 67") {
-		t.Errorf("k+Space: VoiceOver %q, braille %q, results %q", vo, braille, results)
+	pan := func(key, wantResult string, wantBraille []string) {
+		t.Helper()
+		_, _, vo, braille, results := brailleStep(t, on, press(key))
+		if len(vo) != 0 || !reflect.DeepEqual(braille, wantBraille) || len(results) != 1 || !strings.Contains(results[0], wantResult) || !strings.Contains(results[0], "the VoiceOver cursor didn't move") {
+			t.Errorf("%s: VoiceOver %q, braille %q, results %q; want braille %q, result with %q", key, vo, braille, results, wantBraille, wantResult)
+		}
 	}
-	if _, _, vo, braille, results := brailleStep(t, on, press("k+Space")); len(vo) != 0 || len(braille) != 0 || len(results) != 1 || !strings.Contains(results[0], "already shows the end") {
-		t.Errorf("k+Space at the end: VoiceOver %q, braille %q, results %q", vo, braille, results)
-	}
-	if _, _, _, braille, results := brailleStep(t, on, press("d+Space")); !reflect.DeepEqual(braille, []string{"The quick brown fox jumps over the lazy "}) || len(results) != 1 || !strings.Contains(results[0], "panned to cells 1-40") {
-		t.Errorf("d+Space: braille %q, results %q", braille, results)
-	}
+	pan("k+Space", "panned to cells 41-67 of the line's 67", []string{"dog and then runs far away." + brailleDots(0, 27)})
+	pan("k+Space", "panned on to the next line, cells 1-12 of the line's 12", []string{"Plain button"})
+	pan("d+Space", "panned on to the previous line, cells 41-67", []string{"dog and then runs far away." + brailleDots(0, 27)})
+	pan("d+Space", "panned to cells 1-40", []string{long + brailleDots(0, 40)})
+	pan("d+Space", "panned on to the previous line, cells 1-26 of the line's 26", []string{items})
 	if _, _, _, _, results := brailleStep(t, off, press("k+Space")); len(results) != 1 || !strings.Contains(results[0], "there is no braille display to pan here") {
 		t.Errorf("k+Space with the display off: results %q", results)
 	}
 	for _, b := range []*Browser{off, on} {
 		browseStep(t, b, press("VO+Y"))
 	}
+	// The cursor stayed on the paragraph: VO+ArrowRight goes on to Plain.
+	step("VO+ArrowRight", []string{"Plain", "button"}, []string{"Plain button" + brailleDots(0, 12)})
 
 	// Focus landing on the button: VoiceOver's braille has the braille
-	// label; NVDA says the name, never the braille label.
+	// label, with its neighbours; NVDA says the name, never the label.
 	for _, b := range []*Browser{off, on} {
-		do(t, b, js(`document.querySelector('h1').tabIndex = -1; document.querySelector('h1').focus()`))
+		do(t, b, js(`document.querySelector('a').focus()`))
 		TakeAnnouncements(b)
 	}
-	_, offNVDA, offVO, _, _ := brailleStep(t, off, press("Tab"))
-	_, nvda, vo, braille, _ := brailleStep(t, on, press("Tab"))
-	if !reflect.DeepEqual(nvda, offNVDA) || !reflect.DeepEqual(vo, offVO) || slices.Contains(nvda, "OK") || !slices.Contains(nvda, "Okay") {
-		t.Errorf("Tab: NVDA %q, VoiceOver %q; off NVDA %q, VoiceOver %q", nvda, vo, offNVDA, offVO)
+	if vo, braille, _ := both(press("Tab")); !slices.Contains(vo, "Okay") || !reflect.DeepEqual(braille, []string{items + brailleDots(10, 16)}) {
+		t.Errorf("Tab: VoiceOver %q, braille %q", vo, braille)
 	}
-	if len(braille) != 1 || !strings.Contains(braille[0], "OK btn") {
-		t.Errorf("Tab: braille %q, want the button's line with OK btn", braille)
+	// Focus entering the group: its braille role description stands for
+	// the role word VoiceOver speaks of it as context.
+	both(press("Tab")) // News
+	both(press("Tab")) // Plain
+	if vo, braille, _ := both(press("Tab")); !slices.Contains(vo, "group") || len(braille) != 1 || !strings.Contains(braille[0], "grp") || strings.Contains(braille[0], "group") {
+		t.Errorf("Tab into the group: VoiceOver %q, braille %q, want grp for group", vo, braille)
+	}
+	// A text field: the insertion point, dot 8 before it and dot 7 after.
+	vo, braille, _ := both(js(`const i = document.querySelector('input'); i.focus(); i.setSelectionRange(2, 2)`))
+	if len(braille) != 1 || !strings.Contains(braille[0], "Paris") || !strings.Contains(braille[0], "⢀⡀") {
+		t.Errorf("text field: VoiceOver %q, braille %q, want the insertion point", vo, braille)
+	} else if cells, dots, _ := strings.Cut(braille[0], "\n"); []rune(dots)[strings.Index(cells, "Paris")+1] != '⢀' {
+		t.Errorf("text field: braille %q, want dot 8 under the a of Paris", braille)
 	}
 }
