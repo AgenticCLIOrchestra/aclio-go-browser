@@ -526,6 +526,7 @@ func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret,
 	cc, lineStart := nvdaBrailleCaretAt(c)
 	cc.Context = st.ctx
 	cc.Untranslated = nvdaBrailleUntranslated(a)
+	cc.UntranslatedCursor = st.input.cursor
 	attrs := nvdaBrailleContextAttrs(a, fe)
 	text, base := preset.NVDABrailleFieldLayout(localeOf(a), settingsOf(a), attrs, cc)
 	st.field = fe.NodeID
@@ -609,6 +610,7 @@ func nvdaBrailleCaret(a *announcer, fe *preset.FocusedElement) bool {
 	cc, _ := nvdaBrailleCaretAt(c)
 	cc.Context = st.ctx
 	cc.Untranslated = nvdaBrailleUntranslated(a)
+	cc.UntranslatedCursor = st.input.cursor
 	text := preset.NVDABrailleField(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), cc)
 	nvdaBrailleMessageEnded(a)
 	if st.field == fe.NodeID && text == st.shown && !st.msg {

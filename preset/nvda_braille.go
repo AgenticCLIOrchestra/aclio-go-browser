@@ -470,6 +470,10 @@ type NVDABrailleCaret struct {
 	// shows it before the selection or cursor between INPUT_START_IND (⣏)
 	// and INPUT_END_IND (" ⣹"), the cursor after it.
 	Untranslated string
+	// UntranslatedCursor is the braille input's cursor in Untranslated
+	// (untranslatedCursorPos, in cells, clamped to them): the display's
+	// cursor is under the cell after that many.
+	UntranslatedCursor int
 }
 
 // The braille input indicators (braille/constants.py).
@@ -511,7 +515,7 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 		r := []rune(c.Line)
 		at := min(c.Cursor, len(r))
 		c.Line = string(r[:at]) + nvdaBrailleInputStart + c.Untranslated + nvdaBrailleInputEnd + string(r[at:])
-		c.Cursor = at + len([]rune(nvdaBrailleInputStart)) + len([]rune(c.Untranslated))
+		c.Cursor = at + len([]rune(nvdaBrailleInputStart)) + min(max(c.UntranslatedCursor, 0), len([]rune(c.Untranslated)))
 	}
 	line := []rune(c.Line)
 	text := strings.TrimRight(c.Line, " \t")

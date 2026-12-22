@@ -337,8 +337,14 @@ func TestNVDABrailleFocusRegions(t *testing.T) {
 	// cursor after it.
 	textbox, name := "textbox", "Name"
 	input := &FocusedElement{Role: &textbox, Name: &name, NodeID: 1}
-	got, base := NVDABrailleFieldLayout(nil, nil, input, NVDABrailleCaret{Value: "ab", Line: "ab", First: true, Cursor: 2, Untranslated: "⠼"})
+	got, base := NVDABrailleFieldLayout(nil, nil, input, NVDABrailleCaret{Value: "ab", Line: "ab", First: true, Cursor: 2, Untranslated: "⠼", UntranslatedCursor: 1})
 	if want := "Name edt ab⣏⠼ ⣹\n             ⣀"; got != want || base != 9 {
 		t.Errorf("untranslated: %q (text at %d), want %q at 9", got, base, want)
+	}
+	// Two cells, the input's cursor routed onto the first: ⣀ under the cell
+	// after it.
+	got, _ = NVDABrailleFieldLayout(nil, nil, input, NVDABrailleCaret{Value: "ab", Line: "ab", First: true, Cursor: 2, Untranslated: "⠠⠠", UntranslatedCursor: 0})
+	if want := "Name edt ab⣏⠠⠠ ⣹\n            ⣀"; got != want {
+		t.Errorf("untranslated, cursor 0: %q, want %q", got, want)
 	}
 }
