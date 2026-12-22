@@ -309,6 +309,14 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{"You are currently on a link, inside of a list.", "To click this link, press Control-Option-Space."}},
 		{"link in an article", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), Context: []ContextItem{{Role: "article"}}},
 			[]string{"You are currently on a link, inside of an article.", "To click this link, press Control-Option-Space."}},
+		// A scoped <header> / <footer> is a group, the container a hint
+		// names (Chromium's "section header" / "section footer").
+		{"link in a section header", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), Context: []ContextItem{{Role: "article"}, {Role: "sectionheader"}}},
+			[]string{"You are currently on a link, inside of a section header.", "To click this link, press Control-Option-Space."}},
+		{"button in a section footer", &FocusedElement{Role: ptr("button"), Name: ptr("Share"), Context: []ContextItem{{Role: "article"}, {Role: "sectionfooter"}}},
+			[]string{"You are currently on a button, inside of a section footer.", "To click this button, press Control-Option-Space."}},
+		{"section header itself", &FocusedElement{Role: ptr("sectionheader"), Name: ptr(""), Context: []ContextItem{{Role: "article"}}},
+			[]string{"You are currently on a section header, inside of an article."}},
 		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}},
 			[]string{"You are currently on a toggle button, inside of HTML content.", "To select or deselect this checkbox, press Control-Option-Space.", exit}},
 		{"dimmed button", &FocusedElement{Role: ptr("button"), Name: ptr("Go"), AXState: AXState{Disabled: true}},
