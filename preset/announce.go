@@ -141,8 +141,8 @@ var roleWords = map[string]string{
 	// recording of VoiceOver saying them was found.
 	"graphics-document": "graphics document", "graphics-object": "graphics object",
 	"graphics-symbol": "graphics symbol",
-	// A <header> or <footer> scoped to an <article>, <section>, <aside> or
-	// <nav> (no banner or contentinfo landmark), or role="sectionheader" /
+	// A <header> or <footer> scoped to an <article>, <aside>, <main>, <nav> or
+	// <section> (no banner or contentinfo landmark), or role="sectionheader" /
 	// "sectionfooter": Chromium's kSectionHeader / kSectionFooter, which
 	// nativeRoleFromAXRole: maps to NSAccessibilityGroupRole, with the
 	// AXSectionHeader / AXSectionFooter subroles (BuildSubroleMap,

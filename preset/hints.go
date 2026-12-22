@@ -114,7 +114,8 @@ var VoiceOverGroupRoles = map[string]bool{
 	// ax_platform_node_cocoa.mm), said with its role word named or not
 	// (roleWords). A graphics-symbol is an AXImage, not a group.
 	"graphics-document": true, "graphics-object": true,
-	// A scoped <header> / <footer> (role sectionheader / sectionfooter):
+	// A <header> / <footer> scoped to an <article>, <aside>, <main>, <nav> or
+	// <section> (role sectionheader / sectionfooter):
 	// Chromium's kSectionHeader / kSectionFooter, an AXGroup with the
 	// AXSectionHeader / AXSectionFooter subrole (nativeRoleFromAXRole:,
 	// BuildSubroleMap, ax_platform_node_cocoa.mm), said "section header" /

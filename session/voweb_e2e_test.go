@@ -295,6 +295,22 @@ func TestE2EVoiceOverSectionHeaderFooter(t *testing.T) {
 		t.Errorf("Tab: NVDA %q, want %q", nvda, want)
 	}
 
+	// A <header> and <footer> inside <main> are section groups too.
+	mainSrv := pageServer(t, `<!doctype html><title>Main</title>
+<main><header>MH</header><p>Body</p><footer>MF</footer></main>`)
+	b = openAnnouncing(t, mainSrv, "/")
+	for i, want := range [][]string{
+		{"main", "You are currently in a main."},
+		{"section header", onIn("section header", "main"), "To enter this section header, press Control-Option-Shift-Down Arrow."},
+		{"MH"}, {"Body"},
+		{"section footer", onIn("section footer", "main"), "To enter this section footer, press Control-Option-Shift-Down Arrow."},
+	} {
+		_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+		if !reflect.DeepEqual(vo, want) {
+			t.Errorf("main VO+ArrowRight step %d: VoiceOver %q, want %q (%q)", i+1, vo, want, results)
+		}
+	}
+
 	// NVDA's feed for the page in browse mode, as before.
 	b = openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
