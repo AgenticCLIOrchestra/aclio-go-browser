@@ -460,11 +460,11 @@ func voiceOverUserGesture(b *Browser, g action.VOGestureName, mod action.VOGestu
 	if !ok && g == action.VOGestureDrag && mod == action.VOGestureModifierCommand {
 		// Apple's table: "Press Command while dragging your finger around
 		// on the trackpad in a text field or while interacting with a text
-		// element" changes the granularity (word,
-		// line, sentence or paragraph) VoiceOver reads text by: in the text
-		// field VoiceOver interacts with, the next of voGranularities, for
-		// the flicks right / left (vocontrol.go). Apple prints no words for
-		// it: the unit's name is said (low confidence).
+		// element" changes the granularity (word, line, sentence or
+		// paragraph) VoiceOver reads text by: in the text field VoiceOver
+		// interacts with, the next of voGranularities, for the flicks right
+		// / left (vocontrol.go). Apple prints no words for it: the unit's
+		// name is said (low confidence).
 		cur := voCursorOf(a)
 		if cur.control != "" {
 			t, n, err := voCursorItem(a)

@@ -447,7 +447,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	// field VoiceOver interacts with, and says so.
 	cmdDrag := action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureDrag, Modifier: action.VOGestureModifierCommand}}
 	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "only a text field VoiceOver is interacting with is simulated") {
-		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying it works only in a text field", vo, nvda, results)
+		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying only a text field VoiceOver interacts with is simulated", vo, nvda, results)
 	}
 	if got := takePageKeys(t, gest); len(got) != 0 {
 		t.Errorf("the page got %q from the menu gestures, want nothing", got)

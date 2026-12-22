@@ -45,17 +45,18 @@ import (
 // are the keys NumPad Commander maps to the same commands, run as it runs
 // them (voRunCommand). Command-drag ("Press Command while dragging your
 // finger around on the trackpad in a text field or while interacting with a
-// text element"), in a text field VoiceOver interacts with, steps the granularity the flicks right / left
-// read by: word, line, sentence, paragraph, wrapping round
-// (voGranularities, voTextGranStep in vocontrol.go). Apple prints no words
-// for it: VoiceOver says the unit's name ("Line"; low confidence, voWords).
-// That the flicks are what reads by the unit is low confidence too: Apple's
-// row names no flick (they are "Move the VoiceOver cursor to the next /
-// previous item"); they are the gestures that step through text. Known gap:
-// Apple also takes the gesture on a text element under the cursor without
-// interacting; it is accepted here only while interacting (the granularity
-// lives in voTextPos, which voStopControl clears). Elsewhere it does nothing (voiceOverUserGesture says so), unless a User
-// command set assigns it.
+// text element"), in a text field VoiceOver interacts with, steps the
+// granularity the flicks right / left read by: word, line, sentence,
+// paragraph, wrapping round (voGranularities, voTextGranStep in vocontrol.go).
+// Apple prints no words for it: VoiceOver says the unit's name ("Line"; low
+// confidence, voWords). That the flicks are what reads by the unit is low
+// confidence too: Apple's row names no flick (they are "Move the VoiceOver
+// cursor to the next / previous item"); they are the gestures that step
+// through text. Known gap: Apple also takes the gesture on a text element
+// under the cursor without interacting; it is accepted here only while
+// interacting (the granularity lives in voTextPos, which voStopControl
+// clears). Elsewhere it does nothing (voiceOverUserGesture says so), unless a
+// User command set assigns it.
 
 // voTrackpadKind is what a gesture does.
 type voTrackpadKind int

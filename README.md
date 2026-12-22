@@ -1623,12 +1623,13 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     is low confidence, by analogy. Other gestures do nothing in a menu, and with Find, the label field, keyboard help
     or scrolling open, gestures other than the scrub do nothing.
   - Command-drag (`drag` with `modifier` `Command`: "Press Command while dragging your finger around on the trackpad
-    in a text field or while interacting with a text element", "Change the granularity with which VoiceOver reads text (by word, line, sentence, or
-    paragraph)"), in a text field VoiceOver interacts with (`twoFingerFlickRight`, VO+Shift+ArrowDown), steps that
-    field's reading granularity word → line → sentence → paragraph → word, saying the new unit's name ("Line",
-    "Sentence", "Paragraph", "Word"; low confidence: Apple prints no words for it). `flickRight` / `flickLeft` then
-    read the next / previous line, sentence or paragraph from VoiceOver's own position in the text, as VO+L, VO+S or
-    VO+P reads it there ("blank" for an empty one; the boundary sound past either end; the caret doesn't move); at
+    in a text field or while interacting with a text element", "Change the granularity with which VoiceOver reads
+    text (by word, line, sentence, or paragraph)"), in a text field VoiceOver interacts with (`twoFingerFlickRight`,
+    VO+Shift+ArrowDown), steps that field's reading granularity word → line → sentence → paragraph → word,
+    saying the new unit's name ("Line", "Sentence", "Paragraph", "Word"; low confidence: Apple prints no words for
+    it). `flickRight` / `flickLeft` then read the next / previous line, sentence or paragraph from VoiceOver's own
+    position in the text, as VO+L, VO+S or VO+P reads it there ("blank" for an empty one; the boundary sound past
+    either end; the caret doesn't move); at
     word they read words, as before. The granularity starts at word each time VoiceOver starts interacting with the
     field, and VO+ArrowRight / VO+ArrowLeft on the keyboard keep to words (low confidence: Apple doesn't say whether
     the gesture changes them too). Low confidence too: that the flicks are what reads by the chosen unit. Apple's row
