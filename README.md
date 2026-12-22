@@ -1919,8 +1919,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
       by paragraph and speak it with "Speak when navigating by line or paragraph" on.
     - Move system caret when routing review cursor (`braille.reviewRoutingMovesSystemCaret`,
       `BrailleReviewRoutingMovesSystemCaret`: Default (Never), Never, Only when tethered automatically, Always;
-      disabled with braille tethered to focus): in document review over browse mode's document or a focused text
-      field, routing the review cursor moves the caret there too with braille tethered automatically and anything
+      disabled with braille tethered to focus): in document review over browse mode's document (a focused text
+      field's own caret isn't moved), routing the review cursor moves the caret there too with braille tethered automatically and anything
       but Never, or tethered to review and Always (`_routingShouldMoveSystemCaret`); otherwise the review cursor
       only. Spelling errors in braille (`reportSpellingErrors2`'s braille bit) only show with the font formatting
       display "tags", which isn't simulated (liblouis is NVDA's default): the display is unchanged.

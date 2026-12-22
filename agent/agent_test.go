@@ -1390,6 +1390,10 @@ func TestNVDABrailleGuide(t *testing.T) {
 			t.Errorf("guide lacks %q: %q", want, got)
 		}
 	}
+	s.BrailleCursorShapeFocus, s.BrailleCursorShapeReview, s.BrailleReviewRoutingMovesSystemCaret = 0, 0, ""
+	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "braille cursor is") || strings.Contains(got, "routing review cursor") {
+		t.Errorf("zero shapes or empty routing said as set: %q", got)
+	}
 	s.BrailleShowCursor = false
 	if got := nvdaSettingsDiffGuide(p); !strings.Contains(got, `"Show cursor" is off`) || strings.Contains(got, "cursor is ⣿") {
 		t.Errorf("show cursor off: %q", got)

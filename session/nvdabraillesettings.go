@@ -404,8 +404,11 @@ func nvdaBrailleReviewRouteCaret(a *announcer, rbuf *vbuf, l, off int) (string, 
 	st := a.nvda
 	set := nvdaSettingsOf(st)
 	label := preset.NVDAReviewRoutingLabels[slices.Index(preset.NVDAReviewRoutingValues, preset.NVDABrailleReviewRoutingOf(set))]
-	if !preset.NVDABrailleRoutingMovesCaret(set, st.brailleConf.tether == tetherAuto) || !nvdaBrailleBrowseDoc(st) {
+	if !preset.NVDABrailleRoutingMovesCaret(set, st.brailleConf.tether == tetherAuto) {
 		return " The caret didn't move (reviewRoutingMovesSystemCaret is " + label + ").", nil
+	}
+	if !nvdaBrailleBrowseDoc(st) {
+		return " The caret didn't move: reviewRoutingMovesSystemCaret (" + label + ") allows it, but the simulation only moves browse mode's caret, not a focused field's.", nil
 	}
 	// Document review reads browse mode's document itself.
 	full := rbuf
