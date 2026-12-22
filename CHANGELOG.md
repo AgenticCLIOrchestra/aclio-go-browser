@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.397.1] - 2026-12-22
+
+### Fixed
+- NVDA's browse mode: focus landing on a container spanning several lines (a skip link's `tabindex="-1"` target region), or Tab onto it while it has focus, reads the whole of it, as `event_gainFocus` (and `_tabOverride`) speak a text range over the whole focused object (`speakTextInfo` over `makeTextInfo(obj)`), not only its first line: Enter on the skip link says "Dashboard content · region · Accessibility audit 2027 · heading · level 3 · Time zone: Prague · Share dashboard · button · Net sales: 1,204,000", cut off by the next key. The cursor stays at its start, so ArrowDown reads its second line, and the braille display shows that line. Focus on a one-line element, quick navigation and VoiceOver are unchanged
+- README: NVDA's browse mode focus speech reads the whole focused element
+- Tests: new `TestE2EBrowseFocusMultiLineContainer`
+
 ## [0.397.0] - 2026-12-22
 
 ### Added
@@ -5575,6 +5582,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.397.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.397.0...v0.397.1
 [0.397.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.396.2...v0.397.0
 [0.396.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.396.1...v0.396.2
 [0.396.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.396.0...v0.396.1

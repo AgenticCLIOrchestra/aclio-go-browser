@@ -4739,7 +4739,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   spoken (Tab onto a field: "Name", "edit", "blank", then `(sound: focus mode)`), as browse mode's `_set_selection`
   queues the report "so that it will be spoken after the actual content"; one from a command (NVDA+Space, Enter
   activating an element, Alt+ArrowDown, Escape) plays it first. In browse mode a focus change reads the focused element
-  content first and moves the reading cursor to it. A `role="menu"` shown without focus moving takes NVDA's focus
+  content first and moves the reading cursor to its start. It reads the whole element, as `event_gainFocus` speaks
+  a text range over the whole focused object (`speakTextInfo` over `makeTextInfo(obj)`; Tab onto the element already
+  focused, `_tabOverride`, too): a container spanning several lines, such as a skip link's `tabindex="-1"` target
+  region, is read to its end, the fields inside it along the way ("Dashboard content", "region", "Accessibility audit
+  2027", "heading", "level 3", "Time zone: Prague", "Share dashboard", "button", "Net sales: 1,204,000"), until a key
+  cuts it off; the next ArrowDown reads its second line. Quick navigation still reads the item's first line. A `role="menu"` shown without focus moving takes NVDA's focus
   (see Menu shown without focus), so browse mode switches to focus mode for it too ("Menus sometimes get focus due to
   menuStart events": `shouldPassThrough` lets a menu through unfocusable), and back when the menu hides again.
 - **NVDA+Space into focus mode** (NVDA's `toggleVirtualBufferPassThrough`, then `_set_disableAutoPassThrough`'s
