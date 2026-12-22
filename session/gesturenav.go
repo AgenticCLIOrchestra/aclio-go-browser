@@ -241,16 +241,17 @@ func gestureDoc(loc *nvdalocale.Locale, item string, forward bool) string {
 // readUnit (speakTextInfo over the whole item): every line of it, and puts
 // the cursor at its start. A field read as one piece is read as speakNode
 // reads it; one whose children are laid out (vbufNode.encloses), as its
-// lines, then what it is.
-func speakNodeWhole(a *announcer, buf *vbuf, n int) {
+// lines, then what it is. It returns the item's start and true when it read
+// several lines (false: read as speakNode reads it).
+func speakNodeWhole(a *announcer, buf *vbuf, n int) (bufPos, bool) {
 	if buf.nodes[n].cat == preset.BrowseSingleLine && !buf.nodes[n].encloses {
 		speakNode(a, buf, n)
-		return
+		return bufPos{}, false
 	}
 	start, end, ok := nodeSpan(buf, n)
 	if !ok || start.line == end.line {
 		speakNode(a, buf, n)
-		return
+		return bufPos{}, false
 	}
 	st := a.nvda
 	to := buf.stackOf(n)
@@ -266,4 +267,5 @@ func speakNodeWhole(a *announcer, buf *vbuf, n int) {
 	sayNVDA(a, append(items, rest...)...)
 	st.stack = backendIDs(buf, to)
 	setCursor(st, buf, start.line, start.offset)
+	return start, true
 }

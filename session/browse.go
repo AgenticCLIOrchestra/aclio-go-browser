@@ -1773,7 +1773,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case (cat == preset.BrowseSingleLine && !buf.nodes[n].encloses) || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))):
+	case readsWhole(buf, n):
 		items = append(transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
 		items = append(items, buf.math(n)...)
@@ -1807,18 +1807,21 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 // collapsed math), a node on one line, and the document's root (a dialog's
 // own document focused), are read as speakNode reads them.
 func speakFocusNode(a *announcer, buf *vbuf, n int) {
+	if n == buf.root || readsWhole(buf, n) {
+		speakNode(a, buf, n)
+		return
+	}
+	if start, whole := speakNodeWhole(a, buf, n); whole {
+		nvdaBrailleLine(a, buf, start.line, start.offset, false) // NVDA's braille display, when on (nvdabraille.go)
+	}
+}
+
+// readsWhole reports whether speakNode reads node n in one piece: a
+// single-line field whose children are not laid out, a childless or embedded
+// marker, collapsed math.
+func readsWhole(buf *vbuf, n int) bool {
 	nd := buf.nodes[n]
-	if n == buf.root || (nd.cat == preset.BrowseSingleLine && !nd.encloses) || (nd.cat == preset.BrowseMarker && (len(nd.children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))) {
-		speakNode(a, buf, n)
-		return
-	}
-	start, end, ok := nodeSpan(buf, n)
-	if !ok || start.line == end.line {
-		speakNode(a, buf, n)
-		return
-	}
-	speakNodeWhole(a, buf, n)
-	nvdaBrailleLine(a, buf, start.line, start.offset, false) // NVDA's braille display, when on (nvdabraille.go)
+	return (nd.cat == preset.BrowseSingleLine && !nd.encloses) || (nd.cat == preset.BrowseMarker && (len(nd.children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n)))
 }
 
 // segsIn is line l's segments inside node n.

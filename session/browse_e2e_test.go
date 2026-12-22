@@ -206,7 +206,7 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 // its fields along the way, and leaves the cursor at its start, so the
 // next ArrowDown reads its second line; a key right after cuts the rest
 // off. Focus on a one-line element, and quick navigation onto the heading
-// (one line: readUnit), read as before.
+// (the heading is one line), read as before.
 func TestE2EBrowseFocusMultiLineContainer(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
