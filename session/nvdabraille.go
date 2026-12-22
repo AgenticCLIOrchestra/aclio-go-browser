@@ -34,7 +34,7 @@ import (
 // not the review cursor, "to review" not focus or the caret. With the
 // braille mode set to speech output (NVDA+Alt+T) the display shows NVDA's
 // speech, already in NVDA's feed, so nothing is added. Asleep (NVDA+Shift+S)
-// NVDA shows nothing but live regions, as it speaks them. The display's
+// NVDA shows nothing, live regions included. The display's
 // width isn't simulated: the announcement is the whole text from where
 // the display starts (the first new focus ancestor, the line's start),
 // which a display shows a display's width at a time.
@@ -70,15 +70,15 @@ func NVDABraille(b *Browser) bool {
 }
 
 // nvdaBrailleShows reports whether a's NVDA braille display shows what NVDA
-// reports now: the display on, NVDA awake (live set: a live region, which
-// NVDA reports asleep too), the braille mode following cursors, and the
+// reports now: the display on, NVDA awake (nvdaControllerInternal_reportLiveRegion
+// returns early in sleep mode too; live set: a live region), the braille mode following cursors, and the
 // tether letting it through (review set: the review cursor's).
 func nvdaBrailleShows(a *announcer, review, live bool) bool {
 	if a == nil || !a.nvdaBrailleOut || a.nvda == nil {
 		return false
 	}
 	st := a.nvda
-	if st.brailleConf.speechOutput || (!live && modeOf(st) == action.NVDAModeSleep) {
+	if st.brailleConf.speechOutput || modeOf(st) == action.NVDAModeSleep {
 		return false
 	}
 	if live {
@@ -276,9 +276,9 @@ func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
 	return strings.Join(parts, " ")
 }
 
-// nvdaBrailleNavigator shows object n of buf on NVDA's braille display,
-// object navigation having moved the navigator object to it (braille
-// tethered to review).
+// nvdaBrailleNavigator shows fe, the object object navigation moved the
+// navigator object to, on NVDA's braille display (braille tethered to
+// review).
 func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
 	if !nvdaBrailleShows(a, true, false) {
 		return

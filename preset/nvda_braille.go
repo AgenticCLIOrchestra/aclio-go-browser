@@ -43,9 +43,9 @@ import (
 //     text where it starts (getControlFieldBraille) before its content,
 //     "lst end" where a container ends.
 //   - Live region text is shown as a braille message
-//     (nvdaControllerInternal_reportLiveRegion and
-//     nvdaController_brailleMessage, source/NVDAHelper/__init__.py, with
-//     braille.reportLiveRegions on by default).
+//     (nvdaControllerInternal_reportLiveRegion,
+//     source/NVDAHelper/__init__.py), not asleep; its
+//     reportDynamicContentChanges (NVDA+5) gates the braille with the speech.
 
 // nvdaBrailleRoleLabels are labels.py's roleLabels, by NVDA role name
 // (nvdaRole.kind). A role not here shows its spoken label
@@ -382,10 +382,11 @@ func NVDABrailleFieldStart(loc *nvdalocale.Locale, s *NVDASettings, f BrowseFiel
 	var out []string
 	switch {
 	case cat == BrowseLayout:
-		out = appendNonEmpty(out, description, currentNVDA(loc, f.Current), details)
+		out = appendNonEmpty(out, description, details, currentNVDA(loc, f.Current))
 		return strings.Join(out, " ")
 	case cat == BrowseCell && f.Cell != nil:
 		out = append(out, nvdaBrailleStates(loc, set, e, nvdaRole{})...)
+		out = appendNonEmpty(out, description, details)
 		c := *f.Cell
 		if c.Row > 0 && set.ReportTableCellCoords {
 			if c.RowSpan > 1 {
@@ -408,7 +409,7 @@ func NVDABrailleFieldStart(loc *nvdalocale.Locale, s *NVDASettings, f BrowseFiel
 				}
 			}
 		}
-		out = appendNonEmpty(out, currentNVDA(loc, f.Current), description, details)
+		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		return strings.Join(out, " ")
 	}
 	if NVDAAlwaysReportName(f) {

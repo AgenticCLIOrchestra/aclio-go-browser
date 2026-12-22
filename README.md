@@ -1803,8 +1803,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     lnk Home bttn Okay", "⣏⣿⣹ chk Agree"), "clk" before a clickable element that is otherwise layout, "lst end" /
     "tbl end" where a container ends on the line, a table cell its "r2 c3" and column header text.
   - Review: the line the review cursor moves to, and the object object navigation moves the navigator to.
-  - Live regions: their text (`nvdaControllerInternal_reportLiveRegion`'s `braille.handler.message`, and
-    `braille.reportLiveRegions` on by default), asleep too, as NVDA speaks them.
+  - Live regions: their text (`nvdaControllerInternal_reportLiveRegion`'s `braille.handler.message`), not asleep (it returns
+    early in sleep mode); `reportDynamicContentChanges` (NVDA+5) turns them off along with the speech.
   - `braille.tetherTo` (NVDA+Control+T) decides what it follows: automatically (the default) focus, the caret and
     the review cursor; to focus not the review cursor; to review not focus or the caret. With the braille mode on
     speech output (NVDA+Alt+T) the display shows NVDA's speech, already its feed, so nothing is added.
