@@ -761,8 +761,8 @@ type voBrailleDisplay struct {
 	boxes      map[int]voBrailleBox
 }
 
-// box is where item node n is drawn (voBrailleBoxJS), read once.
-func (d *voBrailleDisplay) box(a *announcer, n int) voBrailleBox {
+// voBrailleBoxOf is where item node n is drawn (voBrailleBoxJS), read once.
+func voBrailleBoxOf(a *announcer, d *voBrailleDisplay, n int) voBrailleBox {
 	if b, ok := d.boxes[n]; ok {
 		return b
 	}
@@ -786,25 +786,30 @@ func voBrailleSameLine(prev, next voBrailleBox) bool {
 	return min(prev.lastBot, next.firstBottom)-max(prev.lastTop, next.firstTop) > 1
 }
 
-// lineOf is the items of d's walk on the visual line of walk[at], lo to hi
+// voBrailleMaxSide is how many items beside the one a line is built around
+// are read at most, on each side: a 40-cell window shows about five, and a
+// paragraph of thousands of links would cost a page read for each.
+const voBrailleMaxSide = 20
+
+// voBrailleLineOf is the items of d's walk on the visual line of walk[at], lo to hi
 // (excluded): walk[at] alone with "Show multiple items" off.
-func (d *voBrailleDisplay) lineOf(a *announcer, at int) (lo, hi int) {
+func voBrailleLineOf(a *announcer, d *voBrailleDisplay, at int) (lo, hi int) {
 	lo, hi = at, at+1
 	if a.brailleLayout.SingleItem {
 		return lo, hi
 	}
-	for lo > 0 && voBrailleSameLine(d.box(a, d.walk[lo-1]), d.box(a, d.walk[lo])) {
+	for lo > 0 && at-lo < voBrailleMaxSide && voBrailleSameLine(voBrailleBoxOf(a, d, d.walk[lo-1]), voBrailleBoxOf(a, d, d.walk[lo])) {
 		lo--
 	}
-	for hi < len(d.walk) && voBrailleSameLine(d.box(a, d.walk[hi-1]), d.box(a, d.walk[hi])) {
+	for hi < len(d.walk) && hi-at <= voBrailleMaxSide && voBrailleSameLine(voBrailleBoxOf(a, d, d.walk[hi-1]), voBrailleBoxOf(a, d, d.walk[hi])) {
 		hi++
 	}
 	return lo, hi
 }
 
-// show makes d's row its walk's items lo to hi, the VoiceOver cursor's
+// voBrailleShowItems makes d's row its walk's items lo to hi, the VoiceOver cursor's
 // among them as d has it.
-func (d *voBrailleDisplay) show(a *announcer, lo, hi int) {
+func voBrailleShowItems(a *announcer, d *voBrailleDisplay, lo, hi int) {
 	d.lo, d.hi = lo, hi
 	texts := make([]string, 0, hi-lo)
 	at := -1
@@ -846,7 +851,7 @@ func voBrailleItemSubs(a *announcer, t *voTree, n int) map[string]string {
 
 // voBrailleAround is the display showing cursor, the braille of the item
 // at t's node n (or the item n is in), with the items on its visual line
-// around it (voBrailleDisplay.lineOf), boxes those already read (nil for
+// around it (voBrailleLineOf), boxes those already read (nil for
 // none). t nil, or n not in the cursor's walk, shows cursor alone.
 func voBrailleAround(a *announcer, t *voTree, n int, cursor string, boxes map[int]voBrailleBox) *voBrailleDisplay {
 	if boxes == nil {
@@ -867,8 +872,8 @@ func voBrailleAround(a *announcer, t *voTree, n int, cursor string, boxes map[in
 		return d
 	}
 	d.t, d.cursor = t, at
-	lo, hi := d.lineOf(a, at)
-	d.show(a, lo, hi)
+	lo, hi := voBrailleLineOf(a, d, at)
+	voBrailleShowItems(a, d, lo, hi)
 	return d
 }
 
@@ -953,6 +958,14 @@ func voBrailleFocus(a *announcer, fe *preset.FocusedElement, said []preset.Annou
 		return
 	}
 	d := voBrailleAround(a, t, n, line, nil)
+	if d.t != nil && !a.brailleLayout.SingleItem {
+		// Worded like its neighbours (voBrailleItemText), not as the focus
+		// speech with its context.
+		if text := voBrailleItemText(a, d.t, d.walk[d.cursor]); text != "" {
+			d.cursorText = text
+			voBrailleShowItems(a, d, d.lo, d.hi)
+		}
+	}
 	if f := preset.VoiceOverFocus(fe); f != nil && f.Value != nil && f.NodeID != 0 {
 		caret := -1
 		if voBrailleCall(a, f.NodeID, voBrailleCaretJS, &caret) && caret >= 0 {
@@ -960,7 +973,7 @@ func voBrailleFocus(a *announcer, fe *preset.FocusedElement, said []preset.Annou
 			if d.t == nil {
 				d.row = preset.VoiceOverBrailleInsertion(d.row, d.value, d.caret)
 			} else {
-				d.show(a, d.lo, d.hi)
+				voBrailleShowItems(a, d, d.lo, d.hi)
 			}
 		}
 	}
@@ -1033,13 +1046,13 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 	case !left && at+1 < len(starts):
 		d.pan = starts[at+1]
 	case left:
-		if !d.crossLine(a, false) {
+		if !voBrailleCrossLine(a, d, false) {
 			return label + fmt.Sprintf("the braille display already shows the start of the page's first line (%q): it didn't move.", preset.VoiceOverBrailleWindow(d.row.Line, d.pan, wrap)) + rest
 		}
 		starts = preset.VoiceOverBrailleWindows(d.row.Line, wrap)
 		d.pan, crossed = starts[len(starts)-1], "previous"
 	default:
-		if !d.crossLine(a, true) {
+		if !voBrailleCrossLine(a, d, true) {
 			return label + fmt.Sprintf("the braille display already shows the end of the page's last line (%q): it didn't move.", preset.VoiceOverBrailleWindow(d.row.Line, d.pan, wrap)) + rest
 		}
 		d.pan, crossed = 0, "next"
@@ -1053,10 +1066,10 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 	return label + fmt.Sprintf("the braille display panned to %s: %q.", where, cells) + rest
 }
 
-// crossLine makes d's row the next visual line of its walk (forward) or
+// voBrailleCrossLine makes d's row the next visual line of its walk (forward) or
 // the previous one, skipping lines that show nothing, and reports whether
 // there was one.
-func (d *voBrailleDisplay) crossLine(a *announcer, forward bool) bool {
+func voBrailleCrossLine(a *announcer, d *voBrailleDisplay, forward bool) bool {
 	if d.t == nil {
 		return false
 	}
@@ -1067,16 +1080,16 @@ func (d *voBrailleDisplay) crossLine(a *announcer, forward bool) bool {
 			if hi >= len(d.walk) {
 				break
 			}
-			_, end := d.lineOf(a, hi)
+			_, end := voBrailleLineOf(a, d, hi)
 			lo, hi = hi, end
 		} else {
 			if lo <= 0 {
 				break
 			}
-			start, _ := d.lineOf(a, lo-1)
+			start, _ := voBrailleLineOf(a, d, lo-1)
 			lo, hi = start, lo
 		}
-		if d.show(a, lo, hi); d.row.Line != "" {
+		if voBrailleShowItems(a, d, lo, hi); d.row.Line != "" {
 			return true
 		}
 	}

@@ -163,3 +163,29 @@ func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 		t.Errorf("text field: braille %q, want dot 8 under the a of Paris", braille)
 	}
 }
+
+// Focus landing on an item of a multi-item line words it as its neighbours
+// are (name, then role word), not as the focus speech with its context: a
+// link reached by Tab among links, a button in a group beside another.
+func TestE2EVoiceOverBrailleFocusWording(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/blank")
+	SetVoiceOverBraille(b, true)
+	SetVoiceOverHints(b, false)
+	do(t, b, js(`document.body.innerHTML = '<p><a href="#0">L0</a> <a href="#1">L1</a> <a href="#2">L2</a> <a href="#3">L3</a></p>'
+		+ '<div role="group" aria-label="Sort by"><button>Name</button> <button>Date</button></div>';
+		document.querySelector('a').focus()`))
+	TakeAnnouncements(b)
+	_, _, _, braille, _ := brailleStep(t, b, press("Tab"), press("Tab"))
+	want := "L0 link L1 link L2 link L3 link" + brailleDots(16, 23)
+	if len(braille) != 2 || braille[1] != want {
+		t.Errorf("Tab to L2: braille %q, want the second %q", braille, want)
+	}
+	do(t, b, js(`document.querySelectorAll('button')[0].focus()`))
+	TakeAnnouncements(b)
+	_, _, _, braille, _ = brailleStep(t, b, js(`document.querySelectorAll('button')[1].focus()`))
+	if len(braille) != 1 || braille[0] != "Sort by group Name button Date button"+brailleDots(26, 37) {
+		t.Errorf("focus on Date: braille %q, want the group once, the cursor on Date button", braille)
+	}
+}
