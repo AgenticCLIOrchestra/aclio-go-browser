@@ -27,8 +27,8 @@ import (
 //   - Review (handleReviewMove): the line the review cursor moves to, and
 //     the object object navigation moves the navigator to
 //     (preset.NVDABrailleObject).
-//   - Messages (braille.handler.message, nvdaBrailleMessage): what NVDA
-//     says through ui.message, which always brailles it too ("no next
+//   - Messages (braille.handler.message, nvdaBrailleMessage):
+//     the ui.messages the simulation shows, which NVDA brailles too ("no next
 //     heading", "Pass next key through", "caps lock on", "Braille
 //     tethered to focus"), and a live region's text
 //     (nvdaControllerInternal_reportLiveRegion's). Not with

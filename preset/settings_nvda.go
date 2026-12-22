@@ -415,7 +415,7 @@ type NVDASettings struct {
 	SymbolRepeatAnnounceThreshold int
 	// BrailleShowMessages is whether and how long NVDA's braille display
 	// shows its messages (braille.showMessages, the Braille panel's "Show
-	// messages"): every ui.message ("no next heading", "Pass next key
+	// messages"): the ui.messages the simulation shows ("no next heading", "Pass next key
 	// through") and a live region's text, with Preset.NVDABraille on. ""
 	// is NVDA's default, NVDABrailleMessagesUseTimeout.
 	BrailleShowMessages NVDABrailleShowMessages
