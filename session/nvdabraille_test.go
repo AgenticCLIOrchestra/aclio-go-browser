@@ -122,8 +122,10 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 		t.Errorf("selectRange half on text: %q, NVDA %q", res, said())
 	}
 	a.nvda.braille.msg = false
+	a.nvda.reviewMode = reviewScreen
 	if res := press("braille:routing10+routing12+routing11"); !reflect.DeepEqual(said(), []string{"Unable to select text in this control"}) {
-		t.Errorf("selectRange in object review: %q, NVDA %q", res, said())
+	a.nvda.reviewMode = reviewObject
+		t.Errorf("selectRange in screen review: %q, NVDA %q", res, said())
 	}
 	a.nvda.braille.msg = false
 	// The braille keyboard's modifier toggles: each said as it is held,
@@ -348,19 +350,29 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 		t.Errorf("review cursor at %d (reviewing %v), want 8", st.review.offset, st.braille.reviewing)
 	}
 	// The review cursor's text is a TextInfoRegion's: both routing keys on
-	// it, in object review (NVDAObjectTextInfo can't updateSelection),
+	// it, in screen review (DisplayModelTextInfo can't updateSelection),
 	// "Unable to select text in this control", whichever order they come in.
+	objectReview := st.reviewMode
+	st.reviewMode = reviewScreen
 	for _, key := range []string{"braille:routing13+routing1", "braille:routing1+routing40"} {
 		a.said = nil
 		handled, res, err = nvdaBrailleKey(b, key)
 		if !handled || err != nil || res == nil || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"Unable to select text in this control"}) {
-			t.Errorf("%s in object review: %v %v, NVDA %q", key, res, err, preset.NVDASaid(a.said))
+			t.Errorf("%s in screen review: %v %v, NVDA %q", key, res, err, preset.NVDASaid(a.said))
 		}
 		st.braille.msg = false
 		if st.review.offset != 8 || st.sel != nil {
 			t.Errorf("%s moved the review cursor (%d) or selected %+v", key, st.review.offset, st.sel)
 		}
 	}
+	// Object review: the navigator object's text can be selected, with no
+	// page here nothing happens, and nothing is said.
+	st.reviewMode = objectReview
+	a.said = nil
+	if _, res, err = nvdaBrailleKey(b, "braille:routing13+routing1"); err != nil || len(preset.NVDASaid(a.said)) != 0 {
+		t.Errorf("routing keys in object review: %v %v, NVDA %q", res, err, preset.NVDASaid(a.said))
+	}
+	st.braille.msg = false
 	// Its formatting (with no page to ask, none).
 	a.said = nil
 	if _, res, err = nvdaBrailleKey(b, "braille:reportFormatting4"); err != nil || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"No formatting information"}) {

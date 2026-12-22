@@ -1887,8 +1887,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     review the same; in a focused text field the field's selection (`setSelectionRange`), which NVDA's auto select
     detection then says. The change is spoken as `speech.speakSelectionChange` speaks it (`reportSelectionChange`,
     NVDA 2027.1's #21086): "Hello selected", "llo unselected", a single character spelt. Neither cell on text: "No
-    selectable text under routing keys"; only one: "Selection must start and end in text"; the review cursor's text
-    in object or screen review, which NVDA can't select (`updateSelection` raises `NotImplementedError`): "Unable to
+    selectable text under routing keys"; only one: "Selection must start and end in text"; screen review's text, which NVDA can't select
+    (`DisplayModelTextInfo.updateSelection` raises `NotImplementedError`): "Unable to
     select text in this control" (each a message, `ui.message`). A rich text editor's selection by routing keys isn't
     simulated. In input help
     (NVDA+1) each says its `globalCommands` description, the scroll keys still scrolling (`bypassInputHelp`). Asleep

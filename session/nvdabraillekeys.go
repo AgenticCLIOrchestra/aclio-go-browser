@@ -934,8 +934,8 @@ func nvdaBrailleReportFormat(a *announcer, cell int) (string, error) {
 // mirrored into the page in native selection mode; in a focused field the
 // field's, which NVDA's auto select detection speaks. Neither cell on text:
 // "No selectable text under routing keys"; one: "Selection must start and
-// end in text"; text NVDA can't select (the review cursor's in object or
-// screen review): "Unable to select text in this control".
+// end in text"; text NVDA can't select (screen review's):
+// "Unable to select text in this control".
 func nvdaBrailleSelect(a *announcer, first, last int) (string, error) {
 	st := a.nvda
 	nvdaBrailleMessageEnded(a)
@@ -960,18 +960,13 @@ func nvdaBrailleSelect(a *announcer, first, last int) (string, error) {
 	if r1.kind != r2.kind || r1.start != r2.start {
 		return unable("the two cells aren't in the same text")
 	}
-	switch r1.kind {
-	case nvdaRegionField:
-		c := caretOf(a)
-		if !c.OK || focusNodeOf(a) != r1.node {
-			return "The field the braille display shows doesn't have focus any more: nothing happened.", nil
-		}
-		if c.Rich {
-			return "Selecting with routing keys in a rich text editor isn't simulated: nothing happened.", nil
-		}
+	// selectField selects text[start:end] in the focused field (setEndPoint:
+	// an end before the start moves it too), as NVDA's auto select detection
+	// speaks it.
+	selectField := func(c fieldCaret, start, end int) (string, error) {
 		text := []rune(c.Text)
-		start, end := min(off1, len(text)), min(off2, len(text))
-		start = min(start, end) // setEndPoint: an end before the start moves it too
+		start, end = min(start, len(text)), min(end, len(text))
+		start = min(start, end)
 		seedAutoSelect(a)
 		var set bool
 		if err := callOnFocus(a, fmt.Sprintf(`function () { try { this.setSelectionRange(%d, %d, 'forward'); return true; } catch (e) { return false; } }`,
@@ -988,9 +983,54 @@ func nvdaBrailleSelect(a *announcer, first, last int) (string, error) {
 		reviewFollowField(a)
 		return fmt.Sprintf("NVDA selected the focused field's text from the character under routing key %d up to the one under routing key %d (%q), and spoke the change; its braille display shows %s.",
 			first+1, last+1, string(text[start:end]), nvdaBrailleShown(a)), nil
+	}
+	switch r1.kind {
+	case nvdaRegionField:
+		c := caretOf(a)
+		if !c.OK || focusNodeOf(a) != r1.node {
+			return "The field the braille display shows doesn't have focus any more: nothing happened.", nil
+		}
+		if c.Rich {
+			return "Selecting with routing keys in a rich text editor isn't simulated: nothing happened.", nil
+		}
+		return selectField(c, off1, off2)
 	case nvdaRegionReview:
-		if reviewModeOf(st) != reviewDocument {
-			return unable("the review cursor's text in object or screen review can't be selected")
+		switch reviewModeOf(st) {
+		case reviewScreen:
+			// DisplayModelTextInfo raises NotImplementedError on a selection
+			// that isn't collapsed.
+			return unable("screen review's text can't be selected")
+		case reviewObject:
+			rbuf := r1.buf
+			if rbuf == nil || line1 < 0 || line2 < 0 || line1 >= len(rbuf.lines) || line2 >= len(rbuf.lines) {
+				return "The review cursor's line isn't there any more: nothing happened.", nil
+			}
+			// The focused field as the navigator object: EditorTextInfo
+			// focuses it and sets its selection (updateSelection), which
+			// auto select detection speaks.
+			if a.cdp == nil || a.last == nil {
+				return "There is no page to select in: nothing happened.", nil
+			}
+			if c := caretOf(a); c.OK && (st.nav == 0 || st.nav == a.last.NodeID) && preset.NVDAEditable(a.last) {
+				if c.Rich {
+					return "Selecting with routing keys in a rich text editor isn't simulated: nothing happened.", nil
+				}
+				lines := fieldLines([]rune(c.Text), c.Wraps)
+				if line1 < len(lines) && line2 < len(lines) {
+					return selectField(c, lines[line1].start+off1, lines[line2].start+off2)
+				}
+			}
+			// Any other object (IA2TextTextInfo: AddSelection): the page's
+			// selection is set, with nothing said (no reportSelectionChange).
+			text, starts := flatText(rbuf)
+			start := min(starts[line1]+off1, len(text))
+			end := min(starts[line2]+off2, len(text))
+			start = min(start, end)
+			if err := setPageSelection(a, rbuf, &selection{anchor: start, active: end}); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("NVDA selected the navigator object's text from the character under routing key %d up to the one under routing key %d (%q) in the page; nothing was said, and its caret and browse mode's selection didn't move.",
+				first+1, last+1, string(text[start:end])), nil
 		}
 	}
 	// Browse mode's document (or document review's, the same text): the
