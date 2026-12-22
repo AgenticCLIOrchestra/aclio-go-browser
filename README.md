@@ -4833,7 +4833,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   display speech output" / "Braille mode follow cursors"; NVDA+Alt+K (`toggleBrailleAutoScroll`) says "Automatic
   scrolling enabled", and "Automatic scrolling disabled" only when pressed again within the seconds its call waits
   (`braille.messageTimeout`, 4 by default, `NVDASettings.BrailleMessageTimeout`; at once with the mode on speech
-  output or with `showMessages` Disabled), as no display ever scrolls; NVDA+Alt+L / NVDA+Alt+J move
+  output or with `showMessages` Disabled), as no display ever scrolls. With `Preset.NVDABraille` on the scrolling
+  runs once that wait has ended, until the next NVDA+Alt+K ("Automatic scrolling disabled") or any braille message
+  stops it; NVDA+Alt+L / NVDA+Alt+J move
   `autoScrollRate` by 0.5 within 1 and 20 and say "Scroll rate 50" (the rate as a percentage of its range, 47 by
   default). NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate, and the Braille
   panel's Show messages and Message timeout (`BrailleShowMessages`, `BrailleMessageTimeout`, which a configuration
