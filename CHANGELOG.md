@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.395.1] - 2026-12-22
+
+### Fixed
+- NVDA's browse mode activates an SVG or MathML element with a role (a chart's `<path role="button">`, say): Enter or Space focuses it and clicks it as NVDA's `doAction` has Chromium do (`AXObject::OnNativeClickAction` → `SVGElement::AccessKeyAction`'s `DispatchSimulatedClick`: mousedown, mouseup and click, bubbling and composed), so the page's click handler runs. Before, `el.click()`, which only HTML elements have, threw and nothing happened, the key still reported as handled. The review cursor's activate (NVDA+NumpadEnter), the braille routing key and braille activate, which failed with an error on such an element, click it too
+- VoiceOver's VO-Space (Chromium's AXPress) and a custom action's default action likewise click an SVG or MathML element. An HTML element still gets its own `click()`, as before
+- Browse mode's activate reports a script error instead of passing over it
+- README: browse mode's "Keys kept from the page" names SVG and MathML elements
+- Tests: new `TestE2EActivateSVGButtonNVDA` and `TestE2EVoiceOverActivateSVGButton`
+
 ## [0.395.0] - 2026-12-22
 
 ### Added
@@ -5528,6 +5537,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.395.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.0...v0.395.1
 [0.395.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.394.0...v0.395.0
 [0.394.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.1...v0.394.0
 [0.393.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.0...v0.393.1

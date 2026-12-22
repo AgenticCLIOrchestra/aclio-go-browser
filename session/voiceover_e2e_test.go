@@ -4293,3 +4293,29 @@ func TestE2EVoiceOverLinkOrder(t *testing.T) {
 		}
 	}
 }
+
+// VO-Space on an SVG element with a role does Chromium's default action
+// (AXPress: OnNativeClickAction's AccessKeyAction, a simulated mousedown,
+// mouseup and click, as an SVG element has no click()): the page's click
+// handler opens the menu and focuses its first item. A MathML element
+// likewise; an HTML button still gets its one click().
+func TestE2EVoiceOverActivateSVGButton(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, nonHTMLButtonsPage), "/")
+	browseStep(t, b, press("Tab"), press("VO+Space"))
+	if got := takeEvents(t, b); got != "pt:mousedown pt:mouseup pt:click" {
+		t.Errorf("VO+Space on the SVG button: events %q, want its mousedown, mouseup and click", got)
+	}
+	if got := activeText(t, b); got != "Drill down" {
+		t.Errorf("VO+Space on the SVG button: focus on %q, want the menu's first item", got)
+	}
+	for _, c := range []struct{ id, want string }{
+		{"mi", "mi:mousedown mi:mouseup mi:click"},
+		{"btn", "btn:click"},
+	} {
+		browseStep(t, b, js(`document.getElementById('`+c.id+`').focus()`), press("VO+Space"))
+		if got := takeEvents(t, b); got != c.want {
+			t.Errorf("VO+Space on %s: events %q, want %q", c.id, got, c.want)
+		}
+	}
+}

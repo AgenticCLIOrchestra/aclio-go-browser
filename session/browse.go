@@ -3445,15 +3445,27 @@ func quickNavMatch(buf *vbuf, n int, q quickNavKey) bool {
 	return q.match(buf.nodes[n].field)
 }
 
+// clickElJS is a JS statement that clicks the element el as Chromium's
+// default action does (AXObject::OnNativeClickAction calls the element's
+// AccessKeyAction): an HTML element by its click(); any other (SVG,
+// MathML), which has none, by the simulated click SVGElement's
+// AccessKeyAction dispatches: mousedown, mouseup and click, bubbling and
+// composed.
+const clickElJS = `if (typeof el.click === 'function') el.click();
+  else for (const type of ['mousedown', 'mouseup', 'click']) {
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, button: 0, buttons: type === 'mousedown' ? 1 : 0 }));
+  }`
+
 // activateJS is how NVDA activates an element in browse mode: it focuses it
-// and, unless it takes typed text (where focusing is the point), clicks it.
+// and, unless it takes typed text (where focusing is the point), clicks it
+// (clickElJS: an SVG or MathML element too).
 const activateJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (!el) return;
   const typed = (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'color', 'range'].includes(el.type))
     || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
   if (el.focus) el.focus();
-  if (!typed) el.click();
+  if (!typed) { ` + clickElJS + ` }
 }`
 
 // activate activates the element under the reading cursor (Enter or Space in
@@ -3528,12 +3540,17 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 			return true, nil
 		}
 	}
-	var out map[string]any
+	var out struct {
+		ExceptionDetails any `json:"exceptionDetails"`
+	}
 	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            res.Object.ObjectID,
 		"functionDeclaration": activateJS,
 	}, &out); err != nil {
 		return false, err
+	}
+	if out.ExceptionDetails != nil {
+		return false, fmt.Errorf("session: activate: %v", out.ExceptionDetails)
 	}
 	return true, nil
 }

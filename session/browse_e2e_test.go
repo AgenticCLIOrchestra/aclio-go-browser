@@ -1577,3 +1577,94 @@ func TestE2EDialogPopupButtonNVDA(t *testing.T) {
 		t.Errorf("Tab: NVDA %q, want File · menu button · collapsed · sub Menu", nvda)
 	}
 }
+
+// nonHTMLButtonsPage has a chart's data point, an SVG <path role="button">
+// whose click opens a menu and focuses its first item; a MathML
+// <mi role="button">; and an HTML <button>. Each records the mouse events
+// it gets in window.events.
+const nonHTMLButtonsPage = `<!doctype html><title>Chart</title>
+<p>Top</p>
+<svg width="100" height="40"><path id="pt" role="button" aria-haspopup="menu" aria-expanded="false" tabindex="0" aria-label="Date - Year: 2021, Total Sales: $642." d="M10 10 h20 v20 h-20 z"/></svg>
+<p><math id="mi" role="button" tabindex="-1" aria-label="Formula"><mi>x</mi></math></p>
+<p><button id="btn">Plain</button></p>
+<div role="menu" id="menu" aria-label="Drill" hidden><div role="menuitem" tabindex="-1">Drill down</div><div role="menuitem" tabindex="-1">Explain</div></div>
+<script>
+window.events = [];
+for (const id of ['pt', 'mi', 'btn']) {
+  for (const type of ['mousedown', 'mouseup', 'click']) {
+    document.getElementById(id).addEventListener(type, e => events.push(id + ':' + type + (e.bubbles && e.composed ? '' : ':flat')));
+  }
+}
+document.getElementById('pt').addEventListener('click', () => {
+  const menu = document.getElementById('menu');
+  menu.hidden = false;
+  document.getElementById('pt').setAttribute('aria-expanded', 'true');
+  menu.firstElementChild.focus();
+});
+</script>`
+
+// takeEvents returns and clears the mouse events nonHTMLButtonsPage's
+// elements got.
+func takeEvents(t *testing.T, b *Browser) string {
+	t.Helper()
+	v, err := b.active.Evaluate(`() => { const e = events.join(' '); events = []; return e; }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := v.(string)
+	return s
+}
+
+// Enter in browse mode on an SVG element with a role clicks it as NVDA's
+// doAction does (Chromium's OnNativeClickAction: AccessKeyAction, a
+// simulated mousedown, mouseup and click on an SVG element, which has no
+// click()): the page's click handler runs, opening the menu and focusing
+// its first item, which NVDA speaks. The review cursor's activate
+// (NVDA+NumpadEnter) likewise; a MathML element too, with Space; an HTML
+// button still gets its one click().
+func TestE2EActivateSVGButtonNVDA(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, nonHTMLButtonsPage), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"Date - Year: 2021, Total Sales: $642.", "menu button"}) {
+		t.Errorf("Tab: NVDA %q, want the data point, a menu button", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Drill down", "1 of 2", "(sound: focus mode)"}) {
+		t.Errorf("Enter on the SVG button: NVDA %q, want the menu's first item", nvda)
+	}
+	if got := takeEvents(t, b); got != "pt:mousedown pt:mouseup pt:click" {
+		t.Errorf("Enter on the SVG button: events %q, want its mousedown, mouseup and click", got)
+	}
+	if got := activeText(t, b); got != "Drill down" {
+		t.Errorf("Enter on the SVG button: focus on %q, want the menu's first item", got)
+	}
+	if hidden, err := b.active.Evaluate(`() => document.getElementById('menu').hidden`); err != nil || hidden != false {
+		t.Errorf("Enter on the SVG button: menu hidden %v (%v), want shown", hidden, err)
+	}
+	closeMenu := js(`document.getElementById('menu').hidden = true; document.getElementById('pt').setAttribute('aria-expanded', 'false'); document.activeElement.blur()`)
+	browseStep(t, b, closeMenu, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"menu button", "collapsed"}) {
+		t.Errorf("ArrowDown onto the SVG button: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadEnter")); len(nvda) == 0 || nvda[0] != "Activate" {
+		t.Errorf("NVDA+NumpadEnter on the SVG button: NVDA %q, want Activate first", nvda)
+	}
+	if got := takeEvents(t, b); got != "pt:mousedown pt:mouseup pt:click" {
+		t.Errorf("NVDA+NumpadEnter on the SVG button: events %q, want its mousedown, mouseup and click", got)
+	}
+	browseStep(t, b, closeMenu, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"button", "Formula"}) {
+		t.Errorf("ArrowDown onto the MathML button: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Space"))
+	if got := takeEvents(t, b); got != "mi:mousedown mi:mouseup mi:click" {
+		t.Errorf("Space on the MathML button: events %q, want its mousedown, mouseup and click", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"button", "Plain"}) {
+		t.Errorf("ArrowDown onto the HTML button: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Enter"))
+	if got := takeEvents(t, b); got != "btn:click" {
+		t.Errorf("Enter on the HTML button: events %q, want its one click", got)
+	}
+}
