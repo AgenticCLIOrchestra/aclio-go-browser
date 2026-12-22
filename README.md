@@ -204,6 +204,7 @@ type Preset struct {
     VoiceOverBraille bool        // VoiceOver also shows each item its cursor or focus lands on on a braille display, "VoiceOver braille: …", with the items beside it on its visual line and dots 7-8 under it: aria-braillelabel / aria-brailleroledescription in place of the name / role word (off by default; low confidence beyond the two attributes)
     VoiceOverBrailleLayout preset.VoiceOverBrailleLayout // Braille > Layout: SingleItem ("Show multiple items" off), CursorDotsOff ("Use dots 7 and 8" off), WordWrapOff ("Use word wrap" off); each on by default
     NVDABraille bool             // NVDA also shows what it reports (focus, browse mode lines, review, live regions, its messages: "no next heading") on a braille display, "NVDA braille: …", in NVDA's braille: "btn", "lnk", "edt", "h2", "⣏⣿⣹" / "⣏⣀⣹", aria-brailleroledescription in place of the role, never aria-braillelabel (off by default)
+    NVDABrailleCells int         // NVDABraille's display width in cells (0: NVDA's defaultCellCount, 40; 20 to 160): the window it shows, its routing keys braille:routing1 to braille:routingN
     VoiceOverInstructionsOff bool // Hints > "Speak instructions for using the item in the VoiceOver cursor" off: the hint is the help tag alone (on by default)
     VoiceOverHelpTags preset.VoiceOverHelpTags // Hints > "When an item has a help tag": "speak help" (default), "speak notification", "do nothing"
     VoiceOverCustomActions preset.VoiceOverCustomActions // Hints > "When an item has custom actions" (aria-actions): "speak actions" (default), "play sound", "do nothing"
@@ -1786,7 +1787,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     spoken label ("unavailable", "opens list").
   - The order is `getPropertiesBraille`'s: name, value, states, role, error message, description, details ("has
     cmnt"), keyboard shortcut, position ("2 of 5", "lv 3"), current, placeholder; a text field's text at its caret
-    follows (its line, with its cursor or selection once the caret moves or the text changes). So
+    follows (its line, with its cursor or selection). So
     `<button aria-braillelabel="OK" aria-brailleroledescription="bttn">Okay</button>` focused shows "Okay bttn" for
     NVDA, where VoiceOver's display shows "OK bttn".
   - The author's `aria-brailleroledescription` replaces the role: Chromium gives NVDA the IA2 attribute
@@ -1799,22 +1800,29 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     object: Tab into `<nav aria-label="Main">` onto a link shows "Main lmk navi Home lnk", the next link "News lnk".
     The focused object changing (a check box checked) shows it again after the context (`handleUpdate`). Menus,
     which NVDA's speech cancels for, are shown.
-  - Browse mode: the line at the caret, as moving by line, quick navigation, a focus change and say all (each line
-    it reaches) take it there: each field's text where it starts, before its content ("h1 Top", "Main lmk navi smp
+  - Browse mode: the line at the caret, as moving by line, by character or word, quick navigation, a focus change
+    and say all (each line it reaches) take it there, with ⣀ (`cursorShapeFocus`, the focus tether's) under the
+    caret's cell (a field's text before its content maps to the content's first character): each field's text where it starts, before its content ("h1 Top", "Main lmk navi smp
     lnk Home bttn Okay", "⣏⣿⣹ chk Agree"), "clk" before a clickable element that is otherwise layout, "lst end" /
     "tbl end" where a container ends on the line, a table cell its "r2 c3" and column header text.
   - A focused text field, in focus mode (`handleCaretMove`, the field's `TextInfoRegion` updated in
     `_handlePendingUpdate`): typing, Backspace / Delete, the caret keys (arrows, Home / End, Page Up / Down, by
     word, line, paragraph or sentence) and selecting with Shift show the field's region again whenever its text or
-    caret changed: its properties as on focus, then the line at the caret. Under it, on a row of its own that
+    caret changed: its properties as on focus, then the line at the caret (on focus too, the cursor marked at once:
+    `_doNewObject`'s `scrollToCursorOrSelection`; Tab onto an empty `<input aria-label="Name">` shows "Name edt" with ⣀
+    under the blank cell after it). Under it, on a row of its own that
     `DescribeAnnouncement` lines up, ⣀ (dots 7-8) marks the cursor (`cursorShapeFocus` 192, `showCursor` on), under
     the caret's cell, the blank cell after the text when the caret is at its end; with a selection no cursor, each
     selected cell marked instead (`SELECTION_SHAPE`, `showSelection` on), the selection restricted to the line its
     moving end is on. Typing "cat" into `<input aria-label="Name">` ends with "Name edt cat" and ⣀ after the "t";
-    ArrowLeft moves it under the "t"; Shift+Home marks "ca". On a textarea's line other than its first the line is
-    shown alone (`hidePreviousRegions`): ArrowDown onto "two" shows "two". The field's text changing otherwise
+    ArrowLeft moves it under the "t"; Shift+Home marks "ca". A textarea's (or rich editor's) text region is
+    `focusToHardLeft`: the window starts at its text, so Tab onto `<textarea aria-label="Notes">` shows "one", the
+    properties "Notes mln edt " before it a scrollBack away. On its line other than its first the line is the whole
+    buffer (`hidePreviousRegions`): ArrowDown onto "two" shows "two"; back on the first, the window is restored to
+    the text region's start (`saveWindow` / `restoreWindow` keep it relative to its region). The field's text changing otherwise
     (the focus object updating) shows it the same way. Not in browse mode, nor with braille tethered to review.
-  - Review: the line the review cursor moves to, and the object object navigation moves the navigator to.
+  - Review: the line the review cursor moves to (by line, word or character), with ⢀ (dot 8, `cursorShapeReview`)
+    under its cell, and the object object navigation moves the navigator to.
   - Messages (`braille.handler.message`): these `ui.message`s, which NVDA always brailles too
     (`ui.py`), whatever the tether: quick navigation's "no next heading" (and the other quick navigation errors),
     "Pass next key through" (NVDA+F2), "Speech mode …" (NVDA+S), "Sleep mode on/off" (NVDA+Shift+Z), NVDA+F12's time and date, "No next occurrence" (NVDA+F3), the toggle keys' "caps lock on", the
@@ -1835,10 +1843,44 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   - `braille.tetherTo` (NVDA+Control+T) decides what it follows: automatically (the default) focus, the caret and
     the review cursor; to focus not the review cursor; to review not focus or the caret. With the braille mode on
     speech output (NVDA+Alt+T) the display shows NVDA's speech, already its feed, so nothing is added.
-  - Not simulated: the display's width (the announcement is the whole text from where the display starts), the
-    cursor on focus (it is marked from the first caret move or edit), the browse mode caret's and the review
-    cursor's position (`cursorShapeReview`, dot 8), the Braille panel's Show cursor, Cursor shape and Show
-    selection settings (NVDA's defaults always), a rich text editor's fields on its line, and formatting.
+  - The display is `defaultCellCount` cells wide, 40 (`Preset.NVDABrailleCells`, `session.SetNVDABrailleCells`, 20
+    to 160 as NVDA's `configSpec` allows), and the announcement is only the window of the `BrailleBuffer` it shows
+    (`braille/buffers.py`): a row ends at the last space within it (`_calculateWindowRowBufferOffsets`, the default
+    `textWrap` "at word boundaries"; a word with no space before it is cut a cell early, the 40th cell ⣀
+    `CONTINUATION_SHAPE`), so a 60 cell link line "lnk Read about refreshable braille cells and their dot pins."
+    shows "lnk Read about refreshable braille cells" and its blank cell, the rest a scroll away. A new object's
+    window is on its last region, scrolled back to show as much context as fits unless the region is
+    `focusToHardLeft` (`BrailleBuffer.focus`); an update keeps the window where it was (`saveWindow` /
+    `restoreWindow`); either way it then scrolls to the cursor or the selection's start
+    (`scrollToCursorOrSelection`), and the cursor row covers only the window's cells.
+  - The display's keys, as the agent's `press` keys `braille:…` (named in its prompt only with `Preset.NVDABraille`
+    on; with it off they say there is no braille display, and nothing else changes): `braille:scrollForward` /
+    `braille:scrollBack` (`braille_scrollForward` / `braille_scrollBack`) pan the window, and past the buffer's end
+    / start move the last region to its next line / the previous line's end (`nextLine` / `previousLine`); a
+    message up scrolls instead, its timeout starting again. `braille:routing1` … `braille:routing40`
+    (`braille_routeTo`, one per cell; a cell past the window's text is its last, `windowPosToBufferPos`; a key past
+    the width is refused) stop automatic scrolling, dismiss a message, and route: in a focused text field the caret
+    moves to that character (`setSelectionRange`, the review cursor following), in browse mode the caret
+    (`CursorManagerRegion`, the page scrolled to it), in review the review cursor only (`ReviewTextInfoRegion`,
+    `reviewRoutingMovesSystemCaret` "never"); routing onto the cursor's own cell activates it (`_routeToTextInfo`:
+    Enter in browse mode). Nothing is said, unless the Braille panel's "Speak character when routing cursor in text"
+    is on (`NVDASettings.BrailleSpeakOnRouting`, off by default; not among the simulated panel's controls): then the
+    character is spelt (`_speakOnRouting`). On an object region it calls the object's default action (`doAction`:
+    a link, button, check box or other control Chromium gives an action), else nothing happens.
+    `braille:previousLine` / `braille:nextLine` move the last region's cursor by line, silently
+    (`speakOnNavigatingByUnit` off); `braille:toFocus` shows the focus again (`braille_toFocus`). In input help
+    (NVDA+1) each says its `globalCommands` description, the scroll keys still scrolling (`bypassInputHelp`). Asleep
+    they do nothing; braille gestures aren't counted as keys for messages (`keyboardHandler.keyCounter`).
+  - Braille keyboard input (`brailleInput.handler`, the default uncontracted English table `en-ueb-g1`):
+    `braille:dots1+2` (one key per chord, dots 1 to 8), `braille:space`, `braille:dot7` (`eraseLastCell`),
+    `braille:dot8` (`enter`), `braille:dot7+8` (`translate`). Each cell is back-translated at once and typed into
+    the focus (a field in focus mode: its text and caret, its region shown again); a cell that makes no text yet (a
+    capital or number sign) stays untranslated, shown at the cursor between "⣏" and " ⣹" (`INPUT_START_IND`,
+    `INPUT_END_IND`); a number goes on until a space. Input help says the dots ("dot 1 2").
+  - Not simulated: the Braille panel's Show cursor, Cursor shape and Show selection settings (NVDA's defaults
+    always), a rich text editor's fields on its line, formatting, automatic scrolling's movement (NVDA+Alt+K's
+    state is kept, the window doesn't move by itself), contracted braille input, the display's own key names in
+    input help, and `speakOnNavigatingByUnit`.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
@@ -4866,8 +4908,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   panel's Show messages and Message timeout (`BrailleShowMessages`, `BrailleMessageTimeout`, which a configuration
   profile can override). With `Preset.NVDABraille` on, their results tell of the simulated display instead of
   "there is no braille display": what it follows after NVDA+Control+T, that it shows NVDA's speech (so no "NVDA
-  braille" lines) after NVDA+Alt+T, and that it gives each thing whole, so nothing scrolls, for NVDA+Alt+K,
-  NVDA+Alt+L and NVDA+Alt+J; and what they say is shown as a braille message ("Braille tethered to focus"; not
+  braille" lines) after NVDA+Alt+T, and that it doesn't scroll by itself (automatic scrolling isn't simulated;
+  `braille:scrollForward` pans it) for NVDA+Alt+K, NVDA+Alt+L and NVDA+Alt+J; and what they say is shown as a braille message ("Braille tethered to focus"; not
   "Braille mode display speech output", which the speech output mode shows as speech).
 - **Touch and plugins:** NVDA+Control+Alt+T (`toggleTouchSupport`) says "Touch interaction not supported": the
   simulated desktop has no touch screen, so `touch.enabled` is left as it was. NVDA+Control+F3 (`reloadPlugins`) says

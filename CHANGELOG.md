@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.393.0] - 2026-12-22
+
+### Added
+- NVDA's braille display (`Preset.NVDABraille`) has a width and a window (`braille/buffers.py`): 40 cells (`defaultCellCount`) by default, set with `Preset.NVDABrailleCells` / `session.SetNVDABrailleCells` (20 to 160, NVDA's `configSpec` range; 0 means 40). The announcement is only the window of `BrailleBuffer` the display shows, a row ending at the last space in it (`_calculateWindowRowBufferOffsets`, "at word boundaries"; a word with no space before it cut a cell early with ⣀, `CONTINUATION_SHAPE`). A new object's window is on its last region, scrolled back over the context unless the region is `focusToHardLeft` (`BrailleBuffer.focus`); an update restores the window relative to its region (`saveWindow` / `restoreWindow`); then it scrolls to the cursor or the selection (`scrollToCursorOrSelection`). A 60-cell link line shows its first 40 cells' window, and `braille:scrollForward` shows the rest
+- The display's keys as `press` keys: `braille:scrollForward` / `braille:scrollBack` (pan; at either end the last region's `nextLine` / `previousLine`; a message up scrolls instead, its timeout restarting), `braille:routing1` … `braille:routing40` (`braille_routeTo`: a field's caret, browse mode's caret or the review cursor moves to the cell's character, silently; on the cursor's own cell it activates, on an object region its default action runs; stops automatic scrolling and dismisses a message), `braille:previousLine` / `braille:nextLine` (silent), `braille:toFocus`. Input help says NVDA's `globalCommands` descriptions (the scroll keys bypass it); asleep the keys do nothing; with the display off they say there is none
+- Braille keyboard input (`brailleInput`, uncontracted `en-ueb-g1`): `braille:dots1+2`, `braille:space`, `braille:dot7` (`eraseLastCell`), `braille:dot8` (`enter`), `braille:dot7+8` (`translate`). A cell that makes no text yet stays untranslated, shown at the cursor between "⣏" and " ⣹"; input help says "dot 1 2"
+- Cursor marks: browse mode's caret ⣀ (`cursorShapeFocus` 192) and the review cursor ⢀ (`cursorShapeReview` 128) under their cell; a focused text field shows its cursor or selection on focus too (`_doNewObject`)
+- `NVDASettings.BrailleSpeakOnRouting` (the Braille panel's "Speak character when routing cursor in text", off by default): a routing key that moves a cursor in text spells the character
+- The agent's prompt names the width, the `braille:` keys and the cursor marks, only with `NVDABraille` on, and a non-default width or `BrailleSpeakOnRouting` among the settings that differ
+- `preset.NVDABrailleWindow`, `NVDABrailleWindowEnd`, `NVDABrailleWindowBack`, `NVDABrailleWithCursor`, `NVDABrailleCursorShape`, `NVDABrailleDisplaySize`, `NVDABrailleLength`, `NVDABrailleFocusRegions`, `NVDABrailleFieldLayout`, `NVDABrailleActs`, `NVDABrailleRegion`
+
+### Changed
+- A textarea's focus shows the line from its text (its region is `focusToHardLeft`), not "Notes mln edt one"; browse mode and review lines carry their cursor row; Tab onto an empty field shows its cursor
+- NVDA+Alt+K / NVDA+Alt+L / NVDA+Alt+J with `NVDABraille` on say the simulated display doesn't scroll by itself (automatic scrolling isn't simulated; `braille:scrollForward` pans it)
+- VoiceOver is unchanged: its braille and every speech feed are byte-identical. With `Preset.NVDABraille` off nothing changes
+- README: "NVDA braille display output" (the width and window, the keys, routing, braille input, the cursor marks, speak on routing; what stays not simulated)
+- Tests: new `TestNVDABrailleWindow`, `TestNVDABrailleFocusRegions`, `TestNVDABrailleWindowKeys`, `TestNVDABrailleReviewRouting`, `TestNVDABrailleBackTranslate`, `TestNVDABrailleRestoreWindow`, `TestNVDABrailleGuide`; `TestNVDABrailleKeys` (NVDA+Alt+K wording); `TestE2ENVDABrailleOutput` (cursor rows, the textarea's window, the long line, scrolling, routing in browse mode and a field, speak on routing, braille input, sleep)
+
 ## [0.392.0] - 2026-12-22
 
 ### Added
@@ -5466,6 +5484,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.393.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.392.0...v0.393.0
 [0.392.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.391.0...v0.392.0
 [0.391.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.390.0...v0.391.0
 [0.390.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.389.0...v0.390.0

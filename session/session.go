@@ -144,6 +144,9 @@ type Browser struct {
 	// nvdaBraille turns NVDA's braille display output on (SetNVDABraille,
 	// nvdabraille.go).
 	nvdaBraille bool
+	// nvdaBrailleCells is how many cells that display has
+	// (SetNVDABrailleCells; 0: preset.NVDABrailleDefaultCells).
+	nvdaBrailleCells int
 
 	// voiceOverInstructionsOff turns VoiceOver's "Speak instructions for
 	// using the item in the VoiceOver cursor" off (SetVoiceOverInstructions).

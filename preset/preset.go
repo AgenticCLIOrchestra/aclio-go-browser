@@ -92,8 +92,16 @@ type Preset struct {
 	// ancestors that changed first (focusContextPresentation's
 	// "changedContext"). NVDA never reads aria-braillelabel. VoiceOver is
 	// unaffected. The zero value is off: no braille display, and nothing
-	// changes.
+	// changes. The display is NVDABrailleCells wide: the announcement is
+	// the window NVDA's BrailleBuffer shows, which the display keys (a
+	// press action's "braille:scrollForward", "braille:routing3",
+	// "braille:dots1+2") pan, route and type braille on.
 	NVDABraille bool
+	// NVDABrailleCells is how many cells NVDABraille's display has: 0 is
+	// NVDA's brailleViewer.defaultCellCount, 40 (NVDABrailleDefaultCells);
+	// 20 to 160 as configSpec takes it. Without NVDABraille it does
+	// nothing.
+	NVDABrailleCells int
 	// VoiceOverInstructionsOff turns off VoiceOver Utility's Verbosity >
 	// Hints > "Speak instructions for using the item in the VoiceOver
 	// cursor" ("Have VoiceOver automatically read instructions, if
@@ -773,6 +781,9 @@ func Validate(p Preset) error {
 		if !slices.Contains(p.NVDAModes, action.NVDAModeFocus) {
 			errs = append(errs, fmt.Errorf("NVDAModes must include %q, the default", action.NVDAModeFocus))
 		}
+	}
+	if p.NVDABrailleCells != 0 && (p.NVDABrailleCells < NVDABrailleMinCells || p.NVDABrailleCells > NVDABrailleMaxCells) {
+		errs = append(errs, fmt.Errorf("NVDABrailleCells: %d is out of range (%d to %d, or 0 for %d)", p.NVDABrailleCells, NVDABrailleMinCells, NVDABrailleMaxCells, NVDABrailleDefaultCells))
 	}
 	switch p.NVDAKeyboardLayout {
 	case "", NVDAKeyboardDesktop, NVDAKeyboardLaptop:

@@ -250,3 +250,101 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 		t.Errorf("focus: %q", got)
 	}
 }
+
+// NVDA's braille window (braille/buffers.py, textWrap AT_WORD_BOUNDARIES):
+// a display's width at a time, broken after a blank cell rather than in a
+// word, a word longer than the display cut a cell early with the
+// continuation mark (dots 7-8); scrolling back breaks after the first
+// blank cells; the cursor's shapes.
+func TestNVDABrailleWindow(t *testing.T) {
+	if NVDABrailleDisplaySize(0) != 40 || NVDABrailleDisplaySize(20) != 20 {
+		t.Errorf("display size: %d, %d", NVDABrailleDisplaySize(0), NVDABrailleDisplaySize(20))
+	}
+	if NVDABrailleCursorShape(false) != '⣀' || NVDABrailleCursorShape(true) != '⢀' {
+		t.Errorf("cursor shapes %q %q, want ⣀ (192) and ⢀ (128)", NVDABrailleCursorShape(false), NVDABrailleCursorShape(true))
+	}
+	// 69 cells: "lnk ", seven words of 7 and " end of it".
+	line := "lnk " + strings.TrimSpace(strings.Repeat("abcdefg ", 7)) + " end of it"
+	if n := NVDABrailleLength(line); n != 69 {
+		t.Fatalf("length %d", n)
+	}
+	end, cont := NVDABrailleWindowEnd(line, 0, 40)
+	// Cell 40 is inside "abcdefg" (cells 36-42): the window ends after the
+	// blank cell at 35.
+	if end != 36 || cont {
+		t.Errorf("first window ends at %d (continued %v), want 36", end, cont)
+	}
+	if got, want := NVDABrailleWindow(line, 0, 40), line[:35]; got != want {
+		t.Errorf("first window %q, want %q", got, want)
+	}
+	if got, want := NVDABrailleWindow(line, end, 40), line[36:]; got != want {
+		t.Errorf("second window %q, want %q", got, want)
+	}
+	// The window just fitting: no cut.
+	if end, cont := NVDABrailleWindowEnd(line, 36, 40); end != 69 || cont {
+		t.Errorf("last window ends at %d (%v)", end, cont)
+	}
+	// A blank cell right after the window: it ends at the display's width.
+	exact := strings.Repeat("x", 40) + " y"
+	if end, _ := NVDABrailleWindowEnd(exact, 0, 40); end != 40 {
+		t.Errorf("exact: ends at %d, want 40", end)
+	}
+	// No blank cell: cut a cell early, the continuation mark after it.
+	long := strings.Repeat("w", 50)
+	if end, cont := NVDABrailleWindowEnd(long, 0, 40); end != 39 || !cont {
+		t.Errorf("long word: %d %v, want 39 true", end, cont)
+	}
+	if got, want := NVDABrailleWindow(long, 0, 40), strings.Repeat("w", 39)+"⣀"; got != want {
+		t.Errorf("long word window %q, want %q", got, want)
+	}
+	// Scrolling back from the second window: 40 back, then after the first
+	// blank cells from a cell before.
+	if got := NVDABrailleWindowBack(line, 36, 40, 0); got != 0 {
+		t.Errorf("back from 36: %d, want 0", got)
+	}
+	if got := NVDABrailleWindowBack(line, 69, 40, 0); got != 36 {
+		t.Errorf("back from the end: %d, want 36 (after the blank at 35)", got)
+	}
+	if got := NVDABrailleWindowBack(line, 69, 40, 50); got != 50 {
+		t.Errorf("back with focusToHardLeft at 50: %d", got)
+	}
+	// The row of shapes goes with its cells.
+	marked := NVDABrailleWithCursor(line, 40, '⣀')
+	if got := NVDABrailleWindow(marked, 0, 40); strings.Contains(got, "\n") {
+		t.Errorf("cursor in the next window shown in the first: %q", got)
+	}
+	if got, want := NVDABrailleWindow(marked, 36, 40), line[36:]+"\n    ⣀"; got != want {
+		t.Errorf("cursor's window %q, want %q", got, want)
+	}
+	// The cursor on the blank cell after the text.
+	if got, want := NVDABrailleWindow(NVDABrailleWithCursor("cat", 3, '⢀'), 0, 40), "cat\n   ⢀"; got != want {
+		t.Errorf("cursor after the text %q, want %q", got, want)
+	}
+}
+
+// The regions on focus: the new ancestors', then the focus object's, each
+// with its node and whether routing onto it activates it.
+func TestNVDABrailleFocusRegions(t *testing.T) {
+	link, home := "link", "Home"
+	nav := ContextItem{Role: "navigation", Name: "Main", NodeID: 7}
+	fe := &FocusedElement{Role: &link, Name: &home, NodeID: 9, Context: []ContextItem{nav}}
+	regions, moved := NVDABrailleFocusRegions(nil, nil, fe, nil)
+	want := []NVDABrailleRegion{{Text: "Main lmk navi", NodeID: 7}, {Text: "Home lnk", NodeID: 9, Acts: true}}
+	if !moved || len(regions) != 2 || regions[0] != want[0] || regions[1] != want[1] {
+		t.Errorf("regions %+v (moved %v), want %+v", regions, moved, want)
+	}
+	// Untranslated braille input in a field: between ⣏ and " ⣹", the
+	// cursor after it.
+	textbox, name := "textbox", "Name"
+	input := &FocusedElement{Role: &textbox, Name: &name, NodeID: 1}
+	got, base := NVDABrailleFieldLayout(nil, nil, input, NVDABrailleCaret{Value: "ab", Line: "ab", First: true, Cursor: 2, Untranslated: "⠼", UntranslatedCursor: 1})
+	if want := "Name edt ab⣏⠼ ⣹\n             ⣀"; got != want || base != 9 {
+		t.Errorf("untranslated: %q (text at %d), want %q at 9", got, base, want)
+	}
+	// Two cells, the input's cursor routed onto the first: ⣀ under the cell
+	// after it.
+	got, _ = NVDABrailleFieldLayout(nil, nil, input, NVDABrailleCaret{Value: "ab", Line: "ab", First: true, Cursor: 2, Untranslated: "⠠⠠", UntranslatedCursor: 0})
+	if want := "Name edt ab⣏⠠⠠ ⣹\n            ⣀"; got != want {
+		t.Errorf("untranslated, cursor 0: %q, want %q", got, want)
+	}
+}

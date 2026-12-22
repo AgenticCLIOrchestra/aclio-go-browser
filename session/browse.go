@@ -1696,7 +1696,7 @@ func speakLine(a *announcer, buf *vbuf, l int) {
 		items = append(indentationSpeech(a, buf.lines[l].indent, strings.TrimSpace(lineText(buf.lines[l])) == "", &st.browseIndent), items...)
 	}
 	sayNVDA(a, items...)
-	nvdaBrailleLine(a, buf, l, false) // NVDA's braille display, when on (nvdabraille.go)
+	nvdaBrailleLine(a, buf, l, 0, false) // NVDA's braille display, when on (nvdabraille.go)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, 0)
 }
@@ -1726,7 +1726,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 		items = append(items, rest...)
 	}
 	sayNVDA(a, items...)
-	nvdaBrailleLine(a, buf, l, false) // NVDA's braille display, when on (nvdabraille.go)
+	nvdaBrailleLine(a, buf, l, segOffset(buf, l, n), false) // NVDA's braille display, when on (nvdabraille.go)
 	st.stack = backendIDs(buf, to)
 	setCursor(st, buf, l, segOffset(buf, l, n))
 }
@@ -2590,6 +2590,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if modeOf(st) == action.NVDAModeBrowse && !noScroll && !k.nvda && st.focusMoves == focusMoves &&
 			(st.line != from.line || st.offset != from.offset || caretKey && !k.shift) {
 			nvdaScrollToCaret(a, buf)
+		}
+		// The caret moved some other way than a line read (by character or
+		// word, a table key): NVDA's braille display shows its line, the
+		// cursor where it is now (handleCaretMove), unless it shows that.
+		if modeOf(st) == action.NVDAModeBrowse && st.focusMoves == focusMoves && st.sel == nil && (st.line != from.line || st.offset != from.offset) {
+			nvdaBrailleCursorMoved(a, buf)
 		}
 		// A caret move onto a field, with autoPassThroughOnCaretMove: focus
 		// mode (_set_selection's shouldPassThrough for the caret), its sound

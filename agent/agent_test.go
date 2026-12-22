@@ -1336,3 +1336,33 @@ func TestCheckCodexConfigToolKeys(t *testing.T) {
 		t.Errorf("allowed keys: %v", err)
 	}
 }
+
+// NVDA's braille display guide names its width, keys and cursor marks only
+// with the display on; a width or speakOnRouting apart from the defaults is
+// said.
+func TestNVDABrailleGuide(t *testing.T) {
+	p := preset.Preset{Perceive: preset.Perception{Focused: true}}
+	if got := screenReaderText(p); strings.Contains(got, "braille:") {
+		t.Errorf("display off, the guide names braille keys:\n%s", got)
+	}
+	p.NVDABraille = true
+	got := screenReaderText(p)
+	for _, want := range []string{"40 cells wide", "braille:scrollForward", "braille:routing1 to braille:routing40", "braille:dots1+2", "⢀ (dot 8) for the review cursor"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("guide lacks %q", want)
+		}
+	}
+	if strings.Contains(got, "cells wide here") {
+		t.Error("the default width said as set")
+	}
+	p.NVDABrailleCells = 80
+	s := preset.NVDADefaults()
+	s.BrailleSpeakOnRouting = true
+	p.NVDASettings = &s
+	if got := screenReaderText(p); !strings.Contains(got, "80 cells wide here") || !strings.Contains(got, "braille:routing80") {
+		t.Errorf("80 cells not said:\n%s", got)
+	}
+	if got := nvdaSettingsDiffGuide(p); !strings.Contains(got, "Speak character when routing cursor in text") {
+		t.Errorf("speakOnRouting not said: %q", got)
+	}
+}
