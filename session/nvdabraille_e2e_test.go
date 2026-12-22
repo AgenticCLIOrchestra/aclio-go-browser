@@ -159,4 +159,43 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	step(press("Shift"), nil)
 	step(press("NVDA+Space"), nil)
 	step(press("NVDA+Space"), nil)
+
+	// A text field in focus mode (handleCaretMove): typing, the caret keys
+	// and selecting show its region again, the line at the caret, with
+	// the cursor's dots 7-8 (cursorShapeFocus) under the caret's cell, or
+	// under each selected cell (showSelection), in a row of their own.
+	for _, b := range []*Browser{off, on} {
+		SetNVDASettings(b, nil)
+	}
+	both(nvdaMode(action.NVDAModeFocus))
+	both(js(`document.body.innerHTML = '<input aria-label="Name"><textarea aria-label="Notes">one\ntwo</textarea>'`))
+	// marks is text with row under it: dots 7-8 at each of cols.
+	marks := func(text string, cols ...int) string {
+		row := []rune(strings.Repeat(" ", slices.Max(cols)+1))
+		for _, c := range cols {
+			row[c] = '⣀'
+		}
+		return text + "\n" + string(row)
+	}
+	step(press("Tab"), []string{"Name edt"})
+	step(press("c"), []string{marks("Name edt c", 10)})
+	step(press("a"), []string{marks("Name edt ca", 11)})
+	// After "t": on the blank cell after the text.
+	step(press("t"), []string{marks("Name edt cat", 12)})
+	step(press("ArrowLeft"), []string{marks("Name edt cat", 11)})
+	// Shift+Home: "ca" selected, no cursor.
+	step(press("Shift+Home"), []string{marks("Name edt cat", 9, 10)})
+	// A caret that doesn't move shows nothing new.
+	step(press("Home"), []string{marks("Name edt cat", 9)})
+	step(press("ArrowLeft"), nil)
+	// Typing through the type action (typeInField).
+	step(typeText("input", "s"), []string{marks("Name edt scat", 10)})
+	step(press("Backspace"), []string{marks("Name edt cat", 9)})
+	// A textarea's other line is shown alone (hidePreviousRegions).
+	step(press("Tab"), []string{"Notes mln edt one"})
+	step(press("ArrowDown"), []string{marks("two", 0)})
+	step(press("End"), []string{marks("two", 3)})
+	// Shift+ArrowUp: the line break after "one" selected, the line the
+	// caret is on (the first: the properties again), its blank cell marked.
+	step(press("Shift+ArrowUp"), []string{marks("Notes mln edt one", 17)})
 }

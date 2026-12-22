@@ -523,6 +523,8 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	// NVDA's auto select detection (autoselect.go): once the key's own
 	// speech is done, the selection change it (or the page, in answer to it)
 	// made, the page's selection events waiting till then.
+	// The field the key is pressed in (nvdaBrailleCaret follows its caret).
+	fieldNode := focusNodeOf(a)
 	if kind != editNone {
 		seedAutoSelect(a)
 		a.nvda.fieldKey = true
@@ -536,6 +538,11 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 			detectSelectionChange(a)
 			// The review cursor follows the caret (review.handleCaretMove).
 			reviewFollowField(a)
+			// NVDA's braille display follows it too, in the same field
+			// (braille.handler.handleCaretMove, nvdabraille.go).
+			if a.last != nil && a.last.NodeID == fieldNode {
+				nvdaBrailleCaret(a, nil)
+			}
 			a.mu.Unlock()
 		}()
 	}
@@ -812,6 +819,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	for _, r := range text {
 		cut(r)
 		a.mu.Lock()
+		fieldNode := focusNodeOf(a)
 		// NVDA's auto select detection on the field (autoselect.go): the
 		// page's selection events wait for the character.
 		seedAutoSelect(a)
@@ -874,6 +882,10 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		// The review cursor follows the caret (review.handleCaretMove: the
 		// caret event Chromium fires as the text changes).
 		reviewFollowField(a)
+		// So does NVDA's braille display, in the same field (nvdabraille.go).
+		if a.last != nil && a.last.NodeID == fieldNode {
+			nvdaBrailleCaret(a, nil)
+		}
 		a.mu.Unlock()
 	}
 	return nil

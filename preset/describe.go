@@ -68,13 +68,15 @@ func describeAnnouncement(s State) string {
 
 // nvdaBrailleLines is what NVDA showed on its braille display
 // (Preset.NVDABraille), one "NVDA braille: …" line each, each after a
-// newline, in order; "" when it showed nothing (always, with the display
-// off).
+// newline, in order, the row of its cursor's or selection's dots under its
+// cells (NVDABrailleField) on a line of its own, lined up under them; ""
+// when it showed nothing (always, with the display off).
 func nvdaBrailleLines(as []Announcement) string {
+	const prefix = "NVDA braille: "
 	var b strings.Builder
 	for _, a := range as {
 		if a.NVDABraille {
-			b.WriteString("\nNVDA braille: " + a.Text)
+			b.WriteString("\n" + prefix + strings.ReplaceAll(a.Text, "\n", "\n"+strings.Repeat(" ", len(prefix))))
 		}
 	}
 	return b.String()

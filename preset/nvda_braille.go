@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
@@ -42,6 +43,10 @@ import (
 //     CursorManagerRegion, braille/regions/textInfo.py): each field's
 //     text where it starts (getControlFieldBraille) before its content,
 //     "lst end" where a container ends.
+//   - A focused text field, its caret moving or its text changing
+//     (handleCaretMove, its TextInfoRegion updated): its properties and the
+//     line at the caret, with the cursor or selection marked under it
+//     (NVDABrailleField).
 //   - Live region text is shown as a braille message
 //     (nvdaControllerInternal_reportLiveRegion,
 //     source/NVDAHelper/__init__.py), not asleep; its
@@ -203,8 +208,24 @@ func nvdaBrailleRoleText(loc *nvdalocale.Locale, e element, r nvdaRole) string {
 // editable field's text at its caret follows (its TextInfoRegion) instead
 // of its value.
 func nvdaBrailleObject(loc *nvdalocale.Locale, s NVDASettings, e element, r nvdaRole) string {
+	props, useful := nvdaBrailleProperties(loc, s, e, r)
+	if !useful {
+		return props
+	}
+	// Its TextInfoRegion: the line at the caret.
+	line := strings.SplitN(e.value, "\n", 2)[0]
+	if e.caret != nil && e.caret.Line != "" {
+		line = e.caret.Line
+	}
+	return strings.Join(appendNonEmpty(appendNonEmpty(nil, props), strings.TrimSpace(line)), " ")
+}
+
+// nvdaBrailleProperties is nvdaBrailleObject's text without a field's text
+// at its caret, and useful, set for a field whose text follows it (an
+// editable field with text of its own, NVDAObjectHasUsefulText).
+func nvdaBrailleProperties(loc *nvdalocale.Locale, s NVDASettings, e element, r nvdaRole) (string, bool) {
 	if e.ignored {
-		return ""
+		return "", false
 	}
 	var out []string
 	out = appendNonEmpty(out, e.name)
@@ -259,15 +280,7 @@ func nvdaBrailleObject(loc *nvdalocale.Locale, s NVDASettings, e element, r nvda
 		out = appendNonEmpty(out, deref(e.state.Placeholder))
 	}
 	out = appendNonEmpty(out, coords)
-	if useful {
-		// Its TextInfoRegion: the line at the caret.
-		line := strings.SplitN(e.value, "\n", 2)[0]
-		if e.caret != nil && e.caret.Line != "" {
-			line = e.caret.Line
-		}
-		out = appendNonEmpty(out, strings.TrimSpace(line))
-	}
-	return strings.Join(out, " ")
+	return strings.Join(out, " "), useful
 }
 
 // nvdaBrailleAncestor reports whether NVDA's braille shows ancestor c as
@@ -353,6 +366,105 @@ func NVDABrailleObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElem
 	}
 	e := elementOf(obj)
 	return nvdaBrailleObject(loc, settingsOrDefaults(s), e, roleOfNVDA(e))
+}
+
+// The braille display's cursor and selection (config.conf["braille"]'s
+// defaults, configSpec.py; brailleHandler._displayWithCursor,
+// Region.update): showCursor on, cursorShapeFocus 192 (dots 7-8) at the
+// caret with braille tethered to focus (cursorShapeReview, 128, dot 8, is
+// the review cursor's), showSelection on, each selected cell getting
+// SELECTION_SHAPE (0xC0, dots 7-8, braille/constants.py). A shape is
+// written as the Unicode braille pattern with those dots
+// (U+2800 + the shape), under its cell.
+const (
+	nvdaBrailleShowCursor       = true
+	nvdaBrailleCursorShapeFocus = 192
+	nvdaBrailleShowSelection    = true
+	nvdaBrailleSelectionShape   = 0xC0
+)
+
+// NVDABrailleCaret is a focused editable field's text and its reading unit
+// at the caret (TextInfoRegion.update): the line the caret is on, or with
+// a selection the line its unanchored end is on, the selection restricted
+// to it.
+type NVDABrailleCaret struct {
+	// Value is the field's whole text, for its properties (its
+	// placeholder shows while it is empty).
+	Value string
+	// Line is the reading unit's text, its line break left out; First is
+	// set when it is the field's first line: on another,
+	// TextInfoRegion.hidePreviousRegions hides the field's properties, the
+	// line shown alone.
+	Line  string
+	First bool
+	// Cursor is the caret's offset in Line (runes), -1 with a selection
+	// (TextInfoRegion has no cursorPos then). Past the line's end it is
+	// on the blank cell TextInfoRegion adds after the text.
+	Cursor int
+	// SelStart and SelEnd are the selection in Line (runes, the end
+	// exclusive), equal for none. SelEnd past Line (the selection going
+	// on past the line's end) takes in that blank cell too.
+	SelStart, SelEnd int
+}
+
+// NVDABrailleField is what NVDA's braille display shows for focus fe, an
+// editable field, its caret c having moved or its text changed
+// (BrailleHandler.handleCaretMove's pending caret update, the field's
+// region updated): the field's properties (getPropertiesBraille, as
+// NVDABrailleFocus has them) and its line at the caret, then, when a cell
+// has a cursor or selection shape, a second row after a newline, one rune
+// under each cell (a space for none, trailing ones left out): ⣀ (dots
+// 7-8) under the caret's cell, or under each selected cell. In loc under
+// settings s (nil for NVDA's defaults).
+func NVDABrailleField(loc *nvdalocale.Locale, s *NVDASettings, fe *FocusedElement, c NVDABrailleCaret) string {
+	if fe == nil || fe.Ignored {
+		return ""
+	}
+	e := elementOf(fe)
+	e.value, e.caret = c.Value, nil
+	props := ""
+	if c.First {
+		props, _ = nvdaBrailleProperties(loc, settingsOrDefaults(s), e, roleOfNVDA(e))
+	}
+	line := []rune(c.Line)
+	lead := len(line) - len([]rune(strings.TrimLeftFunc(c.Line, unicode.IsSpace)))
+	text := strings.TrimSpace(c.Line)
+	base := 0
+	if props != "" {
+		base = len([]rune(props)) + 1
+		text = strings.TrimRight(props+" "+text, " ")
+	}
+	// col is the cell of offset i in Line, the line's leading blanks being
+	// left out as the text is trimmed.
+	col := func(i int) int { return base + max(i-lead, 0) }
+	var marks []rune
+	mark := func(at int, shape rune) {
+		for len(marks) <= at {
+			marks = append(marks, ' ')
+		}
+		marks[at] = 0x2800 + shape
+	}
+	if c.SelStart < c.SelEnd {
+		if nvdaBrailleShowSelection {
+			for i := c.SelStart; i < min(c.SelEnd, len(line)+1); i++ {
+				mark(col(i), nvdaBrailleSelectionShape)
+			}
+		}
+	} else if c.Cursor >= 0 && nvdaBrailleShowCursor {
+		mark(col(min(c.Cursor, len(line))), nvdaBrailleCursorShapeFocus)
+	}
+	if len(marks) == 0 {
+		return text
+	}
+	return text + "\n" + strings.TrimRight(string(marks), " ")
+}
+
+// NVDABrailleCellsOf is the cells of an NVDA braille announcement's Text
+// (NVDABrailleField), without the row of cursor and selection shapes under
+// them.
+func NVDABrailleCellsOf(text string) string {
+	cells, _, _ := strings.Cut(text, "\n")
+	return cells
 }
 
 // NVDABrailleFieldStart is browse mode field f's text where it starts on

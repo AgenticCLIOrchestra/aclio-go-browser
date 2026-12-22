@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.392.0] - 2026-12-22
+
+### Added
+- NVDA's braille display (`Preset.NVDABraille`) follows the caret in a focused text field in focus mode (`braille.handler.handleCaretMove`: the field's region is the display's last, so it is updated, `_handlePendingUpdate`, its `TextInfoRegion` reading the line at the caret again). Typing (the type action too), Backspace / Delete, the caret keys (arrows, Home / End, Page Up / Down, by word, line, paragraph or sentence) and Shift-selection show the field's region again whenever its text or caret changed: its properties as on focus, then the line at the caret. Before, the display kept the text it showed on focus
+  - The cursor and the selection (`config.conf["braille"]`'s defaults: `showCursor` on, `cursorShapeFocus` 192, `showSelection` on, `SELECTION_SHAPE` 0xC0): a second row, after a newline, of ⣀ (dots 7-8) under the caret's cell, or with a selection under each selected cell (no cursor then), which `DescribeAnnouncement` lines up under the cells, as VoiceOver's braille row already is. The caret at the text's end is on the blank cell `TextInfoRegion` adds after it; a selection is restricted to the line its moving end is on, and one going on past the line's end takes in that blank cell. Typing "cat" into `<input aria-label="Name">` ends with "NVDA braille: Name edt cat" and ⣀ after the "t"; ArrowLeft moves it under the "t"; Shift+Home marks "ca"
+  - A textarea's line other than its first is shown alone (`TextInfoRegion.hidePreviousRegions`): ArrowDown onto "two" shows "two". The focused field's text changing otherwise (the focus object updating, `handleUpdate`) shows its region the same way, with its cursor
+  - Not in browse mode, nor with braille tethered to review; not for a field whose active descendant is NVDA's focus. A key that moves the focus elsewhere shows the new focus as before
+  - VoiceOver is unchanged: its braille (`Preset.VoiceOverBraille`) and every speech feed are byte-identical. With `Preset.NVDABraille` off nothing changes
+- `preset.NVDABrailleField`, `preset.NVDABrailleCaret` and `preset.NVDABrailleCellsOf`
+
+### Changed
+- README: "NVDA braille display output" (a focused text field's caret, cursor and selection; what stays not simulated: the cursor on focus, before the first caret move or edit, the browse mode caret's and the review cursor's marks, the Braille panel's Show cursor, Cursor shape and Show selection settings, a rich text editor's fields on its line); the agent's prompt (with `NVDABraille` on)
+- Tests: new `TestNVDABrailleFieldsCaret`; `TestDescribeAnnouncementNVDABraille` (the cursor row); `TestE2ENVDABrailleOutput` (typing, the caret keys, Shift+Home, the type action, Backspace, a textarea's lines and a selected line break)
+
 ## [0.391.0] - 2026-12-22
 
 ### Changed
@@ -5452,6 +5466,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.392.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.391.0...v0.392.0
 [0.391.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.390.0...v0.391.0
 [0.390.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.389.0...v0.390.0
 [0.389.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.388.0...v0.389.0
