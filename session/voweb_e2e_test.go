@@ -236,6 +236,97 @@ func TestE2EVoiceOverGraphicsRoles(t *testing.T) {
 	}
 }
 
+// A <header> or <footer> scoped to an <article> is no landmark: the
+// session's Chrome reports role sectionheader / sectionfooter (Chromium's
+// kSectionHeader / kSectionFooter), which Chromium hands VoiceOver as an
+// AXGroup with the AXSectionHeader / AXSectionFooter subrole and "section
+// header" / "section footer" as its role description
+// (ax_platform_node_cocoa.mm, IDS_AX_ROLE_SECTIONHEADER / _SECTIONFOOTER).
+// Each is a group to the VoiceOver cursor: VO+ArrowRight stops on it, then
+// goes into it; VO+Shift+ArrowDown interacts with it; focus entering it says
+// it. A page-level <header> stays a banner. NVDA's feed is as before.
+func TestE2EVoiceOverSectionHeaderFooter(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Card</title>
+<h1>News</h1>
+<article><header>Card title</header><p>Body</p><footer>Posted today <a href="#x">Share</a></footer></article>
+<p>End</p>`)
+	header := []string{"section header", onIn("section header", "article"), "To enter this section header, press Control-Option-Shift-Down Arrow."}
+	footer := []string{"section footer", onIn("section footer", "article"), "To enter this section footer, press Control-Option-Shift-Down Arrow."}
+	b := openAnnouncing(t, srv, "/")
+	for i, want := range [][]string{
+		{"News", "heading level 1", onPage("heading level 1"), exitHint},
+		{"article", onPage("article"), "To enter this article, press Control-Option-Shift-Down Arrow.", exitHint},
+		header, {"Card title"}, {"Body"}, footer, {"Posted today"},
+	} {
+		_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+		if !reflect.DeepEqual(vo, want) {
+			t.Errorf("VO+ArrowRight step %d: VoiceOver %q, want %q (%q)", i+1, vo, want, results)
+		}
+	}
+
+	// VO+Shift+ArrowDown interacts with the article, then with its section
+	// header; VO+Shift+ArrowRight steps over the body to the footer.
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Shift+ArrowDown", append([]string{voSoundInteract}, header...)},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Card title"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of section header"}},
+		{"VO+Shift+ArrowRight", []string{"Body"}},
+		{"VO+Shift+ArrowRight", footer},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+	}
+
+	// Focus entering the footer says the article and the section footer
+	// before the link; NVDA says the article and the link, as before.
+	b = openAnnouncing(t, srv, "/")
+	nvda, vo, _ := browseStep(t, b, press("Tab"))
+	if want := []string{"article", "section footer", "link", "Share", onIn("link", "section footer"), "To click this link, press Control-Option-Space."}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Tab: VoiceOver %q, want %q", vo, want)
+	}
+	if want := []string{"article", "Share", "link"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Tab: NVDA %q, want %q", nvda, want)
+	}
+
+	// A <header> and <footer> inside <main> are section groups too.
+	mainSrv := pageServer(t, `<!doctype html><title>Main</title>
+<main><header>MH</header><p>Body</p><footer>MF</footer></main>`)
+	b = openAnnouncing(t, mainSrv, "/")
+	for i, want := range [][]string{
+		{"main", "You are currently in a main."},
+		{"section header", onIn("section header", "main"), "To enter this section header, press Control-Option-Shift-Down Arrow."},
+		{"MH"}, {"Body"},
+		{"section footer", onIn("section footer", "main"), "To enter this section footer, press Control-Option-Shift-Down Arrow."},
+	} {
+		_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+		if !reflect.DeepEqual(vo, want) {
+			t.Errorf("main VO+ArrowRight step %d: VoiceOver %q, want %q (%q)", i+1, vo, want, results)
+		}
+	}
+
+	// NVDA's feed for the page in browse mode, as before.
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	var got [][]string
+	for _, key := range []string{"Control+Home", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Control+Home", "k"} {
+		n, _, _ := browseStep(t, b, press(key))
+		got = append(got, n)
+	}
+	if want := [][]string{
+		{"heading", "level 1", "News"}, {"Card title"}, {"Body"}, {"Posted today", "same page", "link", "Share"}, {"End"},
+		{"heading", "level 1", "News"}, {"Share", "same page", "link"},
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA: %q, want %q", got, want)
+	}
+}
+
 // With VoiceOver's "Enable Web Announcements" off, VoiceOver says nothing
 // for live regions and ariaNotify, and VO-N doesn't list them; NVDA's feed
 // is as with it on, and focus speech is VoiceOver's as ever.

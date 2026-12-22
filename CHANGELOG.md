@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.393.1] - 2026-12-22
+
+### Fixed
+- VoiceOver says a `<header>` or `<footer>` scoped to an `<article>`, `<aside>`, `<main>`, `<nav>` or `<section>` (no banner or contentinfo landmark), and `role="sectionheader"` / `role="sectionfooter"`, as Chromium hands it: a "section header" / "section footer" group (CDP's `sectionheader` / `sectionfooter`, Chromium's `kSectionHeader` / `kSectionFooter`; `NSAccessibilityGroupRole` with the `AXSectionHeader` / `AXSectionFooter` subrole, `ax_platform_node_cocoa.mm`; `IDS_AX_ROLE_SECTIONHEADER` / `_SECTIONFOOTER`, `browser_accessibility.cc`, `ax_strings.grd`). Before, VoiceOver said nothing for an article's header or footer
+  - Both are groups to the VoiceOver cursor (`preset.VoiceOverGroupRoles`): VO+ArrowRight stops on one ("section header", its hint, "To enter this section header, …"), then goes into it; VO+Shift+ArrowDown interacts with it; a hint inside it names it ("You are currently on a link, inside of a section footer."); focus entering it says it before the item, as other groups ("article", "section footer", "link", "Share")
+  - High confidence on the words Chromium hands VoiceOver; medium-low that VoiceOver speaks them as Chromium's other `AXGroup` role descriptions: no recording was found
+  - NVDA is unchanged: its speech, browse mode buffer and quick navigation for such a page are as before
+- README: the VoiceOver wording section names the two roles beside the graphics roles
+- Tests: `TestAnnounceRoles`, `TestAnnounceVoiceOverLandmarks` and `TestVoiceOverHintLocation` have the two roles; new `TestE2EVoiceOverSectionHeaderFooter`
+
 ## [0.393.0] - 2026-12-22
 
 ### Added
@@ -5484,6 +5494,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.393.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.0...v0.393.1
 [0.393.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.392.0...v0.393.0
 [0.392.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.391.0...v0.392.0
 [0.391.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.390.0...v0.391.0

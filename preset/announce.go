@@ -141,6 +141,21 @@ var roleWords = map[string]string{
 	// recording of VoiceOver saying them was found.
 	"graphics-document": "graphics document", "graphics-object": "graphics object",
 	"graphics-symbol": "graphics symbol",
+	// A <header> or <footer> scoped to an <article>, <aside>, <main>, <nav> or
+	// <section> (no banner or contentinfo landmark), or role="sectionheader" /
+	// "sectionfooter": Chromium's kSectionHeader / kSectionFooter, which
+	// nativeRoleFromAXRole: maps to NSAccessibilityGroupRole, with the
+	// AXSectionHeader / AXSectionFooter subroles (BuildSubroleMap,
+	// ax_platform_node_cocoa.mm). accessibilityRoleDescription has no case
+	// for them, so returns GetLocalizedStringForRoleDescription
+	// (browser_accessibility.cc): IDS_AX_ROLE_SECTIONHEADER "section header"
+	// and IDS_AX_ROLE_SECTIONFOOTER "section footer" (ax_strings.grd, no
+	// macOS variant). Groups to the VoiceOver cursor (VoiceOverGroupRoles),
+	// their word said named or not. High confidence on the words Chromium
+	// hands VoiceOver; medium-low that VoiceOver speaks them as it does
+	// Chromium's other AXGroup role descriptions ("article", "graphics
+	// object"): no recording of VoiceOver saying them was found.
+	"sectionheader": "section header", "sectionfooter": "section footer",
 }
 
 // VoiceOver's words for the roles Chromium leaves to AppKit

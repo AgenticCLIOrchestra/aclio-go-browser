@@ -114,6 +114,14 @@ var VoiceOverGroupRoles = map[string]bool{
 	// ax_platform_node_cocoa.mm), said with its role word named or not
 	// (roleWords). A graphics-symbol is an AXImage, not a group.
 	"graphics-document": true, "graphics-object": true,
+	// A <header> / <footer> scoped to an <article>, <aside>, <main>, <nav> or
+	// <section> (role sectionheader / sectionfooter):
+	// Chromium's kSectionHeader / kSectionFooter, an AXGroup with the
+	// AXSectionHeader / AXSectionFooter subrole (nativeRoleFromAXRole:,
+	// BuildSubroleMap, ax_platform_node_cocoa.mm), said "section header" /
+	// "section footer" (roleWords). Medium-low confidence that VoiceOver
+	// reads them as its other groups: no recording was found.
+	"sectionheader": true, "sectionfooter": true,
 }
 
 // A <blockquote> isn't among VoiceOverGroupRoles: TetraLogical heard

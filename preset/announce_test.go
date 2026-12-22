@@ -442,6 +442,12 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("graphics-object"), Name: ptr("Bar")}, []string{"Bar", "graphics object"}},
 		{&FocusedElement{Role: ptr("graphics-object"), Name: ptr("")}, []string{"graphics object"}},
 		{&FocusedElement{Role: ptr("graphics-symbol"), Name: ptr("Star")}, []string{"Star", "graphics symbol"}},
+		// A scoped <header> / <footer>: Chromium's IDS_AX_ROLE_SECTIONHEADER,
+		// _SECTIONFOOTER, said named or not.
+		{&FocusedElement{Role: ptr("sectionheader"), Name: ptr("")}, []string{"section header"}},
+		{&FocusedElement{Role: ptr("sectionheader"), Name: ptr("Intro")}, []string{"Intro", "section header"}},
+		{&FocusedElement{Role: ptr("sectionfooter"), Name: ptr("")}, []string{"section footer"}},
+		{&FocusedElement{Role: ptr("sectionfooter"), Name: ptr("Meta")}, []string{"Meta", "section footer"}},
 		// TetraLogical (VoiceOver with Chrome 139): a progress bar's value as a
 		// percentage of its range, its value text as it is, an indeterminate
 		// one's none; a meter's value before its name, none when
@@ -1504,6 +1510,8 @@ func TestAnnounceVoiceOverLandmarks(t *testing.T) {
 	opener := &FocusedElement{Role: ptr("button"), Name: ptr("Delete dashboard"), NodeID: 7, Context: []ContextItem{main}}
 	cancel := &FocusedElement{Role: ptr("button"), Name: ptr("Cancel"), NodeID: 8,
 		Context: []ContextItem{{Role: "dialog", Name: "Delete dashboard", Description: "Delete this dashboard?", DialogItems: 2}}}
+	more := &FocusedElement{Role: ptr("button"), Name: ptr("More"), NodeID: 9, Context: []ContextItem{main, {Role: "article"}, {Role: "sectionheader"}}}
+	share := &FocusedElement{Role: ptr("button"), Name: ptr("Share"), NodeID: 10, Context: []ContextItem{main, {Role: "article"}, {Role: "sectionfooter"}}}
 	for _, c := range []struct {
 		name      string
 		cur, prev *FocusedElement
@@ -1525,6 +1533,12 @@ func TestAnnounceVoiceOverLandmarks(t *testing.T) {
 		{"cursor read into main", note, nil, []ContextItem{main, {Role: "paragraph"}}, []string{"Note", "edit text"}},
 		// The cursor on the landmark itself is in it.
 		{"cursor on main itself", note, nil, []ContextItem{main}, []string{"Note", "edit text"}},
+		// A scoped <header> / <footer> is no landmark (Chromium's
+		// kSectionHeader / kSectionFooter, an AXGroup): said as a group as
+		// focus enters it, before the item, and no landmark after it.
+		{"main into an article's section header", more, note, note.Context, []string{"article", "section header", "More", "button"}},
+		{"section header to section footer", share, more, more.Context, []string{"section footer", "Share", "button"}},
+		{"section footer to main", back, share, share.Context, []string{"Back", "button"}},
 	} {
 		if got := AnnounceAtWith(c.cur, c.prev, c.cursor, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: AnnounceAtWith = %q, want %q", c.name, got, c.want)
