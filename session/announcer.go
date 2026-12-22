@@ -2096,7 +2096,8 @@ func processLocked(a *announcer) {
 			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
-				a.nvda.autoSel = nil // terminateAutoSelectDetection
+				a.nvda.autoSel = nil                  // terminateAutoSelectDetection
+				a.nvda.brailleConf.autoReview = false // the document gains focus: handleGainFocus tethers to focus
 				a.nvda.enterFocus = 0
 			}
 			if a.nvda != nil && a.nvda.noDoc && src.frame == nil {
