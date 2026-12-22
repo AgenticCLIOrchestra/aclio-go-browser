@@ -1854,10 +1854,10 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     cell and cuts a word with no mark; `MARK_WORD_CUTS` ("Show mark when words are cut") fills every cell but, where
     both cells around the cut are non-blank (`_isMidWordCut`), ends a cell early with ⣀ after it;
     `AT_WORD_BOUNDARIES` ("At word boundaries") is the above; `AT_WORD_OR_SYLLABLE_BOUNDARIES` ("At word or syllable
-    boundaries") wraps as At word boundaries here: NVDA then breaks the word cut at its last hyphenation point before
-    the display's edge, with the mark (`textUtils.hyphenation.getHyphenPositions`, Pyphen's dictionary for the text's
-    language), and the simulation has no hyphenation data, so it does what NVDA does for a language without a
-    dictionary (no positions: the word wrapped whole) rather than guess at syllables. `braille:scrollForward` starts
+    boundaries") is not fully emulated: NVDA breaks the word cut at its last hyphenation point before the display's
+    edge, with the mark (`textUtils.hyphenation.getHyphenPositions`, Pyphen's dictionary for the text's language,
+    which English and most languages have), and the simulation has no hyphenation patterns, so it wraps as At word
+    boundaries (NVDA does that only for a language without a dictionary), differing wherever a word is cut. `braille:scrollForward` starts
     the next window where the last ended (`_nextWindow`); `braille:scrollBack` (`_set_windowEndPos`) goes back a
     display's width exactly with Off and Show mark when words are cut, and with the other two after the first block
     of blank cells from a cell before there, so as not to split a word (and, reading by paragraph, back to the

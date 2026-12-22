@@ -325,8 +325,8 @@ func TestNVDABrailleWindow(t *testing.T) {
 		{"", 36, false, line[:35], 36, 0},
 		{NVDABrailleTextWrapDefault, 36, false, line[:35], 36, 0},
 		{NVDABrailleTextWrapWordBoundaries, 36, false, line[:35], 36, 0},
-		// No hyphenation data: as At word boundaries (getHyphenPositions
-		// gives no positions).
+		// Not NVDA, which hyphenates (Pyphen); no hyphenation data here: as
+		// At word boundaries.
 		{NVDABrailleTextWrapSyllableBoundaries, 36, false, line[:35], 36, 0},
 		// Off: every cell filled, the word cut with no mark; back a
 		// display's width exactly.

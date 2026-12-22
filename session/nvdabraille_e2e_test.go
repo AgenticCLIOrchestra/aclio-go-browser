@@ -222,7 +222,7 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	}
 	// braille.textWrap, a line whose 40th and 41st cells are in one word
 	// ("cellular", cells 36-43): At word boundaries (the default, and At
-	// word or syllable boundaries, no hyphenation data here) ends the
+	// word or syllable boundaries, NOT NVDA, which hyphenates; the simulation has no hyphenation data) ends the
 	// window after "braille "; Off fills the 40 cells; Show mark when words
 	// are cut 39 and the mark. braille:scrollForward goes on from the
 	// window's end, braille:scrollBack back to the start; routing key 40

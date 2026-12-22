@@ -687,10 +687,10 @@ func NVDABrailleLength(text string) int {
 //     breaks the word the window would end before at its last hyphenation
 //     point before the display's edge, with the mark
 //     (textUtils.hyphenation.getHyphenPositions, Pyphen's dictionary for
-//     the text's language); the simulation has no hyphenation data, and
-//     NVDA's getHyphenPositions without a dictionary for the locale gives
-//     no positions, the word then wrapped whole: so it is here, for every
-//     language, rather than guessing where a word's syllables break.
+//     the text's language, which English and most languages have). NOT
+//     emulated: the simulation has no hyphenation patterns, so this mode
+//     differs from NVDA wherever a word is cut, wrapping whole here as
+//     NVDA does only for a language without a dictionary.
 func NVDABrailleWindowEnd(text string, start, size int, wrap NVDABrailleTextWrap) (end int, continued bool) {
 	cells, _ := nvdaBrailleRows(text)
 	n := len(cells)
