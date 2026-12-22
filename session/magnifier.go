@@ -333,6 +333,12 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 				again = " (pressed again within its message timeout, 1 second, it says it disabled it)"
 			}
 			switch {
+			case preset.NVDABrailleShowMessagesOf(set) == preset.NVDABrailleMessagesDisabled && a.nvdaBrailleOut:
+				// The call runs at once and, with a display, starts the
+				// scrolling (autoScroll sets _autoScrollCallLater): it stays
+				// active until cancelled.
+				again = " (with braille messages disabled it starts at once, and pressed again it says it disabled it)"
+				st.brailleScrollPending = now.Add(100 * 365 * 24 * time.Hour)
 			case preset.NVDABrailleShowMessagesOf(set) == preset.NVDABrailleMessagesDisabled:
 				again = " (with braille messages disabled it starts at once, so pressed again it starts it again)"
 			case !st.brailleConf.speechOutput:

@@ -568,7 +568,6 @@ var soundSplitChoices = func() []panelChoice {
 	return out
 }()
 
-// audioCtls are AudioPanel's controls. NVDA runs as an installed copy, with
 // brailleCtls are the Braille panel's controls simulated
 // (BrailleSettingsSubPanel's): its "Show messages" combo box (ShowMessages'
 // display strings) and "Message timeout (sec)" spin control (configSpec's
@@ -596,6 +595,7 @@ func brailleFollowCursors(d *settingsPanel) bool {
 	return d.nvda == nil || !d.nvda.brailleConf.speechOutput
 }
 
+// audioCtls are AudioPanel's controls. NVDA runs as an installed copy, with
 // audio ducking supported and Windows' audio components there: all are
 // enabled but the sound volume slider while it follows the voice's
 // (_onSoundVolChange). The output devices are getOutputDevices'

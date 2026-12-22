@@ -312,8 +312,12 @@ func TestNVDABrailleKeys(t *testing.T) {
 	// NVDA+Alt+K's call waits the message timeout; not with messages
 	// disabled.
 	b.announcer.said = nil
-	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "with braille messages disabled it starts at once") || !st.brailleScrollPending.Equal(now) {
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "with braille messages disabled it starts at once") || !st.brailleScrollPending.After(now.Add(time.Hour)) {
 		t.Errorf("NVDA+Alt+K with messages disabled: %v, pending %v", result, st.brailleScrollPending)
+	}
+	// With a display the scroll stays active: pressed again it cancels.
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "cancelled") || !st.brailleScrollPending.IsZero() {
+		t.Errorf("NVDA+Alt+K again with messages disabled: %v, pending %v", result, st.brailleScrollPending)
 	}
 	st.settings.BrailleShowMessages = ""
 	now = now.Add(time.Second)
