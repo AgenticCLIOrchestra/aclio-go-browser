@@ -1504,6 +1504,16 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 	for _, n := range to[k:] {
 		f := buf.nodes[n].field
 		out = append(out, clickableSpeech(loc, buf, n, &inClickable)...)
+		if buf.nodes[n].encloses {
+			// A single-line field around the text (a heading holding a
+			// button): its role and level before its content by line; on
+			// focus and quick navigation, content first, after it
+			// (enclosingEnd).
+			if reason != preset.BrowseQuickNav {
+				out = append(out, preset.NVDABrowseEnter(loc, buf.settings, enclosingField(f), reason)...)
+			}
+			continue
+		}
 		if buf.nodes[n].cat == preset.BrowseCell {
 			var said []string
 			said, *cs = preset.NVDABrowseCell(loc, buf.settings, f, *cs)
@@ -1537,6 +1547,45 @@ func clickableSpeech(loc *nvdalocale.Locale, buf *vbuf, n int, inClickable *bool
 		return nil
 	}
 	return []string{nvdalocale.T(loc, "", "clickable")}
+}
+
+// enclosingWithin is what NVDA says (in loc) by line or in say all
+// (BrowseCaret) for the single-line fields around the text (vbufNode.encloses)
+// that the cursor was already in, those that from and to share, outermost
+// first: getControlFieldSpeech's start_inControlFieldStack, which speaks a
+// single-line field again (speakWithinForLine) when its content doesn't
+// come first. Nothing for any other reason.
+func enclosingWithin(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset.BrowseReason) []string {
+	if reason != preset.BrowseCaret {
+		return nil
+	}
+	var out []string
+	for k := 0; k < len(from) && k < len(to) && from[k] == to[k]; k++ {
+		if buf.nodes[to[k]].encloses {
+			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, enclosingField(buf.nodes[to[k]].field), reason)...)
+		}
+	}
+	return out
+}
+
+// enclosingEnd is what NVDA says (in loc) on a focus change or quick
+// navigation after the text read, for the single-line fields around it
+// (vbufNode.encloses) in the containers stack, innermost first: their
+// content is spoken first (speech's _shouldSpeakContentFirst), their role
+// and level at their end (end_inControlFieldStack), so a button in a
+// heading reads "Rename, button, heading, level 1". Nothing for any other
+// reason.
+func enclosingEnd(loc *nvdalocale.Locale, buf *vbuf, stack []int, reason preset.BrowseReason) []string {
+	if reason != preset.BrowseQuickNav {
+		return nil
+	}
+	var out []string
+	for i := len(stack) - 1; i >= 0; i-- {
+		if n := stack[i]; buf.nodes[n].encloses {
+			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, enclosingField(buf.nodes[n].field), reason)...)
+		}
+	}
+	return out
 }
 
 // segStack is the containers segment s is in: its node's, and the node
@@ -1595,6 +1644,9 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		if !moved && reason == preset.BrowseQuickNav {
 			stack = focusFrom(stack, to)
 		}
+		if !moved {
+			fields(enclosingWithin(loc, buf, stack, to, reason))
+		}
 		moved = true
 		fields(transition(loc, buf, stack, to, reason, cs))
 		stack = to
@@ -1636,6 +1688,11 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		case s.text != "":
 			out = append(out, s.text)
 		}
+	}
+	// On focus and quick navigation, a single-line field around the text
+	// says what it is at its end.
+	if moved {
+		fields(enclosingEnd(loc, buf, stack, reason))
 	}
 	if lang != "" {
 		out = append(out, langItem(""))
@@ -1703,8 +1760,10 @@ func speakLine(a *announcer, buf *vbuf, l int) {
 
 // speakNode moves the cursor to node n and reads it, as a quick navigation
 // key and a focus change in browse mode do: a single-line field whole,
-// content first; a container (or a named tab panel: announcedOnFocus)
-// announced, then the rest of its first line.
+// content first, then the single-line fields around it (enclosingEnd); a
+// container (or a named tab panel: announcedOnFocus) announced, then the
+// rest of its first line; a single-line field whose children are laid out
+// (vbufNode.encloses), its first line, then what it is.
 func speakNode(a *announcer, buf *vbuf, n int) {
 	st := a.nvda
 	from := nodesOf(buf, st.stack)
@@ -1712,12 +1771,17 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))):
+	case (cat == preset.BrowseSingleLine && !buf.nodes[n].encloses) || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))):
 		items = append(transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
 		items = append(items, buf.math(n)...)
+		// Then the single-line fields around it (a heading holding this
+		// button): "heading", "level 1".
+		items = append(items, enclosingEnd(localeOf(a), buf, to, preset.BrowseQuickNav)...)
 	default:
-		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell || announcedOnFocus(buf, n) {
+		// A single-line field whose children are laid out (encloses) is read
+		// as its content, then what it is (enclosingEnd).
+		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell || announcedOnFocus(buf, n) || buf.nodes[n].encloses {
 			to = append(to, n)
 		}
 		items = transition(localeOf(a), buf, focusFrom(from, to), to, preset.BrowseQuickNav, &st.cell)
@@ -3123,7 +3187,8 @@ func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset in
 // detailStack is the fields at offset off of line l that moving by
 // character or word announces as it enters and leaves them, outermost
 // first: the containers, markers and cells around the text there, list
-// items, and the single-line field (a link, a button) it is in.
+// items, and the single-line field (a link, a button) it is in or around it
+// (a heading holding a button: vbufNode.encloses).
 func detailStack(buf *vbuf, l, off int) []int {
 	if l < 0 || l >= len(buf.lines) {
 		return nil
@@ -3138,7 +3203,7 @@ func detailStack(buf *vbuf, l, off int) []int {
 		case p == s.node && (s.field || c == preset.BrowseCell):
 			out = append(out, p)
 		case p != s.node && (c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell ||
-			preset.NVDABrowseRole(buf.nodes[p].field) == "LISTITEM" || buf.nodes[p].field.Clickable):
+			preset.NVDABrowseRole(buf.nodes[p].field) == "LISTITEM" || buf.nodes[p].field.Clickable || buf.nodes[p].encloses):
 			out = append(out, p)
 		}
 	}

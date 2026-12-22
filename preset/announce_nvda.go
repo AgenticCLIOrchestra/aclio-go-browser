@@ -824,10 +824,15 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 // enteredContextNVDA is enteredContext as NVDA tells its focus ancestors
 // apart: by the aria-roledescription and the table cell they are too, so
 // moving to a cell like the one left (two cells with the same name in a row)
-// enters it, and so does gaining or changing a roledescription.
+// enters it, and so does gaining or changing a roledescription. The same
+// node (its NodeID, when both have one) with the same role stays the same
+// ancestor though its name or description changed (NVDA compares the
+// objects, IAccessible's IA2 unique id): a heading named by its content,
+// its button swapped for a text field holding other text.
 func enteredContextNVDA(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) &&
+	for i < len(cur) && i < len(prev) &&
+		(sameContext(cur[i], prev[i]) || cur[i].NodeID != 0 && cur[i].NodeID == prev[i].NodeID && cur[i].Role == prev[i].Role) &&
 		deref(cur[i].State.RoleDescription) == deref(prev[i].State.RoleDescription) &&
 		sameCellNVDA(cur[i].TableCell, prev[i].TableCell) {
 		i++
