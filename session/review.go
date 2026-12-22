@@ -123,6 +123,7 @@ func enterReview(a *announcer, st *nvdaState) {
 	st.before = modeOf(st)
 	st.mode = action.NVDAModeReview
 	st.inReview = true
+	nvdaBrailleAutoTether(a, true)
 	st.reviewMode, st.reviewStale = reviewDocument, false
 	if st.before == action.NVDAModeBrowse {
 		st.review, st.nav = saveCursor(st), 0
@@ -327,6 +328,15 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		}
 		last := len(buf.lines) - 1
 		text := []rune(lineText(buf.lines[st.line]))
+		switch cmd {
+		case reviewPreviousLine, reviewCurrentLine, reviewNextLine, reviewTop, reviewBottom, reviewSayAll,
+			reviewCurrentWord, reviewCurrentCharacter, reviewLineStart, reviewLineEnd:
+			// NVDA tethers braille to review where the review cursor moves or its
+			// line, word or character is read (_reviewLineHelper, the current word
+			// and character scripts' handleReviewMove, setReviewPosition); reads of
+			// the position alone (api.getReviewPosition) don't.
+			nvdaBrailleAutoTether(a, true)
+		}
 		switch cmd {
 		case reviewPreviousLine:
 			if st.line == 0 {
@@ -701,6 +711,7 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 	n := navNode(a, st, buf)
 	st.reviewMode = reviewModeLabels[i].id
 	st.winNav.docMode = ""
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, n)
 	sayNVDA(a, tr(a, reviewModeLabels[i].label))
 	withReview(st, func() {
@@ -968,6 +979,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 			return
 		}
 	}
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, to)
 	fe := objectElement(buf, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)...)
@@ -1185,6 +1197,7 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 			sayNVDA(a, tr(a, "No start marker set"))
 			return done, nil
 		}
+		nvdaBrailleAutoTether(a, true) // the review cursor moves (api.setReviewPosition)
 		withReview(st, func() {
 			buf := reviewText(a, st, full)
 			_, starts := flatText(buf)

@@ -42,6 +42,7 @@ func reviewToSelection(a *announcer, st *nvdaState, full *vbuf, end bool) (strin
 		}
 		l := lineAt(starts, pos)
 		st.reviewMode, st.nav, st.reviewStale = reviewDocument, 0, false
+		nvdaBrailleAutoTether(a, true) // the review cursor moves (api.setReviewPosition)
 		withReview(st, func() {
 			st.url = a.page.URL()
 			setCursor(st, full, l, pos-starts[l])

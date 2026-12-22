@@ -483,6 +483,7 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 			return "", err
 		}
 		moved := false
+		nvdaBrailleAutoTether(a, true) // the review cursor moves (api.setReviewPosition)
 		withReview(st, func() {
 			rbuf := reviewText(a, st, full)
 			if len(rbuf.lines) == 0 {
@@ -713,6 +714,7 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 			}
 			return fmt.Sprintf("Routing key %d is on the review cursor already, so NVDA activated the position there (TextInfo.activate).%s Nothing was said.", cell+1, moved), nil, nil
 		}
+		nvdaBrailleAutoTether(a, true) // the review cursor moves (api.setReviewPosition)
 		withReview(st, func() {
 			setCursor(st, rbuf, line, 0)
 			st.offset = off
@@ -762,6 +764,8 @@ func nvdaBrailleActivate(a *announcer, id int) error {
 // (handleGainFocus).
 func nvdaBrailleToFocusKey(a *announcer) (string, error) {
 	st := a.nvda
+	// NVDA's script starts with setTether(FOCUS, auto=True).
+	nvdaBrailleAutoTether(a, false)
 	if st.brailleConf.tether == tetherReview {
 		res, err := reviewKey(a, st, navToFocus, 0)
 		if err != nil {

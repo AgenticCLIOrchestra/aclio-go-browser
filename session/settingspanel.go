@@ -668,8 +668,8 @@ var brailleCtls = []panelCtl{
 
 // brailleShapeCombo is one of the Braille panel's cursor shape combo
 // boxes, labelled label, for the shape field (of, its value with 0 as
-// NVDA's default): CURSOR_SHAPES' labels, a shape not among them shown as
-// the last (onSave reads selection -1 as cursorShapes[-1]).
+// NVDA's default): CURSOR_SHAPES' labels, a shape not among them shown with no selection and no value
+// (SetSelection never runs; OK saves it as cursorShapes[-1], All dots).
 func brailleShapeCombo(label string, field func(s *preset.NVDASettings) *int, of func(preset.NVDASettings) int) panelCtl {
 	var choices []panelChoice
 	for _, c := range preset.NVDABrailleCursorShapes {
@@ -683,9 +683,14 @@ func brailleShapeCombo(label string, field func(s *preset.NVDASettings) *int, of
 					return i
 				}
 			}
-			return len(preset.NVDABrailleCursorShapes) - 1
+			return -1 // no selection: NVDA's SetSelection never ran
 		},
-		set: func(s *panelSettings, v int) { *field(&s.NVDASettings) = preset.NVDABrailleCursorShapes[v].Shape }}
+		set: func(s *panelSettings, v int) {
+			if v < 0 {
+				v = len(preset.NVDABrailleCursorShapes) - 1 // cursorShapes[-1]
+			}
+			*field(&s.NVDASettings) = preset.NVDABrailleCursorShapes[v].Shape
+		}}
 }
 
 // brailleShowsCursor reports whether the Braille panel's cursor shape combo
@@ -1753,7 +1758,10 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		fe.Role, fe.Checked = str("checkbox"), str(strconv.FormatBool(v == 1))
 	case ctlCombo:
 		collapsed := false
-		fe.Role, fe.Value, fe.Expanded, fe.Win32 = str("combobox"), str(choiceLabel(loc, d, ctlChoices(d, c)[v])), &collapsed, true
+		fe.Role, fe.Expanded, fe.Win32 = str("combobox"), &collapsed, true
+		if v >= 0 { // a list with no selection has no value
+			fe.Value = str(choiceLabel(loc, d, ctlChoices(d, c)[v]))
+		}
 	case ctlButton:
 		fe.Role = str("button")
 	case ctlText:
@@ -2444,7 +2452,7 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 			if c.live {
 				continue // the driver's, applied as it changed (onSave's saveSettings saves the driver as it is)
 			}
-			if settingsPanels[kind].saveAll || c.get(s) != p.vals[i] {
+			if settingsPanels[kind].saveAll || c.get(s) != p.vals[i] || p.vals[i] < 0 {
 				c.set(&s, p.vals[i])
 			}
 			if c.getText != nil && (settingsPanels[kind].saveAll || c.getText(s) != p.texts[i]) {

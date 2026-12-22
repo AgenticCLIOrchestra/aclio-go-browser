@@ -185,11 +185,7 @@ func nvdaBrailleTetheredReview(a *announcer) bool {
 	case tetherFocus:
 		return false
 	}
-	if r := st.braille.regions; len(r) > 0 {
-		last := r[len(r)-1]
-		return last.review || last.kind == nvdaRegionReview
-	}
-	return false
+	return st.brailleConf.autoReview // set by review moves, cleared by focus and the caret
 }
 
 // nvdaBrailleRedrawCursor draws the main buffer's cursor again under
@@ -429,4 +425,15 @@ func nvdaBrailleReviewRouteCaret(a *announcer, rbuf *vbuf, l, off int) (string, 
 func nvdaBrailleBrowseDoc(st *nvdaState) bool {
 	m := modeOf(st)
 	return m == action.NVDAModeBrowse || m == action.NVDAModeReview && st.before == action.NVDAModeBrowse
+}
+
+// nvdaBrailleAutoTether points the automatic tether at review or focus
+// (setTether(auto=True)). NVDA's handlers return early with no display or
+// with the braille mode on speech output, and setTether does nothing
+// unless the display is enabled, so then the tether stays as it was.
+func nvdaBrailleAutoTether(a *announcer, review bool) {
+	if a == nil || a.nvda == nil || !a.nvdaBrailleOut || a.nvda.brailleConf.speechOutput {
+		return
+	}
+	a.nvda.brailleConf.autoReview = review
 }

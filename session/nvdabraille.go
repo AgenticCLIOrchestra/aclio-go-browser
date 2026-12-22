@@ -485,6 +485,9 @@ func nvdaBrailleFocus(a *announcer, fe *preset.FocusedElement) {
 // nvdaBrailleFocusFrom is nvdaBrailleFocus with prev the focus the display
 // showed before (nil: none, every focus ancestor new).
 func nvdaBrailleFocusFrom(a *announcer, fe, prev *preset.FocusedElement) {
+	if a != nil && a.nvda != nil {
+		nvdaBrailleAutoTether(a, false) // focus tethers braille back to it
+	}
 	if fe == nil || !nvdaBrailleShows(a, false, false) {
 		return
 	}
@@ -650,6 +653,9 @@ func nvdaBrailleCaret(a *announcer, fe *preset.FocusedElement) bool {
 	if fe == nil {
 		fe = a.last
 	}
+	if a != nil && a.nvda != nil {
+		nvdaBrailleAutoTether(a, false) // the caret tethers braille back to focus
+	}
 	if fe == nil || fe.NodeID == 0 || !nvdaBrailleShows(a, false, false) || !nvdaEditing(a) || a.last == nil || a.last.NodeID != fe.NodeID {
 		return false
 	}
@@ -793,6 +799,7 @@ func nvdaBrailleContextAttrs(a *announcer, fe *preset.FocusedElement) *preset.Fo
 // display already shows (say all moving on within it), whatever its
 // cursor.
 func nvdaBrailleLine(a *announcer, buf *vbuf, l, off int, once bool) {
+	nvdaBrailleAutoTether(a, a.nvda.braille.reviewing)
 	if buf == nil || l < 0 || l >= len(buf.lines) || !nvdaBrailleShows(a, a.nvda.braille.reviewing, false) {
 		return
 	}
@@ -811,6 +818,7 @@ func nvdaBrailleLine(a *announcer, buf *vbuf, l, off int, once bool) {
 // region's cursor updated), unless the display shows it already.
 func nvdaBrailleCursorMoved(a *announcer, buf *vbuf) {
 	st := a.nvda
+	nvdaBrailleAutoTether(a, st.braille.reviewing)
 	if buf == nil || st.line < 0 || st.line >= len(buf.lines) || !nvdaBrailleShows(a, st.braille.reviewing, false) {
 		return
 	}
@@ -1064,6 +1072,9 @@ func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool
 // ReviewNVDAObjectRegion, whose routing does the object's default action,
 // if it has one.
 func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
+	if a != nil && a.nvda != nil {
+		nvdaBrailleAutoTether(a, true)
+	}
 	if !nvdaBrailleShows(a, true, false) {
 		return
 	}

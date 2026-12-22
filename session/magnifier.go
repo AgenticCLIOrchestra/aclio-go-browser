@@ -159,6 +159,10 @@ type brailleConfig struct {
 	speechOutput bool // mode: speechOutput, not followCursors
 	tether       brailleTether
 	scrollRate   float64 // autoScrollRate; 0 is the default, 10
+	// autoReview is where automatic tethering points: the review cursor
+	// after it or the navigator object moved (handleReviewMove), focus after
+	// focus or the caret moved (handleGainFocus, handleCaretMove).
+	autoReview bool
 }
 
 // autoScrollRate is c's braille.autoScrollRate.

@@ -427,6 +427,7 @@ func reviewToMouse(a *announcer, m mouseAt) {
 	if !ok {
 		return
 	}
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, full, n)
 	if m.textNode < 0 {
 		return
@@ -673,6 +674,7 @@ func navigatorToMouse(a *announcer) (string, error) {
 	if !ok {
 		return "NVDA found no object under the mouse pointer.", nil
 	}
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, full, n)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), objectElement(full, n), nil)...)
 	return "NVDA's navigator object is now the object under the mouse pointer.", nil

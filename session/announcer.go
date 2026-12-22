@@ -2096,7 +2096,8 @@ func processLocked(a *announcer) {
 			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
-				a.nvda.autoSel = nil // terminateAutoSelectDetection
+				a.nvda.autoSel = nil            // terminateAutoSelectDetection
+				nvdaBrailleAutoTether(a, false) // the document gains focus: handleGainFocus tethers to focus
 				a.nvda.enterFocus = 0
 			}
 			if a.nvda != nil && a.nvda.noDoc && src.frame == nil {
@@ -2140,6 +2141,9 @@ func processLocked(a *announcer) {
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 		if moved {
 			a.voHeardText = nil // the text VoiceOver heard was another field's, or this one's before it left
+			if a.nvda != nil {
+				nvdaBrailleAutoTether(a, false) // a focus change tethers braille back to focus (handleGainFocus)
+			}
 		}
 		if vf, vl := preset.VoiceOverFocus(fe), preset.VoiceOverFocus(a.last); !moved && vf != nil && vl != nil && vf.NodeID == vl.NodeID &&
 			preset.VoiceOverEditableComboBox(vf) && vf.Expanded != nil && *vf.Expanded && (vl.Expanded == nil || !*vl.Expanded) {
