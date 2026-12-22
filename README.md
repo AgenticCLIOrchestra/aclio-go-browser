@@ -3672,7 +3672,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     presentation controls simulated, in NVDA's order; all but the last two in its follow cursors group, which is disabled
     with the braille mode on speech output): Show cursor (`BrailleShowCursor`, on), Cursor shape for focus and Cursor
     shape for review (Dots 7 and 8 / Dot 8 / All dots, `BrailleCursorShapeFocus` Dots 7 and 8, `BrailleCursorShapeReview`
-    Dot 8; enabled with Show cursor, `onShowCursorChange`), Show messages (Disabled / Use timeout / Show indefinitely, `BrailleShowMessages`, Use timeout),
+    Dot 8; enabled with Show cursor, `onShowCursorChange`; a shape that isn't one of them shows with no selection and no value, as NVDA's list does, and OK saves it as `cursorShapes[-1]`, All dots), Show messages (Disabled / Use timeout / Show indefinitely, `BrailleShowMessages`, Use timeout),
     Message timeout (sec) (a spin control, 1 to 20, `BrailleMessageTimeout`, 4; enabled with Use timeout alone,
     `onShowMessagesChange`), Move system caret when routing review cursor (Default (Never) / Never / Only when tethered
     automatically / Always, `BrailleReviewRoutingMovesSystemCaret`; disabled with braille tethered to focus), Read by

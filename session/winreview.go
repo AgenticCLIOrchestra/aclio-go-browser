@@ -716,6 +716,7 @@ func winSync(a *announcer, st *nvdaState, t *winTree) int {
 // winReviewAt makes object i the navigator object, the review cursor at its
 // caret (a field's), else its text's start.
 func winReviewAt(st *nvdaState, t *winTree, i int) {
+	st.brailleConf.autoReview = true // the navigator object moved: braille follows it (event_becomeNavigatorObject)
 	w := &st.winNav
 	w.id, w.inPage, w.line, w.offset = t.objs[i].id, false, 0, 0
 	w.docMode = "" // api.setNavigatorObject clears the review position

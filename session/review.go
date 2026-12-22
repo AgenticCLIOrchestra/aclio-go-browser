@@ -75,6 +75,7 @@ func loadCursor(st *nvdaState, c cursorState) {
 func withReview(st *nvdaState, fn func()) {
 	browse := saveCursor(st)
 	loadCursor(st, st.review)
+	st.brailleConf.autoReview = true // a review move tethers braille to review (api.setReviewPosition)
 	was := st.braille.reviewing
 	st.braille.reviewing = true // what it reads is the review cursor's, for NVDA's braille (nvdabraille.go)
 	defer func() {
@@ -123,6 +124,7 @@ func enterReview(a *announcer, st *nvdaState) {
 	st.before = modeOf(st)
 	st.mode = action.NVDAModeReview
 	st.inReview = true
+	st.brailleConf.autoReview = true
 	st.reviewMode, st.reviewStale = reviewDocument, false
 	if st.before == action.NVDAModeBrowse {
 		st.review, st.nav = saveCursor(st), 0

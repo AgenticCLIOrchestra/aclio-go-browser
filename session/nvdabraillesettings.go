@@ -185,11 +185,7 @@ func nvdaBrailleTetheredReview(a *announcer) bool {
 	case tetherFocus:
 		return false
 	}
-	if r := st.braille.regions; len(r) > 0 {
-		last := r[len(r)-1]
-		return last.review || last.kind == nvdaRegionReview
-	}
-	return false
+	return st.brailleConf.autoReview // set by review moves, cleared by focus and the caret
 }
 
 // nvdaBrailleRedrawCursor draws the main buffer's cursor again under
