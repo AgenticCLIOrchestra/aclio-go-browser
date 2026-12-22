@@ -368,6 +368,16 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	if got := NVDASettings(on); got.BrailleCursorShapeFocus == 0xC0 || got.BrailleCursorShapeReview != 0x80 {
 		t.Errorf("shape script after Shift+Tab onto the document: focus %#x review %#x, want the focus shape changed", got.BrailleCursorShapeFocus, got.BrailleCursorShapeReview)
 	}
+	// A window-review navigator move (NVDA+Numpad8 in the find bar, up to Chrome's window)
+	// tethers to review too.
+	SetNVDASettings(on, &tether)
+	nvdaBrailleStep(t, on, press("Control+F"))
+	nvdaBrailleStep(t, on, press("NVDA+Numpad8"))
+	nvdaBrailleStep(t, on, press("NVDA+Alt+s"))
+	if got := NVDASettings(on); got.BrailleCursorShapeFocus != 0xC0 || got.BrailleCursorShapeReview == 0x80 {
+		t.Errorf("shape script after NVDA+Numpad8: focus %#x review %#x, want the review shape changed", got.BrailleCursorShapeFocus, got.BrailleCursorShapeReview)
+	}
+	nvdaBrailleStep(t, on, press("Escape"))
 	SetNVDASettings(on, nil)
 
 	// Asleep, the display's keys do nothing.
