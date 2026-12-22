@@ -121,6 +121,50 @@ func TestVOTrackpadCommands(t *testing.T) {
 	if voWords["trackpadOn"] != "Trackpad Commander on" || voWords["trackpadOff"] != "Trackpad Commander off" {
 		t.Errorf("Trackpad Commander's words: %q / %q", voWords["trackpadOn"], voWords["trackpadOff"])
 	}
+	// Command-drag in a text field: Apple's granularities in its order,
+	// word first, each a VO text command, said by its name.
+	if want := []string{"w", "l", "s", "p"}; fmt.Sprint(voGranularities) != fmt.Sprint(want) {
+		t.Errorf("granularities %q, want %q", voGranularities, want)
+	}
+	for _, g := range voGranularities {
+		if want := map[string]string{"w": "Word", "l": "Line", "s": "Sentence", "p": "Paragraph"}[g]; voWords[voGranularityWords[g]] != want || voTextUnits[g] == "" {
+			t.Errorf("granularity %q: says %q, want %q (unit %q)", g, voWords[voGranularityWords[g]], want, voTextUnits[g])
+		}
+	}
+	// The units the flicks step through, and the one each flick reads.
+	text := []rune("One. Two.\n\nThree four. Five")
+	ft := voFieldText{text: text, lines: fieldLines(text, nil), ok: true}
+	for _, c := range []struct {
+		cmd  string
+		want string
+	}{
+		{"l", "[[0 9] [10 10] [11 27]]"},
+		{"s", "[[0 5] [5 9] [11 23] [23 27]]"},
+		{"p", "[[0 9] [10 10] [11 27]]"},
+	} {
+		if got := fmt.Sprint(voGranularitySpans(ft, c.cmd)); got != c.want {
+			t.Errorf("%s spans: %s, want %s", c.cmd, got, c.want)
+		}
+	}
+	sents := voGranularitySpans(ft, "s")
+	for _, c := range []struct {
+		p       voTextPos
+		forward bool
+		want    int
+	}{
+		{voTextPos{}, true, 0},
+		{voTextPos{}, false, -1},
+		{voTextPos{read: true, at: 0}, true, 1},
+		{voTextPos{read: true, at: 0}, false, -1},
+		{voTextPos{read: true, at: 5}, true, 2},
+		{voTextPos{read: true, at: 7}, false, 0},  // after a word in the second sentence
+		{voTextPos{read: true, at: 10}, false, 1}, // the empty line between paragraphs
+		{voTextPos{read: true, at: 23}, true, -1},
+	} {
+		if got := voGranularityNext(sents, c.p, c.forward); got != c.want {
+			t.Errorf("next sentence from %+v (forward %v): %d, want %d", c.p, c.forward, got, c.want)
+		}
+	}
 	// The three-finger tap's scroll page, in Apple's example's words.
 	if got := fmt.Sprintf(voWords["scrollPageAcross"], fmt.Sprintf(voWords["scrollPage"], 4, 15), 1, 2); got != "Page 4 of 15 and Horizontal page 1 of 2" {
 		t.Errorf("the scroll page: %q", got)

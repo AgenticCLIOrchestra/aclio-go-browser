@@ -143,6 +143,10 @@ type voState struct {
 	// (votrackpad.go): voTurnRotor plays voSoundRotor before the list's
 	// name, which VO+Command+ArrowRight / ArrowLeft don't.
 	rotorClick bool
+	// flick is set while a flick right / left (votrackpad.go) is its VO
+	// arrow: in a text field VoiceOver interacts with it reads by the
+	// granularity Command-drag set (voTextPos.gran), which the keys don't.
+	flick bool
 	// numPad is on while NumPad Commander, numeric keypad control, is
 	// (VO-Clear, vonumpad.go).
 	numPad bool
@@ -5805,6 +5809,14 @@ var voWords = map[string]string{
 	// votrackpad.go; low confidence: Apple prints no words for it).
 	"trackpadOn":  "Trackpad Commander on",
 	"trackpadOff": "Trackpad Commander off",
+
+	// Command-drag in a text field VoiceOver interacts with changing the
+	// granularity the flicks read by (votrackpad.go; low confidence: Apple
+	// prints no words for it, the unit's name is said here).
+	"granularityWord":      "Word",
+	"granularityLine":      "Line",
+	"granularitySentence":  "Sentence",
+	"granularityParagraph": "Paragraph",
 
 	// NumPad Commander turned on / off (VO-Clear, vonumpad.go; low
 	// confidence: Apple prints no words for it).
