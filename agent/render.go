@@ -322,9 +322,12 @@ cursor.`
 const nvdaBrailleGuide = `NVDA shows what it reports on a braille display here, given as "NVDA braille:
 …" after what NVDA said: on focus the ancestors that changed and the focused
 object, in browse mode the line at the caret (by line, quick navigation and
-say all), with its review cursor the line or object reviewed, and as messages
-live region text and what NVDA says of a command ("no next heading", "Pass
-next key through", "caps lock on"). A message stays 4 seconds, or until the
+say all), in a focused text field after each key that types, deletes, moves the
+caret or selects its line at the caret again (with a second row of ⣀, dots 7
+and 8, under the cursor's cell or each selected cell), with its review cursor
+the line or object reviewed, and as messages live region text and what NVDA
+says of a command ("no next heading", "Pass next key through", "caps lock
+on"). A message stays 4 seconds, or until the
 next thing shown after a key. It is worded as NVDA's braille is: abbreviated
 roles ("btn", "lnk", "edt", "h2", "lst end"), state cells (⣏⣿⣹ checked, ⣏⣀⣹
 not checked, ⣏⣸⣹ half checked), and the author's aria-brailleroledescription

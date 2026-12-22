@@ -24,6 +24,10 @@ import (
 //   - Browse mode (handleCaretMove, a CursorManagerRegion): the line at
 //     the caret as moving by line, quick navigation and say all take the
 //     caret to it (nvdaBrailleLine), each field's text where it starts.
+//   - A focused text field in focus mode (handleCaretMove, its region
+//     updated by _handlePendingUpdate): after typing, deleting, a caret
+//     key or selecting, its properties and the line at its caret again,
+//     with the cursor or selection marked under it (nvdaBrailleCaret).
 //   - Review (handleReviewMove): the line the review cursor moves to, and
 //     the object object navigation moves the navigator to
 //     (preset.NVDABrailleObject).
@@ -62,11 +66,17 @@ import (
 // when its timeout dismisses it (zero: shown indefinitely), and under
 // what the main buffer had when it came: shown differing from it when the
 // message goes, the display shows the text that went behind it.
+//
+// field is the node of the focused field whose caret the display follows
+// (nvdaBrailleCaret) since its caret moved or its text changed, 0 for
+// none: its region is then updated with its caret, not as the focus
+// object changing (handleUpdate) shows it.
 type nvdaBrailleState struct {
 	ctx, obj, shown, under string
 	reviewing, msg         bool
 	msgKeys                int
 	msgEnd                 time.Time
+	field                  int
 }
 
 // SetNVDABraille turns NVDA's braille display output on or off for b
@@ -119,8 +129,12 @@ func nvdaBrailleShows(a *announcer, review, live bool) bool {
 // empty text. With a message up and no key NVDA got since it came, it goes
 // behind the message, not shown yet; after a key it dismisses the message.
 func nvdaShowBraille(a *announcer, text string) {
-	text = strings.TrimSpace(text)
-	if text == "" {
+	if cells, row, ok := strings.Cut(text, "\n"); ok && strings.TrimSpace(row) != "" {
+		// A field's line with its cursor's or selection's row
+		// (preset.NVDABrailleField), lined up already: a blank line shows
+		// its cursor alone.
+		text = strings.TrimRight(cells, " ") + "\n" + strings.TrimRight(row, " ")
+	} else if text = strings.TrimSpace(text); text == "" {
 		return
 	}
 	nvdaBrailleMessageEnded(a)
@@ -213,10 +227,85 @@ func nvdaBrailleFocus(a *announcer, fe *preset.FocusedElement) {
 		if obj == st.obj || modeOf(a.nvda) == action.NVDAModeBrowse {
 			return
 		}
+		// An editable field (its text changed, say): its region is updated
+		// with its caret, as a caret move updates it (nvdaBrailleCaret).
+		if nvdaBrailleCaret(a, fe) {
+			st.obj = obj
+			return
+		}
 		ctx = st.ctx
 	}
-	st.ctx, st.obj = ctx, obj
+	st.ctx, st.obj, st.field = ctx, obj, 0
 	nvdaShowBraille(a, ctx+" "+obj)
+}
+
+// nvdaBrailleCaret is BrailleHandler.handleCaretMove for the focused
+// editable field fe (a.last when nil), whose caret moved or text changed
+// in focus mode (typing, deleting, the caret keys, selecting): with the
+// field's region the display's last (or braille tethered back to focus
+// automatically), the region is updated (_handlePendingUpdate) and shown
+// again, its properties and the line at its caret (TextInfoRegion), the
+// cursor or selection marked under it (preset.NVDABrailleField). Nothing
+// when that is what the display shows already, nor in browse mode, with
+// braille tethered to review, or for a field whose active descendant is
+// NVDA's focus. It reports whether fe is such a field, whose region it
+// updated (or found as shown).
+func nvdaBrailleCaret(a *announcer, fe *preset.FocusedElement) bool {
+	if fe == nil {
+		fe = a.last
+	}
+	if fe == nil || fe.NodeID == 0 || !nvdaBrailleShows(a, false, false) || !nvdaEditing(a) || a.last == nil || a.last.NodeID != fe.NodeID {
+		return false
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		return false
+	}
+	c := caretOf(a)
+	if c.OK && c.Rich {
+		c = richCaretOf(a)
+	}
+	if !c.OK {
+		return false
+	}
+	st := &a.nvda.braille
+	cc := nvdaBrailleCaretOf(c)
+	cc.Context = st.ctx
+	text := preset.NVDABrailleField(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), cc)
+	nvdaBrailleMessageEnded(a)
+	if st.field == fe.NodeID && text == st.shown && !st.msg {
+		return true
+	}
+	st.field = fe.NodeID
+	nvdaShowBraille(a, text)
+	return true
+}
+
+// nvdaBrailleCaretOf is field c's reading unit at its caret as NVDA's
+// TextInfoRegion takes it (its update): the line (as laid out, wrapped
+// lines too) the caret is on, or with a selection the line its unanchored
+// end is on (the selection's end, one character back, when anchored at its
+// start), the selection restricted to the line; the selection going on
+// past the line's end (its line break) takes in the blank cell after it.
+func nvdaBrailleCaretOf(c fieldCaret) preset.NVDABrailleCaret {
+	text := []rune(c.Text)
+	lines := fieldLines(text, c.Wraps)
+	s, e := min(max(c.Start, 0), len(text)), min(max(c.End, 0), len(text))
+	at := s
+	if e > s && !c.Backward {
+		at = e - 1
+	}
+	l := lines[fieldLineAt(lines, at)]
+	out := preset.NVDABrailleCaret{Value: c.Text, Line: string(text[l.start:l.end]), First: l.start == 0, Cursor: -1}
+	if e <= s {
+		out.Cursor = s - l.start
+		return out
+	}
+	out.SelStart = max(s, l.start) - l.start
+	out.SelEnd = min(e, l.end) - l.start
+	if e > l.end && l.brk {
+		out.SelEnd = l.end - l.start + 1
+	}
+	return out
 }
 
 // nvdaBrailleRoleJS is this element's aria-brailleroledescription, as it
@@ -386,4 +475,14 @@ func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
 // a braille message (nvdaBrailleMessage: not with Show messages Disabled).
 func nvdaBrailleLive(a *announcer, text string) {
 	nvdaBrailleMessage(a, text)
+}
+
+// focusNodeOf is a's focus's node (0 for none): the field a key is pressed
+// in, whose caret NVDA's braille display follows after it
+// (nvdaBrailleCaret) as long as the key leaves the focus there.
+func focusNodeOf(a *announcer) int {
+	if a.last == nil {
+		return 0
+	}
+	return a.last.NodeID
 }

@@ -197,4 +197,56 @@ func TestDescribeAnnouncementNVDABraille(t *testing.T) {
 	if got := DescribeAnnouncement(alone); got != "VoiceOver said nothing this turn.\nNVDA said the same.\nNVDA braille: Saved" {
 		t.Errorf("braille alone: %q", got)
 	}
+	// A text field's cursor row, lined up under its cells.
+	field := State{Announcement: []Announcement{{Text: "Name edt cat\n            ⣀", NVDABraille: true}}}
+	if got, want := DescribeAnnouncement(field), "VoiceOver said nothing this turn.\nNVDA said the same.\nNVDA braille: Name edt cat\n                          ⣀"; got != want {
+		t.Errorf("cursor row: got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A focused text field's region after its caret moved or its text changed
+// (NVDABrailleField): its properties and its line at the caret, with ⣀
+// (cursorShapeFocus, dots 7-8) under the caret's cell or each selected
+// cell (SELECTION_SHAPE) on a row of its own.
+func TestNVDABrailleFieldsCaret(t *testing.T) {
+	textbox, name, notes, placeholder := "textbox", "Name", "Notes", "Your name"
+	input := &FocusedElement{Role: &textbox, Name: &name, NodeID: 1, AXState: AXState{Placeholder: &placeholder}}
+	area := &FocusedElement{Role: &textbox, Name: &notes, NodeID: 2, AXState: AXState{Multiline: true}}
+	for _, c := range []struct {
+		name string
+		fe   *FocusedElement
+		c    NVDABrailleCaret
+		want string
+	}{
+		// After the text: the blank cell TextInfoRegion adds.
+		{"typed", input, NVDABrailleCaret{Value: "cat", Line: "cat", First: true, Cursor: 3}, "Name edt cat\n            ⣀"},
+		{"on t", input, NVDABrailleCaret{Value: "cat", Line: "cat", First: true, Cursor: 2}, "Name edt cat\n           ⣀"},
+		{"selected", input, NVDABrailleCaret{Value: "cat", Line: "cat", First: true, Cursor: -1, SelStart: 0, SelEnd: 2}, "Name edt cat\n         ⣀⣀"},
+		// Empty: its placeholder, the cursor after it.
+		{"empty", input, NVDABrailleCaret{Line: "", First: true, Cursor: 0}, "Name edt Your name\n                   ⣀"},
+		{"first line", area, NVDABrailleCaret{Value: "one\ntwo", Line: "one", First: true, Cursor: 0}, "Notes mln edt one\n              ⣀"},
+		{"first line with context", area, NVDABrailleCaret{Value: "one\ntwo", Line: "one", First: true, Context: "N lmk navi", Cursor: 0}, "N lmk navi Notes mln edt one\n                         ⣀"},
+		// Another line: alone (hidePreviousRegions).
+		{"next line", area, NVDABrailleCaret{Value: "one\ntwo", Line: "two", Cursor: 1}, "two\n ⣀"},
+		{"blank line", area, NVDABrailleCaret{Value: "one\n", Line: "", Cursor: 0}, "\n⣀"},
+		// The selection past the line's end: its blank cell too.
+		{"line break selected", area, NVDABrailleCaret{Value: "one\ntwo", Line: "one", First: true, Cursor: -1, SelStart: 2, SelEnd: 4}, "Notes mln edt one\n                ⣀⣀"},
+		// Leading blanks stay as cells.
+		{"indented", area, NVDABrailleCaret{Value: "x\n  two", Line: "  two", Cursor: 3}, "  two\n   ⣀"},
+		{"context", input, NVDABrailleCaret{Value: "c", Line: "c", First: true, Cursor: 1, Context: "F lmk form"}, "F lmk form Name edt c\n                     ⣀"},
+	} {
+		if got := NVDABrailleField(nil, nil, c.fe, c.c); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if got := NVDABrailleCellsOf(c.want); strings.Contains(got, "\n") {
+			t.Errorf("%s: cells %q", c.name, got)
+		}
+	}
+	// On focus, the text as before, with no cursor row.
+	value := "cat"
+	focused := *input
+	focused.Value = &value
+	if got := nvdaBrailleOf(nil, &focused); got != "Name edt cat" {
+		t.Errorf("focus: %q", got)
+	}
 }

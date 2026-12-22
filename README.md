@@ -1786,8 +1786,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     spoken label ("unavailable", "opens list").
   - The order is `getPropertiesBraille`'s: name, value, states, role, error message, description, details ("has
     cmnt"), keyboard shortcut, position ("2 of 5", "lv 3"), current, placeholder; a text field's text at its caret
-    follows. So `<button aria-braillelabel="OK" aria-brailleroledescription="bttn">Okay</button>` focused shows
-    "Okay bttn" for NVDA, where VoiceOver's display shows "OK bttn".
+    follows (its line, with its cursor or selection once the caret moves or the text changes). So
+    `<button aria-braillelabel="OK" aria-brailleroledescription="bttn">Okay</button>` focused shows "Okay bttn" for
+    NVDA, where VoiceOver's display shows "OK bttn".
   - The author's `aria-brailleroledescription` replaces the role: Chromium gives NVDA the IA2 attribute
     `brailleroledescription` (`ax_platform_node_base.cc`), which `Ia2Web._get_roleTextBraille` reads on focus and
     `virtualBuffers/gecko_ia2.py` keeps as the buffer's `roleTextBraille` in browse mode. It wins over a landmark's
@@ -1802,6 +1803,17 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     it reaches) take it there: each field's text where it starts, before its content ("h1 Top", "Main lmk navi smp
     lnk Home bttn Okay", "⣏⣿⣹ chk Agree"), "clk" before a clickable element that is otherwise layout, "lst end" /
     "tbl end" where a container ends on the line, a table cell its "r2 c3" and column header text.
+  - A focused text field, in focus mode (`handleCaretMove`, the field's `TextInfoRegion` updated in
+    `_handlePendingUpdate`): typing, Backspace / Delete, the caret keys (arrows, Home / End, Page Up / Down, by
+    word, line, paragraph or sentence) and selecting with Shift show the field's region again whenever its text or
+    caret changed: its properties as on focus, then the line at the caret. Under it, on a row of its own that
+    `DescribeAnnouncement` lines up, ⣀ (dots 7-8) marks the cursor (`cursorShapeFocus` 192, `showCursor` on), under
+    the caret's cell, the blank cell after the text when the caret is at its end; with a selection no cursor, each
+    selected cell marked instead (`SELECTION_SHAPE`, `showSelection` on), the selection restricted to the line its
+    moving end is on. Typing "cat" into `<input aria-label="Name">` ends with "Name edt cat" and ⣀ after the "t";
+    ArrowLeft moves it under the "t"; Shift+Home marks "ca". On a textarea's line other than its first the line is
+    shown alone (`hidePreviousRegions`): ArrowDown onto "two" shows "two". The field's text changing otherwise
+    (the focus object updating) shows it the same way. Not in browse mode, nor with braille tethered to review.
   - Review: the line the review cursor moves to, and the object object navigation moves the navigator to.
   - Messages (`braille.handler.message`): these `ui.message`s, which NVDA always brailles too
     (`ui.py`), whatever the tether: quick navigation's "no next heading" (and the other quick navigation errors),
@@ -1824,7 +1836,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     the review cursor; to focus not the review cursor; to review not focus or the caret. With the braille mode on
     speech output (NVDA+Alt+T) the display shows NVDA's speech, already its feed, so nothing is added.
   - Not simulated: the display's width (the announcement is the whole text from where the display starts), the
-    selection and caret position, and formatting.
+    cursor on focus (it is marked from the first caret move or edit), the browse mode caret's and the review
+    cursor's position (`cursorShapeReview`, dot 8), the Braille panel's Show cursor, Cursor shape and Show
+    selection settings (NVDA's defaults always), a rich text editor's fields on its line, and formatting.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >

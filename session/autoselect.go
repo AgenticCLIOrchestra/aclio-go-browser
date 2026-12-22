@@ -127,4 +127,9 @@ func pageSelectionChange(a *announcer, focusPending bool) {
 		return
 	}
 	detectSelectionChange(a)
+	// NVDA's braille display, following the field's caret already, shows
+	// the selection (nvdabraille.go).
+	if a.last != nil && a.last.NodeID != 0 && a.nvda.braille.field == a.last.NodeID {
+		nvdaBrailleCaret(a, nil)
+	}
 }
