@@ -291,6 +291,11 @@ func TestNVDABrailleAutoTether(t *testing.T) {
 	review(a)
 	nvdaBrailleNavigator(a, &preset.FocusedElement{NodeID: 2})
 	isReview(t, "navigator move", a, true)
+	nvdaBrailleCaret(a, &preset.FocusedElement{NodeID: 3})
+	isReview(t, "caret move", a, false)
+	review(a)
+	nvdaBrailleAutoTether(a, false) // the document gaining focus (announcer.go)
+	isReview(t, "document focus", a, false)
 
 	// No display: the tether stays at focus.
 	b, a := nvdaBrailleTestBrowser()
