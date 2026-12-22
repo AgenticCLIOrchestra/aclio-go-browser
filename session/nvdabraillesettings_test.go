@@ -50,7 +50,7 @@ func TestNVDABrailleCursorSettings(t *testing.T) {
 	// The review cursor's shape is cursorShapeReview's.
 	st.settings.BrailleCursorShapeReview = 0xC0
 	a.said = nil
-	withReview(a, st, func() {
+	withReview(st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
@@ -222,7 +222,7 @@ func TestNVDABrailleReviewRoutingMovesCaret(t *testing.T) {
 	buf := nvdaBrailleTestBuf("now")
 	st.settings.BrailleReviewRoutingMovesSystemCaret = preset.NVDAReviewRoutingAutoTethered
 	setCursor(st, buf, 0, 0)
-	withReview(a, st, func() {
+	withReview(st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
@@ -240,7 +240,7 @@ func TestNVDABrailleReviewRoutingMovesCaret(t *testing.T) {
 	}
 	// Tethered to review, only Always moves it.
 	st.brailleConf.tether = tetherReview
-	withReview(a, st, func() {
+	withReview(st, func() {
 		setCursor(st, buf, 0, 0)
 		nvdaBrailleLine(a, buf, 0, 0, false)
 	})
@@ -262,7 +262,8 @@ func TestNVDABrailleAutoTether(t *testing.T) {
 		return st.settings.BrailleCursorShapeFocus, st.settings.BrailleCursorShapeReview
 	}
 	review := func(a *announcer) {
-		withReview(a, a.nvda, func() {})
+		nvdaBrailleAutoTether(a, true)
+		withReview(a.nvda, func() {})
 	}
 	newA := func() *announcer {
 		_, a := nvdaBrailleTestBrowser()
@@ -278,6 +279,9 @@ func TestNVDABrailleAutoTether(t *testing.T) {
 
 	a := newA()
 	isReview(t, "start", a, false)
+	// A read of the review cursor (mark start, symbol, navigator object) is no move.
+	withReview(a.nvda, func() {})
+	isReview(t, "review read", a, false)
 	review(a)
 	isReview(t, "review move", a, true)
 	if f, r := cycled(a); f != 0xC0 || r == 0x80 {

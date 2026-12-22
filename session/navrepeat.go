@@ -157,7 +157,7 @@ func caretToReview(a *announcer, st *nvdaState, full *vbuf) (string, error) {
 func fieldCaretToReview(a *announcer, st *nvdaState, full *vbuf, c fieldCaret) (string, error) {
 	text := []rune(c.Text)
 	pos := 0
-	withReview(a, st, func() {
+	withReview(st, func() {
 		reviewText(a, st, full)
 		// The review text's lines are the field's (fieldReviewText): a
 		// wrapped one ends with no line break.
@@ -181,7 +181,7 @@ func fieldCaretToReview(a *announcer, st *nvdaState, full *vbuf, c fieldCaret) (
 // full: its line and offset there, false when its text is empty.
 func reviewInBuffer(a *announcer, st *nvdaState, full *vbuf) (int, int, bool) {
 	l, off, ok := 0, 0, false
-	withReview(a, st, func() {
+	withReview(st, func() {
 		buf := reviewText(a, st, full)
 		if len(buf.lines) == 0 {
 			return
