@@ -1046,16 +1046,24 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 	case !left && at+1 < len(starts):
 		d.pan = starts[at+1]
 	case left:
-		if !voBrailleCrossLine(a, d, false) {
+		ok, same := voBrailleCrossLine(a, d, false)
+		if !ok {
 			return label + fmt.Sprintf("the braille display already shows the start of the page's first line (%q): it didn't move.", preset.VoiceOverBrailleWindow(d.row.Line, d.pan, wrap)) + rest
 		}
 		starts = preset.VoiceOverBrailleWindows(d.row.Line, wrap)
 		d.pan, crossed = starts[len(starts)-1], "previous"
+		if same {
+			crossed = "earlier part of the"
+		}
 	default:
-		if !voBrailleCrossLine(a, d, true) {
+		ok, same := voBrailleCrossLine(a, d, true)
+		if !ok {
 			return label + fmt.Sprintf("the braille display already shows the end of the page's last line (%q): it didn't move.", preset.VoiceOverBrailleWindow(d.row.Line, d.pan, wrap)) + rest
 		}
 		d.pan, crossed = 0, "next"
+		if same {
+			crossed = "rest of the"
+		}
 	}
 	cells := preset.VoiceOverBrailleWindow(d.row.Line, d.pan, wrap)
 	a.said = append(a.said, preset.Announcement{Text: preset.VoiceOverBrailleShow(d.row, d.pan, a.brailleLayout), Braille: true})
@@ -1069,12 +1077,22 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 // voBrailleCrossLine makes d's row the next visual line of its walk (forward) or
 // the previous one, skipping lines that show nothing, and reports whether
 // there was one.
-func voBrailleCrossLine(a *announcer, d *voBrailleDisplay, forward bool) bool {
+//
+// same reports that the row moved to continues the visual line d showed, which
+// was cut at voBrailleMaxSide items.
+func voBrailleCrossLine(a *announcer, d *voBrailleDisplay, forward bool) (ok, same bool) {
 	if d.t == nil {
-		return false
+		return false, false
 	}
 	was, wasLo, wasHi := d.row, d.lo, d.hi
 	lo, hi := d.lo, d.hi
+	if a.brailleLayout.SingleItem {
+		// every line is one item
+	} else if forward && hi < len(d.walk) {
+		same = voBrailleSameLine(voBrailleBoxOf(a, d, d.walk[hi-1]), voBrailleBoxOf(a, d, d.walk[hi]))
+	} else if !forward && lo > 0 {
+		same = voBrailleSameLine(voBrailleBoxOf(a, d, d.walk[lo-1]), voBrailleBoxOf(a, d, d.walk[lo]))
+	}
 	for {
 		if forward {
 			if hi >= len(d.walk) {
@@ -1090,9 +1108,10 @@ func voBrailleCrossLine(a *announcer, d *voBrailleDisplay, forward bool) bool {
 			lo, hi = start, lo
 		}
 		if voBrailleShowItems(a, d, lo, hi); d.row.Line != "" {
-			return true
+			return true, same
 		}
+		same = false
 	}
 	d.row, d.lo, d.hi = was, wasLo, wasHi
-	return false
+	return false, false
 }

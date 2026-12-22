@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -158,5 +159,38 @@ func TestVOBraillePannedLines(t *testing.T) {
 	voShowDisplay(a, voBrailleAround(a, tr, tr.byID["d"], "Delta", b))
 	if len(a.said) != 1 || a.said[0].Text != "dog and then runs far away. Delta\n                            ⣀⣀⣀⣀⣀" {
 		t.Fatalf("following the cursor %+v", a.said)
+	}
+}
+
+// A line cut at voBrailleMaxSide items goes on with the rest of the same
+// visual line when panned past, and is not called the next line.
+func TestVOBraillePannedLongLine(t *testing.T) {
+	const n = 30
+	ids := make([]string, n)
+	nodes := []cdpAXNode{}
+	for i := range ids {
+		ids[i] = fmt.Sprintf("n%d", i)
+		nodes = append(nodes, voAXNode(ids[i], "StaticText", true, fmt.Sprintf("w%d", i)))
+	}
+	nodes = append([]cdpAXNode{voAXNode("1", "RootWebArea", true, "Page", ids...)}, nodes...)
+	tr := voTreeOf(nodes)
+	boxes := map[int]voBrailleBox{}
+	for _, id := range ids {
+		boxes[tr.byID[id]] = voBrailleBox{true, 0, 20, 0, 20}
+	}
+	a := &announcer{brailleOut: true}
+	voShowDisplay(a, voBrailleAround(a, tr, tr.byID["n0"], "w0", boxes))
+	d := a.vo.brailleShown
+	if d.hi-d.lo > voBrailleMaxSide+1 {
+		t.Fatalf("line shows items %d-%d, want at most %d", d.lo, d.hi, voBrailleMaxSide+1)
+	}
+	right, _ := voBrailleChordOf("k+Space")
+	rcmd, _ := voBrailleCommandOf(right)
+	var got string
+	for i := 0; i < 20 && !strings.Contains(got, "rest of the line"); i++ {
+		got = voBraillePanned(a, right, rcmd)
+	}
+	if !strings.Contains(got, "rest of the line") || strings.Contains(got, "next line") {
+		t.Errorf("got %q, want the rest of the line", got)
 	}
 }
