@@ -75,9 +75,12 @@ func loadCursor(st *nvdaState, c cursorState) {
 func withReview(st *nvdaState, fn func()) {
 	browse := saveCursor(st)
 	loadCursor(st, st.review)
+	was := st.braille.reviewing
+	st.braille.reviewing = true // what it reads is the review cursor's, for NVDA's braille (nvdabraille.go)
 	defer func() {
 		st.review = saveCursor(st)
 		loadCursor(st, browse)
+		st.braille.reviewing = was
 	}()
 	fn()
 }
@@ -961,6 +964,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	reviewAt(a, st, buf, to)
 	fe := objectElement(buf, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)...)
+	nvdaBrailleNavigator(a, fe) // NVDA's braille display, when on (nvdabraille.go)
 }
 
 // chromiumFocused reports whether Chromium gives object n the focused state

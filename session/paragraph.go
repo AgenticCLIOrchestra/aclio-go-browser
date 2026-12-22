@@ -280,6 +280,7 @@ func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int, errors bool) {
 	}
 	items, stack := speakSegsMarks(localeOf(a), buf, rangeSegs(buf, l0, o0, l1, o1), nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
 	sayNVDA(a, items...)
+	nvdaBrailleLine(a, buf, l0, true) // NVDA's braille display, when on, the line once (nvdabraille.go)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l0, o0)
 }

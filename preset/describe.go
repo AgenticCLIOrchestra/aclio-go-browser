@@ -30,7 +30,8 @@ func DescribeFocused(s State) string {
 // line, in order, an item a reader cut itself off from marked "(cut off)".
 // What VoiceOver showed on its braille display (Preset.VoiceOverBraille) is
 // one "VoiceOver braille: …" line each (its dots 7-8 row lined up under it),
-// after VoiceOver's feed.
+// after VoiceOver's feed; what NVDA showed on its (Preset.NVDABraille) one
+// "NVDA braille: …" line each, after NVDA's feed.
 // NVDA's part is one line when it said the same, and the
 // whole is one line when neither said anything. NVDA's mode
 // (State.NVDAMode) doesn't change it: VoiceOver, a separate program, speaks
@@ -58,11 +59,25 @@ func speechModeNote(m NVDASpeechMode) string {
 
 func describeAnnouncement(s State) string {
 	vo, nvda := voiceOverLines(s.Announcement), nvdaLines(s.Announcement)
-	braille := brailleLines(s.Announcement)
-	if len(vo) == 0 && len(nvda) == 0 && braille == "" {
+	braille, nvdaBraille := brailleLines(s.Announcement), nvdaBrailleLines(s.Announcement)
+	if len(vo) == 0 && len(nvda) == 0 && braille == "" && nvdaBraille == "" {
 		return "VoiceOver and NVDA said nothing this turn."
 	}
-	return describeSaid("VoiceOver", vo) + braille + "\n" + describeNVDA(vo, nvda)
+	return describeSaid("VoiceOver", vo) + braille + "\n" + describeNVDA(vo, nvda) + nvdaBraille
+}
+
+// nvdaBrailleLines is what NVDA showed on its braille display
+// (Preset.NVDABraille), one "NVDA braille: …" line each, each after a
+// newline, in order; "" when it showed nothing (always, with the display
+// off).
+func nvdaBrailleLines(as []Announcement) string {
+	var b strings.Builder
+	for _, a := range as {
+		if a.NVDABraille {
+			b.WriteString("\nNVDA braille: " + a.Text)
+		}
+	}
+	return b.String()
 }
 
 // brailleLines is what VoiceOver showed on its braille display

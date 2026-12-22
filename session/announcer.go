@@ -115,7 +115,10 @@ type announcer struct {
 	brailleOut bool
 	// brailleLayout is the preset's VoiceOverBrailleLayout, VoiceOver
 	// Utility's Braille > Layout for that display.
-	brailleLayout   preset.VoiceOverBrailleLayout
+	brailleLayout preset.VoiceOverBrailleLayout
+	// nvdaBrailleOut is the preset's NVDABraille: NVDA shows what it
+	// reports on a braille display (nvdabraille.go).
+	nvdaBrailleOut  bool
 	instructionsOff bool
 	helpTags        preset.VoiceOverHelpTags
 	customActions   preset.VoiceOverCustomActions
@@ -1766,7 +1769,8 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, nvdaBrailleOut: b.nvdaBraille,
+		instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, voQuickNav: b.voiceOverQuickNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
@@ -2022,6 +2026,11 @@ func processLocked(a *announcer) {
 						var earcon []preset.Announcement
 						if it.VoiceOver && voPoliteness[i] == "assertive" {
 							earcon = []preset.Announcement{{Text: voSoundAlert, VoiceOver: true}}
+						}
+						// NVDA brailles it too, with its braille display on
+						// (nvdabraille.go).
+						if it.NVDA {
+							nvdaBrailleLive(a, it.Text)
 						}
 						// During a say all of this batch NVDA speaks it within
 						// the say all (see sayAllLiveAt); VoiceOver, not

@@ -78,6 +78,22 @@ type Preset struct {
 	// to indicate VoiceOver cursor" and "Use word wrap". The zero value is
 	// Apple's default, each on. Without VoiceOverBraille it does nothing.
 	VoiceOverBrailleLayout VoiceOverBrailleLayout
+	// NVDABraille turns on a simulated refreshable braille display for
+	// NVDA, for a preset that perceives the focused element, the
+	// counterpart of VoiceOverBraille: what NVDA reports on focus, in
+	// browse mode (by line, quick navigation, say all), with its review
+	// cursor and for a live region is shown on it too, as an Announcement
+	// with NVDABraille set (rendered "NVDA braille: …" by
+	// DescribeAnnouncement, after NVDA's feed). It is worded as NVDA's
+	// braille is (preset/nvda_braille.go, from NVDA's braille/labels.py and
+	// regions/properties.py): abbreviated roles ("btn", "lnk", "edt",
+	// "h2"), state cells ("⣏⣿⣹" checked, "⣏⣀⣹" not checked), the author's
+	// aria-brailleroledescription in place of the role, and on focus the
+	// ancestors that changed first (focusContextPresentation's
+	// "changedContext"). NVDA never reads aria-braillelabel. VoiceOver is
+	// unaffected. The zero value is off: no braille display, and nothing
+	// changes.
+	NVDABraille bool
 	// VoiceOverInstructionsOff turns off VoiceOver Utility's Verbosity >
 	// Hints > "Speak instructions for using the item in the VoiceOver
 	// cursor" ("Have VoiceOver automatically read instructions, if

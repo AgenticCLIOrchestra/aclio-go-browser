@@ -178,6 +178,12 @@ const (
 	tetherCount
 )
 
+// follows is what NVDA's braille display follows tethered t
+// (BrailleHandler.handleGainFocus, handleCaretMove, handleReviewMove).
+func (t brailleTether) follows() string {
+	return [...]string{"focus, the browse mode caret and, as it moves, the review cursor", "focus and the browse mode caret, not the review cursor", "the review cursor alone, not focus or the browse mode caret"}[t]
+}
+
 // label is t's display string.
 func (t brailleTether) label() string {
 	return [...]string{"automatically", "to focus", "to review"}[t]
@@ -298,12 +304,21 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 		}
 		c.tether = (c.tether + 1) % tetherCount
 		sayNVDA(a, nvdalocale.TF(localeOf(a), "", "Braille tethered %s", tr(a, c.tether.label())))
+		if a.nvdaBrailleOut {
+			return "NVDA tethered braille " + c.tether.label() + " (braille.tetherTo): its braille display now follows " + c.tether.follows() + "." + kept, true, nil
+		}
 		return "NVDA tethered braille " + c.tether.label() + " (braille.tetherTo); there is no braille display, so nothing else changes." + kept, true, nil
 	case is("NVDA+alt+t"):
 		c := &st.brailleConf
 		c.speechOutput = !c.speechOutput
 		label := map[bool]string{false: "follow cursors", true: "display speech output"}[c.speechOutput]
 		sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Braille mode {brailleMode}", map[string]string{"brailleMode": tr(a, label)}))
+		switch {
+		case a.nvdaBrailleOut && c.speechOutput:
+			return "NVDA set its braille mode to " + label + " (braille.mode): its braille display now shows what NVDA speaks, already in NVDA's feed, so no \"NVDA braille\" lines are given until NVDA+Alt+T sets it back to follow cursors." + kept, true, nil
+		case a.nvdaBrailleOut:
+			return "NVDA set its braille mode to " + label + " (braille.mode): its braille display follows focus and the review cursor again (braille.tetherTo " + c.tether.label() + ")." + kept, true, nil
+		}
 		return "NVDA set its braille mode to " + label + " (braille.mode); there is no braille display, so nothing else changes." + kept, true, nil
 	case is("NVDA+alt+k"):
 		now := clock()
@@ -313,10 +328,16 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 			if !st.brailleConf.speechOutput {
 				st.brailleScrollPending = now.Add(brailleMessageTimeout)
 			}
+			if a.nvdaBrailleOut {
+				return "NVDA starts braille's automatic scrolling; the simulated braille display gives each thing it shows whole (\"NVDA braille: …\"), so nothing else changes (pressed again within its message timeout, 4 seconds, it says it disabled it)." + kept, true, nil
+			}
 			return "NVDA would start braille's automatic scrolling, but there is no braille display, so nothing scrolls (pressed again within its message timeout, 4 seconds, it says it disabled it)." + kept, true, nil
 		}
 		sayNVDA(a, tr(a, "Automatic scrolling disabled"))
 		st.brailleScrollPending = time.Time{}
+		if a.nvdaBrailleOut {
+			return "NVDA cancelled braille's automatic scrolling before it began; nothing changes on its braille display." + kept, true, nil
+		}
 		return "NVDA cancelled braille's automatic scrolling before it began; there is no braille display, so nothing changes." + kept, true, nil
 	case is("NVDA+alt+l"), is("NVDA+alt+j"):
 		step := brailleScrollRateStep
@@ -328,6 +349,9 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 		// valueToPercentage, Python's round (to even).
 		pct := int(math.RoundToEven((c.scrollRate - brailleMinScrollRate) / (brailleMaxScrollRate - brailleMinScrollRate) * 100))
 		sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Scroll rate {rate}", map[string]string{"rate": fmt.Sprint(pct)}))
+		if a.nvdaBrailleOut {
+			return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); the simulated braille display gives each thing it shows whole, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
+		}
 		return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); there is no braille display, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
 	case is("NVDA+control+alt+t"):
 		sayNVDA(a, tr(a, "Touch interaction not supported"))

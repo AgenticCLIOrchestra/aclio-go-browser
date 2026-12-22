@@ -135,6 +135,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverBraille {
 		text += "\n\n" + voiceOverBrailleGuide
 	}
+	if p.NVDABraille {
+		text += "\n\n" + nvdaBrailleGuide
+	}
 	if g := voiceOverHintsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -313,6 +316,17 @@ of a text field's insertion point. With Braille Keyboard Input on (VO+Y),
 d+Space and k+Space pan the display left and right, a word never split, on
 to the previous or next line at either end, without moving the VoiceOver
 cursor.`
+
+// nvdaBrailleGuide tells an agent whose preset turns on NVDA's braille
+// display output (preset.Preset's NVDABraille) what it shows.
+const nvdaBrailleGuide = `NVDA shows what it reports on a braille display here, given as "NVDA braille:
+…" after what NVDA said: on focus the ancestors that changed and the focused
+object, in browse mode the line at the caret (by line, quick navigation and
+say all), with its review cursor the line or object reviewed, and live region
+text. It is worded as NVDA's braille is: abbreviated roles ("btn", "lnk",
+"edt", "h2", "lst end"), state cells (⣏⣿⣹ checked, ⣏⣀⣹ not checked, ⣏⣸⣹ half
+checked), and the author's aria-brailleroledescription in place of the role.
+NVDA never reads aria-braillelabel.`
 
 // voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
 // off that it won't hear them.
