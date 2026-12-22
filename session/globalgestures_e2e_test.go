@@ -436,13 +436,19 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 			t.Errorf("%s: the panel stayed open", c.key)
 		}
 	}
-	// The Braille and Input Composition panels, none of whose controls is
-	// simulated, open with focus on the categories list, as
-	// NVDA+Control+W's Magnifier panel; VoiceOver hears none of it.
+	// The Braille panel opens on its Show messages combo box.
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Alt+l")); len(vo) != 0 || len(nvda) < 8 || !reflect.DeepEqual(nvda[:8],
+		[]string{"NVDA Settings: Braille (normal configuration)", "dialog", "Braille", "property page", "Show messages", "combo box", "Use timeout", "collapsed"}) {
+		t.Errorf("NVDA+Alt+l: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("Escape"))
+	// The Input Composition panel, none of whose controls is simulated,
+	// opens with focus on the categories list, as NVDA+Control+W's
+	// Magnifier panel; VoiceOver hears none of it.
 	for _, c := range []struct {
 		key  string
 		kind settingsPanelKind
-	}{{"NVDA+Alt+l", panelBraille}, {"NVDA+Alt+i", panelInputComposition}} {
+	}{{"NVDA+Alt+i", panelInputComposition}} {
 		title := settingsPanels[c.kind].title
 		want := []string{"NVDA Settings: " + title + " (normal configuration)", "dialog", "Categories:", "list"}
 		nvda, vo, results := browseStep(t, b, press(c.key))
