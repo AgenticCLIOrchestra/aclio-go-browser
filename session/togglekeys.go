@@ -59,7 +59,7 @@ func reportToggleKey(a *announcer, base string, on bool) {
 	if on {
 		state = "on"
 	}
-	sayNVDA(a, tr(a, keyLabels[base])+" "+tr(a, state))
+	messageNVDA(a, tr(a, keyLabels[base])+" "+tr(a, state))
 }
 
 // capsLockNVDAKey reports whether b's Caps Lock is one of NVDA's modifier

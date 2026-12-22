@@ -413,6 +413,17 @@ type NVDASettings struct {
 	// 0: no run is counted. A shorter run is spoken one symbol at a time,
 	// each symbol processed on its own.
 	SymbolRepeatAnnounceThreshold int
+	// BrailleShowMessages is whether and how long NVDA's braille display
+	// shows its messages (braille.showMessages, the Braille panel's "Show
+	// messages"): every ui.message ("no next heading", "Pass next key
+	// through") and a live region's text, with Preset.NVDABraille on. ""
+	// is NVDA's default, NVDABrailleMessagesUseTimeout.
+	BrailleShowMessages NVDABrailleShowMessages
+	// BrailleMessageTimeout is how many seconds a braille message stays
+	// with BrailleShowMessages NVDABrailleMessagesUseTimeout
+	// (braille.messageTimeout, the Braille panel's "Message timeout
+	// (sec)"): 0 is NVDA's default, 4; configSpec takes 1 to 20.
+	BrailleMessageTimeout int
 	// UseDefaultDictionary and UseVoiceDictionary: NVDA applies the default
 	// speech dictionary (DefaultDictionary) and the voice's (VoiceDictionaries)
 	// to its speech: the Speech panel's "Speech dictionaries" check list
@@ -1507,7 +1518,45 @@ const (
 	nvdaLinesPerPage                = 25
 	nvdaMaxSelectionReportingLength = 512
 	nvdaSymbolRepeatAnnounce        = 4
+	nvdaBrailleMessageTimeout       = 4
 )
+
+// NVDABrailleShowMessages is braille.showMessages (configFlags'
+// ShowMessages, its 0, 1 and 2).
+type NVDABrailleShowMessages string
+
+const (
+	// NVDABrailleMessagesDisabled: no message is shown ("Disabled").
+	NVDABrailleMessagesDisabled NVDABrailleShowMessages = "disabled"
+	// NVDABrailleMessagesUseTimeout: a message is shown for
+	// BrailleMessageTimeout seconds ("Use timeout", the default).
+	NVDABrailleMessagesUseTimeout NVDABrailleShowMessages = "useTimeout"
+	// NVDABrailleMessagesShowIndefinitely: a message stays until what
+	// follows a key replaces it ("Show indefinitely").
+	NVDABrailleMessagesShowIndefinitely NVDABrailleShowMessages = "showIndefinitely"
+)
+
+// NVDABrailleShowMessagesValues are NVDABrailleShowMessages' values in
+// NVDA's order (ShowMessages' 0, 1, 2).
+var NVDABrailleShowMessagesValues = []NVDABrailleShowMessages{NVDABrailleMessagesDisabled, NVDABrailleMessagesUseTimeout, NVDABrailleMessagesShowIndefinitely}
+
+// NVDABrailleShowMessagesOf is s's BrailleShowMessages, "" being
+// NVDABrailleMessagesUseTimeout.
+func NVDABrailleShowMessagesOf(s NVDASettings) NVDABrailleShowMessages {
+	if s.BrailleShowMessages == "" {
+		return NVDABrailleMessagesUseTimeout
+	}
+	return s.BrailleShowMessages
+}
+
+// NVDABrailleMessageTimeoutOf is s's BrailleMessageTimeout in seconds, 0
+// being 4.
+func NVDABrailleMessageTimeoutOf(s NVDASettings) int {
+	if s.BrailleMessageTimeout == 0 {
+		return nvdaBrailleMessageTimeout
+	}
+	return s.BrailleMessageTimeout
+}
 
 // NVDASpellingErrorsOf is how s reports spelling and grammar errors as text
 // is read: with speech, with NVDA's error sound, and whether at all
@@ -1737,6 +1786,8 @@ func NVDADefaults() NVDASettings {
 		MaxSelectionReportingLength:            nvdaMaxSelectionReportingLength,
 		CLDRSymbols:                            true,
 		SymbolRepeatAnnounceThreshold:          nvdaSymbolRepeatAnnounce,
+		BrailleShowMessages:                    NVDABrailleMessagesUseTimeout,
+		BrailleMessageTimeout:                  nvdaBrailleMessageTimeout,
 		UseDefaultDictionary:                   true,
 		UseVoiceDictionary:                     true,
 		Math:                                   NVDAMathDefaults(),
@@ -1921,6 +1972,8 @@ func validateNVDASettings(s NVDASettings) error {
 		{"MaxSelectionReportingLength", s.MaxSelectionReportingLength, 1, 10000},
 		// configSpec's 0 to 100, its 0 being NVDASymbolRepeatAnnounceOff.
 		{"SymbolRepeatAnnounceThreshold", s.SymbolRepeatAnnounceThreshold, 1, 100},
+		// configSpec's braille.messageTimeout, min=1, max=20.
+		{"BrailleMessageTimeout", s.BrailleMessageTimeout, 1, 20},
 	} {
 		if n.name == "MaxLineLength" && n.v == NVDAMaxLineLengthUnbounded {
 			continue // NVDA's 0: no limit
@@ -1939,6 +1992,10 @@ func validateNVDASettings(s NVDASettings) error {
 			}
 			errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, or 0 for NVDA's default)", n.name, n.v, n.min, n.max))
 		}
+	}
+	if s.BrailleShowMessages != "" && !slices.Contains(NVDABrailleShowMessagesValues, s.BrailleShowMessages) {
+		errs = append(errs, fmt.Errorf("NVDASettings.BrailleShowMessages: unknown value %q (%q, %q or %q, or \"\" for NVDA's default)",
+			s.BrailleShowMessages, NVDABrailleMessagesDisabled, NVDABrailleMessagesUseTimeout, NVDABrailleMessagesShowIndefinitely))
 	}
 	for _, e := range []struct {
 		name string

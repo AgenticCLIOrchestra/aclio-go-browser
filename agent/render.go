@@ -322,11 +322,13 @@ cursor.`
 const nvdaBrailleGuide = `NVDA shows what it reports on a braille display here, given as "NVDA braille:
 …" after what NVDA said: on focus the ancestors that changed and the focused
 object, in browse mode the line at the caret (by line, quick navigation and
-say all), with its review cursor the line or object reviewed, and live region
-text. It is worded as NVDA's braille is: abbreviated roles ("btn", "lnk",
-"edt", "h2", "lst end"), state cells (⣏⣿⣹ checked, ⣏⣀⣹ not checked, ⣏⣸⣹ half
-checked), and the author's aria-brailleroledescription in place of the role.
-NVDA never reads aria-braillelabel.`
+say all), with its review cursor the line or object reviewed, and as messages
+live region text and what NVDA says of a command ("no next heading", "Pass
+next key through", "caps lock on"). A message stays 4 seconds, or until the
+next thing shown after a key. It is worded as NVDA's braille is: abbreviated
+roles ("btn", "lnk", "edt", "h2", "lst end"), state cells (⣏⣿⣹ checked, ⣏⣀⣹
+not checked, ⣏⣸⣹ half checked), and the author's aria-brailleroledescription
+in place of the role. NVDA never reads aria-braillelabel.`
 
 // voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
 // off that it won't hear them.
@@ -1098,6 +1100,18 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if m := nvdaMathGuide(s); m != "" {
 		lines = append(lines, m)
+	}
+	if p.NVDABraille {
+		switch preset.NVDABrailleShowMessagesOf(s) {
+		case preset.NVDABrailleMessagesDisabled:
+			lines = append(lines, `NVDA's braille display shows no messages (Show messages "Disabled"): no live region text and nothing NVDA says of a command.`)
+		case preset.NVDABrailleMessagesShowIndefinitely:
+			lines = append(lines, `NVDA's braille messages stay until the next thing shown after a key (Show messages "Show indefinitely").`)
+		default:
+			if n := preset.NVDABrailleMessageTimeoutOf(s); n != preset.NVDABrailleMessageTimeoutOf(d) {
+				lines = append(lines, fmt.Sprintf(`NVDA's braille messages stay %d seconds (4 by default), or until the next thing shown after a key.`, n))
+			}
+		}
 	}
 	if len(lines) == 0 {
 		return ""

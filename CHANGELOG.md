@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.390.0] - 2026-12-22
+
+### Added
+- NVDA's braille display (`Preset.NVDABraille`) shows NVDA's messages: every `ui.message` the simulation models also goes to `braille.handler.message` (`ui.py`), as "NVDA braille: …", whatever the tether. Among them quick navigation's "no next heading" and its other errors, "Pass next key through" (NVDA+F2), "No next occurrence" / "No previous occurrence" (NVDA+F3), the toggle keys' "caps lock on", the setting toggles' messages (NVDA+5, NVDA+U, … and those bound with `NVDASettings.Gestures`), "Focus mode" / "Browse mode" with `passThroughAudioIndication` off (by default only the sound plays, so nothing is shown), braille's, the magnifier's and the configuration's keys' messages ("Braille tethered to focus", "Configuration saved"). Object and text speech isn't a message. Not asleep, nor with the braille mode on speech output. Before, only live region text was shown
+  - A message stays `braille.messageTimeout` seconds; what the display gets meanwhile goes behind it, unless NVDA got a key since: then the next thing shown dismisses it (`_doNewObject` / `_handlePendingUpdate`, `keyboardHandler.keyCounter` past `_keyCountForLastMessage`; a key NVDA passes through isn't counted). When the timeout ends, what went behind it is shown, if anything did
+  - VoiceOver is unchanged: its braille (`Preset.VoiceOverBraille`) and every speech feed are byte-identical. With `Preset.NVDABraille` off nothing changes
+- `NVDASettings.BrailleShowMessages` (`braille.showMessages`: `"disabled"`, `"useTimeout"`, the default, or `"showIndefinitely"`) and `NVDASettings.BrailleMessageTimeout` (`braille.messageTimeout`, 1 to 20 seconds, 4 by default; 0 is the default), validated, overridable by a configuration profile, saved and reverted by NVDA+Control+C / NVDA+Control+R. Disabled shows no message, live region text included; Show indefinitely keeps one until the next thing shown after a key
+- The settings dialog's Braille panel has NVDA's "Show messages" combo box (Disabled / Use timeout / Show indefinitely) and "Message timeout (sec)" spin control (1 to 20, enabled with Use timeout alone, `onShowMessagesChange`), both disabled with the braille mode on speech output (`BrailleSettingsSubPanel`'s follow cursors group)
+
+### Changed
+- NVDA+Alt+K's pending automatic scroll waits `BrailleMessageTimeout` seconds, and not at all with Show messages Disabled (`script_toggleBrailleAutoScroll`); with the defaults it is the same 4 seconds
+- README: "NVDA braille display output", the "Braille" keys and the settings dialog's Braille panel; the agent's prompt (with `NVDABraille` on, and the message settings when they differ from the defaults)
+- Tests: `TestNVDABrailleKeys` (each key's braille message; the timeout, a key's dismissal, Show indefinitely, Disabled), `TestSettingsPanelBraille`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDABrailleOutput` ("no next heading", "Pass next key through", "Focus mode" / "Browse mode", Show messages Disabled)
+
 ## [0.389.0] - 2026-12-22
 
 ### Added

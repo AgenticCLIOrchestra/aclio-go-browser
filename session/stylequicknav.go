@@ -390,7 +390,7 @@ func styleNav(a *announcer, buf *vbuf, same, forward bool) {
 	}
 	st := a.nvda
 	if len(buf.lines) == 0 {
-		sayNVDA(a, gestureError(localeOf(a), item, forward))
+		messageNVDA(a, gestureError(localeOf(a), item, forward))
 		return
 	}
 	if a.cdp != nil {
@@ -399,7 +399,7 @@ func styleNav(a *announcer, buf *vbuf, same, forward bool) {
 	ss := &styleSource{a: a, buf: buf}
 	start, end, ok := findStyleRun(ss, bufPos{st.line, st.offset}, same, forward)
 	if !ok {
-		sayNVDA(a, gestureError(localeOf(a), item, forward))
+		messageNVDA(a, gestureError(localeOf(a), item, forward))
 		return
 	}
 	sayRange(a, buf, start.line, start.offset, end.line, end.offset, true)
@@ -554,7 +554,7 @@ func measureParagraphX(es *edgeSource, first int) screenX {
 func verticalParagraphNav(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
 	if len(buf.lines) == 0 {
-		sayNVDA(a, gestureError(localeOf(a), "verticalParagraph", forward))
+		messageNVDA(a, gestureError(localeOf(a), "verticalParagraph", forward))
 		return
 	}
 	if a.cdp != nil {
@@ -580,5 +580,5 @@ func verticalParagraphNav(a *announcer, buf *vbuf, forward bool) {
 			return
 		}
 	}
-	sayNVDA(a, gestureError(localeOf(a), "verticalParagraph", forward))
+	messageNVDA(a, gestureError(localeOf(a), "verticalParagraph", forward))
 }

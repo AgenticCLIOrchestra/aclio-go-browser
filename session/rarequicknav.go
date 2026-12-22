@@ -77,7 +77,7 @@ func textParagraphNav(a *announcer, buf *vbuf, forward bool) {
 		return
 	}
 	if len(buf.lines) == 0 {
-		sayNVDA(a, quickNavError(localeOf(a), "p", forward))
+		messageNVDA(a, quickNavError(localeOf(a), "p", forward))
 		return
 	}
 	first, last := paragraphOf(buf, max(0, min(st.line, len(buf.lines)-1)))
@@ -99,7 +99,7 @@ func textParagraphNav(a *announcer, buf *vbuf, forward bool) {
 		speakParagraph(a, buf, first, last)
 		return
 	}
-	sayNVDA(a, quickNavError(localeOf(a), "p", forward))
+	messageNVDA(a, quickNavError(localeOf(a), "p", forward))
 }
 
 // speakParagraph moves the cursor to the start of the paragraph of lines
@@ -204,7 +204,7 @@ func notLinkBlockNav(a *announcer, buf *vbuf, forward bool) {
 		readFrom(a, buf, from, to)
 		return
 	}
-	sayNVDA(a, quickNavError(localeOf(a), "n", forward))
+	messageNVDA(a, quickNavError(localeOf(a), "n", forward))
 }
 
 // readFrom moves the cursor to the text at from (on the next line when from

@@ -1866,6 +1866,8 @@ func processAnnouncements(a *announcer) {
 func processLocked(a *announcer) {
 	// The magnifier's screen overview zoomed back meanwhile (see magnifier.go).
 	overviewEnded(a)
+	// A braille message's timeout ended meanwhile (see nvdabraille.go).
+	nvdaBrailleMessageEnded(a)
 	if a.cdp == nil || dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil) {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}

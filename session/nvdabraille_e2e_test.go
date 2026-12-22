@@ -131,4 +131,32 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	// caret's are.
 	step(press("Numpad7"), nil)
 	step(press("ArrowDown"), []string{"Main lmk navi smp lnk Home bttn Okay"}) // the caret was on Top
+
+	// NVDA's messages (ui.message's braille.handler.message), whatever
+	// the tether: quick navigation's error, one-key pass-through. The next
+	// thing shown after a key dismisses the message.
+	step(press("h"), []string{"no next heading"})
+	step(press("ArrowUp"), []string{"h1 Top"})
+	step(press("NVDA+F2"), []string{"Pass next key through"})
+	step(press("Shift"), nil) // passed through: no key NVDA got
+	step(press("ArrowDown"), []string{"Main lmk navi smp lnk Home bttn Okay"})
+	// passThroughAudioIndication off: "Focus mode" / "Browse mode" are
+	// messages too (browseMode.reportPassThrough).
+	quiet := preset.NVDADefaults()
+	quiet.PassThroughAudioIndication = false
+	for _, b := range []*Browser{off, on} {
+		SetNVDASettings(b, &quiet)
+	}
+	step(press("NVDA+Space"), []string{"Focus mode"})
+	step(press("NVDA+Space"), []string{"Browse mode"})
+	// Show messages Disabled: none is shown, NVDA saying them all the same.
+	quiet.BrailleShowMessages = preset.NVDABrailleMessagesDisabled
+	for _, b := range []*Browser{off, on} {
+		SetNVDASettings(b, &quiet)
+	}
+	step(press("h"), nil)
+	step(press("NVDA+F2"), nil)
+	step(press("Shift"), nil)
+	step(press("NVDA+Space"), nil)
+	step(press("NVDA+Space"), nil)
 }

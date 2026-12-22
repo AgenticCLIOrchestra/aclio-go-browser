@@ -306,7 +306,7 @@ func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog
 			if reverse {
 				msg = "No previous occurrence"
 			}
-			sayNVDA(a, tr(a, msg))
+			messageNVDA(a, tr(a, msg))
 			return "NVDA didn't find the text and said \"" + msg + "\" (no message box): its reading cursor stayed where it was."
 		}
 		returnToDocument(a, buf)

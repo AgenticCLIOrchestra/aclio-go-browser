@@ -199,8 +199,11 @@ type nvdaState struct {
 	brailleConf          brailleConfig
 	brailleScrollPending time.Time
 	// braille is what NVDA's braille display shows (nvdabraille.go), with
-	// preset.Preset's NVDABraille on.
-	braille nvdaBrailleState
+	// preset.Preset's NVDABraille on. keyCount counts the keys NVDA got
+	// (keyboardHandler.keyCounter: not those passed through), which
+	// decides when the next thing shown dismisses a braille message.
+	braille  nvdaBrailleState
+	keyCount int
 
 	// logText is NVDA's log as the simulation keeps it: NVDA+F1's entries
 	// (see devinfo.go), which the menu's View log shows.
@@ -422,7 +425,7 @@ func enterPassThrough(a *announcer, st *nvdaState) {
 	}
 	st.mode = action.NVDAModeOneKeyPass
 	if a != nil {
-		sayNVDA(a, tr(a, "Pass next key through"))
+		messageNVDA(a, tr(a, "Pass next key through"))
 	}
 }
 
@@ -816,11 +819,11 @@ func reportPassThrough(a *announcer, st *nvdaState, old, m action.NVDAMode) {
 	case old == action.NVDAModeBrowse && m == action.NVDAModeFocus && sound:
 		sayNVDA(a, "(sound: focus mode)")
 	case old == action.NVDAModeBrowse && m == action.NVDAModeFocus:
-		sayNVDA(a, tr(a, "Focus mode"))
+		messageNVDA(a, tr(a, "Focus mode"))
 	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse && sound:
 		sayNVDA(a, "(sound: browse mode)")
 	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse:
-		sayNVDA(a, tr(a, "Browse mode"))
+		messageNVDA(a, tr(a, "Browse mode"))
 	}
 }
 
@@ -3380,13 +3383,13 @@ func quickNav(a *announcer, buf *vbuf, name string, forward bool) {
 	case "w":
 		// Chrome's buffer has no search for errors (gecko_ia2's
 		// _searchableAttribsForNodeType): NVDA's NotImplementedError message.
-		sayNVDA(a, tr(a, "Not supported in this document"))
+		messageNVDA(a, tr(a, "Not supported in this document"))
 		return
 	}
 	q := quickNavKeys[name]
 	found := quickNavFind(a.nvda, buf, forward, func(n int) bool { return quickNavMatch(buf, n, q) })
 	if found < 0 {
-		sayNVDA(a, quickNavError(localeOf(a), name, forward))
+		messageNVDA(a, quickNavError(localeOf(a), name, forward))
 		return
 	}
 	speakNode(a, buf, found)

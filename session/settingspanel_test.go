@@ -1893,3 +1893,72 @@ func testPrivacyPanel(t *testing.T) {
 		t.Errorf("NVDA+Control+R: warnOnLoad %v, playToggleSounds %v, want both on", st.settings.ScreenCurtainWarnOnLoad, st.settings.ScreenCurtainPlayToggleSounds)
 	}
 }
+
+// NVDA's Braille panel (BrailleSettingsSubPanel): its Show messages combo
+// box (Disabled, Use timeout, Show indefinitely) and Message timeout (sec)
+// spin control (1 to 20), enabled with Use timeout alone
+// (onShowMessagesChange), both disabled with the braille mode on speech
+// output (followCursorGroupBox). OK applies them; NVDA+Control+C and
+// NVDA+Control+R save and revert them.
+func TestSettingsPanelBraille(t *testing.T) {
+	step := func(a *announcer, k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	st := a.nvda
+	openSettingsPanel(a, panelBraille)
+	if got, want := preset.NVDASaid(a.said), []string{"NVDA Settings: Braille (normal configuration)", "dialog", "Braille", "property page",
+		"Show messages", "combo box", "Use timeout", "collapsed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the Braille panel: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Message timeout (sec)", "spin button", "4", "Alt plus T"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Message timeout: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowUp"), []string{"5"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowUp: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if st.settings.BrailleMessageTimeout != 5 || preset.NVDABrailleShowMessagesOf(st.settings) != preset.NVDABrailleMessagesUseTimeout {
+		t.Errorf("after OK: show messages %q, timeout %d; want useTimeout, 5", st.settings.BrailleShowMessages, st.settings.BrailleMessageTimeout)
+	}
+	saveConfig(st) // NVDA+Control+C
+
+	// Disabled: the timeout is disabled, so Tab goes past it.
+	openSettingsPanel(a, panelBraille)
+	if got, want := step(a, "ArrowUp"), []string{"Disabled"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowUp: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"OK", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab with Disabled: %q, want %q (the timeout disabled)", got, want)
+	}
+	step(a, "Shift+Tab")
+	step(a, "ArrowDown")
+	if got, want := step(a, "ArrowDown"), []string{"Show indefinitely"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"OK", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab with Show indefinitely: %q, want %q (the timeout disabled)", got, want)
+	}
+	saveAndClose(a)
+	if st.settings.BrailleShowMessages != preset.NVDABrailleMessagesShowIndefinitely {
+		t.Errorf("after OK: show messages %q, want showIndefinitely", st.settings.BrailleShowMessages)
+	}
+	resetConfig(st, false) // NVDA+Control+R
+	if preset.NVDABrailleShowMessagesOf(st.settings) != preset.NVDABrailleMessagesUseTimeout || st.settings.BrailleMessageTimeout != 5 {
+		t.Errorf("after NVDA+Control+R: show messages %q, timeout %d; want the saved useTimeout, 5", st.settings.BrailleShowMessages, st.settings.BrailleMessageTimeout)
+	}
+
+	// The braille mode on speech output: the group is disabled.
+	st.brailleConf.speechOutput = true
+	openSettingsPanel(a, panelBraille)
+	d := st.settingsPanel
+	for i, c := range d.ctls {
+		if c.enabled == nil || c.enabled(d) {
+			t.Errorf("speech output mode: %s (%d) enabled", c.label, i)
+		}
+	}
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+}

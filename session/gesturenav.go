@@ -202,7 +202,7 @@ func gestureQuickNav(a *announcer, buf *vbuf, item string, forward bool) {
 	}
 	it := gestureItems[item]
 	if it.match == nil {
-		sayNVDA(a, tr(a, "Not supported in this document"))
+		messageNVDA(a, tr(a, "Not supported in this document"))
 		return
 	}
 	found := quickNavFind(a.nvda, buf, forward, func(n int) bool {
@@ -215,7 +215,7 @@ func gestureQuickNav(a *announcer, buf *vbuf, item string, forward bool) {
 		return it.match(buf, n)
 	})
 	if found < 0 {
-		sayNVDA(a, gestureError(localeOf(a), item, forward))
+		messageNVDA(a, gestureError(localeOf(a), item, forward))
 		return
 	}
 	if it.line {

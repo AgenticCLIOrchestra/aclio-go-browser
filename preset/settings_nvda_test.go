@@ -276,6 +276,14 @@ func TestValidateNVDASettings(t *testing.T) {
 		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagDisabled) },
 		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagEnabled) },
 		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagDefault) },
+		// braille.showMessages' three values, and "" (the default);
+		// messageTimeout 1 to 20, and 0 (the default).
+		func(s *NVDASettings) { s.BrailleShowMessages, s.BrailleMessageTimeout = "", 0 },
+		func(s *NVDASettings) { s.BrailleShowMessages, s.BrailleMessageTimeout = NVDABrailleMessagesDisabled, 1 },
+		func(s *NVDASettings) {
+			s.BrailleShowMessages, s.BrailleMessageTimeout = NVDABrailleMessagesUseTimeout, 20
+		},
+		func(s *NVDASettings) { s.BrailleShowMessages = NVDABrailleMessagesShowIndefinitely },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err != nil {
@@ -290,6 +298,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"MaxSelectionReportingLength":        func(s *NVDASettings) { s.MaxSelectionReportingLength = -1 },
 		"SymbolRepeatAnnounceThreshold":      func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = 101 },
 		"SymbolRepeatAnnounceThreshold (-2)": func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = -2 },
+		"BrailleShowMessages":                func(s *NVDASettings) { s.BrailleShowMessages = "always" },
+		"BrailleMessageTimeout":              func(s *NVDASettings) { s.BrailleMessageTimeout = 21 },
+		"BrailleMessageTimeout (-1)":         func(s *NVDASettings) { s.BrailleMessageTimeout = -1 },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
@@ -915,6 +926,23 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	// 4, which 0 stands for; NVDA's 0 (off) is NVDASymbolRepeatAnnounceOff.
 	if d.SymbolRepeatAnnounceThreshold != 4 || NVDASymbolRepeatAnnounceThresholdOf(d) != 4 || NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{}) != 4 {
 		t.Errorf("symbol repeat threshold %d (of %d), want 4", d.SymbolRepeatAnnounceThreshold, NVDASymbolRepeatAnnounceThresholdOf(d))
+	}
+	// [braille] showMessages = integer(0, 2, default=1) (use timeout),
+	// messageTimeout = integer(default=4, min=1, max=20); "" and 0 stand
+	// for them.
+	for _, s := range []NVDASettings{d, {}} {
+		if got := NVDABrailleShowMessagesOf(s); got != NVDABrailleMessagesUseTimeout {
+			t.Errorf("braille show messages %q, want useTimeout", got)
+		}
+		if got := NVDABrailleMessageTimeoutOf(s); got != 4 {
+			t.Errorf("braille message timeout %d, want 4", got)
+		}
+	}
+	if want := []NVDABrailleShowMessages{NVDABrailleMessagesDisabled, NVDABrailleMessagesUseTimeout, NVDABrailleMessagesShowIndefinitely}; !reflect.DeepEqual(NVDABrailleShowMessagesValues, want) {
+		t.Errorf("NVDABrailleShowMessagesValues = %q, want ShowMessages' order %q", NVDABrailleShowMessagesValues, want)
+	}
+	if !IsNVDAProfileKey("BrailleShowMessages") || !IsNVDAProfileKey("BrailleMessageTimeout") {
+		t.Error("the braille message settings aren't profile keys")
 	}
 	if n := NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{SymbolRepeatAnnounceThreshold: NVDASymbolRepeatAnnounceOff}); n != 0 {
 		t.Errorf("symbol repeat threshold off = %d, want NVDA's 0", n)

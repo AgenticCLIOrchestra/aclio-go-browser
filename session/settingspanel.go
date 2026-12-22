@@ -30,7 +30,8 @@ import (
 // (preset.AnnounceNVDA). VoiceOver hears nothing of it.
 //
 // The panels' controls are gui/settingsDialogs.py's (GeneralSettingsPanel,
-// SpeechSettingsPanel with the VoiceSettingsPanel it embeds, AudioPanel,
+// SpeechSettingsPanel with the VoiceSettingsPanel it embeds,
+// BrailleSettingsSubPanel (brailleCtls), AudioPanel,
 // PrivacyAndSecuritySettingsPanel (see privacypanel.go), KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
 // ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
 // DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go), UwpOcrPanel,
@@ -50,7 +51,8 @@ import (
 // NVDA's DriverSettingChanger does, Cancel loading them back from the
 // configuration. Left out are the Advanced panel's other controls
 // (the Microsoft UI Automation group's controls other than its Chromium
-// combo box, …) and every control of the other categories (Braille,
+// combo box, …), the Braille panel's but Show messages and Message timeout
+// (brailleCtls), and every control of the other categories (Vision,
 // Magnifier, …), which the categories list still names (NVDA+Control+W
 // opens the Magnifier panel with none). The Apply button is left
 // out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
@@ -567,6 +569,33 @@ var soundSplitChoices = func() []panelChoice {
 }()
 
 // audioCtls are AudioPanel's controls. NVDA runs as an installed copy, with
+// brailleCtls are the Braille panel's controls simulated
+// (BrailleSettingsSubPanel's): its "Show messages" combo box (ShowMessages'
+// display strings) and "Message timeout (sec)" spin control (configSpec's
+// range, 1 to 20), in the panel's follow cursors group (a group box with
+// no label), which is disabled with the braille mode on speech output
+// (followCursorGroupBox.Enable); the spin control only with Use timeout
+// chosen (onShowMessagesChange: Enable(sel == 1)). The panel's other
+// controls (the display, the tables, the mode, the cursor, …) are left
+// out.
+var brailleCtls = []panelCtl{
+	enabledWith(enumCombo("", "Show messages",
+		[]panelChoice{{id: "Disabled"}, {id: "Use timeout"}, {id: "Show indefinitely"}},
+		preset.NVDABrailleShowMessagesValues, preset.NVDABrailleMessagesUseTimeout,
+		func(s *preset.NVDASettings) *preset.NVDABrailleShowMessages { return &s.BrailleShowMessages }),
+		brailleFollowCursors),
+	enabledWith(panelCtl{kind: ctlSpin, label: "Message &timeout (sec)", min: 1, max: 20,
+		get: func(s panelSettings) int { return preset.NVDABrailleMessageTimeoutOf(s.NVDASettings) },
+		set: func(s *panelSettings, v int) { s.BrailleMessageTimeout = v }},
+		func(d *settingsPanel) bool { return brailleFollowCursors(d) && valueOf(d, "Show messages") == 1 }),
+}
+
+// brailleFollowCursors reports whether the Braille panel's follow cursors
+// group is enabled: the braille mode not on speech output.
+func brailleFollowCursors(d *settingsPanel) bool {
+	return d.nvda == nil || !d.nvda.brailleConf.speechOutput
+}
+
 // audio ducking supported and Windows' audio components there: all are
 // enabled but the sound volume slider while it follows the voice's
 // (_onSoundVolChange). The output devices are getOutputDevices'
@@ -1140,7 +1169,7 @@ func audioInvalid(p *settingsPage) (string, string, string) {
 var settingsPanels = [panelCount]settingsPanelInfo{
 	panelGeneral: {title: "General", ctls: generalCtls},
 	panelSpeech:  {title: "Speech", ctls: speechCtls, invalid: speechInvalid},
-	panelBraille: {title: "Braille"},
+	panelBraille: {title: "Braille", ctls: brailleCtls},
 	// AudioPanel.onSave writes the sound split and ducking settings, changed
 	// or not.
 	panelAudio:            {title: "Audio", ctls: audioCtls, saveAll: true, invalid: audioInvalid},

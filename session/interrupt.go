@@ -156,6 +156,12 @@ func cutOffForKey(b *Browser, k string) {
 	}
 	pk := parseKey(k)
 	passed := modeOf(a.nvda) == action.NVDAModeOneKeyPass
+	if a.nvda != nil && !passed {
+		// keyboardHandler.keyCounter: every key NVDA gets, asleep too, but
+		// not the one it passes through (_shouldPassKeyThrough returns
+		// first). See nvdaBrailleMessage.
+		a.nvda.keyCount++
+	}
 	if a.nvda != nil && !passed && !loneModifier(a.nvda, pk) {
 		a.nvda.fieldSayAllCut = false // a modifier leaves it to the next key
 	}
