@@ -90,7 +90,8 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	}{
 		{"", line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
 		{preset.NVDABrailleTextWrapWordBoundaries, line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
-		// Not NVDA, which hyphenates (Pyphen); no hyphenation data here: as At word boundaries.
+		// Not NVDA, which hyphenates (Pyphen); no hyphenation data
+		// here: as At word boundaries.
 		{preset.NVDABrailleTextWrapSyllableBoundaries, line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
 		// Off: all 40 cells, "abcdefg" cut with no mark.
 		{preset.NVDABrailleTextWrapNone, line[:40], "cells 41-69", line[40:], "cells 1-40", 39},
