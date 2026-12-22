@@ -382,7 +382,7 @@ func NVDABrailleFieldStart(loc *nvdalocale.Locale, s *NVDASettings, f BrowseFiel
 	var out []string
 	switch {
 	case cat == BrowseLayout:
-		out = appendNonEmpty(out, description, details, currentNVDA(loc, f.Current))
+		out = appendNonEmpty(out, description, currentNVDA(loc, f.Current), details)
 		return strings.Join(out, " ")
 	case cat == BrowseCell && f.Cell != nil:
 		out = append(out, nvdaBrailleStates(loc, set, e, nvdaRole{})...)
