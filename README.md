@@ -1803,7 +1803,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     lnk Home bttn Okay", "⣏⣿⣹ chk Agree"), "clk" before a clickable element that is otherwise layout, "lst end" /
     "tbl end" where a container ends on the line, a table cell its "r2 c3" and column header text.
   - Review: the line the review cursor moves to, and the object object navigation moves the navigator to.
-  - Messages (`braille.handler.message`): what NVDA says through `ui.message`, which always brailles it too
+  - Messages (`braille.handler.message`): these `ui.message`s, which NVDA always brailles too
     (`ui.py`), whatever the tether: quick navigation's "no next heading" (and the other quick navigation errors),
     "Pass next key through" (NVDA+F2), "Speech mode …" (NVDA+S), "Sleep mode on/off" (NVDA+Shift+Z), NVDA+F12's time and date, "No next occurrence" (NVDA+F3), the toggle keys' "caps lock on", the
     setting toggles' messages (NVDA+5 "report dynamic content changes off", those bound with
