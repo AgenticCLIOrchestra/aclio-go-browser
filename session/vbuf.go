@@ -1512,8 +1512,7 @@ func geckoBlock(d string) bool {
 // buffer renders in place of its children).
 func graphicContent(b *vbuf, i int) {
 	f := &b.nodes[i].field
-	if f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
-		preset.NVDABrowseRole(*f) == "COMBOBOX" {
+	if !rendersChildrenNVDA(*f) {
 		return
 	}
 	var parts []preset.BrowseContentPart
@@ -1591,8 +1590,7 @@ func graphicContent(b *vbuf, i int) {
 // a field with an explicit name has no place in NVDA's buffer either.
 func enclosesFocusable(b *vbuf, i int) bool {
 	f := b.nodes[i].field
-	if f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
-		preset.NVDABrowseRole(f) == "COMBOBOX" {
+	if !rendersChildrenNVDA(f) {
 		return false
 	}
 	var has func(n int) bool
@@ -2118,4 +2116,13 @@ func axDisabled(n cdpAXNode) bool {
 func ariaImg(b *vbuf, i int) bool {
 	r := strings.Fields(b.dom.xmlRoles[b.nodes[i].ax.BackendNodeID])
 	return len(r) > 0 && (r[0] == "img" || r[0] == "image")
+}
+
+// rendersChildrenNVDA reports whether NVDA's buffer lays out a field's
+// children: gecko_ia2's renderChildren (gecko_ia2.cpp:846-855). It does not
+// for an editable field, a list box, a tree, a combo box, or a field with an
+// explicit name. graphicContent and enclosesFocusable both rely on it.
+func rendersChildrenNVDA(f preset.BrowseField) bool {
+	return !(f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
+		preset.NVDABrowseRole(f) == "COMBOBOX")
 }
