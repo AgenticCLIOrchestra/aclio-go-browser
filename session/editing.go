@@ -520,11 +520,11 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	if a.nvda != nil {
 		a.nvda.keySent = false
 	}
+	// The field the key is pressed in (nvdaBrailleCaret follows its caret).
+	fieldNode := focusNodeOf(a)
 	// NVDA's auto select detection (autoselect.go): once the key's own
 	// speech is done, the selection change it (or the page, in answer to it)
 	// made, the page's selection events waiting till then.
-	// The field the key is pressed in (nvdaBrailleCaret follows its caret).
-	fieldNode := focusNodeOf(a)
 	if kind != editNone {
 		seedAutoSelect(a)
 		a.nvda.fieldKey = true
