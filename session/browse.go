@@ -3446,19 +3446,26 @@ func quickNavMatch(buf *vbuf, n int, q quickNavKey) bool {
 }
 
 // clickElJS is a JS statement that clicks the element el as Chromium's
-// default action does (AXObject::OnNativeClickAction calls the element's
-// AccessKeyAction): an HTML element by its click(); any other (SVG,
-// MathML), which has none, by the simulated click SVGElement's
-// AccessKeyAction dispatches: mousedown, mouseup and click, bubbling and
-// composed.
-const clickElJS = `if (typeof el.click === 'function') el.click();
-  else for (const type of ['mousedown', 'mouseup', 'click']) {
-    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, button: 0, buttons: type === 'mousedown' ? 1 : 0 }));
-  }`
+// default action does (AXObject::OnNativeClickAction focuses a focusable
+// element, then calls its AccessKeyAction): an HTML element by its click();
+// an SVG element, which has none, by the simulated click SVGElement's
+// AccessKeyAction dispatches (EventDispatcher::DispatchSimulatedClick, from
+// accessibility): pointerdown, then mousedown (unless pointerdown was
+// cancelled), pointerup, then mouseup (likewise), then click, all bubbling
+// and composed; the pointer events and click are PointerEvents of a primary
+// mouse pointer, and only click has detail 1. Any other element (MathML,
+// whose Element::AccessKeyAction does nothing) is only focused.
+const clickElJS = `if (el instanceof HTMLElement) el.click();
+  else if (el instanceof SVGElement) {
+    const fire = (C, type, buttons, detail) => el.dispatchEvent(new C(type, { bubbles: true, cancelable: true, composed: true, view: window, detail, button: 0, buttons, pointerType: 'mouse', pointerId: 1, isPrimary: true }));
+    if (fire(PointerEvent, 'pointerdown', 1, 0)) fire(MouseEvent, 'mousedown', 1, 0);
+    if (fire(PointerEvent, 'pointerup', 0, 0)) fire(MouseEvent, 'mouseup', 0, 0);
+    fire(PointerEvent, 'click', 1, 1);
+  } else if (el.focus) el.focus();`
 
 // activateJS is how NVDA activates an element in browse mode: it focuses it
 // and, unless it takes typed text (where focusing is the point), clicks it
-// (clickElJS: an SVG or MathML element too).
+// (clickElJS: an SVG element too).
 const activateJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (!el) return;

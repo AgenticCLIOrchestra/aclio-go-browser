@@ -4648,8 +4648,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   page's selection covers exactly the text NVDA selected, even where the DOM's whitespace differs from what is read
   (runs of spaces and line breaks collapsed, whitespace at a line's start dropped).
 - **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
-  is clicked, an SVG or MathML element with a role too (Chromium's default action: where the element has no
-  `click()`, the simulated mousedown, mouseup and click `AccessKeyAction` sends); a field or a widget NVDA can't
+  is clicked, an SVG element with a role too (Chromium's default action: where the element has no
+  `click()`, the simulated pointerdown, mousedown, pointerup, mouseup and click `AccessKeyAction` sends; a MathML element, whose `AccessKeyAction` does nothing, is only focused); a field or a widget NVDA can't
   operate in browse mode, a combo box say, is focused and NVDA switches to
   focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. A trapped key plays Windows' default beep
   (`script_trapNonCommandGesture`'s `winsound.MessageBeep()`), recorded in NVDA's feed as "(sound: default beep)": a

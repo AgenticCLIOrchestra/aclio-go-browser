@@ -1578,9 +1578,10 @@ func TestE2EDialogPopupButtonNVDA(t *testing.T) {
 	}
 }
 
-// nonHTMLButtonsPage has a chart's data point, an SVG <path role="button">
 // whose click opens a menu and focuses its first item; a MathML
-// <mi role="button">; and an HTML <button>. Each records the mouse events
+// <math role="button">, which Chromium only focuses; and an HTML <button>.
+// Each records the pointer and mouse events it gets in window.events (the
+// SVG one its click's constructor and detail too).
 // it gets in window.events.
 const nonHTMLButtonsPage = `<!doctype html><title>Chart</title>
 <p>Top</p>
@@ -1591,8 +1592,8 @@ const nonHTMLButtonsPage = `<!doctype html><title>Chart</title>
 <script>
 window.events = [];
 for (const id of ['pt', 'mi', 'btn']) {
-  for (const type of ['mousedown', 'mouseup', 'click']) {
-    document.getElementById(id).addEventListener(type, e => events.push(id + ':' + type + (e.bubbles && e.composed ? '' : ':flat')));
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    document.getElementById(id).addEventListener(type, e => events.push(id + ':' + type + (e.bubbles && e.composed ? '' : ':flat') + (id == 'pt' && type == 'click' ? ':' + e.constructor.name + e.detail : '')));
   }
 }
 document.getElementById('pt').addEventListener('click', () => {
@@ -1617,10 +1618,12 @@ func takeEvents(t *testing.T, b *Browser) string {
 
 // Enter in browse mode on an SVG element with a role clicks it as NVDA's
 // doAction does (Chromium's OnNativeClickAction: AccessKeyAction, a
-// simulated mousedown, mouseup and click on an SVG element, which has no
+// simulated pointerdown, mousedown, pointerup, mouseup and click on an SVG
+// element, which has no
 // click()): the page's click handler runs, opening the menu and focusing
 // its first item, which NVDA speaks. The review cursor's activate
-// (NVDA+NumpadEnter) likewise; a MathML element too, with Space; an HTML
+// (NVDA+NumpadEnter) likewise; a MathML element, with Space, is only focused
+// (its AccessKeyAction does nothing), getting no event; an HTML
 // button still gets its one click().
 func TestE2EActivateSVGButtonNVDA(t *testing.T) {
 	e2e(t)
@@ -1632,8 +1635,8 @@ func TestE2EActivateSVGButtonNVDA(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Drill down", "1 of 2", "(sound: focus mode)"}) {
 		t.Errorf("Enter on the SVG button: NVDA %q, want the menu's first item", nvda)
 	}
-	if got := takeEvents(t, b); got != "pt:mousedown pt:mouseup pt:click" {
-		t.Errorf("Enter on the SVG button: events %q, want its mousedown, mouseup and click", got)
+	if got := takeEvents(t, b); got != "pt:pointerdown pt:mousedown pt:pointerup pt:mouseup pt:click:PointerEvent1" {
+		t.Errorf("Enter on the SVG button: events %q, want its pointer and mouse events and click", got)
 	}
 	if got := activeText(t, b); got != "Drill down" {
 		t.Errorf("Enter on the SVG button: focus on %q, want the menu's first item", got)
@@ -1649,16 +1652,19 @@ func TestE2EActivateSVGButtonNVDA(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadEnter")); len(nvda) == 0 || nvda[0] != "Activate" {
 		t.Errorf("NVDA+NumpadEnter on the SVG button: NVDA %q, want Activate first", nvda)
 	}
-	if got := takeEvents(t, b); got != "pt:mousedown pt:mouseup pt:click" {
-		t.Errorf("NVDA+NumpadEnter on the SVG button: events %q, want its mousedown, mouseup and click", got)
+	if got := takeEvents(t, b); got != "pt:pointerdown pt:mousedown pt:pointerup pt:mouseup pt:click:PointerEvent1" {
+		t.Errorf("NVDA+NumpadEnter on the SVG button: events %q, want its pointer and mouse events and click", got)
 	}
 	browseStep(t, b, closeMenu, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"))
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"button", "Formula"}) {
 		t.Errorf("ArrowDown onto the MathML button: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Space"))
-	if got := takeEvents(t, b); got != "mi:mousedown mi:mouseup mi:click" {
-		t.Errorf("Space on the MathML button: events %q, want its mousedown, mouseup and click", got)
+	if got := takeEvents(t, b); got != "" {
+		t.Errorf("Space on the MathML button: events %q, want none", got)
+	}
+	if got := activeText(t, b); got != "x" {
+		t.Errorf("Space on the MathML button: focus on %q, want the button", got)
 	}
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"button", "Plain"}) {
 		t.Errorf("ArrowDown onto the HTML button: NVDA %q", nvda)

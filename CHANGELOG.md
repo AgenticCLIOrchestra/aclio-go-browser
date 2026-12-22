@@ -8,10 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.395.1] - 2026-12-22
 
 ### Fixed
-- NVDA's browse mode activates an SVG or MathML element with a role (a chart's `<path role="button">`, say): Enter or Space focuses it and clicks it as NVDA's `doAction` has Chromium do (`AXObject::OnNativeClickAction` → `SVGElement::AccessKeyAction`'s `DispatchSimulatedClick`: mousedown, mouseup and click, bubbling and composed), so the page's click handler runs. Before, `el.click()`, which only HTML elements have, threw and nothing happened, the key still reported as handled. The review cursor's activate (NVDA+NumpadEnter), the braille routing key and braille activate, which failed with an error on such an element, click it too
-- VoiceOver's VO-Space (Chromium's AXPress) and a custom action's default action likewise click an SVG or MathML element. An HTML element still gets its own `click()`, as before
+- NVDA's browse mode activates an SVG element with a role (a chart's `<path role="button">`, say): Enter or Space focuses it and clicks it as NVDA's `doAction` has Chromium do (`AXObject::OnNativeClickAction` → `SVGElement::AccessKeyAction`'s `DispatchSimulatedClick`: pointerdown, mousedown, pointerup, mouseup and click, bubbling and composed, the click a `PointerEvent` with detail 1), so the page's click handler runs. A MathML element is only focused, as `Element::AccessKeyAction` does nothing for it. Before, `el.click()`, which only HTML elements have, threw and nothing happened, the key still reported as handled. The review cursor's activate (NVDA+NumpadEnter), the braille routing key and braille activate, which failed with an error on such an element, click it too
+- VoiceOver's VO-Space (Chromium's AXPress) and a custom action's default action likewise click an SVG element (a MathML element is only focused). An HTML element still gets its own `click()`, as before
 - Browse mode's activate reports a script error instead of passing over it
-- README: browse mode's "Keys kept from the page" names SVG and MathML elements
+- README: browse mode's "Keys kept from the page" names SVG elements
 - Tests: new `TestE2EActivateSVGButtonNVDA` and `TestE2EVoiceOverActivateSVGButton`
 
 ## [0.395.0] - 2026-12-22

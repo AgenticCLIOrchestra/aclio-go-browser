@@ -5159,7 +5159,7 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 
 // voActivateJS is Chromium's default action (AXPress) on an element: a
 // text field is focused, anything else clicked (a simulated click, as
-// accessibility gives it, clickElJS: an SVG or MathML element too), where
+// accessibility gives it, clickElJS: an SVG element too), where
 // it is.
 const voActivateJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
@@ -6200,7 +6200,7 @@ func voPerform(a *announcer, id int, act voAction) error {
 // voPerformCustom does a custom action's default action on its aria-actions
 // target (id): Chromium's OnNativeClickAction focuses a focusable target
 // before it clicks it, so the target takes focus, then is clicked
-// (clickElJS: an SVG or MathML element too).
+// (clickElJS: an SVG element too).
 func voPerformCustom(a *announcer, id int, _ voAction) error {
 	return voCallBackend(a, id, `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
