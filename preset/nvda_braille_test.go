@@ -348,3 +348,78 @@ func TestNVDABrailleFocusRegions(t *testing.T) {
 		t.Errorf("untranslated, cursor 0: %q, want %q", got, want)
 	}
 }
+
+// The Braille panel's presentation settings in a focused field's region:
+// Show cursor off shows no cursor (a selection still marked), each cursor
+// shape its own cell (Dots 7 and 8 ⣀, Dot 8 ⢀, All dots ⣿), Show
+// selection disabled no selection marks, and reading by paragraph the
+// paragraph start marker and a blank cell before the text, the cursor
+// after them.
+func TestNVDABrailleFieldsPresentation(t *testing.T) {
+	textbox, name := "textbox", "Name"
+	input := &FocusedElement{Role: &textbox, Name: &name, NodeID: 1}
+	typed := NVDABrailleCaret{Value: "cat", Line: "cat", First: true, Cursor: 3}
+	selected := NVDABrailleCaret{Value: "cat", Line: "cat", First: true, Cursor: -1, SelStart: 0, SelEnd: 2}
+	with := func(f func(s *NVDASettings)) *NVDASettings {
+		s := NVDADefaults()
+		f(&s)
+		return &s
+	}
+	for _, c := range []struct {
+		name string
+		s    *NVDASettings
+		c    NVDABrailleCaret
+		want string
+	}{
+		{"cursor off", with(func(s *NVDASettings) { s.BrailleShowCursor = false }), typed, "Name edt cat"},
+		{"cursor off, selected", with(func(s *NVDASettings) { s.BrailleShowCursor = false }), selected, "Name edt cat\n         ⣀⣀"},
+		{"dot 8", with(func(s *NVDASettings) { s.BrailleCursorShapeFocus = 0x80 }), typed, "Name edt cat\n            ⢀"},
+		{"all dots", with(func(s *NVDASettings) { s.BrailleCursorShapeFocus = 0xFF }), typed, "Name edt cat\n            ⣿"},
+		// The review shape isn't the caret's.
+		{"review shape", with(func(s *NVDASettings) { s.BrailleCursorShapeReview = 0xFF }), typed, "Name edt cat\n            ⣀"},
+		{"selection disabled", with(func(s *NVDASettings) { s.BrailleShowSelection = NVDABoolFlagDisabled }), selected, "Name edt cat"},
+		{"selection enabled", with(func(s *NVDASettings) { s.BrailleShowSelection = NVDABoolFlagEnabled }), selected, "Name edt cat\n         ⣀⣀"},
+		{"pilcrow", with(func(s *NVDASettings) { s.BrailleReadByParagraph, s.BrailleParagraphStartMarker = true, "¶" }), typed,
+			"Name edt ¶ cat\n              ⣀"},
+		{"double space", with(func(s *NVDASettings) { s.BrailleReadByParagraph, s.BrailleParagraphStartMarker = true, " " }), selected,
+			"Name edt   cat\n           ⣀⣀"},
+		// A marker without reading by paragraph isn't shown.
+		{"marker alone", with(func(s *NVDASettings) { s.BrailleParagraphStartMarker = "¶" }), typed, "Name edt cat\n            ⣀"},
+	} {
+		if got := NVDABrailleField(nil, c.s, input, c.c); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	for review, want := range map[bool]rune{false: '⣿', true: '⢀'} {
+		s := NVDADefaults()
+		s.BrailleCursorShapeFocus = 0xFF
+		if got, ok := NVDABrailleCursorShapeOf(&s, review); got != want || !ok {
+			t.Errorf("shape (review %v) = %q %v, want %q", review, got, ok, want)
+		}
+		s.BrailleShowCursor = false
+		if _, ok := NVDABrailleCursorShapeOf(&s, review); ok {
+			t.Errorf("shape (review %v) shown with the cursor off", review)
+		}
+	}
+}
+
+// focusContextPresentation "fill" and "scroll": every focus ancestor is a
+// region, not only those new since the last focus.
+func TestNVDABrailleFocusContextPresentation(t *testing.T) {
+	link, home, news := "link", "Home", "News"
+	nav := ContextItem{Role: "navigation", Name: "Main"}
+	list := ContextItem{Role: "list"}
+	prev := &FocusedElement{Role: &link, Name: &home, NodeID: 1, Context: []ContextItem{nav, list}}
+	cur := &FocusedElement{Role: &link, Name: &news, NodeID: 2, Context: []ContextItem{nav, list}}
+	for _, v := range []NVDABrailleFocusContext{NVDABrailleContextFill, NVDABrailleContextScroll} {
+		s := NVDADefaults()
+		s.BrailleFocusContextPresentation = v
+		if ctx, obj, moved := NVDABrailleFocus(nil, &s, cur, prev); ctx != "Main lmk navi lst" || obj != "News lnk" || !moved {
+			t.Errorf("%s, same context: %q %q %v", v, ctx, obj, moved)
+		}
+	}
+	s := NVDADefaults()
+	if ctx, _, _ := NVDABrailleFocus(nil, &s, cur, prev); ctx != "" {
+		t.Errorf("changedContext, same context: %q", ctx)
+	}
+}

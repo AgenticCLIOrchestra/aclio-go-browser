@@ -214,6 +214,68 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		}},
 		{"braille_cycleShowMessages", "Braille show messages Disabled", func(s preset.NVDASettings) bool { return s.BrailleShowMessages == preset.NVDABrailleMessagesDisabled }},
 		{"braille_cycleShowMessages", "Braille show messages Use timeout", func(s preset.NVDASettings) bool { return s.BrailleShowMessages == preset.NVDABrailleMessagesUseTimeout }},
+		// braille.showCursor, on by default; the cursor shape (braille
+		// tethered automatically, on focus here: cursorShapeFocus, Dots 7
+		// and 8 by default), Dot 8, All dots and back; with the cursor off
+		// the shape can't change.
+		{"braille_toggleShowCursor", "Braille cursor off", func(s preset.NVDASettings) bool { return !s.BrailleShowCursor }},
+		{"braille_cycleCursorShape", "Braille cursor is turned off", func(s preset.NVDASettings) bool {
+			return preset.NVDABrailleCursorShapeFocusOf(s) == 0xC0
+		}},
+		{"braille_toggleShowCursor", "Braille cursor on", func(s preset.NVDASettings) bool { return s.BrailleShowCursor }},
+		{"braille_cycleCursorShape", "Braille cursor Dot 8", func(s preset.NVDASettings) bool {
+			return s.BrailleCursorShapeFocus == 0x80 && preset.NVDABrailleCursorShapeReviewOf(s) == 0x80
+		}},
+		{"braille_cycleCursorShape", "Braille cursor All dots", func(s preset.NVDASettings) bool { return s.BrailleCursorShapeFocus == 0xFF }},
+		{"braille_cycleCursorShape", "Braille cursor Dots 7 and 8", func(s preset.NVDASettings) bool { return s.BrailleCursorShapeFocus == 0xC0 }},
+		// braille.showSelection and unicodeNormalization: Default, Disabled,
+		// Enabled and back to Default, whose behaviour each names.
+		{"braille_cycleShowSelection", "Braille show selection Disabled", func(s preset.NVDASettings) bool { return !preset.NVDABrailleShowsSelection(s) }},
+		{"braille_cycleShowSelection", "Braille show selection Enabled", func(s preset.NVDASettings) bool { return s.BrailleShowSelection == preset.NVDABoolFlagEnabled }},
+		{"braille_cycleShowSelection", "Braille show selection default (Enabled)", func(s preset.NVDASettings) bool {
+			return s.BrailleShowSelection == preset.NVDABoolFlagDefault
+		}},
+		{"braille_cycleUnicodeNormalization", "Braille Unicode normalization Disabled", func(s preset.NVDASettings) bool {
+			return s.BrailleUnicodeNormalization == preset.NVDABoolFlagDisabled
+		}},
+		{"braille_cycleUnicodeNormalization", "Braille Unicode normalization Enabled", func(s preset.NVDASettings) bool { return preset.NVDABrailleNormalizes(s) }},
+		{"braille_cycleUnicodeNormalization", "Braille Unicode normalization default (Disabled)", func(s preset.NVDASettings) bool {
+			return s.BrailleUnicodeNormalization == preset.NVDABoolFlagDefault && !preset.NVDABrailleNormalizes(s)
+		}},
+		// braille.focusContextPresentation: changedContext (the default),
+		// fill, scroll and back, its label lower-cased.
+		{"braille_toggleFocusContextPresentation", "Braille focus context presentation: always fill display", func(s preset.NVDASettings) bool {
+			return s.BrailleFocusContextPresentation == preset.NVDABrailleContextFill
+		}},
+		{"braille_toggleFocusContextPresentation", "Braille focus context presentation: only when scrolling back", func(s preset.NVDASettings) bool {
+			return s.BrailleFocusContextPresentation == preset.NVDABrailleContextScroll
+		}},
+		{"braille_toggleFocusContextPresentation", "Braille focus context presentation: fill display for context changes", func(s preset.NVDASettings) bool {
+			return s.BrailleFocusContextPresentation == preset.NVDABrailleContextChanged
+		}},
+		// braille.reviewRoutingMovesSystemCaret (braille tethered
+		// automatically): Default, Never, Only when tethered automatically,
+		// Always and back to Default (Never).
+		{"braille_cycleReviewRoutingMovesSystemCaret", "Braille move system caret when routing review cursor Never", func(s preset.NVDASettings) bool {
+			return s.BrailleReviewRoutingMovesSystemCaret == preset.NVDAReviewRoutingNever
+		}},
+		{"braille_cycleReviewRoutingMovesSystemCaret", "Braille move system caret when routing review cursor Only when tethered automatically", func(s preset.NVDASettings) bool {
+			return s.BrailleReviewRoutingMovesSystemCaret == preset.NVDAReviewRoutingAutoTethered
+		}},
+		{"braille_cycleReviewRoutingMovesSystemCaret", "Braille move system caret when routing review cursor Always", func(s preset.NVDASettings) bool {
+			return s.BrailleReviewRoutingMovesSystemCaret == preset.NVDAReviewRoutingAlways
+		}},
+		{"braille_cycleReviewRoutingMovesSystemCaret", "Braille move system caret when routing review cursor default (Never)", func(s preset.NVDASettings) bool {
+			return s.BrailleReviewRoutingMovesSystemCaret == preset.NVDAReviewRoutingDefault
+		}},
+		// reportSpellingErrors2's braille bit, off by default: speech's
+		// bits stay.
+		{"toggleReportSpellingErrorsInBraille", "Report errors in braille on", func(s preset.NVDASettings) bool {
+			return preset.NVDASpellingErrorFlags(s) == 5
+		}},
+		{"toggleReportSpellingErrorsInBraille", "Report errors in braille off", func(s preset.NVDASettings) bool {
+			return preset.NVDASpellingErrorFlags(s) == 1
+		}},
 	}
 	// The other reporting scripts need a page (TestE2ENVDACustomGlobalGestures):
 	// with none, they say nothing.
@@ -293,17 +355,42 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	// output (gui.blockAction's BRAILLE_MODE_SPEECH_OUTPUT): their setting
 	// stays.
 	b.nvda.brailleConf.speechOutput = true
-	for _, script := range []string{"braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages"} {
+	for _, script := range []string{"braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages",
+		"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_cycleShowSelection",
+		"braille_toggleFocusContextPresentation", "braille_cycleReviewRoutingMovesSystemCaret"} {
 		before := NVDASettings(b)
 		if got, want := press(script), []string{"Action unavailable while the braille mode is set to speech output"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("speech output, %s said %q, want %q", script, got, want)
 		}
-		if after := NVDASettings(b); after.BrailleSpeakOnRouting != before.BrailleSpeakOnRouting ||
-			after.BrailleSpeakOnNavigatingByUnit != before.BrailleSpeakOnNavigatingByUnit || after.BrailleShowMessages != before.BrailleShowMessages {
+		if after := NVDASettings(b); !reflect.DeepEqual(after, before) {
 			t.Errorf("speech output, %s changed its setting", script)
 		}
 	}
+	// braille_cycleUnicodeNormalization and toggleReportSpellingErrorsInBraille
+	// aren't blocked.
+	if got, want := press("braille_cycleUnicodeNormalization"), []string{"Braille Unicode normalization Disabled"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("speech output, braille_cycleUnicodeNormalization said %q, want %q", got, want)
+	}
+	press("braille_cycleUnicodeNormalization")
+	press("braille_cycleUnicodeNormalization")
 	b.nvda.brailleConf.speechOutput = false
+	// Tethered to focus, review routing's setting can't change.
+	b.nvda.brailleConf.tether = tetherFocus
+	if got, want := press("braille_cycleReviewRoutingMovesSystemCaret"), []string{"Action unavailable. Braille is tethered to focus"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tethered to focus: said %q, want %q", got, want)
+	}
+	if s := NVDASettings(b); s.BrailleReviewRoutingMovesSystemCaret != preset.NVDAReviewRoutingDefault {
+		t.Errorf("tethered to focus: review routing %q", s.BrailleReviewRoutingMovesSystemCaret)
+	}
+	// Tethered to review, the cursor shape cycled is the review cursor's.
+	b.nvda.brailleConf.tether = tetherReview
+	if got, want := press("braille_cycleCursorShape"), []string{"Braille cursor All dots"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tethered to review: said %q, want %q", got, want)
+	}
+	if s := NVDASettings(b); s.BrailleCursorShapeReview != 0xFF || s.BrailleCursorShapeFocus != 0xC0 {
+		t.Errorf("tethered to review: shapes %d (review), %d (focus)", s.BrailleCursorShapeReview, s.BrailleCursorShapeFocus)
+	}
+	b.nvda.brailleConf.tether = tetherAuto
 
 	// The braille bit of reportSpellingErrors2 is kept: braille alone, then
 	// speech and braille, …, back to braille alone, never off.

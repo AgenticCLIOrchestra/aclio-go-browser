@@ -1862,7 +1862,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     the width is refused) stop automatic scrolling, dismiss a message, and route: in a focused text field the caret
     moves to that character (`setSelectionRange`, the review cursor following), in browse mode the caret
     (`CursorManagerRegion`, the page scrolled to it), in review the review cursor only (`ReviewTextInfoRegion`,
-    `reviewRoutingMovesSystemCaret` "never"); routing onto the cursor's own cell activates it (`_routeToTextInfo`:
+    `reviewRoutingMovesSystemCaret` "Never" by default: see below); routing onto the cursor's own cell activates it (`_routeToTextInfo`:
     Enter in browse mode). Nothing is said, unless the Braille panel's "Speak character when routing cursor in text"
     is on (`NVDASettings.BrailleSpeakOnRouting`, off by default): then the
     character is spelt (`_speakOnRouting`). On an object region it calls the object's default action (`doAction`:
@@ -1891,10 +1891,43 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     the focus (a field in focus mode: its text and caret, its region shown again); a cell that makes no text yet (a
     capital or number sign) stays untranslated, shown at the cursor between "⣏" and " ⣹" (`INPUT_START_IND`,
     `INPUT_END_IND`); a number goes on until a space. Input help says the dots ("dot 1 2").
-  - Not simulated: the Braille panel's Show cursor, Cursor shape and Show selection settings (NVDA's defaults
-    always), a rich text editor's fields on its line, formatting, automatic scrolling's movement (NVDA+Alt+K's
+  - The Braille panel's presentation settings (`NVDASettings`, NVDA's `configSpec` defaults; each saved and reverted
+    with NVDA+Control+C / NVDA+Control+R, and a configuration profile can override it):
+    - Show cursor (`braille.showCursor`, `BrailleShowCursor`, on): off, no cursor row is shown (`_displayWithCursor`
+      leaves the cell as it is); a selection is still marked. Cursor shape for focus / for review
+      (`cursorShapeFocus` 192, `cursorShapeReview` 128; `BrailleCursorShapeFocus` / `BrailleCursorShapeReview`, the
+      panel's `CURSOR_SHAPES` "Dots 7 and 8" ⣀, "Dot 8" ⢀ and "All dots" ⣿, any dot pattern 0 to 255 allowed): the
+      shape is the current tether's, so browse mode's caret and a field's cursor have the focus shape, the review
+      cursor the review shape.
+    - Show selection (`braille.showSelection`, `BrailleShowSelection`, a feature flag whose default is enabled):
+      Disabled, a selection isn't marked (`SELECTION_SHAPE` left out), and with no cursor in a selection its cells show
+      nothing under them.
+    - Focus context presentation (`braille.focusContextPresentation`, `BrailleFocusContextPresentation`):
+      "changedContext" ("Fill display for context changes", the default) shows the ancestors that changed; "fill"
+      ("Always fill display") all of them each time, the window scrolled back as far as fits; "scroll" ("Only when
+      scrolling back") all of them too, but the window stays on the focused object's region (`BrailleBuffer.focus`
+      returns early), its containers a `braille:scrollBack` away.
+    - Unicode normalization (`braille.unicodeNormalization`, `BrailleUnicodeNormalization`, a feature flag whose
+      default is disabled): Enabled, what the display shows, messages included, is NFKC-normalised as
+      `UnicodeNormalizationOffsetConverter` does ("ﬁx" shows "fix"), the cursor and selection under the cells their
+      characters went to and each cell routing back to the character it came from.
+    - Read by paragraph (`braille.readByParagraph`, `BrailleReadByParagraph`, off) and Paragraph start marker
+      (`paragraphStartMarker`, `BrailleParagraphStartMarker`: none, a space or ¶, enabled with read by paragraph):
+      on, the reading unit is the paragraph: browse mode's lines a long paragraph wrapped into (`maxLineLength`)
+      shown as one, a text field's text up to a hard line break; the marker and a space before it (`¶ word …`,
+      `getParagraphStartMarker`; a window never starts within it); `braille:previousLine` / `braille:nextLine` move
+      by paragraph and speak it with "Speak when navigating by line or paragraph" on.
+    - Move system caret when routing review cursor (`braille.reviewRoutingMovesSystemCaret`,
+      `BrailleReviewRoutingMovesSystemCaret`: Default (Never), Never, Only when tethered automatically, Always;
+      disabled with braille tethered to focus): in document review over browse mode's document or a focused text
+      field, routing the review cursor moves the caret there too with braille tethered automatically and anything
+      but Never, or tethered to review and Always (`_routingShouldMoveSystemCaret`); otherwise the review cursor
+      only. Spelling errors in braille (`reportSpellingErrors2`'s braille bit) only show with the font formatting
+      display "tags", which isn't simulated (liblouis is NVDA's default): the display is unchanged.
+    The agent's prompt names each when it differs from NVDA's default (with `Preset.NVDABraille` on).
+  - Not simulated: a rich text editor's fields on its line, formatting, automatic scrolling's movement (NVDA+Alt+K's
     state is kept, the window doesn't move by itself), contracted braille input, the display's own key names in
-    input help, and reading by paragraph (`readByParagraph`: the reading unit is always the line).
+    input help, the Braille Viewer (toggleBrailleViewer), and the font formatting display (`fontFormattingDisplay`).
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
@@ -3636,12 +3669,20 @@ the defaults. `session.NVDASettings` reads them as they are now.
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
     talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Braille (`BrailleSettingsSubPanel`'s
-    five controls simulated; the first four in its follow cursors group, which is disabled with the braille mode on
-    speech output): Show messages (Disabled / Use timeout / Show indefinitely, `BrailleShowMessages`, Use timeout),
+    presentation controls simulated, in NVDA's order; all but the last two in its follow cursors group, which is disabled
+    with the braille mode on speech output): Show cursor (`BrailleShowCursor`, on), Cursor shape for focus and Cursor
+    shape for review (Dots 7 and 8 / Dot 8 / All dots, `BrailleCursorShapeFocus` Dots 7 and 8, `BrailleCursorShapeReview`
+    Dot 8; enabled with Show cursor, `onShowCursorChange`), Show messages (Disabled / Use timeout / Show indefinitely, `BrailleShowMessages`, Use timeout),
     Message timeout (sec) (a spin control, 1 to 20, `BrailleMessageTimeout`, 4; enabled with Use timeout alone,
-    `onShowMessagesChange`), Speak character when routing cursor in text (`BrailleSpeakOnRouting`, off), Speak when
-    navigating by line or paragraph (`BrailleSpeakOnNavigatingByUnit`, off), then, outside the group and always
-    enabled, Interrupt speech while scrolling (a `FeatureFlagCombo`: Default (Enabled) / Disabled / Enabled,
+    `onShowMessagesChange`), Move system caret when routing review cursor (Default (Never) / Never / Only when tethered
+    automatically / Always, `BrailleReviewRoutingMovesSystemCaret`; disabled with braille tethered to focus), Read by
+    paragraph (`BrailleReadByParagraph`, off), Paragraph start marker (No paragraph start marker (default) / Double space (  ) /
+    Pilcrow (¶), `BrailleParagraphStartMarker`; enabled with Read by paragraph), Focus context presentation (Fill display
+    for context changes / Always fill display / Only when scrolling back, `BrailleFocusContextPresentation`), Show
+    selection (Default (Enabled) / Disabled / Enabled, `BrailleShowSelection`), Speak character when routing cursor in
+    text (`BrailleSpeakOnRouting`, off), Speak when navigating by line or paragraph (`BrailleSpeakOnNavigatingByUnit`,
+    off), then, outside the group and always enabled, Unicode normalization (Default (Disabled) / Disabled / Enabled,
+    `BrailleUnicodeNormalization`) and Interrupt speech while scrolling (a `FeatureFlagCombo`: Default (Enabled) / Disabled / Enabled,
     `BrailleInterruptSpeechWhileScrolling`): see **NVDA braille display output**. Audio (NVDA running as an installed
     copy, with audio ducking supported and Windows' audio components there, so all are enabled): Audio output device
     (inert; `getOutputDevices(includeDefault=True)`'s "Default output device" alone, the machine's own devices not
@@ -4383,6 +4424,24 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     messages Show indefinitely" (`ShowMessages`' display strings). With the braille mode on speech output
     (NVDA+Alt+T) each changes nothing and says "Action unavailable while the braille mode is set to speech output"
     (`gui.blockAction.Context.BRAILLE_MODE_SPEECH_OUTPUT`), as NVDA+Control+T does.
+    braille_toggleShowCursor toggles `BrailleShowCursor`, the display shown again with or without its cursor, saying
+    "Braille cursor on" / "Braille cursor off"; braille_cycleCursorShape moves the tether's shape
+    (`BrailleCursorShapeReview` tethered to review or automatically to the review cursor, else
+    `BrailleCursorShapeFocus`) to the next of Dots 7 and 8, Dot 8 and All dots (Dot 8 from a shape not among them),
+    saying "Braille cursor Dot 8", or "Braille cursor is turned off" with the cursor off, changing nothing;
+    braille_cycleShowSelection moves `BrailleShowSelection` on (Default, Disabled, Enabled), the display shown again,
+    saying "Braille show selection Disabled" / "Braille show selection default (Enabled)";
+    braille_toggleFocusContextPresentation moves `BrailleFocusContextPresentation` to the next of changedContext, fill
+    and scroll, the focus shown again with all its context, saying "Braille focus context presentation: always fill
+    display" (its display string lower-cased); braille_cycleReviewRoutingMovesSystemCaret moves
+    `BrailleReviewRoutingMovesSystemCaret` on (Default, Never, Only when tethered automatically, Always), saying
+    "Braille move system caret when routing review cursor Never" / "… default (Never)", or with braille tethered to
+    focus "Action unavailable. Braille is tethered to focus", changing nothing. These, as the three above, are blocked
+    with the braille mode on speech output. braille_cycleUnicodeNormalization (never blocked) moves
+    `BrailleUnicodeNormalization` on, saying "Braille Unicode normalization Enabled" / "… default (Disabled)".
+    toggleReportSpellingErrorsInBraille (`SCRCAT_DOCUMENTFORMATTING`) toggles `reportSpellingErrors2`'s braille bit,
+    saying "Report errors in braille on" / "… off"; braille only shows them with the "tags" font formatting display,
+    which isn't simulated, so the display is unchanged.
 
   The others report something or open the settings dialog, changing nothing:
   - **readLineStartToCaret, readCaretToLineEnd** (NVDA 2027.2, `SCRCAT_SYSTEMCARET`): the line at the caret cut
@@ -4462,9 +4521,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
   Validation rejects unbound scripts whose setting isn't simulated, each saying why:
   toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
-  magnifier's other tracking toggles, Remote Access, braille's other settings
-  (including the show cursor, cursor shape, show selection, focus context, review routing
-  and Unicode normalization scripts), Speech Viewer toggle, the
+  magnifier's other tracking toggles, Remote Access, the Braille Viewer toggle (toggleBrailleViewer), Speech Viewer toggle, the
   Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the Input
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
@@ -4932,8 +4989,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `autoScrollRate` by 0.5 within 1 and 20 and say "Scroll rate 50" (the rate as a percentage of its range, 47 by
   default). NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate, and the Braille
   panel's Show messages, Message timeout, Speak character when routing cursor in text, Speak when navigating by line
-  or paragraph and Interrupt speech while scrolling (`BrailleShowMessages`, `BrailleMessageTimeout`,
-  `BrailleSpeakOnRouting`, `BrailleSpeakOnNavigatingByUnit`, `BrailleInterruptSpeechWhileScrolling`, which a
+  or paragraph and Interrupt speech while scrolling and its presentation settings (`BrailleShowMessages`, `BrailleMessageTimeout`,
+  `BrailleSpeakOnRouting`, `BrailleSpeakOnNavigatingByUnit`, `BrailleInterruptSpeechWhileScrolling`,
+  `BrailleShowCursor`, `BrailleCursorShapeFocus`, `BrailleCursorShapeReview`, `BrailleShowSelection`,
+  `BrailleFocusContextPresentation`, `BrailleUnicodeNormalization`, `BrailleReviewRoutingMovesSystemCaret`,
+  `BrailleReadByParagraph`, `BrailleParagraphStartMarker`, which a
   configuration profile can override). With `Preset.NVDABraille` on, their results tell of the simulated display instead of
   "there is no braille display": what it follows after NVDA+Control+T, that it shows NVDA's speech (so no "NVDA
   braille" lines) after NVDA+Alt+T, and that it doesn't scroll by itself (automatic scrolling isn't simulated;

@@ -1375,9 +1375,28 @@ func TestNVDABrailleGuide(t *testing.T) {
 			t.Errorf("guide lacks %q: %q", want, got)
 		}
 	}
-	// With the display off, neither is said.
+	for _, unwanted := range []string{`"Show cursor"`, "braille cursor is", `"Show selection"`, "focus context", "Unicode normalization", `"Read by paragraph"`, "routing review cursor"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("a default presentation setting said (%s): %q", unwanted, got)
+		}
+	}
+	s.BrailleCursorShapeFocus = 0xFF
+	s.BrailleShowSelection, s.BrailleUnicodeNormalization = preset.NVDABoolFlagDisabled, preset.NVDABoolFlagEnabled
+	s.BrailleFocusContextPresentation, s.BrailleReadByParagraph = preset.NVDABrailleContextScroll, true
+	s.BrailleReviewRoutingMovesSystemCaret = preset.NVDAReviewRoutingAlways
+	got = nvdaSettingsDiffGuide(p)
+	for _, want := range []string{"cursor is ⣿ under the caret and ⢀ under the review cursor", `"Show selection" is Disabled`, `"Only when scrolling back"`, "Unicode normalization is Enabled", `"Read by paragraph" is on`, `"Move system caret when routing review cursor" is "Always"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("guide lacks %q: %q", want, got)
+		}
+	}
+	s.BrailleShowCursor = false
+	if got := nvdaSettingsDiffGuide(p); !strings.Contains(got, `"Show cursor" is off`) || strings.Contains(got, "cursor is ⣿") {
+		t.Errorf("show cursor off: %q", got)
+	}
+	// With the display off, none is said.
 	p.NVDABraille = false
-	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "Speak when navigating") || strings.Contains(got, "Interrupt speech") {
+	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "Speak when navigating") || strings.Contains(got, "Interrupt speech") || strings.Contains(got, "Read by paragraph") || strings.Contains(got, "Show cursor") {
 		t.Errorf("display off, the braille settings said: %q", got)
 	}
 }

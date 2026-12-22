@@ -291,10 +291,25 @@ func nvdaBrailleSpeaksUnit(a *announcer) bool {
 // (in withReview), with a's lock held: NVDA's speech cancelled, then the
 // line st's cursor is on in buf spoken as moving by line does
 // (speakTextInfo by line, reason CARET: its indentation, the fields entered
-// since from, the cursor's stack before the move, then its text).
+// since from, the cursor's stack before the move, then its text). Reading
+// by paragraph, the paragraph's lines, without indentation (reported by
+// line only).
 func nvdaBrailleSpeakLine(a *announcer, buf *vbuf, from []int) {
 	st := a.nvda
 	l := st.line
+	first, last := nvdaBrailleUnit(a, buf, l)
+	if first != last || nvdaSettingsOf(st).BrailleReadByParagraph {
+		var items []string
+		stack := nodesOf(buf, from)
+		for i := first; i <= last; i++ {
+			var said []string
+			said, stack = speakSegsMarks(localeOf(a), buf, buf.lines[i].segs, stack, preset.BrowseCaret, &st.cell, &st.format)
+			items = append(items, said...)
+		}
+		sayNVDA(a, items...)
+		st.stack = backendIDs(buf, stack)
+		return
+	}
 	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, from), preset.BrowseCaret, &st.cell, &st.format)
 	items = append(indentationSpeech(a, buf.lines[l].indent, strings.TrimSpace(lineText(buf.lines[l])) == "", &st.browseIndent), items...)
 	sayNVDA(a, items...)
@@ -331,7 +346,7 @@ func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
 	if st.msg {
 		// The message buffer scrolls; its TextRegion has no lines.
 		nvdaBrailleResetMessageTimer(a)
-		pan, ok := nvdaBraillePrevious(st.msgText, st.msgPan, size, 0)
+		pan, ok := nvdaBraillePrevious(st.msgText, st.msgPan, size, 0, 0)
 		if forward {
 			pan, ok = nvdaBrailleNext(st.msgText, st.msgPan, size)
 		}
@@ -354,7 +369,7 @@ func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
 		res, err := nvdaBrailleLineKey(a, true, false)
 		return "NVDA's braille display already showed the end of what it shows, so it moved to the next line (the last region's nextLine): " + res, err
 	}
-	if pan, ok := nvdaBraillePrevious(st.shown, st.pan, size, st.hardLeft); ok {
+	if pan, ok := nvdaBraillePrevious(st.shown, st.pan, size, st.hardLeft, st.marker); ok {
 		st.pan = pan
 		nvdaBrailleShowWindow(a)
 		return nvdaBraillePanned(a, way), nil
@@ -407,7 +422,7 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 			return "Moving a rich text editor's caret by braille line isn't simulated (or the field lost focus): nothing happened.", nil
 		}
 		text := []rune(c.Text)
-		lines := fieldLines(text, c.Wraps)
+		lines := fieldLines(text, nvdaBrailleFieldUnit(a, c).Wraps)
 		li := fieldLineAt(lines, nvdaBrailleCaretPos(c))
 		to := -1
 		switch {
@@ -432,8 +447,13 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 		if speak {
 			// The field's line at the caret, as moving the caret by line
 			// reads it.
+			// (By paragraph, reading by paragraph: the reading unit.)
 			if after := caretOf(a); after.OK {
-				speakEdit(a, editMoveLine, c, after)
+				kind := editMoveLine
+				if nvdaSettingsOf(st).BrailleReadByParagraph {
+					kind = editMoveParagraph
+				}
+				speakEdit(a, kind, c, after)
 			}
 		}
 		return "NVDA moved the focused field's caret there; its braille display shows " + nvdaBrailleShown(a) + "." + said, nil
@@ -445,7 +465,7 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if speak && (next || st.line > 0) {
+		if speak && (next || nvdaBrailleUnitStart(a, buf, st.line) > 0) {
 			nvdaBrailleCancelSpeech(a) // before the cursor moves, as in a field
 		}
 		from := st.stack
@@ -468,7 +488,7 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 			if len(rbuf.lines) == 0 {
 				return
 			}
-			if speak && (next || st.line > 0) {
+			if speak && (next || nvdaBrailleUnitStart(a, rbuf, st.line) > 0) {
 				nvdaBrailleCancelSpeech(a)
 			}
 			from := st.stack
@@ -488,28 +508,32 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 }
 
 // nvdaBrailleMoveLine moves a's cursor (browse mode's, or the review
-// cursor's in withReview) in buf to the next line's start (next; at the
-// last line, to the end of its own), to the previous line's start (start)
-// or to the previous line's last character, and reports whether it moved.
+// cursor's in withReview) in buf to the next reading unit's start (next;
+// at the last, to the end of its own), to the previous one's start (start)
+// or to the previous one's last character, and reports whether it moved.
+// The reading unit is the line, or with braille.readByParagraph the
+// paragraph (nvdaBrailleUnit).
 func nvdaBrailleMoveLine(a *announcer, buf *vbuf, next, start bool) bool {
 	st := a.nvda
 	if len(buf.lines) == 0 {
 		return false
 	}
 	l := min(max(st.line, 0), len(buf.lines)-1)
+	first, last := nvdaBrailleUnit(a, buf, l)
 	switch {
-	case next && l+1 < len(buf.lines):
-		setCursor(st, buf, l+1, 0)
+	case next && last+1 < len(buf.lines):
+		setCursor(st, buf, last+1, 0)
 	case next:
-		setCursor(st, buf, l, 0)
-		st.offset = utf8.RuneCountInString(lineText(buf.lines[l]))
-	case l == 0:
+		setCursor(st, buf, last, 0)
+		st.offset = utf8.RuneCountInString(lineText(buf.lines[last]))
+	case first == 0:
 		return false
 	case start:
-		setCursor(st, buf, l-1, 0)
+		prev, _ := nvdaBrailleUnit(a, buf, first-1)
+		setCursor(st, buf, prev, 0)
 	default:
-		setCursor(st, buf, l-1, 0)
-		st.offset = max(0, utf8.RuneCountInString(lineText(buf.lines[l-1]))-1)
+		setCursor(st, buf, first-1, 0)
+		st.offset = max(0, utf8.RuneCountInString(lineText(buf.lines[first-1]))-1)
 	}
 	if s, ok := segAt(buf, st.line, st.offset); ok {
 		st.stack = backendIDs(buf, segStack(buf, s))
@@ -606,9 +630,10 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 		nvdaBrailleCaret(a, nil)
 		return fmt.Sprintf("NVDA moved the braille input's cursor to the cell under routing key %d: its braille display shows %s. Nothing was said.", cell+1, nvdaBrailleShown(a)), nil, nil
 	}
+	line := r.lineAt(pos - r.start) // the line of buf (browse mode, review) it is on
 	atCursor := false
 	if c := bst.cursor; c >= r.start && c < r.end && c-r.start < len(r.offs) {
-		atCursor = r.offs[c-r.start] == off
+		atCursor = r.offs[c-r.start] == off && r.lineAt(c-r.start) == line
 	}
 	speak := nvdaSettingsOf(st).BrailleSpeakOnRouting
 	switch r.kind {
@@ -649,10 +674,10 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 		if err != nil {
 			return "", nil, err
 		}
-		if r.line < 0 || r.line >= len(buf.lines) {
+		if line < 0 || line >= len(buf.lines) {
 			return "The line the braille display shows isn't in the document any more: nothing happened.", nil, nil
 		}
-		setCursor(st, buf, r.line, 0)
+		setCursor(st, buf, line, 0)
 		st.offset = off
 		if s, ok := segAt(buf, st.line, st.offset); ok {
 			st.stack = backendIDs(buf, segStack(buf, s))
@@ -664,11 +689,11 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 		return fmt.Sprintf("NVDA routed its browse mode caret to the character under routing key %d (%q): its braille display shows %s.%s", cell+1, under, nvdaBrailleShown(a), nvdaBrailleRoutingSaid(speak)), nil, nil
 	case nvdaRegionReview:
 		rbuf := r.buf
-		if rbuf == nil || r.line < 0 || r.line >= len(rbuf.lines) {
+		if rbuf == nil || line < 0 || line >= len(rbuf.lines) {
 			return "The review cursor's line isn't there any more: nothing happened.", nil, nil
 		}
 		if atCursor {
-			s, ok := segAt(rbuf, r.line, off)
+			s, ok := segAt(rbuf, line, off)
 			n := -1
 			if ok {
 				n = s.node
@@ -682,17 +707,25 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 			if err := callOnNode(a, rbuf, n, activateJS, nil); err != nil {
 				return "", nil, err
 			}
-			return fmt.Sprintf("Routing key %d is on the review cursor already, so NVDA activated the position there (TextInfo.activate). Nothing was said.", cell+1), nil, nil
+			moved, err := nvdaBrailleReviewRouteCaret(a, rbuf, line, off)
+			if err != nil {
+				return "", nil, err
+			}
+			return fmt.Sprintf("Routing key %d is on the review cursor already, so NVDA activated the position there (TextInfo.activate).%s Nothing was said.", cell+1, moved), nil, nil
 		}
 		withReview(st, func() {
-			setCursor(st, rbuf, r.line, 0)
+			setCursor(st, rbuf, line, 0)
 			st.offset = off
 			nvdaBrailleCursorMoved(a, rbuf)
 			if speak {
 				sayNVDA(a, spellCharAt(a, rbuf, st.line, []rune(lineText(rbuf.lines[st.line])), st.offset)...)
 			}
 		})
-		return fmt.Sprintf("NVDA routed its review cursor to the character under routing key %d (%q): its braille display shows %s. The caret didn't move (reviewRoutingMovesSystemCaret is Never).%s", cell+1, under, nvdaBrailleShown(a), nvdaBrailleRoutingSaid(speak)), nil, nil
+		moved, err := nvdaBrailleReviewRouteCaret(a, rbuf, line, off)
+		if err != nil {
+			return "", nil, err
+		}
+		return fmt.Sprintf("NVDA routed its review cursor to the character under routing key %d (%q): its braille display shows %s.%s%s", cell+1, under, nvdaBrailleShown(a), moved, nvdaBrailleRoutingSaid(speak)), nil, nil
 	}
 	return fmt.Sprintf("Routing key %d is on text with nothing to route to: nothing happened.", cell+1), nil, nil
 }
@@ -739,9 +772,10 @@ func nvdaBrailleToFocusKey(a *announcer) (string, error) {
 	bst := &st.braille
 	if r, ok := nvdaBrailleLastRegion(a); ok && !r.review && r.kind != nvdaRegionReview && r.kind != nvdaRegionText {
 		size := nvdaBrailleSize(a)
-		pan := nvdaBrailleFocusWindow(bst.shown, r.start, bst.hardLeft, size)
+		scroll := preset.NVDABrailleFocusContextOf(nvdaSettingsOf(st)) == preset.NVDABrailleContextScroll
+		pan := nvdaBrailleFocusWindow(bst.shown, r.start, bst.hardLeft, size, bst.marker, scroll)
 		if bst.cursor >= 0 {
-			pan = nvdaBrailleScrollTo(bst.shown, pan, bst.cursor, size, bst.hardLeft)
+			pan = nvdaBrailleScrollTo(bst.shown, pan, bst.cursor, size, bst.hardLeft, bst.marker)
 		}
 		bst.pan = pan
 		nvdaBrailleMessageEnded(a)

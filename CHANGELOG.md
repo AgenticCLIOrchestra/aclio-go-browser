@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.395.0] - 2026-12-22
+
+### Added
+- NVDA's braille presentation settings for the simulated display (`Preset.NVDABraille`), with NVDA's `configSpec` defaults, so nothing changes until one is set:
+  - `NVDASettings.BrailleShowCursor` (`braille.showCursor`, on) and `BrailleCursorShapeFocus` / `BrailleCursorShapeReview` (`cursorShapeFocus` 192 ⣀, `cursorShapeReview` 128 ⢀; 0 to 255, `preset.NVDABrailleCursorShapes` names `CURSOR_SHAPES`): off, no cursor row; the shape is the current tether's (`_displayWithCursor`)
+  - `BrailleShowSelection` (`braille.showSelection`, a `BoolFlag` whose default is enabled; `preset.NVDABrailleShowsSelection`): Disabled, a selection isn't marked (`Region.update`)
+  - `BrailleFocusContextPresentation` (`braille.focusContextPresentation`: `changedContext` by default, `fill`, `scroll`): fill and scroll show all of the focus's ancestors (`getFocusContextRegions`); scroll keeps the window on the focused object (`BrailleBuffer.focus` returns early)
+  - `BrailleUnicodeNormalization` (`braille.unicodeNormalization`, a `BoolFlag` whose default is disabled; `preset.NVDABrailleNormalizes`): Enabled, the display's text and messages are NFKC-normalised as `UnicodeNormalizationOffsetConverter` does, cursor, selection and routing mapped through it
+  - `BrailleReviewRoutingMovesSystemCaret` (`braille.reviewRoutingMovesSystemCaret`: Default (Never), Never, Only when tethered automatically, Always; `preset.NVDABrailleRoutingMovesCaret`): routing the review cursor in document review moves browse mode's or a focused field's caret too (`_routingShouldMoveSystemCaret`, `ReviewTextInfoRegion._routeToTextInfo`)
+  - `BrailleReadByParagraph` (`braille.readByParagraph`, off) and `BrailleParagraphStartMarker` (`paragraphStartMarker`: none, " " or "¶"): the reading unit is the paragraph (browse mode's wrapped lines joined, a field's text up to a hard line break), the marker before it (`getParagraphStartMarker`, `_set_windowEndPos`); `braille:previousLine` / `braille:nextLine` move by paragraph
+- `NVDASettings.Gestures` binds the scripts for them, with `globalCommands.py`'s messages: `braille_toggleShowCursor` ("Braille cursor on" / "… off"), `braille_cycleCursorShape` ("Braille cursor Dot 8", "Braille cursor is turned off"), `braille_cycleShowSelection` ("Braille show selection Disabled", "… default (Enabled)"), `braille_toggleFocusContextPresentation` ("Braille focus context presentation: always fill display"), `braille_cycleReviewRoutingMovesSystemCaret` ("Braille move system caret when routing review cursor Never", "Action unavailable. Braille is tethered to focus"), `braille_cycleUnicodeNormalization` ("Braille Unicode normalization Enabled") and `toggleReportSpellingErrorsInBraille` ("Report errors in braille on" / "… off"; braille shows spelling errors only with the "tags" font formatting display, which isn't simulated, so the display is unchanged). Those NVDA blocks with the braille mode on speech output (`gui.blockAction.Context.BRAILLE_MODE_SPEECH_OUTPUT`) say "Action unavailable while the braille mode is set to speech output" and change nothing; Unicode normalization's and the spelling script aren't blocked. Validation no longer refuses them; only toggleBrailleViewer is still refused
+- The simulated Braille panel has NVDA's Show cursor, Cursor shape for focus / review (enabled with Show cursor), Move system caret when routing review cursor (disabled tethered to focus), Read by paragraph, Paragraph start marker (enabled with Read by paragraph), Focus context presentation, Show selection and Unicode normalization controls, in NVDA's order; OK applies them, NVDA+Control+C / NVDA+Control+R save and revert them, and a profile can override them
+- The agent's prompt names each when it differs from NVDA's default, with `NVDABraille` on
+
+### Changed
+- VoiceOver is unchanged: its braille (`Preset.VoiceOverBraille`) and every VoiceOver feed are byte-identical. With `Preset.NVDABraille` off nothing changes but the new bindable scripts, panel controls and settings
+- README: "NVDA braille display output" (the presentation settings; review routing; what is still not simulated) and "NVDA's settings" (the Braille panel's controls, the braille scripts `Gestures` binds, validation)
+- Tests: `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestNVDABrailleFieldsPresentation`, `TestNVDABrailleFocusContextPresentation`, `TestSettingsPanelBraille`, `TestSettingKeysGlobalGestures`, `TestNVDABrailleGuide`; new `TestNVDABrailleCursorSettings`, `TestNVDABrailleUnicodeNormalization`, `TestNVDABrailleReadByParagraph`, `TestNVDABrailleFocusContextWindow`, `TestNVDABrailleReviewRoutingMovesCaret`
+
 ## [0.394.0] - 2026-12-22
 
 ### Added
@@ -5509,6 +5528,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.395.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.394.0...v0.395.0
 [0.394.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.1...v0.394.0
 [0.393.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.0...v0.393.1
 [0.393.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.392.0...v0.393.0
