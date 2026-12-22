@@ -1008,10 +1008,10 @@ func nvdaBrailleSelect(a *announcer, first, last int) (string, error) {
 			// The focused field as the navigator object: EditorTextInfo
 			// focuses it and sets its selection (updateSelection), which
 			// auto select detection speaks.
-			if a.cdp == nil || a.last == nil {
+			if a.cdp == nil {
 				return "There is no page to select in: nothing happened.", nil
 			}
-			if c := caretOf(a); c.OK && (st.nav == 0 || st.nav == a.last.NodeID) && preset.NVDAEditable(a.last) {
+			if c := caretOf(a); a.last != nil && c.OK && (st.nav == 0 || st.nav == a.last.NodeID) && preset.NVDAEditable(a.last) {
 				if c.Rich {
 					return "Selecting with routing keys in a rich text editor isn't simulated: nothing happened.", nil
 				}
