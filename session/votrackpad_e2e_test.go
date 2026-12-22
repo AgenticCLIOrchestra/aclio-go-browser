@@ -446,7 +446,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	// Command-drag, the granularity change, does nothing outside a text
 	// field VoiceOver interacts with, and says so.
 	cmdDrag := action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureDrag, Modifier: action.VOGestureModifierCommand}}
-	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "only in a text field it is interacting with") {
+	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "only a text field VoiceOver is interacting with is simulated") {
 		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying it works only in a text field", vo, nvda, results)
 	}
 	if got := takePageKeys(t, gest); len(got) != 0 {
@@ -482,7 +482,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		{voGesture(action.VOGestureFlickLeft), []string{"now"}, "previous word"},
 		{cmdDrag, []string{"Line"}, "by line now"},
 		{voGesture(action.VOGestureTwoFingerFlickLeft), []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
-		{cmdDrag, []string{}, "only in a text field it is interacting with"},
+		{cmdDrag, []string{}, "only a text field VoiceOver is interacting with is simulated"},
 	} {
 		nvda, vo, results := browseStep(t, gest, c.act)
 		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {

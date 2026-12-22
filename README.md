@@ -1623,7 +1623,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     is low confidence, by analogy. Other gestures do nothing in a menu, and with Find, the label field, keyboard help
     or scrolling open, gestures other than the scrub do nothing.
   - Command-drag (`drag` with `modifier` `Command`: "Press Command while dragging your finger around on the trackpad
-    in a text field", "Change the granularity with which VoiceOver reads text (by word, line, sentence, or
+    in a text field or while interacting with a text element", "Change the granularity with which VoiceOver reads text (by word, line, sentence, or
     paragraph)"), in a text field VoiceOver interacts with (`twoFingerFlickRight`, VO+Shift+ArrowDown), steps that
     field's reading granularity word → line → sentence → paragraph → word, saying the new unit's name ("Line",
     "Sentence", "Paragraph", "Word"; low confidence: Apple prints no words for it). `flickRight` / `flickLeft` then
@@ -1631,8 +1631,13 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     VO+P reads it there ("blank" for an empty one; the boundary sound past either end; the caret doesn't move); at
     word they read words, as before. The granularity starts at word each time VoiceOver starts interacting with the
     field, and VO+ArrowRight / VO+ArrowLeft on the keyboard keep to words (low confidence: Apple doesn't say whether
-    the gesture changes them too). Elsewhere, unless the User command set assigns it, nothing is said and the result
-    says the gesture works only in a text field VoiceOver interacts with.
+    the gesture changes them too). Low confidence too: that the flicks are what reads by the chosen unit. Apple's row
+    says only that Command-drag changes the granularity VoiceOver reads text by, and lists flickRight / flickLeft as
+    "Move the VoiceOver cursor to the next / previous item"; they were chosen because they are the gestures that
+    step through text, and the drag itself reads nothing. Known gap: Apple also accepts the gesture on a text
+    element under the VoiceOver cursor without interacting; here it is accepted only while VoiceOver interacts with
+    the field (the granularity lives in the interaction's state). Elsewhere, unless the User command set assigns it,
+    nothing is said and the result says so.
 - **NumPad Commander** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac): VO-Clear
   "turn the option to control VoiceOver with numeric keypad keys on or off", "only available if your keyboard has a
   designated Clear key"; [VoiceOver Utility > Commanders > NumPad](https://support.apple.com/guide/voiceover/cpvounum/mac);

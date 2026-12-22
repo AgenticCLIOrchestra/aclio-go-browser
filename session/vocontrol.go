@@ -442,7 +442,11 @@ func voTextStep(a *announcer, t *voTree, el int, cur *voCursor, base string) (*s
 // voGranularities are the reading granularities Command-drag steps through
 // in a text field VoiceOver interacts with (Apple's "Standard trackpad
 // gestures", Text: "Change the granularity with which VoiceOver reads text
-// (by word, line, sentence, or paragraph)"), in that order, wrapping round.
+// (by word, line, sentence, or paragraph)"; the row's gesture is "in a text
+// field or while interacting with a text element"), in that order, wrapping
+// round. That the flicks read by it is low confidence (Apple's row names no
+// flick; flickRight / flickLeft are "Move the VoiceOver cursor to the next /
+// previous item"): they are the gestures that step through text.
 // Each is the VO-W, VO-L, VO-S or VO-P command (voTextUnits) whose reading
 // (voFieldTextUnit) the flicks right / left reuse; its name, said as it is
 // chosen, is voWords[voGranularityWords[…]] (low confidence: Apple prints
