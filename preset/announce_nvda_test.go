@@ -1577,3 +1577,18 @@ func TestNVDAEnteredContextSameNode(t *testing.T) {
 		t.Errorf("AnnounceNVDA = %q, want no heading", got)
 	}
 }
+
+// A combo box's popup option outside it is NVDA's focus too (Chromium's
+// GetActiveDescendant checks no containment): the combo box is not an
+// ancestor entered, only the option's own are.
+func TestAnnounceNVDAFocusedActiveDescendantOutsideLeavesElementOut(t *testing.T) {
+	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 1}
+	combo := &FocusedElement{Role: ptr("combobox"), Name: ptr("City"), NodeID: 40, ActiveDescendant: &ActiveDescendant{
+		Role: ptr("option"), Name: ptr("Rome"), NodeID: 41, PosInSet: ptr(2), SetSize: ptr(2), NVDAPosInSet: 2, NVDASetSize: 2,
+		OutsideContext: []ContextItem{{Role: "listbox", Name: "Cities"}}, Outside: true}}
+	got := AnnounceNVDA(nil, nil, combo, btn)
+	want := []string{"Cities", "list", "Rome", "not selected", "2 of 2"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("outside option = %q, want %q", got, want)
+	}
+}

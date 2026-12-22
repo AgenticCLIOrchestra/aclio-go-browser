@@ -392,10 +392,13 @@ func popUpButtonNVDA(e element) bool {
 // its states, aria-current and details, a table cell with its place; a
 // menu bar, menu or menu item not at all (NVDA cancels its speech instead,
 // see NVDAFocusCancel). Focus landing on an element with an active
-// descendant (not missing, ignored or outside it) makes the descendant
-// NVDA's focus, as Chromium fires its focus event there, and the element
-// the innermost ancestor focus enters, spoken by those rules: a focused
-// menu says nothing, a list box or grid its name and role.
+// descendant (not missing or ignored) makes the descendant NVDA's focus, as
+// Chromium fires its focus event there, and the element the innermost
+// ancestor focus enters, spoken by those rules: a focused menu says
+// nothing, a list box or grid its name and role. For one outside the
+// element (a combo box's popup option) the element is not an ancestor:
+// those entered are the element's own up to where they meet the option's,
+// then the option's own.
 func AnnounceNVDA(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *FocusedElement) []string {
 	out := []string{}
 	for _, u := range utterancesNVDA(loc, settingsOrDefaults(s), cur, prev) {
@@ -409,8 +412,7 @@ func AnnounceNVDA(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *FocusedEle
 // (NVDA's focusEntered event), one for the element (gainFocus, or the
 // change; focus landing on it with an active descendant, it is an ancestor
 // entered, the one before), and one for its active descendant. In beeps
-// speech mode, NVDA
-// beeps once for each.
+// speech mode, NVDA beeps once for each.
 func NVDAUtterances(s *NVDASettings, cur, prev *FocusedElement) int {
 	return len(utterancesNVDA(nil, settingsOrDefaults(s), cur, prev))
 }
@@ -757,14 +759,21 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 			before = &b
 		}
 		now := elementOf(cur)
-		if ad := cur.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored && !ad.Outside {
+		if ad := cur.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
 			// Chromium fires the focus event on the active descendant
 			// (GetActiveDescendant), so NVDA's focus is the item and the
 			// element is the innermost focus ancestor it enters
 			// (event_focusEntered): a menu says nothing and cancels speech,
 			// a list box or grid is said as an ancestor entered.
-			enter(enteredContextNVDA(append(slices.Clone(cur.Context), nvdaFocusAncestorOf(cur)), prevCtx))
-			enter(descendantContextNVDA(ad))
+			if ad.Outside {
+				// The option is no part of the element, so the element is
+				// not one of its ancestors.
+				shared := min(ad.SharedContext, len(cur.Context))
+				enter(enteredContextNVDA(append(slices.Clone(cur.Context[:shared]), ad.OutsideContext...), prevCtx))
+			} else {
+				enter(enteredContextNVDA(append(slices.Clone(cur.Context), nvdaFocusAncestorOf(cur)), prevCtx))
+				enter(descendantContextNVDA(ad))
+			}
 			add(announceElementNVDA(loc, s, descendantNVDA(cur, ad), &now, &sp.cell))
 			sp.ancestors = NVDAAncestorStates{}
 			return sp
