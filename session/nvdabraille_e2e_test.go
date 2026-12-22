@@ -289,7 +289,6 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 		return slices.DeleteFunc(slices.Clone(all), func(a preset.Announcement) bool { return !a.NVDA })
 	}
 	// It cancels what NVDA was saying first.
-
 	all, _, _, _, _ := nvdaBrailleStep(t, on, press("ArrowUp"), press("braille:nextLine"))
 	if said := nvdaItems(all); len(said) != 2 || said[0].Text != "First line" || !said[0].NVDACutOff || said[1].Text != "Second line" || said[1].NVDACutOff {
 		t.Errorf("ArrowUp then nextLine: NVDA %+v, want First line cut off, then Second line", said)

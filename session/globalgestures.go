@@ -287,7 +287,6 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		if st.brailleConf.speechOutput {
 			say(tr(a, "Action unavailable while the braille mode is set to speech output"))
 			return "NVDA didn't run " + script + ", the script NVDASettings.Gestures binds this key to: the braille mode is set to speech output (NVDA+Alt+T changes it), so the setting stays as it was. The key didn't reach the page."
-
 		}
 		switch script {
 		case "braille_toggleSpeakOnRouting":
