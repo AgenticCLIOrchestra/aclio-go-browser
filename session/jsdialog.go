@@ -529,7 +529,9 @@ func voiceOverTracks(a *announcer) bool {
 // (Automatically speak text in dialog boxes; with it off, the focused
 // control alone, voAnnounceSettings.dialogTextOff). The VoiceOver cursor follows
 // focus, whatever NVDA's mode. The file chooser (see
-// filechooser.go) is said so too, its message box's text as its message.
+// filechooser.go) is said so too, its message box's text as its message,
+// and so is the Color dialog (colorchooser.go), once jd.focus is its
+// control again (not jsField, which isn't among its jsVOItems).
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
 	cur := jsDialogElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
@@ -739,7 +741,7 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return handled(msg)
 	}
 	pressed := numLockKey(st, k)
-	if voCutsSpeech(pressed) && jd.kind != colorChooserKind {
+	if voCutsSpeech(pressed) {
 		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
 	}
 	voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
@@ -961,15 +963,14 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 // say back, and when the key closes the dialog, whether it accepts it. In
 // the file chooser, VO+Space on Open picks the files named in File name
 // (fileChooserOpen), and on the "File not found" message box's OK closes
-// the box.
+// the box. In the Color dialog (colorchooser.go), focus moving onto a field
+// selects its number (colorFocus), VO+Space on a field focuses it, and OK
+// chooses the colour its fields make.
 func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
-	if jd.kind == colorChooserKind {
-		// VoiceOver hears nothing of Windows' Color dialog (colorchooser.go).
-		return "Windows' Color dialog is open, which VoiceOver doesn't hear (on a Mac Chrome opens its own colour panel, not simulated): the VO key did nothing, and the dialog is still open.", false, false
-	}
 	what := "the JavaScript dialog"
 	chooser := jd.kind == fileChooserKind
-	if chooser {
+	color := jd.kind == colorChooserKind
+	if chooser || color {
 		what = dialogWhat(jd)
 	}
 	a.hint = nil
@@ -996,6 +997,10 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 		switch {
 		case it.isText:
 			sayVO(a, it.text)
+		case color && voiceOverTracks(a) && it.control != jd.focus:
+			// A field gets its number selected, as Tab has it.
+			colorFocus(a, jd, it.control)
+			sayJSDialogVO(a, jd)
 		case voiceOverTracks(a) && it.control != jd.focus:
 			// Keyboard focus follows the VoiceOver cursor: both readers hear
 			// the focus change, as on the page.
@@ -1006,7 +1011,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			sayJSDialogControl(a, jd)
 			sayJSDialogVO(a, jd)
 		default:
-			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, focus: it.control})
+			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, colors: jd.colors, colorAt: jd.colorAt, focus: it.control})
 			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
 			noteItemHint(a, fe)
 		}
@@ -1016,6 +1021,16 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 		switch {
 		case it.isText:
 			return fmt.Sprintf("VoiceOver's cursor is on the text of %s, which has no action: nothing happened.", what), false, false
+		case color && colorField(it.control) >= 0:
+			if jd.focus != it.control {
+				colorFocus(a, jd, it.control)
+				sayJSDialogVO(a, jd)
+			}
+			return fmt.Sprintf("VoiceOver focused the Color dialog's %s field, its number selected: type a number from 0 to 255.", strings.TrimSuffix(colorFieldLabels[colorField(it.control)], ":")), false, false
+		case color && it.control == jsCancel:
+			return "VoiceOver pressed Cancel: the Color dialog closed, and the colour input kept its colour.", false, true
+		case color:
+			return fmt.Sprintf("VoiceOver pressed OK: the Color dialog closed, choosing %s.", colorChooserHex(jd)), true, true
 		case it.control == jsField:
 			if jd.focus != jsField {
 				jd.focus = jsField
@@ -1327,7 +1342,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
 	}
 	// Every field here is echoed by VoiceOver: the prompt's, the address bar's,
-	// the find bar's and the file chooser's File name.
+	// the find bar's, the file chooser's File name and the Color dialog's fields.
 	if changed {
 		if !silentVO {
 			jsFieldEchoVO(a, before, jd)

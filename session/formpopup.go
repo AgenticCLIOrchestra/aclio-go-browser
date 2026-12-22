@@ -161,8 +161,8 @@ import (
 // ContextItem.ListItems), with no hint; closing, the field again with its
 // new value. TetraLogical has VoiceOver with Chrome arrowing through a
 // datalist's suggestions; no recording of its words in them was found
-// (low confidence, preset's voPopupRow). The colour chooser is the native
-// macOS colour panel on a Mac: VoiceOver hears only the input's new value.
+// (low confidence, preset's voPopupRow). The colour chooser, Windows' Color
+// dialog, VoiceOver reads as it reads the Open dialog (see colorchooser.go).
 
 // emulateFormPopups reports whether Open installs formPopupJS for Chromium.
 var emulateFormPopups = true

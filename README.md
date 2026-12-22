@@ -2748,7 +2748,18 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   into a field selects its number ("Red:", "edit", "selected 255"), and typing is echoed as in a page's field. Enter, or
   OK, gives the input the fields' colour (a number over 255 is 255, anything else 0), firing `input` and `change`;
   Escape, Alt+F4 or Cancel leaves it as it was. Closing it NVDA speaks the page's focus again, then the new value. NVDA+T says
-  "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated.
+  "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated. VoiceOver reads the same dialog
+  as it reads the file chooser's Open dialog: on a Mac Chrome opens AppKit's shared colour panel and makes it key
+  (`[[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil]`, `chrome/browser/ui/cocoa/color_chooser_mac.mm`), so
+  VoiceOver speaks there, but that panel (titled "Colors" in AppKit) isn't simulated: VoiceOver gets the Windows
+  dialog, its strings Windows'. As it opens VoiceOver says "Color", "dialog", then "OK", "button" and the button's
+  hint (with `VoiceOverDialogTextOff`, OK alone); Tab and Shift+Tab are spoken in its focus wording, a field as
+  "Red:", "255", "edit text" and its hint (VoiceOver's focus wording has no word for the selected number, as for the
+  Open dialog's File name); typing, Backspace and the caret keys are echoed as in `prompt()`'s field. VO+ArrowRight /
+  VO+ArrowLeft go over the title and the controls, focus following onto a control (a field's number selected), and
+  VO+Space presses the button the cursor is on (OK chooses the colour, Cancel leaves it). Closing the dialog,
+  VoiceOver speaks the page's focus again ("Paint", "number sign ff0000", "color well"), then the new value ("number
+  sign ff8000"). Low confidence for VoiceOver's wording here: Apple prints none, and the real panel isn't simulated.
 
 The wording is NVDA's own focus speech (medium confidence); the names come from Chromium's and Blink's source (the
 suggestion rows' names, the picker labels and the day format: medium-high); the field coming back after the
@@ -2764,8 +2775,8 @@ suggestions "list box", "3 items", then "Apple", "selected", "1 of 3", and each 
 longer heard as the field's value changing. Closing a popup, VoiceOver speaks the field again with its new value (its
 containers not entered again), then its hint after the pause. Low confidence for this wording: no recording of
 VoiceOver in these popups was found (the table is in `preset/announce.go`'s `voPopupRow`). The colour input's chooser
-is the native macOS colour panel on a Mac, not simulated: VoiceOver hears only the input's new value. Nor is the native
-`<select>` menu (see [`NativeSelectMenus`](#options)): on a Mac ArrowUp, ArrowDown and Space on a closed `<select>`
+is the simulated Windows Color dialog for VoiceOver too (see above), not macOS's colour panel. The native
+`<select>` menu isn't simulated for a Mac (see [`NativeSelectMenus`](#options)): on a Mac ArrowUp, ArrowDown and Space on a closed `<select>`
 open Chrome's macOS menu and leave the value as it is, which changes only when an option is chosen there; by default
 the simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for
 a Small / Medium / Large `<select>` on Medium, "Large"), so its speech for a `<select>` driven by the arrow keys
