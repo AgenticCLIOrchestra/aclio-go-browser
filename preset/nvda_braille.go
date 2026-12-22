@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
@@ -367,13 +368,17 @@ func NVDABrailleFocus(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *Focuse
 // last (its text possibly empty), each with its DOM node and whether
 // routing onto it activates it. The focus object has a default action
 // (focusable, it is Blink's action element); its active descendant, NVDA's
-// focus, by its role. nil when cur is nil or ignored.
+// focus, by its role. nil when cur is nil or ignored. With
+// BrailleFocusContextPresentation "fill" or "scroll" every focus ancestor
+// that is shown is a region, not only those new since prev
+// (getFocusContextRegions keeps the cached ones before the new ones).
 func NVDABrailleFocusRegions(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *FocusedElement) (regions []NVDABrailleRegion, moved bool) {
 	set := settingsOrDefaults(s)
 	cur, prev = nvdaFocusPair(cur, prev)
 	if cur == nil || cur.Ignored {
 		return nil, false
 	}
+	all := NVDABrailleFocusContextOf(set) != NVDABrailleContextChanged
 	object := func(e element) string { return nvdaBrailleObject(loc, set, e, roleOfNVDA(e)) }
 	focusObj := NVDABrailleRegion{Text: object(elementOf(cur)), NodeID: cur.NodeID, Acts: true}
 	descendant := func(ad *ActiveDescendant) NVDABrailleRegion {
@@ -381,7 +386,7 @@ func NVDABrailleFocusRegions(loc *nvdalocale.Locale, s *NVDASettings, cur, prev 
 	}
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
 		var prevCtx []ContextItem
-		if prev != nil {
+		if prev != nil && !all {
 			prevCtx = prev.Context
 		}
 		regions = nvdaBrailleContext(loc, set, enteredContextNVDA(cur.Context, prevCtx))
@@ -399,6 +404,15 @@ func NVDABrailleFocusRegions(loc *nvdalocale.Locale, s *NVDASettings, cur, prev 
 		return []NVDABrailleRegion{focusObj}, false
 	}
 	if pad == nil || pad.Missing || pad.Ignored || ad.NodeID == 0 || ad.NodeID != pad.NodeID {
+		if all {
+			// The element's own ancestors and itself, then the descendant's.
+			regions = nvdaBrailleContext(loc, set, cur.Context)
+			if focusObj.Text != "" {
+				regions = append(regions, focusObj)
+			}
+			regions = append(regions, nvdaBrailleContext(loc, set, descendantContextNVDA(ad))...)
+			return append(regions, descendant(ad)), true
+		}
 		var wasCtx []ContextItem
 		if pad != nil && !pad.Missing && !pad.Ignored {
 			wasCtx = descendantContextNVDA(pad)
@@ -421,20 +435,17 @@ func NVDABrailleObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElem
 	return nvdaBrailleObject(loc, settingsOrDefaults(s), e, roleOfNVDA(e))
 }
 
-// The braille display's cursor and selection (config.conf["braille"]'s
-// defaults, configSpec.py; brailleHandler._displayWithCursor,
-// Region.update): showCursor on, cursorShapeFocus 192 (dots 7-8) at the
-// caret with braille tethered to focus (cursorShapeReview, 128, dot 8, is
-// the review cursor's), showSelection on, each selected cell getting
-// SELECTION_SHAPE (0xC0, dots 7-8, braille/constants.py). A shape is
-// written as the Unicode braille pattern with those dots
-// (U+2800 + the shape), under its cell.
-const (
-	nvdaBrailleShowCursor       = true
-	nvdaBrailleCursorShapeFocus = 192
-	nvdaBrailleShowSelection    = true
-	nvdaBrailleSelectionShape   = 0xC0
-)
+// The braille display's cursor and selection (config.conf["braille"],
+// NVDASettings' BrailleShowCursor, BrailleCursorShapeFocus,
+// BrailleCursorShapeReview and BrailleShowSelection;
+// brailleHandler._displayWithCursor, Region.update): with showCursor on
+// (the default) cursorShapeFocus (192, dots 7-8, by default) at the caret
+// with braille tethered to focus (cursorShapeReview, 128, dot 8, by
+// default, is the review cursor's); with showSelection enabled (the
+// default) each selected cell gets SELECTION_SHAPE (0xC0, dots 7-8,
+// braille/constants.py). A shape is written as the Unicode braille pattern
+// with those dots (U+2800 + the shape), under its cell.
+const nvdaBrailleSelectionShape = 0xC0
 
 // NVDABrailleCaret is a focused editable field's text and its reading unit
 // at the caret (TextInfoRegion.update): the line the caret is on, or with
@@ -503,11 +514,25 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 	if fe == nil || fe.Ignored {
 		return "", 0
 	}
+	set := settingsOrDefaults(s)
 	e := elementOf(fe)
 	e.value, e.caret = c.Value, nil
 	props := ""
 	if c.First {
-		props, _ = nvdaBrailleProperties(loc, settingsOrDefaults(s), e, roleOfNVDA(e))
+		props, _ = nvdaBrailleProperties(loc, set, e, roleOfNVDA(e))
+	}
+	if m := NVDABrailleParagraphMarker(loc, set); m != "" {
+		// getFormatFieldBraille at the reading unit's start: the marker
+		// and a blank cell, mapped to the content's start, before the
+		// text; the cursor and the selection move past them.
+		shift := utf8.RuneCountInString(m) + 1
+		c.Line = m + " " + c.Line
+		if c.Cursor >= 0 {
+			c.Cursor += shift
+		}
+		if c.SelStart < c.SelEnd {
+			c.SelStart, c.SelEnd = c.SelStart+shift, c.SelEnd+shift
+		}
 	}
 	if c.Untranslated != "" && c.SelStart >= c.SelEnd && c.Cursor >= 0 {
 		// _addFieldText(INPUT_START_IND + text + INPUT_END_IND, separate=False)
@@ -538,13 +563,13 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 		marks[at] = 0x2800 + shape
 	}
 	if c.SelStart < c.SelEnd {
-		if nvdaBrailleShowSelection {
+		if NVDABrailleShowsSelection(set) {
 			for i := c.SelStart; i < min(c.SelEnd, len(line)+1); i++ {
 				mark(col(i), nvdaBrailleSelectionShape)
 			}
 		}
-	} else if c.Cursor >= 0 && nvdaBrailleShowCursor {
-		mark(col(min(c.Cursor, len(line))), nvdaBrailleCursorShapeFocus)
+	} else if shape, ok := NVDABrailleCursorShapeOf(s, false); c.Cursor >= 0 && ok {
+		mark(col(min(c.Cursor, len(line))), shape-0x2800)
 	}
 	if len(marks) == 0 {
 		return text, base
@@ -575,9 +600,6 @@ const (
 	// NVDABrailleMinCells and NVDABrailleMaxCells are its range there.
 	NVDABrailleMinCells = 20
 	NVDABrailleMaxCells = 160
-	// nvdaBrailleCursorShapeReview is cursorShapeReview's default (128,
-	// dot 8): the cursor with braille tethered to review.
-	nvdaBrailleCursorShapeReview = 128
 	// nvdaBrailleContinuationShape is CONTINUATION_SHAPE (0xC0, dots 7-8):
 	// the cell after a window that had to cut a word no space let it
 	// break at.
@@ -593,15 +615,40 @@ func NVDABrailleDisplaySize(n int) int {
 	return n
 }
 
-// NVDABrailleCursorShape is the cursor's shape as a braille pattern
-// (_displayWithCursor, showCursor on): cursorShapeFocus (⣀, dots 7-8) with
-// braille tethered to focus, cursorShapeReview (⢀, dot 8) with it tethered
-// to review (review set).
+// NVDABrailleCursorShape is the cursor's shape as a braille pattern with
+// NVDA's defaults (_displayWithCursor, showCursor on): cursorShapeFocus (⣀,
+// dots 7-8) with braille tethered to focus, cursorShapeReview (⢀, dot 8)
+// with it tethered to review (review set).
 func NVDABrailleCursorShape(review bool) rune {
+	shape, _ := NVDABrailleCursorShapeOf(nil, review)
+	return shape
+}
+
+// NVDABrailleCursorShapeOf is the cursor's shape as a braille pattern under
+// settings s (nil for NVDA's defaults): BrailleCursorShapeFocus with
+// braille tethered to focus, BrailleCursorShapeReview with it tethered to
+// review (review set); ok is false with BrailleShowCursor off, no cursor
+// shown (_updateDisplay's _cursorBlinkUp).
+func NVDABrailleCursorShapeOf(s *NVDASettings, review bool) (shape rune, ok bool) {
+	set := settingsOrDefaults(s)
 	if review {
-		return 0x2800 + nvdaBrailleCursorShapeReview
+		return 0x2800 + rune(NVDABrailleCursorShapeReviewOf(set)), set.BrailleShowCursor
 	}
-	return 0x2800 + nvdaBrailleCursorShapeFocus
+	return 0x2800 + rune(NVDABrailleCursorShapeFocusOf(set)), set.BrailleShowCursor
+}
+
+// NVDABrailleParagraphMarker is the paragraph start marker NVDA's braille
+// shows before each reading unit under s, in loc (getParagraphStartMarker):
+// "" unless BrailleReadByParagraph is on; the pilcrow translated
+// (pgettext("paragraphMarker", "¶")).
+func NVDABrailleParagraphMarker(loc *nvdalocale.Locale, s NVDASettings) string {
+	if !s.BrailleReadByParagraph {
+		return ""
+	}
+	if s.BrailleParagraphStartMarker == "¶" {
+		return nvdalocale.T(loc, "paragraphMarker", "¶")
+	}
+	return s.BrailleParagraphStartMarker
 }
 
 // nvdaBrailleRows is buffer text's cells and its row of shapes, the cells

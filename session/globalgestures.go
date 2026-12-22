@@ -311,6 +311,36 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 			s.BrailleShowMessages = values[i]
 			say(nvdalocale.TF(loc, "", "Braille show messages %s", tr(a, nvdaBrailleShowMessagesLabels[i])))
 		}
+	case "braille_cycleReviewRoutingMovesSystemCaret", "braille_toggleFocusContextPresentation", "braille_toggleShowCursor",
+		"braille_cycleCursorShape", "braille_cycleShowSelection":
+		if st.brailleConf.speechOutput {
+			say(tr(a, "Action unavailable while the braille mode is set to speech output"))
+			return "NVDA didn't run " + script + ", the script NVDASettings.Gestures binds this key to: the braille mode is set to speech output (NVDA+Alt+T changes it), so the setting stays as it was. The key didn't reach the page."
+		}
+		return runBrailleSetting(a, st, script, done)
+	case "braille_cycleUnicodeNormalization":
+		// Not blocked. Default, Disabled, Enabled and back ((value % 3) + 1);
+		// only Enabled normalises, from what the display shows next.
+		i := (cycleIndex(nvdaBoolFlagCycle, s.BrailleUnicodeNormalization, preset.NVDABoolFlagDefault) + 1) % len(nvdaBoolFlagCycle)
+		s.BrailleUnicodeNormalization = nvdaBoolFlagCycle[i]
+		if i == 0 {
+			say(nvdalocale.TNamed(loc, "", "Braille Unicode normalization default ({default})",
+				map[string]string{"default": tr(a, nvdaBoolFlagLabels[1])}))
+		} else {
+			say(nvdalocale.TNamed(loc, "", "Braille Unicode normalization {state}",
+				map[string]string{"state": tr(a, nvdaBoolFlagLabels[i])}))
+		}
+	case "toggleReportSpellingErrorsInBraille":
+		// reportSpellingErrors2 ^ BRAILLE. Braille shows spelling errors
+		// only with fontFormattingDisplay Tags, not its default Liblouis,
+		// so what the display shows doesn't change.
+		v := preset.NVDASpellingErrorFlags(*s) ^ 4
+		preset.SetNVDASpellingErrorFlags(s, v)
+		if v&4 != 0 {
+			say(tr(a, "Report errors in braille on"))
+		} else {
+			say(tr(a, "Report errors in braille off"))
+		}
 	case "toggleReportCellBorders":
 		// ReportCellBorders: off, styles, both colors and styles, and back.
 		v := (preset.NVDAInertOf(*s, preset.NVDAReportCellBorders) + 1) % len(nvdaCellBordersLabels)
@@ -408,6 +438,86 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		say(tr(a, nvdaParagraphStyleLabels[i]))
 	default:
 		return "NVDA has no script " + script + "; nothing happened."
+	}
+	return done
+}
+
+// runBrailleSetting runs one of braille's presentation scripts
+// (globalCommands', blocked with the braille mode on speech output, which
+// runGlobalSetting checks first): it changes its setting, shows the
+// display as NVDA then does and says the setting's new state; done is the
+// agent's result when it ran.
+func runBrailleSetting(a *announcer, st *nvdaState, script, done string) string {
+	s := &st.settings
+	loc := localeOf(a)
+	say := func(msg string) { messageNVDA(a, msg) }
+	switch script {
+	case "braille_cycleReviewRoutingMovesSystemCaret":
+		if st.brailleConf.tether == tetherFocus {
+			say(tr(a, "Action unavailable. Braille is tethered to focus"))
+			return "NVDA ran " + script + ", the script NVDASettings.Gestures binds this key to, but left reviewRoutingMovesSystemCaret as it was: braille is tethered to focus (NVDA+Control+T changes it). The key didn't reach the page."
+		}
+		// ReviewRoutingMovesSystemCaretFlag's next value ((value % 4) + 1):
+		// Default, Never, Only when tethered automatically, Always and back.
+		values := preset.NVDAReviewRoutingValues
+		i := (cycleIndex(values, s.BrailleReviewRoutingMovesSystemCaret, preset.NVDAReviewRoutingDefault) + 1) % len(values)
+		s.BrailleReviewRoutingMovesSystemCaret = values[i]
+		if i == 0 {
+			say(nvdalocale.TF(loc, "", "Braille move system caret when routing review cursor default (%s)", tr(a, preset.NVDAReviewRoutingLabels[1])))
+		} else {
+			say(nvdalocale.TF(loc, "", "Braille move system caret when routing review cursor %s", tr(a, preset.NVDAReviewRoutingLabels[i])))
+		}
+	case "braille_toggleFocusContextPresentation":
+		// The next presentation; then invalidateCachedFocusAncestors(0) and
+		// handleGainFocus: the focus shown again, every ancestor new.
+		values := preset.NVDABrailleFocusContextValues
+		i := (cycleIndex(values, s.BrailleFocusContextPresentation, preset.NVDABrailleContextChanged) + 1) % len(values)
+		s.BrailleFocusContextPresentation = values[i]
+		nvdaBrailleRedisplay(a, true)
+		say(nvdalocale.TF(loc, "", "Braille focus context presentation: %s", strings.ToLower(tr(a, preset.NVDABrailleFocusContextLabels[i]))))
+	case "braille_toggleShowCursor":
+		s.BrailleShowCursor = !s.BrailleShowCursor
+		msg := "Braille cursor off"
+		if s.BrailleShowCursor {
+			msg = "Braille cursor on"
+		}
+		nvdaBrailleRedrawCursor(a) // _updateDisplay
+		say(tr(a, msg))
+	case "braille_cycleCursorShape":
+		if !s.BrailleShowCursor {
+			say(tr(a, "Braille cursor is turned off"))
+			return "NVDA ran " + script + ", the script NVDASettings.Gestures binds this key to, but left the braille cursor's shape as it was: the braille cursor is off (braille_toggleShowCursor turns it on). The key didn't reach the page."
+		}
+		// The tether's shape (cursorShapeFocus tethered to focus, else
+		// cursorShapeReview): the next of CURSOR_SHAPES, the second for one
+		// not among them.
+		shape := &s.BrailleCursorShapeFocus
+		cur := preset.NVDABrailleCursorShapeFocusOf(*s)
+		if nvdaBrailleTetheredReview(a) {
+			shape, cur = &s.BrailleCursorShapeReview, preset.NVDABrailleCursorShapeReviewOf(*s)
+		}
+		i := 1
+		for j, c := range preset.NVDABrailleCursorShapes {
+			if c.Shape == cur {
+				i = (j + 1) % len(preset.NVDABrailleCursorShapes)
+			}
+		}
+		*shape = preset.NVDABrailleCursorShapes[i].Shape
+		say(nvdalocale.TF(loc, "", "Braille cursor %s", tr(a, preset.NVDABrailleCursorShapes[i].Label)))
+		// The cursor drawn next (its blink) has the new shape.
+		nvdaBrailleRedrawCursor(a)
+	case "braille_cycleShowSelection":
+		// BoolFlag's next value ((value % 3) + 1), then initialDisplay.
+		i := (cycleIndex(nvdaBoolFlagCycle, s.BrailleShowSelection, preset.NVDABoolFlagDefault) + 1) % len(nvdaBoolFlagCycle)
+		s.BrailleShowSelection = nvdaBoolFlagCycle[i]
+		var msg string
+		if i == 0 {
+			msg = nvdalocale.TF(loc, "", "Braille show selection default (%s)", tr(a, nvdaBoolFlagLabels[2]))
+		} else {
+			msg = nvdalocale.TF(loc, "", "Braille show selection %s", tr(a, nvdaBoolFlagLabels[i]))
+		}
+		nvdaBrailleRedisplay(a, false)
+		say(msg)
 	}
 	return done
 }

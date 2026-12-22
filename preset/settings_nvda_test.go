@@ -248,7 +248,10 @@ func TestValidateNVDASettings(t *testing.T) {
 	}
 	for script, want := range map[string]string{"nextArticle": "Browse mode", "toggleReportLinks": "Document formatting",
 		"cycleOcrLanguage": "Miscellaneous", "reportLinkDestinationInWindow": "Tools", "toggleFollowMouse": "",
-		"braille_cycleShowMessages": "Braille", "toggleSpeakingOnNavigatingByUnit": "Braille", "braille_toggleSpeakOnRouting": "Braille"} {
+		"braille_cycleShowMessages": "Braille", "toggleSpeakingOnNavigatingByUnit": "Braille", "braille_toggleSpeakOnRouting": "Braille",
+		"braille_toggleShowCursor": "Braille", "braille_cycleCursorShape": "Braille", "braille_cycleShowSelection": "Braille",
+		"braille_toggleFocusContextPresentation": "Braille", "braille_cycleReviewRoutingMovesSystemCaret": "Braille",
+		"braille_cycleUnicodeNormalization": "Braille", "toggleReportSpellingErrorsInBraille": "Document formatting"} {
 		if got, _ := NVDAScriptCategory(script); got != want {
 			t.Errorf("NVDAScriptCategory(%s) = %q, want %q", script, got, want)
 		}
@@ -292,6 +295,25 @@ func TestValidateNVDASettings(t *testing.T) {
 		},
 		func(s *NVDASettings) { s.BrailleInterruptSpeechWhileScrolling = NVDABoolFlagEnabled },
 		func(s *NVDASettings) { s.BrailleInterruptSpeechWhileScrolling = "" },
+		// The cursor, its shapes (1 to 255, 0 the default), the selection,
+		// the focus context, review routing, Unicode normalization and
+		// reading by paragraph with its markers.
+		func(s *NVDASettings) {
+			s.BrailleShowCursor, s.BrailleCursorShapeFocus, s.BrailleCursorShapeReview = false, 1, 255
+		},
+		func(s *NVDASettings) { s.BrailleCursorShapeFocus, s.BrailleCursorShapeReview = 0, 0 },
+		func(s *NVDASettings) {
+			s.BrailleShowSelection, s.BrailleUnicodeNormalization = NVDABoolFlagDisabled, NVDABoolFlagEnabled
+		},
+		func(s *NVDASettings) { s.BrailleShowSelection, s.BrailleUnicodeNormalization = "", "" },
+		func(s *NVDASettings) { s.BrailleFocusContextPresentation = NVDABrailleContextFill },
+		func(s *NVDASettings) { s.BrailleFocusContextPresentation = NVDABrailleContextScroll },
+		func(s *NVDASettings) { s.BrailleFocusContextPresentation = "" },
+		func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = NVDAReviewRoutingAutoTethered },
+		func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = NVDAReviewRoutingAlways },
+		func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = "" },
+		func(s *NVDASettings) { s.BrailleReadByParagraph, s.BrailleParagraphStartMarker = true, "¶" },
+		func(s *NVDASettings) { s.BrailleReadByParagraph, s.BrailleParagraphStartMarker = true, " " },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err != nil {
@@ -312,6 +334,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		"BrailleInterruptSpeechWhileScrolling": func(s *NVDASettings) {
 			s.BrailleInterruptSpeechWhileScrolling = "off"
 		},
+		"BrailleCursorShapeFocus":              func(s *NVDASettings) { s.BrailleCursorShapeFocus = 256 },
+		"BrailleCursorShapeReview (-1)":        func(s *NVDASettings) { s.BrailleCursorShapeReview = -1 },
+		"BrailleShowSelection":                 func(s *NVDASettings) { s.BrailleShowSelection = "on" },
+		"BrailleUnicodeNormalization":          func(s *NVDASettings) { s.BrailleUnicodeNormalization = "NFKC" },
+		"BrailleFocusContextPresentation":      func(s *NVDASettings) { s.BrailleFocusContextPresentation = "changed" },
+		"BrailleReviewRoutingMovesSystemCaret": func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = "SOMETIMES" },
+		"BrailleParagraphStartMarker":          func(s *NVDASettings) { s.BrailleParagraphStartMarker = "#" },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
@@ -483,6 +512,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		// (BrailleSpeakOnRouting, BrailleSpeakOnNavigatingByUnit,
 		// BrailleShowMessages).
 		"braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages",
+		// Braille's presentation settings (BrailleShowCursor, the cursor
+		// shapes, BrailleShowSelection, BrailleFocusContextPresentation,
+		// BrailleReviewRoutingMovesSystemCaret, BrailleUnicodeNormalization)
+		// and reportSpellingErrors2's braille bit.
+		"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_cycleShowSelection",
+		"braille_toggleFocusContextPresentation", "braille_cycleReviewRoutingMovesSystemCaret",
+		"braille_cycleUnicodeNormalization", "toggleReportSpellingErrorsInBraille",
 		// Its setting is NVDASettings.SimpleReviewMode.
 		"toggleSimpleReviewMode",
 		// And those that report something or open a settings panel.
@@ -512,8 +548,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 84 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 84", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 91 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 91", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -536,6 +572,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"braille_toggleSpeakOnRouting", "Toggles speaking the character under the cursor when routing cursor in text", "", true, false},
 		{"toggleSpeakingOnNavigatingByUnit", "Toggles on and off speaking when navigating by lines or paragraph with braille", "", true, false},
 		{"braille_cycleShowMessages", "Cycle through the braille show messages modes", "", true, false},
+		{"toggleReportSpellingErrorsInBraille", "Toggles reporting spelling or grammar errors in braille", "", true, false},
+		{"braille_cycleReviewRoutingMovesSystemCaret", "Cycle through the braille move system caret when routing review cursor states", "", true, false},
+		{"braille_toggleFocusContextPresentation", "Toggle the way context information is presented in braille", "", true, false},
+		{"braille_toggleShowCursor", "Toggle the braille cursor on and off", "", true, false},
+		{"braille_cycleCursorShape", "Cycle through the braille cursor shapes", "", true, false},
+		{"braille_cycleShowSelection", "Cycle through the braille show selection states", "", true, false},
+		{"braille_cycleUnicodeNormalization", "Cycle through the braille Unicode normalization states", "", true, false},
 		{"reportReviewCursorLocation", "Reports information about the location of the text at the review cursor, or location of the navigator object if there is no text under review cursor.", "", false, true},
 		{"reportCurrentNavigatorObjectLocation", "Reports information about the location of the current navigator object.", "", false, true},
 		{"reportCaretLocation", "Reports information about the location of the text at the caret, or location of the currently focused object if there is no caret.", "", false, true},
@@ -619,11 +662,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
 		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
-		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
 		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
 		"speech viewer":          {map[string]string{"kb:j": "toggleSpeechViewer"}, "Speech Viewer"},
-		"braille viewer":         {map[string]string{"kb:j": "toggleBrailleViewer"}, "braille"},
-		"braille cursor shape":   {map[string]string{"kb:j": "braille_cycleCursorShape"}, "braille"},
+		"braille viewer":         {map[string]string{"kb:j": "toggleBrailleViewer"}, "Braille Viewer"},
 		"magnifier tracking":     {map[string]string{"kb:j": "cycleTrackingModes"}, "magnifier"},
 		// Settings panels whose settings aren't simulated.
 		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
@@ -977,6 +1018,50 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	}
 	if !IsNVDAProfileKey("BrailleSpeakOnNavigatingByUnit") || !IsNVDAProfileKey("BrailleInterruptSpeechWhileScrolling") {
 		t.Error("the braille speech settings aren't profile keys")
+	}
+	// [braille] showCursor = boolean(default=true), cursorShapeFocus =
+	// integer(default=192), cursorShapeReview = integer(default=128),
+	// showSelection = featureFlag(BoolFlag, behaviorOfDefault="enabled"),
+	// focusContextPresentation = option(…, default="changedContext"),
+	// unicodeNormalization = featureFlag(BoolFlag,
+	// behaviorOfDefault="disabled"), reviewRoutingMovesSystemCaret =
+	// featureFlag(ReviewRoutingMovesSystemCaretFlag,
+	// behaviorOfDefault="NEVER"), readByParagraph = boolean(default=false),
+	// paragraphStartMarker = option("", " ", "¶", default="").
+	if !d.BrailleShowCursor || d.BrailleCursorShapeFocus != 192 || d.BrailleCursorShapeReview != 128 ||
+		d.BrailleShowSelection != NVDABoolFlagDefault || d.BrailleFocusContextPresentation != NVDABrailleContextChanged ||
+		d.BrailleUnicodeNormalization != NVDABoolFlagDefault || d.BrailleReviewRoutingMovesSystemCaret != NVDAReviewRoutingDefault ||
+		d.BrailleReadByParagraph || d.BrailleParagraphStartMarker != "" {
+		t.Errorf("NVDADefaults() braille presentation: show cursor %v, shapes %d %d, show selection %q, context %q, normalization %q, review routing %q, by paragraph %v, marker %q",
+			d.BrailleShowCursor, d.BrailleCursorShapeFocus, d.BrailleCursorShapeReview, d.BrailleShowSelection, d.BrailleFocusContextPresentation,
+			d.BrailleUnicodeNormalization, d.BrailleReviewRoutingMovesSystemCaret, d.BrailleReadByParagraph, d.BrailleParagraphStartMarker)
+	}
+	for v, want := range map[NVDABoolFlag][2]bool{"": {true, false}, NVDABoolFlagDefault: {true, false},
+		NVDABoolFlagEnabled: {true, true}, NVDABoolFlagDisabled: {false, false}} {
+		s := NVDASettings{BrailleShowSelection: v, BrailleUnicodeNormalization: v}
+		if got := [2]bool{NVDABrailleShowsSelection(s), NVDABrailleNormalizes(s)}; got != want {
+			t.Errorf("%q: shows selection, normalizes = %v, want %v", v, got, want)
+		}
+	}
+	if NVDABrailleCursorShapeFocusOf(NVDASettings{}) != 192 || NVDABrailleCursorShapeReviewOf(NVDASettings{}) != 128 ||
+		NVDABrailleFocusContextOf(NVDASettings{}) != NVDABrailleContextChanged || NVDABrailleReviewRoutingOf(NVDASettings{}) != NVDAReviewRoutingNever {
+		t.Error("the braille presentation settings' zero values aren't NVDA's defaults")
+	}
+	// _routingShouldMoveSystemCaret: tethered automatically unless Never,
+	// to review only with Always.
+	for v, want := range map[NVDAReviewRouting][2]bool{"": {false, false}, NVDAReviewRoutingNever: {false, false},
+		NVDAReviewRoutingAutoTethered: {true, false}, NVDAReviewRoutingAlways: {true, true}} {
+		s := NVDASettings{BrailleReviewRoutingMovesSystemCaret: v}
+		if got := [2]bool{NVDABrailleRoutingMovesCaret(s, true), NVDABrailleRoutingMovesCaret(s, false)}; got != want {
+			t.Errorf("%q: routing moves the caret (auto, review) = %v, want %v", v, got, want)
+		}
+	}
+	for _, k := range []string{"BrailleShowCursor", "BrailleCursorShapeFocus", "BrailleCursorShapeReview", "BrailleShowSelection",
+		"BrailleFocusContextPresentation", "BrailleUnicodeNormalization", "BrailleReviewRoutingMovesSystemCaret",
+		"BrailleReadByParagraph", "BrailleParagraphStartMarker"} {
+		if !IsNVDAProfileKey(k) {
+			t.Errorf("%s isn't a profile key", k)
+		}
 	}
 	if n := NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{SymbolRepeatAnnounceThreshold: NVDASymbolRepeatAnnounceOff}); n != 0 {
 		t.Errorf("symbol repeat threshold off = %d, want NVDA's 0", n)

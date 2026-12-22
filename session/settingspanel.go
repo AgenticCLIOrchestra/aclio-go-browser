@@ -569,18 +569,34 @@ var soundSplitChoices = func() []panelChoice {
 }()
 
 // brailleCtls are the Braille panel's controls simulated
-// (BrailleSettingsSubPanel's): its "Show messages" combo box (ShowMessages'
-// display strings), "Message timeout (sec)" spin control (configSpec's
-// range, 1 to 20), "Speak character when routing cursor in text" and
-// "Speak when navigating by line or paragraph" check boxes, in the panel's
-// follow cursors group (a group box with no label), which is disabled with
-// the braille mode on speech output (followCursorGroupBox.Enable); the
-// spin control only with Use timeout chosen (onShowMessagesChange:
-// Enable(sel == 1)). After the group, "Interrupt speech while scrolling",
-// a FeatureFlagCombo whose default behaviour is enabled, always enabled.
-// The panel's other controls (the display, the tables, the mode, the
-// cursor, …) are left out.
+// (BrailleSettingsSubPanel's), in its order. In the panel's follow cursors
+// group (a group box with no label), which is disabled with the braille
+// mode on speech output (followCursorGroupBox.Enable): "Show cursor", the
+// "Cursor shape for focus" and "for review" combo boxes (CURSOR_SHAPES'
+// labels; enabled with Show cursor checked, onShowCursorChange), the "Show
+// messages" combo box (ShowMessages' display strings), "Message timeout
+// (sec)" spin control (configSpec's range, 1 to 20; enabled with Use
+// timeout chosen, onShowMessagesChange: Enable(sel == 1)), "Move system
+// caret when routing review cursor" (a FeatureFlagCombo whose default
+// behaviour is Never, disabled with braille tethered to focus), "Read by
+// paragraph", "Paragraph start marker" (ParagraphStartMarker's display
+// strings, enabled with Read by paragraph checked,
+// onReadByParagraphChange), "Focus context presentation"
+// (focusContextPresentations' labels), "Show selection" (a
+// FeatureFlagCombo, default Enabled), "Speak character when routing cursor
+// in text" and "Speak when navigating by line or paragraph". After the
+// group, "Unicode normalization" (a FeatureFlagCombo, default Disabled)
+// and "Interrupt speech while scrolling" (one whose default is Enabled),
+// always enabled. The panel's other controls (the display, the tables, the
+// mode, the cursor's blinking, the tether, formatting display, text wrap,
+// …) are left out.
 var brailleCtls = []panelCtl{
+	enabledWith(check("", "&Show cursor",
+		func(s *preset.NVDASettings) *bool { return &s.BrailleShowCursor }), brailleFollowCursors),
+	enabledWith(brailleShapeCombo("Cursor shape for &focus:", func(s *preset.NVDASettings) *int { return &s.BrailleCursorShapeFocus },
+		preset.NVDABrailleCursorShapeFocusOf), brailleShowsCursor),
+	enabledWith(brailleShapeCombo("Cursor shape for &review:", func(s *preset.NVDASettings) *int { return &s.BrailleCursorShapeReview },
+		preset.NVDABrailleCursorShapeReviewOf), brailleShowsCursor),
 	enabledWith(enumCombo("", "Show messages",
 		[]panelChoice{{id: "Disabled"}, {id: "Use timeout"}, {id: "Show indefinitely"}},
 		preset.NVDABrailleShowMessagesValues, preset.NVDABrailleMessagesUseTimeout,
@@ -590,17 +606,92 @@ var brailleCtls = []panelCtl{
 		get: func(s panelSettings) int { return preset.NVDABrailleMessageTimeoutOf(s.NVDASettings) },
 		set: func(s *panelSettings, v int) { s.BrailleMessageTimeout = v }},
 		func(d *settingsPanel) bool { return brailleFollowCursors(d) && valueOf(d, "Show messages") == 1 }),
+	// ReviewRoutingMovesSystemCaretFlag's Default, Never, Only when
+	// tethered automatically and Always.
+	enabledWith(enumCombo("", "Move system caret when ro&uting review cursor",
+		[]panelChoice{featureDefault("", "Never"), {id: "Never"}, {id: "Only when tethered automatically"}, {id: "Always"}},
+		preset.NVDAReviewRoutingValues, preset.NVDAReviewRoutingDefault,
+		func(s *preset.NVDASettings) *preset.NVDAReviewRouting { return &s.BrailleReviewRoutingMovesSystemCaret }),
+		func(d *settingsPanel) bool {
+			return brailleFollowCursors(d) && (d.nvda == nil || d.nvda.brailleConf.tether != tetherFocus)
+		}),
+	enabledWith(check("", "Read by &paragraph",
+		func(s *preset.NVDASettings) *bool { return &s.BrailleReadByParagraph }), brailleFollowCursors),
+	enabledWith(enumCombo("", "Paragraph start marker:",
+		func() []panelChoice {
+			var out []panelChoice
+			for _, l := range preset.NVDAParagraphStartMarkerLabels {
+				out = append(out, panelChoice{ctx: "paragraphMarker", id: l})
+			}
+			return out
+		}(),
+		preset.NVDAParagraphStartMarkers, "",
+		func(s *preset.NVDASettings) *string { return &s.BrailleParagraphStartMarker }),
+		func(d *settingsPanel) bool { return brailleFollowCursors(d) && valueOf(d, "Read by &paragraph") == 1 }),
+	enabledWith(enumCombo("", "Focus context presentation:",
+		func() []panelChoice {
+			var out []panelChoice
+			for _, l := range preset.NVDABrailleFocusContextLabels {
+				out = append(out, panelChoice{id: l})
+			}
+			return out
+		}(),
+		preset.NVDABrailleFocusContextValues, preset.NVDABrailleContextChanged,
+		func(s *preset.NVDASettings) *preset.NVDABrailleFocusContext {
+			return &s.BrailleFocusContextPresentation
+		}),
+		brailleFollowCursors),
+	// BoolFlag's Default, Disabled and Enabled.
+	enabledWith(panelCtl{kind: ctlCombo, label: "Show se&lection",
+		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
+		get: func(s panelSettings) int {
+			return cycleIndex(nvdaBoolFlagCycle, s.BrailleShowSelection, preset.NVDABoolFlagDefault)
+		},
+		set: func(s *panelSettings, v int) { s.BrailleShowSelection = nvdaBoolFlagCycle[v] }}, brailleFollowCursors),
 	enabledWith(check("", "Spea&k character when routing cursor in text",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnRouting }), brailleFollowCursors),
 	enabledWith(check("", "Speak when navigating by &line or paragraph",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnNavigatingByUnit }), brailleFollowCursors),
-	// BoolFlag's Default, Disabled and Enabled.
+	{kind: ctlCombo, label: "Unicode normali&zation",
+		choices: []panelChoice{featureDefault("", "Disabled"), {id: "Disabled"}, {id: "Enabled"}},
+		get: func(s panelSettings) int {
+			return cycleIndex(nvdaBoolFlagCycle, s.BrailleUnicodeNormalization, preset.NVDABoolFlagDefault)
+		},
+		set: func(s *panelSettings, v int) { s.BrailleUnicodeNormalization = nvdaBoolFlagCycle[v] }},
 	{kind: ctlCombo, label: "I&nterrupt speech while scrolling",
 		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
 		get: func(s panelSettings) int {
 			return cycleIndex(nvdaBoolFlagCycle, s.BrailleInterruptSpeechWhileScrolling, preset.NVDABoolFlagDefault)
 		},
 		set: func(s *panelSettings, v int) { s.BrailleInterruptSpeechWhileScrolling = nvdaBoolFlagCycle[v] }},
+}
+
+// brailleShapeCombo is one of the Braille panel's cursor shape combo
+// boxes, labelled label, for the shape field (of, its value with 0 as
+// NVDA's default): CURSOR_SHAPES' labels, a shape not among them shown as
+// the last (onSave reads selection -1 as cursorShapes[-1]).
+func brailleShapeCombo(label string, field func(s *preset.NVDASettings) *int, of func(preset.NVDASettings) int) panelCtl {
+	var choices []panelChoice
+	for _, c := range preset.NVDABrailleCursorShapes {
+		choices = append(choices, panelChoice{id: c.Label})
+	}
+	return panelCtl{kind: ctlCombo, label: label, choices: choices,
+		get: func(s panelSettings) int {
+			v := of(s.NVDASettings)
+			for i, c := range preset.NVDABrailleCursorShapes {
+				if c.Shape == v {
+					return i
+				}
+			}
+			return len(preset.NVDABrailleCursorShapes) - 1
+		},
+		set: func(s *panelSettings, v int) { *field(&s.NVDASettings) = preset.NVDABrailleCursorShapes[v].Shape }}
+}
+
+// brailleShowsCursor reports whether the Braille panel's cursor shape combo
+// boxes are enabled: the follow cursors group enabled, Show cursor checked.
+func brailleShowsCursor(d *settingsPanel) bool {
+	return brailleFollowCursors(d) && valueOf(d, "&Show cursor") == 1
 }
 
 // brailleFollowCursors reports whether the Braille panel's follow cursors

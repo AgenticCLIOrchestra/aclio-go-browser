@@ -1130,6 +1130,31 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		if !preset.NVDABrailleInterruptsSpeechWhileScrolling(s) {
 			lines = append(lines, `NVDA's "Interrupt speech while scrolling" is Disabled: braille:scrollForward and braille:scrollBack leave NVDA's speech running.`)
 		}
+		if !s.BrailleShowCursor {
+			lines = append(lines, `NVDA's braille "Show cursor" is off: the display shows no cursor cell under the caret or review cursor.`)
+		} else if preset.NVDABrailleCursorShapeFocusOf(s) != preset.NVDABrailleCursorShapeFocusOf(d) || preset.NVDABrailleCursorShapeReviewOf(s) != preset.NVDABrailleCursorShapeReviewOf(d) {
+			f, _ := preset.NVDABrailleCursorShapeOf(&s, false)
+			r, _ := preset.NVDABrailleCursorShapeOf(&s, true)
+			lines = append(lines, fmt.Sprintf(`NVDA's braille cursor is %c under the caret and %c under the review cursor (⣀ and ⢀ by default).`, f, r))
+		}
+		if !preset.NVDABrailleShowsSelection(s) {
+			lines = append(lines, `NVDA's braille "Show selection" is Disabled: a selection isn't marked under its cells.`)
+		}
+		switch preset.NVDABrailleFocusContextOf(s) {
+		case preset.NVDABrailleContextFill:
+			lines = append(lines, `NVDA's braille focus context presentation is "Always fill display": a new object shows all its containers before it, as many as fit.`)
+		case preset.NVDABrailleContextScroll:
+			lines = append(lines, `NVDA's braille focus context presentation is "Only when scrolling back": a new object's window starts at the object, its containers a braille:scrollBack away.`)
+		}
+		if preset.NVDABrailleNormalizes(s) {
+			lines = append(lines, `NVDA's braille Unicode normalization is Enabled: the display shows text NFKC-normalised ("ﬁ" as "fi").`)
+		}
+		if s.BrailleReadByParagraph {
+			lines = append(lines, `NVDA's braille "Read by paragraph" is on: the display shows a paragraph at a time, and braille:previousLine / braille:nextLine move by paragraph.`)
+		}
+		if rr := preset.NVDABrailleReviewRoutingOf(s); rr != preset.NVDABrailleReviewRoutingOf(d) {
+			lines = append(lines, fmt.Sprintf(`NVDA's "Move system caret when routing review cursor" is "%s".`, preset.NVDAReviewRoutingLabels[slices.Index(preset.NVDAReviewRoutingValues, rr)]))
+		}
 		switch preset.NVDABrailleShowMessagesOf(s) {
 		case preset.NVDABrailleMessagesDisabled:
 			lines = append(lines, `NVDA's braille display shows no messages (Show messages "Disabled"): no live region text and nothing NVDA says of a command.`)
