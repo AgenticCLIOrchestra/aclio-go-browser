@@ -398,8 +398,9 @@ type NVDABrailleCaret struct {
 	First bool
 	// Context is the focus context the display's buffer still has in front
 	// of the field (the regions _doNewObject added; a caret move updates
-	// only the field's region). Shown with a single-line field's first
-	// line; a multiline field's window starts at its own region.
+	// only the field's region). Shown with the field's first line, single
+	// or multiline, as focus showed it; a multiline field's other lines
+	// are shown alone.
 	Context string
 	// Cursor is the caret's offset in Line (runes), -1 with a selection
 	// (TextInfoRegion has no cursorPos then). Past the line's end it is
@@ -433,7 +434,7 @@ func NVDABrailleField(loc *nvdalocale.Locale, s *NVDASettings, fe *FocusedElemen
 	line := []rune(c.Line)
 	text := strings.TrimRight(c.Line, " \t")
 	base := 0
-	if c.First && c.Context != "" && !e.state.Multiline {
+	if c.First && c.Context != "" {
 		props = strings.TrimSpace(c.Context + " " + props)
 	}
 	if props != "" {

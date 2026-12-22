@@ -225,6 +225,7 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 		// Empty: its placeholder, the cursor after it.
 		{"empty", input, NVDABrailleCaret{Line: "", First: true, Cursor: 0}, "Name edt Your name\n                   ⣀"},
 		{"first line", area, NVDABrailleCaret{Value: "one\ntwo", Line: "one", First: true, Cursor: 0}, "Notes mln edt one\n              ⣀"},
+		{"first line with context", area, NVDABrailleCaret{Value: "one\ntwo", Line: "one", First: true, Context: "N lmk navi", Cursor: 0}, "N lmk navi Notes mln edt one\n                         ⣀"},
 		// Another line: alone (hidePreviousRegions).
 		{"next line", area, NVDABrailleCaret{Value: "one\ntwo", Line: "two", Cursor: 1}, "two\n ⣀"},
 		{"blank line", area, NVDABrailleCaret{Value: "one\n", Line: "", Cursor: 0}, "\n⣀"},
