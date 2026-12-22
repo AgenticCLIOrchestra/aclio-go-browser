@@ -228,6 +228,7 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		}
 	})
 	if fg.buf != nil && last >= 0 {
+		nvdaBrailleAutoTether(a, true)
 		reviewAt(a, st, fg.buf, fg.objs[last].node) // api.setNavigatorObject
 	} else if fg.tree != nil && last >= 0 {
 		// The n-th look-alike of the object read, by position.

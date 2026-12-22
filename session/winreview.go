@@ -1380,6 +1380,7 @@ func navToDocument(a *announcer, st *nvdaState) error {
 		return nil
 	}
 	st.winNav.inPage = true
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, root)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), objectElement(buf, root), nil)...)
 	return nil
@@ -1393,6 +1394,7 @@ func navigateToFocusIn(a *announcer, st *nvdaState, buf *vbuf) {
 			to = n
 		}
 	}
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), objectElement(buf, to), nil)...)
 }

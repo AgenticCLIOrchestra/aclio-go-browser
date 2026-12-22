@@ -329,7 +329,8 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		last := len(buf.lines) - 1
 		text := []rune(lineText(buf.lines[st.line]))
 		switch cmd {
-		case reviewPreviousLine, reviewCurrentLine, reviewNextLine, reviewTop, reviewBottom, reviewSayAll:
+		case reviewPreviousLine, reviewCurrentLine, reviewNextLine, reviewTop, reviewBottom, reviewSayAll,
+			reviewCurrentWord, reviewCurrentCharacter, reviewLineStart, reviewLineEnd:
 			// NVDA tethers braille to review where the review cursor moves by
 			// line (_reviewLineHelper, setReviewPosition); reads that leave it
 			// alone (api.getReviewPosition) don't.
@@ -618,7 +619,6 @@ func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
 	if n >= 0 && n < len(buf.nodes) {
 		st.nav = buf.nodes[n].ax.BackendNodeID
 	}
-	nvdaBrailleAutoTether(a, true) // the navigator moved: api.setNavigatorObject sets the review position
 	withReview(st, func() {
 		st.url = a.page.URL()
 		switch reviewModeOf(st) {
@@ -710,6 +710,7 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 	n := navNode(a, st, buf)
 	st.reviewMode = reviewModeLabels[i].id
 	st.winNav.docMode = ""
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, n)
 	sayNVDA(a, tr(a, reviewModeLabels[i].label))
 	withReview(st, func() {
@@ -977,6 +978,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 			return
 		}
 	}
+	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, to)
 	fe := objectElement(buf, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)...)
