@@ -178,7 +178,9 @@ func TestMagnifierAndBrailleKeys(t *testing.T) {
 }
 
 // With NVDA's braille display on (SetNVDABraille), braille's keys tell of
-// the display instead of saying there is none; NVDA says the same.
+// the display instead of saying there is none; NVDA says the same, and
+// shows what it says (ui.message) as a braille message, but with the
+// braille mode on speech output.
 func TestNVDABrailleKeys(t *testing.T) {
 	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.Local)
 	saved := clock
@@ -187,13 +189,22 @@ func TestNVDABrailleKeys(t *testing.T) {
 	b := &Browser{}
 	b.announcer = &announcer{nvda: nvdaOf(b)}
 	SetNVDABraille(b, true)
-	for _, c := range []struct{ key, want, said string }{
-		{"NVDA+Control+t", "its braille display now follows focus and the browse mode caret, not the review cursor", "Braille tethered to focus"},
-		{"NVDA+Alt+t", "its braille display now shows what NVDA speaks", "Braille mode display speech output"},
-		{"NVDA+Alt+t", "its braille display follows focus and the review cursor again", "Braille mode follow cursors"},
-		{"NVDA+Alt+k", "the simulated braille display gives each thing it shows whole", "Automatic scrolling enabled"},
-		{"NVDA+Alt+k", "nothing changes on its braille display", "Automatic scrolling disabled"},
-		{"NVDA+Alt+l", "the simulated braille display gives each thing it shows whole, so nothing scrolls", "Scroll rate 50"},
+	brailled := func() []string {
+		var out []string
+		for _, a := range b.announcer.said {
+			if a.NVDABraille {
+				out = append(out, a.Text)
+			}
+		}
+		return out
+	}
+	for _, c := range []struct{ key, want, said, braille string }{
+		{"NVDA+Control+t", "its braille display now follows focus and the browse mode caret, not the review cursor", "Braille tethered to focus", "Braille tethered to focus"},
+		{"NVDA+Alt+t", "its braille display now shows what NVDA speaks", "Braille mode display speech output", ""},
+		{"NVDA+Alt+t", "its braille display follows focus and the review cursor again", "Braille mode follow cursors", "Braille mode follow cursors"},
+		{"NVDA+Alt+k", "the simulated braille display gives each thing it shows whole", "Automatic scrolling enabled", "Automatic scrolling enabled"},
+		{"NVDA+Alt+k", "nothing changes on its braille display", "Automatic scrolling disabled", "Automatic scrolling disabled"},
+		{"NVDA+Alt+l", "the simulated braille display gives each thing it shows whole, so nothing scrolls", "Scroll rate 50", "Scroll rate 50"},
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)
@@ -206,6 +217,13 @@ func TestNVDABrailleKeys(t *testing.T) {
 		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{c.said}) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, got, c.said)
 		}
+		var want []string
+		if c.braille != "" {
+			want = []string{c.braille}
+		}
+		if got := brailled(); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: NVDA braille %q, want %q", c.key, got, want)
+		}
 	}
 	// Speech output mode: nothing on the display, as it shows the speech.
 	b.nvda.brailleConf.speechOutput = true
@@ -215,5 +233,107 @@ func TestNVDABrailleKeys(t *testing.T) {
 	b.nvda.brailleConf = brailleConfig{tether: tetherReview}
 	if nvdaBrailleShows(b.announcer, false, false) || !nvdaBrailleShows(b.announcer, true, false) || !nvdaBrailleShows(b.announcer, false, true) {
 		t.Error("tethered to review: focus shown, or review or a live region not")
+	}
+	b.nvda.brailleConf = brailleConfig{}
+
+	// A message stays messageTimeout seconds: what the display gets
+	// meanwhile without a key goes behind it, shown when it ends; after a
+	// key it dismisses the message at once.
+	a, st := b.announcer, b.nvda
+	show := func(text string) []string {
+		t.Helper()
+		a.said = nil
+		nvdaShowBraille(a, text)
+		return brailled()
+	}
+	a.said = nil
+	st.keyCount++ // a key past "Scroll rate 50", still up
+	nvdaShowBraille(a, "h1 Top")
+	messageNVDA(a, "no next heading")
+	if got := brailled(); !reflect.DeepEqual(got, []string{"h1 Top", "no next heading"}) {
+		t.Errorf("a line, then a message: %q", got)
+	}
+	if got := show("lnk Home"); got != nil {
+		t.Errorf("no key since the message: %q shown, want it behind the message", got)
+	}
+	now = now.Add(3999 * time.Millisecond)
+	a.said = nil
+	nvdaBrailleMessageEnded(a)
+	if got := brailled(); got != nil || !st.braille.msg {
+		t.Errorf("before the timeout: %q, message up %v", got, st.braille.msg)
+	}
+	now = now.Add(time.Millisecond)
+	nvdaBrailleMessageEnded(a)
+	if got := brailled(); !reflect.DeepEqual(got, []string{"lnk Home"}) || st.braille.msg {
+		t.Errorf("the timeout ended: %q (message up %v), want what went behind it", got, st.braille.msg)
+	}
+	// Nothing went behind it: its end shows nothing new.
+	a.said = nil
+	messageNVDA(a, "no next link")
+	now = now.Add(4 * time.Second)
+	nvdaBrailleMessageEnded(a)
+	if got := brailled(); !reflect.DeepEqual(got, []string{"no next link"}) {
+		t.Errorf("a message alone: %q", got)
+	}
+	// After a key, the next thing shown dismisses it.
+	a.said = nil
+	messageNVDA(a, "no next link")
+	st.keyCount++
+	if got := show("lnk Home"); !reflect.DeepEqual(got, []string{"lnk Home"}) || st.braille.msg {
+		t.Errorf("after a key: %q (message up %v), want the line shown", got, st.braille.msg)
+	}
+	// The timeout setting; shown indefinitely, only a key's next text
+	// dismisses it.
+	st.settings.BrailleMessageTimeout = 10
+	messageNVDA(a, "caps lock on")
+	if got, want := st.braille.msgEnd, now.Add(10*time.Second); !got.Equal(want) {
+		t.Errorf("message timeout 10: ends %v, want %v", got, want)
+	}
+	st.settings.BrailleShowMessages = preset.NVDABrailleMessagesShowIndefinitely
+	messageNVDA(a, "caps lock off")
+	now = now.Add(time.Hour)
+	nvdaBrailleMessageEnded(a)
+	if got := show("h1 Top"); got != nil || !st.braille.msg {
+		t.Errorf("shown indefinitely, an hour on: %q (message up %v), want it still up", got, st.braille.msg)
+	}
+	st.keyCount++
+	if got := show("h1 Top"); !reflect.DeepEqual(got, []string{"h1 Top"}) {
+		t.Errorf("shown indefinitely, after a key: %q", got)
+	}
+	// Disabled: NVDA says it, the display doesn't show it, live region
+	// text included.
+	st.settings.BrailleShowMessages = preset.NVDABrailleMessagesDisabled
+	a.said = nil
+	messageNVDA(a, "no next heading")
+	nvdaBrailleLive(a, "Saved")
+	if got := brailled(); got != nil || preset.NVDASaid(a.said)[0] != "no next heading" {
+		t.Errorf("messages disabled: NVDA braille %q, NVDA %q", got, preset.NVDASaid(a.said))
+	}
+	// NVDA+Alt+K's call waits the message timeout; not with messages
+	// disabled.
+	b.announcer.said = nil
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "with braille messages disabled it starts at once") || !st.brailleScrollPending.Equal(now) {
+		t.Errorf("NVDA+Alt+K with messages disabled: %v, pending %v", result, st.brailleScrollPending)
+	}
+	// With a display the scroll stays active: pressed again it cancels.
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "stopped") || !st.brailleScrollPending.IsZero() {
+		t.Errorf("NVDA+Alt+K again with messages disabled: %v, pending %v", result, st.brailleScrollPending)
+	}
+	st.settings.BrailleShowMessages = ""
+	now = now.Add(time.Second)
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "10 seconds") || !st.brailleScrollPending.Equal(now.Add(10*time.Second)) {
+		t.Errorf("NVDA+Alt+K with a 10 second timeout: %v, pending %v", result, st.brailleScrollPending)
+	}
+	// After the wait the call has run and the scrolling is on: pressed
+	// again it disables it; any shown message stops it too.
+	now = now.Add(10 * time.Second)
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "stopped") || !st.brailleScrollPending.IsZero() {
+		t.Errorf("NVDA+Alt+K after the timeout: %v, pending %v", result, st.brailleScrollPending)
+	}
+	nvdaKey(b, "NVDA+Alt+k")
+	now = now.Add(10 * time.Second)
+	messageNVDA(a, "no next heading")
+	if !st.brailleScrollPending.IsZero() {
+		t.Errorf("a message left the scrolling running: pending %v", st.brailleScrollPending)
 	}
 }

@@ -24,9 +24,9 @@ func toggleSetting(a *announcer, st *nvdaState, key string) string {
 	s := &st.settings
 	onOff := func(on bool, off, onMsg string) {
 		if on {
-			sayNVDA(a, tr(a, onMsg))
+			messageNVDA(a, tr(a, onMsg))
 		} else {
-			sayNVDA(a, tr(a, off))
+			messageNVDA(a, tr(a, off))
 		}
 	}
 	switch key {
@@ -58,16 +58,16 @@ func toggleSetting(a *announcer, st *nvdaState, key string) string {
 	switch s.ProgressBarOutput {
 	case preset.NVDAProgressBoth:
 		s.ProgressBarOutput = preset.NVDAProgressOff
-		sayNVDA(a, tr(a, "No progress bar updates"))
+		messageNVDA(a, tr(a, "No progress bar updates"))
 	case preset.NVDAProgressOff:
 		s.ProgressBarOutput = preset.NVDAProgressSpeak
-		sayNVDA(a, tr(a, "Speak progress bar updates"))
+		messageNVDA(a, tr(a, "Speak progress bar updates"))
 	case preset.NVDAProgressSpeak:
 		s.ProgressBarOutput = preset.NVDAProgressBeep
-		sayNVDA(a, tr(a, "Beep for progress bar updates"))
+		messageNVDA(a, tr(a, "Beep for progress bar updates"))
 	default:
 		s.ProgressBarOutput = preset.NVDAProgressBoth
-		sayNVDA(a, tr(a, "Beep and speak progress bar updates"))
+		messageNVDA(a, tr(a, "Beep and speak progress bar updates"))
 	}
 	return "NVDA changed how it reports progress bar updates."
 }

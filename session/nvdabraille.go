@@ -3,6 +3,7 @@ package session
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -26,8 +27,18 @@ import (
 //   - Review (handleReviewMove): the line the review cursor moves to, and
 //     the object object navigation moves the navigator to
 //     (preset.NVDABrailleObject).
-//   - Live regions: their text as a braille message
-//     (nvdaControllerInternal_reportLiveRegion's braille.handler.message).
+//   - Messages (braille.handler.message, nvdaBrailleMessage):
+//     the ui.messages the simulation shows, which NVDA brailles too ("no next
+//     heading", "Pass next key through", "caps lock on", "Braille
+//     tethered to focus"), and a live region's text
+//     (nvdaControllerInternal_reportLiveRegion's). Not with
+//     braille.showMessages Disabled. A message stays messageTimeout
+//     seconds (4) or, shown indefinitely, until dismissed; what the
+//     display gets meanwhile goes behind it, and it is dismissed by the
+//     first thing shown after a key NVDA got since (_doNewObject,
+//     _handlePendingUpdate: keyboardHandler.keyCounter past
+//     _keyCountForLastMessage). Its timeout ending shows what went behind
+//     it, if anything did.
 //
 // braille.tetherTo (NVDA+Control+T, magnifier.go) decides what it
 // follows: automatically (the default) both focus and review, "to focus"
@@ -41,12 +52,21 @@ import (
 
 // nvdaBrailleState is what NVDA's braille display shows: ctx the regions
 // of the focus context the display starts with on focus, obj the focus
-// object's text after it, shown the last text shown; reviewing is set
-// while the review cursor stands in for the browse mode cursor
-// (withReview), so what it reads is the review cursor's.
+// object's text after it, shown the last text its main buffer got (what
+// the display shows when no message is up); reviewing is set while the
+// review cursor stands in for the browse mode cursor (withReview), so what
+// it reads is the review cursor's.
+//
+// msg is set while a braille message is up (its messageBuffer shown):
+// msgKeys is the key count when it came (_keyCountForLastMessage), msgEnd
+// when its timeout dismisses it (zero: shown indefinitely), and under
+// what the main buffer had when it came: shown differing from it when the
+// message goes, the display shows the text that went behind it.
 type nvdaBrailleState struct {
-	ctx, obj, shown string
-	reviewing       bool
+	ctx, obj, shown, under string
+	reviewing, msg         bool
+	msgKeys                int
+	msgEnd                 time.Time
 }
 
 // SetNVDABraille turns NVDA's braille display output on or off for b
@@ -71,7 +91,8 @@ func NVDABraille(b *Browser) bool {
 
 // nvdaBrailleShows reports whether a's NVDA braille display shows what NVDA
 // reports now: the display on, NVDA awake (nvdaControllerInternal_reportLiveRegion
-// returns early in sleep mode too; live set: a live region), the braille mode following cursors, and the
+// returns early in sleep mode too; live set: a braille message, a live
+// region's text among them), the braille mode following cursors, and the
 // tether letting it through (review set: the review cursor's).
 func nvdaBrailleShows(a *announcer, review, live bool) bool {
 	if a == nil || !a.nvdaBrailleOut || a.nvda == nil {
@@ -93,15 +114,88 @@ func nvdaBrailleShows(a *announcer, review, live bool) bool {
 	return true
 }
 
-// nvdaShowBraille adds text, what NVDA's braille display shows now, to
-// what a said. Nothing for an empty text.
+// nvdaShowBraille writes text to NVDA's braille display's main buffer and
+// adds it to what a said as what the display shows now. Nothing for an
+// empty text. With a message up and no key NVDA got since it came, it goes
+// behind the message, not shown yet; after a key it dismisses the message.
 func nvdaShowBraille(a *announcer, text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
 	}
-	a.nvda.braille.shown = text
+	nvdaBrailleMessageEnded(a)
+	st := &a.nvda.braille
+	st.shown = text
+	if st.msg {
+		if a.nvda.keyCount <= st.msgKeys {
+			return // behind the message
+		}
+		st.msg = false // _dismissMessage
+	}
 	a.said = append(a.said, preset.Announcement{Text: text, NVDABraille: true})
+}
+
+// nvdaBrailleMessage is braille.handler.message: text, what NVDA says
+// through ui.message (or a live region's text), shown on NVDA's braille
+// display as a message, in place of what it showed. Not with the display
+// off, NVDA asleep, the braille mode on speech output (its speech is
+// shown, already in NVDA's feed) or braille.showMessages Disabled. The
+// tether doesn't matter. It stays braille.messageTimeout seconds, or with
+// Show indefinitely until the next thing shown after a key dismisses it
+// (nvdaShowBraille).
+func nvdaBrailleMessage(a *announcer, text string) {
+	text = strings.TrimSpace(text)
+	if text == "" || !nvdaBrailleShows(a, false, true) {
+		return
+	}
+	set := nvdaSettingsOf(a.nvda)
+	show := preset.NVDABrailleShowMessagesOf(set)
+	if show == preset.NVDABrailleMessagesDisabled {
+		return
+	}
+	// braille.handler.message calls autoScroll(enable=False) first: a
+	// running automatic scroll stops.
+	if nvdaBrailleScrolling(a.nvda, clock()) {
+		a.nvda.brailleScrollPending = time.Time{}
+	}
+	nvdaBrailleMessageEnded(a)
+	st := &a.nvda.braille
+	// A message replacing one leaves the main buffer as it was under that
+	// one.
+	if !st.msg {
+		st.under = st.shown
+	}
+	st.msg, st.msgKeys, st.msgEnd = true, a.nvda.keyCount, time.Time{}
+	if show == preset.NVDABrailleMessagesUseTimeout {
+		st.msgEnd = clock().Add(time.Duration(preset.NVDABrailleMessageTimeoutOf(set)) * time.Second) // _resetMessageTimer
+	}
+	a.said = append(a.said, preset.Announcement{Text: text, NVDABraille: true})
+}
+
+// nvdaBrailleMessageEnded dismisses the braille message whose timeout has
+// passed (_dismissMessage, by its wx.CallLater), showing what went behind
+// it, if anything did, as the display shows its main buffer again. Call it
+// with a.mu held.
+func nvdaBrailleMessageEnded(a *announcer) {
+	if a == nil || a.nvda == nil {
+		return
+	}
+	st := &a.nvda.braille
+	if !st.msg || st.msgEnd.IsZero() || clock().Before(st.msgEnd) {
+		return
+	}
+	st.msg = false
+	if st.shown != st.under && st.shown != "" && a.nvdaBrailleOut && !a.nvda.brailleConf.speechOutput {
+		a.said = append(a.said, preset.Announcement{Text: st.shown, NVDABraille: true})
+	}
+}
+
+// messageNVDA is ui.message: NVDA says text and, with its braille display
+// on, shows it as a braille message (nvdaBrailleMessage). Object and text
+// speech (sayNVDA) isn't a message.
+func messageNVDA(a *announcer, text string) {
+	sayNVDA(a, text)
+	nvdaBrailleMessage(a, text)
 }
 
 // nvdaBrailleFocus shows fe, focused now (or changed) after a.last, on
@@ -190,7 +284,9 @@ func nvdaBrailleLine(a *announcer, buf *vbuf, l int, once bool) {
 		return
 	}
 	text := nvdaBrailleLineText(a, buf, l)
-	if once && text == a.nvda.braille.shown {
+	nvdaBrailleMessageEnded(a)
+	if once && text == a.nvda.braille.shown && !a.nvda.braille.msg {
+		// Shown already; a message up still goes when a key came since.
 		return
 	}
 	nvdaShowBraille(a, text)
@@ -287,10 +383,7 @@ func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
 }
 
 // nvdaBrailleLive shows a live region's text on NVDA's braille display, as
-// a braille message.
+// a braille message (nvdaBrailleMessage: not with Show messages Disabled).
 func nvdaBrailleLive(a *announcer, text string) {
-	if !nvdaBrailleShows(a, false, true) {
-		return
-	}
-	nvdaShowBraille(a, text)
+	nvdaBrailleMessage(a, text)
 }

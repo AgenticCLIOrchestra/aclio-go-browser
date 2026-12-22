@@ -28,7 +28,7 @@ func enterSleep(a *announcer, st *nvdaState) {
 		return
 	}
 	if a != nil {
-		sayNVDA(a, tr(a, "Sleep mode on")) // said as it falls asleep
+		messageNVDA(a, tr(a, "Sleep mode on")) // said as it falls asleep
 	}
 	st.before = modeOf(st)
 	st.mode = action.NVDAModeSleep
@@ -47,7 +47,7 @@ func leaveSleep(a *announcer, st *nvdaState) {
 	if a == nil {
 		return
 	}
-	sayNVDA(a, tr(a, "Sleep mode off"))
+	messageNVDA(a, tr(a, "Sleep mode off"))
 	if st.sleepLoads[a.page] {
 		// The document loaded (or the tab was first entered) while asleep:
 		// NVDA's gainFocus on waking creates its browse mode document, whose

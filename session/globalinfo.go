@@ -65,10 +65,10 @@ var clock = time.Now
 // sayDateTime says the time, or the date when pressed again (repeats > 0).
 func sayDateTime(a *announcer, repeats int) {
 	if repeats == 0 {
-		sayNVDA(a, clock().Format("3:04 PM"))
+		messageNVDA(a, clock().Format("3:04 PM"))
 		return
 	}
-	sayNVDA(a, clock().Format("Monday, January 2, 2006"))
+	messageNVDA(a, clock().Format("Monday, January 2, 2006"))
 }
 
 // sayShortcutKey says the focused element's keyboard shortcut as NVDA

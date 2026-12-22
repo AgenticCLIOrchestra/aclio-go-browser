@@ -164,19 +164,19 @@ func configKey(a *announcer, st *nvdaState, id string, repeats int) (string, boo
 	switch id {
 	case gestureID(parseKey("NVDA+control+c")):
 		saveConfig(st)
-		sayNVDA(a, tr(a, "Configuration saved"))
+		messageNVDA(a, tr(a, "Configuration saved"))
 		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split, screen curtain, magnifier and braille): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
 	case gestureID(parseKey("NVDA+control+r")):
 		switch repeats {
 		case 0:
 			resetConfig(st, false)
 			applyResetConfig(a, st)
-			sayNVDA(a, tr(a, "Configuration applied"))
+			messageNVDA(a, tr(a, "Configuration applied"))
 			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split, screen curtain, magnifier and braille), and its speech mode to talk; the key didn't reach the page.", true
 		case 2:
 			resetConfig(st, true)
 			applyResetConfig(a, st)
-			sayNVDA(a, tr(a, "Configuration restored to factory defaults"))
+			messageNVDA(a, tr(a, "Configuration restored to factory defaults"))
 			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synthesizer and its settings, audio ducking, sound split, screen curtain, magnifier and braille), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
 		}
 		return "NVDA did nothing more (NVDA+Control+R pressed three times resets to factory defaults); the key didn't reach the page.", true

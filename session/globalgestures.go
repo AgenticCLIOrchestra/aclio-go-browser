@@ -251,7 +251,7 @@ func runGlobalScript(a *announcer, st *nvdaState, script string, mode action.NVD
 func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 	s := &st.settings
 	loc := localeOf(a)
-	say := func(msg string) { sayNVDA(a, msg) }
+	say := func(msg string) { messageNVDA(a, msg) }
 	done := "NVDA ran " + script + ", the script NVDASettings.Gestures binds this key to, and said the setting's new state; the key didn't reach the page."
 	if t, ok := nvdaOnOffScripts[script]; ok {
 		if script == "toggleReportLinkType" && !s.ReportLinks {
