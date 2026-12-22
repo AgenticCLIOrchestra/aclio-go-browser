@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.396.2] - 2026-12-22
+
+### Fixed
+- NVDA: focus landing on an element with an `aria-activedescendant` (not missing, ignored or an editable combo box's popup option outside it) no longer speaks the element as the focus. Chromium fires the focus event on the active descendant (`GetActiveDescendant`), so NVDA's focus is the item and the element is the innermost ancestor focus enters, spoken by NVDA's `event_focusEntered` rules: a focused menu or menu bar says nothing and cancels NVDA's speech (a menu opening with its item active says "Drill down · grouping · Product rating · opens dialog · 1 of 2", no "Choose drill action · menu"; a dialog entered just before a widget menu is cut off and the menu's "Options · menu" is gone), and a list box or grid is still said as an ancestor entered ("Fruit · list"). VoiceOver is unchanged
+- README: NVDA's focus speech for an element with an active descendant
+- Tests: new `TestAnnounceNVDAFocusedActiveDescendantAncestor` and `TestE2EFocusEnteredActiveDescendantContainer`
+
 ## [0.396.1] - 2026-12-22
 
 ### Fixed
@@ -5557,6 +5564,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.396.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.396.1...v0.396.2
 [0.396.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.396.0...v0.396.1
 [0.396.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.2...v0.396.0
 [0.395.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.1...v0.395.2

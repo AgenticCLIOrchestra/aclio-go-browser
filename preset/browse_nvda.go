@@ -735,8 +735,7 @@ func nvdaFocusObjectOf(fe *FocusedElement) (element, []ContextItem, bool) {
 		return element{}, nil, false
 	}
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
-		self := ContextItem{Role: deref(fe.Role), Name: deref(fe.Name), ChromeRole: fe.ChromeRole, State: fe.AXState, Focusable: true}
-		ctx := append(append(slices.Clone(fe.Context), self), ad.Context...)
+		ctx := append(append(slices.Clone(fe.Context), nvdaFocusAncestorOf(fe)), ad.Context...)
 		return descendantNVDA(fe, ad), ctx, true
 	}
 	return elementOf(fe), fe.Context, true

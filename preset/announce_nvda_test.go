@@ -784,6 +784,77 @@ func TestAnnounceNVDADescendantContext(t *testing.T) {
 	}
 }
 
+// An element focus lands on with a live active descendant is NVDA's
+// innermost focus ancestor entered, not its focus (Chromium fires the focus
+// event on the descendant): a menu or menu bar says nothing and cancels
+// speech; a list box or grid is said as an ancestor entered. A missing
+// active descendant leaves the element NVDA's focus.
+func TestAnnounceNVDAFocusedActiveDescendantAncestor(t *testing.T) {
+	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Rating"), NodeID: 1}
+	// Case 39: a drill menu, its item in a labelled group.
+	drill := &FocusedElement{Role: ptr("menu"), Name: ptr("Choose drill action"), NodeID: 10, ActiveDescendant: &ActiveDescendant{
+		Role: ptr("menuitem"), Name: ptr("Product rating"), NodeID: 11, AXState: AXState{HasPopup: ptr("dialog")},
+		PosInSet: ptr(1), SetSize: ptr(2), NVDAPosInSet: 1, NVDASetSize: 2,
+		Context: []ContextItem{{Role: "group", Name: "Drill down"}},
+	}}
+	if got, want := AnnounceNVDA(nil, nil, drill, btn), []string{"Drill down", "grouping", "Product rating", "opens dialog", "1 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("drill menu = %q, want %q", got, want)
+	}
+	if n, ok := NVDAFocusCancel(nil, drill, btn); !ok || n != 0 {
+		t.Errorf("drill menu: cancel %v after %d items, want cancelled after 0", ok, n)
+	}
+	if got := NVDAUtterances(nil, drill, btn); got != 2 {
+		t.Errorf("drill menu: %d utterances, want 2", got)
+	}
+	// Case 50: a dialog holding a widget menu; the dialog entered before the
+	// menu is cut off by its cancel.
+	opts := &FocusedElement{Role: ptr("menu"), Name: ptr("Options"), NodeID: 20,
+		Context: []ContextItem{{Role: "dialog", Name: "Column chart"}},
+		ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Summarize"), NodeID: 21,
+			PosInSet: ptr(1), SetSize: ptr(5), NVDAPosInSet: 1, NVDASetSize: 5}}
+	if got, want := AnnounceNVDA(nil, nil, opts, btn), []string{"Column chart", "dialog", "Summarize", "1 of 5"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("widget menu = %q, want %q", got, want)
+	}
+	if n, ok := NVDAFocusCancel(nil, opts, btn); !ok || n != 2 {
+		t.Errorf("widget menu: cancel %v after %d items, want cancelled after 2", ok, n)
+	}
+	// A menu bar is the same.
+	bar := &FocusedElement{Role: ptr("menubar"), Name: ptr("Main"), NodeID: 30,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("File"), NodeID: 31}}
+	if got := AnnounceNVDA(nil, nil, bar, btn); slices.Contains(got, "Main") || slices.Contains(got, "menu bar") {
+		t.Errorf("menu bar = %q, want no menu bar", got)
+	}
+	if _, ok := NVDAFocusCancel(nil, bar, btn); !ok {
+		t.Error("menu bar: NVDA didn't cancel its speech")
+	}
+	// A list box and a grid are said as ancestors entered, no cancel.
+	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 40,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 41, AXState: AXState{Selected: ptr(true)}}}
+	if got, want := AnnounceNVDA(nil, nil, lb, btn), []string{"Fruit", "list", "Apple"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list box = %q, want %q", got, want)
+	}
+	if got := NVDAUtterances(nil, lb, btn); got != 2 {
+		t.Errorf("list box: %d utterances, want 2", got)
+	}
+	if _, ok := NVDAFocusCancel(nil, lb, btn); ok {
+		t.Error("list box: NVDA cancelled its speech")
+	}
+	grid := &FocusedElement{Role: ptr("grid"), Name: ptr("Files"), NodeID: 50,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr("lib"), NodeID: 51,
+			Context: []ContextItem{{Role: "row"}}}}
+	if got := AnnounceNVDA(nil, nil, grid, btn); len(got) < 2 || got[0] != "Files" || got[1] != "table" {
+		t.Errorf("grid = %q, want Files · table first", got)
+	}
+	if _, ok := NVDAFocusCancel(nil, grid, btn); ok {
+		t.Error("grid: NVDA cancelled its speech")
+	}
+	// A missing active descendant: the menu is NVDA's focus, spoken whole.
+	gone := &FocusedElement{Role: ptr("menu"), Name: ptr("Options"), NodeID: 60, ActiveDescendant: &ActiveDescendant{Missing: true}}
+	if got, want := AnnounceNVDA(nil, nil, gone, btn), []string{"Options", "menu"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("menu, active descendant missing = %q, want %q", got, want)
+	}
+}
+
 // Options: no role when named; "not selected" when unselected, nothing when
 // selected on focus; "selected" when it becomes selected.
 func TestAnnounceNVDAActiveDescendant(t *testing.T) {
