@@ -153,6 +153,11 @@ func nvdaBrailleMessage(a *announcer, text string) {
 	if show == preset.NVDABrailleMessagesDisabled {
 		return
 	}
+	// braille.handler.message calls autoScroll(enable=False) first: a
+	// running automatic scroll stops.
+	if nvdaBrailleScrolling(a.nvda, clock()) {
+		a.nvda.brailleScrollPending = time.Time{}
+	}
 	nvdaBrailleMessageEnded(a)
 	st := &a.nvda.braille
 	// A message replacing one leaves the main buffer as it was under that

@@ -312,7 +312,7 @@ func TestNVDABrailleKeys(t *testing.T) {
 	// NVDA+Alt+K's call waits the message timeout; not with messages
 	// disabled.
 	b.announcer.said = nil
-	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "with braille messages disabled it starts at once") || !st.brailleScrollPending.After(now.Add(time.Hour)) {
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "with braille messages disabled it starts at once") || !st.brailleScrollPending.Equal(now) {
 		t.Errorf("NVDA+Alt+K with messages disabled: %v, pending %v", result, st.brailleScrollPending)
 	}
 	// With a display the scroll stays active: pressed again it cancels.
@@ -323,5 +323,17 @@ func TestNVDABrailleKeys(t *testing.T) {
 	now = now.Add(time.Second)
 	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "10 seconds") || !st.brailleScrollPending.Equal(now.Add(10*time.Second)) {
 		t.Errorf("NVDA+Alt+K with a 10 second timeout: %v, pending %v", result, st.brailleScrollPending)
+	}
+	// After the wait the call has run and the scrolling is on: pressed
+	// again it disables it; any shown message stops it too.
+	now = now.Add(10 * time.Second)
+	if _, result, _ := nvdaKey(b, "NVDA+Alt+k"); result == nil || !strings.Contains(*result, "stopped") || !st.brailleScrollPending.IsZero() {
+		t.Errorf("NVDA+Alt+K after the timeout: %v, pending %v", result, st.brailleScrollPending)
+	}
+	nvdaKey(b, "NVDA+Alt+k")
+	now = now.Add(10 * time.Second)
+	messageNVDA(a, "no next heading")
+	if !st.brailleScrollPending.IsZero() {
+		t.Errorf("a message left the scrolling running: pending %v", st.brailleScrollPending)
 	}
 }

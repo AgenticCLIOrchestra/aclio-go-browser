@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings dialog's Braille panel has NVDA's "Show messages" combo box (Disabled / Use timeout / Show indefinitely) and "Message timeout (sec)" spin control (1 to 20, enabled with Use timeout alone, `onShowMessagesChange`), both disabled with the braille mode on speech output (`BrailleSettingsSubPanel`'s follow cursors group)
 
 ### Changed
-- NVDA+Alt+K's pending automatic scroll waits `BrailleMessageTimeout` seconds, and not at all with Show messages Disabled (`script_toggleBrailleAutoScroll`); with the defaults it is the same 4 seconds
+- NVDA+Alt+K's pending automatic scroll waits `BrailleMessageTimeout` seconds, and not at all with Show messages Disabled (`script_toggleBrailleAutoScroll`); with the defaults it is the same 4 seconds; with a display, once the wait ends the scrolling is on, so pressing again says it was disabled, and any message shown stops it (`braille.handler.message`)
 - README: "NVDA braille display output", the "Braille" keys and the settings dialog's Braille panel; the agent's prompt (with `NVDABraille` on, and the message settings when they differ from the defaults)
 - Tests: `TestNVDABrailleKeys` (each key's braille message; the timeout, a key's dismissal, Show indefinitely, Disabled), `TestSettingsPanelBraille`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDABrailleOutput` ("no next heading", "Pass next key through", "Focus mode" / "Browse mode", Show messages Disabled)
 
