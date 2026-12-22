@@ -138,11 +138,11 @@ func nvdaBrailleKeyOf(s string) (script nvdaBrailleScript, arg int, isKey bool, 
 		// (BrailleInputGesture's identifiers: the chord's own first).
 		switch dots {
 		case 1 << 6:
-			return nvdaBrailleEraseLastCell, 0, true, ""
+			return nvdaBrailleEraseLastCell, dots, true, ""
 		case 1 << 7:
-			return nvdaBrailleEnter, 0, true, ""
+			return nvdaBrailleEnter, dots, true, ""
 		case 1<<6 | 1<<7:
-			return nvdaBrailleTranslate, 0, true, ""
+			return nvdaBrailleTranslate, dots, true, ""
 		}
 		return nvdaBrailleDots, dots, true, ""
 	}
@@ -194,7 +194,8 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 		return msg("NVDA's braille mode is speech output (NVDA+Alt+T): its display shows NVDA's speech, which isn't simulated, so " + s + " did nothing.")
 	case mode == action.NVDAModeInputHelp && script != nvdaBrailleScrollBack && script != nvdaBrailleScrollForward:
 		onDemand(st, func() {
-			if script == nvdaBrailleDots {
+			switch script {
+			case nvdaBrailleDots, nvdaBrailleEraseLastCell, nvdaBrailleEnter, nvdaBrailleTranslate:
 				name := tr(a, "space")
 				if arg != 0 {
 					name = tr(a, "dot") + " " + nvdaBrailleDotNumbers(arg)
@@ -469,6 +470,11 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 	}
 	size := nvdaBrailleSize(a)
 	end, _ := preset.NVDABrailleWindowEnd(bst.shown, bst.pan, size)
+	if n := len(bst.regions); n > 0 && end >= len([]rune(preset.NVDABrailleCellsOf(bst.shown))) {
+		// Every region ends with a blank cell the trimmed text lacks: the
+		// window's last cell, where a key past the text lands.
+		end = min(max(end, bst.regions[n-1].end), bst.pan+size)
+	}
 	// windowPosToBufferPos: a cell past the window's text is its last.
 	pos := min(bst.pan+cell, end-1)
 	var r nvdaBrailleRegion
@@ -498,6 +504,14 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 		return fmt.Sprintf("NVDA did the default action of the object under routing key %d (NVDAObjectRegion.routeTo: doAction), as a click on it; what the page does in response is heard as usual. NVDA itself said nothing.", cell+1), nil, nil
 	}
 	off := r.offs[min(pos-r.start, len(r.offs)-1)]
+	if r.kind == nvdaRegionField && r.inLen > 0 && pos-r.start >= r.inStart && pos-r.start < r.inStart+r.inLen {
+		// TextInfoRegion.routeTo: a cell of the untranslated braille moves
+		// the input's cursor, not the caret.
+		in := &st.braille.input
+		in.cursor = max(0, min(pos-r.start-r.inStart-1, len(in.cells)-in.start))
+		nvdaBrailleCaret(a, nil)
+		return fmt.Sprintf("NVDA moved the braille input's cursor to the cell under routing key %d: its braille display shows %s. Nothing was said.", cell+1, nvdaBrailleShown(a)), nil, nil
+	}
 	atCursor := false
 	if c := bst.cursor; c >= r.start && c < r.end && c-r.start < len(r.offs) {
 		atCursor = r.offs[c-r.start] == off

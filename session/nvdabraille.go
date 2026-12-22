@@ -141,6 +141,9 @@ type nvdaBrailleRegion struct {
 	// review is set for the navigator object's region (braille tethered to
 	// review), which braille:toFocus leaves for the focus.
 	review bool
+	// inStart and inLen are the cells (of the region) of braille input's
+	// untranslated braille with its indicators, 0 for none.
+	inStart, inLen int
 }
 
 // nvdaBrailleWrite is what a write to the main buffer holds: its text, its
@@ -544,7 +547,7 @@ func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret,
 	inserted := 0
 	if cc.Untranslated != "" && cc.SelStart >= cc.SelEnd && cc.Cursor >= 0 {
 		inserted = utf8.RuneCountInString("⣏" + cc.Untranslated + " ⣹") // INPUT_START_IND, INPUT_END_IND
-		cursor = min(cc.Cursor, len(line)) + 1 + utf8.RuneCountInString(cc.Untranslated)
+		cursor = min(cc.Cursor, len(line)) + 1 + min(a.nvda.braille.input.cursor, utf8.RuneCountInString(cc.Untranslated))
 	}
 	n := len(line) + inserted + 1
 	offs := make([]int, n)
@@ -558,7 +561,11 @@ func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret,
 			offs[i] = lineStart + min(i, len(line))
 		}
 	}
-	w.regions = append(w.regions, nvdaBrailleRegion{start: base, end: base + n, kind: nvdaRegionField, node: fe.NodeID, offs: offs})
+	fr := nvdaBrailleRegion{start: base, end: base + n, kind: nvdaRegionField, node: fe.NodeID, offs: offs}
+	if inserted > 0 {
+		fr.inStart, fr.inLen = cc.Cursor, inserted
+	}
+	w.regions = append(w.regions, fr)
 	if cc.SelStart < cc.SelEnd {
 		w.sel = base + cc.SelStart
 	} else if cursor >= 0 {

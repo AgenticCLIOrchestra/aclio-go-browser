@@ -263,7 +263,7 @@ func TestNVDABrailleWindow(t *testing.T) {
 	if NVDABrailleCursorShape(false) != '⣀' || NVDABrailleCursorShape(true) != '⢀' {
 		t.Errorf("cursor shapes %q %q, want ⣀ (192) and ⢀ (128)", NVDABrailleCursorShape(false), NVDABrailleCursorShape(true))
 	}
-	// 60 cells: "lnk " and 56 more in words of 7.
+	// 69 cells: "lnk ", seven words of 7 and " end of it".
 	line := "lnk " + strings.TrimSpace(strings.Repeat("abcdefg ", 7)) + " end of it"
 	if n := NVDABrailleLength(line); n != 69 {
 		t.Fatalf("length %d", n)
