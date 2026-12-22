@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.396.0] - 2026-12-22
+
+### Fixed
+- NVDA braille: the cursor shape (`braille_cycleCursorShape`, the cursor row) follows NVDA's automatic tether, kept as state (`brailleConf.autoReview`): it points at review after a user review-cursor or navigator move, and back at focus on a focus change, a document gaining focus, a caret move or a browse-mode line show
+- The Braille panel's cursor shape lists show a shape that isn't one of NVDA's three with no selection and no value, as NVDA's list does; OK saves it as `cursorShapes[-1]` (All dots)
+
 ## [0.395.2] - 2026-12-22
 
 ### Fixed
@@ -5542,6 +5548,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.396.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.2...v0.396.0
 [0.395.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.1...v0.395.2
 [0.395.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.395.0...v0.395.1
 [0.395.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.394.0...v0.395.0
