@@ -34,6 +34,8 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		"kb:NVDA+shift+j": "toggleKeyboardLayout",
 		"kb:nvda+alt+e":   "toggleReportEmphasis", "kb:nvda+alt+b": "toggleReportCellBorders", "kb:nvda+alt+g": "toggleReportPage",
 		"kb:nvda+alt+o": "cycleOcrLanguage", "kb:nvda+alt+u": "toggleAutomaticRefreshOfRecogResult",
+		"kb:nvda+alt+n": "toggleSpeakingOnNavigatingByUnit", "kb:nvda+alt+w": "braille_toggleSpeakOnRouting",
+		"kb:nvda+alt+z": "braille_cycleShowMessages",
 	}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"))
@@ -97,6 +99,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		{"NVDA+Alt+b", []string{"NVDA plus alt plus b", "Cycles through the cell border reporting settings"}},
 		{"NVDA+Alt+o", []string{"NVDA plus alt plus o", "Cycles through the available languages for Windows OCR"}},
 		{"NVDA+Alt+u", []string{"NVDA plus alt plus u", "Toggle periodical refresh of a Windows OCR result"}},
+		{"NVDA+Alt+n", []string{"NVDA plus alt plus n", "Toggles on and off speaking when navigating by lines or paragraph with braille"}},
 		{"h", []string{"h", "moves to the next heading"}},
 		{"j", []string{"j"}},
 		// Trapped (script_trapNonCommandGesture), J has a script: no "J"
@@ -128,6 +131,36 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	}
 	if s := NVDASettings(b); s.OCRLanguage != "en-US" || s.OCRAutoRefresh {
 		t.Errorf("after the OCR scripts: language %q, auto refresh %v; want en-US, off", s.OCRLanguage, s.OCRAutoRefresh)
+	}
+
+	// Braille's scripts (globalCommands.py's messages), with no braille
+	// display too: speak on navigating by unit, speak on routing, show
+	// messages' next mode. With the braille mode on speech output
+	// (NVDA+Alt+T) they are blocked (gui.blockAction).
+	for i, c := range []struct{ key, want string }{
+		{"NVDA+Alt+n", "Speak when navigating by line or paragraph with braille on"},
+		{"NVDA+Alt+w", "Enabled speak character when routing cursor in text"},
+		{"NVDA+Alt+z", "Braille show messages Show indefinitely"},
+		{"NVDA+Alt+T", "Braille mode display speech output"},
+		{"NVDA+Alt+n", "Action unavailable while the braille mode is set to speech output"},
+		{"NVDA+Alt+z", "Action unavailable while the braille mode is set to speech output"},
+		{"NVDA+Alt+T", "Braille mode follow cursors"},
+		{"NVDA+Alt+n", "Speak when navigating by line or paragraph with braille off"},
+		{"NVDA+Alt+w", "Disabled speak character when routing cursor in text"},
+		{"NVDA+Alt+z", "Braille show messages Disabled"},
+		{"NVDA+Alt+z", "Braille show messages Use timeout"},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, []string{c.want}) || len(vo) != 0 {
+			t.Errorf("braille %d: %s: NVDA %q (VoiceOver %q), want %q", i, c.key, nvda, vo, c.want)
+		}
+		if i == 2 {
+			if s := NVDASettings(b); !s.BrailleSpeakOnNavigatingByUnit || !s.BrailleSpeakOnRouting || s.BrailleShowMessages != preset.NVDABrailleMessagesShowIndefinitely {
+				t.Errorf("after the braille toggles: by unit %v, on routing %v, show messages %q", s.BrailleSpeakOnNavigatingByUnit, s.BrailleSpeakOnRouting, s.BrailleShowMessages)
+			}
+		}
+	}
+	if s := NVDASettings(b); s.BrailleSpeakOnNavigatingByUnit || s.BrailleSpeakOnRouting || preset.NVDABrailleShowMessagesOf(s) != preset.NVDABrailleMessagesUseTimeout {
+		t.Errorf("after the braille toggles back: by unit %v, on routing %v, show messages %q", s.BrailleSpeakOnNavigatingByUnit, s.BrailleSpeakOnRouting, s.BrailleShowMessages)
 	}
 
 	// The scripts whose settings change nothing said in a page: each says

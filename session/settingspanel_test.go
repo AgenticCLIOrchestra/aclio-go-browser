@@ -1897,9 +1897,12 @@ func testPrivacyPanel(t *testing.T) {
 // NVDA's Braille panel (BrailleSettingsSubPanel): its Show messages combo
 // box (Disabled, Use timeout, Show indefinitely) and Message timeout (sec)
 // spin control (1 to 20), enabled with Use timeout alone
-// (onShowMessagesChange), both disabled with the braille mode on speech
-// output (followCursorGroupBox). OK applies them; NVDA+Control+C and
-// NVDA+Control+R save and revert them.
+// (onShowMessagesChange), and its Speak character when routing cursor in
+// text and Speak when navigating by line or paragraph check boxes, all
+// disabled with the braille mode on speech output (followCursorGroupBox);
+// Interrupt speech while scrolling (a FeatureFlagCombo, Default (Enabled))
+// stays enabled. OK applies them; NVDA+Control+C and NVDA+Control+R save
+// and revert them.
 func TestSettingsPanelBraille(t *testing.T) {
 	step := func(a *announcer, k string) []string {
 		t.Helper()
@@ -1920,9 +1923,31 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "ArrowUp"), []string{"5"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowUp: %q, want %q", got, want)
 	}
+	if got, want := step(a, "Tab"), []string{"Speak character when routing cursor in text", "check box", "not checked", "Alt plus K"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to speak on routing: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Space"), []string{"checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Speak when navigating by line or paragraph", "check box", "not checked", "Alt plus L"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to speak on navigating: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Space"), []string{"checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Interrupt speech while scrolling", "combo box", "Default (Enabled)", "collapsed", "Alt plus N"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to interrupt speech: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowDown"), []string{"Disabled"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown: %q, want %q", got, want)
+	}
 	saveAndClose(a)
 	if st.settings.BrailleMessageTimeout != 5 || preset.NVDABrailleShowMessagesOf(st.settings) != preset.NVDABrailleMessagesUseTimeout {
 		t.Errorf("after OK: show messages %q, timeout %d; want useTimeout, 5", st.settings.BrailleShowMessages, st.settings.BrailleMessageTimeout)
+	}
+	if s := st.settings; !s.BrailleSpeakOnRouting || !s.BrailleSpeakOnNavigatingByUnit || s.BrailleInterruptSpeechWhileScrolling != preset.NVDABoolFlagDisabled {
+		t.Errorf("after OK: speak on routing %v, speak on navigating %v, interrupt %q; want true, true, DISABLED",
+			s.BrailleSpeakOnRouting, s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling)
 	}
 	saveConfig(st) // NVDA+Control+C
 
@@ -1931,7 +1956,7 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "ArrowUp"), []string{"Disabled"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowUp: %q, want %q", got, want)
 	}
-	if got, want := step(a, "Tab"), []string{"OK", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := step(a, "Tab"), []string{"Speak character when routing cursor in text", "check box", "checked", "Alt plus K"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab with Disabled: %q, want %q (the timeout disabled)", got, want)
 	}
 	step(a, "Shift+Tab")
@@ -1939,16 +1964,29 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "ArrowDown"), []string{"Show indefinitely"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowDown: %q, want %q", got, want)
 	}
-	if got, want := step(a, "Tab"), []string{"OK", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := step(a, "Tab"), []string{"Speak character when routing cursor in text", "check box", "checked", "Alt plus K"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab with Show indefinitely: %q, want %q (the timeout disabled)", got, want)
 	}
+	step(a, "Space") // speak on routing off
+	step(a, "Tab")
+	step(a, "Space") // speak on navigating off
+	step(a, "Tab")
+	if got, want := step(a, "ArrowDown"), []string{"Enabled"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown on interrupt speech: %q, want %q", got, want)
+	}
 	saveAndClose(a)
-	if st.settings.BrailleShowMessages != preset.NVDABrailleMessagesShowIndefinitely {
-		t.Errorf("after OK: show messages %q, want showIndefinitely", st.settings.BrailleShowMessages)
+	if s := st.settings; s.BrailleShowMessages != preset.NVDABrailleMessagesShowIndefinitely || s.BrailleSpeakOnRouting ||
+		s.BrailleSpeakOnNavigatingByUnit || s.BrailleInterruptSpeechWhileScrolling != preset.NVDABoolFlagEnabled {
+		t.Errorf("after OK: show messages %q, speak on routing %v, speak on navigating %v, interrupt %q; want showIndefinitely, false, false, ENABLED",
+			s.BrailleShowMessages, s.BrailleSpeakOnRouting, s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling)
 	}
 	resetConfig(st, false) // NVDA+Control+R
 	if preset.NVDABrailleShowMessagesOf(st.settings) != preset.NVDABrailleMessagesUseTimeout || st.settings.BrailleMessageTimeout != 5 {
 		t.Errorf("after NVDA+Control+R: show messages %q, timeout %d; want the saved useTimeout, 5", st.settings.BrailleShowMessages, st.settings.BrailleMessageTimeout)
+	}
+	if s := st.settings; !s.BrailleSpeakOnRouting || !s.BrailleSpeakOnNavigatingByUnit || s.BrailleInterruptSpeechWhileScrolling != preset.NVDABoolFlagDisabled {
+		t.Errorf("after NVDA+Control+R: speak on routing %v, speak on navigating %v, interrupt %q; want the saved true, true, DISABLED",
+			s.BrailleSpeakOnRouting, s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling)
 	}
 
 	// The braille mode on speech output: the group is disabled.
@@ -1956,8 +1994,9 @@ func TestSettingsPanelBraille(t *testing.T) {
 	openSettingsPanel(a, panelBraille)
 	d := st.settingsPanel
 	for i, c := range d.ctls {
-		if c.enabled == nil || c.enabled(d) {
-			t.Errorf("speech output mode: %s (%d) enabled", c.label, i)
+		// Interrupt speech while scrolling is outside the group.
+		if want := c.label == "I&nterrupt speech while scrolling"; c.enabled != nil && c.enabled(d) != want || c.enabled == nil && !want {
+			t.Errorf("speech output mode: %s (%d) enabled %v, want %v", c.label, i, c.enabled == nil || c.enabled(d), want)
 		}
 	}
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))

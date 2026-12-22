@@ -1365,4 +1365,19 @@ func TestNVDABrailleGuide(t *testing.T) {
 	if got := nvdaSettingsDiffGuide(p); !strings.Contains(got, "Speak character when routing cursor in text") {
 		t.Errorf("speakOnRouting not said: %q", got)
 	}
+	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "Speak when navigating by line") || strings.Contains(got, "Interrupt speech while scrolling") {
+		t.Errorf("the defaults of speakOnNavigatingByUnit and interruptSpeechWhileScrolling said: %q", got)
+	}
+	s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling = true, preset.NVDABoolFlagDisabled
+	got = nvdaSettingsDiffGuide(p)
+	for _, want := range []string{`"Speak when navigating by line or paragraph" is on`, `"Interrupt speech while scrolling" is Disabled`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("guide lacks %q: %q", want, got)
+		}
+	}
+	// With the display off, neither is said.
+	p.NVDABraille = false
+	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "Speak when navigating") || strings.Contains(got, "Interrupt speech") {
+		t.Errorf("display off, the braille settings said: %q", got)
+	}
 }

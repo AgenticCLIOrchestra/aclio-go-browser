@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.394.0] - 2026-12-22
+
+### Added
+- `NVDASettings.BrailleSpeakOnNavigatingByUnit` (`braille.speakOnNavigatingByUnit`, the Braille panel's "Speak when navigating by line or paragraph", off by default): with `Preset.NVDABraille` on, `braille:previousLine` / `braille:nextLine` (and the scroll keys where they move on to a line) cancel NVDA's speech and say the line moved to, as moving by line does (`braille/regions/textInfo.py` `_speakOnNavigatingByUnit`: `speakTextInfo` by line, reason caret), in browse mode, a focused text field and review. `previousLine` on the first line still does nothing
+- `NVDASettings.BrailleInterruptSpeechWhileScrolling` (`braille.interruptSpeechWhileScrolling`, a `BoolFlag` feature flag whose default is enabled; `preset.NVDABrailleInterruptsSpeechWhileScrolling`): Disabled, `braille:scrollForward` / `braille:scrollBack` leave NVDA's speech running (`braille/display/gesture.py` `_get_speechEffectWhenExecuted` returns None), in input help too
+- `NVDASettings.Gestures` binds braille's toggle scripts (`SCRCAT_BRAILLE`, the Input Gestures dialog's new Braille category), with `globalCommands.py`'s messages: `braille_toggleSpeakOnRouting` ("Enabled speak character when routing cursor in text" / "Disabled …"), `toggleSpeakingOnNavigatingByUnit` ("Speak when navigating by line or paragraph with braille on" / "… off") and `braille_cycleShowMessages` ("Braille show messages Show indefinitely", `ShowMessages`' display strings). With the braille mode on speech output each says "Action unavailable while the braille mode is set to speech output" and changes nothing (`gui.blockAction.Context.BRAILLE_MODE_SPEECH_OUTPUT`). Validation no longer refuses them
+- The simulated Braille panel has NVDA's "Speak character when routing cursor in text" and "Speak when navigating by line or paragraph" check boxes (in the follow cursors group, disabled with the braille mode on speech output) and the "Interrupt speech while scrolling" combo box (Default (Enabled) / Disabled / Enabled, always enabled); OK applies them, NVDA+Control+C / NVDA+Control+R save and revert them, and a profile can override them
+- The agent's prompt names either new setting when it differs from NVDA's default, with `NVDABraille` on
+
+### Changed
+- Each NVDA braille display key (`braille:…`) now cancels NVDA's speech as a keyboard key does (`inputCore.executeGesture`: a braille gesture's speech effect is cancel), in input help too; not asleep, nor a key the display doesn't have. Before, the display's keys never cut NVDA's speech off
+- VoiceOver is unchanged: its braille (`Preset.VoiceOverBraille`) and every VoiceOver feed are byte-identical. With `Preset.NVDABraille` off nothing changes but the new bindable scripts, panel controls and settings
+- README: "NVDA braille display output" (the line keys' speech, speech cancelling and interruption while scrolling) and "NVDA's settings" (the Braille panel's controls, the braille scripts `Gestures` binds)
+- Tests: `TestValidateNVDASettings` (the braille scripts bind), `TestNVDADefaultsConfigSpec`, `TestSettingsPanelBraille`, `TestSettingKeysGlobalGestures`, `TestNVDABrailleWindowKeys`, `TestNVDABrailleReviewRouting`, `TestNVDABrailleGuide`, `TestInputGesturesDialog`; `TestE2ENVDABrailleOutput` (line keys with the setting on, scroll keys with interruption disabled), `TestE2ENVDACustomGlobalGestures` (the braille toggles), `TestE2EInputGesturesDialog`
+
 ## [0.393.1] - 2026-12-22
 
 ### Fixed
@@ -5494,6 +5509,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.394.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.1...v0.394.0
 [0.393.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.393.0...v0.393.1
 [0.393.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.392.0...v0.393.0
 [0.392.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.391.0...v0.392.0

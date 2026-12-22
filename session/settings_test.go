@@ -202,6 +202,18 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		// The screen curtain is off to start with (NVDA+Control+Escape turns
 		// it on; TestE2EGlobalInfoCommands).
 		{"reportScreenCurtainState", "Screen curtain disabled", func(s preset.NVDASettings) bool { return true }},
+		// braille.speakOnRouting and speakOnNavigatingByUnit, off by
+		// default; showMessages: use timeout (the default), show
+		// indefinitely, disabled, and back.
+		{"braille_toggleSpeakOnRouting", "Enabled speak character when routing cursor in text", func(s preset.NVDASettings) bool { return s.BrailleSpeakOnRouting }},
+		{"braille_toggleSpeakOnRouting", "Disabled speak character when routing cursor in text", func(s preset.NVDASettings) bool { return !s.BrailleSpeakOnRouting }},
+		{"toggleSpeakingOnNavigatingByUnit", "Speak when navigating by line or paragraph with braille on", func(s preset.NVDASettings) bool { return s.BrailleSpeakOnNavigatingByUnit }},
+		{"toggleSpeakingOnNavigatingByUnit", "Speak when navigating by line or paragraph with braille off", func(s preset.NVDASettings) bool { return !s.BrailleSpeakOnNavigatingByUnit }},
+		{"braille_cycleShowMessages", "Braille show messages Show indefinitely", func(s preset.NVDASettings) bool {
+			return s.BrailleShowMessages == preset.NVDABrailleMessagesShowIndefinitely
+		}},
+		{"braille_cycleShowMessages", "Braille show messages Disabled", func(s preset.NVDASettings) bool { return s.BrailleShowMessages == preset.NVDABrailleMessagesDisabled }},
+		{"braille_cycleShowMessages", "Braille show messages Use timeout", func(s preset.NVDASettings) bool { return s.BrailleShowMessages == preset.NVDABrailleMessagesUseTimeout }},
 	}
 	// The other reporting scripts need a page (TestE2ENVDACustomGlobalGestures):
 	// with none, they say nothing.
@@ -276,6 +288,22 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 			t.Errorf("%s isn't covered", script)
 		}
 	}
+
+	// The braille scripts are blocked with the braille mode on speech
+	// output (gui.blockAction's BRAILLE_MODE_SPEECH_OUTPUT): their setting
+	// stays.
+	b.nvda.brailleConf.speechOutput = true
+	for _, script := range []string{"braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages"} {
+		before := NVDASettings(b)
+		if got, want := press(script), []string{"Action unavailable while the braille mode is set to speech output"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("speech output, %s said %q, want %q", script, got, want)
+		}
+		if after := NVDASettings(b); after.BrailleSpeakOnRouting != before.BrailleSpeakOnRouting ||
+			after.BrailleSpeakOnNavigatingByUnit != before.BrailleSpeakOnNavigatingByUnit || after.BrailleShowMessages != before.BrailleShowMessages {
+			t.Errorf("speech output, %s changed its setting", script)
+		}
+	}
+	b.nvda.brailleConf.speechOutput = false
 
 	// The braille bit of reportSpellingErrors2 is kept: braille alone, then
 	// speech and braille, …, back to braille alone, never off.

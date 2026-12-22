@@ -45,7 +45,7 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	// The menu's Preferences > Input gestures...: focus on the tree.
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Browse mode", "collapsed", "1 of 12")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 13")
 	// The filter finds the script; Add waits for a key.
 	step("Alt+f", "Filter by:", "edit", "Alt plus F", "blank")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
@@ -106,7 +106,7 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	b.active.Evaluate(`() => window.keys.splice(0)`)
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Browse mode", "collapsed", "1 of 12")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 13")
 	step("Alt+f")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
 		step(k)

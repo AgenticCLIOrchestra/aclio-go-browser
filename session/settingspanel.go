@@ -570,13 +570,16 @@ var soundSplitChoices = func() []panelChoice {
 
 // brailleCtls are the Braille panel's controls simulated
 // (BrailleSettingsSubPanel's): its "Show messages" combo box (ShowMessages'
-// display strings) and "Message timeout (sec)" spin control (configSpec's
-// range, 1 to 20), in the panel's follow cursors group (a group box with
-// no label), which is disabled with the braille mode on speech output
-// (followCursorGroupBox.Enable); the spin control only with Use timeout
-// chosen (onShowMessagesChange: Enable(sel == 1)). The panel's other
-// controls (the display, the tables, the mode, the cursor, …) are left
-// out.
+// display strings), "Message timeout (sec)" spin control (configSpec's
+// range, 1 to 20), "Speak character when routing cursor in text" and
+// "Speak when navigating by line or paragraph" check boxes, in the panel's
+// follow cursors group (a group box with no label), which is disabled with
+// the braille mode on speech output (followCursorGroupBox.Enable); the
+// spin control only with Use timeout chosen (onShowMessagesChange:
+// Enable(sel == 1)). After the group, "Interrupt speech while scrolling",
+// a FeatureFlagCombo whose default behaviour is enabled, always enabled.
+// The panel's other controls (the display, the tables, the mode, the
+// cursor, …) are left out.
 var brailleCtls = []panelCtl{
 	enabledWith(enumCombo("", "Show messages",
 		[]panelChoice{{id: "Disabled"}, {id: "Use timeout"}, {id: "Show indefinitely"}},
@@ -587,6 +590,17 @@ var brailleCtls = []panelCtl{
 		get: func(s panelSettings) int { return preset.NVDABrailleMessageTimeoutOf(s.NVDASettings) },
 		set: func(s *panelSettings, v int) { s.BrailleMessageTimeout = v }},
 		func(d *settingsPanel) bool { return brailleFollowCursors(d) && valueOf(d, "Show messages") == 1 }),
+	enabledWith(check("", "Spea&k character when routing cursor in text",
+		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnRouting }), brailleFollowCursors),
+	enabledWith(check("", "Speak when navigating by &line or paragraph",
+		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnNavigatingByUnit }), brailleFollowCursors),
+	// BoolFlag's Default, Disabled and Enabled.
+	{kind: ctlCombo, label: "I&nterrupt speech while scrolling",
+		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
+		get: func(s panelSettings) int {
+			return cycleIndex(nvdaBoolFlagCycle, s.BrailleInterruptSpeechWhileScrolling, preset.NVDABoolFlagDefault)
+		},
+		set: func(s *panelSettings, v int) { s.BrailleInterruptSpeechWhileScrolling = nvdaBoolFlagCycle[v] }},
 }
 
 // brailleFollowCursors reports whether the Braille panel's follow cursors

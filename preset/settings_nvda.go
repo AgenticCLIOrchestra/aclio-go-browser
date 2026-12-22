@@ -430,6 +430,24 @@ type NVDASettings struct {
 	// (braille:routing3) spells the character it lands on
 	// (_speakOnRouting). Off, NVDA's default, routing says nothing.
 	BrailleSpeakOnRouting bool
+	// BrailleSpeakOnNavigatingByUnit is braille.speakOnNavigatingByUnit
+	// (the Braille panel's "Speak when navigating by line or paragraph",
+	// off by default): with Preset.NVDABraille on, braille:previousLine /
+	// braille:nextLine (and the scroll keys where they move a line) cancel
+	// NVDA's speech and speak the line they move to, as speakTextInfo with
+	// reason CARET (TextInfoRegion's _speakOnNavigatingByUnit), in browse
+	// mode, a focused field and review. Off, they say nothing.
+	BrailleSpeakOnNavigatingByUnit bool
+	// BrailleInterruptSpeechWhileScrolling is the Braille panel's
+	// "Interrupt speech while scrolling" (braille.interruptSpeechWhileScrolling,
+	// a BoolFlag feature flag whose default behaviour is enabled): "" or
+	// NVDABoolFlagDefault, NVDABoolFlagEnabled or NVDABoolFlagDisabled. A
+	// braille display's key cancels NVDA's speech as a keyboard key does
+	// (inputCore.executeGesture); Disabled, braille:scrollBack and
+	// braille:scrollForward don't (BrailleDisplayGesture's
+	// _get_speechEffectWhenExecuted returns None for them), in input help
+	// too. See NVDABrailleInterruptsSpeechWhileScrolling.
+	BrailleInterruptSpeechWhileScrolling NVDABoolFlag
 	// UseDefaultDictionary and UseVoiceDictionary: NVDA applies the default
 	// speech dictionary (DefaultDictionary) and the voice's (VoiceDictionaries)
 	// to its speech: the Speech panel's "Speech dictionaries" check list
@@ -861,6 +879,14 @@ func NVDALoadChromiumVBufOnBusy(s NVDASettings) bool {
 	return s.LoadChromiumVBufOnBusyState != NVDABoolFlagDisabled
 }
 
+// NVDABrailleInterruptsSpeechWhileScrolling reports whether
+// braille:scrollBack / braille:scrollForward cancel NVDA's speech
+// (braille.interruptSpeechWhileScrolling: "" and Default behave as Enabled;
+// only Disabled keeps them from it).
+func NVDABrailleInterruptsSpeechWhileScrolling(s NVDASettings) bool {
+	return s.BrailleInterruptSpeechWhileScrolling != NVDABoolFlagDisabled
+}
+
 // NVDADefaultTextParagraphRegex is NVDA's default textParagraphRegex
 // (configDefaults.DEFAULT_TEXT_PARAGRAPH_REGEX), as NVDA's Advanced panel
 // shows it: a sentence's end after a letter that isn't a digit (a full stop
@@ -998,7 +1024,12 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // caret, and review_readFromLineStart and review_readToLineEnd, the review
 // cursor's. So is toggleConfigProfileTriggers, which disables and enables
 // the configuration profiles' triggers (see NVDAProfile). So is
-// activateInputGesturesDialog, which opens NVDA's Input Gestures dialog.
+// activateInputGesturesDialog, which opens NVDA's Input Gestures dialog. So
+// are braille_toggleSpeakOnRouting, toggleSpeakingOnNavigatingByUnit and
+// braille_cycleShowMessages (BrailleSpeakOnRouting,
+// BrailleSpeakOnNavigatingByUnit, BrailleShowMessages), which with the
+// braille mode on speech output change nothing and say "Action unavailable
+// while the braille mode is set to speech output".
 var NVDAGlobalScripts = []string{
 	"readLineStartToCaret", "readCaretToLineEnd",
 	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
@@ -1023,7 +1054,9 @@ var NVDAGlobalScripts = []string{
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
 	"activateSpeechSymbolsDialog",
 	"activateInputGesturesDialog",
-	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "toggleConfigProfileTriggers", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
+	"reportActiveConfigurationProfile",
+	"braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit", "braille_cycleShowMessages",
+	"reportLinkDestinationInWindow", "toggleConfigProfileTriggers", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
 }
@@ -1171,6 +1204,9 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
 		"instead of just speaking it. May be preferred by braille users.",
 	"cycleOcrLanguage":                    "Cycles through the available languages for Windows OCR",
+	"braille_toggleSpeakOnRouting":        "Toggles speaking the character under the cursor when routing cursor in text",
+	"toggleSpeakingOnNavigatingByUnit":    "Toggles on and off speaking when navigating by lines or paragraph with braille",
+	"braille_cycleShowMessages":           "Cycle through the braille show messages modes",
 	"toggleAutomaticRefreshOfRecogResult": "Toggle periodical refresh of a Windows OCR result",
 	// pgettext("reportLanguage", …): see NVDAGlobalScriptDocContext.
 	"reportCaretLanguage": "Reports the language for the text under the caret. " +
@@ -1195,6 +1231,7 @@ func NVDAGlobalScriptDoc(script string) string { return nvdaGlobalScriptDocs[scr
 // its Input Gestures dialog groups the scripts under them, in English.
 const (
 	NVDAScriptCategoryBrowseMode         = "Browse mode"         // inputCore.SCRCAT_BROWSEMODE: browse mode's quick navigation
+	NVDAScriptCategoryBraille            = "Braille"             // SCRCAT_BRAILLE
 	NVDAScriptCategoryConfig             = "Configuration"       // SCRCAT_CONFIG
 	NVDAScriptCategoryDocumentFormatting = "Document formatting" // SCRCAT_DOCUMENTFORMATTING
 	NVDAScriptCategoryFocus              = "System focus"        // SCRCAT_FOCUS
@@ -1228,9 +1265,10 @@ var nvdaGlobalScriptCategories = func() map[string]string {
 			"toggleReportRevisions", "toggleReportSpellingErrors", "toggleReportStyle", "toggleReportSuperscriptsAndSubscripts",
 			"toggleReportTableCellCoords", "toggleReportTableHeaders", "toggleReportTables",
 			"toggleignoreBlankLinesForReportLineIndentation"},
-		NVDAScriptCategoryFocus: {"reportFocusObjectLocation"},
-		NVDAScriptCategoryInput: {"toggleKeyboardLayout"},
-		NVDAScriptCategoryMisc:  {"cycleOcrLanguage", "reportScreenCurtainState", "toggleAutomaticRefreshOfRecogResult"},
+		NVDAScriptCategoryBraille: {"braille_cycleShowMessages", "braille_toggleSpeakOnRouting", "toggleSpeakingOnNavigatingByUnit"},
+		NVDAScriptCategoryFocus:   {"reportFocusObjectLocation"},
+		NVDAScriptCategoryInput:   {"toggleKeyboardLayout"},
+		NVDAScriptCategoryMisc:    {"cycleOcrLanguage", "reportScreenCurtainState", "toggleAutomaticRefreshOfRecogResult"},
 		NVDAScriptCategoryMouse: {"mouseScrollDown", "mouseScrollLeft", "mouseScrollRight", "mouseScrollUp",
 			"toggleMouseAudioCoordinates", "toggleMouseTextResolution"},
 		NVDAScriptCategoryObjectNavigation: {"reportCurrentNavigatorObjectLocation", "reportReviewCursorLocation", "toggleSimpleReviewMode"},
@@ -1274,9 +1312,6 @@ func IsNVDAGlobalScript(script string) bool { return slices.Contains(NVDAGlobalS
 var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 	m := map[string]string{}
 	for why, scripts := range map[string][]string{
-		"its setting isn't simulated": {
-			"toggleSpeakingOnNavigatingByUnit",
-		},
 		// toggleFollowMouse is the magnifier's mouse tracking, not the review
 		// cursor's FollowMouse.
 		"the magnifier's tracking isn't simulated": {
@@ -1286,7 +1321,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		"braille's other settings aren't simulated": {
 			"toggleReportSpellingErrorsInBraille", "toggleBrailleViewer",
 			"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_cycleShowSelection",
-			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
+			"braille_toggleFocusContextPresentation",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
 		"Remote Access isn't simulated":           {"toggleRemoteMute"},
@@ -1794,6 +1829,7 @@ func NVDADefaults() NVDASettings {
 		SymbolRepeatAnnounceThreshold:          nvdaSymbolRepeatAnnounce,
 		BrailleShowMessages:                    NVDABrailleMessagesUseTimeout,
 		BrailleMessageTimeout:                  nvdaBrailleMessageTimeout,
+		BrailleInterruptSpeechWhileScrolling:   NVDABoolFlagDefault,
 		UseDefaultDictionary:                   true,
 		UseVoiceDictionary:                     true,
 		Math:                                   NVDAMathDefaults(),
@@ -2019,7 +2055,8 @@ func validateNVDASettings(s NVDASettings) error {
 	for _, f := range []struct {
 		name string
 		v    NVDABoolFlag
-	}{{"SpeechDictsUseModernRegex", s.SpeechDictsUseModernRegex}, {"LoadChromiumVBufOnBusyState", s.LoadChromiumVBufOnBusyState}} {
+	}{{"SpeechDictsUseModernRegex", s.SpeechDictsUseModernRegex}, {"LoadChromiumVBufOnBusyState", s.LoadChromiumVBufOnBusyState},
+		{"BrailleInterruptSpeechWhileScrolling", s.BrailleInterruptSpeechWhileScrolling}} {
 		switch f.v {
 		case "", NVDABoolFlagDefault, NVDABoolFlagEnabled, NVDABoolFlagDisabled: // "" is the default
 		default:

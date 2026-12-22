@@ -99,6 +99,44 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	if res := press("braille:wiggle"); !strings.Contains(res, "isn't one of the braille display's keys") || !strings.Contains(res, "braille:routing40") {
 		t.Errorf("unknown key: %q", res)
 	}
+	// Each key cancels NVDA's speech first (executeGesture), as a keyboard
+	// key does; the scroll keys don't with interruptSpeechWhileScrolling
+	// disabled. A key the display doesn't have isn't a gesture.
+	cuts := func(key string) bool {
+		t.Helper()
+		a.batching, a.batchFrom = true, 0
+		defer func() { a.batching = false }()
+		a.said = []preset.Announcement{{Text: "speaking", NVDA: true}}
+		if _, _, err := nvdaBrailleKey(b, key); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		return a.said[0].NVDACutOff
+	}
+	for key, want := range map[string]bool{"braille:scrollForward": true, "braille:scrollBack": true, "braille:toFocus": true,
+		"braille:routing2": true, "braille:routing41": false, "braille:wiggle": false} {
+		if got := cuts(key); got != want {
+			t.Errorf("%s cut speech off: %v, want %v", key, got, want)
+		}
+	}
+	set := NVDASettings(b)
+	set.BrailleInterruptSpeechWhileScrolling = preset.NVDABoolFlagDisabled
+	SetNVDASettings(b, &set)
+	for key, want := range map[string]bool{"braille:scrollForward": false, "braille:scrollBack": false, "braille:toFocus": true} {
+		if got := cuts(key); got != want {
+			t.Errorf("interruptSpeechWhileScrolling disabled: %s cut speech off: %v, want %v", key, got, want)
+		}
+	}
+	// In input help too (the speech effect comes before input help).
+	nvdaKey(b, "NVDA+1")
+	if cuts("braille:scrollForward") || !cuts("braille:routing2") {
+		t.Error("input help, interruptSpeechWhileScrolling disabled: scrollForward cut speech, or routing2 didn't")
+	}
+	nvdaKey(b, "NVDA+1")
+	set.BrailleInterruptSpeechWhileScrolling = ""
+	SetNVDASettings(b, &set)
+	if !cuts("braille:scrollForward") {
+		t.Error("interruptSpeechWhileScrolling default: scrollForward didn't cut speech off")
+	}
 	// Input help: described, the scroll keys still scrolling.
 	nvdaKey(b, "NVDA+1")
 	if res := press("braille:routing2"); !strings.Contains(res, "described") || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"Routes the cursor to or activates the object under this braille cell"}) {
@@ -117,6 +155,9 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	}
 	if res := press("braille:scrollForward"); !strings.Contains(res, "asleep") || len(a.said) != 0 {
 		t.Errorf("asleep: %q, %+v", res, a.said)
+	}
+	if cuts("braille:scrollForward") {
+		t.Error("asleep, scrollForward cut speech off")
 	}
 	setNVDAMode(b, action.NVDAModeFocus)
 	// The display off: none.
@@ -188,6 +229,26 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 	}
 	if st.review.offset != 8 || st.braille.reviewing {
 		t.Errorf("review cursor at %d (reviewing %v), want 8", st.review.offset, st.braille.reviewing)
+	}
+	// speakOnNavigatingByUnit: speech cancelled, then the line read as
+	// moving by line reads it (speakLine).
+	a.batching, a.batchFrom = true, 0
+	a.said = nil
+	sayNVDA(a, "speaking")
+	nvdaBrailleCancelSpeech(a) // the key does it before the cursor moves
+	withReview(st, func() { nvdaBrailleSpeakLine(a, buf, nil) })
+	a.batching = false
+	if !a.said[0].NVDACutOff || a.said[1].NVDACutOff {
+		t.Errorf("speakOnNavigatingByUnit: the speech before not cut off, or the line cut off: %+v", a.said)
+	}
+	spoken := a.said[1:]
+	a.said = nil
+	withReview(st, func() {
+		st.stack = nil
+		speakLine(a, buf, 0)
+	})
+	if got, want := preset.NVDASaid(spoken), preset.NVDASaid(a.said); !reflect.DeepEqual(got, want) || len(want) == 0 {
+		t.Errorf("speakOnNavigatingByUnit said %q, want the line %q", got, want)
 	}
 }
 

@@ -261,6 +261,87 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	SetNVDASettings(on, nil)
 	// The braille keyboard: dots 1 2 (uncontracted, "b") typed at the caret.
 	key("braille:dots1+2", []string{marks("Name edt kbitchen", 11)})
+
+	// braille:nextLine / braille:previousLine: silent by default; with
+	// speakOnNavigatingByUnit on NVDA cancels its speech and says the line
+	// it moved to (_speakOnNavigatingByUnit), in browse mode and in a
+	// focused field.
+	do(t, on, js(`document.body.innerHTML = '<p>First line</p><p>Second line</p><p><textarea aria-label="Notes">one\ntwo</textarea></p>'`))
+	do(t, on, nvdaMode(action.NVDAModeBrowse))
+	nvdaBrailleStep(t, on)
+	if _, got, _, _, _ := nvdaBrailleStep(t, on, press("Control+Home")); !reflect.DeepEqual(got, []string{browse("First line", 0)}) {
+		t.Errorf("Control+Home: %q", got)
+	}
+	if nvda, results := key("braille:nextLine", []string{browse("Second line", 0)}); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "Nothing was said") {
+		t.Errorf("nextLine, speakOnNavigatingByUnit off: NVDA %q, results %q", nvda, results)
+	}
+	byUnit := preset.NVDADefaults()
+	byUnit.BrailleSpeakOnNavigatingByUnit = true
+	SetNVDASettings(on, &byUnit)
+	if nvda, _ := key("braille:previousLine", []string{browse("First line", 0)}); !reflect.DeepEqual(nvda, []string{"First line"}) {
+		t.Errorf("previousLine, speakOnNavigatingByUnit on: NVDA %q, want First line", nvda)
+	}
+	if nvda, results := key("braille:nextLine", []string{browse("Second line", 0)}); !reflect.DeepEqual(nvda, []string{"Second line"}) || len(results) != 1 || !strings.Contains(results[0], "said the line") {
+		t.Errorf("nextLine, speakOnNavigatingByUnit on: NVDA %q, results %q", nvda, results)
+	}
+	// nvdaItems are NVDA's spoken items in all.
+	nvdaItems := func(all []preset.Announcement) []preset.Announcement {
+		return slices.DeleteFunc(slices.Clone(all), func(a preset.Announcement) bool { return !a.NVDA })
+	}
+	// It cancels what NVDA was saying first.
+	all, _, _, _, _ := nvdaBrailleStep(t, on, press("ArrowUp"), press("braille:nextLine"))
+	if said := nvdaItems(all); len(said) != 2 || said[0].Text != "First line" || !said[0].NVDACutOff || said[1].Text != "Second line" || said[1].NVDACutOff {
+		t.Errorf("ArrowUp then nextLine: NVDA %+v, want First line cut off, then Second line", said)
+	}
+
+	// The scroll keys cancel NVDA's speech, as any key; with "Interrupt
+	// speech while scrolling" Disabled they leave it running (the scroll
+	// moving on to the next line silently, speakOnNavigatingByUnit off).
+	SetNVDASettings(on, nil)
+	all, _, _, _, _ = nvdaBrailleStep(t, on, press("ArrowUp"), press("braille:scrollForward"))
+	if said := nvdaItems(all); len(said) != 1 || said[0].Text != "First line" || !said[0].NVDACutOff {
+		t.Errorf("ArrowUp then scrollForward: NVDA %+v, want First line cut off", said)
+	}
+	noInterrupt := preset.NVDADefaults()
+	noInterrupt.BrailleInterruptSpeechWhileScrolling = preset.NVDABoolFlagDisabled
+	SetNVDASettings(on, &noInterrupt)
+	all, _, _, _, _ = nvdaBrailleStep(t, on, press("ArrowUp"), press("braille:scrollForward"))
+	if said := nvdaItems(all); len(said) != 1 || said[0].Text != "First line" || said[0].NVDACutOff {
+		t.Errorf("ArrowUp then scrollForward, interruption disabled: NVDA %+v, want First line in full", said)
+	}
+	// Any other key still cancels it.
+	all, _, _, _, _ = nvdaBrailleStep(t, on, press("ArrowUp"), press("braille:nextLine"))
+	if said := nvdaItems(all); len(said) != 1 || !said[0].NVDACutOff {
+		t.Errorf("ArrowUp then nextLine, interruption disabled: NVDA %+v, want First line cut off", said)
+	}
+
+	// Say all with interruption Disabled: the scroll key moves the caret on
+	// and the line it moved to is spoken, not the say all mark's.
+	noInterruptByUnit := noInterrupt
+	noInterruptByUnit.BrailleSpeakOnNavigatingByUnit = true
+	SetNVDASettings(on, &noInterruptByUnit)
+	nvdaBrailleStep(t, on, press("Control+Home"))
+	all, _, _, _, _ = nvdaBrailleStep(t, on, press("NVDA+ArrowDown"), press("braille:scrollForward"))
+	if said := nvdaItems(all); len(said) == 0 || said[len(said)-1].Text != "Second line" {
+		t.Errorf("say all then scrollForward, interruption disabled: NVDA %+v, want Second line last", said)
+	}
+	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Second line"}) {
+		t.Errorf("NVDA+ArrowUp after say all and scrollForward: NVDA %q, want Second line", nvda)
+	}
+
+	// A focused textarea: its caret moves by line, the line said.
+	SetNVDASettings(on, &byUnit)
+	do(t, on, nvdaMode(action.NVDAModeFocus))
+	do(t, on, js(`document.querySelector('textarea').focus(); document.querySelector('textarea').setSelectionRange(0, 0)`))
+	nvdaBrailleStep(t, on)
+	if nvda, _ := key("braille:nextLine", []string{marks("two", 0)}); !reflect.DeepEqual(nvda, []string{"two"}) {
+		t.Errorf("nextLine in a field: NVDA %q, want two", nvda)
+	}
+	if nvda, _ := key("braille:previousLine", []string{marks("one", 0)}); !reflect.DeepEqual(nvda, []string{"one"}) {
+		t.Errorf("previousLine in a field: NVDA %q, want one", nvda)
+	}
+	SetNVDASettings(on, nil)
+
 	// Asleep, the display's keys do nothing.
 	do(t, on, nvdaMode(action.NVDAModeSleep))
 	nvdaBrailleStep(t, on)

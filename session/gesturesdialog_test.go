@@ -69,7 +69,7 @@ func TestInputGesturesDialog(t *testing.T) {
 
 	from := len(a.said)
 	openGesturesDialog(a)
-	if got, want := said(from), []string{"Input Gestures", "dialog", "tree view", "level 1", "Browse mode", "collapsed", "1 of 12"}; !reflect.DeepEqual(got, want) {
+	if got, want := said(from), []string{"Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 13"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("open: NVDA said %q, want %q", got, want)
 	}
 	if got := settingsWindow(nil, st.settingsPanel).title; got != "Input Gestures" {
@@ -80,16 +80,17 @@ func TestInputGesturesDialog(t *testing.T) {
 	for _, c := range st.settingsPanel.gestures.all {
 		cats = append(cats, c.name)
 	}
-	if want := []string{"Browse mode", "Configuration", "Document formatting", "Input", "Miscellaneous", "Mouse", "Object navigation",
+	if want := []string{"Braille", "Browse mode", "Configuration", "Document formatting", "Input", "Miscellaneous", "Mouse", "Object navigation",
 		"Speech", "System caret", "System focus", "Text review", "Tools"}; !reflect.DeepEqual(cats, want) {
 		t.Errorf("categories %q, want %q", cats, want)
 	}
-	step("ArrowDown", "Configuration", "collapsed", "2 of 12", "level 1")
-	step("ArrowDown", "Document formatting", "collapsed", "3 of 12", "level 1")
+	step("ArrowDown", "Browse mode", "collapsed", "2 of 13", "level 1")
+	step("ArrowDown", "Configuration", "collapsed", "3 of 13", "level 1")
+	step("ArrowDown", "Document formatting", "collapsed", "4 of 13", "level 1")
 	step("ArrowRight", "expanded")
 	step("ArrowDown")
 	// A category's context menu is empty: nothing pops up.
-	step("ArrowLeft", "level 1", "Document formatting", "expanded", "3 of 12")
+	step("ArrowLeft", "level 1", "Document formatting", "expanded", "4 of 13")
 	if got := step("Applications", []string{}...); !strings.Contains(got, "empty") {
 		t.Errorf("a category's context menu: %q", got)
 	}
@@ -155,11 +156,11 @@ func TestInputGesturesDialog(t *testing.T) {
 	// works in that layout only. Change replaces one.
 	openGesturesDialog(a)
 	gd := st.settingsPanel.gestures
-	if got := gd.all[2].scripts; len(got) == 0 {
+	if got := gd.all[3].scripts; len(got) == 0 {
 		t.Fatal("no Document formatting scripts")
 	}
 	found := false
-	for _, sc := range gd.all[2].scripts {
+	for _, sc := range gd.all[3].scripts {
 		if sc.script == "toggleReportLinks" {
 			found = reflect.DeepEqual(sc.gestures, []string{"kb:j+nvda+shift"})
 		}
