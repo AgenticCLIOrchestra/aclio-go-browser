@@ -1846,9 +1846,25 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   - The display is `defaultCellCount` cells wide, 40 (`Preset.NVDABrailleCells`, `session.SetNVDABrailleCells`, 20
     to 160 as NVDA's `configSpec` allows), and the announcement is only the window of the `BrailleBuffer` it shows
     (`braille/buffers.py`): a row ends at the last space within it (`_calculateWindowRowBufferOffsets`, the default
-    `textWrap` "at word boundaries"; a word with no space before it is cut a cell early, the 40th cell ⣀
+    `textWrap` "At word boundaries"; a word with no space before it is cut a cell early, the 40th cell ⣀
     `CONTINUATION_SHAPE`), so a 60 cell link line "lnk Read about refreshable braille cells and their dot pins."
-    shows "lnk Read about refreshable braille cells" and its blank cell, the rest a scroll away. A new object's
+    shows "lnk Read about refreshable braille cells" and its blank cell, the rest a scroll away.
+    `NVDASettings.BrailleTextWrap` is `braille.textWrap` (NVDA 2026.3's `featureFlag` with `BrailleTextWrapFlag`,
+    the Braille panel's "Text wrap"; `""` or `DEFAULT` behave as `AT_WORD_BOUNDARIES`): `NONE` ("Off") fills every
+    cell and cuts a word with no mark; `MARK_WORD_CUTS` ("Show mark when words are cut") fills every cell but, where
+    both cells around the cut are non-blank (`_isMidWordCut`), ends a cell early with ⣀ after it;
+    `AT_WORD_BOUNDARIES` ("At word boundaries") is the above; `AT_WORD_OR_SYLLABLE_BOUNDARIES` ("At word or syllable
+    boundaries") is not fully emulated: NVDA breaks the word cut at its last hyphenation point before the display's
+    edge, with the mark (`textUtils.hyphenation.getHyphenPositions`, Pyphen's dictionary for the text's language,
+    which English and most languages have), and the simulation has no hyphenation patterns, so it wraps as At word
+    boundaries (NVDA does that only for a language without a dictionary), differing wherever a word is cut. `braille:scrollForward` starts
+    the next window where the last ended (`_nextWindow`); `braille:scrollBack` (`_set_windowEndPos`) goes back a
+    display's width exactly with Off and Show mark when words are cut, and with the other two after the first block
+    of blank cells from a cell before there, so as not to split a word (and, reading by paragraph, back to the
+    paragraph start marker when it would start just after it, a step Off and Show mark when words are cut skip). A
+    message wraps the same way, and the routing keys follow the window's edges (`windowPosToBufferPos`: a key past
+    the window's last cell, the mark's included, is on its last cell). VoiceOver's braille (`WordWrapOff`) is
+    unchanged. A new object's
     window is on its last region, scrolled back to show as much context as fits unless the region is
     `focusToHardLeft` (`BrailleBuffer.focus`); an update keeps the window where it was (`saveWindow` /
     `restoreWindow`); either way it then scrolls to the cursor or the selection's start
@@ -3701,7 +3717,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
     talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Braille (`BrailleSettingsSubPanel`'s
-    presentation controls simulated, in NVDA's order; all but the last two in its follow cursors group, which is disabled
+    presentation controls simulated, in NVDA's order; all but the last three in its follow cursors group, which is disabled
     with the braille mode on speech output): Show cursor (`BrailleShowCursor`, on), Cursor shape for focus and Cursor
     shape for review (Dots 7 and 8 / Dot 8 / All dots, `BrailleCursorShapeFocus` Dots 7 and 8, `BrailleCursorShapeReview`
     Dot 8; enabled with Show cursor, `onShowCursorChange`; a shape that isn't one of them shows with no selection and no value, as NVDA's list does, and OK saves it as `cursorShapes[-1]`, All dots), Show messages (Disabled / Use timeout / Show indefinitely, `BrailleShowMessages`, Use timeout),
@@ -3713,7 +3729,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
     for context changes / Always fill display / Only when scrolling back, `BrailleFocusContextPresentation`), Show
     selection (Default (Enabled) / Disabled / Enabled, `BrailleShowSelection`), Speak character when routing cursor in
     text (`BrailleSpeakOnRouting`, off), Speak when navigating by line or paragraph (`BrailleSpeakOnNavigatingByUnit`,
-    off), then, outside the group and always enabled, Unicode normalization (Default (Disabled) / Disabled / Enabled,
+    off), then, outside the group and always enabled (the braille mode on speech output leaves them enabled, as NVDA's
+    panel adds them to itself, not the group), Text wrap (a `FeatureFlagCombo`: Default (At word boundaries) / Off /
+    Show mark when words are cut / At word boundaries / At word or syllable boundaries, `BrailleTextWrap`), Unicode
+    normalization (Default (Disabled) / Disabled / Enabled,
     `BrailleUnicodeNormalization`) and Interrupt speech while scrolling (a `FeatureFlagCombo`: Default (Enabled) / Disabled / Enabled,
     `BrailleInterruptSpeechWhileScrolling`): see **NVDA braille display output**. Audio (NVDA running as an installed
     copy, with audio ducking supported and Windows' audio components there, so all are enabled): Audio output device
@@ -5045,8 +5064,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   or paragraph and Interrupt speech while scrolling and its presentation settings (`BrailleShowMessages`, `BrailleMessageTimeout`,
   `BrailleSpeakOnRouting`, `BrailleSpeakOnNavigatingByUnit`, `BrailleInterruptSpeechWhileScrolling`,
   `BrailleShowCursor`, `BrailleCursorShapeFocus`, `BrailleCursorShapeReview`, `BrailleShowSelection`,
-  `BrailleFocusContextPresentation`, `BrailleUnicodeNormalization`, `BrailleReviewRoutingMovesSystemCaret`,
-  `BrailleReadByParagraph`, `BrailleParagraphStartMarker`, which a
+  `BrailleFocusContextPresentation`, `BrailleTextWrap`, `BrailleUnicodeNormalization`,
+  `BrailleReviewRoutingMovesSystemCaret`, `BrailleReadByParagraph`, `BrailleParagraphStartMarker`, which a
   configuration profile can override). With `Preset.NVDABraille` on, their results tell of the simulated display instead of
   "there is no braille display": what it follows after NVDA+Control+T, that it shows NVDA's speech (so no "NVDA
   braille" lines) after NVDA+Alt+T, and that it doesn't scroll by itself (automatic scrolling isn't simulated;

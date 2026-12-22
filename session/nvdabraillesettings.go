@@ -15,10 +15,10 @@ import (
 // The Braille panel's presentation settings, with Preset.NVDABraille on
 // (NVDASettings' BrailleShowCursor, BrailleCursorShapeFocus /
 // BrailleCursorShapeReview, BrailleShowSelection,
-// BrailleFocusContextPresentation, BrailleUnicodeNormalization,
-// BrailleReviewRoutingMovesSystemCaret, BrailleReadByParagraph and
-// BrailleParagraphStartMarker), and what their scripts do to what the
-// display shows:
+// BrailleFocusContextPresentation, BrailleTextWrap,
+// BrailleUnicodeNormalization, BrailleReviewRoutingMovesSystemCaret,
+// BrailleReadByParagraph and BrailleParagraphStartMarker), and what their
+// scripts do to what the display shows:
 //
 //   - The cursor's cell is marked with the tether's shape, or not at all
 //     with showCursor off (brailleHandler._displayWithCursor); a
@@ -38,6 +38,11 @@ import (
 //   - reviewRoutingMovesSystemCaret: routing the review cursor in browse
 //     mode's document moves its caret there too (ReviewTextInfoRegion's
 //     _routeToTextInfo, _routingShouldMoveSystemCaret).
+//   - textWrap (preset.NVDABrailleWindowEnd, preset.NVDABrailleWindowBack):
+//     where each window of the main buffer and of a message ends, with or
+//     without the continuation mark, and where scrolling back starts
+//     (_calculateWindowRowBufferOffsets, _set_windowEndPos); the scroll
+//     keys and routing keys follow those windows.
 
 // nvdaBrailleNormalizer is UnicodeNormalizationOffsetConverter over a
 // text's runes: the normalised text, and for each of its runes the rune of

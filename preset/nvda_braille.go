@@ -588,11 +588,12 @@ func NVDABrailleCellsOf(text string) string {
 // NVDA's braille display's width and window (braille/buffers.py,
 // brailleHandler.py), with NVDA's defaults: a display of
 // NVDABrailleDefaultCells cells (brailleViewer.defaultCellCount, the
-// simulated display having no driver of its own to give another), one row,
-// braille.textWrap AT_WORD_BOUNDARIES. A buffer is written as an
-// announcement's Text is: its cells, one rune each (a blank cell a space),
-// then, when a cell has a cursor or selection shape, a newline and a row of
-// them, one rune under each cell (NVDABrailleField).
+// simulated display having no driver of its own to give another), one row;
+// braille.textWrap is NVDASettings.BrailleTextWrap (NVDABrailleWindowEnd).
+// A buffer is written as an announcement's Text is: its cells, one rune
+// each (a blank cell a space), then, when a cell has a cursor or selection
+// shape, a newline and a row of them, one rune under each cell
+// (NVDABrailleField).
 const (
 	// NVDABrailleDefaultCells is brailleViewer.defaultCellCount
 	// (configSpec.py: "Devices with 40 cells are quite common").
@@ -601,8 +602,8 @@ const (
 	NVDABrailleMinCells = 20
 	NVDABrailleMaxCells = 160
 	// nvdaBrailleContinuationShape is CONTINUATION_SHAPE (0xC0, dots 7-8):
-	// the cell after a window that had to cut a word no space let it
-	// break at.
+	// the cell after a window that cut a word (with At word boundaries
+	// only where no space let it break; Show mark when words are cut).
 	nvdaBrailleContinuationShape = 0xC0
 )
 
@@ -670,19 +671,44 @@ func NVDABrailleLength(text string) int {
 }
 
 // NVDABrailleWindowEnd is where the window of buffer text starting at cell
-// start ends (excluded) on a display of size cells, and whether a
-// continuation mark follows it (_calculateWindowRowBufferOffsets, one row,
-// AT_WORD_BOUNDARIES): size cells on, fewer at the buffer's end; otherwise
-// after the last blank cell up to the one past the window (rindex(cells,
-// 0, start, end + 1)), and with none a word longer than the display is cut
-// a cell early, CONTINUATION_SHAPE in its last cell.
-func NVDABrailleWindowEnd(text string, start, size int) (end int, continued bool) {
+// start ends (excluded) on a display of size cells under braille.textWrap
+// wrap ("" or Default as At word boundaries), and whether a continuation
+// mark follows it (_calculateWindowRowBufferOffsets, one row): size cells
+// on, fewer at the buffer's end. Then, by wrap:
+//   - Off (NONE): there, no mark;
+//   - Show mark when words are cut (MARK_WORD_CUTS): a cell early when
+//     a word is cut there (_isMidWordCut: the cells either side of the cut
+//     not blank), CONTINUATION_SHAPE in its last cell;
+//   - At word boundaries: after the last blank cell up to the one past the
+//     window (rindex(cells, 0, start, end + 1)), and with none a word
+//     longer than the display cut a cell early, CONTINUATION_SHAPE in its
+//     last cell;
+//   - At word or syllable boundaries: as At word boundaries. NVDA then
+//     breaks the word the window would end before at its last hyphenation
+//     point before the display's edge, with the mark
+//     (textUtils.hyphenation.getHyphenPositions, Pyphen's dictionary for
+//     the text's language, which English and most languages have). NOT
+//     emulated: the simulation has no hyphenation patterns, so this mode
+//     differs from NVDA wherever a word is cut, wrapping whole here as
+//     NVDA does only for a language without a dictionary.
+func NVDABrailleWindowEnd(text string, start, size int, wrap NVDABrailleTextWrap) (end int, continued bool) {
 	cells, _ := nvdaBrailleRows(text)
 	n := len(cells)
 	start = max(0, min(start, n))
 	end = start + size
 	if end > n {
 		return n, false
+	}
+	// _isMidWordCut: never at the buffer's end.
+	midWordCut := func() bool { return end < n && end > start+1 && cells[end-1] != ' ' && cells[end] != ' ' }
+	switch NVDABrailleTextWrapOf(NVDASettings{BrailleTextWrap: wrap}) {
+	case NVDABrailleTextWrapNone:
+		return end, false
+	case NVDABrailleTextWrapMarkWordCuts:
+		if midWordCut() {
+			return end - 1, true
+		}
+		return end, false
 	}
 	if end == n {
 		// rindex reads cells[end] first: IndexError, and no mid-word cut at
@@ -697,24 +723,27 @@ func NVDABrailleWindowEnd(text string, start, size int) (end int, continued bool
 			return end, false
 		}
 	}
-	if end > start+1 && cells[end-1] != ' ' && cells[end] != ' ' {
-		return end - 1, true // _isMidWordCut
+	if midWordCut() {
+		return end - 1, true
 	}
 	return end, false
 }
 
 // NVDABrailleWindowBack is the start of the window of buffer text that ends
 // at cell end on a display of size cells, never before cell restrict (the
-// region with focusToHardLeft): _set_windowEndPos with
-// AT_WORD_BOUNDARIES, which breaks after the first block of blank cells from
-// a cell before where size cells back would start, so as not to split a
-// word.
-func NVDABrailleWindowBack(text string, end, size, restrict int) int {
+// region with focusToHardLeft), under braille.textWrap wrap
+// (_set_windowEndPos): size cells back; with At word boundaries or At word
+// or syllable boundaries (and Default), after the first block of blank
+// cells from a cell before there, so as not to split a word.
+func NVDABrailleWindowBack(text string, end, size, restrict int, wrap NVDABrailleTextWrap) int {
 	cells, _ := nvdaBrailleRows(text)
 	end = min(end, len(cells))
 	start := end - size
 	if start <= restrict {
 		return restrict
+	}
+	if !NVDABrailleWrapsAtWords(wrap) {
+		return start
 	}
 	for i := start - 1; i < end; i++ {
 		if cells[i] != ' ' {
@@ -732,15 +761,28 @@ func NVDABrailleWindowBack(text string, end, size, restrict int) int {
 	return start
 }
 
+// NVDABrailleWrapsAtWords reports whether braille.textWrap wrap ("" or
+// Default as At word boundaries) breaks at word starts: At word boundaries
+// and At word or syllable boundaries, not Off nor Show mark when words are
+// cut, with which _set_windowEndPos scrolls back a display's width exactly
+// and skips its paragraph start marker step.
+func NVDABrailleWrapsAtWords(wrap NVDABrailleTextWrap) bool {
+	switch NVDABrailleTextWrapOf(NVDASettings{BrailleTextWrap: wrap}) {
+	case NVDABrailleTextWrapNone, NVDABrailleTextWrapMarkWordCuts:
+		return false
+	}
+	return true
+}
+
 // NVDABrailleWindow is what the display of size cells shows of buffer text
-// from cell start: the window's cells (NVDABrailleWindowEnd), ⣀
-// (CONTINUATION_SHAPE) after them when a word is cut, and, when a cell in
-// the window has a shape, the row of shapes under them; blank cells at the
-// end left out.
-func NVDABrailleWindow(text string, start, size int) string {
+// from cell start under braille.textWrap wrap: the window's cells
+// (NVDABrailleWindowEnd), ⣀ (CONTINUATION_SHAPE) after them when a word is
+// cut, and, when a cell in the window has a shape, the row of shapes under
+// them; blank cells at the end left out.
+func NVDABrailleWindow(text string, start, size int, wrap NVDABrailleTextWrap) string {
 	cells, marks := nvdaBrailleRows(text)
 	start = max(0, min(start, len(cells)))
-	end, continued := NVDABrailleWindowEnd(text, start, size)
+	end, continued := NVDABrailleWindowEnd(text, start, size, wrap)
 	shown := string(cells[start:end])
 	if continued {
 		shown += string(rune(0x2800 + nvdaBrailleContinuationShape))

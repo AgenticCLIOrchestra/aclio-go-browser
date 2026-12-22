@@ -77,6 +77,65 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	}
 	SetNVDABrailleCells(b, 0)
 
+	// braille.textWrap: the first window, braille:scrollForward's and
+	// braille:scrollBack's (_nextWindow at the window's end,
+	// _set_windowEndPos), and the cell routing key 40 lands on
+	// (windowPosToBufferPos: the window's last cell at most) follow the
+	// window's edges.
+	for _, c := range []struct {
+		wrap           preset.NVDABrailleTextWrap
+		first, forward string
+		next, back     string
+		routed         int
+	}{
+		{"", line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
+		{preset.NVDABrailleTextWrapWordBoundaries, line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
+		// Not NVDA, which hyphenates (Pyphen); no hyphenation data
+		// here: as At word boundaries.
+		{preset.NVDABrailleTextWrapSyllableBoundaries, line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
+		// Off: all 40 cells, "abcdefg" cut with no mark.
+		{preset.NVDABrailleTextWrapNone, line[:40], "cells 41-69", line[40:], "cells 1-40", 39},
+		// Show mark when words are cut: 39 cells and the mark.
+		{preset.NVDABrailleTextWrapMarkWordCuts, line[:39] + "⣀", "cells 40-69", line[39:], "cells 1-39", 38},
+	} {
+		a.nvda.settings.BrailleTextWrap = c.wrap
+		a.said = nil
+		nvdaShowWrite(a, nvdaBrailleWrite{text: line, cursor: -1, sel: -1, regions: []nvdaBrailleRegion{{start: 0, end: 70, kind: nvdaRegionObject}}})
+		if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{c.first}) {
+			t.Errorf("%q: shown %q, want %q", c.wrap, got, c.first)
+		}
+		if _, pos, ok := nvdaBrailleCellRegion(a, 39); !ok || pos != c.routed {
+			t.Errorf("%q: routing key 40 on cell %d (%v), want %d", c.wrap, pos, ok, c.routed)
+		}
+		if res := press("braille:scrollForward"); !strings.Contains(res, "scrolled forward to "+c.forward+" of the 69") || !reflect.DeepEqual(nvdaBrailleShownNow(a), []string{c.next}) {
+			t.Errorf("%q: scrollForward: %q, shown %q, want %s showing %q", c.wrap, res, nvdaBrailleShownNow(a), c.forward, c.next)
+		}
+		if res := press("braille:scrollBack"); !strings.Contains(res, "scrolled back to "+c.back+" ") || !reflect.DeepEqual(nvdaBrailleShownNow(a), []string{c.first}) {
+			t.Errorf("%q: scrollBack: %q, shown %q, want %s", c.wrap, res, nvdaBrailleShownNow(a), c.back)
+		}
+	}
+	// Scrolling back a display's width exactly with Off and Show mark when
+	// words are cut, after the first blank cells with the others: back
+	// from the window at cell 50 (preset.NVDABrailleWindowBack).
+	for wrap, want := range map[preset.NVDABrailleTextWrap]string{"": "cells 13-", preset.NVDABrailleTextWrapNone: "cells 11-",
+		preset.NVDABrailleTextWrapMarkWordCuts: "cells 11-"} {
+		a.nvda.settings.BrailleTextWrap = wrap
+		nvdaShowBraille(a, line)
+		a.nvda.braille.pan = 50
+		if res := press("braille:scrollBack"); !strings.Contains(res, "scrolled back to "+want) {
+			t.Errorf("%q: scrollBack from cell 51: %q, want %s", wrap, res, want)
+		}
+	}
+	// A message wraps as the main buffer does.
+	a.nvda.settings.BrailleTextWrap = preset.NVDABrailleTextWrapNone
+	a.said = nil
+	messageNVDA(a, line)
+	if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{line[:40]}) {
+		t.Errorf("Off, a message: shown %q, want %q", got, line[:40])
+	}
+	a.nvda.braille.msg = false
+	a.nvda.settings.BrailleTextWrap = ""
+
 	// An object region with no node routes nowhere.
 	nvdaShowWrite(a, nvdaBrailleWrite{text: "Main lmk navi Home lnk", cursor: -1, sel: -1, regions: []nvdaBrailleRegion{
 		{start: 0, end: 14, kind: nvdaRegionObject},

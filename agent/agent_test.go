@@ -1376,7 +1376,7 @@ func TestNVDABrailleGuide(t *testing.T) {
 			t.Errorf("guide lacks %q: %q", want, got)
 		}
 	}
-	for _, unwanted := range []string{`"Show cursor"`, "braille cursor is", `"Show selection"`, "focus context", "Unicode normalization", `"Read by paragraph"`, "routing review cursor"} {
+	for _, unwanted := range []string{`"Show cursor"`, "braille cursor is", `"Show selection"`, "focus context", "Unicode normalization", `"Read by paragraph"`, "routing review cursor", "Text wrap"} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("a default presentation setting said (%s): %q", unwanted, got)
 		}
@@ -1391,6 +1391,21 @@ func TestNVDABrailleGuide(t *testing.T) {
 			t.Errorf("guide lacks %q: %q", want, got)
 		}
 	}
+	// braille.textWrap other than its default behaviour.
+	for wrap, want := range map[preset.NVDABrailleTextWrap]string{
+		preset.NVDABrailleTextWrapNone:               `"Text wrap" is "Off"`,
+		preset.NVDABrailleTextWrapMarkWordCuts:       `"Text wrap" is "Show mark when words are cut"`,
+		preset.NVDABrailleTextWrapSyllableBoundaries: `"Text wrap" is "At word or syllable boundaries"`,
+		preset.NVDABrailleTextWrapWordBoundaries:     "",
+		preset.NVDABrailleTextWrapDefault:            "",
+	} {
+		s.BrailleTextWrap = wrap
+		got := nvdaSettingsDiffGuide(p)
+		if want == "" && strings.Contains(got, "Text wrap") || want != "" && !strings.Contains(got, want) {
+			t.Errorf("text wrap %q: %q, want %q", wrap, got, want)
+		}
+	}
+	s.BrailleTextWrap = ""
 	s.BrailleCursorShapeFocus, s.BrailleCursorShapeReview, s.BrailleReviewRoutingMovesSystemCaret = 0, 0, ""
 	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "braille cursor is") || strings.Contains(got, "routing review cursor") {
 		t.Errorf("zero shapes or empty routing said as set: %q", got)
