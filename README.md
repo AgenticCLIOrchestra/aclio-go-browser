@@ -4869,7 +4869,14 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     document. None of browse mode's commands run there: Escape and the arrows reach the application (Escape doesn't
     switch to browse mode), NVDA+F7 is unbound, and a field's caret at its edge doesn't leave it. NVDA+Space makes it
     (or the dialog in it focus is in) a browse mode document of its own ("(sound: browse mode)"), reading only inside
-    it. Leaving it, NVDA is back in the mode it was in, silently.
+    it. Leaving it, NVDA is back in the mode it was in, silently. Focus moving into it speaks the enclosing landmarks,
+    regions and groupings it enters, as NVDA 2027.1 does (#20753: with the focus outside the page's document, the
+    page's `event_focusEntered` passes its ancestors' focus entered events on instead of dropping them), from browse
+    or focus mode: Tab into `<nav aria-label="Tools"><div role="group" aria-label="Format"><div role="application"
+    aria-label="Editor"><button>Bold</button>…` says "Tools", "navigation landmark", "Format", "grouping", "Editor",
+    "Bold", "button". Only the containers past the focus difference level are said: from a button already in the
+    landmark, Tab into an application in it says the application's name and the focus, not the landmark again.
+    VoiceOver's focus speech is unchanged.
   - **A `role=document` in an application** (the message pane of a mail or chat app) is a browse mode document of
     its own, rooted at it: Chromium gives a `role=document` `STATE_SYSTEM_READONLY`, which NVDA's web `Document` wants
     for one (`shouldCreateTreeInterceptor`). Not an article, nor an editable one (`contenteditable`, which Chromium

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.405.3] - 2026-12-23
+
+### Changed
+- Checked NVDA 2027.1's #20753 ("NVDA now announces the labels of enclosing regions and groupings when tabbing to an element with the application role"): with focus outside the page's browse mode document (a `role="application"`, for which Chrome's application object makes no tree interceptor), `BrowseModeDocumentTreeInterceptor.event_focusEntered` passes the ancestors' focus entered events on instead of dropping them. The simulation already spoke them that way (focus in an application is announced with its entered context), so NVDA's speech is unchanged: Tab into `<nav aria-label="Tools"><div role="group" aria-label="Format"><div role="application" aria-label="Editor"><button>Bold</button>…`, from browse or focus mode, says "Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button", each once, and Tab from a button already in the landmark into an application in it says only the application's name and the focus. VoiceOver is unchanged
+- Tests: `TestE2EEmbeddedApps` has a new "landmark and group around application" step list (new `/appland` fixture) for Tab from browse mode, from focus mode and from inside the same landmark, pinning VoiceOver's feed too. README (applications and dialogs) notes the 2027.1 behaviour
+
 ## [0.405.2] - 2026-12-23
 
 ### Fixed
@@ -5749,6 +5755,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.405.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.2...v0.405.3
 [0.405.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.1...v0.405.2
 [0.405.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.0...v0.405.1
 [0.405.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.404.0...v0.405.0
