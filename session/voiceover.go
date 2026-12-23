@@ -6788,7 +6788,7 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //   - VO-Fn-F3 describes the item in the VoiceOver cursor and VO-Fn-F4 the
 //     item with keyboard focus, with its current state, in full
 //     (preset.Announce from nothing), without the containers around it.
-//     With nothing there, it is the web area: "<title>, HTML content"
+//     With nothing there, it is the web area: "<title>, web content"
 //     (Chromium's role description for it on macOS).
 //   - VO-Fn-F4-F4 (pressed twice, nothing between) says where the insertion
 //     point is in the focused text item, "line 1, column 5", counted from
@@ -7203,8 +7203,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 }
 
 // voWebAreaSpeech is VoiceOver's description of the web area itself: its
-// title, then word (preset.VoiceOverWebAreaIn, or preset.VoiceOverWebAreaFocus
-// as focus moves to it).
+// title, then word (preset.VoiceOverWebAreaIn).
 func voWebAreaSpeech(a *announcer, word string) ([]string, error) {
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {

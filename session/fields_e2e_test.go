@@ -151,7 +151,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
-	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of HTML content.", buttonHint, exitHint}) {
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of web content.", buttonHint, exitHint}) {
 		t.Errorf("before, focus: NVDA %q VoiceOver %q", nvda, vo)
 	}
 }

@@ -17,7 +17,7 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 		return &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3, Description: ptr("Saves the draft"),
 			AXState: AXState{DescriptionFrom: from, Fieldset: fieldset}}
 	}
-	here := "You are currently on a button, inside of HTML content."
+	here := "You are currently on a button, inside of web content."
 	hint := "To click this button, press Control-Option-Space."
 	exit := "To exit this web area, press Control-Option-Shift-Up Arrow."
 	for _, c := range []struct {
@@ -119,7 +119,7 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 		}
 	}
 	if got := VoiceOverHint(&FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), NodeID: 4, Description: ptr("About"),
-		AXState: AXState{DescriptionFrom: "title"}}, nil, VoiceOverHelpTagsDoNothing); !reflect.DeepEqual(got, []string{"You are currently on a heading, inside of HTML content.", exit}) {
+		AXState: AXState{DescriptionFrom: "title"}}, nil, VoiceOverHelpTagsDoNothing); !reflect.DeepEqual(got, []string{"You are currently on a heading, inside of web content.", exit}) {
 		t.Errorf("help tag alone, do nothing: VoiceOverHint = %q, want where it is and the web area's exit alone", got)
 	}
 	bad := Blind()
@@ -223,7 +223,7 @@ func TestVoiceOverInstructions(t *testing.T) {
 			t.Errorf("%s %q: VoiceOverHint = %q, want where it is first", *c.fe.Role, *c.fe.Name, got)
 			continue
 		}
-		inWebArea := strings.HasSuffix(got[0], ", inside of HTML content.")
+		inWebArea := strings.HasSuffix(got[0], ", inside of web content.")
 		if got = got[1:]; inWebArea {
 			if n := len(got); n == 0 || got[n-1] != "To exit this web area, press Control-Option-Shift-Up Arrow." {
 				t.Errorf("%s %q: VoiceOverHint = %q, want the web area's exit last", *c.fe.Role, *c.fe.Name, got)
@@ -277,13 +277,13 @@ func TestVoiceOverLandmarkHint(t *testing.T) {
 // A hint starts with where the item is: "You are currently on a <role>,
 // inside of a <container>.", the role as VoiceOver speaks it, the container
 // the nearest ancestor VoiceOver reads as a group with a role word, else the
-// web area ("HTML content", with no article; a frame's too), each with "a"
+// web area ("web content", with no article; a frame's too), each with "a"
 // or "an". An item in the web area ends its hint with how to leave it. An
 // item VoiceOver speaks no role for has none. NVDA reads the same elements
 // as before.
 func TestVoiceOverHintLocation(t *testing.T) {
 	on := func(role, in string) string {
-		if in != "HTML content" {
+		if in != "web content" {
 			in = voiceOverArticle(in) + " " + in
 		}
 		return "You are currently on " + voiceOverArticle(role) + " " + role + ", inside of " + in + "."
@@ -304,7 +304,7 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		want []string
 	}{
 		{"image", &FocusedElement{Role: ptr("image"), Name: ptr("Logo")},
-			[]string{"You are currently on an image, inside of HTML content.", exit}},
+			[]string{"You are currently on an image, inside of web content.", exit}},
 		{"link in a list", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), Context: []ContextItem{{Role: "list"}}},
 			[]string{"You are currently on a link, inside of a list.", "To click this link, press Control-Option-Space."}},
 		{"link in an article", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), Context: []ContextItem{{Role: "article"}}},
@@ -318,20 +318,20 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		{"section header itself", &FocusedElement{Role: ptr("sectionheader"), Name: ptr(""), Context: []ContextItem{{Role: "article"}}},
 			[]string{"You are currently on a section header, inside of an article."}},
 		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}},
-			[]string{"You are currently on a toggle button, inside of HTML content.", "To select or deselect this checkbox, press Control-Option-Space.", exit}},
+			[]string{"You are currently on a toggle button, inside of web content.", "To select or deselect this checkbox, press Control-Option-Space.", exit}},
 		{"dimmed button", &FocusedElement{Role: ptr("button"), Name: ptr("Go"), AXState: AXState{Disabled: true}},
-			[]string{"You are currently on a button, inside of HTML content.", "This item is dimmed.", exit}},
+			[]string{"You are currently on a button, inside of web content.", "This item is dimmed.", exit}},
 		// A multi-line text field is a "text entry area", a single-line one
 		// "edit text"; both are typed into.
 		{"textarea", &FocusedElement{Role: ptr("textbox"), Name: ptr("Message"), AXState: AXState{Multiline: true}},
-			[]string{"You are currently on a text entry area, inside of HTML content.", "To enter text in this field, type.", exit}},
+			[]string{"You are currently on a text entry area, inside of web content.", "To enter text in this field, type.", exit}},
 		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Subject")},
-			[]string{"You are currently on an edit text, inside of HTML content.", "To enter text in this field, type.", exit}},
+			[]string{"You are currently on an edit text, inside of web content.", "To enter text in this field, type.", exit}},
 		// A radio button's position follows its role.
 		{"radio 1 of 3", &FocusedElement{Role: ptr("radio"), Name: ptr("Small"), PosInSet: ptr(1), SetSize: ptr(3), Context: []ContextItem{{Role: "radiogroup"}}},
 			[]string{"You are currently on a radio button, 1 of 3, inside of a radio group.", "To select this option, press Control-Option-Space."}},
 		{"radio 2 of 3 on the page", &FocusedElement{Role: ptr("radio"), Name: ptr("Medium"), PosInSet: ptr(2), SetSize: ptr(3)},
-			[]string{"You are currently on a radio button, 2 of 3, inside of HTML content.", "To select this option, press Control-Option-Space.", exit}},
+			[]string{"You are currently on a radio button, 2 of 3, inside of web content.", "To select this option, press Control-Option-Space.", exit}},
 		// No other role's (menu item: none recorded).
 		{"menu item 2 of 3", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), PosInSet: ptr(2), SetSize: ptr(3), Context: []ContextItem{{Role: "menu"}}},
 			[]string{"You are currently on a menu item, inside of a menu.", "To choose this menu item, press Control-Option-Space."}},
@@ -351,7 +351,7 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		fe   *FocusedElement
 		want []string
 	}{
-		{"top-level link", link(), []string{on("link", "HTML content"), "To click this link, press Control-Option-Space.", exit}},
+		{"top-level link", link(), []string{on("link", "web content"), "To click this link, press Control-Option-Space.", exit}},
 		{"link in a list", link(ContextItem{Role: "navigation", Name: "Site"}, ContextItem{Role: "list"}, ContextItem{Role: "listitem"}),
 			[]string{on("link", "list"), "To click this link, press Control-Option-Space."}},
 		{"link in a navigation", link(ContextItem{Role: "main"}, ContextItem{Role: "navigation", Name: "Site"}, ContextItem{Role: "paragraph"}),
@@ -374,7 +374,7 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// A frame's document is a web area: the list around the frame isn't
 		// named.
 		{"link in a frame", link(ContextItem{Role: "list"}, ContextItem{Role: "iframe"}, ContextItem{Role: "frameDocument"}),
-			[]string{on("link", "HTML content"), "To click this link, press Control-Option-Space.", exit}},
+			[]string{on("link", "web content"), "To click this link, press Control-Option-Space.", exit}},
 		// A <summary> is a "summary" and its <details> a "group" (as
 		// VoiceOver with Chrome says them); its instructions still name a
 		// disclosure triangle.
@@ -384,12 +384,12 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// still chosen as a menu item (low confidence).
 		{"submenu item", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: []ContextItem{{Role: "menu"}}, AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}},
 			[]string{on("submenu", "menu"), "To choose this menu item, press Control-Option-Space."}},
-		{"menu item", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{on("menu item", "HTML content"), "To choose this menu item, press Control-Option-Space.", exit}},
+		{"menu item", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{on("menu item", "web content"), "To choose this menu item, press Control-Option-Space.", exit}},
 		// Items with no instructions.
-		{"footer", &FocusedElement{Role: ptr("contentinfo"), Name: ptr("")}, []string{on("content information", "HTML content"), exit}},
+		{"footer", &FocusedElement{Role: ptr("contentinfo"), Name: ptr("")}, []string{on("content information", "web content"), exit}},
 		{"heading", &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2)}, Context: []ContextItem{{Role: "main"}}},
 			[]string{on("heading level 2", "main")}},
-		{"image", &FocusedElement{Role: ptr("image"), Name: ptr("Logo")}, []string{on("image", "HTML content"), exit}},
+		{"image", &FocusedElement{Role: ptr("image"), Name: ptr("Logo")}, []string{on("image", "web content"), exit}},
 		{"list item", &FocusedElement{Role: ptr("listitem"), Name: ptr("Tea"), Context: []ContextItem{{Role: "list"}}}, nil},
 		// A group keeps its instructions after it, its container the group
 		// around it.
@@ -420,14 +420,14 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{on("button", "audio"), "To click this button, press Control-Option-Space."}},
 		{"button in an unnamed audio", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Audio"}}},
 			[]string{on("button", "group"), "To click this button, press Control-Option-Space."}},
-		{"embed", &FocusedElement{Role: ptr("generic"), ChromeRole: "EmbeddedObject", Name: ptr("")}, []string{on("frame", "HTML content"), exit}},
-		{"object", &FocusedElement{Role: ptr("generic"), ChromeRole: "PluginObject", Name: ptr("Movie")}, []string{on("frame", "HTML content"), exit}},
-		{"named canvas", &FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{on("image", "HTML content"), exit}},
+		{"embed", &FocusedElement{Role: ptr("generic"), ChromeRole: "EmbeddedObject", Name: ptr("")}, []string{on("frame", "web content"), exit}},
+		{"object", &FocusedElement{Role: ptr("generic"), ChromeRole: "PluginObject", Name: ptr("Movie")}, []string{on("frame", "web content"), exit}},
+		{"named canvas", &FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{on("image", "web content"), exit}},
 		{"unnamed canvas", &FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("")}, nil},
-		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Total"), Text: ptr("42")}, []string{on("status", "HTML content"), exit}},
+		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Total"), Text: ptr("42")}, []string{on("status", "web content"), exit}},
 		{"unnamed status", &FocusedElement{Role: ptr("status"), Name: ptr(""), Text: ptr("42")}, nil},
-		{"titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("World Health Organization"), Text: ptr("WHO")}, []string{on("group", "HTML content"), exit}},
-		{"focusable titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("WHO"), NameSources: []NameSource{{From: "contents", Value: "WHO"}}, Description: ptr("World Health Organization"), AXState: AXState{DescriptionFrom: "title"}, Text: ptr("WHO")}, []string{on("group", "HTML content"), exit}},
+		{"titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("World Health Organization"), Text: ptr("WHO")}, []string{on("group", "web content"), exit}},
+		{"focusable titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("WHO"), NameSources: []NameSource{{From: "contents", Value: "WHO"}}, Description: ptr("World Health Organization"), AXState: AXState{DescriptionFrom: "title"}, Text: ptr("WHO")}, []string{on("group", "web content"), exit}},
 		// A labelled optgroup says its label, "dimmed": no hint of its own,
 		// and its options' container is the list box. One labelled
 		// otherwise (<optgroup label>) is a group.
@@ -440,7 +440,7 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// interacts with its parts (preset/hints.go's group instructions); a
 		// part with parts of its own is a group inside the math.
 		{"math", &FocusedElement{ChromeRole: "MathMLMath", Name: ptr(""), VoiceOverGroup: true, VoiceOverMath: "x squared", Context: []ContextItem{{Role: "paragraph"}}},
-			[]string{on("math", "HTML content"), "To enter this math, press Control-Option-Shift-Down Arrow.", exit}},
+			[]string{on("math", "web content"), "To enter this math, press Control-Option-Shift-Down Arrow.", exit}},
 		{"fraction in math", &FocusedElement{ChromeRole: "MathMLFraction", Name: ptr(""), VoiceOverGroup: true, Context: []ContextItem{{ChromeRole: "MathMLMath"}}},
 			[]string{on("group", "math"), "To enter this group, press Control-Option-Shift-Down Arrow."}},
 	} {
@@ -482,7 +482,7 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	if got := VoiceOverHint(link, link, ""); got != nil {
 		t.Errorf("focus stayed: VoiceOverHint = %q, want none", got)
 	}
-	if got := VoiceOverHint(link, &FocusedElement{NodeID: 5}, ""); !reflect.DeepEqual(got, []string{"You are currently on a link, inside of HTML content.", "To click this link, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow."}) {
+	if got := VoiceOverHint(link, &FocusedElement{NodeID: 5}, ""); !reflect.DeepEqual(got, []string{"You are currently on a link, inside of web content.", "To click this link, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow."}) {
 		t.Errorf("focus moved: VoiceOverHint = %q", got)
 	}
 	opt := func(id int) *FocusedElement {
@@ -515,7 +515,7 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	if got := VoiceOverHint(radio(6), radio(6), ""); got != nil {
 		t.Errorf("radio stayed focused: VoiceOverHint = %q, want none", got)
 	}
-	if got := VoiceOverHint(radio(7), radio(6), ""); !reflect.DeepEqual(got, []string{"You are currently on a radio button, inside of HTML content.", "To select this option, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow."}) {
+	if got := VoiceOverHint(radio(7), radio(6), ""); !reflect.DeepEqual(got, []string{"You are currently on a radio button, inside of web content.", "To select this option, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow."}) {
 		t.Errorf("radio landed on: VoiceOverHint = %q", got)
 	}
 	// A stepper and a splitter: the hint when focus lands on them, none
@@ -526,10 +526,10 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	}{
 		{func(id int) *FocusedElement {
 			return &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Seats"), Value: ptr("2"), NodeID: id}
-		}, []string{"You are currently on a stepper, inside of HTML content.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}},
+		}, []string{"You are currently on a stepper, inside of web content.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}},
 		{func(id int) *FocusedElement {
 			return &FocusedElement{Role: ptr("separator"), Name: ptr("Panes"), Value: ptr("50"), NodeID: id}
-		}, []string{"You are currently on a splitter, inside of HTML content.", "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}},
+		}, []string{"You are currently on a splitter, inside of web content.", "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}},
 	} {
 		if got := VoiceOverHint(c.fe(11), c.fe(11), ""); got != nil {
 			t.Errorf("%s stayed focused: VoiceOverHint = %q, want none", *c.fe(0).Role, got)
@@ -545,7 +545,7 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	// interact with it, then its help tag; VO-Shift-N reads the same.
 	list := &FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), NodeID: 8, VoiceOverGroup: true,
 		Description: ptr("Picked today"), AXState: AXState{DescriptionFrom: "title"}}
-	want := []string{"You are currently on a list, inside of HTML content.", "To enter this list, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Picked today"}
+	want := []string{"You are currently on a list, inside of web content.", "To enter this list, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Picked today"}
 	if got := VoiceOverItemHint(list); !reflect.DeepEqual(got, want) {
 		t.Errorf("group: VoiceOverItemHint = %q, want %q", got, want)
 	}
@@ -561,7 +561,7 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 	link := func(key string) *FocusedElement {
 		return &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 4, AXState: AXState{AccessKey: key}}
 	}
-	want := []string{"You are currently on a link, inside of HTML content.", "To click this link, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Access key available: S"}
+	want := []string{"You are currently on a link, inside of web content.", "To click this link, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Access key available: S"}
 	if got := VoiceOverHint(link("s"), nil, ""); !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOverHint = %q, want %q", got, want)
 	}
@@ -593,7 +593,7 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 	}
 	// An item with no instructions still has it.
 	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2), AccessKey: "1"}}
-	if got := VoiceOverItemHint(heading); !reflect.DeepEqual(got, []string{"You are currently on a heading level 2, inside of HTML content.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Access key available: 1"}) {
+	if got := VoiceOverItemHint(heading); !reflect.DeepEqual(got, []string{"You are currently on a heading level 2, inside of web content.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Access key available: 1"}) {
 		t.Errorf("heading: VoiceOverItemHint = %q", got)
 	}
 	submenu := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: []ContextItem{{Role: "menu"}}, AXState: AXState{HasPopup: ptr("menu"), AccessKey: "f"}}
@@ -723,7 +723,7 @@ func TestVoiceOverWindowHint(t *testing.T) {
 		want      []string
 	}{
 		{&FocusedElement{Role: ptr("RootWebArea"), Name: ptr("Shop")}, "Shop", true,
-			[]string{"You are currently on HTML content, inside of Shop.", "To enter the web area, press Control-Option-Shift-Down Arrow."}},
+			[]string{"You are currently on web content, inside of Shop.", "To enter the web area, press Control-Option-Shift-Down Arrow."}},
 		{&FocusedElement{Role: ptr("toolbar"), Name: ptr(""), VoiceOverGroup: true}, "Shop", true,
 			[]string{"You are currently on a toolbar, inside of Shop.", "To enter this toolbar, press Control-Option-Shift-Down Arrow."}},
 		{&FocusedElement{Role: ptr("tablist"), Name: ptr(""), VoiceOverGroup: true}, "Shop", true,

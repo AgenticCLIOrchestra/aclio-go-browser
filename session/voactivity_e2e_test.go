@@ -43,7 +43,7 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	line("another site", some, "")
 	// Entering the activity's site: its punctuation level, and VoiceOver
 	// "identifies the activity" by its name before the page's title and
-	// "HTML content" (the order is low confidence); NVDA says what it says
+	// "web content" (the order is low confidence); NVDA says what it says
 	// on any page load.
 	load := func(what, url string, want []string, activity string) []string {
 		t.Helper()
@@ -56,7 +56,7 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 		}
 		return nvda
 	}
-	load("onto the activity's site", site.URL+"/", []string{"Mail", "Inbox", "HTML content"}, "Mail")
+	load("onto the activity's site", site.URL+"/", []string{"Mail", "Inbox", "web content"}, "Mail")
 	line("the activity's site", all, "Mail")
 	// The Activity Chooser, on the activity in force; Enter on Default
 	// uses VoiceOver's own settings on this page.
@@ -79,17 +79,17 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	// A choice lasts until the page changes: a reload uses the site's
 	// activity again, naming it, and leaving the site the session's own
 	// settings, saying nothing more than the page.
-	load("reloaded", site.URL+"/", []string{"Mail", "Inbox", "HTML content"}, "Mail")
+	load("reloaded", site.URL+"/", []string{"Mail", "Inbox", "web content"}, "Mail")
 	line("reloaded", all, "Mail")
-	nvdaOff := load("left the site", other.URL+"/", []string{"Inbox", "HTML content"}, "")
+	nvdaOff := load("left the site", other.URL+"/", []string{"Inbox", "web content"}, "")
 	line("left the site", some, "")
 	// At Low speech verbosity VoiceOver doesn't name it ("if verbosity is
 	// set to Medium or High"); at Medium it does.
 	SetVoiceOverSpeechVerbosity(b, preset.VoiceOverSpeechVerbosityLow)
-	nvdaLow := load("onto the site at Low", site.URL+"/", []string{"Inbox", "HTML content"}, "Mail")
-	load("left the site at Low", other.URL+"/", []string{"Inbox", "HTML content"}, "")
+	nvdaLow := load("onto the site at Low", site.URL+"/", []string{"Inbox", "web content"}, "Mail")
+	load("left the site at Low", other.URL+"/", []string{"Inbox", "web content"}, "")
 	SetVoiceOverSpeechVerbosity(b, preset.VoiceOverSpeechVerbosityMedium)
-	nvdaMedium := load("onto the site at Medium", site.URL+"/", []string{"Mail", "Inbox", "HTML content"}, "Mail")
+	nvdaMedium := load("onto the site at Medium", site.URL+"/", []string{"Mail", "Inbox", "web content"}, "Mail")
 	// NVDA, whose configuration profiles are separate, says the same on
 	// and off the site.
 	if !reflect.DeepEqual(nvdaMedium, nvdaOff) || !reflect.DeepEqual(nvdaLow, nvdaOff) || len(nvdaOff) == 0 {

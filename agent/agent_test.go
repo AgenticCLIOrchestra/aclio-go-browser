@@ -602,7 +602,7 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	if !strings.Contains(got, "To enter this list, press Control-Option-Shift-Down Arrow.") {
 		t.Error("prompt doesn't give a group's hint")
 	}
-	if !strings.Contains(got, "are currently on a button, inside of HTML content.") || !strings.Contains(got, "an image, inside of a list.") {
+	if !strings.Contains(got, "are currently on a button, inside of web content.") || !strings.Contains(got, "an image, inside of a list.") {
 		t.Error("prompt doesn't say a hint starts with where the item is")
 	}
 	for _, want := range []string{`"a radio button,
@@ -1082,7 +1082,7 @@ func TestVoiceOverPageLoadInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got, `its title, then "HTML content"`) {
+	if !strings.Contains(got, `its title, then "web content"`) {
 		t.Error("prompt doesn't say what VoiceOver says on page load")
 	}
 	if strings.Contains(got, "webpage summary is on") || strings.Contains(got, "automatically speaks the webpage") {

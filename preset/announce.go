@@ -59,7 +59,7 @@ type wording struct {
 	headingLevel string            // a heading with its level, %d the level
 	toggleButton string            // IDS_AX_ROLE_TOGGLE_BUTTON
 	popUpButton  string            // a <select>'s in the rotor (VoiceOverItemWith)
-	webArea      string            // IDS_AX_ROLE_WEB_AREA (VoiceOverWebAreaIn)
+	webArea      string            // VoiceOver's word for the web area (VoiceOverWebAreaIn)
 	// unlabeledImage is voUnlabeledImageWords in the language (VoiceOverImageNameIn).
 	unlabeledImage struct{ prompt, role string }
 	// heard translates the voHeardWords Chromium supplies ("status",
@@ -660,9 +660,11 @@ func withRoles(m, words map[string]string) map[string]string {
 }
 
 // VoiceOverWebAreaIn is Chrome's web area as VoiceOver says it in lang (the
-// zero value meaning DefaultLanguage): its AXRoleDescription,
-// IDS_AX_ROLE_WEB_AREA, "HTML content" in English, "HTML-Inhalte" in
-// German. A hint, which stays English (voiceover_de.go), has
+// zero value meaning DefaultLanguage): VoiceOver's own word in English,
+// "web content" (VoiceOverWebArea), not Chrome's AXRoleDescription "HTML
+// content"; in German that AXRoleDescription, IDS_AX_ROLE_WEB_AREA's
+// "HTML-Inhalte", low confidence, as VoiceOver's own German word for it
+// isn't published. A hint, which stays English (voiceover_de.go), has
 // VoiceOverWebArea.
 func VoiceOverWebAreaIn(lang Language) string {
 	w, ok := wordings[lang]

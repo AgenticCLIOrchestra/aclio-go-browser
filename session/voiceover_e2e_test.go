@@ -1721,7 +1721,7 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	// Chrome's window, on the web area (vowindow.go); VO-Shift-Down there
 	// goes back in, the cursor where it was. VO-Return on the heading (no
 	// menu or list item) selects nothing.
-	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundStopInteracting, "out of HTML content", "Clicked", "HTML content", webAreaHint("Clicked"), enterWebAreaHint}) {
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundStopInteracting, "out of web content", "Clicked", "web content", webAreaHint("Clicked"), enterWebAreaHint}) {
 		t.Errorf("VO+Shift+Escape: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+ArrowDown")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundInteract, "Go", "button", onPage("button"), buttonHint, exitHint}) {
@@ -3099,9 +3099,9 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, hover("#pf")); len(vo) != 0 {
 		t.Errorf("hover over the frame's empty part: VoiceOver %q, want nothing", vo)
 	}
-	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
-	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
-	voOnly("VO+Fn+F3", []string{"Inner", "HTML content"})
+	voOnly("VO+Fn+F5", []string{"Inner", "web content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "web content"})
+	voOnly("VO+Fn+F3", []string{"Inner", "web content"})
 	// VO+Fn+Command+F5 from the frame's web area puts the pointer over the
 	// iframe. The hover over the heading says it again: the frame's web
 	// area between forgot the item said last under the mouse.
@@ -3111,19 +3111,19 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if _, _, res := step("VO+Fn+Command+F5"); len(res) == 0 || !strings.Contains(res[0], "moved the mouse pointer") {
 		t.Errorf("VO+Fn+Command+F5 on the frame's web area: results %q, want the pointer moved", res)
 	}
-	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
-	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Fn+F5", []string{"Inner", "web content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "web content"})
 	if _, vo, _ := step("VO+ArrowRight"); len(vo) == 0 || !strings.Contains(strings.Join(vo, " "), "Inside frame") {
 		t.Errorf("VO+ArrowRight after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want it to go into the frame to \"Inside frame\"", vo)
 	}
 	// VO+ArrowLeft from the frame goes to the item just before it, not into
 	// the frame and not two items back.
-	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "web content"})
 	if _, vo, _ := step("VO+ArrowLeft"); len(vo) == 0 || strings.Contains(strings.Join(vo, " "), "Inside frame") {
 		t.Errorf("VO+ArrowLeft after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want the item before the frame", vo)
 	}
 	// VO+Shift+Fn+F4 sends the cursor back to the page's web area, leaving the frame.
-	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "web content"})
 	step("VO+Shift+Fn+F4")
 	if _, vo, _ := step("VO+Fn+F3"); strings.Contains(strings.Join(vo, " "), "Inner") {
 		t.Errorf("VO+Fn+F3 after VO+Shift+Fn+F4: VoiceOver %q, want the cursor off the frame", vo)
@@ -3270,7 +3270,7 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}, "stopped interacting"},
 		// At the page's top level: out of the web area, to Chrome's
 		// window (vowindow.go); Tab's focus change brings it back in.
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of HTML content", "Actions", "HTML content", webAreaHint("Actions"), enterWebAreaHint}, "stopped interacting with the web area"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of web content", "Actions", "web content", webAreaHint("Actions"), enterWebAreaHint}, "stopped interacting with the web area"},
 		{"Tab", nil, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
 		{"VO+ArrowUp", []string{"3"}, "increased"},
@@ -4163,7 +4163,7 @@ func TestE2EVoiceOverInlineTerm(t *testing.T) {
 // Entering a tab, its web contents gaining window focus, fires a focus event
 // on its focused node (Chromium's OnWindowFocused): with nothing focused in
 // the page, the web area, which VoiceOver speaks as on a page load (its
-// title, then "HTML content"), its cursor starting at the top; with an
+// title, then "web content"), its cursor starting at the top; with an
 // element focused, that element's focus speech alone.
 func TestE2EVoiceOverTabSwitch(t *testing.T) {
 	e2e(t)
@@ -4179,7 +4179,7 @@ func TestE2EVoiceOverTabSwitch(t *testing.T) {
 	browseStep(t, b, js(`document.title = 'Other'; document.querySelector('button').focus()`))
 
 	_, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
-	if want := []string{"Shop", "HTML content"}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Shop", "web content"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("back in the first tab, nothing focused: VoiceOver %q, want %q", vo, want)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1", onPage("heading level 1"), exitHint}) {

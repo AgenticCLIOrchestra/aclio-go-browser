@@ -67,7 +67,7 @@ func TestE2EChromeFindBar(t *testing.T) {
 	// the counts, and the page's web area as focus goes back to it; nothing
 	// for the keys that only scroll the page or NVDA's review keys.
 	findVO := []string{"Find", "apple", "edit text", "apple", "selected", "1 of 3"}
-	page := []string{"Fruit", "HTML content"}
+	page := []string{"Fruit", "web content"}
 	voWant := map[string][]string{
 		"Control+F":                     {"Find", "edit text"},
 		"typing apple":                  {"a", "1 of 7", "p", "1 of 3", "p", "l", "e"},
@@ -215,7 +215,7 @@ func TestE2EChromeFindBar(t *testing.T) {
 	}
 	SetVoiceOverWebAnnouncements(b, true)
 	nvda, vo, _ = browseStep(t, b, press("Escape"))
-	if !reflect.DeepEqual(nvda, []string{"Fruit", "document", "selected"}) || !reflect.DeepEqual(vo, []string{"Fruit", "HTML content"}) || findBarFocused(b) {
+	if !reflect.DeepEqual(nvda, []string{"Fruit", "document", "selected"}) || !reflect.DeepEqual(vo, []string{"Fruit", "web content"}) || findBarFocused(b) {
 		t.Errorf("Escape from the find bar: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 }

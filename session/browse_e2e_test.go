@@ -829,7 +829,7 @@ func TestE2ESelectionPerDocument(t *testing.T) {
 // (browseMode's event_treeInterceptor_gainFocus). In focus mode, with
 // the document focused, the document's own first line follows "document".
 // VoiceOver, a separate program, hears the web area gain focus in any of
-// NVDA's modes: "<title>", "HTML content".
+// NVDA's modes: "<title>", "web content".
 func TestE2ETabSwitchNVDA(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -849,7 +849,7 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	browseStep(t, b, js(`document.body.prepend("Intro ")`))
 
 	nvda, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
-	if want, wantVO := append([]string{"(sound: browse mode)", "Doc", "document"}, line...), []string{"Doc", "HTML content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+	if want, wantVO := append([]string{"(sound: browse mode)", "Doc", "document"}, line...), []string{"Doc", "web content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
 		t.Errorf("back in the first tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
@@ -872,7 +872,7 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	// VoiceOver hears the web area gain focus here too, the
 	// document having it (Chromium's OnWindowFocused).
 	nvda, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
-	if want, wantVO := []string{"(sound: focus mode)", "Paras", "document", "Intro"}, []string{"Paras", "HTML content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+	if want, wantVO := []string{"(sound: focus mode)", "Paras", "document", "Intro"}, []string{"Paras", "web content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
 		t.Errorf("back in the second tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
@@ -885,8 +885,8 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 		t.Fatal(err)
 	}
 	nvda, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
-	if len(nvda) < 4 || !reflect.DeepEqual(nvda[:3], []string{"(sound: browse mode)", "Doc", "main landmark"}) || !reflect.DeepEqual(vo, []string{"Doc", "HTML content"}) {
-		t.Errorf("the first tab reloaded while hidden: NVDA %q, VoiceOver %q, want its page load, VoiceOver its title and \"HTML content\"", nvda, vo)
+	if len(nvda) < 4 || !reflect.DeepEqual(nvda[:3], []string{"(sound: browse mode)", "Doc", "main landmark"}) || !reflect.DeepEqual(vo, []string{"Doc", "web content"}) {
+		t.Errorf("the first tab reloaded while hidden: NVDA %q, VoiceOver %q, want its page load, VoiceOver its title and \"web content\"", nvda, vo)
 	}
 
 	// Sound off: in focus mode the words come before the document.
@@ -894,7 +894,7 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	s.PassThroughAudioIndication = false
 	SetNVDASettings(b, &s)
 	nvda, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
-	if want, wantVO := []string{"Focus mode", "Paras", "document", "Intro"}, []string{"Paras", "HTML content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+	if want, wantVO := []string{"Focus mode", "Paras", "document", "Intro"}, []string{"Paras", "web content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
 		t.Errorf("back in the second tab, sound off: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 }
@@ -1133,8 +1133,8 @@ func TestE2ESleepMode(t *testing.T) {
 	wake()
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), goTo(srv.URL+"/spaces")) // /doc left with the cursor at its top
 	sleep()
-	if nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/doc")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Doc", "HTML content"}) {
-		t.Errorf("asleep, loading /doc: NVDA %q, VoiceOver %q, want NVDA silent, VoiceOver Doc, HTML content", nvda, vo)
+	if nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/doc")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Doc", "web content"}) {
+		t.Errorf("asleep, loading /doc: NVDA %q, VoiceOver %q, want NVDA silent, VoiceOver Doc, web content", nvda, vo)
 	}
 	nvda, vo, _ = browseStep(t, b, press("NVDA+Shift+S"))
 	if want := append([]string{"Sleep mode off", "Doc"}, docSayAll...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeBrowse {

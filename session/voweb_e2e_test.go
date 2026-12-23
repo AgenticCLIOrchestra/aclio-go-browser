@@ -806,7 +806,7 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	e2e(t)
 	const prompt = "To get missing image descriptions, open the context menu."
 	const unlabeled = "Unlabeled graphic"
-	const onImage = "You are currently on an Unlabeled graphic, inside of HTML content."
+	const onImage = "You are currently on an Unlabeled graphic, inside of web content."
 	srv := pageServer(t, `<!doctype html><title>Images</title>
 <h1>Shop</h1>
 <img src="/a.png" width="20" height="20">

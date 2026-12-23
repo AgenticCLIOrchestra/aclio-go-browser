@@ -289,8 +289,8 @@ func TestAnnounceLanguages(t *testing.T) {
 		if got, want := Announce(date, nil, lang), []string{"Born", "date picker"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s date field = %q, want %q", lang, got, want)
 		}
-		if got := VoiceOverWebAreaIn(lang); got != "HTML content" {
-			t.Errorf("%s web area = %q, want %q", lang, got, "HTML content")
+		if got := VoiceOverWebAreaIn(lang); got != "web content" {
+			t.Errorf("%s web area = %q, want %q", lang, got, "web content")
 		}
 	}
 

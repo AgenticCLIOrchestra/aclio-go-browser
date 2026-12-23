@@ -110,7 +110,7 @@ type Preset struct {
 	// focused element: the hint after a pause on an item then holds only
 	// its help tag as VoiceOverHelpTags has it
 	// (VoiceOverInstructionlessHint), nothing with Do Nothing. Where the
-	// item is ("You are currently on a button, inside of HTML content."),
+	// item is ("You are currently on a button, inside of web content."),
 	// the web area's "To exit this web area, …" and its access key
 	// ("Access key available: S") are taken for instructions and left out
 	// too (low confidence: Apple doesn't say).
@@ -155,7 +155,7 @@ type Preset struct {
 	// VoiceOverSpeakSummary turns on VoiceOver Utility's Web > General >
 	// "When loading a new webpage: Speak webpage summary", for a preset that
 	// perceives the focused element: when a page loads (and VoiceOver is
-	// on), after the page's title and "HTML content", VoiceOver counts
+	// on), after the page's title and "web content", VoiceOver counts
 	// the items of each of its rotor's lists ("The Shop page has 3 headers
 	// 12 links", medium confidence on the wording). Apple doesn't state the
 	// default; it is taken to be off (low confidence), so the zero value
@@ -175,7 +175,7 @@ type Preset struct {
 	// tab's top document taking over about a second to load has VoiceOver
 	// (on) say "<N> percent loaded" about every second until it has loaded,
 	// each cut off by the next and by the load's own speech ("<title>",
-	// "HTML content"); medium-low confidence on the wording, and the
+	// "web content"); medium-low confidence on the wording, and the
 	// percentage approximates Chromium's load progress from the page's
 	// timing. "play tone" plays "(sound: page loading tone)" instead (low
 	// confidence on the name); "do nothing" says nothing. A faster load

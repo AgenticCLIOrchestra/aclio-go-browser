@@ -897,7 +897,7 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 	}{
 		{"VO+Command+Shift+F", []string{voSoundNotFound}},
 		{"VO+Command+F", []string{"in a frame Frame error Retry frame", // an unnamed frame named by its text, as the rotor words it
-			"You are currently on a frame, inside of HTML content.",
+			"You are currently on a frame, inside of web content.",
 			"To enter this frame, press Control-Option-Shift-Down Arrow.", exitHint}},
 		{"VO+Command+F", []string{voSoundNotFound}},
 	} {

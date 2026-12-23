@@ -626,8 +626,8 @@ func TestDescribeAnnouncementEveryNVDAMode(t *testing.T) {
 			{"silent", nil, "VoiceOver and NVDA said nothing this turn."},
 			{"NVDA spoke", []Announcement{nvda("Save"), nvda("button")},
 				"VoiceOver said nothing this turn.\nNVDA said, in order:\n- Save\n- button"},
-			{"both spoke", []Announcement{both("Agree"), nvda("Save"), vo("Example"), vo("HTML content")},
-				"VoiceOver said, in order:\n- Agree\n- Example\n- HTML content\nNVDA said, in order:\n- Agree\n- Save"},
+			{"both spoke", []Announcement{both("Agree"), nvda("Save"), vo("Example"), vo("web content")},
+				"VoiceOver said, in order:\n- Agree\n- Example\n- web content\nNVDA said, in order:\n- Agree\n- Save"},
 		} {
 			got := DescribeAnnouncement(State{Announcement: c.said, NVDAMode: m})
 			if got != c.want {

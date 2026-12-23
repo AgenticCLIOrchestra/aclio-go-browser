@@ -170,8 +170,8 @@ Increment, Decrement, Show menu, then one action per aria-actions target,
 named by the target ("Close"), which Return clicks; keys go to the menu until
 Return or Escape)
 and VO+Shift+Escape (or VO+Shift+ArrowUp at the page's top level) leaves the
-web area for Chrome's window: "out of HTML content", then the page's title
-and "HTML content". They say nothing themselves but as noted; what the page
+web area for Chrome's window: "out of web content", then the page's title
+and "web content". They say nothing themselves but as noted; what the page
 does is heard as any change. In Chrome's window VO+ArrowRight / VO+ArrowLeft
 move among the tab strip ("tab group"), the toolbar and the web area;
 VO+Shift+ArrowDown interacts with the tab strip (each tab "<title>",
@@ -340,7 +340,7 @@ empty for them, and the page gets none of the keys. A slider's or stepper's new 
 
 When a new page loads (after goTo, a link, a reload, Alt+ArrowLeft) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
-its title, then "HTML content" (VoiceOver's alone; NVDA has its own page load
+its title, then "web content" (VoiceOver's alone; NVDA has its own page load
 speech). A page that takes over a second to load has VoiceOver say its
 progress before that, about once a second, "40 percent loaded" (a rough
 estimate; each cut off by the next).
@@ -561,7 +561,7 @@ cancel back, forward, reload, Meta+1-9, Meta+l, Meta+f and Meta+g, not Meta+w,
 Meta+t, Meta+Shift+t or the other tab keys.
 VoiceOver's own keys come first: a VO key, Command+letter while fast searching
 is on, and any key while its rotor or Find field is open. VoiceOver says the
-new page's title, then "HTML content", or what it says on a tab switch.
+new page's title, then "web content", or what it says on a tab switch.
 
 A same-page link (such as "Skip to content", or a script changing the page's
 #fragment) doesn't load a new page. NVDA moves its reading cursor to the link's
@@ -597,7 +597,7 @@ name-change event for the document, so a title change alone is not announced.
 To have it heard, the page needs a live region. VoiceOver says nothing either.
 
 After a pause on an item, VoiceOver speaks its hint: where the item is ("You
-are currently on a button, inside of HTML content.", "You are currently on
+are currently on a button, inside of web content.", "You are currently on
 an image, inside of a list.": the container the list, table or landmark the
 item is in, else the page; a radio button with its place, "a radio button,
 1 of 3"), how to use it ("To click this button, press Control-Option-Space.";
