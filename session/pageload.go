@@ -674,12 +674,13 @@ func voTabEntered(a *announcer) {
 // cursor, when it was on the element that lost focus (lostID, its
 // backendDOMNodeId: cur.backend, or cur.focus when focus moved there and no
 // VO key has read it yet) and not while cursor tracking is off
-// (VO-Shift-Fn-F3), follows focus to the web area, off the item, its next VO-Right going to
-// the page's first item (not measured: low confidence); a cursor on any
-// other item stays there. The landmark it was in stays its context, as the
-// next focus into that landmark doesn't say it again (recorded,
-// TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a loss in a
-// frame and one a new focus follows at once (spoken as that focus alone).
+// (VO-Shift-Fn-F3), follows focus to the web area, off the item, its next
+// VO-Right going to the page's first item (not measured: low confidence); a
+// cursor on any other item stays there. The landmark it was in stays its
+// context, as the next focus into that landmark doesn't say it again
+// (recorded, TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a
+// loss in a frame and one a new focus follows at once (spoken as that focus
+// alone).
 func focusLostVO(a *announcer, lostID int) {
 	if a.cdp == nil || a.page == nil {
 		return
