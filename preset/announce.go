@@ -2865,15 +2865,3 @@ func derefInt(i *int) int {
 // NameSourcesFrom is where the name sources' name comes from: the first one
 // not superseded's From ("contents", "aria-label", …); "" for none.
 func NameSourcesFrom(sources []NameSource) string { return nameFrom(sources) }
-
-// VoiceOverToggleButtonWord is Chromium's toggle button role word in lang
-// (IDS_AX_ROLE_TOGGLE_BUTTON), the only one with a symbol in it ("Ein-/Aus-Button"
-// in German): a role description Chrome hands VoiceOver, which its
-// punctuation level doesn't speak as symbols.
-func VoiceOverToggleButtonWord(lang Language) string {
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
-	return w.toggleButton
-}

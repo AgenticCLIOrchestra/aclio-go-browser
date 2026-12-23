@@ -346,7 +346,7 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s voTextSettings) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if !it.VoiceOver || it.Own || voVoiceMarker(it) || it.Text == preset.VoiceOverToggleButtonWord(lang) || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
+		if !it.VoiceOver || it.Own || voVoiceMarker(it) || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
 			out = append(out, it)
 			continue
 		}
