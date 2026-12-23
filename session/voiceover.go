@@ -3303,7 +3303,12 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		return voTransparent
 	}
 	if voTableCaption(t, i) {
-		// The table's name: said with it, not a stop of its own.
+		// The table's name: said with it, not a stop of its own. A link or
+		// control in it stays an item (Chromium gives VoiceOver the caption
+		// as a group, its controls still in the tree).
+		if voHasFocusable(t, i) {
+			return voTransparent
+		}
 		return voSkip
 	}
 	if voPassedRow(t, i) {
@@ -3446,6 +3451,16 @@ func voTableCaption(t *voTree, i int) bool {
 	}
 	p := voNearestShown(t, t.nodes[i].parent)
 	return p >= 0 && slices.Contains(tableRoles, t.nodes[p].role) && t.nodes[p].nameFrom == "tablecaption"
+}
+
+// voHasFocusable reports whether node i has a focusable descendant.
+func voHasFocusable(t *voTree, i int) bool {
+	for _, c := range t.nodes[i].children {
+		if (!t.nodes[c].ignored && t.nodes[c].focusable) || voHasFocusable(t, c) {
+			return true
+		}
+	}
+	return false
 }
 
 // voPassedRow reports whether node i is a row the VoiceOver cursor moves

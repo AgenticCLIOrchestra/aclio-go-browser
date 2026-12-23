@@ -285,6 +285,26 @@ func TestE2EVoiceOverCursorCaptionedTable(t *testing.T) {
 	}
 }
 
+// A caption with a link in it: the caption's text isn't a stop, but the link
+// is still reached by VO-Right.
+func TestE2EVoiceOverCursorCaptionLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Caption link</title>
+<table>
+<caption>Sales <a href="#more">details</a></caption>
+<tr><td>A</td><td>B</td></tr>
+</table>
+<p>After</p>`), "/")
+	var all []string
+	for i := 0; i < 4; i++ {
+		_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+		all = append(all, strings.Join(vo, " "))
+	}
+	if !strings.Contains(strings.Join(all[1:], "\n"), "link") {
+		t.Errorf("VO+Right never reached the caption's link: %q", all)
+	}
+}
+
 // VoiceOver's "Group items within" (web tables) on: VO-Right / VO-Left take
 // the table as one item, said by its name, "table" and size, and step over
 // it; only VO-Shift-Down enters it, its cells said as before.
