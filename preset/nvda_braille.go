@@ -485,6 +485,94 @@ type NVDABrailleCaret struct {
 	// (untranslatedCursorPos, in cells, clamped to them): the display's
 	// cursor is under the cell after that many.
 	UntranslatedCursor int
+	// Offs, when set, is a line with its control fields' braille in it (a
+	// rich text editor's, TextInfoRegion._addTextWithFields over Chromium's
+	// compound text: NVDABrailleFieldStart, NVDABrailleClickable,
+	// NVDABrailleFieldEnd, as browse mode's line has them): each rune of
+	// Line's offset in the line's content (a field's text that of its
+	// content's start, its end text that of its content's last character,
+	// _addFieldText's contentPos), and Content whether the rune is content.
+	// Cursor, SelStart and SelEnd stay offsets in the content, which
+	// NVDABrailleCaretColumns takes to Line's cells.
+	Offs    []int
+	Content []bool
+}
+
+// NVDABrailleCaretColumns is where in c's Line (its cells, the blank cell
+// after them at len(Line)) the cursor (-1 for none), the selection (start
+// and end, the end exclusive; equal for none) and braille input's
+// untranslated cells go. Without Offs they are c's own. With them, as
+// TextInfoRegion.update reads the reading unit in three chunks (before the
+// selection or cursor, the selection, after it), a cell going with the
+// chunk its content offset is in: the cursor on the first content at or
+// after the caret (shouldMoveCursorToFirstContent), or where the chunk
+// after it starts when only field text follows or the caret is on a space
+// a field's blank cell stands in for; a line ending in field
+// text has no blank cell after it, so the cursor stays on its last cell.
+// The selection runs from its first content cell to its last (field text
+// before or after it outside it), and on to the cell after when it goes
+// on past the line's end. The untranslated braille goes where the chunk
+// before the cursor ends.
+func NVDABrailleCaretColumns(c NVDABrailleCaret) (cursor, selStart, selEnd, input int) {
+	line := []rune(c.Line)
+	if len(c.Offs) == 0 || len(c.Offs) != len(line) || len(c.Content) != len(line) {
+		return c.Cursor, c.SelStart, c.SelEnd, min(max(c.Cursor, 0), len(line))
+	}
+	n := len(line)
+	// after is the first cell of the chunk from content offset off on.
+	after := func(off int) int {
+		for i, o := range c.Offs {
+			if o >= off {
+				return i
+			}
+		}
+		return n
+	}
+	if c.SelStart < c.SelEnd {
+		s0, s1 := -1, -1
+		end := 0 // the content's length
+		for i, o := range c.Offs {
+			if !c.Content[i] {
+				continue
+			}
+			end = max(end, o+1)
+			if o >= c.SelStart && o < c.SelEnd {
+				if s0 < 0 {
+					s0 = i
+				}
+				s1 = i + 1
+			}
+		}
+		if s0 < 0 {
+			// Only the line's end (its line break) selected.
+			s0 = after(c.SelStart)
+			s1 = s0
+		}
+		if c.SelEnd > end {
+			s1++
+		}
+		return -1, s0, s1, s0
+	}
+	if c.Cursor < 0 {
+		return -1, 0, 0, 0
+	}
+	input = after(c.Cursor)
+	cursor = input
+	for i := input; i < n; i++ {
+		if c.Content[i] {
+			// On the caret's character; a caret on the space between two
+			// pieces of text that a field's blank cell stands in for (which
+			// has no cell of its own) stays where that chunk starts.
+			if c.Offs[i] == c.Cursor {
+				cursor = i
+			}
+			break
+		}
+	}
+	if cursor >= n && !c.Content[n-1] {
+		cursor = n - 1
+	}
+	return cursor, 0, 0, input
 }
 
 // The braille input indicators (braille/constants.py).
@@ -521,12 +609,20 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 	if c.First {
 		props, _ = nvdaBrailleProperties(loc, set, e, roleOfNVDA(e))
 	}
+	// The cursor, the selection and the untranslated braille in the line's
+	// cells (its control fields' text among them).
+	var input int
+	c.Cursor, c.SelStart, c.SelEnd, input = NVDABrailleCaretColumns(c)
+	// Field text after the input is separated from it by a blank cell
+	// (_addFieldText, separate, with text before it).
+	fieldAfter := len(c.Offs) > 0 && input < len(c.Content) && !c.Content[input]
 	if m := NVDABrailleParagraphMarker(loc, set); m != "" {
 		// getFormatFieldBraille at the reading unit's start: the marker
 		// and a blank cell, mapped to the content's start, before the
 		// text; the cursor and the selection move past them.
 		shift := utf8.RuneCountInString(m) + 1
 		c.Line = m + " " + c.Line
+		input += shift
 		if c.Cursor >= 0 {
 			c.Cursor += shift
 		}
@@ -536,10 +632,15 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 	}
 	if c.Untranslated != "" && c.SelStart >= c.SelEnd && c.Cursor >= 0 {
 		// _addFieldText(INPUT_START_IND + text + INPUT_END_IND, separate=False)
-		// before the cursor; brailleCursorPos after the untranslated cells.
+		// after the chunk before the cursor; brailleCursorPos after the
+		// untranslated cells.
 		r := []rune(c.Line)
-		at := min(c.Cursor, len(r))
-		c.Line = string(r[:at]) + nvdaBrailleInputStart + c.Untranslated + nvdaBrailleInputEnd + string(r[at:])
+		at := min(input, len(r))
+		sep := ""
+		if fieldAfter {
+			sep = " "
+		}
+		c.Line = string(r[:at]) + nvdaBrailleInputStart + c.Untranslated + nvdaBrailleInputEnd + sep + string(r[at:])
 		c.Cursor = at + len([]rune(nvdaBrailleInputStart)) + min(max(c.UntranslatedCursor, 0), len([]rune(c.Untranslated)))
 	}
 	line := []rune(c.Line)
