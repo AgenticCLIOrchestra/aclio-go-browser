@@ -595,7 +595,7 @@ func tabLeavesPage(b *Browser, shift bool) bool {
   const ae = document.activeElement;
   if (!ae || ae === document.body || ae === document.documentElement) return false;
   const sel = 'a[href],area[href],button,input:not([type=hidden]),select,textarea,summary,iframe,[contenteditable],[tabindex]';
-  const ok = e => !e.disabled && e.tabIndex >= 0 && !e.hidden && e.getClientRects().length > 0 &&
+  const ok = e => !e.matches(':disabled') && e.tabIndex >= 0 && !e.hidden && e.getClientRects().length > 0 &&
     getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]');
   const all = [...document.querySelectorAll(sel)].filter(ok);
   const pos = all.filter(e => e.tabIndex > 0).sort((x, y) => x.tabIndex - y.tabIndex);

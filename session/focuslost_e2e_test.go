@@ -249,6 +249,18 @@ func TestE2EFocusLostTabOffEnd(t *testing.T) {
 	}
 }
 
+// A button in a disabled fieldset can't take focus, so Tab from the last real
+// control still runs off the page's end.
+func TestE2EFocusLostTabOffEndFieldset(t *testing.T) {
+	e2e(t)
+	page := `<!doctype html><html lang="en"><head><title>FS</title></head><body><h1>Top</h1><button id="a">A</button><fieldset disabled><button>Off</button></fieldset></body></html>`
+	b := openAnnouncing(t, pageServer(t, page), "/")
+	browseStep(t, b, press("Tab"))
+	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) != 0 {
+		t.Errorf("Tab past the last enabled control: VoiceOver %q, want nothing", vo)
+	}
+}
+
 // A Tab onto a control that removes itself later stays in the page: the web
 // area gets focus, so VoiceOver says the page (Tab is not off the page's end).
 func TestE2EFocusLostTabOntoRemoved(t *testing.T) {
