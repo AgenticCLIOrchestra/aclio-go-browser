@@ -1155,6 +1155,26 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int, fc *preset.NVD
 	// content as content's is; the runs without tags join the text before.
 	tagged := func(s vbufSeg) {
 		texts, formats := formatPieces(buf, s)
+		if s.field {
+			// A control's own text is the format field of its first text
+			// descendant (only text nodes have a format).
+			texts, formats = []string{s.text}, []preset.TextFormat{{}}
+			var find func(n int) int
+			find = func(n int) int {
+				if buf.nodes[n].internal == "StaticText" {
+					return n
+				}
+				for _, c := range buf.nodes[n].children {
+					if d := find(c); d >= 0 {
+						return d
+					}
+				}
+				return -1
+			}
+			if d := find(s.node); d >= 0 {
+				formats[0] = nodeFormatAt(buf, d, 0)
+			}
+		}
 		runes := []rune(s.text)
 		base, from, pos := next, 0, 0
 		for i, t := range texts {

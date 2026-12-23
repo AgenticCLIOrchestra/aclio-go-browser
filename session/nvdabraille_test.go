@@ -450,6 +450,12 @@ func TestNVDABrailleFormattingTagsLink(t *testing.T) {
 	if !strings.Contains(got, "⣋⡃⣙ link") || strings.Index(got, "⣋⡃⣙") < strings.Index(got, "lnk") {
 		t.Errorf("bold then link: %q, want the end tag after the link's field text, before \"link\"", got)
 	}
+	dom.formats[3], dom.formats[5] = preset.TextFormat{}, preset.TextFormat{Bold: true}
+	buf = vbufFromNodes(nodes, dom, &set)
+	got = nvdaBrailleLineText(a, buf, 0)
+	if strings.Count(got, "⣋⠃⣙") != 1 || strings.Index(got, "⣋⠃⣙") < strings.Index(got, "lnk") {
+		t.Errorf("bold link: %q, want a start tag after the link's field text", got)
+	}
 }
 
 // The review cursor's line: marked with cursorShapeReview (dot 8) under
