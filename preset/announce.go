@@ -1220,13 +1220,15 @@ func nameFrom(sources []NameSource) string {
 	return ""
 }
 
-// parentIsMenu reports whether the nearest ancestor in ctx (outermost
-// first) is a menu.
+// parentIsMenuGroup reports whether the nearest ancestor in ctx (outermost
+// first) is a group whose own parent is a menu.
 func parentIsMenuGroup(ctx []ContextItem) bool {
 	n := len(ctx)
 	return n > 1 && ctx[n-1].Role == "group" && ctx[n-2].Role == "menu"
 }
 
+// parentIsMenu reports whether the nearest ancestor in ctx (outermost
+// first) is a menu.
 func parentIsMenu(ctx []ContextItem) bool {
 	return len(ctx) > 0 && ctx[len(ctx)-1].Role == "menu"
 }
