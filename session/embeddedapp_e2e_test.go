@@ -145,6 +145,57 @@ func TestE2EEmbeddedApps(t *testing.T) {
 			t.Errorf("h: NVDA %q, want the key passed to the page", nvda)
 		}
 	})
+	// NVDA 2027.1 (#20753): focus in an application is outside the page's
+	// browse mode document (Chrome's application object makes no tree
+	// interceptor), so the page's event_focusEntered passes the focus
+	// entered events of the ancestors on instead of dropping them, whether
+	// the page was in browse or focus mode: the enclosing landmark and
+	// grouping are said, once each, then the application's name. Only the
+	// ancestors past the focus difference level are entered: Tab from a
+	// button already in the landmark doesn't say it again. VoiceOver is
+	// unchanged.
+	t.Run("landmark and group around application", func(t *testing.T) {
+		b := openAnnouncing(t, liveServer(t), "/appland")
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		const (
+			voBold  = "You are currently on a button, inside of an application."
+			voClick = "To click this button, press Control-Option-Space."
+		)
+		steps := []struct {
+			key      string
+			nvda, vo []string
+			mode     action.NVDAMode
+		}{
+			{"Control+Home", []string{"Before"}, nil, action.NVDAModeBrowse},
+			// From browse mode.
+			{"Tab", []string{"Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button"},
+				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voBold, voClick}, action.NVDAModeFocus},
+			{"Tab", []string{"Search", "edit", "blank", "(sound: focus mode)"},
+				[]string{"Search", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
+			// From focus mode.
+			{"Shift+Tab", []string{"Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button"},
+				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voBold, voClick}, action.NVDAModeFocus},
+			{"Tab", []string{"Search", "edit", "blank"},
+				[]string{"Search", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
+			{"Tab", []string{"Edit", "navigation landmark", "Tool", "button", "(sound: browse mode)"},
+				[]string{"Tool", "button", "Edit", "navigation", "You are currently on a button, inside of a navigation.", voClick}, action.NVDAModeBrowse},
+			// From inside the same landmark: only the application is new.
+			{"Tab", []string{"Pad", "Paste", "button"},
+				[]string{"Pad", "application", "Paste", "button", voBold, voClick}, action.NVDAModeFocus},
+		}
+		for _, s := range steps {
+			nvda, vo, _ := browseStep(t, b, press(s.key))
+			if !reflect.DeepEqual(nvda, s.nvda) {
+				t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.nvda)
+			}
+			if len(vo)+len(s.vo) > 0 && !reflect.DeepEqual(vo, s.vo) {
+				t.Errorf("%s: VoiceOver %q, want %q", s.key, vo, s.vo)
+			}
+			if got := NVDAMode(b); got != s.mode {
+				t.Errorf("%s: mode %q, want %q", s.key, got, s.mode)
+			}
+		}
+	})
 }
 
 // Focus in an application has no tree interceptor, so none of browse mode's

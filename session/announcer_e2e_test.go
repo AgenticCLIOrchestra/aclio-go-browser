@@ -159,6 +159,12 @@ document.addEventListener('keydown', (e) => {
 <p><input id="s" aria-label="Search"></p>
 <div role="application"><div role="document" tabindex="0" aria-label="Message" id="m"><p>Hi</p></div></div>
 <p>After</p>`,
+		"/appland": `<!doctype html><title>Toolbar</title>
+<p>Before</p>
+<nav aria-label="Tools"><div role="group" aria-label="Format"><div role="application" aria-label="Editor"><button id="b">Bold</button></div></div></nav>
+<p><input id="s" aria-label="Search"></p>
+<nav aria-label="Edit"><button id="t">Tool</button><div role="application" aria-label="Pad"><button id="p">Paste</button></div></nav>
+<p>After</p>`,
 		"/appdialog": `<!doctype html><title>Panel</title>
 <p>Before</p>
 <div role="application"><div role="dialog" aria-label="D"><button id="ok">OK</button></div></div>
