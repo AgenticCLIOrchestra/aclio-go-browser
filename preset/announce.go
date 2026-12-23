@@ -2335,7 +2335,7 @@ var voUnsaidOnEntry = map[string]bool{"toolbar": true, "heading": true, "listbox
 
 // voPopupList reports whether c, entered by focus moving to cur, is the
 // list box of a popup Chrome draws (voPopupRow: cur has no DOM node, its
-// ID negative, and the list box its count of rows), which VoiceOver is
+// ID negative, or the list box its count of rows), which VoiceOver is
 // taken to say as it did before list boxes went unsaid (voUnsaidOnEntry):
 // no recording of these popups was found.
 func voPopupList(c ContextItem, cur *FocusedElement) bool {

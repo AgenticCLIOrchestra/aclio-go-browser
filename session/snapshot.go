@@ -217,7 +217,6 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		ad.AccessKey = caret.Descendant.AccessKey
 		ad.BrailleLabel, ad.BrailleRoleDescription = caret.Descendant.BrailleLabel, caret.Descendant.BrailleRoleDescription
 		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
-		groupPosition(ad.Context, *caret.Descendant)
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -1797,29 +1796,45 @@ const focusedElementJS = `function () {
     if (n.tagName === 'INPUT' && n.type === 'radio') return 'radio';
     return '';
   };
-  // The children of a list box or menu p VoiceOver numbers its rows among:
-  // its options (a menu's menu items and separators) and its groups.
+  // Elements without a role (a wrapper <div>) are looked through, as the
+  // accessibility tree leaves them out.
   const rowsOf = (p) => {
     const lb = roleOf(p) === 'listbox';
-    return Array.from(p.children).filter((c) => {
-      const r = roleOf(c);
-      return !isHidden(c) && (r === 'group' || (lb ? r === 'option'
-        : MENU_ITEM_ROLES.has(r) || r === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role'))));
-    });
+    const out = [];
+    const walk = (e) => {
+      for (const c of e.children) {
+        if (isHidden(c)) continue;
+        const r = roleOf(c);
+        if (r === 'group' || (lb ? r === 'option'
+          : MENU_ITEM_ROLES.has(r) || r === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role')))) out.push(c);
+        else if (!r) walk(c);
+      }
+    };
+    walk(p);
+    return out;
+  };
+  // The nearest ancestor of n with a role.
+  const roledParent = (n) => {
+    let p = n.parentElement;
+    while (p && !roleOf(p)) p = p.parentElement;
+    return p;
   };
   const LIST_PARENTS = new Set(['listbox', 'menu']);
-  const addPos = (n, o) => {
+  // focused: n is the focused element, not an active descendant, whose
+  // group isn't said (not measured): that keeps the count among its
+  // same-role siblings.
+  const addPos = (n, o, focused) => {
     const role = roleOf(n);
-    const parent = n.parentElement;
+    const parent = roledParent(n);
     const row = role === 'option' || MENU_ITEM_ROLES.has(role);
-    const group = row && parent && roleOf(parent) === 'group' && parent.parentElement &&
-      LIST_PARENTS.has(roleOf(parent.parentElement)) ? parent : null;
+    const gp = focused && row && parent && roleOf(parent) === 'group' ? roledParent(parent) : null;
+    const group = gp && LIST_PARENTS.has(roleOf(gp)) ? parent : null;
     let set = null;
     if (group) {
-      const rows = rowsOf(group.parentElement);
+      const rows = rowsOf(gp);
       const i = rows.indexOf(group);
       if (i >= 0) { o.voGroupPos = i + 1; o.voGroupSize = rows.length; }
-    } else if (row && parent && LIST_PARENTS.has(roleOf(parent)) && rowsOf(parent).some((c) => roleOf(c) === 'group')) {
+    } else if (focused && row && parent && LIST_PARENTS.has(roleOf(parent)) && rowsOf(parent).some((c) => roleOf(c) === 'group')) {
       set = rowsOf(parent);
     } else if (n.tagName === 'INPUT' && n.type === 'radio' && n.name) {
       const root = n.form || n.getRootNode();
@@ -1832,7 +1847,7 @@ const focusedElementJS = `function () {
     } else if (MENU_ITEM_ROLES.has(role) && n.parentElement && roleOf(n.parentElement) === 'menu') {
       set = Array.from(n.parentElement.children)
         .filter((c) => (MENU_ITEM_ROLES.has(roleOf(c)) || roleOf(c) === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role'))) && !isHidden(c));
-    } else if (SET_ROLES.has(role) && n.parentElement && !group) {
+    } else if (SET_ROLES.has(role) && n.parentElement) {
       set = Array.from(n.parentElement.children).filter((c) => roleOf(c) === role && !isHidden(c));
     }
     if (n.hasAttribute('aria-posinset')) o.ariaPosInSet = n.getAttribute('aria-posinset');
@@ -1914,7 +1929,7 @@ const focusedElementJS = `function () {
       }
     }
   } catch (e) {}
-  addPos(el, out);
+  addPos(el, out, true);
   const aria = ariaOf(el);
   if (aria) out.aria = aria;
 
@@ -1931,7 +1946,7 @@ const focusedElementJS = `function () {
       if (ad.getAttribute('aria-description')) a.ariaDescription = ad.getAttribute('aria-description');
       describedFrom(ad, a);
       domRole(ad, a);
-      addPos(ad, a);
+      addPos(ad, a, false);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;
     }
