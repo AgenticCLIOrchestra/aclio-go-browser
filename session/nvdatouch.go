@@ -110,9 +110,9 @@ type nvdaTouchState struct {
 	browse  bool
 	docPage playwright.Page
 	docURL  string
-	// exploreObj is the screen explorer's object (_obj), explorePos the
-	// object whose text it read last (_pos): backendDOMNodeIds, 0 for none.
-	exploreObj, explorePos int
+	// explorePos is the object whose text the screen explorer read last
+	// (_pos): a backendDOMNodeId, 0 for none.
+	explorePos int
 	// types is each document's _browseModeCurrentType ("" for default).
 	types map[playwright.Page]nvdaTouchDocType
 }
@@ -150,7 +150,7 @@ func nvdaTouchSync(a *announcer, st *nvdaState) {
 	t := &st.touch
 	if on := nvdaSettingsOf(st).TouchEnabled; on != t.on {
 		t.on = on
-		t.mode, t.exploreObj, t.explorePos = touchModeObject, 0, 0
+		t.mode, t.explorePos = touchModeObject, 0
 	}
 	browse := nvdaTouchInBrowse(a, st)
 	var page playwright.Page
@@ -600,9 +600,6 @@ func nvdaTouchExplore(a *announcer, st *nvdaState, x, y float64, fresh bool) (st
 	}
 	t := &st.touch
 	id := full.nodes[n].ax.BackendNodeID
-	if id != t.exploreObj {
-		t.exploreObj = id
-	}
 	// Its text in the document: makeTextInfo(obj), at its first line.
 	at := n
 	for at >= 0 {
