@@ -3,6 +3,9 @@ package preset
 import (
 	"slices"
 	"strings"
+
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
 // NVDABrailleTable is one of the braille tables NVDA ships
@@ -249,7 +252,7 @@ var nvdaBrailleTables = []NVDABrailleTable{
 // NVDABrailleTables are the tables the Braille panel's "Output table"
 // (output) or "Input table" list offers after its "Automatic" option, in
 // its order (listTables: sorted by display name with strxfrm; here
-// case-folded, by NVDA's English names, so each keeps its place whatever
+// collated ignoring case, by NVDA's English names, so each keeps its place whatever
 // NVDA's language).
 func NVDABrailleTables(output bool) []NVDABrailleTable {
 	var out []NVDABrailleTable
@@ -258,8 +261,10 @@ func NVDABrailleTables(output bool) []NVDABrailleTable {
 			out = append(out, t)
 		}
 	}
+	// Locale collation, as strxfrm does: "Māori" sorts as a variant of "Maori".
+	cl := collate.New(language.English, collate.IgnoreCase)
 	slices.SortStableFunc(out, func(x, y NVDABrailleTable) int {
-		return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
+		return cl.CompareString(x.Name, y.Name)
 	})
 	return out
 }
