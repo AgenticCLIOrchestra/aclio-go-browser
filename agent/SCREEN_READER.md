@@ -562,7 +562,7 @@ blurred and nothing took focus, so the page itself has it (in focus mode; in
 browse mode NVDA says nothing of it). A keyboard user has lost their place
 there; when the action closed a dialog or removed an item, focus should have
 been moved somewhere sensible. VoiceOver says the page itself, its title
-then "web content", whatever NVDA's mode, its cursor moving to the page.
+then "web content", whatever NVDA's mode, its cursor moving to the page when it was on the element that lost focus.
 
 NVDA says nothing when the page's script changes `document.title` (a
 single-page app's route change, an unread count): Chromium sends NVDA no

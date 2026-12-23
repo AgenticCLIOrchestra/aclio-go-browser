@@ -655,7 +655,7 @@ func voTabEntered(a *announcer) {
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url, cur.context = "", 0, "", a.page.URL(), nil
 	cur.focus = 0
-	if said, err := voWebAreaSpeech(a); err == nil {
+	if said, err := voWebAreaSpeech(a, preset.VoiceOverWebArea); err == nil {
 		sayVO(a, said...)
 	}
 	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)
@@ -671,23 +671,25 @@ func voTabEntered(a *announcer) {
 // preset.VoiceOverWebAreaFocus ("Case 47 — Screen reader comparison lab web
 // content", recorded with real VoiceOver and Chrome on macOS 26.7.3 and
 // 27.2.1); an untitled page's is the word alone (not measured). The
-// cursor follows focus to the web area (not while cursor tracking is off,
-// VO-Shift-Fn-F3), off the item it was on, its next VO-Right going to the
-// page's first item; the landmark it was in stays its context, as the next
-// focus into that landmark doesn't say it again (recorded,
+// cursor, when it was on the element that lost focus (lostID, its
+// backendDOMNodeId) and not while cursor tracking is off (VO-Shift-Fn-F3),
+// follows focus to the web area, off the item, its next VO-Right going to
+// the page's first item (not measured: low confidence); a cursor on any
+// other item stays there. The landmark it was in stays its context, as the
+// next focus into that landmark doesn't say it again (recorded,
 // TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a loss in a
 // frame and one a new focus follows at once (spoken as that focus alone).
-func focusLostVO(a *announcer) {
+func focusLostVO(a *announcer, lostID int) {
 	if a.cdp == nil || a.page == nil {
 		return
 	}
-	var title string
-	if evalValue(a, `document.title`, &title) != nil {
+	said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaFocus)
+	if err != nil {
 		return
 	}
-	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebAreaFocus)
+	sayVO(a, said...)
 	cur := voCursorOf(a)
-	if cur.untracked {
+	if cur.untracked || lostID == 0 || cur.backend != lostID {
 		return
 	}
 	cur.item, cur.backend, cur.area, cur.endOf, cur.focus = "", 0, "", "", 0

@@ -2078,6 +2078,10 @@ func processLocked(a *announcer) {
 			}
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
+			lostID := 0
+			if f := voFocused(a); f != nil {
+				lostID = f.NodeID // the element that lost focus
+			}
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
 			a.nvdaChange, a.voChange, a.voHeardText = nil, nil, nil
 			if docHeld(a) {
@@ -2093,7 +2097,7 @@ func processLocked(a *announcer) {
 			// coalesce.
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
 				lineRead = focusLostNVDA(a)
-				focusLostVO(a)
+				focusLostVO(a, lostID)
 			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {

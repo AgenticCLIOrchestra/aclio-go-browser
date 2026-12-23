@@ -14,7 +14,8 @@ import (
 // staying marked for another drop; with nothing marked a drop plays the
 // not-found sound. "Drop Marked Item", given a key in a User command set,
 // drops on the hot spot whose number comes next. VoiceOver says nothing for
-// any of it, and NVDA hears nothing.
+// the drag itself, but the web area when it takes focus off a focused
+// element (focusLostVO); NVDA hears nothing.
 func TestE2EVoiceOverDragAndDrop(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>DnD</title>

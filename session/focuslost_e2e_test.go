@@ -37,13 +37,13 @@ func TestE2EFocusLost(t *testing.T) {
 		{"hidden", `<input id="ID" aria-label="Name">`, `document.getElementById('ID').style.display = 'none'`},
 		{"blurred", `<button id="ID">Blur me</button>`, `document.getElementById('ID').blur()`},
 	}
-	for _, mode := range []action.NVDAMode{action.NVDAModeFocus, action.NVDAModeBrowse} {
+	for _, mode := range []action.NVDAMode{action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeSleep} {
 		for _, c := range cases {
 			id := string(mode) + c.label
 			html := strings.ReplaceAll(c.html, "ID", id)
 			setUp(html, id)
-			if mode == action.NVDAModeBrowse {
-				do(t, b, nvdaMode(action.NVDAModeBrowse))
+			if mode != action.NVDAModeFocus {
+				do(t, b, nvdaMode(mode))
 				heardBoth(t, b, "", 300*time.Millisecond)
 			} else if got := NVDAMode(b); got != action.NVDAModeFocus {
 				t.Fatalf("%s %s: mode before %q", mode, c.label, got)
