@@ -126,9 +126,15 @@ func TestE2EFocusEnteredActiveDescendantContainer(t *testing.T) {
 	}
 
 	do(t, b, js(`document.getElementById('fruit').focus()`))
-	_, nvda = heardBoth(t, b, "1 of 2", 2*time.Second)
+	vo, nvda := heardBoth(t, b, "1 of 2", 2*time.Second)
 	if want := []string{"Fruit", "list", "Apple", "1 of 2"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("list box: NVDA %q, want %q", nvda, want)
+	}
+	// VoiceOver's focus is the option too (Chromium posts its focus change
+	// for it on macOS), said as a focused option, the list box unsaid
+	// (preset.voDescendantFocus, preset.voUnsaidOnEntry).
+	if want := []string{"Apple", "selected", "1 of 2"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("list box: VoiceOver %q, want %q", vo, want)
 	}
 
 	do(t, b, js(`document.getElementById('files').focus()`))

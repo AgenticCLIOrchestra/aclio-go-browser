@@ -1034,7 +1034,9 @@ func TestE2ENotSelected(t *testing.T) {
 	b := openAnnouncing(t, liveServer(t), "/multi")
 	do(t, b, press("Tab"))
 	vo, nvda := heardBoth(t, b, "", time.Second)
-	if want := []string{"Fruit", "list box", "Apple", "selected", "1 of 3"}; !reflect.DeepEqual(vo, want) {
+	// VoiceOver's focus is the active descendant, the list box unsaid
+	// (preset.voDescendantFocus).
+	if want := []string{"Apple", "selected", "1 of 3"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("enter: VoiceOver %q, want %q", vo, want)
 	}
 	if want := []string{"Fruit", "list", "Apple", "1 of 3"}; !reflect.DeepEqual(nvda, want) {

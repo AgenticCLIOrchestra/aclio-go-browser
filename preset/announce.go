@@ -1013,8 +1013,8 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		if prev != nil {
 			prevCtx = voFocusContext(prev)
 		}
-		// A menu's active descendant is VoiceOver's focus, the menu a
-		// container entered (voDescendantFocus).
+		// A menu's or list box's active descendant is VoiceOver's focus,
+		// the menu or list box a container entered (voDescendantFocus).
 		ctx := voFocusContext(cur)
 		tree, nested, inTree := voOutlineOf(cur)
 		if inTree {
@@ -2408,10 +2408,11 @@ func listSizeVoiceOver(role string, items int) string {
 }
 
 // voDescendantFocus reports whether VoiceOver's focus, fe focused, is fe's
-// active descendant, fe one of its containers: fe is a menu or menu bar
-// whose active descendant is inside it, there and not ignored. On macOS
-// Chromium posts NSAccessibilityFocusedUIElementChangedNotification for
-// the active descendant (BrowserAccessibilityManager's
+// active descendant, fe one of its containers: fe is a menu, menu bar or
+// list box (voDescendantFocusRoles) whose active descendant is inside it,
+// there and not ignored. On macOS Chromium posts
+// NSAccessibilityFocusedUIElementChangedNotification for the active
+// descendant (BrowserAccessibilityManager's
 // GetFocusFromThisOrDescendantFrame and GetActiveDescendant, which keep fe
 // when it is missing or ignored; FireGeneratedEvent on
 // ACTIVE_DESCENDANT_CHANGED), but for a tree and an editable combo box
@@ -2419,31 +2420,49 @@ func listSizeVoiceOver(role string, items int) string {
 // macOS 26.7.3 and 27.2.1, says a focused menu pointing at its first item
 // as "Summarize menu item (1 of 5) menu Options 5 items": the item, then
 // the menu as any menu entered (voMenuAfterItem), with its items' explicit
-// set size (ContextItem.MenuItems). Only menus are measured: another role
-// (a list box; a grid: gridFocusVoiceOver; a tree: voOutlineOf) and a
-// native <select>'s dropdown (voSelectMenu) keep their speech.
+// set size (ContextItem.MenuItems). A list box gets the same focus change,
+// so its active option is said as a focused option is, the list box a
+// container entered and not said (voUnsaidOnEntry): "Apple selected 1 of
+// 2", as tabbing to an option in a list box says "1-3M selected (1 of 4)"
+// (recorded on macOS 26.7.3 and 27.2.1). Medium confidence: there is no
+// recording of a list box with an active descendant itself. A grid
+// (gridFocusVoiceOver), a tree (voOutlineOf) and a native <select>'s
+// dropdown (voSelectMenu) keep their speech.
 func voDescendantFocus(fe *FocusedElement) bool {
 	ad := fe.ActiveDescendant
-	if ad == nil || ad.Missing || ad.Ignored || ad.Outside || ad.VoiceOverSelectMenu != nil || !voMenuAfterItem[deref(fe.Role)] {
+	if ad == nil || ad.Missing || ad.Ignored || ad.Outside || ad.VoiceOverSelectMenu != nil || !voDescendantFocusRoles[deref(fe.Role)] {
 		return false
 	}
 	_, _, inTree := voOutlineOf(fe)
 	return !inTree
 }
 
+// voDescendantFocusRoles are the roles of a focused element whose active
+// descendant is VoiceOver's focus (voDescendantFocus): a menu and a menu
+// bar, said after the item (voMenuAfterItem), and a list box, not said
+// (voUnsaidOnEntry).
+var voDescendantFocusRoles = map[string]bool{"menu": true, "menubar": true, "listbox": true}
+
 // voFocusContext is the containers, outermost first, of VoiceOver's focus
 // with fe focused: fe's Context, or with its active descendant the focus
 // (voDescendantFocus) fe too, with the count of items VoiceOver says for
-// it when the item, its child, has an explicit aria-setsize
-// (ContextItem.MenuItems), then the item's own ancestors inside fe.
+// it, a menu or menu bar, when the item, its child, has an explicit
+// aria-setsize (ContextItem.MenuItems), then the item's own ancestors
+// inside fe.
 func voFocusContext(fe *FocusedElement) []ContextItem {
 	if !voDescendantFocus(fe) {
 		return fe.Context
 	}
 	ad := fe.ActiveDescendant
 	ctx := itemContextOf(fe)
-	if ad.AriaSetSize && len(ad.Context) == 0 {
+	if ad.AriaSetSize && len(ad.Context) == 0 && voMenuAfterItem[deref(fe.Role)] {
 		ctx[len(ctx)-1].MenuItems = derefInt(ad.SetSize)
+	}
+	if deref(fe.Role) == "listbox" {
+		// The groups between a list box and its active option are not said:
+		// a focused option in a group says the group's place instead of its
+		// own (voListGroupWords), which an active descendant doesn't have.
+		return ctx
 	}
 	return append(ctx, ad.Context...)
 }
@@ -2453,7 +2472,9 @@ func voFocusContext(fe *FocusedElement) []ContextItem {
 // word and their name if any, the innermost first, with no count of menu
 // items unless it is a focused menu whose active descendant, a child of it,
 // has an explicit aria-setsize ("menu", "Options", "5 items";
-// ContextItem.MenuItems, voDescendantFocus); the item keeps its own "N of M"
+// ContextItem.MenuItems, voDescendantFocus, which takes a focused list
+// box's active descendant as the focus too, its list box unsaid:
+// voDescendantFocusRoles); the item keeps its own "N of M"
 // (not one in a group said with its place, whose menu isn't said:
 // voListGroupWords). Real VoiceOver with Chrome, recorded on macOS 26.7.3
 // with Chrome 158, says opening a menu button's menu as "Rename menu item

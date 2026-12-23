@@ -90,8 +90,10 @@ func TestE2ENVDAPosition(t *testing.T) {
 	focus("#cherry", []string{"Fruit", "list", "Cherry", "3 of 5"}, []string{"Cherry", "selected", "1 of 1"})
 	key("NVDA+Tab", []string{"Cherry", "list item", "focused", "selected", "3 of 5"})
 	key("NVDA+Numpad5", []string{"Cherry", "list item", "focused", "selected", "3 of 5"})
-	// An active descendant's too.
-	focus("#veg", []string{"Veg", "list", "Leek", "4 of 5"}, []string{"Veg", "list box", "Leek", "selected", "1 of 1"})
+	// An active descendant's too, VoiceOver's focus as on macOS Chromium
+	// posts its focus change for it, the list box unsaid
+	// (preset.voDescendantFocus).
+	focus("#veg", []string{"Veg", "list", "Leek", "4 of 5"}, []string{"Leek", "selected", "1 of 1"})
 	key("NVDA+Tab", []string{"Leek", "list item", "focused", "selected", "4 of 5"})
 	// Focus entering the menu says nothing for it in NVDA, which cancels its
 	// speech instead (preset.NVDAFocusCancel). VoiceOver with Chrome says it
@@ -108,7 +110,7 @@ func TestE2ENVDAPosition(t *testing.T) {
 	focus("#big", []string{"Sizes", "list", "Big", "6 of 6"}, []string{"Big", "selected", "6 of 6"})
 	// aria-setsize alone, on wrapped options (an active descendant's): the
 	// place is Chromium's, through the wrappers, for VoiceOver too.
-	focus("#counts", []string{"Counts", "list", "Three", "3 of 10"}, []string{"Counts", "list box", "Three", "selected", "3 of 10"})
+	focus("#counts", []string{"Counts", "list", "Three", "3 of 10"}, []string{"Three", "selected", "3 of 10"})
 	// aria-posinset alone: the size is at least the position.
 	focus("#fourth", []string{"Ranks", "list", "Fourth", "4 of 4"}, []string{"Fourth", "selected", "4 of 4"})
 }
