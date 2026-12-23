@@ -184,7 +184,7 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	a.nvda.braille.msg = false
 	a.nvda.reviewMode = reviewScreen
 	if res := press("braille:routing10+routing12+routing11"); !reflect.DeepEqual(said(), []string{"Unable to select text in this control"}) {
-	a.nvda.reviewMode = reviewObject
+		a.nvda.reviewMode = reviewObject
 		t.Errorf("selectRange in screen review: %q, NVDA %q", res, said())
 	}
 	a.nvda.braille.msg = false
@@ -350,6 +350,78 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	}
 }
 
+// Formatting display Tags (getFormatFieldBraille's _getFormattingTags):
+// browse mode's line has each run's formatting tags before it where its
+// formatting changes from the run before, bold's and a spelling error's,
+// mapped to the run's start; Liblouis, the default, shows none. The
+// document's format field cache is kept across lines and renderings: a line
+// whose last run is bold, shown again, starts with bold's end tag.
+func TestNVDABrailleFormattingTags(t *testing.T) {
+	_, a := nvdaBrailleTestBrowser()
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2", "6"),
+		axn("2", "1", "paragraph", false, "", "3", "4", "5"),
+		axn("3", "2", "StaticText", true, "Some"),
+		axn("4", "2", "StaticText", true, "bold"),
+		axn("5", "2", "StaticText", true, "text"),
+		axn("6", "1", "paragraph", false, "", "7"),
+		axn("7", "6", "StaticText", true, "teh cat"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	dom := pageDOM{
+		display: map[int]string{2: "block", 6: "block"},
+		formats: map[int]preset.TextFormat{3: {}, 4: {Bold: true}, 5: {}, 7: {}},
+		marks:   map[int]markedText{7: {text: "teh cat", runs: []markRun{{start: 0, end: 3, marks: textMarks{spelling: true}}}}},
+	}
+	def := preset.NVDADefaults()
+	if buf := vbufFromNodes(nodes, dom, &def); nvdaBrailleLineText(a, buf, 0) != "Some bold text" || nvdaBrailleLineText(a, buf, 1) != "teh cat" {
+		t.Errorf("Liblouis: %q, %q", nvdaBrailleLineText(a, buf, 0), nvdaBrailleLineText(a, buf, 1))
+	}
+	set := preset.NVDADefaults()
+	set.BrailleFontFormattingDisplay = preset.NVDAFontFormattingTags
+	preset.SetNVDAFontAttributeReporting(&set, 3) // speech and braille
+	preset.SetNVDASpellingErrorFlags(&set, 5)
+	buf := vbufFromNodes(nodes, dom, &set)
+	text, offs, content := nvdaBrailleLineCells(a, buf, 0, nil)
+	if want := "Some ⣋⠃⣙ bold ⣋⡃⣙ text"; text != want {
+		t.Errorf("bold: %q, want %q", text, want)
+	}
+	// "Some" 0-3; bold's tag and the blank cells around it map to "bold"
+	// (5), its end tag's to "text" (10); none of them is content.
+	wantOffs := []int{0, 1, 2, 3, 5, 5, 5, 5, 5, 5, 6, 7, 8, 10, 10, 10, 10, 10, 10, 11, 12, 13}
+	if !reflect.DeepEqual(offs, wantOffs) || content[4] || content[6] || !content[9] || content[16] || !content[18] {
+		t.Errorf("bold's offsets %v (content %v), want %v", offs, content, wantOffs)
+	}
+	if got, want := nvdaBrailleLineText(a, buf, 1), "⣋⠑⣙ teh ⣋⡑⣙ cat"; got != want {
+		t.Errorf("misspelt word: %q, want %q", got, want)
+	}
+	// The document's cache: "text" isn't bold, so the next line has no end
+	// tag; a line ending in bold, then shown again, starts with its end.
+	var fc preset.NVDABrailleFormatCache
+	if got, _, _ := nvdaBrailleLineCells(a, buf, 0, &fc); got != "Some ⣋⠃⣙ bold ⣋⡃⣙ text" {
+		t.Errorf("first rendering: %q", got)
+	}
+	if got, _, _ := nvdaBrailleLineCells(a, buf, 1, &fc); got != "⣋⠑⣙ teh ⣋⡑⣙ cat" {
+		t.Errorf("next line: %q", got)
+	}
+	fc = preset.NVDABrailleFormatCache{Last: preset.TextFormat{Bold: true}, Seen: true}
+	if got, want := nvdaBrailleLineText(a, buf, 1), "⣋⠑⣙ teh ⣋⡑⣙ cat"; got != want {
+		t.Errorf("a line alone: %q, want %q", got, want)
+	}
+	if got, want := func() string { s, _, _ := nvdaBrailleLineCells(a, buf, 1, &fc); return s }(), "⣋⡃⠑⣙ teh ⣋⡑⣙ cat"; got != want {
+		t.Errorf("after a bold run: %q, want %q", got, want)
+	}
+	// Browse mode's display keeps the document's cache.
+	a.nvda.braille.docFormat = preset.NVDABrailleFormatCache{}
+	nvdaBrailleLine(a, buf, 0, 0, false)
+	nvdaBrailleLine(a, buf, 0, 0, false)
+	if got := preset.NVDABrailleCellsOf(a.nvda.braille.raw); got != "Some ⣋⠃⣙ bold ⣋⡃⣙ text" {
+		t.Errorf("shown again: %q", got)
+	}
+}
+
 // The review cursor's line: marked with cursorShapeReview (dot 8) under
 // its cell, each field's text before its content; a routing key on a
 // character moves the review cursor there, nothing said; on the cursor's
@@ -372,7 +444,7 @@ func TestNVDABrailleReviewRouting(t *testing.T) {
 	if len(buf.lines) == 0 {
 		t.Fatal("no lines")
 	}
-	text, offs, content := nvdaBrailleLineCells(a, buf, 0)
+	text, offs, content := nvdaBrailleLineCells(a, buf, 0, nil)
 	if text != "Go lnk Home now" {
 		t.Fatalf("line %q", text)
 	}
@@ -577,7 +649,7 @@ func TestNVDABrailleReviewRoutingRichEditor(t *testing.T) {
 		rt.lines = append(rt.lines, fieldLine{start: start, end: len(rt.text), brk: true})
 		rt.bufLines = append(rt.bufLines, l)
 		rt.text = append(rt.text, '\n')
-		t0, _, _ := nvdaBrailleLineCellsIn(a, buf, l, ed)
+		t0, _, _ := nvdaBrailleLineCellsIn(a, buf, l, ed, nil)
 		lines = append(lines, t0)
 	}
 	// Browse mode's line has the editor's field too; the editor's, not.

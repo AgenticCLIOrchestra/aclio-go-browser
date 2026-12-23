@@ -343,8 +343,9 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		}
 	case "toggleReportSpellingErrorsInBraille":
 		// reportSpellingErrors2 ^ BRAILLE. Braille shows spelling errors
-		// only with fontFormattingDisplay Tags, not its default Liblouis,
-		// so what the display shows doesn't change.
+		// only with fontFormattingDisplay Tags, not its default Liblouis
+		// (preset.NVDABrailleFormattingTags), from the next time a region
+		// is rendered: the script itself leaves the display as it is.
 		v := preset.NVDASpellingErrorFlags(*s) ^ 4
 		preset.SetNVDASpellingErrorFlags(s, v)
 		if v&4 != 0 {

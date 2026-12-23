@@ -1,6 +1,7 @@
 package preset
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -491,6 +492,45 @@ func TestNVDABrailleFieldsPresentation(t *testing.T) {
 		if got := NVDABrailleField(nil, c.s, input, c.c); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
+	}
+	// Formatting display Tags, font attributes and spelling errors in
+	// speech and braille: a field's runs of formatting
+	// (TextInfoRegion._addTextWithFields) each have their tags before them,
+	// a blank cell between, the field text mapped to the run's start. The
+	// cache is the field's: shown again, the line after a bold end starts
+	// with bold's end tag. By default, nothing changes.
+	tags := with(func(s *NVDASettings) {
+		s.BrailleFontFormattingDisplay = NVDAFontFormattingTags
+		SetNVDAFontAttributeReporting(s, 3)
+		SetNVDASpellingErrorFlags(s, 5)
+	})
+	plain, misspelt, bold := TextFormat{}, TextFormat{SpellingError: true}, TextFormat{Bold: true}
+	formats := []TextFormat{misspelt, misspelt, misspelt, plain, plain, plain, plain}
+	if _, _, _, ok := NVDABrailleTaggedLine(nil, NVDADefaults(), "teh cat", formats, nil); ok {
+		t.Error("default settings: the line has tags")
+	}
+	var fc NVDABrailleFormatCache
+	text, offs, content, ok := NVDABrailleTaggedLine(nil, *tags, "teh cat", formats, &fc)
+	if want := "⣋⠑⣙ teh ⣋⡑⣙  cat"; text != want || !ok {
+		t.Errorf("misspelt word: %q %v, want %q", text, ok, want)
+	}
+	if want := []int{0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 4, 5, 6}; !slices.Equal(offs, want) {
+		t.Errorf("misspelt word's offsets %v, want %v", offs, want)
+	}
+	if want := []bool{false, false, false, false, true, true, true, false, false, false, false, false, true, true, true, true}; !slices.Equal(content, want) {
+		t.Errorf("misspelt word's content %v, want %v", content, want)
+	}
+	if got, want := NVDABrailleField(nil, tags, input, NVDABrailleCaret{Value: "teh cat", Line: text, First: true, Cursor: 1, Offs: offs, Content: content}),
+		"Name edt ⣋⠑⣙ teh ⣋⡑⣙  cat\n              ⣀"; got != want {
+		t.Errorf("misspelt word in the field: %q, want %q", got, want)
+	}
+	fc = NVDABrailleFormatCache{}
+	ab := []TextFormat{plain, plain, bold}
+	if text, _, _, _ := NVDABrailleTaggedLine(nil, *tags, "a b", ab, &fc); text != "a  ⣋⠃⣙ b" {
+		t.Errorf("bold to the end: %q", text)
+	}
+	if text, _, _, _ := NVDABrailleTaggedLine(nil, *tags, "a b", ab, &fc); text != "⣋⡃⣙ a  ⣋⠃⣙ b" {
+		t.Errorf("bold to the end, shown again: %q, want bold's end tag first (the cache kept)", text)
 	}
 	for review, want := range map[bool]rune{false: '⣿', true: '⢀'} {
 		s := NVDADefaults()

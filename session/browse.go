@@ -446,6 +446,7 @@ func passThroughDone(st *nvdaState) {
 func resetCursor(st *nvdaState) {
 	st.line, st.offset, st.anchor, st.url, st.stack = 0, 0, 0, "", nil
 	st.sel, st.format, st.browseIndent = nil, formatCache{}, ""
+	st.braille.docFormat = preset.NVDABrailleFormatCache{} // the new document's braille format field cache
 }
 
 // NVDAMode is b's simulated NVDA mode: action.NVDAModeFocus until an

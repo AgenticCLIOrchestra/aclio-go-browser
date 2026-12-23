@@ -111,6 +111,31 @@ type nvdaBrailleState struct {
 	msgText                string
 	msgPan                 int
 	input                  nvdaBrailleInput
+	// docFormat is browse mode's document's braille format field cache
+	// (the virtual buffer's _brailleFormatFieldAttributesCache: its lines,
+	// browse mode's and review's, in the order rendered), emptied with a new
+	// document; fieldFormat the focused field's (a plain text field's or a
+	// rich text editor's, its NVDAObject's), by its node, emptied when it
+	// gains focus (a new NVDAObject). See preset.NVDABrailleFormatCache.
+	docFormat   preset.NVDABrailleFormatCache
+	fieldFormat map[int]*preset.NVDABrailleFormatCache
+}
+
+// nvdaBrailleFieldFormat is focused field node's braille format field
+// cache (nvdaBrailleState.fieldFormat), new when fresh is set (the field
+// gained focus).
+func nvdaBrailleFieldFormat(st *nvdaBrailleState, node int, fresh bool) *preset.NVDABrailleFormatCache {
+	if st.fieldFormat == nil {
+		st.fieldFormat = map[int]*preset.NVDABrailleFormatCache{}
+	}
+	c, ok := st.fieldFormat[node]
+	if !ok || fresh {
+		// Only the focus's is kept: an object focused again is a new one.
+		clear(st.fieldFormat)
+		c = &preset.NVDABrailleFormatCache{}
+		st.fieldFormat[node] = c
+	}
+	return c
 }
 
 // nvdaBrailleKind is what a region of the main buffer is.
@@ -573,6 +598,7 @@ func nvdaBrailleFieldFocus(a *announcer, fe *preset.FocusedElement) bool {
 	if !c.OK {
 		return false
 	}
+	nvdaBrailleFieldFormat(&a.nvda.braille, fe.NodeID, true) // a new NVDAObject: its format field cache empty
 	nvdaBrailleShowField(a, fe, c, rt, false)
 	return true
 }
@@ -614,8 +640,11 @@ func nvdaBrailleFieldWrite(a *announcer, fe, attrs *preset.FocusedElement, c fie
 	cc.Untranslated = nvdaBrailleUntranslated(a)
 	cc.UntranslatedCursor = st.input.cursor
 	content := utf8.RuneCountInString(cc.Line) // the line's content's length
+	fc := nvdaBrailleFieldFormat(st, fe.NodeID, false)
 	if c.Rich && rt != nil {
-		nvdaBrailleRichLine(a, *rt, lineStart, &cc)
+		nvdaBrailleRichLine(a, *rt, lineStart, &cc, fc)
+	} else if !c.Rich {
+		nvdaBrailleFieldTags(a, fe, c, lineStart, &cc, fc)
 	}
 	text, base := preset.NVDABrailleFieldLayout(localeOf(a), settingsOf(a), attrs, cc)
 	w := nvdaBrailleWrite{text: text, cursor: -1, sel: -1, update: update}
@@ -697,9 +726,10 @@ func nvdaBrailleFieldWrite(a *announcer, fe, attrs *preset.FocusedElement, c fie
 // (ia2TextMozilla's _getText): the line's cells as browse mode's line has
 // them (nvdaBrailleLineCells), with only the fields inside the editor (its
 // ancestors above it, the editor itself never a field on its line: rootObj
-// is the editor), each cell's content offset in cc.Offs. A blank line keeps
-// its plain text.
-func nvdaBrailleRichLine(a *announcer, rt richText, lineStart int, cc *preset.NVDABrailleCaret) {
+// is the editor), each cell's content offset in cc.Offs, its formatting
+// tags against the editor's format field cache fc. A blank line keeps its
+// plain text.
+func nvdaBrailleRichLine(a *announcer, rt richText, lineStart int, cc *preset.NVDABrailleCaret, fc *preset.NVDABrailleFormatCache) {
 	buf := rt.buf
 	if buf == nil || a.last == nil {
 		return
@@ -712,12 +742,50 @@ func nvdaBrailleRichLine(a *announcer, rt richText, lineStart int, cc *preset.NV
 		if l.start != lineStart || i >= len(rt.bufLines) {
 			continue
 		}
-		text, offs, content := nvdaBrailleLineCellsIn(a, buf, rt.bufLines[i], ed)
+		text, offs, content := nvdaBrailleLineCellsIn(a, buf, rt.bufLines[i], ed, fc)
 		if text == "" {
 			return
 		}
 		cc.Line, cc.Offs, cc.Content = text, offs, content
 		return
+	}
+}
+
+// nvdaBrailleFieldTags puts the formatting tags into plain text field fe's
+// line cc (an <input>'s or <textarea>'s, c's line starting at lineStart),
+// with braille.fontFormattingDisplay Tags and the braille bit of
+// fontAttributeReporting or reportSpellingErrors2 set, as NVDA's
+// TextInfoRegion._addTextWithFields does over the field's IA2 text, whose
+// format fields Chromium gives as runs of its text attributes
+// (preset.NVDABrailleTaggedLine, against the field's cache fc): the font
+// attributes of the field's text (formatJS, as NVDA+F reads them: one run,
+// a field's text being styled whole) and Chrome's spelling markers
+// (fieldSpellRuns). Each cell's offset in the line in cc.Offs; the line is
+// left as it is with no tag.
+func nvdaBrailleFieldTags(a *announcer, fe *preset.FocusedElement, c fieldCaret, lineStart int, cc *preset.NVDABrailleCaret, fc *preset.NVDABrailleFormatCache) {
+	set := nvdaSettingsOf(a.nvda)
+	if cc.Line == "" || !preset.NVDABrailleShowsFormattingTags(set) {
+		return
+	}
+	var font preset.TextFormat
+	if preset.NVDAFontAttributeReporting(set)&2 != 0 && a.cdp != nil {
+		if obj, err := resolveBackend(a.cdp, fe.NodeID, nvdaBrailleGroup); err == nil && obj != "" {
+			var f *preset.TextFormat
+			if callOn(a, obj, formatJS, &f) == nil && f != nil {
+				font = preset.TextFormat{Bold: f.Bold, Italic: f.Italic, Underline: f.Underline, Strike: f.Strike}
+			}
+			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": nvdaBrailleGroup}) //nolint:errcheck // best-effort cleanup
+		}
+	}
+	spell := fieldSpellRuns(a, c)
+	n := utf8.RuneCountInString(cc.Line)
+	formats := make([]preset.TextFormat, n)
+	for i := range formats {
+		formats[i] = font
+		formats[i].SpellingError = spellingAt(spell, lineStart+i)
+	}
+	if text, offs, content, ok := preset.NVDABrailleTaggedLine(localeOf(a), set, cc.Line, formats, fc); ok {
+		cc.Line, cc.Offs, cc.Content = text, offs, content
 	}
 }
 
@@ -941,7 +1009,7 @@ func nvdaBrailleLineWrite(a *announcer, buf *vbuf, l, off int) nvdaBrailleWrite 
 	}
 	lead := len(offs)
 	for i := first; i <= last; i++ {
-		t, o, c := nvdaBrailleLineCells(a, buf, i)
+		t, o, c := nvdaBrailleLineCells(a, buf, i, &a.nvda.braille.docFormat)
 		if t == "" {
 			continue
 		}
@@ -1007,7 +1075,7 @@ func nvdaBrailleLineWrite(a *announcer, buf *vbuf, l, off int) nvdaBrailleWrite 
 // nvdaBrailleLineText is buf's line l as NVDA's braille display shows it
 // (nvdaBrailleLineCells).
 func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
-	text, _, _ := nvdaBrailleLineCells(a, buf, l)
+	text, _, _ := nvdaBrailleLineCells(a, buf, l, nil)
 	return text
 }
 
@@ -1020,9 +1088,13 @@ func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
 // is each cell's offset in the line's text (lineText's), content whether
 // the cell is the line's content: a field's text maps to where its content
 // starts, a field's end text to its content's last character, a blank
-// cell between to the content before (_rawToContentPos).
-func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool) {
-	return nvdaBrailleLineCellsIn(a, buf, l, -1)
+// cell between to the content before (_rawToContentPos). With
+// braille.fontFormattingDisplay Tags, each run of text has its formatting
+// tags before it (preset.NVDABrailleFormattingTags) where its formatting
+// changed from the run before, against format field cache fc (nil: one
+// emptied for the line, as when nothing was rendered before it).
+func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int, fc *preset.NVDABrailleFormatCache) (string, []int, []bool) {
+	return nvdaBrailleLineCellsIn(a, buf, l, -1, fc)
 }
 
 // nvdaBrailleLineCellsIn is nvdaBrailleLineCells with only the fields inside
@@ -1030,7 +1102,10 @@ func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool
 // line, whose compound text NVDA walks up to the editor and no further
 // (ia2TextMozilla's _getText: rootObj is the editor). A field segment that
 // is root or above it is its content alone.
-func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int, []bool) {
+func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int, fc *preset.NVDABrailleFormatCache) (string, []int, []bool) {
+	if fc == nil {
+		fc = &preset.NVDABrailleFormatCache{}
+	}
 	loc := localeOf(a)
 	set := preset.NVDADefaults()
 	if buf.settings != nil {
@@ -1073,6 +1148,35 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 		next = last + 1
 		return p
 	}
+	// tagged appends text segment s, each run of its formatting a format
+	// field: its formatting tags against the field cache fc before its text
+	// (getFormatFieldBraille, nothing unless braille.fontFormattingDisplay
+	// is Tags), mapped to where the run's text starts, the text before them
+	// content as content's is; the runs without tags join the text before.
+	tagged := func(s vbufSeg) {
+		texts, formats := formatPieces(buf, s)
+		runes := []rune(s.text)
+		base, from, pos := next, 0, 0
+		for i, t := range texts {
+			n := utf8.RuneCountInString(t)
+			if tag := fc.Tags(loc, set, formats[i]); tag != "" {
+				if pos > from {
+					out = append(out, part{text: strings.TrimRight(string(runes[from:pos]), " \t\n\r\v\f"), off: base + from, content: true})
+				}
+				lead := n - utf8.RuneCountInString(strings.TrimLeft(t, " \t\n\r\v\f"))
+				out = append(out, part{text: tag, off: base + pos + min(lead, max(n-1, 0))})
+				from = pos
+			}
+			pos += n
+		}
+		if from == 0 {
+			out = append(out, content(s.text))
+			return
+		}
+		out = append(out, part{text: string(runes[from:]), off: base + from, content: true})
+		last = base + len(runes)
+		next = last + 1
+	}
 	inRoot := func(n int) bool { return root < 0 || n != root && buf.isInside(n, root) }
 	stackIn := func(s vbufSeg) []int {
 		to := segStack(buf, s)
@@ -1109,6 +1213,9 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 			if s.text != "" {
 				out = append(out, content(s.text))
 			}
+		case s.text != "" && buf.nodes[s.node].internal != "ListMarker":
+			inClickable = false
+			tagged(s)
 		case s.text != "":
 			inClickable = false
 			out = append(out, content(s.text))

@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.401.0] - 2026-12-23
+
+### Added
+- NVDA braille display (`Preset.NVDABraille`): the Braille panel's "Formatting display" (`braille.fontFormattingDisplay`, NVDA's `FontFormattingBrailleModeFlag` feature flag), new `NVDASettings.BrailleFontFormattingDisplay`: `NVDAFontFormattingDefault` (Liblouis, in `NVDADefaults()`), `NVDAFontFormattingLiblouis` or `NVDAFontFormattingTags`, validated, a profile key, saved and reverted with NVDA+Control+C / NVDA+Control+R; its combo box ("Formatting display": Default (Liblouis) / Liblouis / Tags) is in the panel's follow cursors group right after "Show selection". New `preset.NVDABrailleFontFormattingDisplayOf` and `NVDABrailleShowsFormattingTags`
+  - With Tags, the display shows NVDA's formatting tags (`getFormatFieldBraille`'s `_getFormattingTags`, `braille/formatting.py`) where the formatting reported in braille changes: between ⣋ and ⣙, the start marker of each attribute that starts and the end marker of each that ends, in NVDA's order, bold ⠃ / ⡃, italic ⠊ / ⡊, underline ⠥ / ⡥, strikethrough ⠎ / ⡎, spelling error ⠑ / ⡑, grammar error ⠛ / ⡛; the font attributes' with `fontAttributeReporting`'s braille bit, the errors' with `reportSpellingErrors2`'s (`FormattingMarker.shouldBeUsed`): "Some ⣋⠃⣙ bold ⣋⡃⣙ text" in browse mode's and review's line and a rich text editor's, "⣋⠑⣙ teh ⣋⡑⣙  cat" in a focused `<textarea>` or `<input>` (its font attributes as NVDA+F reads them, Chrome's spelling markers). A tag is field text: blank cells around it, its cells mapped to the text after it (`_addFieldText`)
+  - The tags are worked out against the format last rendered on the object (`_brailleFormatFieldAttributesCache`, kept on the browse mode document across lines and renderings, on a focused field until it gains focus again): an end tag shows before the next text without the attribute, and a line after one ending in bold starts with ⣋⡃⣙, as NVDA shows it
+  - New `preset.NVDABrailleFormattingTags`, `NVDABrailleFormatCache` and `NVDABrailleTaggedLine`; the text's formatting is taken with the buffer when tags can show, as for speech's font settings
+  - With Liblouis, the default, nothing changes: NVDA passes bold, italic and underline to liblouis as typeforms, which the simulated display, showing print characters, doesn't show
+  - NVDA's speech and VoiceOver's braille and speech are unchanged
+- The agent's prompt names the Tags formatting display (with `Preset.NVDABraille` on)
+- README: **NVDA braille display output**'s Formatting display; the Braille panel's controls; toggleReportSpellingErrorsInBraille; "the font formatting display" removed from Not simulated
+- Tests: new cases in `TestNVDABrailleFieldsPresentation`, `TestNVDASpellingErrorReport`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec` and `TestSettingsPanelBraille`; new `TestNVDABrailleFormattingTags` and `TestE2ENVDABrailleFormattingTags`
+
 ## [0.400.1] - 2026-12-23
 
 ### Fixed
@@ -5635,6 +5648,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.401.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.400.1...v0.401.0
 [0.400.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.400.0...v0.400.1
 [0.400.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.2...v0.400.0
 [0.399.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.1...v0.399.2

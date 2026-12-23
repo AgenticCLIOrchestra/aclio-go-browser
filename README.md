@@ -1992,12 +1992,35 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
       disabled with braille tethered to focus): in document review over browse mode's document (a focused text
       field's own caret isn't moved), routing the review cursor moves the caret there too with braille tethered automatically and anything
       but Never, or tethered to review and Always (`_routingShouldMoveSystemCaret`); otherwise the review cursor
-      only. Spelling errors in braille (`reportSpellingErrors2`'s braille bit) only show with the font formatting
-      display "tags", which isn't simulated (liblouis is NVDA's default): the display is unchanged.
+      only.
+    - Formatting display (`braille.fontFormattingDisplay`, `BrailleFontFormattingDisplay`, NVDA's
+      `FontFormattingBrailleModeFlag` feature flag: Default (Liblouis), Liblouis, Tags; in the panel right after Show
+      selection): what shows the font attributes reported in braille (the braille bit of the Document Formatting
+      panel's font attributes, `fontAttributeReporting`'s `OutputMode.BRAILLE`, "Braille" or "Speech and braille")
+      and spelling and grammar errors (`reportSpellingErrors2`'s braille bit, toggleReportSpellingErrorsInBraille).
+      With Tags, `getFormatFieldBraille` adds formatting tags (`braille/formatting.py`) to the text where its
+      formatting changes: between ⣋ and ⣙ (`FormatTagDelimiter`), the start marker of each attribute that starts and
+      the end marker (dot 7 added) of each that ends, in NVDA's order: bold ⠃ / ⡃, italic ⠊ / ⡊, underline ⠥ / ⡥,
+      strikethrough ⠎ / ⡎, spelling error ⠑ / ⡑, grammar error ⠛ / ⡛, each only with its braille bit set
+      (`FormattingMarker.shouldBeUsed`): "Some ⣋⠃⣙ bold ⣋⡃⣙ text", "⣋⠃⠊⣙" for bold italic. A tag is field text: a
+      blank cell before it (after text) and after it, its cells mapped to the start of the text it precedes (a
+      routing key there goes to that text; the cursor never sits on it). It shows in browse mode's line and
+      review's, a rich text editor's line, and a focused `<input>`'s or `<textarea>`'s line (its font attributes as
+      NVDA+F reads them, and Chrome's spelling markers: "⣋⠑⣙ teh ⣋⡑⣙  cat", the field's own space kept after the
+      tag's blank cell); a list marker's and a control's own text (a link's, a button's) have none, as NVDA's speech
+      of them has no formatting here. The tags are worked out against the format of the text rendered last, which
+      NVDA keeps on the object (`_brailleFormatFieldAttributesCache`: the browse mode document, or the focused
+      field, emptied when it gains focus) across lines and renderings: an end tag shows before the next text
+      without the attribute, none at a line's end, so the line after a run of bold that ends a line starts with
+      "⣋⡃⣙", and so does that line shown again. With Liblouis (the default) NVDA passes bold, italic and underline to
+      liblouis as typeforms (`_getTypeformFromFormatField`) and spelling errors not at all; the simulated display
+      shows print characters, not liblouis' cells, so nothing of the formatting shows. With Tags and a braille bit set,
+      the text's formatting is taken with the buffer, as it is for speech's font settings.
     The agent's prompt names each when it differs from NVDA's default (with `Preset.NVDABraille` on).
-  - Not simulated: formatting, automatic scrolling's movement (NVDA+Alt+K's
-    state is kept, the window doesn't move by itself), contracted braille input, the display's own key names in
-    input help, the Braille Viewer (toggleBrailleViewer), and the font formatting display (`fontFormattingDisplay`).
+  - Not simulated: formatting other than the tags (liblouis' typeforms with the default Liblouis formatting
+    display), automatic scrolling's movement (NVDA+Alt+K's state is kept, the window doesn't move by itself),
+    contracted braille input, the display's own key names in input help, and the Braille Viewer
+    (toggleBrailleViewer).
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
@@ -3749,7 +3772,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     paragraph (`BrailleReadByParagraph`, off), Paragraph start marker (No paragraph start marker (default) / Double space (  ) /
     Pilcrow (¶), `BrailleParagraphStartMarker`; enabled with Read by paragraph), Focus context presentation (Fill display
     for context changes / Always fill display / Only when scrolling back, `BrailleFocusContextPresentation`), Show
-    selection (Default (Enabled) / Disabled / Enabled, `BrailleShowSelection`), Speak character when routing cursor in
+    selection (Default (Enabled) / Disabled / Enabled, `BrailleShowSelection`), Formatting display (Default (Liblouis) /
+    Liblouis / Tags, `BrailleFontFormattingDisplay`), Speak character when routing cursor in
     text (`BrailleSpeakOnRouting`, off), Speak when navigating by line or paragraph (`BrailleSpeakOnNavigatingByUnit`,
     off), then, outside the group and always enabled (the braille mode on speech output leaves them enabled, as NVDA's
     panel adds them to itself, not the group), Text wrap (a `FeatureFlagCombo`: Default (At word boundaries) / Off /
@@ -4520,8 +4544,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     with the braille mode on speech output. braille_cycleUnicodeNormalization (never blocked) moves
     `BrailleUnicodeNormalization` on, saying "Braille Unicode normalization Enabled" / "… default (Disabled)".
     toggleReportSpellingErrorsInBraille (`SCRCAT_DOCUMENTFORMATTING`) toggles `reportSpellingErrors2`'s braille bit,
-    saying "Report errors in braille on" / "… off"; braille only shows them with the "tags" font formatting display,
-    which isn't simulated, so the display is unchanged.
+    saying "Report errors in braille on" / "… off"; braille only shows them with the Braille panel's Formatting display
+    Tags (`BrailleFontFormattingDisplay`), as ⣋⠑⣙ … ⣋⡑⣙, from the next time the display's region is shown (the
+    script leaves the display as it is).
 
   The others report something or open the settings dialog, changing nothing:
   - **readLineStartToCaret, readCaretToLineEnd** (NVDA 2027.2, `SCRCAT_SYSTEMCARET`): the line at the caret cut
@@ -5089,7 +5114,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   or paragraph and Interrupt speech while scrolling and its presentation settings (`BrailleShowMessages`, `BrailleMessageTimeout`,
   `BrailleSpeakOnRouting`, `BrailleSpeakOnNavigatingByUnit`, `BrailleInterruptSpeechWhileScrolling`,
   `BrailleShowCursor`, `BrailleCursorShapeFocus`, `BrailleCursorShapeReview`, `BrailleShowSelection`,
-  `BrailleFocusContextPresentation`, `BrailleTextWrap`, `BrailleUnicodeNormalization`,
+  `BrailleFocusContextPresentation`, `BrailleTextWrap`, `BrailleUnicodeNormalization`, `BrailleFontFormattingDisplay`,
   `BrailleReviewRoutingMovesSystemCaret`, `BrailleReadByParagraph`, `BrailleParagraphStartMarker`, which a
   configuration profile can override). With `Preset.NVDABraille` on, their results tell of the simulated display instead of
   "there is no braille display": what it follows after NVDA+Control+T, that it shows NVDA's speech (so no "NVDA
