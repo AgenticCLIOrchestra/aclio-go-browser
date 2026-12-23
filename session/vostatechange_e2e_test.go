@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,6 +86,30 @@ grid.addEventListener('keydown', ev => { if (ev.key === ' ') { ev.preventDefault
 		}
 		if _, vo, _ := browseStep(t, b, step); !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("%s: VoiceOver %q, want %q", c.name, vo, c.want)
+		}
+	}
+}
+
+// Case 41: Tab onto a toggle button with aria-expanded says no "collapsed",
+// as real VoiceOver with Chrome doesn't (macOS 26.7.3 and 27.2.1): Chromium
+// exposes a toggle button as a check box. A plain button with aria-expanded
+// keeps it.
+func TestE2EVoiceOverToggleButtonExpanded(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Period</title>
+<button id="start">Start</button>
+<div role="group" aria-label="Custom period type"><button aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Static period</button> <button aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Relative period</button></div>
+<button aria-expanded="false">Filter details</button>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	browseStep(t, b, js(`document.getElementById('start').focus()`))
+	for _, want := range [][]string{
+		{"Static period", "toggle button", "Custom period type", "group"},
+		{"Relative period", "toggle button"},
+		{"Filter details", "collapsed", "button"},
+	} {
+		// The hints follow (VoiceOverHint).
+		if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) || slices.Contains(vo, "collapsed") != (want[1] == "collapsed") {
+			t.Errorf("Tab: VoiceOver %q, want it to start %q", vo, want)
 		}
 	}
 }

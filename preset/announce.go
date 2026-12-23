@@ -69,6 +69,10 @@ type wording struct {
 	// headingRoleFirst says a heading's role words before its name
 	// (VoiceOverOptions.HeadingRoleFirst).
 	headingRoleFirst bool
+	// keepExpanded keeps a toggle button's "collapsed" / "expanded"
+	// (voUnsaidExpanded): set only when it is read again because its
+	// aria-expanded changed (voExpandedReread), which wasn't measured.
+	keepExpanded bool
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -645,14 +649,18 @@ var setRoles = map[string]bool{
 //     voToggleWords; the radio and menu item ones and "mixed" are inferred
 //     from Chromium, not recorded), and expanding or collapsing anything
 //     but a row, tree item or combo box reads it as on focus, without its
-//     context ("Filter details", "expanded", "button"; voExpandedReread).
+//     context ("Filter details", "expanded", "button"; voExpandedReread;
+//     a toggle button keeps its "expanded" / "collapsed" there, not
+//     measured).
 //   - Nothing changed, nothing is focused, or the element is ignored:
 //     nothing (an empty slice).
 //
 // The wording is modelled on VoiceOver. The order within an element is name,
 // value, states, role, position, description (a native <select>, a file
 // input and a meter say their value before their name; a link keyboard focus
-// reaches says its states and role first, voRoleFirst).
+// reaches says its states and role first, voRoleFirst). A toggle button
+// (a button with aria-pressed) says no "collapsed" / "expanded"
+// (voUnsaidExpanded).
 func Announce(cur, prev *FocusedElement, lang Language) []string {
 	return AnnounceWith(cur, prev, lang, VoiceOverOptions{})
 }
@@ -1016,8 +1024,11 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
 	case voExpandedReread(now, before):
 		// The control again, as on focus: its value and other states are
-		// in it, so nothing more of it is said.
-		out = append(out, announceElement(now, w, nil)...)
+		// in it, so nothing more of it is said. A toggle button keeps its
+		// new expanded state here (not measured).
+		rw := w
+		rw.keepExpanded = true
+		out = append(out, announceElement(now, rw, nil)...)
 	case voToggleChanged(now, before):
 		out = append(out, voToggleWords(now, w)...)
 		// Its name and checked or pressed word are said; what else changed
@@ -1385,11 +1396,13 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // ignored element says nothing. A control set to Custom in VoiceOver's
 // "Additional options" (w.controls) says its parts in its order instead
 // (announceInOrder). A link keyboard focus reaches says its states and role
-// before its name (voRoleFirst).
+// before its name (voRoleFirst). A toggle button's "collapsed" / "expanded"
+// isn't said (voUnsaidExpanded).
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
 	}
+	e = voUnsaidExpanded(e, w)
 	var out []string
 	value := voiceOverValue(e)
 	if isMeter(e) && e.nameFromLabelledBy {
@@ -1456,6 +1469,32 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		out = appendNonEmpty(out, e.description)
 	}
 	return appendKeyShortcutsVoiceOver(out, e)
+}
+
+// voToggleButton reports whether e is Chromium's toggle button: a button
+// with aria-pressed (AXObject::ButtonRoleType, ahead of any popup).
+func voToggleButton(e element) bool {
+	return e.role == "button" && e.state.Pressed != nil
+}
+
+// voUnsaidExpanded is e without its expanded state when it is a toggle
+// button (voToggleButton) and w doesn't keep it (wording.keepExpanded).
+// Chromium exposes a toggle button to macOS as a check box
+// (kToggleButton -> NSAccessibilityCheckBoxRole, subrole AXToggleButton,
+// ax_platform_node_cocoa.mm), its pressed state as its value. It lists
+// AXExpanded too (browser_accessibility_cocoa.mm), but VoiceOver reads the
+// check box-style control with its value word and role only: recorded on
+// macOS 26.7.3 and 27.2.1 with Chrome, Tab onto <button aria-pressed="false"
+// aria-haspopup="dialog" aria-expanded="false"> says "Static period",
+// "toggle button", not "collapsed". Not measured: a pressed one with
+// aria-expanded="true", one without aria-haspopup (both inferred the same),
+// and aria-expanded changing on a focused one (voExpandedReread keeps the
+// word).
+func voUnsaidExpanded(e element, w wording) element {
+	if voToggleButton(e) && !w.keepExpanded {
+		e.state.Expanded = nil
+	}
+	return e
 }
 
 // voRoleFirst reports whether VoiceOver says e's state words and role word
@@ -1732,7 +1771,7 @@ func popupWord(e element) string {
 		return voSelectPopupWord
 	case isComboBox(e):
 		return comboBoxPopupWord(e)
-	case e.role == "button" && e.state.HasPopup != nil && e.state.Pressed == nil &&
+	case e.role == "button" && e.state.HasPopup != nil && !voToggleButton(e) &&
 		!isDisclosureTriangle(e) && !isFileInput(e):
 		return voPopupWords[*e.state.HasPopup]
 	}
@@ -2059,7 +2098,9 @@ func voSelectionReread(cur, prev *FocusedElement) (item element, ok bool) {
 }
 
 // stateWords are e's states as spoken, in a fixed order; a popup's
-// (popupWord) comes before "collapsed" / "expanded".
+// (popupWord) comes before "collapsed" / "expanded". A toggle button's
+// "collapsed" / "expanded" is left out before it gets here on focus and on
+// the VoiceOver cursor (voUnsaidExpanded), not by stateWords.
 func stateWords(e element, w wording) []string {
 	var out []string
 	st := e.state
@@ -2193,7 +2234,7 @@ func roleWord(e element, w wording) string {
 		if isDisclosureTriangle(e) {
 			return voSummaryWord
 		}
-		if e.state.Pressed != nil {
+		if voToggleButton(e) {
 			return "toggle button"
 		}
 		if isFileInput(e) {
