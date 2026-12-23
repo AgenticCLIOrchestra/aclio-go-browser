@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - New `preset.NVDABrailleCaret` fields `Offs` and `Content`, and `preset.NVDABrailleCaretColumns`; a plain text field's line is unchanged
   - VoiceOver's braille (`session/vobraille.go`, `preset/voiceover_braille.go`) and every speech feed are unchanged
 - README: **NVDA braille display output**: a rich text editor's line; "a rich text editor's fields on its line" removed from Not simulated
-- Tests: new cases in `TestNVDABrailleFieldsCaret` and `TestE2ERichEditor`; new `TestNVDABrailleReviewRoutingRichEditor`
+- Tests: new cases in `TestNVDABrailleFieldsCaret` and `TestE2ERichEditor`; new `TestNVDABrailleRichUntranslatedOffsets` and `TestNVDABrailleReviewRoutingRichEditor`
 
 ## [0.399.2] - 2026-12-23
 
