@@ -597,6 +597,12 @@ type ContextItem struct {
 	// enters it (getPropertiesSpeech with OutputReason.FOCUSENTERED). 0 for
 	// none. VoiceOver's speech doesn't use them. Not part of the JSON.
 	NVDAPosInSet, NVDASetSize int `json:"-"`
+	// VoiceOverPosInSet and VoiceOverSetSize are, for a group whose parent
+	// is a list box or menu, its place among that parent's items and groups,
+	// as VoiceOver counts its children: VoiceOver says it after the group
+	// as focus enters it ("YEAR", "group", "2 of 3"; voListGroupWords). 0
+	// for none. NVDA's speech doesn't use them. Not part of the JSON.
+	VoiceOverPosInSet, VoiceOverSetSize int `json:"-"`
 	// DescriptionFromAria is as AXState's: the description is its
 	// aria-description. Not part of the JSON.
 	DescriptionFromAria bool `json:"-"`
@@ -635,10 +641,11 @@ type ContextItem struct {
 	HasFigcaption bool `json:"-"`
 	// NameFrom is where its name comes from (NameSource.From of the first
 	// source not superseded: "aria-label", "aria-labelledby", "contents",
-	// …): VoiceOver says a group in a list box labelled by aria-label or
-	// aria-labelledby as its label then "dimmed"
-	// (VoiceOverLabelledOptGroup). NVDA's speech doesn't use it. Not part of
-	// the JSON.
+	// …): the VoiceOver cursor reads a group in a list box labelled by
+	// aria-label or aria-labelledby as its label then "dimmed", and its
+	// hints skip it (VoiceOverLabelledOptGroup); focus speech says it as
+	// any group in a list box (voListGroupWords). NVDA's speech doesn't use
+	// it. Not part of the JSON.
 	NameFrom string `json:"-"`
 	// NodeID is Chromium's id for its DOM node (backendDOMNodeId, as
 	// FocusedElement's), 0 when unknown: VoiceOver says nothing as focus

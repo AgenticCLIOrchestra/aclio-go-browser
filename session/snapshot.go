@@ -205,6 +205,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.AccessKey = caret.AccessKey
 		fe.BrailleLabel, fe.BrailleRoleDescription = caret.BrailleLabel, caret.BrailleRoleDescription
 		fe.VoiceOverTextField = caret.TextField
+		groupPosition(fe.Context, caret.describedFrom)
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
@@ -279,6 +280,25 @@ type describedFrom struct {
 	// to tell whether Chromium gives VoiceOver its position (ariaPosition).
 	AriaPosInSet *string `json:"ariaPosInSet"`
 	AriaSetSize  *string `json:"ariaSetSize"`
+	// GroupPos and GroupSize are, for an option or menu item in a group
+	// whose parent is a list box or menu, that group's place among the
+	// parent's items and groups (addPos in focusedElementJS), 0 otherwise:
+	// VoiceOver says it after the group ("YEAR group (2 of 3)";
+	// groupPosition).
+	GroupPos  int `json:"voGroupPos"`
+	GroupSize int `json:"voGroupSize"`
+}
+
+// groupPosition gives the innermost item of ctx, when it is a group whose
+// parent is a list box or menu, the place pos of size d measured among
+// that parent's children (describedFrom.GroupPos), which VoiceOver says
+// after it (preset.ContextItem.VoiceOverPosInSet).
+func groupPosition(ctx []preset.ContextItem, d describedFrom) {
+	n := len(ctx)
+	if d.GroupPos <= 0 || d.GroupSize <= 0 || n < 2 || ctx[n-1].Role != "group" || (ctx[n-2].Role != "listbox" && ctx[n-2].Role != "menu") {
+		return
+	}
+	ctx[n-1].VoiceOverPosInSet, ctx[n-1].VoiceOverSetSize = d.GroupPos, d.GroupSize
 }
 
 // ariaPosition is the position VoiceOver reads ("2 of 5") for an element
@@ -1755,6 +1775,16 @@ const focusedElementJS = `function () {
   // a menu bar or in a group inside a menu weren't measured, so those
   // keep the same-role count. Chromium's ordered set
   // computation (NVDA's numbers) leaves separators out.
+  //
+  // A list box's or menu's groups are among the children VoiceOver counts:
+  // an option or menu item directly in one that holds groups counts among
+  // its items and groups (a menu's separators too), "All time (1 of 3)" for
+  // an option before two groups; an option or menu item in a group whose
+  // parent is a list box or menu has no position of its own, its group
+  // being the row VoiceOver numbers ("YEAR group (2 of 3)"), whose place
+  // among those children is noted as voGroupPos of voGroupSize. Recorded
+  // with real VoiceOver and Chrome on macOS 26.7.3 and 27.2.1; groups
+  // nested deeper, and separators in a grouped menu, weren't measured.
   const MENU_ITEM_ROLES = new Set(['menuitem', 'menuitemcheckbox', 'menuitemradio']);
   const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
   const roleOf = (n) => {
@@ -1766,10 +1796,49 @@ const focusedElementJS = `function () {
     if (n.tagName === 'INPUT' && n.type === 'radio') return 'radio';
     return '';
   };
-  const addPos = (n, o) => {
+  // Elements without a role, or with role presentation, none or generic (a
+  // wrapper <div>), are looked through, as the accessibility tree leaves them
+  // out.
+  const PASS_THROUGH = new Set(['', 'presentation', 'none', 'generic']);
+  const rowsOf = (p) => {
+    const lb = roleOf(p) === 'listbox';
+    const out = [];
+    const walk = (e) => {
+      for (const c of e.children) {
+        if (isHidden(c)) continue;
+        const r = roleOf(c);
+        if (r === 'group' || (lb ? r === 'option'
+          : MENU_ITEM_ROLES.has(r) || r === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role')))) out.push(c);
+        else if (PASS_THROUGH.has(r)) walk(c);
+      }
+    };
+    walk(p);
+    return out;
+  };
+  // The nearest ancestor of n not in PASS_THROUGH.
+  const roledParent = (n) => {
+    let p = n.parentElement;
+    while (p && PASS_THROUGH.has(roleOf(p))) p = p.parentElement;
+    return p;
+  };
+  const LIST_PARENTS = new Set(['listbox', 'menu']);
+  // focused: n is the focused element, not an active descendant, whose
+  // group isn't said (not measured): that keeps the count among its
+  // same-role siblings.
+  const addPos = (n, o, focused) => {
     const role = roleOf(n);
+    const parent = roledParent(n);
+    const row = role === 'option' || MENU_ITEM_ROLES.has(role);
+    const gp = focused && row && parent && roleOf(parent) === 'group' ? roledParent(parent) : null;
+    const group = gp && LIST_PARENTS.has(roleOf(gp)) ? parent : null;
     let set = null;
-    if (n.tagName === 'INPUT' && n.type === 'radio' && n.name) {
+    if (group) {
+      const rows = rowsOf(gp);
+      const i = rows.indexOf(group);
+      if (i >= 0) { o.voGroupPos = i + 1; o.voGroupSize = rows.length; }
+    } else if (focused && row && parent && LIST_PARENTS.has(roleOf(parent)) && rowsOf(parent).some((c) => roleOf(c) === 'group')) {
+      set = rowsOf(parent);
+    } else if (n.tagName === 'INPUT' && n.type === 'radio' && n.name) {
       const root = n.form || n.getRootNode();
       set = Array.from(root.querySelectorAll('input[type="radio"]'))
         .filter((r) => r.name === n.name && r.form === n.form && !isHidden(r));
@@ -1862,7 +1931,7 @@ const focusedElementJS = `function () {
       }
     }
   } catch (e) {}
-  addPos(el, out);
+  addPos(el, out, true);
   const aria = ariaOf(el);
   if (aria) out.aria = aria;
 
@@ -1879,7 +1948,7 @@ const focusedElementJS = `function () {
       if (ad.getAttribute('aria-description')) a.ariaDescription = ad.getAttribute('aria-description');
       describedFrom(ad, a);
       domRole(ad, a);
-      addPos(ad, a);
+      addPos(ad, a, false);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;
     }
