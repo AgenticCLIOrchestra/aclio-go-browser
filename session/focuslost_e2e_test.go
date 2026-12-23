@@ -237,6 +237,21 @@ func TestE2EFocusLostDialogClosed(t *testing.T) {
 	}
 }
 
+// Focus moved by Tab (the cursor follows it, no VO key read it yet) and then
+// lost: the cursor goes to the web area, so VO+ArrowRight says the page's
+// first item (not measured: low confidence).
+func TestE2EFocusLostAfterTab(t *testing.T) {
+	e2e(t)
+	page := `<!doctype html><html lang="en"><head><title>Tab loss</title></head><body><h1>Top</h1><p>Intro</p><button id="a">A</button><p>Text here</p><button>B</button></body></html>`
+	b := openAnnouncing(t, pageServer(t, page), "/")
+	browseStep(t, b, press("Tab"))
+	do(t, b, js(`document.getElementById('a').blur()`))
+	heardBoth(t, b, "", 500*time.Millisecond)
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Top", "heading level 1"}) {
+		t.Errorf("VO+ArrowRight after Tab and blur: VoiceOver %q, want the page's first item", vo)
+	}
+}
+
 // Inline boxes that start on the first line but reach below the text's
 // bottom (vertical-align) stay on it: layout's line boxes keep them there.
 func TestE2EFocusLostWrappedInlineBoxes(t *testing.T) {
