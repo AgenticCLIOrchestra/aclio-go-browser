@@ -79,9 +79,12 @@ import (
 // NVDA+Control+R reverts them.
 //
 // NVDA+Control+Alt+T (toggleTouchSupport) says "Touch interaction not
-// supported": the simulated desktop has no touch screen
-// (touchHandler.setTouchSupport raises NotImplementedError), so touch.enabled
-// stays as it was. NVDA+Control+F3 (reloadPlugins) says "Plugins reloaded".
+// supported" when the simulated desktop has no touch screen
+// (NVDASettings.TouchScreen off: touchHandler.setTouchSupport raises
+// NotImplementedError), so touch.enabled stays as it was; with one, it
+// toggles touch.enabled, "Touch interaction disabled" / "Touch interaction
+// enabled" (see nvdatouch.go). NVDA+Control+F3 (reloadPlugins) says
+// "Plugins reloaded".
 //
 // NVDA+Control+Z (the Python console), NVDA+Alt+R and NVDA+Alt+Tab (Remote
 // Access) and NVDA+Control+A (the braille display selection dialog) open
@@ -419,6 +422,8 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 			return set + ": automatic scrolling (NVDA+Alt+K) scrolls its display forward " + nvdaBrailleAutoScrollEvery(a) + "." + kept, true, nil
 		}
 		return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); there is no braille display, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
+	case is("NVDA+control+alt+t") && nvdaTouchSupported(st):
+		return toggleTouchSupport(a, st) + kept, true, nil
 	case is("NVDA+control+alt+t"):
 		messageNVDA(a, tr(a, "Touch interaction not supported"))
 		return "NVDA found no touch screen on the simulated desktop, so touch interaction stays as it was." + kept, true, nil

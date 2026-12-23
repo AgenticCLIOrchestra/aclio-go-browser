@@ -62,11 +62,12 @@ var nvdaProfileCompanions = map[string]string{
 // nvdaNotProfileFields are NVDASettings' fields a profile can't override:
 // what isn't nvda.ini (the speech dictionaries' .dic files, the user symbols
 // files, gestures.ini, the profiles themselves, the OneCore voices Windows
-// has installed) and the base-only math and screen curtain sections.
+// has installed, the touch screen the machine has) and the base-only math
+// and screen curtain sections.
 var nvdaNotProfileFields = map[string]bool{
 	"DefaultDictionary": true, "VoiceDictionaries": true, "TemporaryDictionary": true,
 	"UserSymbols": true, "Gestures": true, "Math": true, "Profiles": true, "OneCoreVoiceLanguages": true,
-	"ScreenCurtainWarnOnLoad": true, "ScreenCurtainPlayToggleSounds": true,
+	"ScreenCurtainWarnOnLoad": true, "ScreenCurtainPlayToggleSounds": true, "TouchScreen": true,
 }
 
 // nvdaBaseOnlyInert are the NVDAInertSettings of NVDA's base-only sections

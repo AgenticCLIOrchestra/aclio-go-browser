@@ -159,6 +159,9 @@ type panelChoice struct {
 	// for in NVDA's language.
 	autoTable int
 	langName  bool // id is a language code, named in loc (languageName)
+	// level is a heading level's touch label's {i} ("headings level {i}"), 0
+	// for none.
+	level int
 }
 
 // featureDefault is a FeatureFlagCombo's default option, behaving as the
@@ -1063,14 +1066,52 @@ var browseModeCtls = []panelCtl{
 			return 0
 		},
 		set: func(s *panelSettings, v int) { s.NativeSelectionMode = v == 2 }},
-	// Enabled only where touch is supported (touchHandler.touchSupported),
-	// which it isn't here: Tab and its access key never reach it, so its
-	// items (browse mode's touch navigation element types) aren't listed.
-	{kind: ctlCheckList, label: "T&ouch navigation elements:",
-		get:     func(panelSettings) int { return 0 },
-		set:     func(*panelSettings, int) {},
-		enabled: func(*settingsPanel) bool { return false }},
+	// Enabled only where touch is supported (touchHandler.touchSupported,
+	// NVDASettings.TouchScreen); without it Tab and its access key never
+	// reach it. Its items are browse mode's touch navigation element types,
+	// every one in the registry's order, checked as
+	// virtualBuffers.browseModeTouchNavigationElements has them (a bit
+	// each, in that order).
+	{kind: ctlCheckList, label: "T&ouch navigation elements:", choices: touchNavChoices,
+		get: func(s panelSettings) int {
+			on := preset.NVDATouchNavigationElementsOf(s.NVDASettings)
+			v := 0
+			for i, e := range preset.NVDATouchNavigationElements() {
+				if slices.Contains(on, e.Type) {
+					v |= 1 << i
+				}
+			}
+			return v
+		},
+		set: func(s *panelSettings, v int) {
+			var types []string
+			for i, e := range preset.NVDATouchNavigationElements() {
+				if v&(1<<i) != 0 {
+					types = append(types, e.Type)
+				}
+			}
+			cur := preset.NVDATouchNavigationElementsOf(s.NVDASettings)
+			slices.Sort(cur)
+			if sorted := slices.Sorted(slices.Values(types)); slices.Equal(sorted, cur) {
+				return // unchanged: the setting stays as it was (nil, NVDA's default)
+			}
+			if types == nil {
+				types = []string{}
+			}
+			s.TouchNavigationElements = types
+		},
+		enabled: func(d *settingsPanel) bool { return d.base.TouchScreen }},
 }
+
+// touchNavChoices are the Browse Mode panel's touch navigation element
+// types, as its check list shows them (their touch labels).
+var touchNavChoices = func() []panelChoice {
+	var out []panelChoice
+	for _, e := range preset.NVDATouchNavigationElements() {
+		out = append(out, panelChoice{id: e.Label, level: e.Level})
+	}
+	return out
+}()
 
 // objectPresentationCtls are ObjectPresentationPanel's controls.
 var objectPresentationCtls = []panelCtl{
@@ -1726,6 +1767,8 @@ func choiceLabel(loc *nvdalocale.Locale, d *settingsPanel, ch panelChoice) strin
 			desc = nvdalocale.T(loc, ch.ctx, ch.id)
 		}
 		return nvdalocale.TNamed(loc, "", "{desc}, {lc}", map[string]string{"desc": desc, "lc": ch.lc})
+	case ch.level > 0:
+		return nvdalocale.TNamed(loc, ch.ctx, ch.id, map[string]string{"i": strconv.Itoa(ch.level)})
 	case ch.raw:
 		return ch.id
 	}

@@ -1043,6 +1043,84 @@ func testSpeechPanelSynth(t *testing.T) {
 	}
 }
 
+// With a touch screen (NVDASettings.TouchScreen), the Browse Mode panel's
+// "Touch navigation elements" check list is enabled, last: its items are
+// every browse mode touch navigation element type's touch label, in the
+// registry's order, checked as browseModeTouchNavigationElements has them
+// (headings, links, form fields, lists, tables by default); OK writes the
+// types checked, and the list left as it was keeps the setting (nil).
+func TestSettingsPanelTouchNavigationElements(t *testing.T) {
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b)}
+	s := preset.NVDADefaults()
+	s.TouchScreen = true
+	SetNVDASettings(b, &s)
+	step := func(k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	openSettingsPanel(a, panelBrowseMode)
+	d := a.nvda.settingsPanel
+	var got []string
+	for d.focus != panelOK {
+		got = append(got, d.ctls[d.focus].label)
+		step("Tab")
+	}
+	if got[len(got)-1] != "T&ouch navigation elements:" {
+		t.Fatalf("Tab reaches %q, want the touch navigation list last", got)
+	}
+	c := d.ctls[ctlIndex(d.ctls, "T&ouch navigation elements:")]
+	var labels []string
+	for _, ch := range c.choices {
+		labels = append(labels, choiceLabel(nil, d, ch))
+	}
+	if len(labels) != 46 || labels[0] != "headings" || labels[1] != "headings level 1" || labels[9] != "headings level 9" ||
+		labels[10] != "tables" || labels[11] != "links" || labels[14] != "form fields" || labels[15] != "lists" || labels[45] != "references" {
+		t.Errorf("items %q", labels)
+	}
+	// heading, table, link, formField, list checked.
+	if v := valueOf(d, "T&ouch navigation elements:"); v != 1<<0|1<<10|1<<11|1<<14|1<<15 {
+		t.Errorf("checked %b", v)
+	}
+	// Left as it was, OK keeps NVDA's default (nil).
+	saveAndClose(a)
+	if got := NVDASettings(b).TouchNavigationElements; got != nil {
+		t.Errorf("OK with the list untouched: %q, want nil", got)
+	}
+	// Alt+O goes to it; ArrowDown to headings level 1, Space checks it;
+	// ArrowDown to level 2 says it, not checked.
+	openSettingsPanel(a, panelBrowseMode)
+	d = a.nvda.settingsPanel
+	if said := step("Alt+o"); len(said) == 0 || !slices.Contains(said, "headings") {
+		t.Errorf("Alt+O: %q", said)
+	}
+	step("ArrowDown")
+	if said := step("Space"); !reflect.DeepEqual(said, []string{"checked"}) {
+		t.Errorf("Space: %q", said)
+	}
+	if said := step("ArrowDown"); len(said) == 0 || said[0] != "headings level 2" || !slices.Contains(said, "not checked") {
+		t.Errorf("ArrowDown: %q", said)
+	}
+	saveAndClose(a)
+	if got, want := NVDASettings(b).TouchNavigationElements, []string{"heading", "heading1", "table", "link", "formField", "list"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("OK: %q, want %q", got, want)
+	}
+	// Without a touch screen the list is disabled: Tab never reaches it.
+	s.TouchScreen = false
+	SetNVDASettings(b, &s)
+	openSettingsPanel(a, panelBrowseMode)
+	d = a.nvda.settingsPanel
+	for d.focus != panelOK {
+		if d.ctls[d.focus].label == "T&ouch navigation elements:" {
+			t.Fatal("without a touch screen, Tab reached the touch navigation list")
+		}
+		step("Tab")
+	}
+	a.nvda.settingsPanel = nil
+}
+
 // Each panel's controls Tab reaches with NVDA's defaults, in
 // gui/settingsDialogs.py's order, with its labels and access keys ("&").
 func TestSettingsPanelTabOrder(t *testing.T) {

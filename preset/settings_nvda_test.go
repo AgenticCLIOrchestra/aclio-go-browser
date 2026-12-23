@@ -845,6 +845,12 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"SpeechInterruptForEnter":      {d.SpeechInterruptForEnter, true},
 		"SpeakCommandKeys":             {d.SpeakCommandKeys, false},
 		"NativeSelectionMode":          {d.NativeSelectionMode, false},
+		// [touch] enabled = boolean(default=true); [virtualBuffers]
+		// browseModeTouchNavigationElements = string_list(default=list("heading", "link", "formField", "list", "table")).
+		// The touch screen is the machine's: none by default.
+		"TouchEnabled":             {d.TouchEnabled, true},
+		"TouchScreen":              {d.TouchScreen, false},
+		"touch navigation default": {slices.Equal(NVDATouchNavigationElementsOf(d), []string{"heading", "link", "formField", "list", "table"}), true},
 		// speechDictionaries = string_list(default=list("default", "voice")); the
 		// user dictionaries are empty (no .dic files).
 		"UseDefaultDictionary":  {d.UseDefaultDictionary, true},

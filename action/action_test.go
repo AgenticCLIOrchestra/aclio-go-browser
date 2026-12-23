@@ -41,6 +41,7 @@ var valid = map[Type]Data{
 	TypeListArtifacts:  ListArtifacts{},
 	TypeNVDAChangeMode: NVDAChangeMode{Mode: NVDAModeBrowse},
 	TypeVOGesture:      VOGesture{Gesture: VOGestureFlickRight},
+	TypeNVDATouch:      NVDATouch{Gesture: NVDATouchTap, Point: &Point{X: 10, Y: 20}},
 }
 
 func TestSamplesCoverRegistry(t *testing.T) {
@@ -281,6 +282,9 @@ func TestValidateRejects(t *testing.T) {
 		"unknown NVDA mode":                  {Type: TypeNVDAChangeMode, Data: NVDAChangeMode{Mode: "browse"}},
 		"unknown gesture":                    {Type: TypeVOGesture, Data: VOGesture{Gesture: "swipe"}},
 		"no gesture":                         {Type: TypeVOGesture, Data: VOGesture{}},
+		"unknown touch gesture":              {Type: TypeNVDATouch, Data: NVDATouch{Gesture: "swipe"}},
+		"tap without a point":                {Type: TypeNVDATouch, Data: NVDATouch{Gesture: NVDATouchTap}},
+		"flick with a point":                 {Type: TypeNVDATouch, Data: NVDATouch{Gesture: NVDATouchFlickDown, Point: &Point{}}},
 	}
 	for name, a := range cases {
 		if err := Validate(a); err == nil {
@@ -414,5 +418,39 @@ func TestVOGestures(t *testing.T) {
 	}
 	if got := strings.Split(m.Tag.Get("enum"), ","); !slices.Equal(got, mods) {
 		t.Errorf("modifier schema enum %q, want %q", got, mods)
+	}
+}
+
+// Every NVDA touch gesture is valid and offered by the schema, in
+// NVDATouchGestures' order, a point with tap, hoverDown and hover alone;
+// any other name, or none, is refused.
+func TestNVDATouchGestures(t *testing.T) {
+	for _, g := range NVDATouchGestures() {
+		d := NVDATouch{Gesture: g}
+		if NVDATouchTakesPoint(g) {
+			d.Point = &Point{X: 1, Y: 2}
+		}
+		if err := Validate(Action{Type: TypeNVDATouch, Data: d}); err != nil {
+			t.Errorf("%q: %v", g, err)
+		}
+	}
+	for _, bad := range []NVDATouchGestureName{"", "3finger_tap", "double_tap", "flick right", "fourFingerTap"} {
+		if err := Validate(Action{Type: TypeNVDATouch, Data: NVDATouch{Gesture: bad}}); err == nil {
+			t.Errorf("%q: want error", bad)
+		}
+	}
+	f, _ := reflect.TypeOf(NVDATouch{}).FieldByName("Gesture")
+	want := make([]string, 0, len(NVDATouchGestures()))
+	for _, g := range NVDATouchGestures() {
+		if slices.Contains(want, string(g)) {
+			t.Errorf("gesture %q listed twice", g)
+		}
+		want = append(want, string(g))
+	}
+	if got := strings.Split(f.Tag.Get("enum"), ","); !slices.Equal(got, want) {
+		t.Errorf("schema enum %q, want %q", got, want)
+	}
+	if !IsScreenReader(TypeNVDATouch) || RequiresTarget(TypeNVDATouch) || IsArtifact(TypeNVDATouch) {
+		t.Errorf("%s: a screen-reader action without target or artifacts", TypeNVDATouch)
 	}
 }

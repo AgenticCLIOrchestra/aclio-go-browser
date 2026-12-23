@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.405.0] - 2026-12-23
+
+### Added
+- NVDA touch interaction, an opt-in touch screen: `NVDASettings.TouchScreen` (off, not a profile setting) gives the simulated NVDA a touch screen (`touchHandler.touchSupported()`), and the new `nvdaTouch` action (`action.TypeNVDATouch`, `{"gesture": …, "point": …}`, gestures in `action.NVDATouchGestures()`) makes one of NVDA's touch gestures, for a preset whose NVDA has one (`preset.Validate` refuses it otherwise). Taken from NVDA's `touchHandler.py`, `globalCommands.py`, `browseMode.py` and `NVDAObjects`' touch bindings: NVDA starts in object mode, `threeFingerTap` (`changeMode`) cycles text mode, object mode and, while in browse mode, browse mode, saying "text mode" / "object mode" / "browse mode"; entering browse mode switches to browse mode and leaving it falls back to object mode (`post_browseModeStateChange`). Object mode flicks are NVDA's object navigation keys (flick up / down NVDA+Numpad8 / Numpad2, two-finger flick right / left NVDA+Numpad6 / Numpad4, flick right / left NVDA+Numpad3 / Numpad9, two-finger flick up / down the review modes), text mode flicks the review cursor's (line, character, word, `hoverUp` the current word, three-finger flick down say all), browse mode flick down / up select a touch navigation element type ("default", "headings", "tables", "links", "form fields", "lists", per document) and flick right / left move to the next / previous one through its quick navigation script. `tap` / `hoverDown` explore (the object under the point becomes the navigator object and is read), `hover` reads a changed object, `doubleTap` is NVDA+NumpadEnter, `tapAndHold` a right click at the review position, `twoFingerDoubleTap` the NVDA menu (NVDA's binding, `showGui`). Input help says the gesture's name ("3 finger tap") and description; hovers neither cancel speech nor show in input help; sleep mode drops every gesture. VoiceOver is unchanged: its feed gets nothing for a gesture, only what it did on the page
+- NVDA+Control+Alt+T with a touch screen toggles `NVDASettings.TouchEnabled` (NVDA's `touch.enabled`, on by default, so the first press says "Touch interaction disabled", the next "Touch interaction enabled"); without one it still says "Touch interaction not supported"
+- `NVDASettings.TouchNavigationElements` (NVDA's `touch.touchNavigationElements`, nil for its default; `preset.NVDATouchNavigationElements()` lists the 46 types) and the Browse Mode panel's Touch navigation elements list, now holding NVDA's items ("headings", "headings level 1", …, "references") and enabled when `TouchScreen` is on
+- The agent's prompt explains `nvdaTouch` to a preset allowing it, and the agent guide (`agent/SCREEN_READER.md`) describes NVDA's gestures and that VoiceOver hears none of them. Not simulated: the Touch Interaction settings panel, touch typing and the touch keyboard
+- Tests: new `TestNVDATouchSupportKey`, `TestNVDATouchGestureNames`, `TestSettingsPanelTouchNavigationElements`, `TestNVDATouchGestures`, `TestNVDATouchNavigationElements`, `TestNVDATouchActionPreset` and `TestE2ENVDATouchModes` (mode cycle, browse flick to a heading, object flicks, double tap on a button); `TestNVDADefaultsConfigSpec` covers the new settings. README is updated
+
 ## [0.404.0] - 2026-12-23
 
 ### Added
@@ -5728,6 +5737,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.405.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.404.0...v0.405.0
 [0.404.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.5...v0.404.0
 [0.403.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.4...v0.403.5
 [0.403.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.3...v0.403.4

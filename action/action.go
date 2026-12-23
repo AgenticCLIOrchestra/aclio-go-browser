@@ -44,6 +44,7 @@ const (
 	TypeListArtifacts  Type = "listArtifacts"
 	TypeNVDAChangeMode Type = "nvdaChangeMode"
 	TypeVOGesture      Type = "voGesture"
+	TypeNVDATouch      Type = "nvdaTouch"
 )
 
 // NVDAMode is a mode of the simulated NVDA screen reader, set with
@@ -150,6 +151,69 @@ func ValidateVOGesture(g VOGestureName) error {
 	}
 	if !slices.Contains(VOGestures(), g) {
 		return fmt.Errorf("gesture %q is not one of %q", g, VOGestures())
+	}
+	return nil
+}
+
+// NVDATouchGestureName is one of the touch screen gestures NVDA binds
+// scripts to, made with TypeNVDATouch on a preset whose NVDA has a touch
+// screen (preset.NVDASettings.TouchScreen). Each is NVDA's touch gesture id
+// ("ts:" and touchTracker's action, its finger count and plural before it),
+// in this package's camelCase: "threeFingerTap" is ts:3finger_tap,
+// "doubleTap" ts:double_tap, "twoFingerFlickRight" ts:2finger_flickRight.
+type NVDATouchGestureName string
+
+const (
+	NVDATouchTap                  NVDATouchGestureName = "tap"                  // ts:tap: what is under the finger (a point)
+	NVDATouchHoverDown            NVDATouchGestureName = "hoverDown"            // ts:hoverDown: likewise (a point)
+	NVDATouchHover                NVDATouchGestureName = "hover"                // ts:hover: only what changed (a point)
+	NVDATouchHoverUp              NVDATouchGestureName = "hoverUp"              // ts:hoverUp: text mode's current word
+	NVDATouchDoubleTap            NVDATouchGestureName = "doubleTap"            // ts:double_tap: the navigator object's default action
+	NVDATouchTapAndHold           NVDATouchGestureName = "tapAndHold"           // ts:tapAndHold: a right click
+	NVDATouchTwoFingerDoubleTap   NVDATouchGestureName = "twoFingerDoubleTap"   // ts:2finger_double_tap: the NVDA menu
+	NVDATouchThreeFingerTap       NVDATouchGestureName = "threeFingerTap"       // ts:3finger_tap: the next touch mode
+	NVDATouchFlickUp              NVDATouchGestureName = "flickUp"              // ts:flickUp
+	NVDATouchFlickDown            NVDATouchGestureName = "flickDown"            // ts:flickDown
+	NVDATouchFlickLeft            NVDATouchGestureName = "flickLeft"            // ts:flickLeft
+	NVDATouchFlickRight           NVDATouchGestureName = "flickRight"           // ts:flickRight
+	NVDATouchTwoFingerFlickUp     NVDATouchGestureName = "twoFingerFlickUp"     // ts:2finger_flickUp
+	NVDATouchTwoFingerFlickDown   NVDATouchGestureName = "twoFingerFlickDown"   // ts:2finger_flickDown
+	NVDATouchTwoFingerFlickLeft   NVDATouchGestureName = "twoFingerFlickLeft"   // ts:2finger_flickLeft
+	NVDATouchTwoFingerFlickRight  NVDATouchGestureName = "twoFingerFlickRight"  // ts:2finger_flickRight
+	NVDATouchThreeFingerFlickDown NVDATouchGestureName = "threeFingerFlickDown" // ts:3finger_flickDown: text mode's say all
+)
+
+// NVDATouchGestures returns every NVDATouchGestureName, tap first.
+func NVDATouchGestures() []NVDATouchGestureName {
+	return []NVDATouchGestureName{
+		NVDATouchTap, NVDATouchHoverDown, NVDATouchHover, NVDATouchHoverUp,
+		NVDATouchDoubleTap, NVDATouchTapAndHold, NVDATouchTwoFingerDoubleTap, NVDATouchThreeFingerTap,
+		NVDATouchFlickUp, NVDATouchFlickDown, NVDATouchFlickLeft, NVDATouchFlickRight,
+		NVDATouchTwoFingerFlickUp, NVDATouchTwoFingerFlickDown, NVDATouchTwoFingerFlickLeft, NVDATouchTwoFingerFlickRight,
+		NVDATouchThreeFingerFlickDown,
+	}
+}
+
+// NVDATouchTakesPoint reports whether gesture g is made at a point on the
+// screen NVDA reads (tap, hoverDown, hover): it needs one, and the other
+// gestures take none.
+func NVDATouchTakesPoint(g NVDATouchGestureName) bool {
+	return g == NVDATouchTap || g == NVDATouchHoverDown || g == NVDATouchHover
+}
+
+// ValidateNVDATouch reports an error for a gesture that isn't one of
+// NVDATouchGestures, a tap or hover without a point, and a point given
+// with another gesture.
+func ValidateNVDATouch(t NVDATouch) error {
+	switch {
+	case t.Gesture == "":
+		return errors.New("gesture is empty")
+	case !slices.Contains(NVDATouchGestures(), t.Gesture):
+		return fmt.Errorf("gesture %q is not one of %q", t.Gesture, NVDATouchGestures())
+	case NVDATouchTakesPoint(t.Gesture) && t.Point == nil:
+		return fmt.Errorf("gesture %q needs a point: where on the page the finger touches", t.Gesture)
+	case !NVDATouchTakesPoint(t.Gesture) && t.Point != nil:
+		return fmt.Errorf("gesture %q takes no point (only tap, hoverDown and hover do)", t.Gesture)
 	}
 	return nil
 }

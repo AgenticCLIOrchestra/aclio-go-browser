@@ -160,7 +160,7 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 | Page          | `wait`, `goTo`, `javascript`                                                                                                                                                                                                                                                                                                                                        |
 | Tabs          | `tabOpen`, `tabSwitch`, `tabClose`                                                                                                                                                                                                                                                                                                                                  |
 | Artifacts     | `screenshot`, `createArtifact`, `readArtifact`, `listArtifacts`: create-only files in the artifacts directory (never edited or overwritten)                                                                                                                                                                                                                         |
-| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). VoiceOver, a separate program, stays on in every mode. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`; `modifier`, optional: `Command`, `Option`, `Shift` or `Control`, for a gesture a preset's `VoiceOverCommands` assigns), VoiceOver's alone, as a VO key; see Trackpad Commander below. The same rules apply to it |
+| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). VoiceOver, a separate program, stays on in every mode. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`; `modifier`, optional: `Command`, `Option`, `Shift` or `Control`, for a gesture a preset's `VoiceOverCommands` assigns), VoiceOver's alone, as a VO key; see Trackpad Commander below. `nvdaTouch`: one of NVDA's touch screen gestures (`gesture`: one of `action.NVDATouchGestures`, e.g. `flickRight`; `point`, viewport CSS pixels, for `tap`, `hoverDown` and `hover` alone), NVDA's alone, for a preset whose `NVDASettings.TouchScreen` is on; see NVDA touch interaction below. The same rules apply to them |
 
 Elements are picked with a `Target`: a CSS `selector` **or** a viewport `point`, never both.
 
@@ -3896,7 +3896,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Automatic focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command
     gestures, Keep search history (`FindHistory`: Default (Enabled) / Disabled / Enabled), Native selection mode on page
     load (Default (Disabled) / Disabled / Enabled), and Touch navigation
-    elements, disabled (Tab and Alt+O pass it) as NVDA has it on a Windows without touch (`touchSupported`). Object
+    elements (`TouchNavigationElements`), a checkable list of NVDA's quick navigation types ("headings", "headings level 1", …, "tables", …; Space checks one), disabled (Tab and Alt+O pass it) as NVDA has it on a Windows without touch (`touchSupported`), enabled with `TouchScreen` on. Object
     Presentation: Report tooltips (inert, off), Report notifications (`ReportHelpBalloons`: web notifications, see "Web notifications" above), Report object shortcut keys, Report
     object position information, Guess object position information when unavailable (inert, off), Report when
     objects support multiple selection, Report object descriptions, Progress bar output, Report background progress
@@ -5159,8 +5159,46 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   braille" lines) after NVDA+Alt+T, and how often it scrolls forward for NVDA+Alt+K, NVDA+Alt+L and NVDA+Alt+J; and what they say is shown as a braille message ("Braille tethered to focus"; not
   "Braille mode display speech output", which the speech output mode shows as speech).
 - **Touch and plugins:** NVDA+Control+Alt+T (`toggleTouchSupport`) says "Touch interaction not supported": the
-  simulated desktop has no touch screen, so `touch.enabled` is left as it was. NVDA+Control+F3 (`reloadPlugins`) says
+  simulated desktop has no touch screen, so `touch.enabled` is left as it was. With `NVDASettings.TouchScreen` on it
+  toggles `TouchEnabled` instead ("Touch interaction disabled" / "Touch interaction enabled"); see NVDA touch interaction. NVDA+Control+F3 (`reloadPlugins`) says
   "Plugins reloaded".
+- **NVDA touch interaction** (NVDA's `touchHandler`, opt-in): `NVDASettings.TouchScreen` (off; not a profile
+  setting) gives NVDA a touch screen, as `touchHandler.touchSupported()` does on a Windows with one, and lets a preset
+  allow the `nvdaTouch` action (`preset.Validate` refuses it otherwise), `{"gesture": "flickRight"}` or
+  `{"gesture": "tap", "point": {"x": 40, "y": 60}}` (`session/nvdatouch.go`). `TouchEnabled` is NVDA's
+  `touch.enabled`, on by default as in NVDA, so the first NVDA+Control+Alt+T says "Touch interaction disabled"; while
+  it is off NVDA takes no gesture. `TouchNavigationElements` is NVDA's `touch.touchNavigationElements` (nil: NVDA's
+  default, heading, table, link, formField, list; the types are `preset.NVDATouchNavigationElements()`). Gestures are
+  NVDA's alone, like its keys: VoiceOver's feed gets nothing for them, only what they did on the page (focus moving
+  after a double tap). NVDA starts in object mode; `threeFingerTap` (`changeMode`) cycles its available modes,
+  text, object and, while NVDA is in browse mode, browse, saying the mode ("text mode", "object mode", "browse
+  mode"); entering browse mode adds browse mode and switches to it, leaving it falls back to object mode
+  (`post_browseModeStateChange`). Gestures are bound as NVDA binds them (`ts(mode):` before `ts:`, the browse
+  document before the global commands), and a key binding runs the key's script, said as the key's command is:
+  - global: `tap` and `hoverDown` read the object under the point and make it the navigator object, the review
+    position there (`navigatorObject_touchExplore`; layout objects say nothing), `hover` reads it when it changed,
+    `hoverUp` nothing; `doubleTap` NVDA+NumpadEnter, `tapAndHold` a right click at the review position
+    (`rightMouseClick` after moving the mouse there silently, "Right click"), `twoFingerDoubleTap` the NVDA menu
+    (`showGui`, NVDA+N).
+  - object mode: `flickUp` / `flickDown` NVDA+Numpad8 / NVDA+Numpad2 (parent / first child),
+    `twoFingerFlickRight` / `twoFingerFlickLeft` NVDA+Numpad6 / NVDA+Numpad4, `flickRight` / `flickLeft`
+    NVDA+Numpad3 / NVDA+Numpad9 (next / previous in flow), `twoFingerFlickUp` / `twoFingerFlickDown` NVDA+Numpad7 /
+    NVDA+Numpad1 (review modes).
+  - text mode: `flickUp` / `flickDown` Numpad7 / Numpad9 (previous / next line), `flickLeft` / `flickRight` Numpad1 /
+    Numpad3 (characters), `twoFingerFlickLeft` / `twoFingerFlickRight` Numpad4 / Numpad6 (words), `hoverUp` Numpad5,
+    `threeFingerFlickDown` NumpadPlus (say all from the review cursor).
+  - browse mode: `flickDown` / `flickUp` select the next / previous touch navigation element type, "default" then
+    the enabled types in NVDA's order, saying its label ("headings", "headings level 2", "form fields"), kept per
+    document; `flickRight` / `flickLeft` move to the next / previous element of it, as its quick navigation script
+    does (H / Shift+H for headings, said the same, "no next heading" past the last), or with "default" NVDA's next /
+    previous in flow.
+
+  A gesture nothing binds in the mode does nothing. Input help says the gesture's name ("3 finger tap", "2 finger
+  flick right", "double tap") and its script's description, and runs nothing; hovering isn't reported. A gesture
+  cuts NVDA's speech off, hovers excepted; sleep mode drops every gesture. With `TouchScreen` on the Browse Mode
+  panel's Touch navigation elements list is enabled. Not simulated: the Touch Interaction settings panel (NVDA's
+  `TouchInteractionPanel`, its touch typing mode and the touch keyboard), multi-finger hold and
+  `touch.touchTyping`.
 - **Blocked by a message box:** NVDA+N (`blockAction.when(MODAL_DIALOG_OPEN)` on `script_showGui`) says "Action
   unavailable while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's
   "0 matches", a settings dialog's message box, "Factory Defaults Restored", the screen curtain's warning dialog),
