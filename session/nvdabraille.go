@@ -548,9 +548,18 @@ func nvdaBrailleAutoScroll(a *announcer) {
 		window       string
 		line, offset int
 		said         int
+		caret        int // a focused field's caret
+		rline, roff  int // the review cursor
 	}
 	markOf := func() mark {
-		return mark{nvdaBrailleWindowText(a), st.line, st.offset, len(a.said)}
+		m := mark{window: nvdaBrailleWindowText(a), line: st.line, offset: st.offset, said: len(a.said), rline: st.review.line, roff: st.review.offset}
+		if r, ok := nvdaBrailleLastRegion(a); ok && r.kind == nvdaRegionField {
+			c := caretOf(a)
+			if c.OK {
+				m.caret = c.Start*1000003 + c.End
+			}
+		}
+		return m
 	}
 	for n := 0; !now.Before(st.brailleScrollNext); n++ {
 		every := st.brailleScrollEvery

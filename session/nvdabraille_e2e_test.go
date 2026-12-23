@@ -659,3 +659,32 @@ func TestE2ENVDABrailleOutputAutoScroll(t *testing.T) {
 		t.Errorf("stopped, a minute on: NVDA braille %q", got)
 	}
 }
+
+// A focused field's caret moving between lines that look the same (a second
+// blank line) is movement: one long catch-up still runs every step due,
+// ending at the field's end.
+func TestE2ENVDABrailleOutputAutoScrollIdenticalLines(t *testing.T) {
+	e2e(t)
+	var mu sync.Mutex
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.Local)
+	saved := clock
+	clock = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	t.Cleanup(func() { clock = saved })
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetNVDABraille(b, true)
+	do(t, b, js(`document.body.innerHTML = '<textarea aria-label="Notes">one\ntwo\n\n\nfive\nsix\nseven</textarea>'; var t = document.querySelector('textarea'); t.focus(); t.setSelectionRange(0, 0)`))
+	nvdaBrailleStep(t, b, press("Control+Home"))
+	if _, _, _, _, res := nvdaBrailleStep(t, b, press("NVDA+Alt+K")); len(res) != 1 || !strings.Contains(res[0], "scrolls forward every 4 seconds") {
+		t.Fatalf("NVDA+Alt+K: %q", res)
+	}
+	mu.Lock()
+	now = now.Add(60 * time.Second)
+	mu.Unlock()
+	nvdaBrailleStep(t, b, press("NVDA+Alt+K")) // catches up (and stops it, if it still ran)
+	b.announcer.mu.Lock()
+	c := caretOf(b.announcer)
+	b.announcer.mu.Unlock()
+	if want := len("one\ntwo\n\n\nfive\nsix\n"); !c.OK || c.Start < want {
+		t.Errorf("caret at %d after the long catch-up, want the last line (from %d)", c.Start, want)
+	}
+}

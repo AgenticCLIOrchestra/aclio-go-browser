@@ -10,13 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - NVDA braille display (`Preset.NVDABraille`): automatic scrolling (NVDA+Alt+K, `script_toggleBrailleAutoScroll`) now moves the display. Once its call has run (`BrailleHandler.autoScroll(enable=True)`, after the message timeout, at once with Show messages Disabled), the display scrolls forward every `_calculateAutoScrollTimeout()` ms: its size over `braille.autoScrollRate`, every 4 seconds for 40 cells at the default 10 cells a second, the interval fixed when it starts
   - Before each action, the steps the elapsed time allows are caught up on (`processLocked`). Each step does what `braille:scrollForward` does (`BrailleHandler.scrollForward`): the window moves on, or at the end of what it shows the last region moves to its next line (`nextLine`). That moves browse mode's caret, the review cursor or a focused field's caret, spoken with `speakOnNavigatingByUnit` on, and each window shown is an "NVDA braille" line. An object's region has no next line, so the display stays at its end
+  - A catch-up stops early only when a step moved nothing: the window, the browse caret, a focused field's caret and the review cursor all count as movement
   - `braille:scrollForward` / `braille:scrollBack` start the countdown again (`_resetAutoScroll`)
   - It stops at the document's or the field's end (`nextLine` calls `autoScroll(enable=False)`), on a focus change (in browse mode too) or a new object shown (`_doNewObject`), with the display turned off, and as before on a braille message, a routing key, and at once on NVDA+Alt+K again
   - NVDA+Alt+L / NVDA+Alt+J: their "Scroll rate" braille message stops a running scroll, as in NVDA. With Show messages Disabled a running scroll keeps its interval, and the new rate applies the next time it starts
   - NVDA+Alt+K's, NVDA+Alt+L's and NVDA+Alt+J's results tell how often the display scrolls, no longer that it doesn't scroll by itself
   - VoiceOver is unchanged
 - README: NVDA+Alt+K's scrolling; "automatic scrolling's movement" removed from what is not simulated
-- Tests: `TestNVDABrailleKeys` expects the new results; new `TestNVDABrailleWindowKeysAutoScroll` and `TestE2ENVDABrailleOutputAutoScroll`
+- Tests: `TestNVDABrailleKeys` expects the new results; new `TestNVDABrailleWindowKeysAutoScroll` and `TestE2ENVDABrailleOutputAutoScroll`; new `TestE2ENVDABrailleOutputAutoScrollIdenticalLines` (a field caret moving between identical lines keeps scrolling)
 
 ## [0.402.1] - 2026-12-23
 
