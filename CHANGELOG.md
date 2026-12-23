@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.404.0] - 2026-12-23
+
+### Added
+- VoiceOver speaks German: `Preset.Language` `"de"` (`preset.LanguageDe`; `preset.Languages()` and `ResolveLanguage`'s error list it) words VoiceOver as on a Mac set to German, with the role descriptions Chrome hands it in German. Chromium's `accessibilityRoleDescription` (`ax_platform_node_cocoa.mm`) returns its `IDS_AX_ROLE_*` strings (`GetLocalizedStringForRoleDescription`) and `IDS_AX_ROLE_WEB_AREA`; their German, from Chromium's `ui/strings/translations/ax_strings_de.xtb` (BSD-licensed), is a Go table in `preset/voiceover_de.go`, each word with its message id: "Kästchen", "Link", "Button", "E-Mail", "Telefonnummer", "Feld für den Suchtext", "Datumsauswahl", "Ein-/Aus-Button", "Navigation", "Banner", "HTML-Inhalte" for the page (new `preset.VoiceOverWebAreaIn`, used for the page as it loads, at the window level and in "out of …"), the DPUB and Graphics roles, and Chromium's English leftovers as they are ("main", "article", "math", "marquee"). Each language has its own words in `wording` (roles, Chromium's internal roles, input types, date and time pickers, the toggle button, the rotor's pop-up button, the web area, the "status" and "audio" heard words). A heading with a level is "Überschrift 2", Chromium's `IDS_AX_ROLE_HEADING_WITH_LEVEL`, low confidence: on the Mac Chromium hands VoiceOver `IDS_AX_ROLE_HEADING` ("Kopfzeile" in German, said for a heading with no level) and VoiceOver words the level itself. The words AppKit and VoiceOver supply ("outline row", "edit text", "color well", "level indicator", "tab group", the states, counts, "checkmark", the session's `voWords`) and the hints (whole English sentences, their role words English too) stay English, low confidence: Apple doesn't publish their German, and its German VoiceOver guide prints none of them. VoiceOver's own voice follows the language, so with `"de"` English text is marked "(voice: English)" and "(voice: German)" marks the switch back. NVDA is unchanged: its feed is byte-identical whatever `Preset.Language` is
+- The agent's prompt says which language VoiceOver speaks: a German VoiceOver gets a note on which of its words are German, and the NVDA locale note and the Detect Languages off note name VoiceOver's language ("German" rather than "English")
+- With German, Chrome's unlabeled-image prompt ("Wenn du fehlende Bildbeschreibungen abrufen möchtest, öffne das Kontextmenü.") and role word ("Bild ohne Label") are German too (`preset.VoiceOverImageNameIn`), and the toggle button's "Ein-/Aus-Button" goes through the punctuation level like all speech, so it is "Ein- slash Aus-Button" (the symbol names are English; `TestE2EVoiceOverGermanToggleAndUnlabeledImage`).
+- Tests: `TestAnnounceLanguages` has a German case (a heading "Überschrift 2", an email field "E-Mail", the web area "HTML-Inhalte", NVDA's feed the same whatever the language), `TestResolveLanguage` accepts "de", `TestAnnounceRoles` checks the German run words; new `TestE2EVoiceOverRoleDescriptionsGerman` and `TestVoiceOverLanguageInPrompt`. README is updated
+
 ## [0.403.5] - 2026-12-23
 
 ### Fixed
@@ -5720,6 +5728,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.404.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.5...v0.404.0
 [0.403.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.4...v0.403.5
 [0.403.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.3...v0.403.4
 [0.403.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.2...v0.403.3

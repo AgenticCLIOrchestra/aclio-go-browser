@@ -122,8 +122,11 @@ func screenReaderText(p preset.Preset) string {
 		return ""
 	}
 	text := strings.TrimSpace(screenReaderGuide)
+	if p.Language == preset.LanguageDe {
+		text += "\n\n" + voiceOverGermanGuide
+	}
 	if code := nvdalocale.Code(p.NVDALocale); code != "en" {
-		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code)
+		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code, voiceOverLanguageName(p.Language))
 	}
 	text += "\n\n" + nvdaProgressGuide
 	if p.BrowserSpellcheckOff {
@@ -175,7 +178,7 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + voiceOverMacSelectKeysGuide
 	}
 	if p.VoiceOverDetectLanguagesOff {
-		text += "\n\n" + voiceOverDetectLanguagesOffGuide
+		text += "\n\n" + fmt.Sprintf(voiceOverDetectLanguagesOffGuide, voiceOverLanguageName(p.Language))
 	}
 	if g := voiceOverWebDiffGuide(p); g != "" {
 		text += "\n\n" + g
@@ -220,8 +223,29 @@ const nvdaLocaleGuide = `NVDA speaks in its user's language here (NVDA's %q loca
 states, messages and key names are that language's, not the English words
 quoted here, which only name them. Symbol names and spelling follow its voice's
 language ("Trust voice's language", on by default): English with only English
-voices installed. VoiceOver speaks English. The page's own text is as the page
+voices installed. VoiceOver speaks %s. The page's own text is as the page
 has it, in either.`
+
+// voiceOverLanguageName is the language VoiceOver speaks with Preset.Language
+// lang, in English: "English" for either English variant (and the zero
+// value), "German".
+func voiceOverLanguageName(lang preset.Language) string {
+	if lang == preset.LanguageDe {
+		return "German"
+	}
+	return "English"
+}
+
+// voiceOverGermanGuide tells an agent whose preset has VoiceOver speak German
+// (Preset.Language "de") which of its words are German.
+const voiceOverGermanGuide = `VoiceOver speaks German here, as on a Mac set to German: the role words Chrome hands it
+are Chrome's German ones ("Überschrift 2" for a heading level 2, "Kästchen" for a checkbox, "Link", "Button",
+"E-Mail", "Feld für den Suchtext", "HTML-Inhalte" for the page), not the English words quoted here, which only
+name them. Words macOS and VoiceOver supply themselves stay English in its feed ("edit text", "outline row", "tab
+group", states such as "selected", "dimmed" or "checked", counts such as "2 of 5", and its hints), as Apple doesn't
+publish their German. Its own voice is German: German text is read with no "(voice: …)" marker, English text
+gets "(voice: English)", and "(voice: German)" marks it switching back. NVDA's words are its own, apart from
+VoiceOver's.`
 
 // voiceOverKeysGuide explains VoiceOver's keys and its VoiceOver cursor, for
 // a preset that allows pressing keys.
@@ -461,7 +485,7 @@ submits its form, if the form has an enabled submit button). NVDA hears the same
 // voiceOverDetectLanguagesOffGuide is the screen reader guide's note for a
 // preset with VoiceOver Utility's Speech > Voices > "Detect Languages" off.
 const voiceOverDetectLanguagesOffGuide = `VoiceOver's "Detect Languages" is off here: VoiceOver reads all text in its own
-(English) voice, whatever the page's lang says, so its feed has no "(voice: …)" markers and can't tell you whether
+(%s) voice, whatever the page's lang says, so its feed has no "(voice: …)" markers and can't tell you whether
 text in another language is marked with its lang. NVDA's language switching is unchanged.`
 
 // voiceOverPunctuationGuide tells an agent whose preset sets VoiceOver's

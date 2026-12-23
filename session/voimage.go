@@ -498,7 +498,7 @@ func voAnnotateTree(a *announcer, t *voTree) {
 	}
 	for i, st := range voImageAnnotationsOf(t, func(ids []int) map[int]voImageFacts { return voImageFactsMany(a, ids) }, voImageSlots(a)) {
 		t.nodes[i].image = st
-		t.nodes[i].name = preset.VoiceOverImageName(t.nodes[i].name, st)
+		t.nodes[i].name = preset.VoiceOverImageNameIn(langOf(a), t.nodes[i].name, st)
 	}
 }
 
@@ -516,7 +516,7 @@ func voAnnotateBuf(a *announcer, buf *vbuf) {
 	for i, st := range voImageAnnotationsOf(t, func(ids []int) map[int]voImageFacts { return voImageFactsMany(a, ids) }, voImageSlots(a)) {
 		f := &buf.nodes[i].field
 		f.VoiceOverImageAnnotation = st
-		f.Name = preset.VoiceOverImageName(f.Name, st)
+		f.Name = preset.VoiceOverImageNameIn(langOf(a), f.Name, st)
 	}
 }
 
@@ -524,13 +524,18 @@ func voAnnotateBuf(a *announcer, buf *vbuf) {
 // VoiceOver: a copy with n's image annotation status and, eligible, its
 // name with Chrome's prompt; fe itself when n has none.
 func voImageOf(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
+	return voImageOfIn(preset.DefaultLanguage, t, n, fe)
+}
+
+// voImageOfIn is voImageOf with Chrome's prompt in lang.
+func voImageOfIn(lang preset.Language, t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
 	if fe == nil || n < 0 || t.nodes[n].image == preset.VoiceOverImageNone || fe.VoiceOverImageAnnotation != preset.VoiceOverImageNone {
 		return fe
 	}
 	c := *fe
 	st := t.nodes[n].image
 	c.VoiceOverImageAnnotation = st
-	name := preset.VoiceOverImageName(derefString(fe.Name), st)
+	name := preset.VoiceOverImageNameIn(lang, derefString(fe.Name), st)
 	c.Name = &name
 	return &c
 }
@@ -576,7 +581,7 @@ func voImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElem
 	out := fe
 	if t, err := buildVoTree(a); err == nil {
 		if n, ok := t.byBackend[fe.NodeID]; ok {
-			out = voImageOf(t, n, fe)
+			out = voImageOfIn(langOf(a), t, n, fe)
 		}
 	}
 	if a.vo != nil {

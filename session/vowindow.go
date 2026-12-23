@@ -106,15 +106,16 @@ func voLeaveWindow(a *announcer) {
 	}
 }
 
-// voPartWord is VoiceOver's word for part p of the window, its role.
-func voPartWord(p voWinPart) string {
+// voPartWord is VoiceOver's word for part p of the window, its role, in
+// a's language (English with no a, as in a hint).
+func voPartWord(a *announcer, p voWinPart) string {
 	switch p {
 	case voWinTabs:
 		return chromeUIWords.voTabGroup
 	case voWinToolbar:
 		return chromeUIWords.voToolbar
 	}
-	return preset.VoiceOverWebArea
+	return preset.VoiceOverWebAreaIn(langOf(a))
 }
 
 // voExitWebArea takes VoiceOver's cursor out of the page to the window level
@@ -130,7 +131,7 @@ func voExitWebArea(a *announcer, cur *voCursor, all bool) (*string, error) {
 	w.back, w.forward = voHistoryEnds(a)
 	cur.window = w
 	sayVO(a, voSoundStopInteracting)
-	sayVOOwn(a, "out of "+preset.VoiceOverWebArea)
+	sayVOOwn(a, "out of "+preset.VoiceOverWebAreaIn(langOf(a)))
 	if err := voWindowSay(a, w); err != nil {
 		return nil, err
 	}
@@ -233,7 +234,7 @@ func intPtr(i int) *int { return &i }
 func voWindowSay(a *announcer, w *voWindow) error {
 	fe := voWindowElement(a, w)
 	if fe == nil {
-		items, err := voWebAreaSpeech(a, preset.VoiceOverWebArea)
+		items, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
 		if err != nil {
 			return err
 		}
@@ -260,7 +261,7 @@ func voWindowHint(a *announcer, w *voWindow, off, instructionsOff bool, tags pre
 	}
 	container, named := "", false
 	if w.in {
-		container = voPartWord(w.part)
+		container = voPartWord(nil, w.part) // the hint, English (preset.VoiceOverWebArea)
 	} else {
 		var title string
 		if err := evalValue(a, windowTitleJS, &title); err != nil {
@@ -321,7 +322,7 @@ func voWindowKey(a *announcer, k key) (bool, *string, error) {
 		}
 		w.in = false
 		sayVO(a, voSoundStopInteracting)
-		sayVOOwn(a, "out of "+voPartWord(w.part))
+		sayVOOwn(a, "out of "+voPartWord(a, w.part))
 		if err := voWindowSay(a, w); err != nil {
 			return true, nil, err
 		}
@@ -497,7 +498,7 @@ func voWindowInteract(a *announcer, cur *voCursor, w *voWindow) (string, error) 
 		return "", err
 	}
 	if n < 0 {
-		items, err := voWebAreaSpeech(a, preset.VoiceOverWebArea)
+		items, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
 		if err != nil {
 			return "", err
 		}

@@ -40,9 +40,10 @@ type Preset struct {
 	// Describe renders the captured State as the text the agent is given
 	// about the page each turn.
 	Describe func(State) string
-	// Language is what a screen reader's announcement (State.Announcement)
-	// is worded in, for a preset that perceives the focused element. The
-	// zero value means DefaultLanguage (US English).
+	// Language is what VoiceOver's announcement (State.Announcement) is
+	// worded in, for a preset that perceives the focused element: "en-US",
+	// "en-GB" or "de" (Languages). NVDA's is NVDALocale's. The zero value
+	// means DefaultLanguage (US English).
 	Language Language
 	// VoiceOverHintsOff turns VoiceOver's hints off, for a preset that
 	// perceives the focused element: VoiceOver Utility's Verbosity > Hints
