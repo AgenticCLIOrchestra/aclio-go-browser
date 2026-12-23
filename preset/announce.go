@@ -447,7 +447,9 @@ func VoiceOverHeardNamed(role, chromeRole, name string) bool {
 // name from nameFrom (NameSource.From of its first source not superseded:
 // "aria-label", "aria-labelledby", …), in a parent of role parentRole is an
 // <optgroup> labelled by aria-label or aria-labelledby in a list box, which
-// VoiceOver says as its label then "dimmed" (VoiceOverOptGroupWords). An
+// the VoiceOver cursor reads as its label then "dimmed"
+// (VoiceOverOptGroupWords); focus speech says it as any group in a list
+// box (voListGroupWords), after the option. An
 // ARIA group in a list box, which Chromium gives VoiceOver the same way, is
 // taken as one. It is no group to the VoiceOver cursor's hint.
 func VoiceOverLabelledOptGroup(role, parentRole, nameFrom, name string) bool {
@@ -615,11 +617,13 @@ var setRoles = map[string]bool{
 //     dialog with its count of items, a list or table with its size, …),
 //     then the element (name, value, states, role, a table cell's headers
 //     and coordinates, position, description), then its active descendant
-//     if it has one; then the groups, tab lists and logs entered
-//     (voGroupAfterItem), and the landmark focus is in when it isn't the
-//     one the VoiceOver cursor was in ("Note", "edit text", "main";
-//     voLandmarkWords). A toolbar entered isn't said; a menu entered is said
-//     after the element (voMenuAfterItem).
+//     if it has one; then the innermost group, the tab lists and logs
+//     entered (voGroupAfterItem; a group in a list box or menu with its
+//     place, voListGroupWords), and the landmark focus is in when it isn't
+//     the one the VoiceOver cursor was in ("Note", "edit text", "main";
+//     voLandmarkWords). A toolbar, heading or list box entered isn't said
+//     (voUnsaidOnEntry); a menu entered is said after the element
+//     (voMenuAfterItem).
 //   - Focus stayed on the same element: only what changed (its name, value
 //     or states), and its active
 //     descendant if that moved (in full, a cell's headers only for the row
@@ -934,6 +938,14 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 			ctx = ctx[:tree]
 		}
 		entered := enteredContext(ctx, prevCtx)
+		// Of the groups entered, only the innermost is said
+		// (voInnermostGroup); a menu whose group is said isn't
+		// (voListGroupWords).
+		inner := voInnermostGroup(entered)
+		unsaidMenu := -1
+		if inner > 0 && entered[inner-1].Role == "menu" {
+			unsaidMenu = inner - 1
+		}
 		// after is what is said of the entered menus, after the item
 		// (voMenuAfterItem), the innermost first; trail what is said after
 		// everything else (voGroupAfterItem), the innermost first.
@@ -943,21 +955,23 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 			if j := len(ctx) - len(entered) + i - 1; j >= 0 {
 				parent = ctx[j].Role
 			}
-			if VoiceOverLabelledOptGroup(c.Role, parent, c.NameFrom, c.Name) {
-				out = append(out, VoiceOverOptGroupWords(c.Name)...)
+			if voSaidGroup(c) && i != inner {
 				continue
 			}
 			word := contextRoleWord(c, w)
 			switch {
 			case word == "":
-			case voLandmarkRoles[c.Role] || voUnsaidOnEntry[c.Role]:
+			case voLandmarkRoles[c.Role] || (voUnsaidOnEntry[c.Role] && !voPopupList(c, cur)) || i == unsaidMenu:
 				// A landmark is said by voLandmarkWords, after the item; a
-				// toolbar isn't said.
+				// toolbar, a heading or a list box isn't said, nor a menu
+				// around the group said.
+			case voListGroup(c, parent):
+				trail = append(voListGroupWords(c, word), trail...)
 			case voDialogRoles[c.Role]:
 				out = appendNonEmpty(out, c.Name, word, dialogSizeVoiceOver(c.DialogItems))
 			case voMenuAfterItem[c.Role]:
 				after = append(appendNonEmpty(nil, word, c.Name), after...)
-			case voGroupAfterItem(c, parent):
+			case voGroupAfterItem(c):
 				trail = append(appendNonEmpty(nil, c.Name, word), trail...)
 			default:
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
@@ -2259,7 +2273,9 @@ func listSizeVoiceOver(role string, items int) string {
 // voMenuAfterItem are the roles of the containers VoiceOver with Chrome
 // says after the item, not before it, as focus enters them: their role
 // word and their name if any, the innermost first, with no count of menu
-// items; the item keeps its own "N of M". Real VoiceOver with Chrome,
+// items; the item keeps its own "N of M" (not one in a group said with
+// its place, whose menu isn't said: voListGroupWords). Real VoiceOver with
+// Chrome,
 // recorded on macOS 26.7.3 with Chrome 158, says opening a menu button's
 // menu as "Rename menu item (1 of 3) menu Actions", and a dialog's menu
 // named like the dialog as "Export to CSV menu item (1 of 2) menu Revenue
@@ -2273,9 +2289,10 @@ func listSizeVoiceOver(role string, items int) string {
 // say. Safari says the menu first ("menu 6 items W3C Home Page",
 // https://aria-at.w3.org/report/163639/targets/364), so the order is
 // Chrome's. A landmark (voLandmarkWords), a group, tab list or log
-// (voGroupAfterItem) is said after the item too, a toolbar not at all
-// (voUnsaidOnEntry); every other container is said before the item, name
-// first (contextRoleWord). NVDA's speech (enteredContextNVDA) doesn't use it.
+// (voGroupAfterItem) is said after the item too, a toolbar, heading or
+// list box not at all (voUnsaidOnEntry); every other container is said
+// before the item, name first (contextRoleWord). NVDA's speech
+// (enteredContextNVDA) doesn't use it.
 var voMenuAfterItem = map[string]bool{"menu": true, "menubar": true}
 
 // VoiceOverLandmark reports whether a container with role and name is a
@@ -2306,8 +2323,24 @@ var voLandmarkRoles = map[string]bool{
 // voUnsaidOnEntry are the roles of containers VoiceOver with Chrome doesn't
 // say as focus enters them: a toolbar, recorded with real VoiceOver on
 // macOS 27.2.1 with Chrome 158 (focus moving from a named region to a
-// button in a role="toolbar" in main says "Region button main").
-var voUnsaidOnEntry = map[string]bool{"toolbar": true}
+// button in a role="toolbar" in main says "Region button main"); a
+// heading around the focus (Tab to a role="button" in a role="heading"
+// says "Rename document Audit walkthrough document button") and a list box
+// around a focused option ("1-3M selected (1 of 4)" tabbing into a list
+// box), recorded with real VoiceOver and Chrome on macOS 26.7.3 and
+// 27.2.1. Not measured: a heading around a link or form field, a
+// single-select list box. The list box of a popup Chrome draws keeps its
+// "list box", "3 items" (voPopupList).
+var voUnsaidOnEntry = map[string]bool{"toolbar": true, "heading": true, "listbox": true}
+
+// voPopupList reports whether c, entered by focus moving to cur, is the
+// list box of a popup Chrome draws (voPopupRow: cur has no DOM node, its
+// ID negative, and the list box its count of rows), which VoiceOver is
+// taken to say as it did before list boxes went unsaid (voUnsaidOnEntry):
+// no recording of these popups was found.
+func voPopupList(c ContextItem, cur *FocusedElement) bool {
+	return c.Role == "listbox" && (cur.NodeID < 0 || c.ListItems > 0)
+}
 
 // voDialogRoles are the roles VoiceOver with Chrome says as a dialog as
 // focus enters it, before the item: its name, its role and its count of
@@ -2332,12 +2365,62 @@ func dialogSizeVoiceOver(items int) string {
 // item as focus enters it, its name then its role: a group (a fieldset,
 // "Delivery group"), a tab list ("Report views tab group") or a log ("Chat
 // messages log"), as recorded with real VoiceOver on macOS 26.7.3 with
-// Chrome 158, the innermost first (no recording enters two at once). Not
-// the date, time or media element an NVDAFocus is inside (ChromeRole),
-// said before the object as before, nor a group in a list box (parent, an
-// <optgroup>, unrecorded): said before the option as before.
-func voGroupAfterItem(c ContextItem, parent string) bool {
-	return c.ChromeRole == "" && parent != "listbox" && (c.Role == "group" || c.Role == "tablist" || c.Role == "log")
+// Chrome 158, the innermost first. Of two groups entered at once only the
+// innermost is said (voInnermostGroup), and a group in a list box or menu
+// has its position (voListGroupWords). Not the date, time or media element
+// an NVDAFocus is inside (ChromeRole), said before the object as before.
+func voGroupAfterItem(c ContextItem) bool {
+	return c.ChromeRole == "" && (c.Role == "group" || c.Role == "tablist" || c.Role == "log")
+}
+
+// voSaidGroup reports whether c is a group VoiceOver says after the item as
+// focus enters it (voGroupAfterItem, voListGroup): a group that isn't the
+// date, time or media element an NVDAFocus is inside.
+func voSaidGroup(c ContextItem) bool {
+	return c.Role == "group" && c.ChromeRole == ""
+}
+
+// voInnermostGroup is the index in entered (the containers focus has just
+// entered, outermost first) of the innermost group (voSaidGroup), -1 for
+// none: VoiceOver with Chrome says only that one, as recorded with real
+// VoiceOver on macOS 26.7.3 (Tab to a button in an <svg role="group">
+// named "Total Sales, series 1 of 1. …" in a role="group" "Combo chart"
+// says "… button Total Sales, series 1 of 1. … group", not "Combo chart
+// group"). Groups nested more than one deep weren't measured.
+func voInnermostGroup(entered []ContextItem) int {
+	for i := len(entered) - 1; i >= 0; i-- {
+		if voSaidGroup(entered[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// voListGroup reports whether c, whose parent has role parent, is a group
+// in a list box or a menu (an <optgroup>, a menu's group of items), said
+// after the item with its place among the parent's children
+// (voListGroupWords).
+func voListGroup(c ContextItem, parent string) bool {
+	return voSaidGroup(c) && (parent == "listbox" || parent == "menu")
+}
+
+// voListGroupWords is what VoiceOver with Chrome says of a group in a list
+// box or menu (voListGroup) as focus enters it, after the item: its name,
+// its role word word, then its place among the parent's items and groups
+// (ContextItem.VoiceOverPosInSet: "YEAR", "group", "2 of 3"). The item in
+// it says no position of its own (VoiceOver counts its parent's children,
+// and the group is the row it numbers), and a menu around the group isn't
+// said ("Increase in 2022 menu item EXPLAIN group (2 of 2)"). Recorded
+// with real VoiceOver and Chrome on macOS 26.7.3 and 27.2.1 for a list box
+// with an option then two labelled groups ("This year to date (YTD) YEAR
+// group (2 of 3)") and for a menu of two groups (the menu recorded on
+// macOS 26.7.3 only). An unnamed group says "group" and its place.
+func voListGroupWords(c ContextItem, word string) []string {
+	out := appendNonEmpty(nil, c.Name, word)
+	if c.VoiceOverPosInSet > 0 && c.VoiceOverSetSize > 0 {
+		out = append(out, strconv.Itoa(c.VoiceOverPosInSet)+" of "+strconv.Itoa(c.VoiceOverSetSize))
+	}
+	return out
 }
 
 // voLandmarkWords is what VoiceOver with Chrome says of the landmark as
@@ -2480,8 +2563,7 @@ func voSelectMenuItem(ad *ActiveDescendant, w wording) []string {
 // (VoiceOverUnnamedFigure). Where TetraLogical heard otherwise
 // (voHeardWords) its word: none for a blockquote or an unnamed status,
 // "group" for a named <video> or an unnamed <audio>, "audio" for a named
-// one. A labelled <optgroup> isn't worded here
-// (announce says VoiceOverOptGroupWords for it).
+// one.
 func contextRoleWord(c ContextItem, w wording) string {
 	if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
 		return ""

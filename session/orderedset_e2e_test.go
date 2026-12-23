@@ -87,7 +87,7 @@ func TestE2ENVDAPosition(t *testing.T) {
 		}
 	}
 
-	focus("#cherry", []string{"Fruit", "list", "Cherry", "3 of 5"}, []string{"Fruit", "list box", "Cherry", "selected", "1 of 1"})
+	focus("#cherry", []string{"Fruit", "list", "Cherry", "3 of 5"}, []string{"Cherry", "selected", "1 of 1"})
 	key("NVDA+Tab", []string{"Cherry", "list item", "focused", "selected", "3 of 5"})
 	key("NVDA+Numpad5", []string{"Cherry", "list item", "focused", "selected", "3 of 5"})
 	// An active descendant's too.
@@ -105,10 +105,10 @@ func TestE2ENVDAPosition(t *testing.T) {
 	key("NVDA+Numpad5", []string{"level 2", "readme", "tree view item", "focused", "selected", "1 of 1"})
 	// aria-posinset past aria-setsize: Chromium makes the size the larger, for
 	// VoiceOver too.
-	focus("#big", []string{"Sizes", "list", "Big", "6 of 6"}, []string{"Sizes", "list box", "Big", "selected", "6 of 6"})
+	focus("#big", []string{"Sizes", "list", "Big", "6 of 6"}, []string{"Big", "selected", "6 of 6"})
 	// aria-setsize alone, on wrapped options (an active descendant's): the
 	// place is Chromium's, through the wrappers, for VoiceOver too.
 	focus("#counts", []string{"Counts", "list", "Three", "3 of 10"}, []string{"Counts", "list box", "Three", "selected", "3 of 10"})
 	// aria-posinset alone: the size is at least the position.
-	focus("#fourth", []string{"Ranks", "list", "Fourth", "4 of 4"}, []string{"Ranks", "list box", "Fourth", "selected", "4 of 4"})
+	focus("#fourth", []string{"Ranks", "list", "Fourth", "4 of 4"}, []string{"Fourth", "selected", "4 of 4"})
 }

@@ -205,6 +205,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.AccessKey = caret.AccessKey
 		fe.BrailleLabel, fe.BrailleRoleDescription = caret.BrailleLabel, caret.BrailleRoleDescription
 		fe.VoiceOverTextField = caret.TextField
+		groupPosition(fe.Context, caret.describedFrom)
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
@@ -216,6 +217,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		ad.AccessKey = caret.Descendant.AccessKey
 		ad.BrailleLabel, ad.BrailleRoleDescription = caret.Descendant.BrailleLabel, caret.Descendant.BrailleRoleDescription
 		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
+		groupPosition(ad.Context, *caret.Descendant)
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -279,6 +281,25 @@ type describedFrom struct {
 	// to tell whether Chromium gives VoiceOver its position (ariaPosition).
 	AriaPosInSet *string `json:"ariaPosInSet"`
 	AriaSetSize  *string `json:"ariaSetSize"`
+	// GroupPos and GroupSize are, for an option or menu item in a group
+	// whose parent is a list box or menu, that group's place among the
+	// parent's items and groups (addPos in focusedElementJS), 0 otherwise:
+	// VoiceOver says it after the group ("YEAR group (2 of 3)";
+	// groupPosition).
+	GroupPos  int `json:"voGroupPos"`
+	GroupSize int `json:"voGroupSize"`
+}
+
+// groupPosition gives the innermost item of ctx, when it is a group whose
+// parent is a list box or menu, the place pos of size d measured among
+// that parent's children (describedFrom.GroupPos), which VoiceOver says
+// after it (preset.ContextItem.VoiceOverPosInSet).
+func groupPosition(ctx []preset.ContextItem, d describedFrom) {
+	n := len(ctx)
+	if d.GroupPos <= 0 || d.GroupSize <= 0 || n < 2 || ctx[n-1].Role != "group" || (ctx[n-2].Role != "listbox" && ctx[n-2].Role != "menu") {
+		return
+	}
+	ctx[n-1].VoiceOverPosInSet, ctx[n-1].VoiceOverSetSize = d.GroupPos, d.GroupSize
 }
 
 // ariaPosition is the position VoiceOver reads ("2 of 5") for an element
@@ -1755,6 +1776,16 @@ const focusedElementJS = `function () {
   // a menu bar or in a group inside a menu weren't measured, so those
   // keep the same-role count. Chromium's ordered set
   // computation (NVDA's numbers) leaves separators out.
+  //
+  // A list box's or menu's groups are among the children VoiceOver counts:
+  // an option or menu item directly in one that holds groups counts among
+  // its items and groups (a menu's separators too), "All time (1 of 3)" for
+  // an option before two groups; an option or menu item in a group whose
+  // parent is a list box or menu has no position of its own, its group
+  // being the row VoiceOver numbers ("YEAR group (2 of 3)"), whose place
+  // among those children is noted as voGroupPos of voGroupSize. Recorded
+  // with real VoiceOver and Chrome on macOS 26.7.3 and 27.2.1; groups
+  // nested deeper, and separators in a grouped menu, weren't measured.
   const MENU_ITEM_ROLES = new Set(['menuitem', 'menuitemcheckbox', 'menuitemradio']);
   const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
   const roleOf = (n) => {
@@ -1766,10 +1797,31 @@ const focusedElementJS = `function () {
     if (n.tagName === 'INPUT' && n.type === 'radio') return 'radio';
     return '';
   };
+  // The children of a list box or menu p VoiceOver numbers its rows among:
+  // its options (a menu's menu items and separators) and its groups.
+  const rowsOf = (p) => {
+    const lb = roleOf(p) === 'listbox';
+    return Array.from(p.children).filter((c) => {
+      const r = roleOf(c);
+      return !isHidden(c) && (r === 'group' || (lb ? r === 'option'
+        : MENU_ITEM_ROLES.has(r) || r === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role'))));
+    });
+  };
+  const LIST_PARENTS = new Set(['listbox', 'menu']);
   const addPos = (n, o) => {
     const role = roleOf(n);
+    const parent = n.parentElement;
+    const row = role === 'option' || MENU_ITEM_ROLES.has(role);
+    const group = row && parent && roleOf(parent) === 'group' && parent.parentElement &&
+      LIST_PARENTS.has(roleOf(parent.parentElement)) ? parent : null;
     let set = null;
-    if (n.tagName === 'INPUT' && n.type === 'radio' && n.name) {
+    if (group) {
+      const rows = rowsOf(group.parentElement);
+      const i = rows.indexOf(group);
+      if (i >= 0) { o.voGroupPos = i + 1; o.voGroupSize = rows.length; }
+    } else if (row && parent && LIST_PARENTS.has(roleOf(parent)) && rowsOf(parent).some((c) => roleOf(c) === 'group')) {
+      set = rowsOf(parent);
+    } else if (n.tagName === 'INPUT' && n.type === 'radio' && n.name) {
       const root = n.form || n.getRootNode();
       set = Array.from(root.querySelectorAll('input[type="radio"]'))
         .filter((r) => r.name === n.name && r.form === n.form && !isHidden(r));
@@ -1780,7 +1832,7 @@ const focusedElementJS = `function () {
     } else if (MENU_ITEM_ROLES.has(role) && n.parentElement && roleOf(n.parentElement) === 'menu') {
       set = Array.from(n.parentElement.children)
         .filter((c) => (MENU_ITEM_ROLES.has(roleOf(c)) || roleOf(c) === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role'))) && !isHidden(c));
-    } else if (SET_ROLES.has(role) && n.parentElement) {
+    } else if (SET_ROLES.has(role) && n.parentElement && !group) {
       set = Array.from(n.parentElement.children).filter((c) => roleOf(c) === role && !isHidden(c));
     }
     if (n.hasAttribute('aria-posinset')) o.ariaPosInSet = n.getAttribute('aria-posinset');

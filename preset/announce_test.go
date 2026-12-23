@@ -324,7 +324,7 @@ func TestAnnounceRoles(t *testing.T) {
 		// One that opens a dialog is a "button" (measured), in a menu or in
 		// a group in one; "listbox" wasn't measured and stays "submenu".
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Schedule export"), Context: inMenu, AXState: AXState{HasPopup: ptr("dialog")}, PosInSet: ptr(4), SetSize: ptr(7)}, []string{"Schedule export", "button", "4 of 7", "menu"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Product rating"), Context: []ContextItem{{Role: "menu"}, {Role: "group", Name: "Drill down"}}, AXState: AXState{HasPopup: ptr("dialog")}, PosInSet: ptr(1), SetSize: ptr(2)}, []string{"Product rating", "button", "1 of 2", "menu", "Drill down", "group"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Product rating"), Context: []ContextItem{{Role: "menu"}, {Role: "group", Name: "Drill down", VoiceOverPosInSet: 1, VoiceOverSetSize: 2}}, AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Product rating", "button", "Drill down", "group", "1 of 2"}},
 		// Unmeasured: a dialog item in a menu bar or with no menu stays "menu item".
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Prefs"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Prefs", "menu item", "menu bar"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Lone"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Lone", "menu item"}},
@@ -446,8 +446,8 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("")}, []string{}},
 		// A control in a named <audio>: its name and "audio" as focus enters it.
 		{&FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "generic", ChromeRole: "Audio", Name: "Podcast"}}}, []string{"Podcast", "audio", "play", "button"}},
-		{&FocusedElement{Role: ptr("option"), Name: ptr("Apple"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Fruit", NameFrom: "aria-label"}}}, []string{"Food", "list box", "Fruit", "dimmed", "Apple"}},
-		{&FocusedElement{Role: ptr("option"), Name: ptr("Leek"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Veg", NameFrom: "attribute"}}}, []string{"Food", "list box", "Veg", "group", "Leek"}},
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Apple"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Fruit", NameFrom: "aria-label"}}}, []string{"Apple", "Fruit", "group"}},
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Leek"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Veg", NameFrom: "attribute"}}}, []string{"Leek", "Veg", "group"}},
 		// Chromium's IDS_AX_ROLE_CONTENT_DELETION, _INSERTION, _COMMENT,
 		// _SUGGESTION.
 		{&FocusedElement{Role: ptr("deletion"), Name: ptr("Old")}, []string{"Old", "deletion"}},
@@ -1737,5 +1737,65 @@ func TestGenericInternalRoleSpeech(t *testing.T) {
 		if a, b := NVDARoleName(none), NVDARoleName(generic); a != b {
 			t.Errorf("%s: NVDA's role is %q with role generic, %q with none", chromeRole, b, a)
 		}
+	}
+}
+
+// VoiceOver with Chrome doesn't say a heading or a list box focus enters,
+// says only the innermost of the groups entered, and says a group in a list
+// box or menu after the item with its place among the parent's children
+// (the item in it with no position of its own, the menu around it unsaid):
+// the rows recorded with real VoiceOver on macOS 26.7.3 and 27.2.1 (cases
+// 37, 43, 51, 52 and 53).
+func TestAnnounceVoiceOverContainersOnEntry(t *testing.T) {
+	main := ContextItem{Role: "main"}
+	start := &FocusedElement{Role: ptr("button"), Name: ptr("Start"), NodeID: 1, Context: []ContextItem{main}}
+	selected := AXState{Selected: ptr(true)}
+	rename := &FocusedElement{Role: ptr("button"), Name: ptr("Rename document Audit walkthrough document"), NodeID: 2,
+		Context: []ContextItem{main, {Role: "heading", Name: "Rename document Audit walkthrough document"}}}
+	age := &FocusedElement{Role: ptr("option"), Name: ptr("1-3M"), NodeID: 3, AXState: selected, PosInSet: ptr(1), SetSize: ptr(4),
+		Context: []ContextItem{main, {Role: "listbox", Name: "Legend: Customer age", State: AXState{Multiselectable: true}}}}
+	dates := ContextItem{Role: "listbox", Name: "Select a date range"}
+	year := ContextItem{Role: "group", Name: "YEAR", NameFrom: "aria-labelledby", VoiceOverPosInSet: 2, VoiceOverSetSize: 3}
+	allTime := &FocusedElement{Role: ptr("option"), Name: ptr("All time"), NodeID: 4, AXState: selected, PosInSet: ptr(1), SetSize: ptr(3),
+		Context: []ContextItem{main, dates}}
+	ytd := &FocusedElement{Role: ptr("option"), Name: ptr("This year to date (YTD)"), NodeID: 5, Context: []ContextItem{main, dates, year}}
+	thisYear := &FocusedElement{Role: ptr("option"), Name: ptr("This year"), NodeID: 6, Context: []ContextItem{main, dates, year}}
+	series := []ContextItem{main, {Role: "group", Name: "Combo chart"}, {Role: "group", Name: "Total Sales, series 1 of 1. Line with 2 data points."}}
+	point := &FocusedElement{Role: ptr("button"), Name: ptr("Date - Year: 2021, Total Sales: $642."), NodeID: 7, Context: series}
+	drill := ContextItem{Role: "menu", Name: "Choose drill action"}
+	quarter := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Date - Quarter/Year"), NodeID: 8, AXState: AXState{HasPopup: ptr("dialog")},
+		Context: append(slices.Clone(series), drill, ContextItem{Role: "group", Name: "DRILL DOWN", VoiceOverPosInSet: 1, VoiceOverSetSize: 2})}
+	increase := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Increase in 2022"), NodeID: 9,
+		Context: append(slices.Clone(series), drill, ContextItem{Role: "group", Name: "EXPLAIN", VoiceOverPosInSet: 2, VoiceOverSetSize: 2})}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"case 43: a button in a heading", rename, start, []string{"Rename document Audit walkthrough document", "button"}},
+		{"case 51: into a multi-select list box", age, start, []string{"1-3M", "selected", "1 of 4"}},
+		{"case 37: into a list box with groups", allTime, start, []string{"All time", "selected", "1 of 3"}},
+		{"case 37: into its group YEAR", ytd, allTime, []string{"This year to date (YTD)", "YEAR", "group", "2 of 3"}},
+		{"case 37: within the group", thisYear, ytd, []string{"This year"}},
+		{"case 52: into two nested groups", point, start, []string{"Date - Year: 2021, Total Sales: $642.", "button", "Total Sales, series 1 of 1. Line with 2 data points.", "group"}},
+		{"case 52: into a menu's group", quarter, point, []string{"Date - Quarter/Year", "button", "DRILL DOWN", "group", "1 of 2"}},
+		{"case 52: to the menu's next group", increase, quarter, []string{"Increase in 2022", "menu item", "EXPLAIN", "group", "2 of 2"}},
+	} {
+		if got := AnnounceAtWith(c.cur, c.prev, c.prev.Context, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceAtWith = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// A group in a list box with no measured place says its name and role.
+	unplaced := *ytd
+	unplaced.Context = []ContextItem{main, dates, {Role: "group", Name: "YEAR"}}
+	if got, want := AnnounceAtWith(&unplaced, allTime, allTime.Context, "", VoiceOverOptions{}), []string{"This year to date (YTD)", "YEAR", "group"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("group with no place = %q, want %q", got, want)
+	}
+	// A toolbar, as before, and a group outside a list box or menu, said
+	// after the item with no place.
+	fieldset := &FocusedElement{Role: ptr("radio"), Name: ptr("Express"), NodeID: 10, PosInSet: ptr(1), SetSize: ptr(2),
+		Context: []ContextItem{main, {Role: "group", Name: "Delivery", VoiceOverPosInSet: 1, VoiceOverSetSize: 1}}}
+	if got, want := AnnounceAtWith(fieldset, start, start.Context, "", VoiceOverOptions{}), []string{"Express", "radio button", "1 of 2", "Delivery", "group"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fieldset = %q, want %q", got, want)
 	}
 }

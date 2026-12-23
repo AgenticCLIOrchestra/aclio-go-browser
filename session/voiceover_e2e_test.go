@@ -3481,11 +3481,13 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		// As TetraLogical heard VoiceOver with Chrome: a named <output> its
 		// value then "status" (not its name), an unnamed one its value alone;
 		// a titled <abbr> its title, "group", its text; a list box's group
-		// labelled by aria-label its label, "dimmed", as focus enters it.
+		// labelled by aria-label after the option, as any group in a list
+		// box, with its place among the list box's children (the option in
+		// it with none), the list box unsaid.
 		{`#sum`, []string{"42", "status"}},
 		{`#bare`, []string{"7"}},
 		{`abbr`, []string{"World Health Organization", "group", "WHO"}},
-		{`#apple`, []string{"Food", "list box", "Fruit", "dimmed", "Apple"}},
+		{`#apple`, []string{"Apple", "selected", "Fruit", "group", "1 of 1"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
