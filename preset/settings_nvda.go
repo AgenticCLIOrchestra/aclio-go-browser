@@ -722,6 +722,19 @@ const (
 	// Speech.
 	NVDACapPitchChange           NVDAInertSetting = "capPitchChange"
 	NVDAUseSpellingFunctionality NVDAInertSetting = "useSpellingFunctionality"
+	// Braille ([braille]): the tables (NVDA translates and back-translates
+	// with liblouis, which the simulated display, showing print characters,
+	// doesn't: its braille keyboard reads UEB grade 1 whatever the input table),
+	// expandAtCursor (liblouis' compbrlAtCursor), the cursor's blinking (the
+	// display's cursor is a cell shape, not shown blinking) and
+	// useChineseWordSegmentation (separators liblouis gets for a Chinese
+	// table's words).
+	NVDABrailleTranslationTable    NVDAInertSetting = "translationTable" // 0 Automatic, else 1 + the table's place in NVDABrailleTables(true)
+	NVDABrailleInputTable          NVDAInertSetting = "inputTable"       // 0 Automatic, else 1 + the table's place in NVDABrailleTables(false)
+	NVDABrailleExpandAtCursor      NVDAInertSetting = "expandAtCursor"
+	NVDABrailleCursorBlink         NVDAInertSetting = "cursorBlink"
+	NVDABrailleCursorBlinkRate     NVDAInertSetting = "cursorBlinkRate" // milliseconds, 200 to 2000
+	NVDAUseChineseWordSegmentation NVDAInertSetting = "useChineseWordSegmentation"
 	// Audio.
 	NVDAAudioOutputDevice       NVDAInertSetting = "outputDevice" // the option's index, 0 "Default output device"
 	NVDASoundVolumeFollowsVoice NVDAInertSetting = "soundVolumeFollowsVoice"
@@ -790,6 +803,13 @@ var nvdaInertSettings = [...]struct {
 	{NVDALanguage, 0}, {NVDASaveConfigurationOnExit, 1}, {NVDAAskToExit, 1}, {NVDAPlayStartAndExitSounds, 1},
 	{NVDAAutoCheckForUpdates, 1}, {NVDAUpdateStartupNotify, 1}, {NVDAPreventDisplayTurningOff, 1},
 	{NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
+	// translationTable = string(default=auto), inputTable =
+	// string(default=auto), expandAtCursor = boolean(default=true),
+	// cursorBlink = boolean(default=true), cursorBlinkRate =
+	// integer(default=500,min=200,max=2000), useChineseWordSegmentation =
+	// boolean(default=True).
+	{NVDABrailleTranslationTable, 0}, {NVDABrailleInputTable, 0}, {NVDABrailleExpandAtCursor, 1},
+	{NVDABrailleCursorBlink, 1}, {NVDABrailleCursorBlinkRate, 500}, {NVDAUseChineseWordSegmentation, 1},
 	{NVDAAudioOutputDevice, 0}, {NVDASoundVolumeFollowsVoice, 0}, {NVDASoundVolume, 100}, {NVDAAudioAwakeTime, 30},
 	// loggingLevel = string(default="INFO"), allowUsageStats =
 	// boolean(default=false).

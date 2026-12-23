@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -1931,9 +1932,56 @@ func TestSettingsPanelBraille(t *testing.T) {
 	st := a.nvda
 	openSettingsPanel(a, panelBraille)
 	if got, want := preset.NVDASaid(a.said), []string{"NVDA Settings: Braille (normal configuration)", "dialog", "Braille", "property page",
-		"Show cursor", "check box", "checked", "Alt plus S"}; !reflect.DeepEqual(got, want) {
+		"Braille display", "grouping", "edit", "read only", "multi line", "Automatic"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the Braille panel: %q, want %q", got, want)
 	}
+	// Tab goes through NVDA's controls in its order, with its wording.
+	for _, want := range [][]string{
+		{"Change dot dot dot", "button", "Alt plus H"},
+		{"Output table:", "combo box", "Automatic (Unified English Braille Code grade 1)", "collapsed", "Alt plus O"},
+		{"Input table:", "combo box", "Automatic (Unified English Braille Code grade 1)", "collapsed", "Alt plus I"},
+		{"Braille mode:", "combo box", "follow cursors", "collapsed"},
+		{"Expand to computer braille for the word at the cursor", "check box", "checked", "Alt plus X"},
+		{"Show cursor", "check box", "checked", "Alt plus S"},
+		{"Blink cursor", "check box", "checked"},
+		{"Cursor blink rate (ms)", "spin button", "500"},
+		{"Cursor shape for focus:", "combo box", "Dots 7 and 8", "collapsed", "Alt plus F"},
+		{"Cursor shape for review:", "combo box", "Dot 8", "collapsed", "Alt plus R"},
+		{"Show messages", "combo box", "Use timeout", "collapsed"},
+		{"Message timeout (sec)", "spin button", "4", "Alt plus T"},
+		{"Tether Braille:", "combo box", "automatically", "collapsed", "Alt plus R"},
+		{"Move system caret when routing review cursor", "combo box", "Default (Never)", "collapsed", "Alt plus U"},
+	} {
+		if got := step(a, "Tab"); !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab: %q, want %q", got, want)
+		}
+	}
+	for _, want := range [][]string{
+		{"Interrupt speech while scrolling", "combo box", "Default (Enabled)", "collapsed", "Alt plus N"},
+		{"Automatic scroll rate", "slider", "47", "Alt plus M"},
+		{"Use Chinese word segmentation", "check box", "checked", "Alt plus C"},
+		{"OK", "button"},
+	} {
+		if got := tabTo(a, want[0]); !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab: %q, want %q", got, want)
+		}
+	}
+	// Tab from the categories list goes into the panel at its Braille
+	// display text.
+	step(a, "Tab")
+	if got, want := step(a, "Tab"), []string{"Categories:", "list", "Alt plus C", "Braille", "3 of 20"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the categories list: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Braille", "property page", "Braille display", "grouping", "edit", "read only", "multi line", "Automatic"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab from the categories list: %q, want %q", got, want)
+	}
+	// Enter in the display's text is Change..., whose Select Braille
+	// Display dialog isn't simulated: the dialog stays open.
+	if r := settingsPanelKeyPressed(a, &vbuf{}, parseKey("Enter")); st.settingsPanel == nil || !strings.Contains(r, "Select Braille Display") {
+		t.Errorf("Enter in the Braille display text: %q, open %v", r, st.settingsPanel != nil)
+	}
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+	openSettingsPanel(a, panelBraille)
 	if got, want := tabTo(a, "Show messages"), []string{"Show messages", "combo box", "Use timeout", "collapsed"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to Show messages: %q, want %q", got, want)
 	}
@@ -1995,7 +2043,7 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "ArrowUp"), []string{"Disabled"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowUp: %q, want %q", got, want)
 	}
-	if got, want := step(a, "Tab"), []string{"Move system caret when routing review cursor", "combo box", "Default (Never)", "collapsed", "Alt plus U"}; !reflect.DeepEqual(got, want) {
+	if got, want := step(a, "Tab"), []string{"Tether Braille:", "combo box", "automatically", "collapsed", "Alt plus R"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab with Disabled: %q, want %q (the timeout disabled)", got, want)
 	}
 	step(a, "Shift+Tab")
@@ -2003,8 +2051,8 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "ArrowDown"), []string{"Show indefinitely"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowDown: %q, want %q", got, want)
 	}
-	if got := step(a, "Tab"); len(got) == 0 || got[0] != "Move system caret when routing review cursor" {
-		t.Errorf("Tab with Show indefinitely: %q, want the review routing combo box (the timeout disabled)", got)
+	if got := step(a, "Tab"); len(got) == 0 || got[0] != "Tether Braille:" {
+		t.Errorf("Tab with Show indefinitely: %q, want the tether combo box (the timeout disabled)", got)
 	}
 	tabTo(a, "Speak character when routing cursor in text")
 	step(a, "Space") // speak on routing off
@@ -2040,17 +2088,35 @@ func TestSettingsPanelBraille(t *testing.T) {
 			s.BrailleSpeakOnRouting, s.BrailleSpeakOnNavigatingByUnit, s.BrailleInterruptSpeechWhileScrolling)
 	}
 
-	// The presentation settings: Show cursor unchecked disables the shapes
-	// (Tab goes past them); Read by paragraph checked enables the marker.
+	// The presentation settings: Show cursor unchecked disables Blink
+	// cursor, the blink rate and the shapes (Tab goes past them,
+	// onShowCursorChange); Blink cursor unchecked disables the rate
+	// (onBlinkCursorChange); Read by paragraph checked enables the marker.
 	openSettingsPanel(a, panelBraille)
+	tabTo(a, "Show cursor")
 	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Space on Show cursor: %q, want %q", got, want)
 	}
 	if got := step(a, "Tab"); len(got) == 0 || got[0] != "Show messages" {
-		t.Errorf("Tab with Show cursor unchecked: %q, want Show messages (the shapes disabled)", got)
+		t.Errorf("Tab with Show cursor unchecked: %q, want Show messages (the blink controls and shapes disabled)", got)
 	}
 	step(a, "Shift+Tab")
 	step(a, "Space") // Show cursor checked again
+	if got, want := step(a, "Tab"), []string{"Blink cursor", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Blink cursor: %q, want %q", got, want)
+	}
+	step(a, "Space") // Blink cursor unchecked
+	if got := step(a, "Tab"); len(got) == 0 || got[0] != "Cursor shape for focus:" {
+		t.Errorf("Tab with Blink cursor unchecked: %q, want the focus shape (the blink rate disabled)", got)
+	}
+	step(a, "Shift+Tab")
+	step(a, "Space") // Blink cursor checked again
+	if got, want := step(a, "Tab"), []string{"Cursor blink rate (ms)", "spin button", "500"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the blink rate: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowUp"), []string{"501"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowUp on the blink rate: %q, want %q", got, want)
+	}
 	if got, want := step(a, "Tab"), []string{"Cursor shape for focus:", "combo box", "Dots 7 and 8", "collapsed", "Alt plus F"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to the focus shape: %q, want %q", got, want)
 	}
@@ -2125,6 +2191,9 @@ func TestSettingsPanelBraille(t *testing.T) {
 		}
 	}
 	check("after OK", st.settings)
+	if got := preset.NVDAInertOf(st.settings, preset.NVDABrailleCursorBlinkRate); got != 501 {
+		t.Errorf("after OK: cursor blink rate %d, want 501", got)
+	}
 	saveConfig(st)
 	st.settings.BrailleShowCursor, st.settings.BrailleFocusContextPresentation = false, preset.NVDABrailleContextScroll
 	st.settings.BrailleFontFormattingDisplay = preset.NVDAFontFormattingDefault
@@ -2142,18 +2211,173 @@ func TestSettingsPanelBraille(t *testing.T) {
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
 	st.brailleConf.tether = tetherAuto
 
-	// The braille mode on speech output: the group is disabled.
+	// The braille mode on speech output: the group is disabled; the
+	// display, the tables, the mode and the controls after the group
+	// (added to sHelper, not the group) are not.
 	st.brailleConf.speechOutput = true
 	openSettingsPanel(a, panelBraille)
 	d = st.settingsPanel
+	outside := []string{"", "C&hange...", "&Output table:", "&Input table:", brailleModeLabel, "Text &wrap", "Unicode normali&zation",
+		"I&nterrupt speech while scrolling", "Auto&matic scroll rate", "Use &Chinese word segmentation"}
 	for i, c := range d.ctls {
-		// Text wrap, Unicode normalization and Interrupt speech while
-		// scrolling are outside the group (added to sHelper).
-		if want := c.label == "I&nterrupt speech while scrolling" || c.label == "Unicode normali&zation" || c.label == "Text &wrap"; c.enabled != nil && c.enabled(d) != want || c.enabled == nil && !want {
+		if want := slices.Contains(outside, c.label); c.enabled != nil && c.enabled(d) != want || c.enabled == nil && !want {
 			t.Errorf("speech output mode: %s (%d) enabled %v, want %v", c.label, i, c.enabled == nil || c.enabled(d), want)
 		}
 	}
+	if got, want := tabTo(a, "Braille mode:"), []string{"Braille mode:", "combo box", "display speech output", "collapsed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Braille mode: %q, want %q", got, want)
+	}
+	if got := step(a, "Tab"); len(got) == 0 || got[0] != "Text wrap" {
+		t.Errorf("Tab with display speech output: %q, want Text wrap (the group disabled)", got)
+	}
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+}
+
+// The Braille panel's Braille mode and Tether Braille combo boxes are
+// braille.mode and braille.tetherTo, which NVDA+Alt+T and NVDA+Control+T
+// change: choosing an option enables or disables the follow cursors group
+// (_onModeChange) and the review routing combo box (onTetherToChange) at
+// once, and OK sets them (onSave). Its Automatic scroll rate slider is
+// braille.autoScrollRate as a percentage of its range (valueToPercentage),
+// written back as percentageToValue's; the tables, Expand to computer
+// braille, the blink settings and Use Chinese word segmentation are inert.
+func TestSettingsPanelBrailleModeAndTether(t *testing.T) {
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	st := a.nvda
+	saidOf := func(f func()) []string {
+		from := len(a.said)
+		f()
+		return preset.NVDASaid(a.said[from:])
+	}
+	step := func(k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	tabTo := func(label string) []string {
+		t.Helper()
+		for range 40 {
+			if got := step("Tab"); len(got) > 0 && got[0] == label {
+				return got
+			}
+		}
+		t.Fatalf("no %q control", label)
+		return nil
+	}
+	openSettingsPanel(a, panelBraille)
+	tabTo("Output table:")
+	if got, want := step("ArrowDown"), []string{"Afrikaans grade 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown on Output table: %q, want %q", got, want)
+	}
+	tabTo("Braille mode:")
+	if got, want := step("ArrowDown"), []string{"display speech output"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown on Braille mode: %q, want %q", got, want)
+	}
+	if got := step("Tab"); len(got) == 0 || got[0] != "Text wrap" {
+		t.Errorf("Tab after display speech output: %q, want Text wrap (the group disabled at once)", got)
+	}
+	step("Shift+Tab")
+	step("ArrowUp") // follow cursors
+	if got := step("Tab"); len(got) == 0 || got[0] != "Expand to computer braille for the word at the cursor" {
+		t.Errorf("Tab after follow cursors: %q, want Expand to computer braille (the group enabled again)", got)
+	}
+	step("Space") // Expand to computer braille off
+	if got, want := tabTo("Tether Braille:"), []string{"Tether Braille:", "combo box", "automatically", "collapsed", "Alt plus R"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Tether Braille: %q, want %q", got, want)
+	}
+	if got, want := step("ArrowDown"), []string{"to focus"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown on Tether Braille: %q, want %q", got, want)
+	}
+	if got := step("Tab"); len(got) == 0 || got[0] != "Read by paragraph" {
+		t.Errorf("Tab tethered to focus: %q, want Read by paragraph (the review routing combo box disabled at once)", got)
+	}
+	step("Shift+Tab")
+	if got, want := step("ArrowDown"), []string{"to review"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown on Tether Braille: %q, want %q", got, want)
+	}
+	if got := step("Tab"); len(got) == 0 || got[0] != "Move system caret when routing review cursor" {
+		t.Errorf("Tab tethered to review: %q, want the review routing combo box", got)
+	}
+	tabTo("Automatic scroll rate")
+	if got, want := step("ArrowRight"), []string{"48"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowRight on the scroll rate: %q, want %q", got, want)
+	}
+	if got, want := step("Tab"), []string{"Use Chinese word segmentation", "check box", "checked", "Alt plus C"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Chinese word segmentation: %q, want %q", got, want)
+	}
+	step("Space")
+	saveAndClose(a)
+	if c := st.brailleConf; c.speechOutput || c.tether != tetherReview || c.scrollRate != 1+19*0.48 {
+		t.Errorf("after OK: speech output %v, tether %v, scroll rate %v; want false, to review, %v", c.speechOutput, c.tether, c.scrollRate, 1+19*0.48)
+	}
+	for k, want := range map[preset.NVDAInertSetting]int{
+		preset.NVDABrailleTranslationTable: 1, preset.NVDABrailleInputTable: 0, preset.NVDABrailleExpandAtCursor: 0,
+		preset.NVDAUseChineseWordSegmentation: 0, preset.NVDABrailleCursorBlink: 1, preset.NVDABrailleCursorBlinkRate: 500,
+	} {
+		if got := preset.NVDAInertOf(st.settings, k); got != want {
+			t.Errorf("after OK: %s %d, want %d", k, got, want)
+		}
+	}
+	// NVDA+Alt+L then says the rate the panel set, a step on.
+	if got := saidOf(func() { magnifierBrailleKey(a, st, parseKey("NVDA+alt+l"), action.NVDAModeBrowse) }); !reflect.DeepEqual(got, []string{"Scroll rate 51"}) {
+		t.Errorf("NVDA+Alt+L after the panel: %q, want Scroll rate 51", got)
+	}
+
+	// Display speech output chosen in the panel is NVDA+Alt+T's mode: the
+	// panel opens with it, and NVDA+Control+T is then refused.
+	openSettingsPanel(a, panelBraille)
+	tabTo("Braille mode:")
+	step("ArrowDown")
+	saveAndClose(a)
+	if !st.brailleConf.speechOutput {
+		t.Error("after OK with display speech output: the braille mode follows cursors")
+	}
+	if got := saidOf(func() { magnifierBrailleKey(a, st, parseKey("NVDA+control+t"), action.NVDAModeBrowse) }); !reflect.DeepEqual(got, []string{"Action unavailable while the braille mode is set to speech output"}) {
+		t.Errorf("NVDA+Control+T after the panel set speech output: %q", got)
+	}
+	// NVDA+Alt+T and NVDA+Control+T change what the panel shows.
+	magnifierBrailleKey(a, st, parseKey("NVDA+alt+t"), action.NVDAModeBrowse)
+	magnifierBrailleKey(a, st, parseKey("NVDA+control+t"), action.NVDAModeBrowse) // to review → automatically
+	openSettingsPanel(a, panelBraille)
+	if got := tabTo("Braille mode:"); len(got) < 3 || got[2] != "follow cursors" {
+		t.Errorf("Braille mode after NVDA+Alt+T: %q, want follow cursors", got)
+	}
+	if got := tabTo("Tether Braille:"); len(got) < 3 || got[2] != "automatically" {
+		t.Errorf("Tether Braille after NVDA+Control+T: %q, want automatically", got)
+	}
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+}
+
+// The Output and Input tables' "Automatic" option names the table
+// getDefaultTableForCurLang gives NVDA's language: the language's, its
+// root's, else Unified English Braille Code grade 1.
+func TestSettingsPanelBrailleAutoTable(t *testing.T) {
+	for _, c := range []struct {
+		lang          string
+		output, input string
+	}{
+		{"en", "en-ueb-g1.ctb", "en-ueb-g1.ctb"},
+		{"de", "de-g1.ctb", "de-g1-detailed.ctb"},
+		{"de_CH", "de-g1.ctb", "de-g1-detailed.ctb"},
+		{"bg", "bg.utb", "bg.ctb"},
+		{"zh_TW", "zh-tw.ctb", "zh-tw.ctb"},
+		{"xx", "en-ueb-g1.ctb", "en-ueb-g1.ctb"},
+	} {
+		if got := preset.NVDABrailleAutoTable(c.lang, true).File; got != c.output {
+			t.Errorf("%s: output table %s, want %s", c.lang, got, c.output)
+		}
+		if got := preset.NVDABrailleAutoTable(c.lang, false).File; got != c.input {
+			t.Errorf("%s: input table %s, want %s", c.lang, got, c.input)
+		}
+	}
+	if got := choiceLabel(nil, &settingsPanel{}, brailleTableChoices(true)[0]); got != "Automatic (Unified English Braille Code grade 1)" {
+		t.Errorf("the output table's first option: %q", got)
+	}
+	out, in := preset.NVDABrailleTables(true), preset.NVDABrailleTables(false)
+	if len(out) != 220 || len(in) != 199 || out[0].Name != "Afrikaans grade 1" {
+		t.Errorf("%d output tables (first %q), %d input tables; want 220 (Afrikaans grade 1), 199", len(out), out[0].Name, len(in))
+	}
 }
 
 // A cursor shape that isn't one of NVDA's three shows with no selection
@@ -2169,7 +2393,16 @@ func TestSettingsPanelBrailleUnknownShape(t *testing.T) {
 		return preset.NVDASaid(a.said[from:])
 	}
 	openSettingsPanel(a, panelBraille)
-	got := step("Tab")
+	// toShape tabs to the focus shape, giving what it says.
+	toShape := func() []string {
+		for range 10 {
+			if got := step("Tab"); len(got) > 0 && got[0] == "Cursor shape for focus:" {
+				return got
+			}
+		}
+		return nil
+	}
+	got := toShape()
 	if len(got) < 3 || got[0] != "Cursor shape for focus:" || got[1] != "combo box" || got[2] != "collapsed" {
 		t.Errorf("Tab to the focus shape: %q, want no value between combo box and collapsed", got)
 	}
@@ -2179,7 +2412,7 @@ func TestSettingsPanelBrailleUnknownShape(t *testing.T) {
 	}
 	st.settings.BrailleCursorShapeFocus = 0x01
 	openSettingsPanel(a, panelBraille)
-	step("Tab")
+	toShape()
 	first := step("ArrowDown")
 	if len(first) != 1 || first[0] != "Dots 7 and 8" {
 		t.Errorf("ArrowDown: %q, want the first shape (Dots 7 and 8)", first)

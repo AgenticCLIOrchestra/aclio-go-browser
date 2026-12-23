@@ -1190,6 +1190,10 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,
 		NVDAAudioOutputDevice: 0, NVDASoundVolumeFollowsVoice: 0, NVDASoundVolume: 100, NVDAAudioAwakeTime: 30,
 		NVDAAllowUIAInChromium: 0, NVDATrimLeadingSilence: 1, NVDACaretMoveTimeout: 100, NVDAReportTransparentColor: 0,
+		// [braille] translationTable and inputTable auto, expandAtCursor and
+		// cursorBlink on, cursorBlinkRate 500, useChineseWordSegmentation on.
+		NVDABrailleTranslationTable: 0, NVDABrailleInputTable: 0, NVDABrailleExpandAtCursor: 1, NVDABrailleCursorBlink: 1,
+		NVDABrailleCursorBlinkRate: 500, NVDAUseChineseWordSegmentation: 1,
 	} {
 		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
 			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)

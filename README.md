@@ -3761,14 +3761,27 @@ the defaults. `session.NVDASettings` reads them as they are now.
     the panel is made, "Voice dictionary (silence.dic)" with No speech; both checked; `UseDefaultDictionary`, `UseVoiceDictionary`: see NVDA's speech dictionaries), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
-    talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Braille (`BrailleSettingsSubPanel`'s
-    presentation controls simulated, in NVDA's order; all but the last three in its follow cursors group, which is disabled
-    with the braille mode on speech output): Show cursor (`BrailleShowCursor`, on), Cursor shape for focus and Cursor
+    talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Braille (`BrailleSettingsPanel`'s
+    controls and those of the `BrailleSettingsSubPanel` it embeds, in NVDA's order): the Braille display group (a
+    read-only edit showing "Automatic", `getCurrentAutoDisplayDescription` with the display `auto`; the simulated display
+    has no driver of NVDA's to name, so it never shows "Automatic (…)"; its Change... button, and Enter in the edit,
+    open the Select Braille Display dialog, which isn't simulated: nothing happens), Output table and Input table
+    (inert, `translationTable` / `inputTable` auto: "Automatic (Unified English Braille Code grade 1)", named by the
+    table `getDefaultTableForCurLang` gives NVDA's language (UEB grade 1 for English, which no table names), then
+    NVDA's 220 output / 199 input tables, sorted by their English names case-folded whatever NVDA's language; the
+    simulated display shows print characters, and its braille keyboard reads UEB grade 1 whatever the input table),
+    Braille mode (follow cursors / display speech output: `braille.mode`, the mode NVDA+Alt+T toggles; choosing display
+    speech output disables the follow cursors group at once, `_onModeChange`), then, in the follow cursors group
+    (disabled with the dialog's braille mode on display speech output), Expand to computer braille for the word at the
+    cursor (inert, `expandAtCursor`, on), Show cursor (`BrailleShowCursor`, on), Blink cursor (inert, `cursorBlink`, on;
+    enabled with Show cursor) and Cursor blink rate (ms) (inert, a spin control, 200 to 2000, `cursorBlinkRate`, 500;
+    enabled with Show cursor and Blink cursor, `onShowCursorChange`, `onBlinkCursorChange`), Cursor shape for focus and Cursor
     shape for review (Dots 7 and 8 / Dot 8 / All dots, `BrailleCursorShapeFocus` Dots 7 and 8, `BrailleCursorShapeReview`
     Dot 8; enabled with Show cursor, `onShowCursorChange`; a shape that isn't one of them shows with no selection and no value, as NVDA's list does, and OK saves it as `cursorShapes[-1]`, All dots), Show messages (Disabled / Use timeout / Show indefinitely, `BrailleShowMessages`, Use timeout),
     Message timeout (sec) (a spin control, 1 to 20, `BrailleMessageTimeout`, 4; enabled with Use timeout alone,
-    `onShowMessagesChange`), Move system caret when routing review cursor (Default (Never) / Never / Only when tethered
-    automatically / Always, `BrailleReviewRoutingMovesSystemCaret`; disabled with braille tethered to focus), Read by
+    `onShowMessagesChange`), Tether Braille (automatically / to focus / to review: `braille.tetherTo`, the tether NVDA+Control+T cycles; OK sets
+    it as `onSave` does), Move system caret when routing review cursor (Default (Never) / Never / Only when tethered
+    automatically / Always, `BrailleReviewRoutingMovesSystemCaret`; disabled with the dialog's Tether Braille on to focus, at once, `onTetherToChange`), Read by
     paragraph (`BrailleReadByParagraph`, off), Paragraph start marker (No paragraph start marker (default) / Double space (  ) /
     Pilcrow (¶), `BrailleParagraphStartMarker`; enabled with Read by paragraph), Focus context presentation (Fill display
     for context changes / Always fill display / Only when scrolling back, `BrailleFocusContextPresentation`), Show
@@ -3779,8 +3792,13 @@ the defaults. `session.NVDASettings` reads them as they are now.
     panel adds them to itself, not the group), Text wrap (a `FeatureFlagCombo`: Default (At word boundaries) / Off /
     Show mark when words are cut / At word boundaries / At word or syllable boundaries, `BrailleTextWrap`), Unicode
     normalization (Default (Disabled) / Disabled / Enabled,
-    `BrailleUnicodeNormalization`) and Interrupt speech while scrolling (a `FeatureFlagCombo`: Default (Enabled) / Disabled / Enabled,
-    `BrailleInterruptSpeechWhileScrolling`): see **NVDA braille display output**. Audio (NVDA running as an installed
+    `BrailleUnicodeNormalization`), Interrupt speech while scrolling (a `FeatureFlagCombo`: Default (Enabled) / Disabled / Enabled,
+    `BrailleInterruptSpeechWhileScrolling`), Automatic scroll rate (a slider, 0 to 100, page 10: `braille.autoScrollRate`,
+    1 to 20, as a percentage of its range, `valueToPercentage`, 47 for the default 10; moved, OK writes
+    `percentageToValue`'s, the rate NVDA+Alt+J / NVDA+Alt+L change) and Use Chinese word segmentation (inert,
+    `useChineseWordSegmentation`, on). The braille mode, tether and scroll rate OK sets are those NVDA+Alt+T,
+    NVDA+Control+T and NVDA+Alt+J / L set, saved and reverted with them (NVDA+Control+C / NVDA+Control+R); the inert
+    ones are `NVDAInertSettings`: see **NVDA braille display output**. Audio (NVDA running as an installed
     copy, with audio ducking supported and Windows' audio components there, so all are enabled): Audio output device
     (inert; `getOutputDevices(includeDefault=True)`'s "Default output device" alone, the machine's own devices not
     being known here), Audio ducking mode (No ducking / Duck when outputting speech and sounds / Always duck: the mode
@@ -3903,8 +3921,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with
     the warning box unchecked. Left out: the Advanced panel's other controls (NVDA Development, the Microsoft
-    UI Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), the Braille panel's other
-    controls, and every control of the other categories (Vision, Magnifier, Input Composition, Remote Access, Add-on
+    UI Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other categories (Vision, Magnifier, Input Composition, Remote Access, Add-on
     Store), which the categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
