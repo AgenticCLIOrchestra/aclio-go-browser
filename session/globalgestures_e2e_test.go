@@ -469,9 +469,10 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 			t.Errorf("%s: the panel stayed open", c.key)
 		}
 	}
-	// The Braille panel opens on its Show cursor check box (the panel's first simulated control; NVDA's braille display and table controls come before it).
+	// The Braille panel opens on its first control, the Braille display
+	// group's read-only edit (BrailleSettingsPanel's displayNameCtrl).
 	if nvda, vo, _ := browseStep(t, b, press("NVDA+Alt+l")); len(vo) != 0 || len(nvda) < 8 || !reflect.DeepEqual(nvda[:8],
-		[]string{"NVDA Settings: Braille (normal configuration)", "dialog", "Braille", "property page", "Show cursor", "check box", "checked", "Alt plus S"}) {
+		[]string{"NVDA Settings: Braille (normal configuration)", "dialog", "Braille", "property page", "Braille display", "grouping", "edit", "read only"}) {
 		t.Errorf("NVDA+Alt+l: NVDA %q (VoiceOver %q)", nvda, vo)
 	}
 	browseStep(t, b, press("Escape"))

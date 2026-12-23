@@ -201,6 +201,20 @@ const (
 	brailleScrollRateStep    = 0.5
 )
 
+// brailleScrollPercent is automatic scroll rate rate as a percentage of
+// its range (valueToPercentage, Python's round, to even), as NVDA+Alt+L
+// says it and the Braille panel's slider shows it.
+func brailleScrollPercent(rate float64) int {
+	return int(math.RoundToEven((rate - brailleMinScrollRate) / (brailleMaxScrollRate - brailleMinScrollRate) * 100))
+}
+
+// brailleScrollRateOf is the automatic scroll rate at percentage pct of its
+// range (percentageToValue), as the Braille panel's OK writes it.
+func brailleScrollRateOf(pct int) float64 {
+	pct = min(max(pct, 0), 100)
+	return brailleMinScrollRate + (brailleMaxScrollRate-brailleMinScrollRate)*(float64(pct)/100)
+}
+
 // panActions are the pan keys (desktop gesture ids): the action as
 // magnifierIsActiveVerify names it (MagnifierAction's display string,
 // pgettext "magnifier action"), its PAN_ACTION_TO_EDGE_MESSAGES message, its
@@ -379,8 +393,7 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 		}
 		c := &st.brailleConf
 		c.scrollRate = min(max(c.autoScrollRate()+step, brailleMinScrollRate), brailleMaxScrollRate)
-		// valueToPercentage, Python's round (to even).
-		pct := int(math.RoundToEven((c.scrollRate - brailleMinScrollRate) / (brailleMaxScrollRate - brailleMinScrollRate) * 100))
+		pct := brailleScrollPercent(c.scrollRate)
 		messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Scroll rate {rate}", map[string]string{"rate": fmt.Sprint(pct)}))
 		if a.nvdaBrailleOut {
 			return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); the simulated braille display doesn't scroll by itself (braille:scrollForward pans it), so nothing scrolls.", pct, c.scrollRate) + kept, true, nil

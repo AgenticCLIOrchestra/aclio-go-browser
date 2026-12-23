@@ -38,10 +38,12 @@ import (
 // AdvancedPanel with the AdvancedPanelControls it holds), in their order,
 // with their labels: those for settings preset.NVDASettings, the keyboard
 // layout, the speech modes or the audio ducking and sound split state
-// (audioState, which NVDA+Shift+D and NVDA+Alt+S cycle) have, and
+// (audioState, which NVDA+Shift+D and NVDA+Alt+S cycle) or the braille
+// mode, tether and automatic scroll rate (brailleConfig, which NVDA+Alt+T,
+// NVDA+Control+T and NVDA+Alt+J / L change) have, and
 // those for preset.NVDAInertSettings (Report tooltips, Small Caps, Cell
 // borders, the General panel's, the Audio panel's output device, volume
-// and awake time, …), which hold their value and are saved but
+// and awake time, the Braille panel's tables, …), which hold their value and are saved but
 // change nothing said in a page. The Speech panel starts with its
 // Synthesizer group (the synthesizer's description in a read-only edit, Enter
 // there or its Change... button opening the Select Synthesizer dialog, see
@@ -51,8 +53,7 @@ import (
 // NVDA's DriverSettingChanger does, Cancel loading them back from the
 // configuration. Left out are the Advanced panel's other controls
 // (the Microsoft UI Automation group's controls other than its Chromium
-// combo box, …), the Braille panel's but Show messages and Message timeout
-// (brailleCtls), and every control of the other categories (Vision,
+// combo box, …), and every control of the other categories (Vision,
 // Magnifier, …), which the categories list still names (NVDA+Control+W
 // opens the Magnifier panel with none). The Apply button is left
 // out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
@@ -153,7 +154,11 @@ type panelChoice struct {
 	voiceDict   bool
 	region      string
 	brailleAuto bool
-	langName    bool // id is a language code, named in loc (languageName)
+	// autoTable is the Braille panel's "Automatic ({name})" table option
+	// (brailleOutputTable, brailleInputTable), named by the table it stands
+	// for in NVDA's language.
+	autoTable int
+	langName  bool // id is a language code, named in loc (languageName)
 }
 
 // featureDefault is a FeatureFlagCombo's default option, behaving as the
@@ -167,13 +172,15 @@ func featureDefault(ctx, id string) panelChoice {
 // modes NVDA+S cycles through (nil: all of them; excludedSpeechModes),
 // whether NVDA starts after and during sign-in, its audio ducking mode,
 // sound split state and the sound split states NVDA+Alt+S cycles through,
-// and OneCore's settings (the synth settings ring's values).
+// OneCore's settings (the synth settings ring's values) and its braille
+// mode, tether and automatic scroll rate.
 type panelSettings struct {
 	preset.NVDASettings
 	layout      preset.NVDAKeyboardLayout
 	speechModes []preset.NVDASpeechMode
 	logon       logonSettings
 	audio       audioState
+	braille     brailleConfig
 	ring        synthRing
 }
 
@@ -568,19 +575,35 @@ var soundSplitChoices = func() []panelChoice {
 	return out
 }()
 
-// brailleCtls are the Braille panel's controls simulated
-// (BrailleSettingsSubPanel's), in its order. In the panel's follow cursors
+// brailleCtls are the Braille panel's controls (BrailleSettingsPanel's,
+// then those of the BrailleSettingsSubPanel it embeds), in its order. First
+// its "Braille display" group: a read-only ExpandoTextCtrl showing the
+// display (getCurrentAutoDisplayDescription, the display being auto:
+// "Automatic"; the simulated display has no driver of NVDA's to name), Enter
+// there opening the Select Braille Display dialog as its "C&hange..." button
+// does (_enterTriggersOnChangeDisplay, onChangeDisplay; not simulated).
+// Then "Output table" and "Input table" ("Automatic ({name})", named by the
+// table getDefaultTableForCurLang gives NVDA's language, then the tables,
+// inert: the simulated display shows print characters, and its braille
+// keyboard reads UEB grade 1), "Braille mode" (BrailleMode's display
+// strings: braille.mode, which NVDA+Alt+T toggles), and the follow cursors
 // group (a group box with no label), which is disabled with the braille
-// mode on speech output (followCursorGroupBox.Enable): "Show cursor", the
-// "Cursor shape for focus" and "for review" combo boxes (CURSOR_SHAPES'
-// labels; enabled with Show cursor checked, onShowCursorChange), the "Show
-// messages" combo box (ShowMessages' display strings), "Message timeout
-// (sec)" spin control (configSpec's range, 1 to 20; enabled with Use
-// timeout chosen, onShowMessagesChange: Enable(sel == 1)), "Move system
-// caret when routing review cursor" (a FeatureFlagCombo whose default
-// behaviour is Never, disabled with braille tethered to focus), "Read by
-// paragraph", "Paragraph start marker" (ParagraphStartMarker's display
-// strings, enabled with Read by paragraph checked,
+// mode on speech output as the dialog's mode is (_onModeChange:
+// followCursorGroupBox.Enable(not sel)): "Expand to computer braille for
+// the word at the cursor" (inert), "Show cursor", "Blink cursor" (inert;
+// enabled with Show cursor checked) and "Cursor blink rate (ms)" (inert, a
+// spin control, 200 to 2000; enabled with Show cursor and Blink cursor
+// checked, onShowCursorChange, onBlinkCursorChange), the "Cursor shape for
+// focus" and "for review" combo boxes (CURSOR_SHAPES' labels; enabled with
+// Show cursor checked), the "Show messages" combo box (ShowMessages'
+// display strings), "Message timeout (sec)" spin control (configSpec's
+// range, 1 to 20; enabled with Use timeout chosen, onShowMessagesChange:
+// Enable(sel == 1)), "Tether Braille" (TetherTo's display strings:
+// braille.tetherTo, which NVDA+Control+T cycles), "Move system caret when
+// routing review cursor" (a FeatureFlagCombo whose default behaviour is
+// Never, disabled with the dialog's tether to focus, onTetherToChange),
+// "Read by paragraph", "Paragraph start marker" (ParagraphStartMarker's
+// display strings, enabled with Read by paragraph checked,
 // onReadByParagraphChange), "Focus context presentation"
 // (focusContextPresentations' labels), "Show selection" (a
 // FeatureFlagCombo, default Enabled), "Formatting display" (a
@@ -590,14 +613,32 @@ var soundSplitChoices = func() []panelChoice {
 // group, "Text wrap" (a FeatureFlagCombo, BrailleTextWrapFlag's "Off",
 // "Show mark when words are cut", "At word boundaries" and "At word or
 // syllable boundaries", default At word boundaries), "Unicode
-// normalization" (a FeatureFlagCombo, default Disabled) and "Interrupt
-// speech while scrolling" (one whose default is Enabled), always enabled:
-// they are added to the panel, not the group, so the speech output mode
-// leaves them enabled. The panel's other controls (the display, the
-// tables, the mode, the cursor's blinking, the tether, …) are left out.
+// normalization" (a FeatureFlagCombo, default Disabled), "Interrupt
+// speech while scrolling" (one whose default is Enabled), "Automatic
+// scroll rate" (an EnhancedInputSlider, 0 to 100, page 10: braille.
+// autoScrollRate as a percentage of its range, which NVDA+Alt+J and
+// NVDA+Alt+L change) and "Use Chinese word segmentation" (inert), always
+// enabled: they are added to the panel, not the group, so the speech output
+// mode leaves them enabled. The braille display driver's own settings
+// (updateDriverSettings) are none: no driver of NVDA's is loaded.
 var brailleCtls = []panelCtl{
+	{kind: ctlText, group: brailleDisplayGroup, get: noGet, set: noSet, act: changeBrailleDisplay,
+		textOf: func(loc *nvdalocale.Locale, _ *settingsPanel) string { return nvdalocale.T(loc, "", "Automatic") }},
+	{kind: ctlButton, group: brailleDisplayGroup, label: "C&hange...", get: noGet, set: noSet, act: changeBrailleDisplay},
+	inertCombo("", "&Output table:", brailleTableChoices(true), preset.NVDABrailleTranslationTable),
+	inertCombo("", "&Input table:", brailleTableChoices(false), preset.NVDABrailleInputTable),
+	// BrailleMode: follow cursors, display speech output.
+	{kind: ctlCombo, label: brailleModeLabel, choices: []panelChoice{{id: "follow cursors"}, {id: "display speech output"}},
+		get: func(s panelSettings) int { return boolInt(s.braille.speechOutput) },
+		set: func(s *panelSettings, v int) { s.braille.speechOutput = v == 1 }},
+	enabledWith(inertCheck("", "E&xpand to computer braille for the word at the cursor", preset.NVDABrailleExpandAtCursor),
+		brailleFollowCursors),
 	enabledWith(check("", "&Show cursor",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleShowCursor }), brailleFollowCursors),
+	enabledWith(inertCheck("", "Blink cursor", preset.NVDABrailleCursorBlink), brailleShowsCursor),
+	// A SelectOnFocusSpinCtrl, cursorBlinkRate's range in configSpec.
+	enabledWith(inertSpin("", "Cursor blink rate (ms)", 200, 2000, preset.NVDABrailleCursorBlinkRate),
+		func(d *settingsPanel) bool { return brailleShowsCursor(d) && valueOf(d, "Blink cursor") == 1 }),
 	enabledWith(brailleShapeCombo("Cursor shape for &focus:", func(s *preset.NVDASettings) *int { return &s.BrailleCursorShapeFocus },
 		preset.NVDABrailleCursorShapeFocusOf), brailleShowsCursor),
 	enabledWith(brailleShapeCombo("Cursor shape for &review:", func(s *preset.NVDASettings) *int { return &s.BrailleCursorShapeReview },
@@ -611,6 +652,11 @@ var brailleCtls = []panelCtl{
 		get: func(s panelSettings) int { return preset.NVDABrailleMessageTimeoutOf(s.NVDASettings) },
 		set: func(s *panelSettings, v int) { s.BrailleMessageTimeout = v }},
 		func(d *settingsPanel) bool { return brailleFollowCursors(d) && valueOf(d, "Show messages") == 1 }),
+	// TetherTo: automatically, to focus, to review.
+	enabledWith(panelCtl{kind: ctlCombo, label: brailleTetherLabel,
+		choices: []panelChoice{{id: "automatically"}, {id: "to focus"}, {id: "to review"}},
+		get:     func(s panelSettings) int { return int(s.braille.tether) },
+		set:     func(s *panelSettings, v int) { s.braille.tether = brailleTether(v) }}, brailleFollowCursors),
 	// ReviewRoutingMovesSystemCaretFlag's Default, Never, Only when
 	// tethered automatically and Always.
 	enabledWith(enumCombo("", "Move system caret when ro&uting review cursor",
@@ -618,7 +664,7 @@ var brailleCtls = []panelCtl{
 		preset.NVDAReviewRoutingValues, preset.NVDAReviewRoutingDefault,
 		func(s *preset.NVDASettings) *preset.NVDAReviewRouting { return &s.BrailleReviewRoutingMovesSystemCaret }),
 		func(d *settingsPanel) bool {
-			return brailleFollowCursors(d) && (d.nvda == nil || d.nvda.brailleConf.tether != tetherFocus)
+			return brailleFollowCursors(d) && brailleTether(valueOf(d, brailleTetherLabel)) != tetherFocus
 		}),
 	enabledWith(check("", "Read by &paragraph",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleReadByParagraph }), brailleFollowCursors),
@@ -679,6 +725,12 @@ var brailleCtls = []panelCtl{
 			return cycleIndex(nvdaBoolFlagCycle, s.BrailleInterruptSpeechWhileScrolling, preset.NVDABoolFlagDefault)
 		},
 		set: func(s *panelSettings, v int) { s.BrailleInterruptSpeechWhileScrolling = nvdaBoolFlagCycle[v] }},
+	// valueToPercentage("braille", "autoScrollRate"), 1 to 20; OK writes
+	// percentageToValue's (saving it when moved).
+	{kind: ctlSlider, label: "Auto&matic scroll rate", min: 0, max: 100, page: 10,
+		get: func(s panelSettings) int { return brailleScrollPercent(s.braille.autoScrollRate()) },
+		set: func(s *panelSettings, v int) { s.braille.scrollRate = brailleScrollRateOf(v) }},
+	inertCheck("", "Use &Chinese word segmentation", preset.NVDAUseChineseWordSegmentation),
 }
 
 // brailleTextWrapChoices are the Braille panel's "Text wrap" combo box's
@@ -727,9 +779,48 @@ func brailleShowsCursor(d *settingsPanel) bool {
 }
 
 // brailleFollowCursors reports whether the Braille panel's follow cursors
-// group is enabled: the braille mode not on speech output.
+// group is enabled: its Braille mode combo box on follow cursors
+// (_onModeChange), whatever the mode is now.
 func brailleFollowCursors(d *settingsPanel) bool {
-	return d.nvda == nil || !d.nvda.brailleConf.speechOutput
+	return valueOf(d, brailleModeLabel) == 0
+}
+
+// The Braille panel's labels its enable rules read.
+const (
+	brailleDisplayGroup = "Braille display"
+	brailleModeLabel    = "Braille mode:"
+	brailleTetherLabel  = "Tether B&raille:"
+)
+
+// brailleTableChoices are the Braille panel's Output table (output) or
+// Input table options: "Automatic ({name})", named by the table
+// "Automatic" stands for in NVDA's language, then the tables
+// (preset.NVDABrailleTables), named by their display names.
+func brailleTableChoices(output bool) []panelChoice {
+	auto := panelChoice{id: "Automatic ({name})", autoTable: brailleInputTable}
+	if output {
+		auto.autoTable = brailleOutputTable
+	}
+	out := []panelChoice{auto}
+	for _, t := range preset.NVDABrailleTables(output) {
+		out = append(out, panelChoice{id: t.Name})
+	}
+	return out
+}
+
+// The kinds of table an "Automatic ({name})" option stands for
+// (panelChoice's autoTable).
+const (
+	brailleOutputTable = 1
+	brailleInputTable  = 2
+)
+
+// changeBrailleDisplay is the Braille panel's Change... button, and Enter
+// in its Braille display text (_enterTriggersOnChangeDisplay): it opens
+// NVDA's Select Braille Display dialog (onChangeDisplay), which the
+// simulation doesn't have.
+func changeBrailleDisplay(*announcer, *settingsPanel) string {
+	return "NVDA's Braille settings: Change... (as Enter in the Braille display text) opens NVDA's Select Braille Display dialog, which the simulation doesn't have: nothing happened, focus is where it was."
 }
 
 // audioCtls are AudioPanel's controls. NVDA runs as an installed copy, with
@@ -1490,7 +1581,7 @@ func settingsPanelKey(k key) (settingsPanelKind, bool) {
 // panelSettingsOf are NVDA's settings now, as the panels read them.
 func panelSettingsOf(st *nvdaState) panelSettings {
 	return panelSettings{NVDASettings: st.settings, layout: st.layout, speechModes: slices.Clone(st.speechCycle), logon: st.logon,
-		audio: st.audio, ring: ringNow(st)}
+		audio: st.audio, ring: ringNow(st), braille: st.brailleConf}
 }
 
 // voiceDictFile is the voice's speech dictionary's file name, as the Speech
@@ -1626,6 +1717,9 @@ func choiceLabel(loc *nvdalocale.Locale, d *settingsPanel, ch panelChoice) strin
 		return languageName(loc, normalizeLang(ch.id))
 	case ch.brailleAuto:
 		return nvdalocale.TNamed(loc, ch.ctx, ch.id, map[string]string{"name": preset.NVDAMathAutoBrailleCode(nvdalocale.Code(loc))})
+	case ch.autoTable != 0:
+		t := preset.NVDABrailleAutoTable(nvdalocale.Code(loc), ch.autoTable == brailleOutputTable)
+		return nvdalocale.TNamed(loc, ch.ctx, ch.id, map[string]string{"name": nvdalocale.T(loc, "", t.Name)})
 	case ch.lc != "":
 		desc := ch.id
 		if !ch.raw {
@@ -2500,6 +2594,7 @@ func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	s := savedSettings(panelSettingsOf(st), d)
 	savePrivacy(st, d, &s)
 	st.settings, st.layout, st.speechCycle, st.logon, st.audio = s.NVDASettings, s.layout, s.speechModes, s.logon, s.audio
+	st.brailleConf = s.braille
 	if _, ok := d.pages[panelMath]; ok {
 		applyMathSettings(st)
 	}

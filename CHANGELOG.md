@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.402.0] - 2026-12-23
+
+### Added
+- NVDA's settings dialog: the Braille panel has NVDA's other controls, in NVDA's order and with its wording (`BrailleSettingsPanel` and `BrailleSettingsSubPanel`). Tab from the categories list now lands on the "Braille display" group's read-only edit ("Automatic", as `getCurrentAutoDisplayDescription` shows the `auto` display; the simulated display has no driver of NVDA's to name), not on Show cursor. Then come:
+  - its "Change..." button (Alt+H; it and Enter in the edit open the Select Braille Display dialog, which isn't simulated, so nothing happens)
+  - "Output table:" and "Input table:" (Alt+O, Alt+I), both inert, each starting with "Automatic (Unified English Braille Code grade 1)", named by the table `getDefaultTableForCurLang` gives NVDA's language, then NVDA's 220 output / 199 input tables
+  - "Braille mode:" (follow cursors / display speech output)
+  - in the follow cursors group: "Expand to computer braille for the word at the cursor" (Alt+X, inert, on), then after Show cursor, "Blink cursor" (inert, on; enabled with Show cursor) and "Cursor blink rate (ms)" (inert, 200 to 2000, 500; enabled with Show cursor and Blink cursor, `onShowCursorChange` / `onBlinkCursorChange`), then after Message timeout, "Tether Braille:" (Alt+R; automatically / to focus / to review)
+  - after Interrupt speech while scrolling: "Automatic scroll rate" (Alt+M, a slider, 0 to 100, page 10: `braille.autoScrollRate` as a percentage of its range, 47 for the default 10) and "Use Chinese word segmentation" (Alt+C, inert, on)
+- The Braille mode, Tether Braille and Automatic scroll rate controls are the state that NVDA+Alt+T, NVDA+Control+T and NVDA+Alt+J / L change. The panel opens with that state, OK sets it (`onSave`), and NVDA+Control+C / NVDA+Control+R save and revert it as before. Choosing display speech output disables the follow cursors group at once (`_onModeChange`), and choosing to focus disables "Move system caret when routing review cursor" at once (`onTetherToChange`). Both rules now read the dialog's own controls, not the state the dialog opened with
+- New `preset.NVDAInertSettings`: `NVDABrailleTranslationTable`, `NVDABrailleInputTable`, `NVDABrailleExpandAtCursor`, `NVDABrailleCursorBlink`, `NVDABrailleCursorBlinkRate` and `NVDAUseChineseWordSegmentation`, with configSpec's defaults, saved, reverted and profile keys like the others. New `preset.NVDABrailleTable`, `NVDABrailleTables`, `NVDABrailleAutoTable` and `NVDABrailleDefaultTable` (`brailleTables/__tables.py`)
+- VoiceOver is unchanged
+- README: the Braille panel's controls; "the Braille panel's other controls" removed from what is left out
+- Tests: new cases in `TestSettingsPanelBraille` and `TestNVDADefaultsConfigSpec`; new `TestSettingsPanelBrailleModeAndTether` and `TestSettingsPanelBrailleAutoTable`; `TestSettingsPanelBrailleUnknownShape` tabs to the shape past the new controls; `TestE2ENVDACustomGlobalGesturesReports` expects the Braille panel to open on the Braille display edit
+
 ## [0.401.0] - 2026-12-23
 
 ### Added
