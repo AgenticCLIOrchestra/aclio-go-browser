@@ -247,11 +247,11 @@ func TestE2EPageLoadEditableDocument(t *testing.T) {
 
 	// An element focused, then removed: the document is the focus again,
 	// spoken with its line at the caret as on load (getObjectSpeech).
-	// VoiceOver says nothing for the focus lost.
+	// VoiceOver says the web area, focus's new place (focusLostVO).
 	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<input id="lost" aria-label="Lost">'); document.getElementById('lost').focus()`))
 	nvda, vo, _ = browseStep(t, b, js(`document.getElementById('lost').remove()`))
-	if want := []string{"Design", "document", "editable", "Second line"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("focus lost on /designmode: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	if want, wantVO := []string{"Design", "document", "editable", "Second line"}, []string{"Design", "web content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("focus lost on /designmode: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 	// The editor goes on from there.
 	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); len(nvda) != 1 || !strings.HasSuffix(nvda[0], "Hello world") {

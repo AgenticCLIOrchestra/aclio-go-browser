@@ -661,6 +661,44 @@ func voTabEntered(a *announcer) {
 	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)
 }
 
+// focusLostVO is what VoiceOver does when the top document's focus is lost
+// (its focused element removed, hidden or blurred), whatever NVDA's mode:
+// Chromium makes the root web area the focus
+// (BrowserAccessibilityManager::GetFocusFromThisOrDescendantFrame), and
+// BrowserAccessibilityManagerMac::FireFocusEvent posts
+// NSAccessibilityFocusedUIElementChangedNotification for it, which
+// VoiceOver speaks as any new focus: the page's title, then
+// preset.VoiceOverWebAreaFocus ("Case 47 — Screen reader comparison lab web
+// content", recorded with real VoiceOver and Chrome on macOS 26.7.3 and
+// 27.2.1); an untitled page's is the word alone (not measured). The
+// cursor follows focus to the web area (not while cursor tracking is off,
+// VO-Shift-Fn-F3), off the item it was on, its next VO-Right going to the
+// page's first item; the landmark it was in stays its context, as the next
+// focus into that landmark doesn't say it again (recorded,
+// TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a loss in a
+// frame and one a new focus follows at once (spoken as that focus alone).
+func focusLostVO(a *announcer) {
+	if a.cdp == nil || a.page == nil {
+		return
+	}
+	var title string
+	if evalValue(a, `document.title`, &title) != nil {
+		return
+	}
+	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebAreaFocus)
+	cur := voCursorOf(a)
+	if cur.untracked {
+		return
+	}
+	cur.item, cur.backend, cur.area, cur.endOf, cur.focus = "", 0, "", "", 0
+	cur.sortButton, cur.cell, cur.moved = 0, nil, false
+	if cur.control != "" {
+		voStopControl(cur) // moving the cursor off the control stops interacting
+	}
+	cur.window = nil // back into the page from Chrome's window (vowindow.go)
+	voLeaveAlert(a)  // and from a notification alert (voalert.go)
+}
+
 // voPageSummary is VoiceOver's webpage summary of the page titled title
 // with the rotor's lists (voRotor), which VO-Shift-I ("Read webpage
 // statistics", vo27972) says too: "The <title> page has" and each list's

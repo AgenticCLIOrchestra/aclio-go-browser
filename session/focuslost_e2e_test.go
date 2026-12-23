@@ -2,11 +2,13 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 const focusLostPage = `<!doctype html><html lang="en"><head><title>Lost</title></head><body><p>Start</p></body></html>`
@@ -16,8 +18,9 @@ const focusLostPage = `<!doctype html><html lang="en"><head><title>Lost</title><
 // says "<title> document" (browseMode's event_gainFocus on its root, passed
 // on in pass-through), then the document's text (its first line, or its
 // selection), staying in focus mode with no sound. In browse mode it
-// says nothing. VoiceOver says nothing for it either way. A focus coming
-// straight after wins.
+// says nothing. VoiceOver, whatever NVDA's mode, says the new focus, the
+// web area: the page's title, then "web content" (focusLostVO). A focus
+// coming straight after wins for both.
 func TestE2EFocusLost(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, focusLostPage), "/")
@@ -51,7 +54,7 @@ func TestE2EFocusLost(t *testing.T) {
 			if mode == action.NVDAModeFocus {
 				want = []string{"Lost", "document"}
 			} else {
-				last, wait = "", 700*time.Millisecond
+				last = preset.VoiceOverWebAreaFocus
 			}
 			vo, nvda := heardBoth(t, b, last, wait)
 			if len(nvda) == 0 && len(want) == 0 {
@@ -60,8 +63,8 @@ func TestE2EFocusLost(t *testing.T) {
 			if !reflect.DeepEqual(nvda, want) {
 				t.Errorf("%s mode, %s: NVDA %q, want %q", mode, c.label, nvda, want)
 			}
-			if len(vo) != 0 {
-				t.Errorf("%s mode, %s: VoiceOver %q, want nothing", mode, c.label, vo)
+			if want := []string{"Lost", "web content"}; !reflect.DeepEqual(vo, want) {
+				t.Errorf("%s mode, %s: VoiceOver %q, want %q", mode, c.label, vo, want)
 			}
 			if got := NVDAMode(b); got != mode {
 				t.Errorf("%s mode, %s: mode after %q", mode, c.label, got)
@@ -81,7 +84,7 @@ func TestE2EFocusLost(t *testing.T) {
 	// nothing); the text directly in the body is read up to the first
 	// block; an empty document is "blank"; a selection is "selected …",
 	// the root's own text in it read, a child object reached into not.
-	// VoiceOver still says nothing.
+	// VoiceOver says the web area alone.
 	for _, c := range []struct {
 		label, body, sel string
 		want             []string
@@ -109,32 +112,34 @@ func TestE2EFocusLost(t *testing.T) {
 		if !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("focus mode, %s: NVDA %q, want %q", c.label, nvda, c.want)
 		}
-		if len(vo) != 0 {
-			t.Errorf("focus mode, %s: VoiceOver %q, want nothing", c.label, vo)
+		if want := []string{"Lost", "web content"}; !reflect.DeepEqual(vo, want) {
+			t.Errorf("focus mode, %s: VoiceOver %q, want %q", c.label, vo, want)
 		}
 	}
-	// Browse mode: still nothing, text or not.
+	// Browse mode: NVDA still says nothing, text or not; VoiceOver the web
+	// area.
 	do(t, b, js(`document.body.innerHTML = 'Hello <button id="x">OK</button>'; document.getElementById('x').focus()`))
 	heardBoth(t, b, "", 500*time.Millisecond)
 	do(t, b, nvdaMode(action.NVDAModeBrowse))
 	heardBoth(t, b, "", 300*time.Millisecond)
 	do(t, b, js(`document.getElementById('x').blur()`))
-	if vo, nvda := heardBoth(t, b, "", 700*time.Millisecond); len(vo)+len(nvda) != 0 {
-		t.Errorf("browse mode, text in the body: VoiceOver %q, NVDA %q, want nothing", vo, nvda)
+	if vo, nvda := heardBoth(t, b, preset.VoiceOverWebAreaFocus, 2*time.Second); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Lost", "web content"}) {
+		t.Errorf("browse mode, text in the body: VoiceOver %q, NVDA %q, want VoiceOver the web area alone", vo, nvda)
 	}
 	do(t, b, nvdaMode(action.NVDAModeFocus))
 	heardBoth(t, b, "", 300*time.Millisecond)
 
 	// A focus in the next timer task after the loss wins: NVDA says only the
-	// new focus (the announcer's followed path). A refocus in the same task
-	// never loses focus as far as the observer sees.
+	// new focus (the announcer's followed path), and VoiceOver too, with no
+	// web area before it. A refocus in the same task never loses focus as
+	// far as the observer sees.
 	setUp(`<button id="blurred">Blurred</button><button id="next">Next</button>`, "blurred")
 	do(t, b, js(`document.getElementById('blurred').blur(); setTimeout(() => document.getElementById('next').focus(), 0)`))
 	vo, nvda := heardBoth(t, b, "button", 2*time.Second)
 	if want := []string{"Next", "button"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("blurred then focus: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) { // then its hint
+	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) || slices.Contains(vo, preset.VoiceOverWebAreaFocus) { // then its hint
 		t.Errorf("blurred then focus: VoiceOver %q, want %q", vo, want)
 	}
 }
@@ -157,8 +162,8 @@ func TestE2EFocusLostInlineBody(t *testing.T) {
 	if want := []string{"Lost", "document"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA %q, want %q", nvda, want)
 	}
-	if len(vo) != 0 {
-		t.Errorf("VoiceOver %q, want nothing", vo)
+	if want := []string{"Lost", "web content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VoiceOver %q, want %q", vo, want)
 	}
 	heardBoth(t, b, "", 700*time.Millisecond) // nothing more follows
 }
@@ -198,8 +203,37 @@ func TestE2EFocusLostWrapped(t *testing.T) {
 	if want := []string{"Wrapped", "document", first}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA %q, want %q", nvda, want)
 	}
-	if len(vo) != 0 {
-		t.Errorf("VoiceOver %q, want nothing", vo)
+	if want := []string{"Wrapped", "web content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VoiceOver %q, want %q", vo, want)
+	}
+}
+
+const focusLostDialogPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Case 47 — Screen reader comparison lab</title></head><body>
+<h1>Dashboard</h1>
+<div role="dialog" aria-label="Share dashboard" id="dlg"><p>Anyone with the link can view.</p>
+<button id="close" onclick="document.getElementById('dlg').hidden = true">Close dialog</button></div>
+<p>After</p></body></html>`
+
+// Case 47: a dialog's "Close dialog" button hides the dialog without
+// moving focus, so focus is lost to the document. Real VoiceOver with
+// Chrome says focus's new place, the web area: "Case 47 — Screen reader
+// comparison lab web content" (recorded on macOS 26.7.3 and 27.2.1). Its
+// cursor follows focus to the web area: VO-Right goes on from the page's
+// first item.
+func TestE2EFocusLostDialogClosed(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, focusLostDialogPage), "/")
+	do(t, b, js(`document.getElementById('close').focus()`))
+	heardBoth(t, b, "", 500*time.Millisecond)
+	nvda, vo, _ := browseStep(t, b, press("Enter"))
+	if want := []string{"Case 47 — Screen reader comparison lab", "web content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Enter on Close dialog: VoiceOver %q, want %q", vo, want)
+	}
+	if want := []string{"Case 47 — Screen reader comparison lab", "document"}; len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], want) {
+		t.Errorf("Enter on Close dialog: NVDA %q, want %q first", nvda, want)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Dashboard", "heading level 1"}) {
+		t.Errorf("VO+ArrowRight after: VoiceOver %q, want the page's first item, %q", vo, []string{"Dashboard", "heading level 1"})
 	}
 }
 

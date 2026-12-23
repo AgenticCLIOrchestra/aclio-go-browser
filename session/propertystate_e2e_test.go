@@ -206,11 +206,14 @@ window.$ = (id) => document.getElementById(id);
 	browseStep(t, b, press("VO+ArrowRight"))
 	step("ariaExpanded set", []string{"More", "expanded", "button"}, js("$('x').internals.ariaExpanded = 'true'"))
 	step("the checkbox, not under the cursor, changed", nil, js("$('c').internals.ariaChecked = 'false'"))
-	// Radio A takes the focus too; blurred, the cursor alone holds it, so the
-	// speech comes from the setter hooks' cursor path (sameGroup, reset).
-	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), js("document.activeElement.blur()")) // the form, then radio A
+	// Radio A takes the focus too; blurred with cursor tracking off (on, the
+	// cursor would follow focus to the web area, focusLostVO), the cursor
+	// alone holds it, so the speech comes from the setter hooks' cursor path
+	// (sameGroup, reset).
+	blur := []action.Action{press("VO+Shift+Fn+F3"), js("document.activeElement.blur()"), press("VO+Shift+Fn+F3")}
+	browseStep(t, b, append([]action.Action{press("VO+ArrowRight"), press("VO+ArrowRight")}, blur...)...) // the form, then radio A
 	step("another radio of the group checked", []string{"unselected", "A", "radio button"}, js("$('rb').checked = true"))
 	step("form reset checks the radio again", []string{"selected", "A", "radio button"}, js("$('f').reset()"))
-	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), js("document.activeElement.blur()")) // radio B, form, text field
+	browseStep(t, b, append([]action.Action{press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")}, blur...)...) // radio B, form, text field
 	step("text field's form reset", nil, js("$('q').value = 'abc'; $('f2').reset()"))
 }

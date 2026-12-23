@@ -281,7 +281,7 @@ type voCursor struct {
 	// context is the containers of the item under it, outermost first, the
 	// item itself last when it is one (its role and name only): set as the
 	// cursor moves (voSetItem) and as it follows focus (voFocusItems), kept
-	// when focus is lost, nil on the web area. Focus speech says the
+	// when focus is lost (focusLostVO), nil on the web area otherwise. Focus speech says the
 	// landmark focus enters only when it isn't the one the cursor was in
 	// (voCursorContext, preset.AnnounceEachSinceAtWith). before is what
 	// context was before the cursor moved onto its item, and moved is set
