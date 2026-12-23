@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.405.4] - 2026-12-23
+
+### Fixed
+- VoiceOver says a focused list box with an `aria-activedescendant` as its active option, as if the option had been focused, not as the list box: focusing `<div role="listbox" aria-label="Fruit" tabindex="0" aria-activedescendant="apple">` pointing at a selected "Apple" says "Apple selected 1 of 2", not "Fruit list box Apple selected 1 of 2". Chromium's `BrowserAccessibilityManagerMac::FireGeneratedEvent` (ACTIVE_DESCENDANT_CHANGED) treats only a tree and an editable combo box specially and posts its focus change on the active descendant for every other role, so VoiceOver's focus is the option (`voDescendantFocus`, now for `menu`, `menubar` and `listbox`: `voDescendantFocusRoles` in `preset/announce.go`), and the list box is a container entered, which VoiceOver doesn't say (`voUnsaidOnEntry`), as in the recording of tabbing into a list box ("1-3M selected (1 of 4)", macOS 26.7.3 and 27.2.1). Medium confidence: there is no recording of a list box with an active descendant itself. The option keeps its name, "selected" and its place (VoiceOver's own count of its parent's children without `aria-posinset` / `aria-setsize`); the list box says no count of items even with an explicit `aria-setsize` (`ContextItem.MenuItems` stays a menu's). A missing, ignored or outside active descendant leaves the list box the focus; the list box of a popup Chrome draws (`voPopupList`), grids, trees, editable combo boxes and native `<select>` dropdowns are unchanged. NVDA is unchanged
+- Tests: new `TestAnnounceVoiceOverFocusedListBoxActiveDescendant`; `TestAnnounceRoles`, `TestAnnounceFull`, `TestAnnounceActiveDescendant`, `TestAnnounceVoiceOverClickable`, `TestE2ENotSelected` and `TestE2ENVDAPosition` expect the new speech, and `TestE2EFocusEnteredActiveDescendantContainer` pins VoiceOver's "Apple", "selected", "1 of 2". README and the agent's guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.405.3] - 2026-12-23
 
 ### Changed
@@ -5755,6 +5761,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.405.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.3...v0.405.4
 [0.405.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.2...v0.405.3
 [0.405.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.1...v0.405.2
 [0.405.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.0...v0.405.1

@@ -20,7 +20,9 @@ tab list or log just entered after the item too (only the innermost group;
 a group in a list box or menu with its place among the parent's children,
 the item in it with no position and the menu unsaid: "This year to date
 (YTD)", "YEAR", "group", "2 of 3"), says nothing of a toolbar, heading or
-list box around the item ("1-3M", "selected", "1 of 4"), a dialog before it
+list box around the item ("1-3M", "selected", "1 of 4"; a focused list box
+with an aria-activedescendant says only that option: "Apple", "selected",
+"1 of 2"), a dialog before it
 with its count of items: "Delete", "dialog", "with 2 items", "Cancel", "button", and
 the landmark focus is in after the item, only the innermost one and only
 when its cursor wasn't already in it: "Note", "edit text", "main") and when the focused element

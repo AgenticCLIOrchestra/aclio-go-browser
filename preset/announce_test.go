@@ -37,7 +37,7 @@ func TestAnnounceFull(t *testing.T) {
 	box := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 9,
 		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 10, AXState: AXState{KeyShortcuts: ptr("Alt+A")}}}
 	got = Announce(box, nil, "")
-	want = []string{"Fruit", "list box", "Apple", "Alt+A"}
+	want = []string{"Apple", "Alt+A"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce active descendant =\n%q\nwant\n%q", got, want)
 	}
@@ -400,9 +400,10 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"Open", "menu item", "menu"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{"Open", "menu item"}},
 		// A focused menu's active descendant is VoiceOver's focus, the menu a
-		// container entered, said after it (voDescendantFocus).
+		// container entered, said after it; a list box's too, the list box not
+		// said (voDescendantFocus).
 		{&FocusedElement{Role: ptr("menu"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}}, []string{"Facts", "collapsed", "submenu", "menu", "More"}},
-		{&FocusedElement{Role: ptr("listbox"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu")}}}, []string{"More", "list box", "Facts", "menu item"}},
+		{&FocusedElement{Role: ptr("listbox"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu")}}}, []string{"Facts", "menu item"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), Value: ptr("No file chosen"), AXState: AXState{InputType: "file"}}, []string{"No file chosen", "Photo", "file upload button"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Password"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"Password", "secure edit text"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "toggle button"}},
@@ -1111,7 +1112,8 @@ func TestAnnounceVoiceOverToggleButtonExpanded(t *testing.T) {
 	}
 }
 
-// Entering a listbox announces it and its active item; arrowing within it
+// Entering a listbox announces its active item, VoiceOver's focus, not the
+// list box (voDescendantFocus); arrowing within it
 // announces only the new item; a hidden item says nothing.
 func TestAnnounceActiveDescendant(t *testing.T) {
 	lb := func(ad *ActiveDescendant) *FocusedElement {
@@ -1120,7 +1122,7 @@ func TestAnnounceActiveDescendant(t *testing.T) {
 	a := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3}
 	b := &ActiveDescendant{Role: ptr("option"), Name: ptr("Banana"), NodeID: 12, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(2), SetSize: ptr(3), NVDAPosInSet: 2, NVDASetSize: 3}
 
-	if got, want := Announce(lb(a), nil, ""), []string{"Fruit", "list box", "Apple", "selected", "1 of 3"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(lb(a), nil, ""), []string{"Apple", "selected", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("enter = %q, want %q", got, want)
 	}
 	if got, want := Announce(lb(b), lb(a), ""), []string{"Banana", "selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
@@ -1607,7 +1609,7 @@ func TestAnnounceVoiceOverClickable(t *testing.T) {
 	}
 	ad := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10,
 		ActiveDescendant: &ActiveDescendant{Role: ptr("generic"), Name: ptr("Apple"), NodeID: 11, VoiceOverClickable: true}}
-	if got, want := Announce(ad, nil, DefaultLanguage), []string{"Fruit", "list box", "Apple", "clickable"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(ad, nil, DefaultLanguage), []string{"Apple", "clickable"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("active descendant = %q, want %q", got, want)
 	}
 	if got := VoiceOverRoleWords(div, DefaultLanguage, VoiceOverOptions{}); slices.Contains(got, "clickable") {
@@ -1984,10 +1986,39 @@ func TestAnnounceVoiceOverFocusedMenuActiveDescendant(t *testing.T) {
 			t.Errorf("%s: AnnounceAtWith = %q, want %q", c.name, got, c.want)
 		}
 	}
-	// A list box keeps its speech (not measured).
-	fruit := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 8, Context: []ContextItem{main},
-		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 9, PosInSet: ptr(1), SetSize: ptr(3), AriaSetSize: true}}
-	if got, want := AnnounceAtWith(fruit, more, more.Context, "", VoiceOverOptions{}), []string{"Fruit", "list box", "Apple", "1 of 3"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("list box = %q, want %q", got, want)
+}
+
+// A focused list box with an active descendant: VoiceOver's focus is the
+// option, as when the option itself takes focus (Chromium posts its focus
+// change for it on macOS), the list box a container entered and not said
+// (voDescendantFocus, voUnsaidOnEntry). NVDA is unchanged.
+func TestAnnounceVoiceOverFocusedListBoxActiveDescendant(t *testing.T) {
+	main := ContextItem{Role: "main"}
+	more := &FocusedElement{Role: ptr("button"), Name: ptr("More actions"), NodeID: 1, Context: []ContextItem{main}}
+	listbox := func(ad *ActiveDescendant) *FocusedElement {
+		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 8, Context: []ContextItem{main}, ActiveDescendant: ad}
+	}
+	apple := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 9, PosInSet: ptr(1), SetSize: ptr(2),
+		AXState: AXState{Selected: ptr(true)}})
+	pear := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("Pear"), NodeID: 10, PosInSet: ptr(2), SetSize: ptr(2),
+		AXState: AXState{Selected: ptr(false)}})
+	// An explicit aria-setsize gives the list box no count, unlike a menu.
+	explicit := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 9, PosInSet: ptr(1), SetSize: ptr(3), AriaSetSize: true})
+	missing := listbox(&ActiveDescendant{Missing: true})
+	ignored := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), AXState: AXState{Ignored: true}})
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"focus", apple, more, []string{"Apple", "selected", "1 of 2"}},
+		{"ArrowDown", pear, apple, []string{"Pear", "2 of 2"}},
+		{"aria-setsize", explicit, more, []string{"Apple", "1 of 3"}},
+		{"missing active descendant", missing, more, []string{"Fruit", "list box"}},
+		{"ignored active descendant", ignored, more, []string{"Fruit", "list box"}},
+	} {
+		if got := AnnounceAtWith(c.cur, c.prev, c.prev.Context, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceAtWith = %q, want %q", c.name, got, c.want)
+		}
 	}
 }
