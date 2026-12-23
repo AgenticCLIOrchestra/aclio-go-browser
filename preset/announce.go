@@ -177,7 +177,13 @@ const (
 	// comment 10, 2023-11-30) "Submenus now correctly announced as
 	// "submenu" by VO" (macOS 14.1.1, Chrome 119 and Safari 17.1), as the
 	// native menu's "Facts, submenu" (comment 8). Medium confidence: a bug
-	// verification, not an Apple document.
+	// verification, not an Apple document. A menu item that opens a dialog
+	// (aria-haspopup="dialog") is a "button" instead, in a menu or in a
+	// group in one (real VoiceOver with Chrome, measured on macOS 26.7.3 and
+	// 27.2.1: "Schedule export button (4 of 7)", "Product rating button
+	// Drill down group (1 of 2)"): Chromium keeps its menu item role and
+	// gives the popup's type as AXPopupValue, which VoiceOver words.
+	// "listbox", "tree" and "grid" weren't measured, so stay "submenu".
 	voSubmenuWord = "submenu"
 	// voColorWellWord is a colour input's (Chromium's ColorWell): AXColorWell.
 	// Medium confidence.
@@ -2178,7 +2184,10 @@ func roleWord(e element, w wording) string {
 			return separatorOrientation(e) + " " + w.roles[e.role]
 		}
 	case "menuitem":
-		if h := deref(e.state.HasPopup); e.inMenu && h != "" && h != "false" {
+		switch h := deref(e.state.HasPopup); {
+		case h == "dialog":
+			return w.roles["button"]
+		case e.inMenu && h != "" && h != "false":
 			return voSubmenuWord
 		}
 	}

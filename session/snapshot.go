@@ -1744,7 +1744,17 @@ const focusedElementJS = `function () {
   // name in the same form, or visible siblings with the same role (a <dl>'s
   // terms among its definitions, through the <div>s that may group them;
   // only a <dt> of a <dl>, with or without a role, has one, not an inline
-  // role="term").
+  // role="term"). A menu item whose parent is a menu counts among the
+  // menu's visible children that are menu items (of any kind) or
+  // separators: real VoiceOver with Chrome counts the separators too
+  // (measured on macOS 26.7.3 and 27.2.1: a menu of 5 menu items and 2
+  // separators says "Export collapsed submenu (3 of 7)" for the item after
+  // the first separator), though Blink gives a role="separator" the
+  // splitter role (AXSplitter), not a menu item's. Separators in a menu bar
+  // or in a group inside a menu, and an <hr> with no role, weren't
+  // measured, so those keep the same-role count. Chromium's ordered set
+  // computation (NVDA's numbers) leaves separators out.
+  const MENU_ITEM_ROLES = new Set(['menuitem', 'menuitemcheckbox', 'menuitemradio']);
   const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
   const roleOf = (n) => {
     const r = (n.getAttribute('role') || '').trim().split(/\s+/)[0];
@@ -1766,6 +1776,9 @@ const focusedElementJS = `function () {
       const dl = n.closest('dl');
       set = Array.from(dl.querySelectorAll(':scope > dt, :scope > div > dt'))
         .filter((c) => !isHidden(c));
+    } else if (MENU_ITEM_ROLES.has(role) && n.parentElement && roleOf(n.parentElement) === 'menu') {
+      set = Array.from(n.parentElement.children)
+        .filter((c) => (MENU_ITEM_ROLES.has(roleOf(c)) || roleOf(c) === 'separator') && !isHidden(c));
     } else if (SET_ROLES.has(role) && n.parentElement) {
       set = Array.from(n.parentElement.children).filter((c) => roleOf(c) === role && !isHidden(c));
     }

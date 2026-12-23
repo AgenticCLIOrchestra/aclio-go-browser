@@ -179,8 +179,9 @@ type Tab struct {
 // AXARIASetSize); otherwise VoiceOver's own count, counted from the DOM, as
 // the accessibility tree CDP gives doesn't report it: radios with the
 // same name in the same form, or visible siblings with the same role
-// (options, tabs, menu items, tree items, list items, …). They are set only
-// for elements in such a set.
+// (options, tabs, menu items, tree items, list items, …); a menu's item
+// counts among the menu's menu items of every kind and its separators, as
+// VoiceOver does (measured). They are set only for elements in such a set.
 //
 // NVDAPosInSet and NVDASetSize are the position NVDA reads instead
 // (IAccessible2's groupPosition): Chromium's own ordered set computation
