@@ -249,6 +249,19 @@ func TestE2EFocusLostTabOffEnd(t *testing.T) {
 	}
 }
 
+// A Tab onto a control that removes itself later stays in the page: the web
+// area gets focus, so VoiceOver says the page (Tab is not off the page's end).
+func TestE2EFocusLostTabOntoRemoved(t *testing.T) {
+	e2e(t)
+	page := `<!doctype html><html lang="en"><head><title>Tab gone</title></head><body><h1>Top</h1><button id="p" onfocus="setTimeout(()=>this.remove(),800)">Probe</button></body></html>`
+	b := openAnnouncing(t, pageServer(t, page), "/")
+	browseStep(t, b, press("Tab"))
+	vo, _ := heardBoth(t, b, "web content", 3*time.Second)
+	if len(vo) == 0 || vo[len(vo)-1] != "web content" {
+		t.Errorf("Tab onto a button that removes itself: VoiceOver %q, want the page's web content", vo)
+	}
+}
+
 // Focus moved by Tab (the cursor follows it, no VO key read it yet) and then
 // lost: the cursor goes to the web area, so VO+ArrowRight says the page's
 // first item (not measured: low confidence).

@@ -163,6 +163,10 @@ type announcer struct {
 	// "Automatically interact when using tab key" (voTabInteract).
 	voNav voNavSettings
 	voTab bool
+	// voTabOff is set while the action is a Tab (Shift+Tab) pressed on the
+	// page's last (first) tabbable element: focus then leaves the page for
+	// the browser's UI (TakeFocus), which is no loss to the web area.
+	voTabOff bool
 	// voQuickNav are VoiceOver's Commands > Quick Nav options, as the preset
 	// set them (voquicknav.go).
 	voQuickNav voQuickNavSettings
@@ -2097,7 +2101,7 @@ func processLocked(a *announcer) {
 			// coalesce.
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
 				lineRead = focusLostNVDA(a)
-				if !a.voTab { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus), not the web area
+				if !a.voTabOff { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus), not the web area
 					focusLostVO(a, lostID)
 				}
 			}

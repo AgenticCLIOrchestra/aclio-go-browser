@@ -208,7 +208,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	if !isPress {
 		voSpeechAction(b)
 	}
-	noteTabKey(b, isPress && parseKey(press.Key).base == "Tab") // VoiceOver's Tab auto-interact (vonav.go)
+	tabKey := isPress && parseKey(press.Key).base == "Tab"
+	tabOff := tabKey && tabLeavesPage(b, parseKey(press.Key).shift)
+	noteTabKey(b, tabKey, tabOff) // VoiceOver's Tab auto-interact, and Tab off the page's end (vonav.go)
 	// Focus moving into the page or to another tab leaves Chrome's address bar
 	// (see omnibox.go).
 	if leavesOmnibox(a.Data) {
