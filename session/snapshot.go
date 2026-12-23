@@ -1796,8 +1796,9 @@ const focusedElementJS = `function () {
     if (n.tagName === 'INPUT' && n.type === 'radio') return 'radio';
     return '';
   };
-  // Elements without a role (a wrapper <div>) are looked through, as the
-  // accessibility tree leaves them out.
+  // Elements without a role, or with role presentation, none or generic (a
+  // wrapper <div>), are looked through, as the accessibility tree leaves them
+  // out.
   const PASS_THROUGH = new Set(['', 'presentation', 'none', 'generic']);
   const rowsOf = (p) => {
     const lb = roleOf(p) === 'listbox';
@@ -1814,7 +1815,7 @@ const focusedElementJS = `function () {
     walk(p);
     return out;
   };
-  // The nearest ancestor of n with a role.
+  // The nearest ancestor of n not in PASS_THROUGH.
   const roledParent = (n) => {
     let p = n.parentElement;
     while (p && PASS_THROUGH.has(roleOf(p))) p = p.parentElement;
