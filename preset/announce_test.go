@@ -2004,6 +2004,8 @@ func TestAnnounceVoiceOverFocusedListBoxActiveDescendant(t *testing.T) {
 		AXState: AXState{Selected: ptr(false)}})
 	// An explicit aria-setsize gives the list box no count, unlike a menu.
 	explicit := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 9, PosInSet: ptr(1), SetSize: ptr(3), AriaSetSize: true})
+	grouped := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("This year"), NodeID: 11, PosInSet: ptr(1), SetSize: ptr(2),
+		AXState: AXState{Selected: ptr(true)}, Context: []ContextItem{{Role: "group", Name: "YEAR"}}})
 	missing := listbox(&ActiveDescendant{Missing: true})
 	ignored := listbox(&ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), AXState: AXState{Ignored: true}})
 	for _, c := range []struct {
@@ -2014,6 +2016,7 @@ func TestAnnounceVoiceOverFocusedListBoxActiveDescendant(t *testing.T) {
 		{"focus", apple, more, []string{"Apple", "selected", "1 of 2"}},
 		{"ArrowDown", pear, apple, []string{"Pear", "2 of 2"}},
 		{"aria-setsize", explicit, more, []string{"Apple", "1 of 3"}},
+		{"group of the active descendant not said", grouped, more, []string{"This year", "selected", "1 of 2"}},
 		{"missing active descendant", missing, more, []string{"Fruit", "list box"}},
 		{"ignored active descendant", ignored, more, []string{"Fruit", "list box"}},
 	} {

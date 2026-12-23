@@ -2458,6 +2458,12 @@ func voFocusContext(fe *FocusedElement) []ContextItem {
 	if ad.AriaSetSize && len(ad.Context) == 0 && voMenuAfterItem[deref(fe.Role)] {
 		ctx[len(ctx)-1].MenuItems = derefInt(ad.SetSize)
 	}
+	if deref(fe.Role) == "listbox" {
+		// The groups between a list box and its active option are not said:
+		// a focused option in a group says the group's place instead of its
+		// own (voListGroupWords), which an active descendant doesn't have.
+		return ctx
+	}
 	return append(ctx, ad.Context...)
 }
 
