@@ -1834,6 +1834,15 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     buffer (`hidePreviousRegions`): ArrowDown onto "two" shows "two"; back on the first, the window is restored to
     the text region's start (`saveWindow` / `restoreWindow` keep it relative to its region). The field's text changing otherwise
     (the focus object updating) shows it the same way. Not in browse mode, nor with braille tethered to review.
+    A rich text editor's (a contenteditable's) line has its control fields' braille in it, as browse mode's line has
+    (`TextInfoRegion._addTextWithFields` over Chromium's compound text, `getControlFieldBraille`): "h2 Notes", "See smp
+    lnk the docs now", a list's "lst2 • One" … "• Two lst end", "clk" before a clickable layout element, each
+    following the Document Formatting settings, only the fields inside the editor (`ia2TextMozilla`'s `rootObj` is
+    the editor: its own role, and what is around it, never), a container that started on an earlier line not again.
+    The cursor stays under the caret's character, never on field text (`shouldMoveCursorToFirstContent`; on the
+    space before a link, the blank cell before "lnk"), and on the line's last cell when it ends in field text (no
+    blank cell after it); a selection marks its text, field text between included, not field text before or after
+    it. Field text maps to its content's start, its end text to its content's last character (`_addFieldText`).
   - Review: the line the review cursor moves to (by line, word or character), with ⢀ (dot 8, `cursorShapeReview`)
     under its cell, and the object object navigation moves the navigator to.
   - Messages (`braille.handler.message`): these `ui.message`s, which NVDA always brailles too
@@ -1986,7 +1995,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
       only. Spelling errors in braille (`reportSpellingErrors2`'s braille bit) only show with the font formatting
       display "tags", which isn't simulated (liblouis is NVDA's default): the display is unchanged.
     The agent's prompt names each when it differs from NVDA's default (with `Preset.NVDABraille` on).
-  - Not simulated: a rich text editor's fields on its line, formatting, automatic scrolling's movement (NVDA+Alt+K's
+  - Not simulated: formatting, automatic scrolling's movement (NVDA+Alt+K's
     state is kept, the window doesn't move by itself), contracted braille input, the display's own key names in
     input help, the Braille Viewer (toggleBrailleViewer), and the font formatting display (`fontFormattingDisplay`).
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)

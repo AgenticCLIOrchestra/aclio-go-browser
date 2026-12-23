@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -70,6 +71,34 @@ func TestE2ERichEditor(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"End"}) {
 		t.Errorf("after say all, the caret's line: NVDA %q", nvda)
+	}
+	// NVDA's braille display: the line at the caret with its control fields'
+	// braille (TextInfoRegion._addTextWithFields), the heading's "h2", the
+	// same page link's "smp lnk", the editor's own role never; the cursor
+	// (⣀) under the caret's character, never on field text.
+	SetNVDABraille(b, true)
+	cursor := func(text string, col int) string { return text + "\n" + strings.Repeat(" ", col) + "⣀" }
+	for _, s := range []struct {
+		key  string
+		want string
+	}{
+		{"Control+Home", cursor("h2 Notes", 3)},
+		{"ArrowDown", cursor("See smp lnk the docs now", 0)},
+		{"ArrowRight", cursor("See smp lnk the docs now", 1)},
+		{"ArrowRight", cursor("See smp lnk the docs now", 2)},
+		// On the space before the link: the blank cell before "smp lnk".
+		{"ArrowRight", cursor("See smp lnk the docs now", 3)},
+		{"ArrowRight", cursor("See smp lnk the docs now", 12)},
+		{"ArrowRight", cursor("See smp lnk the docs now", 13)},
+		// The list: "lst2" where it starts, "lst end" where it ends; the
+		// bullets are the items' text (Chromium's list markers).
+		{"ArrowDown", cursor("lst2 • One", 7)},
+		{"ArrowDown", cursor("• Two lst end", 2)},
+		{"ArrowDown", cursor("End", 3)},
+	} {
+		if _, braille, _, _, _ := nvdaBrailleStep(t, b, press(s.key)); !reflect.DeepEqual(braille, []string{s.want}) {
+			t.Errorf("%s: NVDA braille %q, want %q", s.key, braille, s.want)
+		}
 	}
 }
 

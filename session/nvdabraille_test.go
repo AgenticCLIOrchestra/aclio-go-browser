@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
@@ -522,5 +523,129 @@ func TestNVDABrailleRestoreWindow(t *testing.T) {
 	// A region gone: the last region's start.
 	if got := nvdaBrailleRestoreWindow(st, []nvdaBrailleRegion{{start: 2, end: 9, kind: nvdaRegionObject, node: 8}}, "ab cdefg", 2); got != 2 {
 		t.Errorf("restored at %d, want 2", got)
+	}
+}
+
+// A focused rich text editor's line in focus mode has its control fields'
+// braille in it, as browse mode's line has (TextInfoRegion.
+// _addTextWithFields over Chromium's compound text), only the fields inside
+// the editor (the editor itself none): a heading's "h2", a link's "lnk", a
+// list's "lst" and "lst end". The cursor stays under the caret's
+// character, its cell mapped to the caret's offset, and field text maps to
+// its content's start.
+func TestNVDABrailleReviewRoutingRichEditor(t *testing.T) {
+	_, a := nvdaBrailleTestBrowser()
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "textbox", false, "Body", "3", "5", "10"),
+		axn("3", "2", "heading", false, "Notes", "4"),
+		axn("4", "3", "StaticText", true, "Notes"),
+		axn("5", "2", "paragraph", false, "", "6", "7", "9"),
+		axn("6", "5", "StaticText", true, "See"),
+		axn("7", "5", "link", false, "the docs", "8"),
+		axn("8", "7", "StaticText", true, "the docs"),
+		axn("9", "5", "StaticText", true, "now"),
+		axn("10", "2", "list", false, "", "11"),
+		axn("11", "10", "listitem", false, "", "12"),
+		axn("12", "11", "StaticText", true, "One"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	if err := json.Unmarshal([]byte(`[{"name":"multiline","value":{"type":"boolean","value":true}},{"name":"editable","value":{"type":"token","value":"richtext"}}]`), &nodes[1].Properties); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`[{"name":"level","value":{"type":"integer","value":2}}]`), &nodes[2].Properties); err != nil {
+		t.Fatal(err)
+	}
+	display := map[int]string{2: "block", 3: "block", 5: "block", 10: "block", 11: "list-item"}
+	buf := vbufFromNodes(nodes, pageDOM{display: display}, nil)
+	ed := buf.byBackend[2]
+	textbox, name := "textbox", "Body"
+	fe := &preset.FocusedElement{Role: &textbox, Name: &name, NodeID: 2, AXState: preset.AXState{Multiline: true}}
+	a.last = fe
+	// The editor's text as richTextIn reads it, a line break after each line.
+	rt := richText{lineStart: map[int]int{}, buf: buf}
+	var lines []string
+	for l, ln := range buf.lines {
+		if !slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+			continue
+		}
+		rt.lineStart[l] = len(rt.text)
+		start := len(rt.text)
+		rt.text = append(rt.text, []rune(lineText(ln))...)
+		rt.lines = append(rt.lines, fieldLine{start: start, end: len(rt.text), brk: true})
+		rt.bufLines = append(rt.bufLines, l)
+		rt.text = append(rt.text, '\n')
+		t0, _, _ := nvdaBrailleLineCellsIn(a, buf, l, ed)
+		lines = append(lines, t0)
+	}
+	// Browse mode's line has the editor's field too; the editor's, not.
+	if got := nvdaBrailleLineText(a, buf, 0); !strings.HasPrefix(got, "mln edt h2 Notes") {
+		t.Errorf("browse mode's first line %q", got)
+	}
+	if want := []string{"h2 Notes", "See lnk the docs now", "lst1 One lst end"}; !reflect.DeepEqual(lines, want) {
+		t.Fatalf("the editor's lines %q, want %q", lines, want)
+	}
+	caret := func(off int) fieldCaret {
+		return fieldCaret{Text: string(rt.text), Start: off, End: off, OK: true, Rich: true}
+	}
+	for _, c := range []struct {
+		name string
+		at   int
+		want string
+		off  int // the cursor cell's offset in the editor's text
+	}{
+		// The first line: the heading's "h2", the cursor on "N" (field text
+		// skipped); the editor's properties before it, left of the window
+		// (focusToHardLeft).
+		{"heading", 0, "h2 Notes\n   ⣀", 0},
+		// "See the docs now" starts at 6; the link's "t" at 10.
+		{"before link", 7, "See lnk the docs now\n ⣀", 7},
+		{"link start", 10, "See lnk the docs now\n        ⣀", 10},
+		{"in link", 12, "See lnk the docs now\n          ⣀", 12},
+		{"line end", 22, "See lnk the docs now\n                    ⣀", 22},
+		// The list's line ends in field text: the cursor on its last cell.
+		{"list", 23, "lst1 One lst end\n     ⣀", 23},
+		{"list end", 26, "lst1 One lst end\n               ⣀", 25},
+	} {
+		a.said = nil
+		a.nvda.braille = nvdaBrailleState{cursor: -1}
+		nvdaBrailleShowField(a, fe, caret(c.at), &rt, false)
+		if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{c.want}) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+			continue
+		}
+		st := a.nvda.braille
+		r := st.regions[len(st.regions)-1]
+		if c.at == 0 && !strings.HasPrefix(st.shown, "Body mln edt h2 Notes\n") {
+			t.Errorf("%s: the buffer %q, want the editor's properties first", c.name, st.shown)
+		}
+		if r.kind != nvdaRegionField || st.cursor < r.start || r.offs[st.cursor-r.start] != c.off {
+			t.Errorf("%s: cursor cell %d of region %+v, want it mapped to %d", c.name, st.cursor, r, c.off)
+		}
+	}
+	// "lnk" and the blank cells around it map to the link's start.
+	a.nvda.braille = nvdaBrailleState{cursor: -1}
+	nvdaBrailleShowField(a, fe, caret(10), &rt, false)
+	r := a.nvda.braille.regions[0]
+	if want := []int{6, 7, 8, 10, 10, 10, 10, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22}; !reflect.DeepEqual(r.offs, want) {
+		t.Errorf("offsets %v, want %v", r.offs, want)
+	}
+	// A selection over the link: its content selected, "lnk" not.
+	a.said = nil
+	a.nvda.braille = nvdaBrailleState{cursor: -1}
+	sel := caret(10)
+	sel.End = 18
+	nvdaBrailleShowField(a, fe, sel, &rt, false)
+	if got, want := nvdaBrailleShownNow(a), []string{"See lnk the docs now\n        ⣀⣀⣀⣀⣀⣀⣀⣀"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("selection: %q, want %q", got, want)
+	}
+	// Without the buffer (rt nil), the plain line, as before.
+	a.said = nil
+	a.nvda.braille = nvdaBrailleState{cursor: -1}
+	nvdaBrailleShowField(a, fe, caret(10), nil, false)
+	if got, want := nvdaBrailleShownNow(a), []string{"See the docs now\n    ⣀"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("plain: %q, want %q", got, want)
 	}
 }

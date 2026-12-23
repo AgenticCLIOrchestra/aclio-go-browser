@@ -28,7 +28,9 @@ import (
 //   - A focused text field in focus mode (handleCaretMove, its region
 //     updated by _handlePendingUpdate): after typing, deleting, a caret
 //     key or selecting, its properties and the line at its caret again,
-//     with the cursor or selection marked under it (nvdaBrailleCaret).
+//     with the cursor or selection marked under it (nvdaBrailleCaret). A
+//     rich text editor's line has its control fields' braille, as browse
+//     mode's (nvdaBrailleRichLine).
 //   - Review (handleReviewMove): the line the review cursor moves to, and
 //     the object object navigation moves the navigator to
 //     (preset.NVDABrailleObject).
@@ -567,33 +569,55 @@ func nvdaBrailleFieldFocus(a *announcer, fe *preset.FocusedElement) bool {
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
 		return false
 	}
-	c := caretOf(a)
-	if c.OK && c.Rich {
-		c = richCaretOf(a)
-	}
+	c, rt := nvdaBrailleFieldCaret(a)
 	if !c.OK {
 		return false
 	}
-	nvdaBrailleShowField(a, fe, c, false)
+	nvdaBrailleShowField(a, fe, c, rt, false)
 	return true
 }
 
+// nvdaBrailleFieldCaret is the focused field's caret as NVDA's braille
+// display reads it: caretOf, or for a rich text editor its text and
+// selection read through NVDA's buffer (richTextOf), which rt then is (nil
+// for another field). c is not OK when it can't be read.
+func nvdaBrailleFieldCaret(a *announcer) (c fieldCaret, rt *richText) {
+	c = caretOf(a)
+	if c.OK && c.Rich {
+		r := richTextOf(a)
+		return richFieldCaret(r), &r
+	}
+	return c, nil
+}
+
 // nvdaBrailleShowField writes focused field fe's region at caret c to NVDA's
-// braille display: the context and its properties on its first line, the
-// line at the caret, the cursor or selection marked; update set for its
-// region updated (a caret move), else shown as a new object (focus). A
-// multiline field's line is the region with focusToHardLeft
-// (TextInfoRegion._isMultiline): the window never scrolls back past it.
-func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret, update bool) {
+// braille display (nvdaBrailleFieldWrite); update set for its region
+// updated (a caret move), else shown as a new object (focus).
+func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret, rt *richText, update bool) {
+	a.nvda.braille.field = fe.NodeID
+	nvdaShowWrite(a, nvdaBrailleFieldWrite(a, fe, nvdaBrailleContextAttrs(a, fe), c, rt, update))
+}
+
+// nvdaBrailleFieldWrite is focused field fe's region at caret c as a write
+// to NVDA's braille display's main buffer: the context and its properties
+// (attrs being fe with its braille attributes) on its first line, the line
+// at the caret, the cursor or selection marked. A multiline field's line is
+// the region with focusToHardLeft (TextInfoRegion._isMultiline): the window
+// never scrolls back past it. A rich text editor's line (rt, read from
+// NVDA's buffer) has its control fields' braille in it, as browse mode's
+// line has (nvdaBrailleRichLine).
+func nvdaBrailleFieldWrite(a *announcer, fe, attrs *preset.FocusedElement, c fieldCaret, rt *richText, update bool) nvdaBrailleWrite {
 	st := &a.nvda.braille
 	c = nvdaBrailleFieldUnit(a, c)
 	cc, lineStart := nvdaBrailleCaretAt(c)
 	cc.Context = st.ctx
 	cc.Untranslated = nvdaBrailleUntranslated(a)
 	cc.UntranslatedCursor = st.input.cursor
-	attrs := nvdaBrailleContextAttrs(a, fe)
+	content := utf8.RuneCountInString(cc.Line) // the line's content's length
+	if c.Rich && rt != nil {
+		nvdaBrailleRichLine(a, *rt, lineStart, &cc)
+	}
 	text, base := preset.NVDABrailleFieldLayout(localeOf(a), settingsOf(a), attrs, cc)
-	st.field = fe.NodeID
 	w := nvdaBrailleWrite{text: text, cursor: -1, sel: -1, update: update}
 	if base > 0 {
 		at := 0
@@ -606,24 +630,35 @@ func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret,
 		w.regions = append(w.regions, nvdaBrailleRegion{start: at, end: base, kind: nvdaRegionObject, node: fe.NodeID, acts: true})
 	}
 	// The line's cells, the untranslated braille's among them, and the
-	// blank cell after them.
+	// blank cell after them, each mapped to its offset in the field's text:
+	// a control field's text to its content's (_rawToContentPos).
 	line := []rune(cc.Line)
-	cursor := cc.Cursor
+	cursor, selStart, selEnd, input := preset.NVDABrailleCaretColumns(cc)
+	lineOff := func(i int) int {
+		if i >= len(line) {
+			return content
+		}
+		if cc.Offs != nil {
+			return cc.Offs[i]
+		}
+		return i
+	}
 	inserted := 0
-	if cc.Untranslated != "" && cc.SelStart >= cc.SelEnd && cc.Cursor >= 0 {
+	if cc.Untranslated != "" && selStart >= selEnd && cursor >= 0 {
 		inserted = utf8.RuneCountInString("⣏" + cc.Untranslated + " ⣹") // INPUT_START_IND, INPUT_END_IND
-		cursor = min(cc.Cursor, len(line)) + 1 + min(a.nvda.braille.input.cursor, utf8.RuneCountInString(cc.Untranslated))
+		input = min(input, len(line))
+		cursor = input + 1 + min(a.nvda.braille.input.cursor, utf8.RuneCountInString(cc.Untranslated))
 	}
 	n := len(line) + inserted + 1
 	offs := make([]int, n)
 	for i := range offs {
 		switch {
-		case inserted > 0 && i >= cc.Cursor && i < cc.Cursor+inserted:
+		case inserted > 0 && i >= input && i < input+inserted:
 			offs[i] = lineStart + cc.Cursor
-		case inserted > 0 && i >= cc.Cursor+inserted:
-			offs[i] = lineStart + min(i-inserted, len(line))
+		case inserted > 0 && i >= input+inserted:
+			offs[i] = lineStart + lineOff(i-inserted)
 		default:
-			offs[i] = lineStart + min(i, len(line))
+			offs[i] = lineStart + lineOff(i)
 		}
 	}
 	// The paragraph start marker and its blank cell, reading by paragraph,
@@ -635,18 +670,48 @@ func nvdaBrailleShowField(a *announcer, fe *preset.FocusedElement, c fieldCaret,
 	}
 	fr := nvdaBrailleRegion{start: base, end: base + lead + n, kind: nvdaRegionField, node: fe.NodeID, offs: offs}
 	if inserted > 0 {
-		fr.inStart, fr.inLen = lead+cc.Cursor, inserted
+		fr.inStart, fr.inLen = lead+input, inserted
 	}
 	w.regions = append(w.regions, fr)
-	if cc.SelStart < cc.SelEnd {
-		w.sel = base + lead + cc.SelStart
+	if selStart < selEnd {
+		w.sel = base + lead + selStart
 	} else if cursor >= 0 {
 		w.cursor = base + lead + min(cursor, len(line)+inserted)
 	}
 	if fe.Multiline || c.Rich {
 		w.hardLeft = base
 	}
-	nvdaShowWrite(a, w)
+	return w
+}
+
+// nvdaBrailleRichLine puts the control fields' braille into a rich text
+// editor's line cc, the line of rt's text starting at lineStart, as NVDA's
+// TextInfoRegion._addTextWithFields does over Chromium's compound text
+// (ia2TextMozilla's _getText): the line's cells as browse mode's line has
+// them (nvdaBrailleLineCells), with only the fields inside the editor (its
+// ancestors above it, the editor itself never a field on its line: rootObj
+// is the editor), each cell's content offset in cc.Offs. A blank line keeps
+// its plain text.
+func nvdaBrailleRichLine(a *announcer, rt richText, lineStart int, cc *preset.NVDABrailleCaret) {
+	buf := rt.buf
+	if buf == nil || a.last == nil {
+		return
+	}
+	ed, ok := buf.byBackend[a.last.NodeID]
+	if !ok {
+		return
+	}
+	for i, l := range rt.lines {
+		if l.start != lineStart || i >= len(rt.bufLines) {
+			continue
+		}
+		text, offs, content := nvdaBrailleLineCellsIn(a, buf, rt.bufLines[i], ed)
+		if text == "" {
+			return
+		}
+		cc.Line, cc.Offs, cc.Content = text, offs, content
+		return
+	}
 }
 
 // nvdaBrailleCaret is BrailleHandler.handleCaretMove for the focused
@@ -673,28 +738,22 @@ func nvdaBrailleCaret(a *announcer, fe *preset.FocusedElement) bool {
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
 		return false
 	}
-	c := caretOf(a)
-	if c.OK && c.Rich {
-		c = richCaretOf(a)
-	}
+	c, rt := nvdaBrailleFieldCaret(a)
 	if !c.OK {
 		return false
 	}
 	st := &a.nvda.braille
-	cc, _ := nvdaBrailleCaretAt(nvdaBrailleFieldUnit(a, c))
-	cc.Context = st.ctx
-	cc.Untranslated = nvdaBrailleUntranslated(a)
-	cc.UntranslatedCursor = st.input.cursor
-	text := preset.NVDABrailleField(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), cc)
-	nvdaBrailleMessageEnded(a)
-	if st.field == fe.NodeID && text == st.raw && !st.msg {
-		return true
-	}
 	// The field's region updated (_handlePendingUpdate) when it is the
 	// display's last; shown anew otherwise (handleCaretMove after the
 	// review cursor's: _doNewObject).
 	update := st.field == fe.NodeID && len(st.regions) > 0 && st.regions[len(st.regions)-1].kind == nvdaRegionField
-	nvdaBrailleShowField(a, fe, c, update)
+	w := nvdaBrailleFieldWrite(a, fe, nvdaBrailleContextAttrs(a, fe), c, rt, update)
+	nvdaBrailleMessageEnded(a)
+	if st.field == fe.NodeID && w.text == st.raw && !st.msg {
+		return true
+	}
+	st.field = fe.NodeID
+	nvdaShowWrite(a, w)
 	return true
 }
 
@@ -956,6 +1015,15 @@ func nvdaBrailleLineText(a *announcer, buf *vbuf, l int) string {
 // starts, a field's end text to its content's last character, a blank
 // cell between to the content before (_rawToContentPos).
 func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool) {
+	return nvdaBrailleLineCellsIn(a, buf, l, -1)
+}
+
+// nvdaBrailleLineCellsIn is nvdaBrailleLineCells with only the fields inside
+// node root (-1: every field), root itself not one: a rich text editor's
+// line, whose compound text NVDA walks up to the editor and no further
+// (ia2TextMozilla's _getText: rootObj is the editor). A field segment that
+// is root or above it is its content alone.
+func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int, []bool) {
 	loc := localeOf(a)
 	set := preset.NVDADefaults()
 	if buf.settings != nil {
@@ -996,9 +1064,17 @@ func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool
 		next = last + 1
 		return p
 	}
+	inRoot := func(n int) bool { return root < 0 || n != root && buf.isInside(n, root) }
+	stackIn := func(s vbufSeg) []int {
+		to := segStack(buf, s)
+		if root < 0 {
+			return to
+		}
+		return slices.DeleteFunc(slices.Clone(to), func(n int) bool { return !inRoot(n) })
+	}
 	segs := buf.lines[l].segs
 	for _, s := range segs {
-		to := segStack(buf, s)
+		to := stackIn(s)
 		k := 0
 		for k < len(stack) && k < len(to) && stack[k] == to[k] {
 			k++
@@ -1018,7 +1094,7 @@ func nvdaBrailleLineCells(a *announcer, buf *vbuf, l int) (string, []int, []bool
 		}
 		stack = to
 		switch {
-		case s.field:
+		case s.field && inRoot(s.node):
 			clickable(s.node)
 			out = append(out, field(s.node, s.text))
 			if s.text != "" {

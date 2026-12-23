@@ -212,6 +212,18 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 	textbox, name, notes, placeholder := "textbox", "Name", "Notes", "Your name"
 	input := &FocusedElement{Role: &textbox, Name: &name, NodeID: 1, AXState: AXState{Placeholder: &placeholder}}
 	area := &FocusedElement{Role: &textbox, Name: &notes, NodeID: 2, AXState: AXState{Multiline: true}}
+	// link is a rich text editor's second line "See the docs now" with a
+	// link on "the docs" (offsets 4-11) as NVDA's braille has it: "lnk"
+	// and its blank cells mapped to the link's start.
+	link := func(c NVDABrailleCaret) NVDABrailleCaret {
+		c.Value, c.Line = "Notes\nSee the docs now\n", "See lnk the docs now"
+		c.Offs = []int{0, 1, 2, 4, 4, 4, 4, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+		c.Content = make([]bool, len(c.Offs))
+		for i := range c.Content {
+			c.Content[i] = i < 3 || i >= 8
+		}
+		return c
+	}
 	for _, c := range []struct {
 		name string
 		fe   *FocusedElement
@@ -234,6 +246,26 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 		// Leading blanks stay as cells.
 		{"indented", area, NVDABrailleCaret{Value: "x\n  two", Line: "  two", Cursor: 3}, "  two\n   ⣀"},
 		{"context", input, NVDABrailleCaret{Value: "c", Line: "c", First: true, Cursor: 1, Context: "F lmk form"}, "F lmk form Name edt c\n                     ⣀"},
+		// A rich text editor's line with its control fields' text (Offs):
+		// the cursor on the first content at or after the caret, the field
+		// text before it skipped (on the space before the link, which "lnk"'s
+		// blank cell stands in for, that cell); the selection over its
+		// content only.
+		{"rich link start", area, link(NVDABrailleCaret{Cursor: 4}), "See lnk the docs now\n        ⣀"},
+		{"rich before link", area, link(NVDABrailleCaret{Cursor: 3}), "See lnk the docs now\n   ⣀"},
+		{"rich on e", area, link(NVDABrailleCaret{Cursor: 1}), "See lnk the docs now\n ⣀"},
+		{"rich in link", area, link(NVDABrailleCaret{Cursor: 8}), "See lnk the docs now\n            ⣀"},
+		{"rich end", area, link(NVDABrailleCaret{Cursor: 16}), "See lnk the docs now\n                    ⣀"},
+		{"rich link selected", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 4, SelEnd: 12}), "See lnk the docs now\n        ⣀⣀⣀⣀⣀⣀⣀⣀"},
+		{"rich across link", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 1, SelEnd: 6}), "See lnk the docs now\n ⣀⣀⣀⣀⣀⣀⣀⣀⣀"},
+		{"rich line break selected", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 13, SelEnd: 17}), "See lnk the docs now\n                 ⣀⣀⣀⣀"},
+		{"rich untranslated", area, link(NVDABrailleCaret{Cursor: 4, Untranslated: "⠠"}), "See⣏⠠ ⣹ lnk the docs now\n    ⣀"},
+		// The first line: the editor's properties, then the heading's text.
+		{"rich heading", area, NVDABrailleCaret{Value: "Notes\n", Line: "h2 Notes", First: true, Cursor: 0,
+			Offs: []int{0, 0, 0, 0, 1, 2, 3, 4}, Content: []bool{false, false, false, true, true, true, true, true}}, "Notes mln edt h2 Notes\n                 ⣀"},
+		// Ending in field text: no blank cell after it, the cursor on its last.
+		{"rich list end", area, NVDABrailleCaret{Value: "One\nTwo\n", Line: "Two lst end", Cursor: 3,
+			Offs: []int{0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2}, Content: []bool{true, true, true, false, false, false, false, false, false, false, false}}, "Two lst end\n          ⣀"},
 	} {
 		if got := NVDABrailleField(nil, nil, c.fe, c.c); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

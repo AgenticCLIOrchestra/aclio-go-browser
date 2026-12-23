@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.400.0] - 2026-12-23
+
+### Added
+- NVDA braille display (`Preset.NVDABraille`): a focused rich text editor's (a contenteditable's) line in focus mode has its control fields' braille in it, as `TextInfoRegion._addTextWithFields` builds it over Chromium's compound text with `getControlFieldBraille`, the same field braille browse mode's line has (`nvdaBrailleLineCells`, now with only the fields inside the editor: `ia2TextMozilla`'s `rootObj` is the editor, so its own role and what is around it never show). The heading line shows "h2 Notes", the link's "See smp lnk the docs now", a list's "lst2 • One" … "• Two lst end", "clk" before a clickable layout element, each following the Document Formatting settings; a container that started on an earlier line isn't shown again. Before, the line was its plain text
+  - The cursor stays under the caret's character, never on field text (`shouldMoveCursorToFirstContent`): on the link's first character "t", not on "lnk"; on the space before the link, which "lnk"'s blank cell stands in for, that cell; on a line ending in field text ("lst end") its last cell, as no blank cell follows it. A selection marks its content, field text between included, field text before or after it not (`selectionStart` / `selectionEnd`). Braille input's untranslated cells go where the chunk before the caret ends. Field text maps to its content's start and end text to its content's last character (`_addFieldText`), so each cell maps to the right character of the editor's text (routing the caret or selecting with routing keys in a rich text editor stays not simulated)
+  - New `preset.NVDABrailleCaret` fields `Offs` and `Content`, and `preset.NVDABrailleCaretColumns`; a plain text field's line is unchanged
+  - VoiceOver's braille (`session/vobraille.go`, `preset/voiceover_braille.go`) and every speech feed are unchanged
+- README: **NVDA braille display output**: a rich text editor's line; "a rich text editor's fields on its line" removed from Not simulated
+- Tests: new cases in `TestNVDABrailleFieldsCaret` and `TestE2ERichEditor`; new `TestNVDABrailleReviewRoutingRichEditor`
+
 ## [0.399.2] - 2026-12-23
 
 ### Fixed
@@ -5618,6 +5628,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.400.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.2...v0.400.0
 [0.399.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.1...v0.399.2
 [0.399.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.0...v0.399.1
 [0.399.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.1...v0.399.0
