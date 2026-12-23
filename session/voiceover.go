@@ -4985,7 +4985,7 @@ func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *pre
 	}
 	// Chrome's image annotation (voimage.go), then VoiceOver's custom label
 	// (volabel.go).
-	fe = voLabelOnly(a, voImageOf(t, n, fe))
+	fe = voLabelOnly(a, voImageOfIn(langOf(a), t, n, fe))
 	if with != nil {
 		with(obj, fe)
 	}
@@ -5351,7 +5351,7 @@ func voCallBackendInto(a *announcer, id int, fn string, into any, args ...any) e
 // reads in it), else n alone; nil when it can't be read.
 func voItemElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 	if f := voFocused(a); f != nil && f.NodeID != 0 && f.NodeID == t.nodes[n].backend {
-		return voLabelOnly(a, voImageOf(t, n, f)) // a copy when changed: NVDA reads f
+		return voLabelOnly(a, voImageOfIn(langOf(a), t, n, f)) // a copy when changed: NVDA reads f
 	}
 	return voElement(a, t, n)
 }

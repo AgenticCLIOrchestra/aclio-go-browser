@@ -202,6 +202,12 @@ func germanWording() wording {
 		// "popup button") is taken to say it too, low confidence.
 		popUpButton: "Pop-up-Button",
 		webArea:     "HTML-Inhalte", // IDS_AX_ROLE_WEB_AREA 7740050170769002709
+		// ui/strings/translations/auto_image_annotation_strings_de.xtb; the role
+		// is the .grd's "graphic" variant, as the English one is.
+		unlabeledImage: struct{ prompt, role string }{
+			prompt: "Wenn du fehlende Bildbeschreibungen abrufen möchtest, öffne das Kontextmenü.", // IDS_AX_IMAGE_ELIGIBLE_FOR_ANNOTATION 7745230546936012372
+			role:   "Grafik ohne Label",                                                            // IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION 7533959249147584474
+		},
 		heard: map[string]string{
 			"status": "Status", // IDS_AX_ROLE_STATUS 1930711995431081526
 			"audio":  "Audio",  // IDS_AX_ROLE_AUDIO 2723001399770238859

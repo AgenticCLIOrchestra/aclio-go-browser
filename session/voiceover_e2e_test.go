@@ -4420,3 +4420,28 @@ func TestE2EVoiceOverActivateSVGButton(t *testing.T) {
 		}
 	}
 }
+
+// TestE2EVoiceOverGermanToggleAndUnlabeledImage: Chrome's German role word
+// for a toggle button, "Ein-/Aus-Button", is said as it is, not with VoiceOver's
+// English name for the slash, and an unlabeled image has Chrome's German
+// prompt and role word.
+func TestE2EVoiceOverGermanToggleAndUnlabeledImage(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Toggle</title>
+<button id="tog" aria-pressed="true">Fett</button>
+<img id="im" src="/a.png" width="40" height="40" tabindex="0">`)
+	b := openAnnouncingIn(t, srv, "/", preset.LanguageDe)
+	SetVoiceOverHints(b, false)
+	if err := b.active.Focus("#tog"); err != nil {
+		t.Fatal(err)
+	}
+	_, vo, _ := browseStep(t, b, press("Shift+Tab"), press("Tab"))
+	if !slices.Contains(vo, "Ein-/Aus-Button") || slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "slash") }) {
+		t.Errorf("toggle button: VoiceOver %q, want Ein-/Aus-Button as it is", vo)
+	}
+	_, vo, _ = browseStep(t, b, press("Tab"))
+	want := []string{"Wenn du fehlende Bildbeschreibungen abrufen möchtest, öffne das Kontextmenü.", "Grafik ohne Label"}
+	if len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) {
+		t.Errorf("unlabeled image: VoiceOver %q, want it to start %q", vo, want)
+	}
+}

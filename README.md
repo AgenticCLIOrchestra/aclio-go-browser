@@ -400,7 +400,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   sets it on the container: a link whose only content is such an image is read with the image's name and
   "Unlabeled graphic" in place of "link", since `accessibilityRoleDescription` looks at the status alone. The wording
   is medium confidence for the prompt (heard with NVDA and Chrome 143; the Mac's string wasn't read) and
-  medium-high for the role (`voUnlabeledImageWords` in `preset/announce.go`). A VoiceOver custom label replaces
+  medium-high for the role (`voUnlabeledImageWords` in `preset/announce.go`; with `Preset.Language` `"de"` Chrome's German prompt "Wenn du fehlende Bildbeschreibungen abrufen möchtest, öffne das Kontextmenü." and role "Grafik ohne Label", from `auto_image_annotation_strings_de.xtb`). A VoiceOver custom label replaces
   the prompt. Chrome's "Get Image Descriptions from Google" context-menu item is not simulated. NVDA, which hears
   the same from Chrome, is unchanged.
   "Navigate webpages by" is "DOM order" by default; `Preset.VoiceOverNavigateBy` (`session.SetVoiceOverNavigateBy`)

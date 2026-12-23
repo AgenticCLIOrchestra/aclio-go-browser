@@ -60,6 +60,8 @@ type wording struct {
 	toggleButton string            // IDS_AX_ROLE_TOGGLE_BUTTON
 	popUpButton  string            // a <select>'s in the rotor (VoiceOverItemWith)
 	webArea      string            // IDS_AX_ROLE_WEB_AREA (VoiceOverWebAreaIn)
+	// unlabeledImage is voUnlabeledImageWords in the language (VoiceOverImageNameIn).
+	unlabeledImage struct{ prompt, role string }
 	// heard translates the voHeardWords Chromium supplies ("status",
 	// "audio"); one missing stays as it is.
 	heard map[string]string
@@ -568,19 +570,28 @@ var voUnlabeledImageWords = struct{ prompt, role string }{
 // an image annotation status ("Unlabeled graphic").
 func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
 
-// VoiceOverImageName is the name Chrome gives VoiceOver for an element
-// named name with image annotation status st: for VoiceOverImageEligible,
-// Chrome's prompt after the name, joined by ". " (alt="the" is "the. To get
-// missing image descriptions, open the context menu."), or alone for a
-// blank one; name as it is otherwise.
+// VoiceOverImageName is VoiceOverImageNameIn in the default language.
 func VoiceOverImageName(name string, st VoiceOverImageAnnotation) string {
+	return VoiceOverImageNameIn(DefaultLanguage, name, st)
+}
+
+// VoiceOverImageNameIn is the name Chrome gives VoiceOver for an element
+// named name with image annotation status st: for VoiceOverImageEligible,
+// Chrome's prompt in lang after the name, joined by ". " (alt="the" is "the.
+// To get missing image descriptions, open the context menu." in English), or
+// alone for a blank one; name as it is otherwise.
+func VoiceOverImageNameIn(lang Language, name string, st VoiceOverImageAnnotation) string {
 	if st != VoiceOverImageEligible {
 		return name
 	}
-	if strings.TrimSpace(name) == "" {
-		return voUnlabeledImageWords.prompt
+	w, ok := wordings[lang]
+	if !ok {
+		w = wordings[DefaultLanguage]
 	}
-	return name + ". " + voUnlabeledImageWords.prompt
+	if strings.TrimSpace(name) == "" {
+		return w.unlabeledImage.prompt
+	}
+	return name + ". " + w.unlabeledImage.prompt
 }
 
 // dateTimeWords are Chromium's words for its DateTime role (an <input> of
@@ -624,6 +635,7 @@ func englishWording(lang Language, checkbox, checked, unchecked string) wording 
 		// from the heading's AXValue.
 		headingLevel: "heading level %d",
 		toggleButton: "toggle button", popUpButton: "pop-up button", webArea: VoiceOverWebArea,
+		unlabeledImage: voUnlabeledImageWords,
 	}
 }
 
@@ -2283,7 +2295,7 @@ func roleWord(e element, w wording) string {
 	if e.voImage != VoiceOverImageNone {
 		// accessibilityRoleDescription checks the annotation status first, whatever
 		// the role: a link holding only an unlabeled image has it too.
-		return voUnlabeledImageWords.role
+		return w.unlabeledImage.role
 	}
 	if d := deref(e.state.RoleDescription); d != "" {
 		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
@@ -2853,3 +2865,15 @@ func derefInt(i *int) int {
 // NameSourcesFrom is where the name sources' name comes from: the first one
 // not superseded's From ("contents", "aria-label", …); "" for none.
 func NameSourcesFrom(sources []NameSource) string { return nameFrom(sources) }
+
+// VoiceOverToggleButtonWord is Chromium's toggle button role word in lang
+// (IDS_AX_ROLE_TOGGLE_BUTTON), the only one with a symbol in it ("Ein-/Aus-Button"
+// in German): a role description Chrome hands VoiceOver, which its
+// punctuation level doesn't speak as symbols.
+func VoiceOverToggleButtonWord(lang Language) string {
+	w, ok := wordings[lang]
+	if !ok {
+		w = wordings[DefaultLanguage]
+	}
+	return w.toggleButton
+}
