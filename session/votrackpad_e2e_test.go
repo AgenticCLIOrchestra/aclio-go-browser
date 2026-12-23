@@ -61,7 +61,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		}
 		return gVO
 	}
-	if vo := step(action.VOGestureFlickRight, "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}) {
+	if vo := step(action.VOGestureFlickRight, "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {
 		t.Errorf("flickRight: VoiceOver %q, want the first heading", vo)
 	}
 	// A touch speaks the item in the cursor, as VO+Fn+F3 describes it.
@@ -136,7 +136,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 
 	step(action.VOGestureFlickRight, "VO+ArrowRight")
-	if vo := step(action.VOGestureFlickLeft, "VO+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}) {
+	if vo := step(action.VOGestureFlickLeft, "VO+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {
 		t.Errorf("flickLeft: VoiceOver %q, want the first heading again", vo)
 	}
 	// To the Save button, and press it.
@@ -182,11 +182,11 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if vo := rotate(action.VOGestureRotateCounterclockwise, "VO+Command+ArrowLeft", true); !reflect.DeepEqual(vo, []string{"Headings"}) {
 		t.Errorf("twoFingerRotateCounterclockwise with sounds muted: VoiceOver %q, want Headings alone", vo)
 	}
-	if vo := step(action.VOGestureFlickDown, "VO+Command+ArrowDown"); !reflect.DeepEqual(vo, []string{"Mid heading level 2", onPage("heading level 2"), exitHint}) {
+	if vo := step(action.VOGestureFlickDown, "VO+Command+ArrowDown"); !reflect.DeepEqual(vo, []string{"Mid heading level 2", onPage("heading level 2")}) {
 		t.Errorf("flickDown: VoiceOver %q, want the next heading", vo)
 	}
 	// Interacting: two-finger flicks right and left.
-	if vo := step(action.VOGestureFlickRight, "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"list", "2 items", onPage("list"), listHint, exitHint}) {
+	if vo := step(action.VOGestureFlickRight, "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"list", "2 items", onPage("list"), listHint}) {
 		t.Errorf("flickRight onto the list: VoiceOver %q", vo)
 	}
 	if vo := step(action.VOGestureTwoFingerFlickRight, "VO+Shift+ArrowDown"); !reflect.DeepEqual(vo, []string{voSoundInteract, "bullet", "One", "1 of 2"}) {
@@ -303,7 +303,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	// as in focus mode; its cursor lands on the field, focusing it, and NVDA
 	// hears that focus change as any (its auto focus mode in a field).
 	browseStep(t, gest, nvdaMode(action.NVDAModeBrowse))
-	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickLeft)); !reflect.DeepEqual(vo, []string{"Note", "edit text", onPage("edit text"), fieldHint, exitHint}) ||
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickLeft)); !reflect.DeepEqual(vo, []string{"Note", "edit text", onPage("edit text"), fieldHint}) ||
 		!reflect.DeepEqual(nvda, []string{"Note", "edit", "blank", "(sound: focus mode)"}) || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("flickLeft in browse mode: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
 	}

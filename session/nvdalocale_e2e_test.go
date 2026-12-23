@@ -97,7 +97,7 @@ func TestE2ENVDALocale(t *testing.T) {
 	expect("a live region's symbols, the locale's", []string{"Q UND A"}, js(`document.getElementById('s').textContent = ''`), js(`document.getElementById('s').textContent = 'Q&A'`))
 	expect("spelled, the locale's", []string{"ab", "a", "b", "AACHEN", "bravo"}, press("NVDA+ArrowUp"), press("NVDA+ArrowUp"), press("NVDA+ArrowUp"))
 	// VoiceOver isn't NVDA.
-	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Go", "button", onPage("button"), buttonHint, exitHint}) {
+	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Go", "button", onPage("button"), buttonHint}) {
 		t.Errorf("VoiceOver %q, want Go, button and its hint", vo)
 	}
 }

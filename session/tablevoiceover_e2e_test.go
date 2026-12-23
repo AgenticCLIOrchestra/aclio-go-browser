@@ -200,8 +200,8 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+ArrowRight", []string{"Scores", "heading level 1", onPage("heading level 1"), exitHint}},
-		{"VO+ArrowRight", []string{"table", "2 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}},
+		{"VO+ArrowRight", []string{"Scores", "heading level 1", onPage("heading level 1")}},
+		{"VO+ArrowRight", []string{"table", "2 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}},
 		{"VO+ArrowRight", []string{"Name", "column 1 of 2", onIn("column header", "table")}}, // no stop on the row
 		{"VO+ArrowRight", []string{"Age", "column 2 of 2", onIn("column header", "table")}},
 		{"VO+ArrowRight", []string{"row 2 of 3", "Name", "Ann", "column 1 of 2", onIn("row header", "table")}}, // no boundary at the first row's end
@@ -246,8 +246,8 @@ func TestE2EVoiceOverCursorCaptionedTable(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+ArrowRight", []string{"Quarterly revenue", "heading level 2", onPage("heading level 2"), exitHint}},
-		{"VO+ArrowRight", []string{"Revenue by quarter", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}},
+		{"VO+ArrowRight", []string{"Quarterly revenue", "heading level 2", onPage("heading level 2")}},
+		{"VO+ArrowRight", []string{"Revenue by quarter", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}},
 		{"VO+ArrowRight", []string{"Region", "column 1 of 3", header}},
 		{"VO+ArrowRight", []string{"Q1", "column 2 of 3", header}},
 		{"VO+ArrowRight", []string{"Q2", "column 3 of 3", header}},
@@ -339,16 +339,16 @@ func TestE2EVoiceOverGroupTableItems(t *testing.T) {
 <p>After</p>`), "/")
 	SetVoiceOverGroupTableItems(b, true)
 	const hint = "To enter this table, press Control-Option-Shift-Down Arrow."
-	table := []string{"Ages", "table", "2 columns, 3 rows", onPage("table"), hint, exitHint}
+	table := []string{"Ages", "table", "2 columns, 3 rows", onPage("table"), hint}
 	for _, c := range []struct {
 		key  string
 		want []string
 	}{
-		{"VO+ArrowRight", []string{"Scores", "heading level 1", onPage("heading level 1"), exitHint}},
+		{"VO+ArrowRight", []string{"Scores", "heading level 1", onPage("heading level 1")}},
 		{"VO+ArrowRight", table},
 		{"VO+ArrowRight", []string{"After"}}, // over the table
 		{"VO+ArrowLeft", table},
-		{"VO+ArrowLeft", []string{"Scores", "heading level 1", onPage("heading level 1"), exitHint}},
+		{"VO+ArrowLeft", []string{"Scores", "heading level 1", onPage("heading level 1")}},
 		{"VO+ArrowRight", table},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column 1 of 2", onIn("column header", "table")}},
 		{"VO+ArrowRight", []string{"Age", "column 2 of 2", onIn("column header", "table")}},
@@ -389,7 +389,7 @@ func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+ArrowRight", []string{"G", "table", "2 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}},
+		{"VO+ArrowRight", []string{"G", "table", "2 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column 1 of 2", onIn("column header", "table")}},
 		{"VO+ArrowDown", []string{"row 2 of 2", "a1"}}, // focus moves to a1
 		{"VO+ArrowRight", []string{"B", "b1", "column 2 of 2"}},
@@ -418,7 +418,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		want   []string
 		result string
 	}{
-		{"VO+ArrowRight", []string{"Scores", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}, ""},
+		{"VO+ArrowRight", []string{"Scores", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column 1 of 3", onIn("column header", "table")}, "first cell"},
 		{"VO+ArrowRight", []string{"Math", "column 2 of 3", onIn("column header", "table")}, ""},
 		{"VO+ArrowDown", []string{"row 2 of 3", "Ann", "90"}, ""},
@@ -446,7 +446,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+C", []string{"S"}, ""}, // the table's name's first character
 		{"VO+R", nil, "isn't on a table cell"},
 		{"VO+ArrowUp", []string{"Heading not found"}, "no previous heading"}, // off the cells, by the rotor's list (Headings): none above the table, and the cursor on none
-		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "3 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}, ""},
+		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "3 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column 1 of 3", onIn("column header", "table")}, ""},
 		{"VO+ArrowDown", []string{"row 2 of 2", "1"}, ""},
 		{"VO+ArrowRight", []string{"C", "3", "column 3 of 3"}, ""}, // the blank column passed over
@@ -521,7 +521,7 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 	b := openAnnouncing(t, srv, "/")
 	SetVoiceOverGroupTableItems(b, true)
 	hint := func(n string) []string {
-		return []string{n, "table", "2 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}
+		return []string{n, "table", "2 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}
 	}
 	for _, c := range []struct {
 		key  string
@@ -536,7 +536,7 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 		{"hash", nil},   // and across a hash change
 		{"VO+Shift+End", []string{"D", "d1", "column 2 of 2"}}, // Two is still walked into
 		{"VO+ArrowLeft", []string{"C", "c1", "column 1 of 2"}},
-		{"VO+Shift+Home", []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}},
+		{"VO+Shift+Home", []string{"Top", "heading level 1", onPage("heading level 1")}},
 	} {
 		if c.key == "hash" {
 			browseStep(t, b, js("location.hash='x'"))
@@ -579,7 +579,7 @@ func TestE2EVoiceOverSortButton(t *testing.T) {
 		result   string
 	}{
 		{"VO+|", []string{voSoundNotFound}, nil, "found no sort button"}, // off a table
-		{"VO+ArrowRight", []string{"Books", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}, nil, ""},
+		{"VO+ArrowRight", []string{"Books", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}, nil, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Title", "column 1 of 3", "sort up", onIn("column header", "table")}, nil, "first cell"},
 		{"VO+ArrowDown", []string{"row 2 of 3", "Alpha"}, nil, ""},
 		{"VO+ArrowRight", []string{"Year", "1999", "column 2 of 3"}, nil, ""},

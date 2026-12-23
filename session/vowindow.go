@@ -12,8 +12,8 @@ import (
 // area. Apple: "To exit an area or group, press VO-Shift-Up Arrow", "press
 // VO-Shift-Escape to jump to the top level of the app you're in"
 // (support.apple.com/guide/voiceover/vo2681/mac), "Stop interacting with an
-// item: VO-Shift-Up Arrow" (cpvokys07). Every item's hint promises it: "To
-// exit this web area, press Control-Option-Shift-Up Arrow." (hints.go).
+// item: VO-Shift-Up Arrow" (cpvokys07). VoiceOver with Chrome doesn't name
+// the way out in a hint (preset/hints.go).
 //
 // VO+Shift+ArrowUp at the page's top level (interacting with no group), and
 // VO+Shift+Escape from anywhere in the page (unwinding every level at once,

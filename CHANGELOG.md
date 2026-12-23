@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.405.2] - 2026-12-23
+
+### Fixed
+- VoiceOver's hint for an item directly in the page (its container the web area) no longer says ", inside of web content" nor ends with "To exit this web area, press Control-Option-Shift-Up Arrow.", as VoiceOver with Chrome says it: a top-level button's hint is "You are currently on a button." then "To click this button, press Control-Option-Space." Both pieces came only from Safari transcripts (Kevin Yank, The Gymnasium); VoiceOver 12.4 with Chrome 111 (https://github.com/w3c/aria-at/issues/925: "You are currently on a toggle button. To select or deselect this checkbox, press Control-Option-Space.", "You are currently on a button. This item is dimmed."), ARIA-AT's VoiceOver+Chrome toggle button and menu item reports and the macOS 27.2.1 recording with Chrome of a landmark's hint ("You are currently in a navigation.") have neither. Medium-high confidence. VO+Shift+N reads the shortened hint. A group container keeps its clause ("…, inside of a list.", "…, inside of a table."), as do Chrome's window items and the web area's own hint ("You are currently on web content, inside of <window>." / "To enter the web area, …"); the radio button's position, the instructions, "This item is dimmed.", "Actions available", the access key and the help tag are unchanged. NVDA is unchanged
+- Tests: the VoiceOver hint expectations drop the web area's container clause and exit sentence (`TestVoiceOverHintLocation`, `TestVoiceOverInstructions`, `TestVoiceOverHelpTagDescriptions`, `session/hints_test.go`, the agent prompt test and the browser tests expecting a hint); `TestVoiceOverInstructions` and the agent prompt test now check that neither is said. README and the agent's guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.405.1] - 2026-12-23
 
 ### Fixed

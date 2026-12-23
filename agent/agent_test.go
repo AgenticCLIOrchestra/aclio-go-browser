@@ -602,15 +602,19 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	if !strings.Contains(got, "To enter this list, press Control-Option-Shift-Down Arrow.") {
 		t.Error("prompt doesn't give a group's hint")
 	}
-	if !strings.Contains(got, "are currently on a button, inside of web content.") || !strings.Contains(got, "an image, inside of a list.") {
+	if !strings.Contains(got, "are currently on a button.") || !strings.Contains(got, "an image, inside of a list.") {
 		t.Error("prompt doesn't say a hint starts with where the item is")
 	}
 	for _, want := range []string{`"a radio button,
 1 of 3"`, `"To select or deselect this checkbox,`, `"To select this option, …"`, `"To choose this
-menu item, …"`, `"This item is dimmed."`, `"To exit this web area, press
-Control-Option-Shift-Up Arrow."`} {
+menu item, …"`, `"This item is dimmed."`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt doesn't give VoiceOver's hint wording %q", want)
+		}
+	}
+	for _, gone := range []string{"inside of web content", "To exit this web area"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("prompt gives %q, which VoiceOver with Chrome doesn't say in a hint", gone)
 		}
 	}
 	if strings.Contains(got, "VoiceOver's hints are off here") {

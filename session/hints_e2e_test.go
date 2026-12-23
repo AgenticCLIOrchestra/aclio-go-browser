@@ -17,13 +17,14 @@ import (
 // with its place, "radio button, 1 of 3") is, inside the container in, as a
 // VoiceOver hint starts (preset.VoiceOverHint): "You are currently on a
 // link, inside of a list.", "an" before a vowel. onPage the same for an item
-// in no group, inside the web area ("inside of web content", no article),
-// whose hint ends with exitHint.
+// in no group, directly in the web area, which VoiceOver with Chrome names
+// no container for ("You are currently on a link."), and whose hint says
+// nothing on leaving the web area.
 func onIn(role, in string) string {
-	if in != preset.VoiceOverWebArea {
-		in = article(in) + " " + in
+	if in == preset.VoiceOverWebArea {
+		return "You are currently on " + article(role) + " " + role + "."
 	}
-	return "You are currently on " + article(role) + " " + role + ", inside of " + in + "."
+	return "You are currently on " + article(role) + " " + role + ", inside of " + article(in) + " " + in + "."
 }
 
 func onPage(role string) string { return onIn(role, preset.VoiceOverWebArea) }
@@ -58,8 +59,7 @@ func article(word string) string {
 }
 
 // VoiceOver's instructions for the roles the tests meet, which a hint has
-// after where the item is (preset.VoiceOverHint), and exitHint, which ends
-// the instructions of an item in the web area (onPage).
+// after where the item is (preset.VoiceOverHint).
 const (
 	linkHint     = "To click this link, press Control-Option-Space."
 	buttonHint   = "To click this button, press Control-Option-Space."
@@ -67,7 +67,6 @@ const (
 	checkboxHint = "To select or deselect this checkbox, press Control-Option-Space."
 	radioHint    = "To select this option, press Control-Option-Space."
 	menuItemHint = "To choose this menu item, press Control-Option-Space."
-	exitHint     = "To exit this web area, press Control-Option-Shift-Up Arrow."
 	stepperHint  = "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."
 	splitterHint = "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow."
 	listHint     = "To enter this list, press Control-Option-Shift-Down Arrow."
@@ -127,43 +126,43 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ := browseStep(t, b, press("Tab"))
 	check("title-described button", nvda, vo,
 		[]string{"Save", "button", "Saves the draft"},
-		[]string{"Save", "button", onPage("button"), buttonHint, exitHint, "Saves the draft"})
+		[]string{"Save", "button", onPage("button"), buttonHint, "Saves the draft"})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
-	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"link", "First", onPage("link"), linkHint, exitHint})
+	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"link", "First", onPage("link"), linkHint})
 
 	focusOn("save")
 	nvda, vo, _ = browseStep(t, b, press("Tab"), press("Tab"))
 	check("a link tabbed past", nvda, vo,
 		[]string{"First", "link", "Second", "link"},
-		[]string{"link", "First", "link", "Second", onPage("link"), linkHint, exitHint})
+		[]string{"link", "First", "link", "Second", onPage("link"), linkHint})
 
 	focusOn("save")
 	nvda, vo, _ = browseStep(t, b, press("Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
 	check("a wait between", nvda, vo,
 		[]string{"First", "link", "Second", "link"},
-		[]string{"link", "First", onPage("link"), linkHint, exitHint, "link", "Second", onPage("link"), linkHint, exitHint})
+		[]string{"link", "First", onPage("link"), linkHint, "link", "Second", onPage("link"), linkHint})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("aria-describedby", nvda, vo,
 		[]string{"Name", "edit", "Enter your full name", "blank"},
-		[]string{"Name", "edit text", "Enter your full name", onPage("edit text"), fieldHint, exitHint})
+		[]string{"Name", "edit text", "Enter your full name", onPage("edit text"), fieldHint})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("aria-description", nvda, vo,
 		[]string{"Agree", "check box", "not checked", "Required to go on"},
-		[]string{"Agree", "unchecked", "checkbox", "Required to go on", onPage("checkbox"), "To select or deselect this checkbox, press Control-Option-Space.", exitHint})
+		[]string{"Agree", "unchecked", "checkbox", "Required to go on", onPage("checkbox"), "To select or deselect this checkbox, press Control-Option-Space."})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("select", nvda, vo,
 		[]string{"Fruit", "combo box", "Apples", "collapsed"},
-		[]string{"Apples", "Fruit", "menu pop-up", "collapsed", "button", onPage("button"), "To display a list of options, press Control-Option-Space.", exitHint})
+		[]string{"Apples", "Fruit", "menu pop-up", "collapsed", "button", onPage("button"), "To display a list of options, press Control-Option-Space."})
 
 	// A fieldset's description is its help tag whatever its source.
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("fieldset", nvda, vo,
 		[]string{"Ship", "grouping", "Where to send it"},
-		[]string{"Ship", "group", onPage("group"), exitHint, "Where to send it"})
+		[]string{"Ship", "group", onPage("group"), "Where to send it"})
 
 	// A <summary> (Chromium's DisclosureTriangle) and a slider have their own
 	// instructions; NVDA reads them as before.
@@ -175,7 +174,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("slider", nvda, vo,
 		[]string{"Volume", "slider", "50"},
-		[]string{"Volume", "50", "slider", onPage("slider"), "To begin interacting with this slider, press Control-Option-Shift-Down Arrow.", exitHint})
+		[]string{"Volume", "50", "slider", onPage("slider"), "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."})
 
 	// The hint leads somewhere: VO+Shift+ArrowDown interacts with the slider,
 	// VO+ArrowUp then increases its value, VO+Shift+ArrowUp stops. NVDA
@@ -199,7 +198,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// as any edit field.
 	for _, f := range [][2]string{{"Mail", "email"}, {"Phone", "telephone"}, {"Site", "url"}} {
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
-		check(f[1]+" field", nvda, vo, []string{f[0], "edit", "blank"}, []string{f[0], f[1], onPage(f[1]), fieldHint, exitHint})
+		check(f[1]+" field", nvda, vo, []string{f[0], "edit", "blank"}, []string{f[0], f[1], onPage(f[1]), fieldHint})
 	}
 
 	// A stepper (an ARIA spin button, and a number input: Chromium gives
@@ -212,9 +211,9 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		hint     []string
 		nvda, vo []string
 	}{
-		{"stepper", []string{onPage("stepper"), stepperHint, exitHint}, []string{"Seats", "spin button", "2"}, []string{"Seats", "2", "stepper"}},
-		{"number input", []string{onPage("stepper"), stepperHint, exitHint}, []string{"Age", "spin button", "3"}, []string{"Age", "3", "stepper"}},
-		{"splitter", []string{onPage("splitter"), splitterHint, exitHint}, []string{"Panes", "separator", "50"}, []string{"Panes", "50", "splitter"}},
+		{"stepper", []string{onPage("stepper"), stepperHint}, []string{"Seats", "spin button", "2"}, []string{"Seats", "2", "stepper"}},
+		{"number input", []string{onPage("stepper"), stepperHint}, []string{"Age", "spin button", "3"}, []string{"Age", "3", "stepper"}},
+		{"splitter", []string{onPage("splitter"), splitterHint}, []string{"Panes", "separator", "50"}, []string{"Panes", "50", "splitter"}},
 	} {
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
 		check(c.what, nvda, vo, c.nvda, append(c.vo, c.hint...))
@@ -227,7 +226,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// reads it, hints off leaves it out, a key in the same batch drops it.
 	// Focus speech (both readers) has the "Alt+s" Chromium gives as the key
 	// shortcuts, as before; NVDA reads the link as before.
-	accessHint := []string{onPage("link"), linkHint, exitHint, "Access key available: S"}
+	accessHint := []string{onPage("link"), linkHint, "Access key available: S"}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("accesskey link", nvda, vo, []string{"Home", "link", "Alt plus s"}, append([]string{"link", "Home", "Alt plus s"}, accessHint...))
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
@@ -247,7 +246,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// checkbox's instructions, "this checkbox" (Roselli; no source has
 	// "this switch"); VO+Shift+N reads them. NVDA reads it
 	// as before.
-	switchHint := []string{onPage("switch"), checkboxHint, exitHint}
+	switchHint := []string{onPage("switch"), checkboxHint}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("switch", nvda, vo, []string{"Wi-Fi", "switch", "off"}, append([]string{"Wi-Fi", "off", "switch"}, switchHint...))
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
@@ -260,7 +259,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-	check("VO+Shift+N", nvda, vo, []string{}, []string{onPage("button"), buttonHint, exitHint, "Saves the draft"})
+	check("VO+Shift+N", nvda, vo, []string{}, []string{onPage("button"), buttonHint, "Saves the draft"})
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
 	check("VO+Shift+H", nvda, vo, []string{}, []string{"Saves the draft"})
 	if keys, _ := b.active.Evaluate(`() => window.keys.length`); keys != 0 {
@@ -277,7 +276,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("hints off", nvda, vo, []string{"Save", "button", "Saves the draft"}, []string{"Save", "button"})
 	_, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-	if want := []string{onPage("button"), buttonHint, exitHint, "Saves the draft"}; !reflect.DeepEqual(vo, want) {
+	if want := []string{onPage("button"), buttonHint, "Saves the draft"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+Shift+N with hints off: VoiceOver %q, want %q", vo, want)
 	}
 	SetVoiceOverHints(b, true)
@@ -289,15 +288,15 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		tags preset.VoiceOverHelpTags
 		want []string
 	}{
-		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button", onPage("button"), buttonHint, exitHint}},
-		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", onPage("button"), buttonHint, exitHint, preset.VoiceOverHelpTagNotification}},
+		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button", onPage("button"), buttonHint}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", onPage("button"), buttonHint, preset.VoiceOverHelpTagNotification}},
 	} {
 		SetVoiceOverHelpTags(b, c.tags)
 		focusOn("start")
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
 		check("help tags "+string(c.tags), nvda, vo, []string{"Save", "button", "Saves the draft"}, c.want)
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-		check("VO+Shift+N, help tags "+string(c.tags), nvda, vo, []string{}, []string{onPage("button"), buttonHint, exitHint, "Saves the draft"})
+		check("VO+Shift+N, help tags "+string(c.tags), nvda, vo, []string{}, []string{onPage("button"), buttonHint, "Saves the draft"})
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
 		check("VO+Shift+H, help tags "+string(c.tags), nvda, vo, []string{}, []string{"Saves the draft"})
 	}
@@ -325,7 +324,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
 		check(what, nvda, vo, []string{"Save", "button", "Saves the draft"}, c.want)
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-		check("VO+Shift+N, "+what, nvda, vo, []string{}, []string{onPage("button"), buttonHint, exitHint, "Saves the draft"})
+		check("VO+Shift+N, "+what, nvda, vo, []string{}, []string{onPage("button"), buttonHint, "Saves the draft"})
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
 		check("VO+Shift+H, "+what, nvda, vo, []string{}, []string{"Saves the draft"})
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
@@ -345,7 +344,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// mode a focus change gets its hint (and help tag) as in focus mode.
 	focusOn("start")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Save", "button", onPage("button"), buttonHint, exitHint, "Saves the draft"}) {
+	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Save", "button", onPage("button"), buttonHint, "Saves the draft"}) {
 		t.Errorf("browse mode: VoiceOver %q, want the button, its hint and help tag", vo)
 	}
 
@@ -445,19 +444,19 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+Shift+N", []string{onPage("link"), linkHint, exitHint}},
-		{"VO+ArrowRight", []string{"Section", "heading level 2", onPage("heading level 2"), exitHint}},
-		{"VO+Shift+N", []string{onPage("heading level 2"), exitHint}},
+		{"VO+Shift+N", []string{onPage("link"), linkHint}},
+		{"VO+ArrowRight", []string{"Section", "heading level 2", onPage("heading level 2")}},
+		{"VO+Shift+N", []string{onPage("heading level 2")}},
 		{"VO+Shift+H", []string{}},
-		{"VO+ArrowRight", []string{"Fake button", "button", onPage("button"), buttonHint, exitHint}},
-		{"VO+Shift+N", []string{onPage("button"), buttonHint, exitHint}},
-		{"VO+ArrowRight", []string{"list", "2 items", onPage("list"), listHint, exitHint}},
-		{"VO+Shift+N", []string{onPage("list"), listHint, exitHint}},
+		{"VO+ArrowRight", []string{"Fake button", "button", onPage("button"), buttonHint}},
+		{"VO+Shift+N", []string{onPage("button"), buttonHint}},
+		{"VO+ArrowRight", []string{"list", "2 items", onPage("list"), listHint}},
+		{"VO+Shift+N", []string{onPage("list"), listHint}},
 		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}},
 		{"VO+Shift+N", []string{}},
 		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
-		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", onPage("radio button, 1 of 1"), radioHint, exitHint}},
-		{"VO+Shift+N", []string{onPage("radio button, 1 of 1"), radioHint, exitHint}},
+		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", onPage("radio button, 1 of 1"), radioHint}},
+		{"VO+Shift+N", []string{onPage("radio button, 1 of 1"), radioHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("%s: VoiceOver %q, want %q", s.key, vo, s.want)
@@ -472,18 +471,18 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"End"}},
-		{"VO+ArrowRight", []string{"Help", "button", onPage("button"), buttonHint, exitHint}},
-		{"VO+Shift+N", []string{onPage("button"), buttonHint, exitHint, "Opens help"}},
+		{"VO+ArrowRight", []string{"Help", "button", onPage("button"), buttonHint}},
+		{"VO+Shift+N", []string{onPage("button"), buttonHint, "Opens help"}},
 		{"VO+Shift+H", []string{"Opens help"}},
 		// A stepper and a splitter the cursor lands on: their instructions.
-		{"VO+ArrowRight", []string{"Seats", "2", "stepper", onPage("stepper"), stepperHint, exitHint}},
-		{"VO+Shift+N", []string{onPage("stepper"), stepperHint, exitHint}},
-		{"VO+ArrowRight", []string{"Panes", "50", "splitter", onPage("splitter"), splitterHint, exitHint}},
-		{"VO+Shift+N", []string{onPage("splitter"), splitterHint, exitHint}},
+		{"VO+ArrowRight", []string{"Seats", "2", "stepper", onPage("stepper"), stepperHint}},
+		{"VO+Shift+N", []string{onPage("stepper"), stepperHint}},
+		{"VO+ArrowRight", []string{"Panes", "50", "splitter", onPage("splitter"), splitterHint}},
+		{"VO+Shift+N", []string{onPage("splitter"), splitterHint}},
 		// A link with an accesskey the cursor lands on: "Access key
 		// available: K" after its instructions.
-		{"VO+ArrowRight", []string{"Keyed", "link", "Alt plus k", onPage("link"), linkHint, exitHint, "Access key available: K"}},
-		{"VO+Shift+N", []string{onPage("link"), linkHint, exitHint, "Access key available: K"}},
+		{"VO+ArrowRight", []string{"Keyed", "link", "Alt plus k", onPage("link"), linkHint, "Access key available: K"}},
+		{"VO+Shift+N", []string{onPage("link"), linkHint, "Access key available: K"}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("help tags do nothing, %s: VoiceOver %q, want %q", s.key, vo, s.want)
@@ -510,12 +509,12 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 			{"VO+ArrowLeft", []string{"Panes", "50", "splitter"}},
 			{"VO+ArrowLeft", []string{"Seats", "2", "stepper"}},
 			{"VO+ArrowLeft", append([]string{"Help", "button"}, c.help...)},
-			{"VO+Shift+N", []string{onPage("button"), buttonHint, exitHint, "Opens help"}},
+			{"VO+Shift+N", []string{onPage("button"), buttonHint, "Opens help"}},
 			{"VO+Shift+H", []string{"Opens help"}},
 			{"VO+ArrowRight", []string{"Seats", "2", "stepper"}},
 			{"VO+ArrowRight", []string{"Panes", "50", "splitter"}},
 			{"VO+ArrowRight", []string{"Keyed", "link", "Alt plus k"}},
-			{"VO+Shift+N", []string{onPage("link"), linkHint, exitHint, "Access key available: K"}},
+			{"VO+Shift+N", []string{onPage("link"), linkHint, "Access key available: K"}},
 		} {
 			if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 				t.Errorf("instructions off, help tags %q, %s: VoiceOver %q, want %q", c.tags, s.key, vo, s.want)
@@ -529,7 +528,7 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 	// cursor following focus.
 	SetVoiceOverInstructions(b, true)
 	SetVoiceOverHelpTags(b, "")
-	msgHint := []string{onPage("button"), buttonHint, exitHint, preset.VoiceOverActionsAvailable}
+	msgHint := []string{onPage("button"), buttonHint, preset.VoiceOverActionsAvailable}
 	for _, s := range []struct {
 		key  string
 		want []string
@@ -538,8 +537,8 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+Shift+N", msgHint},
 		{"VO+Command+Space", []string{"Actions", "Press"}},
 		{"ArrowDown", []string{"Delete"}},
-		{"Enter", []string{"Delete", "button", onPage("button"), buttonHint, exitHint}}, // focus moves to the target, the cursor follows
-		{"VO+Shift+N", []string{onPage("button"), buttonHint, exitHint}},
+		{"Enter", []string{"Delete", "button", onPage("button"), buttonHint}}, // focus moves to the target, the cursor follows
+		{"VO+Shift+N", []string{onPage("button"), buttonHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("aria-actions, %s: VoiceOver %q, want %q", s.key, vo, s.want)
@@ -549,7 +548,7 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		t.Errorf("the Actions menu's Delete didn't click the target")
 	}
 	SetVoiceOverCustomActions(b, preset.VoiceOverCustomActionsDoNothing)
-	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !reflect.DeepEqual(vo, []string{"Message", "button", onPage("button"), buttonHint, exitHint}) {
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !reflect.DeepEqual(vo, []string{"Message", "button", onPage("button"), buttonHint}) {
 		t.Errorf("custom actions do nothing, VO+ArrowLeft: VoiceOver %q", vo)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+Shift+N")); !reflect.DeepEqual(vo, msgHint) {
@@ -583,11 +582,11 @@ func TestE2EVoiceOverDescribedByRelation(t *testing.T) {
 		nvda, vo []string
 	}{
 		{"an <img alt> target", []string{"Docs", "link", "opens in a new window"},
-			[]string{"link", "Docs", "opens in a new window", onPage("link"), linkHint, exitHint}},
+			[]string{"link", "Docs", "opens in a new window", onPage("link"), linkHint}},
 		{"ariaDescribedByElements", []string{"Send", "button", "Sends the form"},
-			[]string{"Send", "button", "Sends the form", onPage("button"), buttonHint, exitHint}},
+			[]string{"Send", "button", "Sends the form", onPage("button"), buttonHint}},
 		{"an empty target and a title", []string{"Save", "button"},
-			[]string{"Save", "button", onPage("button"), buttonHint, exitHint}},
+			[]string{"Save", "button", onPage("button"), buttonHint}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press("Tab"))
 		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
