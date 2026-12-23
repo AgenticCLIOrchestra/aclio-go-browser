@@ -6789,7 +6789,8 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //     item with keyboard focus, with its current state, in full
 //     (preset.Announce from nothing), without the containers around it.
 //     With nothing there, it is the web area: "<title>, web content"
-//     (Chromium's role description for it on macOS).
+//     (VoiceOver's own word for AXWebArea, preset.VoiceOverWebArea, not Chromium's
+//     role description "HTML content").
 //   - VO-Fn-F4-F4 (pressed twice, nothing between) says where the insertion
 //     point is in the focused text item, "line 1, column 5", counted from
 //     its top left (Apple doesn't document the words: an approximation).

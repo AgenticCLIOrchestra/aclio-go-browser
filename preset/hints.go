@@ -197,6 +197,9 @@ const VoiceOverWebArea = "web content"
 // VoiceOverWebAreaFocus is VoiceOverWebArea, kept as an alias: the web area
 // as focus falls back to it (the focused element removed, hidden or
 // blurred), the one utterance recorded with Chrome.
+//
+// Deprecated: use VoiceOverWebAreaIn (or VoiceOverWebArea for English); this
+// constant is English only.
 const VoiceOverWebAreaFocus = VoiceOverWebArea
 
 // voiceOverInside is the location sentence's container clause: ", inside of
