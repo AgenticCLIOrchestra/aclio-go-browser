@@ -191,6 +191,7 @@ func docFirstGainFocus(a *announcer, st *nvdaState, root *preset.FocusedElement,
 		return
 	}
 	st.stack, st.sel, st.format = nil, nil, formatCache{} // a new document: no containers read yet, nothing selected
+	st.braille.docFormat = preset.NVDABrailleFormatCache{}
 	if pos, ok := st.caretAt[st.url]; ok && moved && a.last == nil && len(buf.lines) > 0 {
 		setCursor(st, buf, max(0, min(pos[0], len(buf.lines)-1)), pos[1])
 	}

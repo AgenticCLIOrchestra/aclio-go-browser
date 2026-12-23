@@ -11,13 +11,16 @@ import (
 // (NVDASettings.ReportFontName and the rest, all off by default), each text
 // node's formatting is taken with the buffer, as NVDA+F takes it (formatJS,
 // the font Chrome rendered it in), so reading says what changed (see
-// preset.NVDAFormatChange). Off, nothing is taken.
+// preset.NVDAFormatChange). So it is with NVDA's braille showing
+// formatting tags (preset.NVDABrailleShowsFormattingTags: bold, italic,
+// underline and strikethrough's come from it). Off, nothing is taken.
 
 // readingFormatOn reports whether set has NVDA report any font formatting
-// while reading.
+// while reading, in speech or in braille's formatting tags.
 func readingFormatOn(set *preset.NVDASettings) bool {
 	return set != nil && (set.ReportFontName || set.ReportFontSize || set.ReportFontAttributes ||
-		set.ReportSuperscriptsAndSubscripts || set.ReportColor || set.ReportAlignment || set.ReportParagraphIndentation)
+		set.ReportSuperscriptsAndSubscripts || set.ReportColor || set.ReportAlignment || set.ReportParagraphIndentation ||
+		preset.NVDABrailleShowsFormattingTags(*set))
 }
 
 // textFormatsJS is formatJS for every text node of the document that isn't

@@ -507,3 +507,75 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 		t.Errorf("asleep: NVDA %q, results %q", nvda, results)
 	}
 }
+
+// NVDA's braille Formatting display (NVDASettings.BrailleFontFormattingDisplay)
+// with font attributes and spelling errors reported in speech and braille:
+// with Tags, getFormatFieldBraille's formatting tags show where the
+// formatting changes, ⣋⠃⣙ before bold text and ⣋⡃⣙ after it in browse
+// mode's line, ⣋⠑⣙ before a word Chrome's spell checker marks and ⣋⡑⣙
+// after it in a focused <textarea>'s line; with Liblouis (the default) the
+// display shows the text alone. NVDA's speech and VoiceOver's braille and
+// speech are the same either way.
+func TestE2ENVDABrailleFormattingTags(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Tags</title>
+<p>Some <b>bold</b> text</p>
+<p>Plain</p>
+<textarea id="t" aria-label="Notes"></textarea>`)
+	liblouis := openAnnouncing(t, srv, "/")
+	tags := openAnnouncing(t, srv, "/")
+	for i, b := range []*Browser{liblouis, tags} {
+		SetNVDABraille(b, true)
+		SetVoiceOverBraille(b, true)
+		s := preset.NVDADefaults()
+		preset.SetNVDAFontAttributeReporting(&s, 3) // speech and braille
+		preset.SetNVDASpellingErrorFlags(&s, 5)     // speech and braille
+		if i == 1 {
+			s.BrailleFontFormattingDisplay = preset.NVDAFontFormattingTags
+		}
+		SetNVDASettings(b, &s)
+	}
+	// both does as on each, checks everything but NVDA's braille is the
+	// same, and gives each one's NVDA braille.
+	both := func(as ...action.Action) (plain, tagged []string) {
+		t.Helper()
+		lAll, plain, _, _, _ := nvdaBrailleStep(t, liblouis, as...)
+		tAll, tagged, _, _, _ := nvdaBrailleStep(t, tags, as...)
+		drop := func(all []preset.Announcement) []preset.Announcement {
+			return slices.DeleteFunc(slices.Clone(all), func(a preset.Announcement) bool { return a.NVDABraille })
+		}
+		if l, g := drop(lAll), drop(tAll); !reflect.DeepEqual(l, g) {
+			t.Errorf("%v: Liblouis %+v, Tags %+v (but NVDA's braille)", as[0].Type, l, g)
+		}
+		return plain, tagged
+	}
+	last := func(s []string) string {
+		if len(s) == 0 {
+			return ""
+		}
+		return preset.NVDABrailleCellsOf(s[len(s)-1])
+	}
+
+	both(nvdaMode(action.NVDAModeBrowse))
+	plain, tagged := both(press("Control+Home"))
+	if got := last(plain); got != "Some bold text" {
+		t.Errorf("Liblouis, the bold line: %q", got)
+	}
+	if got, want := last(tagged), "Some ⣋⠃⣙ bold ⣋⡃⣙ text"; got != want {
+		t.Errorf("Tags, the bold line: %q, want %q", got, want)
+	}
+	// "text" isn't bold: the next line has no end tag.
+	if _, tagged := both(press("ArrowDown")); last(tagged) != "Plain" {
+		t.Errorf("Tags, the next line: %q, want Plain", tagged)
+	}
+
+	both(nvdaMode(action.NVDAModeFocus))
+	both(click("#t"))
+	plain, tagged = both(typeText("#t", "teh cat"))
+	if got := last(plain); !strings.HasSuffix(got, "teh cat") || strings.ContainsAny(got, "⣋⣙") {
+		t.Errorf("Liblouis, the misspelt word: %q", got)
+	}
+	if got, want := last(tagged), "⣋⠑⣙ teh ⣋⡑⣙  cat"; !strings.HasSuffix(got, want) {
+		t.Errorf("Tags, the misspelt word: %q, want it to end %q", got, want)
+	}
+}

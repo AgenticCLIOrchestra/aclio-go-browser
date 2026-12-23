@@ -1900,9 +1900,10 @@ func testPrivacyPanel(t *testing.T) {
 // indefinitely) and Message timeout (sec) spin control (1 to 20), enabled
 // with Use timeout alone (onShowMessagesChange), Move system caret when
 // routing review cursor, Read by paragraph and Paragraph start marker,
-// Focus context presentation, Show selection, and its Speak character when
-// routing cursor in text and Speak when navigating by line or paragraph
-// check boxes, all disabled with the braille mode on speech output
+// Focus context presentation, Show selection, Formatting display (Default
+// (Liblouis), Liblouis, Tags), and its Speak character when routing cursor
+// in text and Speak when navigating by line or paragraph check boxes, all
+// disabled with the braille mode on speech output
 // (followCursorGroupBox); Unicode normalization and Interrupt speech while
 // scrolling (FeatureFlagCombos, Default (Disabled) and Default (Enabled))
 // stay enabled. OK applies them; NVDA+Control+C and NVDA+Control+R save
@@ -2094,6 +2095,16 @@ func TestSettingsPanelBraille(t *testing.T) {
 	if got, want := step(a, "ArrowDown"), []string{"Disabled"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ArrowDown: %q, want %q", got, want)
 	}
+	// Formatting display, right after Show selection (a FeatureFlagCombo of
+	// FontFormattingBrailleModeFlag, default Liblouis).
+	if got, want := step(a, "Tab"), []string{"Formatting display", "combo box", "Default (Liblouis)", "collapsed", "Alt plus D"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Formatting display: %q, want %q", got, want)
+	}
+	for _, want := range []string{"Liblouis", "Tags"} {
+		if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("ArrowDown on Formatting display: %q, want %q", got, want)
+		}
+	}
 	tabTo(a, "Unicode normalization")
 	step(a, "ArrowDown")
 	if got, want := step(a, "ArrowDown"), []string{"Enabled"}; !reflect.DeepEqual(got, want) {
@@ -2105,16 +2116,18 @@ func TestSettingsPanelBraille(t *testing.T) {
 		if !s.BrailleShowCursor || s.BrailleCursorShapeFocus != 0x80 || s.BrailleCursorShapeReview != 0xFF ||
 			s.BrailleReviewRoutingMovesSystemCaret != preset.NVDAReviewRoutingAutoTethered || !s.BrailleReadByParagraph ||
 			s.BrailleParagraphStartMarker != "¶" || s.BrailleFocusContextPresentation != preset.NVDABrailleContextFill ||
-			s.BrailleShowSelection != preset.NVDABoolFlagDisabled || s.BrailleUnicodeNormalization != preset.NVDABoolFlagEnabled {
-			t.Errorf("%s: show cursor %v, shapes %d %d, review routing %q, by paragraph %v %q, context %q, selection %q, normalization %q", when,
+			s.BrailleShowSelection != preset.NVDABoolFlagDisabled || s.BrailleUnicodeNormalization != preset.NVDABoolFlagEnabled ||
+			s.BrailleFontFormattingDisplay != preset.NVDAFontFormattingTags {
+			t.Errorf("%s: show cursor %v, shapes %d %d, review routing %q, by paragraph %v %q, context %q, selection %q, normalization %q, formatting display %q", when,
 				s.BrailleShowCursor, s.BrailleCursorShapeFocus, s.BrailleCursorShapeReview, s.BrailleReviewRoutingMovesSystemCaret,
 				s.BrailleReadByParagraph, s.BrailleParagraphStartMarker, s.BrailleFocusContextPresentation, s.BrailleShowSelection,
-				s.BrailleUnicodeNormalization)
+				s.BrailleUnicodeNormalization, s.BrailleFontFormattingDisplay)
 		}
 	}
 	check("after OK", st.settings)
 	saveConfig(st)
 	st.settings.BrailleShowCursor, st.settings.BrailleFocusContextPresentation = false, preset.NVDABrailleContextScroll
+	st.settings.BrailleFontFormattingDisplay = preset.NVDAFontFormattingDefault
 	resetConfig(st, false)
 	check("after NVDA+Control+R", st.settings)
 

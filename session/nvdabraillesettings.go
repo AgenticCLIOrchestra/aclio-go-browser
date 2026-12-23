@@ -17,9 +17,13 @@ import (
 // BrailleCursorShapeReview, BrailleShowSelection,
 // BrailleFocusContextPresentation, BrailleTextWrap,
 // BrailleUnicodeNormalization, BrailleReviewRoutingMovesSystemCaret,
-// BrailleReadByParagraph and BrailleParagraphStartMarker), and what their
-// scripts do to what the display shows:
+// BrailleReadByParagraph, BrailleParagraphStartMarker and
+// BrailleFontFormattingDisplay), and what their scripts do to what the
+// display shows:
 //
+//   - fontFormattingDisplay Tags: each line has the formatting tags
+//     (preset.NVDABrailleFormattingTags) before the text whose formatting
+//     changed (nvdaBrailleLineCells, nvdaBrailleFieldTags).
 //   - The cursor's cell is marked with the tether's shape, or not at all
 //     with showCursor off (brailleHandler._displayWithCursor); a
 //     selection's cells with SELECTION_SHAPE unless showSelection is

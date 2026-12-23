@@ -753,6 +753,143 @@ func NVDABrailleParagraphMarker(loc *nvdalocale.Locale, s NVDASettings) string {
 	return s.BrailleParagraphStartMarker
 }
 
+// The formatting tags' delimiters (braille/formatting.py's
+// FormatTagDelimiter), shapes NVDA doesn't translate.
+const (
+	nvdaFormatTagStart = "⣋"
+	nvdaFormatTagEnd   = "⣙"
+)
+
+// nvdaFormattingMarkers are braille/formatting.py's
+// fontAttributeFormattingMarkers in its order: each attribute's start and
+// end marker (pgettext context "braille formatting symbol"), whether f has
+// the attribute, and whether its marker is reported under s
+// (FormattingMarker.shouldBeUsed: the spelling and grammar errors' with
+// reportSpellingErrors2's braille bit, the others with
+// fontAttributeReporting's).
+var nvdaFormattingMarkers = []struct {
+	start, end string
+	spelling   bool
+	has        func(f TextFormat) bool
+}{
+	{"⠃", "⡃", false, func(f TextFormat) bool { return f.Bold }},         // bold: "b", "b" plus dot 7
+	{"⠊", "⡊", false, func(f TextFormat) bool { return f.Italic }},       // italic: "i"
+	{"⠥", "⡥", false, func(f TextFormat) bool { return f.Underline }},    // underline: "u"
+	{"⠎", "⡎", false, func(f TextFormat) bool { return f.Strike }},       // strikethrough: "s"
+	{"⠑", "⡑", true, func(f TextFormat) bool { return f.SpellingError }}, // invalid-spelling: "e"
+	{"⠛", "⡛", true, func(f TextFormat) bool { return f.GrammarError }},  // invalid-grammar: "g"
+}
+
+// NVDABrailleFormattingTags is the formatting tags NVDA's braille shows,
+// in loc under s, where text formatted f follows text formatted old (nil
+// for none: the field cache empty), as getFormatFieldBraille adds them to
+// a format field's braille with braille.fontFormattingDisplay Tags
+// (_getFormattingTags): for each marker reported (in
+// fontAttributeFormattingMarkers' order: bold, italic, underline,
+// strikethrough, spelling error, grammar error), its start marker where
+// the attribute starts, its end marker where it ends
+// (_appendFormattingMarker), all of them between one pair of delimiters
+// (FormatTagDelimiter), "⣋⠃⠊⣙". "" with no change, or with another
+// formatting display (NVDABrailleFontFormattingDisplayOf).
+func NVDABrailleFormattingTags(loc *nvdalocale.Locale, s NVDASettings, old *TextFormat, f TextFormat) string {
+	if NVDABrailleFontFormattingDisplayOf(s) != NVDAFontFormattingTags {
+		return ""
+	}
+	fonts, spelling := NVDAFontAttributeReporting(s)&2 != 0, NVDASpellingErrorFlags(s)&4 != 0
+	var b strings.Builder
+	for _, m := range nvdaFormattingMarkers {
+		if m.spelling && !spelling || !m.spelling && !fonts {
+			continue
+		}
+		was := old != nil && m.has(*old)
+		switch now := m.has(f); {
+		case now && !was:
+			b.WriteString(nvdalocale.T(loc, "braille formatting symbol", m.start))
+		case was && !now:
+			b.WriteString(nvdalocale.T(loc, "braille formatting symbol", m.end))
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return nvdaFormatTagStart + b.String() + nvdaFormatTagEnd
+}
+
+// NVDABrailleFormatCache is an object's _brailleFormatFieldAttributesCache
+// (TextInfoRegion._addTextWithFields): the format field braille last
+// rendered of its text, which the formatting tags are worked out against.
+// NVDA keeps it on the object (the browse mode document, a focused field)
+// across lines and region updates, so the line after a bold run starts
+// with bold's end tag, even shown again. The zero value is empty.
+type NVDABrailleFormatCache struct {
+	Last TextFormat
+	Seen bool
+}
+
+// Tags is NVDABrailleFormattingTags for text formatted f after the format
+// cached in c, which moves on to f (getFormatFieldBraille's
+// fieldCache.update, whatever the formatting display). A nil c is empty
+// and stays so.
+func (c *NVDABrailleFormatCache) Tags(loc *nvdalocale.Locale, s NVDASettings, f TextFormat) string {
+	if c == nil {
+		return NVDABrailleFormattingTags(loc, s, nil, f)
+	}
+	var old *TextFormat
+	if c.Seen {
+		old = &c.Last
+	}
+	out := NVDABrailleFormattingTags(loc, s, old, f)
+	c.Last, c.Seen = f, true
+	return out
+}
+
+// NVDABrailleTaggedLine is a focused plain text field's line (an <input>'s
+// or <textarea>'s, its formats each rune's) as TextInfoRegion's
+// _addTextWithFields builds it from its runs of formatting, cache c being
+// the field's: each run's formatting tags (c.Tags), field text mapped to
+// the run's start (_addFieldText, after a blank cell when text comes
+// before it), a blank cell between them and the run's text (_endsWithField),
+// the text as it is. offs is each cell's offset in line, content whether it
+// is the line's text, as NVDABrailleCaret's Offs and Content take them; ok
+// is unset, and line left as it is, when no tag was added.
+func NVDABrailleTaggedLine(loc *nvdalocale.Locale, s NVDASettings, line string, formats []TextFormat, c *NVDABrailleFormatCache) (text string, offs []int, content []bool, ok bool) {
+	r := []rune(line)
+	if len(r) == 0 || len(formats) != len(r) {
+		return line, nil, nil, false
+	}
+	var b []rune
+	add := func(t string, off int, isContent bool) {
+		for i, ch := range []rune(t) {
+			b = append(b, ch)
+			if isContent {
+				offs, content = append(offs, off+i), append(content, true)
+			} else {
+				offs, content = append(offs, off), append(content, false)
+			}
+		}
+	}
+	for start := 0; start < len(r); {
+		end := start + 1
+		for end < len(r) && formats[end] == formats[start] {
+			end++
+		}
+		if tag := c.Tags(loc, s, formats[start]); tag != "" {
+			if len(b) > 0 {
+				add(" ", start, false)
+			}
+			add(tag, start, false)
+			add(" ", start, false) // the blank cell before the run's text
+			ok = true
+		}
+		add(string(r[start:end]), start, true)
+		start = end
+	}
+	if !ok {
+		return line, nil, nil, false
+	}
+	return string(b), offs, content, true
+}
+
 // nvdaBrailleRows is buffer text's cells and its row of shapes, the cells
 // taken on with blank ones as far as the shapes go (TextInfoRegion's blank
 // cell after its text, which the text leaves out).

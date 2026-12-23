@@ -1164,6 +1164,13 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		case preset.NVDABrailleTextWrapSyllableBoundaries:
 			lines = append(lines, `NVDA's braille "Text wrap" is "At word or syllable boundaries": NVDA also breaks a cut word at a syllable (hyphenation) point with the mark, which this simulation does not do: windows end at a word start, as At word boundaries.`)
 		}
+		if preset.NVDABrailleFontFormattingDisplayOf(s) == preset.NVDAFontFormattingTags {
+			if preset.NVDABrailleShowsFormattingTags(s) {
+				lines = append(lines, `NVDA's braille "Formatting display" is "Tags": where the formatting reported in braille changes, the display shows a tag between ⣋ and ⣙ before the text (⣋⠃⣙ where bold starts, ⣋⡃⣙ where it ends; ⠊ italic, ⠥ underline, ⠎ strikethrough, ⠑ spelling error, ⠛ grammar error, dot 7 added at the end).`)
+			} else {
+				lines = append(lines, `NVDA's braille "Formatting display" is "Tags", but neither font attributes nor spelling errors are reported in braille, so no tag shows.`)
+			}
+		}
 		if preset.NVDABrailleNormalizes(s) {
 			lines = append(lines, `NVDA's braille Unicode normalization is Enabled: the display shows text NFKC-normalised ("ﬁ" as "fi").`)
 		}

@@ -493,6 +493,20 @@ type NVDASettings struct {
 	// is normalised (NFKC, textUtils' UnicodeNormalizationOffsetConverter
 	// in Region.update), so "ﬁ" shows "fi". See NVDABrailleNormalizes.
 	BrailleUnicodeNormalization NVDABoolFlag
+	// BrailleFontFormattingDisplay is braille.fontFormattingDisplay (the
+	// Braille panel's "Formatting display", a feature flag whose default
+	// behaviour is Liblouis, featureFlagEnums' FontFormattingBrailleModeFlag):
+	// "" or NVDAFontFormattingDefault, NVDAFontFormattingLiblouis
+	// ("Liblouis": bold, italic and underline passed to liblouis as
+	// typeforms, _getTypeformFromFormatField, which the simulated display
+	// doesn't show, as it shows print characters, not liblouis' cells) or
+	// NVDAFontFormattingTags ("Tags": getFormatFieldBraille adds formatting
+	// tags where the formatting changes, ⣋⠃⣙ where bold starts and ⣋⡃⣙
+	// where it ends, and those of italic, underline, strikethrough and
+	// spelling and grammar errors, each with its braille bit of
+	// fontAttributeReporting or reportSpellingErrors2 set; see
+	// NVDABrailleFormattingTags). See NVDABrailleFontFormattingDisplayOf.
+	BrailleFontFormattingDisplay NVDAFontFormattingDisplay
 	// BrailleReviewRoutingMovesSystemCaret is
 	// braille.reviewRoutingMovesSystemCaret (the Braille panel's "Move
 	// system caret when routing review cursor", a feature flag whose
@@ -631,8 +645,9 @@ type NVDASettings struct {
 	// fontAttributeReporting and reportSpellingErrors2, which a bound
 	// toggleReportFontAttributes or toggleReportSpellingErrors sets, and the
 	// settings dialog's font attributes combo box (see
-	// NVDAFontAttributeReporting and NVDASpellingErrorFlags): braille isn't
-	// simulated, but the scripts cycle through it.
+	// NVDAFontAttributeReporting and NVDASpellingErrorFlags): with
+	// BrailleFontFormattingDisplay Tags, NVDA's braille display shows the
+	// formatting tags they let through (NVDABrailleFormattingTags).
 	fontAttributesBraille, spellingErrorsBraille bool
 
 	// unicodeNormalizationEnabled: speech.unicodeNormalization is Enabled,
@@ -995,6 +1010,42 @@ func NVDABrailleCursorShapeReviewOf(s NVDASettings) int {
 		return nvdaBrailleCursorShapeReview
 	}
 	return s.BrailleCursorShapeReview
+}
+
+// NVDAFontFormattingDisplay is braille.fontFormattingDisplay
+// (featureFlagEnums' FontFormattingBrailleModeFlag).
+type NVDAFontFormattingDisplay string
+
+const (
+	NVDAFontFormattingDefault  NVDAFontFormattingDisplay = "DEFAULT"  // its default behaviour, Liblouis
+	NVDAFontFormattingLiblouis NVDAFontFormattingDisplay = "LIBLOUIS" // "Liblouis"
+	NVDAFontFormattingTags     NVDAFontFormattingDisplay = "TAGS"     // "Tags"
+)
+
+// NVDAFontFormattingValues are NVDAFontFormattingDisplay's values in NVDA's
+// order, and NVDAFontFormattingLabels the display strings of all but
+// Default, in English.
+var (
+	NVDAFontFormattingValues = []NVDAFontFormattingDisplay{NVDAFontFormattingDefault, NVDAFontFormattingLiblouis, NVDAFontFormattingTags}
+	NVDAFontFormattingLabels = []string{"", "Liblouis", "Tags"}
+)
+
+// NVDABrailleFontFormattingDisplayOf is s's BrailleFontFormattingDisplay
+// as NVDA calculates it: "" and Default behave as Liblouis.
+func NVDABrailleFontFormattingDisplayOf(s NVDASettings) NVDAFontFormattingDisplay {
+	if s.BrailleFontFormattingDisplay == "" || s.BrailleFontFormattingDisplay == NVDAFontFormattingDefault {
+		return NVDAFontFormattingLiblouis
+	}
+	return s.BrailleFontFormattingDisplay
+}
+
+// NVDABrailleShowsFormattingTags reports whether NVDA's braille can show a
+// formatting tag under s: Formatting display Tags, with the braille bit of
+// fontAttributeReporting or of reportSpellingErrors2 set (some marker's
+// FormattingMarker.shouldBeUsed).
+func NVDABrailleShowsFormattingTags(s NVDASettings) bool {
+	return NVDABrailleFontFormattingDisplayOf(s) == NVDAFontFormattingTags &&
+		(NVDAFontAttributeReporting(s)&2 != 0 || NVDASpellingErrorFlags(s)&4 != 0)
 }
 
 // NVDABrailleFocusContext is braille.focusContextPresentation
@@ -2152,6 +2203,7 @@ func NVDADefaults() NVDASettings {
 		BrailleFocusContextPresentation:        NVDABrailleContextChanged,
 		BrailleTextWrap:                        NVDABrailleTextWrapDefault,
 		BrailleUnicodeNormalization:            NVDABoolFlagDefault,
+		BrailleFontFormattingDisplay:           NVDAFontFormattingDefault,
 		BrailleReviewRoutingMovesSystemCaret:   NVDAReviewRoutingDefault,
 		UseDefaultDictionary:                   true,
 		UseVoiceDictionary:                     true,
@@ -2401,6 +2453,9 @@ func validateNVDASettings(s NVDASettings) error {
 	}
 	if v := s.BrailleReviewRoutingMovesSystemCaret; v != "" && !slices.Contains(NVDAReviewRoutingValues, v) {
 		errs = append(errs, fmt.Errorf("NVDASettings.BrailleReviewRoutingMovesSystemCaret: unknown value %q (DEFAULT, NEVER, ONLY_WHEN_AUTO_TETHERED or ALWAYS, or \"\" for NVDA's default)", v))
+	}
+	if v := s.BrailleFontFormattingDisplay; v != "" && !slices.Contains(NVDAFontFormattingValues, v) {
+		errs = append(errs, fmt.Errorf("NVDASettings.BrailleFontFormattingDisplay: unknown value %q (DEFAULT, LIBLOUIS or TAGS, or \"\" for NVDA's default)", v))
 	}
 	if v := s.BrailleTextWrap; v != "" && !slices.Contains(NVDABrailleTextWrapValues, v) {
 		errs = append(errs, fmt.Errorf("NVDASettings.BrailleTextWrap: unknown value %q (DEFAULT, NONE, MARK_WORD_CUTS, AT_WORD_BOUNDARIES or AT_WORD_OR_SYLLABLE_BOUNDARIES, or \"\" for NVDA's default)", v))

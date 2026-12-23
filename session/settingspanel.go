@@ -583,7 +583,9 @@ var soundSplitChoices = func() []panelChoice {
 // strings, enabled with Read by paragraph checked,
 // onReadByParagraphChange), "Focus context presentation"
 // (focusContextPresentations' labels), "Show selection" (a
-// FeatureFlagCombo, default Enabled), "Speak character when routing cursor
+// FeatureFlagCombo, default Enabled), "Formatting display" (a
+// FeatureFlagCombo, FontFormattingBrailleModeFlag's "Liblouis" and "Tags",
+// default Liblouis), "Speak character when routing cursor
 // in text" and "Speak when navigating by line or paragraph". After the
 // group, "Text wrap" (a FeatureFlagCombo, BrailleTextWrapFlag's "Off",
 // "Show mark when words are cut", "At word boundaries" and "At word or
@@ -592,8 +594,7 @@ var soundSplitChoices = func() []panelChoice {
 // speech while scrolling" (one whose default is Enabled), always enabled:
 // they are added to the panel, not the group, so the speech output mode
 // leaves them enabled. The panel's other controls (the display, the
-// tables, the mode, the cursor's blinking, the tether, formatting display,
-// …) are left out.
+// tables, the mode, the cursor's blinking, the tether, …) are left out.
 var brailleCtls = []panelCtl{
 	enabledWith(check("", "&Show cursor",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleShowCursor }), brailleFollowCursors),
@@ -652,6 +653,12 @@ var brailleCtls = []panelCtl{
 			return cycleIndex(nvdaBoolFlagCycle, s.BrailleShowSelection, preset.NVDABoolFlagDefault)
 		},
 		set: func(s *panelSettings, v int) { s.BrailleShowSelection = nvdaBoolFlagCycle[v] }}, brailleFollowCursors),
+	// FontFormattingBrailleModeFlag's Default, Liblouis and Tags.
+	enabledWith(enumCombo("", "Formatting &display",
+		[]panelChoice{featureDefault("", preset.NVDAFontFormattingLabels[1]), {id: preset.NVDAFontFormattingLabels[1]}, {id: preset.NVDAFontFormattingLabels[2]}},
+		preset.NVDAFontFormattingValues, preset.NVDAFontFormattingDefault,
+		func(s *preset.NVDASettings) *preset.NVDAFontFormattingDisplay { return &s.BrailleFontFormattingDisplay }),
+		brailleFollowCursors),
 	enabledWith(check("", "Spea&k character when routing cursor in text",
 		func(s *preset.NVDASettings) *bool { return &s.BrailleSpeakOnRouting }), brailleFollowCursors),
 	enabledWith(check("", "Speak when navigating by &line or paragraph",

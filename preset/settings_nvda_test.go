@@ -343,15 +343,17 @@ func TestValidateNVDASettings(t *testing.T) {
 		"BrailleInterruptSpeechWhileScrolling": func(s *NVDASettings) {
 			s.BrailleInterruptSpeechWhileScrolling = "off"
 		},
-		"BrailleCursorShapeFocus":              func(s *NVDASettings) { s.BrailleCursorShapeFocus = 256 },
-		"BrailleCursorShapeReview (-1)":        func(s *NVDASettings) { s.BrailleCursorShapeReview = -1 },
-		"BrailleShowSelection":                 func(s *NVDASettings) { s.BrailleShowSelection = "on" },
-		"BrailleUnicodeNormalization":          func(s *NVDASettings) { s.BrailleUnicodeNormalization = "NFKC" },
-		"BrailleFocusContextPresentation":      func(s *NVDASettings) { s.BrailleFocusContextPresentation = "changed" },
-		"BrailleReviewRoutingMovesSystemCaret": func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = "SOMETIMES" },
-		"BrailleParagraphStartMarker":          func(s *NVDASettings) { s.BrailleParagraphStartMarker = "#" },
-		"BrailleTextWrap":                      func(s *NVDASettings) { s.BrailleTextWrap = "WORD_WRAP" },
-		"BrailleTextWrap (lower case)":         func(s *NVDASettings) { s.BrailleTextWrap = "none" },
+		"BrailleCursorShapeFocus":                   func(s *NVDASettings) { s.BrailleCursorShapeFocus = 256 },
+		"BrailleCursorShapeReview (-1)":             func(s *NVDASettings) { s.BrailleCursorShapeReview = -1 },
+		"BrailleShowSelection":                      func(s *NVDASettings) { s.BrailleShowSelection = "on" },
+		"BrailleUnicodeNormalization":               func(s *NVDASettings) { s.BrailleUnicodeNormalization = "NFKC" },
+		"BrailleFocusContextPresentation":           func(s *NVDASettings) { s.BrailleFocusContextPresentation = "changed" },
+		"BrailleReviewRoutingMovesSystemCaret":      func(s *NVDASettings) { s.BrailleReviewRoutingMovesSystemCaret = "SOMETIMES" },
+		"BrailleParagraphStartMarker":               func(s *NVDASettings) { s.BrailleParagraphStartMarker = "#" },
+		"BrailleTextWrap":                           func(s *NVDASettings) { s.BrailleTextWrap = "WORD_WRAP" },
+		"BrailleTextWrap (lower case)":              func(s *NVDASettings) { s.BrailleTextWrap = "none" },
+		"BrailleFontFormattingDisplay":              func(s *NVDASettings) { s.BrailleFontFormattingDisplay = "BOLD" },
+		"BrailleFontFormattingDisplay (lower case)": func(s *NVDASettings) { s.BrailleFontFormattingDisplay = "tags" },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
@@ -1119,6 +1121,34 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	if NVDABrailleTextWrapOf(NVDASettings{}) != NVDABrailleTextWrapWordBoundaries {
 		t.Error("the empty text wrap isn't At word boundaries")
 	}
+	// fontFormattingDisplay = featureFlag(optionsEnum="FontFormattingBrailleModeFlag",
+	// behaviorOfDefault="LIBLOUIS"): Default, calculated as Liblouis; no tag
+	// shown by default, nor with Tags until a braille bit is set.
+	if d.BrailleFontFormattingDisplay != NVDAFontFormattingDefault {
+		t.Errorf("NVDADefaults() formatting display %q, want DEFAULT", d.BrailleFontFormattingDisplay)
+	}
+	for v, want := range map[NVDAFontFormattingDisplay]NVDAFontFormattingDisplay{"": NVDAFontFormattingLiblouis,
+		NVDAFontFormattingDefault: NVDAFontFormattingLiblouis, NVDAFontFormattingLiblouis: NVDAFontFormattingLiblouis,
+		NVDAFontFormattingTags: NVDAFontFormattingTags} {
+		if got := NVDABrailleFontFormattingDisplayOf(NVDASettings{BrailleFontFormattingDisplay: v}); got != want {
+			t.Errorf("formatting display %q calculated %q, want %q", v, got, want)
+		}
+	}
+	if got, want := NVDAFontFormattingLabels, []string{"", "Liblouis", "Tags"}; !slices.Equal(got, want) {
+		t.Errorf("formatting display labels %q, want %q", got, want)
+	}
+	tags := d
+	tags.BrailleFontFormattingDisplay = NVDAFontFormattingTags
+	if NVDABrailleShowsFormattingTags(d) || NVDABrailleShowsFormattingTags(tags) {
+		t.Error("formatting tags shown by default, or with Tags and no braille bit")
+	}
+	SetNVDAFontAttributeReporting(&tags, 2)
+	if !NVDABrailleShowsFormattingTags(tags) {
+		t.Error("Tags with fontAttributeReporting's braille bit shows no tag")
+	}
+	if !IsNVDAProfileKey("BrailleFontFormattingDisplay") {
+		t.Error("BrailleFontFormattingDisplay isn't a profile key")
+	}
 	if got, want := NVDABrailleTextWrapLabels, []string{"", "Off", "Show mark when words are cut", "At word boundaries", "At word or syllable boundaries"}; !slices.Equal(got, want) || NVDABrailleTextWrapContext != "braille text wrap" {
 		t.Errorf("text wrap labels %q (%q), want %q (braille text wrap)", got, NVDABrailleTextWrapContext, want)
 	}
@@ -1489,6 +1519,64 @@ func TestNVDASpellingErrorReport(t *testing.T) {
 	// NVDA+F still says "spelling error" (its own format config).
 	if got := NVDAFormatting(nil, spelling); !strings.Contains(got, "spelling error") {
 		t.Errorf("NVDA+F = %q", got)
+	}
+	// In braille, with Formatting display Tags: the spelling and grammar
+	// markers with reportSpellingErrors2's braille bit (Braille, or a
+	// speech or sound report and braille), the font attributes' with
+	// fontAttributeReporting's (FormattingMarker.shouldBeUsed), in
+	// fontAttributeFormattingMarkers' order, between ⣋ and ⣙. Liblouis
+	// (the default) shows none.
+	both := TextFormat{SpellingError: true, Bold: true, Italic: true}
+	for _, c := range []struct {
+		name         string
+		set          func(s *NVDASettings)
+		enter, leave string
+	}{
+		{"Liblouis", func(s *NVDASettings) {
+			s.SpellingErrorReport = NVDASpellingBraille
+			SetNVDAFontAttributeReporting(s, 2)
+		}, "", ""},
+		{"speech only", func(s *NVDASettings) { s.BrailleFontFormattingDisplay = NVDAFontFormattingTags }, "", ""},
+		{"braille", func(s *NVDASettings) {
+			s.BrailleFontFormattingDisplay, s.SpellingErrorReport = NVDAFontFormattingTags, NVDASpellingBraille
+		}, "⣋⠑⣙", "⣋⡑⣙"},
+		{"speech and braille", func(s *NVDASettings) {
+			s.BrailleFontFormattingDisplay = NVDAFontFormattingTags
+			SetNVDASpellingErrorFlags(s, 5)
+		}, "⣋⠑⣙", "⣋⡑⣙"},
+		{"fonts in braille", func(s *NVDASettings) {
+			s.BrailleFontFormattingDisplay = NVDAFontFormattingTags
+			SetNVDAFontAttributeReporting(s, 2)
+		}, "⣋⠃⠊⣙", "⣋⡃⡊⣙"},
+		{"both in braille", func(s *NVDASettings) {
+			s.BrailleFontFormattingDisplay = NVDAFontFormattingTags
+			SetNVDAFontAttributeReporting(s, 3)
+			SetNVDASpellingErrorFlags(s, 4)
+		}, "⣋⠃⠊⠑⣙", "⣋⡃⡊⡑⣙"},
+	} {
+		s := *with(c.set)
+		if got := NVDABrailleFormattingTags(nil, s, &plain, both); got != c.enter {
+			t.Errorf("%s: entering %q, want %q", c.name, got, c.enter)
+		}
+		if got := NVDABrailleFormattingTags(nil, s, &both, plain); got != c.leave {
+			t.Errorf("%s: leaving %q, want %q", c.name, got, c.leave)
+		}
+		if got := NVDABrailleFormattingTags(nil, s, &both, both); got != "" {
+			t.Errorf("%s: no change %q, want none", c.name, got)
+		}
+	}
+	tagged := *with(func(s *NVDASettings) {
+		s.BrailleFontFormattingDisplay = NVDAFontFormattingTags
+		SetNVDAFontAttributeReporting(s, 2)
+		SetNVDASpellingErrorFlags(s, 4)
+	})
+	// Grammar's after spelling's; underline and strikethrough after italic;
+	// nothing cached is no format at all.
+	if got := NVDABrailleFormattingTags(nil, tagged, &spelling, grammar); got != "⣋⡑⠛⣙" {
+		t.Errorf("spelling to grammar: %q", got)
+	}
+	if got := NVDABrailleFormattingTags(nil, tagged, nil, TextFormat{Underline: true, Strike: true}); got != "⣋⠥⠎⣙" {
+		t.Errorf("underline and strikethrough from nothing: %q", got)
 	}
 }
 
