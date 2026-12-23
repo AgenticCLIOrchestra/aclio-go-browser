@@ -54,7 +54,7 @@ func TestE2EFocusLost(t *testing.T) {
 			if mode == action.NVDAModeFocus {
 				want = []string{"Lost", "document"}
 			} else {
-				last = preset.VoiceOverWebAreaFocus
+				last = preset.VoiceOverWebArea
 			}
 			vo, nvda := heardBoth(t, b, last, wait)
 			if len(nvda) == 0 && len(want) == 0 {
@@ -123,7 +123,7 @@ func TestE2EFocusLost(t *testing.T) {
 	do(t, b, nvdaMode(action.NVDAModeBrowse))
 	heardBoth(t, b, "", 300*time.Millisecond)
 	do(t, b, js(`document.getElementById('x').blur()`))
-	if vo, nvda := heardBoth(t, b, preset.VoiceOverWebAreaFocus, 2*time.Second); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Lost", "web content"}) {
+	if vo, nvda := heardBoth(t, b, preset.VoiceOverWebArea, 2*time.Second); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Lost", "web content"}) {
 		t.Errorf("browse mode, text in the body: VoiceOver %q, NVDA %q, want VoiceOver the web area alone", vo, nvda)
 	}
 	do(t, b, nvdaMode(action.NVDAModeFocus))
@@ -139,7 +139,7 @@ func TestE2EFocusLost(t *testing.T) {
 	if want := []string{"Next", "button"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("blurred then focus: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) || slices.Contains(vo, preset.VoiceOverWebAreaFocus) { // then its hint
+	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) || slices.Contains(vo, preset.VoiceOverWebArea) { // then its hint
 		t.Errorf("blurred then focus: VoiceOver %q, want %q", vo, want)
 	}
 }

@@ -9,7 +9,7 @@ import (
 
 // VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a
 // short pause on an item, VoiceOver says where it is ("You are currently
-// on a link, inside of HTML content.", voiceOverLocation), then speaks the
+// on a link, inside of web content.", voiceOverLocation), then speaks the
 // instructions for using it ("Speak instructions for using the item in the
 // VoiceOver cursor", on by default; and, in the web area, how to leave it:
 // voiceOverExitWebArea) and its help tag ("When an item has a help tag":
@@ -156,8 +156,7 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 // "You are currently on web content. To enter the web area, press
 // Control-Option-Shift-Down Arrow.": the sentence comes before the
 // instructions, as an item of its own. Medium confidence. Both are Safari,
-// whose web area is "web content"; Chrome's is "HTML content"
-// (IDS_AX_ROLE_WEB_AREA, its AXRoleDescription), VoiceOverWebArea.
+// whose web area is "web content", and Chrome's is too (VoiceOverWebArea).
 //
 // <a> is the article, "an" before a role word starting with a vowel sound
 // (voiceOverArticle): Kevin Yank's Safari recording
@@ -172,33 +171,50 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 // <inside> is voiceOverInside. The transcript's other form, "You are
 // currently in a group." with no container, is a landmark's
 // (voiceOverInLandmark).
-const (
-	voiceOverLocation = "You are currently on <a> <role><position><inside>."
-	VoiceOverWebArea  = "HTML content"
-)
+const voiceOverLocation = "You are currently on <a> <role><position><inside>."
 
-// VoiceOverWebAreaFocus is VoiceOver's word for Chrome's web area as focus
-// falls back to it (the focused element removed, hidden or blurred), after
-// the page's title: "Case 47 — Screen reader comparison lab web content",
-// as real VoiceOver with Chrome said it on macOS 26.7.3 and 27.2.1, not
-// Chrome's AXRoleDescription (VoiceOverWebArea). Only that focus move was
-// recorded: the web area's other utterances (a page load, a tab entered,
-// VO-Fn-F3, the hints) keep VoiceOverWebArea.
-const VoiceOverWebAreaFocus = "web content"
+// VoiceOverWebArea is VoiceOver's English word for Chrome's root web area
+// (AXWebArea) in every utterance: a page load, a tab entered, focus coming
+// back from Chrome's UI or falling back to the page, VO-Fn-F3, the hints'
+// location sentence and "out of web content". Real VoiceOver with Chrome
+// said "Case 47 — Screen reader comparison lab web content" for it on macOS
+// 26.7.3 and 27.2.1 (focus falling back to the page), not Chrome's
+// AXRoleDescription "HTML content" (IDS_AX_ROLE_WEB_AREA in
+// ui/strings/ax_strings.grd, which accessibilityRoleDescription in
+// ax_platform_node_cocoa.mm returns for NSAccessibilityWebAreaRole): the
+// object and its role description are the same whatever the utterance, so
+// VoiceOver says its own word for AXWebArea, not Chromium's. AppleVis on
+// macOS Sierra
+// (https://www.applevis.com/blog/macos-1012-sierra-what-s-new-changed-blind-low-vision-users):
+// items are no longer called "HTML content", "you will no longer hear 'stop
+// interacting with HTML content'. Now, it's just 'out of web content'"; the
+// Safari transcripts above have "inside of web content" and "You are
+// currently on web content." too. Medium-high confidence: only the focus
+// move was recorded with Chrome. A German VoiceOver's word is
+// VoiceOverWebAreaIn's.
+const VoiceOverWebArea = "web content"
+
+// VoiceOverWebAreaFocus is VoiceOverWebArea, kept as an alias: the web area
+// as focus falls back to it (the focused element removed, hidden or
+// blurred), the one utterance recorded with Chrome.
+//
+// Deprecated: use VoiceOverWebAreaIn (or VoiceOverWebArea for English); this
+// constant is English only.
+const VoiceOverWebAreaFocus = VoiceOverWebArea
 
 // voiceOverInside is the location sentence's container clause: ", inside of
 // <container>", the container (voiceOverContainer) a group role with its
 // article ("inside of a group", "inside of a table", as recorded in
 // https://github.com/vocaro/EPUBLib/pull/412 and
-// https://github.com/vocaro/EPUBLib/pull/508), the web area as Chrome names
-// it, with none ("inside of HTML content"; Safari's "inside of web content",
-// The Gymnasium and Kevin Yank above). The recordings of VoiceOver with
-// Chrome 111 on macOS 12–13 (https://github.com/w3c/aria-at/issues/925,
-// ARIA-AT's toggle button and menu item reports, voiceOverInstructions)
-// have no such clause at all ("You are currently on a toggle button."): it
-// is kept, as it tells where the item is, with medium-low confidence that
-// Chrome's VoiceOver still says it. Drop it here to follow those
-// recordings.
+// https://github.com/vocaro/EPUBLib/pull/508), the web area as VoiceOver
+// names it (VoiceOverWebArea), with none ("inside of web content", as in
+// The Gymnasium's and Kevin Yank's transcripts above). The recordings of
+// VoiceOver with Chrome 111 on macOS 12–13
+// (https://github.com/w3c/aria-at/issues/925, ARIA-AT's toggle button and
+// menu item reports, voiceOverInstructions) have no such clause at all
+// ("You are currently on a toggle button."): it is kept, as it tells where
+// the item is, with medium-low confidence that Chrome's VoiceOver still
+// says it. Drop it here to follow those recordings.
 const voiceOverInside = ", inside of <container>"
 
 // voiceOverInLandmark is the whole hint of a landmark VoiceOver reads
@@ -539,7 +555,7 @@ func customActionsOf(e element, actions VoiceOverCustomActions) string {
 
 // hintOf is e's hint, e in ctx (its ancestors, outermost first),
 // each part an item of its own: where it is (locationOf: "You are
-// currently on a link, inside of HTML content."), its instructions
+// currently on a link, inside of web content."), its instructions
 // (or voiceOverDimmed), voiceOverExitWebArea when its container is the
 // web area (after the instructions, which the recording has none of:
 // low confidence for the order), its access key (accessKeyOf: "Access

@@ -40,7 +40,7 @@ import (
 // "identifies the activity" as you "switch to or open an app or website
 // that you associated an activity with", "if verbosity is set to Medium or
 // High" (voSiteActivitySaid). On a page load it comes before the page's
-// title and "HTML content" (Apple gives no order: low confidence). Leaving
+// title and "web content" (Apple gives no order: low confidence). Leaving
 // the site, the same activity staying in force, a choice by hand still in
 // force and SetVoiceOverActivities say nothing. NVDA hears none of it, and
 // its own configuration profiles (profiles.go) are separate and silent.

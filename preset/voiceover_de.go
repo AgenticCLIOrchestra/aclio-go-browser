@@ -41,7 +41,7 @@ package preset
 //     headingLevel), voSelectMenuWords, voWords in the session, and its
 //     hints (hints.go), whole English sentences whose role words stay
 //     English with them ("You are currently on a heading level 2, inside of
-//     HTML content.").
+//     web content.").
 //
 // The language's voice (Detect Languages, session/volanguage.go) follows
 // it: English text is read in VoiceOver's English voice, "(voice: English)",
@@ -201,7 +201,10 @@ func germanWording() wording {
 		// (kComboBoxSelect); a button with a popup (kPopUpButton, AppKit's
 		// "popup button") is taken to say it too, low confidence.
 		popUpButton: "Pop-up-Button",
-		webArea:     "HTML-Inhalte", // IDS_AX_ROLE_WEB_AREA 7740050170769002709
+		// IDS_AX_ROLE_WEB_AREA 7740050170769002709. Low confidence: English
+		// VoiceOver says its own "web content" here, not Chromium's "HTML
+		// content", and its own German word isn't published.
+		webArea: "HTML-Inhalte",
 		// ui/strings/translations/auto_image_annotation_strings_de.xtb; the role
 		// is the .grd's non-Windows "Unlabeled image" string, the one a Mac hands VoiceOver.
 		unlabeledImage: struct{ prompt, role string }{

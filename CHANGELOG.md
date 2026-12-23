@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.405.1] - 2026-12-23
+
+### Fixed
+- VoiceOver calls Chrome's web area "web content" in every utterance, not "HTML content": a page load ("Doc", "web content"), a tab entered, focus coming back from Chrome's UI (address bar, find bar), VO+Fn+F3, the hints' location sentence ("You are currently on a link, inside of web content."), "out of web content" and the webpage summary, as for focus falling back to the page before. Real VoiceOver with Chrome said "Case 47 — Screen reader comparison lab web content" for that same root web area (macOS 26.7.3 and 27.2.1), whose AXRoleDescription is Chromium's "HTML content" (`IDS_AX_ROLE_WEB_AREA`) whatever the utterance, so VoiceOver says its own word for AXWebArea; AppleVis's macOS Sierra article ("Now, it's just 'out of web content'") and the Safari transcripts cited in `preset/hints.go` agree. Medium-high confidence. `preset.VoiceOverWebArea` is now "web content", and `preset.VoiceOverWebAreaFocus` is kept as an alias of it. German keeps "HTML-Inhalte" (low confidence: VoiceOver's own German word isn't published), now as focus falls back to the page too, where it said the English "web content". NVDA is unchanged
+- Tests: every VoiceOver expectation of "HTML content" now expects "web content" (`TestAnnounceLanguages`, `TestVoiceOverHintLocation`, `TestVoiceOverWindowHint`, the browser tests of page loads, tab switches, hints, Chrome's UI and window). README and the agent's guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.405.0] - 2026-12-23
 
 ### Added
@@ -5737,6 +5743,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.405.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.0...v0.405.1
 [0.405.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.404.0...v0.405.0
 [0.404.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.5...v0.404.0
 [0.403.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.4...v0.403.5

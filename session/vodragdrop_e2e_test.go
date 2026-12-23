@@ -116,7 +116,7 @@ ul.addEventListener('drop', (e) => {
 		document.getElementById('tool').focus()`))
 	TakeAnnouncements(b)
 	step("VO+Command+Comma", []string{"Press the number key for the hot spot"}, "asks for the number key of the hot spot")
-	if _, vo, res := browseStep(t, b, press("1")); !slices.Equal(vo, []string{"on Cherry 5", preset.VoiceOverWebAreaFocus}) || len(res) == 0 || !strings.Contains(res[len(res)-1], "hot spot 1's item") {
+	if _, vo, res := browseStep(t, b, press("1")); !slices.Equal(vo, []string{"on Cherry 5", preset.VoiceOverWebArea}) || len(res) == 0 || !strings.Contains(res[len(res)-1], "hot spot 1's item") {
 		t.Errorf("1 in an application: VoiceOver %q, results %q", vo, res)
 	}
 	title("on Cherry 5")

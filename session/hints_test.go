@@ -60,7 +60,7 @@ func TestVoiceOverInstructionsOff(t *testing.T) {
 	// <button title="Saves the draft">Save</button>
 	save := &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Save"), NodeID: 3, Description: ptrStr("Saves the draft"),
 		AXState: preset.AXState{DescriptionFrom: "title"}}
-	full := []string{"You are currently on a button, inside of HTML content.", "To click this button, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Saves the draft"}
+	full := []string{"You are currently on a button, inside of web content.", "To click this button, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow.", "Saves the draft"}
 	if got := voHintOf(a, save, nil); !reflect.DeepEqual(got, full) || !voHintNeedsGroup(a) || !VoiceOverInstructions(b) {
 		t.Errorf("default: hint %q, needs group %v", got, voHintNeedsGroup(a))
 	}
@@ -111,7 +111,7 @@ func TestVoAsGroupHint(t *testing.T) {
 	})
 	list := &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("Fruit")}
 	got := voAsGroup(tr, tr.byID["2"], list)
-	want := []string{"You are currently on a list, inside of HTML content.", "To enter this list, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}
+	want := []string{"You are currently on a list, inside of web content.", "To enter this list, press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}
 	if h := preset.VoiceOverItemHint(got); !reflect.DeepEqual(h, want) {
 		t.Errorf("list group: hint %q, want %q", h, want)
 	}
@@ -119,11 +119,11 @@ func TestVoAsGroupHint(t *testing.T) {
 		t.Error("voAsGroup changed the element it was given")
 	}
 	empty := &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("")}
-	if g := voAsGroup(tr, tr.byID["4"], empty); g.VoiceOverGroup || !reflect.DeepEqual(preset.VoiceOverItemHint(g), []string{"You are currently on a list, inside of HTML content.", "To exit this web area, press Control-Option-Shift-Up Arrow."}) {
+	if g := voAsGroup(tr, tr.byID["4"], empty); g.VoiceOverGroup || !reflect.DeepEqual(preset.VoiceOverItemHint(g), []string{"You are currently on a list, inside of web content.", "To exit this web area, press Control-Option-Shift-Up Arrow."}) {
 		t.Errorf("empty list: marked %v, hint %q", g.VoiceOverGroup, preset.VoiceOverItemHint(g))
 	}
 	radio := &preset.FocusedElement{Role: ptrStr("radio"), Name: ptrStr("Small")}
-	want = []string{"You are currently on a radio button, inside of HTML content.", "To select this option, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow."}
+	want = []string{"You are currently on a radio button, inside of web content.", "To select this option, press Control-Option-Space.", "To exit this web area, press Control-Option-Shift-Up Arrow."}
 	if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID["5"], radio)); !reflect.DeepEqual(h, want) {
 		t.Errorf("radio: hint %q, want %q", h, want)
 	}
@@ -151,7 +151,7 @@ func TestVoAsGroupHint(t *testing.T) {
 		{"4", &preset.FocusedElement{ChromeRole: "DescriptionList", Name: ptrStr("")}, "definition list"},
 		{"6", &preset.FocusedElement{Role: ptrStr("group"), Name: ptrStr(""), AXState: preset.AXState{DetailsElement: true}}, "group"},
 	} {
-		want := []string{"You are currently on a " + c.role + ", inside of HTML content.", "To enter this " + c.role + ", press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}
+		want := []string{"You are currently on a " + c.role + ", inside of web content.", "To enter this " + c.role + ", press Control-Option-Shift-Down Arrow.", "To exit this web area, press Control-Option-Shift-Up Arrow."}
 		if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID[c.id], c.fe)); !reflect.DeepEqual(h, want) {
 			t.Errorf("%s group: hint %q, want %q", c.role, h, want)
 		}

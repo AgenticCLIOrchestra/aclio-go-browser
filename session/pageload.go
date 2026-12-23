@@ -325,10 +325,10 @@ func rememberCaret(st *nvdaState) {
 // top document finishes loading (BrowserAccessibilityManagerMac), and
 // VoiceOver "responds to this notification by changing focus": its cursor
 // goes to the web area, which it speaks as VO-Fn-F3 does with nothing
-// focused, its name (the page's title) and Chromium's role description for
-// it, preset.VoiceOverWebAreaIn (IDS_AX_ROLE_WEB_AREA; medium confidence on the
-// wording). Then, as VoiceOver Utility › Web › General, "When loading a new
-// webpage", has it (voLoadSettings):
+// focused, its name (the page's title) and VoiceOver's word for it,
+// preset.VoiceOverWebAreaIn ("web content", not Chromium's "HTML content";
+// medium-high confidence). Then, as VoiceOver Utility › Web › General, "When
+// loading a new webpage", has it (voLoadSettings):
 //   - with "Speak webpage summary" on, a summary of the page's items, built
 //     from the rotor's lists: "The <title> page has <N> headers <M> links
 //     …" (voPageSummary; medium confidence on the wording);
@@ -668,12 +668,13 @@ func voTabEntered(a *announcer) {
 // BrowserAccessibilityManagerMac::FireFocusEvent posts
 // NSAccessibilityFocusedUIElementChangedNotification for it, which
 // VoiceOver speaks as any new focus: the page's title, then
-// preset.VoiceOverWebAreaFocus ("Case 47 — Screen reader comparison lab web
+// preset.VoiceOverWebAreaIn ("Case 47 — Screen reader comparison lab web
 // content", recorded with real VoiceOver and Chrome on macOS 26.7.3 and
-// 27.2.1); an untitled page's is the word alone (not measured). The
-// cursor, when it was on the element that lost focus (lostID, its
-// backendDOMNodeId: cur.backend, or cur.focus when focus moved there and no
-// VO key has read it yet) and not while cursor tracking is off
+// 27.2.1; a German VoiceOver's "HTML-Inhalte", as everywhere else); an
+// untitled page's is the word alone (not measured). The cursor, when it
+// was on the element that lost focus (lostID, its backendDOMNodeId:
+// cur.backend, or cur.focus when focus moved there and no VO key has read
+// it yet) and not while cursor tracking is off
 // (VO-Shift-Fn-F3), follows focus to the web area, off the item, its next
 // VO-Right going to the page's first item (not measured: low confidence); a
 // cursor on any other item stays there. The landmark it was in stays its
@@ -687,7 +688,7 @@ func focusLostVO(a *announcer, lostID int) {
 	if a.cdp == nil || a.page == nil {
 		return
 	}
-	said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaFocus)
+	said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
 	if err != nil {
 		return
 	}

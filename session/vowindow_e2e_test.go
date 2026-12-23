@@ -34,7 +34,7 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 		result string
 	}{
 		// The hint's promise: out of the web area, onto it in the window.
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of HTML content", "Shop", "HTML content", webAreaHint("Shop"), enterWebAreaHint}, "stopped interacting with the web area"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of web content", "Shop", "web content", webAreaHint("Shop"), enterWebAreaHint}, "stopped interacting with the web area"},
 		{"VO+ArrowRight", []string{voSoundBoundary}, "last item of Chrome's window"},
 		{"VO+ArrowLeft", toolbarGroup, "the toolbar"},
 		// The page's commands do nothing there.
@@ -77,7 +77,7 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 	}
 	// VO-Space on another tab activates it, heard as a tab switch.
 	_, vo, _ := browseStep(t, b, press("VO+Space"))
-	if want := []string{"Other", "HTML content"}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Other", "web content"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+Space on the second tab: VoiceOver %q, want %q", vo, want)
 	}
 	if title, _ := b.active.Title(); title != "Other" {
@@ -88,7 +88,7 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 	// toolbar's address bar VO-Space focuses it; VO-Right goes on from
 	// there to the Chrome button, focus with it.
 	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"))
-	if _, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); !reflect.DeepEqual(vo, []string{voSoundStopInteracting, "out of HTML content", "Other", "HTML content", webAreaHint("Other"), enterWebAreaHint}) {
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); !reflect.DeepEqual(vo, []string{voSoundStopInteracting, "out of web content", "Other", "web content", webAreaHint("Other"), enterWebAreaHint}) {
 		t.Errorf("VO+Shift+Escape in the page: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("VO+ArrowLeft"), press("VO+Shift+ArrowDown"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"))
@@ -114,7 +114,7 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 	// Trackpad Commander: twoFingerFlickLeft out, flickLeft along, and
 	// twoFingerFlickRight on the web area back in.
 	browseStep(t, b, voGesture(action.VOGestureVORotateClockwise))
-	if _, vo, _ := browseStep(t, b, voGesture(action.VOGestureTwoFingerFlickLeft)); len(vo) < 2 || vo[1] != "out of HTML content" {
+	if _, vo, _ := browseStep(t, b, voGesture(action.VOGestureTwoFingerFlickLeft)); len(vo) < 2 || vo[1] != "out of web content" {
 		t.Errorf("twoFingerFlickLeft at the top level: VoiceOver %q, want out of the web area", vo)
 	}
 	if _, vo, _ := browseStep(t, b, voGesture(action.VOGestureFlickLeft)); len(vo) == 0 || vo[0] != "toolbar" {
@@ -128,7 +128,7 @@ func TestE2EVoiceOverChromeWindow(t *testing.T) {
 	// VO-Space on Reload reloads the page, the cursor back in it.
 	browseStep(t, b, press("VO+Shift+Escape"), press("VO+ArrowLeft"), press("VO+Shift+ArrowDown"), press("VO+ArrowRight"), press("VO+ArrowRight"))
 	_, vo, results = browseStep(t, b, press("VO+Space"))
-	if !strings.Contains(strings.Join(results, " "), "Chrome reloaded") || !slicesContain(vo, "HTML content") {
+	if !strings.Contains(strings.Join(results, " "), "Chrome reloaded") || !slicesContain(vo, "web content") {
 		t.Errorf("VO+Space on Reload: VoiceOver %q, results %q", vo, results)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || vo[0] != "Welcome" {

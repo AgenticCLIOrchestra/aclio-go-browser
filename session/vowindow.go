@@ -18,9 +18,9 @@ import (
 // VO+Shift+ArrowUp at the page's top level (interacting with no group), and
 // VO+Shift+Escape from anywhere in the page (unwinding every level at once,
 // a control or table VoiceOver interacts with too), play
-// voSoundStopInteracting and say "out of HTML content" as VO+Shift+ArrowUp
+// voSoundStopInteracting and say "out of web content" as VO+Shift+ArrowUp
 // says "out of <role>" for a group, then the web area as the cursor's item
-// (voWebAreaSpeech: "<title>", "HTML content"). The cursor is then on the web
+// (voWebAreaSpeech: "<title>", "web content"). The cursor is then on the web
 // area among the window's children (voWindowParts: the tab strip, the
 // toolbar and the web area, an order of low confidence). There VO+ArrowRight
 // / VO+ArrowLeft (VO+Shift+ArrowRight / ArrowLeft too, arrow-key Quick Nav's

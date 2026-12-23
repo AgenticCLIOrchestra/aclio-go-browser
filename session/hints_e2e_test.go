@@ -17,7 +17,7 @@ import (
 // with its place, "radio button, 1 of 3") is, inside the container in, as a
 // VoiceOver hint starts (preset.VoiceOverHint): "You are currently on a
 // link, inside of a list.", "an" before a vowel. onPage the same for an item
-// in no group, inside the web area ("inside of HTML content", no article),
+// in no group, inside the web area ("inside of web content", no article),
 // whose hint ends with exitHint.
 func onIn(role, in string) string {
 	if in != preset.VoiceOverWebArea {
@@ -36,7 +36,7 @@ func inWindow(role, window string) string {
 }
 
 func webAreaHint(window string) string {
-	return "You are currently on HTML content, inside of " + window + "."
+	return "You are currently on web content, inside of " + window + "."
 }
 
 const enterWebAreaHint = "To enter the web area, press Control-Option-Shift-Down Arrow."

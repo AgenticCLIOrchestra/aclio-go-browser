@@ -280,7 +280,7 @@ Actions menu (Press, Increment / Decrement, Show menu, as the item has them,
 then one action per aria-actions target, named by it: Return clicks the target):
 ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
 go to it while it is open. VO+Shift+Escape, and VO+Shift+ArrowUp at the page's
-top level, leave the web area for Chrome's window ("out of HTML content"): there
+top level, leave the web area for Chrome's window ("out of web content"): there
 VO+ArrowRight / VO+ArrowLeft move among the tab strip, the toolbar and the web
 area, VO+Shift+ArrowDown interacts with the tab strip or toolbar (VO+Space
 activates a tab, presses Back, Forward or Reload, focuses the address bar) or,
@@ -447,7 +447,7 @@ func voiceOverHintsDiffGuide(p preset.Preset) string {
 // voiceOverSummaryGuide tells an agent whose preset turns on VoiceOver's
 // "Speak webpage summary" what it hears when a page loads.
 const voiceOverSummaryGuide = `VoiceOver's webpage summary is on here: when a page loads, after its title and
-"HTML content", VoiceOver says how many items each of its rotor's lists has
+"web content", VoiceOver says how many items each of its rotor's lists has
 there, leaving out the empty ones ("The Shop page has 3 headers 12 links 2
 window spots 1 form control").`
 
@@ -1512,7 +1512,7 @@ lets through in every mode), NVDA switches to
 and reads the page from the top (say all; a key you press cuts it off), or
 goes to "Focus" mode if the page put focus in a field. Back on a page you
 left, it reads from where its cursor was. VoiceOver, unaffected by NVDA's
-mode, says the page's title and "HTML content" (its cursor on the page) when
+mode, says the page's title and "web content" (its cursor on the page) when
 the page put focus nowhere.
 
 In "Browse" mode NVDA reads the page as NVDA users do, with its own reading

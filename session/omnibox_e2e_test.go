@@ -69,8 +69,8 @@ func TestE2EAddressBar(t *testing.T) {
 	// The echo, a character at a time, then /spaces read from the top as
 	// goTo has it.
 	load := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}
-	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) < 3 || vo[0] != "h" || !reflect.DeepEqual(vo[len(vo)-2:], []string{"Spaces", "HTML content"}) {
-		t.Errorf("typing the address and Enter: NVDA %q, VoiceOver %q, want the echo, then NVDA %q, VoiceOver Spaces, HTML content", nvda, vo, load)
+	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) < 3 || vo[0] != "h" || !reflect.DeepEqual(vo[len(vo)-2:], []string{"Spaces", "web content"}) {
+		t.Errorf("typing the address and Enter: NVDA %q, VoiceOver %q, want the echo, then NVDA %q, VoiceOver Spaces, web content", nvda, vo, load)
 	}
 	if !strings.HasSuffix(b.active.URL(), "/spaces") || len(results) == 0 || !strings.Contains(results[len(results)-1], `Chrome went to "Spaces"`) {
 		t.Errorf("Enter: at %s, results %q", b.active.URL(), results)
@@ -133,7 +133,7 @@ func TestE2EAddressBar(t *testing.T) {
 		{"NVDA+Numpad8", []string{"tool bar"}, nil},
 		{"NVDA+Numpad8", []string{window, "window"}, nil},
 		{"NVDA+NumpadSubtract", []string{"Move to focus", "Address and search bar", "edit", "selected " + spoken("/spaces")}, nil},
-		{"F6", []string{"Spaces", "document", "End."}, []string{"Spaces", "HTML content"}},
+		{"F6", []string{"Spaces", "document", "End."}, []string{"Spaces", "web content"}},
 	} {
 		if nvda, vo, results := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || !sameSpeech(vo, s.vo) {
 			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q (VoiceOver %q) (results %q)", s.key, nvda, vo, s.want, s.vo, results)
@@ -186,7 +186,7 @@ func TestE2EAddressBar(t *testing.T) {
 		t.Errorf("Command+L in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Shift+F6"))
-	if !reflect.DeepEqual(nvda, []string{"Spaces", "document"}) || !reflect.DeepEqual(vo, []string{"Spaces", "HTML content"}) || omniboxFocused(b) {
+	if !reflect.DeepEqual(nvda, []string{"Spaces", "document"}) || !reflect.DeepEqual(vo, []string{"Spaces", "web content"}) || omniboxFocused(b) {
 		t.Errorf("Shift+F6 back to the page: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	// The page may cancel Command+L, as it may Control+L.
