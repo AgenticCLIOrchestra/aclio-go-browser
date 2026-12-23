@@ -9,11 +9,11 @@ import (
 
 // VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a
 // short pause on an item, VoiceOver says where it is ("You are currently
-// on a link, inside of web content.", voiceOverLocation), then speaks the
-// instructions for using it ("Speak instructions for using the item in the
-// VoiceOver cursor", on by default; and, in the web area, how to leave it:
-// voiceOverExitWebArea) and its help tag ("When an item has a help tag":
-// Speak Help). VO-Shift-N reads the hint again, VO-Shift-H the help tag.
+// on a link.", "You are currently on a link, inside of a list.",
+// voiceOverLocation), then speaks the instructions for using it ("Speak
+// instructions for using the item in the VoiceOver cursor", on by default)
+// and its help tag ("When an item has a help tag": Speak Help). VO-Shift-N
+// reads the hint again, VO-Shift-H the help tag.
 //
 // Chromium (ax_platform_node_cocoa.mm's AXHelp) gives VoiceOver an element's
 // description as the help tag unless it is from aria-describedby or
@@ -168,9 +168,9 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 // https://aria-at.w3.org/report/2346/targets/183; Safari, medium confidence
 // for Chrome). No recording has it for another role: the menu item's
 // (voiceOverInstructions) has none, so it is a radio button's alone.
-// <inside> is voiceOverInside. The transcript's other form, "You are
-// currently in a group." with no container, is a landmark's
-// (voiceOverInLandmark).
+// <inside> is voiceOverInside, nothing for an item directly in the page.
+// The transcript's other form, "You are currently in a group." with no
+// container, is a landmark's (voiceOverInLandmark).
 const voiceOverLocation = "You are currently on <a> <role><position><inside>."
 
 // VoiceOverWebArea is VoiceOver's English word for Chrome's root web area
@@ -206,15 +206,17 @@ const VoiceOverWebAreaFocus = VoiceOverWebArea
 // <container>", the container (voiceOverContainer) a group role with its
 // article ("inside of a group", "inside of a table", as recorded in
 // https://github.com/vocaro/EPUBLib/pull/412 and
-// https://github.com/vocaro/EPUBLib/pull/508), the web area as VoiceOver
-// names it (VoiceOverWebArea), with none ("inside of web content", as in
-// The Gymnasium's and Kevin Yank's transcripts above). The recordings of
-// VoiceOver with Chrome 111 on macOS 12–13
+// https://github.com/vocaro/EPUBLib/pull/508; no Chrome recording has a
+// group container, for or against it: medium-low confidence). An item whose
+// container is the web area (VoiceOverWebArea), directly in the page, has
+// no such clause: the recordings of VoiceOver with Chrome 111 on macOS 12–13
 // (https://github.com/w3c/aria-at/issues/925, ARIA-AT's toggle button and
-// menu item reports, voiceOverInstructions) have no such clause at all
-// ("You are currently on a toggle button."): it is kept, as it tells where
-// the item is, with medium-low confidence that Chrome's VoiceOver still
-// says it. Drop it here to follow those recordings.
+// menu item reports, voiceOverInstructions) say "You are currently on a
+// toggle button." and "You are currently on a button. This item is
+// dimmed." Medium-high confidence. Only Safari's transcripts (The
+// Gymnasium's and Kevin Yank's, above) have ", inside of web content".
+// Chrome's window (VoiceOverWindowHint) keeps the clause for its own items
+// and for the web area itself, their container being the window or a group.
 const voiceOverInside = ", inside of <container>"
 
 // voiceOverInLandmark is the whole hint of a landmark VoiceOver reads
@@ -227,12 +229,13 @@ const voiceOverInside = ", inside of <container>"
 // confidence for a navigation; taken to hold for every landmark.
 const voiceOverInLandmark = "You are currently in <a> <role>."
 
-// voiceOverExitWebArea ends the hint of an item whose container is the web
-// area (VoiceOverWebArea), after its instructions or in their place: Kevin
-// Yank's Safari recording (above): "You are currently on an image, inside
-// of web content. To exit this web area, press Control-Option-Shift-Up
-// Arrow." Medium-low confidence for Chrome: its recordings say no container.
-const voiceOverExitWebArea = "To exit this web area, press Control-Option-Shift-Up Arrow."
+// No hint ends with "To exit this web area, press Control-Option-Shift-Up
+// Arrow.": only Kevin Yank's Safari recording (above) has it, after "You are
+// currently on an image, inside of web content." VoiceOver with Chrome
+// leaves it out: the recordings in voiceOverInside's comment end with the
+// instructions or "This item is dimmed.", and a landmark's
+// (voiceOverInLandmark, macOS 27.2.1) with its location. Medium-high
+// confidence for an item directly in the page.
 
 // voiceOverArticle is the indefinite article VoiceOver says before word:
 // "an" before a vowel sound ("an image", "an outline", "an edit text"),
@@ -292,30 +295,28 @@ func voiceOverContainer(ctx []ContextItem) string {
 // for e (static text, a run of marked text such as a deletion or a mark, a
 // list item, a cell, an option): what it says for them isn't recorded.
 // The role and a group container take their article (voiceOverArticle), a
-// radio button its position. inWebArea reports that the container is the
-// web area (voiceOverExitWebArea).
-func locationOf(e element, ctx []ContextItem) (location string, inWebArea bool) {
+// radio button its position. An item directly in the web area has no
+// container clause (voiceOverInside): "You are currently on a link."
+func locationOf(e element, ctx []ContextItem) string {
 	if voRunRoles[e.role] {
-		return "", false
+		return ""
 	}
 	role := roleWord(e, wordings[DefaultLanguage])
 	if role == "" && instructionKind(e) == "group" {
 		role = "group"
 	}
 	if role == "" {
-		return "", false
+		return ""
 	}
 	position := ""
 	if e.role == "radio" && e.posInSet > 0 && e.setSize > 0 {
 		position = ", " + strconv.Itoa(e.posInSet) + " of " + strconv.Itoa(e.setSize)
 	}
-	container := voiceOverContainer(ctx)
-	inWebArea = container == VoiceOverWebArea
-	if !inWebArea {
-		container = voiceOverArticle(container) + " " + container
+	inside := ""
+	if container := voiceOverContainer(ctx); container != VoiceOverWebArea {
+		inside = strings.Replace(voiceOverInside, "<container>", voiceOverArticle(container)+" "+container, 1)
 	}
-	inside := strings.Replace(voiceOverInside, "<container>", container, 1)
-	return strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role, "<position>", position, "<inside>", inside).Replace(voiceOverLocation), inWebArea
+	return strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role, "<position>", position, "<inside>", inside).Replace(voiceOverLocation)
 }
 
 // instructionKind is the kind of item e is for voiceOverInstructions: a
@@ -555,22 +556,21 @@ func customActionsOf(e element, actions VoiceOverCustomActions) string {
 
 // hintOf is e's hint, e in ctx (its ancestors, outermost first),
 // each part an item of its own: where it is (locationOf: "You are
-// currently on a link, inside of web content."), its instructions
-// (or voiceOverDimmed), voiceOverExitWebArea when its container is the
-// web area (after the instructions, which the recording has none of:
-// low confidence for the order), its access key (accessKeyOf: "Access
-// key available: S"), its custom actions as s.actions ("When an item has
-// custom actions") has them (customActionsOf: "Actions available"; after
-// the access key, low confidence for the order), then its help tag as
-// s.tags ("When an item has a help tag") has it: the help tag itself
-// (Speak Help, the default), VoiceOverHelpTagNotification in its place
-// (Speak Notification) or nothing (Do Nothing). A landmark VoiceOver reads
-// through has voiceOverInLandmark in place of the location, instructions
-// and exit. With s.instructions false ("Speak instructions for using the
-// item in the VoiceOver cursor" off) it is the custom actions and the help
-// tag alone, each as its own setting has it: the location, instructions,
-// the web area's exit and access key are taken for instructions (low
-// confidence for the location, the access key and the custom actions:
+// currently on a link.", "You are currently on a link, inside of a
+// list."), its instructions (or voiceOverDimmed), with no sentence on
+// leaving the web area after them (voiceOverInside), its access key
+// (accessKeyOf: "Access key available: S"), its custom actions as
+// s.actions ("When an item has custom actions") has them (customActionsOf:
+// "Actions available"; after the access key, low confidence for the
+// order), then its help tag as s.tags ("When an item has a help tag") has
+// it: the help tag itself (Speak Help, the default),
+// VoiceOverHelpTagNotification in its place (Speak Notification) or nothing
+// (Do Nothing). A landmark VoiceOver reads through has voiceOverInLandmark
+// in place of the location and instructions. With s.instructions false
+// ("Speak instructions for using the item in the VoiceOver cursor" off) it
+// is the custom actions and the help tag alone, each as its own setting has
+// it: the location, instructions and access key are taken for instructions
+// (low confidence for the location, the access key and the custom actions:
 // Apple doesn't say).
 func hintOf(e element, ctx []ContextItem, s hintSettings) []string {
 	if e.ignored {
@@ -590,12 +590,7 @@ func hintOf(e element, ctx []ContextItem, s hintSettings) []string {
 		in := strings.NewReplacer("<a>", voiceOverArticle(role), "<role>", role).Replace(voiceOverInLandmark)
 		return appendNonEmpty(nil, in, accessKeyOf(e), actions, tag)
 	}
-	location, inWebArea := locationOf(e, ctx)
-	exit := ""
-	if location != "" && inWebArea {
-		exit = voiceOverExitWebArea
-	}
-	return appendNonEmpty(nil, location, instructionsOf(e), exit, accessKeyOf(e), actions, tag)
+	return appendNonEmpty(nil, locationOf(e, ctx), instructionsOf(e), accessKeyOf(e), actions, tag)
 }
 
 // hintTagOf is what e's hint has for its help tag as tags ("When an item
@@ -634,8 +629,9 @@ const voiceOverEnterWebArea = "To enter the web area, press Control-Option-Shift
 // <window>.", its instructions (or voiceOverDimmed), its access key, then
 // its help tag. Its container is the window, named by its title (named:
 // said as it is), or the group the item is in, a role word that takes its
-// article ("tab group", "toolbar"). It never has voiceOverExitWebArea: the
-// item isn't in the web area. The web area has no article, as egghead's
+// article ("tab group", "toolbar"), so it keeps the container clause
+// (voiceOverInside). It has no sentence on leaving the web area, the item
+// being outside it. The web area has no article, as egghead's
 // "You are currently on web content." has none, and voiceOverEnterWebArea
 // for its instructions. Low confidence beyond those recordings: Apple
 // prints none of it.

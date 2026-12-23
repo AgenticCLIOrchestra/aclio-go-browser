@@ -110,8 +110,7 @@ type Preset struct {
 	// focused element: the hint after a pause on an item then holds only
 	// its help tag as VoiceOverHelpTags has it
 	// (VoiceOverInstructionlessHint), nothing with Do Nothing. Where the
-	// item is ("You are currently on a button, inside of web content."),
-	// the web area's "To exit this web area, …" and its access key
+	// item is ("You are currently on a button.") and its access key
 	// ("Access key available: S") are taken for instructions and left out
 	// too (low confidence: Apple doesn't say).
 	// VO+Shift+N and VO+Shift+H still read the whole hint and the help tag.

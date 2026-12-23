@@ -254,11 +254,11 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 		t.Errorf("VoiceOver %q, want the group's name and role alone first, no shortcut", vo)
 	}
 	do(t, b, press("Tab"))
-	vo, nvda = heardBoth(t, b, exitHint, 2*time.Second)
+	vo, nvda = heardBoth(t, b, buttonHint, 2*time.Second)
 	if want := []string{"Save", "button", "Control plus S"}; !reflect.DeepEqual(nvda, want) { // NVDA's symbol level, "some"
 		t.Errorf("Save: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint, exitHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
 	}
 

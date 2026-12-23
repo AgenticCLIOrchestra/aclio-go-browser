@@ -597,15 +597,15 @@ name-change event for the document, so a title change alone is not announced.
 To have it heard, the page needs a live region. VoiceOver says nothing either.
 
 After a pause on an item, VoiceOver speaks its hint: where the item is ("You
-are currently on a button, inside of web content.", "You are currently on
+are currently on a button.", "You are currently on
 an image, inside of a list.": the container the list, table or landmark the
-item is in, else the page; a radio button with its place, "a radio button,
+item is in, none for an item on the page itself; a radio button with its place,
+"a radio button,
 1 of 3"), how to use it ("To click this button, press Control-Option-Space.";
 a toggle button, checkbox or switch "To select or deselect this checkbox,
 …", a radio button "To select this option, …", a menu item "To choose this
 menu item, …"), or "This item is dimmed." in place of that for a disabled
-one, then, for an item on the page itself, "To exit this web area, press
-Control-Option-Shift-Up Arrow.", "Actions available" for an item with
+one, then "Actions available" for an item with
 aria-actions (its targets are in the Actions menu), and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),
 which VoiceOver doesn't speak with the element. An item with nothing to do (a heading, a

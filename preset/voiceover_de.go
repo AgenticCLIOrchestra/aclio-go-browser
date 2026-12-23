@@ -40,8 +40,7 @@ package preset
 //     items"), "level N" after a heading other than Chromium's own (see
 //     headingLevel), voSelectMenuWords, voWords in the session, and its
 //     hints (hints.go), whole English sentences whose role words stay
-//     English with them ("You are currently on a heading level 2, inside of
-//     web content.").
+//     English with them ("You are currently on a heading level 2.").
 //
 // The language's voice (Detect Languages, session/volanguage.go) follows
 // it: English text is read in VoiceOver's English voice, "(voice: English)",

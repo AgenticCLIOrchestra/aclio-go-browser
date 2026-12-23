@@ -28,9 +28,9 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {"Logo", "image", onPage("image"), exitHint}, {"End"}}},
-		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {"image", onPage("image"), exitHint}, {"red apple.png", "image", onPage("image"), exitHint}, {"Logo", "image", onPage("image"), exitHint}, {"End"}}},
+		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"Logo", "image", onPage("image")}, {"End"}}},
+		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"image", onPage("image")}, {"red apple.png", "image", onPage("image")}, {"Logo", "image", onPage("image")}, {"End"}}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -67,15 +67,15 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 <svg aria-hidden="true" width="10" height="10"><title>Hidden</title><path d="M0 0h10v10z"/></svg>
 <svg width="100" height="20"><a href="#go"><text x="0" y="15">Go</text></a></svg>
 <p>End</p>`)
-	logo, chart, mapImg := []string{"Logo", "image", onPage("image"), exitHint}, []string{"Chart", "image", onPage("image"), exitHint}, []string{"Map", "graphic", onPage("graphic"), exitHint}
-	heading, link, end := []string{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, []string{"Go", "link", onPage("link"), linkHint, exitHint}, []string{"End"}
+	logo, chart, mapImg := []string{"Logo", "image", onPage("image")}, []string{"Chart", "image", onPage("image")}, []string{"Map", "graphic", onPage("graphic")}
+	heading, link, end := []string{"Shop", "heading level 1", onPage("heading level 1")}, []string{"Go", "link", onPage("link"), linkHint}, []string{"End"}
 	for _, c := range []struct {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
 		{"", [][]string{heading, logo, chart, mapImg, link, end}},
 		{preset.VoiceOverImagesNever, [][]string{heading, link, end}},
-		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image"), exitHint}, mapImg, {"graphic", onPage("graphic"), exitHint}, {"graphic", onPage("graphic"), "To enter this graphic, press Control-Option-Shift-Down Arrow.", exitHint}, link, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"graphic", onPage("graphic")}, {"graphic", onPage("graphic"), "To enter this graphic, press Control-Option-Shift-Down Arrow."}, link, end}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -113,10 +113,10 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 		{"VO+Command+G", logo},
 		{"VO+Command+G", chart},
 		{"VO+Shift+L", []string{"Chart"}},
-		{"VO+Command+G", []string{"image", onPage("image"), exitHint}},
+		{"VO+Command+G", []string{"image", onPage("image")}},
 		{"VO+Command+G", mapImg},
 		{"VO+Shift+L", []string{"Map"}},
-		{"VO+Command+Shift+G", []string{"image", onPage("image"), exitHint}},
+		{"VO+Command+Shift+G", []string{"image", onPage("image")}},
 		{"VO+Command+Shift+G", chart},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
@@ -132,7 +132,7 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 	}{
 		{"g", logo},
 		{"i", chart},
-		{"g", []string{"image", onPage("image"), exitHint}},
+		{"g", []string{"image", onPage("image")}},
 		{"i", mapImg},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
@@ -174,11 +174,11 @@ func TestE2EVoiceOverGraphicsRoles(t *testing.T) {
 <svg role="graphics-symbol" width="10" height="10"><path d="M0 0h10v10z"/></svg>
 <svg role="graphics-document" aria-label="Bars" width="10" height="10"><g role="graphics-object" aria-label="Bar 1"><path d="M0 0h10v10z"/></g><g role="graphics-object" aria-label="Bar 2"><path d="M0 0h10v10z"/></g></svg>
 <p>End</p>`)
-	heading := []string{"Sales", "heading level 1", onPage("heading level 1"), exitHint}
-	chart := []string{"Sales chart", "graphics document", onPage("graphics document"), exitHint}
-	star := []string{"Star", "graphics symbol", onPage("graphics symbol"), exitHint}
+	heading := []string{"Sales", "heading level 1", onPage("heading level 1")}
+	chart := []string{"Sales chart", "graphics document", onPage("graphics document")}
+	star := []string{"Star", "graphics symbol", onPage("graphics symbol")}
 	legend, end := []string{"Legend"}, []string{"End"}
-	bars := []string{"Bars", "graphics document", onPage("graphics document"), "To enter this graphics document, press Control-Option-Shift-Down Arrow.", exitHint}
+	bars := []string{"Bars", "graphics document", onPage("graphics document"), "To enter this graphics document, press Control-Option-Shift-Down Arrow."}
 	bar1 := []string{"Bar 1", "graphics object", "You are currently on a graphics object, inside of a graphics document."}
 	bar2 := []string{"Bar 2", "graphics object", "You are currently on a graphics object, inside of a graphics document."}
 	for _, c := range []struct {
@@ -187,7 +187,7 @@ func TestE2EVoiceOverGraphicsRoles(t *testing.T) {
 	}{
 		{"", [][]string{heading, chart, legend, star, bars, bar1, bar2, end}},
 		{preset.VoiceOverImagesNever, [][]string{heading, chart, legend, bars, bar1, bar2, end}},
-		{preset.VoiceOverImagesAlways, [][]string{heading, chart, legend, star, {"graphics symbol", onPage("graphics symbol"), exitHint}, bars, bar1, bar2, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, chart, legend, star, {"graphics symbol", onPage("graphics symbol")}, bars, bar1, bar2, end}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -255,8 +255,8 @@ func TestE2EVoiceOverSectionHeaderFooter(t *testing.T) {
 	footer := []string{"section footer", onIn("section footer", "article"), "To enter this section footer, press Control-Option-Shift-Down Arrow."}
 	b := openAnnouncing(t, srv, "/")
 	for i, want := range [][]string{
-		{"News", "heading level 1", onPage("heading level 1"), exitHint},
-		{"article", onPage("article"), "To enter this article, press Control-Option-Shift-Down Arrow.", exitHint},
+		{"News", "heading level 1", onPage("heading level 1")},
+		{"article", onPage("article"), "To enter this article, press Control-Option-Shift-Down Arrow."},
 		header, {"Card title"}, {"Body"}, footer, {"Posted today"},
 	} {
 		_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
@@ -484,7 +484,7 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		t.Errorf("VO+Shift+I: VoiceOver %q, want the rotor's lists in its order", vo)
 	}
 	// The frame is a group: its hint is a frame's.
-	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow.", exitHint}
+	frame := []string{"Ad frame", onPage("frame"), "To enter this frame, press Control-Option-Shift-Down Arrow."}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); !reflect.DeepEqual(vo, frame) {
 		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame %q", vo, frame)
 	}
@@ -806,7 +806,7 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	e2e(t)
 	const prompt = "To get missing image descriptions, open the context menu."
 	const unlabeled = "Unlabeled graphic"
-	const onImage = "You are currently on an Unlabeled graphic, inside of web content."
+	const onImage = "You are currently on an Unlabeled graphic."
 	srv := pageServer(t, `<!doctype html><title>Images</title>
 <h1>Shop</h1>
 <img src="/a.png" width="20" height="20">
@@ -818,8 +818,8 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {prompt, unlabeled, onImage, exitHint}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1"), exitHint}, {prompt, unlabeled, onImage, exitHint}, {"b.png", unlabeled, onImage, exitHint}, {"c.png", "image", onPage("image"), exitHint}, {"End"}}},
+		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {prompt, unlabeled, onImage}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {prompt, unlabeled, onImage}, {"b.png", unlabeled, onImage}, {"c.png", "image", onPage("image")}, {"End"}}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -834,7 +834,7 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	// The rotor's Images list, VO+Command+G and Quick Nav's G.
 	b := openAnnouncing(t, srv, "/")
 	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages})
-	first := []string{prompt, unlabeled, onImage, exitHint}
+	first := []string{prompt, unlabeled, onImage}
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -854,9 +854,9 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 		want []string
 	}{
 		{"VO+Command+G", first},
-		{"VO+Command+G", []string{unlabeled, onImage, exitHint}},
-		{"VO+Command+G", []string{"image", onPage("image"), exitHint}},
-		{"VO+Command+Shift+G", []string{unlabeled, onImage, exitHint}},
+		{"VO+Command+G", []string{unlabeled, onImage}},
+		{"VO+Command+G", []string{"image", onPage("image")}},
+		{"VO+Command+Shift+G", []string{unlabeled, onImage}},
 		{"VO+Command+Shift+G", first},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {

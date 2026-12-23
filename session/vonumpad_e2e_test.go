@@ -52,11 +52,11 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 		}
 		return pVO
 	}
-	if vo := step("Numpad6", "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}) {
+	if vo := step("Numpad6", "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {
 		t.Errorf("Numpad6: VoiceOver %q, want the first heading", vo)
 	}
 	step("Numpad6", "VO+ArrowRight")
-	if vo := step("Numpad4", "VO+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}) {
+	if vo := step("Numpad4", "VO+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {
 		t.Errorf("Numpad4: VoiceOver %q, want the first heading again", vo)
 	}
 	// Keypad 0 held finds on the web: the next heading.
