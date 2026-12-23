@@ -158,8 +158,8 @@ func TestE2EEmbeddedApps(t *testing.T) {
 		b := openAnnouncing(t, liveServer(t), "/appland")
 		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 		const (
-			voBold  = "You are currently on a button, inside of an application."
-			voClick = "To click this button, press Control-Option-Space."
+			voAppButton = "You are currently on a button, inside of an application."
+			voClick     = "To click this button, press Control-Option-Space."
 		)
 		steps := []struct {
 			key      string
@@ -169,19 +169,19 @@ func TestE2EEmbeddedApps(t *testing.T) {
 			{"Control+Home", []string{"Before"}, nil, action.NVDAModeBrowse},
 			// From browse mode.
 			{"Tab", []string{"Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button"},
-				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voBold, voClick}, action.NVDAModeFocus},
+				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voAppButton, voClick}, action.NVDAModeFocus},
 			{"Tab", []string{"Search", "edit", "blank", "(sound: focus mode)"},
 				[]string{"Search", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
 			// From focus mode.
 			{"Shift+Tab", []string{"Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button"},
-				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voBold, voClick}, action.NVDAModeFocus},
+				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voAppButton, voClick}, action.NVDAModeFocus},
 			{"Tab", []string{"Search", "edit", "blank"},
 				[]string{"Search", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
 			{"Tab", []string{"Edit", "navigation landmark", "Tool", "button", "(sound: browse mode)"},
 				[]string{"Tool", "button", "Edit", "navigation", "You are currently on a button, inside of a navigation.", voClick}, action.NVDAModeBrowse},
 			// From inside the same landmark: only the application is new.
 			{"Tab", []string{"Pad", "Paste", "button"},
-				[]string{"Pad", "application", "Paste", "button", voBold, voClick}, action.NVDAModeFocus},
+				[]string{"Pad", "application", "Paste", "button", voAppButton, voClick}, action.NVDAModeFocus},
 		}
 		for _, s := range steps {
 			nvda, vo, _ := browseStep(t, b, press(s.key))
