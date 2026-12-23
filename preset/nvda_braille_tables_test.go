@@ -5,15 +5,19 @@ import "testing"
 func TestNVDABrailleTablesCollation(t *testing.T) {
 	for _, output := range []bool{true, false} {
 		tabs := NVDABrailleTables(output)
+		found := false
 		for i, x := range tabs {
 			if x.Name != "Māori Braille" {
 				continue
 			}
-			if i == 0 || tabs[i-1].Name != "Manipuri grade 1" || tabs[i+1].Name != "Marathi grade 1" {
-				t.Fatalf("output=%v: Māori Braille at %d between %q and %q", output, i, tabs[i-1].Name, tabs[i+1].Name)
+			found = true
+			if i == 0 || i+1 >= len(tabs) || tabs[i-1].Name != "Manipuri grade 1" || tabs[i+1].Name != "Marathi grade 1" {
+				t.Fatalf("output=%v: Māori Braille at %d of %d, not between Manipuri grade 1 and Marathi grade 1", output, i, len(tabs))
 			}
-			return
+			break
+		}
+		if !found {
+			t.Fatalf("output=%v: Māori Braille not listed", output)
 		}
 	}
-	t.Fatal("Māori Braille not listed")
 }
