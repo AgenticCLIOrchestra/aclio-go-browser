@@ -237,6 +237,18 @@ func TestE2EFocusLostDialogClosed(t *testing.T) {
 	}
 }
 
+// Tab off the page's last control hands focus to the browser's UI, not the web
+// area: VoiceOver says nothing and its cursor stays.
+func TestE2EFocusLostTabOffEnd(t *testing.T) {
+	e2e(t)
+	page := `<!doctype html><html lang="en"><head><title>Tab end</title></head><body><h1>Top</h1><button>A</button></body></html>`
+	b := openAnnouncing(t, pageServer(t, page), "/")
+	browseStep(t, b, press("Tab"))
+	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) != 0 {
+		t.Errorf("Tab past the last control: VoiceOver %q, want nothing", vo)
+	}
+}
+
 // Focus moved by Tab (the cursor follows it, no VO key read it yet) and then
 // lost: the cursor goes to the web area, so VO+ArrowRight says the page's
 // first item (not measured: low confidence).

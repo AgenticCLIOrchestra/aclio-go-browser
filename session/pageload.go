@@ -679,8 +679,10 @@ func voTabEntered(a *announcer) {
 // cursor on any other item stays there. The landmark it was in stays its
 // context, as the next focus into that landmark doesn't say it again
 // (recorded, TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a
-// loss in a frame and one a new focus follows at once (spoken as that focus
-// alone).
+// loss in a frame, one a new focus follows at once (spoken as that focus
+// alone) and one by Tab or Shift+Tab running off the page's end: Chromium
+// hands that focus to the browser's UI (WebContentsDelegate::TakeFocus), not
+// the web area, so VoiceOver says nothing here (not measured).
 func focusLostVO(a *announcer, lostID int) {
 	if a.cdp == nil || a.page == nil {
 		return

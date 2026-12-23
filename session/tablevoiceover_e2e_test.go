@@ -459,7 +459,7 @@ func TestE2EVoiceOverSpaceOnCellWithFocusedButton(t *testing.T) {
 <tr><td onclick="document.title='cell'"><button onclick="event.stopPropagation();document.title='edit'">Edit</button> Alpha</td><td>1999</td></tr>
 <tr><td>Beta</td><td>2005</td></tr>
 </table>`), "/")
-	for _, k := range []string{"Tab", "VO+ArrowRight", "VO+ArrowLeft", "VO+Space"} {
+	for _, k := range []string{"Tab", "Tab", "VO+ArrowRight", "VO+ArrowLeft", "VO+Space"} {
 		browseStep(t, b, press(k))
 	}
 	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "cell" {

@@ -2097,7 +2097,9 @@ func processLocked(a *announcer) {
 			// coalesce.
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
 				lineRead = focusLostNVDA(a)
-				focusLostVO(a, lostID)
+				if !a.voTab { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus), not the web area
+					focusLostVO(a, lostID)
+				}
 			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
