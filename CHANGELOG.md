@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.403.3] - 2026-12-23
+
+### Fixed
+- VoiceOver no longer says "collapsed" / "expanded" for a toggle button (a button with `aria-pressed`) on focus or on the VoiceOver cursor, as real VoiceOver with Chrome doesn't (recorded on macOS 26.7.3 and 27.2.1): Tab onto `<button aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">` in a group says "Static period toggle button Custom period type group", not "Static period collapsed toggle button …". Chromium exposes a toggle button to macOS as a check box (`kToggleButton` → `NSAccessibilityCheckBoxRole`, `ax_platform_node_cocoa.mm`), which VoiceOver reads with its value word ("selected" when pressed) and role only (`voUnsaidExpanded` in `preset/announce.go`). A plain button with `aria-expanded` keeps "collapsed" / "expanded". Not measured, so left as they were or inferred: a pressed toggle button with `aria-expanded="true"` and one without `aria-haspopup` (inferred the same), and `aria-expanded` changing on a focused toggle button (still read with its new state word). NVDA is unchanged
+- Tests: new `TestAnnounceVoiceOverToggleButtonExpanded` and `TestE2EVoiceOverToggleButtonExpanded` (the issue's case 41). README is updated
+
 ## [0.403.2] - 2026-12-23
 
 ### Fixed
@@ -5700,6 +5706,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.403.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.2...v0.403.3
 [0.403.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.1...v0.403.2
 [0.403.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.0...v0.403.1
 [0.403.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.402.1...v0.403.0

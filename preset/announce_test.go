@@ -972,6 +972,70 @@ func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 	}
 }
 
+// A toggle button (a button with aria-pressed) says no "collapsed" /
+// "expanded" on focus or on the VoiceOver cursor: Chromium exposes it to
+// macOS as a check box (kToggleButton -> NSAccessibilityCheckBoxRole), read
+// with its value word and role only. Recorded on macOS 26.7.3 and 27.2.1 with
+// Chrome: "Static period toggle button Custom period type group". The pressed
+// one with aria-expanded="true" and the ones without aria-haspopup are
+// inferred. A plain button keeps "collapsed"; an aria-expanded change on a
+// focused toggle button keeps its word (not measured).
+func TestAnnounceVoiceOverToggleButtonExpanded(t *testing.T) {
+	toggle := func(name, pressed string, expanded bool, popup *string) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr(name), NodeID: 7,
+			AXState: AXState{Pressed: ptr(pressed), Expanded: ptr(expanded), HasPopup: popup}}
+	}
+	custom := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlButton: {Verbosity: VoiceOverControlCustom,
+			Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartType, VoiceOverPartName}},
+	}}
+	for _, c := range []struct {
+		fe   *FocusedElement
+		o    VoiceOverOptions
+		want []string
+	}{
+		{toggle("Static period", "false", false, ptr("dialog")), VoiceOverOptions{}, []string{"Static period", "toggle button"}},
+		{toggle("Static period", "false", true, ptr("dialog")), VoiceOverOptions{}, []string{"Static period", "toggle button"}},
+		{toggle("Static period", "false", false, nil), VoiceOverOptions{}, []string{"Static period", "toggle button"}},
+		{toggle("Static period", "false", true, nil), VoiceOverOptions{}, []string{"Static period", "toggle button"}},
+		{toggle("Static period", "true", true, ptr("dialog")), VoiceOverOptions{}, []string{"Static period", "selected", "toggle button"}},
+		{toggle("Static period", "false", false, ptr("dialog")), VoiceOverOptions{Cursor: true}, []string{"Static period", "toggle button"}},
+		{toggle("Static period", "true", true, nil), VoiceOverOptions{Cursor: true}, []string{"Static period", "selected", "toggle button"}},
+		{toggle("Static period", "true", false, ptr("dialog")), custom, []string{"selected", "toggle button", "Static period"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Filter details"), AXState: AXState{Expanded: ptr(false)}}, VoiceOverOptions{}, []string{"Filter details", "collapsed", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Filter details"), AXState: AXState{Expanded: ptr(true)}}, VoiceOverOptions{Cursor: true}, []string{"Filter details", "expanded", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Filter details"), AXState: AXState{Expanded: ptr(false)}}, custom, []string{"collapsed", "button", "Filter details"}},
+	} {
+		if got := AnnounceWith(c.fe, nil, "", c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("AnnounceWith(%s %+v, %+v) = %q, want %q", deref(c.fe.Name), c.fe.AXState, c.o, got, c.want)
+		}
+	}
+
+	// Case 41: Tab from one toggle to the next in the dialog's group.
+	ctx := []ContextItem{{Role: "group", Name: "Custom period type"}}
+	static := toggle("Static period", "false", false, ptr("dialog"))
+	static.Context = ctx
+	if got, want := Announce(static, nil, ""), []string{"Static period", "toggle button", "Custom period type", "group"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab onto Static period = %q, want %q", got, want)
+	}
+	relative := toggle("Relative period", "false", false, ptr("dialog"))
+	relative.NodeID, relative.Context = 8, ctx
+	if got, want := Announce(relative, static, ""), []string{"Relative period", "toggle button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab onto Relative period = %q, want %q", got, want)
+	}
+
+	// aria-expanded changing on the focused toggle button: read again with
+	// its new expanded state, as before (not measured).
+	if got, want := Announce(toggle("Static period", "false", true, ptr("dialog")), toggle("Static period", "false", false, ptr("dialog")), ""),
+		[]string{"Static period", "expanded", "toggle button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("toggle button expanding = %q, want %q", got, want)
+	}
+	if got, want := Announce(toggle("Static period", "false", false, nil), toggle("Static period", "false", true, nil), ""),
+		[]string{"Static period", "collapsed", "toggle button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("toggle button collapsing = %q, want %q", got, want)
+	}
+}
+
 // Entering a listbox announces it and its active item; arrowing within it
 // announces only the new item; a hidden item says nothing.
 func TestAnnounceActiveDescendant(t *testing.T) {
