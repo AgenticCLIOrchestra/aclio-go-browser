@@ -3003,8 +3003,8 @@ From Apple's VoiceOver guide (navigation and general commands):
   offset from the top left of the item's box, in the "Speak size and position in" unit (`Preset.VoiceOverSizeUnits`,
   inches by default; singular for 1): the caret's rectangle is a collapsed Range's in an editable element, a mirror's
   of the field's box and text in an `<input>` or `<textarea>`, less its scroll offset. The last words are the item's
-  role as VoiceOver speaks it ("edit text", "text entry area", "search text field", "secure edit text"). In anything else, the item is
-  described again.
+  role as VoiceOver speaks it ("edit text", "text entry area", "search text field", "secure edit text"). In anything
+  else, the item is described again.
 - **VO+Fn+F5** describes the item under the mouse pointer as VO+Fn+F3 describes the cursor's ("Settings", "heading
   level 1"; nothing there but the page: "<title>", "HTML content"). Twice (VO-Fn-F5-F5) it says the pointer's x and y
   on the screen, from its top left, a third time (VO-Fn-F5-F5-F5) in the window, in Announcements' "Speak size and

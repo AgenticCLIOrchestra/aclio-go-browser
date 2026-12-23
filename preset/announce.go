@@ -1359,8 +1359,7 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // announceElement is e announced in full: name, value (voiceOverValue; an
 // empty field's placeholder in its place; a native <select>'s, a file
 // input's and a meter's value comes before the name: "Medium, Size, menu
-// pop-up, collapsed, button"; a meter named by aria-labelledby says none),
-// states, role
+// pop-up, collapsed, button"; a meter named by aria-labelledby says none), states, role
 // ("blank" after it for an empty text field with no name or one named
 // only by its placeholder, isBlankTextField), a table's size, a table
 // cell's headers and coordinates (after before, the cell spoken before it,
