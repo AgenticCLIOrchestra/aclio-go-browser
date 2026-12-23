@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.402.1] - 2026-12-23
+
+### Fixed
+- VoiceOver: focus lost to the page (the focused element removed, hidden or blurred, nothing taking focus after) says the page itself, its title then "web content": a dialog's "Close dialog" button that hides the dialog without moving focus says "Case 47 — Screen reader comparison lab web content", as real VoiceOver with Chrome says it (recorded on macOS 26.7.3 and 27.2.1). Chromium makes the root web area the focus and posts `NSAccessibilityFocusedUIElementChangedNotification` for it (`BrowserAccessibilityManagerMac::FireFocusEvent`), which VoiceOver speaks as any new focus. Before, VoiceOver said nothing. It speaks whatever NVDA's mode; a focus arriving straight after still wins, spoken alone. The VoiceOver cursor, when it was on the element that lost focus (not with cursor tracking off), follows focus to the web area, its next VO-Right going to the page's first item (not measured: low confidence); a cursor on another item stays where it is. The landmark it was in is kept for focus speech's comparison. The word is the recorded one, new `preset.VoiceOverWebAreaFocus`; the web area's other utterances (page load, tab entered, VO-Fn-F3, hints) keep Chrome's "HTML content" (`preset.VoiceOverWebArea`), unrecorded for this. A loss inside an iframe stays silent, and so does Tab or Shift+Tab running off the page's end (Chromium hands that focus to the browser's UI, `WebContentsDelegate::TakeFocus`, not the web area; neither measured). An untitled page says the word alone (not measured); no hint follows. Following a same-page link to a target that can't take focus clears focus, so VoiceOver now says the page there too ("Blank", "web content" on a page titled Blank). NVDA is unchanged
+- README and the agent's guide (`agent/SCREEN_READER.md`): VoiceOver on focus lost
+- Tests: new `TestE2EFocusLostDialogClosed`, `TestE2EFocusLostAfterTab`, `TestE2EFocusLostTabOffEnd`, `TestE2EFocusLostTabOntoRemoved` and `TestE2EFocusLostTabOffEndFieldset`; `TestE2EFocusLost`, `TestE2EFocusLostInlineBody`, `TestE2EFocusLostWrapped`, `TestE2EPageLoadEditableDocument` and `TestE2EVoiceOverDragAndDrop` expect the web area from VoiceOver; `TestE2EVoiceOverPropertyCursorChange` blurs with cursor tracking off so the cursor stays on the blurred radio; `TestE2EBrowseSamePageLink` and `TestE2EVoiceOverCursorSamePageLink` expect "Blank", "web content" after a same-page link; `TestE2ENVDACustomGlobalGestures` consumes the page speech with `browseStep`
+
 ## [0.402.0] - 2026-12-23
 
 ### Added
@@ -5663,6 +5670,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.402.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.402.0...v0.402.1
 [0.402.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.401.0...v0.402.0
 [0.401.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.400.1...v0.401.0
 [0.400.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.400.0...v0.400.1

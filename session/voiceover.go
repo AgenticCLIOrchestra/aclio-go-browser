@@ -281,12 +281,13 @@ type voCursor struct {
 	// context is the containers of the item under it, outermost first, the
 	// item itself last when it is one (its role and name only): set as the
 	// cursor moves (voSetItem) and as it follows focus (voFocusItems), kept
-	// when focus is lost, nil on the web area. Focus speech says the
-	// landmark focus enters only when it isn't the one the cursor was in
-	// (voCursorContext, preset.AnnounceEachSinceAtWith). before is what
-	// context was before the cursor moved onto its item, and moved is set
-	// from that move until focus speech: the cursor moving focus onto its
-	// item compares with where it came from.
+	// when focus is lost (focusLostVO), nil on the web area otherwise.
+	// Focus speech says the landmark focus enters only when it isn't the
+	// one the cursor was in (voCursorContext,
+	// preset.AnnounceEachSinceAtWith). before is what context was before
+	// the cursor moved onto its item, and moved is set from that move
+	// until focus speech: the cursor moving focus onto its item compares
+	// with where it came from.
 	context, before []preset.ContextItem
 	moved           bool
 	// sortButton is the backendDOMNodeId of the sort button VO+| moved the
@@ -7102,7 +7103,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 		}
 	}
 	if fe == nil {
-		return voWebAreaSpeech(a)
+		return voWebAreaSpeech(a, preset.VoiceOverWebArea)
 	}
 	item := *voImageFocused(a, fe) // Chrome's image annotation (voimage.go)
 	item.Context = nil
@@ -7110,13 +7111,14 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 }
 
 // voWebAreaSpeech is VoiceOver's description of the web area itself: its
-// title, then preset.VoiceOverWebArea.
-func voWebAreaSpeech(a *announcer) ([]string, error) {
+// title, then word (preset.VoiceOverWebArea, or preset.VoiceOverWebAreaFocus
+// as focus moves to it).
+func voWebAreaSpeech(a *announcer, word string) ([]string, error) {
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return nil, err
 	}
-	return []string{strings.Join(strings.Fields(title), " "), preset.VoiceOverWebArea}, nil
+	return []string{strings.Join(strings.Fields(title), " "), word}, nil
 }
 
 // voWindowFrameJS is the window's place on the screen and its chrome
@@ -7619,7 +7621,7 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err e
 // (a child frame's: its title, then preset.VoiceOverWebArea), the page's for -1.
 func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
 	if area < 0 {
-		return voWebAreaSpeech(a)
+		return voWebAreaSpeech(a, preset.VoiceOverWebArea)
 	}
 	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebArea}, nil
 }

@@ -175,6 +175,15 @@ const (
 	VoiceOverWebArea  = "HTML content"
 )
 
+// VoiceOverWebAreaFocus is VoiceOver's word for Chrome's web area as focus
+// falls back to it (the focused element removed, hidden or blurred), after
+// the page's title: "Case 47 — Screen reader comparison lab web content",
+// as real VoiceOver with Chrome said it on macOS 26.7.3 and 27.2.1, not
+// Chrome's AXRoleDescription (VoiceOverWebArea). Only that focus move was
+// recorded: the web area's other utterances (a page load, a tab entered,
+// VO-Fn-F3, the hints) keep VoiceOverWebArea.
+const VoiceOverWebAreaFocus = "web content"
+
 // voiceOverInside is the location sentence's container clause: ", inside of
 // <container>", the container (voiceOverContainer) a group role with its
 // article ("inside of a group", "inside of a table", as recorded in

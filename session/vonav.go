@@ -577,11 +577,32 @@ func voTabInteract(a *announcer, id int) {
 }
 
 // noteTabKey records whether the action b performs now is a Tab key press
-// (tab), for "Automatically interact when using tab key".
-func noteTabKey(b *Browser, tab bool) {
+// (tab), for "Automatically interact when using tab key", and whether it
+// runs off the page's end (off).
+func noteTabKey(b *Browser, tab, off bool) {
 	if a := b.announcer; a != nil {
 		a.mu.Lock()
-		a.voTab = tab
+		a.voTab, a.voTabOff = tab, off
 		a.mu.Unlock()
 	}
+}
+
+// tabLeavesPage reports whether a Tab (Shift+Tab) press starts on the page's
+// last (first) element in tab order, so that focus leaves the page. Elements
+// in shadow trees and frames are not counted.
+func tabLeavesPage(b *Browser, shift bool) bool {
+	v, err := b.active.Evaluate(`(shift) => {
+  const ae = document.activeElement;
+  if (!ae || ae === document.body || ae === document.documentElement) return false;
+  const sel = 'a[href],area[href],button,input:not([type=hidden]),select,textarea,summary,iframe,[contenteditable],[tabindex]';
+  const ok = e => !e.matches(':disabled') && e.tabIndex >= 0 && !e.hidden && e.getClientRects().length > 0 &&
+    getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]');
+  const all = [...document.querySelectorAll(sel)].filter(ok);
+  const pos = all.filter(e => e.tabIndex > 0).sort((x, y) => x.tabIndex - y.tabIndex);
+  const order = pos.concat(all.filter(e => e.tabIndex === 0));
+  if (!order.length) return false;
+  return (shift ? order[0] : order[order.length - 1]) === ae;
+}`, shift)
+	ok, _ := v.(bool)
+	return err == nil && ok
 }

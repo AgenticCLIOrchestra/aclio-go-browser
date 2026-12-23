@@ -655,10 +655,54 @@ func voTabEntered(a *announcer) {
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url, cur.context = "", 0, "", a.page.URL(), nil
 	cur.focus = 0
-	if said, err := voWebAreaSpeech(a); err == nil {
+	if said, err := voWebAreaSpeech(a, preset.VoiceOverWebArea); err == nil {
 		sayVO(a, said...)
 	}
 	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)
+}
+
+// focusLostVO is what VoiceOver does when the top document's focus is lost
+// (its focused element removed, hidden or blurred), whatever NVDA's mode:
+// Chromium makes the root web area the focus
+// (BrowserAccessibilityManager::GetFocusFromThisOrDescendantFrame), and
+// BrowserAccessibilityManagerMac::FireFocusEvent posts
+// NSAccessibilityFocusedUIElementChangedNotification for it, which
+// VoiceOver speaks as any new focus: the page's title, then
+// preset.VoiceOverWebAreaFocus ("Case 47 — Screen reader comparison lab web
+// content", recorded with real VoiceOver and Chrome on macOS 26.7.3 and
+// 27.2.1); an untitled page's is the word alone (not measured). The
+// cursor, when it was on the element that lost focus (lostID, its
+// backendDOMNodeId: cur.backend, or cur.focus when focus moved there and no
+// VO key has read it yet) and not while cursor tracking is off
+// (VO-Shift-Fn-F3), follows focus to the web area, off the item, its next
+// VO-Right going to the page's first item (not measured: low confidence); a
+// cursor on any other item stays there. The landmark it was in stays its
+// context, as the next focus into that landmark doesn't say it again
+// (recorded, TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a
+// loss in a frame, one a new focus follows at once (spoken as that focus
+// alone) and one by Tab or Shift+Tab running off the page's end: Chromium
+// hands that focus to the browser's UI (WebContentsDelegate::TakeFocus), not
+// the web area, so VoiceOver says nothing here (not measured).
+func focusLostVO(a *announcer, lostID int) {
+	if a.cdp == nil || a.page == nil {
+		return
+	}
+	said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaFocus)
+	if err != nil {
+		return
+	}
+	sayVO(a, said...)
+	cur := voCursorOf(a)
+	if cur.untracked || lostID == 0 || (cur.backend != lostID && cur.focus != lostID) {
+		return
+	}
+	cur.item, cur.backend, cur.area, cur.endOf, cur.focus = "", 0, "", "", 0
+	cur.sortButton, cur.cell, cur.moved = 0, nil, false
+	if cur.control != "" {
+		voStopControl(cur) // moving the cursor off the control stops interacting
+	}
+	cur.window = nil // back into the page from Chrome's window (vowindow.go)
+	voLeaveAlert(a)  // and from a notification alert (voalert.go)
 }
 
 // voPageSummary is VoiceOver's webpage summary of the page titled title

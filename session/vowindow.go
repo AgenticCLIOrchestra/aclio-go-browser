@@ -233,7 +233,7 @@ func intPtr(i int) *int { return &i }
 func voWindowSay(a *announcer, w *voWindow) error {
 	fe := voWindowElement(a, w)
 	if fe == nil {
-		items, err := voWebAreaSpeech(a)
+		items, err := voWebAreaSpeech(a, preset.VoiceOverWebArea)
 		if err != nil {
 			return err
 		}
@@ -497,7 +497,7 @@ func voWindowInteract(a *announcer, cur *voCursor, w *voWindow) (string, error) 
 		return "", err
 	}
 	if n < 0 {
-		items, err := voWebAreaSpeech(a)
+		items, err := voWebAreaSpeech(a, preset.VoiceOverWebArea)
 		if err != nil {
 			return "", err
 		}

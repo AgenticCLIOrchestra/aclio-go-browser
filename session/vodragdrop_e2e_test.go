@@ -14,7 +14,8 @@ import (
 // staying marked for another drop; with nothing marked a drop plays the
 // not-found sound. "Drop Marked Item", given a key in a User command set,
 // drops on the hot spot whose number comes next. VoiceOver says nothing for
-// any of it, and NVDA hears nothing.
+// the drag itself, but the web area when it takes focus off a focused
+// element (focusLostVO); NVDA hears nothing.
 func TestE2EVoiceOverDragAndDrop(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>DnD</title>
@@ -107,13 +108,15 @@ ul.addEventListener('drop', (e) => {
 	onItem("VO+Fn+F3", "Banana")
 
 	// With single-key Quick Nav on and focus in a role="application", the
-	// number key still belongs to VoiceOver while it waits for one.
+	// number key still belongs to VoiceOver while it waits for one. The
+	// drag's press takes focus off the button, lost to the document: what
+	// VoiceOver says is the web area, focus's new place (focusLostVO).
 	browseStep(t, b, press("VO+Q"))
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="application" aria-label="Editor"><button id="tool">Tool</button></div>');
 		document.getElementById('tool').focus()`))
 	TakeAnnouncements(b)
 	step("VO+Command+Comma", []string{"Press the number key for the hot spot"}, "asks for the number key of the hot spot")
-	if _, vo, res := browseStep(t, b, press("1")); len(vo) != 0 || len(res) == 0 || !strings.Contains(res[len(res)-1], "hot spot 1's item") {
+	if _, vo, res := browseStep(t, b, press("1")); !slices.Equal(vo, []string{"on Cherry 5", preset.VoiceOverWebAreaFocus}) || len(res) == 0 || !strings.Contains(res[len(res)-1], "hot spot 1's item") {
 		t.Errorf("1 in an application: VoiceOver %q, results %q", vo, res)
 	}
 	title("on Cherry 5")

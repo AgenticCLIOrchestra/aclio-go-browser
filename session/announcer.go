@@ -163,6 +163,10 @@ type announcer struct {
 	// "Automatically interact when using tab key" (voTabInteract).
 	voNav voNavSettings
 	voTab bool
+	// voTabOff is set while the action is a Tab (Shift+Tab) pressed on the
+	// page's last (first) tabbable element: focus then leaves the page for
+	// the browser's UI (TakeFocus), which is no loss to the web area.
+	voTabOff bool
 	// voQuickNav are VoiceOver's Commands > Quick Nav options, as the preset
 	// set them (voquicknav.go).
 	voQuickNav voQuickNavSettings
@@ -2078,6 +2082,10 @@ func processLocked(a *announcer) {
 			}
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
+			lostID := 0
+			if f := voFocused(a); f != nil {
+				lostID = f.NodeID // the element that lost focus
+			}
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
 			a.nvdaChange, a.voChange, a.voHeardText = nil, nil, nil
 			if docHeld(a) {
@@ -2093,6 +2101,9 @@ func processLocked(a *announcer) {
 			// coalesce.
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
 				lineRead = focusLostNVDA(a)
+				if !a.voTabOff { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus), not the web area
+					focusLostVO(a, lostID)
+				}
 			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
@@ -2327,9 +2338,9 @@ func selectionNVDA(a *announcer, obj string) {
 // through reports no text either), the cursor staying where it was; asleep
 // NVDA says nothing. Either way, awake, the
 // focus event forgets the control Alt+ArrowDown expanded
-// (currentExpandedControl, see collapseOrExpand). VoiceOver isn't told.
-// It reports whether it read the editable top document's line, which
-// starts the editor's speech state.
+// (currentExpandedControl, see collapseOrExpand). VoiceOver's side is
+// focusLostVO. It reports whether it read the editable top document's
+// line, which starts the editor's speech state.
 func focusLostNVDA(a *announcer) bool {
 	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
 		return false
