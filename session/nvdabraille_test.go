@@ -422,6 +422,36 @@ func TestNVDABrailleFormattingTags(t *testing.T) {
 	}
 }
 
+// A link's own text is a format field like any text: bold ending before
+// the link's text puts the end tag after the link's field text, and a bold
+// link has its tags around its text.
+func TestNVDABrailleFormattingTagsLink(t *testing.T) {
+	_, a := nvdaBrailleTestBrowser()
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "paragraph", false, "", "3", "4", "6"),
+		axn("3", "2", "StaticText", true, "Bold"),
+		axn("4", "2", "link", false, "link", "5"),
+		axn("5", "4", "StaticText", true, "link"),
+		axn("6", "2", "StaticText", true, "tail"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	dom := pageDOM{
+		display: map[int]string{2: "block"},
+		formats: map[int]preset.TextFormat{3: {Bold: true}, 5: {}, 6: {}},
+	}
+	set := preset.NVDADefaults()
+	set.BrailleFontFormattingDisplay = preset.NVDAFontFormattingTags
+	preset.SetNVDAFontAttributeReporting(&set, 3)
+	buf := vbufFromNodes(nodes, dom, &set)
+	got := nvdaBrailleLineText(a, buf, 0)
+	if !strings.Contains(got, "⣋⡃⣙ link") || strings.Index(got, "⣋⡃⣙") < strings.Index(got, "lnk") {
+		t.Errorf("bold then link: %q, want the end tag after the link's field text, before \"link\"", got)
+	}
+}
+
 // The review cursor's line: marked with cursorShapeReview (dot 8) under
 // its cell, each field's text before its content; a routing key on a
 // character moves the review cursor there, nothing said; on the cursor's

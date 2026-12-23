@@ -2007,8 +2007,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
       routing key there goes to that text; the cursor never sits on it). It shows in browse mode's line and
       review's, a rich text editor's line, and a focused `<input>`'s or `<textarea>`'s line (its font attributes as
       NVDA+F reads them, and Chrome's spelling markers: "⣋⠑⣙ teh ⣋⡑⣙  cat", the field's own space kept after the
-      tag's blank cell); a list marker's and a control's own text (a link's, a button's) have none, as NVDA's speech
-      of them has no formatting here. The tags are worked out against the format of the text rendered last, which
+      tag's blank cell); a list marker's text has none, but a control's own text (a link's, a button's) is a format
+      field like any other text and gets its tags after the control's field text ("lnk ⣋⡃⣙ link"). The tags are worked out against the format of the text rendered last, which
       NVDA keeps on the object (`_brailleFormatFieldAttributesCache`: the browse mode document, or the focused
       field, emptied when it gains focus) across lines and renderings: an end tag shows before the next text
       without the attribute, none at a line's end, so the line after a run of bold that ends a line starts with

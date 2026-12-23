@@ -1211,7 +1211,7 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int, fc *preset.NVD
 			clickable(s.node)
 			out = append(out, field(s.node, s.text))
 			if s.text != "" {
-				out = append(out, content(s.text))
+				tagged(s)
 			}
 		case s.text != "" && buf.nodes[s.node].internal != "ListMarker":
 			inClickable = false
