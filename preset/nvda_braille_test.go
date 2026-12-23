@@ -217,10 +217,10 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 	// and its blank cells mapped to the link's start.
 	link := func(c NVDABrailleCaret) NVDABrailleCaret {
 		c.Value, c.Line = "Notes\nSee the docs now\n", "See lnk the docs now"
-		c.Offs = []int{0, 1, 2, 4, 4, 4, 4, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+		c.Offs = []int{0, 1, 2, 3, 4, 4, 4, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 		c.Content = make([]bool, len(c.Offs))
 		for i := range c.Content {
-			c.Content[i] = i < 3 || i >= 8
+			c.Content[i] = i < 4 || i >= 8
 		}
 		return c
 	}
@@ -259,7 +259,9 @@ func TestNVDABrailleFieldsCaret(t *testing.T) {
 		{"rich link selected", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 4, SelEnd: 12}), "See lnk the docs now\n        ⣀⣀⣀⣀⣀⣀⣀⣀"},
 		{"rich across link", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 1, SelEnd: 6}), "See lnk the docs now\n ⣀⣀⣀⣀⣀⣀⣀⣀⣀"},
 		{"rich line break selected", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 13, SelEnd: 17}), "See lnk the docs now\n                 ⣀⣀⣀⣀"},
-		{"rich untranslated", area, link(NVDABrailleCaret{Cursor: 4, Untranslated: "⠠"}), "See⣏⠠ ⣹ lnk the docs now\n    ⣀"},
+		{"rich untranslated", area, link(NVDABrailleCaret{Cursor: 4, Untranslated: "⠠"}), "See ⣏⠠ ⣹ lnk the docs now\n     ⣀"},
+		{"rich space selected", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 3, SelEnd: 4}), "See lnk the docs now\n   ⣀"},
+		{"rich space and t selected", area, link(NVDABrailleCaret{Cursor: -1, SelStart: 3, SelEnd: 5}), "See lnk the docs now\n   ⣀⣀⣀⣀⣀⣀"},
 		// The first line: the editor's properties, then the heading's text.
 		{"rich heading", area, NVDABrailleCaret{Value: "Notes\n", Line: "h2 Notes", First: true, Cursor: 0,
 			Offs: []int{0, 0, 0, 0, 1, 2, 3, 4}, Content: []bool{false, false, false, true, true, true, true, true}}, "Notes mln edt h2 Notes\n                 ⣀"},

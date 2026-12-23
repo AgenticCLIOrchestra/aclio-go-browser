@@ -625,11 +625,11 @@ func TestNVDABrailleReviewRoutingRichEditor(t *testing.T) {
 			t.Errorf("%s: cursor cell %d of region %+v, want it mapped to %d", c.name, st.cursor, r, c.off)
 		}
 	}
-	// "lnk" and the blank cells around it map to the link's start.
+	// "lnk" and the blank cell after it map to the link's start, the blank before it to the space.
 	a.nvda.braille = nvdaBrailleState{cursor: -1}
 	nvdaBrailleShowField(a, fe, caret(10), &rt, false)
 	r := a.nvda.braille.regions[0]
-	if want := []int{6, 7, 8, 10, 10, 10, 10, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22}; !reflect.DeepEqual(r.offs, want) {
+	if want := []int{6, 7, 8, 9, 10, 10, 10, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22}; !reflect.DeepEqual(r.offs, want) {
 		t.Errorf("offsets %v, want %v", r.offs, want)
 	}
 	// A selection over the link: its content selected, "lnk" not.

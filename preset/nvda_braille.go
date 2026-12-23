@@ -613,6 +613,9 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 	// cells (its control fields' text among them).
 	var input int
 	c.Cursor, c.SelStart, c.SelEnd, input = NVDABrailleCaretColumns(c)
+	// Field text after the input is separated from it by a blank cell
+	// (_addFieldText, separate, with text before it).
+	fieldAfter := len(c.Offs) > 0 && input < len(c.Content) && !c.Content[input]
 	if m := NVDABrailleParagraphMarker(loc, set); m != "" {
 		// getFormatFieldBraille at the reading unit's start: the marker
 		// and a blank cell, mapped to the content's start, before the
@@ -633,7 +636,11 @@ func NVDABrailleFieldLayout(loc *nvdalocale.Locale, s *NVDASettings, fe *Focused
 		// untranslated cells.
 		r := []rune(c.Line)
 		at := min(input, len(r))
-		c.Line = string(r[:at]) + nvdaBrailleInputStart + c.Untranslated + nvdaBrailleInputEnd + string(r[at:])
+		sep := ""
+		if fieldAfter {
+			sep = " "
+		}
+		c.Line = string(r[:at]) + nvdaBrailleInputStart + c.Untranslated + nvdaBrailleInputEnd + sep + string(r[at:])
 		c.Cursor = at + len([]rune(nvdaBrailleInputStart)) + min(max(c.UntranslatedCursor, 0), len([]rune(c.Untranslated)))
 	}
 	line := []rune(c.Line)

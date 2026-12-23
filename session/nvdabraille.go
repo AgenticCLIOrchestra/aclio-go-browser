@@ -1035,6 +1035,8 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 		text    string
 		off     int
 		content bool
+		// closes is a container's end text.
+		closes bool
 	}
 	var out []part
 	var stack []int
@@ -1047,7 +1049,7 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 		return part{text: preset.NVDABrailleFieldStart(loc, buf.settings, buf.nodes[n].field, buf.nodes[n].cat, content), off: next}
 	}
 	end := func(n int) {
-		out = append(out, part{text: preset.NVDABrailleFieldEnd(loc, buf.nodes[n].field, buf.nodes[n].cat), off: max(last-1, 0)})
+		out = append(out, part{text: preset.NVDABrailleFieldEnd(loc, buf.nodes[n].field, buf.nodes[n].cat), off: max(last-1, 0), closes: true})
 	}
 	clickable := func(n int) {
 		if inClickable || !buf.nodes[n].field.Clickable {
@@ -1120,6 +1122,7 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 	var offs []int
 	var isContent []bool
 	prevContent := false
+	prevEnd := 0 // where the content before ended: its space's offset
 	for _, p := range out {
 		t := strings.TrimSpace(p.text)
 		if t == "" {
@@ -1132,6 +1135,11 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 			// space lineText has between them).
 			b.WriteByte(' ')
 			switch {
+			case root >= 0 && !p.content && prevContent && !p.closes:
+				// In a rich editor, before a field's text: the space lineText has after the
+				// content, a content cell (the selection and the braille input
+				// take it with the chunk before the field).
+				offs, isContent = append(offs, prevEnd), append(isContent, true)
 			case !p.content:
 				offs, isContent = append(offs, p.off), append(isContent, false)
 			case prevContent:
@@ -1149,6 +1157,9 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int) (string, []int
 			}
 		}
 		prevContent = p.content
+		if p.content {
+			prevEnd = p.off + utf8.RuneCountInString(p.text)
+		}
 	}
 	return b.String(), offs, isContent
 }
