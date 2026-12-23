@@ -228,6 +228,25 @@ type NVDASettings struct {
 	// TrapNonCommandGestures: in browse mode, a key that isn't one of
 	// NVDA's commands is kept from the page (trapNonCommandGestures).
 	TrapNonCommandGestures bool
+	// TouchScreen: the simulated desktop has a touch screen NVDA can use
+	// (touchHandler.touchSupported: an installed copy with UI Access on a
+	// machine with touch input), off by default. On, NVDA takes touch
+	// gestures (the nvdaTouch action) while TouchEnabled is on, NVDA+Control+
+	// Alt+T toggles TouchEnabled ("Touch interaction disabled"), and the
+	// Browse Mode panel's "Touch navigation elements" list is enabled; off,
+	// NVDA+Control+Alt+T says "Touch interaction not supported". It is the
+	// machine, not nvda.ini: configuration profiles don't hold it.
+	TouchScreen bool
+	// TouchEnabled: NVDA's touch interaction support is on (touch.enabled,
+	// on by default; NVDA+Control+Alt+T toggles it). Only with TouchScreen.
+	TouchEnabled bool
+	// TouchNavigationElements are the element types browse mode's touch
+	// navigation cycles through after "default" (a flick down / up in
+	// browse touch mode), as NVDATouchNavigationElements names them
+	// ("heading", "link"; virtualBuffers.browseModeTouchNavigationElements).
+	// Nil (NVDA's default) is heading, link, formField, list and table; an
+	// empty, non-nil list leaves "default" alone.
+	TouchNavigationElements []string
 	// FindHistory: NVDA's Find dialog keeps the text searched for in a
 	// search history, its field an editable combo box whose drop down holds
 	// it ("Keep search history", virtualBuffers.findHistory, on by default);
@@ -2188,6 +2207,7 @@ func NVDADefaults() NVDASettings {
 		AutoPassThroughOnFocusChange:           true,
 		PassThroughAudioIndication:             true,
 		TrapNonCommandGestures:                 true,
+		TouchEnabled:                           true,
 		FindHistory:                            true,
 		FollowFocus:                            true,
 		FollowCaret:                            true,
@@ -2491,6 +2511,7 @@ func validateNVDASettings(s NVDASettings) error {
 			s.OCRLanguage, NVDAOCRLanguages))
 	}
 	errs = append(errs, validateNVDAOneCoreVoiceLanguages(s.OneCoreVoiceLanguages)...)
+	errs = append(errs, validateNVDATouchNavigationElements(s.TouchNavigationElements)...)
 	errs = append(errs, validateNVDASpeechDicts(s)...)
 	errs = append(errs, validateNVDAUserSymbols(s)...)
 	errs = append(errs, validateNVDAProfiles(s)...)

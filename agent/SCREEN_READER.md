@@ -229,6 +229,21 @@ and new speech or the end of the actions drops it. A three-finger double-tap
 mutes VoiceOver's speech (its sounds still play) until a second one. Neither
 says anything: the action's result says what changed. Like a VO key,
 a gesture cuts VoiceOver off, and NVDA's feed is empty for it.
+On a touch screen (the nvdaTouch action, where your preset gives NVDA one)
+NVDA takes touch gestures of its own, and VoiceOver hears none of them, only
+what they did on the page. NVDA+Control+Alt+T turns touch interaction off
+("Touch interaction disabled") and on ("Touch interaction enabled"). A
+three-finger tap cycles NVDA's touch mode, saying it ("text mode", "object
+mode", "browse mode" when in browse mode, which entering browse mode picks).
+A tap reads the object under your finger and makes it the navigator object,
+a double tap activates it (NVDA+NumpadEnter, "Activate Go button"). In
+object mode flicks move the navigator object (flick right / left: next /
+previous object in flow; two-finger flick right / left: next / previous
+object; flick up / down: parent / first child); in text mode they move the
+review cursor (up / down by line, left / right by character, two-finger by
+word); in browse mode a flick down / up chooses the element type ("default",
+"headings", "links", …) and a flick right / left moves to the next /
+previous one, as its quick navigation key does.
 VoiceOver can also take braille typed on the keyboard (its Braille Keyboard
 Input, macOS 26): off until VO+Y turns it on ("Braille keyboard input on";
 again, "Braille keyboard input off"). Then the home-row keys are the eight

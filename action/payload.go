@@ -122,6 +122,18 @@ type VOGesture struct {
 	Modifier VOGestureModifier `json:"modifier,omitempty" enum:"Command,Option,Shift,Control" description:"voGesture: a modifier held with the gesture, only for a gesture the preset's VoiceOver User command set assigns; omit it for the standard gestures"`
 }
 
+// NVDATouch makes one of the touch screen gestures NVDA binds, on a
+// preset whose NVDA has a touch screen (preset.NVDASettings.TouchScreen):
+// NVDA's alone, as its keys are, never VoiceOver's (which hears only what
+// the gesture did on the page). What a flick does follows NVDA's touch mode
+// (text, object, or browse in a browse mode document), which threeFingerTap
+// cycles. Point, in the viewport's CSS pixels, is where the finger touches,
+// for tap, hoverDown and hover alone.
+type NVDATouch struct {
+	Gesture NVDATouchGestureName `json:"gesture" enum:"tap,hoverDown,hover,hoverUp,doubleTap,tapAndHold,twoFingerDoubleTap,threeFingerTap,flickUp,flickDown,flickLeft,flickRight,twoFingerFlickUp,twoFingerFlickDown,twoFingerFlickLeft,twoFingerFlickRight,threeFingerFlickDown" description:"nvdaTouch: an NVDA touch screen gesture; threeFingerTap cycles NVDA's touch modes (text, object, browse)"`
+	Point   *Point               `json:"point,omitempty" description:"nvdaTouch: where the finger touches, in viewport CSS pixels; only for tap, hoverDown and hover"`
+}
+
 // Javascript evaluates Code in the active page.
 type Javascript struct {
 	Code string `json:"code" description:"javascript: script to evaluate in the active page"`
@@ -174,6 +186,7 @@ func (TabSwitch) isData()      {}
 func (TabClose) isData()       {}
 func (NVDAChangeMode) isData() {}
 func (VOGesture) isData()      {}
+func (NVDATouch) isData()      {}
 func (Javascript) isData()     {}
 func (Screenshot) isData()     {}
 func (CreateArtifact) isData() {}

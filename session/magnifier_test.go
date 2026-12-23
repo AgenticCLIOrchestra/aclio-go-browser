@@ -177,6 +177,179 @@ func TestMagnifierAndBrailleKeys(t *testing.T) {
 	}
 }
 
+// With a touch screen (NVDASettings.TouchScreen), NVDA+Control+Alt+T
+// toggles touch.enabled, on by default ("Touch interaction disabled", then
+// "enabled"), saved and reverted with the configuration; a new touch
+// handler starts in object mode, and a 3-finger tap cycles text and object
+// mode (browse mode needs a browse mode document). With touch off, NVDA
+// takes no gesture. Input help describes a gesture instead, Speak command
+// keys says its name first, and asleep NVDA does nothing with it. Without a
+// touch screen, NVDA takes none.
+func TestNVDATouchSupportKey(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	st := b.nvda
+	s := preset.NVDADefaults()
+	s.TouchScreen = true
+	SetNVDASettings(b, &s)
+	expect := func(key string, want ...string) string {
+		t.Helper()
+		b.announcer.said = nil
+		handled, result, err := nvdaKey(b, key)
+		if err != nil || !handled || result == nil {
+			t.Fatalf("%s: handled %v, result %v, err %v", key, handled, result, err)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, want) && !(len(got) == 0 && len(want) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", key, got, want)
+		}
+		return *result
+	}
+	touch := func(g action.NVDATouchGestureName, want ...string) string {
+		t.Helper()
+		b.announcer.said = nil
+		result, err := nvdaTouchGesture(b, g, nil)
+		if err != nil || result == nil {
+			t.Fatalf("%s: result %v, err %v", g, result, err)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, want) && !(len(got) == 0 && len(want) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", g, got, want)
+		}
+		return *result
+	}
+
+	if res := expect("NVDA+Control+Alt+t", "Touch interaction disabled"); !strings.Contains(res, "touch.enabled") || st.settings.TouchEnabled {
+		t.Errorf("NVDA+Control+Alt+T: %q, touch.enabled %v", res, st.settings.TouchEnabled)
+	}
+	if res := touch(action.NVDATouchThreeFingerTap); !strings.Contains(res, "touch interaction is off") {
+		t.Errorf("3 finger tap with touch off: %q", res)
+	}
+	expect("NVDA+Control+Alt+t", "Touch interaction enabled")
+	if !st.settings.TouchEnabled || !st.touch.on || st.touch.mode != touchModeObject {
+		t.Errorf("enabled: touch.enabled %v, handler %+v", st.settings.TouchEnabled, st.touch)
+	}
+	touch(action.NVDATouchThreeFingerTap, "text mode")
+	touch(action.NVDATouchThreeFingerTap, "object mode")
+	touch(action.NVDATouchThreeFingerTap, "text mode")
+	// A gesture text mode binds nothing to does nothing.
+	if res := touch(action.NVDATouchTwoFingerFlickUp); !strings.Contains(res, "binds nothing") {
+		t.Errorf("2 finger flick up in text mode: %q", res)
+	}
+	touch(action.NVDATouchHoverUp) // touch_hoverUp's text mode binding is the review cursor's current word: no page, no text
+	// Saved and reverted; the handler the revert starts is in object mode.
+	expect("NVDA+Control+c", "Configuration saved")
+	expect("NVDA+Control+Alt+t", "Touch interaction disabled")
+	expect("NVDA+Control+r", "Configuration applied")
+	touch(action.NVDATouchThreeFingerTap, "text mode")
+	if !st.settings.TouchEnabled {
+		t.Error("after NVDA+Control+R: touch.enabled off")
+	}
+
+	// Speak command keys: the gesture's name, then what it does.
+	st.settings.SpeakCommandKeys = true
+	touch(action.NVDATouchThreeFingerTap, "3 finger tap", "object mode")
+	st.settings.SpeakCommandKeys = false
+
+	// Input help: the gesture's name and its script's description, as the
+	// touch mode binds it; a hover isn't reported.
+	nvdaKey(b, "NVDA+1")
+	touch(action.NVDATouchThreeFingerTap, "3 finger tap", "Cycles between available touch modes")
+	touch(action.NVDATouchTwoFingerFlickRight, "2 finger flick right", "Moves the navigator object to the next object")
+	touch(action.NVDATouchFlickUp, "flick up", "Moves the navigator object to the object containing it")
+	touch(action.NVDATouchDoubleTap, "double tap", "Performs the default action on the current navigator object (example: presses it if it is a button).")
+	touch(action.NVDATouchTwoFingerDoubleTap, "2 finger double tap", "Shows the NVDA menu")
+	touch(action.NVDATouchTapAndHold, "tap and hold", "Clicks the right mouse button at the current touch position. This is generally used to activate a context menu.")
+	touch(action.NVDATouchTap, "tap", "Reports the object and content directly under your finger")
+	touch(action.NVDATouchHover)
+	touch(action.NVDATouchHoverUp, "hover up")
+	if st.touch.mode != touchModeObject {
+		t.Errorf("input help changed the touch mode: %v", st.touch.mode)
+	}
+	expect("NVDA+Control+Alt+t", "NVDA plus ctrl plus alt plus t", "Toggles the support of touch interaction")
+	nvdaKey(b, "NVDA+1")
+	st.touch.mode = touchModeText
+	nvdaKey(b, "NVDA+1")
+	touch(action.NVDATouchFlickDown, "flick down", "Moves the review cursor to the next line of the current navigator object and speaks it")
+	touch(action.NVDATouchThreeFingerFlickDown, "3 finger flick down", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes")
+	nvdaKey(b, "NVDA+1")
+
+	// Asleep, nothing.
+	if err := setNVDAMode(b, action.NVDAModeSleep); err != nil {
+		t.Fatal(err)
+	}
+	if res := touch(action.NVDATouchThreeFingerTap); !strings.Contains(res, "asleep") || st.touch.mode != touchModeText {
+		t.Errorf("asleep: %q, mode %v", res, st.touch.mode)
+	}
+	setNVDAMode(b, action.NVDAModeFocus)
+
+	// Without a touch screen: not supported, and no gesture.
+	s.TouchScreen = false
+	SetNVDASettings(b, &s)
+	expect("NVDA+Control+Alt+t", "Touch interaction not supported")
+	if res := touch(action.NVDATouchThreeFingerTap); !strings.Contains(res, "no touch screen") {
+		t.Errorf("3 finger tap without a touch screen: %q", res)
+	}
+}
+
+// A touch gesture's name is NVDA's (TouchInputGesture's display text), and
+// browse mode's touch element types are its registry's, "default" first.
+func TestNVDATouchGestureNames(t *testing.T) {
+	for g, want := range map[action.NVDATouchGestureName]string{
+		action.NVDATouchTap: "tap", action.NVDATouchHoverDown: "hover down", action.NVDATouchDoubleTap: "double tap",
+		action.NVDATouchTapAndHold: "tap and hold", action.NVDATouchTwoFingerDoubleTap: "2 finger double tap",
+		action.NVDATouchThreeFingerTap: "3 finger tap", action.NVDATouchTwoFingerFlickLeft: "2 finger flick left",
+		action.NVDATouchThreeFingerFlickDown: "3 finger flick down", action.NVDATouchFlickUp: "flick up",
+	} {
+		if got := nvdaTouchGestureName(nil, g); got != want {
+			t.Errorf("%s: %q, want %q", g, got, want)
+		}
+	}
+	for _, g := range action.NVDATouchGestures() {
+		if _, ok := nvdaTouchGestureParts[g]; !ok {
+			t.Errorf("%s has no display name", g)
+		}
+	}
+	// The scripts each touch mode binds.
+	for _, c := range []struct {
+		mode nvdaTouchMode
+		g    action.NVDATouchGestureName
+		want nvdaTouchScript
+	}{
+		{touchModeObject, action.NVDATouchFlickUp, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad8"}},
+		{touchModeObject, action.NVDATouchFlickDown, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad2"}},
+		{touchModeObject, action.NVDATouchTwoFingerFlickRight, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad6"}},
+		{touchModeObject, action.NVDATouchTwoFingerFlickLeft, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad4"}},
+		{touchModeObject, action.NVDATouchFlickRight, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad3"}},
+		{touchModeObject, action.NVDATouchFlickLeft, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad9"}},
+		{touchModeObject, action.NVDATouchTwoFingerFlickUp, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad7"}},
+		{touchModeObject, action.NVDATouchTwoFingerFlickDown, nvdaTouchScript{kind: touchKey, key: "NVDA+numpad1"}},
+		{touchModeObject, action.NVDATouchHoverUp, nvdaTouchScript{kind: touchHoverUp}},
+		{touchModeText, action.NVDATouchFlickUp, nvdaTouchScript{kind: touchKey, key: "numpad7"}},
+		{touchModeText, action.NVDATouchFlickRight, nvdaTouchScript{kind: touchKey, key: "numpad3"}},
+		{touchModeText, action.NVDATouchTwoFingerFlickLeft, nvdaTouchScript{kind: touchKey, key: "numpad4"}},
+		{touchModeText, action.NVDATouchHoverUp, nvdaTouchScript{kind: touchKey, key: "numpad5"}},
+		{touchModeText, action.NVDATouchThreeFingerFlickDown, nvdaTouchScript{kind: touchKey, key: "numpadPlus"}},
+		{touchModeText, action.NVDATouchTwoFingerFlickUp, nvdaTouchScript{}},
+		{touchModeBrowse, action.NVDATouchFlickDown, nvdaTouchScript{kind: touchNextType, forward: true}},
+		{touchModeBrowse, action.NVDATouchFlickUp, nvdaTouchScript{kind: touchNextType}},
+		{touchModeBrowse, action.NVDATouchFlickRight, nvdaTouchScript{kind: touchNextElement, forward: true}},
+		{touchModeBrowse, action.NVDATouchTwoFingerFlickRight, nvdaTouchScript{}},
+		{touchModeBrowse, action.NVDATouchDoubleTap, nvdaTouchScript{kind: touchKey, key: "NVDA+numpadEnter"}},
+		{touchModeBrowse, action.NVDATouchTwoFingerDoubleTap, nvdaTouchScript{kind: touchKey, key: "NVDA+n"}},
+		{touchModeText, action.NVDATouchTap, nvdaTouchScript{kind: touchNewExplore}},
+		{touchModeText, action.NVDATouchHover, nvdaTouchScript{kind: touchExplore}},
+		{touchModeObject, action.NVDATouchTapAndHold, nvdaTouchScript{kind: touchRightClick}},
+	} {
+		if got := nvdaTouchScriptOf(c.mode, c.g); got != c.want {
+			t.Errorf("%s in %s: %+v, want %+v", c.g, c.mode.label(), got, c.want)
+		}
+	}
+	for _, s := range []nvdaTouchScript{{kind: touchKey, key: "NVDA+numpad8"}, {kind: touchKey, key: "numpad5"}, {kind: touchKey, key: "NVDA+n"}} {
+		if nvdaTouchDoc(nil, s) == "" {
+			t.Errorf("%+v has no description", s)
+		}
+	}
+}
+
 // With NVDA's braille display on (SetNVDABraille), braille's keys tell of
 // the display instead of saying there is none; NVDA says the same, and
 // shows what it says (ui.message) as a braille message, but with the

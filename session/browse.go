@@ -202,8 +202,14 @@ type nvdaState struct {
 	// (_calculateAutoScrollTimeout), and brailleScrollNext when its timer
 	// next scrolls the display forward (nvdaBrailleAutoScroll,
 	// nvdabraille.go); both are zero until then.
-	magnifier            magnifierState
-	magnifierConf        magnifierConfig
+	magnifier     magnifierState
+	magnifierConf magnifierConfig
+	// touch is NVDA's touch handler (NVDASettings.TouchScreen; see
+	// nvdatouch.go), and touchKey is set while a touch gesture runs a
+	// script NVDA binds a key to as well, through nvdaKey: it is no key
+	// pressed (no Num Lock, no command key spoken, no user binding).
+	touch                nvdaTouchState
+	touchKey             bool
 	brailleConf          brailleConfig
 	brailleScrollPending time.Time
 	brailleScrollEvery   time.Duration
@@ -812,6 +818,7 @@ func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
 func switchModeOnFocus(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) func() {
 	old := modeOf(st)
 	st.mode, st.auto = m, auto
+	nvdaTouchSync(a, st) // post_browseModeStateChange (nvdatouch.go)
 	if a == nil || old == m {
 		return func() {}
 	}
@@ -1998,7 +2005,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	processLocked(a)
 	st := a.nvda
-	pressed := numLockKey(st, parseKey(key))
+	pressed := parseKey(key)
+	if !st.touchKey {
+		pressed = numLockKey(st, pressed) // a touch gesture's script has no numpad key
+	}
 	toggle := toggleKeys[pressed.base]
 	// The same key as just before, with no other action between, within one
 	// batch of actions, is a repeated press (NVDA+F10 twice, NVDA+T three
@@ -2141,7 +2151,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// Speak command keys (NVDA+4): a command key's name, before it does
 	// anything.
-	speakCommandKey(a, pressed)
+	if !st.touchKey {
+		speakCommandKey(a, pressed)
+	}
 	// VoiceOver names a lone modifier key, with "Announce when a modifier
 	// key is pressed" on (vokeyannounce.go).
 	voModifierKey(a, pressed)
@@ -2341,7 +2353,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// key's own. A character key with single letter navigation off goes
 	// to the page (getAlternativeScript). In NVDA's own dialogs and message
 	// windows there is no browse mode document to ask.
-	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && !nvdaWindowOpen(st) && st.message == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+	if item, forward, ok := boundGesture(st, pressed); ok && !st.touchKey && st.recog == nil && !nvdaWindowOpen(st) && st.message == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		buf, err := vbufFor(a)
 		if err != nil {
@@ -2366,7 +2378,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// globalgestures.go), in any mode: the user's binding comes before
 	// NVDA's own global command for the key (getGlobalMapScripts), after
 	// the browse mode document's scripts and the focused field's.
-	if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, k, mode) {
+	if script, ok := boundGlobalScript(st, pressed); ok && !st.touchKey && globalScriptRuns(a, st, pressed, k, mode) {
 		result, err := runGlobalScript(a, st, script, mode, repeats)
 		if err != nil {
 			return true, nil, err

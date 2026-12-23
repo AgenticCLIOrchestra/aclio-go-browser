@@ -204,6 +204,9 @@ func screenReaderText(p preset.Preset) string {
 	if preset.Allows(p, action.TypeVOGesture) {
 		text += "\n\n" + fmt.Sprintf(voiceOverGestureGuide, action.TypeVOGesture)
 	}
+	if preset.Allows(p, action.TypeNVDATouch) {
+		text += "\n\n" + fmt.Sprintf(nvdaTouchGuide, action.TypeNVDATouch)
+	}
 	if preset.Allows(p, action.TypePress) {
 		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + voiceOverReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
 			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverKeysGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverFindGuide
@@ -1450,6 +1453,37 @@ and pausing speech ("twoFingerTap") have no simulated effect beyond cutting
 VoiceOver's speech off. The three-finger flicks ("threeFingerFlickDown" /
 "threeFingerFlickUp" / "threeFingerFlickRight" / "threeFingerFlickLeft")
 scroll the page one viewport (silent; (sound: boundary) at the limit).`
+
+// nvdaTouchGuide explains the nvdaTouch action (its type filled in), for a
+// preset that allows it (its NVDA has a touch screen).
+const nvdaTouchGuide = `The %s action makes one of NVDA's touch screen gestures, NVDA's alone as its
+keys are: VoiceOver's feed gets nothing of it, only what it did on the page.
+NVDA+Control+Alt+T turns NVDA's touch interaction off ("Touch interaction
+disabled") and on again ("Touch interaction enabled"); while it is off NVDA
+takes no gesture. What a flick does follows NVDA's touch mode:
+"threeFingerTap" cycles text mode, object mode and, in browse mode, browse
+mode, saying the mode ("text mode"); entering browse mode switches to browse
+mode and leaving it to object mode. "tap" and "hoverDown" (with a point, in
+viewport CSS pixels) read the object under the finger and make it the
+navigator object; "hover" reads it only when it changed. "doubleTap" is the
+navigator object's default action (NVDA+NumpadEnter), "tapAndHold" a right
+click at the review cursor and "twoFingerDoubleTap" the NVDA menu (NVDA+N).
+In object mode "flickUp" / "flickDown" go to the parent / first child
+(NVDA+Numpad8 / Numpad2), "twoFingerFlickRight" / "twoFingerFlickLeft" to the
+next / previous object (NVDA+Numpad6 / Numpad4), "flickRight" / "flickLeft" to
+the next / previous object in flow (NVDA+Numpad3 / Numpad9), and
+"twoFingerFlickUp" / "twoFingerFlickDown" pick the next / previous review
+mode. In text mode "flickUp" / "flickDown" move the review cursor by line,
+"flickLeft" / "flickRight" by character, "twoFingerFlickLeft" /
+"twoFingerFlickRight" by word, "hoverUp" says its word and
+"threeFingerFlickDown" reads from it to the end. In browse mode "flickDown" /
+"flickUp" select the next / previous element type ("default", then
+"headings", "tables", "links", "form fields", "lists", as NVDA's touch
+navigation elements are set), saying it, and "flickRight" / "flickLeft" move
+to the next / previous element of that type as its quick navigation key does
+(H for headings), or with "default" to the next / previous object in flow.
+A gesture the mode binds nothing to does nothing; in input help NVDA says the
+gesture's name and what it does.`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

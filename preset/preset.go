@@ -773,6 +773,12 @@ func Validate(p Preset) error {
 	if Allows(p, action.TypeVOGesture) && !p.Perceive.Focused {
 		errs = append(errs, fmt.Errorf("%s needs Perceive.Focused: without it there is no VoiceOver to hear the gesture", action.TypeVOGesture))
 	}
+	if Allows(p, action.TypeNVDATouch) && !p.Perceive.Focused {
+		errs = append(errs, fmt.Errorf("%s needs Perceive.Focused: without it there is no NVDA to hear the gesture", action.TypeNVDATouch))
+	}
+	if Allows(p, action.TypeNVDATouch) && (p.NVDASettings == nil || !p.NVDASettings.TouchScreen) {
+		errs = append(errs, fmt.Errorf("%s needs NVDASettings.TouchScreen: without a touch screen NVDA takes no touch gestures", action.TypeNVDATouch))
+	}
 	if p.NVDAModes != nil {
 		for _, m := range p.NVDAModes {
 			if _, err := action.ResolveNVDAMode(m); err != nil || m == "" {

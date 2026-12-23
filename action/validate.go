@@ -100,6 +100,8 @@ func validateData(d Data) error {
 			return err
 		}
 		return ValidateVOGestureModifier(d.Gesture, d.Modifier)
+	case NVDATouch:
+		return ValidateNVDATouch(d)
 	}
 	return nil
 }

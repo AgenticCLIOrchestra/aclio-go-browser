@@ -466,6 +466,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return voiceOverUserGesture(b, d.Gesture, d.Modifier) // a User command set's (vocommands.go)
 		}
 		return voiceOverGesture(b, d.Gesture) // VoiceOver's alone, as a VO key (votrackpad.go)
+	case action.NVDATouch:
+		return nvdaTouchGesture(b, d.Gesture, d.Point) // NVDA's alone, its touch screen (nvdatouch.go)
 	case action.ListArtifacts:
 		names, err := listArtifacts(b.artifactsDir)
 		if err != nil {
