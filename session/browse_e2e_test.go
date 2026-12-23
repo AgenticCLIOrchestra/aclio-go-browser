@@ -156,7 +156,7 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 	TakeAnnouncements(b)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	heading := []string{"heading", "level 2", "Content"}
-	linkFocus := []string{"visited", "link", "Skip to content"} // VoiceOver hears the link take focus
+	linkFocus := []string{"visited", "link", "Skip to content", "Blank", "web content"} // VoiceOver hears the link take focus, then the target (not focusable) clear it: the page
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -191,8 +191,8 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 	// the document has focus, which NVDA says in focus mode.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	nvda, vo, _ := browseStep(t, b, js(`location.hash = 'one'`))
-	if want := []string{"One", "link", "Menu", "Blank", "document"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("location.hash in focus mode: NVDA %q (VoiceOver %q), want NVDA %q", nvda, vo, want)
+	if want := []string{"One", "link", "Menu", "Blank", "document"}; !reflect.DeepEqual(nvda, want) || !sameSpeech(vo, []string{"Blank", "web content"}) {
+		t.Errorf("location.hash in focus mode: NVDA %q (VoiceOver %q), want NVDA %q, VoiceOver the page", nvda, vo, want)
 	}
 	// history.pushState changes the URL without scrolling: nothing.
 	if nvda, _, _ := browseStep(t, b, js(`history.pushState(null, '', '#main')`)); len(nvda) != 0 {

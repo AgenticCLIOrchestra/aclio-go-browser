@@ -215,7 +215,8 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	// listener fills a live region, which NVDA hears. mouseScrollUp goes
 	// back; mouseScrollLeft finds nothing to scroll. Input help says the
 	// script's description.
-	do(t, b, js(`document.body.innerHTML = '<div id="status" aria-live="polite"></div>'
+	// Replacing the page removes the focused field: VoiceOver says the page.
+	browseStep(t, b, js(`document.body.innerHTML = '<div id="status" aria-live="polite"></div>'
 		+ '<p id="top">Feed</p><div style="height: 4000px">Items</div>';
 		window.__wheel = [];
 		addEventListener('wheel', (e) => __wheel.push([e.deltaX, e.deltaY]));
