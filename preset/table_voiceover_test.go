@@ -7,11 +7,13 @@ import (
 	"testing"
 )
 
-// voCell is a focused grid cell named name at row, column of a 3 by 2 grid
-// named "People" (table 100), headed by its column's and row's headers.
+// voCell is a focused cell named name at row, column of a 3 by 2 table
+// named "People" (table 100), headed by its column's and row's headers. A
+// table, not a grid: a grid's focused cell is read as VoiceOver reads a
+// focused cell (gridFocusVoiceOver; see TestAnnounceVoiceOverGridFocusedCell).
 func voCell(id, row, column int, name, colHeader, rowHeader string) *FocusedElement {
-	return &FocusedElement{Role: ptr("gridcell"), Name: ptr(name), NodeID: id,
-		Context: []ContextItem{{Role: "grid", Name: "People", TableRows: 3, TableColumns: 2}, {Role: "row"}},
+	return &FocusedElement{Role: ptr("cell"), Name: ptr(name), NodeID: id,
+		Context: []ContextItem{{Role: "table", Name: "People", TableRows: 3, TableColumns: 2}, {Role: "row"}},
 		TableCell: &BrowseTableCell{Table: 100, Row: row, Column: column, GridRow: row, GridColumn: column,
 			RowSpan: 1, ColumnSpan: 1, ColumnHeaders: colHeader, RowHeaders: rowHeader, TableRows: 3, TableColumns: 2}}
 }
@@ -294,5 +296,89 @@ func TestAnnounceVoiceOverRowColumnNumbersOff(t *testing.T) {
 	}
 	if got, want := nvda(AnnounceAllSinceWith(age, ann, ann, "", off, nil, nil)), nvda(AnnounceAllSince(age, ann, ann, "", nil, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA: %q, want %q", got, want)
+	}
+}
+
+// A grid's cells and rows taking real focus (roving tabindex) are read as
+// its active row or cell is (gridFocusVoiceOver), and a row's or cell's
+// description is said: a cell's before its text, a row's after its name.
+// The focused cell's "selected" isn't said. The issue's recordings of real
+// VoiceOver with Chrome (macOS 26.7.3 and 27.2.1): case 40, a pivot table
+// whose cells take focus, and case 48, an active row with a description.
+func TestAnnounceVoiceOverGridFocusedCell(t *testing.T) {
+	rows := [][]string{{"Product category", "Product brand", "Sales"},
+		{"Audio & Video Accessories", "Alpine", "$318.9 K"}, {"Audio & Video Accessories", "Bose", "$201.4 K"}}
+	grid := ContextItem{Role: "grid", Name: "Product sales", TableRows: 3, TableColumns: 3, NodeID: 20}
+	// cell is the focused cell at row r, column c (from 1), its row named
+	// by its content.
+	cell := func(r, c int) *FocusedElement {
+		row := ContextItem{Role: "row", Name: strings.Join(rows[r-1], " ")}
+		return &FocusedElement{Role: ptr("gridcell"), Name: ptr(rows[r-1][c-1]), NodeID: 200 + 10*r + c,
+			Description: ptr("Drillable, press Enter to drill"), AXState: AXState{Selected: ptr(true), DescriptionFrom: "aria-describedby"},
+			Context: []ContextItem{{Role: "main"}, grid, {Role: "rowgroup"}, row},
+			TableCell: &BrowseTableCell{Table: 20, Row: r, Column: c, RowSpan: 1, ColumnSpan: 1,
+				ColumnHeaders: rows[0][c-1], TableRows: 3, TableColumns: 3}}
+	}
+	button := &FocusedElement{Role: ptr("button"), Name: ptr("Refresh"), NodeID: 5}
+	const drill = "Drillable, press Enter to drill"
+	for _, s := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"Tab", cell(2, 1), button, []string{drill, "Audio & Video Accessories", "column 1, row Audio & Video Accessories Alpine $318.9 K", "Product sales", "table", "3 columns, 3 rows"}},
+		{"ArrowDown", cell(3, 1), cell(2, 1), []string{drill, "Audio & Video Accessories", "column 1, row Audio & Video Accessories Bose $201.4 K"}},
+		{"ArrowRight", cell(3, 2), cell(3, 1), []string{drill, "Bose", "column 2, row Audio & Video Accessories Bose $201.4 K"}},
+	} {
+		if got := Announce(s.cur, s.prev, ""); !reflect.DeepEqual(got, s.want) {
+			t.Errorf("case 40, %s: %q, want %q", s.name, got, s.want)
+		}
+	}
+	// The VoiceOver cursor reaching the cell keeps the table navigation
+	// wording.
+	if got, want := AnnounceWith(cell(3, 2), cell(3, 1), "", VoiceOverOptions{Cursor: true}), []string{"Bose", "selected", "Product brand", "row 3 of 3, column 2 of 3", drill}; !reflect.DeepEqual(got, want) {
+		t.Errorf("cursor: %q, want %q", got, want)
+	}
+	// A description from title is the hint (helpTagOf), not said first.
+	titled := cell(3, 2)
+	titled.DescriptionFrom = "title"
+	if got, want := Announce(titled, cell(3, 1), ""), []string{"Bose", "column 2, row Audio & Video Accessories Bose $201.4 K"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("title description: %q, want %q", got, want)
+	}
+
+	// A focused row of a grid: its name, its description, "row", then the
+	// table; a row with no name says its content.
+	focusedRow := func(name, text, description string) *FocusedElement {
+		return &FocusedElement{Role: ptr("row"), Name: ptr(name), Text: ptr(text), Description: ptr(description), NodeID: 230,
+			Context: []ContextItem{grid, {Role: "rowgroup"}}}
+	}
+	if got, want := Announce(focusedRow("Bose", "", "Press Enter to open details"), button, ""), []string{"Bose", "Press Enter to open details", "row", "Product sales", "table", "3 columns, 3 rows"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("described row: %q, want %q", got, want)
+	}
+	if got, want := Announce(focusedRow("", "Audio & Video Accessories Bose $201.4 K", ""), cell(2, 1), ""), []string{"Audio & Video Accessories Bose $201.4 K", "row"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed row from a cell: %q, want %q", got, want)
+	}
+	// A tree grid's row taking focus isn't measured: as before.
+	treeRow := focusedRow("src 4 KB", "", "")
+	treeRow.Context = []ContextItem{{Role: "treegrid", Name: "Files", TableRows: 2, TableColumns: 2, NodeID: 30}}
+	if got, want := Announce(treeRow, button, ""), []string{"Files", "tree grid", "2 columns, 2 rows", "src 4 KB"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tree grid row: %q, want %q", got, want)
+	}
+
+	// Case 48: an active row named by its first cell, with an
+	// aria-description.
+	exports := &FocusedElement{Role: ptr("grid"), Name: ptr("List of scheduled exports"), NodeID: 40, TableRows: 2, TableColumns: 2,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("row"), Name: ptr("Audit walkthrough schedule"), NodeID: 41,
+			Description: ptr("Press Enter to open details"), AXState: AXState{DescriptionFrom: "aria-description"}}}
+	if got, want := Announce(exports, button, ""), []string{"Audit walkthrough schedule", "Press Enter to open details", "row", "List of scheduled exports", "table", "2 columns, 2 rows"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("case 48: %q, want %q", got, want)
+	}
+	// An active cell's description comes first, and its "selected" isn't
+	// said.
+	exports.ActiveDescendant = &ActiveDescendant{Role: ptr("gridcell"), Name: ptr("Weekly"), NodeID: 42, Description: ptr("Due Monday"),
+		AXState: AXState{Selected: ptr(true)}, Context: []ContextItem{{Role: "row", Name: "Audit walkthrough schedule Weekly"}},
+		TableCell: &BrowseTableCell{Table: 40, Row: 2, Column: 2, RowSpan: 1, ColumnSpan: 1}}
+	if got, want := Announce(exports, button, ""), []string{"Due Monday", "Weekly", "column 2, row Audit walkthrough schedule Weekly", "List of scheduled exports", "table", "2 columns, 2 rows"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("described active cell: %q, want %q", got, want)
 	}
 }

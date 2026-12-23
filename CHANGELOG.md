@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.403.1] - 2026-12-23
+
+### Fixed
+- VoiceOver reads a grid's (or tree grid's) cell taking real focus (roving tabindex), and a grid's row doing so, as it reads a grid's active row or cell, as real VoiceOver with Chrome does (recorded on macOS 26.7.3 and 27.2.1): the cell's text, then "column C, row" and its row's name, with no column header text, no "of" counts, and the table's name, "table" and size after the cell, said tabbing in and from a row, not from cell to cell. They had the table navigation wording, the table first: "Product sales table 3 columns, 3 rows Audio & Video Accessories selected Product category row 2 of 3, column 1 of 3 Drillable, press Enter to drill". In a grid Chromium names a row by its cells' text (`AXObject::SupportsNameFromContents`), so a row with no name of its own is said by its content; a focused row whose name is still empty says its text (`gridFocusVoiceOver` in `preset/table_voiceover.go`). The VoiceOver cursor reaching a cell, a tree grid's row taking focus and a focused column or row header keep their speech
+- VoiceOver says a grid's focused or active row's and cell's description, where it left it out: a cell's before its text ("Drillable, press Enter to drill Bose column 2, row Audio & Video Accessories Bose $201.4 K"), a row's after its name, before "row" ("Audit walkthrough schedule Press Enter to open details row List of scheduled exports table 2 columns, 2 rows"). Chromium gives a cell named by its contents no title on macOS ("Cell and list item titles are empty if they came from content", `ax_platform_node_cocoa.mm`), so VoiceOver reads its description first; a row named by `aria-labelledby` has a title. A description from `title` stays VoiceOver's hint. Not measured, so best guesses: a cell named by `aria-label` (its description first too), a cell with its own row header, tree grid rows and cells
+- VoiceOver no longer says "selected" for a grid's focused or active cell, as real VoiceOver with Chrome doesn't. NVDA is unchanged
+- Tests: `TestAnnounceVoiceOverGridFocusedCell` and `TestE2EVoiceOverGridFocusedCellDescriptions` (the issue's cases 40 and 48); `TestE2EVoiceOverGridCells`, `TestE2EFocusGridCells`, `TestE2EFocusGridCellsIndexText` and `TestE2EVoiceOverRowColumnNumbersOff` expect the new speech, and the table cell unit tests use a table's cells. README and the agent's guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.403.0] - 2026-12-23
 
 ### Added
@@ -5684,6 +5692,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.403.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.0...v0.403.1
 [0.403.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.402.1...v0.403.0
 [0.402.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.402.0...v0.402.1
 [0.402.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.401.0...v0.402.0

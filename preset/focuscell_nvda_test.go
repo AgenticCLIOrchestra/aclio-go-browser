@@ -81,7 +81,8 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 	// A selected cell: focus says no "selected" when its grid has it alone
 	// selected (getObjectPropertiesSpeech's getSelectedItemsCount(2) == 1),
 	// "selected" with two or more, or when the count is unknown. A header
-	// follows the same rule. VoiceOver says "selected" either way.
+	// follows the same rule. VoiceOver says "selected" either way for a
+	// table's cell, never for a grid's focused cell.
 	selectedCell := func(count int) *FocusedElement {
 		fe := gridCell(9, 100, 2, 1, "Ann", "Name")
 		fe.Selected, fe.NVDASelectedCells = ptr(true), count
@@ -124,13 +125,19 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 	if got := AnnounceNVDA(nil, nil, adCell(2), nil); !slices.Contains(got, "selected") {
 		t.Errorf("two selected, active descendant: %q, want \"selected\"", got)
 	}
-	// "selected" is VoiceOver's alone.
-	all := AnnounceAll(selectedCell(1), nil, "", nil, nil)
+	// "selected" is VoiceOver's alone for a table's cell; a grid's focused
+	// cell says it to neither (gridFocusVoiceOver).
+	tableCell := selectedCell(1)
+	tableCell.Role, tableCell.Context = ptr("cell"), []ContextItem{{Role: "table", Name: "People"}, {Role: "row"}}
+	all := AnnounceAll(tableCell, nil, "", nil, nil)
 	if i := slices.IndexFunc(all, func(a Announcement) bool { return a.Text == "selected" }); i < 0 || !all[i].VoiceOver || all[i].NVDA {
 		t.Errorf("AnnounceAll, only selected cell: %+v, want \"selected\" for VoiceOver only", all)
 	}
-	// VoiceOver words it its own way (see TestAnnounceVoiceOverTableCell).
-	if got, want := Announce(age, ann, ""), []string{"30", "Age", "row 2, column 2"}; !reflect.DeepEqual(got, want) {
+	if got := Announce(selectedCell(1), nil, ""); slices.Contains(got, "selected") {
+		t.Errorf("VoiceOver, selected grid cell: %q, want no \"selected\"", got)
+	}
+	// VoiceOver words it its own way (see TestAnnounceVoiceOverGridFocusedCell).
+	if got, want := Announce(age, ann, ""), []string{"30", "column 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver: %q, want %q", got, want)
 	}
 
