@@ -933,9 +933,11 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		}
 		var prevCtx []ContextItem
 		if prev != nil {
-			prevCtx = prev.Context
+			prevCtx = voFocusContext(prev)
 		}
-		ctx := cur.Context
+		// A menu's active descendant is VoiceOver's focus, the menu a
+		// container entered (voDescendantFocus).
+		ctx := voFocusContext(cur)
 		tree, nested, inTree := voOutlineOf(cur)
 		if inTree {
 			if voToAncestorRow(cur, prev) {
@@ -978,7 +980,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 			case voDialogRoles[c.Role]:
 				out = appendNonEmpty(out, c.Name, word, dialogSizeVoiceOver(c.DialogItems))
 			case voMenuAfterItem[c.Role]:
-				after = append(appendNonEmpty(nil, word, c.Name), after...)
+				after = append(appendNonEmpty(nil, word, c.Name, menuSizeVoiceOver(c.MenuItems)), after...)
 			case voGroupAfterItem(c):
 				trail = append(appendNonEmpty(nil, c.Name, word), trail...)
 			default:
@@ -992,9 +994,13 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		if inTree {
 			item = voOutlineRow(item, cur, nested)
 		}
+		ad := cur.ActiveDescendant
+		if voDescendantFocus(cur) {
+			item, ad = descendantIn(cur, ad), nil
+		}
 		out = append(out, announceElement(item, w, before)...)
 		out = append(out, after...)
-		switch ad := cur.ActiveDescendant; {
+		switch {
 		case ad == nil:
 		case ad.VoiceOverSelectMenu != nil:
 			out = append(out, voSelectMenuOpening(ad, w)...)
@@ -2311,10 +2317,53 @@ func listSizeVoiceOver(role string, items int) string {
 	return plural(items, "item", "items")
 }
 
+// voDescendantFocus reports whether VoiceOver's focus, fe focused, is fe's
+// active descendant, fe one of its containers: fe is a menu or menu bar
+// whose active descendant is inside it, there and not ignored. On macOS
+// Chromium posts NSAccessibilityFocusedUIElementChangedNotification for
+// the active descendant (BrowserAccessibilityManager's
+// GetFocusFromThisOrDescendantFrame and GetActiveDescendant, which keep fe
+// when it is missing or ignored; FireGeneratedEvent on
+// ACTIVE_DESCENDANT_CHANGED), but for a tree and an editable combo box
+// (VoiceOverEditableComboBox). Real VoiceOver with Chrome, recorded on
+// macOS 26.7.3 and 27.2.1, says a focused menu pointing at its first item
+// as "Summarize menu item (1 of 5) menu Options 5 items": the item, then
+// the menu as any menu entered (voMenuAfterItem), with its items' explicit
+// set size (ContextItem.MenuItems). Only menus are measured: another role
+// (a list box; a grid: gridFocusVoiceOver; a tree: voOutlineOf) and a
+// native <select>'s dropdown (voSelectMenu) keep their speech.
+func voDescendantFocus(fe *FocusedElement) bool {
+	ad := fe.ActiveDescendant
+	if ad == nil || ad.Missing || ad.Ignored || ad.Outside || ad.VoiceOverSelectMenu != nil || !voMenuAfterItem[deref(fe.Role)] {
+		return false
+	}
+	_, _, inTree := voOutlineOf(fe)
+	return !inTree
+}
+
+// voFocusContext is the containers, outermost first, of VoiceOver's focus
+// with fe focused: fe's Context, or with its active descendant the focus
+// (voDescendantFocus) fe too, with the count of items VoiceOver says for
+// it when the item, its child, has an explicit aria-setsize
+// (ContextItem.MenuItems), then the item's own ancestors inside fe.
+func voFocusContext(fe *FocusedElement) []ContextItem {
+	if !voDescendantFocus(fe) {
+		return fe.Context
+	}
+	ad := fe.ActiveDescendant
+	ctx := itemContextOf(fe)
+	if ad.AriaSetSize && len(ad.Context) == 0 {
+		ctx[len(ctx)-1].MenuItems = derefInt(ad.SetSize)
+	}
+	return append(ctx, ad.Context...)
+}
+
 // voMenuAfterItem are the roles of the containers VoiceOver with Chrome
 // says after the item, not before it, as focus enters them: their role
 // word and their name if any, the innermost first, with no count of menu
-// items; the item keeps its own "N of M" (not one in a group said with
+// items unless it is a focused menu whose items have an explicit
+// aria-setsize ("menu", "Options", "5 items"; ContextItem.MenuItems,
+// voDescendantFocus); the item keeps its own "N of M" (not one in a group said with
 // its place, whose menu isn't said: voListGroupWords). Real VoiceOver with
 // Chrome,
 // recorded on macOS 26.7.3 with Chrome 158, says opening a menu button's

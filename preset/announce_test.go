@@ -206,7 +206,7 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		{"active descendant", &FocusedElement{Role: ptr("menu"), Name: ptr("File"), NodeID: 6,
 			ActiveDescendant: &ActiveDescendant{Role: ptr("menuitemcheckbox"), Name: ptr("Wrap"), NodeID: 7, AXState: AXState{Checked: ptr("true")}}},
 			custom(VoiceOverControlMenuItem, VoiceOverPartStatus, VoiceOverPartName),
-			[]string{"File", "menu", "checked", "Wrap"}},
+			[]string{"checked", "Wrap", "menu", "File"}},
 	} {
 		lang := Language("")
 		if strings.HasSuffix(c.name, "en-GB") {
@@ -332,8 +332,9 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("View"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("menu")}}, []string{"View", "menu item", "menu bar"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"Open", "menu item", "menu"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{"Open", "menu item"}},
-		// An active-descendant item with no context of its own is inside the focused menu.
-		{&FocusedElement{Role: ptr("menu"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}}, []string{"More", "menu", "Facts", "collapsed", "submenu"}},
+		// A focused menu's active descendant is VoiceOver's focus, the menu a
+		// container entered, said after it (voDescendantFocus).
+		{&FocusedElement{Role: ptr("menu"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}}, []string{"Facts", "collapsed", "submenu", "menu", "More"}},
 		{&FocusedElement{Role: ptr("listbox"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu")}}}, []string{"More", "list box", "Facts", "menu item"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), Value: ptr("No file chosen"), AXState: AXState{InputType: "file"}}, []string{"No file chosen", "Photo", "file upload button"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Password"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"Password", "secure edit text"}},
@@ -1861,5 +1862,53 @@ func TestAnnounceVoiceOverContainersOnEntry(t *testing.T) {
 		Context: []ContextItem{main, {Role: "group", Name: "Delivery", VoiceOverPosInSet: 1, VoiceOverSetSize: 1}}}
 	if got, want := AnnounceAtWith(fieldset, start, start.Context, "", VoiceOverOptions{}), []string{"Express", "radio button", "1 of 2", "Delivery", "group"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("fieldset = %q, want %q", got, want)
+	}
+}
+
+// A focused menu with an active descendant: VoiceOver's focus is the item
+// (Chromium's focus on macOS), the menu a container entered, said after it
+// with its items' explicit set size (voDescendantFocus, case 50).
+func TestAnnounceVoiceOverFocusedMenuActiveDescendant(t *testing.T) {
+	main := ContextItem{Role: "main"}
+	more := &FocusedElement{Role: ptr("button"), Name: ptr("More actions"), NodeID: 1, Context: []ContextItem{main}}
+	inDialog := []ContextItem{main, {Role: "dialog", Name: "Column chart"}}
+	menu := func(ad *ActiveDescendant) *FocusedElement {
+		return &FocusedElement{Role: ptr("menu"), Name: ptr("Options"), NodeID: 2, Context: inDialog, ActiveDescendant: ad}
+	}
+	summarize := menu(&ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Summarize"), NodeID: 3, PosInSet: ptr(1), SetSize: ptr(5), AriaSetSize: true})
+	ask := menu(&ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Ask about this"), NodeID: 4, PosInSet: ptr(2), SetSize: ptr(5), AriaSetSize: true})
+	// No aria-setsize: VoiceOver counts the items itself, and says no count
+	// for the menu.
+	counted := menu(&ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Summarize"), NodeID: 3, PosInSet: ptr(1), SetSize: ptr(3)})
+	// An item in a group in the menu: the group is said, not the menu; the
+	// item keeps its explicit position.
+	grouped := menu(&ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Product rating"), NodeID: 5, PosInSet: ptr(1), SetSize: ptr(2), AriaSetSize: true,
+		AXState: AXState{HasPopup: ptr("dialog")}, Context: []ContextItem{{Role: "group", Name: "Drill down"}}})
+	// A missing active descendant leaves the menu the focus.
+	missing := menu(&ActiveDescendant{Missing: true})
+	// A menu bar follows the same rule.
+	bar := &FocusedElement{Role: ptr("menubar"), Name: ptr("Main"), NodeID: 6, Context: []ContextItem{main},
+		ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("File"), NodeID: 7, PosInSet: ptr(1), SetSize: ptr(3), AriaSetSize: true}}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"case 50: Enter", summarize, more, []string{"Column chart", "dialog", "Summarize", "menu item", "1 of 5", "menu", "Options", "5 items"}},
+		{"case 50: ArrowDown", ask, summarize, []string{"Ask about this", "menu item", "2 of 5"}},
+		{"no aria-setsize", counted, more, []string{"Column chart", "dialog", "Summarize", "menu item", "1 of 3", "menu", "Options"}},
+		{"item in a group", grouped, more, []string{"Column chart", "dialog", "Product rating", "button", "1 of 2", "Drill down", "group"}},
+		{"missing active descendant", missing, more, []string{"Column chart", "dialog", "Options", "menu"}},
+		{"menu bar", bar, more, []string{"File", "menu item", "1 of 3", "menu bar", "Main", "3 items"}},
+	} {
+		if got := AnnounceAtWith(c.cur, c.prev, c.prev.Context, "", VoiceOverOptions{}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceAtWith = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// A list box keeps its speech (not measured).
+	fruit := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 8, Context: []ContextItem{main},
+		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 9, PosInSet: ptr(1), SetSize: ptr(3), AriaSetSize: true}}
+	if got, want := AnnounceAtWith(fruit, more, more.Context, "", VoiceOverOptions{}), []string{"Fruit", "list box", "Apple", "1 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list box = %q, want %q", got, want)
 	}
 }

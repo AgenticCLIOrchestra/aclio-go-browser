@@ -624,6 +624,13 @@ type ContextItem struct {
 	// it ("dialog", "with 2 items"; dialogSizeVoiceOver). 0 when it isn't
 	// known (or the dialog has none). Not part of the JSON.
 	DialogItems int `json:"-"`
+	// MenuItems is, for a focused menu or menu bar VoiceOver takes as a
+	// container of its active descendant (voDescendantFocus), the
+	// explicit aria-setsize of that item, a direct child of it
+	// (ActiveDescendant.AriaSetSize): VoiceOver says it after the menu's
+	// name ("menu", "Options", "5 items"). 0 for none: no count. Not part
+	// of the JSON.
+	MenuItems int `json:"-"`
 	// ChromeRole is Chromium's internal role when Role stands in for one,
 	// as FocusedElement's: set on the date, time or media element an
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.
@@ -672,6 +679,11 @@ type ActiveDescendant struct {
 	// NVDAPosInSet and NVDASetSize are as FocusedElement's.
 	NVDAPosInSet int `json:"-"`
 	NVDASetSize  int `json:"-"`
+	// AriaSetSize is set when it has a non-empty aria-setsize, which
+	// Chromium lists to VoiceOver as AXARIASetSize (an item-like role):
+	// SetSize is then Chromium's, and VoiceOver says it as its focused
+	// menu's count of items (ContextItem.MenuItems). Not part of the JSON.
+	AriaSetSize bool `json:"-"`
 	// NVDASelectedCells is as FocusedElement's, set when the cell or header is
 	// selected (an active descendant is focusable to NVDA).
 	NVDASelectedCells int    `json:"-"`

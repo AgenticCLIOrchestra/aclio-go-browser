@@ -217,6 +217,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		ad.AccessKey = caret.Descendant.AccessKey
 		ad.BrailleLabel, ad.BrailleRoleDescription = caret.Descendant.BrailleLabel, caret.Descendant.BrailleRoleDescription
 		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
+		ad.AriaSetSize = ariaSetSizeListed(ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -325,6 +326,19 @@ func ariaPosition(pos, size *int, role *string, chromeRole string, d describedFr
 		return pos, size
 	}
 	return &chromePos, &chromeSize
+}
+
+// ariaSetSizeListed reports whether Chromium lists AXARIASetSize to
+// VoiceOver for an element with roles role and chromeRole, attributes d
+// and Chromium's position chromePos of chromeSize (as ariaPosition's, which
+// then gives that position): an item-like role with a kSetSize,
+// which Blink gives for any non-empty aria-setsize
+// (AXObject::SerializeListAttributes; ax_platform_node_cocoa.mm,
+// internalAccessibilityAttributeNames). VoiceOver then says the size as
+// its menu's count of items (preset.ActiveDescendant.AriaSetSize).
+func ariaSetSizeListed(role *string, chromeRole string, d describedFrom, chromePos, chromeSize int) bool {
+	return role != nil && (itemLike(*role) || itemLike(chromeRole)) && chromePos > 0 && chromeSize > 0 &&
+		d.AriaSetSize != nil && *d.AriaSetSize != ""
 }
 
 // descriptionFrom is where an element's accessible description desc came
