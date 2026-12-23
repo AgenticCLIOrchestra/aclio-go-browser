@@ -905,7 +905,25 @@ func hasPlatformChild(b *vbuf, i int) bool {
 // inMenu reports whether node i's nearest ancestor that the tree names (not
 // ignored, not a plain generic wrapper) has role "menu".
 func inMenu(b *vbuf, i int) bool {
-	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
+	_, r := namedAncestor(b, b.nodes[i].parent)
+	return r == "menu"
+}
+
+// inMenuGroup reports whether node i's nearest named ancestor is a group
+// whose nearest named ancestor is a menu.
+func inMenuGroup(b *vbuf, i int) bool {
+	p, r := namedAncestor(b, b.nodes[i].parent)
+	if r != "group" {
+		return false
+	}
+	_, r = namedAncestor(b, b.nodes[p].parent)
+	return r == "menu"
+}
+
+// namedAncestor is the nearest ancestor from p up that the tree names (not
+// ignored, not a plain generic wrapper) and its role; -1 and "" for none.
+func namedAncestor(b *vbuf, p int) (int, string) {
+	for ; p >= 0; p = b.nodes[p].parent {
 		n := b.nodes[p].ax
 		if n.Ignored {
 			continue
@@ -914,9 +932,9 @@ func inMenu(b *vbuf, i int) bool {
 		if r == nil || *r == "generic" || *r == "none" || *r == "" {
 			continue
 		}
-		return *r == "menu"
+		return p, *r
 	}
-	return false
+	return -1, ""
 }
 
 func browseField(b *vbuf, i int) preset.BrowseField {
@@ -925,7 +943,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		return preset.BrowseField{}
 	}
 	ax := axFromNode(n)
-	f := preset.BrowseField{AXState: ax.State, InMenu: inMenu(b, i)}
+	f := preset.BrowseField{AXState: ax.State, InMenu: inMenu(b, i), InMenuGroup: inMenuGroup(b, i)}
 	// An internal role for which noBrowseRole holds (the "generic"
 	// fallback: a <dl>, a <legend>, a <ruby>, …; and <math>) keeps no role
 	// in the buffers, as before: NVDA's and VoiceOver's wording there (and

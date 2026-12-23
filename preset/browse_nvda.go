@@ -68,6 +68,10 @@ type BrowseField struct {
 	// InMenu is set when its nearest named ancestor is a menu: a menuitem
 	// there that opens a popup is VoiceOver's "submenu".
 	InMenu bool
+	// InMenuGroup is set when its nearest named ancestor is a group whose
+	// nearest named ancestor is a menu: a menuitem there that opens a dialog
+	// is VoiceOver's "button", as in a menu.
+	InMenuGroup bool
 	// InTreeGrid is set for a row whose table is a treegrid: a tree view
 	// item to NVDA (Chromium's ROLE_SYSTEM_OUTLINEITEM), whose start says
 	// whether it is expanded or collapsed and its level (NVDABrowseEnter).

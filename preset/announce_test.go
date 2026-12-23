@@ -313,6 +313,14 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}, []string{"Facts", "collapsed", "submenu", "menu"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("true"), Expanded: ptr(true)}}, []string{"Facts", "expanded", "submenu", "menu"}},
 		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Ruler"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu")}}, []string{"Ruler", "menu item", "menu"}},
+		// One that opens a dialog is a "button" (measured), in a menu or in
+		// a group in one; "listbox" wasn't measured and stays "submenu".
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Schedule export"), Context: inMenu, AXState: AXState{HasPopup: ptr("dialog")}, PosInSet: ptr(4), SetSize: ptr(7)}, []string{"Schedule export", "button", "4 of 7", "menu"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Product rating"), Context: []ContextItem{{Role: "menu"}, {Role: "group", Name: "Drill down"}}, AXState: AXState{HasPopup: ptr("dialog")}, PosInSet: ptr(1), SetSize: ptr(2)}, []string{"Product rating", "button", "1 of 2", "menu", "Drill down", "group"}},
+		// Unmeasured: a dialog item in a menu bar or with no menu stays "menu item".
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Prefs"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Prefs", "menu item", "menu bar"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Lone"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Lone", "menu item"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Pick"), Context: inMenu, AXState: AXState{HasPopup: ptr("listbox")}}, []string{"Pick", "submenu", "menu"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("View"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("menu")}}, []string{"View", "menu item", "menu bar"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"Open", "menu item", "menu"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{"Open", "menu item"}},

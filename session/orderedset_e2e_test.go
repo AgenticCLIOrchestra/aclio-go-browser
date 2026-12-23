@@ -54,9 +54,9 @@ const orderedSetPage = `<!doctype html><title>Sets</title>
 // aria-posinset or aria-setsize, when Chromium gives VoiceOver its numbers
 // too (AXARIAPosInSet / AXARIASetSize): options each wrapped in a <div> are
 // "3 of 5" to NVDA (Chromium looks through the wrappers), "1 of 1" to
-// VoiceOver; a menu's items of every kind are one set; a flattened tree is
-// split by aria-level; aria-posinset and aria-setsize combine with the
-// count, for both readers. NVDA+Tab and object navigation read the same
+// VoiceOver; a menu's items of every kind are one set, for both; a
+// flattened tree is split by aria-level; aria-posinset and aria-setsize
+// combine with the count, for both readers. NVDA+Tab and object navigation read the same
 // position.
 func TestE2ENVDAPosition(t *testing.T) {
 	e2e(t)
@@ -95,10 +95,10 @@ func TestE2ENVDAPosition(t *testing.T) {
 	key("NVDA+Tab", []string{"Leek", "list item", "focused", "selected", "4 of 5"})
 	// Focus entering the menu says nothing for it in NVDA, which cancels its
 	// speech instead (preset.NVDAFocusCancel). VoiceOver with Chrome says it
-	// after the item, which keeps its position (VoiceOver's own count: the
-	// only menuitemcheckbox), with no count of items
-	// (preset.voMenuAfterItem).
-	focus("#wrap", []string{"Wrap", "not checked", "2 of 3"}, []string{"Wrap", "unchecked", "menu item", "1 of 1", "menu", "Edit", onIn("menu item", "menu"), menuItemHint})
+	// after the item, which keeps its position (VoiceOver's own count, among
+	// the menu's items of every kind and its separators), with no count of
+	// items (preset.voMenuAfterItem).
+	focus("#wrap", []string{"Wrap", "not checked", "2 of 3"}, []string{"Wrap", "unchecked", "menu item", "2 of 3", "menu", "Edit", onIn("menu item", "menu"), menuItemHint})
 	// VoiceOver says nothing of the tree as focus enters it (preset.voOutlineOf).
 	focus("#bgo", []string{"Files", "tree view", "level 2", "b dot go", "2 of 2"}, []string{"b.go", "selected", "outline row", "3 of 5", onIn("outline row", "outline")})
 	focus("#readme", []string{"readme", "1 of 1", "level 2"}, []string{"readme", "selected", "outline row", "5 of 5", onIn("outline row", "outline")})

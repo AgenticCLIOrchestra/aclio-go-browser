@@ -177,7 +177,13 @@ const (
 	// comment 10, 2023-11-30) "Submenus now correctly announced as
 	// "submenu" by VO" (macOS 14.1.1, Chrome 119 and Safari 17.1), as the
 	// native menu's "Facts, submenu" (comment 8). Medium confidence: a bug
-	// verification, not an Apple document.
+	// verification, not an Apple document. A menu item that opens a dialog
+	// (aria-haspopup="dialog") is a "button" instead, in a menu or in a
+	// group in one (real VoiceOver with Chrome, measured on macOS 26.7.3 and
+	// 27.2.1: "Schedule export button (4 of 7)", "Product rating button
+	// Drill down group (1 of 2)"): Chromium keeps its menu item role and
+	// gives the popup's type as AXPopupValue, which VoiceOver words.
+	// "listbox", "tree" and "grid" weren't measured, so stay "submenu".
 	voSubmenuWord = "submenu"
 	// voColorWellWord is a colour input's (Chromium's ColorWell): AXColorWell.
 	// Medium confidence.
@@ -1124,6 +1130,9 @@ type element struct {
 	// inMenu is set when its parent is a menu (role "menu"): a menuitem there
 	// that opens a popup is a "submenu" (voSubmenuWord).
 	inMenu bool
+	// inMenuGroup is set when its parent is a group whose parent is a menu: a
+	// menuitem there that opens a dialog is a "button", as directly in a menu.
+	inMenuGroup bool
 	// inTreeGrid is set for a row whose table is a treegrid
 	// (treeGridRowNVDA): a tree view item to NVDA.
 	inTreeGrid bool
@@ -1211,6 +1220,13 @@ func nameFrom(sources []NameSource) string {
 	return ""
 }
 
+// parentIsMenuGroup reports whether the nearest ancestor in ctx (outermost
+// first) is a group whose own parent is a menu.
+func parentIsMenuGroup(ctx []ContextItem) bool {
+	n := len(ctx)
+	return n > 1 && ctx[n-1].Role == "group" && ctx[n-2].Role == "menu"
+}
+
 // parentIsMenu reports whether the nearest ancestor in ctx (outermost
 // first) is a menu.
 func parentIsMenu(ctx []ContextItem) bool {
@@ -1235,7 +1251,7 @@ func treeGridRowNVDA(role string, ctx []ContextItem) bool {
 
 func elementOf(fe *FocusedElement) element {
 	return element{
-		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), inTreeGrid: fe.InTreeGrid || treeGridRowNVDA(deref(fe.Role), fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
+		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), inMenuGroup: parentIsMenuGroup(fe.Context), inTreeGrid: fe.InTreeGrid || treeGridRowNVDA(deref(fe.Role), fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
@@ -1252,6 +1268,8 @@ func elementOf(fe *FocusedElement) element {
 func descendantIn(fe *FocusedElement, ad *ActiveDescendant) element {
 	e := descendantOf(ad)
 	e.inMenu = parentIsMenu(ad.Context) || (len(ad.Context) == 0 && deref(fe.Role) == "menu")
+	e.inMenuGroup = parentIsMenuGroup(ad.Context) ||
+		(len(ad.Context) == 1 && ad.Context[0].Role == "group" && deref(fe.Role) == "menu")
 	return e
 }
 
@@ -2178,7 +2196,10 @@ func roleWord(e element, w wording) string {
 			return separatorOrientation(e) + " " + w.roles[e.role]
 		}
 	case "menuitem":
-		if h := deref(e.state.HasPopup); e.inMenu && h != "" && h != "false" {
+		switch h := deref(e.state.HasPopup); {
+		case h == "dialog" && (e.inMenu || e.inMenuGroup):
+			return w.roles["button"]
+		case e.inMenu && h != "" && h != "false":
 			return voSubmenuWord
 		}
 	}
@@ -2499,7 +2520,7 @@ func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string 
 	if name == "" {
 		name = f.Content
 	}
-	e := element{role: f.Role, chromeRole: f.ChromeRole, name: f.Name, state: f.AXState, inMenu: f.InMenu, voImage: f.VoiceOverImageAnnotation}
+	e := element{role: f.Role, chromeRole: f.ChromeRole, name: f.Name, state: f.AXState, inMenu: f.InMenu, inMenuGroup: f.InMenuGroup, voImage: f.VoiceOverImageAnnotation}
 	role := roleWord(e, w)
 	if popupWord(e) != "" && !isComboBox(e) && deref(f.AXState.RoleDescription) == "" {
 		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop

@@ -465,3 +465,49 @@ func TestE2EVoiceOverLandmarkOnFocus(t *testing.T) {
 		t.Errorf("cursor in main, Tab: VoiceOver %q, want \"Note\", \"edit text\" first, no main", vo)
 	}
 }
+
+// A menu with separators and items that open dialogs, as real VoiceOver with
+// Chrome reads it (measured on macOS 26.7.3 and 27.2.1): the positions count
+// the separators among the menu's items (1 of 7, 3 of 7, …), and an item
+// with aria-haspopup="dialog" is a "button", one with "menu" a "submenu".
+// NVDA keeps Chromium's numbers, which leave separators out.
+func TestE2EVoiceOverMenuSeparatorsDialogItems(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="c38-btn" aria-haspopup="menu">More actions</button>'
+		+ '<div role="menu" aria-labelledby="c38-btn">'
+		+ '<button role="menuitem" id="sum" tabindex="-1">Summarize this tab</button>'
+		+ '<div role="separator"></div>'
+		+ '<button role="menuitem" id="export" aria-haspopup="menu" aria-expanded="false" tabindex="-1">Export</button>'
+		+ '<button role="menuitem" id="schedule" aria-haspopup="dialog" tabindex="-1">Schedule export</button>'
+		+ '<button role="menuitem" id="alert" aria-haspopup="dialog" tabindex="-1">Alert</button>'
+		+ '<div role="separator"></div>'
+		+ '<button role="menuitem" id="tz" aria-haspopup="dialog" tabindex="-1">Change time zone</button>'
+		+ '</div><div role="menu" aria-label="Pins"><div role="separator"></div>'
+		+ '<button role="menuitem" id="pinned" aria-posinset="2" aria-setsize="2" tabindex="-1">Pinned</button></div>'`))
+	do(t, b, js(`document.getElementById('c38-btn').focus()`))
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		id, name string
+		vo       []string
+		nvda     string
+	}{
+		{"sum", "Summarize this tab", []string{"Summarize this tab", "menu item", "1 of 7", "menu", "More actions"}, "1 of 5"},
+		{"export", "Export", []string{"Export", "collapsed", "submenu", "3 of 7"}, "2 of 5"},
+		{"schedule", "Schedule export", []string{"Schedule export", "button", "4 of 7"}, "3 of 5"},
+		{"alert", "Alert", []string{"Alert", "button", "5 of 7"}, "4 of 5"},
+		{"tz", "Change time zone", []string{"Change time zone", "button", "7 of 7"}, "5 of 5"},
+		// Explicit aria-posinset / aria-setsize keep Chromium's numbers, not
+		// the count with the separator (1 of 2).
+		{"pinned", "Pinned", []string{"Pinned", "menu item", "2 of 2"}, "2 of 2"},
+	} {
+		do(t, b, js(`document.getElementById('`+c.id+`').focus()`))
+		vo, nvda := heardBoth(t, b, c.name, 2*time.Second)
+		if len(vo) < len(c.vo) || !reflect.DeepEqual(vo[:len(c.vo)], c.vo) {
+			t.Errorf("%s: VoiceOver %q, want it to start %q", c.name, vo, c.vo)
+		}
+		if !slices.Contains(nvda, c.nvda) {
+			t.Errorf("%s: NVDA %q, want %q", c.name, nvda, c.nvda)
+		}
+	}
+}

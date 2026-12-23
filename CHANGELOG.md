@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.399.2] - 2026-12-23
+
+### Fixed
+- VoiceOver: a menu item with `aria-haspopup="dialog"` is a "button", not a "submenu", in a menu or in a group in one ("Schedule export · button · 4 of 7"; "Product rating · button · Drill down · group"), as real VoiceOver with Chrome says it (measured on macOS 26.7.3 and 27.2.1). Chromium keeps the menu item role and gives the popup type as `AXPopupValue`. `menu` and `true` stay "submenu"; `listbox`, `tree` and `grid`, and a dialog item in a menu bar or outside any menu, weren't measured and are unchanged
+- VoiceOver: a menu item in a `role="menu"` without `aria-posinset` / `aria-setsize` is counted among the menu's menu items of every kind and its separators, as real VoiceOver counts them (measured): a menu of 5 items and 2 separators says "Summarize this tab · menu item · 1 of 7", then "Export · collapsed · submenu · 3 of 7". Explicit ARIA values keep Chromium's numbers. An `<hr>` counts too (Blink gives it the same splitter role as `role="separator"`). Separators in a menu bar or in a group in a menu weren't measured and aren't counted. NVDA is unchanged (Chromium's ordered set leaves separators out)
+- README: VoiceOver's word for a menu item that opens a dialog, and its menu positions
+- Tests: new cases in `TestAnnounceRoles`; new `TestE2EVoiceOverMenuSeparatorsDialogItems`; `TestE2ENVDAPosition` expects VoiceOver to count a menu's checkbox item with its other items ("2 of 3")
+
 ## [0.399.1] - 2026-12-22
 
 ### Fixed
@@ -5610,6 +5618,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.399.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.1...v0.399.2
 [0.399.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.0...v0.399.1
 [0.399.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.1...v0.399.0
 [0.398.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.398.0...v0.398.1
