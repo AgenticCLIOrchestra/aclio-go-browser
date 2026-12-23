@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -295,13 +296,24 @@ func TestE2EVoiceOverCursorCaptionLink(t *testing.T) {
 <tr><td>A</td><td>B</td></tr>
 </table>
 <p>After</p>`), "/")
-	var all []string
-	for i := 0; i < 4; i++ {
-		_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
-		all = append(all, strings.Join(vo, " "))
-	}
-	if !strings.Contains(strings.Join(all[1:], "\n"), "link") {
-		t.Errorf("VO+Right never reached the caption's link: %q", all)
+	// The caption's text is the table's name, no stop; its link is.
+	for i, c := range []struct {
+		key   string
+		first string
+		next  string
+	}{
+		{"VO+ArrowRight", "Sales details", ""},
+		{"VO+ArrowRight", "Sales details", "link"},
+		{"VO+ArrowRight", "A", "column 1 of 2"},
+		{"VO+ArrowLeft", "details", "link"},
+	} {
+		_, vo, _ := browseStep(t, b, press(c.key))
+		if len(vo) == 0 || !strings.HasPrefix(vo[0], c.first) || (c.next != "" && !slices.Contains(vo, c.next)) {
+			t.Errorf("step %d (%s): got %q, want %q then %q", i, c.key, vo, c.first, c.next)
+		}
+		if slices.Contains(vo, "Sales") {
+			t.Errorf("step %d said the caption text alone: %q", i, vo)
+		}
 	}
 }
 

@@ -3333,6 +3333,11 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		if strings.TrimSpace(n.name) == "" {
 			return voSkip
 		}
+		if p := voNearestShown(t, n.parent); p >= 0 && voTableCaption(t, p) {
+			// The caption's own text is the table's name, said with it; only
+			// its links and controls are stops.
+			return voSkip
+		}
 		return voText
 	case "InlineTextBox", "LineBreak", "ListMarker":
 		// A list marker isn't an item of its own: its list item says it
