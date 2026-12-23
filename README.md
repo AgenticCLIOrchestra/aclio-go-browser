@@ -817,8 +817,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   - **Chrome's window, above the web area** (`session/vowindow.go`). Apple: "To exit an area or group, press
     VO-Shift-Up Arrow", "press VO-Shift-Escape to jump to the top level of the app you're in"
     ([keyboard commands](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac)).
-    **VO+Shift+ArrowUp**
-    at the page's top level (interacting with no group), and **VO+Shift+Escape** ("Jump to the top level") from
+    **VO+Shift+ArrowUp** at the page's top level (interacting with no group), and **VO+Shift+Escape** ("Jump to the top level") from
     anywhere in the page, unwinding every level at once (a control or table VoiceOver interacts with too), play
     `(sound: stop interacting)` and say "out of web content", as VO+Shift+ArrowUp says "out of <role>" for a group,
     then the web area as the cursor's item: its title, "web content". The cursor is then on the web area among the

@@ -12,7 +12,8 @@ import (
 // on a link.", "You are currently on a link, inside of a list.",
 // voiceOverLocation), then speaks the instructions for using it ("Speak
 // instructions for using the item in the VoiceOver cursor", on by default)
-// and its help tag ("When an item has a help tag": Speak Help). VO-Shift-N reads the hint again, VO-Shift-H the help tag.
+// and its help tag ("When an item has a help tag": Speak Help). VO-Shift-N
+// reads the hint again, VO-Shift-H the help tag.
 //
 // Chromium (ax_platform_node_cocoa.mm's AXHelp) gives VoiceOver an element's
 // description as the help tag unless it is from aria-describedby or
@@ -168,9 +169,8 @@ func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
 // for Chrome). No recording has it for another role: the menu item's
 // (voiceOverInstructions) has none, so it is a radio button's alone.
 // <inside> is voiceOverInside, nothing for an item directly in the page.
-// The transcript's other form, "You are
-// currently in a group." with no container, is a landmark's
-// (voiceOverInLandmark).
+// The transcript's other form, "You are currently in a group." with no
+// container, is a landmark's (voiceOverInLandmark).
 const voiceOverLocation = "You are currently on <a> <role><position><inside>."
 
 // VoiceOverWebArea is VoiceOver's English word for Chrome's root web area
@@ -560,17 +560,18 @@ func customActionsOf(e element, actions VoiceOverCustomActions) string {
 // list."), its instructions (or voiceOverDimmed), with no sentence on
 // leaving the web area after them (voiceOverInside), its access key
 // (accessKeyOf: "Access key available: S"), its custom actions as
-// s.actions ("When an item has custom actions") has them (customActionsOf: "Actions available"; after
-// the access key, low confidence for the order), then its help tag as
-// s.tags ("When an item has a help tag") has it: the help tag itself
-// (Speak Help, the default), VoiceOverHelpTagNotification in its place
-// (Speak Notification) or nothing (Do Nothing). A landmark VoiceOver reads
-// through has voiceOverInLandmark in place of the location and
-// instructions. With s.instructions false ("Speak instructions for using the
-// item in the VoiceOver cursor" off) it is the custom actions and the help
-// tag alone, each as its own setting has it: the location, instructions
-// and access key are taken for instructions (low confidence for the
-// location, the access key and the custom actions: Apple doesn't say).
+// s.actions ("When an item has custom actions") has them (customActionsOf:
+// "Actions available"; after the access key, low confidence for the
+// order), then its help tag as s.tags ("When an item has a help tag") has
+// it: the help tag itself (Speak Help, the default),
+// VoiceOverHelpTagNotification in its place (Speak Notification) or nothing
+// (Do Nothing). A landmark VoiceOver reads through has voiceOverInLandmark
+// in place of the location and instructions. With s.instructions false
+// ("Speak instructions for using the item in the VoiceOver cursor" off) it
+// is the custom actions and the help tag alone, each as its own setting has
+// it: the location, instructions and access key are taken for instructions
+// (low confidence for the location, the access key and the custom actions:
+// Apple doesn't say).
 func hintOf(e element, ctx []ContextItem, s hintSettings) []string {
 	if e.ignored {
 		return nil

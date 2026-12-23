@@ -599,8 +599,8 @@ To have it heard, the page needs a live region. VoiceOver says nothing either.
 After a pause on an item, VoiceOver speaks its hint: where the item is ("You
 are currently on a button.", "You are currently on
 an image, inside of a list.": the container the list, table or landmark the
-item is in, none for an item on the page itself; a radio button with its
-place, "a radio button,
+item is in, none for an item on the page itself; a radio button with its place,
+"a radio button,
 1 of 3"), how to use it ("To click this button, press Control-Option-Space.";
 a toggle button, checkbox or switch "To select or deselect this checkbox,
 …", a radio button "To select this option, …", a menu item "To choose this
