@@ -511,3 +511,50 @@ func TestE2EVoiceOverMenuSeparatorsDialogItems(t *testing.T) {
 		}
 	}
 }
+
+// Focus landing on a menu with an aria-activedescendant (case 50):
+// VoiceOver's focus is the item (Chromium's focus on macOS), the menu a
+// container entered, said after the item with its items' explicit set
+// size; with no aria-setsize, no count. ArrowDown says the next item alone.
+func TestE2EVoiceOverFocusedMenuActiveDescendant(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="before">More actions</button>'
+		+ '<div role="dialog" aria-label="Column chart"><div role="menu" id="opts" aria-label="Options" tabindex="0" aria-activedescendant="sum">'
+		+ '<div role="menuitem" id="sum" aria-posinset="1" aria-setsize="5">Summarize</div>'
+		+ '<div role="menuitem" id="ask" aria-posinset="2" aria-setsize="5">Ask about this</div></div></div>'
+		+ '<div role="menu" id="acts" aria-label="Actions" tabindex="0" aria-activedescendant="ren">'
+		+ '<div role="menuitem" id="ren">Rename</div><div role="menuitem">Copy</div><div role="menuitem">Delete</div></div>';
+		document.getElementById('opts').addEventListener('keydown', e => {
+			if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.setAttribute('aria-activedescendant', 'ask'); }
+		})`))
+	do(t, b, js(`document.getElementById('before').focus()`))
+	TakeAnnouncements(b)
+
+	from := func(said []string, first string) []string {
+		if i := slices.Index(said, first); i >= 0 {
+			return said[i:]
+		}
+		return nil
+	}
+	do(t, b, js(`document.getElementById('opts').focus()`))
+	vo, _ := heardBoth(t, b, "", 2*time.Second)
+	if len(vo) < 2 || vo[0] != "Column chart" || vo[1] != "dialog" {
+		t.Errorf("widget menu: VoiceOver %q, want Column chart · dialog first", vo)
+	}
+	if got, want := from(vo, "Summarize"), []string{"Summarize", "menu item", "1 of 5", "menu", "Options", "5 items"}; len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
+		t.Errorf("widget menu: VoiceOver %q, want %q after the dialog", vo, want)
+	}
+
+	do(t, b, press("ArrowDown"))
+	vo, _ = heardBoth(t, b, "", 2*time.Second)
+	if want := []string{"Ask about this", "menu item", "2 of 5"}; len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
+		t.Errorf("ArrowDown: VoiceOver %q, want %q", vo, want)
+	}
+
+	do(t, b, js(`document.getElementById('acts').focus()`))
+	vo, _ = heardBoth(t, b, "", 2*time.Second)
+	if got, want := from(vo, "Rename"), []string{"Rename", "menu item", "1 of 3", "menu", "Actions"}; len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) || slices.Contains(got, "3 items") {
+		t.Errorf("menu with no aria-setsize: VoiceOver %q, want %q, no count", vo, want)
+	}
+}

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.403.4] - 2026-12-23
+
+### Fixed
+- VoiceOver says a focused menu (or menu bar) with an `aria-activedescendant` after its active descendant, as a container entered, as real VoiceOver with Chrome does (recorded on macOS 26.7.3 and 27.2.1): focus landing on `role="menu"` "Options" in a dialog, pointing at its first item, says "Column chart dialog Summarize menu item 1 of 5 menu Options 5 items", not "Column chart dialog Options menu Summarize menu item 1 of 5". Chromium on macOS posts its focus change for the active descendant (`BrowserAccessibilityManagerMac::FireGeneratedEvent` keeps the element only for a tree and an editable combo box), so VoiceOver's focus is the item (`voDescendantFocus` in `preset/announce.go`). The menu says its items' count when the item, its child, has an explicit `aria-setsize`, which Chromium lists to VoiceOver (`AXARIASetSize`) only then (new `preset.ActiveDescendant.AriaSetSize` and `preset.ContextItem.MenuItems`, not in the JSON); with none, no count ("Rename menu item 1 of 3 menu Actions"). A missing or ignored active descendant leaves the menu the focus. Not measured, so left as they were: another role with an active descendant (a list box), a grid, a tree, a native `<select>`'s dropdown. The dialog's count ("with 1 item", which real VoiceOver doesn't say here) is unchanged, and NVDA is unchanged
+- Tests: new `TestAnnounceVoiceOverFocusedMenuActiveDescendant`, `TestAriaSetSizeListed` and `TestE2EVoiceOverFocusedMenuActiveDescendant` (the issue's case 50); `TestAnnounceRoles` and `TestAnnounceCustomOrder` expect the new speech. README is updated
+
 ## [0.403.3] - 2026-12-23
 
 ### Fixed
@@ -5706,6 +5712,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.403.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.3...v0.403.4
 [0.403.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.2...v0.403.3
 [0.403.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.1...v0.403.2
 [0.403.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.0...v0.403.1

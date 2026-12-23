@@ -432,3 +432,33 @@ func TestOrderedSetVoiceOverAria(t *testing.T) {
 		t.Errorf("no role: %v %v, want none", p, s)
 	}
 }
+
+// Chromium lists AXARIASetSize, which VoiceOver says as a focused menu's
+// count of items, only for an item-like role with a non-empty aria-setsize.
+func TestAriaSetSizeListed(t *testing.T) {
+	str := func(s string) *string { return &s }
+	for _, c := range []struct {
+		name       string
+		role       string
+		chromeRole string
+		pos, size  *string
+		chrome     [2]int
+		want       bool
+	}{
+		{"setsize", "menuitem", "MenuItem", str("1"), str("5"), [2]int{1, 5}, true},
+		{"setsize alone", "menuitem", "MenuItem", nil, str("5"), [2]int{1, 5}, true},
+		{"posinset alone", "menuitem", "MenuItem", str("1"), nil, [2]int{1, 3}, false},
+		{"no attributes", "menuitem", "MenuItem", nil, nil, [2]int{1, 3}, false},
+		{"empty", "menuitem", "MenuItem", nil, str(""), [2]int{1, 3}, false},
+		{"not item-like", "button", "Button", nil, str("5"), [2]int{0, 0}, false},
+		{"no Chromium position", "menuitem", "MenuItem", nil, str("5"), [2]int{0, 0}, false},
+	} {
+		role := c.role
+		if got := ariaSetSizeListed(&role, c.chromeRole, describedFrom{AriaPosInSet: c.pos, AriaSetSize: c.size}, c.chrome[0], c.chrome[1]); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	if ariaSetSizeListed(nil, "", describedFrom{AriaSetSize: str("2")}, 1, 2) {
+		t.Error("no role: listed, want not")
+	}
+}
