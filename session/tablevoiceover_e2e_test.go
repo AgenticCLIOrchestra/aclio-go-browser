@@ -290,29 +290,34 @@ func TestE2EVoiceOverCursorCaptionedTable(t *testing.T) {
 // is still reached by VO-Right.
 func TestE2EVoiceOverCursorCaptionLink(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Caption link</title>
+	for _, caption := range []string{
+		`Sales <a href="#more">details</a>`,
+		`<strong>Sales</strong> <a href="#more">details</a>`,
+	} {
+		b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Caption link</title>
 <table>
-<caption>Sales <a href="#more">details</a></caption>
+<caption>`+caption+`</caption>
 <tr><td>A</td><td>B</td></tr>
 </table>
 <p>After</p>`), "/")
-	// The caption's text is the table's name, no stop; its link is.
-	for i, c := range []struct {
-		key   string
-		first string
-		next  string
-	}{
-		{"VO+ArrowRight", "Sales details", ""},
-		{"VO+ArrowRight", "Sales details", "link"},
-		{"VO+ArrowRight", "A", "column 1 of 2"},
-		{"VO+ArrowLeft", "details", "link"},
-	} {
-		_, vo, _ := browseStep(t, b, press(c.key))
-		if len(vo) == 0 || !strings.HasPrefix(vo[0], c.first) || (c.next != "" && !slices.Contains(vo, c.next)) {
-			t.Errorf("step %d (%s): got %q, want %q then %q", i, c.key, vo, c.first, c.next)
-		}
-		if slices.Contains(vo, "Sales") {
-			t.Errorf("step %d said the caption text alone: %q", i, vo)
+		// The caption's text is the table's name, no stop; its link is.
+		for i, c := range []struct {
+			key   string
+			first string
+			next  string
+		}{
+			{"VO+ArrowRight", "Sales details", ""},
+			{"VO+ArrowRight", "Sales details", "link"}, // enters the table: name, then the link
+			{"VO+ArrowRight", "A", "column 1 of 2"},
+			{"VO+ArrowLeft", "details", "link"},
+		} {
+			_, vo, _ := browseStep(t, b, press(c.key))
+			if len(vo) == 0 || !strings.HasPrefix(vo[0], c.first) || (c.next != "" && !slices.Contains(vo, c.next)) {
+				t.Errorf("%q step %d (%s): got %q, want %q then %q", caption, i, c.key, vo, c.first, c.next)
+			}
+			if slices.Contains(vo, "Sales") {
+				t.Errorf("%q step %d said the caption text alone: %q", caption, i, vo)
+			}
 		}
 	}
 }

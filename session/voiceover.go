@@ -3333,7 +3333,7 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		if strings.TrimSpace(n.name) == "" {
 			return voSkip
 		}
-		if p := voNearestShown(t, n.parent); p >= 0 && voTableCaption(t, p) {
+		if voInCaptionText(t, i) {
 			// The caption's own text is the table's name, said with it; only
 			// its links and controls are stops.
 			return voSkip
@@ -3456,6 +3456,24 @@ func voTableCaption(t *voTree, i int) bool {
 	}
 	p := voNearestShown(t, t.nodes[i].parent)
 	return p >= 0 && slices.Contains(tableRoles, t.nodes[p].role) && t.nodes[p].nameFrom == "tablecaption"
+}
+
+// voInCaptionText reports whether node i sits in a table caption's text, at
+// any depth (<strong>, <em>… are roles of their own), not inside a link or
+// control of the caption.
+func voInCaptionText(t *voTree, i int) bool {
+	for p := t.nodes[i].parent; p >= 0; p = t.nodes[p].parent {
+		if t.nodes[p].ignored {
+			continue
+		}
+		if t.nodes[p].focusable {
+			return false
+		}
+		if voTableCaption(t, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // voHasFocusable reports whether node i has a focusable descendant.
