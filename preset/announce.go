@@ -914,8 +914,8 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 	}
 	out := []string{}
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
-		// A grid's active row or cell is VoiceOver's focus, said alone with
-		// its table after it.
+		// A grid's active or focused row or cell is VoiceOver's focus, said
+		// alone with its table after it.
 		if words, ok := gridFocusVoiceOver(cur, prev, w); ok {
 			return words
 		}

@@ -10,12 +10,15 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// VoiceOver on a grid: tabbing into it says the table's name, "table" and
-// size, then the cell's content, its column and row headers and its
-// coordinates; arrowing to the next column says the new column's header and
-// the coordinates, the row's header staying unsaid; arrowing down, the new
-// row's header. aria-rowcount gives the rows counted. NVDA's speech is its
-// own, as before.
+// VoiceOver on a grid whose cells take focus (roving tabindex): each cell is
+// read as a focused cell (preset's gridFocusVoiceOver), its text, its column
+// number and its row by name (in a grid Chromium names a row by its content,
+// the spans' text run together), then, tabbing in, the table's name, "table"
+// and size, aria-rowcount giving the rows counted; no header text, with
+// "Speak header when navigating across a table row" on or off. The
+// VoiceOver cursor keeps the table navigation wording: a cell's headers
+// when they change, and its coordinates. NVDA's speech is its own, as
+// before.
 func TestE2EVoiceOverGridCells(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -43,11 +46,11 @@ func TestE2EVoiceOverGridCells(t *testing.T) {
 		key      string
 		vo, nvda []string
 	}{
-		{"Tab", []string{"People", "table", "3 columns, 10 rows", "30", "Age", "Ann", "row 2 of 10, column 2 of 3"},
+		{"Tab", []string{"30", "column 2, row Ann30Oslo", "People", "table", "3 columns, 10 rows"},
 			[]string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
-		{"ArrowRight", []string{"Oslo", "City", "row 2 of 10, column 3 of 3"}, []string{"Oslo", "City", "column 3"}},
-		{"ArrowDown", []string{"Rome", "Bob", "row 3 of 10, column 3 of 3"}, []string{"Rome", "Bob", "row 3"}},
-		{"ArrowLeft", []string{"41", "Age", "row 3 of 10, column 2 of 3"}, []string{"41", "Age", "column 2"}},
+		{"ArrowRight", []string{"Oslo", "column 3, row Ann30Oslo"}, []string{"Oslo", "City", "column 3"}},
+		{"ArrowDown", []string{"Rome", "column 3, row Bob41Rome"}, []string{"Rome", "Bob", "row 3"}},
+		{"ArrowLeft", []string{"41", "column 2, row Bob41Rome"}, []string{"41", "Age", "column 2"}},
 	} {
 		do(t, b, press(c.key))
 		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
@@ -92,9 +95,9 @@ func TestE2EVoiceOverGridCells(t *testing.T) {
 		key      string
 		vo, nvda []string
 	}{
-		{"ArrowRight", []string{"Rome", "row 3 of 10, column 3 of 3"}, []string{"Rome", "City", "column 3"}},
-		{"ArrowUp", []string{"Oslo", "Ann", "row 2 of 10, column 3 of 3"}, []string{"Oslo", "Ann", "row 2"}},
-		{"ArrowLeft", []string{"30", "row 2 of 10, column 2 of 3"}, []string{"30", "Age", "column 2"}},
+		{"ArrowRight", []string{"Rome", "column 3, row Bob41Rome"}, []string{"Rome", "City", "column 3"}},
+		{"ArrowUp", []string{"Oslo", "column 3, row Ann30Oslo"}, []string{"Oslo", "Ann", "row 2"}},
+		{"ArrowLeft", []string{"30", "column 2, row Ann30Oslo"}, []string{"30", "Age", "column 2"}},
 	} {
 		do(t, b, press(c.key))
 		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
@@ -103,6 +106,65 @@ func TestE2EVoiceOverGridCells(t *testing.T) {
 		}
 		if !reflect.DeepEqual(nvda, c.nvda) {
 			t.Errorf("header off, %s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+	}
+}
+
+// The issue's case 40, a pivot table whose cells take focus (roving
+// tabindex, the page setting aria-selected on the focused cell), each
+// described by aria-describedby: VoiceOver says a cell's description
+// first, then its text, "column C, row" and its row's name (its cells'
+// text: the rows have no name of their own), no "selected", and the table
+// after the cell tabbing in. Case 48, an aria-activedescendant grid whose
+// active row has an aria-description: its name, then its description,
+// then "row" and the table. As real VoiceOver with Chrome says them
+// (macOS 26.7.3 and 27.2.1); "and" and no "$" here, as VoiceOver names "&"
+// and "$" at its punctuation level (voiceover_punctuation.go).
+func TestE2EVoiceOverGridFocusedCellDescriptions(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button>Refresh</button><span id="drill" hidden>Drillable, press Enter to drill</span>'
+		+ '<div role="grid" aria-label="Product sales" id="g">'
+		+ '<div role="row"><div role="columnheader">Product category</div><div role="columnheader">Product brand</div><div role="columnheader">Sales</div></div>'
+		+ '<div role="row"><div role="gridcell" tabindex="0" aria-describedby="drill">Audio and Video Accessories</div><div role="gridcell" tabindex="-1" aria-describedby="drill">Alpine</div><div role="gridcell" tabindex="-1" aria-describedby="drill">318.9 K</div></div>'
+		+ '<div role="row"><div role="gridcell" tabindex="-1" aria-describedby="drill">Audio and Video Accessories</div><div role="gridcell" tabindex="-1" aria-describedby="drill">Bose</div><div role="gridcell" tabindex="-1" aria-describedby="drill">201.4 K</div></div>'
+		+ '</div>'
+		+ '<div role="grid" tabindex="0" aria-label="List of scheduled exports" aria-activedescendant="r1">'
+		+ '<div role="row"><div role="columnheader">Name</div><div role="columnheader">Format</div></div>'
+		+ '<div role="row" id="r1" aria-labelledby="n1" aria-description="Press Enter to open details"><div role="gridcell" id="n1">Audit walkthrough schedule</div><div role="gridcell">PDF</div></div>'
+		+ '</div>';
+		const g = document.getElementById('g');
+		g.addEventListener('focusin', e => {
+			g.querySelectorAll('[aria-selected]').forEach(c => c.removeAttribute('aria-selected'));
+			e.target.setAttribute('aria-selected', 'true');
+		});
+		g.addEventListener('keydown', e => {
+			const cell = e.target, row = cell.parentElement;
+			const col = [...row.children].indexOf(cell);
+			let next = null;
+			if (e.key === 'ArrowRight') next = cell.nextElementSibling;
+			if (e.key === 'ArrowDown') next = row.nextElementSibling && row.nextElementSibling.children[col];
+			if (!next) return;
+			e.preventDefault();
+			cell.tabIndex = -1;
+			next.tabIndex = 0;
+			next.focus();
+		});
+		document.querySelector('button').focus();`))
+	TakeAnnouncements(b)
+	const drill = "Drillable, press Enter to drill"
+	for _, c := range []struct {
+		key string
+		vo  []string
+	}{
+		{"Tab", []string{drill, "Audio and Video Accessories", "column 1, row Audio and Video Accessories Alpine 318.9 K", "Product sales", "table", "3 columns, 3 rows"}},
+		{"ArrowDown", []string{drill, "Audio and Video Accessories", "column 1, row Audio and Video Accessories Bose 201.4 K"}},
+		{"ArrowRight", []string{drill, "Bose", "column 2, row Audio and Video Accessories Bose 201.4 K"}},
+		{"Tab", []string{"Audit walkthrough schedule", "Press Enter to open details", "row", "List of scheduled exports", "table", "2 columns, 2 rows"}},
+	} {
+		do(t, b, press(c.key))
+		if vo, _ := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.vo)
 		}
 	}
 }

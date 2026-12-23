@@ -14,9 +14,9 @@ import (
 // numbers, the row's only when the row changed and the column's only when
 // the column did; a column header's sort changing as the button in it is
 // pressed (a focus ancestor's state) and a description's text changing are
-// spoken; a button's text changing isn't. VoiceOver says its cells' headers
-// and coordinates its own way (TestE2EVoiceOverGridCells), and none of the
-// rest.
+// spoken; a button's text changing isn't. VoiceOver reads its focused cells
+// as focused cells, its row by name (TestE2EVoiceOverGridCells), and none of
+// the rest.
 func TestE2EFocusGridCells(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -38,8 +38,8 @@ func TestE2EFocusGridCells(t *testing.T) {
 		id       string
 		vo, nvda []string
 	}{
-		{"a30", []string{"People", "table", "2 columns, 3 rows", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
-		{"b41", []string{"41", "Bob", "row 3 of 3, column 2 of 2"}, []string{"41", "Bob", "row 3"}},
+		{"a30", []string{"30", "column 2, row Ann30", "People", "table", "2 columns, 3 rows"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
+		{"b41", []string{"41", "column 2, row Bob41"}, []string{"41", "Bob", "row 3"}},
 		{"bob", []string{"Bob", "row header", onIn("row header", "table")}, []string{"Bob", "row header", "Name", "column 1"}},
 		{"ann", []string{"Ann", "row header", onIn("row header", "table")}, []string{"Ann", "row header", "row 2"}},
 	} {
@@ -124,7 +124,9 @@ func TestE2EFocusGridCells(t *testing.T) {
 	// table (ia2Web's Treegrid), its size only on NVDA+Tab; a row is a tree
 	// view item, its role unspoken, its level first when it changed; a
 	// cell says its place, its row (no focus ancestor NVDA presents) not
-	// at all. VoiceOver's "tree grid" is unchanged.
+	// at all. VoiceOver's "tree grid" and its rows are unchanged; a focused
+	// cell is read as a grid's (gridFocusVoiceOver), the table said again
+	// after a row.
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<table role="treegrid" aria-label="Files">'
 		+ '<thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>'
 		+ '<tr role="row" tabindex="0" id="src" aria-level="1" aria-posinset="1" aria-setsize="2" aria-expanded="true"><td role="gridcell">src</td><td role="gridcell" tabindex="-1" id="srcsize">4 KB</td></tr>'
@@ -138,7 +140,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 	}{
 		{"src", []string{"Files", "tree grid", "2 columns, 3 rows", "src 4 KB", "expanded"}, []string{"Files", "table", "level 1", "src 4 KB", "expanded", "1 of 2"}},
 		{"docs", []string{"docs 1 KB", "collapsed"}, []string{"docs 1 KB", "collapsed", "2 of 2", "level 1"}},
-		{"srcsize", []string{"4 KB", "Size", "row 2 of 3, column 2 of 2"}, []string{"4 KB", "row 2", "Size", "column 2"}},
+		{"srcsize", []string{"4 KB", "column 2, row src 4 KB", "Files", "tree grid", "2 columns, 3 rows"}, []string{"4 KB", "row 2", "Size", "column 2"}},
 	} {
 		focus(c.id)
 		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
@@ -161,14 +163,15 @@ func TestE2EFocusGridCells(t *testing.T) {
 	// A selected cell: NVDA's focus drops "selected" while it is the only
 	// selected cell of its grid (getObjectPropertiesSpeech, the grid's
 	// getSelectedItemsCount being Chromium's nSelectedCells), says it once
-	// a second cell is selected too. VoiceOver says "selected" both times.
+	// a second cell is selected too. VoiceOver says it neither time, as for
+	// any focused grid cell.
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="grid" aria-label="Picks"><div role="row">'
 		+ '<span role="gridcell" tabindex="-1" id="p1" aria-selected="true">Ann</span>'
 		+ '<span role="gridcell" tabindex="-1" id="p2" aria-selected="false">Bob</span></div></div>')`))
 	focus("save")
 	TakeAnnouncements(b)
 	focus("p1")
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Picks", "table", "2 columns, 1 row", "Ann", "selected", "row 1 of 1, column 1 of 2"}) ||
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Ann", "column 1, row AnnBob", "Picks", "table", "2 columns, 1 row"}) ||
 		!reflect.DeepEqual(nvda, []string{"Picks", "table", "Ann", "row 1", "column 1"}) {
 		t.Errorf("only selected cell: VoiceOver %q, NVDA %q", vo, nvda)
 	}
@@ -176,7 +179,7 @@ func TestE2EFocusGridCells(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	TakeAnnouncements(b)
 	focus("p2")
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Bob", "selected", "row 1 of 1, column 2 of 2"}) ||
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Bob", "column 2, row AnnBob"}) ||
 		!reflect.DeepEqual(nvda, []string{"Bob", "selected", "column 2"}) {
 		t.Errorf("two selected cells: VoiceOver %q, NVDA %q", vo, nvda)
 	}
@@ -384,10 +387,10 @@ func TestE2EFocusGridCellsIndexText(t *testing.T) {
 		id       string
 		vo, nvda []string
 	}{
-		{"m1", []string{"Week", "table", "2 columns, 3 rows", "Mail", "Task", "row 2 of 3, column 1 of 2"}, []string{"Week", "table", "Mail", "A Monday", "Task"}},
-		{"m2", []string{"3", "Hours", "row 2 of 3, column 2 of 2"}, []string{"3", "B 2", "Hours"}},
-		{"t2", []string{"2", "row 3 of 3, column 2 of 2"}, []string{"2", "B Tuesday"}},
-		{"t1", []string{"Call", "Task", "row 3 of 3, column 1 of 2"}, []string{"Call", "Task", "column 1"}},
+		{"m1", []string{"Mail", "column 1, row Mail3", "Week", "table", "2 columns, 3 rows"}, []string{"Week", "table", "Mail", "A Monday", "Task"}},
+		{"m2", []string{"3", "column 2, row Mail3"}, []string{"3", "B 2", "Hours"}},
+		{"t2", []string{"2", "column 2, row Call2"}, []string{"2", "B Tuesday"}},
+		{"t1", []string{"Call", "column 1, row Call2"}, []string{"Call", "Task", "column 1"}},
 	} {
 		focus(c.id)
 		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
