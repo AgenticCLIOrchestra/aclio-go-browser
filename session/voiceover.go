@@ -3302,6 +3302,19 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 	if n.ignored {
 		return voTransparent
 	}
+	if voTableCaption(t, i) {
+		// The table's name: said with it, not a stop of its own. A link or
+		// control in it stays an item (Chromium gives VoiceOver the caption
+		// as a group, its controls still in the tree).
+		if voHasFocusable(t, i) {
+			return voTransparent
+		}
+		return voSkip
+	}
+	if voPassedRow(t, i) {
+		// VO-Right goes from cell to cell: its cells are the table's items.
+		return voTransparent
+	}
 	if voGroupingNode(t, i) {
 		// Navigate webpages by Grouping items: a group of information, one
 		// item; with links or controls in it, they are its items, reached
@@ -3318,6 +3331,11 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 	switch n.role {
 	case "StaticText":
 		if strings.TrimSpace(n.name) == "" {
+			return voSkip
+		}
+		if voInCaptionText(t, i) {
+			// The caption's own text is the table's name, said with it; only
+			// its links and controls are stops.
 			return voSkip
 		}
 		return voText
@@ -3418,6 +3436,80 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		return voLeaf
 	}
 	return voTransparent
+}
+
+// The VoiceOver cursor in a data table, as recorded with real VoiceOver
+// (macOS 27.2.1 and 26.7.3) and Chrome: VO-Right from a captioned table
+// ("Revenue by quarter table 3 columns, 3 rows") goes straight to its first
+// cell, then cell by cell, row after row, stopping on neither the caption
+// nor a row. Chromium names the table from its caption (NameFrom kCaption,
+// ax_node_object.cc), and gives VoiceOver its rows as AXRow, which VoiceOver
+// moves through, not onto.
+
+// voTableCaption reports whether node i is a table's <caption> (Blink's
+// kCaption, an AXGroup on macOS) its table is named from: not a stop of
+// its own, its text the table's name. A caption the table's aria-label or
+// aria-labelledby overrides stays (not measured).
+func voTableCaption(t *voTree, i int) bool {
+	if t.nodes[i].role != "caption" {
+		return false
+	}
+	p := voNearestShown(t, t.nodes[i].parent)
+	return p >= 0 && slices.Contains(tableRoles, t.nodes[p].role) && t.nodes[p].nameFrom == "tablecaption"
+}
+
+// voInCaptionText reports whether node i sits in a table caption's text, at
+// any depth (<strong>, <em>… are roles of their own), not inside a link or
+// control of the caption.
+func voInCaptionText(t *voTree, i int) bool {
+	for p := t.nodes[i].parent; p >= 0; p = t.nodes[p].parent {
+		if t.nodes[p].ignored {
+			continue
+		}
+		if t.nodes[p].focusable {
+			return false
+		}
+		if voTableCaption(t, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// voHasFocusable reports whether node i has a focusable descendant.
+func voHasFocusable(t *voTree, i int) bool {
+	for _, c := range t.nodes[i].children {
+		if (!t.nodes[c].ignored && t.nodes[c].focusable) || voHasFocusable(t, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// voPassedRow reports whether node i is a row the VoiceOver cursor moves
+// through, not onto: a row of a table or grid that doesn't take focus. A
+// focusable row (a grid's roving row) and a tree grid's row, which
+// VoiceOver reads as an item, stay stops.
+func voPassedRow(t *voTree, i int) bool {
+	n := t.nodes[i]
+	if n.role != "row" || n.focusable {
+		return false
+	}
+	for p := n.parent; p >= 0; p = t.nodes[p].parent {
+		if r := t.nodes[p].role; !t.nodes[p].ignored && slices.Contains(tableRoles, r) {
+			return r == "table" || r == "grid"
+		}
+	}
+	return false
+}
+
+// voNearestShown is node i or its nearest ancestor that isn't ignored, a
+// generic wrapper or presentational; -1 for none.
+func voNearestShown(t *voTree, i int) int {
+	for i >= 0 && (t.nodes[i].ignored || t.nodes[i].role == "generic" || t.nodes[i].role == "none") {
+		i = t.nodes[i].parent
+	}
+	return i
 }
 
 // voRunWord is what VoiceOver says before the text of node i, a deletion,
@@ -4055,8 +4147,8 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 
 	// moveTo puts the cursor on item n, focusing it when it is focusable
 	// (the focus change then says it, for both readers), else saying it. A
-	// table cell says only the header that changed since the cell the
-	// cursor spoke before. With Grouping behavior Bookend or Announce
+	// table cell says only the row, headers and column that changed since
+	// the cell the cursor spoke before. With Grouping behavior Bookend or Announce
 	// groups, the groups it leaves and enters are said first; with Mouse
 	// pointer Follows, the pointer goes to it (vonav.go).
 	moveTo := func(n int) error {

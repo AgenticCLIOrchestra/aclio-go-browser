@@ -17,7 +17,8 @@ import (
 //     announces blank columns only at the High table verbosity, which isn't
 //     its default). A table the cursor walked into with VO-Right (the page's
 //     groups entered automatically) is walked on through and out of the same
-//     way, row by row.
+//     way, cell by cell, its caption and rows no stops (voTableCaption,
+//     voPassedRow).
 //   - VO-Home / VO-End go to the table's first / last cell; VO-Command-Y /
 //     VO-Command-Shift-Y to the same row of the next / previous column.
 //   - Interacting with a table (VO-Shift-Down) lands on its first cell, and
@@ -27,12 +28,14 @@ import (
 //     the cursor down; VO-Shift-T says its row and column numbers,
 //     VO-Shift-T-T the table's dimensions (preset's VoiceOver table words).
 //
-// A cell reached is spoken as focus speech speaks it (preset.Announce): its
-// content, its column's header when the column changed and its row's when
-// the row changed since the cell VoiceOver spoke before, then its
-// coordinates. The places, headers and counts are those Chromium gives
-// VoiceOver (AXRowIndexRange, AXColumnHeaderUIElements, AXRowCount, …), the
-// grid focus speech reads (tableInfoOf).
+// A cell reached, header cells included, is spoken in the VoiceOver
+// cursor's table wording (preset.VoiceOverOptions.Cursor): "row R of N" and
+// its row's header when the row changed since the cell VoiceOver spoke
+// before, its column's header when the column changed, its content, then
+// "column C of M" when the column changed. The places, headers and counts
+// are those Chromium gives VoiceOver (AXRowIndexRange,
+// AXColumnHeaderUIElements, AXRowCount, …), the grid focus speech reads
+// (tableInfoOf).
 
 // voGridCell is a table cell as the VoiceOver cursor moves through it: its
 // item in the cursor's tree, its place, and whether nothing is in it.

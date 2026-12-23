@@ -18,21 +18,37 @@ import (
 //   - Focus entering a table (or landing on one): its name, "table", and its
 //     size, columns first ("2 columns, 3 rows").
 //   - Focus (or the active descendant) landing on a cell or grid cell, but
-//     for a grid's or tree grid's (gridFocusVoiceOver), or the VoiceOver
-//     cursor reaching one: its content, then
+//     for a grid's or tree grid's (gridFocusVoiceOver): its content, then
 //     its column's header text when the column changed and its row's when
 //     the row changed (since the cell before, in the same table), then its
 //     coordinates ("row 2 of 3, column 2 of 2"). With
 //     Verbosity > Announcements > "Speak header when navigating across a
 //     table row" off (Preset's VoiceOverTableRowHeaderOff; on by default),
 //     a cell reached across its row leaves the column header out.
+//   - The VoiceOver cursor reaching a cell, grid cell or header cell
+//     (cursorCellVoiceOver): "row R of N" and its row's header text when
+//     the row changed since an earlier cell of the same table (not entering
+//     the table), its column's header text when the column changed (never
+//     for a column header itself, which Chromium gives no
+//     AXColumnHeaderUIElements), its content, then "column C of M" when the
+//     column changed. A header cell says no "column header" / "row header":
+//     Chromium gives VoiceOver every header cell as a plain AXCell
+//     (ax_platform_node_cocoa.mm). As recorded with real VoiceOver on macOS
+//     27.2.1 and 26.7.3 with Chrome, VO-Right from a captioned table's item
+//     through its cells: "Region column 1 of 3", "Q1 column 2 of 3", "row 2
+//     of 3 Region Europe column 1 of 3", "Q1 1,000 column 2 of 3"; VO-Down
+//     "row 2 of 3 Europe 1,200". Not measured, so inferred: the row header's
+//     place before the column header when both change, and "Speak header
+//     when navigating across a table row" off (the column header left out
+//     across a row, as for focus).
 //
 // Apple doesn't publish the spoken strings. A table's size, columns first
 // ("Revenue by quarter table 3 columns, 3 rows"), is as recorded with real
-// VoiceOver on macOS 26.7.3 with Chrome 158 and Safari 26.6.2. A cell's
-// coordinates are medium confidence, from bug reports ("Row 2 of 7", WebKit
-// bug 235740; "Column 2, row 1", Mozilla bug 1628236). Both are kept in
-// tableSizeVoiceOver and cellCoordsVoiceOver so they are easy to correct.
+// VoiceOver on macOS 26.7.3 with Chrome 158 and Safari 26.6.2. Focus's
+// cell coordinates are medium confidence, from bug reports ("Row 2 of 7",
+// WebKit bug 235740; "Column 2, row 1", Mozilla bug 1628236). They are kept
+// in tableSizeVoiceOver, cellCoordsVoiceOver and the cursor's
+// rowPlaceVoiceOver / columnPlaceVoiceOver so they are easy to correct.
 
 // tableRolesVoiceOver are the roles VoiceOver says a table's size for.
 var tableRolesVoiceOver = []string{"table", "grid", "treegrid"}
@@ -57,13 +73,34 @@ func cellCoordsVoiceOver(c BrowseTableCell) string {
 	if c.Row < 1 || c.Column < 1 {
 		return ""
 	}
-	of := func(n int) string {
-		if n < 1 {
-			return ""
-		}
-		return " of " + strconv.Itoa(n)
+	return rowPlaceVoiceOver(c) + ", " + columnPlaceVoiceOver(c)
+}
+
+// rowPlaceVoiceOver is cell c's row as VoiceOver says it: "row 2 of 3", "of
+// …" left out when the count isn't known; "" when the row isn't.
+func rowPlaceVoiceOver(c BrowseTableCell) string {
+	if c.Row < 1 {
+		return ""
 	}
-	return "row " + strconv.Itoa(c.Row) + of(c.TableRows) + ", column " + strconv.Itoa(c.Column) + of(c.TableColumns)
+	return "row " + strconv.Itoa(c.Row) + placeOfVoiceOver(c.TableRows)
+}
+
+// columnPlaceVoiceOver is cell c's column as VoiceOver says it: "column 2
+// of 3", "of …" left out when the count isn't known; "" when the column
+// isn't.
+func columnPlaceVoiceOver(c BrowseTableCell) string {
+	if c.Column < 1 {
+		return ""
+	}
+	return "column " + strconv.Itoa(c.Column) + placeOfVoiceOver(c.TableColumns)
+}
+
+// placeOfVoiceOver is " of n" for a count n, "" when it isn't known.
+func placeOfVoiceOver(n int) string {
+	if n < 1 {
+		return ""
+	}
+	return " of " + strconv.Itoa(n)
 }
 
 func plural(n int, one, many string) string {
@@ -102,6 +139,67 @@ func cellSpeechVoiceOver(e element, before *BrowseTableCell, numbers, rowHeader 
 		out = appendNonEmpty(out, cellCoordsVoiceOver(*c))
 	}
 	return out
+}
+
+// cursorCellRolesVoiceOver are the roles the VoiceOver cursor reads as a
+// table cell (cursorCellVoiceOver): Chromium's AXCell, header cells
+// included.
+var cursorCellRolesVoiceOver = []string{"cell", "gridcell", "columnheader", "rowheader"}
+
+// cursorCellVoiceOver reports whether e is a table cell (header cells
+// included) with a known place that the VoiceOver cursor reached (w.cursor),
+// read with cursorCellLeadVoiceOver before its text and
+// cursorCellColumnVoiceOver after it, and no role word.
+func cursorCellVoiceOver(e element, w wording) bool {
+	return w.cursor && e.cell != nil && !e.ignored && slices.Contains(cursorCellRolesVoiceOver, e.role)
+}
+
+// cursorCellChanges reports whether cell c's row and column changed since
+// before (the cell VoiceOver spoke before, nil for none): row is set only
+// for a cell of the same table in another row (entering a table says no
+// row), column for a cell of another table, none before, or another column.
+// same is set when before is a cell of c's table.
+func cursorCellChanges(c, before *BrowseTableCell) (same, row, column bool) {
+	same = before != nil && c.Table != 0 && before.Table == c.Table
+	row = same && (c.Row != before.Row || c.RowSpan != before.RowSpan)
+	column = !same || c.Column != before.Column || c.ColumnSpan != before.ColumnSpan
+	return same, row, column
+}
+
+// cursorCellLeadVoiceOver is what VoiceOver says, before its text, of e, a
+// cell or header cell its cursor reached (cursorCellVoiceOver) after before
+// (the cell spoken before, nil for none): when the row changed
+// (cursorCellChanges), "row 2 of 3" (with numbers, VoiceOver Utility's
+// "Speak column and row numbers") and its row's header text; when the
+// column changed, its column's header text, but for a column header (which
+// Chromium gives no AXColumnHeaderUIElements) and, with rowHeader unset
+// ("Speak header when navigating across a table row" off), for a cell
+// reached across its row.
+func cursorCellLeadVoiceOver(e element, before *BrowseTableCell, numbers, rowHeader bool) []string {
+	c := e.cell
+	same, row, column := cursorCellChanges(c, before)
+	var out []string
+	if row {
+		if numbers {
+			out = appendNonEmpty(out, rowPlaceVoiceOver(*c))
+		}
+		out = appendNonEmpty(out, strings.Split(c.RowHeaders, "\n")...)
+	}
+	if column && e.role != "columnheader" && (rowHeader || !same || row) {
+		out = appendNonEmpty(out, strings.Split(c.ColumnHeaders, "\n")...)
+	}
+	return out
+}
+
+// cursorCellColumnVoiceOver is what VoiceOver says, after its text, of e, a
+// cell or header cell its cursor reached (cursorCellVoiceOver) after before:
+// "column 2 of 3" when the column changed (cursorCellChanges) and numbers
+// is set; "" otherwise.
+func cursorCellColumnVoiceOver(e element, before *BrowseTableCell, numbers bool) string {
+	if _, _, column := cursorCellChanges(e.cell, before); !column || !numbers {
+		return ""
+	}
+	return columnPlaceVoiceOver(*e.cell)
 }
 
 // sortWordsVoiceOver are VoiceOver's words for a row or column header's

@@ -18,6 +18,58 @@ func voCell(id, row, column int, name, colHeader, rowHeader string) *FocusedElem
 			RowSpan: 1, ColumnSpan: 1, ColumnHeaders: colHeader, RowHeaders: rowHeader, TableRows: 3, TableColumns: 2}}
 }
 
+// The VoiceOver cursor reaching a cell or header cell (the issue's case 24,
+// as real VoiceOver with Chrome said it, macOS 27.2.1): "row R of N" and the
+// row's header when the row changed since a cell of the same table, the
+// column's header when the column changed (not for a column header), the
+// text, then "column C of M" when the column changed; no "column header" /
+// "row header". "Speak column and row numbers" off leaves the numbers out,
+// "Speak header when navigating across a table row" off the column header
+// across a row. Focus keeps its own wording.
+func TestAnnounceVoiceOverCursorCell(t *testing.T) {
+	// cell is the VoiceOver cursor's item (read alone) of role at row,
+	// column of a 3 by 3 table, a header row and a row header column.
+	cell := func(role string, row, column int, name, colHeader, rowHeader string) *FocusedElement {
+		fe := voCell(10*row+column, row, column, name, colHeader, rowHeader)
+		fe.Role, fe.Context = ptr(role), nil
+		fe.TableCell.TableColumns = 3
+		return fe
+	}
+	at := func(fe *FocusedElement) *FocusedElement { return &FocusedElement{TableCell: fe.TableCell} }
+	region := cell("columnheader", 1, 1, "Region", "", "")
+	q1 := cell("columnheader", 1, 2, "Q1", "", "")
+	q2 := cell("columnheader", 1, 3, "Q2", "", "")
+	europe := cell("rowheader", 2, 1, "Europe", "Region", "")
+	eu1 := cell("cell", 2, 2, "1,000", "Q1", "Europe")
+	america := cell("rowheader", 3, 1, "America", "Region", "")
+	am1 := cell("cell", 3, 2, "2,000", "Q1", "America")
+	cursor := VoiceOverOptions{Cursor: true}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		o         VoiceOverOptions
+		want      []string
+	}{
+		{"from the table", region, nil, cursor, []string{"Region", "column 1 of 3"}},
+		{"header row", q1, at(region), cursor, []string{"Q1", "column 2 of 3"}},
+		{"to the next row", europe, at(q2), cursor, []string{"row 2 of 3", "Region", "Europe", "column 1 of 3"}},
+		{"along the row", eu1, at(europe), cursor, []string{"Q1", "1,000", "column 2 of 3"}},
+		{"down the column", am1, at(eu1), cursor, []string{"row 3 of 3", "America", "2,000"}},
+		{"up to the header row", q1, at(eu1), cursor, []string{"row 1 of 3", "Q1"}},
+		{"from another table", eu1, &FocusedElement{TableCell: &BrowseTableCell{Table: 7, Row: 2, Column: 2}}, cursor, []string{"Q1", "1,000", "column 2 of 3"}},
+		{"numbers off", america, at(q2), VoiceOverOptions{Cursor: true, RowColumnNumbersOff: true}, []string{"Region", "America"}},
+		{"numbers off, down", am1, at(eu1), VoiceOverOptions{Cursor: true, RowColumnNumbersOff: true}, []string{"America", "2,000"}},
+		{"header off, along the row", eu1, at(europe), VoiceOverOptions{Cursor: true, TableRowHeaderOff: true}, []string{"1,000", "column 2 of 3"}},
+		{"header off, to the next row", europe, at(q2), VoiceOverOptions{Cursor: true, TableRowHeaderOff: true}, []string{"row 2 of 3", "Region", "Europe", "column 1 of 3"}},
+		{"focus", eu1, at(europe), VoiceOverOptions{}, []string{"1,000", "Q1", "row 2 of 3, column 2 of 3"}},
+		{"focus, header", q1, at(region), VoiceOverOptions{}, []string{"Q1", "column header"}},
+	} {
+		if got := AnnounceWith(c.cur, c.prev, "", c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // VoiceOver says a table's name, "table" and size as focus enters it, then
 // a cell's content, its column header when the column changed, its row
 // header when the row changed, and its coordinates.
@@ -335,8 +387,8 @@ func TestAnnounceVoiceOverGridFocusedCell(t *testing.T) {
 		}
 	}
 	// The VoiceOver cursor reaching the cell keeps the table navigation
-	// wording.
-	if got, want := AnnounceWith(cell(3, 2), cell(3, 1), "", VoiceOverOptions{Cursor: true}), []string{"Bose", "selected", "Product brand", "row 3 of 3, column 2 of 3", drill}; !reflect.DeepEqual(got, want) {
+	// wording: across the row, the column's header, the text, the column.
+	if got, want := AnnounceWith(cell(3, 2), cell(3, 1), "", VoiceOverOptions{Cursor: true}), []string{"Product brand", "Bose", "selected", "column 2 of 3", drill}; !reflect.DeepEqual(got, want) {
 		t.Errorf("cursor: %q, want %q", got, want)
 	}
 	// A description from title is the hint (helpTagOf), not said first.

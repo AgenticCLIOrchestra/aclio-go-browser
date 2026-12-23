@@ -389,7 +389,7 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 	}{
 		{"Tab", []string{"30", "row Ann30Oslo", "People", "table", "3 columns, 10 rows"},
 			[]string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
-		{"VO+ArrowDown", []string{"41", "Bob"}, []string{"41", "Bob", "row 3"}},
+		{"VO+ArrowDown", []string{"Bob", "41"}, []string{"41", "Bob", "row 3"}},
 		{"VO+Shift+T", []string{"row 3 of 10, column 2 of 3"}, nil},
 	} {
 		do(t, b, press(c.key))

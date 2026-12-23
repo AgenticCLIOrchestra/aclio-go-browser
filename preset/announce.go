@@ -64,7 +64,8 @@ type wording struct {
 	// that control's speech.
 	controls map[string]VoiceOverControlSetting
 	// cursor is speech for the VoiceOver cursor reaching an item
-	// (VoiceOverOptions.Cursor): a link keeps its name first (voRoleFirst).
+	// (VoiceOverOptions.Cursor): a link keeps its name first (voRoleFirst),
+	// a table cell says its place around its text (cursorCellVoiceOver).
 	cursor bool
 	// headingRoleFirst says a heading's role words before its name
 	// (VoiceOverOptions.HeadingRoleFirst).
@@ -1394,7 +1395,9 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // states, role ("blank" after it for an empty text field with no name or one
 // named only by its placeholder, isBlankTextField), a table's size, a table
 // cell's headers and coordinates (after before, the cell spoken before it,
-// nil for none: see cellSpeechVoiceOver), a header's sort direction
+// nil for none: see cellSpeechVoiceOver; the VoiceOver cursor reaching a
+// cell or header cell says its row and headers before its name, no role
+// word, and its column after: cursorCellVoiceOver), a header's sort direction
 // (sortSpeechVoiceOver), "clickable" for an element clickable by a click
 // handler alone (VoiceOverClickableWord), position, description, key
 // shortcuts (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help
@@ -1430,6 +1433,10 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if t := abbrTitle(e); t != "" {
 		name = t
 	}
+	cursorCell := cursorCellVoiceOver(e, w)
+	if cursorCell {
+		out = append(out, cursorCellLeadVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
+	}
 	roleFirst := voRoleFirst(e, w)
 	if roleFirst {
 		out = append(out, stateWords(e, w)...)
@@ -1454,7 +1461,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	}
 	if !roleFirst {
 		out = append(out, stateWords(e, w)...)
-		out = appendNonEmpty(out, roleWord(e, w))
+		if !cursorCell || deref(e.state.RoleDescription) != "" {
+			out = appendNonEmpty(out, roleWord(e, w))
+		}
 	}
 	if t := abbrText(e); t != "" {
 		out = append(out, t)
@@ -1463,7 +1472,11 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		out = append(out, voBlankWord)
 	}
 	out = appendNonEmpty(out, tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
-	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
+	if cursorCell {
+		out = appendNonEmpty(out, cursorCellColumnVoiceOver(e, before, !w.noCellNumbers))
+	} else {
+		out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
+	}
 	out = appendNonEmpty(out, sortSpeechVoiceOver(e))
 	if e.voClickable && !w.noClickable {
 		out = append(out, VoiceOverClickableWord)
