@@ -1798,6 +1798,7 @@ const focusedElementJS = `function () {
   };
   // Elements without a role (a wrapper <div>) are looked through, as the
   // accessibility tree leaves them out.
+  const PASS_THROUGH = new Set(['', 'presentation', 'none', 'generic']);
   const rowsOf = (p) => {
     const lb = roleOf(p) === 'listbox';
     const out = [];
@@ -1807,7 +1808,7 @@ const focusedElementJS = `function () {
         const r = roleOf(c);
         if (r === 'group' || (lb ? r === 'option'
           : MENU_ITEM_ROLES.has(r) || r === 'separator' || (c.tagName === 'HR' && !c.getAttribute('role')))) out.push(c);
-        else if (!r) walk(c);
+        else if (PASS_THROUGH.has(r)) walk(c);
       }
     };
     walk(p);
@@ -1816,7 +1817,7 @@ const focusedElementJS = `function () {
   // The nearest ancestor of n with a role.
   const roledParent = (n) => {
     let p = n.parentElement;
-    while (p && !roleOf(p)) p = p.parentElement;
+    while (p && PASS_THROUGH.has(roleOf(p))) p = p.parentElement;
     return p;
   };
   const LIST_PARENTS = new Set(['listbox', 'menu']);
