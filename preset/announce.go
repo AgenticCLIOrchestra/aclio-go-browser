@@ -2365,11 +2365,12 @@ func voFocusContext(fe *FocusedElement) []ContextItem {
 // has an explicit aria-setsize ("menu", "Options", "5 items";
 // ContextItem.MenuItems, voDescendantFocus); the item keeps its own "N of M"
 // (not one in a group said with its place, whose menu isn't said:
-// voListGroupWords). Real VoiceOver with Chrome, recorded on macOS 26.7.3 with Chrome 158, says opening a menu button's
-// menu as "Rename menu item (1 of 3) menu Actions", and a dialog's menu
-// named like the dialog as "Export to CSV menu item (1 of 2) menu Revenue
-// by region"; measured on macOS 27.2.1, opening the menu says "Rename menu
-// item (1 of 3) menu Actions" again. Medium confidence for role="menu",
+// voListGroupWords). Real VoiceOver with Chrome, recorded on macOS 26.7.3
+// with Chrome 158, says opening a menu button's menu as "Rename menu item
+// (1 of 3) menu Actions", and a dialog's menu named like the dialog as
+// "Export to CSV menu item (1 of 2) menu Revenue by region"; measured on
+// macOS 27.2.1, opening the menu says "Rename menu item (1 of 3) menu
+// Actions" again. Medium confidence for role="menu",
 // low for "menubar", which follows the same rule with no recording of its
 // own. ARIA-AT's older "VoiceOver for macOS 11.6 or later and Chrome"
 // recording (https://aria-at.w3.org/report/1205/targets/187: "W3C Home
