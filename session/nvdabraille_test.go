@@ -649,3 +649,54 @@ func TestNVDABrailleReviewRoutingRichEditor(t *testing.T) {
 		t.Errorf("plain: %q, want %q", got, want)
 	}
 }
+
+// Untranslated braille before a field: the blank cell after the input
+// belongs to the field text, so it maps to the field's content with the
+// cells after it, and the region covers every cell.
+func TestNVDABrailleRichUntranslatedOffsets(t *testing.T) {
+	_, a := nvdaBrailleTestBrowser()
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "textbox", false, "Body", "3"),
+		axn("3", "2", "paragraph", false, "", "4", "5"),
+		axn("4", "3", "StaticText", true, "See "),
+		axn("5", "3", "link", false, "the docs", "6"),
+		axn("6", "5", "StaticText", true, "the docs"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	if err := json.Unmarshal([]byte(`[{"name":"multiline","value":{"type":"boolean","value":true}},{"name":"editable","value":{"type":"token","value":"richtext"}}]`), &nodes[1].Properties); err != nil {
+		t.Fatal(err)
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 3: "block"}}, nil)
+	ed := buf.byBackend[2]
+	textbox, name := "textbox", "Body"
+	fe := &preset.FocusedElement{Role: &textbox, Name: &name, NodeID: 2, AXState: preset.AXState{Multiline: true}}
+	a.last = fe
+	rt := richText{lineStart: map[int]int{}, buf: buf}
+	for l, ln := range buf.lines {
+		if !slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+			continue
+		}
+		rt.lineStart[l] = len(rt.text)
+		start := len(rt.text)
+		rt.text = append(rt.text, []rune(lineText(ln))...)
+		rt.lines = append(rt.lines, fieldLine{start: start, end: len(rt.text), brk: true})
+		rt.bufLines = append(rt.bufLines, l)
+		rt.text = append(rt.text, '\n')
+	}
+	in := &a.nvda.braille.input
+	in.focus = focusNodeOf(a)
+	in.cells = []int{1}
+	in.cursor = 1
+	a.nvda.braille = nvdaBrailleState{cursor: -1, input: *in}
+	nvdaBrailleShowField(a, fe, fieldCaret{Text: string(rt.text), Start: 3, End: 3, OK: true, Rich: true}, &rt, false)
+	st := a.nvda.braille
+	r := st.regions[len(st.regions)-1]
+	// "See", the input (4 cells) and the blank after it at the field's
+	// content (offset 3), "lnk" and its blank, then "the docs" from 4.
+	if want := []int{0, 1, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12}; !reflect.DeepEqual(r.offs[len(r.offs)-21:], want) {
+		t.Errorf("offsets %v for %q, want %v", r.offs, st.shown, want)
+	}
+}

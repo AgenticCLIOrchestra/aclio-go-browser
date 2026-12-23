@@ -643,20 +643,27 @@ func nvdaBrailleFieldWrite(a *announcer, fe, attrs *preset.FocusedElement, c fie
 		}
 		return i
 	}
-	inserted := 0
+	inserted, sep := 0, 0
 	if cc.Untranslated != "" && selStart >= selEnd && cursor >= 0 {
+		// Field text after the input has a blank cell before it, which
+		// maps to that field's content position like the text does.
+		if len(cc.Offs) > 0 && input < len(cc.Content) && !cc.Content[input] {
+			sep = 1
+		}
 		inserted = utf8.RuneCountInString("⣏" + cc.Untranslated + " ⣹") // INPUT_START_IND, INPUT_END_IND
 		input = min(input, len(line))
 		cursor = input + 1 + min(a.nvda.braille.input.cursor, utf8.RuneCountInString(cc.Untranslated))
 	}
-	n := len(line) + inserted + 1
+	n := len(line) + inserted + sep + 1
 	offs := make([]int, n)
 	for i := range offs {
 		switch {
 		case inserted > 0 && i >= input && i < input+inserted:
 			offs[i] = lineStart + cc.Cursor
+		case sep > 0 && i == input+inserted:
+			offs[i] = lineStart + lineOff(input)
 		case inserted > 0 && i >= input+inserted:
-			offs[i] = lineStart + lineOff(i-inserted)
+			offs[i] = lineStart + lineOff(i-inserted-sep)
 		default:
 			offs[i] = lineStart + lineOff(i)
 		}
