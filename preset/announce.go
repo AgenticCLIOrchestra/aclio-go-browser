@@ -10,20 +10,27 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
-// Language is the language and spelling a screen reader's announcement is
-// worded in. The zero value means DefaultLanguage.
+// Language is the language and spelling VoiceOver's announcement is worded
+// in: the Mac's system language, which Chrome's own role descriptions follow
+// too. NVDA's wording is NVDALocale's, apart from it. The zero value means
+// DefaultLanguage.
 type Language string
 
 const (
 	LanguageEnUS Language = "en-US" // US English: "checkbox", "checked"
 	LanguageEnGB Language = "en-GB" // British English: "tick box", "ticked"
+	// LanguageDe is German: Chrome's role descriptions in German
+	// ("Kästchen", "Überschrift 2", "HTML-Inhalte"; voiceover_de.go), the
+	// words AppKit and VoiceOver supply still in English (low confidence:
+	// Apple doesn't publish them).
+	LanguageDe Language = "de"
 
 	DefaultLanguage = LanguageEnUS
 )
 
 // Languages returns every supported Language.
 func Languages() []Language {
-	return []Language{LanguageEnUS, LanguageEnGB}
+	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe}
 }
 
 // ResolveLanguage returns l, DefaultLanguage for the zero value, or an error
@@ -44,6 +51,18 @@ type wording struct {
 	roles     map[string]string // ARIA role -> spoken role; "" or missing: not spoken
 	checked   string            // a ticked checkbox
 	unchecked string            // an unticked one
+	// The other words Chromium hands VoiceOver as role descriptions, in the
+	// language's ax_strings_<locale>.xtb (roleWords' comment):
+	chromeRoles  map[string]string // by Chromium's internal role (voChromeRoleWords)
+	textFields   map[string]string // a text field's, by input type (textFieldWords)
+	dateTimes    map[string]string // a DateTime's, by input type, "" any other (dateTimeWords)
+	headingLevel string            // a heading with its level, %d the level
+	toggleButton string            // IDS_AX_ROLE_TOGGLE_BUTTON
+	popUpButton  string            // a <select>'s in the rotor (VoiceOverItemWith)
+	webArea      string            // IDS_AX_ROLE_WEB_AREA (VoiceOverWebAreaIn)
+	// heard translates the voHeardWords Chromium supplies ("status",
+	// "audio"); one missing stays as it is.
+	heard map[string]string
 	// menuChecked follows a native <select>'s menu item that is its current
 	// value (voSelectMenuWords.checkmark).
 	menuChecked string
@@ -76,7 +95,8 @@ type wording struct {
 	keepExpanded bool
 }
 
-// roleWords are the spoken roles both English variants share. A role that
+// roleWords are the spoken roles in English (en-GB's checkbox aside; another
+// language replaces the words Chromium supplies, voiceover_de.go). A role that
 // isn't here, or maps to "", isn't spoken (generic, paragraph, listitem, …).
 // A grid is "table": Chromium's Mac mapping gives it AXTable, as a table. A
 // cell's place is spoken instead of a role (see table_voiceover.go).
@@ -563,19 +583,22 @@ func VoiceOverImageName(name string, st VoiceOverImageAnnotation) string {
 	return name + ". " + voUnlabeledImageWords.prompt
 }
 
-// dateTimeWord is Chromium's word for its DateTime role (an <input> of type
-// datetime-local, week or month) by the input type: IDS_AX_ROLE_DATE_TIME_LOCAL,
-// _WEEK, _MONTH, otherwise IDS_AX_ROLE_DATE_TIME.
-func dateTimeWord(inputType string) string {
-	switch inputType {
-	case "datetime-local":
-		return "local date and time picker"
-	case "week":
-		return "week picker"
-	case "month":
-		return "month picker"
+// dateTimeWords are Chromium's words for its DateTime role (an <input> of
+// type datetime-local, week or month) by the input type:
+// IDS_AX_ROLE_DATE_TIME_LOCAL, _WEEK, _MONTH, otherwise ("")
+// IDS_AX_ROLE_DATE_TIME.
+var dateTimeWords = map[string]string{
+	"datetime-local": "local date and time picker", "week": "week picker",
+	"month": "month picker", "": "date and time picker",
+}
+
+// dateTimeWord is w's word for a DateTime input of type inputType
+// (dateTimeWords).
+func dateTimeWord(w wording, inputType string) string {
+	if word, ok := w.dateTimes[inputType]; ok {
+		return word
 	}
-	return "date and time picker"
+	return w.dateTimes[""]
 }
 
 // textFieldWords are Chromium's words for a text field by its input type
@@ -584,17 +607,57 @@ var textFieldWords = map[string]string{"email": "email", "tel": "telephone", "ur
 
 // wordings is the wording of each Language.
 var wordings = map[Language]wording{
-	LanguageEnUS: {roles: withRole(roleWords, "checkbox", "checkbox"), checked: "checked", unchecked: "unchecked", menuChecked: voSelectMenuWords.checkmark[LanguageEnUS]},
-	LanguageEnGB: {roles: withRole(roleWords, "checkbox", "tick box"), checked: "ticked", unchecked: "unticked", menuChecked: voSelectMenuWords.checkmark[LanguageEnGB]},
+	LanguageEnUS: englishWording(LanguageEnUS, "checkbox", "checked", "unchecked"),
+	LanguageEnGB: englishWording(LanguageEnGB, "tick box", "ticked", "unticked"),
+	LanguageDe:   germanWording(),
 }
 
-func withRole(m map[string]string, role, word string) map[string]string {
-	out := make(map[string]string, len(m)+1)
+// englishWording is an English variant's wording: Chromium's English words
+// but for the checkbox's, which en-GB's .xtb has as "Tick box", and VoiceOver's
+// state words.
+func englishWording(lang Language, checkbox, checked, unchecked string) wording {
+	return wording{
+		roles: withRoles(roleWords, map[string]string{"checkbox": checkbox}), checked: checked, unchecked: unchecked,
+		menuChecked: voSelectMenuWords.checkmark[lang],
+		chromeRoles: voChromeRoleWords, textFields: textFieldWords, dateTimes: dateTimeWords,
+		// "heading" is Chromium's IDS_AX_ROLE_HEADING; "level N" VoiceOver's,
+		// from the heading's AXValue.
+		headingLevel: "heading level %d",
+		toggleButton: "toggle button", popUpButton: "pop-up button", webArea: VoiceOverWebArea,
+	}
+}
+
+// heardWord is voHeardWords' word in w's language (wording.heard).
+func (w wording) heardWord(word string) string {
+	if t, ok := w.heard[word]; ok {
+		return t
+	}
+	return word
+}
+
+// withRoles is m with words' entries added or replaced.
+func withRoles(m, words map[string]string) map[string]string {
+	out := make(map[string]string, len(m)+len(words))
 	for k, v := range m {
 		out[k] = v
 	}
-	out[role] = word
+	for k, v := range words {
+		out[k] = v
+	}
 	return out
+}
+
+// VoiceOverWebAreaIn is Chrome's web area as VoiceOver says it in lang (the
+// zero value meaning DefaultLanguage): its AXRoleDescription,
+// IDS_AX_ROLE_WEB_AREA, "HTML content" in English, "HTML-Inhalte" in
+// German. A hint, which stays English (voiceover_de.go), has
+// VoiceOverWebArea.
+func VoiceOverWebAreaIn(lang Language) string {
+	w, ok := wordings[lang]
+	if !ok {
+		w = wordings[DefaultLanguage]
+	}
+	return w.webArea
 }
 
 // setRoles are the roles VoiceOver gives a position in ("2 of 5"); NVDA
@@ -2226,12 +2289,12 @@ func roleWord(e element, w wording) string {
 		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
 	}
 	if e.chromeRole == "DateTime" {
-		return dateTimeWord(e.state.InputType)
+		return dateTimeWord(w, e.state.InputType)
 	}
 	if word, ok := heardRoleWord(e.role, e.chromeRole, VoiceOverHeardName(e.chromeRole, e.name, e.nameFrom, e.state.DescriptionFrom)); ok {
-		return word
+		return w.heardWord(word)
 	}
-	if word, ok := voChromeRoleWords[e.chromeRole]; ok {
+	if word, ok := w.chromeRoles[e.chromeRole]; ok {
 		return word
 	}
 	switch e.role {
@@ -2239,7 +2302,7 @@ func roleWord(e element, w wording) string {
 		if e.state.Protected {
 			return voSecureFieldWord
 		}
-		if word, ok := textFieldWords[e.state.InputType]; ok {
+		if word, ok := w.textFields[e.state.InputType]; ok {
 			return word
 		}
 		if e.state.Multiline {
@@ -2247,14 +2310,14 @@ func roleWord(e element, w wording) string {
 		}
 	case "heading":
 		if e.state.Level != nil {
-			return "heading level " + strconv.Itoa(*e.state.Level)
+			return fmt.Sprintf(w.headingLevel, *e.state.Level)
 		}
 	case "button":
 		if isDisclosureTriangle(e) {
 			return voSummaryWord
 		}
 		if voToggleButton(e) {
-			return "toggle button"
+			return w.toggleButton
 		}
 		if isFileInput(e) {
 			return voFileUploadWord
@@ -2605,9 +2668,11 @@ var voSelectMenuWords = struct {
 	// The dropdown never highlights one, so this is for completeness.
 	dimmed string
 }{
-	menu:      "menu",
-	closing:   "Closing menu",
-	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick"},
+	menu:    "menu",
+	closing: "Closing menu",
+	// German keeps the English word: VoiceOver's own, which Apple doesn't
+	// publish (low confidence).
+	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark"},
 	dimmed:    "dimmed",
 }
 
@@ -2675,7 +2740,7 @@ func contextRoleWord(c ContextItem, w wording) string {
 		return ""
 	}
 	if word, ok := heardRoleWord(c.Role, c.ChromeRole, VoiceOverHeardName(c.ChromeRole, c.Name, c.NameFrom, c.State.DescriptionFrom)); ok {
-		return word
+		return w.heardWord(word)
 	}
 	return w.roles[c.Role]
 }
@@ -2710,7 +2775,7 @@ func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string 
 		// up button", for a <select> and a popup button; the popup type as a
 		// state is only in focus speech. Another combo box has no role
 		// description from Chromium, so it is AppKit's "combo box".
-		role = "pop-up button"
+		role = w.popUpButton
 	}
 	if f.Role == "iframe" && role == "" {
 		role = "frame"

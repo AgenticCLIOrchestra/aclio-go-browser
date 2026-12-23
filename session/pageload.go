@@ -326,7 +326,7 @@ func rememberCaret(st *nvdaState) {
 // VoiceOver "responds to this notification by changing focus": its cursor
 // goes to the web area, which it speaks as VO-Fn-F3 does with nothing
 // focused, its name (the page's title) and Chromium's role description for
-// it, preset.VoiceOverWebArea (IDS_AX_ROLE_WEB_AREA; medium confidence on the
+// it, preset.VoiceOverWebAreaIn (IDS_AX_ROLE_WEB_AREA; medium confidence on the
 // wording). Then, as VoiceOver Utility › Web › General, "When loading a new
 // webpage", has it (voLoadSettings):
 //   - with "Speak webpage summary" on, a summary of the page's items, built
@@ -580,7 +580,7 @@ func voPageLoad(a *announcer, js string) {
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return
 	}
-	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebArea)
+	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebAreaIn(langOf(a)))
 	if a.voLoad.summary {
 		if buf, err := voBuf(a); err == nil {
 			// The title as spoken, else the address as VO-Fn-F2 says it.
@@ -622,7 +622,7 @@ func voPageLoad(a *announcer, js string) {
 // nothing focused in the page, that node is the root web area ("In web
 // content, if nothing is focused, then the top document has the focus"),
 // which VoiceOver speaks as on a page load or VO-Fn-F3: the page's title,
-// then preset.VoiceOverWebArea, its cursor on the web area. An element with
+// then preset.VoiceOverWebAreaIn, its cursor on the web area. An element with
 // focus is spoken by the focus change itself (attachAnnouncer's now()).
 
 // voTabEntered handles the active tab's document gaining window focus for
@@ -655,7 +655,7 @@ func voTabEntered(a *announcer) {
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url, cur.context = "", 0, "", a.page.URL(), nil
 	cur.focus = 0
-	if said, err := voWebAreaSpeech(a, preset.VoiceOverWebArea); err == nil {
+	if said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a))); err == nil {
 		sayVO(a, said...)
 	}
 	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)

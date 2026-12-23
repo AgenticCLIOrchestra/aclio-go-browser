@@ -7195,7 +7195,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 		}
 	}
 	if fe == nil {
-		return voWebAreaSpeech(a, preset.VoiceOverWebArea)
+		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
 	}
 	item := *voImageFocused(a, fe) // Chrome's image annotation (voimage.go)
 	item.Context = nil
@@ -7203,7 +7203,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 }
 
 // voWebAreaSpeech is VoiceOver's description of the web area itself: its
-// title, then word (preset.VoiceOverWebArea, or preset.VoiceOverWebAreaFocus
+// title, then word (preset.VoiceOverWebAreaIn, or preset.VoiceOverWebAreaFocus
 // as focus moves to it).
 func voWebAreaSpeech(a *announcer, word string) ([]string, error) {
 	var title string
@@ -7710,12 +7710,12 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err e
 }
 
 // voAreaSpeech is VoiceOver's description of the web area at node area of t
-// (a child frame's: its title, then preset.VoiceOverWebArea), the page's for -1.
+// (a child frame's: its title, then preset.VoiceOverWebAreaIn), the page's for -1.
 func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
 	if area < 0 {
-		return voWebAreaSpeech(a, preset.VoiceOverWebArea)
+		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
 	}
-	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebArea}, nil
+	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebAreaIn(langOf(a))}, nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text

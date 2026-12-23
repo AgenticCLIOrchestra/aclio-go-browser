@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -3612,6 +3613,103 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		if !slices.Contains(items, w) {
 			t.Errorf("media Item Chooser %q, want %q among them", items, w)
 		}
+	}
+}
+
+// openAnnouncingIn is openAnnouncing with VoiceOver worded in lang
+// (Preset.Language).
+func openAnnouncingIn(t *testing.T, srv *httptest.Server, path string, lang preset.Language) *Browser {
+	t.Helper()
+	b, _ := open(t, engine.Chromium)
+	if err := Navigate(b, srv.URL+path); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartAnnouncing(b, lang); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	return b
+}
+
+// With Preset.Language "de" VoiceOver says the role descriptions Chrome
+// hands it in German (ax_strings_de.xtb): "E-Mail", "Datumsauswahl",
+// "Feld für den Suchtext", "HTML-Inhalte" for the page; AppKit's and
+// VoiceOver's own words ("color well", "secure edit text", "menu pop-up",
+// "collapsed", the hints) stay English. NVDA's feed is byte-identical to
+// the one with VoiceOver in US English: Preset.Language words VoiceOver
+// alone.
+func TestE2EVoiceOverRoleDescriptionsGerman(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, roleWordsPage)
+	en := openAnnouncingIn(t, srv, "/", preset.LanguageEnUS)
+	de := openAnnouncingIn(t, srv, "/", preset.LanguageDe)
+	var marked []string // the first Tab's speech, voice changes kept
+	// step runs as on both browsers and returns the German VoiceOver's
+	// speech, its voice changes left out, failing when the two NVDA feeds
+	// differ.
+	step := func(name string, focus string, as ...action.Action) []string {
+		t.Helper()
+		var nvda [2][]string
+		var vo []string
+		for i, b := range []*Browser{en, de} {
+			if focus != "" {
+				if err := b.active.Focus(focus); err != nil {
+					t.Fatal(err)
+				}
+			}
+			nvda[i], vo, _ = browseStep(t, b, as...)
+		}
+		if name == "Tab" && marked == nil {
+			marked = vo
+		}
+		if strings.Join(nvda[0], "\n") != strings.Join(nvda[1], "\n") {
+			t.Errorf("%s: NVDA %q with VoiceOver in German, %q in English: want the same", name, nvda[1], nvda[0])
+		}
+		return slices.DeleteFunc(slices.Clone(vo), func(s string) bool { return strings.HasPrefix(s, "(voice: ") })
+	}
+	step("focus", "#start")
+	for _, want := range [][]string{
+		{"Email", "E-Mail", onPage("email")}, // the hint stays English, with its English role word
+		{"Phone", "Telefonnummer"},
+		{"Site", "URL"},
+	} {
+		if vo := step("Tab", "", press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
+			t.Errorf("Tab: VoiceOver %q, want it to start %q", vo, want)
+		}
+	}
+	// VoiceOver's own voice is German: the page's English text (no lang,
+	// the browser's accept language) is read in its English voice.
+	if want := []string{"(voice: English)", "Email", "(voice: German)", "E-Mail"}; len(marked) < len(want) || !reflect.DeepEqual(marked[:len(want)], want) {
+		t.Errorf("Tab: VoiceOver %q, want it to start %q", marked, want)
+	}
+	for _, c := range []struct {
+		sel  string
+		want []string
+	}{
+		{`[aria-label="Born"]`, []string{"Born", "Datumsauswahl"}},
+		{`[aria-label="Week"]`, []string{"Week", "Wochenauswahl"}},
+		{`[aria-label="Ink"]`, []string{"Ink", "number sign 000000", "color well"}}, // AppKit's word
+		{`[role="tooltip"]`, []string{"Tip", "Kurzinfo"}},
+		{`[role="treegrid"]`, []string{"Files", "Baumraster"}},
+		{`[type="search"]`, []string{"Query", "Feld für den Suchtext"}},
+		{`[type="password"]`, []string{"PIN", "secure edit text"}},
+		{`select`, []string{"Medium", "Size", "menu pop-up", "collapsed", "Button"}},
+		{`[type="radio"]`, []string{"Red", "unselected", "Optionsfeld", "1 of 1"}},
+		{`del`, []string{"Old", "Löschen"}},
+		{`#sum`, []string{"42", "Status"}},
+	} {
+		if vo := step(c.sel, c.sel); len(vo) < len(c.want) || !reflect.DeepEqual(vo[:len(c.want)], c.want) {
+			t.Errorf("%s: VoiceOver %q, want it to start %q", c.sel, vo, c.want)
+		}
+	}
+	// The page itself, as it loads: its title, then Chrome's German word for
+	// the web area.
+	for _, b := range []*Browser{en, de} {
+		SetVoiceOverHints(b, false)
+		SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus}) // VoiceOver stays on as the page loads
+	}
+	if vo := step("page load", "", goTo(srv.URL+"/")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Role words", "HTML-Inhalte"}) {
+		t.Errorf("page load: VoiceOver %q, want it to start [\"Role words\" \"HTML-Inhalte\"]", vo)
 	}
 }
 

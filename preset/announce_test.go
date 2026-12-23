@@ -3,6 +3,7 @@ package preset
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -278,16 +279,82 @@ func TestAnnounceLanguages(t *testing.T) {
 	if def := Announce(cb, nil, ""); !reflect.DeepEqual(def, us) {
 		t.Errorf("default = %q, want en-US %q", def, us)
 	}
-	// Chromium's role descriptions are the same in both.
+	// Chromium's role descriptions are the same in both English variants.
 	email := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 2, AXState: AXState{InputType: "email"}}
 	date := &FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 3}
-	for _, lang := range Languages() {
+	for _, lang := range []Language{LanguageEnUS, LanguageEnGB} {
 		if got, want := Announce(email, nil, lang), []string{"Email", "email"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s email field = %q, want %q", lang, got, want)
 		}
 		if got, want := Announce(date, nil, lang), []string{"Born", "date picker"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s date field = %q, want %q", lang, got, want)
 		}
+		if got := VoiceOverWebAreaIn(lang); got != "HTML content" {
+			t.Errorf("%s web area = %q, want %q", lang, got, "HTML content")
+		}
+	}
+
+	// German: Chromium's ax_strings_de.xtb for the words Chrome hands
+	// VoiceOver, English for VoiceOver's own ("unchecked", "required",
+	// "invalid data").
+	de := func(fe *FocusedElement) []string { return Announce(fe, nil, LanguageDe) }
+	if got, want := de(cb), []string{"Agree", "unchecked", "required", "invalid data", "Kästchen", "You must agree"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("de checkbox = %q, want %q", got, want)
+	}
+	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Einstellungen"), NodeID: 4, AXState: AXState{Level: ptr(2)}}
+	if got, want := de(heading), []string{"Einstellungen", "Überschrift 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("de heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
+	}
+	if got, want := de(email), []string{"Email", "E-Mail"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("de email field = %q, want %q", got, want) // IDS_AX_ROLE_EMAIL
+	}
+	if got, want := de(date), []string{"Born", "Datumsauswahl"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("de date field = %q, want %q", got, want)
+	}
+	if got := VoiceOverWebAreaIn(LanguageDe); got != "HTML-Inhalte" {
+		t.Errorf("de web area = %q, want %q", got, "HTML-Inhalte") // IDS_AX_ROLE_WEB_AREA
+	}
+	for _, c := range []struct {
+		name string
+		fe   *FocusedElement
+		want string
+	}{
+		{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Suche"), NodeID: 5}, "Feld für den Suchtext"},
+		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Senden"), NodeID: 6}, "Button"},
+		{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tel"), NodeID: 7, AXState: AXState{InputType: "tel"}}, "Telefonnummer"},
+		{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Woche"), NodeID: 8, AXState: AXState{InputType: "week"}}, "Wochenauswahl"},
+		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Fett"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, "Ein-/Aus-Button"},
+		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Gespeichert"), NodeID: 10}, "Status"},
+		// AppKit's words stay English (low confidence).
+		{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
+		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Name"), NodeID: 12}, "edit text"},
+	} {
+		if got := VoiceOverRoleWords(c.fe, LanguageDe, VoiceOverOptions{}); !slices.Contains(got, c.want) {
+			t.Errorf("de %s role words = %q, want %q among them", c.name, got, c.want)
+		}
+	}
+	// Language words VoiceOver alone: NVDA's feed for the same element is
+	// byte-identical whatever it is.
+	nvdaFeed := func(fe *FocusedElement, lang Language) string {
+		var b strings.Builder
+		for _, a := range AnnounceAll(fe, nil, lang, nil, nil) {
+			if a.NVDA {
+				b.WriteString(strconv.Quote(a.Text) + "\n")
+			}
+		}
+		return b.String()
+	}
+	for _, fe := range []*FocusedElement{cb, heading, email, date} {
+		want := nvdaFeed(fe, LanguageEnUS)
+		for _, lang := range Languages() {
+			if got := nvdaFeed(fe, lang); got != want {
+				t.Errorf("NVDA's feed with Language %s = %s, want %s as with en-US", lang, got, want)
+			}
+		}
+	}
+	// The rotor's word for a <select>.
+	if got, want := VoiceOverItem(LanguageDe, BrowseField{Role: "combobox", Name: "Größe", AXState: AXState{SelectElement: true}}), "Größe Pop-up-Button"; got != want {
+		t.Errorf("de VoiceOverItem(select) = %q, want %q", got, want)
 	}
 }
 
@@ -502,10 +569,17 @@ func TestAnnounceRoles(t *testing.T) {
 	// The word VoiceOver says before a run's text: its role description, a
 	// highlight's voHighlightWord; none for another role.
 	for role, want := range map[string]string{"deletion": "deletion", "insertion": "insertion", "comment": "comment", "suggestion": "suggestion", "mark": voHighlightWord, "blockquote": "", "link": "", "": ""} {
-		for _, lang := range append(Languages(), "") {
+		for _, lang := range []Language{LanguageEnUS, LanguageEnGB, ""} {
 			if got := VoiceOverRunWord(lang, role); got != want {
 				t.Errorf("VoiceOverRunWord(%q, %q) = %q, want %q", lang, role, got, want)
 			}
+		}
+	}
+	// In German, Chromium's German role descriptions (ax_strings_de.xtb); a
+	// highlight's word is VoiceOver's, English.
+	for role, want := range map[string]string{"deletion": "Löschen", "insertion": "Einfügen", "comment": "Kommentar", "suggestion": "Vorschlag", "mark": voHighlightWord, "link": ""} {
+		if got := VoiceOverRunWord(LanguageDe, role); got != want {
+			t.Errorf("VoiceOverRunWord(de, %q) = %q, want %q", role, got, want)
 		}
 	}
 	// Focus entering one says no word for it.
@@ -1336,8 +1410,13 @@ func TestResolveLanguage(t *testing.T) {
 	if l, err := ResolveLanguage(LanguageEnGB); err != nil || l != LanguageEnGB {
 		t.Errorf("en-GB = %q, %v", l, err)
 	}
+	if l, err := ResolveLanguage("de"); err != nil || l != LanguageDe {
+		t.Errorf("de = %q, %v", l, err)
+	}
 	if _, err := ResolveLanguage("de-DE"); err == nil {
 		t.Error("de-DE should be refused")
+	} else if !strings.Contains(err.Error(), "de") || !strings.Contains(err.Error(), "en-GB") {
+		t.Errorf("error %q should list the supported languages", err)
 	}
 	p := Blind()
 	p.Language = "fr"

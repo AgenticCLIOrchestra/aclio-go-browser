@@ -948,6 +948,38 @@ func TestVoiceOverDetectLanguagesInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says which language VoiceOver speaks (Preset.Language): only
+// German gets its own note; English is the guide's own.
+func TestVoiceOverLanguageInPrompt(t *testing.T) {
+	const note = "VoiceOver speaks German here"
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, note) {
+		t.Error("an English VoiceOver's prompt says it speaks German")
+	}
+	p.Language = preset.LanguageDe
+	p.VoiceOverDetectLanguagesOff = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{note, `"Überschrift 2"`, `"HTML-Inhalte"`, `"(voice: English)"`, "in its own\n(German) voice"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("German VoiceOver's prompt lacks %q", w)
+		}
+	}
+	loc, err := nvdalocale.Load(nvdalocale.Files{Code: "fr"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.NVDALocale = loc
+	if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks German. The page's own text") {
+		t.Errorf("a French NVDA's note should say VoiceOver speaks German (err %v)", err)
+	}
+}
+
 // The prompt names VoiceOver's Web > Navigation settings a preset sets to
 // something other than VoiceOver's defaults, and only those.
 func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
