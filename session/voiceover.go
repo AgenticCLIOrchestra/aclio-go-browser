@@ -5158,6 +5158,7 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 	}
 	only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
 	only.Level, only.RoleDescription, only.HasPopup, only.Autocomplete = fe.Level, fe.RoleDescription, fe.HasPopup, fe.Autocomplete
+	only.Multiline = fe.Multiline // "out of text entry area"
 	return strings.Join(preset.VoiceOverRoleWords(&only, a.lang, voOptions(a)), " ")
 }
 
@@ -7736,16 +7737,16 @@ const insertionPointJS = `function () {
 }`
 
 // voFocusRoleWord is the focused text item's role as VoiceOver speaks it
-// (preset.VoiceOverRoleWords: "edit text", "search text field", "secure
-// edit text"), for VO-Fn-F4-F4's "top-left corner of edit text"; "edit
-// text" when VoiceOver has none for it (an editable element without a role).
+// (preset.VoiceOverRoleWords: "edit text", "text entry area", "search text
+// field", "secure edit text"), for VO-Fn-F4-F4's "top-left corner of edit
+// text"; "edit text" when VoiceOver has none for it (an editable element without a role).
 func voFocusRoleWord(a *announcer) string {
 	if fe := voFocused(a); fe != nil {
 		only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
 		// Role only: no popup or autocomplete words (Apple's example ends
 		// "of edit text").
 		only.RoleDescription = fe.RoleDescription
-		only.Protected, only.InputType = fe.Protected, fe.InputType
+		only.Protected, only.InputType, only.Multiline = fe.Protected, fe.InputType, fe.Multiline
 		if ws := preset.VoiceOverRoleWords(&only, a.lang, voOptions(a)); len(ws) > 0 {
 			// A combo box's implicit "list box pop-up" comes first: the sentence
 			// names the role alone.

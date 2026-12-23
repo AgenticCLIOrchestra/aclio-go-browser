@@ -2304,7 +2304,7 @@ End</textarea>
 		{"VO+Fn+ArrowRight", []string{"End"}, "last word of its text"},
 		{"VO+Shift+Fn+ArrowLeft", []string{"Hi"}, "first visible word"},
 		{"VO+Shift+Fn+ArrowRight", []string{"End"}, "last visible word"},
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of text entry area"}, "stopped interacting"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
@@ -2407,14 +2407,14 @@ d4</textarea>
 		{"VO+End", []string{"two"}, ""},
 		{"VO+W", []string{"two"}, ""},
 		{"VO+W", []string{"t", "w", "o"}, ""},
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, ""},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of text entry area"}, ""},
 		{"VO+ArrowRight", nil, ""}, // onto the scrolled text area
 		{"VO+Shift+ArrowDown", []string{voSoundInteract}, `() => { document.getElementById('v').scrollTop = 20; }`}, // the text area scrolled by a line first
 		{"VO+Shift+Home", []string{"b2"}, ""},
 		{"VO+Shift+End", []string{"c3"}, ""},
 		{"VO+End", []string{"d4"}, ""},
 		{"VO+Home", []string{"a1"}, ""},
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, ""},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of text entry area"}, ""},
 		{"VO+ArrowRight", nil, ""}, // onto the Message field
 		{"VO+W", []string{"Hello"}, ""},
 		{"VO+L", []string{"Hello world"}, ""},
@@ -2644,13 +2644,13 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// starts over.
 	do(t, b, typeText("#t", "ab\ncd"), press("ArrowLeft"))
 	browseStep(t, b)
-	voOnly("VO+Fn+F4", []string{"Notes", "edit text", "ab\ncd"}) // a textarea's value after its role
+	voOnly("VO+Fn+F4", []string{"Notes", "ab\ncd", "text entry area"}) // a textarea: AppKit's AXTextArea
 	// Apple's sentence: the caret's offset from the text area's top left, in
 	// inches to two decimals, then its role.
 	var inX, inY float64
 	if _, vo, _ := step("VO+Fn+F4"); len(vo) != 1 {
 		t.Errorf("VO+Fn+F4 twice: VoiceOver %q", vo)
-	} else if n, err := fmt.Sscanf(vo[0], "Insertion point is %f inches right, %f inches down from top-left corner of edit text", &inX, &inY); n != 2 || err != nil || inX <= 0 || inX > 0.5 || inY < 0 || inY > 1 {
+	} else if n, err := fmt.Sscanf(vo[0], "Insertion point is %f inches right, %f inches down from top-left corner of text entry area", &inX, &inY); n != 2 || err != nil || inX <= 0 || inX > 0.5 || inY < 0 || inY > 1 {
 		t.Errorf("VO+Fn+F4 twice: VoiceOver %q (%v), want decimal inches", vo, err)
 	}
 	if _, _, res := step("VO+Fn+4"); len(res) != 1 || !strings.Contains(res[0], "inches") || strings.Contains(res[0], "doesn't document") {
@@ -2664,7 +2664,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	var ipX, ipY int
 	if len(ipVO) != 1 {
 		t.Errorf("VO+Fn+F4 twice in points: VoiceOver %q", ipVO)
-	} else if n, err := fmt.Sscanf(ipVO[0], "Insertion point is %d points right, %d points down from top-left corner of edit text", &ipX, &ipY); n != 2 || err != nil || ipX < 6 || ipX > 30 || ipY < 12 || ipY > 40 {
+	} else if n, err := fmt.Sscanf(ipVO[0], "Insertion point is %d points right, %d points down from top-left corner of text entry area", &ipX, &ipY); n != 2 || err != nil || ipX < 6 || ipX > 30 || ipY < 12 || ipY > 40 {
 		t.Errorf("VO+Fn+F4 twice in points: VoiceOver %q (%v), want the second line's second character", ipVO, err)
 	}
 	SetVoiceOverSizeUnits(b, "")

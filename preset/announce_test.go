@@ -46,11 +46,19 @@ func TestAnnounceFull(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce unnamed empty textbox =\n%q\nwant\n%q", got, want)
 	}
-	// A textarea with text: name, role, then its value.
-	got = Announce(&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), NodeID: 12, AXState: AXState{Multiline: true}}, nil, "")
-	want = []string{"Notes", "edit text", "Hello"}
+	// A textarea with text: name, value, then "text entry area" (real
+	// VoiceOver with Chrome: "Message Hello, your scheduled export is ready.
+	// text entry area").
+	got = Announce(&FocusedElement{Role: ptr("textbox"), Name: ptr("Message"), Value: ptr("Hello, your scheduled export is ready."), NodeID: 12, AXState: AXState{Multiline: true, Editable: true}}, nil, "")
+	want = []string{"Message", "Hello, your scheduled export is ready.", "text entry area"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce textarea =\n%q\nwant\n%q", got, want)
+	}
+	// The VoiceOver cursor on it says the same.
+	got = AnnounceWith(&FocusedElement{Role: ptr("textbox"), Name: ptr("Message"), Value: ptr("Hello"), NodeID: 12, AXState: AXState{Multiline: true, Editable: true}}, nil, "", VoiceOverOptions{Cursor: true})
+	want = []string{"Message", "Hello", "text entry area"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Announce textarea, VoiceOver cursor =\n%q\nwant\n%q", got, want)
 	}
 	// Per-control settings that aren't Custom, or another control's Custom,
 	// keep the default order.
@@ -183,7 +191,7 @@ func TestAnnounceCustomOrder(t *testing.T) {
 			[]string{"edit text", "required", "Birthday", "MM/DD"}},
 		{"text area, content first", &FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), NodeID: 10, AXState: AXState{Multiline: true}},
 			custom(VoiceOverControlTextField, VoiceOverPartContent, VoiceOverPartName, VoiceOverPartType),
-			[]string{"Hello", "Notes", "edit text"}},
+			[]string{"Hello", "Notes", "text entry area"}},
 		{"text field, no content", &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c"), NodeID: 11},
 			custom(VoiceOverControlTextField, VoiceOverPartName, VoiceOverPartType),
 			[]string{"Email", "edit text"}},
@@ -359,13 +367,24 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Search"), NameSources: []NameSource{{From: "labelfor", Value: "Search"}, {From: "placeholder", Value: "Search", Superseded: true}}, AXState: AXState{Placeholder: ptr("Search")}}, []string{"Search", "edit text"}},
 		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"secure edit text"}},
 		{&FocusedElement{Role: ptr("combobox"), AXState: AXState{Expanded: ptr(false), HasPopup: ptr("listbox")}}, []string{"list box pop-up", "collapsed", "combo box"}},
-		// A multi-line field (<textarea>) says its value after its role word
-		// (TetraLogical: name + "edit text", followed by the value).
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit text", "Hello"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), AXState: AXState{Multiline: true, Required: true}}, []string{"Notes", "required", "edit text", "Hello"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit text"}},
-		{&FocusedElement{Role: ptr("textbox"), Value: ptr("Hello"), AXState: AXState{Multiline: true}}, []string{"edit text", "Hello"}},
-		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Multiline: true}}, []string{"edit text", "blank"}},
+		// A multi-line field (a <textarea>, a textbox with
+		// aria-multiline="true") is AppKit's AXTextArea, a "text entry area",
+		// its value before its role as a single-line field's (real VoiceOver
+		// with Chrome: "Message Hello, your scheduled export is ready. text
+		// entry area").
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), AXState: AXState{Multiline: true}}, []string{"Notes", "Hello", "text entry area"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), AXState: AXState{Multiline: true, Required: true}}, []string{"Notes", "Hello", "required", "text entry area"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true}}, []string{"Notes", "text entry area"}},
+		{&FocusedElement{Role: ptr("textbox"), Value: ptr("Hello"), AXState: AXState{Multiline: true}}, []string{"Hello", "text entry area"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Multiline: true}}, []string{"text entry area", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Untitled"), Value: ptr("Audit walkthrough document"), NameSources: []NameSource{{From: "placeholder", Value: "Untitled"}}, AXState: AXState{Multiline: true, Placeholder: ptr("Untitled")}}, []string{"Untitled", "Audit walkthrough document", "text entry area"}},
+		// role="textbox" aria-multiline="true" on a contenteditable.
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Comment"), Value: ptr("Looks good"), AXState: AXState{Multiline: true, Editable: true}}, []string{"Comment", "Looks good", "text entry area"}},
+		// A single-line one stays "edit text"; aria-roledescription wins
+		// over "text entry area", as a search field keeps its own word.
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Comment"), Value: ptr("Looks good"), AXState: AXState{Editable: true}}, []string{"Comment", "Looks good", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true, RoleDescription: ptr("Note editor")}}, []string{"Notes", "note editor"}},
+		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Query"), AXState: AXState{Multiline: true}}, []string{"Query", "search text field"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "unselected", "radio button"}},
 		// Chromium's AXRoleDescription: its localized role descriptions by
@@ -1337,6 +1356,10 @@ func TestVoiceOverItem(t *testing.T) {
 func TestVoiceOverRoleWords(t *testing.T) {
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", VoiceOverOptions{}), []string{"edit text"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("textbox = %q, want %q", got, want)
+	}
+	// "out of text entry area" for a multi-line one, without "blank".
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox"), AXState: AXState{Multiline: true}}, "", VoiceOverOptions{}), []string{"text entry area"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("multi-line textbox = %q, want %q", got, want)
 	}
 	// A Custom order doesn't change the role word "out of …" names.
 	o := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{

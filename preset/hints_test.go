@@ -321,6 +321,12 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{"You are currently on a toggle button, inside of HTML content.", "To select or deselect this checkbox, press Control-Option-Space.", exit}},
 		{"dimmed button", &FocusedElement{Role: ptr("button"), Name: ptr("Go"), AXState: AXState{Disabled: true}},
 			[]string{"You are currently on a button, inside of HTML content.", "This item is dimmed.", exit}},
+		// A multi-line text field is a "text entry area", a single-line one
+		// "edit text"; both are typed into.
+		{"textarea", &FocusedElement{Role: ptr("textbox"), Name: ptr("Message"), AXState: AXState{Multiline: true}},
+			[]string{"You are currently on a text entry area, inside of HTML content.", "To enter text in this field, type.", exit}},
+		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Subject")},
+			[]string{"You are currently on an edit text, inside of HTML content.", "To enter text in this field, type.", exit}},
 		// A radio button's position follows its role.
 		{"radio 1 of 3", &FocusedElement{Role: ptr("radio"), Name: ptr("Small"), PosInSet: ptr(1), SetSize: ptr(3), Context: []ContextItem{{Role: "radiogroup"}}},
 			[]string{"You are currently on a radio button, 1 of 3, inside of a radio group.", "To select this option, press Control-Option-Space."}},
