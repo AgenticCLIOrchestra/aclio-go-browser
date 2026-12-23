@@ -1156,23 +1156,54 @@ func nvdaBrailleLineCellsIn(a *announcer, buf *vbuf, l, root int, fc *preset.NVD
 	tagged := func(s vbufSeg) {
 		texts, formats := formatPieces(buf, s)
 		if s.field {
-			// A control's own text is the format field of its first text
-			// descendant (only text nodes have a format).
+			// A control's own text is the format fields of its text
+			// descendants, one run per text node (only text nodes have a
+			// format); one run in the first's format when they don't make
+			// up its text.
 			texts, formats = []string{s.text}, []preset.TextFormat{{}}
-			var find func(n int) int
-			find = func(n int) int {
+			var descs []int
+			var find func(n int)
+			find = func(n int) {
 				if buf.nodes[n].internal == "StaticText" {
-					return n
+					descs = append(descs, n)
+					return
 				}
 				for _, c := range buf.nodes[n].children {
-					if d := find(c); d >= 0 {
-						return d
+					find(c)
+				}
+			}
+			find(s.node)
+			var ts []string
+			var fs []preset.TextFormat
+			var ends []int // where each text node's pieces end in ts
+			for _, d := range descs {
+				nm := buf.nodes[d].ax.Name
+				if nm == nil || strings.TrimSpace(nm.Value) == "" {
+					continue
+				}
+				pt, pf := formatPieces(buf, vbufSeg{node: d, text: strings.TrimSpace(nm.Value)})
+				ts, fs = append(ts, pt...), append(fs, pf...)
+				ends = append(ends, len(ts))
+			}
+			// The text nodes' texts are joined with a space or none.
+			for _, sep := range []string{"", " "} {
+				if len(ts) == 0 {
+					break
+				}
+				joined := make([]string, len(ts))
+				copy(joined, ts)
+				if sep != "" {
+					for _, e := range ends[:len(ends)-1] {
+						joined[e-1] += sep
 					}
 				}
-				return -1
+				if strings.Join(joined, "") == s.text {
+					texts, formats = joined, fs
+					break
+				}
 			}
-			if d := find(s.node); d >= 0 {
-				formats[0] = nodeFormatAt(buf, d, 0)
+			if len(texts) == 1 && len(descs) > 0 {
+				formats[0] = nodeFormatAt(buf, descs[0], 0)
 			}
 		}
 		runes := []rune(s.text)

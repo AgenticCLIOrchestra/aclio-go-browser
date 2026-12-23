@@ -456,6 +456,27 @@ func TestNVDABrailleFormattingTagsLink(t *testing.T) {
 	if strings.Count(got, "⣋⠃⣙") != 1 || strings.Index(got, "⣋⠃⣙") < strings.Index(got, "lnk") {
 		t.Errorf("bold link: %q, want a start tag after the link's field text", got)
 	}
+	// Mixed formatting inside a link: a run per text node.
+	nodes = []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "paragraph", false, "", "3", "4"),
+		axn("3", "2", "StaticText", true, "z"),
+		axn("4", "2", "link", false, "plain strong", "5", "6"),
+		axn("5", "4", "StaticText", true, "plain"),
+		axn("6", "4", "StaticText", true, "strong"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	dom = pageDOM{
+		display: map[int]string{2: "block"},
+		formats: map[int]preset.TextFormat{3: {}, 5: {}, 6: {Bold: true}},
+	}
+	buf = vbufFromNodes(nodes, dom, &set)
+	got = nvdaBrailleLineText(a, buf, 0)
+	if !strings.Contains(got, "plain ⣋⠃⣙ strong") {
+		t.Errorf("mixed link: %q, want the bold start tag between plain and strong", got)
+	}
 }
 
 // The review cursor's line: marked with cursorShapeReview (dot 8) under
