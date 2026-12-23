@@ -2361,12 +2361,11 @@ func voFocusContext(fe *FocusedElement) []ContextItem {
 // voMenuAfterItem are the roles of the containers VoiceOver with Chrome
 // says after the item, not before it, as focus enters them: their role
 // word and their name if any, the innermost first, with no count of menu
-// items unless it is a focused menu whose items have an explicit
-// aria-setsize ("menu", "Options", "5 items"; ContextItem.MenuItems,
-// voDescendantFocus); the item keeps its own "N of M" (not one in a group said with
-// its place, whose menu isn't said: voListGroupWords). Real VoiceOver with
-// Chrome,
-// recorded on macOS 26.7.3 with Chrome 158, says opening a menu button's
+// items unless it is a focused menu whose active descendant, a child of it,
+// has an explicit aria-setsize ("menu", "Options", "5 items";
+// ContextItem.MenuItems, voDescendantFocus); the item keeps its own "N of M"
+// (not one in a group said with its place, whose menu isn't said:
+// voListGroupWords). Real VoiceOver with Chrome, recorded on macOS 26.7.3 with Chrome 158, says opening a menu button's
 // menu as "Rename menu item (1 of 3) menu Actions", and a dialog's menu
 // named like the dialog as "Export to CSV menu item (1 of 2) menu Revenue
 // by region"; measured on macOS 27.2.1, opening the menu says "Rename menu
