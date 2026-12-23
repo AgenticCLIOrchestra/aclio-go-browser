@@ -1875,7 +1875,14 @@ func processLocked(a *announcer) {
 	overviewEnded(a)
 	// A braille message's timeout ended meanwhile (see nvdabraille.go).
 	nvdaBrailleMessageEnded(a)
-	if a.cdp == nil || dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil) {
+	// NVDA's automatic braille scroll (NVDA+Alt+K) scrolled its display
+	// forward meanwhile, once each interval (see nvdabraille.go); not
+	// while the page is frozen.
+	frozen := dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil)
+	if !frozen {
+		nvdaBrailleAutoScroll(a)
+	}
+	if a.cdp == nil || frozen {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup

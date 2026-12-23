@@ -65,7 +65,8 @@ import (
 // restoreWindow) and scrolls it to the cursor. The cursor is marked under
 // its cell (_displayWithCursor): cursorShapeFocus (⣀) for the caret,
 // cursorShapeReview (⢀) for the review cursor. The display's keys
-// (nvdabraillekeys.go) pan the window, route, and move by line.
+// (nvdabraillekeys.go) pan the window, route, and move by line; NVDA+Alt+K's
+// automatic scroll pans it forward by itself (nvdaBrailleAutoScroll).
 
 // nvdaBrailleState is what NVDA's braille display shows: ctx the regions
 // of the focus context the display starts with on focus, obj the focus
@@ -337,6 +338,10 @@ func SetNVDABraille(b *Browser, on bool) {
 	if a := b.announcer; a != nil {
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		if a.nvda != nil && !on {
+			// _handleEnabledDecisionFalse / terminate: autoScroll(enable=False).
+			nvdaBrailleAutoScrollOff(a.nvda)
+		}
 		a.nvdaBrailleOut = on
 		if a.nvda != nil {
 			a.nvda.braille = nvdaBrailleState{reviewing: a.nvda.braille.reviewing, cursor: -1}
@@ -404,6 +409,10 @@ func nvdaShowWrite(a *announcer, w nvdaBrailleWrite) {
 	} else if text = strings.TrimSpace(text); text == "" {
 		return
 	}
+	if !w.update {
+		// _doNewObject calls autoScroll(enable=False) first.
+		nvdaBrailleAutoScrollOff(a.nvda)
+	}
 	nvdaBrailleMessageEnded(a)
 	st := &a.nvda.braille
 	raw, rawCursor := text, w.cursor
@@ -459,9 +468,7 @@ func nvdaBrailleMessage(a *announcer, text string) {
 	}
 	// braille.handler.message calls autoScroll(enable=False) first: a
 	// running automatic scroll stops.
-	if nvdaBrailleScrolling(a.nvda, clock()) {
-		a.nvda.brailleScrollPending = time.Time{}
-	}
+	nvdaBrailleAutoScrollOff(a.nvda)
 	nvdaBrailleMessageEnded(a)
 	st := &a.nvda.braille
 	// A message replacing one leaves the main buffer as it was under that
@@ -473,6 +480,105 @@ func nvdaBrailleMessage(a *announcer, text string) {
 	st.msgText, st.msgPan = nvdaBrailleNormalizeText(a, text), 0
 	nvdaBrailleResetMessageTimer(a)
 	a.said = append(a.said, preset.Announcement{Text: preset.NVDABrailleWindow(st.msgText, 0, nvdaBrailleSize(a), nvdaBrailleWrap(a)), NVDABraille: true})
+}
+
+// nvdaBrailleAutoScrollMaxSteps bounds the automatic scroll's steps caught
+// up on at once (nvdaBrailleAutoScroll); the timer's later ones are let go.
+const nvdaBrailleAutoScrollMaxSteps = 500
+
+// nvdaBrailleAutoScrollInterval is _calculateAutoScrollTimeout: the
+// display's size over braille.autoScrollRate, in whole milliseconds (4
+// seconds for 40 cells at the default 10 cells a second).
+func nvdaBrailleAutoScrollInterval(a *announcer) time.Duration {
+	ms := int(float64(nvdaBrailleSize(a)) / a.nvda.brailleConf.autoScrollRate() * 1000)
+	return time.Duration(ms) * time.Millisecond
+}
+
+// nvdaBrailleAutoScrollOff is BrailleHandler.autoScroll(enable=False): a
+// running automatic scroll stops (its _autoScrollCallLater). A call
+// NVDA+Alt+K scheduled that hasn't run yet still runs.
+func nvdaBrailleAutoScrollOff(st *nvdaState) {
+	if st != nil && nvdaBrailleScrolling(st, clock()) {
+		nvdaBrailleAutoScrollClear(st)
+	}
+}
+
+// nvdaBrailleAutoScrollClear forgets NVDA+Alt+K's automatic scroll, pending
+// or running.
+func nvdaBrailleAutoScrollClear(st *nvdaState) {
+	st.brailleScrollPending, st.brailleScrollEvery, st.brailleScrollNext = time.Time{}, 0, time.Time{}
+}
+
+// nvdaBrailleAutoScrollRestart is _resetAutoScroll, which BrailleHandler's
+// scrollForward and scrollBack call while the automatic scroll runs: its
+// timer counts its interval again from now (CallLater.Restart).
+func nvdaBrailleAutoScrollRestart(st *nvdaState) {
+	if st.brailleScrollEvery != 0 && nvdaBrailleScrolling(st, clock()) {
+		st.brailleScrollNext = clock().Add(st.brailleScrollEvery)
+	}
+}
+
+// nvdaBrailleAutoScroll catches up on NVDA's automatic braille scroll
+// (NVDA+Alt+K) with a.mu held: once NVDA+Alt+K's call has run with a
+// display (BrailleHandler.autoScroll(enable=True)), its timer calls
+// BrailleHandler.scrollForward every interval fixed then
+// (_calculateAutoScrollTimeout), each restarting it (_resetAutoScroll). Each
+// step the time since allows scrolls the display forward as
+// braille:scrollForward does (nvdaBrailleScroll): the window moves on, or at
+// the end of what it shows the last region moves to its next line
+// (nextLine), which at the document's end stops the scroll. It stops too on
+// a new object (_doNewObject), a braille message and routing. With the
+// braille mode on speech output or NVDA asleep the display shows nothing
+// simulated, so its steps change nothing here.
+func nvdaBrailleAutoScroll(a *announcer) {
+	if a == nil || a.nvda == nil || !a.nvdaBrailleOut {
+		return
+	}
+	st := a.nvda
+	now := clock()
+	if !nvdaBrailleScrolling(st, now) {
+		return
+	}
+	if st.brailleScrollEvery <= 0 {
+		// autoScroll(enable=True) ran when the call's wait ended.
+		st.brailleScrollEvery = max(nvdaBrailleAutoScrollInterval(a), time.Millisecond)
+		st.brailleScrollNext = st.brailleScrollPending.Add(st.brailleScrollEvery)
+	}
+	type mark struct {
+		window       string
+		line, offset int
+		said         int
+	}
+	markOf := func() mark {
+		return mark{nvdaBrailleWindowText(a), st.line, st.offset, len(a.said)}
+	}
+	for n := 0; !now.Before(st.brailleScrollNext); n++ {
+		every := st.brailleScrollEvery
+		if n == nvdaBrailleAutoScrollMaxSteps {
+			// The steps still due are let go: the timer runs on from now.
+			skip := now.Sub(st.brailleScrollNext)/every + 1
+			st.brailleScrollNext = st.brailleScrollNext.Add(skip * every)
+			return
+		}
+		at := st.brailleScrollNext
+		before := markOf()
+		if !st.brailleConf.speechOutput && modeOf(st) != action.NVDAModeSleep {
+			nvdaBrailleScroll(a, true) //nolint:errcheck // a step with no page to read does nothing
+		}
+		if st.brailleScrollEvery == 0 {
+			return // it stopped (the document's end, a new object)
+		}
+		st.brailleScrollNext = at.Add(every) // _resetAutoScroll
+		if markOf() == before {
+			// Nothing moved (an object's region has no lines): the steps
+			// still due move nothing either.
+			if !now.Before(st.brailleScrollNext) {
+				skip := now.Sub(st.brailleScrollNext)/every + 1
+				st.brailleScrollNext = st.brailleScrollNext.Add(skip * every)
+			}
+			return
+		}
+	}
 }
 
 // nvdaBrailleResetMessageTimer is _resetMessageTimer: the message up stays
@@ -531,6 +637,11 @@ func nvdaBrailleFocusFrom(a *announcer, fe, prev *preset.FocusedElement) {
 	}
 	st := &a.nvda.braille
 	regions, moved := preset.NVDABrailleFocusRegions(localeOf(a), settingsOf(a), nvdaBrailleContextAttrs(a, fe), prev)
+	if moved {
+		// handleGainFocus's _doNewObject (in browse mode on the document,
+		// its treeInterceptor) stops the automatic scroll.
+		nvdaBrailleAutoScrollOff(a.nvda)
+	}
 	if len(regions) == 0 {
 		return
 	}

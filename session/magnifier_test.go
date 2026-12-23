@@ -202,9 +202,9 @@ func TestNVDABrailleKeys(t *testing.T) {
 		{"NVDA+Control+t", "its braille display now follows focus and the browse mode caret, not the review cursor", "Braille tethered to focus", "Braille tethered to focus"},
 		{"NVDA+Alt+t", "its braille display now shows what NVDA speaks", "Braille mode display speech output", ""},
 		{"NVDA+Alt+t", "its braille display follows focus and the review cursor again", "Braille mode follow cursors", "Braille mode follow cursors"},
-		{"NVDA+Alt+k", "the simulated braille display doesn't scroll by itself", "Automatic scrolling enabled", "Automatic scrolling enabled"},
+		{"NVDA+Alt+k", "once started, its braille display scrolls forward every 4 seconds (its 40 cells at 10 cells a second)", "Automatic scrolling enabled", "Automatic scrolling enabled"},
 		{"NVDA+Alt+k", "nothing changes on its braille display", "Automatic scrolling disabled", "Automatic scrolling disabled"},
-		{"NVDA+Alt+l", "the simulated braille display doesn't scroll by itself (braille:scrollForward pans it), so nothing scrolls", "Scroll rate 50", "Scroll rate 50"},
+		{"NVDA+Alt+l", "automatic scrolling (NVDA+Alt+K) scrolls its display forward every 3.809 seconds (its 40 cells at 10.5 cells a second)", "Scroll rate 50", "Scroll rate 50"},
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)

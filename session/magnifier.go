@@ -69,7 +69,8 @@ import (
 //     and schedules braille.handler.autoScroll messageTimeout (4) seconds on
 //     (at once with the braille mode on speech output); with no display it
 //     never scrolls, so a press says "Automatic scrolling disabled" only while
-//     an enabling one is still pending, then "enabled" again.
+//     an enabling one is still pending, then "enabled" again. With a display
+//     the call starts the automatic scroll (nvdaBrailleAutoScroll).
 //   - NVDA+Alt+L and NVDA+Alt+J move braille.autoScrollRate by 0.5 within 1
 //     and 20 and say "Scroll rate 50", the rate as a percentage of its range
 //     (valueToPercentage).
@@ -344,6 +345,7 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 		running := a.nvdaBrailleOut && nvdaBrailleScrolling(st, now)
 		if !running && (st.brailleScrollPending.IsZero() || !now.Before(st.brailleScrollPending)) {
 			messageNVDA(a, tr(a, "Automatic scrolling enabled"))
+			nvdaBrailleAutoScrollClear(st)
 			st.brailleScrollPending = now
 			// The call waits braille.messageTimeout, but not with messages
 			// Disabled or the mode on speech output.
@@ -372,15 +374,18 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 			case !st.brailleConf.speechOutput:
 				st.brailleScrollPending = now.Add(time.Duration(secs) * time.Second)
 			}
+			if a.nvdaBrailleOut && st.brailleConf.speechOutput {
+				return "NVDA starts braille's automatic scrolling" + again + ": its braille display shows NVDA's speech (braille mode speech output), which isn't simulated, so nothing simulated scrolls." + kept, true, nil
+			}
 			if a.nvdaBrailleOut {
-				return "NVDA starts braille's automatic scrolling; the simulated braille display doesn't scroll by itself (automatic scrolling isn't simulated; braille:scrollForward pans it), so nothing else changes" + again + "." + kept, true, nil
+				return "NVDA starts braille's automatic scrolling" + again + ": once started, its braille display scrolls forward " + nvdaBrailleAutoScrollEvery(a) + ", as braille:scrollForward does (at the end of what it shows, to the next line), until the document's end, a focus change, a braille message, a routing key or NVDA+Alt+K again stops it." + kept, true, nil
 			}
 			return "NVDA would start braille's automatic scrolling, but there is no braille display, so nothing scrolls" + again + "." + kept, true, nil
 		}
 		messageNVDA(a, tr(a, "Automatic scrolling disabled"))
-		st.brailleScrollPending = time.Time{}
+		nvdaBrailleAutoScrollClear(st)
 		if running {
-			return "NVDA stopped braille's automatic scrolling, which had started; the simulated braille display doesn't scroll by itself, so nothing else changes." + kept, true, nil
+			return "NVDA stopped braille's automatic scrolling, which had started: its braille display stays where it scrolled to." + kept, true, nil
 		}
 		if a.nvdaBrailleOut {
 			return "NVDA cancelled braille's automatic scrolling before it began; nothing changes on its braille display." + kept, true, nil
@@ -392,11 +397,26 @@ func magnifierBrailleKey(a *announcer, st *nvdaState, k key, mode action.NVDAMod
 			step = -step
 		}
 		c := &st.brailleConf
+		// A scroll started meanwhile fixed its interval at the rate then.
+		nvdaBrailleAutoScroll(a)
 		c.scrollRate = min(max(c.autoScrollRate()+step, brailleMinScrollRate), brailleMaxScrollRate)
 		pct := brailleScrollPercent(c.scrollRate)
+		now := clock()
+		running := a.nvdaBrailleOut && nvdaBrailleScrolling(st, now)
+		pending := a.nvdaBrailleOut && !st.brailleScrollPending.IsZero() && now.Before(st.brailleScrollPending)
 		messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Scroll rate {rate}", map[string]string{"rate": fmt.Sprint(pct)}))
 		if a.nvdaBrailleOut {
-			return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); the simulated braille display doesn't scroll by itself (braille:scrollForward pans it), so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
+			set := fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g)", pct, c.scrollRate)
+			switch {
+			case running && !nvdaBrailleScrolling(st, now):
+				// braille.handler.message: autoScroll(enable=False).
+				return set + "; showing it as a braille message stopped the automatic scrolling that was running, so its display stays where it scrolled to. Started again (NVDA+Alt+K), it scrolls forward " + nvdaBrailleAutoScrollEvery(a) + "." + kept, true, nil
+			case running:
+				return set + fmt.Sprintf("; the automatic scrolling running keeps the interval fixed when it started (every %g seconds); started again (NVDA+Alt+K), it scrolls forward ", st.brailleScrollEvery.Seconds()) + nvdaBrailleAutoScrollEvery(a) + "." + kept, true, nil
+			case pending:
+				return set + ": the automatic scrolling NVDA+Alt+K is about to start scrolls its display forward " + nvdaBrailleAutoScrollEvery(a) + "." + kept, true, nil
+			}
+			return set + ": automatic scrolling (NVDA+Alt+K) scrolls its display forward " + nvdaBrailleAutoScrollEvery(a) + "." + kept, true, nil
 		}
 		return fmt.Sprintf("NVDA set braille's automatic scroll rate to %d percent (braille.autoScrollRate %g); there is no braille display, so nothing scrolls.", pct, c.scrollRate) + kept, true, nil
 	case is("NVDA+control+alt+t"):
@@ -587,6 +607,13 @@ func panMagnifier(a *announcer, st *nvdaState, dx, dy int, toEdge bool, mode act
 	moved := x != m.x || y != m.y
 	m.x, m.y = clamp(x, y)
 	return moved, nil
+}
+
+// nvdaBrailleAutoScrollEvery describes the automatic scroll's interval at
+// braille.autoScrollRate now on a's display (_calculateAutoScrollTimeout),
+// for a result: "every 4 seconds (its 40 cells at 10 cells a second)".
+func nvdaBrailleAutoScrollEvery(a *announcer) string {
+	return fmt.Sprintf("every %g seconds (its %d cells at %g cells a second)", nvdaBrailleAutoScrollInterval(a).Seconds(), nvdaBrailleSize(a), a.nvda.brailleConf.autoScrollRate())
 }
 
 // nvdaBrailleScrolling reports whether NVDA+Alt+K's pending call has run by

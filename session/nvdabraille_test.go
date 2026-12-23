@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -827,5 +828,119 @@ func TestNVDABrailleRichUntranslatedOffsets(t *testing.T) {
 	// content (offset 3), "lnk" and its blank, then "the docs" from 4.
 	if want := []int{0, 1, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12}; !reflect.DeepEqual(r.offs[len(r.offs)-21:], want) {
 		t.Errorf("offsets %v for %q, want %v", r.offs, st.shown, want)
+	}
+}
+
+// NVDA+Alt+K's automatic scroll (BrailleHandler.autoScroll): once its call
+// has run, the display scrolls forward every displaySize / autoScrollRate
+// seconds (_calculateAutoScrollTimeout), caught up on before the next
+// action; an object's region has no next line, so at its end it stays. A
+// manual scroll restarts the countdown (_resetAutoScroll); a braille
+// message (NVDA+Alt+L's "Scroll rate"), NVDA+Alt+K again and a new object
+// (_doNewObject) stop it; with messages disabled a rate change leaves the
+// running scroll's interval as it was.
+func TestNVDABrailleWindowKeysAutoScroll(t *testing.T) {
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.Local)
+	saved := clock
+	clock = func() time.Time { return now }
+	t.Cleanup(func() { clock = saved })
+	b, a := nvdaBrailleTestBrowser()
+	st := a.nvda
+	line := "lnk " + strings.TrimSpace(strings.Repeat("abcdefg ", 14)) // 115 cells
+	show := func() {
+		nvdaShowWrite(a, nvdaBrailleWrite{text: line, cursor: -1, sel: -1, regions: []nvdaBrailleRegion{{start: 0, end: len(line) + 1, kind: nvdaRegionObject}}})
+	}
+	show()
+	key := func(k string) string {
+		t.Helper()
+		a.said = nil
+		var res *string
+		if strings.HasPrefix(k, "braille:") {
+			_, res, _ = nvdaBrailleKey(b, k)
+		} else {
+			_, res, _ = nvdaKey(b, k)
+		}
+		if res == nil {
+			t.Fatalf("%s: no result", k)
+		}
+		return *res
+	}
+	wait := func(d time.Duration) []string {
+		t.Helper()
+		now = now.Add(d)
+		a.said = nil
+		processLocked(a)
+		return nvdaBrailleShownNow(a)
+	}
+	if res := key("NVDA+Alt+k"); !strings.Contains(res, "once started, its braille display scrolls forward every 4 seconds (its 40 cells at 10 cells a second)") {
+		t.Errorf("NVDA+Alt+K: %q", res)
+	}
+	// The call runs after the message timeout (4 seconds), the first
+	// scroll 4 seconds later.
+	if got := wait(4 * time.Second); got != nil || st.braille.pan != 0 || !nvdaBrailleScrolling(st, now) {
+		t.Fatalf("at the start: shown %q, pan %d, scrolling %v", got, st.braille.pan, nvdaBrailleScrolling(st, now))
+	}
+	if got := wait(3999 * time.Millisecond); got != nil {
+		t.Errorf("before the first interval ended: shown %q", got)
+	}
+	got := wait(time.Millisecond)
+	p1 := st.braille.pan
+	if p1 == 0 || !reflect.DeepEqual(got, []string{nvdaBrailleWindowText(a)}) || st.brailleScrollEvery != 4*time.Second {
+		t.Fatalf("after 4 seconds: shown %q, pan %d, every %v", got, p1, st.brailleScrollEvery)
+	}
+	// A minute on: each window in turn to the end, where it stays (the
+	// object's region has no next line), still scrolling.
+	got = wait(time.Minute)
+	end := st.braille.pan
+	if len(got) < 1 || end <= p1 || !strings.HasSuffix(got[len(got)-1], "abcdefg") || !nvdaBrailleScrolling(st, now) {
+		t.Errorf("a minute on: shown %q, pan %d, scrolling %v", got, end, nvdaBrailleScrolling(st, now))
+	}
+	if got := wait(time.Minute); got != nil || st.braille.pan != end {
+		t.Errorf("at the end, a minute on: shown %q, pan %d", got, st.braille.pan)
+	}
+	// braille:scrollBack restarts the countdown.
+	now = st.brailleScrollNext.Add(-time.Second)
+	key("braille:scrollBack")
+	back := st.braille.pan
+	if got := wait(3 * time.Second); got != nil || st.braille.pan != back {
+		t.Errorf("3 seconds after braille:scrollBack: shown %q", got)
+	}
+	if got := wait(time.Second); len(got) != 1 || st.braille.pan != end {
+		t.Errorf("4 seconds after braille:scrollBack: shown %q, pan %d, want %d", got, st.braille.pan, end)
+	}
+	// NVDA+Alt+L's "Scroll rate 50", a braille message, stops it.
+	if res := key("NVDA+Alt+l"); !strings.Contains(res, "stopped the automatic scrolling that was running") || nvdaBrailleScrolling(st, now) {
+		t.Errorf("NVDA+Alt+L while scrolling: %q", res)
+	}
+	show()
+	key("NVDA+Alt+k")
+	wait(4 * time.Second)
+	if got := wait(3809 * time.Millisecond); len(got) != 1 || st.brailleScrollEvery != 3809*time.Millisecond {
+		t.Errorf("at 10.5 cells a second: shown %q, every %v", got, st.brailleScrollEvery)
+	}
+	// NVDA+Alt+K again stops it at once.
+	if res := key("NVDA+Alt+k"); !strings.Contains(res, "stopped braille's automatic scrolling") || nvdaBrailleScrolling(st, now) {
+		t.Errorf("NVDA+Alt+K again: %q", res)
+	}
+	if got := wait(time.Minute); got != nil {
+		t.Errorf("stopped, a minute on: shown %q", got)
+	}
+	// Messages disabled: it starts at once, and a rate change leaves its
+	// interval; a new object stops it.
+	st.settings.BrailleShowMessages = preset.NVDABrailleMessagesDisabled
+	show()
+	key("NVDA+Alt+k")
+	if got := wait(3809 * time.Millisecond); len(got) != 1 {
+		t.Errorf("messages disabled, after an interval: shown %q", got)
+	}
+	if res := key("NVDA+Alt+j"); !strings.Contains(res, "keeps the interval fixed when it started (every 3.809 seconds)") || !strings.Contains(res, "every 4 seconds (its 40 cells at 10 cells a second)") || st.brailleScrollEvery != 3809*time.Millisecond {
+		t.Errorf("NVDA+Alt+J while scrolling, messages disabled: %q, every %v", res, st.brailleScrollEvery)
+	}
+	show()
+	if nvdaBrailleScrolling(st, now) {
+		t.Error("a new object left the scrolling running")
+	}
+	if got := wait(time.Minute); got != nil {
+		t.Errorf("after a new object, a minute on: shown %q", got)
 	}
 }

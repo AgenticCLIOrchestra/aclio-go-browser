@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -420,8 +419,10 @@ func nvdaBrailleShowWindow(a *announcer) {
 }
 
 // nvdaBrailleScroll is braille_scrollForward (forward) or
-// braille_scrollBack, with a's lock held.
+// braille_scrollBack, with a's lock held. A running automatic scroll's
+// timer counts its interval again from then (_resetAutoScroll).
 func nvdaBrailleScroll(a *announcer, forward bool) (string, error) {
+	defer nvdaBrailleAutoScrollRestart(a.nvda)
 	st := &a.nvda.braille
 	size := nvdaBrailleSize(a)
 	wrap := nvdaBrailleWrap(a)
@@ -514,6 +515,8 @@ func nvdaBrailleLineKey(a *announcer, next, start bool) (string, error) {
 			to = lines[li+1].start
 		case next:
 			to = lines[li].end // collapsed to the line's end
+			// No next line, no page turns: autoScroll(enable=False).
+			nvdaBrailleAutoScrollOff(st)
 		case start && li > 0:
 			to = lines[li-1].start
 		case !start && lines[li].start > 0:
@@ -609,6 +612,9 @@ func nvdaBrailleMoveLine(a *announcer, buf *vbuf, next, start bool) bool {
 	case next && last+1 < len(buf.lines):
 		setCursor(st, buf, last+1, 0)
 	case next:
+		// The document's end, with no page turns: nextLine stops the
+		// automatic scroll (autoScroll(enable=False)) and collapses to it.
+		nvdaBrailleAutoScrollOff(st)
 		setCursor(st, buf, last, 0)
 		st.offset = utf8.RuneCountInString(lineText(buf.lines[last]))
 	case first == 0:
@@ -655,9 +661,7 @@ func nvdaBrailleRoute(b *Browser, a *announcer, cell int) (string, func() (*stri
 	st := a.nvda
 	bst := &st.braille
 	// BrailleHandler.routeTo: automatic scrolling stops.
-	if nvdaBrailleScrolling(st, clock()) {
-		st.brailleScrollPending = time.Time{}
-	}
+	nvdaBrailleAutoScrollOff(st)
 	nvdaBrailleMessageEnded(a)
 	if bst.msg {
 		// The message's TextRegion routes nowhere; the message goes.
