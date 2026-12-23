@@ -197,6 +197,15 @@ const (
 	// and TetraLogical heard "secure edit text" (macOS 15.5, Chrome 139).
 	// Medium-high confidence.
 	voSecureFieldWord = "secure edit text"
+	// voTextAreaWord is a multi-line text field's (a <textarea>, a textbox
+	// with aria-multiline="true": AXState.Multiline). Chromium gives it
+	// NSAccessibilityTextAreaRole (BrowserAccessibilityCocoa's role: a text
+	// field with kMultiline, not a spin button) and no role description of
+	// its own (GetLocalizedStringForRoleDescription is empty for a plain
+	// kTextField), so VoiceOver speaks AppKit's word for AXTextArea. Real
+	// VoiceOver with Chrome on macOS 26.7.3 and 27.2.1: "Message Hello, your
+	// scheduled export is ready. text entry area". High confidence.
+	voTextAreaWord = "text entry area"
 	// voBlankWord follows the role word of a text field with no value and
 	// no name, or a name from its placeholder alone (isBlankTextField):
 	// TetraLogical (VoiceOver with Chrome 139, macOS 15.5, VO-mac.html),
@@ -207,8 +216,8 @@ const (
 	// and Safari 26.6.2, macOS 26.7.3). Medium confidence for that
 	// single-line text input alone. Applying it to search fields, editable combo
 	// boxes, textareas and contenteditable textboxes is an untested extension
-	// (TetraLogical lists input[search] as plain "search text field" and a
-	// textarea as name + "edit text" + value): low confidence.
+	// (TetraLogical lists input[search] as plain "search text field"): low
+	// confidence.
 	voBlankWord = "blank"
 	// VoiceOverClickableWord is what VoiceOver says of an element Chromium
 	// gives the Press action (AXPress) only because it is clickable
@@ -1350,10 +1359,9 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // announceElement is e announced in full: name, value (voiceOverValue; an
 // empty field's placeholder in its place; a native <select>'s, a file
 // input's and a meter's value comes before the name: "Medium, Size, menu
-// pop-up, collapsed, button"; a meter named by aria-labelledby says none;
-// a multi-line text field's comes after the role, valueLast), states, role
-// ("blank" after it for an empty text field with no name or one named
-// only by its placeholder, isBlankTextField), a table's size, a table
+// pop-up, collapsed, button"; a meter named by aria-labelledby says none),
+// states, role ("blank" after it for an empty text field with no name or one
+// named only by its placeholder, isBlankTextField), a table's size, a table
 // cell's headers and coordinates (after before, the cell spoken before it,
 // nil for none: see cellSpeechVoiceOver), a header's sort direction
 // (sortSpeechVoiceOver), "clickable" for an element clickable by a click
@@ -1401,7 +1409,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		}
 	} else {
 		out = appendNonEmpty(out, name)
-		if value != name && !valueLast(e) {
+		if value != name {
 			out = appendNonEmpty(out, value)
 		}
 	}
@@ -1414,9 +1422,6 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if !roleFirst {
 		out = append(out, stateWords(e, w)...)
 		out = appendNonEmpty(out, roleWord(e, w))
-	}
-	if valueLast(e) && value != name {
-		out = appendNonEmpty(out, value)
 	}
 	if t := abbrText(e); t != "" {
 		out = append(out, t)
@@ -1622,20 +1627,9 @@ func valueFirst(e element) bool {
 	return isSelect(e) || isFileInput(e) || isMeter(e)
 }
 
-// valueLast reports whether VoiceOver says e's value after its role word: a
-// multi-line text field's (a <textarea>, AXState.Multiline). TetraLogical
-// (VoiceOver with Chrome 139, macOS 15.5, VO-mac.html), textarea: "Announced
-// as accessible name (if present) + "edit text", followed by the value if
-// there is any text in the edit field". Medium-low confidence: no Apple
-// document, and TetraLogical gives no value order for a single-line input,
-// which keeps name, value, role.
-func valueLast(e element) bool {
-	return e.state.Multiline && isTextField(e)
-}
-
 // isTextField reports whether e is a text field VoiceOver says "edit text"
-// (or its input type's word) for: a textbox, a searchbox or an editable combo
-// box.
+// (or its input type's word, or "text entry area" when multi-line) for: a
+// textbox, a searchbox or an editable combo box.
 func isTextField(e element) bool {
 	switch e.role {
 	case "textbox", "searchbox":
@@ -2138,7 +2132,8 @@ func isDisclosureTriangle(e element) bool {
 // "date picker", "week picker", "color well", "definition list", …);
 // "summary" for a <summary> (voSummaryWord); "heading level N"; "secure
 // edit text" for a password field; "email", "telephone" or "url" for a
-// text field of that input type; "toggle button" for a
+// text field of that input type; "text entry area" for any other
+// multi-line textbox (voTextAreaWord); "toggle button" for a
 // button with aria-pressed (Chromium's toggle button role, which wins over a
 // popup); "file upload button" for a file input; "button" for a native
 // <select> (isSelect), whose popup, like a button's, is a state
@@ -2172,6 +2167,9 @@ func roleWord(e element, w wording) string {
 		}
 		if word, ok := textFieldWords[e.state.InputType]; ok {
 			return word
+		}
+		if e.state.Multiline {
+			return voTextAreaWord
 		}
 	case "heading":
 		if e.state.Level != nil {

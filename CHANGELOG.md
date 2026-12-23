@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.400.1] - 2026-12-23
+
+### Fixed
+- VoiceOver: a multi-line text field (a `<textarea>`, a `role="textbox"` with `aria-multiline="true"`, `AXState.Multiline`) is a "text entry area", not "edit text", with its value before the role as a single-line field's: Tab onto `<label>Message</label><textarea>Hello, your scheduled export is ready.</textarea>` says "Message · Hello, your scheduled export is ready. · text entry area", as real VoiceOver with Chrome says it (recorded on macOS 26.7.3 and 27.2.1). Chromium gives such a field AppKit's `NSAccessibilityTextAreaRole` (`BrowserAccessibilityCocoa`'s role) and no role description of its own, so VoiceOver speaks AppKit's word for `AXTextArea`. The word reaches focus, the VoiceOver cursor, Custom verbosity orders, hints ("You are currently on a text entry area"), "out of text entry area" and VO+Fn+F4 twice ("…from top-left corner of text entry area"). This replaces the name, "edit text", value order of 0.237.4 (TetraLogical's, medium-low confidence). Single-line fields still say "edit text"; `aria-roledescription`, a search field's "search text field" and an editable combo box's "combo box" are unchanged. NVDA is unchanged
+- README and the agent's guide (`agent/SCREEN_READER.md`): VoiceOver's word and order for a multi-line text field
+- Tests: new and updated cases in `TestAnnounceFull`, `TestAnnounceRoles`, `TestAnnounceCustomOrder`, `TestVoiceOverRoleWords` and `TestVoiceOverHintLocation`; `TestE2EFieldProperties`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverReportCommands` and `TestE2EVoiceOverTrackpadCommander` expect "text entry area" for their textareas
+
 ## [0.400.0] - 2026-12-23
 
 ### Added
@@ -5628,6 +5635,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.400.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.400.0...v0.400.1
 [0.400.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.2...v0.400.0
 [0.399.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.1...v0.399.2
 [0.399.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.399.0...v0.399.1

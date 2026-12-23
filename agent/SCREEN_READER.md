@@ -7,8 +7,8 @@ results, errors or "Saved". Like a real screen reader, it speaks when focus move
 as a landmark or group, then the element: its name, value, states, role,
 position such as "2 of 5", and description; VoiceOver says a native dropdown's or
 file input's value before its name: "Medium", "Size", "menu pop-up",
-"collapsed", "button", and a multi-line field's value after its role: "Notes",
-"edit text", "Hello"; it says a link reached by Tab with its states and
+"collapsed", "button", and calls a multi-line field a "text entry area"
+(a single-line one "edit text"): "Notes", "Hello", "text entry area"; it says a link reached by Tab with its states and
 "link" before its name: "current page", "link", "Dashboards" (its own
 cursor, VO+arrows, says "Dashboards", "current page", "link"); it says "blank"
 after the role of an empty, unlabelled text field, even one named by its

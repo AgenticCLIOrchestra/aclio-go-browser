@@ -481,7 +481,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		{cmdDrag, []string{"Word"}, "by word now"},
 		{voGesture(action.VOGestureFlickLeft), []string{"now"}, "previous word"},
 		{cmdDrag, []string{"Line"}, "by line now"},
-		{voGesture(action.VOGestureTwoFingerFlickLeft), []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
+		{voGesture(action.VOGestureTwoFingerFlickLeft), []string{voSoundStopInteracting, "out of text entry area"}, "stopped interacting"},
 		{cmdDrag, []string{}, "only a text field VoiceOver is interacting with is simulated"},
 	} {
 		nvda, vo, results := browseStep(t, gest, c.act)
