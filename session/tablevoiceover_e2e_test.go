@@ -16,9 +16,9 @@ import (
 // the spans' text run together), then, tabbing in, the table's name, "table"
 // and size, aria-rowcount giving the rows counted; no header text, with
 // "Speak header when navigating across a table row" on or off. The
-// VoiceOver cursor keeps the table navigation wording: a cell's headers
-// when they change, and its coordinates. NVDA's speech is its own, as
-// before.
+// VoiceOver cursor keeps the table navigation wording: the row and its header
+// when the row changes, the column header, the text, then the column when
+// the column changes. NVDA's speech is its own, as before.
 func TestE2EVoiceOverGridCells(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -66,16 +66,16 @@ func TestE2EVoiceOverGridCells(t *testing.T) {
 	// (focus following it onto "30", said by both readers), left onto the
 	// unfocusable row header and down to the next one (VoiceOver alone),
 	// then right onto "41", focus following: VoiceOver goes on from the
-	// row header it spoke, so the column's header is said and the row's
-	// isn't; NVDA goes on from the cell it last spoke, as before.
+	// row header it spoke, so the column (its header and number) is said
+	// and the row isn't; NVDA goes on from the cell it last spoke, as before.
 	for _, c := range []struct {
 		key      string
 		vo, nvda []string
 	}{
-		{"VO+ArrowUp", []string{"30", "Ann", "row 2 of 10, column 2 of 3"}, []string{"30", "Ann", "row 2"}},
-		{"VO+ArrowLeft", []string{"Ann", "row header", onIn("row header", "table")}, nil},
-		{"VO+ArrowDown", []string{"Bob", "row header", onIn("row header", "table")}, nil},
-		{"VO+ArrowRight", []string{"41", "Age", "row 3 of 10, column 2 of 3"}, []string{"41", "Bob", "row 3"}},
+		{"VO+ArrowUp", []string{"row 2 of 10", "Ann", "30"}, []string{"30", "Ann", "row 2"}},
+		{"VO+ArrowLeft", []string{"Name", "Ann", "column 1 of 3", onIn("row header", "table")}, nil},
+		{"VO+ArrowDown", []string{"row 3 of 10", "Bob", onIn("row header", "table")}, nil},
+		{"VO+ArrowRight", []string{"Age", "41", "column 2 of 3"}, []string{"41", "Bob", "row 3"}},
 	} {
 		do(t, b, press(c.key))
 		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
@@ -181,9 +181,10 @@ const voTablePage = `<!doctype html><title>Scores</title>
 </table>`
 
 // VO-Right walking into a table (VoiceOver entering the page's groups on its
-// own, not interacting) walks on through its rows and out after the last
-// cell, each cell said with the header that changed; VO-Down still moves
-// down the column, and VO-Right then walks on from there.
+// own, not interacting) walks on cell by cell, stopping on no row, and out
+// after the last cell, each cell said with the row and header that changed;
+// VO-Down still moves down the column, and VO-Right then walks on from
+// there.
 func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Walk</title>
@@ -200,17 +201,14 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 	}{
 		{"VO+ArrowRight", []string{"Scores", "heading level 1", onPage("heading level 1"), exitHint}},
 		{"VO+ArrowRight", []string{"table", "2 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}},
-		{"VO+ArrowRight", []string{onIn("group", "table"), "To enter this group, press Control-Option-Shift-Down Arrow."}}, // the row
-		{"VO+ArrowRight", []string{"Name", "column header", onIn("column header", "table")}},
-		{"VO+ArrowRight", []string{"Age", "column header", onIn("column header", "table")}},
-		{"VO+ArrowRight", []string{onIn("group", "table"), "To enter this group, press Control-Option-Shift-Down Arrow."}}, // the next row, no boundary at the first's end
-		{"VO+ArrowRight", []string{"Ann", "row header", onIn("row header", "table")}},
-		{"VO+ArrowRight", []string{"30", "Age", "row 2 of 3, column 2 of 2"}},
-		{"VO+ArrowRight", []string{onIn("group", "table"), "To enter this group, press Control-Option-Shift-Down Arrow."}},
-		{"VO+ArrowRight", []string{"Bob", "row header", onIn("row header", "table")}},
+		{"VO+ArrowRight", []string{"Name", "column 1 of 2", onIn("column header", "table")}}, // no stop on the row
+		{"VO+ArrowRight", []string{"Age", "column 2 of 2", onIn("column header", "table")}},
+		{"VO+ArrowRight", []string{"row 2 of 3", "Name", "Ann", "column 1 of 2", onIn("row header", "table")}}, // no boundary at the first row's end
+		{"VO+ArrowDown", []string{"row 3 of 3", "Bob", onIn("row header", "table")}},
 		{"VO+ArrowDown", []string{voSoundBoundary}}, // the bottom of the column: boundary
-		{"VO+ArrowRight", []string{"70", "Age", "row 3 of 3, column 2 of 2"}},
+		{"VO+ArrowRight", []string{"Age", "70", "column 2 of 2"}},
 		{"VO+ArrowRight", []string{"After"}},
+		{"VO+ArrowLeft", []string{"Age", "70", "column 2 of 2"}}, // back into the table: no row, as entering it
 	} {
 		_, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) && !(len(vo) == 0 && len(c.want) == 0) {
@@ -218,6 +216,71 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 		}
 		if c.want == nil && len(results) == 1 && strings.Contains(results[0], "boundary") && c.key == "VO+ArrowRight" {
 			t.Errorf("%s: stopped at a boundary: %q", c.key, results)
+		}
+	}
+}
+
+// The issue's case 24, as real VoiceOver with Chrome said it (macOS 27.2.1):
+// VO-Right from the heading before a captioned table goes to the table
+// (named by its caption), then straight to its first cell, cell by cell,
+// stopping on neither the caption nor a row. Each cell, header cells
+// included, says "row R of N" when the row changed, its column's header
+// (not for a column header itself), its text, then "column C of M". VO-Down
+// moving down a column says the row and its header, no column. With
+// "Speak column and row numbers" off, the numbers are left out. NVDA hears
+// none of it.
+func TestE2EVoiceOverCursorCaptionedTable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Case 24</title>
+<h2>Quarterly revenue</h2>
+<table>
+<caption>Revenue by quarter</caption>
+<tr><th scope="col">Region</th><th scope="col">Q1</th><th scope="col">Q2</th></tr>
+<tr><th scope="row">Europe</th><td>1,000</td><td>1,200</td></tr>
+<tr><th scope="row">America</th><td>2,000</td><td>2,400</td></tr>
+</table>
+<p>After</p>`), "/")
+	header := onIn("column header", "table")
+	steps := []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Quarterly revenue", "heading level 2", onPage("heading level 2"), exitHint}},
+		{"VO+ArrowRight", []string{"Revenue by quarter", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}},
+		{"VO+ArrowRight", []string{"Region", "column 1 of 3", header}},
+		{"VO+ArrowRight", []string{"Q1", "column 2 of 3", header}},
+		{"VO+ArrowRight", []string{"Q2", "column 3 of 3", header}},
+		{"VO+ArrowRight", []string{"row 2 of 3", "Region", "Europe", "column 1 of 3", onIn("row header", "table")}},
+		{"VO+ArrowRight", []string{"Q1", "1,000", "column 2 of 3"}},
+		{"VO+ArrowRight", []string{"Q2", "1,200", "column 3 of 3"}},
+		{"VO+ArrowRight", []string{"row 3 of 3", "Region", "America", "column 1 of 3", onIn("row header", "table")}},
+		{"VO+ArrowRight", []string{"Q1", "2,000", "column 2 of 3"}},
+		{"VO+ArrowUp", []string{"row 2 of 3", "Europe", "1,000"}},
+		{"VO+ArrowLeft", []string{"Region", "Europe", "column 1 of 3", onIn("row header", "table")}},
+		{"VO+ArrowLeft", []string{"row 1 of 3", "Q2", "column 3 of 3", header}},
+	}
+	for _, c := range steps {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q", c.key, nvda)
+		}
+	}
+
+	// "Speak column and row numbers" off: the headers and text alone.
+	SetVoiceOverRowColumnNumbers(b, false)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Region", "Europe", onIn("row header", "table")}},
+		{"VO+ArrowRight", []string{"Q1", "1,000"}},
+		{"VO+ArrowDown", []string{"America", "2,000"}},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("numbers off, %s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
 		}
 	}
 }
@@ -250,16 +313,16 @@ func TestE2EVoiceOverGroupTableItems(t *testing.T) {
 		{"VO+ArrowLeft", table},
 		{"VO+ArrowLeft", []string{"Scores", "heading level 1", onPage("heading level 1"), exitHint}},
 		{"VO+ArrowRight", table},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column header", onIn("column header", "table")}},
-		{"VO+ArrowRight", []string{"Age", "column header", onIn("column header", "table")}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column 1 of 2", onIn("column header", "table")}},
+		{"VO+ArrowRight", []string{"Age", "column 2 of 2", onIn("column header", "table")}},
 		{"VO+ArrowRight", []string{voSoundBoundary}}, // the row's end
-		{"VO+ArrowDown", []string{"30", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"VO+ArrowDown", []string{"row 2 of 3", "Ann", "30"}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of table"}},
 		{"VO+ArrowRight", []string{"After"}},
 		{"VO+Command+=", []string{}}, // off a table, it does nothing
 		{"VO+ArrowLeft", table},
-		{"VO+Command+=", []string{"Table item grouping off"}},                                                              // this table only
-		{"VO+ArrowRight", []string{onIn("group", "table"), "To enter this group, press Control-Option-Shift-Down Arrow."}}, // into the table: its first row
+		{"VO+Command+=", []string{"Table item grouping off"}},                                // this table only
+		{"VO+ArrowRight", []string{"Name", "column 1 of 2", onIn("column header", "table")}}, // into the table: its first cell
 		{"VO+Command+Equal", []string{"Table item grouping on"}},
 		{"VO+ArrowRight", []string{"After"}}, // out of the table, from it
 		{"VO+ArrowLeft", table},
@@ -276,8 +339,8 @@ func TestE2EVoiceOverGroupTableItems(t *testing.T) {
 
 // The VoiceOver cursor moving focus onto a grid cell it is already
 // interacting with (nothing focused before): focus speech enters neither the
-// grid nor says the column header the cursor was just on, only the cell and
-// its coordinates.
+// grid nor says the column header the cursor was just on, only the row and
+// the cell; across the row, the column's header, the cell and its column.
 func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Grid</title>
@@ -290,9 +353,9 @@ func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"G", "table", "2 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column header", onIn("column header", "table")}},
-		{"VO+ArrowDown", []string{"a1", "row 2 of 2, column 1 of 2"}}, // focus moves to a1
-		{"VO+ArrowRight", []string{"b1", "B", "row 2 of 2, column 2 of 2"}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column 1 of 2", onIn("column header", "table")}},
+		{"VO+ArrowDown", []string{"row 2 of 2", "a1"}}, // focus moves to a1
+		{"VO+ArrowRight", []string{"B", "b1", "column 2 of 2"}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
@@ -302,8 +365,9 @@ func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 
 // The VoiceOver cursor in a data table: interacting lands on its first
 // cell; VO-Right / VO-Left move along the row (passing a blank column),
-// VO-Down / VO-Up up and down the column, each cell said as focus says it
-// (only the header that changed, then its coordinates); the table's edge
+// VO-Down / VO-Up up and down the column, each cell said with what changed
+// ("row R of N" and the row's header, the column's header, the text, then
+// "column C of M"; a header cell with no "column header"); the table's edge
 // stops it with VoiceOver's boundary sound. VO-R / VO-C say the headers,
 // VO-R-R / VO-C-C read on along the row and down the column, VO-Shift-T the
 // coordinates and VO-Shift-T-T the size; VO-Command-Y / Shift-Y change
@@ -318,10 +382,10 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		result string
 	}{
 		{"VO+ArrowRight", []string{"Scores", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}, ""},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column header", onIn("column header", "table")}, "first cell"},
-		{"VO+ArrowRight", []string{"Math", "column header", onIn("column header", "table")}, ""},
-		{"VO+ArrowDown", []string{"90", "Ann", "row 2 of 3, column 2 of 3"}, ""},
-		{"VO+ArrowDown", []string{"70", "Bob", "row 3 of 3, column 2 of 3"}, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column 1 of 3", onIn("column header", "table")}, "first cell"},
+		{"VO+ArrowRight", []string{"Math", "column 2 of 3", onIn("column header", "table")}, ""},
+		{"VO+ArrowDown", []string{"row 2 of 3", "Ann", "90"}, ""},
+		{"VO+ArrowDown", []string{"row 3 of 3", "Bob", "70"}, ""},
 		{"VO+ArrowDown", []string{voSoundBoundary}, "boundary sound"},
 		{"VO+R", []string{"Bob"}, "row header"},
 		{"VO+C", []string{"Math"}, "column header"},
@@ -329,26 +393,26 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+Shift+T", []string{"3 columns, 3 rows"}, "dimensions"},
 		{"VO+R", []string{"Bob"}, "row header"},
 		{"VO+R", []string{"70", "60"}, "read the row"},
-		{"VO+ArrowUp", []string{"90", "Ann", "row 2 of 3, column 2 of 3"}, ""},
+		{"VO+ArrowUp", []string{"row 2 of 3", "Ann", "90"}, ""},
 		{"VO+C", []string{"Math"}, "column header"},
 		{"VO+C", []string{"90", "70"}, "read the column"},
-		{"VO+Command+Y", []string{"80", "Art", "row 2 of 3, column 3 of 3"}, ""},
+		{"VO+Command+Y", []string{"Art", "80", "column 3 of 3"}, ""},
 		{"VO+Command+Y", []string{voSoundBoundary}, "boundary sound"},
-		{"VO+Command+Shift+Y", []string{"90", "Math", "row 2 of 3, column 2 of 3"}, ""},
-		{"VO+ArrowLeft", []string{"Ann", "row header", onIn("row header", "table")}, ""},
+		{"VO+Command+Shift+Y", []string{"Math", "90", "column 2 of 3"}, ""},
+		{"VO+ArrowLeft", []string{"Name", "Ann", "column 1 of 3", onIn("row header", "table")}, ""},
 		{"VO+ArrowLeft", []string{voSoundBoundary}, "boundary sound"},
-		{"VO+End", []string{"60", "Art", "Bob", "row 3 of 3, column 3 of 3"}, ""},
-		{"VO+Home", []string{"Name", "column header", onIn("column header", "table")}, ""},
-		{"VO+Fn+ArrowRight", []string{"60", "Art", "Bob", "row 3 of 3, column 3 of 3"}, ""}, // Apple's VO-Fn-Right Arrow for VO-End
-		{"VO+Fn+ArrowLeft", []string{"Name", "column header", onIn("column header", "table")}, ""},
+		{"VO+End", []string{"row 3 of 3", "Bob", "Art", "60", "column 3 of 3"}, ""},
+		{"VO+Home", []string{"row 1 of 3", "Name", "column 1 of 3", onIn("column header", "table")}, ""},
+		{"VO+Fn+ArrowRight", []string{"row 3 of 3", "Bob", "Art", "60", "column 3 of 3"}, ""}, // Apple's VO-Fn-Right Arrow for VO-End
+		{"VO+Fn+ArrowLeft", []string{"row 1 of 3", "Name", "column 1 of 3", onIn("column header", "table")}, ""},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of table"}, ""},
 		{"VO+C", []string{"S"}, ""}, // the table's name's first character
 		{"VO+R", nil, "isn't on a table cell"},
 		{"VO+ArrowUp", []string{"Heading not found"}, "no previous heading"}, // off the cells, by the rotor's list (Headings): none above the table, and the cursor on none
 		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "3 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}, ""},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column header", onIn("column header", "table")}, ""},
-		{"VO+ArrowDown", []string{"1", "row 2 of 2, column 1 of 3"}, ""},
-		{"VO+ArrowRight", []string{"3", "C", "row 2 of 2, column 3 of 3"}, ""}, // the blank column passed over
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column 1 of 3", onIn("column header", "table")}, ""},
+		{"VO+ArrowDown", []string{"row 2 of 2", "1"}, ""},
+		{"VO+ArrowRight", []string{"C", "3", "column 3 of 3"}, ""}, // the blank column passed over
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 {
@@ -370,7 +434,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+ArrowLeft", []string{"1", "row 2 of 2, column 1 of 3"}}, // the blank column passed over
+		{"VO+ArrowLeft", []string{"1", "column 1 of 3"}}, // the blank column passed over
 		{"VO+C", []string{"A"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
@@ -430,11 +494,11 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 		{"VO+Command+=", []string{"Table item grouping off"}}, // table Two only
 		{"VO+ArrowLeft", hint("One")},                         // One is still grouped
 		{"VO+ArrowRight", hint("Two")},
-		{"VO+ArrowRight", []string{onIn("group", "table"), "To enter this group, press Control-Option-Shift-Down Arrow."}}, // Two is walked into: its first row
+		{"VO+ArrowRight", []string{"C", "column 1 of 2", onIn("column header", "table")}}, // Two is walked into: its first cell
 		{"reload", nil}, // the setting is remembered for table Two across a reload
 		{"hash", nil},   // and across a hash change
-		{"VO+Shift+End", []string{"d1", "D", "row 2 of 2, column 2 of 2"}}, // Two is still walked into
-		{"VO+ArrowLeft", []string{"c1", "C", "row 2 of 2, column 1 of 2"}},
+		{"VO+Shift+End", []string{"D", "d1", "column 2 of 2"}}, // Two is still walked into
+		{"VO+ArrowLeft", []string{"C", "c1", "column 1 of 2"}},
 		{"VO+Shift+Home", []string{"Top", "heading level 1", onPage("heading level 1"), exitHint}},
 	} {
 		if c.key == "hash" {
@@ -479,19 +543,19 @@ func TestE2EVoiceOverSortButton(t *testing.T) {
 	}{
 		{"VO+|", []string{voSoundNotFound}, nil, "found no sort button"}, // off a table
 		{"VO+ArrowRight", []string{"Books", "table", "3 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow.", exitHint}, nil, ""},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Title", "column header", "sort up", onIn("column header", "table")}, nil, "first cell"},
-		{"VO+ArrowDown", []string{"Alpha", "row 2 of 3, column 1 of 3"}, nil, ""},
-		{"VO+ArrowRight", []string{"1999", "Year", "row 2 of 3, column 2 of 3"}, nil, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Title", "column 1 of 3", "sort up", onIn("column header", "table")}, nil, "first cell"},
+		{"VO+ArrowDown", []string{"row 2 of 3", "Alpha"}, nil, ""},
+		{"VO+ArrowRight", []string{"Year", "1999", "column 2 of 3"}, nil, ""},
 		// No button in the header: the sortable header itself.
-		{"VO+|", []string{"Year", "column header", "sort down", onIn("column header", "table")}, nil, "sort button"},
-		{"VO+ArrowDown", []string{"1999", "row 2 of 3, column 2 of 3"}, nil, ""},
-		{"VO+ArrowLeft", []string{"Alpha", "Title", "row 2 of 3, column 1 of 3"}, nil, ""},
+		{"VO+|", []string{"row 1 of 3", "Year", "sort down", onIn("column header", "table")}, nil, "sort button"},
+		{"VO+ArrowDown", []string{"row 2 of 3", "1999"}, nil, ""},
+		{"VO+ArrowLeft", []string{"Title", "Alpha", "column 1 of 3"}, nil, ""},
 		// The button: focus follows, entering only the header.
 		{"VO+|", []string{"Title", "column header", "sort up", "Title", "button", onIn("button", "table"), "To click this button, press Control-Option-Space."},
 			[]string{"Books", "table", "Title", "column header", "sorted ascending", "row 1", "column 1", "Title", "button"}, "sort button"},
 		{"VO+Space", nil, []string{"sorted descending"}, "default action"},
-		{"VO+ArrowRight", []string{"Year", "column header", "sort down", onIn("column header", "table")}, nil, ""},
-		{"VO+ArrowRight", []string{"Notes", "column header", onIn("column header", "table")}, nil, ""},
+		{"VO+ArrowRight", []string{"Year", "column 2 of 3", "sort down", onIn("column header", "table")}, nil, ""},
+		{"VO+ArrowRight", []string{"Notes", "column 3 of 3", onIn("column header", "table")}, nil, ""},
 		{"VO+|", []string{voSoundNotFound}, nil, "found no sort button"}, // an unsortable column
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))

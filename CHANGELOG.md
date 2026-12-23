@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.403.5] - 2026-12-23
+
+### Fixed
+- VoiceOver's cursor walking through a table with VO+Right / VO+Left no longer stops on the table's `<caption>` or on its rows, as real VoiceOver with Chrome doesn't (recorded on macOS 27.2.1 and 26.7.3): from the table, "Revenue by quarter table 3 columns, 3 rows", VO+Right goes straight to its first cell. Chromium names the table from its caption (`NameFrom::kCaption`), so the caption it is named from is no stop (`voTableCaption`); a row of a table or grid that takes no focus is passed through (`voPassedRow`). A focusable row and a tree grid's row stay stops
+- The VoiceOver cursor reaching a table cell, header cells included, says what changed since the cell before, in real VoiceOver's order: "row R of N" and the row's header text when the row changed (not entering the table), the column's header text when the column changed (not for a column header itself, which Chromium gives no `AXColumnHeaderUIElements`), the cell's text, then "column C of M" when the column changed. So VO+Right through the issue's case 24 says "Region column 1 of 3", "Q1 column 2 of 3", "Q2 column 3 of 3", "row 2 of 3 Region Europe column 1 of 3", "Q1 1,000 column 2 of 3", and VO+Down "row 3 of 3 America 2,000", where it said "Region column header", "1,000 Q1 row 2 of 3, column 2 of 3". A header cell says no "column header" / "row header": Chromium gives VoiceOver every header cell as a cell (`AXCell`). "Speak column and row numbers" off leaves the numbers out, as before. Not measured, so inferred: the row header before the column header when both change, a captionless table, `aria-rowcount` / `aria-colcount`, and the hint after a header cell (unchanged). Focus speech in a table, VO+Shift+T and NVDA are unchanged
+- Tests: new `TestAnnounceVoiceOverCursorCell` and `TestE2EVoiceOverCursorCaptionedTable` (the issue's case 24); `TestAnnounceVoiceOverGridFocusedCell`, `TestE2EVoiceOverGridCells`, `TestE2EVoiceOverCursorWalksThroughTable`, `TestE2EVoiceOverGroupTableItems`, `TestE2EVoiceOverCursorFocusableGrid`, `TestE2EVoiceOverCursorTable`, `TestE2EVoiceOverGroupTableItemsPerTable`, `TestE2EVoiceOverSortButton` and `TestE2EVoiceOverRowColumnNumbersOff` expect the new speech. README and the agent's guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.403.4] - 2026-12-23
 
 ### Fixed
@@ -5712,6 +5719,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.403.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.4...v0.403.5
 [0.403.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.3...v0.403.4
 [0.403.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.2...v0.403.3
 [0.403.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.403.1...v0.403.2

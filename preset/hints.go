@@ -98,9 +98,11 @@ const voiceOverDimmed = "This item is dimmed."
 // with it automatically), VO-Shift-Right steps over and VO-Shift-Down
 // interacts with. An ARIA role, or Chromium's internal one (a <dl>'s
 // DescriptionList, an <iframe>'s Iframe, a <math>'s MathMLMath, whose
-// parts VO-Shift-Down alone enters). The nearest one an item is in is the
-// container its hint names (voiceOverContainer); an item inside a frame
-// is in the frame's own web area first.
+// parts VO-Shift-Down alone enters). A row of a table or grid that takes
+// no focus is passed through, not stopped on (the session's voPassedRow).
+// The nearest one an item is in is the container its hint names
+// (voiceOverContainer); an item inside a frame is in the frame's own web
+// area first.
 var VoiceOverGroupRoles = map[string]bool{
 	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
 	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
