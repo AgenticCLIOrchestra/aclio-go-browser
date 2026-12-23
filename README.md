@@ -2018,8 +2018,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
       the text's formatting is taken with the buffer, as it is for speech's font settings.
     The agent's prompt names each when it differs from NVDA's default (with `Preset.NVDABraille` on).
   - Not simulated: formatting other than the tags (liblouis' typeforms with the default Liblouis formatting
-    display), automatic scrolling's movement (NVDA+Alt+K's state is kept, the window doesn't move by itself),
-    contracted braille input, the display's own key names in input help, and the Braille Viewer
+    display), contracted braille input, the display's own key names in input help, and the Braille Viewer
     (toggleBrailleViewer).
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
@@ -5123,10 +5122,20 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   scrolling enabled", and "Automatic scrolling disabled" only when pressed again within the seconds its call waits
   (`braille.messageTimeout`, 4 by default, `NVDASettings.BrailleMessageTimeout`; at once with the mode on speech
   output or with `showMessages` Disabled), as no display ever scrolls. With `Preset.NVDABraille` on the scrolling
-  runs once that wait has ended, until the next NVDA+Alt+K ("Automatic scrolling disabled") or any braille message
-  stops it; NVDA+Alt+L / NVDA+Alt+J move
+  starts once that wait has ended (`BrailleHandler.autoScroll`), and the display then scrolls forward every
+  `_calculateAutoScrollTimeout()` ms, its size over `braille.autoScrollRate` (every 4 seconds for 40 cells at the default
+  10 cells a second; the interval is fixed when it starts): before each action the steps the time since allows are
+  caught up on, each as `braille:scrollForward` does (`BrailleHandler.scrollForward`), so the window moves on, or at the
+  end of what it shows the last region moves to its next line (`nextLine`: browse mode's caret, the review cursor or
+  a focused field's caret moves, spoken with `speakOnNavigatingByUnit` on), each window shown as an "NVDA braille"
+  line; an object's region has no next line, so the display stays at its end. `braille:scrollForward` /
+  `braille:scrollBack` start its countdown again (`_resetAutoScroll`). It stops at the document's (or the field's) end
+  (`nextLine`), on a focus change or a new object shown (`_doNewObject`), on any braille message (`message`), on a
+  routing key (`routeTo`), with the display turned off, and at once on the next NVDA+Alt+K ("Automatic scrolling
+  disabled"); with the braille mode on speech output nothing simulated scrolls. NVDA+Alt+L / NVDA+Alt+J move
   `autoScrollRate` by 0.5 within 1 and 20 and say "Scroll rate 50" (the rate as a percentage of its range, 47 by
-  default). NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate, and the Braille
+  default); with the display and its messages on, that braille message stops a running scroll, and with Show messages
+  Disabled a running one keeps its interval, the new rate applying the next time it starts. NVDA+Control+C and NVDA+Control+R save and revert the tether, the mode and the rate, and the Braille
   panel's Show messages, Message timeout, Speak character when routing cursor in text, Speak when navigating by line
   or paragraph and Interrupt speech while scrolling and its presentation settings (`BrailleShowMessages`, `BrailleMessageTimeout`,
   `BrailleSpeakOnRouting`, `BrailleSpeakOnNavigatingByUnit`, `BrailleInterruptSpeechWhileScrolling`,
@@ -5135,8 +5144,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `BrailleReviewRoutingMovesSystemCaret`, `BrailleReadByParagraph`, `BrailleParagraphStartMarker`, which a
   configuration profile can override). With `Preset.NVDABraille` on, their results tell of the simulated display instead of
   "there is no braille display": what it follows after NVDA+Control+T, that it shows NVDA's speech (so no "NVDA
-  braille" lines) after NVDA+Alt+T, and that it doesn't scroll by itself (automatic scrolling isn't simulated;
-  `braille:scrollForward` pans it) for NVDA+Alt+K, NVDA+Alt+L and NVDA+Alt+J; and what they say is shown as a braille message ("Braille tethered to focus"; not
+  braille" lines) after NVDA+Alt+T, and how often it scrolls forward for NVDA+Alt+K, NVDA+Alt+L and NVDA+Alt+J; and what they say is shown as a braille message ("Braille tethered to focus"; not
   "Braille mode display speech output", which the speech output mode shows as speech).
 - **Touch and plugins:** NVDA+Control+Alt+T (`toggleTouchSupport`) says "Touch interaction not supported": the
   simulated desktop has no touch screen, so `touch.enabled` is left as it was. NVDA+Control+F3 (`reloadPlugins`) says

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -577,5 +578,113 @@ func TestE2ENVDABrailleFormattingTags(t *testing.T) {
 	}
 	if got, want := last(tagged), "⣋⠑⣙ teh ⣋⡑⣙  cat"; !strings.HasSuffix(got, want) {
 		t.Errorf("Tags, the misspelt word: %q, want it to end %q", got, want)
+	}
+}
+
+// NVDA+Alt+K's automatic scroll moves browse mode's caret a line each
+// interval (4 seconds: 40 cells at 10 a second), once its call has run
+// after the message timeout, as braille:scrollForward at the end of the
+// window does (nextLine); at the document's end it stops. A focus change
+// (_doNewObject) and NVDA+Alt+K again stop it.
+func TestE2ENVDABrailleOutputAutoScroll(t *testing.T) {
+	e2e(t)
+	var mu sync.Mutex
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.Local)
+	saved := clock
+	clock = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	t.Cleanup(func() { clock = saved })
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetNVDABraille(b, true)
+	do(t, b, js(nvdaBraillePage))
+	nvdaBrailleStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browse := func(text string, col int) string { return text + "\n" + strings.Repeat(" ", col) + "⣀" }
+	const navLine = "Main lmk navi smp lnk Home bttn Okay"
+	wait := func(d time.Duration) []string {
+		t.Helper()
+		mu.Lock()
+		now = now.Add(d)
+		mu.Unlock()
+		var out []string
+		for _, a := range TakeAnnouncements(b) {
+			if a.NVDABraille {
+				out = append(out, a.Text)
+			}
+		}
+		return out
+	}
+	scrolling := func() bool {
+		b.announcer.mu.Lock()
+		defer b.announcer.mu.Unlock()
+		return nvdaBrailleScrolling(b.announcer.nvda, clock())
+	}
+	start := func() {
+		t.Helper()
+		if _, _, _, _, res := nvdaBrailleStep(t, b, press("NVDA+Alt+K")); len(res) != 1 || !strings.Contains(res[0], "scrolls forward every 4 seconds") {
+			t.Fatalf("NVDA+Alt+K: %q", res)
+		}
+	}
+	start()
+	if got := wait(7900 * time.Millisecond); got != nil {
+		t.Errorf("before the first scroll: NVDA braille %q", got)
+	}
+	if got, want := wait(100*time.Millisecond), []string{browse(navLine, 22)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the first scroll: NVDA braille %q, want %q", got, want)
+	}
+	if got, want := wait(4*time.Second), []string{browse("⣏⣀⣹ chk Agree", 8)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the second scroll: NVDA braille %q, want %q", got, want)
+	}
+	wait(time.Minute)
+	if scrolling() {
+		t.Error("the document's end left the scrolling running")
+	}
+	// A focus change stops it.
+	nvdaBrailleStep(t, b, press("Control+Home"))
+	start()
+	if got := wait(8 * time.Second); !reflect.DeepEqual(got, []string{browse(navLine, 22)}) {
+		t.Errorf("started again: NVDA braille %q", got)
+	}
+	nvdaBrailleStep(t, b, press("Tab"))
+	if scrolling() {
+		t.Error("a focus change left the scrolling running")
+	}
+	wait(time.Minute)
+	// NVDA+Alt+K again stops it.
+	nvdaBrailleStep(t, b, press("Control+Home"))
+	start()
+	wait(8 * time.Second)
+	if _, _, _, _, res := nvdaBrailleStep(t, b, press("NVDA+Alt+K")); len(res) != 1 || !strings.Contains(res[0], "stopped braille's automatic scrolling") || scrolling() {
+		t.Errorf("NVDA+Alt+K again: %q", res)
+	}
+	if got := wait(time.Minute); got != nil {
+		t.Errorf("stopped, a minute on: NVDA braille %q", got)
+	}
+}
+
+// A focused field's caret moving between lines that look the same (a second
+// blank line) is movement: one long catch-up still runs every step due,
+// ending at the field's end.
+func TestE2ENVDABrailleOutputAutoScrollIdenticalLines(t *testing.T) {
+	e2e(t)
+	var mu sync.Mutex
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.Local)
+	saved := clock
+	clock = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	t.Cleanup(func() { clock = saved })
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetNVDABraille(b, true)
+	do(t, b, js(`document.body.innerHTML = '<textarea aria-label="Notes">one\ntwo\n\n\nfive\nsix\nseven</textarea>'; var t = document.querySelector('textarea'); t.focus(); t.setSelectionRange(0, 0)`))
+	nvdaBrailleStep(t, b, press("Control+Home"))
+	if _, _, _, _, res := nvdaBrailleStep(t, b, press("NVDA+Alt+K")); len(res) != 1 || !strings.Contains(res[0], "scrolls forward every 4 seconds") {
+		t.Fatalf("NVDA+Alt+K: %q", res)
+	}
+	mu.Lock()
+	now = now.Add(60 * time.Second)
+	mu.Unlock()
+	nvdaBrailleStep(t, b, press("NVDA+Alt+K")) // catches up (and stops it, if it still ran)
+	b.announcer.mu.Lock()
+	c := caretOf(b.announcer)
+	b.announcer.mu.Unlock()
+	if want := len("one\ntwo\n\n\nfive\nsix\n"); !c.OK || c.Start < want {
+		t.Errorf("caret at %d after the long catch-up, want the last line (from %d)", c.Start, want)
 	}
 }

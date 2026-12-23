@@ -197,11 +197,17 @@ type nvdaState struct {
 	// magnifier is NVDA's magnifier, magnifierConf its section of NVDA's
 	// configuration, brailleConf braille's, and brailleScrollPending when
 	// braille's pending automatic scroll call runs (NVDA+Alt+K; see
-	// magnifier.go).
+	// magnifier.go). Once it has run with a display, brailleScrollEvery is
+	// the automatic scroll's interval, fixed when it started
+	// (_calculateAutoScrollTimeout), and brailleScrollNext when its timer
+	// next scrolls the display forward (nvdaBrailleAutoScroll,
+	// nvdabraille.go); both are zero until then.
 	magnifier            magnifierState
 	magnifierConf        magnifierConfig
 	brailleConf          brailleConfig
 	brailleScrollPending time.Time
+	brailleScrollEvery   time.Duration
+	brailleScrollNext    time.Time
 	// braille is what NVDA's braille display shows (nvdabraille.go), with
 	// preset.Preset's NVDABraille on. keyCount counts the keys NVDA got
 	// (keyboardHandler.keyCounter: not those passed through), which
@@ -1066,6 +1072,12 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		st.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
 		st.indent = ""     // and the new field's speech starts with no indentation read
 		st.fieldFormat = formatCache{}
+		if nvdaBrailleShows(a, false, false) {
+			// braille.handler.handleGainFocus's _doNewObject (in browse
+			// mode on the document, its treeInterceptor) stops NVDA+Alt+K's
+			// automatic scroll.
+			nvdaBrailleAutoScrollOff(st)
+		}
 		// The review cursor follows: to the browse mode cursor, now on fe, in
 		// browse mode (followCaret), else to fe (followFocus).
 		defer func() {
