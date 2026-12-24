@@ -121,6 +121,53 @@ func TestVoiceOverActivitySwitch(t *testing.T) {
 	}
 }
 
+// An activity's Verbosity > Announcements options and per-control speech
+// verbosity apply over the session's own, read where VoiceOver reads them
+// (the status watcher's speech, a checkbox's Custom order), and leaving it
+// gives them back; the options it leaves out stay the session's.
+func TestVoiceOverActivitySwitchAnnouncements(t *testing.T) {
+	on, off := true, false
+	session := map[string]preset.VoiceOverControlSetting{"button": {Verbosity: preset.VoiceOverControlLow}}
+	order := []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}
+	act := preset.VoiceOverActivity{Name: "Quiet", StatusChanges: preset.VoiceOverStatusDoNothing,
+		ProgressChanges: preset.VoiceOverProgressPlayTone, RowChanges: preset.VoiceOverRowsDoNothing,
+		ModifierKeys: &on, CapsLock: &off, TableRowHeader: &off, DialogText: &off, SpeakUnderMouse: &off,
+		ControlVerbosity: map[string]preset.VoiceOverControlSetting{"checkbox": {Verbosity: preset.VoiceOverControlCustom, Order: order}}}
+	a := &announcer{
+		voAnnounce:   voAnnounceSettings{status: preset.VoiceOverStatusSpeakText, sizeUnits: preset.VoiceOverSizePoints},
+		voControls:   session,
+		voActivities: []preset.VoiceOverActivity{act},
+	}
+	before := a.voAnnounce
+	voSwitchActivity(a, "Quiet")
+	want := voAnnounceSettings{status: preset.VoiceOverStatusDoNothing, progress: preset.VoiceOverProgressPlayTone, rows: preset.VoiceOverRowsDoNothing,
+		modifierKeys: true, capsLockOff: true, rowHeaderOff: true, dialogTextOff: true, underMouseOff: true, sizeUnits: preset.VoiceOverSizePoints}
+	if a.voAnnounce != want {
+		t.Errorf("in Quiet: announce %+v, want %+v", a.voAnnounce, want)
+	}
+	if got := voStatusSpeech(a.voAnnounce, "Saved", false); got != nil {
+		t.Errorf("in Quiet: status speech %q, want nothing", got)
+	}
+	if c, ok := a.voControls["checkbox"]; !ok || c.Verbosity != preset.VoiceOverControlCustom || !slices.Equal(c.Order, order) || len(a.voControls) != 1 {
+		t.Errorf("in Quiet: controls %+v", a.voControls)
+	}
+	a.voActivities[0].ControlVerbosity["checkbox"] = preset.VoiceOverControlSetting{} // the caller's map: the activity in force keeps its own copy
+	if a.voControls["checkbox"].Verbosity != preset.VoiceOverControlCustom {
+		t.Errorf("in Quiet after the caller's change: controls %+v", a.voControls)
+	}
+	voSwitchActivity(a, "")
+	if a.voAnnounce != before || !slices.Equal(voStatusSpeech(a.voAnnounce, "Saved", false), []string{"Saved"}) {
+		t.Errorf("left Quiet: announce %+v, want %+v", a.voAnnounce, before)
+	}
+	if len(a.voControls) != 1 || a.voControls["button"].Verbosity != preset.VoiceOverControlLow {
+		t.Errorf("left Quiet: controls %+v, want the session's", a.voControls)
+	}
+	// An activity without them leaves them the session's.
+	if got := voActivityValues(voActivityGet(a), preset.VoiceOverActivity{Name: "Text", Punctuation: preset.VoiceOverPunctuationAll}); got.announce != before || len(got.controls) != 1 {
+		t.Errorf("activity without them: announce %+v, controls %+v", got.announce, got.controls)
+	}
+}
+
 // SetVoiceOverActivities keeps the activities for the announcer to come,
 // and gives an announcer's settings back before replacing them.
 func TestSetVoiceOverActivities(t *testing.T) {

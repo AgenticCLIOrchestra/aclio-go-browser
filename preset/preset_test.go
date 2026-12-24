@@ -463,7 +463,10 @@ func TestValidateCustom(t *testing.T) {
 		{Name: "Docs", Websites: []string{"https://example.com", "http://127.0.0.1:8080/docs/"}, Punctuation: VoiceOverPunctuationAll,
 			TypingEcho: VoiceOverTypingNothing, Links: VoiceOverLinksPlayTone, TextAttributes: VoiceOverTextAttributesSpeak,
 			SpeechVerbosity: VoiceOverSpeechVerbosityLow, SizeUnits: VoiceOverSizePoints, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, CustomActions: VoiceOverCustomActionsDoNothing, DetectLanguages: &off,
-			NavigateBy: VoiceOverNavigateGrouping, NavigateImages: VoiceOverImagesNever, WebAnnouncements: &on},
+			NavigateBy: VoiceOverNavigateGrouping, NavigateImages: VoiceOverImagesNever, WebAnnouncements: &on,
+			ControlVerbosity: map[string]VoiceOverControlSetting{"checkbox": {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName}}, "button": {Verbosity: VoiceOverControlLow}},
+			ModifierKeys:     &on, CapsLock: &off, TableRowHeader: &off, DialogText: &off, StatusChanges: VoiceOverStatusDoNothing,
+			ProgressChanges: VoiceOverProgressPlayTone, RowChanges: VoiceOverRowsSpeakUpdate, SpeakUnderMouse: &off},
 		{Name: "Code", Punctuation: "Code"},
 	}
 	if err := Validate(acts); err != nil {
@@ -474,7 +477,9 @@ func TestValidateCustom(t *testing.T) {
 		{Name: " Docs", Websites: []string{"ftp://example.com"}, TypingEcho: "Words"},
 		{Name: "default", NavigateBy: "dom"},
 		{Name: "Mail", Websites: []string{"https://mail.example.com/"}, HelpTags: "beep", CustomActions: "beep", SpeechVerbosity: "Medium", SizeUnits: "cm"},
-		{Name: "mail", Websites: []string{"https://MAIL.example.com"}, NavigateImages: "all"},
+		{Name: "mail", Websites: []string{"https://MAIL.example.com"}, NavigateImages: "all",
+			StatusChanges: "speak", ProgressChanges: "beep", RowChanges: "speak text",
+			ControlVerbosity: map[string]VoiceOverControlSetting{"dial": {Verbosity: "loud"}, "checkbox": {Verbosity: VoiceOverControlCustom}}},
 		{Name: "Empty", Websites: []string{"https://"}},
 	}
 	err = Validate(acts)
@@ -494,6 +499,12 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverActivities[4]: name "mail" is VoiceOverActivities[3]'s already`,
 		`VoiceOverActivities[4].Websites[0]: "https://MAIL.example.com" is an activity's website already (VoiceOverActivities[3])`,
 		`VoiceOverActivities[4].NavigateImages: unknown setting "all"`,
+		`VoiceOverActivities[4].StatusChanges: unknown setting "speak"`,
+		`VoiceOverActivities[4].ProgressChanges: unknown setting "beep"`,
+		`VoiceOverActivities[4].RowChanges: unknown setting "speak text"`,
+		`VoiceOverActivities[4].ControlVerbosity["dial"]: unknown control "dial"`,
+		`VoiceOverActivities[4].ControlVerbosity["dial"]: unknown verbosity "loud"`,
+		`VoiceOverActivities[4].ControlVerbosity["checkbox"]: custom verbosity needs an Order`,
 		`VoiceOverActivities[5].Websites[0]: "https://" has no host`,
 		`VoiceOverActivities[5]: includes no setting`,
 	} {
@@ -525,7 +536,8 @@ func TestVoiceOverActivityFor(t *testing.T) {
 		}
 	}
 	on := true
-	if got := (VoiceOverActivity{Punctuation: VoiceOverPunctuationAll, SizeUnits: VoiceOverSizeMillimeters, Hints: &on, NavigateBy: VoiceOverNavigateGrouping}).Included(); !slices.Equal(got, []string{"Punctuation", "SizeUnits", "Hints", "NavigateBy"}) {
+	if got := (VoiceOverActivity{Punctuation: VoiceOverPunctuationAll, SizeUnits: VoiceOverSizeMillimeters, Hints: &on, NavigateBy: VoiceOverNavigateGrouping,
+		ControlVerbosity: map[string]VoiceOverControlSetting{"checkbox": {Verbosity: VoiceOverControlLow}}, CapsLock: &on, StatusChanges: VoiceOverStatusDoNothing, SpeakUnderMouse: &on}).Included(); !slices.Equal(got, []string{"Punctuation", "ControlVerbosity", "CapsLock", "StatusChanges", "SizeUnits", "SpeakUnderMouse", "Hints", "NavigateBy"}) {
 		t.Errorf("Included = %q", got)
 	}
 }

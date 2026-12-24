@@ -1279,13 +1279,14 @@ func TestVoiceOverActivitiesInPrompt(t *testing.T) {
 	off := false
 	p.VoiceOverActivities = []preset.VoiceOverActivity{
 		{Name: "Docs", Websites: []string{"https://example.com"}, Punctuation: preset.VoiceOverPunctuationAll, Hints: &off},
-		{Name: "Quiet", TypingEcho: preset.VoiceOverTypingNothing},
+		{Name: "Quiet", TypingEcho: preset.VoiceOverTypingNothing, StatusChanges: preset.VoiceOverStatusDoNothing, DialogText: &off,
+			ControlVerbosity: map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlLow}}},
 	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"VoiceOver has activities", `"Docs" is in force on https://example.com and sets Punctuation, Hints`,
-		`"Quiet" is in force on no website (VO+X chooses it) and sets TypingEcho`, `VoiceOver's own settings above ("Default")`,
+		`"Quiet" is in force on no website (VO+X chooses it) and sets TypingEcho, ControlVerbosity, DialogText, StatusChanges`, `VoiceOver's own settings above ("Default")`,
 		"switching to a website's activity, VoiceOver says the activity's name", "not at Low speech verbosity",
 		"leaving the site for its own settings says nothing",
 		"VO+X opens the Activity Chooser", "VO+X+X switches to the previous activity", "NVDA is unaffected"} {

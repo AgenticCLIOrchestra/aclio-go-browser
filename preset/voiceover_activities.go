@@ -16,9 +16,12 @@ import (
 // one of them is open. Apple's 10.9 appendix
 // (https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html)
 // lists Verbosity, Voices, Navigation and Hot Spots among the settings it
-// carries. Its interaction commands (cpvokys07): "Open the Activity
-// Chooser: VO-X", "Switch to the previous activity: VO-X-X". The session
-// simulates them (session/voactivity.go); NVDA's configuration profiles
+// carries. Verbosity is carried as its Speech tab (with the per-control
+// "Additional options"), Text, Announcements and Hints: Apple doesn't list
+// the category setting by setting, so that is medium confidence. Its
+// interaction commands (cpvokys07): "Open the Activity Chooser: VO-X",
+// "Switch to the previous activity: VO-X-X". The session simulates them
+// (session/voactivity.go); NVDA's configuration profiles
 // (NVDASettings.Profiles) are separate.
 
 // VoiceOverActivityDefault is the name the Activity Chooser gives VoiceOver's
@@ -60,9 +63,28 @@ type VoiceOverActivity struct {
 	Numbers             VoiceOverNumbers
 	// Verbosity > Speech (VoiceOverSpeechVerbosity).
 	SpeechVerbosity VoiceOverSpeechVerbosity
-	// Verbosity > Announcements > "Speak size and position in"
-	// (VoiceOverSizeUnits).
-	SizeUnits VoiceOverSizeUnits
+	// Verbosity > Speech > "Additional options" (VoiceOverControlVerbosity):
+	// with any entry, it is the whole per-control list while the activity is
+	// in force, a control it leaves out at Default, as an activity's own
+	// Speech tab would have it (medium confidence: Apple says the Verbosity
+	// category can be included, not which of its settings it carries).
+	ControlVerbosity map[string]VoiceOverControlSetting
+	// Verbosity > Announcements (medium confidence, as ControlVerbosity):
+	// ModifierKeys is VoiceOverModifierKeys, CapsLock !VoiceOverCapsLockOff,
+	// TableRowHeader !VoiceOverTableRowHeaderOff, DialogText
+	// !VoiceOverDialogTextOff, StatusChanges VoiceOverStatusChanges,
+	// ProgressChanges VoiceOverProgressChanges, RowChanges
+	// VoiceOverRowChanges, SizeUnits ("Speak size and position in")
+	// VoiceOverSizeUnits and SpeakUnderMouse !VoiceOverSpeakUnderMouseOff.
+	ModifierKeys    *bool
+	CapsLock        *bool
+	TableRowHeader  *bool
+	DialogText      *bool
+	StatusChanges   VoiceOverStatusChanges
+	ProgressChanges VoiceOverProgressChanges
+	RowChanges      VoiceOverRowChanges
+	SizeUnits       VoiceOverSizeUnits
+	SpeakUnderMouse *bool
 	// Verbosity > Hints: Hints is !VoiceOverHintsOff, HelpTags
 	// VoiceOverHelpTags, CustomActions VoiceOverCustomActions,
 	// PhoneticCharacters VoiceOverPhoneticCharacters.
@@ -105,7 +127,16 @@ func (a VoiceOverActivity) Included() []string {
 	add("Misspelled", a.Misspelled != "")
 	add("Numbers", a.Numbers != "")
 	add("SpeechVerbosity", a.SpeechVerbosity != "")
+	add("ControlVerbosity", len(a.ControlVerbosity) > 0)
+	add("ModifierKeys", a.ModifierKeys != nil)
+	add("CapsLock", a.CapsLock != nil)
+	add("TableRowHeader", a.TableRowHeader != nil)
+	add("DialogText", a.DialogText != nil)
+	add("StatusChanges", a.StatusChanges != "")
+	add("ProgressChanges", a.ProgressChanges != "")
+	add("RowChanges", a.RowChanges != "")
 	add("SizeUnits", a.SizeUnits != "")
+	add("SpeakUnderMouse", a.SpeakUnderMouse != nil)
 	add("Hints", a.Hints != nil)
 	add("HelpTags", a.HelpTags != "")
 	add("CustomActions", a.CustomActions != "")
@@ -230,6 +261,10 @@ func validateVoiceOverActivities(p Preset) []error {
 		check("Misspelled", string(a.Misspelled), slices.Contains(VoiceOverMisspelledSettings(), a.Misspelled))
 		check("Numbers", string(a.Numbers), slices.Contains(VoiceOverNumbersSettings(), a.Numbers))
 		check("SpeechVerbosity", string(a.SpeechVerbosity), slices.Contains(VoiceOverSpeechVerbositySettings(), a.SpeechVerbosity))
+		errs = append(errs, validateVoiceOverControlMap(at+".ControlVerbosity", a.ControlVerbosity)...)
+		check("StatusChanges", string(a.StatusChanges), slices.Contains(VoiceOverStatusChangesSettings(), a.StatusChanges))
+		check("ProgressChanges", string(a.ProgressChanges), slices.Contains(VoiceOverProgressChangesSettings(), a.ProgressChanges))
+		check("RowChanges", string(a.RowChanges), slices.Contains(VoiceOverRowChangesSettings(), a.RowChanges))
 		check("SizeUnits", string(a.SizeUnits), slices.Contains(VoiceOverSizeUnitsSettings(), a.SizeUnits))
 		check("HelpTags", string(a.HelpTags), slices.Contains(VoiceOverHelpTagsSettings(), a.HelpTags))
 		check("CustomActions", string(a.CustomActions), slices.Contains(VoiceOverCustomActionsSettings(), a.CustomActions))

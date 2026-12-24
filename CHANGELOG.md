@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.407.0] - 2026-12-24
+
+### Added
+- VoiceOver Activities carry the rest of the Verbosity category: every Announcements option and the Speech tab's per-control verbosity. `preset.VoiceOverActivity` has new fields `ModifierKeys`, `CapsLock`, `TableRowHeader`, `DialogText` and `SpeakUnderMouse` (`*bool`, named for the option being on, as `Hints` is), `StatusChanges`, `ProgressChanges` and `RowChanges` (their enum types), and `ControlVerbosity` (`map[string]VoiceOverControlSetting`; if it has any entry it replaces the whole per-control list while the activity is in force, and controls it leaves out are at Default). While an activity is in force on its site, each included setting replaces the session's value for VoiceOver's status, progress and row watchers, table row headers, dialog text, Caps Lock and modifier key announcements, speech under the mouse and focus speech's Custom order. Leaving the site gives the session's values back. For example, an activity with `StatusChanges: "do nothing"` silences a status that isn't live (`aria-live="off"`) under the VoiceOver cursor, and a Custom order for "checkbox" makes it say "checked", "Agree". `Included()`, the agent prompt's activity note and `preset.Validate` cover the new fields; `preset.Validate` checks them as it checks the plain preset fields and refuses unknown values (`validateVoiceOverControls` now shares `validateVoiceOverControlMap` with the activity). Apple says the Verbosity category can be included in an activity but doesn't list its settings one by one, so this is medium confidence. NVDA is unchanged: its configuration profiles are separate, and its feeds are the same on and off an activity's site
+- Tests: `TestValidateCustom` (run by `-run TestValidate`) accepts the new fields and refuses unknown status, progress and row settings and bad control-verbosity entries. `TestVoiceOverActivityFor` checks `Included()` for them. The new `TestVoiceOverActivitySwitchAnnouncements` applies an activity's Announcements and control verbosity, then restores them. The new `TestE2EVoiceOverActivitiesAnnouncements` checks a Do Nothing status change and a Custom-ordered checkbox on the activity's site, the session's Speak Text and VoiceOver's own order off it, and NVDA's feeds staying the same on and off the site. `TestE2EVoiceOverActivities`' activity also includes the two new settings. README updated
+
 ## [0.406.2] - 2026-12-24
 
 ### Changed
@@ -5780,6 +5786,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.407.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.2...v0.407.0
 [0.406.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.1...v0.406.2
 [0.406.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.0...v0.406.1
 [0.406.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.4...v0.406.0
