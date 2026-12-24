@@ -2074,8 +2074,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   type, name says "heading level 2", "Pricing"; an image with name alone says its alt text alone. voSayLast's "Last
   heading" keeps its own "heading level 1", name order whatever the heading's Custom order. A control's level is kept
   like the default level (Default follows it), and speech stays as at High. Custom ("To customize or reorder the
-  information VoiceOver provides (for example, to hear Status first), choose Custom") takes an
-  `Order` of the parts in VoiceOver's own list, as AppleVis's [verbosity guide for macOS Sequoia
+  information VoiceOver provides (for example, to hear Status first), choose Custom") takes an `Order`
+  of the parts in VoiceOver's own list, as AppleVis's [verbosity guide for macOS Sequoia
   15.3](https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) gives it (reordered with Command-Up
   and Down Arrow; medium confidence, Apple prints no names): `preset.VoiceOverSpeechParts`, name, status (the
   state words: checked or unchecked, selected, expanded or collapsed, required, invalid data, dimmed, visited,
@@ -2092,7 +2092,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   without Custom or a Custom `Order` with neither name nor type fails the preset's validation. The role word "out of
   …" names keep VoiceOver's own wording whatever the order. The Verbosity rotor's result for its Verbosity list names
   the per-control levels and orders, and the agent's prompt does too. NVDA doesn't read them: its speech is unchanged,
-  and in the merged feed the items both say still pair as far as the two orders allow.  The Text lists: Punctuation
+  and in the merged feed the items both say still pair as far as the two orders allow. The Text lists: Punctuation
   (All, Some, None, then the preset's custom punctuation groups by name), Typing Echo (Characters and Words, Words,
   Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes), which Apple documents, then
   Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch, Play Tone, Speak, Do Nothing)
