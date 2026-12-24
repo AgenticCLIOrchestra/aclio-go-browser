@@ -712,7 +712,7 @@ func TestVoiceOverHintCustomActions(t *testing.T) {
 
 // "When an item has more content" has no effect on Chrome's description
 // (high importance): an aria-describedby / aria-description description is
-// said with the item under all three values, for focus speech, the
+// said with the item, for focus speech, the
 // VoiceOver cursor and a Custom order alike. VO+Command+Slash reads it
 // too; a help tag (a title, a fieldset's description) and NVDA are
 // unchanged.
@@ -740,23 +740,17 @@ func TestVoiceOverMoreContent(t *testing.T) {
 		if got := VoiceOverCustomContent(fe); got != "Saves a draft" {
 			t.Errorf("%q: VoiceOverCustomContent = %q", from, got)
 		}
-		// NVDA's half of the merged list doesn't change.
-		var nvda, nvdaDefault []string
+		var nvda []string
 		for _, it := range AnnounceAllSinceWith(fe, nil, nil, "", VoiceOverOptions{}, nil, nil) {
 			if it.NVDA {
 				nvda = append(nvda, it.Text)
 			}
 		}
-		for _, it := range AnnounceAllSinceWith(fe, nil, nil, "", VoiceOverOptions{}, nil, nil) {
-			if it.NVDA {
-				nvdaDefault = append(nvdaDefault, it.Text)
-			}
-		}
-		if !reflect.DeepEqual(nvda, nvdaDefault) || !slices.Contains(nvda, "Saves a draft") {
-			t.Errorf("%q: NVDA's items = %q, want %q with the description", from, nvda, nvdaDefault)
+		if !slices.Contains(nvda, "Saves a draft") {
+			t.Errorf("%q: NVDA's items = %q, want the description", from, nvda)
 		}
 	}
-	// A help tag is the hint's, whatever the setting.
+	// A help tag is the hint's.
 	for _, fe := range []*FocusedElement{button("title", false), button("aria-describedby", true)} {
 		if got := AnnounceWith(fe, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
 			t.Errorf("help tag %q: AnnounceWith = %q", fe.DescriptionFrom, got)
