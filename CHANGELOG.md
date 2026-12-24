@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.406.1] - 2026-12-24
+
+### Changed
+- Checked VoiceOver's role words for date, time and number inputs in Chrome against Chromium's macOS accessibility code (`ax_platform_node_cocoa.mm`, `browser_accessibility.cc`, `ax_strings.grd`). Every word stays: `<input type="date">` is a "date picker" (`kAXDateFieldRole`, `IDS_AX_ROLE_DATE`), `datetime-local`, `week` and `month` a "local date and time picker", "week picker" and "month picker" (`kAXDateFieldRole`, `IDS_AX_ROLE_DATE_TIME_*`), `<input type="time">` a "time field" (`kAXTimeFieldRole`: Chromium skips its own `IDS_AX_ROLE_INPUT_TIME`, "time picker", on purpose for AppKit's word, commented `// Use platform's "time field"`), and `<input type="number">` and `role="spinbutton"` a "stepper" (`NSAccessibilityIncrementorRole`, `IDS_AX_ROLE_SPIN_BUTTON`'s macOS string). TetraLogical's rows (the value then "date area" / "time area", "incremental edit text number field"; macOS 15.5, not split between Chrome 139 and Safari 18.5) aren't followed, nor their value-before-name order: "date area" and "time area" fit WebKit's `AXDateTimeArea`, which w3c/aria PR #2901 says is Safari's alone, and the number row fits no word Chrome hands VoiceOver. The time input's confidence is raised from low to medium in the comments (`voInputTimeWord`, `voChromeRoleWords`, `dateTimeWords`, `roleWords` in `preset/announce.go`) and README; medium-high for "stepper". No recording of real VoiceOver with Chrome on these inputs could be made. VoiceOver's speech, its German words, hints, rotor and Item Chooser are unchanged, and so is NVDA
+- Tests: `TestAnnounceRoles` has new rows for a number input and an ARIA spin button ("Qty", "3", "stepper") and pins the time input's "time field"; `TestE2EFocusedInternalRoles` tabs to date, time, datetime-local and number inputs and a `role="spinbutton"`, checking their roles and VoiceOver's words
+
 ## [0.406.0] - 2026-12-24
 
 ### Added

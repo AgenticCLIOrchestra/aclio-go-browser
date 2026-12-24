@@ -600,6 +600,43 @@ func TestE2EFocusedInternalRoles(t *testing.T) {
 			}
 		}
 	}
+	// Date, time and number inputs, each tabbed to from a button before it
+	// (Tab inside a date or time input moves between its fields): Chromium's
+	// Date, InputTime and DateTime roles (an ARIA textbox), a number input a
+	// spinbutton as role="spinbutton" is, and VoiceOver's words for them
+	// (Chromium's role descriptions: voChromeRoleWords, voInputTimeWord,
+	// dateTimeWords, roleWords["spinbutton"]).
+	do(t, b, js(`document.body.innerHTML = '<button id="b1">1</button><input type="date" aria-label="Born">'
+		+ '<button id="b2">2</button><input type="time" aria-label="At">'
+		+ '<button id="b3">3</button><input type="datetime-local" aria-label="Meet">'
+		+ '<button id="b4">4</button><input type="number" aria-label="Qty" value="3">'
+		+ '<button id="b5">5</button><div role="spinbutton" tabindex="0" aria-label="Count" aria-valuenow="5" aria-valuemin="0" aria-valuemax="9"></div>'`))
+	for _, c := range []struct {
+		start, role, chromeRole string
+		vo                      []string
+	}{
+		{"#b1", "textbox", "Date", []string{"Born", "date picker"}},
+		{"#b2", "textbox", "InputTime", []string{"At", "time field"}},
+		{"#b3", "textbox", "DateTime", []string{"Meet", "local date and time picker"}},
+		{"#b4", "spinbutton", "", []string{"Qty", "3", "stepper"}},
+		{"#b5", "spinbutton", "", []string{"Count", "5", "stepper"}},
+	} {
+		if err := b.active.Focus(c.start); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+		_, vo, _ := browseStep(t, b, press("Tab"))
+		fe, err := Focused(b)
+		if err != nil || fe == nil {
+			t.Fatalf("Tab to the %s %s: Focused %+v, err %v", c.role, c.chromeRole, fe, err)
+		}
+		if derefString(fe.Role) != c.role || fe.ChromeRole != c.chromeRole {
+			t.Errorf("Tab from %s: Focused role %q, chromeRole %q, want role %q, chromeRole %q", c.start, derefString(fe.Role), fe.ChromeRole, c.role, c.chromeRole)
+		}
+		if len(vo) < len(c.vo) || !reflect.DeepEqual(vo[:len(c.vo)], c.vo) {
+			t.Errorf("Tab from %s: VoiceOver %q, want it to start %q", c.start, vo, c.vo)
+		}
+	}
 }
 
 // Required is said only where Chromium exposes it: a native control Blink
