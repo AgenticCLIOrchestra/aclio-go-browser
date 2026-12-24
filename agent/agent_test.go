@@ -211,6 +211,26 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if text, err := RenderInitial(initial(t, open)); err != nil || !strings.Contains(text, `"Sleep" (or pressing NVDA+Shift+S) puts NVDA to sleep`) {
 		t.Errorf("a preset allowing every mode should be told about sleep mode (err %v)", err)
 	}
+	// Input help names only the commands not performed; the elements list,
+	// find, object navigation and the settings dialogs are.
+	if strings.Contains(text, "this simulation doesn't perform (the elements list") ||
+		!strings.Contains(text, "NVDA+Control+A, Remote Access") || !strings.Contains(text, `"NVDA command not simulated"`) {
+		t.Error("blind preset's input help names simulated commands as not performed")
+	}
+	// Escape in focus mode reaches a menu item or grid cell (browseMode's
+	// IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES).
+	if !strings.Contains(text, "focus is on a menu item (a check or radio menu item\ntoo) or a grid or table cell") {
+		t.Error("blind preset's prompt doesn't note where Escape stays in focus mode")
+	}
+	// NVDA asleep still speaks live regions (nvdaControllerInternal_reportLiveRegion
+	// stops only for SLEEP_FULL).
+	sleeper := preset.Blind()
+	sleeper.Name = "sleeper"
+	sleeper.NVDAModes = []action.NVDAMode{action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeSleep}
+	if text, err := RenderInitial(initial(t, sleeper)); err != nil || !strings.Contains(text, "but still speaks the page's live regions") ||
+		strings.Contains(text, "ignores the page entirely") {
+		t.Errorf("a preset allowing sleep should be told live regions are spoken while asleep (err %v)", err)
+	}
 	// NVDA+S: Blind cycles between talk and on-demand only.
 	if !strings.Contains(text, `NVDA+S cycles NVDA's speech mode, whatever mode NVDA is in: "talk", "on-demand"`) {
 		t.Error("blind preset's prompt doesn't explain NVDA+S with talk and on-demand")

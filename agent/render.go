@@ -1565,7 +1565,10 @@ typing: move focus into the field (Tab, or Enter on it) first. Tab, Escape and
 other keys still reach the page. Like real NVDA, it switches to "Focus" mode by
 itself when focus lands in a text field or a widget it can't operate in browse
 mode (a combo box, list box, tree, menu, radio button, tab, …), and back to
-"Browse" when focus moves on to something else or you press Escape;
+"Browse" when focus moves on to something else or you press Escape. Escape
+reaches the page instead, NVDA staying in "Focus" mode, when focus mode was
+turned on by hand, or when focus is on a menu item (a check or radio menu item
+too) or a grid or table cell, so the menu or grid owning that item or cell gets Escape itself;
 NVDA+Space switches by hand. Switching plays a sound, shown as "(sound: focus
 mode)" / "(sound: browse mode)".`
 	}
@@ -1584,8 +1587,11 @@ page), and NVDA is then back in the mode it was in.`, action.NVDAModeOneKeyPass)
 doing it: its name, the character it would type, and what the NVDA command
 bound to it does in the mode NVDA was in (e.g. "h", "moves to the next
 heading"; a key NVDA has no description for says only its name). It
-describes every NVDA command, including some this simulation doesn't perform
-(the elements list, find, object navigation, NVDA's settings, ...). Nothing
+describes every NVDA command, including the few this simulation doesn't
+perform (the Select Braille Display dialog NVDA+Control+A, Remote Access
+NVDA+Alt+R and NVDA+Alt+Tab, the Python console NVDA+Control+Z and
+NVDA+Control+Shift+F1); pressed outside input help, such a command's result
+says "NVDA command not simulated" and nothing happens. Nothing
 happens and no key reaches the page until you press NVDA+1 again (or set
 another mode), and NVDA is back in the mode it was in.`, action.NVDAModeInputHelp)
 	}
@@ -1612,8 +1618,11 @@ was in. Set another mode to leave it.`, action.NVDAModeReview)
 		text += fmt.Sprintf(`
 
 %q (or pressing NVDA+Shift+S) puts NVDA to sleep: it says "Sleep mode
-on" and then ignores the page entirely, saying nothing, and every key reaches
-the page, until NVDA+Shift+S (or setting another mode) wakes it: "Sleep mode
+on" and then ignores focus changes, typing and the page's other events,
+saying nothing for them, but still speaks the page's live regions (an
+aria-live region's, a status's, log's or alert's changes), as awake, unless
+dynamic content changes are off (NVDA+5). Every key reaches the page, until
+NVDA+Shift+S (or setting another mode) wakes it: "Sleep mode
 off", the focused element is announced again, and NVDA is back in the mode it
 was in.`, action.NVDAModeSleep)
 	}
