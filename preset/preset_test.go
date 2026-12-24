@@ -200,14 +200,17 @@ func TestValidateCustom(t *testing.T) {
 		// The old names role and value are aliases of type and content.
 		VoiceOverControlTextField: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{"role", "name", "value", "status"}},
 		VoiceOverControlLink:      {Verbosity: VoiceOverControlLow},
-		VoiceOverControlButton:    {},
+		// Apple names headings and images among the items.
+		VoiceOverControlHeading: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartName}},
+		VoiceOverControlImage:   {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
+		VoiceOverControlButton:  {},
 	}
 	if err := Validate(ctl); err != nil {
 		t.Fatalf("valid VoiceOver control verbosity: %v", err)
 	}
 	ctl.VoiceOverControlVerbosity = map[string]VoiceOverControlSetting{
 		"checkbox":     {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{"status", "label", "status"}},
-		"heading":      {Verbosity: VoiceOverControlHigh},
+		"dial":         {Verbosity: VoiceOverControlHigh},
 		"link":         {Verbosity: "Low"},
 		"menu item":    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, "position"}},
 		"slider":       {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartContent, "value"}},
@@ -223,7 +226,7 @@ func TestValidateCustom(t *testing.T) {
 	for _, want := range []string{
 		`VoiceOverControlVerbosity["checkbox"]: unknown part "label" in Order`,
 		`VoiceOverControlVerbosity["checkbox"]: part "status" is listed twice in Order`,
-		`VoiceOverControlVerbosity["heading"]: unknown control "heading"`,
+		`VoiceOverControlVerbosity["dial"]: unknown control "dial"`,
 		`VoiceOverControlVerbosity["link"]: unknown verbosity "Low"`,
 		`VoiceOverControlVerbosity["menu item"]: Order must include name or type`,
 		`VoiceOverControlVerbosity["menu item"]: part "position" in Order is no longer accepted: the position in its set`,
@@ -464,7 +467,7 @@ func TestValidateCustom(t *testing.T) {
 			TypingEcho: VoiceOverTypingNothing, Links: VoiceOverLinksPlayTone, TextAttributes: VoiceOverTextAttributesSpeak,
 			SpeechVerbosity: VoiceOverSpeechVerbosityLow, SizeUnits: VoiceOverSizePoints, Hints: &off, HelpTags: VoiceOverHelpTagsDoNothing, CustomActions: VoiceOverCustomActionsDoNothing, DetectLanguages: &off,
 			NavigateBy: VoiceOverNavigateGrouping, NavigateImages: VoiceOverImagesNever, WebAnnouncements: &on,
-			ControlVerbosity: map[string]VoiceOverControlSetting{"checkbox": {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName}}, "button": {Verbosity: VoiceOverControlLow}},
+			ControlVerbosity: map[string]VoiceOverControlSetting{"checkbox": {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName}}, "button": {Verbosity: VoiceOverControlLow}, "heading": {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartName}}, "image": {Verbosity: VoiceOverControlHigh}},
 			ModifierKeys:     &on, CapsLock: &off, TableRowHeader: &off, DialogText: &off, StatusChanges: VoiceOverStatusDoNothing,
 			ProgressChanges: VoiceOverProgressPlayTone, RowChanges: VoiceOverRowsSpeakUpdate, SpeakUnderMouse: &off},
 		{Name: "Code", Punctuation: "Code"},

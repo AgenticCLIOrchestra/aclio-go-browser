@@ -140,6 +140,9 @@ func TestAnnounceCustomOrder(t *testing.T) {
 	agree := func() *FocusedElement {
 		return &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, AXState: AXState{Checked: ptr("true")}}
 	}
+	pricing := func() *FocusedElement {
+		return &FocusedElement{Role: ptr("heading"), Name: ptr("Pricing"), NodeID: 11, AXState: AXState{Level: ptr(2)}}
+	}
 	for _, c := range []struct {
 		name string
 		fe   *FocusedElement
@@ -208,6 +211,42 @@ func TestAnnounceCustomOrder(t *testing.T) {
 			ActiveDescendant: &ActiveDescendant{Role: ptr("menuitemcheckbox"), Name: ptr("Wrap"), NodeID: 7, AXState: AXState{Checked: ptr("true")}}},
 			custom(VoiceOverControlMenuItem, VoiceOverPartStatus, VoiceOverPartName),
 			[]string{"checked", "Wrap", "menu", "File"}},
+		// Headings and images (Apple's "headings, images, and more"): Type
+		// is the role word; Content isn't one of their parts.
+		{"heading default", pricing(), VoiceOverOptions{}, []string{"Pricing", "heading level 2"}},
+		{"heading, type first", pricing(), custom(VoiceOverControlHeading, VoiceOverPartType, VoiceOverPartName),
+			[]string{"heading level 2", "Pricing"}},
+		{"heading, name only", pricing(), custom(VoiceOverControlHeading, VoiceOverPartName, VoiceOverPartContent),
+			[]string{"Pricing"}},
+		{"heading at the cursor", pricing(), func() VoiceOverOptions {
+			o := custom(VoiceOverControlHeading, VoiceOverPartType, VoiceOverPartName)
+			o.Cursor = true
+			return o
+		}(), []string{"heading level 2", "Pricing"}},
+		// voSayLast's "Last heading" keeps its own role-first order.
+		{"heading, last heading", pricing(), func() VoiceOverOptions {
+			o := custom(VoiceOverControlHeading, VoiceOverPartName)
+			o.HeadingRoleFirst = true
+			return o
+		}(), []string{"heading level 2", "Pricing"}},
+		{"image default", &FocusedElement{Role: ptr("image"), Name: ptr("Red apple"), NodeID: 12}, VoiceOverOptions{}, []string{"Red apple", "image"}},
+		{"image, name only", &FocusedElement{Role: ptr("image"), Name: ptr("Red apple"), NodeID: 12},
+			custom(VoiceOverControlImage, VoiceOverPartName), []string{"Red apple"}},
+		{"img, type first", &FocusedElement{Role: ptr("img"), Name: ptr("Red apple"), NodeID: 12},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"image", "Red apple"}},
+		{"doc cover", &FocusedElement{Role: ptr("doc-cover"), Name: ptr("Book cover"), NodeID: 14},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"cover", "Book cover"}},
+		{"graphics symbol", &FocusedElement{Role: ptr("graphics-symbol"), Name: ptr("Star"), NodeID: 13},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"graphics symbol", "Star"}},
+		{"svg root", &FocusedElement{ChromeRole: "SvgRoot", Name: ptr("Map"), NodeID: 14},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"graphic", "Map"}},
+		{"named canvas", &FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart"), NodeID: 15},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"image", "Chart"}},
+		{"unlabeled graphic", &FocusedElement{Role: ptr("image"), Name: ptr("a.png"), NodeID: 16, VoiceOverImageAnnotation: VoiceOverImageSilentlyEligible},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"Unlabeled graphic", "a.png"}},
+		// A link holding only an unlabeled image stays a link.
+		{"link with an unlabeled image", &FocusedElement{Role: ptr("link"), Name: ptr("a.png"), NodeID: 17, VoiceOverImageAnnotation: VoiceOverImageSilentlyEligible},
+			custom(VoiceOverControlImage, VoiceOverPartType), []string{"Unlabeled graphic", "a.png"}},
 	} {
 		lang := Language("")
 		if strings.HasSuffix(c.name, "en-GB") {
@@ -257,6 +296,13 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		{"pop-up button", BrowseField{Role: "combobox", Name: "Size", AXState: AXState{SelectElement: true}},
 			custom(VoiceOverControlPopUpButton, VoiceOverPartType, VoiceOverPartName), "pop-up button Size"},
 		{"another control", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlCheckbox, VoiceOverPartType, VoiceOverPartName), "Home link"},
+		{"heading, type first", BrowseField{Role: "heading", Name: "Pricing", AXState: AXState{Level: ptr(2)}},
+			custom(VoiceOverControlHeading, VoiceOverPartType, VoiceOverPartName), "heading level 2 Pricing"},
+		{"heading default", BrowseField{Role: "heading", Name: "Pricing", AXState: AXState{Level: ptr(2)}}, VoiceOverOptions{}, "Pricing heading level 2"},
+		{"image, name only", BrowseField{Role: "image", Name: "Red apple"}, custom(VoiceOverControlImage, VoiceOverPartName), "Red apple"},
+		{"canvas, type first", BrowseField{Role: "generic", ChromeRole: "Canvas", Name: "Chart"}, custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), "image Chart"},
+		{"unlabeled graphic, type only", BrowseField{Role: "image", Name: "a.png", VoiceOverImageAnnotation: VoiceOverImageSilentlyEligible},
+			custom(VoiceOverControlImage, VoiceOverPartType), "Unlabeled graphic"},
 	} {
 		if got := VoiceOverItemWith("", c.f, c.o); got != c.want {
 			t.Errorf("%s: VoiceOverItemWith = %q, want %q", c.name, got, c.want)

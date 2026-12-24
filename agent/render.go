@@ -749,9 +749,9 @@ func voiceOverControlDiffLines(p preset.Preset) []string {
 			for i, part := range set.Order {
 				parts[i] = string(preset.CanonicalVoiceOverPart(part))
 			}
-			lines = append(lines, fmt.Sprintf(`VoiceOver speaks a %s in a custom order (Additional options): %s (VoiceOver's parts: name, status, content, type), as focus reaches it, then its position, description and key shortcuts, which aren't parts and are always said; the rotor and Item Chooser list its name and type (role word) in that order. A part not listed isn't said; content applies only to a link, text field or text area.`, c, strings.Join(parts, ", ")))
+			lines = append(lines, fmt.Sprintf(`VoiceOver speaks %s in a custom order (Additional options): %s (VoiceOver's parts: name, status, content, type), as focus or the VoiceOver cursor reaches it, then its position, description and key shortcuts, which aren't parts and are always said; the rotor and Item Chooser list its name and type (role word) in that order. A part not listed isn't said; content applies only to a link, text field or text area.`, withArticle(c), strings.Join(parts, ", ")))
 		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:
-			lines = append(lines, fmt.Sprintf(`VoiceOver's speech verbosity for a %s is %q (Additional options), but this simulation speaks it as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, c, set.Verbosity))
+			lines = append(lines, fmt.Sprintf(`VoiceOver's speech verbosity for %s is %q (Additional options), but this simulation speaks it as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, withArticle(c), set.Verbosity))
 		}
 	}
 	return lines
@@ -1723,4 +1723,13 @@ func nvdaMathGuide(s preset.NVDASettings) string {
 		out = append(out, "NVDA+Alt+M's math navigation runs with "+strings.Join(nav, ", ")+" (Enhanced, Medium, MathML by default).")
 	}
 	return strings.Join(out, " ")
+}
+
+// withArticle is the control c of preset.VoiceOverControls with its
+// indefinite article: "an image", "a checkbox".
+func withArticle(c string) string {
+	if strings.IndexByte("aeiou", c[0]) >= 0 {
+		return "an " + c
+	}
+	return "a " + c
 }

@@ -266,10 +266,14 @@ CSS.highlights.set('spelling', h);
 
 	// Verbosity > Speech > "Additional options": a checkbox set to Custom
 	// with Status, name says its state first and no role word, on focus; a link's Low level
-	// is kept, its speech as at High. Another control and NVDA are
+	// is kept, its speech as at High. A heading set to Custom with type,
+	// name says "heading level 2" first as VO+Command+H reaches it, and an
+	// image with name alone says its alt text alone as VO+Command+G does
+	// (Apple: "headings, images, and more"). Another control and NVDA are
 	// unchanged. The Verbosity rotor's result names both.
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Controls</title>
-<input type="checkbox" id="agree" aria-label="Agree" checked> <a href="#x" id="home">Home</a> <button id="go">Go</button>`), "/")
+<input type="checkbox" id="agree" aria-label="Agree" checked> <a href="#x" id="home">Home</a> <button id="go">Go</button>
+<h2>Pricing</h2><p><img alt="Red apple" width="16" height="16" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="></p>`), "/")
 	focus := func(sel string) (nvda, vo []string) {
 		t.Helper()
 		if err := b.active.Focus(sel); err != nil {
@@ -278,17 +282,61 @@ CSS.highlights.set('spelling', h);
 		nvda, vo, _ = browseStep(t, b)
 		return nvda, vo
 	}
+	// headingImage moves to the heading, then the image: NVDA by h and g
+	// in browse mode from the top, VoiceOver by VO+Command+H and
+	// VO+Command+G from the link (focus moved there from the button, so
+	// the VoiceOver cursor follows it). The link has focus after it.
+	headingImage := func() (voH, voG, nvdaH, nvdaG []string) {
+		t.Helper()
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		browseStep(t, b, press("Control+Home"))
+		nvdaH, _, _ = browseStep(t, b, press("h"))
+		nvdaG, _, _ = browseStep(t, b, press("g"))
+		focus("#go")
+		focus("#home")
+		_, voH, _ = browseStep(t, b, press("VO+Command+H"))
+		_, voG, _ = browseStep(t, b, press("VO+Command+G"))
+		return voH, voG, nvdaH, nvdaG
+	}
+	starts := func(said, want []string) bool {
+		return len(said) >= len(want) && reflect.DeepEqual(said[:len(want)], want)
+	}
 	focus("#go")
 	nvdaAgree, voAgree := focus("#agree")
 	if want := []string{"Agree", "checked", "checkbox"}; len(voAgree) < len(want) || !reflect.DeepEqual(voAgree[:len(want)], want) {
 		t.Errorf("default order: VoiceOver %q, want it to start %q", voAgree, want)
 	}
+	voH, voG, nvdaH, nvdaG := headingImage()
+	if want := []string{"Pricing", "heading level 2"}; !starts(voH, want) {
+		t.Errorf("default heading: VoiceOver %q, want it to start %q", voH, want)
+	}
+	if want := []string{"Red apple", "image"}; !starts(voG, want) {
+		t.Errorf("default image: VoiceOver %q, want it to start %q", voG, want)
+	}
+	if len(nvdaH) == 0 || len(nvdaG) == 0 {
+		t.Errorf("NVDA said %q for h and %q for g, want the heading and the image", nvdaH, nvdaG)
+	}
+	focus("#go")
 	_, voHome := focus("#home")
 	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{
 		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
 			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}},
 		preset.VoiceOverControlLink: {Verbosity: preset.VoiceOverControlLow},
+		preset.VoiceOverControlHeading: {Verbosity: preset.VoiceOverControlCustom,
+			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartType, preset.VoiceOverPartName}},
+		preset.VoiceOverControlImage: {Verbosity: preset.VoiceOverControlCustom,
+			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartName}},
 	})
+	voH2, voG2, nvdaH2, nvdaG2 := headingImage()
+	if want := []string{"heading level 2", "Pricing"}; !starts(voH2, want) {
+		t.Errorf("heading, type first: VoiceOver %q, want it to start %q", voH2, want)
+	}
+	if want := []string{"Red apple"}; !starts(voG2, want) || slices.Contains(voG2, "image") {
+		t.Errorf("image, name alone: VoiceOver %q, want it to start %q, without \"image\"", voG2, want)
+	}
+	if !reflect.DeepEqual(nvdaH2, nvdaH) || !reflect.DeepEqual(nvdaG2, nvdaG) {
+		t.Errorf("NVDA said %q for h and %q for g, want %q and %q as before", nvdaH2, nvdaG2, nvdaH, nvdaG)
+	}
 	focus("#go")
 	nvda, said = focus("#agree")
 	// Status, name, Type off: no role word (AppleVis: "Allow VoiceOver to be

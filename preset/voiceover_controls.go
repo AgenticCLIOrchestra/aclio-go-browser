@@ -16,9 +16,11 @@ import (
 // (for example, to hear Status first), choose Custom from the control's
 // Verbosity pop-up menu". Preset's VoiceOverControlVerbosity sets it.
 //
-// Apple lists neither the controls nor what Low and Medium leave out. So
-// the controls are named by VoiceOver's role words (VoiceOverControls, low
-// confidence), and a control's Low or Medium level is kept but speaks as at
+// Apple's Speech tab page says the tab sets "a verbosity level for items,
+// such as apps, checkboxes, headings, images, and more", but lists neither
+// every item nor what Low and Medium leave out. So the controls are named by
+// VoiceOver's role words (VoiceOverControls: the form controls low
+// confidence, headings and images medium-high, as Apple names them), and a control's Low or Medium level is kept but speaks as at
 // High, as the default level does (VoiceOverSpeechVerbosity). The parts
 // Custom reorders are VoiceOver's own list, as AppleVis's verbosity guide
 // for macOS Sequoia 15.3
@@ -27,7 +29,8 @@ import (
 // and Type (VoiceOverSpeechParts; medium confidence: one user guide).
 // Custom's order is applied: to the focus speech of that control alone
 // (AnnounceWith) and to its rotor and Item Chooser entry
-// (VoiceOverItemWith). NVDA is unaffected.
+// (VoiceOverItemWith); a heading voSayLast's "Last heading" says keeps its
+// role-first order (voRoleFirst). NVDA is unaffected.
 
 // VoiceOverControlLevel is a control's Verbosity pop-up menu in "Additional
 // options": Default (the default speech verbosity, VoiceOverSpeechVerbosity),
@@ -148,12 +151,26 @@ type VoiceOverControlSetting struct {
 	Order []VoiceOverSpeechPart
 }
 
-// Controls named in "Additional options", by VoiceOver's role word for them
-// (low confidence: Apple doesn't print the list).
+// Controls named in "Additional options", by VoiceOver's role word for them.
+// Apple's Speech tab page names "apps, checkboxes, headings, images, and
+// more" and prints no full list: headings and images are medium-high
+// confidence, the other form controls low.
 const (
-	VoiceOverControlButton      = "button"
-	VoiceOverControlCheckbox    = "checkbox"
-	VoiceOverControlComboBox    = "combo box"
+	VoiceOverControlButton   = "button"
+	VoiceOverControlCheckbox = "checkbox"
+	VoiceOverControlComboBox = "combo box"
+	// VoiceOverControlHeading is a heading; its Type is "heading level N".
+	// Custom's parts for it are low confidence: AppleVis gives only Name,
+	// Status, Content and Type in general, and Content isn't one of its
+	// parts (hasContentPart).
+	VoiceOverControlHeading = "heading"
+	// VoiceOverControlImage is an image (role image / img, a
+	// graphics-symbol, a doc-cover, a named <canvas>, an <svg> Chromium
+	// keeps as SvgRoot, or an image VoiceOver says as "Unlabeled graphic");
+	// its Type is its role word ("image", "graphics symbol", "cover",
+	// "graphic", "Unlabeled graphic"). Custom's parts for it are low
+	// confidence, as a heading's.
+	VoiceOverControlImage       = "image"
 	VoiceOverControlLink        = "link"
 	VoiceOverControlMenuItem    = "menu item"
 	VoiceOverControlPopUpButton = "pop-up button"
@@ -168,8 +185,8 @@ const (
 // keyed by, in alphabetical order.
 func VoiceOverControls() []string {
 	return []string{VoiceOverControlButton, VoiceOverControlCheckbox, VoiceOverControlComboBox,
-		VoiceOverControlLink, VoiceOverControlMenuItem, VoiceOverControlPopUpButton,
-		VoiceOverControlRadioButton, VoiceOverControlSlider, VoiceOverControlSwitch,
+		VoiceOverControlHeading, VoiceOverControlImage, VoiceOverControlLink, VoiceOverControlMenuItem,
+		VoiceOverControlPopUpButton, VoiceOverControlRadioButton, VoiceOverControlSlider, VoiceOverControlSwitch,
 		VoiceOverControlTab, VoiceOverControlTextField}
 }
 
@@ -179,7 +196,13 @@ func VoiceOverControls() []string {
 // NSAccessibilityPopUpButtonRole, as VoiceOverItem says), another button, a
 // link, a text field (a textbox or searchbox), a combo box (any other
 // combobox, isComboBox), a slider, a tab, a menu item (any of the three menu
-// item roles).
+// item roles), a heading, an image (role image / img; a graphics-symbol and
+// a doc-cover, Chromium's AXImage with its own word; a named <canvas>,
+// which VoiceOver says as an "image", heardRoleWord; an <svg> Chromium
+// keeps as SvgRoot, a "graphic"). An image VoiceOver says as "Unlabeled
+// graphic" (e.voImage) is an image too, but only after the controls: a
+// link holding only an unlabeled image has the annotation too, and stays
+// a link.
 func voControlOf(e element) string {
 	switch {
 	case popupWord(e) != "" && !isComboBox(e):
@@ -206,6 +229,21 @@ func voControlOf(e element) string {
 		return VoiceOverControlTab
 	case "menuitem", "menuitemcheckbox", "menuitemradio":
 		return VoiceOverControlMenuItem
+	case "heading":
+		return VoiceOverControlHeading
+	case "image", "img", "graphics-symbol", "doc-cover":
+		return VoiceOverControlImage
+	}
+	if e.chromeRole == "SvgRoot" {
+		return VoiceOverControlImage
+	}
+	if e.chromeRole == "Canvas" {
+		if word, _ := heardRoleWord(e.role, e.chromeRole, e.name); word == "image" {
+			return VoiceOverControlImage
+		}
+	}
+	if e.voImage != VoiceOverImageNone {
+		return VoiceOverControlImage
 	}
 	return ""
 }
