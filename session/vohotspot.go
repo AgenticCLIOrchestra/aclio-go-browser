@@ -40,8 +40,10 @@ import (
 //     HotSpots, while it is in force, every key above (and dropping a marked
 //     item on hot spot N) uses the activity's own set, per tab and URL, kept
 //     for the session; the session's own set is back once it isn't
-//     (voHotSetName). The page then watches the set in force's watched
-//     items alone (voSwitchHotSpots), and a change of a set not in force
+//     (voHotSetName). Each tab's page keeps its own marks (hotMarked); a
+//     switch, or entering a tab whose marks follow another set, unmarks
+//     the old set's watched items and marks the new set's
+//     (voFollowHotSpots), and a change of a set not in force
 //     isn't said (voHotSpotWatched).
 //
 // Apple prints none of what VoiceOver says for them: the confirmations
