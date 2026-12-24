@@ -2066,11 +2066,12 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   page](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac) says the tab sets "a verbosity level for
   items, such as apps, checkboxes, headings, images, and more", so headings and images are medium-high confidence; the
   other form controls are low confidence, since Apple names no more. A heading is any `heading` role (its type is
-  "heading level N"); an image is an `image` / `img` (type "image"), a `graphics-symbol` ("graphics symbol"), a `doc-cover` ("cover"), a named
-  `<canvas>` ("image"), an `<svg>` Chromium keeps as `SvgRoot` ("graphic"), or an image VoiceOver says as "Unlabeled
-  graphic" (that type), though a link or button holding only such an image stays a link or button. Content isn't one
-  of their parts, so a Custom order for them reorders name, status and type (low confidence: AppleVis lists the parts
-  only in general). VO+Command+H or the rotor's Headings list onto `<h2>Pricing</h2>` with type, name says "heading
+  "heading level N"); an image is an `image` / `img` (type "image"), a `graphics-symbol` ("graphics symbol"), a
+  `doc-cover` ("cover"), a named `<canvas>` ("image"), an `<svg>` Chromium keeps as `SvgRoot` ("graphic"), or an image
+  VoiceOver says as "Unlabeled graphic" (that type), though a link or button holding only such an image stays a link
+  or button. Content isn't one of their parts, so a Custom order for them reorders name, status and type (low
+  confidence: AppleVis lists the parts only in general). VO+Command+H or the rotor's Headings list onto
+  `<h2>Pricing</h2>` with type, name says "heading
   level 2", "Pricing"; an image with name alone says its alt text alone. voSayLast's "Last heading" keeps its own
   "heading level 1", name order whatever the heading's Custom order. A control's level is kept like the default
   level (Default follows it), and speech stays as at High. Custom ("To customize or reorder the information VoiceOver
