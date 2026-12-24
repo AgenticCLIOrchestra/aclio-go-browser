@@ -721,9 +721,6 @@ func TestVoiceOverMoreContent(t *testing.T) {
 		return &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3, Description: ptr("Saves a draft"),
 			AXState: AXState{DescriptionFrom: from, Fieldset: fieldset}}
 	}
-	if VoiceOverMoreContentSound != "(sound: more content)" {
-		t.Errorf("VoiceOverMoreContentSound = %q", VoiceOverMoreContentSound)
-	}
 	custom := map[string]VoiceOverControlSetting{VoiceOverControlButton: {Verbosity: VoiceOverControlCustom,
 		Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartName}}}
 	for more, said := range map[VoiceOverMoreContent][]string{
@@ -735,14 +732,14 @@ func TestVoiceOverMoreContent(t *testing.T) {
 		for _, from := range []string{"aria-describedby", "aria-description", ""} {
 			fe := button(from, false)
 			want := append([]string{"Save", "button"}, said...)
-			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{MoreContent: more}); !reflect.DeepEqual(got, want) {
+			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, want) {
 				t.Errorf("%q, %q: AnnounceWith = %q, want %q", more, from, got, want)
 			}
-			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{MoreContent: more, Cursor: true}); !reflect.DeepEqual(got, want) {
+			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{Cursor: true}); !reflect.DeepEqual(got, want) {
 				t.Errorf("%q, %q: AnnounceWith at the cursor = %q, want %q", more, from, got, want)
 			}
 			want = append([]string{"button", "Save"}, said...)
-			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{MoreContent: more, Controls: custom}); !reflect.DeepEqual(got, want) {
+			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{Controls: custom}); !reflect.DeepEqual(got, want) {
 				t.Errorf("%q, %q: AnnounceWith with a Custom order = %q, want %q", more, from, got, want)
 			}
 			if got := VoiceOverCustomContent(fe); got != "Saves a draft" {
@@ -750,7 +747,7 @@ func TestVoiceOverMoreContent(t *testing.T) {
 			}
 			// NVDA's half of the merged list doesn't change.
 			var nvda, nvdaDefault []string
-			for _, it := range AnnounceAllSinceWith(fe, nil, nil, "", VoiceOverOptions{MoreContent: more}, nil, nil) {
+			for _, it := range AnnounceAllSinceWith(fe, nil, nil, "", VoiceOverOptions{}, nil, nil) {
 				if it.NVDA {
 					nvda = append(nvda, it.Text)
 				}
@@ -766,7 +763,7 @@ func TestVoiceOverMoreContent(t *testing.T) {
 		}
 		// A help tag is the hint's, whatever the setting.
 		for _, fe := range []*FocusedElement{button("title", false), button("aria-describedby", true)} {
-			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{MoreContent: more}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
+			if got := AnnounceWith(fe, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
 				t.Errorf("%q, help tag %q: AnnounceWith = %q", more, fe.DescriptionFrom, got)
 			}
 			if got := VoiceOverHelpTag(fe); got != "Saves a draft" {
@@ -775,7 +772,7 @@ func TestVoiceOverMoreContent(t *testing.T) {
 		}
 		// No description: nothing, not even the sound.
 		plain := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3}
-		if got := AnnounceWith(plain, nil, "", VoiceOverOptions{MoreContent: more}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
+		if got := AnnounceWith(plain, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
 			t.Errorf("%q, no description: AnnounceWith = %q", more, got)
 		}
 	}

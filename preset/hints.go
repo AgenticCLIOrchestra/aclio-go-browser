@@ -550,12 +550,6 @@ func VoiceOverMoreContentSettings() []VoiceOverMoreContent {
 	return []VoiceOverMoreContent{VoiceOverMoreContentDoNothing, VoiceOverMoreContentSpeakCustomContent, VoiceOverMoreContentPlaySound}
 }
 
-// VoiceOverMoreContentSound is the sound VoiceOver would play with an item
-// that has custom content, in place of the content, at Play Sound (low
-// confidence: Apple names no sound). The simulation doesn't play it:
-// Chrome's description is high importance, so the setting doesn't touch it.
-const VoiceOverMoreContentSound = "(sound: more content)"
-
 // descriptionWords is what VoiceOver says of e's description with the item:
 // nothing when the description is e's help tag (helpTagOf: the hint has it)
 // or e has none; else the description, whatever "When an item has more

@@ -139,7 +139,6 @@ func voOptions(a *announcer) preset.VoiceOverOptions {
 		o.TableRowHeaderOff = a.voAnnounce.rowHeaderOff
 		o.Controls = a.voControls
 		o.Cursor = a.voByCursor
-		o.MoreContent = a.moreContent
 	}
 	return o
 }
