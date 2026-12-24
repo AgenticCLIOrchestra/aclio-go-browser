@@ -216,6 +216,34 @@ document.addEventListener('keydown', (e) => {
 <div role="tabpanel" id="p1" aria-labelledby="t1" tabindex="0"><p>Details content.</p></div>
 <div role="tabpanel" tabindex="0"><p>Plain content.</p></div>
 <p>End</p>`,
+		// A roving tabindex tab list (#21166): ArrowRight / ArrowLeft move
+		// focus and aria-selected together and show the matching panel.
+		"/tabsarrow": `<!doctype html><title>Tabs</title>
+<p>Before</p>
+<div role="tablist" aria-label="Sections">
+<button role="tab" id="ta" aria-selected="true" aria-controls="pa" tabindex="0">Overview</button>
+<button role="tab" id="tb" aria-selected="false" aria-controls="pb" tabindex="-1">Specs</button>
+<button role="tab" id="tc" aria-selected="false" aria-controls="pc" tabindex="-1">Reviews</button>
+</div>
+<div role="tabpanel" id="pa" aria-labelledby="ta"><p>Overview text.</p></div>
+<div role="tabpanel" id="pb" aria-labelledby="tb" hidden><p>Specs text.</p></div>
+<div role="tabpanel" id="pc" aria-labelledby="tc" hidden><p>Reviews text.</p></div>
+<script>
+const tabs = [...document.querySelectorAll('[role=tab]')];
+document.querySelector('[role=tablist]').addEventListener('keydown', (e) => {
+	const step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+	if (!step) return;
+	e.preventDefault();
+	const next = tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
+	for (const t of tabs) {
+		const on = t === next;
+		t.setAttribute('aria-selected', on);
+		t.tabIndex = on ? 0 : -1;
+		document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+	}
+	next.focus();
+});
+</script>`,
 		// NVDA's test_focus_mode_on_focusable_read_only_lists (#13221): a
 		// focusable list's item; and a list item in a plain list.
 		"/focusablelist": `<!doctype html><title>Focusable list</title>
@@ -1068,6 +1096,75 @@ func TestE2ENotSelected(t *testing.T) {
 	if want := []string{"Banana", "not selected", "2 of 3", "Cherry", "not selected", "3 of 3"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("on to Cherry (no aria-selected): NVDA %q, want %q", nvda, want)
 	}
+}
+
+// Arrowing between ARIA tabs with a roving tabindex, focus and
+// aria-selected moving together: NVDA says the new tab once per press, as
+// NVDA 2027.2 does (#21166). Its event_selection on the focused tab only
+// runs event_stateChange (NVDAObjects/__init__.py), which repeats no state
+// already spoken with the focus, and a tab is never inside the panel it
+// controls (ia2Web.Ia2Web.isDescendantOf), so it isn't reported as focus a
+// second time. The same in focus mode reached by Tab from browse mode
+// (a tab is in browseMode's SWITCH_TO_PASS_THROUGH_ON_FOCUS_ROLES) and
+// after NVDA+Space, and with the script focusing before or after it sets
+// aria-selected. VoiceOver's feed is pinned as it is.
+func TestE2EAriaTabsArrowKeys(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/tabsarrow")
+	tabHint := []string{onIn("tab", "tab group"), "To select this tab, press Control-Option-Space."}
+	same := func(got, want []string) bool { return reflect.DeepEqual(got, want) || len(got) == 0 && len(want) == 0 }
+	step := func(label string, a action.Action, wantNVDA, wantVO []string) {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, a)
+		if !same(nvda, wantNVDA) {
+			t.Errorf("%s: NVDA %q, want %q", label, nvda, wantNVDA)
+		}
+		if !same(vo, wantVO) {
+			t.Errorf("%s: VoiceOver %q, want %q", label, vo, wantVO)
+		}
+	}
+	// The tab as each says it on arriving by an arrow.
+	tab := func(name, pos string) (nvda, vo []string) {
+		return []string{name, "tab", "selected", pos}, append([]string{name, "selected", "tab", pos}, tabHint...)
+	}
+	arrow := func(label, key, name, pos string) {
+		t.Helper()
+		nvda, vo := tab(name, pos)
+		step(label, press(key), nvda, vo)
+	}
+	// Tab into the tab list: its name and role, then the first tab.
+	enter := func(label string, nvdaAfter ...string) {
+		t.Helper()
+		nvda, vo := tab("Overview", "1 of 3")
+		step(label, press("Tab"),
+			append(append([]string{"Sections", "tab control"}, nvda...), nvdaAfter...),
+			append(vo[:4:4], append([]string{"Sections", "tab group"}, tabHint...)...))
+	}
+
+	// Focus mode, NVDA's mode here until browse mode is asked for.
+	enter("Tab in focus mode")
+	arrow("focus mode, first ArrowRight", "ArrowRight", "Specs", "2 of 3")
+	arrow("focus mode, second ArrowRight", "ArrowRight", "Reviews", "3 of 3")
+
+	// Focus mode after NVDA+Space from browse mode.
+	step("NVDA+Space to browse mode", press("NVDA+Space"), []string{"(sound: browse mode)"}, nil)
+	step("NVDA+Space to focus mode", press("NVDA+Space"), []string{"(sound: focus mode)"}, nil)
+	arrow("NVDA+Space's focus mode, first ArrowRight", "ArrowRight", "Overview", "1 of 3")
+	arrow("NVDA+Space's focus mode, second ArrowRight", "ArrowRight", "Specs", "2 of 3")
+
+	// The script focusing the next tab before it sets aria-selected: once
+	// too.
+	nvda, vo := tab("Reviews", "3 of 3")
+	step("focus, then aria-selected", js(`const [a, s] = ['tb', 'tc'].map((id) => document.getElementById(id));
+s.tabIndex = 0; a.tabIndex = -1; s.focus(); a.setAttribute('aria-selected', 'false'); s.setAttribute('aria-selected', 'true')`), nvda, vo)
+
+	// Focus mode reached by Tab from browse mode, on a fresh page.
+	b = openAnnouncing(t, srv, "/tabsarrow")
+	step("browse mode", nvdaMode(action.NVDAModeBrowse), []string{"(sound: browse mode)"}, nil)
+	enter("Tab from browse mode", "(sound: focus mode)")
+	arrow("Tab's focus mode, first ArrowRight", "ArrowRight", "Specs", "2 of 3")
+	arrow("Tab's focus mode, second ArrowRight", "ArrowRight", "Reviews", "3 of 3")
 }
 
 // VoiceOver is a separate program: switching NVDA to another mode doesn't
