@@ -2,8 +2,10 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -21,7 +23,10 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 <p>Mail me at a+b@x.com</p>`
 	site, other := pageServer(t, page), pageServer(t, page)
 	b := openAnnouncing(t, other, "/")
-	SetVoiceOverActivities(b, []preset.VoiceOverActivity{{Name: "Mail", Websites: []string{site.URL}, Punctuation: preset.VoiceOverPunctuationAll}})
+	SetVoiceOverActivities(b, []preset.VoiceOverActivity{{Name: "Mail", Websites: []string{site.URL}, Punctuation: preset.VoiceOverPunctuationAll,
+		StatusChanges: preset.VoiceOverStatusDoNothing,
+		ControlVerbosity: map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
+			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}}}}})
 	const some, all = "Mail me at a plus b at x.com", "Mail me at a plus b at x period com"
 	line := func(what, want, activity string) {
 		t.Helper()
@@ -65,7 +70,7 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	step("Enter", []string{"Default"}, "VoiceOver's own settings (\"Default\", chosen) are in force until the page changes")
 	line("Default chosen", some, "")
 	// VO-X-X written as one key: back to the previous activity.
-	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one; it sets Punctuation) is in force`)
+	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one; it sets Punctuation, ControlVerbosity, StatusChanges) is in force`)
 	line("VO+X+X", all, "Mail")
 	// X again with the chooser open: the previous activity, Default.
 	step("VO+X", []string{"Activity Chooser", "Mail"}, "Activity Chooser")
@@ -94,5 +99,73 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	// and off the site.
 	if !reflect.DeepEqual(nvdaMedium, nvdaOff) || !reflect.DeepEqual(nvdaLow, nvdaOff) || len(nvdaOff) == 0 {
 		t.Errorf("NVDA on the site %q, at Low %q, off it %q; want the same", nvdaMedium, nvdaLow, nvdaOff)
+	}
+}
+
+// An activity's Verbosity > Announcements and per-control verbosity apply on
+// its site alone: there "When status text changes under VoiceOver cursor"
+// is Do Nothing and a checkbox says its status before its name, no role
+// word (Custom); leaving the site gives back the session's Speak Text and
+// VoiceOver's own order. NVDA hears the same on and off the site.
+func TestE2EVoiceOverActivitiesAnnouncements(t *testing.T) {
+	e2e(t)
+	const page = `<!doctype html><title>Inbox</title><p>Mail</p>`
+	site, other := pageServer(t, page), pageServer(t, page)
+	b := openAnnouncing(t, other, "/")
+	SetVoiceOverHints(b, false)
+	SetVoiceOverActivities(b, []preset.VoiceOverActivity{{Name: "Mail", Websites: []string{site.URL},
+		StatusChanges: preset.VoiceOverStatusDoNothing,
+		ControlVerbosity: map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
+			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}}}}})
+	// visit loads url, adds a button, a checked checkbox and a status that
+	// isn't live (its changes are the setting's alone), changes the status
+	// with the VoiceOver cursor on it, then focuses the checkbox: what each
+	// reader said of the status and of the checkbox.
+	visit := func(url, activity string) (voStatus, nvdaStatus, voBox, nvdaBox []string) {
+		t.Helper()
+		browseStep(t, b, goTo(url))
+		if got := VoiceOverActivity(b); got != activity {
+			t.Errorf("%s: activity %q, want %q", url, got, activity)
+		}
+		do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<button id="go">Go</button><input type="checkbox" id="agree" aria-label="Agree" checked><div role="status" id="s" aria-live="off">Idle</div>')`))
+		TakeAnnouncements(b)
+		browseStep(t, b, press("VO+Shift+End")) // the status
+		nvdaStatus, voStatus, _ = browseStep(t, b, js(`document.getElementById('s').textContent = 'Saved'`))
+		if v, n := heardBoth(t, b, "", 300*time.Millisecond); len(v)+len(n) > 0 {
+			voStatus, nvdaStatus = append(voStatus, v...), append(nvdaStatus, n...)
+		}
+		for _, sel := range []string{"#go", "#agree"} {
+			if err := b.active.Focus(sel); err != nil {
+				t.Fatal(err)
+			}
+			nvdaBox, voBox, _ = browseStep(t, b)
+		}
+		return voStatus, nvdaStatus, voBox, nvdaBox
+	}
+	starts := func(said, want []string) bool {
+		return len(said) >= len(want) && reflect.DeepEqual(said[:len(want)], want)
+	}
+
+	voStatus, nvdaStatusOff, voBox, nvdaBoxOff := visit(other.URL+"/", "")
+	if !reflect.DeepEqual(voStatus, []string{"Saved"}) {
+		t.Errorf("off the site: status VoiceOver %q, want \"Saved\" (Speak Text)", voStatus)
+	}
+	if want := []string{"Agree", "checked", "checkbox"}; !starts(voBox, want) {
+		t.Errorf("off the site: checkbox VoiceOver %q, want it to start %q", voBox, want)
+	}
+	voStatus, nvdaStatus, voBox, nvdaBox := visit(site.URL+"/", "Mail")
+	if len(voStatus) != 0 {
+		t.Errorf("on the site: status VoiceOver %q, want nothing (Do Nothing)", voStatus)
+	}
+	if want := []string{"checked", "Agree"}; !starts(voBox, want) || slices.Contains(voBox, "checkbox") {
+		t.Errorf("on the site: checkbox VoiceOver %q, want it to start %q, without \"checkbox\"", voBox, want)
+	}
+	if !reflect.DeepEqual(nvdaStatus, nvdaStatusOff) || !reflect.DeepEqual(nvdaBox, nvdaBoxOff) || len(nvdaBoxOff) == 0 {
+		t.Errorf("NVDA on the site: status %q, checkbox %q; off it %q, %q; want the same", nvdaStatus, nvdaBox, nvdaStatusOff, nvdaBoxOff)
+	}
+	// Leaving the site again: the session's Speak Text and order are back.
+	voStatus, _, voBox, _ = visit(other.URL+"/", "")
+	if !reflect.DeepEqual(voStatus, []string{"Saved"}) || !starts(voBox, []string{"Agree", "checked", "checkbox"}) {
+		t.Errorf("left the site: status VoiceOver %q, checkbox %q; want Speak Text and VoiceOver's own order", voStatus, voBox)
 	}
 }

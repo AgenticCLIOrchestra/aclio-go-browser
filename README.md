@@ -3173,9 +3173,15 @@ From Apple's VoiceOver guide (navigation and general commands):
   the pages whose URL starts with it) and the settings it includes, each the plain field it names, left out when zero
   (`""` or nil): Verbosity > Text (`Punctuation`, which may name a custom group, `TypingEcho`, `Capitals`,
   `Deleting`, `Links`, `TextAttributes`, `RepeatedPunctuation`, `RepeatedSpaces`, `Indentation`, `MovingCursor`,
-  `Misspelled`, `Numbers`), Speech (`SpeechVerbosity`), Hints (`Hints`, `HelpTags`, `CustomActions`, `PhoneticCharacters`), Announcements (`SizeUnits`), Voices'
+  `Misspelled`, `Numbers`), Speech (`SpeechVerbosity`, and `ControlVerbosity`, the per-control "Additional options":
+  with any entry it is the whole list while the activity is in force, a control it leaves out at Default), Hints
+  (`Hints`, `HelpTags`, `CustomActions`, `PhoneticCharacters`), Announcements (`ModifierKeys`, `CapsLock`,
+  `TableRowHeader`, `DialogText`, `StatusChanges`, `ProgressChanges`, `RowChanges`, `SizeUnits`, `SpeakUnderMouse`;
+  the booleans named for the option being on, as `Hints` is), Voices'
   `DetectLanguages` and Web > Navigation (`NavigateBy`, `NavigateImages`, `WebAnnouncements`, `RowColumnNumbers`,
-  `GroupTableItems`, `AlwaysAllowKeyboardNav`). Hot Spots, which Apple's
+  `GroupTableItems`, `AlwaysAllowKeyboardNav`). Apple says the Verbosity category can be included but doesn't list
+  its contents setting by setting, so carrying every Announcements option and the per-control verbosity is medium
+  confidence. Hot Spots, which Apple's
   [10.9 appendix](https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html) lists too, aren't carried.
   - While the active tab's top document is on an activity's website (the first activity matching; checked as a page
     loads, the page navigates or the tab changes), the settings it includes apply over the session's own, and

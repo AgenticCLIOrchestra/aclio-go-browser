@@ -244,16 +244,23 @@ func hasContentPart(e element) bool {
 // counts as the part it stands for), a Custom order with neither name nor
 // type.
 func validateVoiceOverControls(p Preset) []error {
+	return validateVoiceOverControlMap("VoiceOverControlVerbosity", p.VoiceOverControlVerbosity)
+}
+
+// validateVoiceOverControlMap is validateVoiceOverControls for controls, the
+// field named name (a preset's VoiceOverControlVerbosity or an activity's
+// ControlVerbosity).
+func validateVoiceOverControlMap(name string, controls map[string]VoiceOverControlSetting) []error {
 	var errs []error
-	keys := make([]string, 0, len(p.VoiceOverControlVerbosity))
-	for k := range p.VoiceOverControlVerbosity {
+	keys := make([]string, 0, len(controls))
+	for k := range controls {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	parts := VoiceOverSpeechParts()
 	for _, k := range keys {
-		c := p.VoiceOverControlVerbosity[k]
-		field := fmt.Sprintf("VoiceOverControlVerbosity[%q]", k)
+		c := controls[k]
+		field := fmt.Sprintf("%s[%q]", name, k)
 		if !slices.Contains(VoiceOverControls(), k) {
 			errs = append(errs, fmt.Errorf("%s: unknown control %q: it must be one of %s", field, k, strings.Join(VoiceOverControls(), ", ")))
 		}

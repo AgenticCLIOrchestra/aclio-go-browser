@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -17,7 +18,9 @@ import (
 //     activity") tied to websites ("Apps and Websites: Choose apps and
 //     websites to associate with an activity"): preset.VoiceOverActivity,
 //     set with SetVoiceOverActivities. It carries the Verbosity settings
-//     (Text, Speech, Hints, Announcements' size units), Voices' Detect Languages and Web > Navigation;
+//     (Text, Speech with its per-control "Additional options",
+//     Announcements and Hints: medium confidence, as Apple doesn't list the
+//     category setting by setting), Voices' Detect Languages and Web > Navigation;
 //     Apple's 10.9 appendix lists Hot Spots too, which aren't carried.
 //   - While the active tab's top document is on one of an activity's
 //     websites (checked as a page loads, the tab changes or the page
@@ -54,7 +57,10 @@ type voActivitySettings struct {
 	customActions  preset.VoiceOverCustomActions
 	detectLangsOff bool
 	web            voWebSettings
-	sizeUnits      preset.VoiceOverSizeUnits
+	// announce is Verbosity > Announcements; controls Verbosity > Speech >
+	// "Additional options", the per-control verbosity.
+	announce voAnnounceSettings
+	controls map[string]preset.VoiceOverControlSetting
 }
 
 // voActivityState is the activity in force on an announcer.
@@ -113,12 +119,12 @@ func voActivityOf(a *announcer, name string) (preset.VoiceOverActivity, bool) {
 
 // voActivityGet is a's settings an activity can carry.
 func voActivityGet(a *announcer) voActivitySettings {
-	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, customActions: a.customActions, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, sizeUnits: a.voAnnounce.sizeUnits}
+	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, customActions: a.customActions, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, announce: a.voAnnounce, controls: a.voControls}
 }
 
 // voActivityPut makes s a's settings, as their setters do.
 func voActivityPut(a *announcer, s voActivitySettings) {
-	a.voText, a.helpTags, a.customActions, a.voWeb, a.voAnnounce.sizeUnits = s.text, s.helpTags, s.customActions, s.web, s.sizeUnits
+	a.voText, a.helpTags, a.customActions, a.voWeb, a.voAnnounce, a.voControls = s.text, s.helpTags, s.customActions, s.web, s.announce, s.controls
 	if s.hintsOff {
 		a.hint = nil
 	}
@@ -151,7 +157,17 @@ func voActivityValues(s voActivitySettings, act preset.VoiceOverActivity) voActi
 	set(act.Misspelled != "", func() { t.misspelled = act.Misspelled })
 	set(act.Numbers != "", func() { t.numbers = act.Numbers })
 	set(act.SpeechVerbosity != "", func() { t.speech = act.SpeechVerbosity })
-	set(act.SizeUnits != "", func() { s.sizeUnits = act.SizeUnits })
+	n := &s.announce
+	set(len(act.ControlVerbosity) > 0, func() { s.controls = maps.Clone(act.ControlVerbosity) })
+	set(act.ModifierKeys != nil, func() { n.modifierKeys = *act.ModifierKeys })
+	set(act.CapsLock != nil, func() { n.capsLockOff = !*act.CapsLock })
+	set(act.TableRowHeader != nil, func() { n.rowHeaderOff = !*act.TableRowHeader })
+	set(act.DialogText != nil, func() { n.dialogTextOff = !*act.DialogText })
+	set(act.StatusChanges != "", func() { n.status = act.StatusChanges })
+	set(act.ProgressChanges != "", func() { n.progress = act.ProgressChanges })
+	set(act.RowChanges != "", func() { n.rows = act.RowChanges })
+	set(act.SizeUnits != "", func() { n.sizeUnits = act.SizeUnits })
+	set(act.SpeakUnderMouse != nil, func() { n.underMouseOff = !*act.SpeakUnderMouse })
 	set(act.PhoneticCharacters != nil, func() { t.phonetic = *act.PhoneticCharacters })
 	set(act.Hints != nil, func() { s.hintsOff = !*act.Hints })
 	set(act.HelpTags != "", func() { s.helpTags = act.HelpTags })
@@ -190,7 +206,17 @@ func voActivityRestore(s, base voActivitySettings, act preset.VoiceOverActivity)
 	set(act.Misspelled != "", func() { t.misspelled = bt.misspelled })
 	set(act.Numbers != "", func() { t.numbers = bt.numbers })
 	set(act.SpeechVerbosity != "", func() { t.speech = bt.speech })
-	set(act.SizeUnits != "", func() { s.sizeUnits = b.sizeUnits })
+	n, bn := &s.announce, b.announce
+	set(len(act.ControlVerbosity) > 0, func() { s.controls = b.controls })
+	set(act.ModifierKeys != nil, func() { n.modifierKeys = bn.modifierKeys })
+	set(act.CapsLock != nil, func() { n.capsLockOff = bn.capsLockOff })
+	set(act.TableRowHeader != nil, func() { n.rowHeaderOff = bn.rowHeaderOff })
+	set(act.DialogText != nil, func() { n.dialogTextOff = bn.dialogTextOff })
+	set(act.StatusChanges != "", func() { n.status = bn.status })
+	set(act.ProgressChanges != "", func() { n.progress = bn.progress })
+	set(act.RowChanges != "", func() { n.rows = bn.rows })
+	set(act.SizeUnits != "", func() { n.sizeUnits = bn.sizeUnits })
+	set(act.SpeakUnderMouse != nil, func() { n.underMouseOff = bn.underMouseOff })
 	set(act.PhoneticCharacters != nil, func() { t.phonetic = bt.phonetic })
 	set(act.Hints != nil, func() { s.hintsOff = b.hintsOff })
 	set(act.HelpTags != "", func() { s.helpTags = b.helpTags })
