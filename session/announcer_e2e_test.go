@@ -1106,8 +1106,9 @@ func TestE2ENotSelected(t *testing.T) {
 // controls (ia2Web.Ia2Web.isDescendantOf), so it isn't reported as focus a
 // second time. The same in focus mode reached by Tab from browse mode
 // (a tab is in browseMode's SWITCH_TO_PASS_THROUGH_ON_FOCUS_ROLES) and
-// after NVDA+Space, and with the script focusing before or after it sets
-// aria-selected. VoiceOver's feed is pinned as it is.
+// after NVDA+Space, and with one script focusing the tab and setting
+// aria-selected (a later aria-selected says "selected" alone, as NVDA's
+// event_stateChange on the focus does). VoiceOver's feed is pinned as it is.
 func TestE2EAriaTabsArrowKeys(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -1153,10 +1154,10 @@ func TestE2EAriaTabsArrowKeys(t *testing.T) {
 	arrow("NVDA+Space's focus mode, first ArrowRight", "ArrowRight", "Overview", "1 of 3")
 	arrow("NVDA+Space's focus mode, second ArrowRight", "ArrowRight", "Specs", "2 of 3")
 
-	// The script focusing the next tab before it sets aria-selected: once
-	// too.
+	// One script focusing the next tab and then setting aria-selected:
+	// Chromium sends both events after the task, so once too.
 	nvda, vo := tab("Reviews", "3 of 3")
-	step("focus, then aria-selected", js(`const [a, s] = ['tb', 'tc'].map((id) => document.getElementById(id));
+	step("focus and aria-selected in one script", js(`const [a, s] = ['tb', 'tc'].map((id) => document.getElementById(id));
 s.tabIndex = 0; a.tabIndex = -1; s.focus(); a.setAttribute('aria-selected', 'false'); s.setAttribute('aria-selected', 'true')`), nvda, vo)
 
 	// Focus mode reached by Tab from browse mode, on a fresh page.
