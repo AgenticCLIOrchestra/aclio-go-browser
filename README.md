@@ -1887,10 +1887,20 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     cell and cuts a word with no mark; `MARK_WORD_CUTS` ("Show mark when words are cut") fills every cell but, where
     both cells around the cut are non-blank (`_isMidWordCut`), ends a cell early with ⣀ after it;
     `AT_WORD_BOUNDARIES` ("At word boundaries") is the above; `AT_WORD_OR_SYLLABLE_BOUNDARIES` ("At word or syllable
-    boundaries") is not fully emulated: NVDA breaks the word cut at its last hyphenation point before the display's
-    edge, with the mark (`textUtils.hyphenation.getHyphenPositions`, Pyphen's dictionary for the text's language,
-    which English and most languages have), and the simulation has no hyphenation patterns, so it wraps as At word
-    boundaries (NVDA does that only for a language without a dictionary), differing wherever a word is cut. `braille:scrollForward` starts
+    boundaries") first does the same, and when that ends the window before the display's edge it splits the word cut
+    there (up to the next blank cell, punctuation and all) at its last hyphenation point still before the edge, ⣀
+    after it, the next window starting with the rest of the word: on 40 cells "lnk Read about refreshable braille
+    cellular and dot pins." shows "lnk Read about refreshable braille cel⣀", then "lular and dot pins."
+    (`textUtils.hyphenation.getHyphenPositions`: Pyphen 0.18.1's Liang algorithm with its default two characters at
+    either end, package `hyphenation`, over the `hyph_*.dic` patterns NVDA ships). The language is the text's at the
+    word's start (`_getLanguageAtBufferPos`): a browse mode or review line's text its `lang` (the document's, else the
+    browser's), as speech has it, a field's text the field's, field text such as "lnk" NVDA's own language, and
+    anything else the region's default, the output table's (English NVDA's automatic table, UEB, is "en"); it
+    resolves to a dictionary as NVDA's `LocaleDataMap` and Pyphen's `language_fallback` do ("en" and "en_AU" to
+    British English, "en_US" to American). Only Pyphen's two English dictionaries are embedded (`hyphenation/dict`),
+    so text in another language wraps at the word as At word boundaries, where NVDA may hyphenate it with that
+    language's patterns; NVDA does the same with no blank cell after the edge (a text region's own blank cell after
+    its text counts, an object region has none) and for a language Pyphen has no dictionary for. `braille:scrollForward` starts
     the next window where the last ended (`_nextWindow`); `braille:scrollBack` (`_set_windowEndPos`) goes back a
     display's width exactly with Off and Show mark when words are cut, and with the other two after the first block
     of blank cells from a cell before there, so as not to split a word (and, reading by paragraph, back to the
@@ -5830,3 +5840,6 @@ MIT. `session/cldr/cldr.dic` is Unicode CLDR data (NVDA's English `cldr.dic`), u
 `wordseg/dict/` is ICU's word break dictionaries, under ICU's licence ([`wordseg/dict/LICENSE-ICU`](wordseg/dict/LICENSE-ICU)),
 and cppjieba's dictionaries and model, under its MIT licence ([`wordseg/dict/LICENSE-cppjieba`](wordseg/dict/LICENSE-cppjieba));
 see [its README](wordseg/dict/README.md).
+`hyphenation/dict/` is the LibreOffice / Hyphen British and American English hyphenation patterns Pyphen 0.18.1 ships,
+under their BSD-style licences ([`hyphenation/dict/README_hyph_en_GB.txt`](hyphenation/dict/README_hyph_en_GB.txt),
+[`hyphenation/dict/README_hyph_en_US.txt`](hyphenation/dict/README_hyph_en_US.txt)); see [its README](hyphenation/dict/README.md).

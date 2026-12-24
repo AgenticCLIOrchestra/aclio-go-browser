@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.406.0] - 2026-12-24
+
+### Added
+- NVDA's braille "Text wrap" "At word or syllable boundaries" (`NVDASettings.BrailleTextWrap = preset.NVDABrailleTextWrapSyllableBoundaries`, `braille.textWrap` AT_WORD_OR_SYLLABLE_BOUNDARIES) now hyphenates as NVDA does (`_calculateWindowRowBufferOffsets`): when the word boundary would end the window before the display's edge, the word cut there (to the next blank cell, punctuation and all) is split at its last hyphenation point still before the edge, with the continuation mark ⣀ (dots 7-8) after it, and the next window starts with the rest of the word. On 40 cells, "lnk Read about refreshable braille cellular and dot pins." shows "lnk Read about refreshable braille cel⣀", then "lular and dot pins.", so braille:scrollForward, braille:scrollBack and the routing keys (key 40 on the "l" of "cel") follow those edges. It was wrapped as At word boundaries before. Hyphenation points come from `textUtils.hyphenation.getHyphenPositions`: Pyphen 0.18.1's Liang algorithm with its default two characters at either end, in the new `hyphenation` package, over the British and American English `hyph_*.dic` patterns Pyphen ships, which are embedded under their BSD-style licences. The language is the one at the word's start (`_getLanguageAtBufferPos`): text on a browse mode or review line has its `lang`, as speech has it, a focused field's text has the field's, field text such as "lnk" is in NVDA's language, and anything else has the region's default "en" (UEB, the automatic table). That language resolves to a dictionary as NVDA's `LocaleDataMap` and Pyphen's `language_fallback` do: "en" and "en-AU" give British English, "en-US" American. The window stays at the word boundary in these cases: no blank cell after the edge (a text region's blank cell after its text counts, an object region has none), no point before the edge, or no dictionary. That includes every language other than English, since only the English patterns are embedded, so the result can differ from NVDA there. braille:scrollBack doesn't hyphenate (`_set_windowEndPos`), as before. Off, Show mark when words are cut and At word boundaries are unchanged, and so is VoiceOver's braille
+- `preset.NVDABrailleWindowEndIn` and `preset.NVDABrailleWindowIn` take a `preset.NVDABrailleBuffer`: the language at each cell, and the blank cell after the text. `preset.NVDABrailleWindowEnd` and `preset.NVDABrailleWindow` are those for the text alone, in `preset.NVDABrailleDefaultLanguage` ("en")
+- Tests: new `TestDictionaryFor`, `TestPositions` and `TestParse` (package `hyphenation`). In `TestNVDABrailleWindow`, `TestNVDABrailleWindowKeys` and `TestE2ENVDABrailleOutput`, the syllable boundaries rows now expect the hyphenated window, and new rows cover a real word, its language (a German word wraps at the word), the last word of a text region and of an object region, and a message. The agent prompt's note for this setting (`agent/render.go`) no longer says the simulation doesn't hyphenate, and `TestNVDABrailleGuide` checks the new wording. README is updated
+
 ## [0.405.4] - 2026-12-23
 
 ### Fixed
@@ -5761,6 +5768,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.406.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.4...v0.406.0
 [0.405.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.3...v0.405.4
 [0.405.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.2...v0.405.3
 [0.405.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.1...v0.405.2

@@ -1189,7 +1189,7 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		case preset.NVDABrailleTextWrapMarkWordCuts:
 			lines = append(lines, `NVDA's braille "Text wrap" is "Show mark when words are cut": each window fills its cells, and where it cuts a word it ends a cell early with ⣀ (dots 7-8) after it; braille:scrollBack goes back a display's width exactly.`)
 		case preset.NVDABrailleTextWrapSyllableBoundaries:
-			lines = append(lines, `NVDA's braille "Text wrap" is "At word or syllable boundaries": NVDA also breaks a cut word at a syllable (hyphenation) point with the mark, which this simulation does not do: windows end at a word start, as At word boundaries.`)
+			lines = append(lines, `NVDA's braille "Text wrap" is "At word or syllable boundaries": each window ends at a word start, as At word boundaries, unless the word cut at the display's edge has a syllable (hyphenation) point before the edge in its language: then the window ends after that syllable with ⣀ (dots 7-8) after it, and the next window starts with the rest of the word; braille:scrollBack goes back to a word start.`)
 		}
 		if preset.NVDABrailleFontFormattingDisplayOf(s) == preset.NVDAFontFormattingTags {
 			if preset.NVDABrailleShowsFormattingTags(s) {

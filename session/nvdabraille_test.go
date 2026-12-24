@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -92,9 +93,10 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	}{
 		{"", line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
 		{preset.NVDABrailleTextWrapWordBoundaries, line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
-		// Not NVDA, which hyphenates (Pyphen); no hyphenation data
-		// here: as At word boundaries.
-		{preset.NVDABrailleTextWrapSyllableBoundaries, line[:35], "cells 37-69", line[36:], "cells 1-36", 35},
+		// At word or syllable boundaries: "abcdefg" split where Pyphen's
+		// English (the region's default language, "en") hyphenates it,
+		// "ab-", the mark after it.
+		{preset.NVDABrailleTextWrapSyllableBoundaries, line[:38] + "⣀", "cells 39-69", line[38:], "cells 1-38", 37},
 		// Off: all 40 cells, "abcdefg" cut with no mark.
 		{preset.NVDABrailleTextWrapNone, line[:40], "cells 41-69", line[40:], "cells 1-40", 39},
 		// Show mark when words are cut: 39 cells and the mark.
@@ -134,6 +136,55 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	messageNVDA(a, line)
 	if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{line[:40]}) {
 		t.Errorf("Off, a message: shown %q, want %q", got, line[:40])
+	}
+	a.nvda.braille.msg = false
+
+	// At word or syllable boundaries with a real word: "cellular" (cells
+	// 35-42) crosses the edge; Pyphen's English splits it cel-lu-lar, so
+	// the window ends after "cel" with the mark, routing key 40 lands on
+	// its last cell, and scrolling forward goes on at "lular". The language
+	// is the text's at the word's start (a text region's langs: a German
+	// word there has no dictionary here, so it wraps at the word), and the
+	// word needs a blank cell after it in the buffer: a text region's
+	// (blankAfter) for the line's last word, none for an object region's.
+	a.nvda.settings.BrailleTextWrap = preset.NVDABrailleTextWrapSyllableBoundaries
+	const words = "lnk Read about refreshable braille cellular and dot pins."
+	en := slices.Repeat([]string{"en_US"}, 59)
+	de := slices.Clone(en)
+	for i := 35; i < 43; i++ {
+		de[i] = "de"
+	}
+	for _, c := range []struct {
+		name   string
+		text   string
+		region nvdaBrailleRegion
+		first  string
+		routed int
+	}{
+		{"object region", words, nvdaBrailleRegion{start: 0, end: 58, kind: nvdaRegionObject}, words[:38] + "⣀", 37},
+		{"English text", words, nvdaBrailleRegion{start: 0, end: 58, kind: nvdaRegionBrowse, langs: en, blankAfter: true}, words[:38] + "⣀", 37},
+		{"German word", words, nvdaBrailleRegion{start: 0, end: 58, kind: nvdaRegionBrowse, langs: de, blankAfter: true}, words[:34], 34},
+		{"last word of a text region", words[:43], nvdaBrailleRegion{start: 0, end: 44, kind: nvdaRegionBrowse, langs: en, blankAfter: true}, words[:38] + "⣀", 37},
+		{"last word of an object region", words[:43], nvdaBrailleRegion{start: 0, end: 44, kind: nvdaRegionObject}, words[:34], 34},
+	} {
+		a.said = nil
+		nvdaShowWrite(a, nvdaBrailleWrite{text: c.text, cursor: -1, sel: -1, regions: []nvdaBrailleRegion{c.region}})
+		if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{c.first}) {
+			t.Errorf("syllables, %s: shown %q, want %q", c.name, got, c.first)
+		}
+		if _, pos, ok := nvdaBrailleCellRegion(a, 39); !ok || pos != c.routed {
+			t.Errorf("syllables, %s: routing key 40 on cell %d (%v), want %d", c.name, pos, ok, c.routed)
+		}
+		next := c.routed + 1 // the window's end
+		if res := press("braille:scrollForward"); !strings.Contains(res, fmt.Sprintf("scrolled forward to cells %d-", next+1)) || !reflect.DeepEqual(nvdaBrailleShownNow(a), []string{c.text[next:]}) {
+			t.Errorf("syllables, %s: scrollForward: %q, shown %q, want %q", c.name, res, nvdaBrailleShownNow(a), c.text[next:])
+		}
+	}
+	// A message, a TextRegion in the default language: hyphenated too.
+	a.said = nil
+	messageNVDA(a, words)
+	if got, want := nvdaBrailleShownNow(a), []string{words[:38] + "⣀"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("syllables, a message: shown %q, want %q", got, want)
 	}
 	a.nvda.braille.msg = false
 	a.nvda.settings.BrailleTextWrap = ""
@@ -942,5 +993,21 @@ func TestNVDABrailleWindowKeysAutoScroll(t *testing.T) {
 	}
 	if got := wait(time.Minute); got != nil {
 		t.Errorf("after a new object, a minute on: shown %q", got)
+	}
+}
+
+// nvdaBrailleTextLangs is TextInfoRegion._languageIndexes: field text in
+// NVDA's language, the language before it back after it; content in its
+// text's language, or in the one before it when it has none.
+func TestNVDABrailleTextLangs(t *testing.T) {
+	content := []bool{false, false, true, true, false, true, true, true}
+	texts := []string{"", "", "de", "de", "", "", "fr", ""}
+	got := nvdaBrailleTextLangs("en", "en_US", content, func(i int) string { return texts[i] })
+	want := []string{"en_US", "en_US", "de", "de", "en_US", "de", "fr", "fr"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("langs %q, want %q", got, want)
+	}
+	if got := nvdaBrailleTextLangs("en", "en_US", []bool{true}, func(int) string { return "" }); !reflect.DeepEqual(got, []string{"en"}) {
+		t.Errorf("no language: %q, want the default", got)
 	}
 }

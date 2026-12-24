@@ -222,41 +222,49 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 		return nvda, results
 	}
 	// braille.textWrap, a line whose 40th and 41st cells are in one word
-	// ("cellular", cells 36-43): At word boundaries (the default, and At
-	// word or syllable boundaries: not NVDA, which hyphenates; the
-	// simulation has no hyphenation data) ends the
-	// window after "braille "; Off fills the 40 cells; Show mark when words
-	// are cut 39 and the mark. braille:scrollForward goes on from the
-	// window's end, braille:scrollBack back to the start; routing key 40
-	// lands on the window's last cell.
+	// ("cellular", cells 36-43): At word boundaries (the default) ends the
+	// window after "braille "; At word or syllable boundaries after "cel",
+	// where Pyphen's English hyphenates it (cel-lu-lar; "cellu" would end
+	// past the edge), with the mark, and with the text in German
+	// (lang="de", whose patterns aren't embedded) after "braille "; Off
+	// fills the 40 cells; Show mark when words are cut 39 and the mark.
+	// braille:scrollForward goes on from the window's end,
+	// braille:scrollBack back to the start; routing key 40 lands on the
+	// window's last cell.
 	const wrapLine = "lnk Read about refreshable braille cellular and dot pins."
 	for _, c := range []struct {
 		wrap        preset.NVDABrailleTextWrap
+		lang        string
 		first, from string
 		end         int
 		routed      int
 	}{
-		{"", wrapLine[:34], "cells 36-", 35, -1},
-		{preset.NVDABrailleTextWrapSyllableBoundaries, wrapLine[:34], "cells 36-", 35, -1},
-		{preset.NVDABrailleTextWrapNone, wrapLine[:40], "cells 41-", 40, 39},
-		{preset.NVDABrailleTextWrapMarkWordCuts, wrapLine[:39] + "⣀", "cells 40-", 39, 38},
+		{"", "", wrapLine[:34], "cells 36-", 35, -1},
+		{preset.NVDABrailleTextWrapSyllableBoundaries, "", wrapLine[:38] + "⣀", "cells 39-", 38, 37},
+		{preset.NVDABrailleTextWrapSyllableBoundaries, "de", wrapLine[:34], "cells 36-", 35, -1},
+		{preset.NVDABrailleTextWrapNone, "", wrapLine[:40], "cells 41-", 40, 39},
+		{preset.NVDABrailleTextWrapMarkWordCuts, "", wrapLine[:39] + "⣀", "cells 40-", 39, 38},
 	} {
 		s := preset.NVDADefaults()
 		s.BrailleTextWrap = c.wrap
 		SetNVDASettings(on, &s)
-		do(t, on, js(`document.body.innerHTML = '<p><a href="/x">Read about refreshable braille cellular and dot pins.</a></p>'`))
+		lang := ""
+		if c.lang != "" {
+			lang = ` lang="` + c.lang + `"`
+		}
+		do(t, on, js(`document.body.innerHTML = '<p`+lang+`><a href="/x">Read about refreshable braille cellular and dot pins.</a></p>'`))
 		do(t, on, nvdaMode(action.NVDAModeBrowse))
 		nvdaBrailleStep(t, on)
 		if _, got, _, _, _ := nvdaBrailleStep(t, on, press("Control+Home")); !reflect.DeepEqual(got, []string{browse(c.first, 4)}) {
-			t.Errorf("text wrap %q: the long line %q, want %q", c.wrap, got, browse(c.first, 4))
+			t.Errorf("text wrap %q %q: the long line %q, want %q", c.wrap, c.lang, got, browse(c.first, 4))
 		}
 		if nvda, results := key("braille:scrollForward", []string{wrapLine[c.end:]}); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "scrolled forward to "+c.from) {
-			t.Errorf("text wrap %q: scrollForward: NVDA %q, results %q, want %s", c.wrap, nvda, results, c.from)
+			t.Errorf("text wrap %q %q: scrollForward: NVDA %q, results %q, want %s", c.wrap, c.lang, nvda, results, c.from)
 		}
 		key("braille:scrollBack", []string{browse(c.first, 4)})
 		if c.routed >= 0 {
 			if nvda, _ := key("braille:routing40", []string{browse(c.first, c.routed)}); len(nvda) != 0 {
-				t.Errorf("text wrap %q: routing said %q", c.wrap, nvda)
+				t.Errorf("text wrap %q %q: routing said %q", c.wrap, c.lang, nvda)
 			}
 		}
 	}
