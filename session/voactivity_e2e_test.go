@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -160,6 +161,22 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	change("no watched hot spot under Default", "Busy", nil)
 	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one`)
 	change("Mail's watched hot spot after Default's unwatch", "Idle", []string{"Idle"})
+	// Each tab's page keeps its own marks: Default chosen here unmarks the
+	// item in this tab; Mail comes into force in a second tab on the site,
+	// and back in this one (Mail in force, no switch) its watch is marked
+	// again.
+	step("VO+X", []string{"Activity Chooser", "Mail"}, "Activity Chooser")
+	step("ArrowUp", []string{"Default"}, "selected item 1 of 2")
+	step("Enter", []string{"Default"}, "in force until the page changes")
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(site.URL+"/b"))
+	if got := VoiceOverActivity(b); got != "Mail" {
+		t.Errorf("second tab: activity %q, want Mail", got)
+	}
+	browseStep(t, b, press("Control+1"))
+	if got := VoiceOverActivity(b); got != "Mail" {
+		t.Errorf("back in the first tab: activity %q, want Mail", got)
+	}
+	change("Mail's watched hot spot back in the first tab", "Done", []string{"Done"})
 }
 
 // An activity's Verbosity > Announcements and per-control verbosity apply on

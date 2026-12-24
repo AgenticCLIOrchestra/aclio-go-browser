@@ -236,7 +236,7 @@ func voActivityRestore(s, base voActivitySettings, act preset.VoiceOverActivity)
 // voSwitchActivity puts the activity named name in force on a ("" for
 // VoiceOver's own settings), with a's lock held: the one in force before
 // gives back the settings it included, then name's apply, and the page
-// watches the hot spot set in force (voSwitchHotSpots). It reports
+// watches the hot spot set in force (voFollowHotSpots). It reports
 // whether anything changed.
 func voSwitchActivity(a *announcer, name string) bool {
 	st := &a.voAct
@@ -247,7 +247,6 @@ func voSwitchActivity(a *announcer, name string) bool {
 	if name == st.current {
 		return false
 	}
-	fromHot := voHotSetName(a)
 	s := voActivityGet(a)
 	if cur, ok := voActivityOf(a, st.current); ok && st.base != nil {
 		s = voActivityRestore(s, *st.base, cur)
@@ -260,7 +259,7 @@ func voSwitchActivity(a *announcer, name string) bool {
 	}
 	voActivityPut(a, s)
 	st.prev, st.current = st.current, name
-	voSwitchHotSpots(a, fromHot, voHotSetName(a))
+	voFollowHotSpots(a)
 	return true
 }
 

@@ -241,6 +241,9 @@ type voState struct {
 	// (preset.VoiceOverActivity's HotSpots), by the activity's name, then
 	// as hot: in use while the activity is in force, kept for the session.
 	actHot map[string]map[any]map[string]*voHotSpots
+	// hotMarked is, per tab, the hot spot set its page's watch marks follow
+	// ("" the session's, else an activity's name; voFollowHotSpots).
+	hotMarked map[any]string
 	// watch is the item under the VoiceOver cursor the page watches for
 	// changes (vocursorchange.go).
 	watch voWatch

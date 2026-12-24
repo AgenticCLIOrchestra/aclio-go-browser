@@ -2553,7 +2553,8 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			docLoaded(a, a.nvda, false)
 		}
 	}
-	voSyncActivity(a) // the tab's site's activity (voactivity.go)
+	voSyncActivity(a)   // the tab's site's activity (voactivity.go)
+	voFollowHotSpots(a) // this tab's marks follow the set in force, changed while it wasn't active
 	if a.vo != nil {
 		// And VoiceOver's cursor in this tab starts over (it follows focus
 		// there); its menus, Find field, label field and scrolling close with the document.

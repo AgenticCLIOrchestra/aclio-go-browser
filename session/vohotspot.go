@@ -184,6 +184,27 @@ func voSwitchHotSpots(a *announcer, from, to string) {
 	}
 }
 
+// voFollowHotSpots has a's page follow the hot spot set in force: the page's
+// marks follow the set a.vo.hotMarked records for it ("" at first), and are
+// switched to the one in force when that differs (voSwitchHotSpots). Each tab
+// is its own page, so a set changed while another tab was active is caught up
+// when this one is entered (announcer.go), not only when the activity changes.
+func voFollowHotSpots(a *announcer) {
+	if a.vo == nil || a.page == nil {
+		return
+	}
+	now := voHotSetName(a)
+	was := a.vo.hotMarked[a.page]
+	if was == now {
+		return
+	}
+	voSwitchHotSpots(a, was, now)
+	if a.vo.hotMarked == nil {
+		a.vo.hotMarked = map[any]string{}
+	}
+	a.vo.hotMarked[a.page] = now
+}
+
 // voSpotItem is the item with backendDOMNodeId id as a spot command says
 // and jumps to it, false when VoiceOver doesn't reach it (gone, or outside
 // the active modal dialog).
