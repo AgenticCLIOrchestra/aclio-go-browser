@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.411.1] - 2026-12-24
+
+### Fixed
+- The agent prompt's NVDA mode guide (`nvdaModeGuide`) now matches NVDA and the simulation in three places. Input help no longer names the Elements List, find, object navigation and NVDA's settings as not performed, since all four are simulated. It names the commands that aren't: the Select Braille Display dialog (NVDA+Control+A), Remote Access (NVDA+Alt+R, NVDA+Alt+Tab), the Python console (NVDA+Control+Z) and NVDA+Control+Shift+F1, whose results say "NVDA command not simulated". Sleep mode no longer "ignores the page entirely". NVDA ignores focus changes, typing and other page events but still speaks live regions, unless dynamic content changes are off (NVDA+5), because `nvdaControllerInternal_reportLiveRegion` stops only for `SLEEP_FULL`, and NVDA+Shift+S sets `True`. Escape in focus mode reaches the page and NVDA stays in focus mode when focus mode was turned on by hand, or when focus is on a menu item, a check or radio menu item, or a grid or table cell (`browseMode`'s `IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES` in `script_disablePassThrough`, as `preset.NVDAEscapeGoesToPage` already does). Only the wording changes. Speech is unchanged, and the guide's VoiceOver sentence is kept word for word
+- Tests: `TestScreenReaderGuideFollowsPreset` checks that the Blind prompt no longer names the Elements List as not performed, that it names the unsimulated commands and that it notes the Escape exception. It also checks that a custom preset allowing `Sleep` is told live regions are still spoken while asleep
+
 ## [0.411.0] - 2026-12-24
 
 ### Added
