@@ -50,6 +50,18 @@ func TestE2ENVDASymbolsDialog(t *testing.T) {
 	step("NVDA+n")
 	step("p")
 	step("p", "Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of 4773")
+	// Type-ahead and paging, as the native list does.
+	at := func(key, pos string) {
+		t.Helper()
+		got := step(key)
+		if got[len(got)-2] != pos {
+			t.Errorf("%s: %q, want position %q", key, got, pos)
+		}
+	}
+	at("n", "9 of 4773")
+	at("n", "10 of 4773")
+	at("PageDown", "20 of 4773")
+	at("Home", "1 of 4773")
 	focus := step("NVDA+Tab")
 	checkNVDAWindowGlobals(t, b, "Symbol Pronunciation (English)", focus[:len(focus)-1])
 	// The filter: "@" lists it alone.

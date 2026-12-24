@@ -469,29 +469,57 @@ func treeKey(a *announcer, d *elementsList, k key, burst bool) string {
 		d.search = ""
 		return "NVDA's Elements List: that key does nothing in the tree."
 	}
-	ch := strings.ToLower(k.base)
-	if !burst {
-		d.search = "" // a second apart, a key starts a new search
-	}
-	if d.search != ch {
-		d.search += ch
-	}
 	if at < 0 {
+		typeAheadSearch(&d.search, k, burst, nil, at)
 		return "NVDA's Elements List: the tree is empty."
 	}
-	order := append(append([]int{}, vis[at:]...), vis...)
-	if utf8.RuneCountInString(d.search) == 1 {
-		order = order[1:]
+	labels := make([]string, len(vis))
+	for j, i := range vis {
+		labels[j] = d.elements[i].label
 	}
-	for _, i := range order {
-		if strings.HasPrefix(strings.ToLower(d.elements[i].label), d.search) {
-			d.selected = i
-			sayControl(a, d)
-			return "NVDA's Elements List: selected the element starting with what was typed."
-		}
+	if j := typeAheadSearch(&d.search, k, burst, labels, at); j >= 0 {
+		d.selected = vis[j]
+		sayControl(a, d)
+		return "NVDA's Elements List: selected the element starting with what was typed."
 	}
 	return "NVDA's Elements List: no element starts with what was typed (the tree beeped)."
 }
+
+// typeAheadSearch is a native list or tree view's incremental search for
+// the character key k typed: the letters typed together (burst: within one
+// batch of typing, see nvdaState.typingBurst) extend *search, and a key on
+// its own starts a new one; the same letter again looks for the next match
+// rather than growing it. It returns the index in labels (the items in
+// their visible order, by their displayed text) of the first label
+// starting with the search, ignoring case, looking from the current item
+// at (after it, for a one-letter search) and wrapping around; -1 with no
+// match (the control beeps).
+func typeAheadSearch(search *string, k key, burst bool, labels []string, at int) int {
+	ch := strings.ToLower(k.base)
+	if !burst {
+		*search = "" // a second apart, a key starts a new search
+	}
+	if *search != ch {
+		*search += ch
+	}
+	n := len(labels)
+	start := max(at, 0)
+	if at >= 0 && utf8.RuneCountInString(*search) == 1 {
+		start = at + 1
+	}
+	for j := range n {
+		if i := (start + j) % n; strings.HasPrefix(strings.ToLower(labels[i]), *search) {
+			return i
+		}
+	}
+	return -1
+}
+
+// nativeListPage is the number of items Page Up / Page Down move by in
+// NVDA's own list and tree views (a Windows list view's or tree view's
+// page is the rows its window shows; the window's height isn't simulated,
+// so the page is fixed).
+const nativeListPage = 10
 
 // filterKey handles k in the filter field: a typed character is added
 // (echoed as NVDA echoes typing) and Backspace takes the last off, each

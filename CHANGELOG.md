@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.411.0] - 2026-12-24
+
+### Added
+- Type-ahead search and Page Up / Page Down in NVDA's Symbol Pronunciation list and Input Gestures tree, as their native wx controls do. NVDA's `SpeechSymbolsDialog` list is a virtual report list view whose column 0 text is the symbol's display name (`getItemTextForList`), and `_GesturesTree` is a native tree view whose items' text is `OnGetItemText`'s (a category's name, or "{category} ({n} results)" while filtered, a script's description, a gesture's text). Typing now selects the next item whose text starts with the letters typed, ignoring case: in the list among the symbols listed, in the tree among the items shown (expanded). The Elements List's rules apply, now shared as `typeAheadSearch`: letters within one batch of typing (`nvdaState.typingBurst`) extend the search, a letter on its own starts a new one, the same letter again goes to the next match, the search wraps, and with no match the control beeps. Any other key ends the search. Page Up / Page Down move by a fixed page of ten items (`nativeListPage`; the window's height isn't simulated), stopping at either end. NVDA reads the item selected as it does for the arrows. In the list the Replacement, Level and Send actual symbol to synthesizer controls follow the symbol, as `onListItemFocused` does. English's built-in symbols are named by their character, apart from a few complex ones ("negative number", "null", "no-break space", …), so "s" beeps there until a symbol such as "sh" is added. Before, these keys answered "that key isn't simulated … nothing happened". Space in the tree does nothing (it has no check boxes). VoiceOver hears none of it, as before
+- Tests: `TestSymbolsDialog` covers "n" cycling, letters typed together, Shift+letter, "s" beeping, a user symbol "sh" found by "s", and Page Up / Page Down at both ends. `TestInputGesturesDialog` covers type-ahead over categories and an expanded category's scripts, a beep, and paging at both ends. `TestE2EInputGesturesDialog` pages and types in the tree, and `TestE2ENVDASymbolsDialog` types "n" twice, pages down and presses Home in the list, with VoiceOver hearing nothing. README updated
+
 ## [0.410.1] - 2026-12-24
 
 ### Fixed
@@ -5810,6 +5816,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.411.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.410.1...v0.411.0
 [0.410.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.410.0...v0.410.1
 [0.410.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.409.0...v0.410.0
 [0.409.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.408.0...v0.409.0
