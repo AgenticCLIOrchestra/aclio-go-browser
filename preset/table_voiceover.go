@@ -343,10 +343,7 @@ func gridFocusVoiceOver(cur, prev *FocusedElement, w wording) ([]string, bool) {
 			table = cur.TableCell.Table
 		}
 	}
-	description := e.description
-	if helpTagOf(e) != "" {
-		description = ""
-	}
+	description := descriptionWords(e)
 	var out []string
 	switch {
 	case e.role == "row":

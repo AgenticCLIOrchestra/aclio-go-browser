@@ -682,6 +682,39 @@ aria-actions`) {
 	}
 	p.VoiceOverHintsOff, p.VoiceOverCustomActions = false, ""
 
+	// "When an item has more content", only when set, marked low
+	// confidence; it isn't part of the hint, so the hints off keep it.
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, `"When an item has more content" is`) {
+		t.Error("prompt names the more content setting at its default")
+	}
+	for more, want := range map[preset.VoiceOverMoreContent]string{
+		preset.VoiceOverMoreContentSpeakCustomContent: "",
+		preset.VoiceOverMoreContentDoNothing:          `"When an item has more content" is Do Nothing here, which doesn't change what it says`,
+		preset.VoiceOverMoreContentPlaySound:          `"When an item has more content" is Play Sound here, which doesn't change what it says`,
+	} {
+		p.VoiceOverMoreContent = more
+		for _, off := range []bool{false, true} {
+			p.VoiceOverHintsOff = off
+			if got, err = RenderInitial(initial(t, p)); err != nil {
+				t.Fatal(err)
+			}
+			if want == "" {
+				if strings.Contains(got, `"When an item has more content" is`) {
+					t.Errorf("more content %q: prompt names the setting", more)
+				}
+				continue
+			}
+			if !strings.Contains(got, want) || !strings.Contains(got, "still says it with the item (low confidence") ||
+				!strings.Contains(got, "VO+Command+Slash reads it too") {
+				t.Errorf("more content %q, hints off %v: prompt doesn't say %q, low confidence, and VO+Command+Slash", more, off, want)
+			}
+		}
+	}
+	p.VoiceOverHintsOff, p.VoiceOverMoreContent = false, ""
+
 	// "Speak instructions for using the item in the VoiceOver cursor" off,
 	// only then, and not with the hints off altogether.
 	const noInstructions = "VoiceOver speaks no instructions here"

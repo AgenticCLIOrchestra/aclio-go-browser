@@ -394,9 +394,10 @@ pause on an item. VO+Shift+N and VO+Shift+H still read them.`
 // voiceOverHintsDiffGuide says which of VoiceOver's other Verbosity > Hints
 // settings p sets apart from the defaults ("Speak instructions for using the
 // item in the VoiceOver cursor", "When an item has a help tag", "When an
-// item has custom actions", "Append phonetic pronunciation to single
-// characters"), "" for none. The instructions, help tag and custom actions
-// settings aren't named when the hints are off altogether.
+// item has custom actions", "When an item has more content", "Append
+// phonetic pronunciation to single characters"), "" for none. The
+// instructions, help tag and custom actions settings aren't named when the
+// hints are off altogether.
 func voiceOverHintsDiffGuide(p preset.Preset) string {
 	var lines []string
 	// What is left of the hint with the instructions off: the custom
@@ -437,6 +438,11 @@ func voiceOverHintsDiffGuide(p preset.Preset) string {
 		case preset.VoiceOverCustomActionsPlaySound:
 			lines = append(lines, `VoiceOver's hint after a pause plays "`+preset.VoiceOverActionsSound+`" in place of "`+preset.VoiceOverActionsAvailable+`" for an item with custom actions (aria-actions) here: VO+Command+Space lists the actions.`)
 		}
+	}
+	// "When an item has more content": no effect on Chrome's description
+	// (high importance), and not part of the hint, so named with the hints off too.
+	if more := p.VoiceOverMoreContent; more == preset.VoiceOverMoreContentDoNothing || more == preset.VoiceOverMoreContentPlaySound {
+		lines = append(lines, `VoiceOver's "When an item has more content" is `+moreContentName(more)+` here, which doesn't change what it says: Chrome marks an item's aria-describedby / aria-description text high importance, so VoiceOver still says it with the item (low confidence: Apple doesn't say whether the setting applies to it). VO+Command+Slash reads it too.`)
 	}
 	if p.VoiceOverPhoneticCharacters {
 		lines = append(lines, `VoiceOver appends the phonetic word to each single character it says here (typed, deleted or passed in a field, VO+C, VO+W spelling): "a alpha", "1 one"; punctuation and spaces as before.`)
@@ -1732,4 +1738,13 @@ func withArticle(c string) string {
 		return "an " + c
 	}
 	return "a " + c
+}
+
+// moreContentName is Apple's menu wording for a "When an item has more
+// content" setting.
+func moreContentName(m preset.VoiceOverMoreContent) string {
+	if m == preset.VoiceOverMoreContentDoNothing {
+		return "Do Nothing"
+	}
+	return "Play Sound"
 }

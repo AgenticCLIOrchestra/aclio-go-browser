@@ -70,6 +70,22 @@ func SetVoiceOverCustomActions(b *Browser, v preset.VoiceOverCustomActions) {
 	b.voiceOverCustomActions = v
 }
 
+// SetVoiceOverMoreContent sets VoiceOver Utility's Verbosity > Hints >
+// "When an item has more content" for b (preset.Preset's
+// VoiceOverMoreContent; "" is Speak Custom Content, the default). It has no
+// effect on the description Chrome on macOS sends as custom content
+// (aria-describedby, aria-description): Chrome marks it high importance, so
+// VoiceOver says it with the item under every value. VO+Command+Slash reads
+// it too, and a help tag is SetVoiceOverHelpTags's. NVDA is unaffected.
+func SetVoiceOverMoreContent(b *Browser, v preset.VoiceOverMoreContent) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.moreContent = v
+	}
+	b.voiceOverMoreContent = v
+}
+
 // SetVoiceOverInstructions sets VoiceOver Utility's Verbosity > Hints >
 // "Speak instructions for using the item in the VoiceOver cursor" for b
 // (preset.Preset's VoiceOverInstructionsOff turns it off): off, the hint

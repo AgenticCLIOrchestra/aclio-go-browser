@@ -157,6 +157,9 @@ type Browser struct {
 	// voiceOverCustomActions is VoiceOver's "When an item has custom
 	// actions" (SetVoiceOverCustomActions).
 	voiceOverCustomActions preset.VoiceOverCustomActions
+	// voiceOverMoreContent is VoiceOver's "When an item has more
+	// content" (SetVoiceOverMoreContent).
+	voiceOverMoreContent preset.VoiceOverMoreContent
 	// voiceOverMuteSounds is VoiceOver's "Mute sound effects"
 	// (SetVoiceOverMuteSounds).
 	voiceOverMuteSounds bool

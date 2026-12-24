@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.410.0] - 2026-12-24
+
+### Added
+- VoiceOver Utility's Verbosity > Hints > "When an item has more content" (Apple, https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac: "Do Nothing, Speak Custom Content, or Play Sound"; macOS 13's guide calls the middle one "Speak Help"). New `preset.VoiceOverMoreContent` ("do nothing", "speak custom content", "play sound"; "" is Speak Custom Content, the default, low confidence), `VoiceOverMoreContentSettings()`, `Preset.VoiceOverMoreContent` (checked by `preset.Validate`), `session.SetVoiceOverMoreContent` and `preset.VoiceOverActivity.MoreContent` (with `Included()`). In Chrome the only custom content is an item's aria-describedby / aria-description description (`accessibilityCustomContent`, labelled "description"). The setting has no effect on that description: Chromium marks it `AXCustomContentImportanceHigh` "so the description is spoken automatically rather than as 'More content available'", and Apple describes this setting as how you hear that more content is available, so Chrome's high-importance description is said with the item under Speak Custom Content, Play Sound and Do Nothing alike. The setting is kept (validated, set by activities, named in the agent prompt with that note) until a recording of real VoiceOver with Chrome shows otherwise. VO+Command+Slash reads the content, and a fieldset's or title's description (the help tag) is unchanged. NVDA is unchanged
+- Tests: new `TestVoiceOverMoreContent` checks, once, that the description is said in focus speech, at the cursor and with a Custom order (the setting does not reach `preset` speech; the e2e test covers it). It also checks help tags, VO+Command+Slash, NVDA's items, the settings order and validation. `TestValidateCustom` and `TestVoiceOverActivityFor` cover the new preset and activity fields. `TestVoiceOverHintsInPrompt` checks the prompt lines. `TestE2EVoiceOverHints` tabs to `<button aria-describedby="d">Save</button>` under each value and checks VO+Command+Slash, VO+Fn+F3 / F4, the VoiceOver cursor, the fieldset's help tag and that NVDA's feeds are the same under every value. `TestE2EVoiceOverActivities`' activity sets `MoreContent` and checks that the description is still said on and off its site
+
 ## [0.409.0] - 2026-12-24
 
 ### Added
@@ -5798,6 +5804,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.410.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.409.0...v0.410.0
 [0.409.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.408.0...v0.409.0
 [0.408.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.407.0...v0.408.0
 [0.407.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.2...v0.407.0

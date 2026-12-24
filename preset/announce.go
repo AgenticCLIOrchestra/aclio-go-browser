@@ -1595,9 +1595,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
-	if helpTagOf(e) == "" {
-		out = appendNonEmpty(out, e.description)
-	}
+	out = appendNonEmpty(out, descriptionWords(e))
 	return appendKeyShortcutsVoiceOver(out, e)
 }
 
@@ -1653,9 +1651,7 @@ func voRoleFirst(e element, w wording) bool {
 func voMathWords(e element, w wording) []string {
 	out := appendNonEmpty(nil, roleWord(e, w))
 	out = append(out, e.voMath)
-	if helpTagOf(e) == "" {
-		out = appendNonEmpty(out, e.description)
-	}
+	out = appendNonEmpty(out, descriptionWords(e))
 	return appendKeyShortcutsVoiceOver(out, e)
 }
 
@@ -1732,9 +1728,7 @@ func announceInOrder(e element, w wording, before *BrowseTableCell, value string
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
-	if helpTagOf(e) == "" {
-		out = appendNonEmpty(out, e.description)
-	}
+	out = appendNonEmpty(out, descriptionWords(e))
 	return appendKeyShortcutsVoiceOver(out, e)
 }
 

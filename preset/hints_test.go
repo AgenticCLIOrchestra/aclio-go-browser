@@ -710,6 +710,73 @@ func TestVoiceOverHintCustomActions(t *testing.T) {
 	}
 }
 
+// "When an item has more content" has no effect on Chrome's description
+// (high importance): an aria-describedby / aria-description description is
+// said with the item, for focus speech, the
+// VoiceOver cursor and a Custom order alike. VO+Command+Slash reads it
+// too; a help tag (a title, a fieldset's description) and NVDA are
+// unchanged.
+func TestVoiceOverMoreContent(t *testing.T) {
+	button := func(from string, fieldset bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3, Description: ptr("Saves a draft"),
+			AXState: AXState{DescriptionFrom: from, Fieldset: fieldset}}
+	}
+	custom := map[string]VoiceOverControlSetting{VoiceOverControlButton: {Verbosity: VoiceOverControlCustom,
+		Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartName}}}
+	said := []string{"Saves a draft"}
+	for _, from := range []string{"aria-describedby", "aria-description", ""} {
+		fe := button(from, false)
+		want := append([]string{"Save", "button"}, said...)
+		if got := AnnounceWith(fe, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: AnnounceWith = %q, want %q", from, got, want)
+		}
+		if got := AnnounceWith(fe, nil, "", VoiceOverOptions{Cursor: true}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: AnnounceWith at the cursor = %q, want %q", from, got, want)
+		}
+		want = append([]string{"button", "Save"}, said...)
+		if got := AnnounceWith(fe, nil, "", VoiceOverOptions{Controls: custom}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: AnnounceWith with a Custom order = %q, want %q", from, got, want)
+		}
+		if got := VoiceOverCustomContent(fe); got != "Saves a draft" {
+			t.Errorf("%q: VoiceOverCustomContent = %q", from, got)
+		}
+		var nvda []string
+		for _, it := range AnnounceAllSinceWith(fe, nil, nil, "", VoiceOverOptions{}, nil, nil) {
+			if it.NVDA {
+				nvda = append(nvda, it.Text)
+			}
+		}
+		if !slices.Contains(nvda, "Saves a draft") {
+			t.Errorf("%q: NVDA's items = %q, want the description", from, nvda)
+		}
+	}
+	// A help tag is the hint's.
+	for _, fe := range []*FocusedElement{button("title", false), button("aria-describedby", true)} {
+		if got := AnnounceWith(fe, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
+			t.Errorf("help tag %q: AnnounceWith = %q", fe.DescriptionFrom, got)
+		}
+		if got := VoiceOverHelpTag(fe); got != "Saves a draft" {
+			t.Errorf("help tag %q: VoiceOverHelpTag = %q", fe.DescriptionFrom, got)
+		}
+	}
+	// No description: nothing to say.
+	plain := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3}
+	if got := AnnounceWith(plain, nil, "", VoiceOverOptions{}); !reflect.DeepEqual(got, []string{"Save", "button"}) {
+		t.Errorf("no description: AnnounceWith = %q", got)
+	}
+	if got := VoiceOverMoreContentSettings(); !reflect.DeepEqual(got, []VoiceOverMoreContent{"do nothing", "speak custom content", "play sound"}) {
+		t.Errorf("VoiceOverMoreContentSettings = %q", got)
+	}
+	for _, v := range VoiceOverMoreContentSettings() {
+		if errs := validateVoiceOverHints(Preset{VoiceOverMoreContent: v}); errs != nil {
+			t.Errorf("%q: validateVoiceOverHints = %v", v, errs)
+		}
+	}
+	if errs := validateVoiceOverHints(Preset{VoiceOverMoreContent: "speak help"}); len(errs) != 1 {
+		t.Errorf(`"speak help": validateVoiceOverHints = %v, want one error`, errs)
+	}
+}
+
 // An item of Chrome's window outside the web area (VoiceOver's cursor out of
 // the page with VO-Shift-Up Arrow) has the same location sentence, inside
 // of the window by its title or of the group it is in, its instructions,
