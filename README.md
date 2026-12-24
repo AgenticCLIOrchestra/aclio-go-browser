@@ -2064,25 +2064,24 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   named by VoiceOver's role words (button, checkbox, combo box, heading, image, link, menu item, pop-up button, radio
   button, slider, switch, tab, text field). Apple's [Speech tab
   page](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac) says the tab sets "a verbosity level for
-  items, such as apps, checkboxes, headings, images, and more", so headings and images are medium-high confidence; the
-  other form controls are low confidence, since Apple names no more. A heading is any `heading` role (its type is
-  "heading level N"); an image is an `image` / `img` (type "image"), a `graphics-symbol` ("graphics symbol"), a
+  items, such as apps, checkboxes, headings, images, and more", so headings and images are medium-high confidence;
+  the other form controls are low confidence, since Apple names no more. A heading is any `heading` role (its type
+  is "heading level N"); an image is an `image` / `img` (type "image"), a `graphics-symbol` ("graphics symbol"), a
   `doc-cover` ("cover"), a named `<canvas>` ("image"), an `<svg>` Chromium keeps as `SvgRoot` ("graphic"), or an image
-  VoiceOver says as "Unlabeled graphic" (that type), though a link or button holding only such an image stays a link
-  or button. Content isn't one of their parts, so a Custom order for them reorders name, status and type (low
-  confidence: AppleVis lists the parts only in general). VO+Command+H or the rotor's Headings list onto
-  `<h2>Pricing</h2>` with type, name says "heading
-  level 2", "Pricing"; an image with name alone says its alt text alone. voSayLast's "Last heading" keeps its own
-  "heading level 1", name order whatever the heading's Custom order. A control's level is kept like the default
-  level (Default follows it), and speech stays as at High. Custom ("To customize or reorder the information VoiceOver
-  provides (for example, to hear Status first), choose Custom") takes an `Order` of the parts in VoiceOver's own list,
-  as AppleVis's [verbosity guide for macOS Sequoia
+  VoiceOver says as "Unlabeled graphic" (that type), though a link or button holding only such an image stays a link or
+  button. Content isn't one of their parts, so a Custom order for them reorders name, status and type (low confidence:
+  AppleVis lists the parts only in general). VO+Command+H or the rotor's Headings list onto `<h2>Pricing</h2>` with
+  type, name says "heading level 2", "Pricing"; an image with name alone says its alt text alone. voSayLast's "Last
+  heading" keeps its own "heading level 1", name order whatever the heading's Custom order. A control's level is kept
+  like the default level (Default follows it), and speech stays as at High. Custom ("To customize or reorder the
+  information VoiceOver provides (for example, to hear Status first), choose Custom") takes an
+  `Order` of the parts in VoiceOver's own list, as AppleVis's [verbosity guide for macOS Sequoia
   15.3](https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) gives it (reordered with Command-Up
-  and Down Arrow; medium confidence, Apple prints no names): `preset.VoiceOverSpeechParts`, name, status (the state
-  words: checked or unchecked, selected, expanded or collapsed, required, invalid data, dimmed, visited, and
-  "clickable"), content (the value or an empty field's placeholder; "This option only applies for links, text areas,
-  and text fields", so another control's value stays where VoiceOver's default speech puts it) and type (the role
-  word). It says that control's parts in it, leaving out a part not listed: a checkbox with status, name says
+  and Down Arrow; medium confidence, Apple prints no names): `preset.VoiceOverSpeechParts`, name, status (the
+  state words: checked or unchecked, selected, expanded or collapsed, required, invalid data, dimmed, visited,
+  and "clickable"), content (the value or an empty field's placeholder; "This option only applies for links, text
+  areas, and text fields", so another control's value stays where VoiceOver's default speech puts it) and type (the
+  role word). It says that control's parts in it, leaving out a part not listed: a checkbox with status, name says
   "checked", "Agree", with no "checkbox", as AppleVis's "Allow VoiceOver to be controlled with AppleScript, checked"
   with Type off. The position in a set, the description and key shortcuts aren't parts of VoiceOver's list: they are
   always said, after the ordered parts. "role" and "value", the names this simulation first used, are kept as aliases
@@ -2090,20 +2089,19 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   aren't parts and are always said. It applies to that control's focus speech and its rotor and Item Chooser entry
   (name and type in the order), not to other controls; with no entries the order is VoiceOver's own. An unknown
   control, level or part, a part listed twice (an alias counts as its part), Custom without an `Order`, an `Order`
-  without Custom or a Custom `Order` with neither name nor type fails the preset's validation. The role word
-  "out of …" names keep VoiceOver's own wording whatever the order. The Verbosity rotor's result for its Verbosity
-  list names the per-control levels and orders, and the agent's prompt does too. NVDA doesn't read them: its speech
-  is unchanged, and in the merged feed the items both say still pair as far as the two orders allow.
-  The Text lists: Punctuation (All, Some, None, then the preset's custom punctuation groups by name), Typing Echo
-  (Characters and Words, Words, Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes),
-  which Apple documents, then Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch,
-  Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. Then
-  Repeated Punctuation (Always, With a Count, A Specific Number of Times), Repeated Spaces (Speak Count, Play Tone, Do
-  Nothing), Line Indentation (Speak Spaces and Tabs, Speak Level, Play Level Tone, Do Nothing), Moving the Cursor (Speak
-  Text the Cursor Passes, Speak Text to the Right of the Cursor), Misspelled Words (Do Nothing, Play Tone, Speak
-  Attributes, Change Pitch) and Numbers (Words, Digits): Apple describes these settings but names neither their menus
-  nor their defaults, so the names are its descriptions (low confidence) and each default keeps what was simulated
-  before. The
+  without Custom or a Custom `Order` with neither name nor type fails the preset's validation. The role word "out of
+  …" names keep VoiceOver's own wording whatever the order. The Verbosity rotor's result for its Verbosity list names
+  the per-control levels and orders, and the agent's prompt does too. NVDA doesn't read them: its speech is unchanged,
+  and in the merged feed the items both say still pair as far as the two orders allow.  The Text lists: Punctuation
+  (All, Some, None, then the preset's custom punctuation groups by name), Typing Echo (Characters and Words, Words,
+  Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes), which Apple documents, then
+  Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch, Play Tone, Speak, Do Nothing)
+  and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. Then Repeated Punctuation (Always,
+  With a Count, A Specific Number of Times), Repeated Spaces (Speak Count, Play Tone, Do Nothing), Line Indentation
+  (Speak Spaces and Tabs, Speak Level, Play Level Tone, Do Nothing), Moving the Cursor (Speak Text the Cursor Passes,
+  Speak Text to the Right of the Cursor), Misspelled Words (Do Nothing, Play Tone, Speak Attributes, Change Pitch)
+  and Numbers (Words, Digits): Apple describes these settings but names neither their menus nor their defaults, so the
+  names are its descriptions (low confidence) and each default keeps what was simulated before. The
   settings' names are VoiceOver Utility's (low confidence beyond them, and on Typing Echo's order, taken so ArrowDown
   goes from the default to Words). What they change is in "VoiceOver in an editable field" (Other settings) and VO+L
   above. Text Attributes ("When text attributes change") acts before text whose bold, italic, underline or font size
