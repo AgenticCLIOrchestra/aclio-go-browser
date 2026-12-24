@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.406.2] - 2026-12-24
+
+### Changed
+- Checked NVDA 2027.2's #21166 ("switching between ARIA tabs with arrow keys no longer causes the newly selected tab to be announced twice", nvaccess/nvda PR #21199): in a roving tabindex tab list whose script moves focus and `aria-selected` together, NVDA already says the new tab once per arrow press ("Specs", "tab", "selected", "2 of 3"), so its speech is unchanged. NVDA 2027.2's `event_selection` on the focused object only runs `event_stateChange`, which repeats no state already spoken with the focus, as the simulation's same-element focus diff does for the `aria-selected` change; and `Ia2Web.isDescendantOf` now checks the object's own IA2 unique ID, so a tab isn't inside the panel it controls, as the simulation's "selection reported as focus" already requires. The same in focus mode reached by Tab from browse mode and after NVDA+Space, and when one script focuses the tab and sets `aria-selected` (Chromium sends both events after the task); a script that sets `aria-selected` in a later task says "selected" alone, as NVDA's `event_stateChange` on the focus does. A selection inside a controlled widget and "selected" / "not selected" on options and grid cells are unchanged, and so is VoiceOver
+- Tests: new `TestE2EAriaTabsArrowKeys` (new `/tabsarrow` fixture) tabs into a three-tab list and presses ArrowRight twice in focus mode, in focus mode reached by Tab from browse mode and after NVDA+Space, checking NVDA's feed says each tab once and pinning VoiceOver's feed. README notes the 2027.2 behaviour
+
 ## [0.406.1] - 2026-12-24
 
 ### Changed
@@ -5774,6 +5780,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.406.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.1...v0.406.2
 [0.406.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.0...v0.406.1
 [0.406.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.4...v0.406.0
 [0.405.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.405.3...v0.405.4
