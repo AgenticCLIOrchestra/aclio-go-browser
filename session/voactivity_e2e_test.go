@@ -19,8 +19,9 @@ import (
 // (but at Low speech verbosity); leaving it says nothing more. The activity
 // keeps its own hot spots: one set under it isn't in the Hot Spot Chooser
 // while it isn't in force, and is back when it is again. Its "When an item
-// has more content" (Do Nothing) leaves a button's description out of
-// VoiceOver's speech on the site alone. NVDA hears none of it.
+// has more content" (Do Nothing) is in force on the site alone, and leaves a
+// button's description in VoiceOver's speech, as Chrome marks it high
+// importance. NVDA hears none of it.
 func TestE2EVoiceOverActivities(t *testing.T) {
 	e2e(t)
 	const page = `<!doctype html><title>Inbox</title>
@@ -178,20 +179,20 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 		t.Errorf("back in the first tab: activity %q, want Mail", got)
 	}
 	change("Mail's watched hot spot back in the first tab", "Done", []string{"Done"})
-	// Mail's "When an item has more content" (Do Nothing): on its site a
-	// button's aria-description isn't said with it, off the site it is (the
-	// session's Speak Custom Content). NVDA says it on and off the site.
+	// Mail's "When an item has more content" (Do Nothing) doesn't change a
+	// button's aria-description: it is said on the site and off it, as is
+	// NVDA's.
 	moreContent := func(what string, want []string) []string {
 		t.Helper()
 		do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<button id="mc" aria-description="Saves a draft">Save</button>')`))
 		TakeAnnouncements(b)
 		nvda, vo, _ := browseStep(t, b, js(`document.getElementById('mc').focus()`))
-		if len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) || slices.Contains(vo[len(want):], "Saves a draft") {
+		if len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
 			t.Errorf("%s: VoiceOver %q, want it to start with %q", what, vo, want)
 		}
 		return nvda
 	}
-	nvdaOn := moreContent("more content on the site", []string{"Save", "button"})
+	nvdaOn := moreContent("more content on the site", []string{"Save", "button", "Saves a draft"})
 	browseStep(t, b, goTo(other.URL+"/"))
 	nvdaOffSite := moreContent("more content off the site", []string{"Save", "button", "Saves a draft"})
 	if !reflect.DeepEqual(nvdaOn, nvdaOffSite) || !slices.Contains(nvdaOn, "Saves a draft") {

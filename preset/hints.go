@@ -527,14 +527,15 @@ const VoiceOverActionsSound = "(sound: actions available)"
 // Apple's menu wording in lower case; the empty string is the default,
 // taken to be Speak Custom Content (low confidence: Apple doesn't print it).
 //
-// Low confidence on the whole: Chromium marks the content
+// The setting has no effect on Chrome's description: Chromium marks it
 // AXCustomContentImportanceHigh "so the description is spoken
 // automatically rather than as 'More content available'", and Apple
-// doesn't say whether this setting applies to High-importance content. The
-// simulation takes it to: Speak Custom Content says the description with
-// the item (as before), Play Sound plays VoiceOverMoreContentSound in its
-// place, Do Nothing leaves it out. VO-Command-Slash reads it under all
-// three. NVDA is unaffected.
+// describes this setting as how you hear that more content is available,
+// which a High-importance description never gets. So the simulation says
+// the description with the item under all three values (descriptionWords).
+// The setting is kept (preset, activities, validation, the agent's prompt)
+// until a recording of real VoiceOver with Chrome shows otherwise.
+// VO-Command-Slash reads it under all three. NVDA is unaffected.
 type VoiceOverMoreContent string
 
 const (
@@ -549,27 +550,20 @@ func VoiceOverMoreContentSettings() []VoiceOverMoreContent {
 	return []VoiceOverMoreContent{VoiceOverMoreContentDoNothing, VoiceOverMoreContentSpeakCustomContent, VoiceOverMoreContentPlaySound}
 }
 
-// VoiceOverMoreContentSound is the sound VoiceOver plays with an item that
-// has custom content, in place of the content, with "When an item has more
-// content" set to Play Sound (low confidence: Apple names no sound, as for
-// VoiceOverActionsSound). "Mute sound effects" silences it, as it does
-// VoiceOver's other sounds.
+// VoiceOverMoreContentSound is the sound VoiceOver would play with an item
+// that has custom content, in place of the content, at Play Sound (low
+// confidence: Apple names no sound). The simulation doesn't play it:
+// Chrome's description is high importance, so the setting doesn't touch it.
 const VoiceOverMoreContentSound = "(sound: more content)"
 
-// descriptionWords is what VoiceOver says of e's description with the item,
-// with "When an item has more content" at more: nothing when the
-// description is e's help tag (helpTagOf: the hint has it) or e has none;
-// else the description for Speak Custom Content (or ""),
-// VoiceOverMoreContentSound for Play Sound, nothing for Do Nothing.
-func descriptionWords(e element, more VoiceOverMoreContent) string {
+// descriptionWords is what VoiceOver says of e's description with the item:
+// nothing when the description is e's help tag (helpTagOf: the hint has it)
+// or e has none; else the description, whatever "When an item has more
+// content" (VoiceOverMoreContent) is: Chrome marks it high importance, so
+// VoiceOver speaks it automatically.
+func descriptionWords(e element) string {
 	if e.description == "" || helpTagOf(e) != "" {
 		return ""
-	}
-	switch more {
-	case VoiceOverMoreContentDoNothing:
-		return ""
-	case VoiceOverMoreContentPlaySound:
-		return VoiceOverMoreContentSound
 	}
 	return e.description
 }

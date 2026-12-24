@@ -95,10 +95,6 @@ type wording struct {
 	// (voUnsaidExpanded): set only when it is read again because its
 	// aria-expanded changed (voExpandedReread), which wasn't measured.
 	keepExpanded bool
-	// moreContent is VoiceOver's "When an item has more content"
-	// (VoiceOverOptions.MoreContent): what is said of a description sent as
-	// custom content (descriptionWords).
-	moreContent VoiceOverMoreContent
 }
 
 // roleWords are the spoken roles in English (en-GB's checkbox aside; another
@@ -937,7 +933,6 @@ func voWording(lang Language, o VoiceOverOptions) wording {
 	w.controls = o.Controls
 	w.cursor = o.Cursor
 	w.headingRoleFirst = o.HeadingRoleFirst
-	w.moreContent = o.MoreContent
 	return w
 }
 
@@ -1600,7 +1595,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
-	out = appendNonEmpty(out, descriptionWords(e, w.moreContent))
+	out = appendNonEmpty(out, descriptionWords(e))
 	return appendKeyShortcutsVoiceOver(out, e)
 }
 
@@ -1656,7 +1651,7 @@ func voRoleFirst(e element, w wording) bool {
 func voMathWords(e element, w wording) []string {
 	out := appendNonEmpty(nil, roleWord(e, w))
 	out = append(out, e.voMath)
-	out = appendNonEmpty(out, descriptionWords(e, w.moreContent))
+	out = appendNonEmpty(out, descriptionWords(e))
 	return appendKeyShortcutsVoiceOver(out, e)
 }
 
@@ -1733,7 +1728,7 @@ func announceInOrder(e element, w wording, before *BrowseTableCell, value string
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
-	out = appendNonEmpty(out, descriptionWords(e, w.moreContent))
+	out = appendNonEmpty(out, descriptionWords(e))
 	return appendKeyShortcutsVoiceOver(out, e)
 }
 

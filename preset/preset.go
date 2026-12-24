@@ -145,16 +145,14 @@ type Preset struct {
 	// an item has more content", for a preset that perceives the focused
 	// element: what VoiceOver says with an item for its custom content, the
 	// description Chrome on macOS sends from aria-describedby or
-	// aria-description (VoiceOverCustomContent). "speak custom content" (the
-	// zero value, taken as VoiceOver's default; low confidence) says the
-	// description with the item; "play sound" plays VoiceOverMoreContentSound
-	// in its place (low confidence), which VoiceOverMuteSounds silences; "do
-	// nothing" leaves it out. It applies to focus speech, the VoiceOver cursor
-	// and VO+Fn+F3 / F4. VO+Command+Slash reads the content either way, and a
-	// help tag (a fieldset's description, or one from title) is
-	// VoiceOverHelpTags's. Low confidence on the whole: Chromium marks the
-	// content high importance, and Apple doesn't say whether the setting
-	// applies to that. NVDA is unaffected.
+	// aria-description (VoiceOverCustomContent). It has no effect on that
+	// description: Chrome marks it high importance so VoiceOver speaks it
+	// automatically, which Apple's "how you hear that more content is
+	// available" doesn't cover, so it is said with the item under all three
+	// values ("speak custom content" is the zero value, taken as VoiceOver's
+	// default; low confidence). VO+Command+Slash reads it either way, and a
+	// help tag is VoiceOverHelpTags's. The setting is kept until a recording
+	// of real VoiceOver with Chrome shows it matters. NVDA is unaffected.
 	VoiceOverMoreContent VoiceOverMoreContent
 	// VoiceOverPhoneticCharacters turns on VoiceOver Utility's Verbosity >
 	// Hints > "Append phonetic pronunciation to single characters", for a

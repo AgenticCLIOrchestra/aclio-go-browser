@@ -692,8 +692,8 @@ aria-actions`) {
 	}
 	for more, want := range map[preset.VoiceOverMoreContent]string{
 		preset.VoiceOverMoreContentSpeakCustomContent: "",
-		preset.VoiceOverMoreContentDoNothing:          `doesn't say an item's aria-describedby / aria-description text with the item here ("When an item has more content" is Do Nothing)`,
-		preset.VoiceOverMoreContentPlaySound:          `plays "(sound: more content)" in place of an item's aria-describedby / aria-description text here ("When an item has more content" is Play Sound)`,
+		preset.VoiceOverMoreContentDoNothing:          `"When an item has more content" is Do Nothing here, which doesn't change what it says`,
+		preset.VoiceOverMoreContentPlaySound:          `"When an item has more content" is Play Sound here, which doesn't change what it says`,
 	} {
 		p.VoiceOverMoreContent = more
 		for _, off := range []bool{false, true} {
@@ -707,8 +707,8 @@ aria-actions`) {
 				}
 				continue
 			}
-			if !strings.Contains(got, want) || !strings.Contains(got, "low confidence: Chrome marks that content high importance") ||
-				!strings.Contains(got, "VO+Command+Slash still reads it") {
+			if !strings.Contains(got, want) || !strings.Contains(got, "still says it with the item (low confidence") ||
+				!strings.Contains(got, "VO+Command+Slash reads it too") {
 				t.Errorf("more content %q, hints off %v: prompt doesn't say %q, low confidence, and VO+Command+Slash", more, off, want)
 			}
 		}

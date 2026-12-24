@@ -165,10 +165,9 @@ type VoiceOverOptions struct {
 	// before its name, as real VoiceOver does for "Last heading".
 	HeadingRoleFirst bool
 	// MoreContent is Verbosity > Hints > "When an item has more content"
-	// (Preset's VoiceOverMoreContent): an item's description sent as custom
-	// content (aria-describedby, aria-description; not a help tag) is said
-	// with it ("" or Speak Custom Content), replaced by
-	// VoiceOverMoreContentSound (Play Sound) or left out (Do Nothing).
+	// (Preset's VoiceOverMoreContent). It has no effect on an item's
+	// description (aria-describedby, aria-description), which Chrome marks
+	// high importance so VoiceOver says it with the item under every value.
 	MoreContent VoiceOverMoreContent
 }
 

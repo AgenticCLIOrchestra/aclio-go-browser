@@ -412,13 +412,12 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	}
 	SetVoiceOverHints(c, true)
 
-	// "When an item has more content": Speak Custom Content (the default)
-	// says the aria-describedby description with the button, Play Sound
-	// plays "(sound: more content)" in its place ("Mute sound effects"
-	// silences it), Do Nothing leaves it out; in focus speech, VO+Fn+F3 /
-	// F4 and the VoiceOver cursor alike. VO+Command+Slash reads it whatever
-	// the setting, the fieldset's help tag is unchanged, and NVDA's feeds
-	// are the same under all of them.
+	// "When an item has more content" has no effect on Chrome's description
+	// (high importance): Speak Custom Content (the default), Play Sound and
+	// Do Nothing all say the aria-describedby description with the button,
+	// in focus speech, VO+Fn+F3 / F4 and the VoiceOver cursor alike.
+	// VO+Command+Slash reads it, the fieldset's help tag is unchanged, and
+	// NVDA's feeds are the same under all of them.
 	d := openAnnouncing(t, pageServer(t, `<!doctype html><title>More content</title>
 <p><button id="start">Start</button></p>
 <button aria-describedby="d">Save</button><p id="d">Saves a draft</p>
@@ -438,8 +437,8 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	}{
 		{"", []string{"Saves a draft"}},
 		{preset.VoiceOverMoreContentSpeakCustomContent, []string{"Saves a draft"}},
-		{preset.VoiceOverMoreContentPlaySound, []string{preset.VoiceOverMoreContentSound}},
-		{preset.VoiceOverMoreContentDoNothing, nil},
+		{preset.VoiceOverMoreContentPlaySound, []string{"Saves a draft"}},
+		{preset.VoiceOverMoreContentDoNothing, []string{"Saves a draft"}},
 	} {
 		what := "more content " + string(s.more)
 		SetVoiceOverMoreContent(d, s.more)
@@ -463,9 +462,6 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		if len(f.vo) < len(item) || !reflect.DeepEqual(f.vo[:len(item)], item) {
 			t.Errorf("VO+ArrowRight, %s: VoiceOver %q, want it to start with %q", what, f.vo, item)
 		}
-		if s.more != preset.VoiceOverMoreContentSpeakCustomContent && s.more != "" && slices.Contains(f.vo, "Saves a draft") {
-			t.Errorf("VO+ArrowRight, %s: VoiceOver %q says the description", what, f.vo)
-		}
 		// The fieldset's description is its help tag, said in the hint.
 		if err := d.active.Focus("#start"); err != nil {
 			t.Fatal(err)
@@ -481,16 +477,6 @@ func TestE2EVoiceOverHints(t *testing.T) {
 			t.Errorf("%s: NVDA's feeds %q, want %q as by default", what, nvdaFeeds, defaultNVDA)
 		}
 	}
-	// "Mute sound effects" silences the sound.
-	SetVoiceOverMoreContent(d, preset.VoiceOverMoreContentPlaySound)
-	SetVoiceOverMuteSounds(d, true)
-	if err := d.active.Focus("#start"); err != nil {
-		t.Fatal(err)
-	}
-	browseStep(t, d)
-	f := run("muted", press("Tab"))
-	check("more content play sound, sounds muted", f.nvda, f.vo, []string{"Save", "button", "Saves a draft"}, []string{"Save", "button", onPage("button"), buttonHint})
-	SetVoiceOverMuteSounds(d, false)
 	SetVoiceOverMoreContent(d, "")
 }
 

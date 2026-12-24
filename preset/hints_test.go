@@ -710,12 +710,12 @@ func TestVoiceOverHintCustomActions(t *testing.T) {
 	}
 }
 
-// "When an item has more content": Speak Custom Content (the default) says
-// an aria-describedby / aria-description description with the item, Play
-// Sound plays "(sound: more content)" in its place, Do Nothing leaves it
-// out, for focus speech, the VoiceOver cursor and a Custom order alike.
-// VO+Command+Slash reads it whatever the setting; a help tag (a title, a
-// fieldset's description) and NVDA are unchanged.
+// "When an item has more content" has no effect on Chrome's description
+// (high importance): an aria-describedby / aria-description description is
+// said with the item under all three values, for focus speech, the
+// VoiceOver cursor and a Custom order alike. VO+Command+Slash reads it
+// too; a help tag (a title, a fieldset's description) and NVDA are
+// unchanged.
 func TestVoiceOverMoreContent(t *testing.T) {
 	button := func(from string, fieldset bool) *FocusedElement {
 		return &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3, Description: ptr("Saves a draft"),
@@ -729,8 +729,8 @@ func TestVoiceOverMoreContent(t *testing.T) {
 	for more, said := range map[VoiceOverMoreContent][]string{
 		"":                                     {"Saves a draft"},
 		VoiceOverMoreContentSpeakCustomContent: {"Saves a draft"},
-		VoiceOverMoreContentPlaySound:          {"(sound: more content)"},
-		VoiceOverMoreContentDoNothing:          nil,
+		VoiceOverMoreContentPlaySound:          {"Saves a draft"},
+		VoiceOverMoreContentDoNothing:          {"Saves a draft"},
 	} {
 		for _, from := range []string{"aria-describedby", "aria-description", ""} {
 			fe := button(from, false)
