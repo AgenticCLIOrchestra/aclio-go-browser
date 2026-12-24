@@ -211,7 +211,7 @@ func hexVal(c byte) int {
 
 // points is HyphDict.positions: where word (lowercased) can be hyphenated,
 // before the left and right minimums.
-func (d *dict) points(word []rune) []int {
+func points(d *dict, word []rune) []int {
 	pointed := append(append([]rune{'.'}, word...), '.')
 	refs := make([]int, len(pointed)+1)
 	for i := 0; i < len(pointed)-1; i++ {
@@ -260,7 +260,7 @@ func Positions(word, locale string) []int {
 	}
 	n := len([]rune(word))
 	var out []int
-	for _, p := range d.points([]rune(lower(word))) {
+	for _, p := range points(d, []rune(lower(word))) {
 		if p >= minLeft && p <= n-minRight {
 			out = append(out, p)
 		}

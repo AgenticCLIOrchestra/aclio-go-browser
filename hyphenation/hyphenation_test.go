@@ -82,15 +82,15 @@ func TestParse(t *testing.T) {
 	}
 	// "abc": a1b gives 1 between a and b; b2c, overridden by b1c, 1
 	// between b and c.
-	if got := d.points([]rune("abc")); !reflect.DeepEqual(got, []int{1, 2}) {
+	if got := points(d, []rune("abc")); !reflect.DeepEqual(got, []int{1, 2}) {
 		t.Errorf("abc: %v", got)
 	}
 	// ss1z/sz=,2,1: its point between "ss" and "z", its alternative aside.
-	if got := d.points([]rune("assz")); !reflect.DeepEqual(got, []int{3}) {
+	if got := points(d, []rune("assz")); !reflect.DeepEqual(got, []int{3}) {
 		t.Errorf("assz: %v", got)
 	}
 	// 2zz at ss1z's odd point (between "ss" and "z"): the even value wins.
-	if got := d.points([]rune("asszz")); len(got) != 0 {
+	if got := points(d, []rune("asszz")); len(got) != 0 {
 		t.Errorf("asszz: %v", got)
 	}
 }
