@@ -1532,7 +1532,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.voMath != "" && e.chromeRole == "MathMLMath" {
 		return voMathWords(e, w)
 	}
-	if order := customOrder(w.controls, e); order != nil {
+	// voSayLast's "Last heading" keeps its recorded role-first wording
+	// (voRoleFirst), whatever a heading's Custom order.
+	if order := customOrder(w.controls, e); order != nil && !(w.headingRoleFirst && e.role == "heading") {
 		return announceInOrder(e, w, before, value, order)
 	}
 	name := e.name
