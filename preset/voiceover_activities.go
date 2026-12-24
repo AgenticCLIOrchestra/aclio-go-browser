@@ -18,9 +18,10 @@ import (
 // lists Verbosity, Voices, Navigation and Hot Spots among the settings it
 // carries. Verbosity is carried as its Speech tab (with the per-control
 // "Additional options"), Text, Announcements and Hints: Apple doesn't list
-// the category setting by setting, so that is medium confidence. Its interaction commands (cpvokys07): "Open the Activity
-// Chooser: VO-X", "Switch to the previous activity: VO-X-X". The session
-// simulates them (session/voactivity.go); NVDA's configuration profiles
+// the category setting by setting, so that is medium confidence. Its
+// interaction commands (cpvokys07): "Open the Activity Chooser: VO-X",
+// "Switch to the previous activity: VO-X-X". The session simulates them
+// (session/voactivity.go); NVDA's configuration profiles
 // (NVDASettings.Profiles) are separate.
 
 // VoiceOverActivityDefault is the name the Activity Chooser gives VoiceOver's
