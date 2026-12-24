@@ -38,12 +38,16 @@ import (
 //     that aren't empty, "; " between them, each after the first headed
 //     while table headers are reported for columns). Focus starts on it,
 //     its first symbol selected (postInit). The arrows, Home and End move
-//     the selection, Delete removes a symbol the user added (onCharHook),
+//     the selection, Page Up and Page Down by a page (nativeListPage
+//     symbols, clamped at either end), and typing selects the next symbol
+//     whose display name (column 0's text) starts with the letters typed
+//     together, or with the same letter again (the list view's incremental
+//     search; it beeps with no match). NVDA reads the symbol selected as it
+//     does for the arrows. Delete removes a symbol the user added (onCharHook),
 //     and so does its context menu's one item, "Re&move" (onContextMenu,
 //     NVDA 2027.2: Applications, Shift+Applications, Shift+F10; see
 //     popupmenu.go), for a symbol the user added: on a built-in one it is
-//     empty, and nothing pops up. Type-ahead search isn't simulated. Enter is
-//     OK.
+//     empty, and nothing pops up. Enter is OK.
 //   - In the "Change selected symbol" group: "&Replacement" (an edit), and
 //     the "&Level" (none, some, most, all, character:
 //     SPEECH_SYMBOL_LEVEL_LABELS) and "&Send actual symbol to synthesizer"
@@ -93,6 +97,8 @@ type symbolsDialog struct {
 	nextID   int
 	add      *dictPage
 	st       *nvdaState
+	// search is the list's type-ahead search typed so far.
+	search string
 }
 
 // symbolItem is one of the dialog's symbols, with an id telling it apart
@@ -461,12 +467,34 @@ func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		saySettingsControl(a, d)
 		return name + ": moved to another symbol in the list (selected; the Replacement, Level and Send actual symbol to synthesizer controls show it).", true
 	}
+	typed := (k.plain() || k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo) && singleChar(k)
+	if !typed {
+		sd.search = "" // any other key ends the type-ahead search
+	}
 	switch {
 	case contextMenuKey(k):
 		return symbolsContextMenu(a, d), true
+	case typed:
+		// The list view's incremental search, on column 0's text
+		// (getItemTextForList: the symbol's display name).
+		labels := make([]string, n)
+		for i, s := range list {
+			labels[i] = s.DisplayName
+		}
+		i := typeAheadSearch(&sd.search, k, a.nvda.typingBurst, labels, row)
+		switch {
+		case n == 0:
+			return name + ": the list has no symbols (the filter keeps none).", true
+		case i < 0:
+			return name + ": no symbol starts with what was typed (the list beeped).", true
+		case i == row:
+			return name + ": the selected symbol starts with what was typed (it stays selected).", true
+		}
+		return move(i)
 	case !k.plain():
 		return "", false
-	case k.base == "ArrowDown" || k.base == "ArrowUp" || k.base == "Home" || k.base == "End":
+	case k.base == "ArrowDown" || k.base == "ArrowUp" || k.base == "Home" || k.base == "End" ||
+		k.base == "PageDown" || k.base == "PageUp":
 		if n == 0 {
 			return name + ": the list has no symbols (the filter keeps none).", true
 		}
@@ -475,6 +503,10 @@ func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 			return move(min(row+1, n-1))
 		case "ArrowUp":
 			return move(max(row-1, 0))
+		case "PageDown":
+			return move(min(row+nativeListPage, n-1))
+		case "PageUp":
+			return move(max(row-nativeListPage, 0))
 		case "Home":
 			return move(0)
 		}
@@ -491,8 +523,6 @@ func symbolsListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		return name + ": the focused symbol is already selected.", true
 	case k.base == "Enter" || k.base == "Escape" || k.base == "Tab":
 		return "", false
-	case singleChar(k) || k.base == "PageUp" || k.base == "PageDown":
-		return name + ": that key isn't simulated in the list (its type-ahead search and paging): nothing happened. The arrows, Home and End move in it; the Filter by edit (Alt+F) narrows it.", true
 	}
 	return "", false
 }

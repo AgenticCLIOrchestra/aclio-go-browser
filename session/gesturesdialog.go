@@ -51,7 +51,13 @@ import (
 //     2026.3). Enter (EVT_TREE_ITEM_ACTIVATED), the Applications key and
 //     Shift+F10 pop up its context menu (onContextMenu, NVDA 2026.3): "&Add"
 //     on a script, "C&hange" and "&Remove" on a gesture, nothing on a
-//     category. Its type-ahead search isn't simulated.
+//     category. Page Up and Page Down move by a page of the items shown
+//     (nativeListPage, clamped at either end), and typing selects the next
+//     item shown whose text (OnGetItemText: a category's name, a script's
+//     description, a gesture's text) starts with the letters typed
+//     together, or with the same letter again (the tree view's incremental
+//     search; it beeps with no match). NVDA reads the item as it does for
+//     the arrows.
 //   - "&Add" (enabled on a script), "C&hange" and "&Remove" (on a gesture),
 //     none while a gesture is being entered (_refreshButtonState), and
 //     "Reset to factory &defaults".
@@ -130,6 +136,8 @@ type gesturesDialog struct {
 	// whose gesture is being entered (isExpectingNewGesture).
 	capturing bool
 	pending   *gestureScript
+	// search is the tree's type-ahead search typed so far.
+	search string
 }
 
 // The dialog's controls, by index.
@@ -645,8 +653,33 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		saySettingsControl(a, d)
 		return name + ": selected another item in the tree.", true
 	}
+	typed := (k.plain() || k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo) && singleChar(k)
+	if !typed {
+		gd.search = "" // any other key ends the type-ahead search
+	}
 	if contextMenuKey(k) {
 		return gesturesContextMenu(a, d), true
+	}
+	if typed {
+		// The tree view's incremental search, among the items shown, on
+		// their text (OnGetItemText).
+		loc := localeOf(a)
+		labels := make([]string, len(vis))
+		for i, n := range vis {
+			labels[i] = nodeText(loc, gd, n)
+		}
+		i := typeAheadSearch(&gd.search, k, a.nvda.typingBurst, labels, at)
+		switch {
+		case len(vis) == 0:
+			return name + ": the tree is empty (the filter keeps no script).", true
+		case i < 0:
+			return name + ": no item starts with what was typed (the tree beeped).", true
+		case i == at:
+			return name + ": the selected item starts with what was typed (it stays selected).", true
+		}
+		gd.sel = vis[i]
+		saySettingsControl(a, d)
+		return name + ": selected the item starting with what was typed.", true
 	}
 	if !k.plain() {
 		return "", false
@@ -656,6 +689,13 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 		return move(at + 1)
 	case "ArrowUp":
 		return move(at - 1)
+	case "PageDown":
+		if at < 0 {
+			return move(0)
+		}
+		return move(at + nativeListPage)
+	case "PageUp":
+		return move(at - nativeListPage)
 	case "Home":
 		return move(0)
 	case "End":
@@ -696,8 +736,8 @@ func gesturesKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 	case "Tab", "Escape":
 		return "", false
 	}
-	if singleChar(k) || k.base == "Space" || k.base == "PageUp" || k.base == "PageDown" {
-		return name + ": that key isn't simulated in the tree (its type-ahead search and paging): nothing happened. The arrows, Home and End move in it; the Filter by edit (Alt+F) narrows it.", true
+	if k.base == "Space" {
+		return name + ": Space does nothing in the tree (it has no check boxes): nothing happened.", true
 	}
 	return "", false
 }

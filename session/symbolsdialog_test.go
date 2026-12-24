@@ -47,6 +47,35 @@ func TestSymbolsDialog(t *testing.T) {
 	}
 	step("ArrowDown", "sentence ending; Replacement: bang; Level: all; Preserve: always", "2 of "+n)
 	step("Home", first, "1 of "+n)
+	// Type-ahead (the list view's incremental search) on column 0's text,
+	// the display name: "n" selects the next symbol whose name starts with
+	// n, read as the arrows read it; "n" again the one after; letters typed
+	// together (one batch) extend the search, a letter on its own starts a
+	// new one. No built-in English symbol's name starts with s: "s" beeps.
+	step("n", "negative number; Replacement: minus; Level: none; Preserve: only below symbol's level", "9 of "+n)
+	step("n", "null; Replacement: blank; Level: character; Preserve: never", "10 of "+n)
+	a.nvda.typingBurst = true
+	if got := step("u", []string{}...); !strings.Contains(got, "stays selected") {
+		t.Errorf("nu: %q", got)
+	}
+	a.nvda.typingBurst = false
+	step("Shift+N", "no-break space; Replacement: space; Level: character; Preserve: never", "16 of "+n)
+	if got := step("s", []string{}...); !strings.Contains(got, "beeped") || d.sel[symList] != 15 {
+		t.Errorf("s: %q, row %d", got, d.sel[symList])
+	}
+	// Page Down / Page Up move by a page, clamped at either end.
+	step("Home", first, "1 of "+n)
+	step("PageDown", "Replacement: tab; Level: all; Preserve: never", "11 of "+n)
+	step("PageUp", first, "1 of "+n)
+	if got := step("PageUp", []string{}...); !strings.Contains(got, "no more symbols") {
+		t.Errorf("PageUp at the top: %q", got)
+	}
+	step("End", "Spanish Peseta ; Replacement: Spanish Peseta; Level: none; Preserve: never", n+" of "+n)
+	if got := step("PageDown", []string{}...); !strings.Contains(got, "no more symbols") {
+		t.Errorf("PageDown at the bottom: %q", got)
+	}
+	step("PageUp", "Vietnamese Dong ; Replacement: Vietnamese Dong; Level: none; Preserve: never", "4763 of "+n)
+	step("Home", first, "1 of "+n)
 	// A built-in symbol can't be removed: Delete does nothing, and Remove
 	// is disabled (Tab passes it).
 	if got := step("Delete"); !strings.Contains(got, "built-in symbol can't be removed") {
@@ -262,4 +291,15 @@ func TestSymbolsDialog(t *testing.T) {
 	if said, results := closeWith("Alt+F4"); !reflect.DeepEqual(said, escSaid) || !reflect.DeepEqual(results, escResults) {
 		t.Errorf("Alt+F4 closed the dialogs saying %q (%q), Escape %q (%q)", said, results, escSaid, escResults)
 	}
+
+	// A symbol whose display name starts with s: from the top, "s" selects
+	// it, NVDA reading it as the arrows read it.
+	open("Symbol Pronunciation (English)", "dialog", "Symbols", "list", "Alt plus S", first, "1 of "+n)
+	step("Alt+a")
+	step("s")
+	step("h")
+	step("Enter")
+	step("Home", first, "1 of 4774")
+	step("s", "sh; Level: all; Preserve: never", "4774 of 4774")
+	step("Escape")
 }

@@ -3612,7 +3612,10 @@ level most").
     Applications key, Shift+Applications and Shift+F10 pop up its context menu (`onContextMenu`, NVDA 2027.2): one
     item, "Remove", on a symbol the user added, which removes it as the Remove button does ("context menu" as it
     opens, then "Remove m"; Enter or M chooses it, Escape closes it, back on the list); on a built-in symbol it is
-    empty, and nothing pops up. Its type-ahead search isn't simulated.
+    empty, and nothing pops up. Page Up and Page Down move by a page of ten symbols, stopping at either end, and typing
+    selects the next symbol whose display name (the Symbol column) starts with the letters typed together, or with the
+    same letter again (the list view's incremental search; it beeps with no match, as for "s" among English's built-in
+    symbols); NVDA reads the symbol as for the arrows.
     In the "Change selected symbol" group, the "Replacement"
     edit and the "Level" (none, some, most, all, character) and "Send actual symbol to synthesizer" (never, always,
     only below symbol's level) combo boxes change the selected symbol; with nothing listed they are disabled. "Add"
@@ -4217,7 +4220,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
       first when it changed). The arrows, Home and End move; Right arrow expands or goes to the first child, Left arrow
       collapses or goes to the parent. Delete removes the selected gesture; Enter, the Applications key and Shift+F10 pop
       up its context menu (NVDA 2026.3: "Add" on a script, "Change" and "Remove" on a gesture, none on a category),
-      "context menu" as it opens, its items with their letters. Its type-ahead search isn't simulated.
+      "context menu" as it opens, its items with their letters. Page Up and Page Down move by a page of ten items shown,
+      stopping at either end, and typing selects the next item shown (expanded) whose text (a category's name, a
+      script's description, a gesture's text) starts with the letters typed together, or with the same letter again
+      (the tree view's incremental search; it beeps with no match); NVDA reads the item as for the arrows.
     - The filter lists the scripts whose description has every word typed, ignoring case, a category then read "Browse
       mode (1 result)" / "(3 results)"; typing unselects the tree and collapses it, but expands every category when 10
       or fewer scripts are listed. Add is enabled on a script, Change and Remove on a gesture, none of them while a

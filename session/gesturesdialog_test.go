@@ -118,6 +118,38 @@ func TestInputGesturesDialog(t *testing.T) {
 	if got := step("Applications", []string{}...); !strings.Contains(got, "empty") {
 		t.Errorf("a category's context menu: %q", got)
 	}
+	// Type-ahead (the tree view's incremental search) among the items
+	// shown, on their text: "s" the next item starting with s, "s" again
+	// the one after, letters typed together (one batch) extending the
+	// search; with no match the tree beeps. Page Up / Page Down move by a
+	// page of the items shown, clamped at either end.
+	step("s", "Speech", "collapsed", "10 of 14", "level 1")
+	step("s", "System caret", "collapsed", "11 of 14", "level 1")
+	a.nvda.typingBurst = true
+	if got := step("y", []string{}...); !strings.Contains(got, "stays selected") {
+		t.Errorf("sy: %q", got)
+	}
+	a.nvda.typingBurst = false
+	if got := step("q", []string{}...); !strings.Contains(got, "beeped") {
+		t.Errorf("q: %q", got)
+	}
+	step("d", "Document formatting", "expanded", "4 of 14", "level 1")
+	step("t", "level 2", "Toggles on and off reporting if clickable", "6 of 35")
+	step("t", "Toggles on and off the ignoring of blank lines for line indentation reporting", "7 of 35", "level 2")
+	step("Home", "level 1", "Braille", "collapsed", "1 of 14")
+	step("PageDown", "level 2", "Toggles on and off the ignoring of blank lines for line indentation reporting", "7 of 35")
+	step("PageDown", "Toggles on and off the reporting of graphics", "17 of 35", "level 2")
+	step("PageUp", "Toggles on and off the ignoring of blank lines for line indentation reporting", "7 of 35", "level 2")
+	step("End", "level 1", "Tools", "collapsed", "14 of 14")
+	if got := step("PageDown", []string{}...); !strings.Contains(got, "no more items") {
+		t.Errorf("PageDown at the bottom: %q", got)
+	}
+	step("PageUp", "level 2", "Toggles reporting spelling or grammar errors in braille", "35 of 35")
+	step("Home", "level 1", "Braille", "collapsed", "1 of 14")
+	if got := step("PageUp", []string{}...); !strings.Contains(got, "no more items") {
+		t.Errorf("PageUp at the top: %q", got)
+	}
+	step("d", "Document formatting", "expanded", "4 of 14", "level 1")
 
 	// The filter: an AND of words, ignoring case; 10 or fewer scripts, so
 	// the categories are expanded.

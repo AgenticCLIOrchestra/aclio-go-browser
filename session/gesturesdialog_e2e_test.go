@@ -46,6 +46,11 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	step("NVDA+n")
 	step("p")
 	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
+	// Page Down moves by a page of the items shown, and typing selects the
+	// next item starting with it, each read as the arrows read it.
+	step("PageDown", "System caret", "collapsed", "11 of 14", "level 1")
+	step("s", "System focus", "collapsed", "12 of 14", "level 1")
+	step("Home", "Braille", "collapsed", "1 of 14", "level 1")
 	// The filter finds the script; Add waits for a key.
 	step("Alt+f", "Filter by:", "edit", "Alt plus F", "blank")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
