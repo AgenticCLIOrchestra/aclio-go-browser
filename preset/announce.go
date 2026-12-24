@@ -116,6 +116,15 @@ type wording struct {
 // "outline"; a tree item AXOutlineRow, voTreeItemWord). Where TetraLogical
 // heard VoiceOver with Chrome say otherwise (a blockquote, which has no
 // word; a status, said only when named), voHeardWords has it.
+// A spinbutton, ARIA or a native <input type=number> (Blink gives both
+// kSpinButton), is a "stepper": AXRole NSAccessibilityIncrementorRole, no
+// subrole, and IDS_AX_ROLE_SPIN_BUTTON, whose macOS string (under
+// is_macosx in ax_strings.grd; "spin button" elsewhere) is "stepper",
+// described there as matching VoiceOver's own word for the control.
+// TetraLogical's number input row, "incremental edit text number field"
+// (VO-mac.html, macOS 15.5, rows not split between Chrome 139 and Safari
+// 18.5), fits no word Chrome hands VoiceOver and is taken as Safari's.
+// Medium-high confidence, from the source.
 var roleWords = map[string]string{
 	"alert": "alert", "alertdialog": "alert dialog", "application": "application",
 	"article": "article", "banner": "banner", "button": "button",
@@ -215,8 +224,18 @@ const (
 	// voColorWellWord is a colour input's (Chromium's ColorWell): AXColorWell.
 	// Medium confidence.
 	voColorWellWord = "color well"
-	// voInputTimeWord is a time input's (Chromium's InputTime): AXTimeField.
-	// Low confidence.
+	// voInputTimeWord is a time input's (Chromium's InputTime): AXRole
+	// kAXTimeFieldRole, no subrole, and accessibilityRoleDescription
+	// (ax_platform_node_cocoa.mm) skips Chromium's IDS_AX_ROLE_INPUT_TIME
+	// ("time picker", Windows' and Linux's word) on purpose (`// Use
+	// platform's "time field"`) for AppKit's NSAccessibilityRoleDescription.
+	// TetraLogical's "current time value + 'time area'" (VO-mac.html, macOS
+	// 15.5, rows not split between Chrome 139 and Safari 18.5) fits WebKit's
+	// AXDateTimeArea, Safari's role, not Chrome's AXTimeField (w3c/aria PR
+	// #2901), so neither it nor its value-before-name order is followed.
+	// Medium confidence, from the source: no recording of VoiceOver with
+	// Chrome on a time input was found, and whether VoiceOver speaks a word
+	// of its own for AXTimeField rather than the role description is open.
 	voInputTimeWord = "time field"
 	// voSecureFieldWord is a password field's (AXState.Protected). Chromium
 	// gives no role description for it (AppKit's would be "secure text
@@ -510,6 +529,15 @@ func VoiceOverOptGroupWords(name string) []string {
 // (the rotor's Frames list has them). Chromium gives VoiceOver an AXGroup
 // with no subrole and IDS_AX_ROLE_EMBEDDED_OBJECT, "embedded object", as its
 // role description; the recording wins, medium confidence.
+// A date input (Date) is a "date picker": AXRole kAXDateFieldRole, no
+// subrole, and GetLocalizedStringForRoleDescription's IDS_AX_ROLE_DATE
+// (ax_strings.grd: "date picker"). TetraLogical's "current date/selected
+// date + 'date area'" (VO-mac.html, macOS 15.5, rows not split between
+// Chrome 139 and Safari 18.5) fits WebKit's AXDateTimeArea, which w3c/aria
+// PR #2901 ("Update date input mapping to match WebKit") says is Safari's
+// alone, Chrome giving AXDateField as HTML-AAM does; so neither it nor its
+// value-before-name order is followed. Medium confidence, from the source:
+// no recording of VoiceOver with Chrome on a date input was found.
 var voChromeRoleWords = map[string]string{
 	"SvgRoot":         "graphic",
 	"Date":            "date picker",
@@ -596,8 +624,12 @@ func VoiceOverImageNameIn(lang Language, name string, st VoiceOverImageAnnotatio
 
 // dateTimeWords are Chromium's words for its DateTime role (an <input> of
 // type datetime-local, week or month) by the input type:
-// IDS_AX_ROLE_DATE_TIME_LOCAL, _WEEK, _MONTH, otherwise ("")
-// IDS_AX_ROLE_DATE_TIME.
+// IDS_AX_ROLE_DATE_TIME_LOCAL, IDS_AX_ROLE_WEEK, IDS_AX_ROLE_MONTH, otherwise ("")
+// IDS_AX_ROLE_DATE_TIME (ax_strings.grd), which
+// GetLocalizedStringForRoleDescription returns for kDateTime, whose AXRole
+// is kAXDateFieldRole with no subrole (ax_platform_node_cocoa.mm). Medium
+// confidence, from the source: TetraLogical's VO-mac.html has no rows for
+// these types, and no recording with Chrome was found.
 var dateTimeWords = map[string]string{
 	"datetime-local": "local date and time picker", "week": "week picker",
 	"month": "month picker", "": "date and time picker",

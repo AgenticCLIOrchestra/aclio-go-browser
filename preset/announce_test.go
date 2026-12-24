@@ -476,7 +476,11 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Wk"), AXState: AXState{InputType: "week"}}, []string{"Wk", "week picker"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Mo"), AXState: AXState{InputType: "month"}}, []string{"Mo", "month picker"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Any")}, []string{"Any", "date and time picker"}},
-		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("Time")}, []string{"Time", voInputTimeWord}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("Time")}, []string{"Time", "time field"}},
+		// A native number input and an ARIA spinbutton are both kSpinButton
+		// (AXIncrementor): "stepper", its value after its name.
+		{&FocusedElement{Role: ptr("spinbutton"), Name: ptr("Qty"), Value: ptr("3"), AXState: AXState{InputType: "number"}}, []string{"Qty", "3", "stepper"}},
+		{&FocusedElement{Role: ptr("spinbutton"), Name: ptr("Count"), Value: ptr("5")}, []string{"Count", "5", "stepper"}},
 		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink")}, []string{"Ink", "color well"}},
 		{&FocusedElement{ChromeRole: "DescriptionList", Name: ptr("")}, []string{"definition list"}},
 		{&FocusedElement{Role: ptr("tooltip"), Name: ptr("Tip")}, []string{"Tip", "tooltip"}},
