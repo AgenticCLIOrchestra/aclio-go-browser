@@ -237,6 +237,10 @@ type voState struct {
 	// playwright.Page), then per URL (without its fragment), ten by number
 	// key, for the session (vohotspot.go).
 	hot map[any]map[string]*voHotSpots
+	// actHot are the hot spots of the activities that keep their own
+	// (preset.VoiceOverActivity's HotSpots), by the activity's name, then
+	// as hot: in use while the activity is in force, kept for the session.
+	actHot map[string]map[any]map[string]*voHotSpots
 	// watch is the item under the VoiceOver cursor the page watches for
 	// changes (vocursorchange.go).
 	watch voWatch

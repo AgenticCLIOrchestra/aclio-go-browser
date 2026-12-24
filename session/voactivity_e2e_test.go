@@ -15,16 +15,19 @@ import (
 // elsewhere. VO+X opens the Activity Chooser (the default and the
 // activities), choosing one uses it until the page changes, and VO+X+X
 // switches to the previous activity. Going onto the site names the activity
-// (but at Low speech verbosity); leaving it says nothing more. NVDA hears
-// none of it.
+// (but at Low speech verbosity); leaving it says nothing more. The activity
+// keeps its own hot spots: one set under it isn't in the Hot Spot Chooser
+// while it isn't in force, and is back when it is again. NVDA hears none of
+// it.
 func TestE2EVoiceOverActivities(t *testing.T) {
 	e2e(t)
 	const page = `<!doctype html><title>Inbox</title>
 <p>Mail me at a+b@x.com</p>`
 	site, other := pageServer(t, page), pageServer(t, page)
 	b := openAnnouncing(t, other, "/")
+	hotSpots := true
 	SetVoiceOverActivities(b, []preset.VoiceOverActivity{{Name: "Mail", Websites: []string{site.URL}, Punctuation: preset.VoiceOverPunctuationAll,
-		StatusChanges: preset.VoiceOverStatusDoNothing,
+		StatusChanges: preset.VoiceOverStatusDoNothing, HotSpots: &hotSpots,
 		ControlVerbosity: map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
 			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}}}}})
 	const some, all = "Mail me at a plus b at x.com", "Mail me at a plus b at x period com"
@@ -70,7 +73,7 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	step("Enter", []string{"Default"}, "VoiceOver's own settings (\"Default\", chosen) are in force until the page changes")
 	line("Default chosen", some, "")
 	// VO-X-X written as one key: back to the previous activity.
-	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one; it sets Punctuation, ControlVerbosity, StatusChanges) is in force`)
+	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one; it sets Punctuation, ControlVerbosity, StatusChanges, HotSpots) is in force`)
 	line("VO+X+X", all, "Mail")
 	// X again with the chooser open: the previous activity, Default.
 	step("VO+X", []string{"Activity Chooser", "Mail"}, "Activity Chooser")
@@ -100,6 +103,63 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	if !reflect.DeepEqual(nvdaMedium, nvdaOff) || !reflect.DeepEqual(nvdaLow, nvdaOff) || len(nvdaOff) == 0 {
 		t.Errorf("NVDA on the site %q, at Low %q, off it %q; want the same", nvdaMedium, nvdaLow, nvdaOff)
 	}
+	// Hot spots: one set under Mail is Mail's alone. VoiceOver's own
+	// settings (Default, chosen) don't list it, and their own hot spot
+	// there isn't Mail's; Mail back in force (VO+X+X) lists its own again.
+	// Mail's watched hot spot is said while Mail is in force alone.
+	do(t, b, js(`document.body.insertAdjacentHTML('afterbegin', '<p id="n">Idle</p>')`))
+	TakeAnnouncements(b)
+	chooser := func(what string, want []string, result string) {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, press("VO+Shift+X"))
+		if len(nvda) != 0 || len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) || len(results) != 1 || !strings.Contains(results[0], result) {
+			t.Errorf("%s: VO+Shift+X NVDA %q, VoiceOver %q, results %q; want VoiceOver %q…, %q", what, nvda, vo, results, want, result)
+		}
+		if result != "no hot spots" {
+			step("Escape", nil, "Hot Spot Chooser closed")
+		}
+	}
+	change := func(what, text string, want []string) {
+		t.Helper()
+		_, vo, _ := browseStep(t, b, js(`document.getElementById('n').textContent = '`+text+`'`))
+		if v, _ := heardBoth(t, b, "", 300*time.Millisecond); len(v) > 0 {
+			vo = append(vo, v...)
+		}
+		if !sameSpeech(vo, want) {
+			t.Errorf("%s: VoiceOver %q; want %q", what, vo, want)
+		}
+	}
+	chooser("Mail, none set", []string{voSoundNotFound}, "no hot spots")
+	browseStep(t, b, press("VO+Home"))
+	step("VO+Shift+1", []string{"Hot spot 1 set"}, "set hot spot 1")
+	step("VO+Command+Shift+1", []string{"Watching hot spot 1"}, "watching hot spot 1")
+	browseStep(t, b, press("VO+Shift+End")) // off the watched item
+	change("Mail's watched hot spot", "Busy", []string{"Busy"})
+	chooser("Mail, hot spot 1 set", []string{"Hot Spot Chooser"}, "1 item")
+	step("VO+X", []string{"Activity Chooser", "Mail"}, "Activity Chooser")
+	step("ArrowUp", []string{"Default"}, "selected item 1 of 2")
+	step("Enter", []string{"Default"}, "in force until the page changes")
+	change("Mail's watched hot spot under Default", "Done", nil)
+	chooser("Default", []string{voSoundNotFound}, "no hot spots")
+	browseStep(t, b, press("VO+Home"))
+	step("VO+1", []string{voSoundNotFound}, "no hot spot 1")
+	step("VO+Shift+2", []string{"Hot spot 2 set"}, "set hot spot 2")
+	browseStep(t, b, press("VO+Shift+End"))
+	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one`)
+	change("Mail's watched hot spot, Mail back", "Idle", []string{"Idle"})
+	chooser("Mail again", []string{"Hot Spot Chooser"}, "1 item")
+	step("VO+2", []string{voSoundNotFound}, "no hot spot 2")
+	step("VO+X+X", []string{"Default"}, "VoiceOver's own settings")
+	chooser("Default again", []string{"Hot Spot Chooser"}, "1 item")
+	step("VO+1", []string{voSoundNotFound}, "no hot spot 1")
+	// Default's hot spot 2 is on the item Mail watches: watching it and
+	// stopping under Default has the page stop watching the item, and Mail
+	// back in force has it watched again.
+	step("VO+Command+Shift+2", []string{"Watching hot spot 2"}, "watching hot spot 2")
+	step("VO+Command+Shift+2", []string{"Stopped watching hot spot 2"}, "stopped watching hot spot 2")
+	change("no watched hot spot under Default", "Busy", nil)
+	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one`)
+	change("Mail's watched hot spot after Default's unwatch", "Idle", []string{"Idle"})
 }
 
 // An activity's Verbosity > Announcements and per-control verbosity apply on

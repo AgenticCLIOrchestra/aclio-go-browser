@@ -20,8 +20,10 @@ import (
 //     set with SetVoiceOverActivities. It carries the Verbosity settings
 //     (Text, Speech with its per-control "Additional options",
 //     Announcements and Hints: medium confidence, as Apple doesn't list the
-//     category setting by setting), Voices' Detect Languages and Web > Navigation;
-//     Apple's 10.9 appendix lists Hot Spots too, which aren't carried.
+//     category setting by setting), Voices' Detect Languages, Web > Navigation
+//     and, as Apple's 10.9 appendix lists them, Hot Spots: its own set of hot
+//     spots, in use while it is in force (vohotspot.go's voHotSetName; low
+//     confidence, as Apple prints nothing more).
 //   - While the active tab's top document is on one of an activity's
 //     websites (checked as a page loads, the tab changes or the page
 //     navigates: voSyncActivity), its included settings apply over the
@@ -233,7 +235,8 @@ func voActivityRestore(s, base voActivitySettings, act preset.VoiceOverActivity)
 
 // voSwitchActivity puts the activity named name in force on a ("" for
 // VoiceOver's own settings), with a's lock held: the one in force before
-// gives back the settings it included, then name's apply. It reports
+// gives back the settings it included, then name's apply, and the page
+// watches the hot spot set in force (voSwitchHotSpots). It reports
 // whether anything changed.
 func voSwitchActivity(a *announcer, name string) bool {
 	st := &a.voAct
@@ -244,6 +247,7 @@ func voSwitchActivity(a *announcer, name string) bool {
 	if name == st.current {
 		return false
 	}
+	fromHot := voHotSetName(a)
 	s := voActivityGet(a)
 	if cur, ok := voActivityOf(a, st.current); ok && st.base != nil {
 		s = voActivityRestore(s, *st.base, cur)
@@ -256,6 +260,7 @@ func voSwitchActivity(a *announcer, name string) bool {
 	}
 	voActivityPut(a, s)
 	st.prev, st.current = st.current, name
+	voSwitchHotSpots(a, fromHot, voHotSetName(a))
 	return true
 }
 

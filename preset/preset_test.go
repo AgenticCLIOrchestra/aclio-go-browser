@@ -468,6 +468,7 @@ func TestValidateCustom(t *testing.T) {
 			ModifierKeys:     &on, CapsLock: &off, TableRowHeader: &off, DialogText: &off, StatusChanges: VoiceOverStatusDoNothing,
 			ProgressChanges: VoiceOverProgressPlayTone, RowChanges: VoiceOverRowsSpeakUpdate, SpeakUnderMouse: &off},
 		{Name: "Code", Punctuation: "Code"},
+		{Name: "Spots", Websites: []string{"https://spots.example.com"}, HotSpots: &on},
 	}
 	if err := Validate(acts); err != nil {
 		t.Fatalf("valid VoiceOver activities: %v", err)
@@ -481,6 +482,7 @@ func TestValidateCustom(t *testing.T) {
 			StatusChanges: "speak", ProgressChanges: "beep", RowChanges: "speak text",
 			ControlVerbosity: map[string]VoiceOverControlSetting{"dial": {Verbosity: "loud"}, "checkbox": {Verbosity: VoiceOverControlCustom}}},
 		{Name: "Empty", Websites: []string{"https://"}},
+		{Name: "NoSpots", HotSpots: &off},
 	}
 	err = Validate(acts)
 	for _, want := range []string{
@@ -507,6 +509,7 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverActivities[4].ControlVerbosity["checkbox"]: custom verbosity needs an Order`,
 		`VoiceOverActivities[5].Websites[0]: "https://" has no host`,
 		`VoiceOverActivities[5]: includes no setting`,
+		`VoiceOverActivities[6]: includes no setting: it would be VoiceOver's own settings (HotSpots false keeps the session's hot spots)`,
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("bad VoiceOver activities: error %v lacks %q", err, want)
@@ -537,8 +540,12 @@ func TestVoiceOverActivityFor(t *testing.T) {
 	}
 	on := true
 	if got := (VoiceOverActivity{Punctuation: VoiceOverPunctuationAll, SizeUnits: VoiceOverSizeMillimeters, Hints: &on, NavigateBy: VoiceOverNavigateGrouping,
-		ControlVerbosity: map[string]VoiceOverControlSetting{"checkbox": {Verbosity: VoiceOverControlLow}}, CapsLock: &on, StatusChanges: VoiceOverStatusDoNothing, SpeakUnderMouse: &on}).Included(); !slices.Equal(got, []string{"Punctuation", "ControlVerbosity", "CapsLock", "StatusChanges", "SizeUnits", "SpeakUnderMouse", "Hints", "NavigateBy"}) {
+		ControlVerbosity: map[string]VoiceOverControlSetting{"checkbox": {Verbosity: VoiceOverControlLow}}, CapsLock: &on, StatusChanges: VoiceOverStatusDoNothing, SpeakUnderMouse: &on, HotSpots: &on}).Included(); !slices.Equal(got, []string{"Punctuation", "ControlVerbosity", "CapsLock", "StatusChanges", "SizeUnits", "SpeakUnderMouse", "Hints", "NavigateBy", "HotSpots"}) {
 		t.Errorf("Included = %q", got)
+	}
+	off := false
+	if got := (VoiceOverActivity{Hints: &on, HotSpots: &off}).Included(); !slices.Equal(got, []string{"Hints"}) {
+		t.Errorf("Included with HotSpots false = %q", got)
 	}
 }
 

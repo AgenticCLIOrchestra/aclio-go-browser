@@ -1567,7 +1567,10 @@ const announcerJS = `(() => {
   // is, queues 'hotspot' with its new text (a field's or range's value,
   // else its text) and whether its live region speaks that already. A
   // change the cursor's own entries say (a value of the item under the
-  // cursor, a status it is in) is left to them.
+  // cursor, a status it is in) is left to them. Go keeps the Map on the
+  // hot spot set in force (an activity's own, or the session's): a switch
+  // unmarks the old set's watched items and marks the new set's
+  // (voSwitchHotSpots).
   const hotSpots = new Map();
   const hotValue = (el) => {
     const t = el.localName;
