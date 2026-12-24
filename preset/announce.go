@@ -624,7 +624,7 @@ func VoiceOverImageNameIn(lang Language, name string, st VoiceOverImageAnnotatio
 
 // dateTimeWords are Chromium's words for its DateTime role (an <input> of
 // type datetime-local, week or month) by the input type:
-// IDS_AX_ROLE_DATE_TIME_LOCAL, _WEEK, _MONTH, otherwise ("")
+// IDS_AX_ROLE_DATE_TIME_LOCAL, IDS_AX_ROLE_WEEK, IDS_AX_ROLE_MONTH, otherwise ("")
 // IDS_AX_ROLE_DATE_TIME (ax_strings.grd), which
 // GetLocalizedStringForRoleDescription returns for kDateTime, whose AXRole
 // is kAXDateFieldRole with no subrole (ax_platform_node_cocoa.mm). Medium
