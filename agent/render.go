@@ -1568,7 +1568,7 @@ mode (a combo box, list box, tree, menu, radio button, tab, …), and back to
 "Browse" when focus moves on to something else or you press Escape. Escape
 reaches the page instead, NVDA staying in "Focus" mode, when focus mode was
 turned on by hand, or when focus is on a menu item (a check or radio menu item
-too) or a grid or table cell, so a menu or grid gets Escape itself;
+too) or a grid or table cell, so the menu or grid owning that item or cell gets Escape itself;
 NVDA+Space switches by hand. Switching plays a sound, shown as "(sound: focus
 mode)" / "(sound: browse mode)".`
 	}
