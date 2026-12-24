@@ -165,9 +165,9 @@ const (
 	// parts (hasContentPart).
 	VoiceOverControlHeading = "heading"
 	// VoiceOverControlImage is an image (role image / img, a
-	// graphics-symbol, a named <canvas>, an <svg> Chromium keeps as SvgRoot,
+	// graphics-symbol, a doc-cover, a named <canvas>, an <svg> Chromium keeps as SvgRoot,
 	// or an image VoiceOver says as "Unlabeled graphic"); its Type is its
-	// role word ("image", "graphics symbol", "graphic", "Unlabeled
+	// role word ("image", "graphics symbol", "cover", "graphic", "Unlabeled
 	// graphic"). Custom's parts for it are low confidence, as a heading's.
 	VoiceOverControlImage       = "image"
 	VoiceOverControlLink        = "link"
@@ -195,7 +195,7 @@ func VoiceOverControls() []string {
 // NSAccessibilityPopUpButtonRole, as VoiceOverItem says), another button, a
 // link, a text field (a textbox or searchbox), a combo box (any other
 // combobox, isComboBox), a slider, a tab, a menu item (any of the three menu
-// item roles), a heading, an image (role image / img; a graphics-symbol,
+// item roles), a heading, an image (role image / img; a graphics-symbol and a doc-cover,
 // Chromium's AXImage with its own word; a named <canvas>, which VoiceOver
 // says as an "image", heardRoleWord; an <svg> Chromium keeps as SvgRoot, a
 // "graphic"). An image VoiceOver says as "Unlabeled graphic" (e.voImage) is
@@ -229,7 +229,7 @@ func voControlOf(e element) string {
 		return VoiceOverControlMenuItem
 	case "heading":
 		return VoiceOverControlHeading
-	case "image", "img", "graphics-symbol":
+	case "image", "img", "graphics-symbol", "doc-cover":
 		return VoiceOverControlImage
 	}
 	if e.chromeRole == "SvgRoot" {

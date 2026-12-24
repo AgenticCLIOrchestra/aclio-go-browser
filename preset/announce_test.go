@@ -234,6 +234,8 @@ func TestAnnounceCustomOrder(t *testing.T) {
 			custom(VoiceOverControlImage, VoiceOverPartName), []string{"Red apple"}},
 		{"img, type first", &FocusedElement{Role: ptr("img"), Name: ptr("Red apple"), NodeID: 12},
 			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"image", "Red apple"}},
+		{"doc cover", &FocusedElement{Role: ptr("doc-cover"), Name: ptr("Book cover"), NodeID: 14},
+			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"cover", "Book cover"}},
 		{"graphics symbol", &FocusedElement{Role: ptr("graphics-symbol"), Name: ptr("Star"), NodeID: 13},
 			custom(VoiceOverControlImage, VoiceOverPartType, VoiceOverPartName), []string{"graphics symbol", "Star"}},
 		{"svg root", &FocusedElement{ChromeRole: "SvgRoot", Name: ptr("Map"), NodeID: 14},
