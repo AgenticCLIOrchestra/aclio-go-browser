@@ -57,6 +57,7 @@ type voActivitySettings struct {
 	hintsOff       bool
 	helpTags       preset.VoiceOverHelpTags
 	customActions  preset.VoiceOverCustomActions
+	moreContent    preset.VoiceOverMoreContent
 	detectLangsOff bool
 	web            voWebSettings
 	// announce is Verbosity > Announcements; controls Verbosity > Speech >
@@ -121,12 +122,12 @@ func voActivityOf(a *announcer, name string) (preset.VoiceOverActivity, bool) {
 
 // voActivityGet is a's settings an activity can carry.
 func voActivityGet(a *announcer) voActivitySettings {
-	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, customActions: a.customActions, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, announce: a.voAnnounce, controls: a.voControls}
+	return voActivitySettings{text: a.voText, hintsOff: a.hintsOff, helpTags: a.helpTags, customActions: a.customActions, moreContent: a.moreContent, detectLangsOff: a.voDetectLangsOff, web: a.voWeb, announce: a.voAnnounce, controls: a.voControls}
 }
 
 // voActivityPut makes s a's settings, as their setters do.
 func voActivityPut(a *announcer, s voActivitySettings) {
-	a.voText, a.helpTags, a.customActions, a.voWeb, a.voAnnounce, a.voControls = s.text, s.helpTags, s.customActions, s.web, s.announce, s.controls
+	a.voText, a.helpTags, a.customActions, a.moreContent, a.voWeb, a.voAnnounce, a.voControls = s.text, s.helpTags, s.customActions, s.moreContent, s.web, s.announce, s.controls
 	if s.hintsOff {
 		a.hint = nil
 	}
@@ -174,6 +175,7 @@ func voActivityValues(s voActivitySettings, act preset.VoiceOverActivity) voActi
 	set(act.Hints != nil, func() { s.hintsOff = !*act.Hints })
 	set(act.HelpTags != "", func() { s.helpTags = act.HelpTags })
 	set(act.CustomActions != "", func() { s.customActions = act.CustomActions })
+	set(act.MoreContent != "", func() { s.moreContent = act.MoreContent })
 	set(act.DetectLanguages != nil, func() { s.detectLangsOff = !*act.DetectLanguages })
 	set(act.NavigateBy != "", func() { s.web.navigateBy = act.NavigateBy })
 	set(act.NavigateImages != "", func() { s.web.images = act.NavigateImages })
@@ -223,6 +225,7 @@ func voActivityRestore(s, base voActivitySettings, act preset.VoiceOverActivity)
 	set(act.Hints != nil, func() { s.hintsOff = b.hintsOff })
 	set(act.HelpTags != "", func() { s.helpTags = b.helpTags })
 	set(act.CustomActions != "", func() { s.customActions = b.customActions })
+	set(act.MoreContent != "", func() { s.moreContent = b.moreContent })
 	set(act.DetectLanguages != nil, func() { s.detectLangsOff = b.detectLangsOff })
 	set(act.NavigateBy != "", func() { s.web.navigateBy = b.web.navigateBy })
 	set(act.NavigateImages != "", func() { s.web.images = b.web.images })

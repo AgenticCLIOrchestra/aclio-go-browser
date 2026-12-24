@@ -88,11 +88,12 @@ type VoiceOverActivity struct {
 	SizeUnits       VoiceOverSizeUnits
 	SpeakUnderMouse *bool
 	// Verbosity > Hints: Hints is !VoiceOverHintsOff, HelpTags
-	// VoiceOverHelpTags, CustomActions VoiceOverCustomActions,
-	// PhoneticCharacters VoiceOverPhoneticCharacters.
+	// VoiceOverHelpTags, CustomActions VoiceOverCustomActions, MoreContent
+	// VoiceOverMoreContent, PhoneticCharacters VoiceOverPhoneticCharacters.
 	Hints              *bool
 	HelpTags           VoiceOverHelpTags
 	CustomActions      VoiceOverCustomActions
+	MoreContent        VoiceOverMoreContent
 	PhoneticCharacters *bool
 	// Speech > Voices: DetectLanguages is !VoiceOverDetectLanguagesOff.
 	DetectLanguages *bool
@@ -151,6 +152,7 @@ func (a VoiceOverActivity) Included() []string {
 	add("Hints", a.Hints != nil)
 	add("HelpTags", a.HelpTags != "")
 	add("CustomActions", a.CustomActions != "")
+	add("MoreContent", a.MoreContent != "")
 	add("PhoneticCharacters", a.PhoneticCharacters != nil)
 	add("DetectLanguages", a.DetectLanguages != nil)
 	add("NavigateBy", a.NavigateBy != "")
@@ -285,6 +287,7 @@ func validateVoiceOverActivities(p Preset) []error {
 		check("SizeUnits", string(a.SizeUnits), slices.Contains(VoiceOverSizeUnitsSettings(), a.SizeUnits))
 		check("HelpTags", string(a.HelpTags), slices.Contains(VoiceOverHelpTagsSettings(), a.HelpTags))
 		check("CustomActions", string(a.CustomActions), slices.Contains(VoiceOverCustomActionsSettings(), a.CustomActions))
+		check("MoreContent", string(a.MoreContent), slices.Contains(VoiceOverMoreContentSettings(), a.MoreContent))
 		check("NavigateBy", string(a.NavigateBy), slices.Contains(VoiceOverNavigateBySettings(), a.NavigateBy))
 		check("NavigateImages", string(a.NavigateImages), slices.Contains(VoiceOverNavigateImagesSettings(), a.NavigateImages))
 	}

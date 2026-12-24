@@ -107,7 +107,7 @@ type announcer struct {
 	// for VoiceOver's pause (hints.go); hintsOff is the preset's
 	// VoiceOverHintsOff, instructionsOff its VoiceOverInstructionsOff,
 	// helpTags its VoiceOverHelpTags, customActions its
-	// VoiceOverCustomActions.
+	// VoiceOverCustomActions, moreContent its VoiceOverMoreContent.
 	hint     []string
 	hintsOff bool
 	// brailleOut is the preset's VoiceOverBraille: VoiceOver shows the
@@ -125,6 +125,7 @@ type announcer struct {
 	instructionsOff  bool
 	helpTags         preset.VoiceOverHelpTags
 	customActions    preset.VoiceOverCustomActions
+	moreContent      preset.VoiceOverMoreContent
 	// voMuteSounds is the preset's VoiceOverMuteSounds, VoiceOver Utility's
 	// "Mute sound effects" (SetVoiceOverMuteSounds, muteVoiceOverSounds).
 	voMuteSounds bool
@@ -1780,7 +1781,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, nvdaBrailleOut: b.nvdaBraille, nvdaBrailleCells: b.nvdaBrailleCells,
-		instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
+		instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, moreContent: b.voiceOverMoreContent, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, voQuickNav: b.voiceOverQuickNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {

@@ -18,8 +18,9 @@ import (
 // switches to the previous activity. Going onto the site names the activity
 // (but at Low speech verbosity); leaving it says nothing more. The activity
 // keeps its own hot spots: one set under it isn't in the Hot Spot Chooser
-// while it isn't in force, and is back when it is again. NVDA hears none of
-// it.
+// while it isn't in force, and is back when it is again. Its "When an item
+// has more content" (Do Nothing) leaves a button's description out of
+// VoiceOver's speech on the site alone. NVDA hears none of it.
 func TestE2EVoiceOverActivities(t *testing.T) {
 	e2e(t)
 	const page = `<!doctype html><title>Inbox</title>
@@ -28,7 +29,7 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	b := openAnnouncing(t, other, "/")
 	hotSpots := true
 	SetVoiceOverActivities(b, []preset.VoiceOverActivity{{Name: "Mail", Websites: []string{site.URL}, Punctuation: preset.VoiceOverPunctuationAll,
-		StatusChanges: preset.VoiceOverStatusDoNothing, HotSpots: &hotSpots,
+		StatusChanges: preset.VoiceOverStatusDoNothing, MoreContent: preset.VoiceOverMoreContentDoNothing, HotSpots: &hotSpots,
 		ControlVerbosity: map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
 			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName}}}}})
 	const some, all = "Mail me at a plus b at x.com", "Mail me at a plus b at x period com"
@@ -74,7 +75,7 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 	step("Enter", []string{"Default"}, "VoiceOver's own settings (\"Default\", chosen) are in force until the page changes")
 	line("Default chosen", some, "")
 	// VO-X-X written as one key: back to the previous activity.
-	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one; it sets Punctuation, ControlVerbosity, StatusChanges, HotSpots) is in force`)
+	step("VO+X+X", []string{"Mail"}, `the activity "Mail" (the previous one; it sets Punctuation, ControlVerbosity, StatusChanges, MoreContent, HotSpots) is in force`)
 	line("VO+X+X", all, "Mail")
 	// X again with the chooser open: the previous activity, Default.
 	step("VO+X", []string{"Activity Chooser", "Mail"}, "Activity Chooser")
@@ -177,6 +178,25 @@ func TestE2EVoiceOverActivities(t *testing.T) {
 		t.Errorf("back in the first tab: activity %q, want Mail", got)
 	}
 	change("Mail's watched hot spot back in the first tab", "Done", []string{"Done"})
+	// Mail's "When an item has more content" (Do Nothing): on its site a
+	// button's aria-description isn't said with it, off the site it is (the
+	// session's Speak Custom Content). NVDA says it on and off the site.
+	moreContent := func(what string, want []string) []string {
+		t.Helper()
+		do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<button id="mc" aria-description="Saves a draft">Save</button>')`))
+		TakeAnnouncements(b)
+		nvda, vo, _ := browseStep(t, b, js(`document.getElementById('mc').focus()`))
+		if len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) || slices.Contains(vo[len(want):], "Saves a draft") {
+			t.Errorf("%s: VoiceOver %q, want it to start with %q", what, vo, want)
+		}
+		return nvda
+	}
+	nvdaOn := moreContent("more content on the site", []string{"Save", "button"})
+	browseStep(t, b, goTo(other.URL+"/"))
+	nvdaOffSite := moreContent("more content off the site", []string{"Save", "button", "Saves a draft"})
+	if !reflect.DeepEqual(nvdaOn, nvdaOffSite) || !slices.Contains(nvdaOn, "Saves a draft") {
+		t.Errorf("more content: NVDA on the site %q, off it %q; want the same, with the description", nvdaOn, nvdaOffSite)
+	}
 }
 
 // An activity's Verbosity > Announcements and per-control verbosity apply on

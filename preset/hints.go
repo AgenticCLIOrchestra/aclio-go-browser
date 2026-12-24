@@ -512,9 +512,71 @@ const VoiceOverActionsAvailable = "Actions available"
 // "Mute sound effects" silences it, as it does VoiceOver's other sounds.
 const VoiceOverActionsSound = "(sound: actions available)"
 
-// validateVoiceOverHints reports p's VoiceOverHelpTags and
-// VoiceOverCustomActions when either is neither empty (the default) nor one
-// of VoiceOver's.
+// VoiceOverMoreContent is VoiceOver Utility's Verbosity > Hints > "When an
+// item has more content" setting
+// (https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac):
+// "Choose how you want to hear that more content is available for the item
+// in the VoiceOver cursor: Do Nothing, Speak Custom Content, or Play Sound.
+// If more content is available for an item, press VO-Command-Slash to hear
+// the content." macOS 13's guide calls the middle choice "Speak Help". The
+// only custom content Chrome on macOS sends is the item's description from
+// aria-describedby or aria-description (VoiceOverCustomContent, labelled
+// VoiceOverCustomContentLabel); a fieldset's description, and one from
+// another source, are its help tag instead ("When an item has a help tag",
+// VoiceOverHelpTags), which this setting doesn't touch. Each value is
+// Apple's menu wording in lower case; the empty string is the default,
+// taken to be Speak Custom Content (low confidence: Apple doesn't print it).
+//
+// Low confidence on the whole: Chromium marks the content
+// AXCustomContentImportanceHigh "so the description is spoken
+// automatically rather than as 'More content available'", and Apple
+// doesn't say whether this setting applies to High-importance content. The
+// simulation takes it to: Speak Custom Content says the description with
+// the item (as before), Play Sound plays VoiceOverMoreContentSound in its
+// place, Do Nothing leaves it out. VO-Command-Slash reads it under all
+// three. NVDA is unaffected.
+type VoiceOverMoreContent string
+
+const (
+	VoiceOverMoreContentDoNothing          VoiceOverMoreContent = "do nothing"
+	VoiceOverMoreContentSpeakCustomContent VoiceOverMoreContent = "speak custom content" // the default (low confidence)
+	VoiceOverMoreContentPlaySound          VoiceOverMoreContent = "play sound"
+)
+
+// VoiceOverMoreContentSettings returns every VoiceOverMoreContent, in
+// VoiceOver Utility's order.
+func VoiceOverMoreContentSettings() []VoiceOverMoreContent {
+	return []VoiceOverMoreContent{VoiceOverMoreContentDoNothing, VoiceOverMoreContentSpeakCustomContent, VoiceOverMoreContentPlaySound}
+}
+
+// VoiceOverMoreContentSound is the sound VoiceOver plays with an item that
+// has custom content, in place of the content, with "When an item has more
+// content" set to Play Sound (low confidence: Apple names no sound, as for
+// VoiceOverActionsSound). "Mute sound effects" silences it, as it does
+// VoiceOver's other sounds.
+const VoiceOverMoreContentSound = "(sound: more content)"
+
+// descriptionWords is what VoiceOver says of e's description with the item,
+// with "When an item has more content" at more: nothing when the
+// description is e's help tag (helpTagOf: the hint has it) or e has none;
+// else the description for Speak Custom Content (or ""),
+// VoiceOverMoreContentSound for Play Sound, nothing for Do Nothing.
+func descriptionWords(e element, more VoiceOverMoreContent) string {
+	if e.description == "" || helpTagOf(e) != "" {
+		return ""
+	}
+	switch more {
+	case VoiceOverMoreContentDoNothing:
+		return ""
+	case VoiceOverMoreContentPlaySound:
+		return VoiceOverMoreContentSound
+	}
+	return e.description
+}
+
+// validateVoiceOverHints reports p's VoiceOverHelpTags,
+// VoiceOverCustomActions and VoiceOverMoreContent when one is neither
+// empty (the default) nor one of VoiceOver's.
 func validateVoiceOverHints(p Preset) []error {
 	var errs []error
 	if p.VoiceOverHelpTags != "" && !slices.Contains(VoiceOverHelpTagsSettings(), p.VoiceOverHelpTags) {
@@ -522,6 +584,9 @@ func validateVoiceOverHints(p Preset) []error {
 	}
 	if p.VoiceOverCustomActions != "" && !slices.Contains(VoiceOverCustomActionsSettings(), p.VoiceOverCustomActions) {
 		errs = append(errs, fmt.Errorf("VoiceOverCustomActions: unknown setting %q", p.VoiceOverCustomActions))
+	}
+	if p.VoiceOverMoreContent != "" && !slices.Contains(VoiceOverMoreContentSettings(), p.VoiceOverMoreContent) {
+		errs = append(errs, fmt.Errorf("VoiceOverMoreContent: unknown setting %q", p.VoiceOverMoreContent))
 	}
 	return errs
 }

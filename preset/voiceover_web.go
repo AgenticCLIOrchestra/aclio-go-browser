@@ -164,6 +164,12 @@ type VoiceOverOptions struct {
 	// HeadingRoleFirst says a heading's role words ("heading level 1")
 	// before its name, as real VoiceOver does for "Last heading".
 	HeadingRoleFirst bool
+	// MoreContent is Verbosity > Hints > "When an item has more content"
+	// (Preset's VoiceOverMoreContent): an item's description sent as custom
+	// content (aria-describedby, aria-description; not a help tag) is said
+	// with it ("" or Speak Custom Content), replaced by
+	// VoiceOverMoreContentSound (Play Sound) or left out (Do Nothing).
+	MoreContent VoiceOverMoreContent
 }
 
 // VoiceOverRotorList is one of the lists of VoiceOver Utility's Web > Web

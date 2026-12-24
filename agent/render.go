@@ -394,9 +394,10 @@ pause on an item. VO+Shift+N and VO+Shift+H still read them.`
 // voiceOverHintsDiffGuide says which of VoiceOver's other Verbosity > Hints
 // settings p sets apart from the defaults ("Speak instructions for using the
 // item in the VoiceOver cursor", "When an item has a help tag", "When an
-// item has custom actions", "Append phonetic pronunciation to single
-// characters"), "" for none. The instructions, help tag and custom actions
-// settings aren't named when the hints are off altogether.
+// item has custom actions", "When an item has more content", "Append
+// phonetic pronunciation to single characters"), "" for none. The
+// instructions, help tag and custom actions settings aren't named when the
+// hints are off altogether.
 func voiceOverHintsDiffGuide(p preset.Preset) string {
 	var lines []string
 	// What is left of the hint with the instructions off: the custom
@@ -437,6 +438,15 @@ func voiceOverHintsDiffGuide(p preset.Preset) string {
 		case preset.VoiceOverCustomActionsPlaySound:
 			lines = append(lines, `VoiceOver's hint after a pause plays "`+preset.VoiceOverActionsSound+`" in place of "`+preset.VoiceOverActionsAvailable+`" for an item with custom actions (aria-actions) here: VO+Command+Space lists the actions.`)
 		}
+	}
+	// "When an item has more content": the description said with the item,
+	// not part of the hint, so it applies with the hints off too.
+	const moreContentDoubt = ` (low confidence: Chrome marks that content high importance, and Apple doesn't say whether this setting applies to it)`
+	switch p.VoiceOverMoreContent {
+	case preset.VoiceOverMoreContentDoNothing:
+		lines = append(lines, `VoiceOver doesn't say an item's aria-describedby / aria-description text with the item here ("When an item has more content" is Do Nothing)`+moreContentDoubt+`: VO+Command+Slash still reads it. A help tag (a title, a fieldset's description) is unaffected.`)
+	case preset.VoiceOverMoreContentPlaySound:
+		lines = append(lines, `VoiceOver plays "`+preset.VoiceOverMoreContentSound+`" in place of an item's aria-describedby / aria-description text here ("When an item has more content" is Play Sound)`+moreContentDoubt+`: VO+Command+Slash still reads it. A help tag (a title, a fieldset's description) is unaffected.`)
 	}
 	if p.VoiceOverPhoneticCharacters {
 		lines = append(lines, `VoiceOver appends the phonetic word to each single character it says here (typed, deleted or passed in a field, VO+C, VO+W spelling): "a alpha", "1 one"; punctuation and spaces as before.`)

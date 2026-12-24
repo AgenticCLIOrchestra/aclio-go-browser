@@ -411,6 +411,87 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		t.Errorf("hints off: VoiceOver %q, want no hint", vo)
 	}
 	SetVoiceOverHints(c, true)
+
+	// "When an item has more content": Speak Custom Content (the default)
+	// says the aria-describedby description with the button, Play Sound
+	// plays "(sound: more content)" in its place ("Mute sound effects"
+	// silences it), Do Nothing leaves it out; in focus speech, VO+Fn+F3 /
+	// F4 and the VoiceOver cursor alike. VO+Command+Slash reads it whatever
+	// the setting, the fieldset's help tag is unchanged, and NVDA's feeds
+	// are the same under all of them.
+	d := openAnnouncing(t, pageServer(t, `<!doctype html><title>More content</title>
+<p><button id="start">Start</button></p>
+<button aria-describedby="d">Save</button><p id="d">Saves a draft</p>
+<fieldset tabindex="0" aria-describedby="sh"><legend>Ship</legend></fieldset><p id="sh">Where to send it</p>`), "/")
+	type feeds struct{ nvda, vo []string }
+	var nvdaFeeds [][]string
+	run := func(what string, steps ...action.Action) feeds {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, d, steps...)
+		nvdaFeeds = append(nvdaFeeds, nvda)
+		return feeds{nvda, vo}
+	}
+	var defaultNVDA [][]string
+	for _, s := range []struct {
+		more preset.VoiceOverMoreContent
+		said []string
+	}{
+		{"", []string{"Saves a draft"}},
+		{preset.VoiceOverMoreContentSpeakCustomContent, []string{"Saves a draft"}},
+		{preset.VoiceOverMoreContentPlaySound, []string{preset.VoiceOverMoreContentSound}},
+		{preset.VoiceOverMoreContentDoNothing, nil},
+	} {
+		what := "more content " + string(s.more)
+		SetVoiceOverMoreContent(d, s.more)
+		nvdaFeeds = nil
+		if err := d.active.Focus("#start"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, d)
+		item := append([]string{"Save", "button"}, s.said...)
+		f := run(what, press("Tab"))
+		check(what, f.nvda, f.vo, []string{"Save", "button", "Saves a draft"}, append(slices.Clone(item), onPage("button"), buttonHint))
+		f = run(what, press("VO+Command+Slash"))
+		check("VO+Command+Slash, "+what, f.nvda, f.vo, []string{}, []string{preset.VoiceOverCustomContentLabel, "Saves a draft"})
+		f = run(what, press("VO+Fn+F4"))
+		check("VO+Fn+F4, "+what, f.nvda, f.vo, []string{}, item)
+		f = run(what, press("VO+Fn+F3"))
+		check("VO+Fn+F3, "+what, f.nvda, f.vo, []string{}, item)
+		// The VoiceOver cursor onto it, from the item before.
+		run(what, press("VO+ArrowLeft"))
+		f = run(what, press("VO+ArrowRight"))
+		if len(f.vo) < len(item) || !reflect.DeepEqual(f.vo[:len(item)], item) {
+			t.Errorf("VO+ArrowRight, %s: VoiceOver %q, want it to start with %q", what, f.vo, item)
+		}
+		if s.more != preset.VoiceOverMoreContentSpeakCustomContent && s.more != "" && slices.Contains(f.vo, "Saves a draft") {
+			t.Errorf("VO+ArrowRight, %s: VoiceOver %q says the description", what, f.vo)
+		}
+		// The fieldset's description is its help tag, said in the hint.
+		if err := d.active.Focus("#start"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, d)
+		f = run(what, press("Tab"), press("Tab"))
+		check("fieldset, "+what, f.nvda, f.vo,
+			[]string{"Save", "button", "Saves a draft", "Ship", "grouping", "Where to send it"},
+			append(slices.Clone(item), "Ship", "group", onPage("group"), "Where to send it"))
+		if s.more == "" {
+			defaultNVDA = nvdaFeeds
+		} else if !reflect.DeepEqual(nvdaFeeds, defaultNVDA) {
+			t.Errorf("%s: NVDA's feeds %q, want %q as by default", what, nvdaFeeds, defaultNVDA)
+		}
+	}
+	// "Mute sound effects" silences the sound.
+	SetVoiceOverMoreContent(d, preset.VoiceOverMoreContentPlaySound)
+	SetVoiceOverMuteSounds(d, true)
+	if err := d.active.Focus("#start"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, d)
+	f := run("muted", press("Tab"))
+	check("more content play sound, sounds muted", f.nvda, f.vo, []string{"Save", "button", "Saves a draft"}, []string{"Save", "button", onPage("button"), buttonHint})
+	SetVoiceOverMuteSounds(d, false)
+	SetVoiceOverMoreContent(d, "")
 }
 
 // VO+Shift+N and VO+Shift+H read the item in VoiceOver's cursor, which moves
