@@ -4988,6 +4988,17 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   buffer; in on-demand speech mode the cursor moves silently. `history.pushState` / `replaceState` and going back or
   forward don't scroll to a fragment, so they don't count. VoiceOver follows the fragment its own way (see the
   VoiceOver cursor's page load).
+- **Content removed under the cursor** (`session/browse.go`'s `fitCursor` / `correctedCursor`; NVDA's
+  `VBufStorage_buffer_t::replaceSubtrees`): the buffer is rebuilt on every action, and the cursor stays on the line
+  its anchor (the first node of its line) starts. When the page has removed that node, the cursor goes into the
+  deepest of the nodes it was in that is still there, its parent chain unchanged: the cursor remembers each of
+  its ancestors with its offset relative to that ancestor's start, and is put at the start of the kept one plus
+  min(that offset, its length minus 1). So with `<ul><li>A</li><li>B</li><li>C</li></ul><p>After</p>` and the cursor
+  on "C", removing C leaves it at the end of "B", in the list: NVDA+ArrowUp reads "bullet", "B", and ArrowDown says
+  "out of list", "After". A middle item removed leaves it on the next item, and a banner above removed with it
+  doesn't send it to whatever took its old line number. The cursor each browse mode document keeps (a dialog's or
+  an application's, a tab's) is corrected the same way when you come back to it. With nothing of it left it stays
+  on its line number. VoiceOver's cursor is unchanged.
 - **Elements List** (NVDA+F7; browseMode's `ElementsListDialog`), in any mode with a document, as NVDA's script
   ignores pass-through. NVDA's own dialog, so keys go to it and not the page (NVDA's global commands run there, see
   below), and VoiceOver hears none of it:

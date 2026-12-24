@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.410.1] - 2026-12-24
+
+### Fixed
+- NVDA's browse mode cursor stays in the nearest container still there when the page removes the content under it, as NVDA's `VBufStorage_buffer_t::replaceSubtrees` (`nvdaHelper/vbufBase/storage.cpp`) corrects its selection. The cursor now remembers the chain of nodes it is in (`cursorPath`, from the buffer's root to the node at the cursor, as backend node IDs from `vbuf.nodes[i].parent`), each with its offset relative to that node's start. It is taken in `setCursor` and after each rebuild, and kept with the saved cursors: `saveCursor` / `loadCursor`, the per-document cursors in `docCursors`, each tab's document, and say all's mark. When the rebuilt buffer no longer has the node the cursor's line started with, `vbufFor` (`fitCursor` / `correctedCursor`) walks that chain from the root inwards. It keeps the deepest node still there whose parent is the one kept before it, and puts the cursor at that node's start plus min(relative offset, max(length-1, 0)). Before, the cursor kept its old line number. With `<ul><li>A</li><li>B</li><li>C</li></ul><p>After</p>` and the cursor on "C", removing C left it on "After"; now it is at the end of "B", in the list, so NVDA+ArrowUp reads "bullet", "B" and ArrowDown says "out of list", "After". A middle item removed leaves it on the next item. A banner above removed with the item no longer sends it to unrelated text. A dialog's or an application's cursor is corrected the same way when focus comes back to it. An anchor still there, a same-page fragment and another document are unchanged, and so is VoiceOver
+- Tests: new `TestBrowseCursorContentRemoved` covers the last item removed, a middle item removed, a banner and the item removed together, an anchor kept, and a saved cursor loaded back. New `TestE2EBrowseCursorContentRemoved` arrows to the last list item, removes it by script, and checks NVDA+ArrowUp and "out of list". It then removes the banner and the item under the cursor together. README updated
+
 ## [0.410.0] - 2026-12-24
 
 ### Added

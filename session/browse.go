@@ -393,6 +393,10 @@ type nvdaState struct {
 	anchor, anchorAt int
 	url              string
 	stack            []int // backendDOMNodeIds of the containers the cursor is in, outermost first
+	// path is the cursor's node and its ancestors in the buffer, outermost
+	// first (see cursorPath): where the cursor goes back to when the page
+	// removes its anchor (correctedCursor).
+	path []cursorAncestor
 }
 
 const (
@@ -456,7 +460,7 @@ func passThroughDone(st *nvdaState) {
 }
 
 func resetCursor(st *nvdaState) {
-	st.line, st.offset, st.anchor, st.url, st.stack = 0, 0, 0, "", nil
+	st.line, st.offset, st.anchor, st.url, st.stack, st.path = 0, 0, 0, "", nil, nil
 	st.sel, st.format, st.browseIndent = nil, formatCache{}, ""
 	st.braille.docFormat = preset.NVDABrailleFormatCache{} // the new document's braille format field cache
 }
@@ -1384,6 +1388,10 @@ func tabOverride(a *announcer, buf *vbuf, back bool) (bool, error) {
 // vbufFor builds the active tab's virtual buffer and fits the reading
 // cursor into it: back to the top on another document, otherwise on the
 // line it was on (a URL whose fragment alone changed is the same document).
+// When the page removed the node the cursor's line started with, the
+// cursor goes into the deepest of its old ancestors still there, at about
+// the same place in it (correctedCursor), as NVDA's
+// VBufStorage_buffer_t::replaceSubtrees corrects its selection.
 func vbufFor(a *announcer) (*vbuf, error) {
 	if a.cdp == nil {
 		return nil, fmt.Errorf("session: no page to read")
@@ -1428,6 +1436,22 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		loadCursor(st, c)
 		st.docRoot = doc
 	}
+	fitCursor(st, buf)
+	if d := st.dialogCursorDoc; d != 0 {
+		st.dialogCursorDoc = 0
+		if d == st.docRoot && a.last != nil {
+			dialogCursorTo(st, buf, a.last)
+		}
+	}
+	clampCursor(st, buf)
+	return buf, nil
+}
+
+// fitCursor puts the cursor of the same document back in its rebuilt
+// buffer: on the line its anchor starts, or, when the page removed the
+// anchor, in the deepest of its old ancestors still there
+// (correctedCursor). With neither it stays on its line number.
+func fitCursor(st *nvdaState, buf *vbuf) {
 	if st.anchor != 0 {
 		if n, ok := buf.byBackend[st.anchor]; ok {
 			if l, ok := buf.lineOf[n]; ok {
@@ -1441,19 +1465,20 @@ func vbufFor(a *announcer) (*vbuf, error) {
 					break
 				}
 			}
+		} else if l, off, ok := correctedCursor(buf, st.path, st.offset); ok {
+			setCursor(st, buf, l, off)
 		}
 	}
-	if d := st.dialogCursorDoc; d != 0 {
-		st.dialogCursorDoc = 0
-		if d == st.docRoot && a.last != nil {
-			dialogCursorTo(st, buf, a.last)
-		}
-	}
+}
+
+// clampCursor keeps the cursor inside buf, and takes its path in buf for
+// the next rebuild.
+func clampCursor(st *nvdaState, buf *vbuf) {
 	st.line = max(0, min(st.line, len(buf.lines)-1))
 	if len(buf.lines) > 0 {
 		st.offset = max(0, min(st.offset, utf8.RuneCountInString(lineText(buf.lines[st.line]))-1))
 	}
-	return buf, nil
+	st.path = cursorPath(buf, st.line, st.offset)
 }
 
 func setCursor(st *nvdaState, buf *vbuf, line, offset int) {
@@ -1462,6 +1487,136 @@ func setCursor(st *nvdaState, buf *vbuf, line, offset int) {
 		st.anchor = buf.nodes[buf.lines[line].segs[0].node].ax.BackendNodeID
 		st.anchorAt = buf.lines[line].segs[0].at
 	}
+	st.path = cursorPath(buf, line, offset)
+}
+
+// cursorAncestor is one of the nodes the browse mode cursor is in: its
+// backendDOMNodeId, and where the cursor's line starts relative to the
+// node's start in the buffer's text (flatText), so that the cursor's
+// offset relative to it is lineAt plus the cursor's offset in its line
+// (which moves without setCursor, by character).
+type cursorAncestor struct {
+	id, lineAt int
+}
+
+// cursorPath is the chain of nodes the cursor at line, offset is in, from
+// the buffer's root to the node of its segment, outermost first, as the
+// identifier list NVDA's replaceSubtrees records before an update (each
+// control field from the one at the selection's start up to the root,
+// with the selection's offset relative to it). Nodes with no DOM node are
+// left out: nothing finds them again.
+func cursorPath(buf *vbuf, line, offset int) []cursorAncestor {
+	if line < 0 || line >= len(buf.lines) {
+		return nil
+	}
+	s, ok := segAt(buf, line, max(offset, 0))
+	if !ok {
+		return nil
+	}
+	var chain []int
+	want := map[int]bool{}
+	for n := s.node; n >= 0; n = buf.nodes[n].parent {
+		if buf.nodes[n].ax.BackendNodeID != 0 {
+			chain = append(chain, n)
+			want[n] = true
+		}
+		if n == buf.root {
+			break
+		}
+	}
+	_, starts := flatText(buf)
+	spans := nodeSpans(buf, starts, want)
+	path := make([]cursorAncestor, 0, len(chain))
+	for i := len(chain) - 1; i >= 0; i-- {
+		if sp, ok := spans[chain[i]]; ok {
+			path = append(path, cursorAncestor{id: buf.nodes[chain[i]].ax.BackendNodeID, lineAt: starts[line] - sp[0]})
+		}
+	}
+	return path
+}
+
+// nodeSpans is where each node of want starts and ends in the buffer's
+// text (flatText, with its lines' starts): from its first segment with
+// text to the end of its last. A node with no text in the buffer has none.
+func nodeSpans(buf *vbuf, starts []int, want map[int]bool) map[int][2]int {
+	spans := map[int][2]int{}
+	for l, line := range buf.lines {
+		off := 0
+		for _, s := range line.segs {
+			if s.text == "" {
+				continue
+			}
+			n := utf8.RuneCountInString(s.text)
+			from, to := starts[l]+off, starts[l]+off+n
+			for m := s.node; m >= 0; m = buf.nodes[m].parent {
+				if !want[m] {
+					continue
+				}
+				sp, ok := spans[m]
+				if !ok {
+					sp[0] = from
+				}
+				sp[1] = to
+				spans[m] = sp
+			}
+			off += n + 1
+		}
+	}
+	return spans
+}
+
+// correctedCursor is where NVDA's replaceSubtrees puts the cursor whose
+// path (cursorPath, taken in the buffer before the page changed, the
+// cursor then offset characters into its line) no longer leads to its
+// node: it walks path from the root inwards, keeping the deepest node that
+// is still in buf with the node kept before it as its parent (the nearest
+// with a DOM node; the first in the buffer's document), and puts the
+// cursor at that node's start plus min(relative offset, max(length-1, 0)).
+// ok is false when no node of path is left (the cursor then stays on its
+// line).
+func correctedCursor(buf *vbuf, path []cursorAncestor, offset int) (line, off int, ok bool) {
+	if len(path) == 0 || len(buf.lines) == 0 {
+		return 0, 0, false
+	}
+	want := map[int]bool{}
+	for _, c := range path {
+		if n, ok := buf.byBackend[c.id]; ok {
+			want[n] = true
+		}
+	}
+	_, starts := flatText(buf)
+	spans := nodeSpans(buf, starts, want)
+	kept, rel := -1, 0
+	for _, c := range path {
+		n, ok := buf.byBackend[c.id]
+		if !ok {
+			break
+		}
+		if kept < 0 {
+			if buf.root >= 0 && !buf.isInside(n, buf.root) {
+				break
+			}
+		} else {
+			p := buf.nodes[n].parent
+			for p >= 0 && buf.nodes[p].ax.BackendNodeID == 0 {
+				p = buf.nodes[p].parent
+			}
+			if p != kept {
+				break
+			}
+		}
+		if _, ok := spans[n]; !ok {
+			break // nothing of it is in the buffer to be on
+		}
+		kept, rel = n, c.lineAt+offset
+	}
+	if kept < 0 {
+		return 0, 0, false
+	}
+	sp := spans[kept]
+	pos := sp[0] + min(max(rel, 0), max(sp[1]-sp[0]-1, 0))
+	line = lineAt(starts, pos)
+	return line, pos - starts[line], true
 }
 
 // nvdaScrollToCaret scrolls the page to NVDA's browse mode cursor, as
@@ -1813,7 +1968,7 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 // stays where it is and nothing is read: it returns 0 (see stallSayAll).
 func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 	st := a.nvda
-	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack)}
+	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack), path: st.path}
 	st.sayAllScript, st.sayAllWaiting = fromScript, sayAllNotWaiting
 	defer sayAllProfile(st)() // its profile while it reads (see profiles.go): its synthesizer may be No speech
 	if sayAllDropped(st, fromScript) {

@@ -97,6 +97,7 @@ import (
 type sayAllMark struct {
 	said, line, offset, anchor int
 	stack                      []int
+	path                       []cursorAncestor
 }
 
 // focusSpan is the part of the feed that focus moving to an element spoke.
@@ -212,7 +213,7 @@ func cancelSpeechNVDA(a *announcer) {
 func stopSayAll(a *announcer) {
 	if st := a.nvda; st != nil && st.sayAllMark != nil {
 		if m := st.sayAllMark; a.batching && m.said >= a.batchFrom {
-			st.line, st.offset, st.anchor, st.stack = m.line, m.offset, m.anchor, m.stack
+			st.line, st.offset, st.anchor, st.stack, st.path = m.line, m.offset, m.anchor, m.stack, m.path
 			if modeOf(st) == action.NVDAModeBrowse {
 				reviewFollow(st)
 			}
