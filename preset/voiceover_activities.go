@@ -18,7 +18,9 @@ import (
 // lists Verbosity, Voices, Navigation and Hot Spots among the settings it
 // carries. Verbosity is carried as its Speech tab (with the per-control
 // "Additional options"), Text, Announcements and Hints: Apple doesn't list
-// the category setting by setting, so that is medium confidence. Its
+// the category setting by setting, so that is medium confidence. Hot Spots
+// are carried as the activity's own set of hot spots (HotSpots; low
+// confidence, as Apple prints nothing more). Its
 // interaction commands (cpvokys07): "Open the Activity Chooser: VO-X",
 // "Switch to the previous activity: VO-X-X". The session simulates them
 // (session/voactivity.go); NVDA's configuration profiles
@@ -103,6 +105,15 @@ type VoiceOverActivity struct {
 	RowColumnNumbers       *bool
 	GroupTableItems        *bool
 	AlwaysAllowKeyboardNav *bool
+	// HotSpots, when true, gives the activity its own hot spots: while it
+	// is in force, VO+Shift+number sets them, VO+number jumps to them, the
+	// Hot Spot Chooser lists them and so on, per tab and URL as the
+	// session's are, and the session's own are back once it isn't. Hot
+	// spots set under it are kept for the session. Apple's 10.9 appendix
+	// lists "Verbosity, Voices, and Hot Spots" among an activity's settings
+	// and prints nothing more: low confidence. Nil or false isn't included:
+	// the session's hot spots are used.
+	HotSpots *bool
 }
 
 // Included names the settings a includes, as VoiceOverActivity's fields
@@ -148,6 +159,7 @@ func (a VoiceOverActivity) Included() []string {
 	add("RowColumnNumbers", a.RowColumnNumbers != nil)
 	add("GroupTableItems", a.GroupTableItems != nil)
 	add("AlwaysAllowKeyboardNav", a.AlwaysAllowKeyboardNav != nil)
+	add("HotSpots", a.HotSpots != nil && *a.HotSpots)
 	return out
 }
 
@@ -193,7 +205,8 @@ func VoiceOverActivityFor(acts []VoiceOverActivity, page string) int {
 // validateVoiceOverActivities is what is wrong with p's VoiceOverActivities:
 // an empty, padded, duplicate or reserved name, a website that isn't an
 // absolute http(s) or file URL or is given twice, an activity including no
-// setting, and an unknown setting (checked as the plain fields are).
+// setting (HotSpots false is none), and an unknown setting (checked as the
+// plain fields are).
 func validateVoiceOverActivities(p Preset) []error {
 	var errs []error
 	names := map[string]int{}
@@ -240,7 +253,11 @@ func validateVoiceOverActivities(p Preset) []error {
 			sites[key] = i
 		}
 		if len(a.Included()) == 0 {
-			errs = append(errs, fmt.Errorf("%s: includes no setting: it would be VoiceOver's own settings", at))
+			msg := "includes no setting: it would be VoiceOver's own settings"
+			if a.HotSpots != nil {
+				msg += " (HotSpots false keeps the session's hot spots)"
+			}
+			errs = append(errs, fmt.Errorf("%s: %s", at, msg))
 		}
 		check := func(field, v string, ok bool) {
 			if v != "" && !ok {

@@ -3179,10 +3179,18 @@ From Apple's VoiceOver guide (navigation and general commands):
   `TableRowHeader`, `DialogText`, `StatusChanges`, `ProgressChanges`, `RowChanges`, `SizeUnits`, `SpeakUnderMouse`;
   the booleans named for the option being on, as `Hints` is), Voices'
   `DetectLanguages` and Web > Navigation (`NavigateBy`, `NavigateImages`, `WebAnnouncements`, `RowColumnNumbers`,
-  `GroupTableItems`, `AlwaysAllowKeyboardNav`). Apple says the Verbosity category can be included but doesn't list
-  its contents setting by setting, so carrying every Announcements option and the per-control verbosity is medium
-  confidence. Hot Spots, which Apple's
-  [10.9 appendix](https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html) lists too, aren't carried.
+  `GroupTableItems`, `AlwaysAllowKeyboardNav`), and Hot Spots (`HotSpots`: when true, the activity has its own hot
+  spots). Apple says the Verbosity category can be included but doesn't list its contents setting by setting, so
+  carrying every Announcements option and the per-control verbosity is medium confidence.
+  - Hot Spots: Apple's [10.9 appendix](https://help.apple.com/voiceover/info/guide/10.9/English.lproj/_1199.html)
+    lists "Verbosity, Voices, and Hot Spots" among an activity's settings and prints nothing more, so this is low
+    confidence. With `HotSpots: true`, while the activity is in force (by its website, or chosen with VO+X), every hot
+    spot key uses the activity's own hot spots, kept per tab and URL as the session's are: VO+Shift+number,
+    VO+number, VO+Command+number, VO+Command+Shift+number, the Hot Spot Chooser (VO+Shift+X), VO+} / VO+{ and
+    dropping a marked item on a hot spot. Once it stops being in force the session's own hot spots are back. Hot
+    spots set under the activity are kept for the session, so they are back when it is in force again. A watched hot
+    spot of the set not in force isn't announced: on a switch the page stops watching the old set's items and
+    watches the new set's. What VoiceOver says is unchanged. Nil or false keeps the session's hot spots.
   - While the active tab's top document is on an activity's website (the first activity matching; checked as a page
     loads, the page navigates or the tab changes), the settings it includes apply over the session's own, and
     VoiceOver says the activity's name ("If you switch to or open an app or website that you associated an activity
@@ -5553,7 +5561,8 @@ separate program). Everything below is spoken by VoiceOver alone.
     button (above).
 - **Hot spots and window spots** (Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)
   and [hot spots](https://support.apple.com/guide/voiceover/vo14092/mac)). Up to ten hot spots, one for each number
-  key, are kept per tab and URL (its fragment aside) for the session, as web spots are, each on an item of
+  key, are kept per tab and URL (its fragment aside) for the session, as web spots are (an activity with
+  `HotSpots` has its own while it is in force; VoiceOver's Activities above), each on an item of
   VoiceOver's cursor (a run of text's on its element when the text is all that element holds, so the page replacing the text keeps it;
   in a mixed paragraph or loose in the body it stays on the text itself). With none,
   "(sound: not found)":

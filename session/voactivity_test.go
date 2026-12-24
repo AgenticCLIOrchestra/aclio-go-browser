@@ -168,6 +168,54 @@ func TestVoiceOverActivitySwitchAnnouncements(t *testing.T) {
 	}
 }
 
+// An activity with HotSpots keeps its own hot spots while in force, per tab
+// and URL, for the session; the session's own are back once it isn't. A
+// watched hot spot of the set not in force isn't said. One without
+// HotSpots uses the session's.
+func TestVoiceOverActivitySwitchHotSpots(t *testing.T) {
+	on, off := true, false
+	a := &announcer{
+		vo:   &voState{},
+		page: &fakePage{url: "http://site/a#x"},
+		voActivities: []preset.VoiceOverActivity{
+			{Name: "Spots", HotSpots: &on},
+			{Name: "Text", Punctuation: preset.VoiceOverPunctuationAll, HotSpots: &off},
+		},
+	}
+	voHotSpotsOf(a)[1] = voHotSpot{backend: 10, watched: true}
+	voSwitchActivity(a, "Spots")
+	if got := *voHotSpotsOf(a); got != (voHotSpots{}) || voHotSpotWatched(a, 10) {
+		t.Errorf("in Spots: hot spots %+v, 10 watched %v; want none", got, voHotSpotWatched(a, 10))
+	}
+	voHotSpotsOf(a)[2] = voHotSpot{backend: 20, watched: true}
+	if !voHotSpotWatched(a, 20) {
+		t.Errorf("in Spots: 20 not watched")
+	}
+	voSwitchActivity(a, "")
+	if got := *voHotSpotsOf(a); got[1].backend != 10 || got[2].backend != 0 || !voHotSpotWatched(a, 10) || voHotSpotWatched(a, 20) {
+		t.Errorf("left Spots: hot spots %+v, watched 10 %v 20 %v; want the session's", got, voHotSpotWatched(a, 10), voHotSpotWatched(a, 20))
+	}
+	voSwitchActivity(a, "Text")
+	if got := *voHotSpotsOf(a); got[1].backend != 10 {
+		t.Errorf("in Text (HotSpots false): hot spots %+v, want the session's", got)
+	}
+	voSwitchActivity(a, "Spots")
+	if got := *voHotSpotsOf(a); got[2].backend != 20 || got[1].backend != 0 {
+		t.Errorf("back in Spots: hot spots %+v, want its own", got)
+	}
+	a.page = &fakePage{url: "http://site/b"} // another URL: the activity's set there is empty
+	if got := *voHotSpotsOf(a); got != (voHotSpots{}) {
+		t.Errorf("in Spots at another URL: hot spots %+v", got)
+	}
+	// SetVoiceOverActivities with no VoiceOver state yet: nothing to swap.
+	b := &Browser{announcer: &announcer{page: &fakePage{url: "http://site/"}, voActivities: a.voActivities}}
+	voSwitchActivity(b.announcer, "Spots")
+	SetVoiceOverActivities(b, nil)
+	if VoiceOverActivity(b) != "" {
+		t.Errorf("after clearing without VoiceOver state: activity %q", VoiceOverActivity(b))
+	}
+}
+
 // SetVoiceOverActivities keeps the activities for the announcer to come,
 // and gives an announcer's settings back before replacing them.
 func TestSetVoiceOverActivities(t *testing.T) {

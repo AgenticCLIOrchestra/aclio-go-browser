@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.408.0] - 2026-12-24
+
+### Added
+- VoiceOver Activities can carry their own hot spots. Apple's 10.9 appendix lists "Verbosity, Voices, and Hot Spots" among an activity's settings and prints nothing more, so this is low confidence. `preset.VoiceOverActivity` has a new `HotSpots *bool`. When it is true, the activity keeps its own ten hot spots per tab and URL (fragment aside), as the session's are kept. While the activity is in force (by its website, or chosen with VO+X), every hot spot key uses the activity's set: VO+Shift+number, VO+number, VO+Command+number, VO+Command+Shift+number, the Hot Spot Chooser (VO+Shift+X), VO+} / VO+{, and dropping a marked item on hot spot N. When it stops being in force the session's own set is back. Hot spots set under the activity are kept for the session. A watched hot spot of the set not in force isn't announced: `voHotSpotWatched` reads the set in force, and each tab's page keeps its own marks (`voState.hotMarked`): `voFollowHotSpots` brings them in line with the set in force, both on an activity switch and when you enter a tab, by having the page (`announcer.go`'s `hotspot()`) stop watching the old set's watched items and watch the new set's (best effort). Nil or false keeps the session's hot spots, as before. `Included()` lists `HotSpots` when it is true, so the agent prompt's activity note and the VO+X result name it. `preset.Validate` counts an activity whose only setting is `HotSpots: false` as including nothing. What VoiceOver says is unchanged (the `voWords` confirmations). NVDA is unchanged: VO keys never reach it
+- Tests: `TestValidateCustom` accepts an activity with `HotSpots` alone and refuses one with `HotSpots: false` alone. `TestVoiceOverActivityFor` checks `Included()` with `HotSpots` true and false. The new `TestVoiceOverActivitySwitchHotSpots` swaps the session's and an activity's sets, and checks watched filtering, another URL, an activity with `HotSpots: false`, and `SetVoiceOverActivities` without VoiceOver state. `TestE2EVoiceOverActivities`' activity sets `HotSpots`. The test sets and watches a hot spot under it, then checks that VoiceOver's own settings (Default, chosen) don't list it, jump to it or announce its changes. It checks that the session's own hot spot isn't the activity's, that the activity's set and watch are back after VO+X+X, and that the activity's watch still works after Default watched and stopped watching the same item. A tab step checks that the activity's watch is announced again in tab 1 after a round trip through Default and tab 2. README updated
+
 ## [0.407.0] - 2026-12-24
 
 ### Added
@@ -5786,6 +5792,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.408.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.407.0...v0.408.0
 [0.407.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.2...v0.407.0
 [0.406.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.1...v0.406.2
 [0.406.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.406.0...v0.406.1

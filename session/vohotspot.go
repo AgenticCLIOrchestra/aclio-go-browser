@@ -34,6 +34,17 @@ import (
 //     rotor's Window Spots list: voWindowSpotItems), where VO-Command-Bracket
 //     keeps to the web spots the user set (voWebSpotKey).
 //   - With none, VoiceOver plays voSoundNotFound and says nothing.
+//   - An activity can carry its own hot spots (Apple's 10.9 appendix lists
+//     "Verbosity, Voices, and Hot Spots" among its settings; Apple prints
+//     nothing more: low confidence): with preset.VoiceOverActivity's
+//     HotSpots, while it is in force, every key above (and dropping a marked
+//     item on hot spot N) uses the activity's own set, per tab and URL, kept
+//     for the session; the session's own set is back once it isn't
+//     (voHotSetName). Each tab's page keeps its own marks (hotMarked); a
+//     switch, or entering a tab whose marks follow another set, unmarks
+//     the old set's watched items and marks the new set's
+//     (voFollowHotSpots), and a change of a set not in force
+//     isn't said (voHotSpotWatched).
 //
 // Apple prints none of what VoiceOver says for them: the confirmations
 // ("Hot spot 1 set"), the toggle's words, the chooser's name and items and
@@ -89,19 +100,111 @@ func voIsHotSpotKey(k key) bool {
 }
 
 // voHotSpotsOf are the hot spots of a's tab at its URL (without its
-// fragment), made when there are none yet.
+// fragment) in the set in force (voHotSetName), made when there are none
+// yet.
 func voHotSpotsOf(a *announcer) *voHotSpots {
 	url, _, _ := strings.Cut(a.page.URL(), "#")
-	if a.vo.hot == nil {
-		a.vo.hot = map[any]map[string]*voHotSpots{}
+	set := voHotSet(a, voHotSetName(a), true)
+	if set[a.page] == nil {
+		set[a.page] = map[string]*voHotSpots{}
 	}
-	if a.vo.hot[a.page] == nil {
-		a.vo.hot[a.page] = map[string]*voHotSpots{}
+	if set[a.page][url] == nil {
+		set[a.page][url] = &voHotSpots{}
 	}
-	if a.vo.hot[a.page][url] == nil {
-		a.vo.hot[a.page][url] = &voHotSpots{}
+	return set[a.page][url]
+}
+
+// voHotSetName is the name of the activity in force on a when it keeps its
+// own hot spots (preset.VoiceOverActivity's HotSpots), "" for the
+// session's own set.
+func voHotSetName(a *announcer) string {
+	if act, ok := voActivityOf(a, a.voAct.current); ok && act.HotSpots != nil && *act.HotSpots {
+		return act.Name
 	}
-	return a.vo.hot[a.page][url]
+	return ""
+}
+
+// voHotSet is hot spot set name of a's VoiceOver ("" for the session's own,
+// else an activity's), per tab then URL: made when there is none yet with
+// create, else perhaps nil.
+func voHotSet(a *announcer, name string, create bool) map[any]map[string]*voHotSpots {
+	if name == "" {
+		if a.vo.hot == nil && create {
+			a.vo.hot = map[any]map[string]*voHotSpots{}
+		}
+		return a.vo.hot
+	}
+	if a.vo.actHot[name] == nil && create {
+		if a.vo.actHot == nil {
+			a.vo.actHot = map[string]map[any]map[string]*voHotSpots{}
+		}
+		a.vo.actHot[name] = map[any]map[string]*voHotSpots{}
+	}
+	return a.vo.actHot[name]
+}
+
+// voHotSpotsIn are the hot spots of a's tab at its URL in set name, nil for
+// none.
+func voHotSpotsIn(a *announcer, name string) *voHotSpots {
+	if a.vo == nil || a.page == nil {
+		return nil
+	}
+	url, _, _ := strings.Cut(a.page.URL(), "#")
+	return voHotSet(a, name, false)[a.page][url]
+}
+
+// voSwitchHotSpots has the page follow a change of the hot spot set in
+// force from set from to set to (voSwitchActivity): the items watched in
+// from alone stop being watched, those watched in to are watched, at a's
+// tab and URL. Best effort: an item of another document isn't reached, and
+// voHotSpotWatched leaves out any change of a set not in force anyway.
+func voSwitchHotSpots(a *announcer, from, to string) {
+	if from == to {
+		return
+	}
+	watched := func(s *voHotSpots) []int {
+		var ids []int
+		if s != nil {
+			for _, h := range s {
+				if h.watched && h.backend != 0 {
+					ids = append(ids, h.backend)
+				}
+			}
+		}
+		return ids
+	}
+	old, next := watched(voHotSpotsIn(a, from)), watched(voHotSpotsIn(a, to))
+	for _, id := range old {
+		if !slices.Contains(next, id) {
+			voMarkHotSpot(a, id, false)
+		}
+	}
+	for _, id := range next {
+		if !slices.Contains(old, id) {
+			voMarkHotSpot(a, id, true)
+		}
+	}
+}
+
+// voFollowHotSpots has a's page follow the hot spot set in force: the page's
+// marks follow the set a.vo.hotMarked records for it ("" at first), and are
+// switched to the one in force when that differs (voSwitchHotSpots). Each tab
+// is its own page, so a set changed while another tab was active is caught up
+// when this one is entered (announcer.go), not only when the activity changes.
+func voFollowHotSpots(a *announcer) {
+	if a.vo == nil || a.page == nil {
+		return
+	}
+	now := voHotSetName(a)
+	was := a.vo.hotMarked[a.page]
+	if was == now {
+		return
+	}
+	voSwitchHotSpots(a, was, now)
+	if a.vo.hotMarked == nil {
+		a.vo.hotMarked = map[any]string{}
+	}
+	a.vo.hotMarked[a.page] = now
 }
 
 // voSpotItem is the item with backendDOMNodeId id as a spot command says
@@ -292,14 +395,13 @@ func voMarkHotSpot(a *announcer, id int, on bool) bool {
 	return res.Result.Value
 }
 
-// voHotSpotWatched reports whether a hot spot of a's tab at its URL watches
-// the item with backendDOMNodeId id.
+// voHotSpotWatched reports whether a hot spot of a's tab at its URL, in the
+// set in force (voHotSetName), watches the item with backendDOMNodeId id.
 func voHotSpotWatched(a *announcer, id int) bool {
-	if a.vo == nil || a.page == nil || id == 0 {
+	if id == 0 {
 		return false
 	}
-	url, _, _ := strings.Cut(a.page.URL(), "#")
-	spots := a.vo.hot[a.page][url]
+	spots := voHotSpotsIn(a, voHotSetName(a))
 	return spots != nil && slices.ContainsFunc(spots[:], func(s voHotSpot) bool { return s.backend == id && s.watched })
 }
 

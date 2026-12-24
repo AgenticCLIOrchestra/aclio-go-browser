@@ -1567,7 +1567,10 @@ const announcerJS = `(() => {
   // is, queues 'hotspot' with its new text (a field's or range's value,
   // else its text) and whether its live region speaks that already. A
   // change the cursor's own entries say (a value of the item under the
-  // cursor, a status it is in) is left to them.
+  // cursor, a status it is in) is left to them. Go keeps the Map on the
+  // hot spot set in force (an activity's own, or the session's): a switch,
+  // or entering a tab whose marks follow another set, unmarks the old
+  // set's watched items and marks the new set's (voFollowHotSpots).
   const hotSpots = new Map();
   const hotValue = (el) => {
     const t = el.localName;
@@ -2550,7 +2553,8 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			docLoaded(a, a.nvda, false)
 		}
 	}
-	voSyncActivity(a) // the tab's site's activity (voactivity.go)
+	voSyncActivity(a)   // the tab's site's activity (voactivity.go)
+	voFollowHotSpots(a) // this tab's marks follow the set in force, changed while it wasn't active
 	if a.vo != nil {
 		// And VoiceOver's cursor in this tab starts over (it follows focus
 		// there); its menus, Find field, label field and scrolling close with the document.
