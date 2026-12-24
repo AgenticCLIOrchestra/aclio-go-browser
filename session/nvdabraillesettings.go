@@ -42,7 +42,7 @@ import (
 //   - reviewRoutingMovesSystemCaret: routing the review cursor in browse
 //     mode's document moves its caret there too (ReviewTextInfoRegion's
 //     _routeToTextInfo, _routingShouldMoveSystemCaret).
-//   - textWrap (preset.NVDABrailleWindowEnd, preset.NVDABrailleWindowBack):
+//   - textWrap (preset.NVDABrailleWindowEndIn, preset.NVDABrailleWindowBack):
 //     where each window of the main buffer and of a message ends, with or
 //     without the continuation mark, and where scrolling back starts
 //     (_calculateWindowRowBufferOffsets, _set_windowEndPos); the scroll
@@ -172,6 +172,12 @@ func nvdaBrailleNormalize(a *announcer, w nvdaBrailleWrite) nvdaBrailleWrite {
 				if r.lines != nil {
 					nr.lines = append(nr.lines, r.lines[k])
 				}
+			}
+		}
+		if r.langs != nil {
+			nr.langs = nil
+			for j := nr.start; j < nr.end; j++ {
+				nr.langs = append(nr.langs, r.langs[min(max(orig(j)-r.start, 0), len(r.langs)-1)])
 			}
 		}
 		if r.inLen > 0 {

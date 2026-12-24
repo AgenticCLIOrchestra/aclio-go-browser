@@ -198,10 +198,10 @@ func TestNVDABrailleReadByParagraph(t *testing.T) {
 // "changedContext" scroll back over it as far as fits.
 func TestNVDABrailleFocusContextWindow(t *testing.T) {
 	text := "Main lmk navi lst Home lnk"
-	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, true, ""); got != 18 {
+	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, true, "", preset.NVDABrailleBuffer{}); got != 18 {
 		t.Errorf("scroll: window at %d, want 18", got)
 	}
-	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, false, ""); got != 0 {
+	if got := nvdaBrailleFocusWindow(text, 18, 0, 40, 0, false, "", preset.NVDABrailleBuffer{}); got != 0 {
 		t.Errorf("fill: window at %d, want 0", got)
 	}
 	// The paragraph start marker: a window starting within it starts at

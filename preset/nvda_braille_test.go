@@ -360,9 +360,11 @@ func TestNVDABrailleWindow(t *testing.T) {
 		{"", 36, false, line[:35], 36, 0},
 		{NVDABrailleTextWrapDefault, 36, false, line[:35], 36, 0},
 		{NVDABrailleTextWrapWordBoundaries, 36, false, line[:35], 36, 0},
-		// Not NVDA, which hyphenates (Pyphen); no hyphenation data here: as
-		// At word boundaries.
-		{NVDABrailleTextWrapSyllableBoundaries, 36, false, line[:35], 36, 0},
+		// At word or syllable boundaries: "abcdefg", the word cut at the
+		// edge, split where Pyphen's English (NVDA's default region
+		// language "en": its British patterns) hyphenates it, "ab-cdefg",
+		// with the mark; scrolling back as At word boundaries.
+		{NVDABrailleTextWrapSyllableBoundaries, 38, true, line[:38] + "⣀", 36, 0},
 		// Off: every cell filled, the word cut with no mark; back a
 		// display's width exactly.
 		{NVDABrailleTextWrapNone, 40, false, line[:40], 29, 0},
@@ -392,6 +394,69 @@ func TestNVDABrailleWindow(t *testing.T) {
 		if got, want := NVDABrailleWrapsAtWords(c.wrap), c.wrap != NVDABrailleTextWrapNone && c.wrap != NVDABrailleTextWrapMarkWordCuts; got != want {
 			t.Errorf("%q: wraps at words %v, want %v", c.wrap, got, want)
 		}
+	}
+	// At word or syllable boundaries with a real word: "cellular" (cells
+	// 35-42) crosses the edge at 40; Pyphen's English splits it
+	// cel-lu-lar (3 and 5), and 35+5 isn't before the edge, so the window
+	// ends after "cel" with the mark, and the next starts at "lular".
+	const words = "lnk Read about refreshable braille cellular and dot pins."
+	syl := NVDABrailleTextWrapSyllableBoundaries
+	langOf := func(l string) NVDABrailleBuffer {
+		return NVDABrailleBuffer{Lang: func(int) string { return l }}
+	}
+	for _, c := range []struct {
+		name string
+		text string
+		size int
+		b    NVDABrailleBuffer
+		end  int
+		cont bool
+	}{
+		{"default language", words, 40, NVDABrailleBuffer{}, 38, true},
+		{"en_US", words, 40, langOf("en_US"), 38, true},
+		{"en_AU (en's dictionary)", words, 40, langOf("en_AU"), 38, true},
+		// The language at the word's start (_getLanguageAtBufferPos(end)).
+		{"English from the word", words, 40, NVDABrailleBuffer{Lang: func(i int) string {
+			if i < 35 {
+				return "de"
+			}
+			return "en_US"
+		}}, 38, true},
+		// No dictionary here (Pyphen's German isn't embedded), none in
+		// Pyphen (Japanese), no language: the word boundary.
+		{"de", words, 40, langOf("de"), 35, false},
+		{"ja", words, 40, langOf("ja"), 35, false},
+		{"no language", words, 40, langOf(""), 35, false},
+		// The last point before the edge: 35+5 before 41.
+		{"41 cells", words, 41, NVDABrailleBuffer{}, 40, true},
+		// No point before the edge: 35+3 isn't before 38.
+		{"38 cells", words, 38, NVDABrailleBuffer{}, 35, false},
+		// No blank cell after the edge (brailleCells.index's ValueError):
+		// the word boundary, unless the buffer has one past the text (a
+		// TextInfoRegion's).
+		{"last word", words[:43], 40, NVDABrailleBuffer{}, 35, false},
+		{"last word, blank cell after", words[:43], 40, NVDABrailleBuffer{End: 44}, 38, true},
+	} {
+		end, cont := NVDABrailleWindowEndIn(c.text, 0, c.size, syl, c.b)
+		if end != c.end || cont != c.cont {
+			t.Errorf("syllables, %s: ends at %d (continued %v), want %d (%v)", c.name, end, cont, c.end, c.cont)
+		}
+		// The other settings don't look at the language nor the end.
+		for _, wrap := range []NVDABrailleTextWrap{"", NVDABrailleTextWrapWordBoundaries, NVDABrailleTextWrapNone, NVDABrailleTextWrapMarkWordCuts} {
+			e1, c1 := NVDABrailleWindowEndIn(c.text, 0, c.size, wrap, c.b)
+			if e2, c2 := NVDABrailleWindowEnd(c.text, 0, c.size, wrap); e1 != e2 || c1 != c2 {
+				t.Errorf("%q, %s: %d %v with the buffer, %d %v without", wrap, c.name, e1, c1, e2, c2)
+			}
+		}
+	}
+	if got, want := NVDABrailleWindow(words, 0, 40, syl), "lnk Read about refreshable braille cel⣀"; got != want {
+		t.Errorf("syllables: first window %q, want %q", got, want)
+	}
+	if got, want := NVDABrailleWindowIn(words, 38, 40, syl, langOf("en_US")), "lular and dot pins."; got != want {
+		t.Errorf("syllables: second window %q, want %q", got, want)
+	}
+	if got := NVDABrailleWindowBack(words, 38, 40, 0, syl); got != 0 {
+		t.Errorf("syllables: back from the second window: %d, want 0", got)
 	}
 	// A word longer than the display: Off cuts it with no mark, the others
 	// a cell early with it.

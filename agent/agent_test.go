@@ -1431,7 +1431,7 @@ func TestNVDABrailleGuide(t *testing.T) {
 	for wrap, want := range map[preset.NVDABrailleTextWrap]string{
 		preset.NVDABrailleTextWrapNone:               `"Text wrap" is "Off"`,
 		preset.NVDABrailleTextWrapMarkWordCuts:       `"Text wrap" is "Show mark when words are cut"`,
-		preset.NVDABrailleTextWrapSyllableBoundaries: `"Text wrap" is "At word or syllable boundaries"`,
+		preset.NVDABrailleTextWrapSyllableBoundaries: `"Text wrap" is "At word or syllable boundaries": each window ends at a word start, as At word boundaries, unless the word cut at the display's edge has a syllable (hyphenation) point before the edge in its language: then the window ends after that syllable with ⣀ (dots 7-8) after it`,
 		preset.NVDABrailleTextWrapWordBoundaries:     "",
 		preset.NVDABrailleTextWrapDefault:            "",
 	} {
@@ -1439,6 +1439,10 @@ func TestNVDABrailleGuide(t *testing.T) {
 		got := nvdaSettingsDiffGuide(p)
 		if want == "" && strings.Contains(got, "Text wrap") || want != "" && !strings.Contains(got, want) {
 			t.Errorf("text wrap %q: %q, want %q", wrap, got, want)
+		}
+		// The simulation hyphenates as NVDA does: no word of it not doing so.
+		if strings.Contains(got, "does not do") {
+			t.Errorf("text wrap %q: says the simulation doesn't hyphenate: %q", wrap, got)
 		}
 	}
 	s.BrailleTextWrap = ""
