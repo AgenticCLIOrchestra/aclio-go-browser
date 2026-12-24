@@ -670,9 +670,9 @@ func richTableKey(a *announcer, k key) string {
 	// editor's stands in for it, and the browse mode cursor is left as it
 	// was.
 	line, offset, anchor, anchorAt := st.line, st.offset, st.anchor, st.anchorAt
-	stack, cell, sel, tableSel := st.stack, st.cell, st.sel, st.tableSel
+	stack, cell, sel, tableSel, path := st.stack, st.cell, st.sel, st.tableSel, st.path
 	defer func() {
-		st.line, st.offset, st.anchor, st.anchorAt = line, offset, anchor, anchorAt
+		st.line, st.offset, st.anchor, st.anchorAt, st.path = line, offset, anchor, anchorAt, path
 		st.stack, st.cell, st.sel, st.tableSel = stack, cell, sel, tableSel
 	}()
 	st.line, st.offset, st.stack, st.cell, st.sel, st.tableSel = l, off, e.stack, e.cell, nil, e.tableSel

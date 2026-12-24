@@ -1346,6 +1346,57 @@ once(document.getElementById('feed'), () => {
 	}
 }
 
+// The page removing the list item under NVDA's browse mode cursor leaves
+// the cursor in the list, at the end of the item before (NVDA's
+// replaceSubtrees keeps it in the deepest of its old fields still there):
+// NVDA+ArrowUp reads that item, and ArrowDown leaves the list. A banner
+// above removed with the item doesn't send the cursor to whatever took its
+// old line number. VoiceOver hears nothing of it.
+func TestE2EBrowseCursorContentRemoved(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Cart</title>
+<p id="banner">We use cookies</p>
+<ul><li>Apples</li><li id="pears">Pears</li><li id="plums">Plums</li></ul>
+<p>After</p>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	type step struct {
+		key  string
+		want []string
+	}
+	steps := func(what string, cs []step) {
+		t.Helper()
+		for _, c := range cs {
+			nvda, vo, _ := browseStep(t, b, press(c.key))
+			if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+				t.Errorf("%s, %s: NVDA %q (VoiceOver %q), want NVDA %q", what, c.key, nvda, vo, c.want)
+			}
+		}
+	}
+	steps("arrowing", []step{
+		{"Control+Home", []string{"We use cookies"}},
+		{"ArrowDown", []string{"list", "with 3 items", "bullet", "Apples"}},
+		{"ArrowDown", []string{"bullet", "Pears"}},
+		{"ArrowDown", []string{"bullet", "Plums"}},
+	})
+	do(t, b, js(`document.getElementById('plums').remove()`))
+	time.Sleep(200 * time.Millisecond)
+	TakeAnnouncements(b)
+	steps("the last item removed", []step{
+		{"NVDA+ArrowUp", []string{"bullet", "Pears"}},
+		{"ArrowDown", []string{"out of list", "After"}},
+		{"ArrowUp", []string{"list", "with 2 items", "bullet", "Pears"}},
+	})
+	// The banner and the item under the cursor go together: the old line
+	// number (2) would be "After".
+	do(t, b, js(`document.getElementById('banner').remove(); document.getElementById('pears').remove()`))
+	time.Sleep(200 * time.Millisecond)
+	TakeAnnouncements(b)
+	steps("the banner and the item removed", []step{
+		{"NVDA+ArrowUp", []string{"bullet", "Apples"}},
+		{"ArrowDown", []string{"out of list", "After"}},
+	})
+}
+
 // Enter and Space on text right in <body> or <html> (whose object is the
 // document root) do nothing, as in NVDA: no pass-through, no click, and no
 // crash (focusedOf has no element there). A caret move over such text with

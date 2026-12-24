@@ -249,6 +249,113 @@ func TestVbufLines(t *testing.T) {
 	}
 }
 
+// When the page removes what the browse mode cursor is on, the cursor goes
+// into the deepest of its old ancestors still there, at about the same
+// place in it, as NVDA's VBufStorage_buffer_t::replaceSubtrees corrects
+// its selection: the last item gone leaves it on the item before, in the
+// list; a middle item gone, on the next; content above removed with it
+// doesn't send it to whatever took its old line number. An anchor still
+// there keeps its line, and a document's saved cursor is corrected too.
+func TestBrowseCursorContentRemoved(t *testing.T) {
+	page := func(removed ...string) *vbuf {
+		all := []cdpAXNode{
+			axn("1", "", "RootWebArea", true, "", "7", "2", "6"),
+			axn("7", "1", "paragraph", false, "", "71"),
+			axn("71", "7", "StaticText", true, "Cookie banner"),
+			axn("2", "1", "list", false, "", "3", "4", "5"),
+			axn("3", "2", "listitem", false, "", "31"),
+			axn("31", "3", "StaticText", true, "Apples"),
+			axn("4", "2", "listitem", false, "", "41"),
+			axn("41", "4", "StaticText", true, "Pears"),
+			axn("5", "2", "listitem", false, "", "51"),
+			axn("51", "5", "StaticText", true, "Plums"),
+			axn("6", "1", "paragraph", false, "", "61"),
+			axn("61", "6", "StaticText", true, "After"),
+		}
+		gone := func(id string) bool { return slices.Contains(removed, id) || slices.Contains(removed, id[:1]) }
+		var nodes []cdpAXNode
+		for _, n := range all {
+			if gone(n.NodeID) {
+				continue
+			}
+			n.ChildIDs = slices.DeleteFunc(slices.Clone(n.ChildIDs), gone)
+			n.BackendNodeID, _ = strconv.Atoi(n.NodeID)
+			nodes = append(nodes, n)
+		}
+		display := map[int]string{1: "block", 7: "block", 2: "block", 3: "list-item", 4: "list-item", 5: "list-item", 6: "block"}
+		return vbufFromNodes(nodes, pageDOM{display: display}, nil)
+	}
+	lineOf := func(buf *vbuf, text string) int {
+		t.Helper()
+		for l, ln := range buf.lines {
+			if lineText(ln) == text {
+				return l
+			}
+		}
+		t.Fatalf("no line %q (%d lines)", text, len(buf.lines))
+		return -1
+	}
+	inList := func(buf *vbuf, st *nvdaState) bool {
+		s, ok := segAt(buf, st.line, st.offset)
+		return ok && buf.isInside(s.node, buf.byBackend[2])
+	}
+	for _, c := range []struct {
+		name, on   string
+		offset     int
+		removed    []string
+		want       string
+		wantOffset int
+		wantInList bool
+	}{
+		// The list's relative offset (Plums' start) is past its end now:
+		// its last character, the end of Pears.
+		{"last item", "Plums", 2, []string{"5"}, "Pears", 4, true},
+		// Pears' start in the list is Plums' start now.
+		{"middle item", "Pears", 3, []string{"4"}, "Plums", 3, true},
+		{"banner and item", "Plums", 0, []string{"7", "5"}, "Pears", 4, true},
+		// Its anchor still there: on its line, whatever moved.
+		{"anchor kept", "Pears", 2, []string{"7"}, "Pears", 2, true},
+		{"after the list", "After", 1, []string{"5"}, "After", 1, false},
+	} {
+		old := page()
+		st := &nvdaState{}
+		setCursor(st, old, lineOf(old, c.on), c.offset)
+		buf := page(c.removed...)
+		check := func(how string, st *nvdaState) {
+			t.Helper()
+			fitCursor(st, buf)
+			clampCursor(st, buf)
+			if got := lineText(buf.lines[st.line]); got != c.want || st.offset != c.wantOffset || inList(buf, st) != c.wantInList {
+				t.Errorf("%s%s: cursor on %q offset %d (in the list %v), want %q offset %d (%v)", c.name, how, got, st.offset, inList(buf, st), c.want, c.wantOffset, c.wantInList)
+			}
+		}
+		saved := saveCursor(st)
+		check("", st)
+		// A document's cursor saved while another document had the focus
+		// (a dialog's, kept in docCursors) is corrected the same way.
+		other := &nvdaState{}
+		loadCursor(other, saved)
+		check(" (saved cursor)", other)
+		// Nothing more removed: it stays.
+		line, offset := st.line, st.offset
+		fitCursor(st, buf)
+		clampCursor(st, buf)
+		if st.line != line || st.offset != offset {
+			t.Errorf("%s: cursor moved to %d:%d on a second rebuild, want %d:%d", c.name, st.line, st.offset, line, offset)
+		}
+	}
+	// The path runs from the root to the cursor's text; with none there is
+	// nothing to correct.
+	old := page()
+	path := cursorPath(old, lineOf(old, "Plums"), 0)
+	if len(path) == 0 || path[0].id != 1 || path[len(path)-1].id != 51 {
+		t.Fatalf("path = %+v, want the root first and Plums' text last", path)
+	}
+	if _, _, ok := correctedCursor(page(), nil, 0); ok {
+		t.Errorf("correctedCursor with no path: ok")
+	}
+}
+
 func TestInsertForNVDAKey(t *testing.T) {
 	for in, want := range map[string]string{"NVDA+h": "Insert+h", "nvda+Control+F": "Insert+Control+F", "NVDA++": "Insert++", "Tab": "Tab", "Control+F": "Control+F", "NVDA": "Insert", "Insert": "Insert"} {
 		if got := insertForNVDAKey(in); got != want {

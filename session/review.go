@@ -59,14 +59,15 @@ type cursorState struct {
 	line, offset, anchor int
 	url                  string
 	stack                []int
+	path                 []cursorAncestor // see nvdaState.path
 }
 
 func saveCursor(st *nvdaState) cursorState {
-	return cursorState{line: st.line, offset: st.offset, anchor: st.anchor, url: st.url, stack: st.stack}
+	return cursorState{line: st.line, offset: st.offset, anchor: st.anchor, url: st.url, stack: st.stack, path: st.path}
 }
 
 func loadCursor(st *nvdaState, c cursorState) {
-	st.line, st.offset, st.anchor, st.url, st.stack = c.line, c.offset, c.anchor, c.url, c.stack
+	st.line, st.offset, st.anchor, st.url, st.stack, st.path = c.line, c.offset, c.anchor, c.url, c.stack, c.path
 }
 
 // withReview runs fn with the review cursor standing in for the browse mode
