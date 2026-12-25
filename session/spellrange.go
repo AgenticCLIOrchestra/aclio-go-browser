@@ -27,7 +27,7 @@ func spellRange(a *announcer, buf *vbuf, l, from, to int, descriptions bool) {
 		}
 		if pos > 0 { // the space lineText joins segments with
 			if pos-1 >= from && (to < 0 || pos-1 < to) {
-				items = append(items, spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), " ", descriptions)...)
+				items = append(items, spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), capPitch(a), " ", descriptions)...)
 			}
 		}
 		runes := []rune(s.text)
@@ -37,12 +37,12 @@ func spellRange(a *announcer, buf *vbuf, l, from, to int, descriptions bool) {
 		}
 		if lo < hi {
 			loc := localeFor(a, textLanguage(a, buf.nodes[s.node].lang))
-			items = append(items, spellItemsIn(localeOf(a), loc, settingsOf(a), string(runes[lo:hi]), descriptions)...)
+			items = append(items, spellItemsIn(localeOf(a), loc, settingsOf(a), capPitch(a), string(runes[lo:hi]), descriptions)...)
 		}
 		pos += utf8.RuneCountInString(s.text) + 1
 	}
 	if len(items) == 0 {
-		items = spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), "", descriptions)
+		items = spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), capPitch(a), "", descriptions)
 	}
 	sayNVDA(a, items...)
 }

@@ -64,7 +64,7 @@ k.addEventListener('input', (e) => {
 		do    action.Action
 		want  []string
 	}{
-		{"C", typeText("#k", "C"), []string{"C", "anada selected"}},
+		{"C", typeText("#k", "C"), []string{"(higher pitch)", "C", "anada selected"}},
 		{"a", press("a"), []string{"a", "nada selected instead"}},
 		{"n", press("n"), []string{"n", "ada selected instead"}},
 		{"Backspace", press("Backspace"), []string{"a", "selection removed"}},

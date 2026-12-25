@@ -706,7 +706,7 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 		// sounds. A focus change's utterances are kept by rememberFocusSpeech.
 		var text []string
 		for _, it := range items {
-			if it.NVDA && !strings.HasPrefix(it.Text, "(sound: ") && it.Text != "(beep)" {
+			if it.NVDA && !strings.HasPrefix(it.Text, "(sound: ") && it.Text != "(beep)" && !isPitchMark(it.Text) {
 				text = append(text, it.Text)
 			}
 		}

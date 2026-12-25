@@ -324,7 +324,7 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	if want := []string{"caps lock on"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("CapsLock: NVDA %q, want %q", nvda, want)
 	}
-	if nvda, _, _ := browseStep(t, b, press("a")); !reflect.DeepEqual(nvda, []string{"A"}) {
+	if nvda, _, _ := browseStep(t, b, press("a")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "A"}) {
 		t.Errorf("a with Caps Lock: NVDA %q, want A", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, press("Shift+B")); !reflect.DeepEqual(nvda, []string{"b", lowercaseCapsBeep}) {
@@ -332,7 +332,7 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	}
 	// type types as the keys would: Caps Lock swaps the case, so "C" is a
 	// capital, no beep; "C" types a lowercase "c", which beeps.
-	if nvda, _, _ := browseStep(t, b, typeText("#f", "c")); !reflect.DeepEqual(nvda, []string{"C"}) {
+	if nvda, _, _ := browseStep(t, b, typeText("#f", "c")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "C"}) {
 		t.Errorf("typed c with Caps Lock: NVDA %q, want C", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, typeText("#f", "C")); !reflect.DeepEqual(nvda, []string{"c", lowercaseCapsBeep}) {
@@ -383,7 +383,7 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Shift+G")); !reflect.DeepEqual(nvda, []string{"g", lowercaseCapsBeep}) {
 		t.Errorf("Shift+G after CapsLock twice: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, typeText("#f", "h")); !reflect.DeepEqual(nvda, []string{"H"}) {
+	if nvda, _, _ := browseStep(t, b, typeText("#f", "h")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "H"}) {
 		t.Errorf("typed h after CapsLock twice: NVDA %q, want H", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, press("CapsLock"), press("CapsLock")); !reflect.DeepEqual(nvda, []string{"caps lock off"}) {

@@ -13,6 +13,8 @@ import (
 
 // NVDA's capital letter settings (sayCapForCapitals, beepForCapitals) as a
 // capital is spelled: typed, and moved onto by character in browse mode.
+// The pitch change (capPitchChange, 30 by default) wraps the beep and
+// "cap", so its marker comes first.
 func TestE2ECapitals(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -25,17 +27,18 @@ func TestE2ECapitals(t *testing.T) {
 	set.SayCapForCapitals, set.BeepForCapitals = true, true
 	SetNVDASettings(b, &set)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); !reflect.DeepEqual(nvda, []string{"(sound: capital beep)", "cap", "B"}) {
+	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "(sound: capital beep)", "cap", "B"}) {
 		t.Errorf("ArrowRight onto B: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Tab"))
-	if nvda, _, _ := browseStep(t, b, press("Shift+Z")); !reflect.DeepEqual(nvda, []string{"(sound: capital beep)", "cap", "Z"}) {
+	if nvda, _, _ := browseStep(t, b, press("Shift+Z")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "(sound: capital beep)", "cap", "Z"}) {
 		t.Errorf("typed Z: NVDA %q", nvda)
 	}
 }
 
 // Delayed character descriptions (delayedCharacterDescriptions): moving by
-// character, the character's description follows it, without "cap"; a
+// character, the character's description follows it, without "cap" but at
+// the capital's pitch (getSingleCharDescription keeps capPitchChange); a
 // typed character gets none.
 func TestE2EDelayedDescriptions(t *testing.T) {
 	e2e(t)
@@ -53,7 +56,7 @@ func TestE2EDelayedDescriptions(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"ArrowRight", []string{"cap", "B", "Bravo"}},
+		{"ArrowRight", []string{"(higher pitch)", "cap", "B", "(higher pitch)", "Bravo"}},
 		{"ArrowRight", []string{"comma"}}, // no description
 		{"Home", []string{"a", "Alfa"}},
 	} {
@@ -68,4 +71,38 @@ func TestE2EDelayedDescriptions(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("ArrowLeft")); !reflect.DeepEqual(nvda, []string{"x", "Xray"}) {
 		t.Errorf("ArrowLeft in the field: NVDA %q", nvda)
 	}
+
+	// NVDA's defaults otherwise (no "cap", no beep): the raised pitch is
+	// all that tells B from b, on the letter and its description; a
+	// negative change lowers it; 0, or the No speech synthesizer (no
+	// PitchCommand), none.
+	for _, c := range []struct {
+		name  string
+		pitch int
+		synth synthDriver
+		b     []string
+	}{
+		{"defaults", 30, synthOneCore, []string{"(higher pitch)", "B", "(higher pitch)", "Bravo"}},
+		{"-20", -20, synthOneCore, []string{"(lower pitch)", "B", "(lower pitch)", "Bravo"}},
+		{"0", 0, synthOneCore, []string{"B", "Bravo"}},
+		{"No speech", 30, synthSilence, nil},
+	} {
+		set := preset.NVDADefaults()
+		set.DelayedCharacterDescriptions = true
+		preset.SetNVDAInert(&set, preset.NVDACapPitchChange, c.pitch)
+		SetNVDASettings(b, &set)
+		b.announcer.mu.Lock()
+		setSynth(b.nvda, c.synth)
+		b.announcer.mu.Unlock()
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+		if nvda, _, _ := browseStep(t, b, press("ArrowRight")); len(nvda)+len(c.b) > 0 && !reflect.DeepEqual(nvda, c.b) {
+			t.Errorf("%s: ArrowRight onto B: NVDA %q, want %q", c.name, nvda, c.b)
+		}
+		if nvda, _, _ := browseStep(t, b, press("Home")); c.synth != synthSilence && !reflect.DeepEqual(nvda, []string{"a", "Alfa"}) {
+			t.Errorf("%s: Home onto a: NVDA %q", c.name, nvda)
+		}
+	}
+	b.announcer.mu.Lock()
+	setSynth(b.nvda, synthOneCore)
+	b.announcer.mu.Unlock()
 }

@@ -19,7 +19,7 @@ func TestE2EReviewToSelection(t *testing.T) {
 		t.Errorf("nothing selected: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Shift+Control+ArrowRight"), press("Shift+Control+ArrowRight")) // "Read the "
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+Home")); !reflect.DeepEqual(nvda, []string{"R"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+Home")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "R"}) {
 		t.Errorf("NVDA+Alt+Home: NVDA %q", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, press("Numpad3")); !reflect.DeepEqual(nvda, []string{"e"}) {

@@ -738,7 +738,10 @@ const (
 	NVDAAutoCheckForUpdates      NVDAInertSetting = "autoCheck"
 	NVDAUpdateStartupNotify      NVDAInertSetting = "startupNotification"
 	NVDAPreventDisplayTurningOff NVDAInertSetting = "preventDisplayTurningOff"
-	// Speech.
+	// Speech. capPitchChange is kept here, its value where the settings
+	// dialog and profiles have it, but isn't inert: NVDA spells a capital
+	// at that pitch change (session's capItems marks it "(higher pitch)" /
+	// "(lower pitch)"), with a synthesizer supporting PitchCommand.
 	NVDACapPitchChange           NVDAInertSetting = "capPitchChange"
 	NVDAUseSpellingFunctionality NVDAInertSetting = "useSpellingFunctionality"
 	// Braille ([braille]): the tables (NVDA translates and back-translates

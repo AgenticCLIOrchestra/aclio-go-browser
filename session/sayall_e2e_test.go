@@ -446,11 +446,11 @@ func TestE2EBrowseableMessages(t *testing.T) {
 		{"ArrowRight", []string{"e"}},
 		{"Control+ArrowRight", []string{"world"}},
 		{"Control+ArrowRight", []string{"dot"}},
-		{"ArrowRight", []string{"S"}}, // no character between the lines
+		{"ArrowRight", []string{"(higher pitch)", "S"}}, // no character between the lines
 		{"ArrowLeft", []string{"dot"}},
 		{"Control+ArrowRight", []string{"Second"}},
 		{"End", []string{"e"}},
-		{"Home", []string{"S"}},
+		{"Home", []string{"(higher pitch)", "S"}},
 		{"ArrowDown", []string{"Second line"}}, // the last line: it stays
 		{"Control+ArrowLeft", []string{"dot"}},
 		{"Control+Home", []string{"Hello world."}},
@@ -462,7 +462,7 @@ func TestE2EBrowseableMessages(t *testing.T) {
 		{"Shift+ArrowLeft", []string{"l unselected"}},
 		{"ArrowRight", []string{"l", "He unselected"}},
 		{"Shift+End", []string{"llo world. selected"}},
-		{"Home", []string{"H", "llo world. unselected"}},
+		{"Home", []string{"(higher pitch)", "H", "llo world. unselected"}},
 		{"Control+c", []string{"No selection"}},
 		{"Control+a", []string{"Hello world. Second line selected"}},
 		{"Control+c", []string{"Copied to clipboard: Hello world. Second line"}},

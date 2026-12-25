@@ -777,6 +777,16 @@ shown as "(sound: default beep)" in NVDA's feed, once per character. That is
 how NVDA users find out they aren't in a field: move focus into the field
 first. It is a sound, heard in any speech mode.
 
+When NVDA spells a capital letter (moving onto it by character, typing it,
+the review cursor's character, a second press of a reading command), it
+speaks it at a higher pitch, shown as "(higher pitch)" just before it in
+NVDA's feed: "(higher pitch)", "B" is a capital B, a plain "b" lowercase.
+The delayed description that follows a capital ("(higher pitch)", "Bravo")
+keeps the pitch. "(lower pitch)" means the pitch change is set to lower it;
+with it set to 0, or the No speech synthesizer, there is no marker. It comes
+before the capital's beep and "cap" when those are on. Text read as words
+and lines is never marked: a pitch change doesn't tell capitals there.
+
 NVDA+Space from browse mode to focus mode first moves the page's focus to
 the focusable element at NVDA's reading cursor, as NVDA does: the mode's
 sound, then that element spoken as focus ("Submit", "button"), and the keys

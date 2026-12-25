@@ -34,7 +34,7 @@ func TestE2EDetailMoves(t *testing.T) {
 		{"Control+ArrowRight", []string{"dot"}}, // NVDA's word: punctuation alone, spelled
 		{"Control+ArrowRight", []string{"list", "with 2 items", "list item", "level 1", "bullet"}},
 		{"ArrowRight", []string{"space"}},
-		{"ArrowRight", []string{"A"}},
+		{"ArrowRight", []string{"(higher pitch)", "A"}},
 		{"Control+ArrowRight", []string{"list item", "level 1", "bullet"}}, // the next item: a list item says nothing leaving it
 		{"ArrowLeft", []string{"list item", "level 1", "s"}},
 	})

@@ -111,7 +111,7 @@ func TestE2EFind(t *testing.T) {
 	}
 	browseStep(t, b, press("NVDA+s")) // talk
 	// Case ignored, "E" finds the "e" of "Apples", read from there.
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), typeKeys("E"), press("Enter")); !reflect.DeepEqual(nvda, append(append(dialog, "selected s"), "E", "list", "with 2 items", "es")) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), typeKeys("E"), press("Enter")); !reflect.DeepEqual(nvda, append(append(dialog, "selected s"), "(higher pitch)", "E", "list", "with 2 items", "es")) {
 		t.Errorf("E: NVDA %q", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F3")); !reflect.DeepEqual(nvda, []string{"out of list", "same page", "link", "erms", "first."}) {

@@ -50,7 +50,7 @@ func TestE2ENVDAOcr(t *testing.T) {
 	step("ArrowRight", []string{"e"}, "ArrowRight")
 	step("Control+ArrowRight", []string{"home"}, "Control+ArrowRight")
 	step("End", []string{"line feed"}, "End")
-	step("Home", []string{"W"}, "Home")
+	step("Home", []string{"(higher pitch)", "W"}, "Home")
 	step("Shift+Control+ArrowRight", []string{"Welcome selected"}, "Shift+Control+ArrowRight")
 	step("NVDA+Shift+ArrowUp", []string{"Welcome selected"}, "NVDA+Shift+ArrowUp")
 	step("ArrowDown", []string{"blank", "Welcome unselected"}, "ArrowDown")
