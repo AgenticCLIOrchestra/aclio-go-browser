@@ -1650,7 +1650,7 @@ func voReaches(buf *vbuf, n, scope int) bool {
 	if buf.nodes[n].ax.Ignored {
 		return false
 	}
-	if _, ok := buf.lineOf[n]; !ok {
+	if !voOnLine(buf, n) {
 		return false
 	}
 	return scope < 0 || buf.isInside(n, scope)
@@ -1750,7 +1750,7 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 		}
 		if def.text {
 			if buf.nodes[n].internal == "StaticText" && voStop(buf, n) {
-				t := voNodeText(buf, n)
+				t := voBufText(buf, n)
 				l.items = append(l.items, voItem{node: n, text: t, name: t})
 			}
 			continue
@@ -2878,7 +2878,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 	switch {
 	case moved:
 	case buf.nodes[n].internal == "StaticText":
-		sayVO(a, voPageItems(a, buf, n, voNodeText(buf, n))...)
+		sayVO(a, voPageItems(a, buf, n, voBufText(buf, n))...)
 	default:
 		fe := objectElement(buf, n)
 		spoken := voCursorAnnounce(a, fe, nil)
@@ -2908,7 +2908,7 @@ func voStop(buf *vbuf, n int) bool {
 	if vn.ax.Ignored || vn.ax.BackendNodeID == 0 {
 		return false
 	}
-	if _, ok := buf.lineOf[n]; !ok {
+	if !voOnLine(buf, n) {
 		return false
 	}
 	for p := vn.parent; p >= 0; p = buf.nodes[p].parent {
@@ -2917,7 +2917,7 @@ func voStop(buf *vbuf, n int) bool {
 		}
 	}
 	if vn.internal == "StaticText" {
-		return voNodeText(buf, n) != ""
+		return voBufText(buf, n) != ""
 	}
 	if vn.field.ChromeRole == voSvgRole {
 		// An <svg> root, layout to NVDA, is an image to VoiceOver (voIsImage).
@@ -2928,6 +2928,31 @@ func voStop(buf *vbuf, n int) bool {
 		return true
 	}
 	return false
+}
+
+// voOnLine reports whether buffer node n is on one of the buffer's lines. A
+// text node of no-break spaces alone (voNbspRun) puts no text on a line,
+// but is a stop where its parent is ("space", NHS.UK Frontend issue #2270;
+// medium-low confidence): the rotor's Static Text list has it.
+func voOnLine(buf *vbuf, n int) bool {
+	if _, ok := buf.lineOf[n]; ok {
+		return true
+	}
+	vn := buf.nodes[n]
+	if vn.internal != "StaticText" || vn.ax.Name == nil || !voNbspRun(vn.ax.Name.Value) || vn.parent < 0 {
+		return false
+	}
+	_, ok := buf.lineOf[vn.parent]
+	return ok
+}
+
+// voBufText is buffer node n's text as the VoiceOver cursor says it
+// (voNodeText), a text node of no-break spaces alone "space" (voSpaceText).
+func voBufText(buf *vbuf, n int) string {
+	if vn := buf.nodes[n]; vn.internal == "StaticText" && vn.ax.Name != nil && voNbspRun(vn.ax.Name.Value) {
+		return voSpaceText(vn.ax.Name.Value)
+	}
+	return voNodeText(buf, n)
 }
 
 // voNodeText is buffer node n's text: a text node's own, else its content.
@@ -3346,7 +3371,10 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 	}
 	switch n.role {
 	case "StaticText":
-		if strings.TrimSpace(n.name) == "" {
+		if strings.TrimSpace(n.name) == "" && !voNbspRun(n.name) {
+			// A run of no-break spaces alone is a stop, said "space"
+			// (voNbspRun, NHS.UK Frontend issue #2270; medium-low
+			// confidence); other white space isn't.
 			return voSkip
 		}
 		if voInCaptionText(t, i) {
@@ -6438,6 +6466,11 @@ func voItemLine(t *voTree, n int) string {
 // line, else the item's text, "link" before a link's.
 func voLine(a *announcer, t *voTree, n int) string {
 	node := t.nodes[n]
+	if node.role == "StaticText" && voNbspRun(node.name) {
+		// A run of no-break spaces alone: "space" (voSpaceText), not the
+		// drawn line's raw spaces.
+		return voStaticText(t, n)
+	}
 	if node.role != "StaticText" || node.backend == 0 {
 		if voBlockRoles[node.role] && !node.ignored {
 			// A block item: its own text with "link" before each link's,

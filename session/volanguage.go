@@ -269,7 +269,9 @@ func voItemInLang(a *announcer, t *voTree, n int, items []string) []string {
 			texts[s] = true
 		}
 	}
-	if t.nodes[n].role == "StaticText" {
+	if t.nodes[n].role == "StaticText" && !voNbspRun(t.nodes[n].name) {
+		// A run of no-break spaces' "space" is VoiceOver's own word
+		// (voSpaceText), not the page's text in its language.
 		if s := strings.TrimSpace(voStaticText(t, n)); s != "" {
 			texts[s] = true
 		}

@@ -210,6 +210,54 @@ func TestVoTreeItems(t *testing.T) {
 	if voTreeKind(tr, tr.byID["10"]) != voSkip {
 		t.Error("an image with no name is skipped")
 	}
+	// A text run of no-break spaces alone (an &nbsp; in a span, a ::before's
+	// "\00a0") is a stop of its own, said "space" (NHS.UK Frontend issue
+	// #2270); a run of ordinary white space isn't. A heading's name is said
+	// as Chromium computes it, its no-break spaces kept.
+	nb := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Page", "2", "3", "c"),
+		voAXNode("2", "heading", false, "Search\u00a0 all content\u00a0", "2a", "2b", "2c"),
+		voAXNode("3", "paragraph", false, "", "3a", "3b", "3c", "3d", "3e"),
+		voAXNode("2a", "StaticText", true, "Search"),
+		voAXNode("2b", "StaticText", true, "\u00a0"),
+		voAXNode("2c", "StaticText", true, " all content"),
+		voAXNode("3a", "StaticText", true, "Call"),
+		voAXNode("3b", "StaticText", true, "\u00a0"),
+		voAXNode("3c", "StaticText", true, " "),
+		voAXNode("3d", "StaticText", true, " \u00a0\u00a0 "),
+		voAXNode("3e", "StaticText", true, "now"),
+		voAXNode("c", "StaticText", true, ""),
+	})
+	var nbIDs []string
+	for _, n := range voFlat(nb, nb.root, nil) {
+		nbIDs = append(nbIDs, nb.nodes[n].id)
+	}
+	if got := nbIDs; !reflect.DeepEqual(got, []string{"2", "3a", "3b", "3d", "3e"}) {
+		t.Errorf("no-break space stops %q, want the heading, Call, the two no-break space runs and now", got)
+	}
+	if voTreeKind(nb, nb.byID["3c"]) != voSkip || voTreeKind(nb, nb.byID["c"]) != voSkip {
+		t.Error("a run of plain white space, or an empty text, is no stop")
+	}
+	for _, id := range []string{"3b", "3d"} {
+		if got := voStaticText(nb, nb.byID[id]); got != "space" {
+			t.Errorf("no-break space run %s said %q, want \"space\"", id, got)
+		}
+	}
+	// The cursor says the heading by Chromium's name, its no-break spaces kept
+	// (the e2e test checks the speech); voTreeText, the text commands' joining
+	// of the runs inside it, is collapsed as before.
+	if got := nb.nodes[nb.byID["2"]].name; got != "Search\u00a0 all content\u00a0" {
+		t.Errorf("heading name %q, want Chromium's name with its no-break spaces kept", got)
+	}
+	if got := voTreeText(nb, nb.byID["2"]); got != "Search all content" {
+		t.Errorf("heading's runs joined %q, want Search all content", got)
+	}
+	if got := voStaticText(nb, nb.byID["3a"]); got != "Call" {
+		t.Errorf("text %q, want Call", got)
+	}
+	if !voNbspRun("\u00a0") || voNbspRun(" ") || voNbspRun("") || voNbspRun("a\u00a0") || collapseSpace("\u00a0") != "" {
+		t.Error("voNbspRun: a run of no-break spaces alone; collapseSpace unchanged")
+	}
 	// VoiceOver's Navigate Images: With Descriptions (the default, above)
 	// skips the image with no name; Never skips both images, Always neither.
 	// A focusable image is an item whatever the setting.

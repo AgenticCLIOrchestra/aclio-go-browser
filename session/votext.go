@@ -543,11 +543,45 @@ func voNoteMisspelled(a *announcer, t *voTree) {
 	}
 }
 
-// voStaticText is static text n's text (white space collapsed), with
-// "misspelled" (or its tone) before each misspelled word when VoiceOver
-// says so (voNoteMisspelled).
+// voNbspRun reports whether s, a static text's name, is a run of no-break
+// spaces (U+00A0) alone, other white space allowed around them: VoiceOver
+// with Chrome stops on it as an item of its own and says "space"
+// (voSpaceText). NHS.UK Frontend issue #2270
+// (https://github.com/nhsuk/nhsuk-frontend/issues/2270, 21 Dec 2026):
+// VoiceOver with Chrome on macOS "now announces 'space' for CSS ::before
+// and ::after inserted non-breaking spaces" (`content: "\00a0"`), heard as
+// "Heading level 2 [space] … Immediate action required: [space]", an
+// `&nbsp;` in the HTML the same, because Chromium exposes them "as
+// standalone static text nodes" where WebKit merges or ignores them (so
+// Safari says nothing). Empty alt text (`content: "\00a0" / ""`) takes the
+// text node away, so it isn't a stop. A single report naming no versions:
+// medium-low confidence. A run of ordinary collapsible white space isn't
+// one (Chromium leaves it out of the tree anyway). Only the VoiceOver
+// cursor's text stops change: a heading's, link's or control's name is
+// said as Chromium computes it, as before, and NVDA, reading its own
+// buffer, is unchanged.
+func voNbspRun(s string) bool {
+	return strings.ContainsRune(s, '\u00a0') && strings.TrimSpace(s) == ""
+}
+
+// voSpaceText is a static text's name s as the VoiceOver cursor says it:
+// white space collapsed (collapseSpace), a run of no-break spaces alone
+// "space" (voNbspRun; voWords, which a locale can override). It is
+// VoiceOver's only: collapseSpace, which NVDA and the snapshot use, is
+// left as it is.
+func voSpaceText(s string) string {
+	if voNbspRun(s) {
+		return voWords["space"]
+	}
+	return collapseSpace(s)
+}
+
+// voStaticText is static text n's text (white space collapsed, a run of
+// no-break spaces alone "space": voSpaceText), with "misspelled" (or its
+// tone) before each misspelled word when VoiceOver says so
+// (voNoteMisspelled).
 func voStaticText(t *voTree, n int) string {
-	s := collapseSpace(t.nodes[n].name)
+	s := voSpaceText(t.nodes[n].name)
 	return voMarkMisspelled(s, t.misspelled[n], t.misspelledMark)
 }
 
