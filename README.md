@@ -383,7 +383,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   `::before { content: "\00a0" }` the same. Chromium exposes such runs, an `&nbsp;` or a pseudo-element's, as
   standalone static text, which VoiceOver with Chrome reads; WebKit merges or ignores them, so Safari says nothing
   ([NHS.UK Frontend issue #2270](https://github.com/nhsuk/nhsuk-frontend/issues/2270), 21 Dec 2026: "Heading level 2
-  [space] … Immediate action required: [space]"; a single report naming no versions, medium-low confidence). It is
+  'space' … Immediate action required: 'space'"; a single report naming no versions, medium-low confidence). It is
   said so by VO+ArrowRight / VO+ArrowLeft, VO+A, VO+B, VO+Shift+W, VO+L and the rotor's Static Text list (an `&nbsp;`'s;
   a pseudo-element's text, with no DOM node, isn't listed, as no generated text is). Empty alt text
   (`content: "\00a0" / ""`) takes the run out of the tree, so there is no stop. A run of ordinary white space is no
