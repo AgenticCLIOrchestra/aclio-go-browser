@@ -40,6 +40,9 @@ func nvdaWindowOpen(st *nvdaState) bool {
 // queues them: nothing is said when the window closes. Chrome's own UI
 // (the address bar, a JavaScript dialog) is the same application: the
 // page's events are accepted there. VoiceOver has no such windows.
+//
+// Not covered yet: the page's focus moving and a state or name change of the
+// focused element, which NVDA drops too.
 func pageInBackground(st *nvdaState) bool {
 	return st != nil && (nvdaWindowOpen(st) || st.message != nil)
 }

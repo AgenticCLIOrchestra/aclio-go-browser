@@ -680,6 +680,12 @@ func TestProgressUpdate(t *testing.T) {
 	if got := progressBarChange(nil, st, "Step 2", true, onScreen, noPlace); got != nil {
 		t.Errorf("focused, in the background = %q, want nothing", got)
 	}
+	// The value isn't recorded: once the window closes, the same value beeps.
+	st.dialog = nil
+	if got := progressBarChange(nil, st, "40", false, onScreen, at(here)); !reflect.DeepEqual(got, []string{"(sound: progress beep 40%)"}) {
+		t.Errorf("the window closed after a dropped value = %q, want a beep", got)
+	}
+	st = &nvdaState{settings: preset.NVDADefaults(), dialog: &elementsList{}}
 	st.settings.ReportBackgroundProgressBars = true
 	if got := progressBarChange(nil, st, "40", true, onScreen, at(here)); !reflect.DeepEqual(got, []string{"(sound: progress beep 40%)"}) {
 		t.Errorf("in the background, background bars on = %q, want a beep", got)

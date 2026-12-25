@@ -98,6 +98,10 @@ func menuStartNVDA(a *announcer, src queueSource, m menuEntry, inFrame func(*pre
 	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
 		return
 	}
+	// shouldAcceptEvent drops menuStart from a background window.
+	if pageInBackground(a.nvda) {
+		return
+	}
 	// Focus went to a menu or menu item in the batch (lastQueuedFocusObject
 	// is the focus processed last).
 	if m.Moved && a.last != nil && preset.NVDAMenuFocus(a.last) {
