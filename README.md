@@ -4074,7 +4074,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `sound` (NVDA's error sound, "(sound: text error)", instead), `speechAndSound` (the sound, then "spelling error") or
   `braille` (nothing spoken); "out of spelling error" is said with speech or sound. A table Chromium guesses is only for layout (its `LayoutTable` role:
   no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T skips it and table
-  navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off) reads it as a table.
+  navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off) reads it as a table; a key `Gestures` binds to `toggleIncludeLayoutTables` toggles it in browse mode ("layout tables on" / "layout tables off").
 - **Font formatting while reading:** `ReportFontName`, `ReportFontSize`, `ReportFontAttributes` (bold, italic,
   strikethrough, underlined), `ReportSuperscriptsAndSubscripts`, `ReportColor` and `ReportAlignment` (NVDA's
   `reportFontName` and the rest, all off by default) have reading say what changed as it enters text formatted
@@ -4207,8 +4207,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   disabling it play its sounds), so a test can start with the warning or the sounds off (see the screen curtain, under
   Keys). Base-only, as NVDA's `[screenCurtain]` section is: no profile overrides them. VoiceOver hears none of it.
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
-  navigation scripts (see bindable quick navigation in the browse mode section) and to `globalCommands`' unbound
-  scripts. The Input Gestures dialog (below) changes them in a session; NVDA+Control+R and factory
+  navigation scripts (see bindable quick navigation in the browse mode section), to `globalCommands`' unbound
+  scripts and to NVDA's default-bound commands, and unbinds those commands' default keys (`"None"`). The Input Gestures dialog (below) changes them in a session; NVDA+Control+R and factory
   defaults keep them, as NVDA reloads `gestures.ini` as it is.
   - **The Input Gestures dialog** (`InputGesturesDialog`): the NVDA menu's Preferences > Input gestures... and the
     script `activateInputGesturesDialog` ("Shows the NVDA input gestures dialog"; `Gestures` binds it; "Action
@@ -4216,9 +4216,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
     (keys go to it, not the page; VoiceOver hears none of it). Opening it already open goes back to it; alongside
     another of NVDA's windows isn't simulated.
     - It lists the scripts a key can be given here, those `Gestures` binds: browse mode's quick navigation without a key
-      (under "Browse mode") and `preset.NVDAGlobalScripts`, each under its category ("Document formatting", "System
-      caret", …; `preset.NVDAScriptCategory`). NVDA's other scripts, whose keys aren't simulated as bindable (validation
-      refuses them), aren't listed; "Emulated system keyboard keys" lists the braille keyboard's modifier toggles alone (not the
+      (under "Browse mode"), `preset.NVDAGlobalScripts`, and NVDA's default-bound commands the simulation runs
+      (`preset.NVDABoundScripts`, with documentBase's toggleIncludeLayoutTables), each under its category ("Browse
+      mode", "Document formatting", "System caret", "System status", …; `preset.NVDAScriptCategory`), with the user's
+      gestures, then its default gestures ("NVDA+f7 (keyboard, all layouts)" under the Elements List). Removing a
+      default gesture saves it as `"None"` on OK, which unbinds it; adding it back drops the `"None"`. A user gesture hides the default for its key only in the same class (NVDA keys them per class); `Gestures` holds one script per key, so the dialog refuses to remove a default whose key is bound to a script of another class (and to give a key whose default is removed, saved or in this dialog, to one). NVDA's other
+      scripts, whose keys aren't simulated as bindable (validation refuses them), aren't listed; "Emulated system keyboard keys" lists the braille keyboard's modifier toggles alone (not the
       system keys NVDA lets a gesture emulate). Its controls: the "Filter by:" edit,
       the tree, "Add", "Change", "Remove" and "Reset to factory defaults", then OK and Cancel.
     - The tree (`_GesturesTree`) has the focus as it opens, on its first category (a tree view takes its first item as
@@ -4712,6 +4715,32 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
   NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change.
+
+  `NVDASettings.Gestures` also gives another key to, or unbinds, NVDA's commands it ships with a key whose feature the
+  simulation runs (`preset.NVDABoundScripts`), by NVDA's script names: browse mode's (`browseMode.py`'s
+  `__gestures` and quick navigation letters: `"nextHeading"`, `"previousHeading2"`, `"nextLink"`, `"elementsList"`,
+  `"toggleSingleLetterNav"`, `"activatePosition"`, `"moveToStartOfContainer"`, `"movePastEndOfContainer"`,
+  `"toggleScreenLayout"`, `"toggleNativeAppSelectionMode"`), cursorManager's find commands (`"find"`, `"findNext"`,
+  `"findPrevious"`), virtualBuffers' `"refreshBuffer"`, the document's table navigation (`documentBase.py`'s
+  `"nextRow"`, `"firstColumn"`, `"sayAllRow"`, `"speakColumn"`, …) and globalCommands' commands bound for every
+  keyboard layout (`"dateTime"`, `"title"`, `"toggleVirtualBufferPassThrough"`, `"speechMode"`, `"showGui"`, the
+  settings panels' `"activateBrowseModeDialog"`, …; not those bound to `kb(desktop):` / `kb(laptop):` keys). A key
+  bound to one does what the command's first default key does, where NVDA would run the script: browse mode's and the
+  table commands in browse mode only (the Elements List in focus mode too, `ignoreTreeInterceptorPassThrough`), a
+  character key with single letter navigation off reaching the page; a global command wherever the browse mode
+  document and the focused field don't keep the key. Input help says the command's description, and Speak command
+  keys names the key pressed. A default gesture mapped to `"None"` (`"kb:nvda+f7": "None"`), as gestures.ini saves
+  a removed default (`inputCore.py`'s `GlobalGestureMap`), runs nothing: an NVDA key reaches the page without NVDA
+  ("NVDA has no command for this key"), a character key in browse mode is trapped with a beep while
+  `TrapNonCommandGestures` is on, any other key reaches the page; input help names only the key. Validation accepts
+  `"None"` only for a default gesture of one of these commands. NVDA's own windows (its dialogs, message windows),
+  Chrome's UI, NVDA+R's Result and math interaction keep their keys. documentBase's **toggleIncludeLayoutTables**,
+  which NVDA ships without a key (`"kb:nvda+shift+l": "toggleIncludeLayoutTables"`), toggles `IncludeLayoutTables`
+  in browse mode only, saying "layout tables on" / "layout tables off"; its description is "Toggles on and off the
+  inclusion of layout tables in browse mode", listed in the Browse mode category. The Input Gestures dialog lists
+  them all under their categories (Browse mode, Audio, System status, Configuration profiles, Math navigation, …),
+  each with the user's gestures, then its default gestures; Remove on a default saves it as `"None"`, and adding it
+  back drops that entry. The agent's prompt lists the commands rebound and the keys unbound. VoiceOver is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,

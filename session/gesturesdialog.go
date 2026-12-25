@@ -22,9 +22,15 @@ import (
 // windows isn't simulated.
 //
 // It lists the scripts a gesture can be given here, those
-// NVDASettings.Gestures binds (preset.NVDAGestureItems' quick navigation,
-// preset.NVDAGlobalScripts), not NVDA's other scripts, whose keys aren't
-// simulated as bindable (preset.Validate refuses them). Its "Emulated
+// NVDASettings.Gestures binds: preset.NVDAGestureItems' quick navigation,
+// preset.NVDAGlobalScripts, and NVDA's default-bound commands the
+// simulation runs (preset.NVDABoundScripts: browse mode's quick navigation
+// letters, Elements List and other commands, the document's table
+// navigation and toggleIncludeLayoutTables, globalCommands' bound for every
+// layout), each with its default gestures after the user's; not NVDA's
+// other scripts, whose keys aren't simulated as bindable (preset.Validate
+// refuses them). Removing a default gesture saves it as "None" (OK), which
+// unbinds it; adding it back drops the "None". Its "Emulated
 // system keyboard keys" category (SCRCAT_KBEMU) lists the braille
 // keyboard's modifier toggles (braille_toggleShift, …), not the system
 // keys NVDA lets a gesture emulate. Titled "Input Gestures", its controls, in
@@ -112,6 +118,11 @@ type gestureScript struct {
 	gestures        []string
 	added, removed  []string
 	pending         bool
+	// defaults are its default gestures (normalized), those NVDA ships it
+	// with (preset.NVDABoundScripts): removing one saves it as "None".
+	defaults []string
+	// class is the NVDA class whose script it is (preset.NVDAClass...).
+	class string
 }
 
 // gestureNode is a tree item, by its place: its category's, its script's
@@ -240,32 +251,55 @@ func gesturesOpened(d *settingsPanel) string {
 
 // gestureCats are the tree's categories, in the order NVDA sorts them, each
 // with its scripts (sorted by their names in loc), each with the gestures
-// gestures gives it (normalized, sorted).
+// gestures gives it (normalized, sorted), then its default gestures
+// (preset.NVDABoundScripts') but those gestures maps to "None", as NVDA
+// lists the user's gesture map before its classes' own.
 func gestureCats(loc *nvdalocale.Locale, gestures map[string]string) []*gestureCat {
 	byCat := map[[2]string]*gestureCat{}
-	add := func(script, display string) {
+	add := func(script, display string) *gestureScript {
 		name, ctx := preset.NVDAScriptCategory(script)
 		c := byCat[[2]string{name, ctx}]
 		if c == nil {
 			c = &gestureCat{name: name, ctx: ctx}
 			byCat[[2]string{name, ctx}] = c
 		}
-		c.scripts = append(c.scripts, &gestureScript{script: script, display: display})
+		s := &gestureScript{script: script, display: display, class: preset.NVDAClassGlobalCommands}
+		c.scripts = append(c.scripts, s)
+		return s
 	}
 	for _, item := range preset.NVDAGestureItems {
 		name := strings.ToUpper(item[:1]) + item[1:]
-		add("next"+name, gestureDoc(loc, item, true))
-		add("previous"+name, gestureDoc(loc, item, false))
+		add("next"+name, gestureDoc(loc, item, true)).class = preset.NVDAClassBrowseMode
+		add("previous"+name, gestureDoc(loc, item, false)).class = preset.NVDAClassBrowseMode
 	}
 	for _, s := range preset.NVDAGlobalScripts {
 		add(s, globalScriptDoc(loc, s))
+	}
+	for _, b := range preset.NVDABoundScripts() {
+		s := add(b.Script, boundScriptDoc(loc, b))
+		s.class = b.Class
+		for _, g := range b.Gestures {
+			s.defaults = append(s.defaults, normalizeGestureID(g))
+		}
 	}
 	fold := func(s string) string { return strings.ToLower(s) }
 	cats := slices.Collect(maps.Values(byCat))
 	slices.SortFunc(cats, func(x, y *gestureCat) int {
 		return strings.Compare(fold(nvdalocale.T(loc, x.ctx, x.name)), fold(nvdalocale.T(loc, y.ctx, y.name)))
 	})
+	classOf := map[string]string{}
+	for _, c := range cats {
+		for _, s := range c.scripts {
+			classOf[s.script] = s.class
+		}
+	}
 	ids := slices.Sorted(maps.Keys(gestures))
+	unbound := map[string]bool{}
+	for _, id := range ids {
+		if gestures[id] == preset.NVDAUnbind {
+			unbound[normalizeGestureID(id)] = true
+		}
+	}
 	for _, c := range cats {
 		slices.SortStableFunc(c.scripts, func(x, y *gestureScript) int { return strings.Compare(fold(x.display), fold(y.display)) })
 		for _, s := range c.scripts {
@@ -276,9 +310,71 @@ func gestureCats(loc *nvdalocale.Locale, gestures map[string]string) []*gestureC
 					}
 				}
 			}
+			for _, n := range s.defaults {
+				// A user gesture hides its class's own binding of the key
+				// (addGlobalMap marks (cls, gesture) handled), not another
+				// class's.
+				taken := slices.ContainsFunc(ids, func(id string) bool {
+					return normalizeGestureID(id) == n && gestures[id] != preset.NVDAUnbind && classOf[gestures[id]] == s.class
+				})
+				if !unbound[n] && !taken && !slices.Contains(s.gestures, n) {
+					s.gestures = append(s.gestures, n)
+				}
+			}
 		}
 	}
 	return cats
+}
+
+// removalBlocked is why default gesture id can't be taken from s ("" if it
+// can): NVDA keeps "None" for it in s's class's section, while Gestures holds
+// one script per key, so a key bound to another script (saved, or given to one
+// in this dialog) would lose it.
+func removalBlocked(st *nvdaState, gd *gesturesDialog, s *gestureScript, id string) string {
+	if !slices.Contains(s.defaults, id) {
+		return ""
+	}
+	other := false
+	for g, script := range st.settings.Gestures {
+		if normalizeGestureID(g) == id && script != preset.NVDAUnbind && script != s.script {
+			other = true
+		}
+	}
+	for _, c := range gd.all {
+		for _, t := range c.scripts {
+			if t != s && slices.Contains(t.added, id) {
+				other = true
+			}
+		}
+	}
+	if !other {
+		return ""
+	}
+	return "NVDA's Input Gestures dialog can't remove " + strconv.Quote(gestureDisplay(nil, id)) + " from " + strconv.Quote(s.display) +
+		" (" + s.script + "): the key is bound to another script, and NVDASettings.Gestures holds one script per key, so its \"None\" couldn't be saved. Nothing changed."
+}
+
+// addBlocked is why gesture id can't be given to s ("" if it can): a default
+// gesture of another class's script removed in this dialog, or already saved
+// as "None", would lose its "None" (one script per key in Gestures).
+func addBlocked(st *nvdaState, gd *gesturesDialog, s *gestureScript, id string) string {
+	saved := false
+	if st != nil {
+		for g, script := range st.settings.Gestures {
+			if script == preset.NVDAUnbind && normalizeGestureID(g) == id {
+				saved = true
+			}
+		}
+	}
+	for _, c := range gd.all {
+		for _, t := range c.scripts {
+			if t != s && t.class != s.class && slices.Contains(t.defaults, id) && (saved || slices.Contains(t.removed, id)) {
+				return "NVDA's Input Gestures dialog can't give " + strconv.Quote(gestureDisplay(nil, id)) + " to " + strconv.Quote(s.display) +
+					" (" + s.script + "): it is removed from " + strconv.Quote(t.display) + ", and NVDASettings.Gestures holds one script per key, so both couldn't be saved. Nothing changed."
+			}
+		}
+	}
+	return ""
 }
 
 // normalizeGestureID is Gestures key g as NVDA normalizes it
@@ -798,6 +894,9 @@ func gesturesChange(a *announcer, d *settingsPanel) string {
 		return gesturesWindowName(d) + ": Change is disabled: select a gesture first."
 	}
 	old := s.gestures[n.gesture]
+	if msg := removalBlocked(d.nvda, gd, s, old); msg != "" {
+		return msg
+	}
 	removeScriptGesture(s, old)
 	gd.sel = gestureNode{n.cat, n.script, -1}
 	startGestureCapture(a, d, s)
@@ -826,6 +925,9 @@ func gesturesRemove(a *announcer, d *settingsPanel) string {
 		return gesturesWindowName(d) + ": Remove is disabled: select a gesture first."
 	}
 	old := s.gestures[n.gesture]
+	if msg := removalBlocked(d.nvda, gd, s, old); msg != "" {
+		return msg
+	}
 	removeScriptGesture(s, old)
 	clampGestureSelection(gd)
 	d.focus = gestTree // doRefresh's SetFocus
@@ -887,6 +989,14 @@ func gestureChosen(a *announcer, d *settingsPanel, s *gestureScript, id string) 
 			}})
 		return "NVDA didn't add " + strconv.Quote(gestureDisplay(nil, id)) + ": its \"Gesture already assigned\" message box says \"" + gestureAssigned + "\" (Enter closes it, and NVDA waits for another key)."
 	}
+	if msg := addBlocked(d.nvda, gd, s, id); msg != "" {
+		s.pending = false
+		gd.pending = nil
+		selectGestureNode(gd, gestureNode{n.cat, n.script, -1})
+		d.focus, d.last = gestTree, nil
+		saySettingsControl(a, d)
+		return msg
+	}
 	s.pending = false
 	gd.pending = nil
 	if i := slices.Index(s.removed, id); i >= 0 {
@@ -942,6 +1052,11 @@ func commitGestures(st *nvdaState, gd *gesturesDialog) bool {
 		for _, s := range c.scripts {
 			for _, id := range s.removed {
 				maps.DeleteFunc(m, func(g, script string) bool { return script == s.script && same(id)(g, script) })
+				// A default gesture removed is saved as "None" (unless the
+				// key binds another script here).
+				if slices.Contains(s.defaults, id) && !slices.ContainsFunc(slices.Collect(maps.Keys(m)), func(g string) bool { return same(id)(g, "") }) {
+					m[id] = preset.NVDAUnbind
+				}
 				changed = true
 			}
 		}
@@ -950,7 +1065,9 @@ func commitGestures(st *nvdaState, gd *gesturesDialog) bool {
 		for _, s := range c.scripts {
 			for _, id := range s.added {
 				maps.DeleteFunc(m, same(id)) // a key binds one script here
-				m[id] = s.script
+				if !slices.Contains(s.defaults, id) {
+					m[id] = s.script // a default given back needs no entry: its "None" is gone
+				}
 				changed = true
 			}
 		}

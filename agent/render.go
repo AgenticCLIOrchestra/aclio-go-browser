@@ -1250,14 +1250,16 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 // nvdaGesturesGuide tells the agent which keys gestures (NVDASettings'
 // Gestures) bind to NVDA's unbound quick navigation scripts and to its
 // unbound globalCommands scripts (setting toggles, and commands that report
-// something or open a settings panel), or is empty when none are bound.
+// something or open a settings panel), to NVDA's default-bound commands
+// (preset.NVDABoundScripts, toggleIncludeLayoutTables among them) and which
+// default keys it unbinds ("None"), or is empty when none are bound.
 func nvdaGesturesGuide(gestures map[string]string) string {
 	ids := make([]string, 0, len(gestures))
 	for id := range gestures {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var binds, globals, reports []string
+	var binds, globals, reports, rebound, unbound []string
 	for _, id := range ids {
 		parts := strings.Split(preset.NVDAGestureKey(id), "+")
 		for i, p := range parts[:len(parts)-1] {
@@ -1279,6 +1281,12 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 		} else if preset.IsNVDAGlobalScript(script) {
 			reports = append(reports, fmt.Sprintf("%s: %s (%s)", name, preset.NVDAGlobalScriptDoc(script), script))
 			continue
+		} else if s, ok := preset.NVDABoundScriptOf(script); ok {
+			rebound = append(rebound, fmt.Sprintf("%s: %s (%s)", name, s.Doc, script))
+			continue
+		} else if script == preset.NVDAUnbind {
+			unbound = append(unbound, name)
+			continue
 		}
 		item, forward, ok := preset.NVDAGestureScript(gestures[id])
 		if !ok {
@@ -1298,6 +1306,14 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 	if len(reports) > 0 {
 		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that report something or open its settings dialog, in any mode, changing nothing (pressed twice in the same list of actions, some show what they report in a window): "+
 			strings.Join(reports, "; ")+".")
+	}
+	if len(rebound) > 0 {
+		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that have keys of their own, as those keys do (browse mode's and table navigation's in browse mode only, the Elements List in focus mode too, global commands wherever the document doesn't keep the key); toggleIncludeLayoutTables, which NVDA has no key for, includes or leaves out layout tables in browse mode, saying \"layout tables on\" / \"layout tables off\": "+
+			strings.Join(rebound, "; ")+".")
+	}
+	if len(unbound) > 0 {
+		out = append(out, "These keys of NVDA's commands are unbound in NVDA's Input Gestures (\"None\"): they run nothing, an NVDA key reaching the page without NVDA, a character key in browse mode kept from the page with a beep while non-command keys are trapped, any other key reaching the page: "+
+			strings.Join(unbound, ", ")+".")
 	}
 	if len(globals) > 0 || len(reports) > 0 {
 		out = append(out, "In browse mode a key the document has a command for (a quick navigation letter, an arrow) keeps it, and a character key with no command is kept from the page with a beep while non-command keys are trapped; in a text field its caret keys keep theirs.")

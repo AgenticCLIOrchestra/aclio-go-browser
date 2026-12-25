@@ -45,12 +45,12 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	// The menu's Preferences > Input gestures...: focus on the tree.
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Audio", "collapsed", "1 of 18")
 	// Page Down moves by a page of the items shown, and typing selects the
 	// next item starting with it, each read as the arrows read it.
-	step("PageDown", "System caret", "collapsed", "11 of 14", "level 1")
-	step("s", "System focus", "collapsed", "12 of 14", "level 1")
-	step("Home", "Braille", "collapsed", "1 of 14", "level 1")
+	step("PageDown", "Mouse", "collapsed", "11 of 18", "level 1")
+	step("s", "Speech", "collapsed", "13 of 18", "level 1")
+	step("Home", "Audio", "collapsed", "1 of 18", "level 1")
 	// The filter finds the script; Add waits for a key.
 	step("Alt+f", "Filter by:", "edit", "Alt plus F", "blank")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
@@ -111,7 +111,7 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	b.active.Evaluate(`() => window.keys.splice(0)`)
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Audio", "collapsed", "1 of 18")
 	step("Alt+f")
 	for _, k := range []string{"n", "e", "x", "t", "Space", "a", "r", "t"} {
 		step(k)
@@ -140,7 +140,7 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	// again, in input help too (bypassInputHelp).
 	step("NVDA+n")
 	step("p")
-	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14")
+	step("n", "Input Gestures", "dialog", "tree view", "level 1", "Audio", "collapsed", "1 of 18")
 	step("Alt+f")
 	for _, k := range []string{"t", "o", "g", "g", "l", "e", "s", "Space", "a", "l", "t", "Space", "s", "h", "i", "f", "t"} {
 		step(k)
@@ -164,4 +164,34 @@ func TestE2EInputGesturesDialog(t *testing.T) {
 	step("NVDA+1", "input help on. Press NVDA plus 1 again to turn it off.")
 	step("NVDA+Shift+F11", "alt released", "shift released")
 	step("NVDA+1", "NVDA plus 1", "input help off")
+
+	// NVDA's default-bound commands are listed with their default gestures:
+	// the Elements List's NVDA+F7, which Delete removes; OK saves it as
+	// "None", after which NVDA+F7 opens nothing and reaches the page.
+	step("NVDA+n")
+	step("p")
+	step("n")
+	step("Alt+f")
+	for _, k := range []string{"l", "i", "s", "t", "s", "Space", "v", "a", "r"} {
+		step(k)
+	}
+	step("Tab", "tree view", "Browse mode (1 result)", "expanded", "1 of 1", "level 1")
+	step("ArrowDown", "level 2", "Lists various types of elements in this document", "collapsed", "1 of 1")
+	step("ArrowRight", "expanded")
+	step("ArrowDown", "level 3", "NVDA plus f 7 (keyboard, all layouts)", "1 of 1")
+	step("Delete", "level 2", "Lists various types of elements in this document", "1 of 1")
+	step("Shift+Tab")
+	if got := step("Enter"); !strings.Contains(got, "saved") || b.nvda.settingsPanel != nil {
+		t.Fatalf("OK after removing NVDA+F7: %q", got)
+	}
+	if got := NVDASettings(b).Gestures["kb:f7+nvda"]; got != "None" {
+		t.Errorf("gestures after removing NVDA+F7: %v", NVDASettings(b).Gestures)
+	}
+	b.active.Evaluate(`() => window.keys.splice(0)`)
+	if got := step("NVDA+F7", []string{}...); got != nvdaUnbound || b.nvda.dialog != nil {
+		t.Errorf("NVDA+F7 unbound: %q, Elements List %v", got, b.nvda.dialog != nil)
+	}
+	if v, _ := b.active.Evaluate(`() => window.keys.includes('F7')`); v != true {
+		t.Errorf("NVDA+F7 unbound: the page's keys don't include F7")
+	}
 }

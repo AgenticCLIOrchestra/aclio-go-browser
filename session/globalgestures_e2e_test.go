@@ -303,6 +303,73 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	if r := strings.Join(results, " "); !strings.Contains(r, "the page scrolled there") {
 		t.Errorf("mouseScrollDown over an iframe: result %q", r)
 	}
+
+	// NVDA's default-bound commands (preset.NVDABoundScripts): NVDA+F7
+	// mapped to "None" opens no Elements List, the key reaching the page as
+	// an unbound NVDA key does; NVDA+Shift+E bound to elementsList opens
+	// it. H mapped to "None" is trapped in browse mode (a beep), Shift+H
+	// keeping its quick navigation, and NVDA+Alt+H bound to nextHeading
+	// moves to the next heading. Input help describes them as NVDA does.
+	// VoiceOver, which reads no NVDASettings, hears the same as without them.
+	do(t, b, js(`document.body.innerHTML = '<h1>Top</h1><p>Middle</p><h2>Sub</h2><p>End</p>';
+		window.__keys = []; document.addEventListener('keydown', (e) => window.__keys.push(e.key));`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	voFeed := func() []string {
+		t.Helper()
+		var out []string
+		for _, k := range []string{"Control+Home", "h", "ArrowDown", "Shift+h", "ArrowDown", "ArrowDown"} {
+			_, vo, _ := browseStep(t, b, press(k))
+			out = append(out, strings.Join(vo, "|"))
+		}
+		return out
+	}
+	defaults := preset.NVDADefaults()
+	SetNVDASettings(b, &defaults)
+	voDefault := voFeed()
+	s = preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+f7": "None", "kb:nvda+shift+e": "elementsList", "kb:h": "None", "kb:nvda+alt+h": "nextHeading"}
+	SetNVDASettings(b, &s)
+	if got := voFeed(); !reflect.DeepEqual(got, voDefault) {
+		t.Errorf("VoiceOver with NVDA's gestures rebound: %q, without: %q", got, voDefault)
+	}
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, res := browseStep(t, b, press("NVDA+F7")); len(nvda) != 0 || b.nvda.dialog != nil || len(res) != 1 || res[0] != nvdaUnbound {
+		t.Errorf("NVDA+F7 unbound: NVDA %q, result %q, Elements List %v", nvda, res, b.nvda.dialog != nil)
+	}
+	if v, _ := b.active.Evaluate(`() => window.__keys.includes('F7')`); v != true {
+		t.Errorf("NVDA+F7 unbound: the page's keys %v, want F7", v)
+	}
+	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{nvdaDefaultBeep}) {
+		t.Errorf("h unbound: NVDA %q, want the trap's beep", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+h")); !reflect.DeepEqual(nvda, []string{"Sub", "heading", "level 2"}) {
+		t.Errorf("NVDA+Alt+H bound to nextHeading: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+h")); !reflect.DeepEqual(nvda, []string{"Top", "heading", "level 1"}) {
+		t.Errorf("Shift+H, its default kept: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+1"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Shift+e", []string{"NVDA plus shift plus e", "Lists various types of elements in this document"}},
+		{"NVDA+Alt+h", []string{"NVDA plus alt plus h", "moves to the next heading"}},
+		{"NVDA+F7", []string{"NVDA plus f 7"}},
+		{"h", []string{"h"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("input help, %s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("NVDA+1"))
+	if _, _, res := browseStep(t, b, press("NVDA+Shift+e")); b.nvda.dialog == nil {
+		t.Errorf("NVDA+Shift+E bound to elementsList: no Elements List (%q)", res)
+	}
+	browseStep(t, b, press("Escape"))
+	if b.nvda.dialog != nil {
+		t.Error("the Elements List stayed open after Escape")
+	}
 }
 
 // Keys a preset binds to globalCommands' unbound scripts that report

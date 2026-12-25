@@ -64,7 +64,7 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound, passed b
 		name = nvdalocale.T(localeOf(a), "", keyLabels[pressed.base])
 	}
 	sayNVDASymbolsAll(a, name)
-	if k.nvda && k.base == "1" {
+	if k.nvda && k.base == "1" && !unbound { // "None" (unbound) leaves NVDA+1 no script
 		leaveInputHelp(a, st)
 		return "NVDA turned input help off."
 	}
@@ -114,6 +114,11 @@ func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (st
 	if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, k, st.before) {
 		// A globalCommands script bound in Gestures: its description.
 		return globalScriptDoc(loc, script), true
+	}
+	if boundLayoutTables(a, st, pressed, st.before) {
+		// documentBase's toggleIncludeLayoutTables bound in Gestures.
+		s, _ := preset.NVDABoundScriptOf(preset.NVDALayoutTablesScript)
+		return boundScriptDoc(loc, s), true
 	}
 	mode := st.before
 	if nativeUIOpen(st) && mode == action.NVDAModeBrowse {

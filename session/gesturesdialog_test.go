@@ -70,7 +70,7 @@ func TestInputGesturesDialog(t *testing.T) {
 
 	from := len(a.said)
 	openGesturesDialog(a)
-	if got, want := said(from), []string{"Input Gestures", "dialog", "tree view", "level 1", "Braille", "collapsed", "1 of 14"}; !reflect.DeepEqual(got, want) {
+	if got, want := said(from), []string{"Input Gestures", "dialog", "tree view", "level 1", "Audio", "collapsed", "1 of 18"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("open: NVDA said %q, want %q", got, want)
 	}
 	if got := settingsWindow(nil, st.settingsPanel).title; got != "Input Gestures" {
@@ -81,8 +81,8 @@ func TestInputGesturesDialog(t *testing.T) {
 	for _, c := range st.settingsPanel.gestures.all {
 		cats = append(cats, c.name)
 	}
-	if want := []string{"Braille", "Browse mode", "Configuration", "Document formatting", "Emulated system keyboard keys", "Input", "Miscellaneous", "Mouse", "Object navigation",
-		"Speech", "System caret", "System focus", "Text review", "Tools"}; !reflect.DeepEqual(cats, want) {
+	if want := []string{"Audio", "Braille", "Browse mode", "Configuration", "Configuration profiles", "Document formatting", "Emulated system keyboard keys", "Input",
+		"Math navigation", "Miscellaneous", "Mouse", "Object navigation", "Speech", "System caret", "System focus", "System status", "Text review", "Tools"}; !reflect.DeepEqual(cats, want) {
 		t.Errorf("categories %q, want %q", cats, want)
 	}
 	// The braille display's routing scripts under Braille, the braille
@@ -108,13 +108,13 @@ func TestInputGesturesDialog(t *testing.T) {
 		!slices.Contains(got, "Virtually toggles the left windows key to emulate a keyboard shortcut with braille input") {
 		t.Errorf("Emulated system keyboard keys lists %q", got)
 	}
-	step("ArrowDown", "Browse mode", "collapsed", "2 of 14", "level 1")
-	step("ArrowDown", "Configuration", "collapsed", "3 of 14", "level 1")
-	step("ArrowDown", "Document formatting", "collapsed", "4 of 14", "level 1")
+	step("ArrowDown", "Braille", "collapsed", "2 of 18", "level 1")
+	step("ArrowDown", "Browse mode", "collapsed", "3 of 18", "level 1")
+	step("d", "Document formatting", "collapsed", "6 of 18", "level 1")
 	step("ArrowRight", "expanded")
 	step("ArrowDown")
 	// A category's context menu is empty: nothing pops up.
-	step("ArrowLeft", "level 1", "Document formatting", "expanded", "4 of 14")
+	step("ArrowLeft", "level 1", "Document formatting", "expanded", "6 of 18")
 	if got := step("Applications", []string{}...); !strings.Contains(got, "empty") {
 		t.Errorf("a category's context menu: %q", got)
 	}
@@ -123,8 +123,8 @@ func TestInputGesturesDialog(t *testing.T) {
 	// the one after, letters typed together (one batch) extending the
 	// search; with no match the tree beeps. Page Up / Page Down move by a
 	// page of the items shown, clamped at either end.
-	step("s", "Speech", "collapsed", "10 of 14", "level 1")
-	step("s", "System caret", "collapsed", "11 of 14", "level 1")
+	step("s", "Speech", "collapsed", "13 of 18", "level 1")
+	step("s", "System caret", "collapsed", "14 of 18", "level 1")
 	a.nvda.typingBurst = true
 	if got := step("y", []string{}...); !strings.Contains(got, "stays selected") {
 		t.Errorf("sy: %q", got)
@@ -133,23 +133,23 @@ func TestInputGesturesDialog(t *testing.T) {
 	if got := step("q", []string{}...); !strings.Contains(got, "beeped") {
 		t.Errorf("q: %q", got)
 	}
-	step("d", "Document formatting", "expanded", "4 of 14", "level 1")
+	step("d", "Document formatting", "expanded", "6 of 18", "level 1")
 	step("t", "level 2", "Toggles on and off reporting if clickable", "6 of 35")
 	step("t", "Toggles on and off the ignoring of blank lines for line indentation reporting", "7 of 35", "level 2")
-	step("Home", "level 1", "Braille", "collapsed", "1 of 14")
-	step("PageDown", "level 2", "Toggles on and off the ignoring of blank lines for line indentation reporting", "7 of 35")
-	step("PageDown", "Toggles on and off the reporting of graphics", "17 of 35", "level 2")
-	step("PageUp", "Toggles on and off the ignoring of blank lines for line indentation reporting", "7 of 35", "level 2")
-	step("End", "level 1", "Tools", "collapsed", "14 of 14")
+	step("Home", "level 1", "Audio", "collapsed", "1 of 18")
+	step("PageDown", "level 2", "Cycles through the cell border reporting settings", "5 of 35")
+	step("PageDown", "Toggles on and off the reporting of font size changes", "15 of 35", "level 2")
+	step("PageUp", "Cycles through the cell border reporting settings", "5 of 35", "level 2")
+	step("End", "level 1", "Tools", "collapsed", "18 of 18")
 	if got := step("PageDown", []string{}...); !strings.Contains(got, "no more items") {
 		t.Errorf("PageDown at the bottom: %q", got)
 	}
-	step("PageUp", "level 2", "Toggles reporting spelling or grammar errors in braille", "35 of 35")
-	step("Home", "level 1", "Braille", "collapsed", "1 of 14")
+	step("PageUp", "Input", "collapsed", "8 of 18", "level 1")
+	step("Home", "Audio", "collapsed", "1 of 18", "level 1")
 	if got := step("PageUp", []string{}...); !strings.Contains(got, "no more items") {
 		t.Errorf("PageUp at the top: %q", got)
 	}
-	step("d", "Document formatting", "expanded", "4 of 14", "level 1")
+	step("d", "Document formatting", "expanded", "6 of 18", "level 1")
 
 	// The filter: an AND of words, ignoring case; 10 or fewer scripts, so
 	// the categories are expanded.
@@ -212,20 +212,20 @@ func TestInputGesturesDialog(t *testing.T) {
 	// works in that layout only. Change replaces one.
 	openGesturesDialog(a)
 	gd := st.settingsPanel.gestures
-	if got := gd.all[3].scripts; len(got) == 0 {
-		t.Fatal("no Document formatting scripts")
-	}
 	found := false
-	for _, sc := range gd.all[3].scripts {
-		if sc.script == "toggleReportLinks" {
-			found = reflect.DeepEqual(sc.gestures, []string{"kb:j+nvda+shift"})
+	for _, c := range gd.all {
+		for _, sc := range c.scripts {
+			if sc.script == "toggleReportLinks" {
+				found = c.name == "Document formatting" && reflect.DeepEqual(sc.gestures, []string{"kb:j+nvda+shift"})
+			}
 		}
 	}
 	if !found {
 		t.Error("toggleReportLinks doesn't list kb:j+nvda+shift")
 	}
 	step("Alt+f")
-	for _, k := range []string{"l", "i", "n", "k", "s", "Space", "o", "f"} {
+	// ("links of" would keep browse mode's "skips … past a block of links".)
+	for _, k := range []string{"l", "i", "n", "k", "s", "Space", "r", "e", "p"} {
 		step(k)
 	}
 	step("Tab", "tree view", "Document formatting (1 result)", "expanded", "1 of 1", "level 1")
@@ -293,5 +293,194 @@ func TestInputGesturesDialog(t *testing.T) {
 	step("Enter", "Input Gestures", "dialog", "Reset to factory defaults", "button", "Alt plus D")
 	if got := step("Alt+F4"); st.settingsPanel != nil || NVDASettings(b).Gestures != nil || !strings.Contains(got, "Cancel") {
 		t.Errorf("Alt+F4 in the dialog: %q, dialog %v, gestures %v", got, st.settingsPanel, NVDASettings(b).Gestures)
+	}
+}
+
+// NVDA's default-bound commands in the Input Gestures dialog: listed under
+// their categories with their default gestures, their descriptions those
+// input help gives; removing a default saves it as "None" (OK), adding it
+// back drops the "None"; toggleIncludeLayoutTables is listed, with none.
+func TestInputGesturesDialogDefaults(t *testing.T) {
+	for _, s := range preset.NVDABoundScripts() {
+		if got := boundScriptDoc(nil, s); got != s.Doc {
+			t.Errorf("%s: input help says %q, preset has %q", s.Script, got, s.Doc)
+		}
+		if cat, _ := preset.NVDAScriptCategory(s.Script); cat == "" || cat != s.Category {
+			t.Errorf("%s: category %q", s.Script, cat)
+		}
+	}
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b)}
+	b.announcer = a
+	a.last = &preset.FocusedElement{}
+	s := preset.NVDADefaults()
+	SetNVDASettings(b, &s)
+	st := b.nvda
+	said := func(from int) []string { return preset.NVDASaid(a.said[from:]) }
+	step := func(k string, want ...string) string {
+		t.Helper()
+		from := len(a.said)
+		result := settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		if got := said(from); want != nil && !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: NVDA said %q, want %q (%s)", k, got, want, result)
+		}
+		return result
+	}
+	script := func(name string) (string, *gestureScript) {
+		for _, c := range st.settingsPanel.gestures.all {
+			for _, sc := range c.scripts {
+				if sc.script == name {
+					return c.name, sc
+				}
+			}
+		}
+		return "", nil
+	}
+	openGesturesDialog(a)
+	for name, want := range map[string][]string{
+		"elementsList":                   {"kb:f7+nvda"},
+		"activatePosition":               {"kb:enter", "kb:numpadenter", "kb:space"},
+		"nextHeading":                    {"kb:h"},
+		"previousHeading2":               {"kb:2+shift"},
+		"nextRow":                        {"kb:alt+control+downarrow"},
+		"toggleVirtualBufferPassThrough": {"kb:nvda+space"},
+		"dateTime":                       {"kb:f12+nvda"},
+		preset.NVDALayoutTablesScript:    nil,
+	} {
+		cat, sc := script(name)
+		if sc == nil {
+			t.Errorf("%s isn't listed", name)
+			continue
+		}
+		if !reflect.DeepEqual(sc.gestures, want) {
+			t.Errorf("%s: gestures %q, want %q", name, sc.gestures, want)
+		}
+		if b, _ := preset.NVDABoundScriptOf(name); cat != b.Category {
+			t.Errorf("%s under %q, want %q", name, cat, b.Category)
+		}
+	}
+	if cat, sc := script(preset.NVDALayoutTablesScript); cat != "Browse mode" || sc.display != "Toggles on and off the inclusion of layout tables in browse mode" {
+		t.Errorf("toggleIncludeLayoutTables: %q under %q", sc.display, cat)
+	}
+	if cat, _ := script("dateTime"); cat != "System status" {
+		t.Errorf("dateTime under %q", cat)
+	}
+	// Remove NVDA+F7 from the Elements List: saved as "None".
+	step("Alt+f")
+	for _, k := range []string{"L", "i", "s", "t", "s", "Space", "v", "a", "r"} {
+		step(k)
+	}
+	step("Tab", "tree view", "Browse mode (1 result)", "expanded", "1 of 1", "level 1")
+	step("ArrowDown", "level 2", "Lists various types of elements in this document", "collapsed", "1 of 1")
+	step("ArrowRight", "expanded")
+	step("ArrowDown", "level 3", "NVDA plus f 7 (keyboard, all layouts)", "1 of 1")
+	step("Delete", "level 2", "Lists various types of elements in this document", "1 of 1")
+	step("Shift+Tab")
+	step("Enter")
+	if got, want := NVDASettings(b).Gestures, map[string]string{"kb:f7+nvda": "None"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("after removing NVDA+F7: %v, want %v", got, want)
+	}
+	if got, ok := boundScript(st, parseKey("NVDA+F7")); !ok || got != preset.NVDAUnbind {
+		t.Errorf("NVDA+F7: %q, %v", got, ok)
+	}
+	// Listed without it; adding it back drops the "None".
+	openGesturesDialog(a)
+	if _, sc := script("elementsList"); len(sc.gestures) != 0 {
+		t.Errorf("elementsList after removing NVDA+F7: %q", sc.gestures)
+	}
+	step("Alt+f")
+	for _, k := range []string{"L", "i", "s", "t", "s", "Space", "v", "a", "r"} {
+		step(k)
+	}
+	step("Tab")
+	step("ArrowDown")
+	step("Alt+a")
+	gestureCaptured(a, parseKey("NVDA+F7"), false)
+	step("ArrowDown")
+	step("ArrowDown", "NVDA plus f 7 (keyboard, all layouts)")
+	step("Enter")
+	step("Shift+Tab")
+	step("Shift+Tab")
+	step("Shift+Tab")
+	step("Enter")
+	if got := NVDASettings(b).Gestures; got != nil {
+		t.Errorf("after adding NVDA+F7 back: %v, want none", got)
+	}
+}
+
+// A default gesture is read as the key nvdaKey's commands compare, cased as
+// Playwright names it, so a key bound to its script runs as that key does.
+func TestInputGesturesDialogDefaultKeys(t *testing.T) {
+	for g, want := range map[string]key{
+		"kb:NVDA+f7":                     {base: "F7", nvda: true},
+		"kb:NVDA+shift+space":            {base: "Space", nvda: true, shift: true},
+		"kb:control+alt+downArrow":       {base: "ArrowDown", ctrl: true, alt: true},
+		"kb:control+alt+pageUp":          {base: "PageUp", ctrl: true, alt: true},
+		"kb:NVDA+control+alt+rightArrow": {base: "ArrowRight", nvda: true, ctrl: true, alt: true},
+		"kb:enter":                       {base: "Enter"},
+		"kb:NVDA+tab":                    {base: "Tab", nvda: true},
+		"kb:NVDA+control+escape":         {base: "Escape", nvda: true, ctrl: true},
+		"kb:NVDA+alt+home":               {base: "Home", nvda: true, alt: true},
+		"kb:h":                           {base: "h"},
+	} {
+		got := defaultGestureKey(g)
+		if got.base != want.base || got.nvda != want.nvda || got.ctrl != want.ctrl || got.alt != want.alt || got.shift != want.shift {
+			t.Errorf("%s: %+v, want %+v", g, got, want)
+		}
+	}
+	for _, s := range preset.NVDABoundScripts() {
+		if len(s.Gestures) > 0 && gestureID(defaultGestureKey(s.Gestures[0])) != gestureID(gestureKey(s.Gestures[0])) {
+			t.Errorf("%s: %s read as %q", s.Script, s.Gestures[0], gestureID(defaultGestureKey(s.Gestures[0])))
+		}
+	}
+}
+
+// A user gesture hides the key's default in its own class only; removing a
+// default whose key binds another script isn't saved, so it is refused.
+func TestInputGesturesDialogSameKey(t *testing.T) {
+	find := func(cats []*gestureCat, name string) *gestureScript {
+		for _, c := range cats {
+			for _, s := range c.scripts {
+				if s.script == name {
+					return s
+				}
+			}
+		}
+		return nil
+	}
+	cats := gestureCats(nil, map[string]string{"kb:h": "nextLink"})
+	if got := find(cats, "nextHeading").gestures; len(got) != 0 {
+		t.Errorf("nextHeading lists %q with H bound to nextLink", got)
+	}
+	if got := find(cats, "nextLink").gestures; !reflect.DeepEqual(got, []string{"kb:h", "kb:k"}) {
+		t.Errorf("nextLink lists %q", got)
+	}
+	cats = gestureCats(nil, map[string]string{"kb:h": "dateTime"})
+	if got := find(cats, "nextHeading").gestures; !reflect.DeepEqual(got, []string{"kb:h"}) {
+		t.Errorf("nextHeading lists %q with H bound to a globalCommands script", got)
+	}
+
+	st := &nvdaState{settings: preset.NVDASettings{Gestures: map[string]string{"kb:nvda+f7": "dateTime"}}}
+	gd := &gesturesDialog{all: gestureCats(nil, st.settings.Gestures)}
+	el := find(gd.all, "elementsList")
+	if !reflect.DeepEqual(el.gestures, []string{"kb:f7+nvda"}) {
+		t.Fatalf("elementsList lists %q", el.gestures)
+	}
+	if msg := removalBlocked(st, gd, el, "kb:f7+nvda"); msg == "" {
+		t.Error("removing NVDA+F7 from the Elements List with it bound to dateTime wasn't refused")
+	}
+	st.settings.Gestures = nil
+	if msg := removalBlocked(st, gd, el, "kb:f7+nvda"); msg != "" {
+		t.Errorf("plain removal refused: %s", msg)
+	}
+	el.removed = []string{"kb:f7+nvda"}
+	if msg := addBlocked(st, gd, find(gd.all, "dateTime"), "kb:f7+nvda"); msg == "" {
+		t.Error("giving a removed default key to a globalCommands script wasn't refused")
+	}
+	el.removed = nil
+	st.settings.Gestures = map[string]string{"kb:nvda+f7": preset.NVDAUnbind}
+	gd = &gesturesDialog{all: gestureCats(nil, st.settings.Gestures)}
+	if msg := addBlocked(st, gd, find(gd.all, "dateTime"), "kb:f7+nvda"); msg == "" {
+		t.Error("giving a key saved as None to a globalCommands script wasn't refused")
 	}
 }
