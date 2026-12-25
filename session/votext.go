@@ -92,9 +92,9 @@ var voTones = []string{voLinkTone, voMisspelledTone, voSpacesTone, voLinkPitchMa
 func voToneItem(tone string) string {
 	switch tone {
 	case voLinkPitchMark:
-		return voLinkPitch
+		return voPitchItem(voLinkPitch)
 	case voMisspelledPitchMark:
-		return voMisspelledPitch
+		return voPitchItem(voMisspelledPitch)
 	}
 	return tone
 }

@@ -253,6 +253,14 @@ var (
 	voMisspelledPitch = voWords["misspelledPitch"]
 )
 
+// voPitchItemMark goes before a pitch marker's text where VoiceOver's code
+// writes it (voPitchItem); sayVO makes it an Own item, the only kind
+// voPitchMarker takes for a marker, so a page's own "(lower pitch)" never is.
+const voPitchItemMark = "\uE0A0"
+
+// voPitchItem is the pitch marker text as sayVO takes it.
+func voPitchItem(text string) string { return voPitchItemMark + text }
+
 // voPitchMarks are the texts of VoiceOver's pitch markers.
 var voPitchMarks = []string{voCapitalPitch, voDeletePitch, voLinkPitch, voMisspelledPitch}
 
@@ -270,7 +278,7 @@ func voIsPitchMark(s string) bool { return slices.Contains(voPitchMarks, s) }
 // (spelling.go) is an item of NVDA's, never one shared with VoiceOver's
 // (the merged focus speech, preset's mergeFeeds, has no pitch markers).
 func voPitchMarker(it preset.Announcement) bool {
-	return it.VoiceOver && !it.NVDA && voIsPitchMark(it.Text)
+	return it.VoiceOver && it.Own && !it.NVDA && voIsPitchMark(it.Text)
 }
 
 // voStripPitchMarks is s without the pitch markers standing in it (voTones),
@@ -444,7 +452,7 @@ func voCapital(s voTextSettings, r rune, name string) []string {
 		case s.capitals == preset.VoiceOverCapitalsPlayTone:
 			return []string{voCapitalTone, name}
 		case s.capitals == "" || s.capitals == preset.VoiceOverCapitalsChangePitch:
-			return []string{voCapitalPitch, name}
+			return []string{voPitchItem(voCapitalPitch), name}
 		}
 	}
 	return []string{name}

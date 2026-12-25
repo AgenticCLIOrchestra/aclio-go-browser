@@ -521,6 +521,10 @@ func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCar
 func sayVoiceOver(a *announcer, items ...string) {
 	var said []preset.Announcement
 	for _, t := range items {
+		if m, ok := strings.CutPrefix(t, voPitchItemMark); ok {
+			said = append(said, preset.Announcement{Text: m, VoiceOver: true, Own: true})
+			continue
+		}
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
 		}
@@ -625,7 +629,7 @@ func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 		return nil
 	case voDeletePitched(v.text):
 		if said := voiceOverText(v, deleted); len(said) > 0 {
-			return append([]string{voDeletePitch}, said...)
+			return append([]string{voPitchItem(voDeletePitch)}, said...)
 		}
 		return nil
 	}

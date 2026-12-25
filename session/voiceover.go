@@ -716,6 +716,10 @@ func sayVO(a *announcer, items ...string) {
 			lang, page = code, false
 			continue
 		}
+		if m, ok := strings.CutPrefix(t, voPitchItemMark); ok {
+			said = append(said, preset.Announcement{Text: m, VoiceOver: true, Own: true})
+			continue
+		}
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true, VoiceOverLang: lang, VoiceOverText: page})
 		}
@@ -730,6 +734,7 @@ func sayVO(a *announcer, items ...string) {
 func sayVOOwn(a *announcer, items ...string) {
 	var said []preset.Announcement
 	for _, t := range items {
+		t = strings.TrimPrefix(t, voPitchItemMark)
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true, Own: true})
 		}

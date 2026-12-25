@@ -80,7 +80,7 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"password backspace a selection", "", false, func() fieldCaret { c := pw("••", 0); c.End = 2; return c }(), pw("", 0), nil},
 		{"password arrow", "", false, pw("••", 2), pw("••", 1), nil},
 	} {
-		if got := voiceOverEcho(voSpeech{lang: c.lang}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voUnmarked(voiceOverEcho(voSpeech{lang: c.lang}, c.line, c.before, c.after)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -171,7 +171,7 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"repeated spaces: one space", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesCount}, false, at("a b", 1), at("a b", 2), []string{"space"}},
 		{"repeated spaces: default", voTextSettings{}, false, at("a    b", 1), at("a    b", 5), []string{"space"}},
 	} {
-		if got := voiceOverEcho(voSpeech{text: c.text}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voUnmarked(voiceOverEcho(voSpeech{text: c.text}, c.line, c.before, c.after)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -235,7 +235,7 @@ func TestVoiceOverScriptEcho(t *testing.T) {
 		{"password cleared", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, pw("•••"), pw(""), nil},
 		{"password, typing nothing", voTextSettings{typing: preset.VoiceOverTypingNothing}, pw(""), pw("••"), nil},
 	} {
-		if got := voiceOverScriptEcho(voSpeech{text: c.set}, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voUnmarked(voiceOverScriptEcho(voSpeech{text: c.set}, c.before, c.after)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}

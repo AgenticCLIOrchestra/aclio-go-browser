@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -37,13 +38,13 @@ func TestVoiceOverPitchMarkersNotSpeech(t *testing.T) {
 	}
 
 	muted := &announcer{vo: &voState{muted: true}}
-	sayVO(muted, voCapitalPitch, "H")
+	sayVO(muted, voPitchItem(voCapitalPitch), "H")
 	if got := preset.VoiceOverSaid(muted.said); len(got) != 0 {
 		t.Errorf("muted: VoiceOver %q, want nothing", got)
 	}
 
 	fr := &announcer{}
-	sayVO(fr, voMisspelledPitch, langItem("fr"), "Bonjour", langItem(""))
+	sayVO(fr, voPitchItem(voMisspelledPitch), langItem("fr"), "Bonjour", langItem(""))
 	if got, want := preset.VoiceOverSaid(fr.said), []string{"(voice: French)", "(lower pitch)", "Bonjour"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("voice change: VoiceOver %q, want %q", got, want)
 	}
@@ -85,14 +86,38 @@ func TestVoiceOverPageTextWithPitchWords(t *testing.T) {
 	if got := voSplitTones(page); !reflect.DeepEqual(got, []string{page}) {
 		t.Errorf("voSplitTones(page) = %q", got)
 	}
+	// A page item that is exactly a marker's words is still the page's text:
+	// speech, cut off, repeated by VO+Z, its voice change ahead of it.
+	pg := &announcer{}
+	sayVO(pg, voPageMark+"fr", "(lower pitch)", langMark)
+	if pg.said[len(pg.said)-1].Text != "(lower pitch)" || voPitchMarker(pg.said[len(pg.said)-1]) || !voCuttable(pg.said[len(pg.said)-1]) {
+		t.Errorf("page text %q taken for a pitch marker", preset.VoiceOverSaid(pg.said))
+	}
+	sayVO(pg, voPitchItem(voDeletePitch))
+	if n := len(pg.said); !voPitchMarker(pg.said[n-1]) {
+		t.Errorf("a real marker isn't one: %+v", pg.said)
+	}
 	if got := voStripPitchMarks(page); got != page {
 		t.Errorf("voStripPitchMarks(page) = %q", got)
 	}
 	got := voSplitTones("Press " + voLinkPitchMark + " (lower pitch) it")
-	if want := []string{"Press", voLinkPitch, "(lower pitch) it"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"Press", voPitchItem(voLinkPitch), "(lower pitch) it"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("voSplitTones(mark) = %q, want %q", got, want)
 	}
 	if got := voStripPitchMarks("Press " + voMisspelledPitchMark + " (lower pitch) it"); got != "Press (lower pitch) it" {
 		t.Errorf("voStripPitchMarks(mark) = %q", got)
 	}
+}
+
+// voUnmarked is items as the feed has them: a pitch marker's mark (voPitchItem)
+// dropped, as sayVO does when it makes the item.
+func voUnmarked(items []string) []string {
+	if items == nil {
+		return nil
+	}
+	out := make([]string, len(items))
+	for i, t := range items {
+		out[i] = strings.TrimPrefix(t, voPitchItemMark)
+	}
+	return out
 }

@@ -363,6 +363,10 @@ func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s 
 			}
 		}
 		for i, p := range kept {
+			if m, ok := strings.CutPrefix(p, voPitchItemMark); ok {
+				out = append(out, preset.Announcement{Text: m, VoiceOver: true, Own: true})
+				continue
+			}
 			// The cut off speech ends with its last item.
 			out = append(out, preset.Announcement{Text: p, VoiceOver: true, VoiceOverCutOff: it.VoiceOverCutOff && i == len(kept)-1})
 		}
