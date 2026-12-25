@@ -378,6 +378,18 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   one, as any focusable element), "always" makes an image without alt text one too, said as "image" ("graphic" for an
   `<svg>` Chromium keeps as `SvgRoot`) (an `<img alt="">` is presentational to Chromium, never an item). The
   rotor's Images list and Quick Nav's G are unchanged by it (Apple doesn't say they change; low confidence).
+  **No-break spaces:** a text run made only of no-break spaces (U+00A0) is a stop of its own, said "space"
+  (`voWords["space"]`, English by default): `<p>Call<span>&nbsp;</span>now</p>` is "Call", "space", "now", and a
+  `::before { content: "\00a0" }` the same. Chromium exposes such runs, an `&nbsp;` or a pseudo-element's, as
+  standalone static text, which VoiceOver with Chrome reads; WebKit merges or ignores them, so Safari says nothing
+  ([NHS.UK Frontend issue #2270](https://github.com/nhsuk/nhsuk-frontend/issues/2270), 21 Dec 2026: "Heading level 2
+  [space] … Immediate action required: [space]"; a single report naming no versions, medium-low confidence). It is
+  said so by VO+ArrowRight / VO+ArrowLeft, VO+A, VO+B, VO+Shift+W, VO+L and the rotor's Static Text list (an `&nbsp;`'s;
+  a pseudo-element's text, with no DOM node, isn't listed, as no generated text is). Empty alt text
+  (`content: "\00a0" / ""`) takes the run out of the tree, so there is no stop. A run of ordinary white space is no
+  stop (Chromium leaves it out anyway), and a heading's, link's or control's name, as Chromium computes it, is spoken
+  as before: `<h2>Search<span> all content</span></h2>` with the pseudo-element spaces is still one heading. NVDA,
+  reading its own buffer, is unchanged.
   **Unlabeled images:** with a screen reader running, Chrome's renderer always runs its image annotator
   (`AXImageAnnotator`; Google's image descriptions off, the default), which gives VoiceOver more than CDP's tree has
   (`session/voimage.go`). An image qualifies when it isn't ignored; its name is blank or trivial (fewer than 3

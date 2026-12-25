@@ -1281,6 +1281,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, runs, press("VO+Command+Shift+Q")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Quoted"}) {
 		t.Errorf("runs VO+Command+Shift+Q: NVDA %q, VoiceOver %q, want VoiceOver [\"Quoted\"]", nvda, vo)
 	}
+	voCursorNbsp(t)
 	// A list box's <optgroup> labelled by aria-label is said as its label,
 	// "dimmed" (TetraLogical), with no hint; one labelled by its label
 	// attribute stays a group.
@@ -1587,6 +1588,15 @@ for (const id of ['a', 'b', 'c']) o.observe(document.getElementById(id));
 	}
 	if v != "a,b,c" {
 		t.Errorf("paragraphs scrolled into view while VO+A read them: %v, want a,b,c", v)
+	}
+	// VO+A and VO+Shift+W say a text run of no-break spaces alone "space",
+	// as VO+ArrowRight does (NHS.UK Frontend issue #2270); ordinary spaces
+	// between inline elements are no item. NVDA hears none of it.
+	nb := openAnnouncing(t, pageServer(t, voNbspPage), "/")
+	for _, k := range []string{"VO+A", "VO+Shift+W"} {
+		if nvda, vo, _ := browseStep(t, nb, press(k)); len(nvda) != 0 || !reflect.DeepEqual(vo, voNbspSaid) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want VoiceOver %q", k, nvda, vo, voNbspSaid)
+		}
 	}
 }
 
@@ -2450,6 +2460,25 @@ d4</textarea>
 	}
 	if keys := pageKeys(t, b); len(keys) != 1 || keys[0] != "Tab" {
 		t.Errorf("text field reading: the page got keys %v, want only Tab", keys)
+	}
+	// On a text run of no-break spaces alone (NHS.UK Frontend issue #2270)
+	// the line is "space", as the cursor said it, not the raw spaces; the
+	// sentence and paragraph are its paragraph's text. NVDA hears none of it.
+	nb := openAnnouncing(t, pageServer(t, voNbspPage), "/")
+	if _, vo, _ := browseStep(t, nb, press("VO+ArrowRight"), press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Call", "space"}) {
+		t.Fatalf("onto the no-break space: VoiceOver %q", vo)
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+L", []string{"space"}},
+		{"VO+S", []string{"Call now"}},
+		{"VO+P", []string{"Call now"}},
+	} {
+		if nvda, vo, _ := browseStep(t, nb, press(c.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("no-break spaces %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
 	}
 }
 
@@ -4574,5 +4603,88 @@ func TestE2EVoiceOverGermanToggleAndUnlabeledImage(t *testing.T) {
 	want := []string{"Wenn du fehlende Bildbeschreibungen abrufen möchtest, öffne das Kontextmenü.", "Bild ohne Label"}
 	if len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) {
 		t.Errorf("unlabeled image: VoiceOver %q, want it to start %q", vo, want)
+	}
+}
+
+// voNbspPage has text runs of no-break spaces alone: an &nbsp; in a span,
+// and a ::before's "\00a0" (NHS.UK Frontend's visually hidden text, issue
+// #2270), with ordinary spaces between inline elements.
+const voNbspPage = `<!doctype html><title>Spaces</title>
+<style>.vh::before, .vh::after { content: "\00a0"; } .gap::before { content: "\00a0"; }</style>
+<p>Call<span>&nbsp;</span>now</p>
+<p>Ordinary <span>spaced</span> <span>words</span></p>
+<h2>Search<span class="vh"> all content</span></h2>
+<p>Act<span class="gap"></span>today</p>`
+
+// voNbspSaid is what VO+A, VO+B (from the last stop) and VO+Shift+W say of
+// voNbspPage: "space" for each run of no-break spaces alone, the heading as
+// one item, by Chromium's name for it (its no-break spaces kept, as before).
+var voNbspSaid = []string{"Call", "space", "now", "Ordinary", "spaced", "words", "Search\u00a0 all content\u00a0", "heading level 2", "Act", "space", "today"}
+
+// voCursorNbsp checks a text run of no-break spaces alone is a VoiceOver
+// cursor stop said "space", as VoiceOver with Chrome says it (NHS.UK
+// Frontend issue #2270), and ordinary spaces between inline elements no
+// stop; a heading is still one item, said by its name. NVDA hears none of
+// the VO keys, and its own reading of the page is unchanged.
+func voCursorNbsp(t *testing.T) {
+	t.Helper()
+	b := openAnnouncing(t, pageServer(t, voNbspPage), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Call"}},
+		{"VO+ArrowRight", []string{"space"}},
+		{"VO+ArrowRight", []string{"now"}},
+		{"VO+ArrowLeft", []string{"space"}},
+		{"VO+ArrowRight", []string{"now"}},
+		{"VO+ArrowRight", []string{"Ordinary"}},
+		{"VO+ArrowRight", []string{"spaced"}},
+		{"VO+ArrowRight", []string{"words"}},
+		// The heading says Chromium's name for it, its no-break spaces as
+		// before: no "space" of their own.
+		{"VO+ArrowRight", []string{"Search\u00a0 all content\u00a0", "heading level 2", onPage("heading level 2")}},
+		{"VO+ArrowRight", []string{"Act"}},
+		{"VO+ArrowRight", []string{"space"}},
+		{"VO+ArrowRight", []string{"today"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("no-break spaces %s: NVDA %q, VoiceOver %q, want VoiceOver %q", c.key, nvda, vo, c.want)
+		}
+	}
+	// VO+B reads from the top to the cursor, on "today", each stop as
+	// VO+ArrowRight said it.
+	if nvda, vo, _ := browseStep(t, b, press("VO+B")); len(nvda) != 0 || !reflect.DeepEqual(vo, voNbspSaid) {
+		t.Errorf("no-break spaces VO+B: NVDA %q, VoiceOver %q, want VoiceOver %q", nvda, vo, voNbspSaid)
+	}
+	// The rotor's Static Text list has the &nbsp; run as "space" (the
+	// pseudo-elements' text, with no DOM node, isn't listed, as any
+	// generated text isn't), the plain spaces nothing: Call, space, now,
+	// Ordinary, spaced, words, Act, today.
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorStaticText})
+	for _, c := range []struct {
+		key, want, result string
+	}{
+		{"VO+U", "Static Text menu Call", "Static Text list (8 items)"},
+		{"ArrowDown", "space", "item 2 of 8"},
+		{"ArrowDown", "now", "item 3 of 8"},
+		{"ArrowDown", "Ordinary", "item 4 of 8"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || strings.Join(vo, " ") != c.want || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("Static Text rotor %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+	// NVDA's browse mode reads the page from its own buffer, as before.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	var nvdaLines [][]string
+	for _, k := range []string{"Control+Home", "ArrowDown", "ArrowDown", "ArrowDown"} {
+		nvda, _, _ := browseStep(t, b, press(k))
+		nvdaLines = append(nvdaLines, nvda)
+	}
+	if want := [][]string{{"Call", "now"}, {"Ordinary", "spaced", "words"}, {"heading", "level 2", "Search all content"}, {"Act", "today"}}; !reflect.DeepEqual(nvdaLines, want) {
+		t.Errorf("NVDA's lines %q, want %q", nvdaLines, want)
 	}
 }

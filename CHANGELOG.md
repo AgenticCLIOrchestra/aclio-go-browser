@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.419.0] - 2026-12-25
+
+### Added
+- The VoiceOver cursor now stops on a text run made only of no-break spaces (U+00A0) and says "space", as VoiceOver with Chrome does: `<p>Call<span>&nbsp;</span>now</p>` is "Call", "space", "now" on VO+ArrowRight / VO+ArrowLeft, and a `::before { content: "\00a0" }` the same. The source is [NHS.UK Frontend issue #2270](https://github.com/nhsuk/nhsuk-frontend/issues/2270) (21 Dec 2026): VoiceOver with Chrome on macOS "now announces 'space' for CSS ::before and ::after inserted non-breaking spaces" ("Heading level 2 [space] … Immediate action required: [space]"), an `&nbsp;` the same, because Chromium exposes them as standalone static text where WebKit merges or ignores them. It is a single report naming no versions: medium-low confidence. `voTreeKindOf` makes such a run a `voText` item unless it is caption text, and the new VoiceOver-only `voNbspRun` / `voSpaceText` (`session/votext.go`) say it as `voWords["space"]` (English by default) for VO+ArrowRight / VO+ArrowLeft, VO+A, VO+B, VO+Shift+W, VO+L and the rotor's Static Text list (an `&nbsp;`'s run; a pseudo-element's text has no DOM node, and no generated text is listed). A run of ordinary white space is still no stop, and a heading's, link's or control's name as Chromium computes it is spoken as before. `collapseSpace` is unchanged, and NVDA's feeds are byte-identical
+- Tests: `TestVoTreeItems` gains a no-break space run (a stop said "space"), plain white space (skipped) and a heading's text (unchanged). Browser tests: `TestE2EVoiceOverCursor` (VO+ArrowRight / VO+ArrowLeft, VO+B and the rotor's Static Text list on an `&nbsp;` and `::before` page, with NVDA silent for the VO keys and its browse mode lines unchanged), `TestE2EVoiceOverReadAllScrollsEachItem` (VO+A and VO+Shift+W) and `TestE2EVoiceOverTextCommands` (VO+L, VO+S and VO+P on the run). README updated
+
 ## [0.418.0] - 2026-12-25
 
 ### Added
@@ -5875,6 +5881,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.419.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.418.0...v0.419.0
 [0.418.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.417.1...v0.418.0
 [0.417.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.417.0...v0.417.1
 [0.417.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.416.0...v0.417.0
