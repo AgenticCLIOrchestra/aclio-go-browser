@@ -300,7 +300,7 @@ func voCommandInLang(a *announcer, t *voTree, n int, cmd string, repeats int, it
 	var isText func(string) bool
 	switch cmd {
 	case "l", "p", "s":
-		isText = func(s string) bool { return !strings.HasPrefix(s, "(sound: ") && !voIsPitchMark(s) }
+		isText = func(s string) bool { return !strings.HasPrefix(s, "(sound: ") && !strings.HasPrefix(s, voPitchItemMark) }
 	case "w":
 		if repeats%3 != 0 {
 			return items
