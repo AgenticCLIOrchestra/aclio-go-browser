@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -27,11 +28,21 @@ import (
 // exact speech: no recording was found). It comes after the field's focus
 // speech, as Blink focuses the field before it shows the bubble.
 //
-// NVDA would hear the alert too, on Windows, but it isn't simulated here:
-// NVDA's feed is unchanged.
+// NVDA hears the alert too, on Windows: Chromium fires EVENT_SYSTEM_ALERT
+// for the new alert object (BrowserAccessibilityManagerWin's
+// AXEventGenerator::Event::ALERT), and IAccessible's event_alert speaks it
+// as an object on focus (speakObject, OutputReason.FOCUS, Spri.NOW), as it
+// does a role=alert the page adds (sayAlertNVDA). It returns early only for
+// an empty alert or one the focus is in; the focus is on the invalid
+// control, outside the alert, so it speaks, after the field's focus speech
+// (event_alert processes the pending gainFocus first). Blink's
+// AXValidationMessage gives the bubble's text as the object's name (its
+// TextAlternative, from contents: the validationMessage, then a space and
+// the sub-message), with no description and no children, so NVDA says the
+// message, then "alert" (nvdaValidationMessage).
 
 // validationMessage is what the page side sends when the bubble shows (the
-// announcer's 'V' entry): the message VoiceOver reads.
+// announcer's 'V' entry): the message VoiceOver and NVDA read.
 type validationMessage struct {
 	Text string `json:"text"`
 }
@@ -55,4 +66,31 @@ func voValidationMessage(a *announcer, raw string) {
 	a.said = appendLiveSaid(a,
 		preset.Announcement{Text: voSoundAlert, VoiceOver: true},
 		preset.Announcement{Text: text, VoiceOver: true})
+}
+
+// nvdaValidationMessage speaks the validation bubble raw (its JSON) as NVDA
+// does, NVDA's alone: IAccessible's event_alert on the alert object Blink
+// makes for it, its name the message, spoken as an object on focus by NVDA's
+// own focus speech (the message, then "alert", from nvdalocale). Spri.NOW
+// cuts nothing off (interrupt.go): it goes after the field's focus speech.
+// Asleep, NVDA's event handler runs no alert event (eventHandler's
+// executeEvent runs only gainFocus in sleep mode), unlike a live region
+// (appendLiveSaid); the off speech mode drops it as any speech.
+// VoiceOver's switches (web announcements, the page's region silenced)
+// don't touch it.
+func nvdaValidationMessage(a *announcer, raw string) {
+	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
+		return
+	}
+	var m validationMessage
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return
+	}
+	name := liveNorm(m.Text)
+	if name == "" {
+		return // event_alert: no name, description or children
+	}
+	role := "alert"
+	fe := preset.FocusedElement{Role: &role, Name: &name}
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), &fe, nil)...)
 }

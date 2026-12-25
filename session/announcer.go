@@ -2004,7 +2004,8 @@ func processLocked(a *announcer) {
 				ariaNotify(a, v[1:])
 				continue
 			}
-			if v != "" && v[0] == 'V' { // Chrome showed its form validation bubble: VoiceOver's alert (validation.go)
+			if v != "" && v[0] == 'V' { // Chrome showed its form validation bubble: VoiceOver's and NVDA's alert (validation.go)
+				nvdaValidationMessage(a, v[1:])
 				voValidationMessage(a, v[1:])
 				continue
 			}

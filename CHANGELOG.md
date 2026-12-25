@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.416.0] - 2026-12-25
+
+### Added
+- NVDA now says Chrome's form validation message when interactive validation fails (a submit by Enter or a submit button, `requestSubmit()`, or the page's `reportValidity()`), as VoiceOver already did. Chromium on Windows fires `EVENT_SYSTEM_ALERT` for the alert object Blink makes anew for the bubble (`browser_accessibility_manager_win.cc`, `AXEventGenerator::Event::ALERT`), and NVDA's IAccessible `event_alert` speaks it as an object on focus (`speakObject`, `OutputReason.FOCUS`, `Spri.NOW`): focus is on the invalid control, outside the alert, so it isn't skipped. Blink's validation message object has the message as its name (its text alternative from contents), no description and no children, so after the field's focus speech NVDA says the message, then "alert", through `preset.AnnounceNVDA` with nvdalocale's role word and NVDA's symbol processing. The new `nvdaValidationMessage` (`session/validation.go`) takes the page's 'V' entry next to `voValidationMessage`. It cuts nothing off (`Spri.NOW`, `session/interrupt.go`), and from browse mode (Enter on the submit button) it comes after the switch to focus mode and the field's speech. Nothing is said for a control whose `aria-errormessage` points at an element, a cancelled `invalid` event, `novalidate` / `formnovalidate` or `checkValidity()`, nor in sleep mode (NVDA's event handler runs no alert event asleep, unlike live regions) or the off speech mode. VoiceOver's "Enable Web Announcements" and "Toggle announcements for web region" don't affect it. VoiceOver's speech, cut-off and VO+N entry are unchanged
+- Tests: new `TestNVDAValidationMessage` covers the order after the focus speech, nothing cut off, NVDA+X, VoiceOver's feed unchanged, web announcements off, sleep mode and the off speech mode. `TestE2EVoiceOverFormValidation` now asserts NVDA's feed (the field's focus speech, then the message and "alert") in focus mode and from browse mode, NVDA silent for `aria-errormessage`, a cancelled `invalid` event, `novalidate`, `checkValidity()` and sleep mode, and NVDA's feed the same with web announcements on and off. README and the agent's guide (`agent/SCREEN_READER.md`) updated
+
 ## [0.415.0] - 2026-12-25
 
 ### Added

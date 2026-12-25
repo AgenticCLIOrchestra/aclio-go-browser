@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -538,6 +539,105 @@ func TestVoiceOverValidationMessage(t *testing.T) {
 			if !reflect.DeepEqual(a.said, focus()) {
 				t.Errorf("%s: said %+v", raw, a.said)
 			}
+		}
+	})
+}
+
+// Chrome's form validation bubble is NVDA's alert too (IAccessible's
+// event_alert on Blink's validation message object, its name the message):
+// after the field's focus speech, the message and "alert", nothing cut off;
+// nothing in sleep mode or the off speech mode; VoiceOver's web
+// announcements off don't touch it. VoiceOver's items are as without it.
+func TestNVDAValidationMessage(t *testing.T) {
+	focus := func() []preset.Announcement {
+		return []preset.Announcement{
+			{Text: "Email", VoiceOver: true, NVDA: true},
+			{Text: "required", VoiceOver: true},
+			{Text: "edit text", VoiceOver: true},
+			{Text: "edit", NVDA: true},
+		}
+	}
+	voOf := func(said []preset.Announcement) []preset.Announcement {
+		var vo []preset.Announcement
+		for _, it := range said {
+			if it.VoiceOver {
+				it.NVDA, it.NVDACutOff = false, false
+				vo = append(vo, it)
+			}
+		}
+		return vo
+	}
+	const raw = `{"text":"Please fill out   this field."}`
+	t.Run("spoken after the focus speech", func(t *testing.T) {
+		a := &announcer{batching: true, said: focus(), nvda: &nvdaState{}}
+		nvdaValidationMessage(a, raw)
+		want := append(focus(),
+			preset.Announcement{Text: "Please fill out this field.", NVDA: true},
+			preset.Announcement{Text: "alert", NVDA: true})
+		if !reflect.DeepEqual(a.said, want) {
+			t.Errorf("said %+v, want %+v", a.said, want)
+		}
+		if !slices.Equal(a.nvda.lastSpeech, []string{"Please fill out this field.", "alert"}) {
+			t.Errorf("NVDA+X repeats %q", a.nvda.lastSpeech)
+		}
+	})
+	t.Run("both screen readers, VoiceOver's feed unchanged", func(t *testing.T) {
+		vo := &announcer{batching: true, said: focus()}
+		voValidationMessage(vo, raw)
+		a := &announcer{batching: true, said: focus(), nvda: &nvdaState{}}
+		nvdaValidationMessage(a, raw)
+		voValidationMessage(a, raw)
+		if got, want := voOf(a.said), voOf(vo.said); !reflect.DeepEqual(got, want) {
+			t.Errorf("VoiceOver heard %+v, want %+v", got, want)
+		}
+		var nvda []string
+		for _, it := range a.said {
+			if it.NVDA {
+				if it.NVDACutOff {
+					t.Errorf("NVDA's %q cut off", it.Text)
+				}
+				nvda = append(nvda, it.Text)
+			}
+		}
+		if want := []string{"Email", "edit", "Please fill out this field.", "alert"}; !slices.Equal(nvda, want) {
+			t.Errorf("NVDA heard %q, want %q", nvda, want)
+		}
+	})
+	t.Run("web announcements off", func(t *testing.T) {
+		a := &announcer{batching: true, said: focus(), nvda: &nvdaState{}, voWeb: voWebSettings{announcementsOff: true}}
+		nvdaValidationMessage(a, raw)
+		voValidationMessage(a, raw)
+		want := append(focus(),
+			preset.Announcement{Text: "Please fill out this field.", NVDA: true},
+			preset.Announcement{Text: "alert", NVDA: true})
+		if !reflect.DeepEqual(a.said, want) {
+			t.Errorf("said %+v, want %+v", a.said, want)
+		}
+	})
+	t.Run("sleep mode and speech off", func(t *testing.T) {
+		for name, st := range map[string]*nvdaState{
+			"sleep": {mode: action.NVDAModeSleep},
+			"off":   {speech: preset.NVDASpeechOff},
+		} {
+			a := &announcer{batching: true, said: focus(), nvda: st}
+			nvdaValidationMessage(a, raw)
+			if !reflect.DeepEqual(a.said, focus()) {
+				t.Errorf("%s: said %+v", name, a.said)
+			}
+		}
+	})
+	t.Run("blank, malformed or no NVDA", func(t *testing.T) {
+		for _, raw := range []string{`{"text":"  "}`, `{`} {
+			a := &announcer{batching: true, said: focus(), nvda: &nvdaState{}}
+			nvdaValidationMessage(a, raw)
+			if !reflect.DeepEqual(a.said, focus()) {
+				t.Errorf("%s: said %+v", raw, a.said)
+			}
+		}
+		a := &announcer{batching: true, said: focus()}
+		nvdaValidationMessage(a, raw)
+		if !reflect.DeepEqual(a.said, focus()) {
+			t.Errorf("no NVDA: said %+v", a.said)
 		}
 	})
 }
