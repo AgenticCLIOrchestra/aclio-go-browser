@@ -486,3 +486,58 @@ func TestWebOrigin(t *testing.T) {
 		}
 	}
 }
+
+// Chrome's form validation bubble is VoiceOver's alert: after the field's
+// focus speech, its alert earcon and the message, cutting off the focus
+// speech (not its sounds) and listed for VO-N; NVDA's items untouched and
+// NVDA given nothing. With web announcements off, nothing at all.
+func TestVoiceOverValidationMessage(t *testing.T) {
+	focus := func() []preset.Announcement {
+		return []preset.Announcement{
+			{Text: "Email", VoiceOver: true, NVDA: true},
+			{Text: "required", VoiceOver: true},
+			{Text: "edit text", VoiceOver: true},
+			{Text: "edit", NVDA: true},
+		}
+	}
+	t.Run("spoken after the focus speech", func(t *testing.T) {
+		a := &announcer{batching: true, said: focus()}
+		voValidationMessage(a, `{"text":"Please fill out   this field."}`)
+		want := append(focus(),
+			preset.Announcement{Text: voSoundAlert, VoiceOver: true},
+			preset.Announcement{Text: "Please fill out this field.", VoiceOver: true})
+		for i := range 3 {
+			want[i].VoiceOverCutOff = true
+		}
+		if !reflect.DeepEqual(a.said, want) {
+			t.Errorf("said %+v, want %+v", a.said, want)
+		}
+		if a.vo == nil || !slices.Equal(a.vo.notifications, []string{"Please fill out this field."}) {
+			t.Errorf("VO-N lists %+v", a.vo)
+		}
+		for _, it := range a.said[len(focus()):] {
+			if it.NVDA || it.NVDACutOff {
+				t.Errorf("NVDA given %+v", it)
+			}
+		}
+	})
+	t.Run("web announcements off", func(t *testing.T) {
+		a := &announcer{batching: true, said: focus(), voWeb: voWebSettings{announcementsOff: true}}
+		voValidationMessage(a, `{"text":"Please fill out this field."}`)
+		if !reflect.DeepEqual(a.said, focus()) {
+			t.Errorf("said %+v, want the focus speech alone, not cut off", a.said)
+		}
+		if a.vo != nil && len(a.vo.notifications) > 0 {
+			t.Errorf("VO-N lists %v", a.vo.notifications)
+		}
+	})
+	t.Run("blank or malformed", func(t *testing.T) {
+		for _, raw := range []string{`{"text":"  "}`, `{`} {
+			a := &announcer{batching: true, said: focus()}
+			voValidationMessage(a, raw)
+			if !reflect.DeepEqual(a.said, focus()) {
+				t.Errorf("%s: said %+v", raw, a.said)
+			}
+		}
+	})
+}
