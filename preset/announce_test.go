@@ -379,6 +379,56 @@ func TestAnnounceLanguages(t *testing.T) {
 			t.Errorf("de %s role words = %q, want %q among them", c.name, got, c.want)
 		}
 	}
+
+	// French: Chromium's ax_strings_fr.xtb, the same way, with VoiceOver's
+	// own words in English.
+	fr := func(fe *FocusedElement) []string { return Announce(fe, nil, LanguageFr) }
+	if got, want := fr(cb), []string{"Agree", "unchecked", "required", "invalid data", "case à cocher", "You must agree"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fr checkbox = %q, want %q", got, want)
+	}
+	if got, want := fr(heading), []string{"Einstellungen", "titre 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fr heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
+	}
+	if got, want := fr(email), []string{"Email", "e-mail"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fr email field = %q, want %q", got, want) // IDS_AX_ROLE_EMAIL
+	}
+	if got, want := fr(date), []string{"Born", "sélecteur de date"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fr date field = %q, want %q", got, want)
+	}
+	if got := VoiceOverWebAreaIn(LanguageFr); got != "Contenu HTML" {
+		t.Errorf("fr web area = %q, want %q", got, "Contenu HTML") // IDS_AX_ROLE_WEB_AREA
+	}
+	for _, c := range []struct {
+		name string
+		fe   *FocusedElement
+		want string
+	}{
+		{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Recherche"), NodeID: 5}, "champ de recherche de texte"},
+		{"spin button", &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Quantité"), NodeID: 13}, "curseur"},
+		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Envoyer"), NodeID: 6}, "bouton"},
+		{"link", &FocusedElement{Role: ptr("link"), Name: ptr("Accueil"), NodeID: 14}, "Lien"},
+		{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tél"), NodeID: 7, AXState: AXState{InputType: "tel"}}, "téléphone"},
+		{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Semaine"), NodeID: 8, AXState: AXState{InputType: "week"}}, "sélecteur de semaine"},
+		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Gras"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, "bouton d'activation/de désactivation"},
+		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Enregistré"), NodeID: 10}, "état"},
+		// AppKit's words stay English (low confidence).
+		{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
+		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Nom"), NodeID: 12}, "edit text"},
+	} {
+		if got := VoiceOverRoleWords(c.fe, LanguageFr, VoiceOverOptions{}); !slices.Contains(got, c.want) {
+			t.Errorf("fr %s role words = %q, want %q among them", c.name, got, c.want)
+		}
+	}
+	// Every DPUB role has its French word from the xtb (none falls back to
+	// roleWords' English; some, "index" or "errata", are spelt the same).
+	for role := range roleWords {
+		if _, ok := voFrenchRoleWords[role]; strings.HasPrefix(role, "doc-") && !ok {
+			t.Errorf("fr %s keeps the English %q", role, roleWords[role])
+		}
+	}
+	if got, want := wordings[LanguageFr].menuChecked, "checkmark"; got != want {
+		t.Errorf("fr menuChecked = %q, want %q", got, want)
+	}
 	// Language words VoiceOver alone: NVDA's feed for the same element is
 	// byte-identical whatever it is.
 	nvdaFeed := func(fe *FocusedElement, lang Language) string {
@@ -1465,13 +1515,23 @@ func TestResolveLanguage(t *testing.T) {
 	if l, err := ResolveLanguage("de"); err != nil || l != LanguageDe {
 		t.Errorf("de = %q, %v", l, err)
 	}
+	if l, err := ResolveLanguage("fr"); err != nil || l != LanguageFr {
+		t.Errorf("fr = %q, %v", l, err)
+	}
 	if _, err := ResolveLanguage("de-DE"); err == nil {
 		t.Error("de-DE should be refused")
-	} else if !strings.Contains(err.Error(), "de") || !strings.Contains(err.Error(), "en-GB") {
+	} else if !strings.Contains(err.Error(), "de") || !strings.Contains(err.Error(), "en-GB") || !strings.Contains(err.Error(), "fr") {
 		t.Errorf("error %q should list the supported languages", err)
+	}
+	if _, err := ResolveLanguage("fr-FR"); err == nil {
+		t.Error("fr-FR should be refused")
 	}
 	p := Blind()
 	p.Language = "fr"
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate should accept French: %v", err)
+	}
+	p.Language = "it"
 	if err := Validate(p); err == nil {
 		t.Error("Validate should refuse an unsupported language")
 	}

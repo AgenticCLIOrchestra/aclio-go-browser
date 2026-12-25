@@ -122,8 +122,11 @@ func screenReaderText(p preset.Preset) string {
 		return ""
 	}
 	text := strings.TrimSpace(screenReaderGuide)
-	if p.Language == preset.LanguageDe {
+	switch p.Language {
+	case preset.LanguageDe:
 		text += "\n\n" + voiceOverGermanGuide
+	case preset.LanguageFr:
+		text += "\n\n" + voiceOverFrenchGuide
 	}
 	if code := nvdalocale.Code(p.NVDALocale); code != "en" {
 		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code, voiceOverLanguageName(p.Language))
@@ -231,10 +234,13 @@ has it, in either.`
 
 // voiceOverLanguageName is the language VoiceOver speaks with Preset.Language
 // lang, in English: "English" for either English variant (and the zero
-// value), "German".
+// value), "German", "French".
 func voiceOverLanguageName(lang preset.Language) string {
-	if lang == preset.LanguageDe {
+	switch lang {
+	case preset.LanguageDe:
 		return "German"
+	case preset.LanguageFr:
+		return "French"
 	}
 	return "English"
 }
@@ -248,6 +254,17 @@ name them. Words macOS and VoiceOver supply themselves stay English in its feed 
 group", states such as "selected", "dimmed" or "checked", counts such as "2 of 5", and its hints), as Apple doesn't
 publish their German. Its own voice is German: German text is read with no "(voice: …)" marker, English text
 gets "(voice: English)", and "(voice: German)" marks it switching back. NVDA's words are its own, apart from
+VoiceOver's.`
+
+// voiceOverFrenchGuide tells an agent whose preset has VoiceOver speak French
+// (Preset.Language "fr") which of its words are French.
+const voiceOverFrenchGuide = `VoiceOver speaks French here, as on a Mac set to French: the role words Chrome hands it
+are Chrome's French ones ("titre 2" for a heading level 2, "case à cocher" for a checkbox, "Lien", "bouton",
+"e-mail", "champ de recherche de texte", "Contenu HTML" for the page), not the English words quoted here, which
+only name them. Words macOS and VoiceOver supply themselves stay English in its feed ("edit text", "outline row",
+"tab group", states such as "selected", "dimmed" or "checked", counts such as "2 of 5", and its hints), as Apple
+doesn't publish their French. Its own voice is French: French text is read with no "(voice: …)" marker, English
+text gets "(voice: English)", and "(voice: French)" marks it switching back. NVDA's words are its own, apart from
 VoiceOver's.`
 
 // voiceOverKeysGuide explains VoiceOver's keys and its VoiceOver cursor, for

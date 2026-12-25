@@ -24,7 +24,7 @@ import (
 // counts, not xml:lang: the nearest lang, else its document's own language (doclang.go: its
 // content-language meta, its Content-Language header, the browser's accept
 // language). Languages compare by their root ("fr" for "fr-CA"), against
-// VoiceOver's own, Preset.Language's ("en", or "de" for German). The emulation follows AXLanguage
+// VoiceOver's own, Preset.Language's ("en", "de" for German, "fr" for French). The emulation follows AXLanguage
 // alone: French text with no lang is read in VoiceOver's voice, with no
 // marker. That is an assumption (low confidence): Apple says "recognizes the
 // language of the text", which may also mean recognizing it from the text
@@ -36,7 +36,8 @@ import (
 // marks it, before the text, as "(voice: French)" (voWords' voiceChange,
 // the language's English name), and "(voice: English)" as VoiceOver
 // switches back to its own (English; "(voice: German)" for a German
-// VoiceOver, Preset.Language "de", which marks English text instead). The marker is low confidence. Like the
+// VoiceOver, Preset.Language "de", and "(voice: French)" for a French one,
+// "fr", which mark English text instead). The marker is low confidence. Like the
 // "(sound: …)" items it isn't speech: VO+Z doesn't repeat it, VO+Shift+C
 // doesn't copy it (rememberVoiceOverSpeech), VoiceOver's punctuation leaves
 // it as it is (speakVoiceOverSymbols), cutting VoiceOver off doesn't cut it
@@ -83,7 +84,7 @@ func voDetectsLanguages(a *announcer) bool {
 }
 
 // voOwnVoice is the language root of VoiceOver's own voice, its language's
-// (Preset.Language: "en", "de").
+// (Preset.Language: "en", "de", "fr").
 func voOwnVoice(a *announcer) string {
 	return langRoot(string(langOf(a)))
 }
