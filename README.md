@@ -4126,7 +4126,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   puts around it. Under NVDA's defaults that is the only cue: "(higher pitch)", "B". The delayed
   description of a capital keeps it ("(higher pitch)", "Bravo", as `getSingleCharDescription` does, without the beep
   and "cap"). 0, or the No speech synthesizer (no `PitchCommand`), gives no marker. Like the speech it wraps, the
-  marker is dropped in the off and beeps speech modes; symbols leave it as it is and NVDA+X doesn't repeat it. Text
+  marker is dropped in the off and beeps speech modes; symbols leave it as it is and NVDA+X repeats it with the capital (its window and NVDA+Control+X, which keep text alone, leave it out). Text
   that isn't spelled (lines, words, say all) is never marked. VoiceOver's own "change pitch" for capitals stays
   unmarked.
 - **Caps Lock:** `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on) plays "(sound: lowercase

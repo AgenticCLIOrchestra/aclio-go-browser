@@ -78,7 +78,8 @@ func spellItemsIn(msg, loc *nvdalocale.Locale, set *preset.NVDASettings, pitch i
 // (_getSpellingCharAddCapNotification's PitchCommand(offset=capPitchChange)
 // around it), an item before it, as sounds are ("(sound: …)"). It is
 // speech, so the speech modes off and beeps drop it, but it isn't text:
-// symbols and NVDA+X's last speech leave it out.
+// symbols leave it out. NVDA+X's last speech keeps it (spoken again), but
+// the text of it (the window, NVDA+Control+X) leaves it out.
 const (
 	higherPitchMark = "(higher pitch)"
 	lowerPitchMark  = "(lower pitch)"
@@ -90,7 +91,8 @@ func isPitchMark(s string) bool { return s == higherPitchMark || s == lowerPitch
 // capPitch is the pitch change NVDA spells a capital with under a's
 // settings (getSpellingSpeech, getSingleCharDescription): the
 // synthesizer's capPitchChange (speech.<synth>.capPitchChange, kept once
-// for both: OneCore and eSpeak NG support PitchCommand), 0 for No speech,
+// for both: every synthesizer but No speech, i.e. eSpeak NG, OneCore and
+// SAPI5, supports PitchCommand), 0 for No speech,
 // which doesn't.
 func capPitch(a *announcer) int {
 	if a == nil || a.nvda == nil || synthSilent(a.nvda) {

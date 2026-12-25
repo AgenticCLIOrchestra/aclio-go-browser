@@ -36,7 +36,7 @@ func TestSpellItems(t *testing.T) {
 // wraps ("(higher pitch)", "(lower pitch)" for a negative change; none for
 // 0, or with the No speech synthesizer, which has no PitchCommand). The
 // beep and "cap" are inside it. The marker isn't text: symbols leave it as
-// it is and NVDA+X's last speech leaves it out.
+// it is; NVDA+X repeats it, and the text of the last speech leaves it out.
 func TestSpellItemsCapPitch(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -83,7 +83,7 @@ func TestSpellItemsCapPitch(t *testing.T) {
 	}
 
 	// Spoken at symbol level all, the marker stays as it is, and NVDA+X
-	// repeats the letter alone.
+	// repeats the marker with the letter.
 	a := &announcer{nvda: nvdaOf(&Browser{})}
 	a.nvda.settings = preset.NVDADefaults()
 	a.nvda.settings.SymbolLevel = preset.NVDASymbolAll
@@ -91,7 +91,7 @@ func TestSpellItemsCapPitch(t *testing.T) {
 	if got, want := preset.NVDASaid(a.said), []string{"(higher pitch)", "A"}; !slices.Equal(got, want) {
 		t.Errorf("A spelled at symbol level all: %q, want %q", got, want)
 	}
-	if got, want := a.nvda.lastSpeech, []string{"A"}; !slices.Equal(got, want) {
+	if got, want := a.nvda.lastSpeech, []string{"(higher pitch)", "A"}; !slices.Equal(got, want) {
 		t.Errorf("last speech after A spelled: %q, want %q", got, want)
 	}
 	// A line read isn't spelled: no pitch.
