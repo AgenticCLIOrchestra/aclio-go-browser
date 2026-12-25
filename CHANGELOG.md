@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.412.0] - 2026-12-25
+
+### Added
+- French as a VoiceOver system language: `preset.LanguageFr` ("fr"), in `preset.Languages()`, so `ResolveLanguage("fr")` and `Preset.Language` "fr" are accepted. As German does (`preset/voiceover_de.go`), the new `preset/voiceover_fr.go`'s `frenchWording()` takes the role descriptions Chrome hands VoiceOver on a Mac set to French from Chromium's `ui/strings/translations/ax_strings_fr.xtb`, keyed by the same message ids (read from the raw file): a checkbox is "case à cocher", a heading level 2 "titre 2" (`IDS_AX_ROLE_HEADING_WITH_LEVEL`, low confidence as for German), a link "Lien", a button "bouton", a search field "champ de recherche de texte", a spin button "curseur", an email field "e-mail", a date input "sélecteur de date", a status "état", all 41 DPUB `doc-*` roles, and the page "Contenu HTML" (low confidence). Chromium's text is kept as it is, oddities included ("nombre" for a figure, "rechercher" for a search landmark, "tabulation" for a tab, "math." with its period, the English "marquee"). The unlabeled image's prompt and role are `auto_image_annotation_strings_fr.xtb`'s ("Pour obtenir les descriptions d'image manquantes, ouvrez le menu contextuel.", "Image sans libellé"). Words AppKit and VoiceOver supply stay English with low confidence, as for German: "edit text", "outline", "tab group", "level indicator", the states, popup words, counts, "checkmark" (`voSelectMenuWords.checkmark`), hints and `voWords`. Detect Languages treats French as VoiceOver's own voice: French text in the default voice, English text marked "(voice: English)". The agent prompt gets a French note (`voiceOverFrenchGuide`), and `voiceOverLanguageName` says "French" in the NVDA locale and Detect Languages Off notes. NVDA is unchanged: its feeds are byte-identical with Language "fr"
+- Tests: `TestAnnounceLanguages` covers French focus speech, role words, the DPUB table and NVDA's feeds under every language. `TestResolveLanguage` accepts "fr" and refuses "fr-FR". `TestVoiceOverLanguageInPrompt` checks the French note. `TestVoiceOverDetectLanguagesMarkers` checks a French VoiceOver's voice changes. New `TestE2EVoiceOverRoleDescriptionsFrench` tabs through the role words page and a French page ("titre 2", "case à cocher" with English "unchecked", no voice change) and checks that NVDA's feeds match US English's. README updated
+
 ## [0.411.1] - 2026-12-24
 
 ### Fixed
@@ -5822,6 +5828,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.412.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.411.1...v0.412.0
 [0.411.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.411.0...v0.411.1
 [0.411.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.410.1...v0.411.0
 [0.410.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.410.0...v0.410.1

@@ -24,13 +24,17 @@ const (
 	// words AppKit and VoiceOver supply still in English (low confidence:
 	// Apple doesn't publish them).
 	LanguageDe Language = "de"
+	// LanguageFr is French: Chrome's role descriptions in French ("case à
+	// cocher", "titre 2", "Contenu HTML"; voiceover_fr.go), the words AppKit
+	// and VoiceOver supply still in English, as for German.
+	LanguageFr Language = "fr"
 
 	DefaultLanguage = LanguageEnUS
 )
 
 // Languages returns every supported Language.
 func Languages() []Language {
-	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe}
+	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe, LanguageFr}
 }
 
 // ResolveLanguage returns l, DefaultLanguage for the zero value, or an error
@@ -653,6 +657,7 @@ var wordings = map[Language]wording{
 	LanguageEnUS: englishWording(LanguageEnUS, "checkbox", "checked", "unchecked"),
 	LanguageEnGB: englishWording(LanguageEnGB, "tick box", "ticked", "unticked"),
 	LanguageDe:   germanWording(),
+	LanguageFr:   frenchWording(),
 }
 
 // englishWording is an English variant's wording: Chromium's English words
@@ -2733,9 +2738,9 @@ var voSelectMenuWords = struct {
 }{
 	menu:    "menu",
 	closing: "Closing menu",
-	// German keeps the English word: VoiceOver's own, which Apple doesn't
-	// publish (low confidence).
-	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark"},
+	// German and French keep the English word: VoiceOver's own, which Apple
+	// doesn't publish (low confidence).
+	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark", LanguageFr: "checkmark"},
 	dimmed:    "dimmed",
 }
 
