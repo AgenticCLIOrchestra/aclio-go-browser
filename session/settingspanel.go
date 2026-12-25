@@ -1125,7 +1125,7 @@ var objectPresentationCtls = []panelCtl{
 	check("", "Report object &descriptions", func(s *preset.NVDASettings) *bool { return &s.ReportObjectDescriptions }),
 	enumCombo("", "Progress &bar output:", []panelChoice{{id: "off"}, {id: "Speak"}, {id: "Beep"}, {id: "Speak and beep"}},
 		progressValues, preset.NVDAProgressBeep, func(s *preset.NVDASettings) *preset.NVDAProgressBarOutput { return &s.ProgressBarOutput }),
-	inertCheck("", "Report backg&round progress bars", preset.NVDAReportBackgroundProgressBars),
+	check("", "Report backg&round progress bars", func(s *preset.NVDASettings) *bool { return &s.ReportBackgroundProgressBars }),
 	check("", "Report dynamic &content changes", func(s *preset.NVDASettings) *bool { return &s.ReportDynamicContentChanges }),
 	inertCheck("", "Play a sound when &auto-suggestions appear", preset.NVDAReportAutoSuggestionsWithSound),
 }

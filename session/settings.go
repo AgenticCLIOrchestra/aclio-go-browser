@@ -116,7 +116,19 @@ func valueChange(a *announcer, src queueSource, js string) {
 // NVDAObject.event_valueChange instead, which speaks the new value only
 // when the bar is the focus object (focus: the focused element, or its
 // active descendant). offscreen and at are asked for only when needed.
+// With one of NVDA's own windows in front (pageInBackground) the change
+// gives nothing, unless ReportBackgroundProgressBars is on
+// (eventHandler.shouldAcceptEvent's valueChange exception, then
+// ProgressBar.event_valueChange's isInForeground check): then the bar
+// beeps or speaks as in the foreground, its value never spoken as the
+// focus object's, the focus being NVDA's window's.
 func progressBarChange(loc *nvdalocale.Locale, st *nvdaState, value string, focus bool, offscreen func() bool, at func() progressPlace) []string {
+	if pageInBackground(st) {
+		if !st.settings.ReportBackgroundProgressBars {
+			return nil
+		}
+		focus = false
+	}
 	p, ok := progressPercent(value)
 	if st.settings.ProgressBarOutput == preset.NVDAProgressOff || offscreen() || !ok {
 		if focus && value != "" {

@@ -24,6 +24,13 @@ type NVDASettings struct {
 	// ProgressBarOutput is how a progress bar's value changes are reported
 	// (progressBarUpdates.progressBarOutputMode; NVDA+U cycles it).
 	ProgressBarOutput NVDAProgressBarOutput
+	// ReportBackgroundProgressBars: a progress bar's value changes are
+	// reported while one of NVDA's own windows is in front of the page
+	// (progressBarUpdates.reportBackgroundProgressBars, off by default:
+	// eventHandler.shouldAcceptEvent lets valueChange through from a window
+	// in the background only with it on, and ProgressBar.event_valueChange
+	// returns for a bar not isInForeground without it).
+	ReportBackgroundProgressBars bool
 	// ReportTableHeaders is which header cells' text NVDA says as the cursor
 	// enters a table cell (reportTableHeaders): rows and columns by default.
 	ReportTableHeaders NVDATableHeaders
@@ -784,10 +791,10 @@ const (
 	// Mouse. reportMouseShapeChanges isn't inert: it is
 	// NVDASettings.ReportMouseShapeChanges.
 	NVDAIgnoreInjectedMouseInput NVDAInertSetting = "ignoreInjectedMouseInput"
-	// Object Presentation.
+	// Object Presentation. reportBackgroundProgressBars isn't inert: it is
+	// NVDASettings.ReportBackgroundProgressBars.
 	NVDAReportTooltips                 NVDAInertSetting = "reportTooltips"
 	NVDAGuessPositionInfo              NVDAInertSetting = "guessObjectPositionInformationWhenUnavailable"
-	NVDAReportBackgroundProgressBars   NVDAInertSetting = "reportBackgroundProgressBars"
 	NVDAReportAutoSuggestionsWithSound NVDAInertSetting = "reportAutoSuggestionsWithSound"
 	// Document Formatting.
 	NVDAReportSmallCaps         NVDAInertSetting = "reportSmallCaps"
@@ -851,7 +858,7 @@ var nvdaInertSettings = [...]struct {
 	{NVDALoggingLevel, 1}, {NVDAAllowUsageStats, 0},
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
 	{NVDAIgnoreInjectedMouseInput, 0},
-	{NVDAReportTooltips, 0}, {NVDAGuessPositionInfo, 0}, {NVDAReportBackgroundProgressBars, 0},
+	{NVDAReportTooltips, 0}, {NVDAGuessPositionInfo, 0},
 	{NVDAReportAutoSuggestionsWithSound, 1},
 	{NVDAReportSmallCaps, 0}, {NVDAReportEmphasis, 0}, {NVDAReportStyle, 0}, {NVDAReportComments, 1}, {NVDAReportBookmarks, 1},
 	{NVDAReportPage, 1}, {NVDAReportLineNumber, 0}, {NVDAIndentToneDuration, 40}, {NVDAReportLineSpacing, 0},

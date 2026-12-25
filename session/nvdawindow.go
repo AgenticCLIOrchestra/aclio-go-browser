@@ -26,6 +26,24 @@ func nvdaWindowOpen(st *nvdaState) bool {
 	return st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || nvdaGuiOpen(st)
 }
 
+// pageInBackground reports whether one of NVDA's own windows (nvdaWindowOpen,
+// or a browseable message or the Log Viewer) is in front of Chrome, the
+// page's events then not reaching NVDA: eventHandler.shouldAcceptEvent
+// refuses an event from a window outside the foreground application that
+// isn't top-most, Chrome_RenderWidgetHostHWND's alert, nameChange and
+// gainFocus among them (valueChange gets through only with
+// reportBackgroundProgressBars on); ia2LiveRegions.cpp's winEventProcHook
+// ignores a live region outside the foreground window; UIA's
+// event_UIA_notification drops a notification (ariaNotify) from an
+// appModule other than the focus object's; ProgressBar.event_valueChange
+// returns for a bar not isInForeground. NVDA drops these events, not
+// queues them: nothing is said when the window closes. Chrome's own UI
+// (the address bar, a JavaScript dialog) is the same application: the
+// page's events are accepted there. VoiceOver has no such windows.
+func pageInBackground(st *nvdaState) bool {
+	return st != nil && (nvdaWindowOpen(st) || st.message != nil)
+}
+
 // nvdaWindow is the focused control of one of NVDA's own dialogs, as NVDA's
 // report commands see it.
 type nvdaWindow struct {

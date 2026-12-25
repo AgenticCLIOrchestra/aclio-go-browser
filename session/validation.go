@@ -78,9 +78,10 @@ func voValidationMessage(a *announcer, raw string) {
 // executeEvent runs only gainFocus in sleep mode), unlike a live region
 // (appendLiveSaid); the off speech mode drops it as any speech.
 // VoiceOver's switches (web announcements, the page's region silenced)
-// don't touch it.
+// don't touch it. With one of NVDA's own windows in front, its event
+// handler drops the alert event (pageInBackground).
 func nvdaValidationMessage(a *announcer, raw string) {
-	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
+	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep || pageInBackground(a.nvda) {
 		return
 	}
 	var m validationMessage

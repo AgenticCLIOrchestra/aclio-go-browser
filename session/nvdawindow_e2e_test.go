@@ -1,8 +1,12 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -55,4 +59,129 @@ func checkNVDAWindowGlobals(t *testing.T, b *Browser, title string, focus []stri
 	if v, err := b.active.Evaluate(`() => window.windowKeys.length`); err != nil || v != 0 {
 		t.Errorf("keys in %q reached the page: %v (%v)", title, v, err)
 	}
+}
+
+// While one of NVDA's own windows is in front, NVDA hears none of the
+// page's events (eventHandler.shouldAcceptEvent, the live region hook's
+// foreground check, event_UIA_notification's appModule check): a live
+// region, a role=alert insertion, an ariaNotify call, a progress bar change
+// and a failed form submit's validation message fired from a page timer
+// give it nothing, and VoiceOver hears them as with the window closed. They are dropped, not
+// queued: closing the window says none of them, and those fired after it
+// closes are spoken. With reportBackgroundProgressBars on, the bar beeps
+// with the window open.
+func TestE2ENVDAWindowSilencesPageEvents(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false)
+	ariaNotify := true
+	if v, err := b.active.Evaluate(`() => typeof document.ariaNotify`); err != nil || v != "function" {
+		ariaNotify = false // this Chromium has none: the rest is still checked
+	}
+	const page = `<h1>Orders</h1><div aria-live="polite" id="live"></div><div id="al"></div>` +
+		`<div role="progressbar" id="p" aria-valuenow="0" aria-label="Upload" style="height:10px"></div>` +
+		`<form onsubmit="event.preventDefault()"><label>Email <input id="e" required></label><button id="send">Send</button></form>`
+	// Each event, fired with a number n so that each firing differs (a
+	// progress bar's last value is kept by its place on screen), and what
+	// NVDA says of it with no window open.
+	events := []struct {
+		name string
+		code func(n int) string
+		want func(n int) string
+	}{
+		{"live region", func(n int) string {
+			return fmt.Sprintf(`document.getElementById('live').textContent = 'Saved %d items'`, n)
+		},
+			func(n int) string { return fmt.Sprintf("Saved %d items", n) }},
+		{"role=alert", func(n int) string {
+			return fmt.Sprintf(`document.getElementById('al').innerHTML = '<div role="alert">Connection lost %d</div>'`, n)
+		}, func(n int) string { return fmt.Sprintf("Connection lost %d", n) }},
+		{"ariaNotify", func(n int) string { return fmt.Sprintf(`document.ariaNotify('Draft %d saved')`, n) },
+			func(n int) string { return fmt.Sprintf("Draft %d saved", n) }},
+		{"progress bar", func(n int) string {
+			return fmt.Sprintf(`document.getElementById('p').setAttribute('aria-valuenow', '%d')`, n)
+		},
+			func(n int) string { return fmt.Sprintf("(sound: progress beep %d%%)", n) }},
+		{"form submit", func(int) string { return `document.querySelector('form').requestSubmit()` },
+			func(int) string { return "Please fill out this field." }},
+	}
+	reset := func() {
+		t.Helper()
+		do(t, b, js(`scrollTo(0, 0); document.body.innerHTML = `+fmt.Sprintf("%q", page)))
+		heardBoth(t, b, "", 500*time.Millisecond)
+	}
+	// fire runs code from a page timer, opening NVDA's window by open
+	// first, and returns what each reader heard after.
+	fire := func(code, open string) (vo, nvda []string) {
+		t.Helper()
+		do(t, b, js(`setTimeout(() => { `+code+` }, 700)`))
+		if open != "" {
+			browseStep(t, b, press(open))
+		}
+		return heardBoth(t, b, "", 2000*time.Millisecond)
+	}
+	for _, w := range []struct{ name, open string }{{"Elements List", "NVDA+F7"}, {"settings dialog", "NVDA+Control+G"}} {
+		for i, ev := range events {
+			if ev.name == "ariaNotify" && !ariaNotify {
+				continue
+			}
+			n := 10*i + 20
+			reset()
+			voClosed, nvdaClosed := fire(ev.code(n), "")
+			if !slices.Contains(nvdaClosed, ev.want(n)) {
+				t.Errorf("%s, no window: NVDA %q, want %q", ev.name, nvdaClosed, ev.want(n))
+			}
+			reset()
+			vo, nvda := fire(ev.code(n+1), w.open)
+			switch {
+			case ev.name == "form submit":
+				// The validation message's alert event is dropped. The page's
+				// focus moving to the field is a gainFocus, which the
+				// simulation still speaks (not simulated here).
+				if slices.Contains(nvda, ev.want(n)) || slices.Contains(nvda, "alert") {
+					t.Errorf("%s with %s open: NVDA %q, want no validation message", ev.name, w.name, nvda)
+				}
+			case len(nvda) != 0:
+				t.Errorf("%s with %s open: NVDA %q, want nothing", ev.name, w.name, nvda)
+			}
+			want := voClosed
+			if ev.name == "ariaNotify" || ev.name == "live region" || ev.name == "role=alert" {
+				want = slices.Clone(voClosed)
+				for j, s := range want {
+					want[j] = strings.ReplaceAll(s, fmt.Sprint(n), fmt.Sprint(n+1))
+				}
+			}
+			if ev.name == "progress bar" {
+				want = nil // VoiceOver says a bar's value only under its cursor
+				if len(vo) != len(voClosed) {
+					t.Errorf("%s with %s open: VoiceOver %q, without %q", ev.name, w.name, vo, voClosed)
+				}
+			} else if !reflect.DeepEqual(vo, want) {
+				t.Errorf("%s with %s open: VoiceOver %q, want %q", ev.name, w.name, vo, want)
+			}
+			// Closing the window says nothing of it; fired after, it is
+			// spoken.
+			closing, _, _ := browseStep(t, b, press("Escape"))
+			if slices.ContainsFunc(closing, func(s string) bool { return strings.Contains(s, fmt.Sprint(n+1)) || s == "alert" }) {
+				t.Errorf("%s: closing %s said %q", ev.name, w.name, closing)
+			}
+			if ev.name == "form submit" {
+				continue // the field is focused already: checked with no window above
+			}
+			if _, nvda := fire(ev.code(n+2), ""); !slices.Contains(nvda, ev.want(n+2)) {
+				t.Errorf("%s after %s closed: NVDA %q, want %q", ev.name, w.name, nvda, ev.want(n+2))
+			}
+		}
+	}
+
+	// Report background progress bars on: the bar beeps with the window
+	// open.
+	s := preset.NVDADefaults()
+	s.ReportBackgroundProgressBars = true
+	SetNVDASettings(b, &s)
+	reset()
+	if _, nvda := fire(`document.getElementById('p').setAttribute('aria-valuenow', '70')`, "NVDA+F7"); !reflect.DeepEqual(nvda, []string{"(sound: progress beep 70%)"}) {
+		t.Errorf("background progress bars on, Elements List open: NVDA %q, want the beep", nvda)
+	}
+	browseStep(t, b, press("Escape"))
 }

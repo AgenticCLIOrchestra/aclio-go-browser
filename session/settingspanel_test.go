@@ -1368,9 +1368,20 @@ func TestSettingsPanelInert(t *testing.T) {
 	if got, want := step(a, "Alt+T"), []string{"Report tooltips", "check box", "checked", "Alt plus T"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Alt+T: %q, want %q", got, want)
 	}
+	// Report background progress bars isn't inert: it is
+	// NVDASettings.ReportBackgroundProgressBars.
+	if got, want := step(a, "Alt+R"), []string{"Report background progress bars", "check box", "checked", "Alt plus R"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+R: %q, want %q", got, want)
+	}
+	if st.settings.ReportBackgroundProgressBars {
+		t.Error("background progress bars on before OK")
+	}
 	saveAndClose(a)
 	if preset.NVDAInertOf(st.settings, preset.NVDAReportTooltips) != 1 {
 		t.Error("Report tooltips off after Alt+T and OK")
+	}
+	if !st.settings.ReportBackgroundProgressBars {
+		t.Error("Report background progress bars off after Alt+R and OK")
 	}
 
 	// Mouse: Ignore mouse input from other applications stays inert;
