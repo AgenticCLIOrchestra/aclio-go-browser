@@ -572,7 +572,7 @@ func TestE2EInputHelp(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"Shift+H", []string{"shift plus h", "H"}},
+		{"Shift+H", []string{"shift plus h", "(higher pitch)", "H"}},
 		{"!", []string{"shift plus 1", "bang"}},
 		{",", []string{"comma,"}},
 	} {
@@ -611,8 +611,8 @@ func TestE2EReviewMode(t *testing.T) {
 		{"Numpad6", []string{"the"}},
 		{"Numpad5", []string{"the"}},
 		{"Numpad1", []string{"space"}},
-		{"Shift+Numpad1", []string{"R"}},
-		{"Numpad1", []string{"Left", "R"}},
+		{"Shift+Numpad1", []string{"(higher pitch)", "R"}},
+		{"Numpad1", []string{"Left", "(higher pitch)", "R"}},
 		{"Shift+Numpad9", []string{"Query", "edit", "button", "Go"}},
 		{"Numpad9", []string{"Bottom", "Query", "edit", "button", "Go"}},
 		{"NVDA+PageDown", []string{"Movement by page not supported"}},
@@ -761,7 +761,7 @@ func TestE2ESelection(t *testing.T) {
 		{"2 lines, 5 characters", func(s *preset.NVDASettings) { s.LinesPerPage, s.MaxSelectionReportingLength = 2, 5 },
 			[][]string{{"6 characters selected"}, {"6 characters selected"}, {"6 characters selected"}}},
 		{"2 lines, 7 characters", func(s *preset.NVDASettings) { s.LinesPerPage, s.MaxSelectionReportingLength = 2, 7 },
-			[][]string{{"One Two selected"}, {"One Two selected"}, {"O", "n", "e", "T", "w", "o"}}},
+			[][]string{{"One Two selected"}, {"One Two selected"}, {"(higher pitch)", "O", "n", "e", "(higher pitch)", "T", "w", "o"}}},
 	} {
 		s := preset.NVDADefaults()
 		if c.set != nil {

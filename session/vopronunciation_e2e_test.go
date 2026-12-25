@@ -67,7 +67,7 @@ func TestE2EVoiceOverPronunciation(t *testing.T) {
 	if want := []string{"F", "A", "Q", "frequently asked questions"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("typing: VoiceOver %q, want %q", vo, want)
 	}
-	if want := []string{"F", "A", "Q", "space"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"(higher pitch)", "F", "(higher pitch)", "A", "(higher pitch)", "Q", "space"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("typing: NVDA %q, want %q", nvda, want)
 	}
 	// Without substitutions, the text is as written.

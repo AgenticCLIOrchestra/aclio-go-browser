@@ -61,15 +61,15 @@ func TestE2EToggleKeys(t *testing.T) {
 
 	// Caps Lock: capitals, and a beep for a lowercase letter (Shift).
 	expectVO("Caps Lock", []string{"caps lock on"}, []string{"caps lock on"}, press("CapsLock"))
-	expect("a with Caps Lock", []string{"A"}, press("a"))
+	expect("a with Caps Lock", []string{"(higher pitch)", "A"}, press("a"))
 	expect("Shift+b with Caps Lock", []string{"b", "(sound: lowercase with caps lock beep)"}, press("Shift+b"))
-	expect("typing with Caps Lock", []string{"C", "d", "(sound: lowercase with caps lock beep)"}, typeText("#t", "cD"))
+	expect("typing with Caps Lock", []string{"(higher pitch)", "C", "d", "(sound: lowercase with caps lock beep)"}, typeText("#t", "cD"))
 	expectVO("Caps Lock again", []string{"caps lock off"}, []string{"caps lock off"}, press("CapsLock"))
 	expect("a without Caps Lock", []string{"a"}, press("a"))
 	value("AbCda")
 
 	// CapsLock+ is Caps Lock, then the key, by default.
-	expectVO("CapsLock+e", []string{"caps lock on", "E"}, []string{"caps lock on"}, press("CapsLock+e"))
+	expectVO("CapsLock+e", []string{"caps lock on", "(higher pitch)", "E"}, []string{"caps lock on"}, press("CapsLock+e"))
 	expectVO("Caps Lock off", []string{"caps lock off"}, []string{"caps lock off"}, press("CapsLock"))
 	value("AbCdaE")
 
@@ -141,7 +141,7 @@ func TestE2EToggleKeys(t *testing.T) {
 	// press is an ordinary key: it toggles Caps Lock, NVDA saying so,
 	// VoiceOver nothing; a third press is NVDA's again.
 	expect("Caps Lock twice as an NVDA key", []string{"caps lock on"}, press("CapsLock"), press("CapsLock"))
-	expect("b after it", []string{"B"}, press("b"))
+	expect("b after it", []string{"(higher pitch)", "B"}, press("b"))
 	expect("Caps Lock three times as an NVDA key", []string{"caps lock off"}, press("CapsLock"), press("CapsLock"), press("CapsLock"))
 	expect("c after it", []string{"c"}, press("c"))
 	value("AbCdaE8+5caBc")

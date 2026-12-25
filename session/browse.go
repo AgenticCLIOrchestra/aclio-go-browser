@@ -702,7 +702,7 @@ func appendLiveSaid(a *announcer, items ...preset.Announcement) []preset.Announc
 func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset.Announcement {
 	if n == 1 && a.nvda != nil {
 		// NVDA keeps its last speech (speech's _setLastSpeechString, before
-		// the speech mode applies) for NVDA+X: the text it spoke, not its
+		// the speech mode applies) for NVDA+X: the text it spoke and its pitch changes, not its
 		// sounds. A focus change's utterances are kept by rememberFocusSpeech.
 		var text []string
 		for _, it := range items {
@@ -2616,7 +2616,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return handled("NVDA would show its last speech in a message window over this dialog; that isn't simulated, so nothing changed.")
 		case repeats == 1:
 			// Its strings, joined as speech's CHUNK_SEPARATOR does.
-			openBrowseable(a, tr(a, "Last spoken information"), strings.Join(st.lastSpeech, "  "))
+			openBrowseable(a, tr(a, "Last spoken information"), strings.Join(speechStrings(st.lastSpeech), "  "))
 			return handled(browseableResult("its last speech"))
 		case repeats > 1:
 			return handled("NVDA did nothing more.")
@@ -2787,7 +2787,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if k.nvda && k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "x") {
 		if st.lastSpeech == nil {
 			sayNVDA(a, tr(a, "Nothing to copy"))
-		} else if err := copyText(a, strings.Join(st.lastSpeech, "  ")); err != nil {
+		} else if err := copyText(a, strings.Join(speechStrings(st.lastSpeech), "  ")); err != nil {
 			return true, nil, err
 		}
 		return handled("NVDA handled this; the key didn't reach the page.")
@@ -4254,3 +4254,10 @@ const focusJS = `function () {
   el.focus();
   return document.activeElement === el;
 }`
+
+// speechStrings is last speech without its pitch markers: NVDA's window and
+// NVDA+Control+X keep strings alone (isinstance(i, str)), while NVDA+X's
+// first press speaks the markers again.
+func speechStrings(speech []string) []string {
+	return slices.DeleteFunc(slices.Clone(speech), isPitchMark)
+}

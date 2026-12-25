@@ -3806,7 +3806,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     or 2 or more.", before the speech modes are checked), Delayed descriptions for characters on
     cursor movement, Speech dictionaries (a check list: Default Dictionary, then the voice's, named by its file,
     "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice as
-    the panel is made, "Voice dictionary (silence.dic)" with No speech; both checked; `UseDefaultDictionary`, `UseVoiceDictionary`: see NVDA's speech dictionaries), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
+    the panel is made, "Voice dictionary (silence.dic)" with No speech; both checked; `UseDefaultDictionary`, `UseVoiceDictionary`: see NVDA's speech dictionaries), Capital pitch change percentage (a spin control, -100 to 100, 30; kept with the inert settings as `preset.NVDACapPitchChange` but not inert: it marks a spelled capital, see Capitals), Say cap before capitals, Beep
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
     talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Braille (`BrailleSettingsPanel`'s
@@ -4119,8 +4119,16 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Capitals:** `SayCapForCapitals` and `BeepForCapitals` (NVDA's synthesizer settings `sayCapForCapitals` and
   `beepForCapitals`, both off) spell a capital letter, wherever NVDA spells (moving by character, typing echo, review
   and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as
-  `_getSpellingCharAddCapNotification` does. By default NVDA only raises the pitch (`capPitchChange`), which a
-  transcript doesn't show, so a capital is its letter.
+  `_getSpellingCharAddCapNotification` does. Wrapping both, NVDA speaks the capital at a changed pitch: the Speech
+  panel's Capital pitch change percentage (NVDA's per-synthesizer `capPitchChange`, -100 to 100, 30; kept as
+  `preset.NVDACapPitchChange`, read with `preset.NVDAInertOf`) marks it with "(higher pitch)" before it, or "(lower
+  pitch)" for a negative value ("(higher pitch)", "(sound: capital beep)", "cap", "B"), for the `PitchCommand` NVDA
+  puts around it. Under NVDA's defaults that is the only cue: "(higher pitch)", "B". The delayed
+  description of a capital keeps it ("(higher pitch)", "Bravo", as `getSingleCharDescription` does, without the beep
+  and "cap"). 0, or the No speech synthesizer (no `PitchCommand`), gives no marker. Like the speech it wraps, the
+  marker is dropped in the off and beeps speech modes; symbols leave it as it is and NVDA+X repeats it with the capital (its window and NVDA+Control+X, which keep text alone, leave it out). Text
+  that isn't spelled (lines, words, say all) is never marked. VoiceOver's own "change pitch" for capitals stays
+  unmarked.
 - **Caps Lock:** `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on) plays "(sound: lowercase
   with caps lock beep)" after a lowercase letter typed with Caps Lock on (see the toggle keys below).
   `CapsLockNVDAKey` (the CapsLock bit of NVDA's `NVDAModifierKeys`, off: NVDA's default, 6, is the numpad and extended

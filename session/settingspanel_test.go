@@ -164,7 +164,7 @@ func TestSettingsPanel(t *testing.T) {
 	}
 	// Pressed twice, NVDA+T spells the title.
 	a.nvda.repeats = 1
-	if got := step(a, "NVDA+t"); len(got) < 3 || got[0] != "N" || got[1] != "V" {
+	if got := step(a, "NVDA+t"); len(got) < 4 || got[0] != higherPitchMark || got[1] != "N" || got[2] != higherPitchMark || got[3] != "V" {
 		t.Errorf("browse mode NVDA+T twice: %q, want the title spelled", got)
 	}
 	a.nvda.repeats = 0
@@ -1337,7 +1337,27 @@ func TestSettingsPanelInert(t *testing.T) {
 	if got, want := step(a, "Tab"), []string{"Capital pitch change percentage", "spin button", "30"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to capital pitch: %q, want %q", got, want)
 	}
+	// The capital pitch change is a real setting: a capital spelled is
+	// marked at its pitch, none at 0, lower for a negative change.
+	if got := spellItemsIn(nil, nil, settingsOf(a), capPitch(a), "B", false); !reflect.DeepEqual(got, []string{"(higher pitch)", "B"}) {
+		t.Errorf("B spelled at 30: %q", got)
+	}
+	step(a, "0") // replaces the selected number
 	saveAndClose(a)
+	if got := spellItemsIn(nil, nil, settingsOf(a), capPitch(a), "B", false); preset.NVDAInertOf(st.settings, preset.NVDACapPitchChange) != 0 || !reflect.DeepEqual(got, []string{"B"}) {
+		t.Errorf("B spelled at %d: %q, want no marker at 0", preset.NVDAInertOf(st.settings, preset.NVDACapPitchChange), got)
+	}
+	openSettingsPanel(a, panelSpeech)
+	for d := a.nvda.settingsPanel; d.ctls[d.focus].label != "Capital pitch change percentage"; {
+		step(a, "Tab")
+	}
+	for range 20 {
+		step(a, "ArrowDown")
+	}
+	saveAndClose(a)
+	if got := spellItemsIn(nil, nil, settingsOf(a), capPitch(a), "B", false); preset.NVDAInertOf(st.settings, preset.NVDACapPitchChange) != -20 || !reflect.DeepEqual(got, []string{"(lower pitch)", "B"}) {
+		t.Errorf("B spelled at %d: %q, want lower pitch at -20", preset.NVDAInertOf(st.settings, preset.NVDACapPitchChange), got)
+	}
 	if !st.settings.UseDefaultDictionary || st.settings.UseVoiceDictionary {
 		t.Errorf("speech dictionaries default %v, voice %v; want the default one alone", st.settings.UseDefaultDictionary, st.settings.UseVoiceDictionary)
 	}

@@ -333,7 +333,7 @@ func typedCharacterIn(a *announcer, r rune, editable, protected bool) {
 		}
 	}
 	if r >= 0x20 && echoes(preset.NVDATypedCharactersOf(st.settings), editable) {
-		sayNVDA(a, typedEchoIn(localeOf(a), speechLocale(a), settingsOf(a), r, protected)...)
+		sayNVDA(a, typedEchoIn(localeOf(a), speechLocale(a), settingsOf(a), capPitch(a), r, protected)...)
 	}
 	lowercaseBeep(a, r)
 }
@@ -913,19 +913,21 @@ func speakCommandKey(a *announcer, k key) {
 
 // typedEcho is how NVDA speaks typed character r (speakSpelling): its name
 // ("a", "space", "comma"), a capital as set has it (see capItems), or
-// "star" for every character in a password field, in loc.
+// "star" for every character in a password field, in loc; a capital's
+// pitch is set's capPitchChange (see setCapPitch).
 func typedEcho(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protected bool) []string {
-	return typedEchoIn(loc, loc, set, r, protected)
+	return typedEchoIn(loc, loc, set, setCapPitch(set), r, protected)
 }
 
 // typedEchoIn is typedEcho with NVDA's wording ("cap") in msg, its own
 // language, and the character's name in loc: speakSpelling without a
-// locale spells in NVDA's default language (speechLocale).
-func typedEchoIn(msg, loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protected bool) []string {
+// locale spells in NVDA's default language (speechLocale), a capital's
+// pitch changed by pitch (capPitch).
+func typedEchoIn(msg, loc *nvdalocale.Locale, set *preset.NVDASettings, pitch int, r rune, protected bool) []string {
 	if protected {
 		r = '*'
 	}
-	return capItems(msg, set, r, charName(loc, set, []rune{r}, 0))
+	return capItems(msg, set, pitch, r, charName(loc, set, []rune{r}, 0))
 }
 
 // speakEdit says what NVDA says after a key of kind moved the caret or

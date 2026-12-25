@@ -198,7 +198,7 @@ func TestE2ERichEditorSelectDelete(t *testing.T) {
 		{"ArrowDown", []string{"Three", "One two unselected"}}, // the selection collapsed: NVDA's auto select detection
 		{"End", []string{"blank"}},
 		{"Backspace", []string{"e"}},
-		{"Home", []string{"T"}},
+		{"Home", []string{"(higher pitch)", "T"}},
 		{"Delete", []string{"h"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {

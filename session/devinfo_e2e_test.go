@@ -149,9 +149,9 @@ func TestE2ENVDADevInfo(t *testing.T) {
 			want []string
 		}{
 			{"Control+Home", []string{"INFO - " + spoken}},
-			{"ArrowRight", []string{"N"}},
+			{"ArrowRight", []string{"(higher pitch)", "N"}},
 			{"End", []string{"blank"}},
-			{"Home", []string{"I"}},
+			{"Home", []string{"(higher pitch)", "I"}},
 			{"Control+ArrowRight", []string{"dash"}},
 			{"Control+ArrowRight", []string{"global Commands dot Global Commands dot script navigator Object dev Info"}},
 			{"Shift+End", []string{spoken + " selected"}},

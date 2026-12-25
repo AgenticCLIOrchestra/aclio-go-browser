@@ -373,9 +373,9 @@ func TestInputHelp(t *testing.T) {
 		{"Numpad8", []string{"numpad 8", nvdaGlobalCommandDocs["numpad8"]}},
 		// With no command, the character it types, when it sounds
 		// different from the key's name, at symbol level all; a capital
-		// spelled (speakSpelling).
-		{"Shift+H", []string{"shift plus h", "H"}},
-		{"Shift+z", []string{"shift plus z", "Z"}},
+		// spelled (speakSpelling), at a higher pitch.
+		{"Shift+H", []string{"shift plus h", "(higher pitch)", "H"}},
+		{"Shift+z", []string{"shift plus z", "(higher pitch)", "Z"}},
 		{"Shift+Space", []string{"shift plus space", "space"}},
 		{",", []string{"comma,"}},
 		{"Shift+1", []string{"shift plus 1", "bang"}},
@@ -394,13 +394,13 @@ func TestInputHelp(t *testing.T) {
 	b.nvda.settings.SayCapForCapitals = true
 	b.announcer.said = nil
 	nvdaKey(b, "Shift+H")
-	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "cap", "H"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "(higher pitch)", "cap", "H"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Shift+H with SayCapForCapitals: NVDA said %q, want %q", got, want)
 	}
 	b.nvda.settings.SayCapForCapitals, b.nvda.settings.BeepForCapitals = false, true
 	b.announcer.said = nil
 	nvdaKey(b, "Shift+H")
-	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "(sound: capital beep)", "H"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "(higher pitch)", "(sound: capital beep)", "H"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Shift+H with BeepForCapitals: NVDA said %q, want %q", got, want)
 	}
 	b.nvda.settings.BeepForCapitals = false
@@ -420,7 +420,7 @@ func TestInputHelp(t *testing.T) {
 	b.announcer.said = nil
 	nvdaKey(b, "Shift+H")
 	appendSaid(b.announcer, preset.Announcement{Text: "Save button", NVDA: true})
-	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "H", "Save button"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "(higher pitch)", "H", "Save button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("on-demand speech in input help: NVDA said %q, want %q", got, want)
 	}
 	b.nvda.speech = ""

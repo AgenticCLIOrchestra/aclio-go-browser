@@ -25,11 +25,11 @@ func TestE2ESpellLineLanguage(t *testing.T) {
 	b := openAnnouncing(t, srv, "/")
 	SetNVDATextLocales(b, map[string]*nvdalocale.Locale{"de": testLocale(t)})
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp"), press("NVDA+ArrowUp")); !reflect.DeepEqual(last(nvda, 3), []string{"A", "UND", "B"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp"), press("NVDA+ArrowUp")); !reflect.DeepEqual(last(nvda, 5), []string{"(higher pitch)", "A", "UND", "(higher pitch)", "B"}) {
 		t.Errorf("browse mode line spelled: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Tab"), nvdaMode(action.NVDAModeFocus))
-	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp"), press("NVDA+ArrowUp")); !reflect.DeepEqual(last(nvda, 3), []string{"C", "UND", "D"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp"), press("NVDA+ArrowUp")); !reflect.DeepEqual(last(nvda, 5), []string{"(higher pitch)", "C", "UND", "(higher pitch)", "D"}) {
 		t.Errorf("field line spelled: NVDA %q", nvda)
 	}
 }

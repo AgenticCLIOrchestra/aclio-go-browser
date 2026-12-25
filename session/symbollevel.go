@@ -334,7 +334,7 @@ func speakSymbolsDicts(locFor func(string) *nvdalocale.Locale, userDicts func(st
 		if it.NVDASymbolsAll {
 			level, it.NVDASymbolsAll = symbolAll, false
 		}
-		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" {
+		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" || isPitchMark(it.Text) {
 			out = append(out, it)
 			continue
 		}

@@ -526,7 +526,8 @@ var speechCtls = []panelCtl{
 			return v
 		},
 		set: func(s *panelSettings, v int) { s.UseDefaultDictionary, s.UseVoiceDictionary = v&1 != 0, v&2 != 0 }},
-	// capPitchChange's range in configSpec (OneCore's section).
+	// capPitchChange's range in configSpec (OneCore's section). Kept with
+	// the inert settings, but a spelled capital is spoken at it (capItems).
 	inertSpin("", "Capital pitch change percentage", -100, 100, preset.NVDACapPitchChange),
 	check("", "Say &cap before capitals", func(s *preset.NVDASettings) *bool { return &s.SayCapForCapitals }),
 	check("", "&Beep for capitals", func(s *preset.NVDASettings) *bool { return &s.BeepForCapitals }),

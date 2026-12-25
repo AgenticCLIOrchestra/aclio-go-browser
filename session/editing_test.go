@@ -71,7 +71,7 @@ func TestTypedCharacter(t *testing.T) {
 		want     []string
 	}{
 		{"typed over a selection", 'x', "x", selection{0, 5}, selection{1, 1}, []string{"x", "selection removed"}},
-		{"an inline completion", 'C', "Canada", selection{0, 0}, selection{1, 6}, []string{"C", "anada selected"}},
+		{"an inline completion", 'C', "Canada", selection{0, 0}, selection{1, 6}, []string{"(higher pitch)", "C", "anada selected"}},
 		{"typed on into it", 'a', "Canada", selection{1, 6}, selection{2, 6}, []string{"a", "nada selected instead"}},
 		{"one character left", 'd', "Canada", selection{3, 6}, selection{5, 6}, []string{"d", "a selected instead"}},
 	} {
@@ -208,20 +208,21 @@ func TestCaretUnits(t *testing.T) {
 	if got := typedEcho(nil, nil, 'x', true); !reflect.DeepEqual(got, []string{"star"}) {
 		t.Errorf("typed in a password field = %q, want star", got)
 	}
-	// Capitals as NVDA's speech settings have them: "cap" around the
+	// Capitals as NVDA's speech settings have them: a higher pitch by
+	// default (capPitchChange), "cap" around the
 	// letter, a beep before it.
 	set := preset.NVDADefaults()
-	if got := typedEcho(nil, &set, 'A', false); !reflect.DeepEqual(got, []string{"A"}) {
+	if got := typedEcho(nil, &set, 'A', false); !reflect.DeepEqual(got, []string{"(higher pitch)", "A"}) {
 		t.Errorf("A, by default = %q", got)
 	}
 	set.SayCapForCapitals, set.BeepForCapitals = true, true
-	if got := typedEcho(nil, &set, 'A', false); !reflect.DeepEqual(got, []string{"(sound: capital beep)", "cap", "A"}) {
+	if got := typedEcho(nil, &set, 'A', false); !reflect.DeepEqual(got, []string{"(higher pitch)", "(sound: capital beep)", "cap", "A"}) {
 		t.Errorf("A, cap and beep = %q", got)
 	}
 	if got := typedEcho(nil, &set, 'a', false); !reflect.DeepEqual(got, []string{"a"}) {
 		t.Errorf("a, cap and beep = %q", got)
 	}
-	if got := spellItems(nil, &set, "Hi", true); !reflect.DeepEqual(got, []string{"(sound: capital beep)", "cap", "Hotel", "India"}) {
+	if got := spellItems(nil, &set, "Hi", true); !reflect.DeepEqual(got, []string{"(higher pitch)", "(sound: capital beep)", "cap", "Hotel", "India"}) {
 		t.Errorf("Hi spelled with descriptions = %q", got)
 	}
 }
@@ -247,7 +248,7 @@ func TestCapsLockTyping(t *testing.T) {
 	for _, r := range "aB" {
 		typedCharacter(a, r)
 	}
-	if got, want := preset.NVDASaid(a.said), []string{"a", lowercaseCapsBeep, "B"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.NVDASaid(a.said), []string{"a", lowercaseCapsBeep, "(higher pitch)", "B"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("typed aB with Caps Lock: %q, want %q", got, want)
 	}
 	a.said = nil

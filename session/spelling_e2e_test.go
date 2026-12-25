@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -43,9 +44,14 @@ func TestE2ERepeatedPresses(t *testing.T) {
 			i = j
 		}
 	}
+	// Spelled as NVDA spells it by default: a capital at a higher pitch
+	// (capPitchChange 30).
 	spelled := func(s string) []string {
 		var out []string
 		for _, r := range s {
+			if unicode.IsUpper(r) {
+				out = append(out, "(higher pitch)")
+			}
 			out = append(out, spellName(nil, nil, string(r)))
 		}
 		return out
@@ -55,9 +61,9 @@ func TestE2ERepeatedPresses(t *testing.T) {
 	check([]step{
 		{"NVDA+ArrowUp", []string{"heading", "level 1", "Welcome"}},
 		{"NVDA+ArrowUp", spelled("Welcome")},
-		{"NVDA+ArrowUp", []string{"Whiskey", "Echo", "Lima", "Charlie", "Oscar", "Mike", "Echo"}},
-		{"Numpad2", []string{"W"}},
-		{"Numpad2", []string{"Whiskey"}},
+		{"NVDA+ArrowUp", []string{"(higher pitch)", "Whiskey", "Echo", "Lima", "Charlie", "Oscar", "Mike", "Echo"}},
+		{"Numpad2", []string{"(higher pitch)", "W"}},
+		{"Numpad2", []string{"(higher pitch)", "Whiskey"}},
 		{"Numpad2", []string{"87,", "0", "x", "5", "7"}},
 		{"Numpad5", []string{"Welcome"}},
 		{"Numpad5", spelled("Welcome")},
@@ -69,7 +75,7 @@ func TestE2ERepeatedPresses(t *testing.T) {
 		{"NVDA+c", []string{"Doc - Google Chrome"}},
 		{"NVDA+c", spelled("Doc - Google Chrome")},
 	})
-	if got := spelled("Doc - G"); !reflect.DeepEqual(got, []string{"D", "o", "c", "space", "dash", "space", "G"}) {
+	if got := spelled("Doc - G"); !reflect.DeepEqual(got, []string{"(higher pitch)", "D", "o", "c", "space", "dash", "space", "(higher pitch)", "G"}) {
 		t.Errorf("spelling = %q", got)
 	}
 	// Another action between: the second press is a first one again.
@@ -97,7 +103,7 @@ func TestE2ERepeatedPresses(t *testing.T) {
 	check([]step{
 		{"NVDA+Tab", []string{"Query", "edit", "focused", "selected cats"}}, // its text at the caret: what is selected
 		{"NVDA+Tab", spelled("Query")},
-		{"NVDA+Tab", []string{"Quebec", "Uniform", "Echo", "Romeo", "Yankee"}},
+		{"NVDA+Tab", []string{"(higher pitch)", "Quebec", "Uniform", "Echo", "Romeo", "Yankee"}},
 		{"NVDA+Shift+ArrowUp", []string{"cats selected"}},
 		{"NVDA+Shift+ArrowUp", spelled("cats")},
 		{"NVDA+Shift+ArrowUp", []string{"Charlie", "Alfa", "Tango", "Sierra"}},

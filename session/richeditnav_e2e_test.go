@@ -130,7 +130,7 @@ func TestE2ERichEditorSentencesAndLanguage(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"Home", []string{"V"}},
+		{"Home", []string{"(higher pitch)", "V"}},
 		{"ArrowRight", []string{"i"}},
 		{"ArrowRight", []string{"e"}},
 		{"ArrowRight", []string{"r"}},

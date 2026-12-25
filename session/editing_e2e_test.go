@@ -277,7 +277,7 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("rich shrink", []string{"x", "unselected"}, nil, press("Shift+ArrowLeft"))
 	expect("rich line down again", []string{"Two words"}, nil, press("ArrowDown"))
 	expect("rich select a word", []string{"Two", "selected"}, silent, press("Shift+Option+ArrowRight"))
-	expect("rich collapse", []string{"Two", "unselected"}, []string{"T", "Two unselected"}, press("ArrowLeft"))
+	expect("rich collapse", []string{"Two", "unselected"}, []string{"(higher pitch)", "T", "Two unselected"}, press("ArrowLeft"))
 }
 
 // Waking NVDA (NVDA+Shift+S) on a rich text editor announces the focus and

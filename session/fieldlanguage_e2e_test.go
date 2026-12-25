@@ -35,7 +35,7 @@ Zwei</textarea></div></html>`)
 		want []string
 	}{
 		{"ArrowRight", []string{"German (not supported)", "UND"}},
-		{"ArrowRight", []string{"B"}}, // German was the last reported
+		{"ArrowRight", []string{"(higher pitch)", "B"}}, // German was the last reported
 		{"NVDA+ArrowUp", []string{"A UND B"}},
 		{"ArrowDown", []string{"Zwei"}},
 		{"End", []string{"blank"}},

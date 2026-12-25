@@ -86,10 +86,10 @@ func TestSpeechLocale(t *testing.T) {
 	if got := textLanguage(a, "en_GB"); got != "" {
 		t.Errorf("textLanguage(en_GB): %q, want the default", got)
 	}
-	if got, want := spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), "a&", true), []string{"Alfa", "and"}; !slices.Equal(got, want) {
+	if got, want := spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), capPitch(a), "a&", true), []string{"Alfa", "and"}; !slices.Equal(got, want) {
 		t.Errorf("spelled: %q, want %q", got, want)
 	}
-	if got, want := typedEchoIn(localeOf(a), speechLocale(a), settingsOf(a), '&', false), []string{"and"}; !slices.Equal(got, want) {
+	if got, want := typedEchoIn(localeOf(a), speechLocale(a), settingsOf(a), capPitch(a), '&', false), []string{"and"}; !slices.Equal(got, want) {
 		t.Errorf("typed: %q, want %q", got, want)
 	}
 	if loc, ok := preset.NVDASpeechLocaleOf(settingsOf(a)); !ok || loc != nil {
@@ -113,7 +113,7 @@ func TestSpeechLocale(t *testing.T) {
 	if loc := speechLocale(a); loc != de {
 		t.Errorf("trust off: %q, want German's", nvdalocale.Code(loc))
 	}
-	if got, want := spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), "a&", true), []string{"ANTON", "UND"}; !slices.Equal(got, want) {
+	if got, want := spellItemsIn(localeOf(a), speechLocale(a), settingsOf(a), capPitch(a), "a&", true), []string{"ANTON", "UND"}; !slices.Equal(got, want) {
 		t.Errorf("trust off, spelled: %q, want %q", got, want)
 	}
 }
