@@ -61,6 +61,11 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	}
 	browseStep(t, b)
 
+	// Capitals and Deleting Text at Change Pitch, their defaults: the pitch
+	// markers before a typed capital and the text deleted.
+	expect("capital, change pitch", []string{"(higher pitch)", "H"}, nil, press("Shift+H"))
+	expect("deleting, change pitch", []string{"(lower pitch)", "(higher pitch)", "H"}, nil, press("Backspace"))
+
 	rotor("VO+V", "Verbosity", "High")
 	rotor("h") // no command there
 	rotor("ArrowRight", "Punctuation", "Some")

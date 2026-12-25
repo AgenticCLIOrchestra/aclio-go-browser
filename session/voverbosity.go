@@ -30,16 +30,20 @@ import (
 //   - Capitals ("When reading a capital letter"): Speak Cap says "cap"
 //     before a capital letter echoed alone in a field (typed, deleted,
 //     passed) and read by VO+C; Play Tone puts "(sound: capital tone)"
-//     before the letter; Change Pitch (the default) and Do Nothing write
-//     nothing (a pitch can't be written down).
+//     before the letter; Change Pitch (the default) puts "(higher pitch)"
+//     before it (voPitchMarks); Do Nothing writes nothing. Only a single
+//     letter is marked: Apple's "letter or word" (a word in capitals) isn't
+//     sourced enough to mark a word.
 //   - Deleting Text ("When deleting text"): Change Pitch (the default) says
-//     the deleted text (a pitch can't be written down); Speak says "delete"
-//     before it ("delete", "c"; AppleVis's verbosity guide for macOS Sequoia
-//     15.3: "Delete f"; medium confidence, voWords); Play Tone says
-//     "(sound: delete tone)" in its place; Do Nothing says nothing.
+//     the deleted text after "(lower pitch)" (voPitchMarks); Speak says
+//     "delete" before it ("delete", "c"; AppleVis's verbosity guide for
+//     macOS Sequoia 15.3: "Delete f"; medium confidence, voWords); Play
+//     Tone says "(sound: delete tone)" in its place; Do Nothing says
+//     nothing.
 //   - Links ("When encountering a link/attachment"): Speak (the default)
 //     says "link" before a link's text in VO+L / P / S; Play Tone says
-//     "(sound: link tone)" in its place; the others say nothing.
+//     "(sound: link tone)" in its place; Change Pitch "(different pitch)"
+//     (voPitchMarks); Do Nothing says nothing.
 //   - Text Attributes ("When text attributes change"): Do Nothing (taken as
 //     the default), Play Tone or Speak Attributes: before text whose bold,
 //     italic, underline or font size differs from the text read before, a
@@ -226,8 +230,70 @@ func voSpeakDeleted(s voTextSettings) bool {
 // deleted in a field: Deleting Text at Speak (AppleVis, macOS Sequoia 15.3:
 // "'Delete' followed by the character name, so deleting 'f' produces 'Delete
 // f'"; medium confidence: one user guide, not Apple). Change Pitch says the
-// text alone, as a pitch can't be written down.
+// text at a lower pitch instead (voDeletePitched).
 func voSayDeleteWord(s voTextSettings) bool { return s.deleting == preset.VoiceOverDeletingSpeak }
+
+// voDeletePitched reports whether VoiceOver says the text deleted in a
+// field at a changed pitch: Deleting Text at Change Pitch, the default
+// ("Hear the text you're deleting in a different voice pitch than other
+// text"), marked by voDeletePitch before it.
+func voDeletePitched(s voTextSettings) bool {
+	return s.deleting == "" || s.deleting == preset.VoiceOverDeletingChangePitch
+}
+
+// The markers of VoiceOver's Change Pitch settings (voWords), each an item
+// of its own just before the text VoiceOver speaks at a changed pitch, as
+// NVDA's capital pitch is marked (spelling.go's capItems): a capital letter
+// (voCapital), deleted text (voiceOverEdit), a link's text in the text
+// commands (voLinkWordOf) and a misspelled word (voMisspelledMark).
+var (
+	voCapitalPitch    = voWords["capitalPitch"]
+	voDeletePitch     = voWords["deletePitch"]
+	voLinkPitch       = voWords["linkPitch"]
+	voMisspelledPitch = voWords["misspelledPitch"]
+)
+
+// voPitchMarks are the texts of VoiceOver's pitch markers.
+var voPitchMarks = []string{voCapitalPitch, voDeletePitch, voLinkPitch, voMisspelledPitch}
+
+// voIsPitchMark reports whether s is one of VoiceOver's pitch markers.
+func voIsPitchMark(s string) bool { return slices.Contains(voPitchMarks, s) }
+
+// voPitchMarker reports whether it is one of VoiceOver's pitch markers
+// ("(higher pitch)"), which, like its voice changes (voVoiceMarker), isn't
+// speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it
+// (rememberVoiceOverSpeech), its text settings leave it as it is
+// (speakVoiceOverSymbols), cutting VoiceOver off doesn't cut it
+// (voCuttable), "Mute sound effects" keeps it (a pitch isn't a sound
+// effect) and a muted VoiceOver (votrackpad.go) has none, saying nothing at
+// any pitch. It is VoiceOver's item alone: NVDA's own "(higher pitch)"
+// (spelling.go) is an item of NVDA's, never one shared with VoiceOver's
+// (the merged focus speech, preset's mergeFeeds, has no pitch markers).
+func voPitchMarker(it preset.Announcement) bool {
+	return it.VoiceOver && !it.NVDA && voIsPitchMark(it.Text)
+}
+
+// voStripPitchMarks is s without the pitch markers standing in it (voTones),
+// the text around them joined by a space; s itself when it has none.
+func voStripPitchMarks(s string) string {
+	if !slices.ContainsFunc(voPitchMarks, func(m string) bool { return strings.Contains(s, m) }) {
+		return s
+	}
+	var kept []string
+	for _, p := range voSplitTones(s) {
+		if !voIsPitchMark(p) {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, " ")
+}
+
+// voNonSpeechMarker reports whether it is a marker in VoiceOver's feed that
+// isn't speech: a voice change (voVoiceMarker) or a pitch change
+// (voPitchMarker).
+func voNonSpeechMarker(it preset.Announcement) bool {
+	return voVoiceMarker(it) || voPitchMarker(it)
+}
 
 // Sounds VoiceOver plays for Play Tone, in place of deleted text, of "cap"
 // and of "link" (the names are low confidence, like VoiceOver's other sounds).
@@ -243,6 +309,11 @@ func voDeleteTonePlayed(s voTextSettings) bool {
 
 // voLinkTonePlayed reports whether VoiceOver plays a tone in place of "link".
 func voLinkTonePlayed(s voTextSettings) bool { return s.links == preset.VoiceOverLinksPlayTone }
+
+// voLinkPitched reports whether VoiceOver says a link's text at a changed
+// pitch in place of "link" ("Hear the link text or attachment name in a
+// different voice pitch"), marked by voLinkPitch before it.
+func voLinkPitched(s voTextSettings) bool { return s.links == preset.VoiceOverLinksChangePitch }
 
 // voSpeakLink reports whether VoiceOver says "link" before a link's text.
 func voSpeakLink(s voTextSettings) bool {
@@ -355,8 +426,10 @@ func SetVoiceOverPhoneticCharacters(b *Browser, on bool) {
 }
 
 // voCapital is name, said for the single character r, with "cap" before it
-// when r is a capital letter and VoiceOver speaks capitals so, or a tone item
-// before it when VoiceOver plays one. With phonetic characters on
+// when r is a capital letter and VoiceOver speaks capitals so, a tone item
+// before it when VoiceOver plays one, or the pitch marker voCapitalPitch
+// before it at Change Pitch, the default ("Hear the letter or word in a
+// different voice pitch than lowercase text"). With phonetic characters on
 // (s.phonetic), r's phonetic word follows name ("a alpha", "cap A alpha")
 // unless name is that word already (VO+C pressed twice) or r has none
 // (punctuation, white space).
@@ -370,6 +443,8 @@ func voCapital(s voTextSettings, r rune, name string) []string {
 			return []string{"cap " + name}
 		case s.capitals == preset.VoiceOverCapitalsPlayTone:
 			return []string{voCapitalTone, name}
+		case s.capitals == "" || s.capitals == preset.VoiceOverCapitalsChangePitch:
+			return []string{voCapitalPitch, name}
 		}
 	}
 	return []string{name}
@@ -571,8 +646,10 @@ func voVerbosityKey(a *announcer, k key) string {
 }
 
 // voLinksSilent reports whether VoiceOver says nothing before a link's text:
-// neither "link" nor a tone.
-func voLinksSilent(s voTextSettings) bool { return !voSpeakLink(s) && !voLinkTonePlayed(s) }
+// neither "link", nor a tone, nor a pitch marker (Do Nothing).
+func voLinksSilent(s voTextSettings) bool {
+	return !voSpeakLink(s) && !voLinkTonePlayed(s) && !voLinkPitched(s)
+}
 
 // SetVoiceOverTextAttributes sets VoiceOver's Verbosity > Text > "When text
 // attributes change" for b (preset.Preset's VoiceOverTextAttributes; "" is

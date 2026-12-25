@@ -69,7 +69,7 @@ func TestE2EVoiceOverScriptTextEdit(t *testing.T) {
 	script("setRangeText", `() => { document.getElementById('t').setRangeText('!', 11, 11, 'end'); }`, []string{"world", "exclamation point"})
 
 	focus("#c")
-	script("cleared", `() => { document.getElementById('c').value = ''; }`, []string{"abc"})
+	script("cleared", `() => { document.getElementById('c').value = ''; }`, []string{"(lower pitch)", "abc"})
 	SetVoiceOverDeleting(b, preset.VoiceOverDeletingSpeak)
 	script("filled", `() => { document.getElementById('c').value = 'abc'; }`, []string{"abc"})
 	script("cleared, deleting speak", `() => { document.getElementById('c').value = ''; }`, []string{"delete", "abc"})
@@ -82,7 +82,7 @@ func TestE2EVoiceOverScriptTextEdit(t *testing.T) {
 
 	focus("#ta")
 	script("textarea", `() => { document.getElementById('ta').value = 'one two'; }`, []string{"one two"})
-	script("textarea cut", `() => { const el = document.getElementById('ta'); el.value = el.value.slice(0, 3); }`, []string{"two"})
+	script("textarea cut", `() => { const el = document.getElementById('ta'); el.value = el.value.slice(0, 3); }`, []string{"(lower pitch)", "two"})
 
 	focus("#ce")
 	script("contenteditable", `() => { document.querySelector('#ce p').append(' there'); }`, []string{"there"})

@@ -33,7 +33,7 @@ func TestE2EVoiceOverPronunciation(t *testing.T) {
 	}{
 		// The heading's text, not its role words.
 		{"VO+ArrowRight", []string{"frequently asked questions", "heading level 1", onPage("heading level 1")}},
-		{"VO+C", []string{"F"}}, // a single character keeps its name
+		{"VO+C", []string{"(higher pitch)", "F"}}, // a single character keeps its name, its pitch marker left alone
 		{"VO+ArrowRight", []string{"Read the frequently asked questions and title tips period title out question mark"}},
 		{"VO+L", []string{"Read the frequently asked questions and title tips period title out question mark"}},
 		{"VO+Z", []string{"Read the frequently asked questions and title tips period title out question mark"}},
@@ -50,7 +50,7 @@ func TestE2EVoiceOverPronunciation(t *testing.T) {
 		want []string
 	}{
 		{"VO+W", []string{"frequently asked questions"}},
-		{"VO+W", []string{"F", "A", "Q"}}, // spelled: VoiceOver's character names
+		{"VO+W", []string{"(higher pitch)", "F", "(higher pitch)", "A", "(higher pitch)", "Q"}}, // spelled: VoiceOver's character names
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
@@ -64,7 +64,7 @@ func TestE2EVoiceOverPronunciation(t *testing.T) {
 	}
 	browseStep(t, b)
 	nvda, vo, _ := browseStep(t, b, typeText("#f", "FAQ "))
-	if want := []string{"F", "A", "Q", "frequently asked questions"}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"(higher pitch)", "F", "(higher pitch)", "A", "(higher pitch)", "Q", "frequently asked questions"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("typing: VoiceOver %q, want %q", vo, want)
 	}
 	if want := []string{"(higher pitch)", "F", "(higher pitch)", "A", "(higher pitch)", "Q", "space"}; !reflect.DeepEqual(nvda, want) {

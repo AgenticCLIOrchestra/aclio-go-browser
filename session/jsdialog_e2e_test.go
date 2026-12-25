@@ -187,7 +187,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	// Typed over the selected default: the echo, then its removal (NVDA's
 	// auto select detection, generalized: the text changed). VoiceOver
 	// echoes the characters alone.
-	if nvda, vo, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "B", "selection removed", "o", "b"}) || !reflect.DeepEqual(vo, []string{"B", "o", "b"}) {
+	if nvda, vo, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "B", "selection removed", "o", "b"}) || !reflect.DeepEqual(vo, []string{"(higher pitch)", "B", "o", "b"}) {
 		t.Errorf("typing in the prompt: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, vo, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) || !reflect.DeepEqual(vo, []string{"Bob", "selected"}) {
@@ -242,7 +242,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		{"Delete", []string{"blank"}, nil},
 		{"Shift+Home", []string{"x selected"}, []string{"x", "selected"}},
 		{"NVDA+Shift+ArrowUp", []string{"x selected"}, nil},
-		{"Backspace", []string{"selection removed"}, []string{"x"}},
+		{"Backspace", []string{"selection removed"}, []string{"(lower pitch)", "x"}},
 		{"NVDA+3", []string{"Speak typed words Only in edit controls"}, nil},
 		{"NVDA+x", []string{"Speak typed words Only in edit controls"}, nil},
 	} {

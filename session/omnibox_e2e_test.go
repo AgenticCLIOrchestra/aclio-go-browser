@@ -172,7 +172,7 @@ func TestE2EAddressBar(t *testing.T) {
 	if nvda, vo, _ = browseStep(t, b, typeKeys("ab")); !reflect.DeepEqual(nvda, []string{"a", "selection removed", "b"}) || !reflect.DeepEqual(vo, []string{"a", "b"}) {
 		t.Errorf("typing in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
 	}
-	if nvda, vo, _ = browseStep(t, b, press("Backspace")); !reflect.DeepEqual(nvda, []string{"b"}) || !reflect.DeepEqual(vo, []string{"b"}) {
+	if nvda, vo, _ = browseStep(t, b, press("Backspace")); !reflect.DeepEqual(nvda, []string{"b"}) || !reflect.DeepEqual(vo, []string{"(lower pitch)", "b"}) {
 		t.Errorf("Backspace in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, vo, _ = browseStep(t, b, press("ArrowLeft")); !reflect.DeepEqual(nvda, []string{"a"}) || !reflect.DeepEqual(vo, []string{"a"}) {

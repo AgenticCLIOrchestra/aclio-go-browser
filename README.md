@@ -882,10 +882,12 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   PageUp) announce a link by saying "link" before its text: "Read the link terms before you sign". This is VoiceOver
   Utility's Verbosity > Text "When encountering a link/attachment" set to Speak
   ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac)). Apple doesn't state the default;
-  Speak is taken as it (medium confidence), and Play Tone is the only other setting that can be written down (as a sound item; Change Pitch
-  can't be). VO+W and VO+C read the word and character as they are, without "link". The preset's
-  `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Change Pitch or
-  Do Nothing drops the "link" ("Read the terms before you sign"); Play Tone says "(sound: link tone)" in its place.
+  Speak is taken as it (medium confidence). VO+W and VO+C read the word and character as they are, without "link". The
+  preset's `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Do
+  Nothing drops the "link" ("Read the terms before you sign"); Play Tone says "(sound: link tone)" in its place, an
+  item of its own; Change Pitch ("Hear the link text or attachment name in a different voice pitch") says the link's
+  text after a "(different pitch)" item, its pitch marker ("Read the", "(different pitch)", "terms before you sign").
+  Apple gives no direction for that pitch, so the marker is neutral (low confidence).
 - **VO+T** ("Speak text attributes", [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) says the
   attributes of the text at the cursor (the first text in its item, else the item's element): its size, then bold,
   italic, underline, strikethrough, its colour when it isn't black and "misspelled" for a spelling marker (a page's
@@ -2444,15 +2446,16 @@ it echoes the keys, worked out from the field's text and caret read before and a
 echoes are VoiceOver's alone, so NVDA's feed is unchanged, and like the rest of VoiceOver's speech they are heard
 only in NVDA's focus mode.
 - **Typing** ("While typing speak: Characters and Words"): each typed character is spoken as typed, a capital as the
-  letter itself (its pitch can't be written down), and a space or punctuation speaks the word it finishes. For "hi
+  letter after "(higher pitch)" (see Capitals below), and a space or punctuation speaks the word it finishes. For "hi
   there": "h", "i", "hi", "t", "h", "e", "r", "e", and "there" once a space or punctuation follows. A space (or line
   break) after a word says the word alone, not "space"; punctuation says the word then its name ("there", "period";
   "full stop" in British English); either with no word before it is named alone ("space", "comma"). A password field
   speaks no character: each one typed plays `(sound: secure character)` instead ("instead a noise indicates this is
   secure information", TetraLogical); typing echo "nothing" leaves it silent too (low confidence), and deleting and
   moving the caret there say nothing.
-- **Deleting** ("When deleting text: Change Pitch"): the text deleted, a character by its name ("e", "space"), as
-  plain text, since the lower pitch can't be written down. Backspace speaks the character before the caret, Delete
+- **Deleting** ("When deleting text: Change Pitch"): the text deleted, a character by its name ("e", "space"),
+  after "(lower pitch)", the marker of the pitch VoiceOver says it at ("Hear the text you're deleting in a different
+  voice pitch than other text"; the direction is medium-low confidence). Backspace speaks the character before the caret, Delete
   the one after it, a word deletion the word.
 - **Moving the caret** ("When moving the cursor: Speak text the cursor passes"): the arrows speak the character the
   caret passed, a word move the word passed ("there"), Home / End the text passed, and ArrowUp / ArrowDown and Page
@@ -2484,10 +2487,18 @@ only in NVDA's focus mode.
   [verbosity guide](https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) for macOS Sequoia 15.3
   gives it ("Delete f"; medium confidence, Apple prints no words); "delete" is VoiceOver's own word (`voWords`), so
   the punctuation, number and phonetic settings leave it alone while the deleted text goes through them as before.
-  Change Pitch says the deleted text alone (a pitch can't be written down); "play tone"
-  says "(sound: delete tone)" instead and "do nothing" nothing. Capitals "speak cap" says "cap" before a capital letter
-  echoed alone (typed, deleted or passed: "cap H"), and before VO+C's; "play tone" puts "(sound: capital tone)" before
-  the letter; the others add nothing (a pitch can't be written down). Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
+  Change Pitch, the default, says the deleted text after "(lower pitch)" ("(lower pitch)", "c"); "play tone"
+  says "(sound: delete tone)" instead and "do nothing" nothing. Capitals at Change Pitch, the default ("Hear the letter
+  or word in a different voice pitch than lowercase text"), put "(higher pitch)" before a capital letter said alone
+  (typed, deleted or passed, VO+C, VO+W-W's spelling, VO+Fn+F3's character: typing "Hi" is "(higher pitch)", "H",
+  "i"; a capital deleted is "(lower pitch)", "(higher pitch)", "B"), as NVDA's capital pitch is marked; a word in
+  capitals isn't marked (Apple's "or word" isn't sourced enough), and the direction is medium confidence (users hear
+  capitals raised; Apple says only "different"). "speak cap" says "cap" before the letter instead ("cap H"); "play
+  tone" puts "(sound: capital tone)" before it; "do nothing" adds nothing. The pitch markers (VoiceOver's words in
+  `voWords`) aren't speech, like the "(voice: …)" marker: VO+Z doesn't repeat them, VO+Shift+C doesn't copy them,
+  the punctuation and number settings leave them, cutting VoiceOver off doesn't cut them, "Mute sound effects" keeps
+  them (a pitch isn't a sound effect) and a muted VoiceOver (three-finger double-tap) has none. They are VoiceOver's
+  items alone: NVDA's own "(higher pitch)" stays an item of NVDA's. Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
   pasted, selected, the line arrived on) and read by VO+L / VO+P / VO+S and VO+Command+PageDown / PageUp ("Hello
   comma world period"); "none" leaves them out but between letters or digits ("Hello world", "don't", "3.5"); "some",
   the default, reads the text as it is; a custom punctuation group reads it as its base level but for its entries
@@ -2525,8 +2536,9 @@ only in NVDA's focus mode.
     there; nothing at the end of the text. A line move still says the line arrived on.
   - **When encountering a misspelled word**: Speak Attributes says "misspelled" before a misspelled word VoiceOver
     reads (VO+L / P / S / W, VO+A, VO+arrows) or the caret passes in a field ("misspelled", "t"; "my misspelled teh";
-    "misspelled teh cat" for VO+L in a `<textarea>`); Play Tone "(sound: misspelled tone)" there; Change Pitch and Do
-    Nothing (taken as the default) add nothing, a pitch can't be written down. A misspelled word is text under a
+    "misspelled teh cat" for VO+L in a `<textarea>`); Play Tone "(sound: misspelled tone)" there; Change Pitch ("Lower
+    the pitch") "(lower pitch)" there, an item of its own just before the word ("my", "(lower pitch)", "teh"); Do
+    Nothing (taken as the default) adds nothing. A misspelled word is text under a
     spelling marker, which Chromium hands VoiceOver in its attributed string (`ax_platform_node_cocoa.mm` sets
     `NSAccessibilityMarkedMisspelledTextAttribute`; VO+T's "misspelled", VO+Command+E): the page's own `spelling-error`
     highlights, and Chrome's own spell checker's markers (`MarkerType::kSpelling`), worked out as for NVDA (see Chrome's
@@ -4127,8 +4139,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   description of a capital keeps it ("(higher pitch)", "Bravo", as `getSingleCharDescription` does, without the beep
   and "cap"). 0, or the No speech synthesizer (no `PitchCommand`), gives no marker. Like the speech it wraps, the
   marker is dropped in the off and beeps speech modes; symbols leave it as it is and NVDA+X repeats it with the capital (its window and NVDA+Control+X, which keep text alone, leave it out). Text
-  that isn't spelled (lines, words, say all) is never marked. VoiceOver's own "change pitch" for capitals stays
-  unmarked.
+  that isn't spelled (lines, words, say all) is never marked. VoiceOver's own Change Pitch for capitals puts its own
+  "(higher pitch)" item in VoiceOver's feed (see VoiceOver's Text settings); NVDA's marker is unchanged by it.
 - **Caps Lock:** `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on) plays "(sound: lowercase
   with caps lock beep)" after a lowercase letter typed with Caps Lock on (see the toggle keys below).
   `CapsLockNVDAKey` (the CapsLock bit of NVDA's `NVDAModifierKeys`, off: NVDA's default, 6, is the numpad and extended

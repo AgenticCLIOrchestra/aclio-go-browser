@@ -44,8 +44,9 @@ import (
 //   - "When encountering a misspelled word": Speak Attributes says
 //     "misspelled" before a misspelled word VoiceOver reads (VO+arrows,
 //     VO+A, VO+L / P / S / W) or the caret passes in a field;
-//     Play Tone plays voMisspelledTone there; Change Pitch and Do Nothing
-//     add nothing (a pitch can't be written down). A misspelled word is
+//     Play Tone plays voMisspelledTone there; Change Pitch ("Lower the
+//     pitch") puts the pitch marker "(lower pitch)" there, an item of its
+//     own (voMisspelledPitch); Do Nothing adds nothing. A misspelled word is
 //     text under a spelling marker, as VO+T's "misspelled" has it
 //     (textmarks.go): Chromium hands VoiceOver the marker in its attributed
 //     string (ax_platform_node_cocoa.mm): the page's own spelling-error
@@ -73,11 +74,12 @@ const (
 	voIndentSpaces = 4
 )
 
-// voTones are the sounds that stand in VoiceOver's text for a setting:
-// each is said as an item of its own (voSplitTones).
-var voTones = []string{voLinkTone, voMisspelledTone, voSpacesTone}
+// voTones are the sounds, and the pitch markers (voverbosity.go's
+// voPitchMarks), that stand in VoiceOver's text for a setting: each is said
+// as an item of its own (voSplitTones).
+var voTones = []string{voLinkTone, voMisspelledTone, voSpacesTone, voLinkPitch, voMisspelledPitch}
 
-// voSplitTones is s as items, each sound of voTones one of its own and the
+// voSplitTones is s as items, each sound or marker of voTones one of its own and the
 // text around it as it is (trimmed when there is a sound).
 func voSplitTones(s string) []string {
 	out := []string{s}
@@ -334,13 +336,16 @@ func voRightOfCaret(v voSpeech, text []rune, at, passed int, misspelled []markRu
 
 // voMisspelledMark is what VoiceOver says before a misspelled word under
 // s's "When encountering a misspelled word": "misspelled" (Speak
-// Attributes), its tone (Play Tone), else nothing.
+// Attributes), its tone (Play Tone), the pitch marker voMisspelledPitch,
+// "(lower pitch)" (Change Pitch: "Lower the pitch"), else nothing.
 func voMisspelledMark(s voTextSettings) string {
 	switch s.misspelled {
 	case preset.VoiceOverMisspelledSpeak:
 		return voWords["misspelled"]
 	case preset.VoiceOverMisspelledPlayTone:
 		return voMisspelledTone
+	case preset.VoiceOverMisspelledChangePitch:
+		return voMisspelledPitch
 	}
 	return ""
 }

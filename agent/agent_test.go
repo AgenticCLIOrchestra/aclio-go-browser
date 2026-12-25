@@ -879,6 +879,26 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	if want := `VoiceOver says "delete" before the text you delete in a field ("delete", "c").`; !strings.Contains(got, want) {
 		t.Errorf("prompt lacks %q", want)
 	}
+	// Change Pitch for links and misspelled words, Do Nothing for capitals:
+	// the pitch markers said, or their absence.
+	p.VoiceOverLinks = preset.VoiceOverLinksChangePitch
+	p.VoiceOverMisspelled = preset.VoiceOverMisspelledChangePitch
+	p.VoiceOverCapitals = preset.VoiceOverCapitalsDoNothing
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"(different pitch)" just before it marks the link`,
+		`"(lower pitch)" just before the word`,
+		`VoiceOver gives a capital letter no cue: no "(higher pitch)" before it.`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+	if strings.Contains(got, `don't say "link" before a link's text`) {
+		t.Error(`prompt says Change Pitch links have nothing before them`)
+	}
 }
 
 // The prompt names VoiceOver's announcement settings for changes under its

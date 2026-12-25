@@ -515,7 +515,7 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voFirstWord("“Fresh” fruit."); got != "Fresh" {
 		t.Errorf("first word %q", got)
 	}
-	if got := voSpell(voTextSettings{}, "", "Ab1", true); !reflect.DeepEqual(got, []string{"alpha", "bravo", "one"}) {
+	if got := voSpell(voTextSettings{}, "", "Ab1", true); !reflect.DeepEqual(got, []string{"(higher pitch)", "alpha", "bravo", "one"}) {
 		t.Errorf("phonetic %q", got)
 	}
 	if got := voSpell(voTextSettings{}, "", "a@b+1!", false); !reflect.DeepEqual(got, []string{"a", "at", "b", "plus", "1", "exclamation point"}) {
@@ -562,10 +562,10 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if voTableOf(tr, text) != -1 || voTableOf(tr, tr.byID["3"]) != -1 {
 		t.Error("text, or a row, is no table cell")
 	}
-	if got := voTextCommand(nil, tr, text, "c", 0); !reflect.DeepEqual(got, []string{"F"}) {
+	if got := voTextCommand(nil, tr, text, "c", 0); !reflect.DeepEqual(got, []string{"(higher pitch)", "F"}) {
 		t.Errorf("VO-C outside a table %q", got)
 	}
-	if got := voTextCommand(nil, tr, text, "c", 1); !reflect.DeepEqual(got, []string{"foxtrot"}) {
+	if got := voTextCommand(nil, tr, text, "c", 1); !reflect.DeepEqual(got, []string{"(higher pitch)", "foxtrot"}) {
 		t.Errorf("VO-C-C outside a table %q", got)
 	}
 	// VO-C on a symbol names it, from VoiceOver's symbol table.
@@ -616,12 +616,29 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voTextCommand(nil, mt, mt.byID["2t"], "p", 0); !reflect.DeepEqual(got, []string{"I saw", voMisspelledTone, "teh cat. It ran."}) {
 		t.Errorf("Play Tone, VO-P: %q", got)
 	}
-	mt = sp() // Do Nothing and Change Pitch: no mark
+	// Change Pitch: "(lower pitch)" just before the misspelled word, an
+	// item of its own.
+	mt = sp()
+	mt.misspelledMark = voMisspelledPitch
+	for cmd, want := range map[string][]string{
+		"p": {"I saw", "(lower pitch)", "teh cat. It ran."},
+		"s": {"I saw", "(lower pitch)", "teh cat."},
+	} {
+		if got := voTextCommand(nil, mt, mt.byID["2t"], cmd, 0); !reflect.DeepEqual(got, want) {
+			t.Errorf("Change Pitch, VO-%s: %q, want %q", cmd, got, want)
+		}
+	}
+	mt.nodes[mt.byID["2t"]].name = "teh cat"
+	mt.misspelled[mt.byID["2t"]] = []markRun{{start: 0, end: 3, marks: textMarks{spelling: true}}}
+	if got := voTextCommand(nil, mt, mt.byID["2t"], "w", 0); !reflect.DeepEqual(got, []string{"(lower pitch)", "teh"}) {
+		t.Errorf("Change Pitch, VO-W on a misspelled word: %q", got)
+	}
+	mt = sp() // Do Nothing: no mark
 	if got := voTextCommand(nil, mt, mt.byID["2t"], "p", 0); !reflect.DeepEqual(got, []string{"I saw teh cat. It ran."}) {
 		t.Errorf("Do Nothing, VO-P: %q", got)
 	}
 	for set, want := range map[preset.VoiceOverMisspelled]string{
-		"": "", preset.VoiceOverMisspelledDoNothing: "", preset.VoiceOverMisspelledChangePitch: "",
+		"": "", preset.VoiceOverMisspelledDoNothing: "", preset.VoiceOverMisspelledChangePitch: "(lower pitch)",
 		preset.VoiceOverMisspelledSpeak: "misspelled", preset.VoiceOverMisspelledPlayTone: voMisspelledTone,
 	} {
 		if got := voMisspelledMark(voTextSettings{misspelled: set}); got != want {
@@ -748,6 +765,29 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	}
 	if got := voTextCommand(nil, tr, link, "s", 0); !reflect.DeepEqual(got, []string{"Read the", voLinkTone, "terms before you sign."}) {
 		t.Errorf("link tone: VO-S in a link: %q", got)
+	}
+
+	// Links Change Pitch: the pitch marker "(different pitch)" stands for
+	// "link", an item of its own just before the link's text.
+	pitch := voTextSettings{links: preset.VoiceOverLinksChangePitch}
+	tr.noLinkWord, tr.linkTone, tr.linkPitch = voLinksSilent(pitch), voLinkTonePlayed(pitch), voLinkPitched(pitch)
+	for _, c := range []struct {
+		n    int
+		cmd  string
+		want []string
+	}{
+		{tr.byID["6"], "l", []string{"(different pitch)", "Home"}},
+		{link, "l", []string{"(different pitch)", "terms"}},
+		{link, "p", []string{"Read the", "(different pitch)", "terms before you sign. Then send it."}},
+		{link, "s", []string{"Read the", "(different pitch)", "terms before you sign."}},
+		{link, "w", []string{"terms"}},
+	} {
+		if got := voTextCommand(nil, tr, c.n, c.cmd, 0); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("link pitch: VO-%s on %q: %q, want %q", c.cmd, tr.nodes[c.n].id, got, c.want)
+		}
+	}
+	if voLinksSilent(pitch) || !voLinksSilent(voTextSettings{links: preset.VoiceOverLinksDoNothing}) {
+		t.Error("voLinksSilent: Change Pitch says a marker, Do Nothing nothing")
 	}
 }
 
@@ -2524,17 +2564,17 @@ func TestVoFindFieldKeys(t *testing.T) {
 		field string
 	}{
 		{"a", []string{"a"}, "a"},
-		{"Shift+B", []string{"B"}, "aB"}, // a capital by pitch, the default
+		{"Shift+B", []string{"(higher pitch)", "B"}, "aB"}, // a capital by pitch, the default
 		{"Space", []string{"aB"}, "aB "},
-		{"Backspace", []string{"space"}, "aB"},
+		{"Backspace", []string{"(lower pitch)", "space"}, "aB"},
 		{"ArrowDown", []string{voSoundBoundary}, "aB"},
 		{"ArrowUp", []string{"two"}, "two"},
 		{"ArrowUp", []string{"one"}, "one"},
 		{"ArrowUp", []string{voSoundBoundary}, "one"},
-		{"Meta+Backspace", []string{"one"}, ""}, // deletes "one": the field as it opened
+		{"Meta+Backspace", []string{"(lower pitch)", "one"}, ""}, // deletes "one": the field as it opened
 		{"ArrowDown", []string{voSoundBoundary}, ""},
 		{"ArrowUp", []string{"two"}, "two"},
-		{"Command+Backspace", []string{"two"}, ""},
+		{"Command+Backspace", []string{"(lower pitch)", "two"}, ""},
 		{"ArrowUp", []string{voSoundBoundary}, ""},
 		{"Meta+Backspace", nil, ""}, // nothing shown
 	} {
@@ -2561,7 +2601,7 @@ func TestVoFindFieldKeys(t *testing.T) {
 		{"ArrowUp", []string{"one"}, "one"},
 		{"VO+ArrowDown", []string{"two"}, "two"},
 		{"VO+ArrowDown", []string{voSoundBoundary}, "two"},
-		{"Command+Backspace", []string{"two"}, ""},
+		{"Command+Backspace", []string{"(lower pitch)", "two"}, ""},
 	} {
 		if got := press(c.key); !slices.Equal(got, c.want) || a.vo.findField != c.field || !a.vo.findOpen {
 			t.Errorf("%s: said %q, field %q, open %v; want %q, %q", c.key, got, a.vo.findField, a.vo.findOpen, c.want, c.field)
