@@ -716,6 +716,10 @@ func sayVO(a *announcer, items ...string) {
 			lang, page = code, false
 			continue
 		}
+		if m, ok := strings.CutPrefix(t, voPitchItemMark); ok {
+			said = append(said, preset.Announcement{Text: m, VoiceOver: true, Own: true})
+			continue
+		}
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true, VoiceOverLang: lang, VoiceOverText: page})
 		}
@@ -730,6 +734,7 @@ func sayVO(a *announcer, items ...string) {
 func sayVOOwn(a *announcer, items ...string) {
 	var said []preset.Announcement
 	for _, t := range items {
+		t = strings.TrimPrefix(t, voPitchItemMark)
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true, Own: true})
 		}
@@ -3121,6 +3126,10 @@ type voTree struct {
 	// linkTone is set when VoiceOver plays a tone in place of "link" (its
 	// Links verbosity is Play Tone): voLinkTone stands for it in the text.
 	linkTone bool
+	// linkPitch is set when VoiceOver says a link's text at a changed pitch
+	// in place of "link" (its Links verbosity is Change Pitch): the pitch
+	// marker voLinkPitch stands for it in the text.
+	linkPitch bool
 	// misspelled are the spelling error runs over each static text's text
 	// (collapsed), by node, and misspelledMark what VoiceOver says before a
 	// misspelled word, when it says anything (votext.go).
@@ -3215,7 +3224,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 	voAnnotateTree(a, t) // Chrome's unlabeled images (voimage.go)
 	voLabelTree(a, t)    // VoiceOver's custom labels (volabel.go)
 	t.lang = langOf(a)
-	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
+	t.noLinkWord, t.linkTone, t.linkPitch = voLinksSilent(a.voText), voLinkTonePlayed(a.voText), voLinkPitched(a.voText)
 	t.images = a.voWeb.images
 	t.grouping = a.voWeb.navigateBy == preset.VoiceOverNavigateGrouping
 	t.flatGroups = voFlatGroups(a)
@@ -4605,7 +4614,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			sayVO(a, voSoundNotFound)
 			return msg(fmt.Sprintf("There is no %s sentence in the web page: %s, its cursor stayed. %s", dir, voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing"), voHandled))
 		}
-		sayVO(a, said)
+		// The link's tone or pitch marker an item of its own, as VO-S has
+		// it (voTextCommand).
+		sayVO(a, voSplitTones(said)...)
 		return msg(fmt.Sprintf("VoiceOver read the %s sentence (past the paragraph's last, its cursor moves on to the next item outside it). %s", dir, voHandled))
 	case shiftOnly && (k.base == "PageDown" || k.base == "PageUp"):
 		// "Read the next / previous paragraph", as VO-P splits it: the
@@ -6098,6 +6109,21 @@ var voWords = map[string]string{
 	// for the switch, you hear another voice.
 	"voiceChange": "(voice: %s)",
 
+	// Verbosity > Text's Change Pitch (voverbosity.go's voPitchMarks): a
+	// marker in its feed, not speech, before the text VoiceOver speaks at a
+	// changed pitch, as NVDA's capital pitch is marked (spelling.go's
+	// capItems). Apple says only "a different voice pitch" for capitals,
+	// deleted text and links, and "Lower the pitch" for misspelled words:
+	// a capital "(higher pitch)" (medium confidence on the direction: users
+	// hear capitals raised), deleted text "(lower pitch)" (medium-low
+	// confidence), a link "(different pitch)" (Apple gives no direction:
+	// low confidence) and a misspelled word "(lower pitch)" (high
+	// confidence).
+	"capitalPitch":    "(higher pitch)",
+	"deletePitch":     "(lower pitch)",
+	"linkPitch":       "(different pitch)",
+	"misspelledPitch": "(lower pitch)",
+
 	// Hot spots (vohotspot.go; low confidence: Apple names the commands and
 	// the Hot Spot Chooser but prints no words for them).
 	"hotSpotSet":      "Hot spot %d set",
@@ -6363,18 +6389,25 @@ func voItemTextWords(t *voTree, n int, words bool) string {
 // voLinkWord is what the text commands (VO-L, VO-P, VO-S) say before a
 // link's text: VoiceOver Utility's Verbosity > Text "When encountering a
 // link/attachment" set to Speak ("Hear "link," then the link text"), taken
-// as the default (Apple doesn't state it; medium confidence). Its other
-// settings say no word (voTree.noLinkWord; voverbosity.go).
+// as the default (Apple doesn't state it; medium confidence). Play Tone and
+// Change Pitch put a tone or a pitch marker in its place (voLinkWordOf), Do
+// Nothing nothing (voTree.noLinkWord; voverbosity.go).
 const voLinkWord = "link"
 
 // voLinkTone stands for the sound VoiceOver plays in place of "link" when its
 // Links setting is Play Tone; voTextCommand makes it an item of its own.
 const voLinkTone = "(sound: link tone)"
 
-// voLinkWordOf is what the tree says before a link's text.
+// voLinkWordOf is what the tree says before a link's text: "link", the link
+// tone, or at Change Pitch the pitch marker voLinkPitch ("(different
+// pitch)"), which voTextCommand makes an item of its own as it does the
+// tone (votext.go's voTones).
 func voLinkWordOf(t *voTree) string {
-	if t.linkTone {
+	switch {
+	case t.linkTone:
 		return voLinkTone
+	case t.linkPitch:
+		return voLinkPitchMark
 	}
 	return voLinkWord
 }
@@ -6549,7 +6582,7 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 			return voSpell(set, langOf(a), w, true)
 		}
 		if mark := voFirstWordMisspelled(t, n, w); mark != "" {
-			return []string{mark, w}
+			return []string{voToneItem(mark), w}
 		}
 		return []string{w}
 	case "c":
@@ -6841,11 +6874,19 @@ func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
 	var text []string
 	var kept []preset.Announcement
 	for _, it := range items {
-		// Neither its sounds nor its voice changes (voVoiceMarker), which
-		// aren't speech.
-		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voVoiceMarker(it) {
-			text = append(text, it.Text)
-			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own, VoiceOverLang: it.VoiceOverLang, VoiceOverText: it.VoiceOverText})
+		// Neither its sounds nor its voice and pitch changes
+		// (voNonSpeechMarker), which aren't speech; nor a pitch change
+		// still standing in a text item (a misspelled word's in the
+		// cursor's text, split off later by speakVoiceOverSymbols).
+		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voNonSpeechMarker(it) {
+			t := it.Text
+			if !it.NVDA {
+				if t = voStripPitchMarks(t); t == "" {
+					continue
+				}
+			}
+			text = append(text, t)
+			kept = append(kept, preset.Announcement{Text: t, VoiceOver: true, Own: it.Own, VoiceOverLang: it.VoiceOverLang, VoiceOverText: it.VoiceOverText})
 		}
 	}
 	if len(text) > 0 {

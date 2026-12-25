@@ -231,22 +231,25 @@ type Preset struct {
 	// VoiceOverCapitals is VoiceOver Utility's Verbosity > Text > "When
 	// reading a capital letter", for a preset that perceives the focused
 	// element: the zero value is VoiceOver's default, Change Pitch (a
-	// higher pitch, which can't be written down: nothing is added). Speak
-	// Cap says "cap" before a capital letter typed in a field and read by
-	// VO+C ("cap H"); Play Tone and Do Nothing add nothing either.
+	// higher pitch, marked by a "(higher pitch)" item before a single
+	// capital letter VoiceOver says: typed, passed or deleted in a field,
+	// read by VO+C, spelled by VO+W). Speak Cap says "cap" before it
+	// ("cap H"); Play Tone says "(sound: capital tone)" before it; Do
+	// Nothing adds nothing.
 	VoiceOverCapitals VoiceOverCapitals
 	// VoiceOverDeleting is VoiceOver Utility's Verbosity > Text > "When
 	// deleting text", for a preset that perceives the focused element: the
 	// zero value is VoiceOver's default, Change Pitch (the deleted text, in a
-	// lower pitch, written as it is). Speak says the deleted text too; Play
-	// Tone (a tone, not written down) and Do Nothing say nothing.
+	// lower pitch, after a "(lower pitch)" item). Speak says the deleted
+	// text after "delete"; Play Tone says "(sound: delete tone)" in its
+	// place; Do Nothing says nothing.
 	VoiceOverDeleting VoiceOverDeleting
 	// VoiceOverLinks is VoiceOver Utility's Verbosity > Text > "When
 	// encountering a link/attachment", for a preset that perceives the
 	// focused element: the zero value is Speak, taken as VoiceOver's default
 	// (medium confidence), "link" before a link's text in VO+L, VO+P and
-	// VO+S. Do Nothing drops that "link", as do Change Pitch and Play Tone
-	// (a pitch or tone, which can't be written down).
+	// VO+S. Change Pitch says "(different pitch)" in its place, Play Tone
+	// "(sound: link tone)"; Do Nothing drops it.
 	VoiceOverLinks VoiceOverLinks
 	// VoiceOverTextAttributes is VoiceOver Utility's Verbosity > Text >
 	// "When text attributes change", for a preset that perceives the
@@ -295,7 +298,7 @@ type Preset struct {
 	// default (low confidence). Speak Attributes says "misspelled" before a
 	// misspelled word VoiceOver reads or the caret passes (a spelling
 	// marker, as VO+T has it); Play Tone says "(sound: misspelled tone)"
-	// there; Change Pitch (a pitch can't be written down) adds nothing.
+	// there; Change Pitch ("Lower the pitch") says "(lower pitch)" there.
 	VoiceOverMisspelled VoiceOverMisspelled
 	// VoiceOverNumbers is VoiceOver Utility's Verbosity > Text > "Read
 	// numbers as", for a preset that perceives the focused element: the

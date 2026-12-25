@@ -34,6 +34,37 @@ func TestE2ECapitals(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Shift+Z")); !reflect.DeepEqual(nvda, []string{"(higher pitch)", "(sound: capital beep)", "cap", "Z"}) {
 		t.Errorf("typed Z: NVDA %q", nvda)
 	}
+
+	// VoiceOver's own Change Pitch for capitals (its default) marks the
+	// typed capital in its feed with its own "(higher pitch)" item; NVDA's
+	// feed is the same whatever VoiceOver's setting, its marker an item of
+	// NVDA's alone.
+	defaults := preset.NVDADefaults()
+	SetNVDASettings(b, &defaults)
+	for _, c := range []struct {
+		set preset.VoiceOverCapitals
+		vo  []string
+	}{
+		{"", []string{"(higher pitch)", "Y"}},
+		{preset.VoiceOverCapitalsSpeakCap, []string{"cap Y"}},
+		{preset.VoiceOverCapitalsDoNothing, []string{"Y"}},
+	} {
+		SetVoiceOverCapitals(b, c.set)
+		b.announcer.mu.Lock()
+		before := len(b.announcer.said)
+		b.announcer.mu.Unlock()
+		nvda, vo, _ := browseStep(t, b, press("Shift+Y"))
+		if !reflect.DeepEqual(nvda, []string{"(higher pitch)", "Y"}) || !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("VoiceOver capitals %q, typed Y: NVDA %q, VoiceOver %q; want NVDA (higher pitch), Y and VoiceOver %q", c.set, nvda, vo, c.vo)
+		}
+		b.announcer.mu.Lock()
+		for _, it := range b.announcer.said[before:] {
+			if it.NVDA && it.VoiceOver {
+				t.Errorf("VoiceOver capitals %q: %q shared by both readers", c.set, it.Text)
+			}
+		}
+		b.announcer.mu.Unlock()
+	}
 }
 
 // Delayed character descriptions (delayedCharacterDescriptions): moving by

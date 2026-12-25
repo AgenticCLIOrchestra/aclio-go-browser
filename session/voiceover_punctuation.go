@@ -342,11 +342,12 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 // both speak that changes is split, as speakSymbols splits them:
 // VoiceOver's processed text as its own, then NVDA's item exactly as it
 // was. One left blank isn't spoken. VoiceOver's own wording (Own), its
-// sounds and its voice changes (voVoiceMarker) stay as they are. NVDA's items don't change.
+// sounds and its voice and pitch changes (voNonSpeechMarker) stay as they
+// are. NVDA's items don't change.
 func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s voTextSettings) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if !it.VoiceOver || it.Own || voVoiceMarker(it) || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
+		if !it.VoiceOver || it.Own || voNonSpeechMarker(it) || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
 			out = append(out, it)
 			continue
 		}
@@ -362,6 +363,10 @@ func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s 
 			}
 		}
 		for i, p := range kept {
+			if m, ok := strings.CutPrefix(p, voPitchItemMark); ok {
+				out = append(out, preset.Announcement{Text: m, VoiceOver: true, Own: true})
+				continue
+			}
 			// The cut off speech ends with its last item.
 			out = append(out, preset.Announcement{Text: p, VoiceOver: true, VoiceOverCutOff: it.VoiceOverCutOff && i == len(kept)-1})
 		}

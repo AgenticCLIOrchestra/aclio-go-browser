@@ -167,7 +167,7 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("typing", []string{"h", "i", "hi", "t", "h", "e", "r", "e"},
 		[]string{"h", "i", "space", "t", "h", "e", "r", "e"}, typeText("#t", "hi there"))
 	expect("punctuation", []string{"there", "period"}, []string{"dot"}, press("."))
-	expect("backspace", []string{"period"}, []string{"dot"}, press("Backspace"))
+	expect("backspace", []string{"(lower pitch)", "period"}, []string{"dot"}, press("Backspace"))
 	expect("arrow left", []string{"e"}, nil, press("ArrowLeft"))
 	expect("end", []string{"e"}, nil, press("End"))
 	// The Mac's word move, Option+ArrowLeft, on every host (macOS's
@@ -208,11 +208,18 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	browseStep(t, b)
 	expect("Shift+Command+ArrowRight", []string{"there", "selected"}, silent, press("Shift+Meta+ArrowRight"))
 	expect("Option+ArrowRight collapsing", []string{"there", "unselected"}, silent, press("Opt+ArrowRight"))
-	expect("Option+Backspace", []string{"there"}, silent, press("Option+Backspace"))
-	expect("Command+Backspace", []string{"hi"}, silent, press("Meta+Backspace"))
+	expect("Option+Backspace", []string{"(lower pitch)", "there"}, silent, press("Option+Backspace"))
+	expect("Command+Backspace", []string{"(lower pitch)", "hi"}, silent, press("Meta+Backspace"))
 	if v, _ := b.active.Evaluate(`() => document.getElementById('t').value`); v != "" {
 		t.Errorf("after Option+Backspace and Command+Backspace: value %q, want it empty", v)
 	}
+	// Change Pitch, the default for capitals and for deleting: VoiceOver's
+	// "(higher pitch)" before a typed capital, "(lower pitch)" before the
+	// text deleted, each an item of VoiceOver's alone; NVDA's own capital
+	// pitch marker (capItems) is unchanged beside it.
+	expect("capital typed", []string{"(higher pitch)", "H", "i"}, []string{"(higher pitch)", "H", "i"}, typeText("#t", "Hi"))
+	expect("deleted at a lower pitch", []string{"(lower pitch)", "i"}, []string{"i"}, press("Backspace"))
+	expect("capital deleted", []string{"(lower pitch)", "(higher pitch)", "H"}, []string{"(higher pitch)", "H"}, press("Backspace"))
 
 	if err := b.active.Focus("#pw"); err != nil {
 		t.Fatal(err)
@@ -234,7 +241,7 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	SetVoiceOverPhoneticCharacters(b, true)
 	expect("phonetic typing", []string{"a alpha"}, []string{"a"}, press("a"))
 	expect("phonetic digit", []string{"1 one"}, []string{"1"}, press("1"))
-	expect("phonetic backspace", []string{"1 one"}, nil, press("Backspace"))
+	expect("phonetic backspace", []string{"(lower pitch)", "1 one"}, nil, press("Backspace"))
 	expect("phonetic arrow left", []string{"a alpha"}, nil, press("ArrowLeft"))
 	SetVoiceOverPhoneticCharacters(b, false)
 	expect("phonetic off", []string{"a"}, nil, press("ArrowRight"))

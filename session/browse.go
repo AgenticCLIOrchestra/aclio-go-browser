@@ -716,11 +716,12 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 	}
 	// VoiceOver muted (a three-finger double-tap, votrackpad.go) says
 	// nothing; its sounds still play (low confidence). NVDA's mode doesn't
-	// silence it: VoiceOver is a separate program.
+	// silence it: VoiceOver is a separate program. Its pitch changes
+	// (voPitchMarker) go with the speech they are for.
 	muted := a.vo != nil && a.vo.muted
 	kept := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if muted && voCuttable(it) {
+		if muted && (voCuttable(it) || voPitchMarker(it)) {
 			if !it.NVDA {
 				continue
 			}

@@ -694,8 +694,11 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 	case preset.VoiceOverTypingNothing:
 		lines = append(lines, `VoiceOver's typing echo is "nothing": it says nothing as you type.`)
 	}
-	if p.VoiceOverCapitals == preset.VoiceOverCapitalsSpeakCap {
+	switch p.VoiceOverCapitals {
+	case preset.VoiceOverCapitalsSpeakCap:
 		lines = append(lines, `VoiceOver says "cap" before a capital letter it echoes in a field or reads with VO+C ("cap H").`)
+	case preset.VoiceOverCapitalsDoNothing:
+		lines = append(lines, `VoiceOver gives a capital letter no cue: no "(higher pitch)" before it.`)
 	}
 	switch p.VoiceOverDeleting {
 	case preset.VoiceOverDeletingPlayTone:
@@ -708,7 +711,9 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 	switch p.VoiceOverLinks {
 	case preset.VoiceOverLinksPlayTone:
 		lines = append(lines, `VoiceOver's VO+L, VO+P and VO+S play "(sound: link tone)" before a link's text, not "link".`)
-	case preset.VoiceOverLinksChangePitch, preset.VoiceOverLinksDoNothing:
+	case preset.VoiceOverLinksChangePitch:
+		lines = append(lines, `VoiceOver's VO+L, VO+P and VO+S say a link's text at a different pitch, not after "link": "(different pitch)" just before it marks the link.`)
+	case preset.VoiceOverLinksDoNothing:
 		lines = append(lines, `VoiceOver's VO+L, VO+P and VO+S don't say "link" before a link's text.`)
 	}
 	switch p.VoiceOverTextAttributes {
@@ -745,6 +750,8 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver says "misspelled" before a misspelled word it reads or the caret passes.`)
 	case preset.VoiceOverMisspelledPlayTone:
 		lines = append(lines, `VoiceOver plays "(sound: misspelled tone)" before a misspelled word it reads or the caret passes.`)
+	case preset.VoiceOverMisspelledChangePitch:
+		lines = append(lines, `VoiceOver lowers its pitch for a misspelled word it reads or the caret passes: "(lower pitch)" just before the word.`)
 	}
 	if p.VoiceOverNumbers == preset.VoiceOverNumbersDigits {
 		lines = append(lines, `VoiceOver reads numbers as digits ("123" is "1 2 3").`)

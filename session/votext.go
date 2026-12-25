@@ -44,8 +44,9 @@ import (
 //   - "When encountering a misspelled word": Speak Attributes says
 //     "misspelled" before a misspelled word VoiceOver reads (VO+arrows,
 //     VO+A, VO+L / P / S / W) or the caret passes in a field;
-//     Play Tone plays voMisspelledTone there; Change Pitch and Do Nothing
-//     add nothing (a pitch can't be written down). A misspelled word is
+//     Play Tone plays voMisspelledTone there; Change Pitch ("Lower the
+//     pitch") puts the pitch marker "(lower pitch)" there, an item of its
+//     own (voMisspelledPitch); Do Nothing adds nothing. A misspelled word is
 //     text under a spelling marker, as VO+T's "misspelled" has it
 //     (textmarks.go): Chromium hands VoiceOver the marker in its attributed
 //     string (ax_platform_node_cocoa.mm): the page's own spelling-error
@@ -73,13 +74,44 @@ const (
 	voIndentSpaces = 4
 )
 
-// voTones are the sounds that stand in VoiceOver's text for a setting:
-// each is said as an item of its own (voSplitTones).
-var voTones = []string{voLinkTone, voMisspelledTone, voSpacesTone}
+// The pitch markers (voverbosity.go's voPitchMarks) stand in VoiceOver's
+// text as these private-use runes, which the page's own text doesn't contain
+// ("(lower pitch)" written on a page is just text); voSplitTones turns each
+// into its marker, an item of its own.
+const (
+	voLinkPitchMark       = "\uE0A1"
+	voMisspelledPitchMark = "\uE0A2"
+)
 
-// voSplitTones is s as items, each sound of voTones one of its own and the
-// text around it as it is (trimmed when there is a sound).
+// voTones are the sounds, and the pitch marks, that stand in VoiceOver's text
+// for a setting: each is said as an item of its own (voSplitTones).
+var voTones = []string{voLinkTone, voMisspelledTone, voSpacesTone, voLinkPitchMark, voMisspelledPitchMark}
+
+// voToneItem is tone as the item it is said as: a pitch mark is its marker
+// (voLinkPitch, voMisspelledPitch), a sound itself.
+func voToneItem(tone string) string {
+	switch tone {
+	case voLinkPitchMark:
+		return voPitchItem(voLinkPitch)
+	case voMisspelledPitchMark:
+		return voPitchItem(voMisspelledPitch)
+	}
+	return tone
+}
+
+// voSplitTones is s as items: each sound or pitch marker of voTones one of
+// its own, the text around it as it is (trimmed when there is a sound).
 func voSplitTones(s string) []string {
+	out := voSplitMarks(s)
+	for i, p := range out {
+		out[i] = voToneItem(p)
+	}
+	return out
+}
+
+// voSplitMarks is voSplitTones with the pitch marks left as they stand in
+// the text.
+func voSplitMarks(s string) []string {
 	out := []string{s}
 	for _, tone := range voTones {
 		var next []string
@@ -236,9 +268,9 @@ func voRepeatedSpaces(text string, set preset.VoiceOverRepeatedSpaces) string {
 // of its own (voSplitTones).
 func voiceOverSpeech(lang preset.Language, text string, s voTextSettings, page bool) []string {
 	var out []string
-	for _, part := range voSplitTones(text) {
+	for _, part := range voSplitMarks(text) {
 		if slices.Contains(voTones, part) {
-			out = append(out, part)
+			out = append(out, voToneItem(part))
 			continue
 		}
 		if page {
@@ -334,13 +366,16 @@ func voRightOfCaret(v voSpeech, text []rune, at, passed int, misspelled []markRu
 
 // voMisspelledMark is what VoiceOver says before a misspelled word under
 // s's "When encountering a misspelled word": "misspelled" (Speak
-// Attributes), its tone (Play Tone), else nothing.
+// Attributes), its tone (Play Tone), the pitch marker voMisspelledPitch,
+// "(lower pitch)" (Change Pitch: "Lower the pitch"), else nothing.
 func voMisspelledMark(s voTextSettings) string {
 	switch s.misspelled {
 	case preset.VoiceOverMisspelledSpeak:
 		return voWords["misspelled"]
 	case preset.VoiceOverMisspelledPlayTone:
 		return voMisspelledTone
+	case preset.VoiceOverMisspelledChangePitch:
+		return voMisspelledPitchMark
 	}
 	return ""
 }

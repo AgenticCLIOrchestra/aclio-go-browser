@@ -41,13 +41,13 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"typed inside a word", "", false, at("helo", 3), at("hello", 4), []string{"l"}},
 		{"symbol typed", "", false, at("a", 1), at("a@", 2), []string{"a", "at"}},
 		{"plus typed alone", "", false, at("a ", 2), at("a +", 3), []string{"plus"}},
-		{"backspace a bracket", "", false, at("f(", 2), at("f", 1), []string{"left paren"}},
+		{"backspace a bracket", "", false, at("f(", 2), at("f", 1), []string{"(lower pitch)", "left paren"}},
 		{"arrow onto an asterisk", "", false, at("a*b", 2), at("a*b", 1), []string{"asterisk"}},
-		{"capital", "", false, at("", 0), at("H", 1), []string{"H"}},
+		{"capital", "", false, at("", 0), at("H", 1), []string{"(higher pitch)", "H"}},
 		{"new line ends a word", "", false, at("a", 1), at("a\n", 2), []string{"a"}},
-		{"backspace", "", false, at("abc", 3), at("ab", 2), []string{"c"}},
-		{"backspace a space", "", false, at("ab ", 3), at("ab", 2), []string{"space"}},
-		{"delete a word", "", false, at("hi there", 8), at("hi ", 3), []string{"there"}},
+		{"backspace", "", false, at("abc", 3), at("ab", 2), []string{"(lower pitch)", "c"}},
+		{"backspace a space", "", false, at("ab ", 3), at("ab", 2), []string{"(lower pitch)", "space"}},
+		{"delete a word", "", false, at("hi there", 8), at("hi ", 3), []string{"(lower pitch)", "there"}},
 		{"replace a selection", "", false, fieldCaret{Text: "abc", Start: 0, End: 3, OK: true}, at("x", 1), []string{"x"}},
 		{"arrow left", "", false, at("abc", 3), at("abc", 2), []string{"c"}},
 		{"arrow right", "", false, at("ab c", 2), at("ab c", 3), []string{"space"}},
@@ -80,7 +80,7 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"password backspace a selection", "", false, func() fieldCaret { c := pw("••", 0); c.End = 2; return c }(), pw("", 0), nil},
 		{"password arrow", "", false, pw("••", 2), pw("••", 1), nil},
 	} {
-		if got := voiceOverEcho(voSpeech{lang: c.lang}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voUnmarked(voiceOverEcho(voSpeech{lang: c.lang}, c.line, c.before, c.after)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -105,19 +105,26 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"words: password typing sounds", voTextSettings{typing: preset.VoiceOverTypingWords}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
 		{"characters: password typing sounds", voTextSettings{typing: preset.VoiceOverTypingCharacters}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
 		{"play tone: password backspace silent", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, false, pw("••", 2), pw("•", 1), nil},
-		{"nothing: backspace still said", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("abc", 3), at("ab", 2), []string{"c"}},
+		{"nothing: backspace still said", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("abc", 3), at("ab", 2), []string{"(lower pitch)", "c"}},
 		{"speak cap: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("", 0), at("H", 1), []string{"cap H"}},
 		{"speak cap: lower case", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("H", 1), at("Hi", 2), []string{"i"}},
 		{"speak cap: word", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("Hi", 2), at("Hi ", 3), []string{"Hi"}},
-		{"change pitch: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsChangePitch}, false, at("", 0), at("H", 1), []string{"H"}},
+		{"change pitch: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsChangePitch}, false, at("", 0), at("H", 1), []string{"(higher pitch)", "H"}},
+		{"change pitch: lower case", voTextSettings{}, false, at("H", 1), at("Hi", 2), []string{"i"}},
+		{"change pitch: word unmarked", voTextSettings{}, false, at("HI", 2), at("HI ", 3), []string{"HI"}},
+		{"change pitch: capital passed", voTextSettings{}, false, at("aB", 1), at("aB", 2), []string{"(higher pitch)", "B"}},
+		{"change pitch: capital deleted", voTextSettings{}, false, at("aB", 2), at("a", 1), []string{"(lower pitch)", "(higher pitch)", "B"}},
+		{"do nothing: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsDoNothing}, false, at("", 0), at("H", 1), []string{"H"}},
+		{"deleting change pitch: a word", voTextSettings{}, false, at("hi there", 8), at("hi ", 3), []string{"(lower pitch)", "there"}},
+		{"deleting change pitch: speak cap", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("aB", 2), at("a", 1), []string{"(lower pitch)", "cap B"}},
 		{"deleting speak", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, false, at("abc", 3), at("ab", 2), []string{"delete", "c"}},
 		{"deleting speak: a word", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, false, at("hi there", 8), at("hi ", 3), []string{"delete", "there"}},
 		{"deleting speak: speak cap", voTextSettings{deleting: preset.VoiceOverDeletingSpeak, capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("aB", 2), at("a", 1), []string{"delete", "cap B"}},
 		{"deleting speak: phonetic", voTextSettings{deleting: preset.VoiceOverDeletingSpeak, phonetic: true}, false, at("abc", 3), at("ab", 2), []string{"delete", "c charlie"}},
 		{"deleting speak: punctuation", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, false, at("a,", 2), at("a", 1), []string{"delete", "comma"}},
 		{"deleting speak: password silent", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, false, pw("••", 2), pw("•", 1), nil},
-		{"deleting change pitch", voTextSettings{deleting: preset.VoiceOverDeletingChangePitch}, false, at("abc", 3), at("ab", 2), []string{"c"}},
-		{"deleting default", voTextSettings{}, false, at("abc", 3), at("ab", 2), []string{"c"}},
+		{"deleting change pitch", voTextSettings{deleting: preset.VoiceOverDeletingChangePitch}, false, at("abc", 3), at("ab", 2), []string{"(lower pitch)", "c"}},
+		{"deleting default", voTextSettings{}, false, at("abc", 3), at("ab", 2), []string{"(lower pitch)", "c"}},
 		{"deleting do nothing", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("abc", 3), at("ab", 2), nil},
 		{"deleting play tone: a word", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, false, at("hi there", 8), at("hi ", 3), []string{voDeleteTone}},
 		{"capitals play tone: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsPlayTone}, false, at("", 0), at("H", 1), []string{voCapitalTone, "H"}},
@@ -129,7 +136,7 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"phonetic: punctuation as before", voTextSettings{phonetic: true}, false, at("hi", 2), at("hi.", 3), []string{"hi", "period"}},
 		{"phonetic: space as before", voTextSettings{phonetic: true}, false, at("hi ", 3), at("hi  ", 4), []string{"space"}},
 		{"phonetic: speak cap", voTextSettings{phonetic: true, capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("", 0), at("N", 1), []string{"cap N november"}},
-		{"phonetic: backspace", voTextSettings{phonetic: true}, false, at("abc", 3), at("ab", 2), []string{"c charlie"}},
+		{"phonetic: backspace", voTextSettings{phonetic: true}, false, at("abc", 3), at("ab", 2), []string{"(lower pitch)", "c charlie"}},
 		{"phonetic: arrow left", voTextSettings{phonetic: true}, false, at("abt", 3), at("abt", 2), []string{"t tango"}},
 		{"phonetic: password typing", voTextSettings{phonetic: true}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
 		{"deleting do nothing: typing still said", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("", 0), at("h", 1), []string{"h"}},
@@ -164,7 +171,7 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"repeated spaces: one space", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesCount}, false, at("a b", 1), at("a b", 2), []string{"space"}},
 		{"repeated spaces: default", voTextSettings{}, false, at("a    b", 1), at("a    b", 5), []string{"space"}},
 	} {
-		if got := voiceOverEcho(voSpeech{text: c.text}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voUnmarked(voiceOverEcho(voSpeech{text: c.text}, c.line, c.before, c.after)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -213,7 +220,7 @@ func TestVoiceOverScriptEcho(t *testing.T) {
 		want          []string
 	}{
 		{"value set on an empty field", voTextSettings{}, text(""), text("Hello"), []string{"Hello"}},
-		{"cleared", voTextSettings{}, text("abc"), text(""), []string{"abc"}},
+		{"cleared", voTextSettings{}, text("abc"), text(""), []string{"(lower pitch)", "abc"}},
 		{"cleared, deleting speak", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, text("abc"), text(""), []string{"delete", "abc"}},
 		{"cleared, deleting play tone", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, text("abc"), text(""), []string{voDeleteTone}},
 		{"cleared, deleting do nothing", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, text("abc"), text(""), nil},
@@ -228,7 +235,7 @@ func TestVoiceOverScriptEcho(t *testing.T) {
 		{"password cleared", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, pw("•••"), pw(""), nil},
 		{"password, typing nothing", voTextSettings{typing: preset.VoiceOverTypingNothing}, pw(""), pw("••"), nil},
 	} {
-		if got := voiceOverScriptEcho(voSpeech{text: c.set}, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voUnmarked(voiceOverScriptEcho(voSpeech{text: c.set}, c.before, c.after)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}

@@ -325,6 +325,9 @@ them. French text with no lang (xml:lang doesn't count) is read in the English
 voice, with no marker, because the emulation follows the page's lang alone
 (low confidence: a real VoiceOver might also recognise the language from the
 text), so don't take a missing marker as proof of what real VoiceOver does.
+VoiceOver's pitch markers, "(higher pitch)", "(lower pitch)" and "(different
+pitch)" (explained with NVDA's "(higher pitch)" below), aren't speech either,
+in the same way: VO+Z doesn't repeat them and VO+Shift+C doesn't copy them.
 VO+Shift+ArrowDown also interacts with a slider, stepper (spin button),
 splitter or text field (a text area, a contenteditable), as the slider's hint
 says; VO+Shift+ArrowUp stops ("out of slider"), as does moving the cursor
@@ -792,6 +795,24 @@ keeps the pitch. "(lower pitch)" means the pitch change is set to lower it;
 with it set to 0, or the No speech synthesizer, there is no marker. It comes
 before the capital's beep and "cap" when those are on. Text read as words
 and lines is never marked: a pitch change doesn't tell capitals there.
+
+VoiceOver's feed marks its own pitch changes the same way, as an item of
+its own just before what it says at that pitch (unless you're told its
+settings differ):
+- a capital letter it says alone (typed, passed or deleted in a field, VO+C,
+  VO+W spelling): "(higher pitch)" before it, so typing "Hi" in a field is
+  "(higher pitch)", "H", "i". A word in capitals isn't marked;
+- text you delete in a field: "(lower pitch)" before it, so Backspace after
+  "Hi" is "(lower pitch)", "i" (a capital deleted is "(lower pitch)",
+  "(higher pitch)", "B");
+- a misspelled word, when it is set to change pitch: "(lower pitch)" before
+  the word;
+- a link's text in VO+L, VO+P and VO+S, when it is set to change pitch rather
+  than say "link": "(different pitch)" before the link's text.
+The direction of the capital's and the deleted text's pitch is an estimate
+(Apple says only "a different voice pitch"), and a link's is unknown, hence
+"(different pitch)". These are VoiceOver's own markers: NVDA's "(higher
+pitch)" for the same capital is a separate item in NVDA's feed.
 
 NVDA+Space from browse mode to focus mode first moves the page's focus to
 the focusable element at NVDA's reading cursor, as NVDA does: the mode's

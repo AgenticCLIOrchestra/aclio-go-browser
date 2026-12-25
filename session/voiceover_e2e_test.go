@@ -672,7 +672,7 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 	}
 	// The field echoes typing as any text field does (characters and words
 	// by default), Backspace the deleted character.
-	if _, vo, _ := browseStep(t, b, typeKeys("twx"), press("Backspace"), typeKeys("o")); !reflect.DeepEqual(vo, []string{"t", "w", "x", "x", "o"}) {
+	if _, vo, _ := browseStep(t, b, typeKeys("twx"), press("Backspace"), typeKeys("o")); !reflect.DeepEqual(vo, []string{"t", "w", "x", "(lower pitch)", "x", "o"}) {
 		t.Errorf("typing two: VoiceOver %q", vo)
 	}
 	if _, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(vo, []string{"Two"}) {
@@ -1955,10 +1955,10 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		{"VO+P", []string{"Fresh fruit daily. Order today."}},
 		{"VO+S", []string{"Fresh fruit daily."}},
 		{"VO+W", []string{"Fresh"}},
-		{"VO+W", []string{"F", "r", "e", "s", "h"}},
-		{"VO+W", []string{"foxtrot", "romeo", "echo", "sierra", "hotel"}},
-		{"VO+C", []string{"F"}},
-		{"VO+C", []string{"foxtrot"}},
+		{"VO+W", []string{"(higher pitch)", "F", "r", "e", "s", "h"}},
+		{"VO+W", []string{"(higher pitch)", "foxtrot", "romeo", "echo", "sierra", "hotel"}},
+		{"VO+C", []string{"(higher pitch)", "F"}},
+		{"VO+C", []string{"(higher pitch)", "foxtrot"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
@@ -1974,10 +1974,10 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		want []string
 	}{
 		{"VO+W", []string{"Fresh"}},
-		{"VO+W", []string{"F foxtrot", "r romeo", "e echo", "s sierra", "h hotel"}},
-		{"VO+W", []string{"foxtrot", "romeo", "echo", "sierra", "hotel"}},
-		{"VO+C", []string{"F foxtrot"}},
-		{"VO+C", []string{"foxtrot"}},
+		{"VO+W", []string{"(higher pitch)", "F foxtrot", "r romeo", "e echo", "s sierra", "h hotel"}},
+		{"VO+W", []string{"(higher pitch)", "foxtrot", "romeo", "echo", "sierra", "hotel"}},
+		{"VO+C", []string{"(higher pitch)", "F foxtrot"}},
+		{"VO+C", []string{"(higher pitch)", "foxtrot"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
@@ -2082,7 +2082,7 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 	}{
 		{"", "VO+L", []string{"Mail me at a plus b at x.com"}},
 		{"", "VO+Z", []string{"Mail me at a plus b at x.com"}},
-		{"", "VO+C", []string{"M"}},
+		{"", "VO+C", []string{"(higher pitch)", "M"}},
 		{preset.VoiceOverPunctuationAll, "VO+L", []string{"Mail me at a plus b at x period com"}},
 		{preset.VoiceOverPunctuationNone, "VO+L", []string{"Mail me at a b x.com"}},
 		{preset.VoiceOverPunctuationSome, "VO+L", []string{"Mail me at a plus b at x.com"}},
@@ -2110,7 +2110,13 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 		want []string
 	}{
 		{func() {}, "VO+L", []string{"teh room 42 is free!!!!! Come in."}},
-		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledChangePitch) }, "VO+L", []string{"teh room 42 is free!!!!! Come in."}},
+		// Change Pitch ("Lower the pitch"): "(lower pitch)" just before the
+		// misspelled word, an item of its own that VO+Z doesn't repeat.
+		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledChangePitch) }, "VO+L", []string{"(lower pitch)", "teh room 42 is free!!!!! Come in."}},
+		{func() {}, "VO+Z", []string{"teh room 42 is free!!!!! Come in."}},
+		{func() {}, "VO+W", []string{"(lower pitch)", "teh"}},
+		{func() { SetVoiceOverPunctuation(b, preset.VoiceOverPunctuationAll) }, "VO+S", []string{"(lower pitch)", "teh room 42 is free exclamation point exclamation point exclamation point exclamation point exclamation point"}},
+		{func() { SetVoiceOverPunctuation(b, "") }, "VO+P", []string{"(lower pitch)", "teh room 42 is free!!!!! Come in."}},
 		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledSpeak) }, "VO+L", []string{"misspelled teh room 42 is free!!!!! Come in."}},
 		{func() {}, "VO+P", []string{"misspelled teh room 42 is free!!!!! Come in."}},
 		{func() {}, "VO+S", []string{"misspelled teh room 42 is free!!!!!"}},
@@ -2270,7 +2276,7 @@ End</textarea>
 		{"VO+ArrowLeft", []string{voSoundBoundary}, "no previous word"},
 		{"VO+ArrowRight", []string{"Hi"}, "next word"},
 		{"VO+W", []string{"Hi"}, "VoiceOver's own position"},
-		{"VO+C", []string{"H"}, "VoiceOver's own position"},
+		{"VO+C", []string{"(higher pitch)", "H"}, "VoiceOver's own position"},
 		{"VO+ArrowRight", []string{"there"}, "next word"},
 		{"VO+ArrowRight", []string{"Second"}, "next word"},
 		{"VO+ArrowLeft", []string{"there"}, "previous word"},
@@ -4497,6 +4503,24 @@ func TestE2EVoiceOverLinkOrder(t *testing.T) {
 		}
 		if c.nvdaIn == nil && len(nvda) != 0 && !strings.HasPrefix(c.key, "VO+Command+Shift") {
 			t.Errorf("%s: NVDA %q, want nothing", c.key, nvda)
+		}
+	}
+	// "When encountering a link/attachment": VO+L on the link says "link"
+	// before its text at Speak, the default; at Change Pitch the pitch
+	// marker "(different pitch)" in its place, an item of its own; at Do
+	// Nothing the text alone. NVDA says nothing for VO+L.
+	for _, c := range []struct {
+		set preset.VoiceOverLinks
+		vo  []string
+	}{
+		{"", []string{"link Edit Revenue"}},
+		{preset.VoiceOverLinksChangePitch, []string{"(different pitch)", "Edit Revenue"}},
+		{preset.VoiceOverLinksDoNothing, []string{"Edit Revenue"}},
+	} {
+		SetVoiceOverLinks(b, c.set)
+		nvda, vo, _ := browseStep(t, b, press("VO+L"))
+		if !reflect.DeepEqual(vo, c.vo) || len(nvda) != 0 {
+			t.Errorf("links %q, VO+L: VoiceOver %q, NVDA %q; want VoiceOver %q, NVDA nothing", c.set, vo, nvda, c.vo)
 		}
 	}
 }

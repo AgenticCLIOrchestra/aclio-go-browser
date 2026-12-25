@@ -221,8 +221,8 @@ func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
 	typed(typeKeys("ff"), []string{"a", "a"}, "abc aa", "took 2 of the typed characters")
 	// Dot 7 is Delete and dots 1-4-5 + Space too; dot 8 is Return, dots
 	// 1-5 + Space too: the keys reach the page.
-	typed(press("a"), []string{"a"}, "abc a", "pressed Backspace")
-	typed(press("f+j+k+Space"), []string{"a"}, "abc ", "pressed Backspace")
+	typed(press("a"), []string{"(lower pitch)", "a"}, "abc a", "pressed Backspace")
+	typed(press("f+j+k+Space"), []string{"(lower pitch)", "a"}, "abc ", "pressed Backspace")
 	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"Backspace", "Backspace"}) {
 		t.Errorf("Delete: the page got keydowns %v", ks)
 	}
@@ -238,7 +238,7 @@ func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
 
 	// Commands, as the VO keys are heard, from the same empty field.
 	// VoiceOver echoes the text the script deleted (voScriptEdit).
-	if _, vo, _ := browseStep(t, br, js(`document.getElementById('q').value = ''`)); !reflect.DeepEqual(vo, []string{"abc"}) {
+	if _, vo, _ := browseStep(t, br, js(`document.getElementById('q').value = ''`)); !reflect.DeepEqual(vo, []string{"(lower pitch)", "abc"}) {
 		t.Errorf("the field cleared by script: VoiceOver %q, want the text deleted", vo)
 	}
 	step := func(chord, key string) []string {

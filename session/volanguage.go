@@ -111,7 +111,8 @@ func voVoiceChange(a *announcer, code string) string {
 
 // voDetectLanguages puts VoiceOver's voice changes in items, an utterance
 // it says: before each of its items whose voice (voVoiceOf) isn't the one
-// it speaks in now, the change to it. Its sounds change nothing. With
+// it speaks in now, the change to it. Its sounds and pitch changes
+// (voPitchMarker) change nothing. With
 // Detect Languages off, items stay as they are.
 func voDetectLanguages(a *announcer, items []preset.Announcement) []preset.Announcement {
 	if !voDetectsLanguages(a) || a.vo == nil {
@@ -119,12 +120,19 @@ func voDetectLanguages(a *announcer, items []preset.Announcement) []preset.Annou
 	}
 	var out []preset.Announcement // nil until a change is put in
 	for i, it := range items {
-		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voVoiceMarker(it) {
+		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voNonSpeechMarker(it) {
 			if v := voVoiceOf(a, it); v != a.vo.voice {
 				if out == nil {
 					out = append(make([]preset.Announcement, 0, len(items)+2), items[:i]...)
 				}
-				out = append(out, preset.Announcement{Text: voVoiceChange(a, v), VoiceOver: true, Own: true})
+				change := preset.Announcement{Text: voVoiceChange(a, v), VoiceOver: true, Own: true}
+				if k := len(out) - 1; k >= 0 && voPitchMarker(out[k]) {
+					// Ahead of the pitch change, which stays just before
+					// the text it is for.
+					out = append(out[:k], change, out[k])
+				} else {
+					out = append(out, change)
+				}
 				a.vo.voice = v
 			}
 		}
@@ -292,7 +300,7 @@ func voCommandInLang(a *announcer, t *voTree, n int, cmd string, repeats int, it
 	var isText func(string) bool
 	switch cmd {
 	case "l", "p", "s":
-		isText = func(s string) bool { return !strings.HasPrefix(s, "(sound: ") }
+		isText = func(s string) bool { return !strings.HasPrefix(s, "(sound: ") && !strings.HasPrefix(s, voPitchItemMark) }
 	case "w":
 		if repeats%3 != 0 {
 			return items

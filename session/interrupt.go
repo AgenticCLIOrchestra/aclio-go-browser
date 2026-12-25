@@ -768,11 +768,13 @@ func cutOffVO(a *announcer, from, to int) {
 
 // voCuttable reports whether it is VoiceOver's speech, which cutting
 // VoiceOver off cuts off: not its sounds ("(sound: …)"), nor its voice
-// changes ("(voice: …)", volanguage.go), which aren't speech either. A
+// changes ("(voice: …)", volanguage.go) and pitch changes ("(higher
+// pitch)", voverbosity.go's voPitchMarker), which aren't speech either. A
 // muted VoiceOver (votrackpad.go) has no voice changes all the same: they
-// mark only the speech it says (voDetectLanguages).
+// mark only the speech it says (voDetectLanguages); nor pitch changes,
+// which speakUtterances drops with its speech.
 func voCuttable(it preset.Announcement) bool {
-	return it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voVoiceMarker(it)
+	return it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") && !voNonSpeechMarker(it)
 }
 
 // voCutsSpeech reports whether key k, reaching the page past VoiceOver,

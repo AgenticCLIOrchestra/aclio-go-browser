@@ -33,8 +33,8 @@ import (
 //     "While typing speak: Nothing" (low confidence). Deleting, moving the
 //     caret and selecting in it are silent;
 //   - deleting ("When deleting text: Change Pitch"): the text deleted, a
-//     character by its name ("a", "space"), as plain text (the lower pitch
-//     can't be written down);
+//     character by its name ("a", "space"), after "(lower pitch)", the
+//     marker of the pitch it is said at (voDeletePitch);
 //   - moving the caret ("When moving the cursor: Speak text the cursor
 //     passes"): the character passed by an arrow, the word (or text) passed
 //     by a word move, the line arrived on by ArrowUp / ArrowDown and Page Up /
@@ -521,6 +521,10 @@ func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCar
 func sayVoiceOver(a *announcer, items ...string) {
 	var said []preset.Announcement
 	for _, t := range items {
+		if m, ok := strings.CutPrefix(t, voPitchItemMark); ok {
+			said = append(said, preset.Announcement{Text: m, VoiceOver: true, Own: true})
+			continue
+		}
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
 		}
@@ -601,7 +605,8 @@ func voiceOverSecureEcho(v voSpeech, before, after fieldCaret) []string {
 // the common end): typing echoes the inserted text (as v's typing echo has
 // it, for one character), deleting the deleted (unless v's Deleting Text is
 // Play Tone or Do Nothing; at Speak after VoiceOver's own "delete", an item
-// of its wording that the text settings leave alone).
+// of its wording that the text settings leave alone; at Change Pitch, the
+// default, after the pitch marker voDeletePitch, "(lower pitch)").
 func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 	p, inserted, deleted := voTextEdit(before.Text, after.Text)
 	switch {
@@ -620,6 +625,11 @@ func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 	case voSayDeleteWord(v.text):
 		if said := voiceOverText(v, deleted); len(said) > 0 {
 			return append([]string{voWords["delete"]}, said...)
+		}
+		return nil
+	case voDeletePitched(v.text):
+		if said := voiceOverText(v, deleted); len(said) > 0 {
+			return append([]string{voPitchItem(voDeletePitch)}, said...)
 		}
 		return nil
 	}
