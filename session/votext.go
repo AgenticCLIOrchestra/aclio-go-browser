@@ -557,9 +557,9 @@ func voNoteMisspelled(a *announcer, t *voTree) {
 // text node away, so it isn't a stop. A single report naming no versions:
 // medium-low confidence. A run of ordinary collapsible white space isn't
 // one (Chromium leaves it out of the tree anyway). Only the VoiceOver
-// cursor's text stops change: a heading's, link's or control's name, as
-// Chromium computes it, still collapses the run (collapseSpace), and NVDA,
-// reading its own buffer, is unchanged.
+// cursor's text stops change: a heading's, link's or control's name is
+// said as Chromium computes it, as before, and NVDA, reading its own
+// buffer, is unchanged.
 func voNbspRun(s string) bool {
 	return strings.ContainsRune(s, '\u00a0') && strings.TrimSpace(s) == ""
 }

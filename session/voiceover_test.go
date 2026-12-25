@@ -212,11 +212,11 @@ func TestVoTreeItems(t *testing.T) {
 	}
 	// A text run of no-break spaces alone (an &nbsp; in a span, a ::before's
 	// "\00a0") is a stop of its own, said "space" (NHS.UK Frontend issue
-	// #2270); a run of ordinary white space isn't. A heading's name still
-	// collapses it.
+	// #2270); a run of ordinary white space isn't. A heading's name is said
+	// as Chromium computes it, its no-break spaces kept.
 	nb := voTreeOf([]cdpAXNode{
 		voAXNode("1", "RootWebArea", true, "Page", "2", "3", "c"),
-		voAXNode("2", "heading", false, "Search all content", "2a", "2b", "2c"),
+		voAXNode("2", "heading", false, "Search\u00a0 all content\u00a0", "2a", "2b", "2c"),
 		voAXNode("3", "paragraph", false, "", "3a", "3b", "3c", "3d", "3e"),
 		voAXNode("2a", "StaticText", true, "Search"),
 		voAXNode("2b", "StaticText", true, "\u00a0"),
@@ -243,8 +243,14 @@ func TestVoTreeItems(t *testing.T) {
 			t.Errorf("no-break space run %s said %q, want \"space\"", id, got)
 		}
 	}
+	// The cursor says the heading by Chromium's name, its no-break spaces kept
+	// (the e2e test checks the speech); voTreeText, the text commands' joining
+	// of the runs inside it, is collapsed as before.
+	if got := nb.nodes[nb.byID["2"]].name; got != "Search\u00a0 all content\u00a0" {
+		t.Errorf("heading name %q, want Chromium's name with its no-break spaces kept", got)
+	}
 	if got := voTreeText(nb, nb.byID["2"]); got != "Search all content" {
-		t.Errorf("heading text %q, want the no-break space collapsed", got)
+		t.Errorf("heading's runs joined %q, want Search all content", got)
 	}
 	if got := voStaticText(nb, nb.byID["3a"]); got != "Call" {
 		t.Errorf("text %q, want Call", got)
