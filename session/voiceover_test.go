@@ -2642,6 +2642,14 @@ func TestVoFindFieldKeys(t *testing.T) {
 	if got := press("b"); len(got) != 0 {
 		t.Errorf("Nothing: %q", got)
 	}
+	// Deleting Text at Speak: VoiceOver's "deleting" before the deleted
+	// text, as in a page field.
+	a.vo.findField = "abc"
+	a.voText.deleting = preset.VoiceOverDeletingSpeak
+	if got := press("Backspace"); !slices.Equal(got, []string{"deleting", "c"}) {
+		t.Errorf("Deleting at Speak: %q", got)
+	}
+	a.voText.deleting = ""
 	// Escape keeps the search VO-G finds again.
 	a.vo.find = "two"
 	press("Escape")

@@ -90,7 +90,7 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	rotor("Space", "Speak")
 	rotor("Fn+Tab")
 	expect("characters, speak cap", []string{"cap H", "space"}, nil, typeText("#t", "H "))
-	expect("deleting speak", []string{"delete", "space"}, []string{"space"}, press("Backspace"))
+	expect("deleting speak", []string{"deleting", "space"}, []string{"space"}, press("Backspace"))
 	expect("typed again", []string{"space"}, nil, typeText("#t", " "))
 	rotor("VO+V", "Deleting Text", "Speak")
 	rotor("ArrowDown", "Do Nothing")
