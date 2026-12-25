@@ -434,3 +434,47 @@ func TestInputGesturesDialogDefaultKeys(t *testing.T) {
 		}
 	}
 }
+
+// A user gesture hides the key's default in its own class only; removing a
+// default whose key binds another script isn't saved, so it is refused.
+func TestInputGesturesDialogSameKey(t *testing.T) {
+	find := func(cats []*gestureCat, name string) *gestureScript {
+		for _, c := range cats {
+			for _, s := range c.scripts {
+				if s.script == name {
+					return s
+				}
+			}
+		}
+		return nil
+	}
+	cats := gestureCats(nil, map[string]string{"kb:h": "nextLink"})
+	if got := find(cats, "nextHeading").gestures; len(got) != 0 {
+		t.Errorf("nextHeading lists %q with H bound to nextLink", got)
+	}
+	if got := find(cats, "nextLink").gestures; !reflect.DeepEqual(got, []string{"kb:h", "kb:k"}) {
+		t.Errorf("nextLink lists %q", got)
+	}
+	cats = gestureCats(nil, map[string]string{"kb:h": "dateTime"})
+	if got := find(cats, "nextHeading").gestures; !reflect.DeepEqual(got, []string{"kb:h"}) {
+		t.Errorf("nextHeading lists %q with H bound to a globalCommands script", got)
+	}
+
+	st := &nvdaState{settings: preset.NVDASettings{Gestures: map[string]string{"kb:nvda+f7": "dateTime"}}}
+	gd := &gesturesDialog{all: gestureCats(nil, st.settings.Gestures)}
+	el := find(gd.all, "elementsList")
+	if !reflect.DeepEqual(el.gestures, []string{"kb:f7+nvda"}) {
+		t.Fatalf("elementsList lists %q", el.gestures)
+	}
+	if msg := removalBlocked(st, gd, el, "kb:f7+nvda"); msg == "" {
+		t.Error("removing NVDA+F7 from the Elements List with it bound to dateTime wasn't refused")
+	}
+	st.settings.Gestures = nil
+	if msg := removalBlocked(st, gd, el, "kb:f7+nvda"); msg != "" {
+		t.Errorf("plain removal refused: %s", msg)
+	}
+	el.removed = []string{"kb:f7+nvda"}
+	if msg := addBlocked(gd, find(gd.all, "dateTime"), "kb:f7+nvda"); msg == "" {
+		t.Error("giving a removed default key to a globalCommands script wasn't refused")
+	}
+}
