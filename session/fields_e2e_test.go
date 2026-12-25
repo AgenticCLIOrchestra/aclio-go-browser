@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -762,4 +763,88 @@ func TestE2EReadOnlyFields(t *testing.T) {
 			t.Errorf("browse mode: NVDA %q, want %q", nvda, want)
 		}
 	}
+}
+
+// Chrome's form validation bubble: when a submit (or reportValidity) fails,
+// VoiceOver says the field's focus speech, then its alert earcon and
+// Chrome's validationMessage, as it reads the alert Blink adds for the
+// bubble. aria-errormessage, a cancelled invalid event, novalidate,
+// checkValidity() and web announcements off give no message. NVDA hears
+// none of it: its feed is the same with web announcements on and off.
+func TestE2EVoiceOverFormValidation(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false) // a hint would follow the speech after the pause
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	const form = `<form onsubmit="event.preventDefault()" %s><label>Email <input id="e" required type="email" %s></label><button id="send">Send</button></form>`
+	run := func(name, formAttrs, fieldAttrs, setup string, steps ...action.Action) (vo, nvda []string) {
+		t.Helper()
+		do(t, b, js(`document.body.innerHTML = `+fmt.Sprintf("%q", fmt.Sprintf(form, formAttrs, fieldAttrs))+`; `+setup))
+		if err := b.active.Focus("#send"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+		do(t, b, steps...)
+		vo, nvda = heardBoth(t, b, "", 1500*time.Millisecond)
+		for _, said := range nvda {
+			if strings.Contains(said, "Please") || said == voSoundAlert {
+				t.Errorf("%s: NVDA said %q", name, nvda)
+			}
+		}
+		return vo, nvda
+	}
+	// wantMessage checks VoiceOver said the field, then the alert.
+	wantMessage := func(name string, vo []string, msg string) {
+		t.Helper()
+		n := len(vo)
+		if n < 3 || vo[n-2] != voSoundAlert || vo[n-1] != msg || !slices.Contains(vo[:n-2], "Email") {
+			t.Errorf("%s: VoiceOver %q, want the field's focus speech, then %q and %q", name, vo, voSoundAlert, msg)
+		}
+	}
+	wantNone := func(name string, vo []string) {
+		t.Helper()
+		if slices.Contains(vo, voSoundAlert) || slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "Please") || strings.Contains(s, "Pick") }) {
+			t.Errorf("%s: VoiceOver %q, want no validation message", name, vo)
+		}
+	}
+
+	vo, nvdaOn := run("required", "", "", "", press("Enter"))
+	wantMessage("required", vo, "Please fill out this field.")
+	b.announcer.mu.Lock()
+	notes := slices.Clone(b.announcer.vo.notifications)
+	b.announcer.mu.Unlock()
+	if len(notes) == 0 || notes[len(notes)-1] != "Please fill out this field." {
+		t.Errorf("VO-N lists %q", notes)
+	}
+
+	do(t, b, js(`document.body.innerHTML = ''`))
+	SetVoiceOverWebAnnouncements(b, false)
+	vo, nvdaOff := run("web announcements off", "", "", "", press("Enter"))
+	wantNone("web announcements off", vo)
+	if !reflect.DeepEqual(nvdaOn, nvdaOff) {
+		t.Errorf("NVDA said %q with web announcements on, %q off", nvdaOn, nvdaOff)
+	}
+	SetVoiceOverWebAnnouncements(b, true)
+
+	vo, _ = run("email mismatch", "", "", "", typeText("#e", "ann"), press("Enter"))
+	// Chrome's "Please include an '@' in the email address. 'ann' is missing
+	// an '@'.", "@" read by VoiceOver's punctuation as " at".
+	wantMessage("email mismatch", vo, "Please include an ' at' in the email address. 'ann' is missing an ' at'.")
+
+	vo, _ = run("custom", "", "", `const e = document.getElementById('e'); e.type = 'date'; e.required = false; e.setCustomValidity('Pick a date');`,
+		js(`document.getElementById('e').reportValidity()`))
+	wantMessage("custom", vo, "Pick a date")
+
+	vo, _ = run("aria-errormessage", "", `aria-errormessage="x"`, `document.body.insertAdjacentHTML('beforeend', '<p id="x">Enter your email</p>')`, press("Enter"))
+	wantNone("aria-errormessage", vo)
+	vo, _ = run("aria-errormessage missing id", "", `aria-errormessage="nope"`, "", press("Enter"))
+	wantMessage("aria-errormessage missing id", vo, "Please fill out this field.")
+	vo, _ = run("ariaErrorMessageElements", "", "", `const p = document.createElement("p"); document.body.append(p); document.getElementById("e").ariaErrorMessageElements = [p]`, press("Enter"))
+	wantNone("ariaErrorMessageElements", vo)
+	vo, _ = run("cancelled", "", "", `document.getElementById('e').addEventListener('invalid', (ev) => ev.preventDefault())`, press("Enter"))
+	wantNone("cancelled", vo)
+	vo, _ = run("novalidate", "novalidate", "", "", press("Enter"))
+	wantNone("novalidate", vo)
+	vo, _ = run("checkValidity", "", "", "", js(`document.getElementById('e').focus(); document.querySelector('form').checkValidity()`))
+	wantNone("checkValidity", vo)
 }

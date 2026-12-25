@@ -1626,6 +1626,58 @@ const announcerJS = `(() => {
       return orig.apply(this, arguments);
     };
   }
+  // Chrome's form validation bubble (validation.go): a failed submit or a
+  // reportValidity() fires a non-bubbling invalid event on each invalid
+  // control, in tree order, and Blink focuses the first whose event the page
+  // didn't cancel and shows its validationMessage. checkValidity() fires the
+  // same events with no bubble, so they are left out (checking). Read once
+  // the task that fired them ends: the page's handlers have run (a cancelled
+  // event shows nothing) and focus has moved.
+  {
+    let checking = 0, fired = null;
+    for (const C of [HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement, HTMLButtonElement, HTMLFieldSetElement,
+      HTMLOutputElement, HTMLObjectElement, HTMLFormElement, window.ElementInternals]) {
+      const proto = C && C.prototype, orig = proto && proto.checkValidity;
+      if (typeof orig !== 'function') continue;
+      proto.checkValidity = function () {
+        checking++;
+        try { return orig.apply(this, arguments); } finally { checking--; }
+      };
+    }
+    document.addEventListener('invalid', (e) => {
+      if (checking || !e.isTrusted) return;
+      if (!fired) {
+        fired = [];
+        setTimeout(() => {
+          const evs = fired;
+          fired = null;
+          const ev = evs.find((x) => !x.defaultPrevented);
+          const el = ev && ev.target;
+          if (!el || !el.isConnected || deepFocused() !== el) return; // Blink's alert is for the focused control itself
+          // Blink leaves the message out when aria-errormessage resolves to an
+          // element (ElementsFromAttributeOrInternals): by attribute, script or internals.
+          try {
+            let els = el.ariaErrorMessageElements;
+            if (!els || !els.length) { const it = internalsOf.get(el); els = it && it.ariaErrorMessageElements; }
+            if (els && els.length) return;
+          } catch (x) {}
+          let text = '';
+          try {
+            // A form-associated custom element's are its internals'.
+            const src = 'validationMessage' in el ? el : internalsOf.get(el);
+            const v = src && src.validity;
+            text = String((src && src.validationMessage) || '').trim();
+            // A pattern mismatch's sub-message, which Chromium's alert
+            // appends: the title (InputType::ValidationMessage).
+            const title = el instanceof HTMLInputElement && v && v.patternMismatch && !v.customError && !v.valueMissing && !v.typeMismatch ? (el.getAttribute('title') || '').trim() : '';
+            if (text && title) text += ' ' + title;
+          } catch (x) {}
+          if (text) push({ kind: 'validation', json: JSON.stringify({ text }) });
+        }, 0);
+      }
+      fired.push(e);
+    }, true);
+  }
   const selected = () => {
     const el = document.activeElement;
     try {
@@ -1715,6 +1767,7 @@ const announcerJS = `(() => {
       if (e.kind === 'load') return 'l' + e.json;
       if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
+      if (e.kind === 'validation') return 'V' + e.json;
       if (e.kind === 'menu') return 'M' + e.json;
       if (e.kind === 'text') return 't' + JSON.stringify({ id: e.id, old: e.old, sync: e.sync });
       // A selection entry comes out as 's', then '1' when focus has moved
@@ -1949,6 +2002,10 @@ func processLocked(a *announcer) {
 			}
 			if v != "" && v[0] == 'n' { // the page called ariaNotify
 				ariaNotify(a, v[1:])
+				continue
+			}
+			if v != "" && v[0] == 'V' { // Chrome showed its form validation bubble: VoiceOver's alert (validation.go)
+				voValidationMessage(a, v[1:])
 				continue
 			}
 			if v != "" && v[0] == 'v' { // range values changed: progress bar updates
