@@ -313,7 +313,9 @@ polite one gets none, so the sound tells you the page raised an alert).
 When a form submit fails Chrome's own validation (a required field left
 empty, an email without "@", …), VoiceOver says the field focus moves to,
 then "(sound: alert)" and Chrome's validation message ("Please fill out this
-field.", or the page's own text); NVDA's feed doesn't have it.
+field.", or the page's own text). NVDA says it too, after the field's focus
+speech, as it says an alert the page adds: the message, then "alert" (not in
+sleep mode or with speech off).
 VoiceOver switches voices for text in another language (its "Detect
 Languages", on unless you're told otherwise): before the page's text whose
 language (its nearest lang, else the page's) isn't English, its feed has

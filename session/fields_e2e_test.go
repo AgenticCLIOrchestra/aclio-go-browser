@@ -765,19 +765,21 @@ func TestE2EReadOnlyFields(t *testing.T) {
 	}
 }
 
-// Chrome's form validation bubble: when a submit (or reportValidity) fails,
-// VoiceOver says the field's focus speech, then its alert earcon and
-// Chrome's validationMessage, as it reads the alert Blink adds for the
-// bubble. aria-errormessage, a cancelled invalid event, novalidate,
-// checkValidity() and web announcements off give no message. NVDA hears
-// none of it: its feed is the same with web announcements on and off.
+// Chrome's form validation bubble is an alert to both screen readers: after
+// the field's focus speech, VoiceOver says its alert earcon and Chrome's
+// validationMessage, and NVDA (IAccessible's event_alert on the alert Blink
+// adds) the message and "alert", in focus mode and from browse mode (Enter
+// on the button, focus moving into the field switches to focus mode).
+// aria-errormessage, a cancelled invalid event, novalidate and
+// checkValidity() give no message to either; VoiceOver's web announcements
+// off silence VoiceOver alone: NVDA's feed is the same with them on and off.
 func TestE2EVoiceOverFormValidation(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	SetVoiceOverHints(b, false) // a hint would follow the speech after the pause
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	const form = `<form onsubmit="event.preventDefault()" %s><label>Email <input id="e" required type="email" %s></label><button id="send">Send</button></form>`
-	run := func(name, formAttrs, fieldAttrs, setup string, steps ...action.Action) (vo, nvda []string) {
+	run := func(formAttrs, fieldAttrs, setup string, steps ...action.Action) (vo, nvda []string) {
 		t.Helper()
 		do(t, b, js(`document.body.innerHTML = `+fmt.Sprintf("%q", fmt.Sprintf(form, formAttrs, fieldAttrs))+`; `+setup))
 		if err := b.active.Focus("#send"); err != nil {
@@ -785,13 +787,7 @@ func TestE2EVoiceOverFormValidation(t *testing.T) {
 		}
 		browseStep(t, b)
 		do(t, b, steps...)
-		vo, nvda = heardBoth(t, b, "", 1500*time.Millisecond)
-		for _, said := range nvda {
-			if strings.Contains(said, "Please") || said == voSoundAlert {
-				t.Errorf("%s: NVDA said %q", name, nvda)
-			}
-		}
-		return vo, nvda
+		return heardBoth(t, b, "", 1500*time.Millisecond)
 	}
 	// wantMessage checks VoiceOver said the field, then the alert.
 	wantMessage := func(name string, vo []string, msg string) {
@@ -801,15 +797,28 @@ func TestE2EVoiceOverFormValidation(t *testing.T) {
 			t.Errorf("%s: VoiceOver %q, want the field's focus speech, then %q and %q", name, vo, voSoundAlert, msg)
 		}
 	}
-	wantNone := func(name string, vo []string) {
+	// wantNVDAMessage checks NVDA said the field, then the message and
+	// "alert".
+	wantNVDAMessage := func(name string, nvda []string, msg string) {
+		t.Helper()
+		n := len(nvda)
+		if n < 3 || nvda[n-2] != msg || nvda[n-1] != "alert" || !slices.Contains(nvda[:n-2], "Email") {
+			t.Errorf("%s: NVDA %q, want the field's focus speech, then %q and %q", name, nvda, msg, "alert")
+		}
+	}
+	wantNone := func(name string, vo, nvda []string) {
 		t.Helper()
 		if slices.Contains(vo, voSoundAlert) || slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "Please") || strings.Contains(s, "Pick") }) {
 			t.Errorf("%s: VoiceOver %q, want no validation message", name, vo)
 		}
+		if slices.Contains(nvda, "alert") || slices.ContainsFunc(nvda, func(s string) bool { return strings.Contains(s, "Please") || strings.Contains(s, "Pick") }) {
+			t.Errorf("%s: NVDA %q, want no validation message", name, nvda)
+		}
 	}
 
-	vo, nvdaOn := run("required", "", "", "", press("Enter"))
+	vo, nvdaOn := run("", "", "", press("Enter"))
 	wantMessage("required", vo, "Please fill out this field.")
+	wantNVDAMessage("required", nvdaOn, "Please fill out this field.")
 	b.announcer.mu.Lock()
 	notes := slices.Clone(b.announcer.vo.notifications)
 	b.announcer.mu.Unlock()
@@ -819,32 +828,57 @@ func TestE2EVoiceOverFormValidation(t *testing.T) {
 
 	do(t, b, js(`document.body.innerHTML = ''`))
 	SetVoiceOverWebAnnouncements(b, false)
-	vo, nvdaOff := run("web announcements off", "", "", "", press("Enter"))
-	wantNone("web announcements off", vo)
+	vo, nvdaOff := run("", "", "", press("Enter"))
+	if slices.Contains(vo, voSoundAlert) || slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "Please") }) {
+		t.Errorf("web announcements off: VoiceOver %q, want no validation message", vo)
+	}
 	if !reflect.DeepEqual(nvdaOn, nvdaOff) {
 		t.Errorf("NVDA said %q with web announcements on, %q off", nvdaOn, nvdaOff)
 	}
 	SetVoiceOverWebAnnouncements(b, true)
 
-	vo, _ = run("email mismatch", "", "", "", typeText("#e", "ann"), press("Enter"))
+	vo, nvda := run("", "", "", typeText("#e", "ann"), press("Enter"))
 	// Chrome's "Please include an '@' in the email address. 'ann' is missing
 	// an '@'.", "@" read by VoiceOver's punctuation as " at".
 	wantMessage("email mismatch", vo, "Please include an ' at' in the email address. 'ann' is missing an ' at'.")
+	// NVDA's symbol processing at level some: "@" read as " at ", the
+	// apostrophes around it dropped.
+	wantNVDAMessage("email mismatch", nvda, "Please include an at in the email address. ann' is missing an at .")
 
-	vo, _ = run("custom", "", "", `const e = document.getElementById('e'); e.type = 'date'; e.required = false; e.setCustomValidity('Pick a date');`,
+	vo, nvda = run("", "", `const e = document.getElementById('e'); e.type = 'date'; e.required = false; e.setCustomValidity('Pick a date');`,
 		js(`document.getElementById('e').reportValidity()`))
 	wantMessage("custom", vo, "Pick a date")
+	wantNVDAMessage("custom", nvda, "Pick a date")
 
-	vo, _ = run("aria-errormessage", "", `aria-errormessage="x"`, `document.body.insertAdjacentHTML('beforeend', '<p id="x">Enter your email</p>')`, press("Enter"))
-	wantNone("aria-errormessage", vo)
-	vo, _ = run("aria-errormessage missing id", "", `aria-errormessage="nope"`, "", press("Enter"))
+	vo, nvda = run("", `aria-errormessage="x"`, `document.body.insertAdjacentHTML('beforeend', '<p id="x">Enter your email</p>')`, press("Enter"))
+	wantNone("aria-errormessage", vo, nvda)
+	vo, nvda = run("", `aria-errormessage="nope"`, "", press("Enter"))
 	wantMessage("aria-errormessage missing id", vo, "Please fill out this field.")
-	vo, _ = run("ariaErrorMessageElements", "", "", `const p = document.createElement("p"); document.body.append(p); document.getElementById("e").ariaErrorMessageElements = [p]`, press("Enter"))
-	wantNone("ariaErrorMessageElements", vo)
-	vo, _ = run("cancelled", "", "", `document.getElementById('e').addEventListener('invalid', (ev) => ev.preventDefault())`, press("Enter"))
-	wantNone("cancelled", vo)
-	vo, _ = run("novalidate", "novalidate", "", "", press("Enter"))
-	wantNone("novalidate", vo)
-	vo, _ = run("checkValidity", "", "", "", js(`document.getElementById('e').focus(); document.querySelector('form').checkValidity()`))
-	wantNone("checkValidity", vo)
+	wantNVDAMessage("aria-errormessage missing id", nvda, "Please fill out this field.")
+	vo, nvda = run("", "", `const p = document.createElement("p"); document.body.append(p); document.getElementById("e").ariaErrorMessageElements = [p]`, press("Enter"))
+	wantNone("ariaErrorMessageElements", vo, nvda)
+	vo, nvda = run("", "", `document.getElementById('e').addEventListener('invalid', (ev) => ev.preventDefault())`, press("Enter"))
+	wantNone("cancelled", vo, nvda)
+	vo, nvda = run("novalidate", "", "", press("Enter"))
+	wantNone("novalidate", vo, nvda)
+	vo, nvda = run("", "", "", js(`document.getElementById('e').focus(); document.querySelector('form').checkValidity()`))
+	wantNone("checkValidity", vo, nvda)
+
+	// From browse mode: Enter on the button submits, focus moves into the
+	// field, NVDA switches to focus mode and speaks it, then the alert.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	vo, nvda = run("", "", "", press("Enter"))
+	wantMessage("browse mode", vo, "Please fill out this field.")
+	wantNVDAMessage("browse mode", nvda, "Please fill out this field.")
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("browse mode: NVDA in %q after the submit, want focus mode", got)
+	}
+
+	// Asleep, NVDA runs no alert event.
+	browseStep(t, b, nvdaMode(action.NVDAModeSleep))
+	vo, nvda = run("", "", "", press("Enter"))
+	wantMessage("sleep mode", vo, "Please fill out this field.")
+	if len(nvda) > 0 {
+		t.Errorf("sleep mode: NVDA said %q", nvda)
+	}
 }
