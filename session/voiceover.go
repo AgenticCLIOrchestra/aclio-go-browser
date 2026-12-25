@@ -5855,7 +5855,7 @@ const (
 // and the counts and words of the Verbosity > Text settings votext.go
 // simulates (low confidence); the row count changes under the cursor,
 // "5 rows added" (vocursorchange.go; medium confidence, its singular low);
-// Deleting Text at Speak's "delete" before the deleted text
+// Deleting Text at Speak's "deleting" before the deleted text
 // (voiceover_editing.go; medium confidence);
 // the hot spots' confirmations, watching
 // toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
@@ -5980,13 +5980,19 @@ var voWords = map[string]string{
 	"tabs":        "tabs",
 	"indentLevel": "indent level",
 
-	// Verbosity > Text > "When deleting text" at Speak: "delete" before the
-	// deleted text ("delete", "c"; voiceover_editing.go). AppleVis's
-	// verbosity guide for macOS Sequoia 15.3: "'Delete' followed by the
-	// character name, so deleting 'f' produces 'Delete f'". Medium
-	// confidence: one user guide, Apple prints no words. Lower case, as
-	// VoiceOver's other words here.
-	"delete": "delete",
+	// Verbosity > Text > "When deleting text" at Speak: "deleting" before
+	// the deleted text ("deleting", "c"; voiceover_editing.go). Apple's
+	// VoiceOver User Guide, Text verbosity
+	// (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), gives
+	// Speak as "Hear “deleting,” then the text you're deleting". AppleVis's
+	// verbosity guide for macOS Sequoia 15.3
+	// (https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover)
+	// heard "Delete" instead: "'Delete' followed by the character name, so
+	// deleting 'f' produces 'Delete f'". Apple, the primary source, wins.
+	// Medium confidence: Apple's guide may describe the option rather than
+	// quote the speech, and the word may differ by macOS version. Lower
+	// case, as VoiceOver's other words here.
+	"deleting": "deleting",
 
 	// VO-Command-Equals (voweb.go; low confidence: Apple publishes no
 	// words for it).

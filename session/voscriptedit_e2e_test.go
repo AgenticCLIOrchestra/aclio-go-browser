@@ -72,7 +72,7 @@ func TestE2EVoiceOverScriptTextEdit(t *testing.T) {
 	script("cleared", `() => { document.getElementById('c').value = ''; }`, []string{"(lower pitch)", "abc"})
 	SetVoiceOverDeleting(b, preset.VoiceOverDeletingSpeak)
 	script("filled", `() => { document.getElementById('c').value = 'abc'; }`, []string{"abc"})
-	script("cleared, deleting speak", `() => { document.getElementById('c').value = ''; }`, []string{"delete", "abc"})
+	script("cleared, deleting speak", `() => { document.getElementById('c').value = ''; }`, []string{"deleting", "abc"})
 	SetVoiceOverDeleting(b, preset.VoiceOverDeletingChangePitch)
 
 	focus("#pw")

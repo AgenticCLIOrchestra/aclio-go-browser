@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.417.1] - 2026-12-25
+
+### Fixed
+- VoiceOver's Deleting Text at Speak (VoiceOver Utility > Verbosity > Text > "When deleting text") now says "deleting" before the deleted text, not "delete": Backspace after "abc" is "deleting", "c", in page fields, the VO+F Find field and a `prompt()` field alike (`voWords["deleting"]`, `voiceOverEdit`). The source is Apple's [Text verbosity page](https://support.apple.com/guide/voiceover/cpvouverbtext/mac): "Hear “deleting,” then the text you're deleting". AppleVis's [verbosity guide](https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) for macOS Sequoia 15.3, the source before, heard "Delete f"; Apple, the primary source, wins, with medium confidence (Apple's guide may describe the option rather than quote the speech), and the comment records both. It stays VoiceOver's own word, which the punctuation, number and phonetic settings leave alone. NVDA's echo is unchanged
+- Tests: `TestVoiceOverEcho`, `TestVoiceOverScriptEcho` and `TestVoiceOverTextVerbosityInPrompt` expect "deleting"; `TestVoFindFieldKeys` gains Deleting at Speak in the Find field. Browser tests: `TestE2EVoiceOverScriptTextEdit` and `TestE2EVoiceOverVerbosityRotor`. README and the agent's prompt updated
+
 ## [0.417.0] - 2026-12-25
 
 ### Added

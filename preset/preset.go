@@ -241,7 +241,7 @@ type Preset struct {
 	// deleting text", for a preset that perceives the focused element: the
 	// zero value is VoiceOver's default, Change Pitch (the deleted text, in a
 	// lower pitch, after a "(lower pitch)" item). Speak says the deleted
-	// text after "delete"; Play Tone says "(sound: delete tone)" in its
+	// text after "deleting"; Play Tone says "(sound: delete tone)" in its
 	// place; Do Nothing says nothing.
 	VoiceOverDeleting VoiceOverDeleting
 	// VoiceOverLinks is VoiceOver Utility's Verbosity > Text > "When

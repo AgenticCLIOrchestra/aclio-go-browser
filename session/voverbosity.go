@@ -36,8 +36,10 @@ import (
 //     sourced enough to mark a word.
 //   - Deleting Text ("When deleting text"): Change Pitch (the default) says
 //     the deleted text after "(lower pitch)" (voPitchMarks); Speak says
-//     "delete" before it ("delete", "c"; AppleVis's verbosity guide for
-//     macOS Sequoia 15.3: "Delete f"; medium confidence, voWords); Play
+//     "deleting" before it ("deleting", "c"; Apple's Text verbosity page:
+//     "Hear “deleting,” then the text you're deleting", where AppleVis's
+//     guide for macOS Sequoia 15.3 heard "Delete f"; medium confidence,
+//     voWords); Play
 //     Tone says "(sound: delete tone)" in its place; Do Nothing says
 //     nothing.
 //   - Links ("When encountering a link/attachment"): Speak (the default)
@@ -217,7 +219,7 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 func voSpeakCap(s voTextSettings) bool { return s.capitals == preset.VoiceOverCapitalsSpeakCap }
 
 // voSpeakDeleted reports whether VoiceOver says the text deleted in a field
-// (at Speak with "delete" before it: voSayDeleteWord).
+// (at Speak with "deleting" before it: voSayDeleteWord).
 func voSpeakDeleted(s voTextSettings) bool {
 	switch s.deleting {
 	case "", preset.VoiceOverDeletingChangePitch, preset.VoiceOverDeletingSpeak:
@@ -226,10 +228,11 @@ func voSpeakDeleted(s voTextSettings) bool {
 	return false
 }
 
-// voSayDeleteWord reports whether VoiceOver says "delete" before the text
-// deleted in a field: Deleting Text at Speak (AppleVis, macOS Sequoia 15.3:
-// "'Delete' followed by the character name, so deleting 'f' produces 'Delete
-// f'"; medium confidence: one user guide, not Apple). Change Pitch says the
+// voSayDeleteWord reports whether VoiceOver says "deleting" before the text
+// deleted in a field: Deleting Text at Speak (Apple's Text verbosity page:
+// "Hear “deleting,” then the text you're deleting"; AppleVis, macOS Sequoia
+// 15.3, heard "Delete" instead: "deleting 'f' produces 'Delete f'"; medium
+// confidence, Apple's wording kept). Change Pitch says the
 // text at a lower pitch instead (voDeletePitched).
 func voSayDeleteWord(s voTextSettings) bool { return s.deleting == preset.VoiceOverDeletingSpeak }
 
