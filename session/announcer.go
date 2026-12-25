@@ -2039,8 +2039,12 @@ func processLocked(a *announcer) {
 				if lb, err := decodeLiveBatch(v[1:]); err == nil {
 					lb.Modal = liveModalNow(a.modals[lb.Doc], lb.Dialogs)
 					setModal(a, lb.Doc, lb.Modal)
-					for _, al := range nvdaLiveAlerts(lb) {
-						sayAlertNVDA(a, src, al)
+					// With one of NVDA's own windows in front, NVDA's event
+					// handler drops the alert events (pageInBackground).
+					if !pageInBackground(a.nvda) {
+						for _, al := range nvdaLiveAlerts(lb) {
+							sayAlertNVDA(a, src, al)
+						}
 					}
 					said, voPoliteness, busy, seen := liveSaid(lb, a.busyRegions[lb.Doc], a.voSeen[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
 					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
@@ -2091,8 +2095,12 @@ func processLocked(a *announcer) {
 							voRecordNotification(a, it.Text) // for VO-N (vohelp.go)
 						}
 						// With dynamic content changes off (NVDA+5), NVDA
-						// doesn't speak live regions (reportLiveRegion).
-						if it.NVDA && a.nvda != nil && !a.nvda.settings.ReportDynamicContentChanges {
+						// doesn't speak live regions (reportLiveRegion); nor
+						// with one of its own windows in front, its live
+						// region hook ignoring a window outside the
+						// foreground one (pageInBackground), nor brailles
+						// them.
+						if it.NVDA && a.nvda != nil && (!a.nvda.settings.ReportDynamicContentChanges || pageInBackground(a.nvda)) {
 							if it.NVDA, it.NVDACutOff = false, false; !it.VoiceOver {
 								continue
 							}

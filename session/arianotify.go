@@ -92,17 +92,22 @@ func ariaNotify(a *announcer, raw string) {
 	if text == "" {
 		return
 	}
-	// NVDA's event_UIA_notification: where its message goes.
+	// NVDA's event_UIA_notification: where its message goes. With one of
+	// NVDA's own windows in front, the focus object's appModule isn't
+	// Chrome's: NVDA drops the notification before cancelling any speech
+	// (pageInBackground), and VoiceOver's item is all there is.
+	nvda := !pageInBackground(a.nvda)
 	pos, inSayAll := 0, false
-	switch uiaProcessing(n) {
-	case uiaMostRecent, uiaImportantMostRecent:
+	switch proc := uiaProcessing(n); {
+	case !nvda:
+	case proc == uiaMostRecent || proc == uiaImportantMostRecent:
 		if sayAllPending(a) && a.nvda.paused == nil {
 			// Spri.NOW: said at once, the say all resuming after it.
 			pos, inSayAll = sayAllLiveAt(a, true)
 		} else {
 			cutOffNVDA(a, a.batchFrom, len(a.said)) // speech.cancelSpeech
 		}
-	case uiaImportantAll:
+	case proc == uiaImportantAll:
 		pos, inSayAll = sayAllLiveAt(a, true) // Spri.NEXT
 	default:
 		pos, inSayAll = sayAllLiveAt(a, false) // normal priority
@@ -118,7 +123,10 @@ func ariaNotify(a *announcer, raw string) {
 	if vo {
 		voRecordNotification(a, text) // for VoiceOver's Notifications menu (vohelp.go)
 	}
-	item := preset.Announcement{Text: text, NVDA: true, VoiceOver: vo}
+	if !nvda && !vo {
+		return
+	}
+	item := preset.Announcement{Text: text, NVDA: nvda, VoiceOver: vo}
 	if !inSayAll {
 		a.said = appendSaid(a, item)
 		return

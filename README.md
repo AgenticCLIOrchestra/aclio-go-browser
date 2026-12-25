@@ -3951,7 +3951,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Presentation: Report tooltips (inert, off), Report notifications (`ReportHelpBalloons`: web notifications, see "Web notifications" above), Report object shortcut keys, Report
     object position information, Guess object position information when unavailable (inert, off), Report when
     objects support multiple selection, Report object descriptions, Progress bar output, Report background progress
-    bars (inert, off), Report dynamic content changes, Play a sound when auto-suggestions appear (inert, on). Windows
+    bars (`ReportBackgroundProgressBars`, off: see "Progress bars" below), Report dynamic content changes, Play a sound when auto-suggestions appear (inert, on). Windows
     OCR (`UwpOcrPanel`): Recognition language (Windows OCR's languages named by `getLanguageDescription`, here
     English (United States) alone, `OCRLanguage`; the first is chosen when none is set), Periodically refresh
     recognized content (`OCRAutoRefresh`) and Automatically say all on result (`OCRAutoSayAllOnResult`); as its
@@ -4064,7 +4064,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `reportKeyboardShortcuts`). With descriptions off, an alert's text isn't spoken either, as NVDA takes it as the alert's
   description.
 - **Live regions** (`reportDynamicContentChanges`): off, NVDA says nothing for live regions, and VoiceOver goes on. An
-  alert the page inserts or reveals is NVDA's alert event, so it is still spoken.
+  alert the page inserts or reveals is NVDA's alert event, so it is still spoken. While one of NVDA's own windows is in front (see
+  "NVDA's own windows" below), NVDA says and brailles nothing for live regions or alerts, whatever the setting.
 - **Progress bars** (`progressBarOutputMode`): when a `progressbar` or `meter` value changes, NVDA beeps once it has moved
   a percent ("(sound: progress beep 40%)"), as its `ProgressBar` behaviour does with the value Chromium gives it
   (`aria-valuetext` if any, else the number, taken as a percentage). It can also speak ("40 percent", every 10 percent),
@@ -4075,7 +4076,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   below the fold) or hidden (`STATE_SYSTEM_INVISIBLE`) gets no beep or percentage, nor does a value that isn't a number
   or any bar with output off: NVDA then leaves the change to its generic value change, which speaks the new value only
   when the bar is the focus (or the active descendant). A focused bar that beeps or speaks a percentage doesn't also
-  speak its value. Asleep, NVDA hears none of it.
+  speak its value. Asleep, NVDA hears none of it. While one of NVDA's own windows is in front (see "NVDA's own windows"
+  below), NVDA hears none of it either, unless Report background progress bars (`ReportBackgroundProgressBars`,
+  NVDA's `reportBackgroundProgressBars`, off by default) is on: then it beeps or speaks as before (its event handler's
+  `valueChange` exception), never speaking the value as the focus's.
 - **Document formatting:** with links, graphics, headings, lists, tables, block quotes, groupings, landmarks (and
   regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
@@ -5343,7 +5347,17 @@ description, NVDA+Control+F2):
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
 - NVDA's own windows (the Elements List, the Find dialog and its message box, the settings dialog, browseable messages,
   the NVDA menu, the Exit dialog, the "Factory Defaults Restored" message box and the screen curtain's warning dialog)
-  keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog.
+  keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog. While one of
+  them is in front, NVDA hears none of the page's events, as its event handler (`shouldAcceptEvent`) refuses events from a
+  window outside the foreground application: no live region or alert (its in-process live region hook ignores a window
+  outside the foreground one, and nothing is brailled), no form validation message, no `ariaNotify` (its
+  `event_UIA_notification` drops one from an application other than the focus's, and cuts no speech off) and no progress
+  bar update (unless `ReportBackgroundProgressBars` is on), and no menu a `role=menu` reveals (`menuStart`). They are
+  dropped, not queued: closing the window says nothing of them, and only those after it are spoken. Not simulated yet:
+  the page's own focus moving (a failed form submit moving it to the invalid field), and a state or name change of the
+  focused element (`aria-expanded`): NVDA, whose focus object is its window, drops them, but the simulation still
+  speaks them. A JavaScript dialog, the address bar or another part of Chrome's own UI is the same application: the
+  page's events are heard there as before. VoiceOver has no such windows, and its feed is unchanged.
 
 Math is spoken as NVDA speaks it, by MathCAT, the rule engine NVDA bundles (`mathPres`). The simulation runs MathCAT
 itself, the version NVDA ships (0.7.2) with its own rules: the `mathcat` package embeds it built for WebAssembly

@@ -626,6 +626,18 @@ func TestNVDAValidationMessage(t *testing.T) {
 			}
 		}
 	})
+	t.Run("NVDA's own window in front", func(t *testing.T) {
+		// eventHandler.shouldAcceptEvent drops the alert event: VoiceOver's
+		// items alone.
+		vo := &announcer{batching: true, said: focus()}
+		voValidationMessage(vo, raw)
+		a := &announcer{batching: true, said: focus(), nvda: &nvdaState{settingsPanel: &settingsPanel{}}}
+		nvdaValidationMessage(a, raw)
+		voValidationMessage(a, raw)
+		if !reflect.DeepEqual(a.said, vo.said) {
+			t.Errorf("said %+v, want %+v", a.said, vo.said)
+		}
+	})
 	t.Run("blank, malformed or no NVDA", func(t *testing.T) {
 		for _, raw := range []string{`{"text":"  "}`, `{`} {
 			a := &announcer{batching: true, said: focus(), nvda: &nvdaState{}}

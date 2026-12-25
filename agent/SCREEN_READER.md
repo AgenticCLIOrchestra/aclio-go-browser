@@ -872,7 +872,14 @@ there). NVDA+Space and the browse mode keys do nothing there. The review
 cursor and object navigation (the numpad keys) work there over the window's
 objects, as in a JavaScript dialog: NVDA+Numpad8 the window, NVDA+Numpad2 and
 NVDA+Numpad6 its groupings and controls, NVDA+NumpadMinus back to focus. The Result
-document of NVDA+R (below) is not one.
+document of NVDA+R (below) is not one. While one of NVDA's own windows is in
+front, NVDA hears nothing the page does: no live region or alert, no form
+validation message, no `ariaNotify` announcement and no progress bar beep
+(unless your prompt says NVDA reports background progress bars). They are
+dropped, not kept: closing the window doesn't say them, so close it before
+you wait for something the page will announce. VoiceOver, which has no such
+windows, hears them as usual. A JavaScript dialog or the address bar is
+Chrome's own: NVDA hears the page's events there as before.
 
 NVDA+B reads every object of the active window, as a say all: in NVDA's own
 windows, a JavaScript dialog or the Open dialog, the window and then its

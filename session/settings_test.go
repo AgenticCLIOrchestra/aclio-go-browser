@@ -670,6 +670,34 @@ func TestProgressUpdate(t *testing.T) {
 		t.Errorf("output off = %q, want nothing", got)
 	}
 
+	// With one of NVDA's own windows in front, nothing, focused or not, nor
+	// is the value recorded; with reportBackgroundProgressBars on, the beep
+	// as in the foreground, the value never spoken as the focus's.
+	st = &nvdaState{settings: preset.NVDADefaults(), dialog: &elementsList{}}
+	if got := progressBarChange(nil, st, "40", false, onScreen, noPlace); got != nil {
+		t.Errorf("in the background = %q, want nothing", got)
+	}
+	if got := progressBarChange(nil, st, "Step 2", true, onScreen, noPlace); got != nil {
+		t.Errorf("focused, in the background = %q, want nothing", got)
+	}
+	// The value isn't recorded: once the window closes, the same value beeps.
+	st.dialog = nil
+	if got := progressBarChange(nil, st, "40", false, onScreen, at(here)); !reflect.DeepEqual(got, []string{"(sound: progress beep 40%)"}) {
+		t.Errorf("the window closed after a dropped value = %q, want a beep", got)
+	}
+	st = &nvdaState{settings: preset.NVDADefaults(), dialog: &elementsList{}}
+	st.settings.ReportBackgroundProgressBars = true
+	if got := progressBarChange(nil, st, "40", true, onScreen, at(here)); !reflect.DeepEqual(got, []string{"(sound: progress beep 40%)"}) {
+		t.Errorf("in the background, background bars on = %q, want a beep", got)
+	}
+	if got := progressBarChange(nil, st, "Step 2", true, onScreen, noPlace); got != nil {
+		t.Errorf("focused, not a number, in the background = %q, want nothing", got)
+	}
+	st.dialog = nil
+	if got := progressBarChange(nil, st, "40", false, onScreen, at(here)); got != nil {
+		t.Errorf("the window closed, the same value = %q, want nothing", got)
+	}
+
 	// The centre is NVDA's: left + width // 2, top + height // 2, in whole
 	// screen pixels; (0, 0) with no location.
 	if got, want := progressPlaceOf(screenRect{X: 10.5, Y: 20, W: 101, H: 9.9, OK: true}), (progressPlace{60, 24}); got != want {
