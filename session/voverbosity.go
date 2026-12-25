@@ -39,9 +39,8 @@ import (
 //     "deleting" before it ("deleting", "c"; Apple's Text verbosity page:
 //     "Hear “deleting,” then the text you're deleting", where AppleVis's
 //     guide for macOS Sequoia 15.3 heard "Delete f"; medium confidence,
-//     voWords); Play
-//     Tone says "(sound: delete tone)" in its place; Do Nothing says
-//     nothing.
+//     voWords); Play Tone says "(sound: delete tone)" in its place; Do
+//     Nothing says nothing.
 //   - Links ("When encountering a link/attachment"): Speak (the default)
 //     says "link" before a link's text in VO+L / P / S; Play Tone says
 //     "(sound: link tone)" in its place; Change Pitch "(different pitch)"
@@ -232,8 +231,8 @@ func voSpeakDeleted(s voTextSettings) bool {
 // deleted in a field: Deleting Text at Speak (Apple's Text verbosity page:
 // "Hear “deleting,” then the text you're deleting"; AppleVis, macOS Sequoia
 // 15.3, heard "Delete" instead: "deleting 'f' produces 'Delete f'"; medium
-// confidence, Apple's wording kept). Change Pitch says the
-// text at a lower pitch instead (voDeletePitched).
+// confidence, Apple's wording kept). Change Pitch says the text at a lower
+// pitch instead (voDeletePitched).
 func voSayDeleteWord(s voTextSettings) bool { return s.deleting == preset.VoiceOverDeletingSpeak }
 
 // voDeletePitched reports whether VoiceOver says the text deleted in a
