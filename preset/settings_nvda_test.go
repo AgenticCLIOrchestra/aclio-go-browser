@@ -563,6 +563,38 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("%s has no description", script)
 		}
 	}
+	// NVDA's default-bound commands by their script names, documentBase's
+	// unbound toggleIncludeLayoutTables, and "None" unbinding a default
+	// gesture, as gestures.ini has them.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Gestures = map[string]string{
+			"kb:nvda+shift+l": "toggleIncludeLayoutTables", "kb:nvda+f7": "None", "kb:nvda+shift+e": "elementsList",
+			"kb:h": "None", "kb:nvda+shift+h": "nextHeading", "kb:NVDA+Control+Alt+j": "nextRow", "kb:NVDA+space": "None",
+			"kb:nvda+alt+space": "toggleVirtualBufferPassThrough", "kb:f9": "dateTime", "kb:shift+,": "None", "kb:enter": "None",
+			"kb:control+alt+downArrow": "None", "kb:NVDA+alt+shift+t": "title",
+		}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(default-bound commands, None): %v", err)
+	}
+	for _, s := range NVDABoundScripts() {
+		if s.Doc == "" || s.Category == "" || len(s.Gestures) == 0 && s.Script != NVDALayoutTablesScript {
+			t.Errorf("%+v: no description, category or default gesture", s)
+		}
+		if IsNVDAGlobalScript(s.Script) {
+			t.Errorf("%s is in NVDAGlobalScripts too", s.Script)
+		}
+		if cat, _ := NVDAScriptCategory(s.Script); cat != s.Category {
+			t.Errorf("NVDAScriptCategory(%s) = %q, want %q", s.Script, cat, s.Category)
+		}
+	}
+	if s, ok := NVDABoundScriptOf(NVDALayoutTablesScript); !ok || s.Doc != "Toggles on and off the inclusion of layout tables in browse mode" ||
+		s.Category != NVDAScriptCategoryBrowseMode || s.Class != NVDAClassDocumentTables || len(s.Gestures) != 0 {
+		t.Errorf("toggleIncludeLayoutTables: %+v", s)
+	}
+	if got := NVDADefaultScriptsFor("NVDA+F7"); len(got) != 1 || got[0].Script != "elementsList" || !got[0].Focus {
+		t.Errorf("NVDADefaultScriptsFor(NVDA+F7) = %+v", got)
+	}
 	// NVDA's gesture notation, as gestures.ini writes it.
 	p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:NVDA+shift+j": "toggleKeyboardLayout"} })
 	if err := Validate(p); err != nil {
@@ -682,37 +714,39 @@ func TestValidateNVDASettings(t *testing.T) {
 		gestures map[string]string
 		want     string
 	}{
-		"unknown script":   {map[string]string{"kb:j": "nextBanana"}, "unknown script"},
-		"no direction":     {map[string]string{"kb:j": "article"}, "unknown script"},
-		"lower case item":  {map[string]string{"kb:j": "nextarticle"}, "unknown script"},
-		"a bound item":     {map[string]string{"kb:j": "nextHeading"}, "unknown script"},
-		"lower case style": {map[string]string{"kb:j": "nextsameStyle"}, "unknown script"},
-		"no paragraph":     {map[string]string{"kb:j": "previousVertical"}, "unknown script"},
-		"braille":          {map[string]string{"br(freedomScientific):leftWizWheelUp": "nextArticle"}, "only keyboard gestures"},
-		"laptop layout":    {map[string]string{"kb(laptop):j": "nextArticle"}, "only keyboard gestures"},
-		"modifier alone":   {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
-		"unknown modifier": {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
-		"unknown key":      {map[string]string{"kb:banana": "nextArticle"}, "isn't a key"},
-		"two letters":      {map[string]string{"kb:shift+jj": "nextArticle"}, "isn't a key"},
-		"playwright name":  {map[string]string{"kb:arrowdown": "nextArticle"}, "isn't a key"},
-		"empty":            {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
-		"numpad home":      {map[string]string{"kb:numpadhome": "nextArticle"}, "isn't a key"},
-		"numpad zero":      {map[string]string{"kb:numpad0": "nextArticle"}, "isn't a key"},
-		"media select":     {map[string]string{"kb:launchmediaselect": "nextArticle"}, "isn't a key"},
-		"modifier order":   {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
-		"ctrl or control":  {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
-		"same key twice":   {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
+		"unknown script":           {map[string]string{"kb:j": "nextBanana"}, "unknown script"},
+		"no direction":             {map[string]string{"kb:j": "article"}, "unknown script"},
+		"lower case item":          {map[string]string{"kb:j": "nextarticle"}, "unknown script"},
+		"a bound item, lower case": {map[string]string{"kb:j": "nextheading"}, "unknown script"},
+		"lower case style":         {map[string]string{"kb:j": "nextsameStyle"}, "unknown script"},
+		"no paragraph":             {map[string]string{"kb:j": "previousVertical"}, "unknown script"},
+		"braille":                  {map[string]string{"br(freedomScientific):leftWizWheelUp": "nextArticle"}, "only keyboard gestures"},
+		"laptop layout":            {map[string]string{"kb(laptop):j": "nextArticle"}, "only keyboard gestures"},
+		"modifier alone":           {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
+		"unknown modifier":         {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
+		"unknown key":              {map[string]string{"kb:banana": "nextArticle"}, "isn't a key"},
+		"two letters":              {map[string]string{"kb:shift+jj": "nextArticle"}, "isn't a key"},
+		"playwright name":          {map[string]string{"kb:arrowdown": "nextArticle"}, "isn't a key"},
+		"empty":                    {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
+		"numpad home":              {map[string]string{"kb:numpadhome": "nextArticle"}, "isn't a key"},
+		"numpad zero":              {map[string]string{"kb:numpad0": "nextArticle"}, "isn't a key"},
+		"media select":             {map[string]string{"kb:launchmediaselect": "nextArticle"}, "isn't a key"},
+		"modifier order":           {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
+		"ctrl or control":          {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
+		"same key twice":           {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
 		// globalCommands' scripts: unknown ones, NVDA's bound ones, and
 		// unbound ones whose setting isn't simulated.
-		"unknown toggle":         {map[string]string{"kb:j": "toggleReportBananas"}, "unknown script"},
-		"lower case toggle":      {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
-		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
-		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
-		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
-		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
-		"speech viewer":          {map[string]string{"kb:j": "toggleSpeechViewer"}, "Speech Viewer"},
-		"braille viewer":         {map[string]string{"kb:j": "toggleBrailleViewer"}, "Braille Viewer"},
-		"magnifier tracking":     {map[string]string{"kb:j": "cycleTrackingModes"}, "magnifier"},
+		"unknown toggle":           {map[string]string{"kb:j": "toggleReportBananas"}, "unknown script"},
+		"lower case toggle":        {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
+		"script_ prefix":           {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
+		"unsimulated bound global": {map[string]string{"kb:j": "activatePythonConsole"}, "unknown script"},
+		"None for no default":      {map[string]string{"kb:j": "None"}, "binds no command"},
+		"none lower case":          {map[string]string{"kb:nvda+f7": "none"}, "unknown script"},
+		"magnifier follow mouse":   {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
+		"remote":                   {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
+		"speech viewer":            {map[string]string{"kb:j": "toggleSpeechViewer"}, "Speech Viewer"},
+		"braille viewer":           {map[string]string{"kb:j": "toggleBrailleViewer"}, "Braille Viewer"},
+		"magnifier tracking":       {map[string]string{"kb:j": "cycleTrackingModes"}, "magnifier"},
 		// Settings panels whose settings aren't simulated.
 		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},

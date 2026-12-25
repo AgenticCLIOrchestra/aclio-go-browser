@@ -22,9 +22,15 @@ import (
 // windows isn't simulated.
 //
 // It lists the scripts a gesture can be given here, those
-// NVDASettings.Gestures binds (preset.NVDAGestureItems' quick navigation,
-// preset.NVDAGlobalScripts), not NVDA's other scripts, whose keys aren't
-// simulated as bindable (preset.Validate refuses them). Its "Emulated
+// NVDASettings.Gestures binds: preset.NVDAGestureItems' quick navigation,
+// preset.NVDAGlobalScripts, and NVDA's default-bound commands the
+// simulation runs (preset.NVDABoundScripts: browse mode's quick navigation
+// letters, Elements List and other commands, the document's table
+// navigation and toggleIncludeLayoutTables, globalCommands' bound for every
+// layout), each with its default gestures after the user's; not NVDA's
+// other scripts, whose keys aren't simulated as bindable (preset.Validate
+// refuses them). Removing a default gesture saves it as "None" (OK), which
+// unbinds it; adding it back drops the "None". Its "Emulated
 // system keyboard keys" category (SCRCAT_KBEMU) lists the braille
 // keyboard's modifier toggles (braille_toggleShift, …), not the system
 // keys NVDA lets a gesture emulate. Titled "Input Gestures", its controls, in
@@ -112,6 +118,9 @@ type gestureScript struct {
 	gestures        []string
 	added, removed  []string
 	pending         bool
+	// defaults are its default gestures (normalized), those NVDA ships it
+	// with (preset.NVDABoundScripts): removing one saves it as "None".
+	defaults []string
 }
 
 // gestureNode is a tree item, by its place: its category's, its script's
@@ -240,17 +249,21 @@ func gesturesOpened(d *settingsPanel) string {
 
 // gestureCats are the tree's categories, in the order NVDA sorts them, each
 // with its scripts (sorted by their names in loc), each with the gestures
-// gestures gives it (normalized, sorted).
+// gestures gives it (normalized, sorted), then its default gestures
+// (preset.NVDABoundScripts') but those gestures maps to "None", as NVDA
+// lists the user's gesture map before its classes' own.
 func gestureCats(loc *nvdalocale.Locale, gestures map[string]string) []*gestureCat {
 	byCat := map[[2]string]*gestureCat{}
-	add := func(script, display string) {
+	add := func(script, display string) *gestureScript {
 		name, ctx := preset.NVDAScriptCategory(script)
 		c := byCat[[2]string{name, ctx}]
 		if c == nil {
 			c = &gestureCat{name: name, ctx: ctx}
 			byCat[[2]string{name, ctx}] = c
 		}
-		c.scripts = append(c.scripts, &gestureScript{script: script, display: display})
+		s := &gestureScript{script: script, display: display}
+		c.scripts = append(c.scripts, s)
+		return s
 	}
 	for _, item := range preset.NVDAGestureItems {
 		name := strings.ToUpper(item[:1]) + item[1:]
@@ -260,12 +273,24 @@ func gestureCats(loc *nvdalocale.Locale, gestures map[string]string) []*gestureC
 	for _, s := range preset.NVDAGlobalScripts {
 		add(s, globalScriptDoc(loc, s))
 	}
+	for _, b := range preset.NVDABoundScripts() {
+		s := add(b.Script, boundScriptDoc(loc, b))
+		for _, g := range b.Gestures {
+			s.defaults = append(s.defaults, normalizeGestureID(g))
+		}
+	}
 	fold := func(s string) string { return strings.ToLower(s) }
 	cats := slices.Collect(maps.Values(byCat))
 	slices.SortFunc(cats, func(x, y *gestureCat) int {
 		return strings.Compare(fold(nvdalocale.T(loc, x.ctx, x.name)), fold(nvdalocale.T(loc, y.ctx, y.name)))
 	})
 	ids := slices.Sorted(maps.Keys(gestures))
+	unbound := map[string]bool{}
+	for _, id := range ids {
+		if gestures[id] == preset.NVDAUnbind {
+			unbound[normalizeGestureID(id)] = true
+		}
+	}
 	for _, c := range cats {
 		slices.SortStableFunc(c.scripts, func(x, y *gestureScript) int { return strings.Compare(fold(x.display), fold(y.display)) })
 		for _, s := range c.scripts {
@@ -274,6 +299,11 @@ func gestureCats(loc *nvdalocale.Locale, gestures map[string]string) []*gestureC
 					if n := normalizeGestureID(id); !slices.Contains(s.gestures, n) {
 						s.gestures = append(s.gestures, n)
 					}
+				}
+			}
+			for _, n := range s.defaults {
+				if !unbound[n] && !slices.Contains(s.gestures, n) {
+					s.gestures = append(s.gestures, n)
 				}
 			}
 		}
@@ -942,6 +972,11 @@ func commitGestures(st *nvdaState, gd *gesturesDialog) bool {
 		for _, s := range c.scripts {
 			for _, id := range s.removed {
 				maps.DeleteFunc(m, func(g, script string) bool { return script == s.script && same(id)(g, script) })
+				// A default gesture removed is saved as "None" (unless the
+				// key binds another script here).
+				if slices.Contains(s.defaults, id) && !slices.ContainsFunc(slices.Collect(maps.Keys(m)), func(g string) bool { return same(id)(g, "") }) {
+					m[id] = preset.NVDAUnbind
+				}
 				changed = true
 			}
 		}
@@ -950,7 +985,9 @@ func commitGestures(st *nvdaState, gd *gesturesDialog) bool {
 		for _, s := range c.scripts {
 			for _, id := range s.added {
 				maps.DeleteFunc(m, same(id)) // a key binds one script here
-				m[id] = s.script
+				if !slices.Contains(s.defaults, id) {
+					m[id] = s.script // a default given back needs no entry: its "None" is gone
+				}
 				changed = true
 			}
 		}

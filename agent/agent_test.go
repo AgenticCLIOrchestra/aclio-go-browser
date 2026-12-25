@@ -193,6 +193,15 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 		!strings.Contains(got, "run NVDA commands that report something") || strings.Contains(got, "change NVDA settings NVDA has no key for") {
 		t.Errorf("a preset binding reporting global scripts should name them as reports (err %v)", err)
 	}
+	// NVDA's default-bound commands rebound, toggleIncludeLayoutTables, and
+	// default keys unbound ("None").
+	bound.Gestures = map[string]string{"kb:nvda+shift+l": "toggleIncludeLayoutTables", "kb:nvda+shift+e": "elementsList", "kb:nvda+f7": "None"}
+	if got, err := RenderInitial(initial(t, tuned)); err != nil ||
+		!strings.Contains(got, "NVDA+Shift+e: Lists various types of elements in this document (elementsList); NVDA+Shift+l: Toggles on and off the inclusion of layout tables in browse mode (toggleIncludeLayoutTables)") ||
+		!strings.Contains(got, `"layout tables on" / "layout tables off"`) || !strings.Contains(got, `unbound in NVDA's Input Gestures ("None"): they run nothing`) ||
+		!strings.Contains(got, "reaching the page: NVDA+f7.") {
+		t.Errorf("a preset rebinding and unbinding NVDA's own commands should say so (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

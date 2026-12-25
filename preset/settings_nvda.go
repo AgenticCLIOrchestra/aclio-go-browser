@@ -615,6 +615,19 @@ type NVDASettings struct {
 	// them first; it says the script's own message ("report links off",
 	// "English (United States)"). Nil (NVDA's default): none are bound.
 	//
+	// A key may also be given one of NVDA's commands it ships with a key
+	// (NVDABoundScripts, by NVDA's script name: "elementsList",
+	// "nextHeading", "nextRow", "dateTime", "toggleVirtualBufferPassThrough"),
+	// which it then runs as the command's own key does (browse mode's in
+	// browse mode, elementsList in focus mode too, globalCommands' where the
+	// document doesn't bind the key), or documentBase's
+	// toggleIncludeLayoutTables, which NVDA ships without one: in browse mode
+	// it toggles IncludeLayoutTables, saying "layout tables on" / "layout
+	// tables off". A default gesture of one of NVDABoundScripts mapped to
+	// "None" ("kb:NVDA+f7": "None", as gestures.ini saves a removed default)
+	// no longer runs it: the key reaches the page, or is trapped, as a key
+	// NVDA binds nothing to.
+	//
 	// They are only read as the preset sets the settings: NVDA's Input
 	// Gestures dialog (its menu's Preferences > Input gestures..., the
 	// activateInputGesturesDialog script) changes them in a session, as NVDA
@@ -1704,13 +1717,17 @@ var nvdaGlobalScriptCategories = func() map[string]string {
 // script, one NVDASettings.Gestures binds, under (one of the
 // NVDAScriptCategory constants, in English), and the category's translation
 // context ("script category" for Tools, "" for the others): Browse mode for
-// a quick navigation script (browseMode's scriptCategory). It is "" for a
-// script Gestures doesn't bind.
+// a quick navigation script (browseMode's scriptCategory), one of
+// NVDABoundScripts' its Category. It is "" for a script Gestures doesn't
+// bind.
 func NVDAScriptCategory(script string) (category, ctx string) {
 	if _, _, ok := NVDAGestureScript(script); ok {
 		return NVDAScriptCategoryBrowseMode, ""
 	}
 	category = nvdaGlobalScriptCategories[script]
+	if s, ok := NVDABoundScriptOf(script); ok {
+		category = s.Category
+	}
 	if category == NVDAScriptCategoryTools {
 		ctx = "script category"
 	}
@@ -1934,12 +1951,21 @@ func validateNVDAGestures(gestures map[string]string) []error {
 		if IsNVDAGlobalScript(script) {
 			continue
 		}
+		if _, ok := NVDABoundScriptOf(script); ok {
+			continue
+		}
+		if script == NVDAUnbind {
+			if len(NVDADefaultScriptsFor(id)) == 0 {
+				errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: \"None\" unbinds one of the default gestures of NVDA's commands (NVDABoundScripts: \"kb:NVDA+f7\", \"kb:h\"), and NVDA binds no command to this key", id))
+			}
+			continue
+		}
 		if why, ok := nvdaUnsimulatedGlobalScripts[script]; ok {
 			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q isn't simulated (%s)", id, script, why))
 			continue
 		}
 		if _, _, ok := NVDAGestureScript(script); !ok {
-			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; or one of %s)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", ")))
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; one of %s; one of NVDA's default-bound commands, %s; or \"None\" to unbind a default gesture)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", "), strings.Join(nvdaBoundScriptNames(), ", ")))
 		}
 	}
 	return errs
