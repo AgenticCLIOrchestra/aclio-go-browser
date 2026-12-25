@@ -4220,7 +4220,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
       (`preset.NVDABoundScripts`, with documentBase's toggleIncludeLayoutTables), each under its category ("Browse
       mode", "Document formatting", "System caret", "System status", …; `preset.NVDAScriptCategory`), with the user's
       gestures, then its default gestures ("NVDA+f7 (keyboard, all layouts)" under the Elements List). Removing a
-      default gesture saves it as `"None"` on OK, which unbinds it; adding it back drops the `"None"`. A user gesture hides the default for its key only in the same class (NVDA keys them per class); `Gestures` holds one script per key, so the dialog refuses to remove a default whose key is bound to a script of another class (and to give such a removed key to one before OK). NVDA's other
+      default gesture saves it as `"None"` on OK, which unbinds it; adding it back drops the `"None"`. A user gesture hides the default for its key only in the same class (NVDA keys them per class); `Gestures` holds one script per key, so the dialog refuses to remove a default whose key is bound to a script of another class (and to give a key whose default is removed, saved or in this dialog, to one). NVDA's other
       scripts, whose keys aren't simulated as bindable (validation refuses them), aren't listed; "Emulated system keyboard keys" lists the braille keyboard's modifier toggles alone (not the
       system keys NVDA lets a gesture emulate). Its controls: the "Filter by:" edit,
       the tree, "Add", "Change", "Remove" and "Reset to factory defaults", then OK and Cancel.

@@ -474,7 +474,13 @@ func TestInputGesturesDialogSameKey(t *testing.T) {
 		t.Errorf("plain removal refused: %s", msg)
 	}
 	el.removed = []string{"kb:f7+nvda"}
-	if msg := addBlocked(gd, find(gd.all, "dateTime"), "kb:f7+nvda"); msg == "" {
+	if msg := addBlocked(st, gd, find(gd.all, "dateTime"), "kb:f7+nvda"); msg == "" {
 		t.Error("giving a removed default key to a globalCommands script wasn't refused")
+	}
+	el.removed = nil
+	st.settings.Gestures = map[string]string{"kb:nvda+f7": preset.NVDAUnbind}
+	gd = &gesturesDialog{all: gestureCats(nil, st.settings.Gestures)}
+	if msg := addBlocked(st, gd, find(gd.all, "dateTime"), "kb:f7+nvda"); msg == "" {
+		t.Error("giving a key saved as None to a globalCommands script wasn't refused")
 	}
 }

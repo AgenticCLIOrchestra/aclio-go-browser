@@ -355,14 +355,22 @@ func removalBlocked(st *nvdaState, gd *gesturesDialog, s *gestureScript, id stri
 }
 
 // addBlocked is why gesture id can't be given to s ("" if it can): a default
-// gesture of another class's script removed in this dialog would lose its
-// "None" (one script per key in Gestures).
-func addBlocked(gd *gesturesDialog, s *gestureScript, id string) string {
+// gesture of another class's script removed in this dialog, or already saved
+// as "None", would lose its "None" (one script per key in Gestures).
+func addBlocked(st *nvdaState, gd *gesturesDialog, s *gestureScript, id string) string {
+	saved := false
+	if st != nil {
+		for g, script := range st.settings.Gestures {
+			if script == preset.NVDAUnbind && normalizeGestureID(g) == id {
+				saved = true
+			}
+		}
+	}
 	for _, c := range gd.all {
 		for _, t := range c.scripts {
-			if t != s && t.class != s.class && slices.Contains(t.defaults, id) && slices.Contains(t.removed, id) {
+			if t != s && t.class != s.class && slices.Contains(t.defaults, id) && (saved || slices.Contains(t.removed, id)) {
 				return "NVDA's Input Gestures dialog can't give " + strconv.Quote(gestureDisplay(nil, id)) + " to " + strconv.Quote(s.display) +
-					" (" + s.script + "): you removed it from " + strconv.Quote(t.display) + " in this dialog, and NVDASettings.Gestures holds one script per key, so both couldn't be saved. Press OK first, then add it."
+					" (" + s.script + "): it is removed from " + strconv.Quote(t.display) + ", and NVDASettings.Gestures holds one script per key, so both couldn't be saved. Nothing changed."
 			}
 		}
 	}
@@ -981,7 +989,7 @@ func gestureChosen(a *announcer, d *settingsPanel, s *gestureScript, id string) 
 			}})
 		return "NVDA didn't add " + strconv.Quote(gestureDisplay(nil, id)) + ": its \"Gesture already assigned\" message box says \"" + gestureAssigned + "\" (Enter closes it, and NVDA waits for another key)."
 	}
-	if msg := addBlocked(gd, s, id); msg != "" {
+	if msg := addBlocked(d.nvda, gd, s, id); msg != "" {
 		s.pending = false
 		gd.pending = nil
 		selectGestureNode(gd, gestureNode{n.cat, n.script, -1})
