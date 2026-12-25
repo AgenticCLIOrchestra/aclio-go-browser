@@ -35,11 +35,12 @@ import (
 // does a role=alert the page adds (sayAlertNVDA). It returns early only for
 // an empty alert or one the focus is in; the focus is on the invalid
 // control, outside the alert, so it speaks, after the field's focus speech
-// (event_alert processes the pending gainFocus first). Blink's
-// AXValidationMessage gives the bubble's text as the object's name (its
-// TextAlternative, from contents: the validationMessage, then a space and
-// the sub-message), with no description and no children, so NVDA says the
-// message, then "alert" (nvdaValidationMessage).
+// (event_alert processes the pending gainFocus first). Blink's validation
+// message object (an AXObject with is_validation_message_, ax_object.cc)
+// gives the bubble's text as its name (AXObject::TextAlternative, from
+// contents: the validationMessage, then a space and the sub-message), with no
+// description and no children, so NVDA says the message, then "alert"
+// (nvdaValidationMessage).
 
 // validationMessage is what the page side sends when the bubble shows (the
 // announcer's 'V' entry): the message VoiceOver and NVDA read.
