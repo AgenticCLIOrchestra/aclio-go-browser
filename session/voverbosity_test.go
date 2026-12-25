@@ -28,8 +28,8 @@ func TestVoiceOverPitchMarkersNotSpeech(t *testing.T) {
 	// A marker standing in text (a misspelled word in the cursor's text) is
 	// split off as the text settings apply, and VO+Z repeats the text alone.
 	a.said = nil
-	sayVO(a, "I saw (lower pitch) teh 12 cats.")
-	if got, want := preset.VoiceOverSaid(a.said), []string{"I saw", "(lower pitch)", "teh 1 2 cats period"}; !reflect.DeepEqual(got, want) {
+	sayVO(a, "I saw "+voMisspelledPitchMark+" teh 12 cats.")
+	if got, want := preset.VoiceOverSaid(a.said), []string{"I saw", voMisspelledPitch, "teh 1 2 cats period"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("inline marker: VoiceOver %q, want %q", got, want)
 	}
 	if !reflect.DeepEqual(a.vo.lastSpeech, []string{"I saw teh 12 cats."}) {
@@ -75,5 +75,24 @@ func TestVoiceOverPitchMarkersAttributed(t *testing.T) {
 		if it.NVDA && voPitchMarker(it) {
 			t.Errorf("NVDA's %q taken for VoiceOver's marker", it.Text)
 		}
+	}
+}
+
+// A page's own "(lower pitch)" is text, not a pitch marker; only the pitch
+// marks the settings put in the text are split into markers.
+func TestVoiceOverPageTextWithPitchWords(t *testing.T) {
+	page := "Press (lower pitch) to drop (different pitch) it."
+	if got := voSplitTones(page); !reflect.DeepEqual(got, []string{page}) {
+		t.Errorf("voSplitTones(page) = %q", got)
+	}
+	if got := voStripPitchMarks(page); got != page {
+		t.Errorf("voStripPitchMarks(page) = %q", got)
+	}
+	got := voSplitTones("Press " + voLinkPitchMark + " (lower pitch) it")
+	if want := []string{"Press", voLinkPitch, "(lower pitch) it"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("voSplitTones(mark) = %q, want %q", got, want)
+	}
+	if got := voStripPitchMarks("Press " + voMisspelledPitchMark + " (lower pitch) it"); got != "Press (lower pitch) it" {
+		t.Errorf("voStripPitchMarks(mark) = %q", got)
 	}
 }

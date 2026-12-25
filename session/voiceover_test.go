@@ -619,7 +619,7 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	// Change Pitch: "(lower pitch)" just before the misspelled word, an
 	// item of its own.
 	mt = sp()
-	mt.misspelledMark = voMisspelledPitch
+	mt.misspelledMark = voMisspelledPitchMark
 	for cmd, want := range map[string][]string{
 		"p": {"I saw", "(lower pitch)", "teh cat. It ran."},
 		"s": {"I saw", "(lower pitch)", "teh cat."},
@@ -638,7 +638,7 @@ func TestVoWordsAndCharacters(t *testing.T) {
 		t.Errorf("Do Nothing, VO-P: %q", got)
 	}
 	for set, want := range map[preset.VoiceOverMisspelled]string{
-		"": "", preset.VoiceOverMisspelledDoNothing: "", preset.VoiceOverMisspelledChangePitch: "(lower pitch)",
+		"": "", preset.VoiceOverMisspelledDoNothing: "", preset.VoiceOverMisspelledChangePitch: voMisspelledPitchMark,
 		preset.VoiceOverMisspelledSpeak: "misspelled", preset.VoiceOverMisspelledPlayTone: voMisspelledTone,
 	} {
 		if got := voMisspelledMark(voTextSettings{misspelled: set}); got != want {

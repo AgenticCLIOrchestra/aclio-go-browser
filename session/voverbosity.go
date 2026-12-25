@@ -276,12 +276,12 @@ func voPitchMarker(it preset.Announcement) bool {
 // voStripPitchMarks is s without the pitch markers standing in it (voTones),
 // the text around them joined by a space; s itself when it has none.
 func voStripPitchMarks(s string) string {
-	if !slices.ContainsFunc(voPitchMarks, func(m string) bool { return strings.Contains(s, m) }) {
+	if !strings.Contains(s, voLinkPitchMark) && !strings.Contains(s, voMisspelledPitchMark) {
 		return s
 	}
 	var kept []string
-	for _, p := range voSplitTones(s) {
-		if !voIsPitchMark(p) {
+	for _, p := range voSplitMarks(s) {
+		if p != voLinkPitchMark && p != voMisspelledPitchMark {
 			kept = append(kept, p)
 		}
 	}

@@ -6402,7 +6402,7 @@ func voLinkWordOf(t *voTree) string {
 	case t.linkTone:
 		return voLinkTone
 	case t.linkPitch:
-		return voLinkPitch
+		return voLinkPitchMark
 	}
 	return voLinkWord
 }
@@ -6577,7 +6577,7 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 			return voSpell(set, langOf(a), w, true)
 		}
 		if mark := voFirstWordMisspelled(t, n, w); mark != "" {
-			return []string{mark, w}
+			return []string{voToneItem(mark), w}
 		}
 		return []string{w}
 	case "c":
