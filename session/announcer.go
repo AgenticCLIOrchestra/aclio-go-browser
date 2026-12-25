@@ -1644,12 +1644,6 @@ const announcerJS = `(() => {
         try { return orig.apply(this, arguments); } finally { checking--; }
       };
     }
-    // within reports whether the focused element, drilled into shadow
-    // roots, is el or inside it (a form-associated custom element's anchor).
-    const within = (el) => {
-      for (let x = deepFocused(); x; x = x.parentNode || x.host) if (x === el) return true;
-      return false;
-    };
     document.addEventListener('invalid', (e) => {
       if (checking || !e.isTrusted) return;
       if (!fired) {
@@ -1659,9 +1653,14 @@ const announcerJS = `(() => {
           fired = null;
           const ev = evs.find((x) => !x.defaultPrevented);
           const el = ev && ev.target;
-          if (!el || !el.isConnected || !within(el)) return; // nothing shown: not focusable
-          const err = el.getAttribute && el.getAttribute('aria-errormessage');
-          if (err && err.trim() !== '') return; // Blink leaves the message out (ValidationMessageObjectIfInvalid)
+          if (!el || !el.isConnected || deepFocused() !== el) return; // Blink's alert is for the focused control itself
+          // Blink leaves the message out when aria-errormessage resolves to an
+          // element (ElementsFromAttributeOrInternals): by attribute, script or internals.
+          try {
+            let els = el.ariaErrorMessageElements;
+            if (!els || !els.length) { const it = internalsOf.get(el); els = it && it.ariaErrorMessageElements; }
+            if (els && els.length) return;
+          } catch (x) {}
           let text = '';
           try {
             // A form-associated custom element's are its internals'.

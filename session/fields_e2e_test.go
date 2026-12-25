@@ -837,6 +837,10 @@ func TestE2EVoiceOverFormValidation(t *testing.T) {
 
 	vo, _ = run("aria-errormessage", "", `aria-errormessage="x"`, `document.body.insertAdjacentHTML('beforeend', '<p id="x">Enter your email</p>')`, press("Enter"))
 	wantNone("aria-errormessage", vo)
+	vo, _ = run("aria-errormessage missing id", "", `aria-errormessage="nope"`, "", press("Enter"))
+	wantMessage("aria-errormessage missing id", vo, "Please fill out this field.")
+	vo, _ = run("ariaErrorMessageElements", "", "", `const p = document.createElement("p"); document.body.append(p); document.getElementById("e").ariaErrorMessageElements = [p]`, press("Enter"))
+	wantNone("ariaErrorMessageElements", vo)
 	vo, _ = run("cancelled", "", "", `document.getElementById('e').addEventListener('invalid', (ev) => ev.preventDefault())`, press("Enter"))
 	wantNone("cancelled", vo)
 	vo, _ = run("novalidate", "novalidate", "", "", press("Enter"))
