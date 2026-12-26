@@ -128,10 +128,13 @@ type VOGesture struct {
 // the gesture did on the page). What a flick does follows NVDA's touch mode
 // (text, object, or browse in a browse mode document), which threeFingerTap
 // cycles. Point, in the viewport's CSS pixels, is where the finger touches,
-// for tap, hoverDown and hover alone.
+// for tap, hoverDown and hover alone. Edge is the screen edge the gesture
+// starts from, which NVDA tells apart only with its edge gestures on
+// (preset.NVDASettings.EdgeGestures); "" for none.
 type NVDATouch struct {
-	Gesture NVDATouchGestureName `json:"gesture" enum:"tap,hoverDown,hover,hoverUp,doubleTap,tapAndHold,twoFingerDoubleTap,threeFingerTap,flickUp,flickDown,flickLeft,flickRight,twoFingerFlickUp,twoFingerFlickDown,twoFingerFlickLeft,twoFingerFlickRight,threeFingerFlickDown" description:"nvdaTouch: an NVDA touch screen gesture; threeFingerTap cycles NVDA's touch modes (text, object, browse)"`
+	Gesture NVDATouchGestureName `json:"gesture" enum:"tap,hoverDown,hover,hoverUp,doubleTap,tapAndHold,twoFingerDoubleTap,threeFingerTap,flickUp,flickDown,flickLeft,flickRight,twoFingerFlickUp,twoFingerFlickDown,twoFingerFlickLeft,twoFingerFlickRight,threeFingerFlickDown,hold,pinchIn,pinchOut,flickRightThenLeft,flickLeftThenRight,flickUpThenDown,flickDownThenUp,flickRightThenUp,flickRightThenDown,flickLeftThenUp,flickLeftThenDown,flickUpThenRight,flickUpThenLeft,flickDownThenRight,flickDownThenLeft" description:"nvdaTouch: an NVDA touch screen gesture; threeFingerTap cycles NVDA's touch modes (text, object, browse); hold (a finger held while another taps), the pinches and the sequential flicks (flickRightThenLeft) do something only where NVDA's input gestures bind them"`
 	Point   *Point               `json:"point,omitempty" description:"nvdaTouch: where the finger touches, in viewport CSS pixels; only for tap, hoverDown and hover"`
+	Edge    NVDATouchEdge        `json:"edge,omitempty" enum:"left,right,top,bottom" description:"nvdaTouch: the screen edge the gesture starts from; NVDA tells it apart (\"left edge flick right\") only with its edge gestures on, else it is the plain gesture; omit it for the middle of the screen"`
 }
 
 // Javascript evaluates Code in the active page.

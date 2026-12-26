@@ -2939,8 +2939,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// Single letter navigation off: a character key (one character, or
 	// Space, with no modifier but Shift; NVDA's isCharacter) goes to the page
-	// (browseMode's getAlternativeScript).
-	if st.letterNavOff && !remapped && !k.ctrl && !k.alt && !k.meta && !k.nvda && (singleChar(k) || k.base == "Space") {
+	// (browseMode's getAlternativeScript). A touch gesture is no character
+	// gesture (isCharacter is False): its script still runs.
+	if st.letterNavOff && !remapped && !st.touchKey && !k.ctrl && !k.alt && !k.meta && !k.nvda && (singleChar(k) || k.base == "Space") {
 		return false, nil, nil
 	}
 

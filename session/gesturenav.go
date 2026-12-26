@@ -125,6 +125,9 @@ func boundScript(st *nvdaState, k key) (string, bool) {
 	}
 	generic, found := "", false
 	for g, script := range gestures {
+		if preset.IsNVDATouchGestureID(g) {
+			continue // a touch gesture's (see nvdatouch.go)
+		}
 		l, gk := parseGestureID(g)
 		if gestureID(gk) != id {
 			continue

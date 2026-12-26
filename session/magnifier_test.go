@@ -207,7 +207,7 @@ func TestNVDATouchSupportKey(t *testing.T) {
 	touch := func(g action.NVDATouchGestureName, want ...string) string {
 		t.Helper()
 		b.announcer.said = nil
-		result, err := nvdaTouchGesture(b, g, nil)
+		result, err := nvdaTouchGesture(b, g, nil, "")
 		if err != nil || result == nil {
 			t.Fatalf("%s: result %v, err %v", g, result, err)
 		}
@@ -290,6 +290,95 @@ func TestNVDATouchSupportKey(t *testing.T) {
 	}
 }
 
+// NVDA's 2026.3 touch gestures (hold, the pinches, the sequential flicks,
+// an edge's) do nothing unbound; bound in NVDASettings.Gestures ("ts:",
+// "ts(mode):") they run the script as its key does, Speak command keys
+// saying their name first, input help naming them and the script. An edge
+// gesture's binding fires only with EdgeGestures on; off, the edge is
+// dropped. Touch typing mode leaves hover up's nothing as it was.
+func TestNVDATouchBoundGestures(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	st := b.nvda
+	s := preset.NVDADefaults()
+	s.TouchScreen = true
+	s.Gestures = map[string]string{
+		"ts:flickRightThenLeft":           "toggleSpeakCommandKeys",
+		"ts(object):Left_flickUpThenDown": "toggleSpeakTypedWords",
+		"ts(text):2finger_pinchOut":       "toggleSpeakCommandKeys",
+		"ts:hold+tap":                     "nextHeading", // browse mode's: no browse mode document here
+	}
+	SetNVDASettings(b, &s)
+	touch := func(g action.NVDATouchGestureName, edge action.NVDATouchEdge, want ...string) string {
+		t.Helper()
+		b.announcer.said = nil
+		result, err := nvdaTouchGesture(b, g, nil, edge)
+		if err != nil || result == nil {
+			t.Fatalf("%s: result %v, err %v", g, result, err)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, want) && !(len(got) == 0 && len(want) == 0) {
+			t.Errorf("%s from %q: NVDA %q, want %q (%q)", g, edge, got, want, *result)
+		}
+		return *result
+	}
+	// Object mode, a new handler's.
+	if res := touch(action.NVDATouchFlickRightThenLeft, "", "speak command keys on"); !strings.Contains(res, "NVDA ran toggleSpeakCommandKeys") {
+		t.Errorf("bound flick right then left: %q", res)
+	}
+	touch(action.NVDATouchFlickRightThenLeft, "", "flick right then left", "speak command keys off")
+	// Unbound: nothing, said or done.
+	for _, g := range []action.NVDATouchGestureName{action.NVDATouchFlickLeftThenRight, action.NVDATouchPinchIn, action.NVDATouchFlickDownThenUp} {
+		if res := touch(g, ""); !strings.Contains(res, "binds nothing") {
+			t.Errorf("unbound %s: %q", g, res)
+		}
+	}
+	// ts(text): only in text mode.
+	if res := touch(action.NVDATouchPinchOut, ""); !strings.Contains(res, "binds nothing") {
+		t.Errorf("2 finger pinch out in object mode: %q", res)
+	}
+	// A browse mode script with no browse mode document runs nothing.
+	if res := touch(action.NVDATouchHold, ""); !strings.Contains(res, "binds nothing") {
+		t.Errorf("hold + tap bound to nextHeading, no document: %q", res)
+	}
+	// The edge binding: with edge gestures off, the edge is dropped (the
+	// plain flick up then down, bound to nothing).
+	typed := st.settings.SpeakTypedWords
+	if res := touch(action.NVDATouchFlickUpThenDown, action.NVDATouchEdgeLeft); !strings.Contains(res, "binds nothing") || !strings.Contains(res, "edge gestures are off") {
+		t.Errorf("edge gesture with edge gestures off: %q", res)
+	}
+	st.settings.EdgeGestures = true
+	if res := touch(action.NVDATouchFlickUpThenDown, action.NVDATouchEdgeLeft, "Speak typed words Only in edit controls"); !strings.Contains(res, "NVDA ran toggleSpeakTypedWords") || st.settings.SpeakTypedWords == typed {
+		t.Errorf("edge gesture with edge gestures on: %q, typed words %v", res, st.settings.SpeakTypedWords)
+	}
+	// Another edge, or none, isn't bound.
+	touch(action.NVDATouchFlickUpThenDown, action.NVDATouchEdgeRight)
+	touch(action.NVDATouchFlickUpThenDown, "")
+	// An edge's tap isn't the plain tap: NVDA binds nothing to it.
+	if res := touch(action.NVDATouchThreeFingerTap, action.NVDATouchEdgeTop); !strings.Contains(res, "binds nothing") || st.touch.mode != touchModeObject {
+		t.Errorf("3 finger top edge tap: %q, mode %v", res, st.touch.mode)
+	}
+	// Input help names the gesture, and the script it is bound to.
+	nvdaKey(b, "NVDA+1")
+	touch(action.NVDATouchFlickRightThenLeft, "", "flick right then left", "Toggles on and off the speaking of command keys")
+	touch(action.NVDATouchFlickUpThenDown, action.NVDATouchEdgeLeft, "left edge flick up then down", "Cycles through options for when to speak typed words.")
+	touch(action.NVDATouchPinchIn, "", "2 finger pinch in")
+	touch(action.NVDATouchHold, action.NVDATouchEdgeBottom, "hold plus bottom edge tap") // input help speaks at symbol level all
+	nvdaKey(b, "NVDA+1")
+	// Text mode: ts(text):2finger_pinchOut.
+	touch(action.NVDATouchThreeFingerTap, "", "text mode")
+	touch(action.NVDATouchPinchOut, "", "speak command keys on")
+	st.settings.SpeakCommandKeys = false
+	// Touch typing mode: hover up still finds no touch keyboard key.
+	touch(action.NVDATouchThreeFingerTap, "", "object mode")
+	if res := touch(action.NVDATouchHoverUp, ""); !strings.Contains(res, "touch typing mode is off") {
+		t.Errorf("hover up, touch typing off: %q", res)
+	}
+	st.settings.TouchTyping = true
+	if res := touch(action.NVDATouchHoverUp, ""); !strings.Contains(res, "touch typing mode on") {
+		t.Errorf("hover up, touch typing on: %q", res)
+	}
+}
+
 // A touch gesture's name is NVDA's (TouchInputGesture's display text), and
 // browse mode's touch element types are its registry's, "default" first.
 func TestNVDATouchGestureNames(t *testing.T) {
@@ -298,13 +387,48 @@ func TestNVDATouchGestureNames(t *testing.T) {
 		action.NVDATouchTapAndHold: "tap and hold", action.NVDATouchTwoFingerDoubleTap: "2 finger double tap",
 		action.NVDATouchThreeFingerTap: "3 finger tap", action.NVDATouchTwoFingerFlickLeft: "2 finger flick left",
 		action.NVDATouchThreeFingerFlickDown: "3 finger flick down", action.NVDATouchFlickUp: "flick up",
+		action.NVDATouchHold: "hold + tap", action.NVDATouchPinchIn: "2 finger pinch in", action.NVDATouchPinchOut: "2 finger pinch out",
+		action.NVDATouchFlickRightThenLeft: "flick right then left", action.NVDATouchFlickUpThenRight: "flick up then right",
+		action.NVDATouchFlickDownThenLeft: "flick down then left", action.NVDATouchFlickLeftThenUp: "flick left then up",
 	} {
-		if got := nvdaTouchGestureName(nil, g); got != want {
+		if got := nvdaTouchGestureName(nil, g, ""); got != want {
 			t.Errorf("%s: %q, want %q", g, got, want)
 		}
 	}
+	// From an edge: "{edgeLabel} {action}", then the plural and the fingers.
+	for _, c := range []struct {
+		g    action.NVDATouchGestureName
+		edge action.NVDATouchEdge
+		want string
+	}{
+		{action.NVDATouchFlickRight, action.NVDATouchEdgeLeft, "left edge flick right"},
+		{action.NVDATouchFlickRightThenLeft, action.NVDATouchEdgeRight, "right edge flick right then left"},
+		{action.NVDATouchDoubleTap, action.NVDATouchEdgeTop, "double top edge tap"},
+		{action.NVDATouchTwoFingerFlickUp, action.NVDATouchEdgeBottom, "2 finger bottom edge flick up"},
+		{action.NVDATouchHold, action.NVDATouchEdgeLeft, "hold + left edge tap"},
+	} {
+		if got := nvdaTouchGestureName(nil, c.g, c.edge); got != c.want {
+			t.Errorf("%s from %s: %q, want %q", c.g, c.edge, got, c.want)
+		}
+	}
+	// The Input Gestures dialog: "{main} ({source})", source "Touch screen"
+	// and, for one touch mode's, its label.
+	for id, want := range map[string]string{
+		"ts:flickRightThenLeft":       "flick right then left (Touch screen)",
+		"ts(object):left_flickRight":  "left edge flick right (Touch screen, object mode)",
+		"TS(browse):tap+1finger_hold": "hold + tap (Touch screen, browse mode)",
+		"ts(text):2finger_pinchIn":    "2 finger pinch in (Touch screen, text mode)",
+	} {
+		if got := gestureDisplay(nil, id); got != want {
+			t.Errorf("%s in the Input Gestures dialog: %q, want %q", id, got, want)
+		}
+		if got := normalizeGestureID(id); got != preset.NormalizedNVDATouchGestureID(id) {
+			t.Errorf("%s normalized: %q", id, got)
+		}
+	}
 	for _, g := range action.NVDATouchGestures() {
-		if _, ok := nvdaTouchGestureParts[g]; !ok {
+		_, _, act, _, _ := action.NVDATouchParts(g)
+		if _, ok := nvdaTouchActionNames[act]; !ok {
 			t.Errorf("%s has no display name", g)
 		}
 	}
@@ -338,6 +462,11 @@ func TestNVDATouchGestureNames(t *testing.T) {
 		{touchModeText, action.NVDATouchTap, nvdaTouchScript{kind: touchNewExplore}},
 		{touchModeText, action.NVDATouchHover, nvdaTouchScript{kind: touchExplore}},
 		{touchModeObject, action.NVDATouchTapAndHold, nvdaTouchScript{kind: touchRightClick}},
+		// NVDA binds none of its 2026.3 gestures.
+		{touchModeObject, action.NVDATouchFlickRightThenLeft, nvdaTouchScript{}},
+		{touchModeBrowse, action.NVDATouchFlickDownThenUp, nvdaTouchScript{}},
+		{touchModeText, action.NVDATouchPinchIn, nvdaTouchScript{}},
+		{touchModeObject, action.NVDATouchHold, nvdaTouchScript{}},
 	} {
 		if got := nvdaTouchScriptOf(c.mode, c.g); got != c.want {
 			t.Errorf("%s in %s: %+v, want %+v", c.g, c.mode.label(), got, c.want)

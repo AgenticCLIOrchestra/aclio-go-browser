@@ -75,9 +75,29 @@ import (
 // available touch modes") instead, hover saying nothing
 // (reportInInputHelp). Asleep, NVDA does nothing with them. A gesture no
 // script binds in the touch mode does nothing. With touch interaction off,
-// a touch reaches Windows, whose own touch handling isn't simulated. The
-// Touch Interaction settings panel (touch typing, edge gestures) isn't
-// simulated.
+// a touch reaches Windows, whose own touch handling isn't simulated.
+//
+// NVDA 2026.3's gestures, hold (a finger held while another taps,
+// "hold + tap"), the pinches ("2 finger pinch in") and the twelve
+// sequential flicks ("flick right then left"), have no default binding:
+// they do something only where NVDASettings.Gestures binds their ids
+// ("ts:flickRightThenLeft", "ts(object):2finger_pinchIn") to one of
+// preset.NVDABoundScripts (nvdaTouchBound), which then runs as its key
+// does. A gesture from a screen edge (the action's edge) is that edge's
+// ("ts:left_flickRight", "left edge flick right") only with
+// NVDASettings.EdgeGestures on; NVDA binds nothing to one, so only a
+// binding runs it. Off, the edge is dropped (touchHandler._getEdge) and it
+// is the plain gesture. The edge isn't worked out from the point: the
+// simulated screen's geometry isn't Windows'. A user binding of the browse
+// mode document's (in browse mode; elementsList in focus mode too) comes
+// before browse mode's own touch scripts, one of globalCommands' before
+// NVDA's default touch bindings (scriptHandler.findScript).
+//
+// The settings dialog's Touch Interaction panel (settingspanel.go) sets
+// touch.enabled, touch typing mode (NVDASettings.TouchTyping) and edge
+// gestures. Touch typing mode only changes what hover up does on a key of
+// Windows' touch keyboard, which isn't simulated: on a page a hover up
+// does nothing either way.
 //
 // The gestures are NVDA's alone: VoiceOver's feed gets nothing of them,
 // only what they did on the page.
@@ -94,6 +114,11 @@ const (
 // label is m's display string.
 func (m nvdaTouchMode) label() string {
 	return [...]string{"text mode", "object mode", "browse mode"}[m]
+}
+
+// id is m's value (TouchMode), as a "ts(mode):" gesture id names it.
+func (m nvdaTouchMode) id() string {
+	return [...]string{"text", "object", "browse"}[m]
 }
 
 // nvdaTouchState is NVDA's touch handler: whether it runs, its touch mode,
@@ -212,6 +237,7 @@ const (
 	touchRightClick                             // touch_rightClick
 	touchNextType                               // nextBrowseElement / prevBrowseElement
 	touchNextElement                            // nextSelectedElement / prevSelectedElement
+	touchBound                                  // one of NVDABoundScripts, bound in Gestures
 )
 
 // nvdaTouchScript is the script a gesture runs.
@@ -219,6 +245,8 @@ type nvdaTouchScript struct {
 	kind    nvdaTouchScriptKind
 	key     string // touchKey's desktop key, in NVDA's gesture notation
 	forward bool   // touchNextType and touchNextElement's direction
+	// bound is touchBound's script.
+	bound *preset.NVDABoundScript
 }
 
 // nvdaTouchTextKeys are globalCommands' ts(text) bindings, by gesture: the
@@ -298,53 +326,129 @@ func nvdaTouchDoc(loc *nvdalocale.Locale, s nvdaTouchScript) string {
 			return nvdalocale.T(loc, "", "Moves to the next element of the selected type in browse mode touch navigation")
 		}
 		return nvdalocale.T(loc, "", "Moves to the previous element of the selected type in browse mode touch navigation")
+	case touchBound:
+		return boundScriptDoc(loc, *s.bound)
 	case touchNone, touchHoverUp:
 		return ""
 	}
 	return nvdalocale.T(loc, "", nvdaTouchDocs[s.kind])
 }
 
-// nvdaTouchGestureParts are each gesture's finger count, plural (touch
-// gesture counterNames) and action (touchTracker.TouchAction).
-var nvdaTouchGestureParts = map[action.NVDATouchGestureName]struct {
-	fingers int
-	plural  string
-	action  string
-}{
-	action.NVDATouchTap: {1, "", "tap"}, action.NVDATouchHoverDown: {1, "", "hover down"},
-	action.NVDATouchHover: {1, "", "hover"}, action.NVDATouchHoverUp: {1, "", "hover up"},
-	action.NVDATouchDoubleTap: {1, "double", "tap"}, action.NVDATouchTapAndHold: {1, "", "tap and hold"},
-	action.NVDATouchTwoFingerDoubleTap: {2, "double", "tap"}, action.NVDATouchThreeFingerTap: {3, "", "tap"},
-	action.NVDATouchFlickUp: {1, "", "flick up"}, action.NVDATouchFlickDown: {1, "", "flick down"},
-	action.NVDATouchFlickLeft: {1, "", "flick left"}, action.NVDATouchFlickRight: {1, "", "flick right"},
-	action.NVDATouchTwoFingerFlickUp: {2, "", "flick up"}, action.NVDATouchTwoFingerFlickDown: {2, "", "flick down"},
-	action.NVDATouchTwoFingerFlickLeft: {2, "", "flick left"}, action.NVDATouchTwoFingerFlickRight: {2, "", "flick right"},
-	action.NVDATouchThreeFingerFlickDown: {3, "", "flick down"},
+// nvdaTouchActionNames are touchTracker.TouchAction's display strings
+// (pgettext "touch action"), by its value.
+var nvdaTouchActionNames = map[string]string{
+	"tap": "tap", "hold": "hold", "tapandhold": "tap and hold",
+	"flickup": "flick up", "flickdown": "flick down", "flickleft": "flick left", "flickright": "flick right",
+	"hoverdown": "hover down", "hover": "hover", "hoverup": "hover up",
+	"pinchin": "pinch in", "pinchout": "pinch out",
+	"flickrightthenleft": "flick right then left", "flickleftthenright": "flick left then right",
+	"flickupthendown": "flick up then down", "flickdownthenup": "flick down then up",
+	"flickrightthenup": "flick right then up", "flickrightthendown": "flick right then down",
+	"flickleftthenup": "flick left then up", "flickleftthendown": "flick left then down",
+	"flickupthenright": "flick up then right", "flickupthenleft": "flick up then left",
+	"flickdownthenright": "flick down then right", "flickdownthenleft": "flick down then left",
 }
 
-// nvdaTouchGestureName is g's display name in loc
-// (TouchInputGesture.getDisplayTextForIdentifier): "3 finger tap", "double
-// tap", "2 finger flick right".
-func nvdaTouchGestureName(loc *nvdalocale.Locale, g action.NVDATouchGestureName) string {
-	p := nvdaTouchGestureParts[g]
-	name := nvdalocale.T(loc, "touch action", p.action)
-	if p.plural != "" {
-		name = nvdalocale.TNamed(loc, "", p.plural+" {action}", map[string]string{"action": name})
+// nvdaTouchGestureName is g's display name in loc, made from edge ("" for
+// none) (TouchInputGesture.getDisplayTextForIdentifier): "3 finger tap",
+// "double tap", "2 finger flick right", "flick right then left", "left
+// edge flick right" ("{edgeLabel} {action}", then the plural and the
+// fingers), "hold + tap" (the held fingers' action, " + ", the other's).
+func nvdaTouchGestureName(loc *nvdalocale.Locale, g action.NVDATouchGestureName, edge action.NVDATouchEdge) string {
+	fingers, plural, act, held, _ := action.NVDATouchParts(g)
+	name := nvdalocale.T(loc, "touch action", nvdaTouchActionNames[act])
+	if edge != "" {
+		name = nvdalocale.TNamed(loc, "", "{edgeLabel} {action}", map[string]string{
+			"edgeLabel": nvdalocale.T(loc, "touch edge", string(edge)+" edge"), "action": name})
 	}
-	if p.fingers > 1 {
-		name = nvdalocale.TNNamed(loc, "", "{numFingers} finger {action}", "{numFingers} finger {action}", p.fingers,
-			map[string]string{"numFingers": fmt.Sprint(p.fingers), "action": name})
+	if plural != "" {
+		name = nvdalocale.TNamed(loc, "", plural+" {action}", map[string]string{"action": name})
+	}
+	if fingers > 1 {
+		name = nvdalocale.TNNamed(loc, "", "{numFingers} finger {action}", "{numFingers} finger {action}", fingers,
+			map[string]string{"numFingers": fmt.Sprint(fingers), "action": name})
+	}
+	if held {
+		// A 1finger_hold: the finger count isn't said for one finger.
+		name = nvdalocale.T(loc, "touch action", "hold") + " + " + name
 	}
 	return name
 }
 
+// nvdaTouchFullIDs are gesture g's ids from edge in touch mode m, in
+// NVDA's order (TouchInputGesture.identifiers, normalized): each id's
+// touch mode's ("ts(object):flickright") before its plain one.
+func nvdaTouchFullIDs(m nvdaTouchMode, g action.NVDATouchGestureName, edge action.NVDATouchEdge) []string {
+	var out []string
+	for _, id := range action.NVDATouchIDs(g, edge) {
+		out = append(out, "ts("+m.id()+"):"+id, "ts:"+id)
+	}
+	return out
+}
+
+// nvdaTouchBound is the script st's Gestures bind gesture g from edge to
+// in touch mode m, as NVDA's findScript finds it, mode being the mode NVDA
+// is in (the one it was in, in input help): the browse mode document's
+// (in browse mode; elementsList in focus mode too) for any of the
+// gesture's ids before globalCommands', each class taking its ids in their
+// order. doc reports whether it is the document's. ok is false when
+// Gestures binds the gesture to nothing that runs.
+func nvdaTouchBound(a *announcer, st *nvdaState, mode action.NVDAMode, m nvdaTouchMode, g action.NVDATouchGestureName, edge action.NVDATouchEdge) (s preset.NVDABoundScript, doc, ok bool) {
+	gestures := nvdaSettingsOf(st).Gestures
+	if len(gestures) == 0 {
+		return preset.NVDABoundScript{}, false, false
+	}
+	byID := map[string]string{}
+	for id, script := range gestures {
+		if preset.IsNVDATouchGestureID(id) {
+			byID[preset.NormalizedNVDATouchGestureID(id)] = script
+		}
+	}
+	var global *preset.NVDABoundScript
+	for _, id := range nvdaTouchFullIDs(m, g, edge) {
+		b, found := preset.NVDABoundScriptOf(byID[id])
+		if !found {
+			continue
+		}
+		if !b.Document() {
+			if global == nil {
+				global = &b
+			}
+			continue
+		}
+		// The tree interceptor's scripts, unless it passes keys through
+		// (focus mode), but ignoreTreeInterceptorPassThrough's.
+		if browseDocKeys(a, st) && (browseLike(st, mode) || b.Focus) {
+			return b, true, true
+		}
+	}
+	if global != nil {
+		return *global, false, true
+	}
+	return preset.NVDABoundScript{}, false, false
+}
+
+// keyText is k as nvdaKey reads it ("NVDA+control+alt+ArrowDown").
+func keyText(k key) string {
+	var parts []string
+	for _, m := range []struct {
+		on   bool
+		name string
+	}{{k.nvda, "NVDA"}, {k.ctrl, "control"}, {k.alt, "alt"}, {k.shift, "shift"}, {k.meta, "meta"}} {
+		if m.on {
+			parts = append(parts, m.name)
+		}
+	}
+	return strings.Join(append(parts, k.base), "+")
+}
+
 // nvdaTouchGesture makes touch gesture g (at p, for tap, hoverDown and
-// hover) on b's touch screen, as NVDA's touch handler executes it
-// (_executeGesture, inputCore's executeGesture), and returns what to report
-// back.
-func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point) (*string, error) {
+// hover; from edge, "" for none) on b's touch screen, as NVDA's touch
+// handler executes it (_executeGesture, inputCore's executeGesture), and
+// returns what to report back.
+func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point, edge action.NVDATouchEdge) (res *string, err error) {
 	msg := func(s string) (*string, error) { return &s, nil }
-	if _, ok := nvdaTouchGestureParts[g]; !ok {
+	if _, _, _, _, ok := action.NVDATouchParts(g); !ok {
 		return nil, fmt.Errorf("unknown NVDA touch gesture %q", g)
 	}
 	a := b.announcer
@@ -374,8 +478,32 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 	if mode == action.NVDAModeSleep {
 		return msg("NVDA is asleep (sleep mode): its touch gestures don't run, so the gesture did nothing.")
 	}
-	name := nvdaTouchGestureName(localeOf(a), g)
-	script := nvdaTouchScriptOf(st.touch.mode, g)
+	// The edge is in the gesture's ids only with edge gestures on
+	// (touchHandler._getEdge returns None otherwise).
+	if edge != "" && !nvdaSettingsOf(st).EdgeGestures {
+		edge = ""
+		defer func() {
+			if res != nil {
+				s := *res + " (NVDA's edge gestures are off (NVDASettings.EdgeGestures, the Touch Interaction panel's \"Enable edge gestures\"), so it took the gesture as the plain one, not its edge's.)"
+				res = &s
+			}
+		}()
+	}
+	name := nvdaTouchGestureName(localeOf(a), g, edge)
+	script := nvdaTouchScript{} // NVDA's default touch bindings have no edge
+	if edge == "" {
+		script = nvdaTouchScriptOf(st.touch.mode, g)
+	}
+	// A binding of Gestures: the document's before browse mode's own touch
+	// scripts, globalCommands' before NVDA's default ones.
+	helpMode := mode
+	if mode == action.NVDAModeInputHelp {
+		helpMode = st.before
+	}
+	if bound, doc, ok := nvdaTouchBound(a, st, helpMode, st.touch.mode, g, edge); ok &&
+		(doc || script.kind != touchNextType && script.kind != touchNextElement) {
+		script = nvdaTouchScript{kind: touchBound, bound: &bound}
+	}
 	// The gesture's speech effect, before input help or its script:
 	// SPEECHEFFECT_CANCEL, but none for hover and hover up.
 	if g != action.NVDATouchHover && g != action.NVDATouchHoverUp {
@@ -401,11 +529,21 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 		sayNVDA(a, name) // executeGesture: speakCommandKeys and shouldReportAsCommand
 	}
 	modeName := st.touch.mode.label()
+	ran := ""
 	switch script.kind {
 	case touchNone:
-		return msg(fmt.Sprintf("NVDA binds nothing to this gesture in %s: nothing happened.", modeName))
+		return msg(fmt.Sprintf("NVDA binds nothing to this gesture in %s (and NVDASettings.Gestures doesn't bind it): nothing happened.", modeName))
 	case touchHoverUp:
-		return msg("NVDA's hover up does something only on a touch keyboard (touch typing): nothing happened.")
+		if nvdaSettingsOf(st).TouchTyping {
+			return msg("NVDA's hover up presses a key of Windows' touch keyboard with touch typing mode on, but the navigator object isn't one (the touch keyboard isn't simulated): nothing happened.")
+		}
+		return msg("NVDA's hover up does something only on a touch keyboard, and touch typing mode is off (a key there takes a double tap): nothing happened.")
+	case touchBound:
+		ran = "NVDA ran " + script.bound.Script + ", the script NVDASettings.Gestures binds this touch gesture to. "
+		if script.bound.Script == preset.NVDALayoutTablesScript {
+			return msg(strings.Replace(toggleLayoutTables(a, st), "binds this key to", "binds this touch gesture to", 1))
+		}
+		script = nvdaTouchScript{kind: touchKey, key: keyText(defaultGestureKey(script.bound.Gestures[0]))}
 	case touchChangeMode:
 		t := &st.touch
 		modes := nvdaTouchModes(t)
@@ -458,12 +596,12 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 		return nil, err
 	}
 	if !handled {
-		return msg("NVDA did nothing with this touch gesture.")
+		return msg(ran + "NVDA did nothing with this touch gesture.")
 	}
 	if result == nil || *result == "" || *result == nvdaHandled {
-		return msg("NVDA handled this touch gesture.")
+		return msg(ran + "NVDA handled this touch gesture.")
 	}
-	return msg(strings.Replace(*result, "the key didn't reach the page", "the gesture didn't reach the page", 1))
+	return msg(ran + strings.Replace(*result, "the key didn't reach the page", "the gesture didn't reach the page", 1))
 }
 
 // nvdaTouchTypeOf is the browse mode touch element type of a's document

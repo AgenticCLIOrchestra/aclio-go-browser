@@ -1121,6 +1121,105 @@ func TestSettingsPanelTouchNavigationElements(t *testing.T) {
 	a.nvda.settingsPanel = nil
 }
 
+// NVDA's Touch Interaction panel (TouchInteractionPanel), listed after the
+// Add-on Store only with a touch screen: its three check boxes, Enable touch
+// interaction support (touch.enabled, checked), Touch typing mode and
+// Enable edge gestures (off). OK saves them, the touch handler stopping
+// with touch interaction off; NVDA+Control+R puts back the saved ones and
+// NVDA+Control+C saves them.
+func TestSettingsPanelTouchInteraction(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b), last: &preset.FocusedElement{}}
+	a, st := b.announcer, b.nvda
+	step := func(k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	// Without a touch screen: not listed.
+	openSettingsPanel(a, panelAddonStore)
+	if got, want := step("ArrowDown"), []string{"Windows OCR", "19 of 20"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("no touch screen, ArrowDown from the Add-on Store: %q, want %q", got, want)
+	}
+	a.nvda.settingsPanel = nil
+
+	s := preset.NVDADefaults()
+	s.TouchScreen = true
+	SetNVDASettings(b, &s)
+	openSettingsPanel(a, panelAddonStore)
+	if got, want := step("ArrowDown"), []string{"Touch Interaction", "19 of 21"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown from the Add-on Store: %q, want %q", got, want)
+	}
+	if got, want := step("ArrowDown"), []string{"Windows OCR", "20 of 21"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown from Touch Interaction: %q, want %q", got, want)
+	}
+	if got, want := step("End"), []string{"Advanced", "21 of 21"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("End: %q, want %q", got, want)
+	}
+	// Control+Shift+Tab from Windows OCR, on the list: Touch Interaction.
+	step("ArrowUp")
+	if got, want := step("Control+Shift+Tab"), []string{"Touch Interaction", "19 of 21"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Control+Shift+Tab from Windows OCR: %q, want %q", got, want)
+	}
+	a.nvda.settingsPanel = nil
+
+	from := len(a.said)
+	openSettingsPanel(a, panelTouch)
+	if got, want := preset.NVDASaid(a.said[from:]), []string{
+		"NVDA Settings: Touch Interaction (normal configuration)", "dialog", "Touch Interaction", "property page",
+		"Enable touch interaction support", "check box", "checked",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("open: %q, want %q", got, want)
+	}
+	if got, want := step("Tab"), []string{"Touch typing mode", "check box", "not checked", "Alt plus T"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab: %q, want %q", got, want)
+	}
+	step("Space")
+	if got, want := step("Tab"), []string{"Enable edge gestures", "check box", "not checked", "Alt plus E"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab: %q, want %q", got, want)
+	}
+	if got, want := step("Space"), []string{"checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space: %q, want %q", got, want)
+	}
+	step("Shift+Tab")
+	step("Shift+Tab")
+	if got, want := step("Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on Enable touch interaction support: %q, want %q", got, want)
+	}
+	step("Enter")
+	if st.settingsPanel != nil {
+		t.Fatal("Enter left the dialog open")
+	}
+	if got := st.settings; got.TouchEnabled || !got.TouchTyping || !got.EdgeGestures {
+		t.Errorf("OK: touch.enabled %v, touchTyping %v, edgeGestures %v; want off, on, on", got.TouchEnabled, got.TouchTyping, got.EdgeGestures)
+	}
+	if res, err := nvdaTouchGesture(b, action.NVDATouchThreeFingerTap, nil, ""); err != nil || !strings.Contains(*res, "touch interaction is off") {
+		t.Errorf("a gesture after touch interaction was turned off: %v, %v", *res, err)
+	}
+
+	// NVDA+Control+R: the saved configuration (the preset's).
+	nvdaKey(b, "NVDA+Control+r")
+	if got := st.settings; !got.TouchEnabled || got.TouchTyping || got.EdgeGestures {
+		t.Errorf("NVDA+Control+R: touch.enabled %v, touchTyping %v, edgeGestures %v; want on, off, off", got.TouchEnabled, got.TouchTyping, got.EdgeGestures)
+	}
+	// Edge gestures on, saved (NVDA+Control+C), then changed and reverted.
+	openSettingsPanel(a, panelTouch)
+	step("Alt+e")
+	step("Enter")
+	nvdaKey(b, "NVDA+Control+c")
+	st.settings.EdgeGestures = false
+	nvdaKey(b, "NVDA+Control+r")
+	if !st.settings.EdgeGestures {
+		t.Error("NVDA+Control+R after NVDA+Control+C: edge gestures off, want the saved on")
+	}
+	// Edge gestures on, the edge's binding runs.
+	st.settings.Gestures = map[string]string{"ts:left_flickRight": "toggleSpeakCommandKeys"}
+	if res, err := nvdaTouchGesture(b, action.NVDATouchFlickRight, nil, action.NVDATouchEdgeLeft); err != nil || !strings.Contains(*res, "toggleSpeakCommandKeys") || !st.settings.SpeakCommandKeys {
+		t.Errorf("left edge flick right: %v, %v", *res, err)
+	}
+}
+
 // Each panel's controls Tab reaches with NVDA's defaults, in
 // gui/settingsDialogs.py's order, with its labels and access keys ("&").
 func TestSettingsPanelTabOrder(t *testing.T) {

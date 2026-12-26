@@ -453,4 +453,62 @@ func TestNVDATouchGestures(t *testing.T) {
 	if !IsScreenReader(TypeNVDATouch) || RequiresTarget(TypeNVDATouch) || IsArtifact(TypeNVDATouch) {
 		t.Errorf("%s: a screen-reader action without target or artifacts", TypeNVDATouch)
 	}
+	// Any gesture may start from an edge (touchTracker.TouchEdge); no other.
+	f, _ = reflect.TypeOf(NVDATouch{}).FieldByName("Edge")
+	var edges []string
+	for _, e := range NVDATouchEdges() {
+		edges = append(edges, string(e))
+		if err := Validate(Action{Type: TypeNVDATouch, Data: NVDATouch{Gesture: NVDATouchFlickRightThenLeft, Edge: e}}); err != nil {
+			t.Errorf("edge %q: %v", e, err)
+		}
+	}
+	if got := strings.Split(f.Tag.Get("enum"), ","); !slices.Equal(got, edges) {
+		t.Errorf("edge schema enum %q, want %q", got, edges)
+	}
+	for _, bad := range []NVDATouchEdge{"Left", "left edge", "middle"} {
+		if err := Validate(Action{Type: TypeNVDATouch, Data: NVDATouch{Gesture: NVDATouchFlickUp, Edge: bad}}); err == nil {
+			t.Errorf("edge %q: want error", bad)
+		}
+	}
+}
+
+// Each NVDA touch gesture's ids are NVDA's (TouchInputGesture.identifiers,
+// normalized): its finger count, plural and edge before its action, a held
+// finger's hold+ (with its finger count first), every one told apart.
+func TestNVDATouchIDs(t *testing.T) {
+	for _, c := range []struct {
+		g    NVDATouchGestureName
+		edge NVDATouchEdge
+		want []string
+	}{
+		{NVDATouchTap, "", []string{"tap"}},
+		{NVDATouchHoverDown, "", []string{"hoverdown"}},
+		{NVDATouchTwoFingerDoubleTap, "", []string{"2finger_double_tap"}},
+		{NVDATouchTapAndHold, "", []string{"tapandhold"}},
+		{NVDATouchThreeFingerFlickDown, "", []string{"3finger_flickdown"}},
+		{NVDATouchFlickRightThenLeft, "", []string{"flickrightthenleft"}},
+		{NVDATouchFlickDownThenLeft, "", []string{"flickdownthenleft"}},
+		{NVDATouchPinchIn, "", []string{"2finger_pinchin"}},
+		{NVDATouchPinchOut, NVDATouchEdgeTop, []string{"2finger_top_pinchout"}},
+		{NVDATouchFlickRight, NVDATouchEdgeLeft, []string{"left_flickright"}},
+		{NVDATouchDoubleTap, NVDATouchEdgeBottom, []string{"double_bottom_tap"}},
+		{NVDATouchHold, "", []string{"1finger_hold+tap", "hold+tap"}},
+		{NVDATouchHold, NVDATouchEdgeRight, []string{"1finger_hold+right_tap", "hold+right_tap"}},
+		{"swipe", "", nil},
+	} {
+		if got := NVDATouchIDs(c.g, c.edge); !slices.Equal(got, c.want) {
+			t.Errorf("%s from %q: %q, want %q", c.g, c.edge, got, c.want)
+		}
+	}
+	seen := map[string]NVDATouchGestureName{}
+	for _, g := range NVDATouchGestures() {
+		for _, e := range append([]NVDATouchEdge{""}, NVDATouchEdges()...) {
+			for _, id := range NVDATouchIDs(g, e) {
+				if other, ok := seen[id]; ok {
+					t.Errorf("%q is both %s's and %s's", id, other, g)
+				}
+				seen[id] = g
+			}
+		}
+	}
 }
