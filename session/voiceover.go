@@ -5312,16 +5312,22 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 // voActivateJS is Chromium's default action (AXPress) on an element: a
 // text field is focused, anything else clicked (a simulated click, as
 // accessibility gives it, clickElJS: an SVG element too), where
-// it is. A native <select> instead opens (or closes) its dropdown, as
-// Blink's AXMenuList::OnNativeClickAction does, through the emulated menu
-// (selectmenu.go: the Mac menu speech, "menu", "3 items", …); where it
-// isn't emulated (Firefox, NativeSelectMenus, a customizable or disabled
-// select) it is clicked as before.
+// it is. A native <select> is focused and given the same simulated click
+// (AXObject::OnNativeClickAction, then HTMLSelectElement::AccessKeyAction:
+// Focus + DispatchSimulatedClick): pointerdown, mousedown (unless
+// pointerdown was cancelled), pointerup, mouseup, click. The emulated
+// menu's mousedown listener (selectmenu.go) opens the dropdown, or closes
+// it when open, as Blink's mousedown default handler does; a page that
+// cancels pointerdown or mousedown keeps it shut. A disabled select (it
+// can't be focused) is clicked as before.
 const voActivateJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (!el) return;
-  const menus = window[Symbol.for('aclio.selectMenu')];
-  if (el instanceof HTMLSelectElement && menus && menus.toggle(el)) return;
+  if (el instanceof HTMLSelectElement && !el.disabled) {
+    el.focus();
+    ` + simulatedClickJS + `
+    return;
+  }
   const typed = (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'color', 'range'].includes(el.type))
     || el.tagName === 'TEXTAREA' || el.isContentEditable;
   if (typed) { if (el.focus) el.focus(); return; }

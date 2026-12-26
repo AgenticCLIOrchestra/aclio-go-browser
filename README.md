@@ -648,7 +648,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   visible word", …); keyboard help (VO+K) still says their navigation command.
   They are VO keys: neither NVDA nor the page gets them; NVDA's feed is empty for the text keys, but a slider's or stepper's new value is heard by NVDA too, except a native number input's, which NVDA leaves to editing (as for the Actions menu's Increment).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, a native `<select>`
-  opens its dropdown (Blink's `AXMenuList::OnNativeClickAction`: "menu", "3 items", the selected option, "checkmark", as
+  opens its dropdown (Blink's `AXObject::OnNativeClickAction`, then `HTMLSelectElement::AccessKeyAction`: a focus and a simulated click, pointerdown, mousedown, pointerup, mouseup, click, whose mousedown opens it; a page cancelling pointerdown or mousedown keeps it shut: "menu", "3 items", the selected option, "checkmark", as
   the emulated menu says it; pressed again it closes), anything else clicked (a static text's element). It says nothing
   itself; what the page does is heard as any page change.
 - **Changes under the VoiceOver cursor**: Chromium on macOS posts its value changed notification (checked state, range

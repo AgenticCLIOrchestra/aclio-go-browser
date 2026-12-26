@@ -293,17 +293,6 @@ const selectMenuJS = `((mac) => {
     if (open && e.composedPath()[0] === open.el) open = null;
   }, true);
   window[KEY] = {
-    // toggle is the press of VoiceOver's default action on el, Blink's
-    // AXMenuList::OnNativeClickAction: closed, its dropdown opens (el
-    // taking focus, as a click gives); open, it closes unchanged. No mouse
-    // or click event fires. False when el isn't an emulated <select>.
-    toggle: (el) => {
-      if (live() && open.el === el) { close(false); return true; }
-      if (!isMenu(el)) return false;
-      el.focus();
-      openMenu(el);
-      return true;
-    },
     // option is the highlighted option while el's dropdown is open (its
     // label, its position among el's options, whether it is el's current
     // value or disabled, and the count of macOS menu items: options and
