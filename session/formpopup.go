@@ -33,10 +33,15 @@ import (
 // field with the highlighted row's value, firing input then change, and
 // closing it: AutofillAgent::AcceptDataListSuggestion, the last address of
 // a multiple email field replaced); the page gets none of these. Tab fills
-// the field too, and goes on to the page (focus moves). Another key closes
-// the popup and goes to the page: Chrome refilters it as the text changes,
-// which isn't simulated. Focus leaving the field closes it. A row is named
-// as Chrome names it for assistive technology
+// the field too, and goes on to the page (focus moves). Other keys go to
+// the page, the popup staying open; a character with Control, Alt or Meta
+// closes it. As the field's text changes (typing, Backspace, Delete: its
+// input event), the rows are filtered again by the same rule, as Chrome
+// refilters its popup: the rows are rebuilt with none highlighted (NVDA's
+// focus the field again; PopupViewViews::OnSuggestionsChanged); an empty
+// value, a caret not at the end or selected text, or no row left closes it
+// (AutofillAgent::ShowSuggestions). Focus leaving the field closes it. A row
+// is named as Chrome names it for assistive technology
 // (GetVoiceOverStringFromSuggestion): the option's value, then its label
 // when that differs from the value (GetDataListOptions), joined by a
 // space; it is a list box option in an unnamed list box (PopupRowView,
@@ -259,13 +264,35 @@ const formPopupJS = `(() => {
     else nvda();
   };
   const close = () => { open = null; nvda(); };
+  // refilter filters the open suggestions again as the field's text changes
+  // (Chrome's popup refiltering as you type), by the rule that opened them.
+  // Chrome rebuilds the rows (PopupViewViews::OnSuggestionsChanged,
+  // CreateSuggestionViews) with none selected, so no row is highlighted
+  // (NVDA's focus back on the field). AutofillAgent::ShowSuggestions closes
+  // the popup when the value is empty (ShouldAutofillOnEmptyValues) or the
+  // caret isn't at the end or text is selected (RequiresCaretAtEnd); so does
+  // no row left. Fields without a selection (email, number) skip the caret test.
+  const refilter = () => {
+    const p = open, el = p.el, rows = suggestions(el);
+    const caretOff = el.selectionStart !== null && (el.selectionStart !== el.selectionEnd || el.selectionEnd !== el.value.length);
+    if (!rows.length || !el.value || caretOff) { close(); return; }
+    p.rows = rows;
+    p.hi = -1;
+    nvda();
+  };
+  window.addEventListener('input', (e) => {
+    if (live() && open.kind === 'datalist' && e.composedPath()[0] === open.el) refilter();
+  }, true);
   const datalistKey = (e) => {
     const k = e.key, n = open.rows.length;
     const takes = ['ArrowDown', 'ArrowUp', 'PageUp', 'PageDown', 'Escape'].includes(k) || (k === 'Enter' && open.hi >= 0 && !mods(e));
     if (!takes) {
       if (e.type !== 'keydown') return;
       if (k === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) { accept(); return; }
-      if (k.length === 1 || k === 'Backspace' || k === 'Delete') close();
+      // A printable key, Backspace or Delete reach the field, the popup
+      // staying open: its input event refilters the rows (refilter). A
+      // character with Control, Alt or Meta closes it.
+      if (k.length === 1 && (e.ctrlKey || e.altKey || e.metaKey)) close();
       return;
     }
     e.preventDefault();

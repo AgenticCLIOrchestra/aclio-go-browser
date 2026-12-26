@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.426.0] - 2026-12-26
+
+### Added
+- The `<datalist>` suggestions popup stays open as you type and filters its rows again (`refilter` in `session/formpopup.go`), as Chrome refilters its autofill popup. Before, a typed character, Backspace or Delete closed it. Now they reach the field as before, and its `input` event filters the rows by the rule that opened them: every word typed in the option's value or label, with options that have no value and disabled ones left out. Chrome rebuilds the rows with none selected (`PopupViewViews::OnSuggestionsChanged`, `CreateSuggestionViews`), so no row is highlighted after a refilter. The popup closes when the value is empty, when the caret isn't at the end or text is selected (`AutofillAgent::ShowSuggestions`: `ShouldAutofillOnEmptyValues`, `RequiresCaretAtEnd`), or when no row is left. A character with Control, Alt or Meta still closes it
+- NVDA's wording is its own, unchanged: while a row is its focus, typed characters aren't echoed (`speakTypedCharacters` with "Only in edit controls"). After a refilter the field is its focus again and is spoken as a focus change ("Fruit", "combo box", ..., "ap"), and the next ArrowDown enters the list again ("list", "Apple", "1 of 3")
+- VoiceOver keeps echoing the typing; when a refilter clears the highlight it hears the field again, and the next ArrowDown enters the narrowed list
+- Tests: `TestE2EDatalistSuggestions` covers typing with the popup open, Backspace widening the list, an empty value, a caret not at the end, and no row left closing it, with VoiceOver's feed at each step. The README no longer lists refiltering as not simulated
+
 ## [0.425.0] - 2026-12-26
 
 ### Added
@@ -6002,6 +6010,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.426.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.425.0...v0.426.0
 [0.425.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.1...v0.425.0
 [0.424.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.0...v0.424.1
 [0.424.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.423.0...v0.424.0

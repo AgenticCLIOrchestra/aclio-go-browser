@@ -110,20 +110,44 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 		{"ArrowDown", []string{"list", "Banana Yellow", "1 of 1"}, append([]string{"list box", "1 item"}, voRow("Banana Yellow", "1 of 1")...), ""},
 		{"Escape", field("Banana"), voField("Banana"), ""},
 	})
-	// Typing closes it (NVDA's focus back on the field, with the character
-	// typed); a text no suggestion matches opens nothing.
-	browseStep(t, b, press("ArrowDown"))
-	if nvda, vo, _ := browseStep(t, b, press("Backspace")); len(vo) < 2 || vo[0] != "(lower pitch)" || vo[1] != "a" {
-		t.Errorf("Backspace with the suggestions open: NVDA %q, VoiceOver %q", nvda, vo)
-	}
-	browseStep(t, b, typeKeys("a"))
-	browseStep(t, b, press("ArrowDown"))
-	if nvda, vo, _ := browseStep(t, b, typeKeys("x")); !slices.Equal(nvda, field("Bananax")) || !slices.Equal(vo, append([]string{"x"}, voField("Bananax")...)) {
-		t.Errorf("typing with the suggestions open: NVDA %q, VoiceOver %q", nvda, vo)
-	}
-	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"Bananax"}) || len(vo) != 0 {
+	// Typing keeps it open and refilters it, with no row highlighted (Chrome
+	// rebuilds the rows, PopupViewViews::OnSuggestionsChanged), so the field is
+	// NVDA's focus again. NVDA echoes no character while a row is its focus
+	// (speakTypedCharacters, only in edit controls); VoiceOver echoes the
+	// typing. No row left closes it.
+	browseStep(t, b, js(`(() => {
+  document.getElementById('f').value = '';
+  for (const v of ['Grape', 'Apricot']) { const o = document.createElement('option'); o.value = v; document.getElementById('fruits').append(o); }
+  ev.length = 0;
+})()`))
+	runPopupSteps(t, b, "datalist refiltered", []popupStep{
+		{"ArrowDown", []string{"list", "Apple", "1 of 5"}, append([]string{"list box", "5 items"}, voRow("Apple", "1 of 5")...), ""},
+		// The rows are rebuilt with none highlighted: the field is NVDA's focus.
+		{"a", field("a"), append([]string{"a"}, voField("a")...), "input a"},
+		{"p", []string{"p"}, []string{"p"}, "input ap"},
+		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, append([]string{"list box", "3 items"}, voRow("Apple", "1 of 3")...), ""},
+		{"ArrowDown", []string{"Grape", "2 of 3"}, voRow("Grape", "2 of 3"), ""},
+		// Backspace widens it, none highlighted again.
+		{"Backspace", field("a"), append([]string{"(lower pitch)", "p"}, voField("a")...), "input a"},
+		{"ArrowDown", []string{"list", "Apple", "1 of 4"}, append([]string{"list box", "4 items"}, voRow("Apple", "1 of 4")...), ""},
+		{"x", field("ax"), append([]string{"x"}, voField("ax")...), "input ax"},
+	})
+	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"ax"}) || len(vo) != 0 {
 		t.Errorf("ArrowDown with no suggestion left: NVDA %q, VoiceOver %q", nvda, vo)
 	}
+	// An empty value closes it (ShouldAutofillOnEmptyValues).
+	browseStep(t, b, js(`(() => { document.getElementById('f').value = 'a'; ev.length = 0; })()`))
+	browseStep(t, b, press("ArrowDown"))
+	runPopupSteps(t, b, "datalist emptied", []popupStep{
+		{"Backspace", field("blank"), []string{"(lower pitch)", "a", "Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, "input "},
+	})
+	// A caret not at the end closes it (RequiresCaretAtEnd).
+	browseStep(t, b, js(`(() => { const f = document.getElementById('f'); f.value = 'a'; ev.length = 0; })()`))
+	browseStep(t, b, press("ArrowDown"))
+	browseStep(t, b, press("Home"))
+	runPopupSteps(t, b, "datalist caret", []popupStep{
+		{"r", field("ra"), append([]string{"r"}, voField("ra")...), "input ra"},
+	})
 	// Tab fills the field with the highlighted one and goes on.
 	browseStep(t, b, js(`(() => { const f = document.getElementById('f'); f.value = ''; ev.length = 0; })()`))
 	browseStep(t, b, press("ArrowDown"))
