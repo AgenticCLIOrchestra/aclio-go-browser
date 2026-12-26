@@ -591,7 +591,7 @@ func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	p.NVDASettings = &s
 	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `"Focus" is the default.`) ||
 		!strings.Contains(got, "A page that loads, and the page you start on, start in focus mode, not browse mode.") ||
-		strings.Contains(got, "On the page you start on, NVDA is in") {
+		strings.Contains(got, "NVDA puts the page you start on") {
 		t.Errorf("enableOnPageLoad off: the start page's focus mode not in the prompt (err %v)", err)
 	}
 	// NVDA's 0 characters a line: no limit.

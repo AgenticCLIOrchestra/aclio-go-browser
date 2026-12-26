@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   The element focused as announcing started was spoken then, so the fake gainFocus doesn't speak it again. Nothing happens on a blank tab, on a page still loading (its load does it), or when the document already had its first focus.
 - VoiceOver is unchanged: only NVDA state changes and only NVDA items are added (no `voPageLoad` or `voTabEntered`), so its start-page feed is the same
-- The agent prompt no longer calls Focus the default. With browse mode allowed and `EnableOnPageLoad` on, `nvdaModeGuide` says the start page is in Browse mode (Focus in a field). With `EnableOnPageLoad` off, it still says `"Focus" is the default.`, and the settings line now covers the start page. `nvdaChangeMode`'s schema description changed to match (golden files updated)
+- The agent prompt no longer calls Focus the default. With browse mode allowed and `EnableOnPageLoad` on, `nvdaModeGuide` says NVDA puts the start page in Browse mode by itself (Focus in a field) and that the snapshot says which mode it is in. With `EnableOnPageLoad` off, it still says `"Focus" is the default.`, and the settings line now covers the start page. `nvdaChangeMode`'s schema description changed to match (golden files updated)
 - Tests: new `TestE2EStartPageFirstFocus` (browse mode, sound, title and say all, quick navigation right after, a second call silent, a focused field in focus mode spoken once, `EnableOnPageLoad` off, focus-only modes, VoiceOver's feed the same as without it); `TestScreenReaderGuideFollowsPreset` and `TestNVDAReadingSettingsInPrompt` check the prompt. README updated
 
 ## [0.422.2] - 2026-12-26
