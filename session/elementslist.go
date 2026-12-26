@@ -577,7 +577,13 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 	// Move to report and move (ElementsListDialog.onAction): the focus the
 	// page moved to meanwhile is heard first.
 	if held, ok := releaseBackgroundFocus(st); ok && backgroundFocusMoved(held, a.last) {
+		from := len(a.said)
 		focusAgainNVDA(a)
+		if button == ctlMove {
+			// move() begins with speech.cancelSpeech(): the focus just heard
+			// is cut off before the element is reported. Activate doesn't cancel.
+			cutOffNVDA(a, from, len(a.said))
+		}
 	}
 	n := d.elements[d.selected].node
 	if button == ctlActivate {

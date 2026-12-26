@@ -292,4 +292,23 @@ func TestE2ENVDAWindowFocusAfterClose(t *testing.T) {
 	if !cut || NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("Escape: want the line cut off and focus mode, got %+v (mode %s)", said, NVDAMode(b))
 	}
+
+	// Move to: the field is heard, then cut off by move()'s cancelSpeech, and
+	// the link is reported after it.
+	setUp()
+	Perform(b, []action.Action{press("Alt+M")})
+	time.Sleep(300 * time.Millisecond)
+	said = TakeAnnouncements(b)
+	fieldCut, linkAfter := false, false
+	for _, s := range said {
+		if s.NVDA && s.Text == "Email" {
+			fieldCut = s.NVDACutOff
+		}
+		if s.NVDA && s.Text == "Zebra" && !s.NVDACutOff {
+			linkAfter = true
+		}
+	}
+	if !fieldCut || !linkAfter {
+		t.Errorf("Move to: want the field cut off and the link said, got %+v", said)
+	}
 }
