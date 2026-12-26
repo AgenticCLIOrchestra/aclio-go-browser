@@ -603,11 +603,12 @@ then "web content", whatever NVDA's mode, its cursor moving to the page when
 it was on the element that lost focus (not measured: low confidence).
 
 Tab on the page's last control (or Shift+Tab on its first) runs off the
-page: Chrome moves focus to its address bar, all of it selected. VoiceOver
-says the address bar there, as on Command+L: "Address and search bar", the
+page: in Chrome focus moves to its address bar, all of it selected, and VoiceOver
+says it, as on Command+L: "Address and search bar", the
 page's address, "edit text", then the address and "selected", not the page
-(read from Chromium's source, not recorded: medium confidence); its cursor
-leaves the control. NVDA's speech for this case is unchanged ("<title>
+(read from Chromium's source, not recorded: medium confidence). Only that speech is
+simulated: focus stays in the page and VoiceOver's cursor stays where it was, so typing, Enter, Command+L and
+Escape after it still act on the page, not on an address bar. NVDA's speech for this case is unchanged ("<title>
 document" in focus mode, nothing in browse mode), and the next Tab (Shift+Tab)
 goes back into the page, to its first (last) control, as from Chrome's
 address bar.

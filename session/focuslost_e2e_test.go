@@ -242,8 +242,8 @@ func TestE2EFocusLostDialogClosed(t *testing.T) {
 // bar, which Chromium's TakeFocus moves focus to (tabOffVO): "Address and
 // search bar", the address, "edit text", the address, "selected", not the
 // web area. NVDA's feed is as before VoiceOver said it: nothing in browse
-// mode, "<title> document" in focus mode. Its cursor leaves the control, its
-// VO+ArrowRight going to the page's first item; the next key press (key
+// mode, "<title> document" in focus mode. Only the speech is simulated (the
+// cursor stays, focus stays in the page); the next key press (key
 // again) goes back into the page, to the control next (again), as Chrome's
 // Tab from the address bar does.
 func tabOffPage(t *testing.T, page, title, key, again string) {
@@ -274,9 +274,6 @@ func tabOffPage(t *testing.T, page, title, key, again string) {
 		}
 		if omniboxFocused(b) {
 			t.Errorf("%s mode, %s off the page: the simulated address bar has focus", mode, key)
-		}
-		if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Top", "heading level 1"}) {
-			t.Errorf("%s mode, VO+ArrowRight after %s off the page: VoiceOver %q, want the page's first item", mode, key, vo)
 		}
 		nvda, vo, _ = browseStep(t, b, press(key))
 		if want := []string{again, "button"}; !reflect.DeepEqual(nvda, want) || len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) {

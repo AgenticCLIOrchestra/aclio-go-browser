@@ -708,19 +708,19 @@ func focusLostVO(a *announcer, lostID int) {
 // (sayChromeFieldVO): "Address and search bar", the address, "edit text",
 // then the address and "selected". Read from Chromium's source, not
 // recorded: medium confidence. The web area's speech (focusLostVO) isn't
-// said. The cursor leaves the page item focus left, as focusLostVO's does,
-// and isn't put in Chrome's window (vowindow.go): the simulation keeps focus
-// in the page for the next keys (NVDA's feed and key routing stay as they
-// were, st.omnibox unset), the next Tab reaching the page's first element as
+// said. Only VoiceOver's speech is simulated: focus stays in the page
+// (st.omnibox unset), so NVDA's feed and key routing stay as they were.
+// Typing, Enter, Command+L and Escape after it still act on the page, and
+// VoiceOver's cursor stays where it was (not moved into Chrome's window,
+// vowindow.go); only the next Tab reaches the page's first element, as
 // Chrome's Tab from the address bar does.
-func tabOffVO(a *announcer, lostID int) {
+func tabOffVO(a *announcer) {
 	if a.cdp == nil || a.page == nil {
 		return
 	}
 	jd := &jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL())), focus: jsField}
 	jsSelectAll(jd, true)
 	sayChromeFieldVO(a, jd) // a throwaway field: Chrome's address bar isn't focused in the simulation
-	voCursorOffLost(a, lostID)
 }
 
 // voCursorOffLost moves VoiceOver's cursor off the item it was on when that
