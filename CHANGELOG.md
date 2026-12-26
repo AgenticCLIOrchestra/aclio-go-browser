@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.422.1] - 2026-12-26
+
+### Fixed
+- NVDA now reads an alert's message text wherever it speaks the alert as an object, as its Dialog behaviour gives it. Chromium exposes `role="alert"` as ROLE_SYSTEM_ALERT (`ax_platform_node_win.cc`), and NVDA gives every such object the `behaviors.Dialog` overlay (IAccessible's `_staticMap`, ia2Web's `findExtraOverlayClasses`; only an ARIA `dialog` / `tabpanel` has it removed, #2390 / #4638), whose description is `getDialogText`'s when the object has none of its own, kept by `getObjectSpeech` for FOCUSENTERED. So focus mode entering `<div role="alert"><p>Unsaved</p><button>Save</button></div>` (or a script focusing the button while focus mode is held) says "alert", "Unsaved", "Save", "button", where it said no "Unsaved". Before, only the live alert event (`sayAlertNVDA`) read that text
+  - Focus ancestors: `dialogDescriptions` (`session/snapshot.go`) gives an alert with no description its text in the new `ContextItem.NVDADialogText`, with the same budget; a native `<dialog>` and an `alertdialog` keep theirs in `Description`, a `role="dialog"` none. `presentableNVDA` still looks at `Description` alone, so which ancestors NVDA presents doesn't change (an alert always was)
+  - The object itself: the new `FocusedElement.NVDADialogText` (`objectDialogText`) holds the text of a focused alert, alert dialog or native `<dialog>` with no description, and of the one NVDA+Tab, object navigation (NVDA+Numpad5, the moves, to focus, to the mouse) and NVDA+B's walk speak (`withDialogText`): "alert", "Timed out". The new `nvdaDescription` (`preset/announce_nvda.go`) reads it after the object's own description in NVDA's object speech and braille (with Report object descriptions on)
+  - Browse mode is unchanged: its line and focus speech come from the buffer, which has no Dialog description
+- VoiceOver is unchanged: `NVDADialogText` is read only by NVDA, so VoiceOver's speech, braille and entered-context comparison (`sameContext`, which compares `Description`) ignore it, and an alert's text changing between two focus moves inside it doesn't enter it again
+- Tests: `TestAnnounceNVDAContext` (an alert entered, descriptions off, its own description, its text changing, VoiceOver's speech, braille and entered context pinned), `TestNVDAReportFocus` and `TestNVDASayAllObject` (a focused alert and alert dialog); `TestE2ELiveRegionNVDARules`' "alert with focus in it" runs in focus mode, the session's default, and now expects the text, with a new browse-mode variant without it and a focused alert; new `TestE2ESpeakForegroundAlert` (NVDA+B, NVDA+Numpad2, NVDA+Numpad5 and the browse mode line). README updated
+
 ## [0.422.0] - 2026-12-26
 
 ### Added
@@ -5932,6 +5942,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.422.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.0...v0.422.1
 [0.422.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.421.1...v0.422.0
 [0.421.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.421.0...v0.421.1
 [0.421.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.2...v0.421.0

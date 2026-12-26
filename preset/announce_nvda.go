@@ -979,16 +979,27 @@ func descendantContextNVDA(ad *ActiveDescendant) []ContextItem {
 // focusable.
 func nvdaFocusAncestorOf(fe *FocusedElement) ContextItem {
 	return ContextItem{
-		Role: deref(fe.Role), Name: deref(fe.Name), Description: deref(fe.Description),
+		Role: deref(fe.Role), Name: deref(fe.Name), Description: deref(fe.Description), NVDADialogText: fe.NVDADialogText,
 		DescriptionFromAria: fe.DescriptionFromAria, State: fe.AXState, ChromeRole: fe.ChromeRole,
 		NodeID: fe.NodeID, NVDAPosInSet: fe.NVDAPosInSet, NVDASetSize: fe.NVDASetSize,
 		TableCell: fe.TableCell, Focusable: true,
 	}
 }
 
+// nvdaDescription is e's description as NVDA reads it as an object: its
+// own, or with none, the message text its Dialog overlay gives it
+// (Dialog._get_description, getDialogText; element.nvdaDialogText), which
+// the session sets for an alert, alert dialog or native <dialog>.
+func nvdaDescription(e element) string {
+	if e.description != "" {
+		return e.description
+	}
+	return e.nvdaDialogText
+}
+
 // contextElement is ancestor c as an element.
 func contextElement(c ContextItem) element {
-	return element{role: c.Role, name: c.Name, description: c.Description, state: c.State, cell: c.TableCell}
+	return element{role: c.Role, name: c.Name, description: c.Description, nvdaDialogText: c.NVDADialogText, state: c.State, cell: c.TableCell}
 }
 
 // focusEnteredNVDA is what NVDA does as focus enters ancestor c under s
@@ -1031,8 +1042,10 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 		out = appendNonEmpty(out, word)
 	}
 	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocus)...)
-	if (s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria)) && c.Description != c.Name {
-		out = appendNonEmpty(out, c.Description)
+	// An alert with no description of its own: its message text, its
+	// Dialog overlay's description (nvdaDescription).
+	if d := nvdaDescription(e); (s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria)) && d != c.Name {
+		out = appendNonEmpty(out, d)
 	}
 	if r.kind == "LIST" && s.ReportKeyboardShortcuts {
 		out = appendNonEmpty(out, NVDAKeyboardShortcuts(loc, &s, deref(c.State.KeyShortcuts)))
@@ -1248,9 +1261,10 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	// off (getObjectPropertiesSpeech's descriptionFrom, with
 	// reportAriaDescription). One equal to the name, whatever its source,
 	// isn't spoken: getObjectPropertiesSpeech drops it "to prevent duplicate
-	// speech" for every reason but CHANGE.
-	if (s.ReportObjectDescriptions || (s.ReportAriaDescription && e.state.DescriptionFromAria)) && e.description != e.name {
-		out = appendNonEmpty(out, e.description)
+	// speech" for every reason but CHANGE. An alert, alert dialog or native
+	// <dialog> with none of its own has its message text (nvdaDescription).
+	if d := nvdaDescription(e); (s.ReportObjectDescriptions || (s.ReportAriaDescription && e.state.DescriptionFromAria)) && d != e.name {
+		out = appendNonEmpty(out, d)
 	}
 	if s.ReportKeyboardShortcuts {
 		out = appendNonEmpty(out, NVDAKeyboardShortcuts(loc, &s, deref(e.state.KeyShortcuts)))

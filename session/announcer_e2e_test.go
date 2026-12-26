@@ -1017,9 +1017,25 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 	expect("alert with a heading alone", `document.body.insertAdjacentHTML('beforeend', '<div role="alert"><h2>Failed</h2></div>')`,
 		[]string{voSoundAlert, "Failed"}, []string{"alert", "Failed", "heading", "level 2"})
 	// Focus moved into the alert as it was inserted: NVDA reports the focus
-	// (entering the alert), not the alert with its text.
+	// (entering the alert), not its alert event. In focus mode (the
+	// session's default) focus entering the alert speaks it as an object,
+	// with its Dialog overlay's description, its message text; VoiceOver
+	// hears no more.
 	expect("alert with focus in it", `document.body.insertAdjacentHTML('beforeend', '<div role="alert" id="fa"><p>Unsaved</p><button>Save</button></div>'); document.querySelector('#fa button').focus()`,
-		[]string{"alert", "Save", "button", voSoundAlert, "Unsaved Save"}, []string{"alert", "Save", "button"})
+		[]string{"alert", "Save", "button", voSoundAlert, "Unsaved Save"}, []string{"alert", "Unsaved", "Save", "button"})
+	// In browse mode the focus is read from the buffer (speakTextInfo),
+	// whose alert field has no Dialog description: no message text.
+	do(t, b, js(`document.activeElement.blur()`), action.Action{Type: action.TypeNVDAChangeMode, Data: action.NVDAChangeMode{Mode: action.NVDAModeBrowse}})
+	heardBoth(t, b, "", 700*time.Millisecond)
+	expect("alert with focus in it, browse mode", `document.body.insertAdjacentHTML('beforeend', '<div role="alert" id="fb"><p>Unsent</p><button>Send</button></div>'); document.querySelector('#fb button').focus()`,
+		[]string{"alert", "Send", "button", voSoundAlert, "Unsent Send"}, []string{"Send", "button"})
+	do(t, b, action.Action{Type: action.TypeNVDAChangeMode, Data: action.NVDAChangeMode{Mode: action.NVDAModeFocus}})
+	TakeAnnouncements(b)
+	// The focus itself an alert, in focus mode: its message text after
+	// "alert", as its description. VoiceOver says what it did before.
+	expect("alert set up", `document.body.insertAdjacentHTML('beforeend', '<button id="fd">Go</button><div role="alert" tabindex="-1" id="fc"><p>Timed out</p></div>'); document.getElementById('fd').focus()`,
+		[]string{"Go", "button", voSoundAlert, "Timed out"}, []string{"Go", "button", "alert", "Timed out"})
+	expect("focused alert", `document.getElementById('fc').focus()`, []string{"alert", "You are currently on an alert."}, []string{"alert", "Timed out"})
 	expect("region set up", `document.body.insertAdjacentHTML('beforeend', '<div aria-live="polite" id="r">Hello</div>')`, nil, nil)
 	expect("text appended", `document.getElementById('r').append(' world')`, []string{"world"}, []string{"Hello world"})
 	// One text node for two with the same text: no change to NVDA, nor to

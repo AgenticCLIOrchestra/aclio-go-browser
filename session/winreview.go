@@ -1396,7 +1396,7 @@ func navigateToFocusIn(a *announcer, st *nvdaState, buf *vbuf) {
 	}
 	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, to)
-	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), objectElement(buf, to), nil)...)
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), withDialogText(a, objectElement(buf, to)), nil)...)
 }
 
 // navUpToChrome is NVDA+Numpad8 from the page's document root: up into

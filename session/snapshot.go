@@ -426,6 +426,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement, d, adD
 	fe.VoiceOverClickable = voClickable(s, id, ax.NodeID, ax.Role, ax.ChromeRole, ax.State)
 	contextAriaDescriptions(s, fe.Context, ax.ContextIDs)
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
+	fe.NVDADialogText = objectDialogText(s, derefString(ax.Role), ax.NodeID, derefString(ax.Description))
 	contextAttributes(s, fe.Context, ax.ContextIDs)
 	contextExtras(s, fe.Context, ax.ContextIDs, ax.ContextDetails, 0)
 	axExtras(s, ax, &fe.AXState)
@@ -669,18 +670,53 @@ func contextExtras(s playwright.CDPSession, ctx []preset.ContextItem, ids []int,
 // as its description: NVDA's Dialog behaviour, which its Chrome support
 // keeps for a native <dialog> and role="alertdialog" but drops for
 // role="dialog" (ia2Web, "#2390: Don't try to calculate text for ARIA
-// dialogs").
+// dialogs"). An alert (role="alert", Chromium's ROLE_SYSTEM_ALERT, which
+// NVDA always gives the Dialog overlay: IAccessible's _staticMap, ia2Web's
+// findExtraOverlayClasses) gets its text too, in NVDADialogText, which
+// only NVDA reads: VoiceOver's context comparison (sameContext) looks at
+// Description, and an alert's text changes as it lives.
 func dialogDescriptions(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
-		if ctx[i].Description != "" || (ctx[i].Role != "dialog" && ctx[i].Role != "alertdialog") || i >= len(ids) {
+		if ctx[i].Description != "" || i >= len(ids) {
 			continue
 		}
-		if ctx[i].Role == "dialog" && explicitRole(s, ids[i], "dialog") {
-			continue
+		switch ctx[i].Role {
+		case "alert":
+			budget := 200
+			ctx[i].NVDADialogText = strings.Join(dialogText(s, ids[i], &budget), " ")
+		case "dialog", "alertdialog":
+			if ctx[i].Role == "dialog" && explicitRole(s, ids[i], "dialog") {
+				continue
+			}
+			budget := 200
+			ctx[i].Description = strings.Join(dialogText(s, ids[i], &budget), " ")
 		}
-		budget := 200
-		ctx[i].Description = strings.Join(dialogText(s, ids[i], &budget), " ")
 	}
+}
+
+// objectDialogText is the message text NVDA's Dialog overlay gives the
+// object with role role and backendNodeId id as its description, when it
+// has no description of its own (desc empty; Dialog._get_description): an
+// alert's, an alert dialog's or a native <dialog>'s (not a role="dialog",
+// whose Dialog ia2Web removes, #2390), "" for any other object. NVDA says
+// it wherever it speaks the object as an object (focus, NVDA+Tab, object
+// navigation, NVDA+B), so it goes in FocusedElement.NVDADialogText, which
+// VoiceOver ignores.
+func objectDialogText(s playwright.CDPSession, role string, id int, desc string) string {
+	if desc != "" || id == 0 {
+		return ""
+	}
+	switch role {
+	case "alert", "alertdialog":
+	case "dialog":
+		if explicitRole(s, id, "dialog") {
+			return ""
+		}
+	default:
+		return ""
+	}
+	budget := 200
+	return strings.Join(dialogText(s, id, &budget), " ")
 }
 
 // explicitRole reports whether the element with backendNodeId id has role

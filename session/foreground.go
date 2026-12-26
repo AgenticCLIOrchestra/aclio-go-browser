@@ -156,6 +156,9 @@ func foregroundObjects(a *announcer, st *nvdaState) (foreground, bool, error) {
 		return foreground{}, false, err
 	}
 	fg := foreground{what: "the page's document", objs: pageObjects(buf), buf: buf}
+	for _, o := range fg.objs {
+		withDialogText(a, o.fe) // an alert's or dialog's message text, as its description
+	}
 	if passingThrough(st) && !st.noDoc && len(fg.objs) > 0 && buf.nodes[fg.objs[0].node].internal == "RootWebArea" {
 		// getObjectSpeech drops the root's text content only while browse
 		// mode is on.

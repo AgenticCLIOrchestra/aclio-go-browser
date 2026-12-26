@@ -262,8 +262,10 @@ func nvdaBrailleProperties(loc *nvdalocale.Locale, s NVDASettings, e element, r 
 	if e.state.Invalid != nil {
 		out = appendNonEmpty(out, deref(e.state.ErrorMessage))
 	}
-	if (s.ReportObjectDescriptions || (s.ReportAriaDescription && e.state.DescriptionFromAria)) && e.description != e.name {
-		out = appendNonEmpty(out, e.description)
+	// The Dialog overlay's description too (NVDAObjectRegion reads
+	// obj.description; nvdaDescription).
+	if d := nvdaDescription(e); (s.ReportObjectDescriptions || (s.ReportAriaDescription && e.state.DescriptionFromAria)) && d != e.name {
+		out = appendNonEmpty(out, d)
 	}
 	out = appendNonEmpty(out, nvdaBrailleDetails(loc, e.state.Details))
 	if s.ReportKeyboardShortcuts {
