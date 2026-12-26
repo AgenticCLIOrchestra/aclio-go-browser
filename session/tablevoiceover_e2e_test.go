@@ -401,7 +401,8 @@ func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 }
 
 // The VoiceOver cursor in a data table: interacting lands on its first
-// cell; VO-Right / VO-Left move along the row (passing a blank column),
+// cell; VO-Right / VO-Left move along the row (stopping in a blank column
+// at the default table verbosity, High, passing it at Low),
 // VO-Down / VO-Up up and down the column, each cell said with what changed
 // ("row R of N" and the row's header, the column's header, the text, then
 // "column C of M"; a header cell with no "column header"); the table's edge
@@ -449,7 +450,11 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "3 columns, 2 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column 1 of 3", onIn("column header", "table")}, ""},
 		{"VO+ArrowDown", []string{"row 2 of 2", "1"}, ""},
-		{"VO+ArrowRight", []string{"C", "3", "column 3 of 3"}, ""}, // the blank column passed over
+		// The table verbosity is High by default (the default speech
+		// verbosity's): the cursor stops in the blank column, said as any
+		// empty cell is.
+		{"VO+ArrowRight", []string{"column 2 of 3"}, ""},
+		{"VO+ArrowRight", []string{"C", "3", "column 3 of 3"}, ""},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 {
@@ -465,8 +470,10 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 
 	// "Speak header when navigating across a table row" off: the cursor
 	// moving across a row leaves the column header out, moving up its
-	// column doesn't change it; VO+C still says it.
+	// column doesn't change it; VO+C still says it. The table control at Low
+	// (Additional options): the blank column is passed over.
 	SetVoiceOverTableRowHeader(b, false)
+	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlTable: {Verbosity: preset.VoiceOverControlLow}})
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -564,7 +571,8 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 // "sort down"), NVDA its own "sorted ascending"; VO-Vertical Line (VO+|)
 // takes the VoiceOver cursor to the button in its column's header, or to a
 // sortable header without one, and plays the not-found sound in a column
-// with neither, or off a table's cells. VO-Space then presses the button.
+// with neither, or off a table's cells. VO-Space then presses the button. VO-Vertical Line
+// again on the button goes back to the cell it left.
 func TestE2EVoiceOverSortButton(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Books</title>
@@ -591,6 +599,10 @@ func TestE2EVoiceOverSortButton(t *testing.T) {
 		{"VO+|", []string{"Title", "column header", "sort up", "Title", "button", onIn("button", "table"), "To click this button, press Control-Option-Space."},
 			[]string{"Books", "table", "Title", "column header", "sorted ascending", "row 1", "column 1", "Title", "button"}, "sort button"},
 		{"VO+Space", nil, []string{"sorted descending"}, "default action"},
+		// VO+| again, the cursor still on the button: back to the cell it
+		// left, said as the table cursor says a cell.
+		{"VO+|", []string{"row 2 of 3", "Alpha"}, nil, "back to the cell"},
+		{"VO+ArrowUp", []string{"row 1 of 3", "Title", "sort down", onIn("column header", "table")}, nil, ""},
 		{"VO+ArrowRight", []string{"Year", "column 2 of 3", "sort down", onIn("column header", "table")}, nil, ""},
 		{"VO+ArrowRight", []string{"Notes", "column 3 of 3", onIn("column header", "table")}, nil, ""},
 		{"VO+|", []string{voSoundNotFound}, nil, "found no sort button"}, // an unsortable column
@@ -608,6 +620,72 @@ func TestE2EVoiceOverSortButton(t *testing.T) {
 	}
 	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "sorted" {
 		t.Errorf("VO+Space on the sort button: title %v (%v), want it clicked", title, err)
+	}
+}
+
+// In a table with row headers too, VO-Vertical Line opens a menu of the
+// cell's column header and row header (Apple: "If a row header also exists,
+// pressing VO-Vertical Line displays a menu where you choose a column or row
+// header"): VO-Right / VO-Left move through it, each said by its text and
+// role, Space goes to the chosen header's sort button, Escape closes it, the
+// cursor staying; while it is open the keys go to it. VO-Vertical Line again
+// on that button goes back to the cell; moving off the header any other way
+// forgets the cell. NVDA hears only the focus moves.
+func TestE2EVoiceOverSortHeaderMenu(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Scores</title>
+<table><caption>Scores</caption>
+<tr><th>Name</th><th><button onclick="document.title = 'math'">Math</button></th></tr>
+<tr><th scope="row"><button onclick="document.title = 'ann'">Ann</button></th><td>90</td></tr>
+<tr><th scope="row">Bob</th><td>70</td></tr>
+</table>`), "/")
+	const hint = "To click this button, press Control-Option-Space."
+	menu := []string{"Headers", "Math", "column header"}
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+		result   string
+	}{
+		{"VO+ArrowRight", []string{"Scores", "table", "2 columns, 3 rows", onPage("table"), "To enter this table, press Control-Option-Shift-Down Arrow."}, nil, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column 1 of 2", onIn("column header", "table")}, nil, "first cell"},
+		{"VO+ArrowDown", []string{"row 2 of 3", "Ann", onIn("row header", "table")}, nil, ""},
+		{"VO+ArrowRight", []string{"Math", "90", "column 2 of 2"}, nil, ""},
+		{"VO+|", menu, nil, "header menu"},
+		{"ArrowDown", nil, nil, "is open"}, // keys go to the menu
+		{"Escape", nil, nil, "stayed"},
+		{"VO+|", menu, nil, "header menu"}, // the cursor stayed on the cell
+		{"VO+ArrowRight", []string{"Ann", "row header"}, nil, "row header"},
+		{"VO+ArrowRight", nil, nil, "no header that way"},
+		{"VO+ArrowLeft", []string{"Math", "column header"}, nil, "column header"},
+		{"VO+ArrowRight", []string{"Ann", "row header"}, nil, "row header"},
+		// Focus follows onto the button, entering only the header.
+		{"Space", []string{"Ann", "row header", "Ann", "button", onIn("button", "table"), hint},
+			[]string{"Scores", "table", "Ann", "row header", "row 2", "Name", "column 1", "Ann", "button"}, "row header chosen"},
+		{"VO+Space", nil, nil, "default action"},
+		// VO+| again: back to the cell, said as the table cursor says it.
+		{"VO+|", []string{"Math", "90", "column 2 of 2"}, nil, "back to the cell"},
+		{"VO+|", menu, nil, "header menu"},
+		{"VO+Space", []string{"Math", "column header", "Math", "button", onIn("button", "table"), hint},
+			[]string{"Math", "column header", "row 1", "column 2", "Math", "button"}, "column header chosen"},
+		// Moving off the header any other way forgets the cell: back on the
+		// header, VO+| jumps to its button again.
+		{"VO+ArrowLeft", []string{"Name", "column 1 of 2", onIn("column header", "table")}, nil, ""},
+		{"VO+ArrowRight", []string{"Math", "column 2 of 2", onIn("column header", "table")}, nil, ""},
+		{"VO+|", []string{"Math", "button", onIn("button", "table"), hint}, nil, "sort button in the column header"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.vo) && !(len(vo) == 0 && len(c.vo) == 0) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("%s: result %q, want it to say %q", c.key, results, c.result)
+		}
+	}
+	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "ann" {
+		t.Errorf("VO+Space on the row header's button: title %v (%v), want it clicked", title, err)
 	}
 }
 
@@ -632,7 +710,8 @@ func TestE2EVoiceOverSpaceOnCellWithFocusedButton(t *testing.T) {
 
 // TestE2EVoiceOverUserCommandsTable: a User command set's table command runs
 // only on a table cell (off one it says nothing), and its Text row for VO+C
-// reads the character even on a cell.
+// reads the character even on a cell; its sort command opens the header
+// menu in a table with row headers.
 func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, voTablePage), "/")
@@ -640,6 +719,7 @@ func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
 		{Command: "Read the column header in a table", Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
 		{Command: "Read the character at the cursor phonetically", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
 		{Command: "Read the character in the VoiceOver cursor", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Z"},
+		{Command: "Jump to the sort button in a column header", Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+X"},
 	})
 	_, vo, res := browseStep(t, b, press("VO+Shift+Y"))
 	if len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "isn't on a table cell") {
@@ -667,6 +747,28 @@ func TestE2EVoiceOverUserCommandsTable(t *testing.T) {
 		_, vo, _ = browseStep(t, b, press("VO+Shift+Y"))
 		if len(vo) == 0 || vo[0] != "Math" {
 			t.Errorf("header command press %d after the character command: VoiceOver %q, want the column header", i, vo)
+		}
+	}
+	// The sort command on a User key: the cell's row has a row header, so
+	// it opens the header menu, whose keys work as with VO+|; Math's header
+	// has no sort button, so choosing it finds none and the cursor stays.
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Command+Shift+X", []string{"Headers", "Math", "column header"}, "header menu"},
+		{"VO+ArrowRight", []string{"Ann", "row header"}, "row header"},
+		{"VO+ArrowLeft", []string{"Math", "column header"}, "column header"},
+		{"Space", []string{voSoundNotFound}, "found no sort button in the column header chosen"},
+		{"VO+Shift+Y", []string{"Math"}, ""}, // the cursor stayed on the cell
+	} {
+		nvda, vo, res := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 {
+			t.Errorf("sort command, %s: VoiceOver %q, NVDA %q, want %q and nothing", c.key, vo, nvda, c.want)
+		}
+		if len(res) != 1 || !strings.Contains(res[0], c.result) {
+			t.Errorf("sort command, %s: result %q, want it to say %q", c.key, res, c.result)
 		}
 	}
 }

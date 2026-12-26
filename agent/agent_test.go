@@ -834,6 +834,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 		preset.VoiceOverControlImage:       {Verbosity: preset.VoiceOverControlLow},
 		preset.VoiceOverControlRadioButton: {Verbosity: preset.VoiceOverControlLow},
 		preset.VoiceOverControlText:        {Verbosity: preset.VoiceOverControlLow},
+		preset.VoiceOverControlTable:       {Verbosity: preset.VoiceOverControlMedium},
 	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
@@ -848,6 +849,8 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 		`VoiceOver's speech verbosity for a radio button is "low" (Additional options), but this simulation speaks it as at "high" but for its selection state ("selected" / "unselected"), which VoiceOver leaves out at Low`,
 		`VoiceOver's speech verbosity for text (static text said without a role word) is "low" (Additional options), but this simulation speaks it as at "high" but for "clickable", which VoiceOver leaves out at Low`,
 		`for a control at Default, doesn't say a radio button's selection state`,
+		`VoiceOver's table verbosity is "medium" (Additional options): VO+ArrowRight / VO+ArrowLeft pass over a table's blank columns`,
+		`Below High, unless the table level of Additional options is High, VO+ArrowRight / VO+ArrowLeft pass over a table's blank columns`,
 		"VoiceOver's punctuation level is All here",
 		`VoiceOver's typing echo is "words"`,
 		`VoiceOver says "cap" before a capital letter`,

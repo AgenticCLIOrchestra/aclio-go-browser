@@ -316,7 +316,13 @@ of 3", then "Q1 1,000 column 2 of 3"), with no "column header" or "row
 header". VO+R, VO+C and VO+Shift+T say a cell's row header, column header and "row R
 of N, column C of M"; a sorted header says "sort up" or "sort down" after its
 role (after its column, under the VoiceOver cursor), and VO+| (no Shift) jumps from a cell to the sort button in its column's
-header, which VO+Space then presses ("(sound: not found)" when there is none). VO+Command+= turns VoiceOver's table item grouping, for the table the cursor is on or in only (nothing off a table), on
+header, which VO+Space then presses ("(sound: not found)" when there is none). When the cell's row has a row header
+too, VO+| opens a small header menu instead ("Headers", then "Math", "column header"): VO+ArrowRight / VO+ArrowLeft
+move to the row header ("Ann", "row header") and back, Space (or Return) goes to that header's sort button, Escape
+closes it with the cursor staying; keys go to it while it is open. VO+| again on the sort button, or its header,
+takes the cursor back to the cell it left. A column with nothing in any cell is a stop for VO+ArrowRight /
+VO+ArrowLeft at the table verbosity High (the default, said as an empty cell: "column 2 of 3") and passed over at
+Medium or Low: the "table" level of Additional options, else the default speech verbosity (medium-low confidence). VO+Command+= turns VoiceOver's table item grouping, for the table the cursor is on or in only (nothing off a table), on
 ("Table item grouping on") or off: on, VO+ArrowRight / VO+ArrowLeft take a
 table as one item, said by its name and size ("2 columns, 3 rows"), and step
 over it, and only VO+Shift+ArrowDown goes into its cells.

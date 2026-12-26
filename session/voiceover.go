@@ -299,8 +299,14 @@ type voCursor struct {
 	moved           bool
 	// sortButton is the backendDOMNodeId of the sort button VO+| moved the
 	// cursor to (inside the item, a table cell read as one), for VO+Space to
-	// press; 0 once the cursor moved to another item.
-	sortButton int
+	// press; 0 once the cursor moved to another item. sortHeader is the
+	// header cell that button is in (or the sortable header itself), sortFrom
+	// the cell VO+| left and sortTable cur.table then: VO+| again on the
+	// button or its header goes back there (votable.go). All are 0 (or "")
+	// once the cursor moved to another item. sortPick is the header the
+	// header menu chose (voHeaderMenuKey), for the VO+| it runs; 0 otherwise.
+	sortButton, sortHeader, sortFrom, sortPick int
+	sortTable                                  string
 	// area is the accessibility node id of a child frame's web area the
 	// cursor is on (VO+Shift+Fn+F5 over the frame's blank part), with item
 	// "": VO+Fn+F3 describes it, and VO+ArrowRight goes to the frame's first
@@ -675,6 +681,10 @@ type voMenu struct {
 	// backendDOMNodeId target; nil for the rotor and Item Chooser.
 	actions []voAction
 	target  int
+	// headers is set for VO-Vertical Line's header menu (votable.go): its
+	// entries, the column header then the row header, sel the one selected;
+	// its one list is empty, named by its title.
+	headers []voHeaderChoice
 	// targets are, for each of actions, the backendDOMNodeId of the element
 	// a custom action (voCustomAction) is done to, its aria-actions target;
 	// 0 for the others, done to target.
@@ -1375,6 +1385,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 	if m.verbosity {
 		return voVerbosityKey(a, k), nil
 	}
+	if m.headers != nil {
+		return voHeaderMenuKey(a, k)
+	}
 	what := voMenuName(m)
 	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo
 	switch {
@@ -1482,6 +1495,8 @@ func voMenuName(m *voMenu) string {
 	switch {
 	case m.verbosity:
 		return voVerbosityName
+	case m.headers != nil:
+		return voHeaderMenuName
 	case m.actions != nil:
 		return "VoiceOver's Actions menu"
 	case m.system:
@@ -4006,7 +4021,7 @@ func voCursorOf(a *announcer) *voCursor {
 // stops interacting with it.
 func voSetItem(cur *voCursor, t *voTree, n int) {
 	if cur.item != t.nodes[n].id {
-		cur.sortButton = 0
+		cur.sortButton, cur.sortHeader, cur.sortFrom, cur.sortTable = 0, 0, 0, ""
 		cur.before, cur.moved = cur.context, true
 	}
 	cur.item, cur.backend, cur.area, cur.endOf = t.nodes[n].id, t.nodes[n].backend, "", ""
@@ -5920,6 +5935,10 @@ const (
 // confidence: Apple names none).
 var voWords = map[string]string{
 	"actions": "Actions",
+	// The header menu VO-Vertical Line opens in a table with row headers too
+	// (votable.go): its title, said before its first entry (low confidence:
+	// Apple names the menu but prints no words for it).
+	"headerMenu": "Headers",
 	// A find command on the last item it finds (voSayLast): "Last link",
 	// "Last heading", as recorded with real VoiceOver.
 	"findLast": "Last %s",

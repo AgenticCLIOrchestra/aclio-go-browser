@@ -122,7 +122,9 @@ type voTextSettings struct {
 // High)": voSiteActivitySaid). Users report two more (AppleVis, medium-low
 // confidence), for a control at Default (voOptions passes the level to
 // preset's voControlLow): a radio button's selection state and "clickable"
-// on text. Otherwise no source says what Medium or Low leave out ("Choose
+// on text. Below High, a table's blank columns are passed over, the table
+// control at Default (voSkipBlankColumns). Otherwise no source says what
+// Medium or Low leave out ("Choose
 // the default verbosity level—High, Medium, or Low—for items on the
 // screen"), so nothing else speaks otherwise for them yet. What they omit,
 // once documented, goes through here.
@@ -194,6 +196,27 @@ func voControlVerbosity(s voTextSettings, controls map[string]preset.VoiceOverCo
 	}
 }
 
+// voSkipBlankColumns reports whether VO-Right / VO-Left in a table pass over
+// a blank column (votable.go) under controls and the text settings s.
+// Apple, "Use VoiceOver to work with tables on Mac"
+// (https://support.apple.com/guide/voiceover/mchlp2723/mac): blank columns
+// are passed over "unless table verbosity is set to High". The table
+// verbosity is the "table" control's effective level
+// (preset.VoiceOverControlTable: its own, else the default speech
+// verbosity, High by default, as Apple's Speech tab has it: "Choose the
+// default verbosity level—High, Medium, or Low"), so at the defaults the
+// cursor stops in a blank column. Medium-low confidence: Apple doesn't say
+// whether "table" is its own entry in Additional options. Custom, which
+// validation refuses for it, counts as Default. Only VoiceOver's keys read
+// it: NVDA's table navigation is its own.
+func voSkipBlankColumns(s voTextSettings, controls map[string]preset.VoiceOverControlSetting) bool {
+	l := voControlVerbosity(s, controls, preset.VoiceOverControlTable)
+	if l == preset.VoiceOverControlCustom {
+		l = preset.VoiceOverControlLevel(voSpeechVerbosity(s))
+	}
+	return l != preset.VoiceOverControlHigh
+}
+
 // voControlVerbosityNote is what the Verbosity rotor's result adds about
 // "Additional options": each control whose own level isn't Default (its
 // level kept, speech as at High below High; Custom's order, by the names of
@@ -205,6 +228,9 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 		set, ok := controls[c]
 		if !ok || set.Verbosity == "" || set.Verbosity == preset.VoiceOverControlDefault {
 			continue
+		}
+		if c == preset.VoiceOverControlTable {
+			continue // no speech: voTableVerbosityNote
 		}
 		switch l := voControlVerbosity(s, controls, c); l {
 		case preset.VoiceOverControlCustom:
@@ -224,7 +250,22 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 	if len(custom) > 0 {
 		note += fmt.Sprintf(" Per-control custom orders (Additional options) apply, whatever this level: %s; a part not listed isn't said, and position, description and key shortcuts follow.", strings.Join(custom, "; "))
 	}
-	return note
+	return note + voTableVerbosityNote(s, controls)
+}
+
+// voTableVerbosityNote is what the Verbosity rotor's result adds about the
+// table verbosity (voSkipBlankColumns): whether VO+ArrowRight / VO+ArrowLeft
+// pass over a blank column, and which level decides it.
+func voTableVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOverControlSetting) string {
+	own := controls[preset.VoiceOverControlTable].Verbosity
+	from := "the table level of Additional options"
+	if own == "" || own == preset.VoiceOverControlDefault || own == preset.VoiceOverControlCustom {
+		from = "the table verbosity follows this level"
+	}
+	if voSkipBlankColumns(s, controls) {
+		return fmt.Sprintf(" In a table VO+ArrowRight / VO+ArrowLeft pass over a blank column (%s, below High; Apple, medium-low confidence).", from)
+	}
+	return fmt.Sprintf(" In a table VO+ArrowRight / VO+ArrowLeft stop in a blank column (%s, High; Apple, medium-low confidence).", from)
 }
 
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.

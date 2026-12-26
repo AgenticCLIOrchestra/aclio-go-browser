@@ -20,8 +20,9 @@ import (
 // leaves out a radio button's selection state and "clickable" on text, unless
 // the control's own level is above Low. The six lists of votext.go take
 // effect: numbers as digits, repeated punctuation counted, "misspelled", the
-// character right of the caret, the indentation level. NVDA's echo is
-// unchanged throughout.
+// character right of the caret, the indentation level. Low passes over a
+// table's blank column, which High stops in (the table control's own level
+// winning). NVDA's echo is unchanged throughout.
 func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, editingServer(t), "/edit")
@@ -449,4 +450,35 @@ CSS.highlights.set('spelling', h);
 		t.Errorf("text Low: VoiceOver %q, %q, %q, want %q, %q, %q", textLow.cursorVO, textLow.divVO, textLow.radioVO, want, want, high.radioVO)
 	}
 	sameNVDA("text Low", textLow)
+
+	// The table verbosity (Apple: blank columns are passed over "unless
+	// table verbosity is set to High"): the "table" control, else the
+	// default speech verbosity. At the default, High, VO+ArrowRight stops in
+	// the blank column; Low from the rotor passes over it, its result saying
+	// so; the table control at High stops in it again with the default at
+	// Low. NVDA hears none of it.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Gaps</title>
+<table><caption>Gaps</caption>
+<tr><th>A</th><th></th><th>C</th></tr>
+<tr><td>1</td><td></td><td>3</td></tr>
+</table>`), "/")
+	for _, k := range []string{"VO+ArrowRight", "VO+Shift+ArrowDown", "VO+ArrowDown"} {
+		browseStep(t, b, press(k))
+	}
+	vo("table High, into the blank column", []string{"column 2 of 3"}, "VO+ArrowRight")
+	vo("table High, out of it", []string{"C", "3", "column 3 of 3"}, "VO+ArrowRight")
+	vo("open", []string{"Verbosity", "High"}, "VO+V")
+	vo("medium", []string{"Medium"}, "ArrowDown")
+	vo("low", []string{"Low"}, "ArrowDown")
+	_, _, results = browseStep(t, b, press("Space"))
+	if r := strings.Join(results, " "); !strings.Contains(r, "In a table VO+ArrowRight / VO+ArrowLeft pass over a blank column (the table verbosity follows this level, below High") {
+		t.Errorf("Space on Low: result %q doesn't say blank columns are passed over", r)
+	}
+	vo("close", nil, "Escape")
+	vo("table Low, past the blank column", []string{"A", "1", "column 1 of 3"}, "VO+ArrowLeft")
+	vo("table Low, past it again", []string{"C", "3", "column 3 of 3"}, "VO+ArrowRight")
+	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlTable: {Verbosity: preset.VoiceOverControlHigh},
+	})
+	vo("table control High, default Low", []string{"column 2 of 3"}, "VO+ArrowLeft")
 }
