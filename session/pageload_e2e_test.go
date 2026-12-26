@@ -403,6 +403,48 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "last item") {
 		t.Errorf("VO+ArrowRight after reading the page: VoiceOver %q, result %q, want the cursor on the last item", vo, results)
 	}
+	SetVoiceOverAutoSpeak(b, false)
+
+	// A sweet spot (VO-Command-Shift-}-}) on the paragraph: when the page
+	// opens again, a new document with new nodes, VoiceOver's cursor
+	// starts there, said after the title and "web content", and the next
+	// item follows it.
+	load("loading Shop before the sweet spot", []string{"Shop", "web content"})
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight")) // the paragraph
+	for _, want := range [][]string{{"Web spot created"}, {"Sweet spot set"}} {
+		if nvda, vo, _ := browseStep(t, b, press("VO+Command+Shift+}")); len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
+			t.Errorf("VO+Command+Shift+}: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
+		}
+	}
+	sweet := []string{"Shop", "web content", "Fresh fruit daily. Order today."}
+	load("loading Shop with a sweet spot", sweet)
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Logo", "image", onPage("image")}) {
+		t.Errorf("VO+ArrowRight after loading at the sweet spot: NVDA %q, VoiceOver %q, want the image after it", nvda, vo)
+	}
+	// Another page and back: still the sweet spot, whatever Initial
+	// position is.
+	if nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/other")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Shop", "web content"}) {
+		t.Errorf("loading a page without a sweet spot: NVDA %q, VoiceOver %q, want the title and web content alone", nvda, vo)
+	}
+	SetVoiceOverInitialPosition(b, preset.VoiceOverInitialFirstItem)
+	load("loading Shop with a sweet spot and Initial position First item in window", sweet)
+	SetVoiceOverInitialPosition(b, preset.VoiceOverInitialFocused)
+	// Automatic speaking reads from the sweet spot to the end.
+	SetVoiceOverAutoSpeak(b, true)
+	load("loading Shop with a sweet spot and automatic speaking on", []string{"Shop", "web content",
+		"Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items",
+		"bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link", "Go", "button"})
+	SetVoiceOverAutoSpeak(b, false)
+
+	// NVDA, its browse mode allowed, says the same with and without the
+	// sweet spot.
+	SetNVDAModes(b, nil)
+	browseStep(t, b, goTo(srv.URL+"/other"))
+	without, _, _ := browseStep(t, b, goTo(srv.URL+"/other"))
+	with, vo, _ := browseStep(t, b, goTo(srv.URL+"/"))
+	if len(without) == 0 || !reflect.DeepEqual(with, without) || !reflect.DeepEqual(vo, sweet) {
+		t.Errorf("NVDA with a sweet spot %q, without %q, want the same (VoiceOver %q, want %q)", with, without, vo, sweet)
+	}
 }
 
 // A page whose image takes 2.5 s has VoiceOver, at its default "While a

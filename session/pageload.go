@@ -641,6 +641,12 @@ func voPageLoad(a *announcer, js string) {
 			}
 		}
 	}
+	// A sweet spot set on the page (VO-Command-Shift-}-}): the cursor
+	// starts there, whatever Initial position is, and automatic speaking
+	// reads from there (vosweet.go; medium confidence).
+	if voPageLoadSweet(a, cur) {
+		return
+	}
 	if !a.voLoad.autoSpeak {
 		// Initial position of VoiceOver cursor: First item in window
 		// (vonav.go).

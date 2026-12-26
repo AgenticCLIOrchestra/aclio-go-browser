@@ -378,7 +378,10 @@ empty for them, and the page gets none of the keys. A slider's or stepper's new 
 When a new page loads (after goTo, a link, a reload, Alt+ArrowLeft) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
 its title, then "web content" (VoiceOver's alone; NVDA has its own page load
-speech). A page that takes over a second to load has VoiceOver say its
+speech). With a sweet spot set on the page (VO+Command+Shift+} pressed
+twice), VoiceOver's cursor then goes to it, also after a reload or a visit
+back, and says its item (focus stays; with automatic speaking on, it reads
+from there to the end). A page that takes over a second to load has VoiceOver say its
 progress before that, about once a second, "40 percent loaded" (a rough
 estimate; each cut off by the next).
 
