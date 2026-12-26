@@ -680,16 +680,11 @@ func dialogDescriptions(s playwright.CDPSession, ctx []preset.ContextItem, ids [
 		if ctx[i].Description != "" || i >= len(ids) {
 			continue
 		}
-		switch ctx[i].Role {
-		case "alert":
-			budget := 200
-			ctx[i].NVDADialogText = strings.Join(dialogText(s, ids[i], &budget), " ")
-		case "dialog", "alertdialog":
-			if ctx[i].Role == "dialog" && explicitRole(s, ids[i], "dialog") {
-				continue
-			}
-			budget := 200
-			ctx[i].Description = strings.Join(dialogText(s, ids[i], &budget), " ")
+		t := objectDialogText(s, ctx[i].Role, ids[i], "")
+		if ctx[i].Role == "alert" {
+			ctx[i].NVDADialogText = t
+		} else {
+			ctx[i].Description = t
 		}
 	}
 }
