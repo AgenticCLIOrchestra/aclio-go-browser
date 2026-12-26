@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.421.1] - 2026-12-26
+
+### Fixed
+- VoiceOver now says "invalid data" and "required" only for the roles Chrome gives VoiceOver those attributes for, where it said them for any element that had them. Chromium's `internalAccessibilityAttributeNames` (`ax_platform_node_cocoa.mm`) lists `AXInvalid` only for `ui::IsControl` roles and `AXRequired` only for `ui::SupportsRequired` roles (`ax_role_properties.cc`). So an `aria-invalid` link, group or `<fieldset>`, radio group, option or grid cell says no "invalid data"; an `aria-required` link or group, a `<select required>` (kComboBoxSelect), a select-only `role=combobox` (kComboBoxMenuButton), a button with `aria-haspopup` (kPopUpButton), a color well or a `<summary>` says no "required". Text fields, checkboxes, radio buttons, editable combo boxes, date and time inputs, sliders, switches and list boxes keep both; a radio group, a grid cell and a column or row header keep "required"; a `<select>` keeps "invalid data". The new `voIsControl` and `voSupportsRequired` (`preset/announce.go`) gate the words in `stateWords`, so focus speech, the VoiceOver cursor, Custom order's Status, table cells, VoiceOver braille (built from the spoken items) and state changes (`changedItems`: Chromium posts an invalid change for any role, but a link's or a radio group's now says nothing) all follow, in every language. The new NSAccessibility API is no second path (`supportsNewAccessibilityAPIMethod:` maps neither attribute, `isAccessibilitySelectorAllowed:` names neither). Read from Chromium's source, not recorded: medium-low confidence, as the legacy `accessibilityAttributeValue:` still answers either attribute on any role when asked by name. NVDA's feed is byte-identical: it says "required" and "invalid entry" for any role (IA2 states)
+
+### Added
+- Tests: `TestAnnounceRoles` covers a `<select>`, a select-only combo box, a link, a radio group, a group, an option, a grid cell, a popup button, a file input and a date input with both states; `TestAnnounceUnnotifiedChanges` an invalid change on a link, radio group, group and grid cell (nothing) and a `<select>` ("invalid data"); `TestVoiceOverSaysControlAgain` a radio button checked and invalid; `TestAnnounceCustomOrder` the Status part of a `<select>` and a link; `TestAnnounceLanguages` the rule in en-US, de and fr; `TestVoiceOverItem` items with the states. `TestE2EVoiceOverFormValidation` checks a page with `<select required>`, `<a aria-invalid="true">` and `role=radiogroup aria-required aria-invalid` in both feeds and a link turning invalid, and `TestE2ERequiredOnlyWhereExposed` expects no "required" from VoiceOver for the `<select>`. README and the agent's guide (`agent/SCREEN_READER.md`) updated
+
 ## [0.421.0] - 2026-12-26
 
 ### Added
@@ -5914,6 +5922,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.421.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.421.0...v0.421.1
 [0.421.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.2...v0.421.0
 [0.420.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.1...v0.420.2
 [0.420.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.0...v0.420.1

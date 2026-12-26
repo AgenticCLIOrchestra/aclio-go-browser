@@ -186,6 +186,16 @@ func TestAnnounceCustomOrder(t *testing.T) {
 			AXState: AXState{SelectElement: true, Expanded: ptr(false)}},
 			custom(VoiceOverControlPopUpButton, VoiceOverPartStatus, VoiceOverPartType),
 			[]string{"Medium", "menu pop-up", "collapsed", "button"}},
+		// Status holds "required" and "invalid data" only where Chrome lists
+		// AXRequired / AXInvalid: a <select> is a control without AXRequired,
+		// a link has neither.
+		{"select, required and invalid", &FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Medium"), NodeID: 2,
+			AXState: AXState{SelectElement: true, Expanded: ptr(false), Required: true, Invalid: ptr("true")}},
+			custom(VoiceOverControlPopUpButton, VoiceOverPartStatus, VoiceOverPartType),
+			[]string{"Medium", "menu pop-up", "collapsed", "invalid data", "button"}},
+		{"link, required and invalid", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 8, AXState: AXState{Required: true, Invalid: ptr("true")}},
+			custom(VoiceOverControlLink, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartType),
+			[]string{"Home", "link"}},
 		{"slider", &FocusedElement{Role: ptr("slider"), Name: ptr("Volume"), Value: ptr("5"), NodeID: 9},
 			custom(VoiceOverControlSlider, VoiceOverPartContent, VoiceOverPartType, VoiceOverPartName),
 			[]string{"slider", "Volume", "5"}},
@@ -386,6 +396,24 @@ func TestAnnounceLanguages(t *testing.T) {
 	if got, want := fr(cb), []string{"Agree", "unchecked", "required", "invalid data", "case à cocher", "You must agree"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("fr checkbox = %q, want %q", got, want)
 	}
+	// The role gate on "required" / "invalid data" is the same in every
+	// language: a <select> says "invalid data" alone, a radio group
+	// "required" alone, a link neither.
+	sel := &FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("M"), NodeID: 20,
+		AXState: AXState{SelectElement: true, Required: true, Invalid: ptr("true")}}
+	group := &FocusedElement{Role: ptr("radiogroup"), Name: ptr("Size"), NodeID: 21, AXState: AXState{Required: true, Invalid: ptr("true")}}
+	link := &FocusedElement{Role: ptr("link"), Name: ptr("Terms"), NodeID: 22, AXState: AXState{Required: true, Invalid: ptr("true")}}
+	for _, lang := range []Language{LanguageEnUS, LanguageDe, LanguageFr} {
+		if got := Announce(sel, nil, lang); slices.Contains(got, "required") || !slices.Contains(got, "invalid data") {
+			t.Errorf("%s select = %q, want \"invalid data\" without \"required\"", lang, got)
+		}
+		if got := Announce(group, nil, lang); !slices.Contains(got, "required") || slices.Contains(got, "invalid data") {
+			t.Errorf("%s radio group = %q, want \"required\" without \"invalid data\"", lang, got)
+		}
+		if got := Announce(link, nil, lang); slices.Contains(got, "required") || slices.Contains(got, "invalid data") {
+			t.Errorf("%s link = %q, want neither \"required\" nor \"invalid data\"", lang, got)
+		}
+	}
 	if got, want := fr(heading), []string{"Einstellungen", "titre 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("fr heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
 	}
@@ -471,6 +499,22 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Editable: true, Expanded: ptr(false)}}, []string{"City", "list box pop-up", "collapsed", "combo box"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), Value: ptr("Paris"), AXState: AXState{Editable: true, Expanded: ptr(true), HasPopup: ptr("listbox"), Required: true}}, []string{"City", "Paris", "list box pop-up", "expanded", "required", "combo box"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Tag"), AXState: AXState{Editable: true, HasPopup: ptr("grid"), Placeholder: ptr("Pick one")}}, []string{"Tag", "Pick one", "grid pop-up", "combo box"}},
+		// "required" and "invalid data" only where Chrome lists AXRequired
+		// (ui::SupportsRequired) and AXInvalid (ui::IsControl): a <select>
+		// (kComboBoxSelect) and a select-only combo box (kComboBoxMenuButton)
+		// are controls without AXRequired; a link and a group have neither;
+		// a radio group, a grid cell and a header have AXRequired alone; a
+		// button with aria-haspopup (kPopUpButton) has no AXRequired.
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false), SelectElement: true, Required: true, Invalid: ptr("true")}}, []string{"Large", "Size", "menu pop-up", "collapsed", "invalid data", "button"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), AXState: AXState{Expanded: ptr(false), Required: true, Invalid: ptr("true")}}, []string{"Fruit", "list box pop-up", "collapsed", "invalid data", "combo box"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Terms"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"link", "Terms"}},
+		{&FocusedElement{Role: ptr("radiogroup"), Name: ptr("Size"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"Size", "required", "radio group"}},
+		{&FocusedElement{Role: ptr("group"), Name: ptr("Address"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"Address", "group"}},
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Pears"), AXState: AXState{Invalid: ptr("true")}}, []string{"Pears"}},
+		{&FocusedElement{Role: ptr("gridcell"), Name: ptr("Qty"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"Qty", "required"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Required: true, Invalid: ptr("true")}}, []string{"Menu", "menu pop-up", "invalid data", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), AXState: AXState{InputType: "file", Required: true, Invalid: ptr("true")}}, []string{"Photo", "required", "invalid data", "file upload button"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"Born", "required", "invalid data", "date picker"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), Value: ptr("Apple"), AXState: AXState{Expanded: ptr(false), HasPopup: ptr("listbox")}}, []string{"Fruit", "Apple", "list box pop-up", "collapsed", "combo box"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, []string{"City", "list box pop-up", "combo box"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu pop-up", "expanded", "button"}},
@@ -830,6 +874,9 @@ func TestVoiceOverSaysControlAgain(t *testing.T) {
 		{"tree item", "treeitem", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"expanded"}},
 		{"row", "row", "", "", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true)}, []string{"expanded"}},
 		{"invalid", "checkbox", "", "", AXState{Checked: ptr("true")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"invalid data"}},
+		// A radio button is a control (AXInvalid listed): its checked
+		// change goes on with "invalid data".
+		{"radio checked and invalid", "radio", "", "", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"selected", "Bold", "radio button", "invalid data"}},
 	} {
 		fe := func(st AXState) *FocusedElement {
 			return &FocusedElement{Role: ptr(c.role), ChromeRole: c.chrome, Name: ptr("Bold"), NodeID: 7, AXState: st, Context: ctx}
@@ -1022,6 +1069,13 @@ func TestAnnounceUnnotifiedChanges(t *testing.T) {
 		// and all.
 		{"expanded and current", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true), Current: ptr("true")}, "button", "", []string{"Thing", "current", "expanded", "button"}},
 		{"invalid and required", AXState{}, AXState{Invalid: ptr("true"), Required: true}, "textbox", "", []string{"invalid data"}},
+		// Chromium lists AXInvalid only for a control (ui::IsControl): an
+		// invalid change elsewhere says nothing; a <select> says it.
+		{"link invalid", AXState{}, AXState{Invalid: ptr("true")}, "link", "", nil},
+		{"radio group invalid", AXState{}, AXState{Invalid: ptr("true"), Required: true}, "radiogroup", "", nil},
+		{"group invalid", AXState{}, AXState{Invalid: ptr("true")}, "group", "", nil},
+		{"grid cell invalid", AXState{}, AXState{Invalid: ptr("true")}, "gridcell", "", nil},
+		{"select invalid", AXState{SelectElement: true}, AXState{SelectElement: true, Invalid: ptr("true")}, "combobox", "", []string{"invalid data"}},
 		{"pressed", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("true")}, "button", "", []string{"selected", "Thing", "toggle button"}},
 		{"radio checked and disabled", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Disabled: true}, "radio", "", []string{"selected", "Thing", "radio button"}},
 		// An option's checked change goes to its container (Chromium's
@@ -1570,6 +1624,10 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{RoleDescription: ptr("picker")}}, "", "Size picker"},
 		{BrowseField{Role: "button", Name: "Next", AXState: AXState{HasPopup: ptr("menu"), RoleDescription: ptr("Slide")}}, "", "Next slide"},
 		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{SelectElement: true}}, "", "Size pop-up button"},
+		// An item has no states, required and invalid or not.
+		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{SelectElement: true, Required: true, Invalid: ptr("true")}}, "", "Size pop-up button"},
+		{BrowseField{Role: "link", Name: "Terms", AXState: AXState{Required: true, Invalid: ptr("true")}}, "", "Terms link"},
+		{BrowseField{Role: "radiogroup", Name: "Size", AXState: AXState{Required: true, Invalid: ptr("true")}}, "", "Size radio group"},
 		// An ARIA combo box, editable or select-only, is AppKit's "combo box".
 		{BrowseField{Role: "combobox", Name: "City", Editable: true}, "", "City combo box"},
 		{BrowseField{Role: "combobox", Name: "City", AXState: AXState{Editable: true, HasPopup: ptr("listbox")}}, "", "City combo box"},
