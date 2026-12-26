@@ -602,6 +602,16 @@ been moved somewhere sensible. VoiceOver says the page itself, its title
 then "web content", whatever NVDA's mode, its cursor moving to the page when
 it was on the element that lost focus (not measured: low confidence).
 
+Tab on the page's last control (or Shift+Tab on its first) runs off the
+page: Chrome moves focus to its address bar, all of it selected. VoiceOver
+says the address bar there, as on Command+L: "Address and search bar", the
+page's address, "edit text", then the address and "selected", not the page
+(read from Chromium's source, not recorded: medium confidence); its cursor
+leaves the control. NVDA's speech for this case is unchanged ("<title>
+document" in focus mode, nothing in browse mode), and the next Tab (Shift+Tab)
+goes back into the page, to its first (last) control, as from Chrome's
+address bar.
+
 NVDA says nothing when the page's script changes `document.title` (a
 single-page app's route change, an unread count): Chromium sends NVDA no
 name-change event for the document, so a title change alone is not announced.
