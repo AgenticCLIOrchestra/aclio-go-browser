@@ -123,6 +123,14 @@ func TestE2ENVDATouchModes(t *testing.T) {
 	if got, res := edgeTouch(action.NVDATouchFlickLeftThenRight, ""); len(got) != 0 || !strings.Contains(res, "binds nothing") {
 		t.Errorf("unbound flick left then right: NVDA %q (%q), want nothing", got, res)
 	}
+	// Single letter navigation off: a character key goes to the page, but a
+	// touch gesture is no character gesture, so it still runs nextHeading.
+	key("NVDA+Shift+Space")
+	key("Control+Home")
+	if got, res := edgeTouch(action.NVDATouchFlickRightThenLeft, ""); !reflect.DeepEqual(got, h1) || !strings.Contains(res, "nextHeading") {
+		t.Errorf("bound flick, single letter navigation off: NVDA %q (%q), want H's %q", got, res, h1)
+	}
+	key("NVDA+Shift+Space")
 	// An edge gesture: with edge gestures off, the right edge's flick up is
 	// the plain one (the previous element type); on, its binding (nextLink)
 	// runs as K does.
