@@ -692,7 +692,17 @@ func focusLostVO(a *announcer, lostID int) {
 		return
 	}
 	sayVO(a, said...)
-	voCursorOffLost(a, lostID)
+	cur := voCursorOf(a)
+	if cur.untracked || lostID == 0 || (cur.backend != lostID && cur.focus != lostID) {
+		return
+	}
+	cur.item, cur.backend, cur.area, cur.endOf, cur.focus = "", 0, "", "", 0
+	cur.sortButton, cur.cell, cur.moved = 0, nil, false
+	if cur.control != "" {
+		voStopControl(cur) // moving the cursor off the control stops interacting
+	}
+	cur.window = nil // back into the page from Chrome's window (vowindow.go)
+	voLeaveAlert(a)  // and from a notification alert (voalert.go)
 }
 
 // tabOffVO is VoiceOver on Tab (Shift+Tab) pressed on the page's last
@@ -721,25 +731,6 @@ func tabOffVO(a *announcer) {
 	jd := &jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL())), focus: jsField}
 	jsSelectAll(jd, true)
 	sayChromeFieldVO(a, jd) // a throwaway field: Chrome's address bar isn't focused in the simulation
-}
-
-// voCursorOffLost moves VoiceOver's cursor off the item it was on when that
-// was the element that lost focus (lostID, its backendDOMNodeId: cur.backend,
-// or cur.focus when focus moved there and no VO key has read it yet), not
-// while cursor tracking is off, and out of Chrome's window and a
-// notification alert.
-func voCursorOffLost(a *announcer, lostID int) {
-	cur := voCursorOf(a)
-	if cur.untracked || lostID == 0 || (cur.backend != lostID && cur.focus != lostID) {
-		return
-	}
-	cur.item, cur.backend, cur.area, cur.endOf, cur.focus = "", 0, "", "", 0
-	cur.sortButton, cur.cell, cur.moved = 0, nil, false
-	if cur.control != "" {
-		voStopControl(cur) // moving the cursor off the control stops interacting
-	}
-	cur.window = nil // back into the page from Chrome's window (vowindow.go)
-	voLeaveAlert(a)  // and from a notification alert (voalert.go)
 }
 
 // voPageSummary is VoiceOver's webpage summary of the page titled title
