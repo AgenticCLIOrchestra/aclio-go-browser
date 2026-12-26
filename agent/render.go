@@ -1267,8 +1267,14 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var binds, globals, reports, rebound, unbound []string
+	var binds, globals, reports, rebound, unbound, touch []string
 	for _, id := range ids {
+		if preset.IsNVDATouchGestureID(id) {
+			if s, ok := preset.NVDABoundScriptOf(gestures[id]); ok {
+				touch = append(touch, fmt.Sprintf("%s: %s (%s)", id, s.Doc, s.Script))
+			}
+			continue
+		}
 		parts := strings.Split(preset.NVDAGestureKey(id), "+")
 		for i, p := range parts[:len(parts)-1] {
 			switch p {
@@ -1322,6 +1328,10 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 	if len(unbound) > 0 {
 		out = append(out, "These keys of NVDA's commands are unbound in NVDA's Input Gestures (\"None\"): they run nothing, an NVDA key reaching the page without NVDA, a character key in browse mode kept from the page with a beep while non-command keys are trapped, any other key reaching the page: "+
 			strings.Join(unbound, ", ")+".")
+	}
+	if len(touch) > 0 {
+		out = append(out, "Touch gestures bound in NVDA's Input Gestures (the nvdaTouch action makes them; \"ts(object):\" binds one in that touch mode alone, an edge's, \"left_flickRight\", fires only with NVDA's edge gestures on) run NVDA commands as their keys do: "+
+			strings.Join(touch, "; ")+".")
 	}
 	if len(globals) > 0 || len(reports) > 0 {
 		out = append(out, "In browse mode a key the document has a command for (a quick navigation letter, an arrow) keeps it, and a character key with no command is kept from the page with a beep while non-command keys are trapped; in a text field its caret keys keep theirs.")
@@ -1530,7 +1540,14 @@ navigation elements are set), saying it, and "flickRight" / "flickLeft" move
 to the next / previous element of that type as its quick navigation key does
 (H for headings), or with "default" to the next / previous object in flow.
 A gesture the mode binds nothing to does nothing; in input help NVDA says the
-gesture's name and what it does.`
+gesture's name and what it does. NVDA binds nothing by default to "hold" (a
+finger held while another taps, "hold + tap"), "pinchIn" / "pinchOut" ("2
+finger pinch in") and the sequential flicks ("flickRightThenLeft" …
+"flickDownThenLeft", "flick right then left"): they do something only where
+NVDA's input gestures bind them. "edge" ("left", "right", "top", "bottom")
+makes a gesture start from that screen edge ("left edge flick right"), which
+NVDA tells apart only with its edge gestures on (the Touch Interaction
+settings panel); off, it is the plain gesture.`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

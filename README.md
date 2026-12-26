@@ -4039,7 +4039,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     C", "Progress bar output: combo box Beep collapsed Alt plus B"; Space says "checked", an arrow the new option or
     number. A check list is a list named by its label, with its access key, its items check boxes: "Select NVDA
     Modifier Keys list Alt plus S caps lock check box not checked". The categories list's items say their place:
-    "Categories: list Alt plus C Mouse 9 of 20", then "Review Cursor 10 of 20" as the arrow moves; switching panels,
+    "Categories: list Alt plus C Mouse 9 of 20" (of 21 with a touch screen, whose Touch Interaction category follows
+    the Add-on Store), then "Review Cursor 10 of 20" as the arrow moves; switching panels,
     the dialog isn't spoken again. Labels go through NVDA's symbol processing, so "Punctuation/symbol level:" is
     "Punctuation slash symbol level:" at the default level. A spin control is read as a spin button (medium
     confidence: NVDA reads wx's spin control through its window, which the reference doesn't show). The dialog's
@@ -5319,12 +5320,46 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     does (H / Shift+H for headings, said the same, "no next heading" past the last), or with "default" NVDA's next /
     previous in flow.
 
+  - NVDA 2026.3's gestures (`touchTracker.TouchAction`), which NVDA binds nothing to: `hold` (a finger held while
+    another taps, `ts:hold+tap`, "hold + tap"; NVDA never emits a hold alone), `pinchIn` / `pinchOut`
+    (`ts:2finger_pinchIn`, "2 finger pinch in") and the twelve sequential flicks, `flickRightThenLeft`,
+    `flickLeftThenRight`, `flickUpThenDown`, `flickDownThenUp`, `flickRightThenUp`, `flickRightThenDown`,
+    `flickLeftThenUp`, `flickLeftThenDown`, `flickUpThenRight`, `flickUpThenLeft`, `flickDownThenRight`,
+    `flickDownThenLeft` (`ts:flickRightThenLeft`, "flick right then left").
+  - edge gestures: `"edge": "left"` (`right`, `top`, `bottom`) makes any gesture start from that screen edge. With
+    `NVDASettings.EdgeGestures` (`touch.edgeGestures`, off by default) on, it is that edge's gesture
+    (`ts:left_flickRight`, "left edge flick right"; "2 finger left edge flick up", "hold + left edge tap"), which
+    NVDA binds nothing to, so its default script doesn't run; off, NVDA drops the edge (`_getEdge`) and it is the
+    plain gesture, the result saying so. The edge is the action's, not worked out from the point (NVDA's 15 mm
+    margin is the real screen's).
+
+  `NVDASettings.Gestures` binds touch gesture ids to NVDA's default-bound commands (`preset.NVDABoundScripts`), as
+  the Input Gestures dialog saves them in gestures.ini: `"ts:flickRightThenLeft": "nextHeading"`,
+  `"ts(object):2finger_pinchIn": "dateTime"`, `"ts:left_flickRight": "elementsList"`, `"ts:hold+tap": "showGui"`, in any
+  case and "+" order (`normalizeGestureIdentifier`). The gesture runs the script as its key does (the browse mode
+  document's in browse mode, `elementsList` in focus mode too, `globalCommands`' in any mode;
+  `toggleIncludeLayoutTables` in browse mode), a binding of the document's before browse mode's own touch scripts,
+  one of `globalCommands`' before NVDA's default touch bindings (`findScript`); an edge's binding fires only with
+  `EdgeGestures` on. `preset.Validate` refuses a `ts:` id the `nvdaTouch` action can't make
+  (`preset.NVDATouchGestureID`: "ts:swipe", "ts(review):flickRight", "ts:pinchIn" without its `2finger_`) and a
+  touch binding to any other script ("None" included). The Input Gestures dialog lists such a binding under its
+  script as NVDA shows it ("flick right then left (Touch screen)", "left edge flick right (Touch screen, object
+  mode)").
+
   A gesture nothing binds in the mode does nothing. Input help says the gesture's name ("3 finger tap", "2 finger
-  flick right", "double tap") and its script's description, and runs nothing; hovering isn't reported. A gesture
-  cuts NVDA's speech off, hovers excepted; sleep mode drops every gesture. With `TouchScreen` on the Browse Mode
-  panel's Touch navigation elements list is enabled. Not simulated: the Touch Interaction settings panel (NVDA's
-  `TouchInteractionPanel`, its touch typing mode and the touch keyboard), multi-finger hold and
-  `touch.touchTyping`.
+  flick right", "double tap", "flick right then left", "left edge flick right") and its script's description, and
+  runs nothing; hovering isn't reported. With Speak command keys on, the name is said before the script runs. A
+  gesture cuts NVDA's speech off, hovers excepted; sleep mode drops every gesture. With `TouchScreen` on the Browse
+  Mode panel's Touch navigation elements list is enabled and the settings dialog lists the **Touch Interaction**
+  category after the Add-on Store (`TouchInteractionPanel`; 21 categories, "Touch Interaction 19 of 21"): "Enable
+  touch interaction support" (`TouchEnabled`), "Touch typing mode" (Alt+T, `TouchTyping`, `touch.touchTyping`) and
+  "Enable edge gestures" (Alt+E, `EdgeGestures`). OK writes all three and starts or stops the touch handler
+  (`setTouchSupport`); they are profile settings, saved by NVDA+Control+C and reverted by NVDA+Control+R like the
+  others. No keyboard command opens the panel (NVDA has none): the categories list, or Control+Tab, reaches it. Touch
+  typing mode only makes a hover up press a key of Windows' touch keyboard (`script_touch_hoverUp` on a `CRootKey`),
+  which isn't simulated: on a page a hover up does nothing either way, the result naming the mode. Not simulated:
+  the touch keyboard, multi-finger holds, the multi-finger sequential flicks and binding a touch gesture to "None",
+  to a quick navigation script NVDA has no key for or to one of NVDA's unbound global commands.
 - **Blocked by a message box:** NVDA+N (`blockAction.when(MODAL_DIALOG_OPEN)` on `script_showGui`) says "Action
   unavailable while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's
   "0 matches", a settings dialog's message box, "Factory Defaults Restored", the screen curtain's warning dialog),

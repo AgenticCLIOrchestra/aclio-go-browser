@@ -417,9 +417,9 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 	}
 	var ctls []*preset.FocusedElement
 	if !ownDialog(d) {
-		for kind := range int(panelCount) {
+		for _, kind := range panelKinds(d) {
 			c := at(panelCategories)
-			c.kind = settingsPanelKind(kind)
+			c.kind = kind
 			ctls = append(ctls, settingsControlElement(loc, c))
 		}
 	}

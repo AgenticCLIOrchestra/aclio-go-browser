@@ -381,6 +381,9 @@ func addBlocked(st *nvdaState, gd *gesturesDialog, s *gestureScript, id string) 
 // (normalizeGestureIdentifier): lower case, its parts sorted ("kb:NVDA+shift+j"
 // is "kb:j+nvda+shift"), Control "control", with its layout, if any.
 func normalizeGestureID(g string) string {
+	if preset.IsNVDATouchGestureID(g) {
+		return preset.NormalizedNVDATouchGestureID(g) // "ts(object):1finger_hold+tap"
+	}
 	layout, k := parseGestureID(g)
 	return gestureIDFor(layout, k)
 }
@@ -417,6 +420,19 @@ func capturedGestureIDs(st *nvdaState, pressed key) []string {
 // ("NVDA+shift+j", "down arrow"), source "keyboard, all layouts" or
 // "desktop keyboard".
 func gestureDisplay(loc *nvdalocale.Locale, id string) string {
+	if mode, _, g, ok := preset.NVDATouchGestureID(id); ok {
+		// TouchInputGesture.getDisplayTextForIdentifier: source "Touch
+		// screen", ", <mode label>" for one touch mode's.
+		source := nvdalocale.T(loc, "", "Touch screen")
+		if mode != "" {
+			for _, m := range []nvdaTouchMode{touchModeText, touchModeObject, touchModeBrowse} {
+				if m.id() == mode {
+					source += ", " + nvdalocale.T(loc, "", m.label())
+				}
+			}
+		}
+		return nvdalocale.TNamed(loc, "", "{main} ({source})", map[string]string{"main": nvdaTouchGestureName(loc, g.Gesture, g.Edge), "source": source})
+	}
 	layout, k := parseGestureID(id)
 	b := strings.ToLower(k.base)
 	for pw := range keyLabels {

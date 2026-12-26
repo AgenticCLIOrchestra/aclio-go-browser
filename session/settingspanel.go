@@ -34,8 +34,9 @@ import (
 // BrailleSettingsSubPanel (brailleCtls), AudioPanel,
 // PrivacyAndSecuritySettingsPanel (see privacypanel.go), KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
 // ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
-// DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go), UwpOcrPanel,
-// AdvancedPanel with the AdvancedPanelControls it holds), in their order,
+// DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go),
+// TouchInteractionPanel, UwpOcrPanel, AdvancedPanel with the
+// AdvancedPanelControls it holds), in their order,
 // with their labels: those for settings preset.NVDASettings, the keyboard
 // layout, the speech modes or the audio ducking and sound split state
 // (audioState, which NVDA+Shift+D and NVDA+Alt+S cycle) or the braille
@@ -56,9 +57,12 @@ import (
 // combo box, …), and every control of the other categories (Vision,
 // Magnifier, …), which the categories list still names (NVDA+Control+W
 // opens the Magnifier panel with none). The Apply button is left
-// out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
-// navigation elements is disabled, and as an installed copy, not in secure
-// mode, with its update check: the General panel's controls are all enabled.
+// out too. NVDA runs on a Windows without touch unless
+// preset.NVDASettings.TouchScreen says otherwise (touchHandler.touchSupported):
+// without one, Browse Mode's Touch navigation elements is disabled and the
+// Touch Interaction category isn't listed (20 categories; 21 with it, after
+// the Add-on Store). It runs as an installed copy, not in secure mode, with
+// its update check: the General panel's controls are all enabled.
 //
 // Focus goes, with Tab, from the categories list ("&Categories:", a list
 // view: its items say their place, "Speech 2 of 20") to the panel's
@@ -89,8 +93,9 @@ import (
 // gestures is set (see gesturesdialog.go).
 
 // settingsPanelKind is a category of NVDA's settings dialog, its place in
-// the categories list (NVDASettingsDialog.categoryClasses, on a Windows
-// without touch, MathCAT and the add-on store there, not in secure mode).
+// the categories list (NVDASettingsDialog.categoryClasses, MathCAT and the
+// add-on store there, not in secure mode; Touch Interaction only with a
+// touch screen, see panelKinds).
 type settingsPanelKind int
 
 const (
@@ -112,10 +117,25 @@ const (
 	panelRemote
 	panelMath
 	panelAddonStore
+	panelTouch // only with a touch screen (panelKinds)
 	panelWindowsOCR
 	panelAdvanced
 	panelCount // how many categories there are
 )
+
+// panelKinds are the categories d's list has, in its order: every one but
+// Touch Interaction, which NVDASettingsDialog lists only where touch is
+// supported (touchHandler.touchSupported, NVDASettings.TouchScreen).
+func panelKinds(d *settingsPanel) []settingsPanelKind {
+	var out []settingsPanelKind
+	for kind := range panelCount {
+		if kind == panelTouch && !d.base.TouchScreen {
+			continue
+		}
+		out = append(out, kind)
+	}
+	return out
+}
 
 // The kinds of control a panel has.
 type panelCtlKind int
@@ -1195,6 +1215,20 @@ var generalCtls = []panelCtl{
 	inertCheck("", "Prevent &display from turning off during say all or reading with braille", preset.NVDAPreventDisplayTurningOff),
 }
 
+// touchInteractionCtls are TouchInteractionPanel's controls: Enable touch
+// interaction support (touch.enabled, TouchEnabled), Touch typing mode
+// (touch.touchTyping, TouchTyping) and Enable edge gestures
+// (touch.edgeGestures, EdgeGestures), enabled where touch is supported
+// (touchHandler.touchSupported, NVDASettings.TouchScreen), which it always
+// is where the panel is listed. Its onSave writes all three, then
+// setTouchSupport starts or stops the touch handler.
+var touchInteractionCtls = []panelCtl{
+	check("", "Enable touch interaction support", func(s *preset.NVDASettings) *bool { return &s.TouchEnabled }),
+	check("", "&Touch typing mode", func(s *preset.NVDASettings) *bool { return &s.TouchTyping }),
+	enabledWith(check("", "Enable &edge gestures", func(s *preset.NVDASettings) *bool { return &s.EdgeGestures }),
+		func(d *settingsPanel) bool { return d.base.TouchScreen }),
+}
+
 // windowsOCRCtls are UwpOcrPanel's controls: Recognition language, its
 // options Windows OCR's languages (preset.NVDAOCRLanguages) named by
 // languageHandler.getLanguageDescription (named in NVDA's locale by
@@ -1462,6 +1496,8 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 	panelMath: {title: "Math", titleCtx: "math", descriptionCtx: "math",
 		description: "The following options control the presentation of mathematical content.", ctls: mathCtls, saveAll: true},
 	panelAddonStore: {title: "Add-on Store"},
+	// Listed only where touch is supported (panelKinds).
+	panelTouch:      {title: "Touch Interaction", ctls: touchInteractionCtls, saveAll: true},
 	panelWindowsOCR: {title: "Windows OCR", ctls: windowsOCRCtls, saveAll: true},
 	panelAdvanced: {title: "Advanced", descriptionHeader: "Warning!",
 		description: "The following settings are for advanced users. " +
@@ -1884,9 +1920,10 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		name, _ := stripAccel(label)
 		list := preset.ContextItem{Role: "list", Name: name}
 		list.State.KeyShortcuts = accelOf(label)
-		pos := int(d.kind) + 1
+		kinds := panelKinds(d)
+		pos := slices.Index(kinds, d.kind) + 1
 		return &preset.FocusedElement{Role: str("listitem"), Name: str(title), NodeID: nodeCategory + int(d.kind),
-			PosInSet: num(pos), SetSize: num(int(panelCount)), NVDAPosInSet: pos, NVDASetSize: int(panelCount),
+			PosInSet: num(pos), SetSize: num(len(kinds)), NVDAPosInSet: pos, NVDASetSize: len(kinds),
 			Context: append(ctx, list)}
 	}
 	ctx = append(ctx, preset.ContextItem{Role: "tabpanel", Name: title})
@@ -2223,11 +2260,13 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return name + ": Control+Tab does nothing in this dialog (it has no categories), and it didn't reach the page."
 	case k.base == "Tab" && k.ctrl && !k.alt:
 		// onCharHook: the next or previous category, wrapping.
-		next := (int(d.kind) + 1) % int(panelCount)
+		kinds := panelKinds(d)
+		i := slices.Index(kinds, d.kind)
+		next := (i + 1) % len(kinds)
 		if k.shift {
-			next = (int(d.kind) - 1 + int(panelCount)) % int(panelCount)
+			next = (i - 1 + len(kinds)) % len(kinds)
 		}
-		return switchCategory(a, d, settingsPanelKind(next), d.focus == panelCategories)
+		return switchCategory(a, d, kinds[next], d.focus == panelCategories)
 	case k.base == "Tab" && !k.ctrl && !k.alt:
 		commitSpin(d)
 		order := panelTabOrder(d)
@@ -2254,28 +2293,29 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return closeSettingsPanel(a, buf, d, d.focus == panelOK)
 	}
 	if d.focus == panelCategories {
-		kind := int(d.kind)
+		kinds := panelKinds(d)
+		i := slices.Index(kinds, d.kind)
 		switch {
 		case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
 			step := 1
 			if k.base == "ArrowUp" {
 				step = -1
 			}
-			if kind+step < 0 || kind+step >= int(panelCount) {
+			if i+step < 0 || i+step >= len(kinds) {
 				return name + ": no more categories that way in the list."
 			}
-			kind += step
+			i += step
 		case k.base == "Home" && k.plain():
-			kind = 0
+			i = 0
 		case k.base == "End" && k.plain():
-			kind = int(panelCount) - 1
+			i = len(kinds) - 1
 		default:
 			return name + ": that key does nothing in the categories list, and it didn't reach the page."
 		}
-		if kind == int(d.kind) {
+		if kinds[i] == d.kind {
 			return name + ": that category is already chosen."
 		}
-		return switchCategory(a, d, settingsPanelKind(kind), true)
+		return switchCategory(a, d, kinds[i], true)
 	}
 	if d.focus < 0 {
 		return name + ": that key does nothing on the button, and it didn't reach the page."
@@ -2703,6 +2743,10 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 			return msg
 		}
 		saveSettingsPanel(st, d)
+		if _, shown := d.pages[panelTouch]; shown {
+			// TouchInteractionPanel.onSave: setTouchSupport(touch.enabled).
+			nvdaTouchSync(a, st)
+		}
 	} else if _, shown := d.pages[panelSpeech]; shown {
 		// VoiceSettingsPanel.onDiscard: the synthesizer loads its settings
 		// back from the configuration (loadSettings), dropping what the

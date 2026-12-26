@@ -240,13 +240,30 @@ type NVDASettings struct {
 	// machine with touch input), off by default. On, NVDA takes touch
 	// gestures (the nvdaTouch action) while TouchEnabled is on, NVDA+Control+
 	// Alt+T toggles TouchEnabled ("Touch interaction disabled"), and the
-	// Browse Mode panel's "Touch navigation elements" list is enabled; off,
+	// Browse Mode panel's "Touch navigation elements" list is enabled and
+	// the settings dialog has its Touch Interaction category; off,
 	// NVDA+Control+Alt+T says "Touch interaction not supported". It is the
 	// machine, not nvda.ini: configuration profiles don't hold it.
 	TouchScreen bool
 	// TouchEnabled: NVDA's touch interaction support is on (touch.enabled,
-	// on by default; NVDA+Control+Alt+T toggles it). Only with TouchScreen.
+	// on by default; NVDA+Control+Alt+T toggles it, and the Touch
+	// Interaction panel's "Enable touch interaction support"). Only with
+	// TouchScreen.
 	TouchEnabled bool
+	// TouchTyping: touch typing mode (touch.touchTyping, off by default;
+	// the Touch Interaction panel's "Touch typing mode"): lifting the
+	// finger (hover up) from a key of Windows' touch keyboard presses it,
+	// where off it takes a double tap (touch_hoverUp). The simulation has
+	// no touch keyboard, so on a web page it changes nothing: a hover up
+	// is never on a touch keyboard key.
+	TouchTyping bool
+	// EdgeGestures: NVDA tells apart touch gestures that start from a
+	// screen edge (touch.edgeGestures, off by default; the Touch
+	// Interaction panel's "Enable edge gestures"): an nvdaTouch action with
+	// an edge is that edge's gesture ("ts:left_flickRight", "left edge
+	// flick right"), which only a binding of Gestures runs. Off, NVDA drops
+	// the edge (touchHandler._getEdge): the gesture is the plain one.
+	EdgeGestures bool
 	// TouchNavigationElements are the element types browse mode's touch
 	// navigation cycles through after "default" (a flick down / up in
 	// browse touch mode), as NVDATouchNavigationElements names them
@@ -634,6 +651,18 @@ type NVDASettings struct {
 	// "None" ("kb:NVDA+f7": "None", as gestures.ini saves a removed default)
 	// no longer runs it: the key reaches the page, or is trapped, as a key
 	// NVDA binds nothing to.
+	//
+	// A touch screen gesture (TouchScreen) may be given one of
+	// NVDABoundScripts too, by NVDA's touch gesture id ("ts:" and the
+	// gesture, or "ts(text):", "ts(object):", "ts(browse):" for one touch
+	// mode alone; see NVDATouchGestureID): "ts:flickRightThenLeft",
+	// "ts(object):2finger_pinchIn", "ts:left_flickRight" (from the left
+	// edge, which only fires with EdgeGestures on), "ts:hold+tap". The
+	// gesture (the nvdaTouch action) then runs the script as its own key
+	// does (a document's in browse mode, globalCommands' in any mode), a
+	// binding of the browse mode document's before browse mode's own touch
+	// gestures, one of globalCommands' before NVDA's default touch
+	// bindings. A gesture nobody binds does nothing.
 	//
 	// They are only read as the preset sets the settings: NVDA's Input
 	// Gestures dialog (its menu's Preferences > Input gestures..., the
@@ -1923,8 +1952,12 @@ func validateNVDAGestures(gestures map[string]string) []error {
 		script := gestures[id]
 		k := NVDAGestureKey(id)
 		lower := strings.ToLower(strings.TrimSpace(id))
+		if IsNVDATouchGestureID(id) {
+			errs = append(errs, validateNVDATouchBinding(id, script, seen)...)
+			continue
+		}
 		if src := gestureSource.FindString(lower); src != "" && src != "kb:" {
-			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: only keyboard gestures (\"kb:\"), for every keyboard layout, are simulated", id))
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: only keyboard gestures (\"kb:\"), for every keyboard layout, and touch screen gestures (\"ts:\") are simulated", id))
 			continue
 		}
 		parts := strings.Split(k, "+")

@@ -883,6 +883,8 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		// browseModeTouchNavigationElements = string_list(default=list("heading", "link", "formField", "list", "table")).
 		// The touch screen is the machine's: none by default.
 		"TouchEnabled":             {d.TouchEnabled, true},
+		"TouchTyping":              {d.TouchTyping, false},  // touchTyping = boolean(default=False)
+		"EdgeGestures":             {d.EdgeGestures, false}, // edgeGestures = boolean(default=False)
 		"TouchScreen":              {d.TouchScreen, false},
 		"touch navigation default": {slices.Equal(NVDATouchNavigationElementsOf(d), []string{"heading", "link", "formField", "list", "table"}), true},
 		// speechDictionaries = string_list(default=list("default", "voice")); the

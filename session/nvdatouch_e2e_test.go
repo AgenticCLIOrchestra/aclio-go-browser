@@ -44,13 +44,18 @@ func nvdaTouch(g action.NVDATouchGestureName, p *action.Point) action.Action {
 // first heading, said as H says it, a flick left going back as Shift+H
 // does. In object mode the flicks are NVDA+Numpad6 / 4 / 8 / 2. A tap reads
 // what is under the finger, making it the navigator object, and a double
-// tap activates it: the button. VoiceOver hears none of the gestures, and
-// no key reaches the page.
+// tap activates it: the button. A sequential flick bound in Gestures
+// (ts:flickRightThenLeft to nextHeading) runs its script as H does, an
+// unbound one nothing; a right edge flick up bound to nextLink runs it only
+// with edge gestures on, being the plain flick up with them off. VoiceOver
+// hears none of the gestures, and no key reaches the page.
 func TestE2ENVDATouchModes(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, touchServer(t), "/")
 	s := preset.NVDADefaults()
 	s.TouchScreen = true
+	// NVDA binds none of these: the user's input gestures.
+	s.Gestures = map[string]string{"ts:flickRightThenLeft": "nextHeading", "ts(browse):right_flickUp": "nextLink"}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	touch := func(g action.NVDATouchGestureName, p *action.Point, want ...string) []string {
@@ -96,6 +101,49 @@ func TestE2ENVDATouchModes(t *testing.T) {
 	}
 	touch(action.NVDATouchFlickUp, nil, "default")
 	touch(action.NVDATouchFlickDown, nil, "headings")
+	touch(action.NVDATouchFlickDown, nil, "tables")
+
+	// NVDA 2026.3's gestures: a sequential flick bound in Gestures to
+	// nextHeading runs it as H does; an unbound one does nothing.
+	edgeTouch := func(g action.NVDATouchGestureName, edge action.NVDATouchEdge) ([]string, string) {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, action.Action{Type: action.TypeNVDATouch, Data: action.NVDATouch{Gesture: g, Edge: edge}})
+		if len(vo) != 0 {
+			t.Errorf("%s from %q: VoiceOver heard %q", g, edge, vo)
+		}
+		if len(results) != 1 {
+			t.Fatalf("%s from %q: results %q", g, edge, results)
+		}
+		return nvda, results[0]
+	}
+	key("Control+Home")
+	if got, res := edgeTouch(action.NVDATouchFlickRightThenLeft, ""); !reflect.DeepEqual(got, h1) || !strings.Contains(res, "nextHeading") {
+		t.Errorf("bound flick right then left: NVDA %q (%q), want H's %q", got, res, h1)
+	}
+	if got, res := edgeTouch(action.NVDATouchFlickLeftThenRight, ""); len(got) != 0 || !strings.Contains(res, "binds nothing") {
+		t.Errorf("unbound flick left then right: NVDA %q (%q), want nothing", got, res)
+	}
+	// An edge gesture: with edge gestures off, the right edge's flick up is
+	// the plain one (the previous element type); on, its binding (nextLink)
+	// runs as K does.
+	key("Control+Home")
+	link := key("k")
+	key("Control+Home")
+	if got, res := edgeTouch(action.NVDATouchFlickUp, action.NVDATouchEdgeRight); !reflect.DeepEqual(got, []string{"headings"}) || !strings.Contains(res, "edge gestures are off") {
+		t.Errorf("right edge flick up, edge gestures off: NVDA %q (%q), want the plain flick up's", got, res)
+	}
+	s = NVDASettings(b)
+	s.EdgeGestures = true
+	SetNVDASettings(b, &s)
+	if got, res := edgeTouch(action.NVDATouchFlickUp, action.NVDATouchEdgeRight); !reflect.DeepEqual(got, link) || !strings.Contains(res, "nextLink") {
+		t.Errorf("right edge flick up, edge gestures on: NVDA %q (%q), want K's %q", got, res, link)
+	}
+	// Another edge's flick up isn't bound, nor is the plain one's edge.
+	if got, res := edgeTouch(action.NVDATouchFlickUp, action.NVDATouchEdgeLeft); len(got) != 0 || !strings.Contains(res, "binds nothing") {
+		t.Errorf("left edge flick up: NVDA %q (%q), want nothing", got, res)
+	}
+	s.EdgeGestures = false
+	SetNVDASettings(b, &s)
 	touch(action.NVDATouchFlickDown, nil, "tables")
 
 	// NVDA+Control+Alt+T: off, then on, a new handler in object mode.

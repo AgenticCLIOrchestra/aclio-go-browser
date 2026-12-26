@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Type discriminates which payload an Action carries. Values are camelCase,
@@ -160,7 +161,8 @@ func ValidateVOGesture(g VOGestureName) error {
 // screen (preset.NVDASettings.TouchScreen). Each is NVDA's touch gesture id
 // ("ts:" and touchTracker's action, its finger count and plural before it),
 // in this package's camelCase: "threeFingerTap" is ts:3finger_tap,
-// "doubleTap" ts:double_tap, "twoFingerFlickRight" ts:2finger_flickRight.
+// "doubleTap" ts:double_tap, "twoFingerFlickRight" ts:2finger_flickRight,
+// "flickRightThenLeft" ts:flickRightThenLeft (NVDATouchIDs has them all).
 type NVDATouchGestureName string
 
 const (
@@ -181,9 +183,35 @@ const (
 	NVDATouchTwoFingerFlickLeft   NVDATouchGestureName = "twoFingerFlickLeft"   // ts:2finger_flickLeft
 	NVDATouchTwoFingerFlickRight  NVDATouchGestureName = "twoFingerFlickRight"  // ts:2finger_flickRight
 	NVDATouchThreeFingerFlickDown NVDATouchGestureName = "threeFingerFlickDown" // ts:3finger_flickDown: text mode's say all
+
+	// NVDA binds none of the gestures below by default (NVDA 2026.3's
+	// touchTracker.TouchAction): they do something only where
+	// preset.NVDASettings.Gestures binds them.
+
+	// NVDATouchHold is a finger held on the screen (touchTracker's hold)
+	// while another one taps: ts:hold+tap. NVDA never emits a hold on its
+	// own (MultiTouchTracker.emitTrackers drops isolated holds, a held
+	// finger being a hover), only as the held part of another action.
+	NVDATouchHold     NVDATouchGestureName = "hold"
+	NVDATouchPinchIn  NVDATouchGestureName = "pinchIn"  // ts:2finger_pinchIn: two fingers moving toward each other
+	NVDATouchPinchOut NVDATouchGestureName = "pinchOut" // ts:2finger_pinchOut: two fingers moving apart
+	// Sequential flicks: two flicks in quick succession (ts:flickRightThenLeft).
+	NVDATouchFlickRightThenLeft NVDATouchGestureName = "flickRightThenLeft"
+	NVDATouchFlickLeftThenRight NVDATouchGestureName = "flickLeftThenRight"
+	NVDATouchFlickUpThenDown    NVDATouchGestureName = "flickUpThenDown"
+	NVDATouchFlickDownThenUp    NVDATouchGestureName = "flickDownThenUp"
+	NVDATouchFlickRightThenUp   NVDATouchGestureName = "flickRightThenUp"
+	NVDATouchFlickRightThenDown NVDATouchGestureName = "flickRightThenDown"
+	NVDATouchFlickLeftThenUp    NVDATouchGestureName = "flickLeftThenUp"
+	NVDATouchFlickLeftThenDown  NVDATouchGestureName = "flickLeftThenDown"
+	NVDATouchFlickUpThenRight   NVDATouchGestureName = "flickUpThenRight"
+	NVDATouchFlickUpThenLeft    NVDATouchGestureName = "flickUpThenLeft"
+	NVDATouchFlickDownThenRight NVDATouchGestureName = "flickDownThenRight"
+	NVDATouchFlickDownThenLeft  NVDATouchGestureName = "flickDownThenLeft"
 )
 
-// NVDATouchGestures returns every NVDATouchGestureName, tap first.
+// NVDATouchGestures returns every NVDATouchGestureName, tap first, NVDA's
+// default-bound ones before the others.
 func NVDATouchGestures() []NVDATouchGestureName {
 	return []NVDATouchGestureName{
 		NVDATouchTap, NVDATouchHoverDown, NVDATouchHover, NVDATouchHoverUp,
@@ -191,7 +219,104 @@ func NVDATouchGestures() []NVDATouchGestureName {
 		NVDATouchFlickUp, NVDATouchFlickDown, NVDATouchFlickLeft, NVDATouchFlickRight,
 		NVDATouchTwoFingerFlickUp, NVDATouchTwoFingerFlickDown, NVDATouchTwoFingerFlickLeft, NVDATouchTwoFingerFlickRight,
 		NVDATouchThreeFingerFlickDown,
+		NVDATouchHold, NVDATouchPinchIn, NVDATouchPinchOut,
+		NVDATouchFlickRightThenLeft, NVDATouchFlickLeftThenRight, NVDATouchFlickUpThenDown, NVDATouchFlickDownThenUp,
+		NVDATouchFlickRightThenUp, NVDATouchFlickRightThenDown, NVDATouchFlickLeftThenUp, NVDATouchFlickLeftThenDown,
+		NVDATouchFlickUpThenRight, NVDATouchFlickUpThenLeft, NVDATouchFlickDownThenRight, NVDATouchFlickDownThenLeft,
 	}
+}
+
+// NVDATouchEdge is the screen edge a touch gesture starts from
+// (touchTracker.TouchEdge), which NVDA puts in the gesture's id
+// ("ts:left_flickRight") only while edge gestures are on
+// (preset.NVDASettings.EdgeGestures, touch.edgeGestures).
+type NVDATouchEdge string
+
+const (
+	NVDATouchEdgeLeft   NVDATouchEdge = "left"
+	NVDATouchEdgeRight  NVDATouchEdge = "right"
+	NVDATouchEdgeTop    NVDATouchEdge = "top"
+	NVDATouchEdgeBottom NVDATouchEdge = "bottom"
+)
+
+// NVDATouchEdges returns every NVDATouchEdge, in TouchEdge's order.
+func NVDATouchEdges() []NVDATouchEdge {
+	return []NVDATouchEdge{NVDATouchEdgeLeft, NVDATouchEdgeRight, NVDATouchEdgeTop, NVDATouchEdgeBottom}
+}
+
+// nvdaTouchPart is a gesture's finger count, plural (touch gesture
+// counterNames), action (touchTracker.TouchAction's value) and whether a
+// finger is held as it is made (hold+).
+type nvdaTouchPart struct {
+	fingers int
+	plural  string
+	action  string
+	held    bool
+}
+
+// nvdaTouchParts are each gesture's parts.
+var nvdaTouchParts = map[NVDATouchGestureName]nvdaTouchPart{
+	NVDATouchTap: {1, "", "tap", false}, NVDATouchHoverDown: {1, "", "hoverdown", false},
+	NVDATouchHover: {1, "", "hover", false}, NVDATouchHoverUp: {1, "", "hoverup", false},
+	NVDATouchDoubleTap: {1, "double", "tap", false}, NVDATouchTapAndHold: {1, "", "tapandhold", false},
+	NVDATouchTwoFingerDoubleTap: {2, "double", "tap", false}, NVDATouchThreeFingerTap: {3, "", "tap", false},
+	NVDATouchFlickUp: {1, "", "flickup", false}, NVDATouchFlickDown: {1, "", "flickdown", false},
+	NVDATouchFlickLeft: {1, "", "flickleft", false}, NVDATouchFlickRight: {1, "", "flickright", false},
+	NVDATouchTwoFingerFlickUp: {2, "", "flickup", false}, NVDATouchTwoFingerFlickDown: {2, "", "flickdown", false},
+	NVDATouchTwoFingerFlickLeft: {2, "", "flickleft", false}, NVDATouchTwoFingerFlickRight: {2, "", "flickright", false},
+	NVDATouchThreeFingerFlickDown: {3, "", "flickdown", false},
+	NVDATouchHold:                 {1, "", "tap", true},
+	// A pinch is two fingers' (MultiTouchTracker's numFingers=2).
+	NVDATouchPinchIn: {2, "", "pinchin", false}, NVDATouchPinchOut: {2, "", "pinchout", false},
+	NVDATouchFlickRightThenLeft: {1, "", "flickrightthenleft", false}, NVDATouchFlickLeftThenRight: {1, "", "flickleftthenright", false},
+	NVDATouchFlickUpThenDown: {1, "", "flickupthendown", false}, NVDATouchFlickDownThenUp: {1, "", "flickdownthenup", false},
+	NVDATouchFlickRightThenUp: {1, "", "flickrightthenup", false}, NVDATouchFlickRightThenDown: {1, "", "flickrightthendown", false},
+	NVDATouchFlickLeftThenUp: {1, "", "flickleftthenup", false}, NVDATouchFlickLeftThenDown: {1, "", "flickleftthendown", false},
+	NVDATouchFlickUpThenRight: {1, "", "flickupthenright", false}, NVDATouchFlickUpThenLeft: {1, "", "flickupthenleft", false},
+	NVDATouchFlickDownThenRight: {1, "", "flickdownthenright", false}, NVDATouchFlickDownThenLeft: {1, "", "flickdownthenleft", false},
+}
+
+// NVDATouchParts are gesture g's finger count, its plural ("double" for a
+// double tap, "" for none), its action (touchTracker.TouchAction's value:
+// "tap", "flickrightthenleft", "pinchin") and whether it is made with a
+// finger held (hold+); ok is false for a gesture that isn't one of
+// NVDATouchGestures.
+func NVDATouchParts(g NVDATouchGestureName) (fingers int, plural, act string, held, ok bool) {
+	p, ok := nvdaTouchParts[g]
+	return p.fingers, p.plural, p.action, p.held, ok
+}
+
+// NVDATouchIDs are gesture g's ids from edge ("" for none), as NVDA's
+// TouchInputGesture.identifiers has them without their source ("ts:",
+// "ts(object):"), normalized (inputCore.normalizeGestureIdentifier: lower
+// case, the "+" parts sorted): "2finger_double_tap", "left_flickright",
+// "2finger_pinchin". A gesture made with a finger held has two, with the
+// held fingers counted first ("1finger_hold+tap", "hold+tap"). Nil for a
+// gesture that isn't one of NVDATouchGestures.
+func NVDATouchIDs(g NVDATouchGestureName, edge NVDATouchEdge) []string {
+	p, ok := nvdaTouchParts[g]
+	if !ok {
+		return nil
+	}
+	id := ""
+	if p.fingers > 1 {
+		id += fmt.Sprintf("%dfinger_", p.fingers)
+	}
+	if p.plural != "" {
+		id += p.plural + "_"
+	}
+	if edge != "" {
+		id += string(edge) + "_"
+	}
+	id += p.action
+	if !p.held {
+		return []string{id}
+	}
+	norm := func(parts ...string) string {
+		slices.Sort(parts)
+		return strings.Join(parts, "+")
+	}
+	return []string{norm("1finger_hold", id), norm("hold", id)}
 }
 
 // NVDATouchTakesPoint reports whether gesture g is made at a point on the
@@ -202,8 +327,8 @@ func NVDATouchTakesPoint(g NVDATouchGestureName) bool {
 }
 
 // ValidateNVDATouch reports an error for a gesture that isn't one of
-// NVDATouchGestures, a tap or hover without a point, and a point given
-// with another gesture.
+// NVDATouchGestures, a tap or hover without a point, a point given with
+// another gesture, and an edge that isn't one of NVDATouchEdges.
 func ValidateNVDATouch(t NVDATouch) error {
 	switch {
 	case t.Gesture == "":
@@ -214,6 +339,8 @@ func ValidateNVDATouch(t NVDATouch) error {
 		return fmt.Errorf("gesture %q needs a point: where on the page the finger touches", t.Gesture)
 	case !NVDATouchTakesPoint(t.Gesture) && t.Point != nil:
 		return fmt.Errorf("gesture %q takes no point (only tap, hoverDown and hover do)", t.Gesture)
+	case t.Edge != "" && !slices.Contains(NVDATouchEdges(), t.Edge):
+		return fmt.Errorf("edge %q is not one of %q", t.Edge, NVDATouchEdges())
 	}
 	return nil
 }

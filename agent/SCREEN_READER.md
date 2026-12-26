@@ -245,7 +245,19 @@ object; flick up / down: parent / first child); in text mode they move the
 review cursor (up / down by line, left / right by character, two-finger by
 word); in browse mode a flick down / up chooses the element type ("default",
 "headings", "links", …) and a flick right / left moves to the next /
-previous one, as its quick navigation key does.
+previous one, as its quick navigation key does. A hold (a finger held while
+another taps, "hold + tap"), a pinch ("2 finger pinch in") and the
+sequential flicks ("flick right then left", … "flick down then left") do
+nothing unless your preset's NVDA input gestures bind them
+("ts:flickRightThenLeft"), when they run that command as its key does. Give
+a gesture an edge ("left", "right", "top", "bottom") to start it from that
+screen edge: with NVDA's edge gestures on it is its own gesture ("left edge
+flick right"), which only a binding runs; with them off (the default) NVDA
+takes it as the plain gesture. NVDA's settings dialog has a Touch
+Interaction category on a touch screen (after Add-on Store): Enable touch
+interaction support, Touch typing mode and Enable edge gestures. Touch
+typing mode only matters on Windows' touch keyboard, which isn't there: on a
+page a hover up does nothing either way.
 VoiceOver can also take braille typed on the keyboard (its Braille Keyboard
 Input, macOS 26): off until VO+Y turns it on ("Braille keyboard input on";
 again, "Braille keyboard input off"). Then the home-row keys are the eight
