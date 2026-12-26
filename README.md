@@ -1061,6 +1061,20 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   Apple doesn't state their defaults; both are taken to be off (low confidence), and the agent's prompt says when a
   preset turns one on.
 
+  A sweet spot set on the tab and URL (VO+Command+Shift+} pressed twice, below) moves the cursor there instead, after
+  the title, "web content" and the summary, whatever the Initial position setting, and VoiceOver says its item as the
+  cursor does (Apple doesn't say what is spoken: low confidence); focus doesn't move, so NVDA hears nothing of it.
+  With automatic speaking on, the page is read from the sweet spot to the end, not from the top. Apple's 10.7 guide
+  ([Appendix B](https://help.apple.com/voiceover/info/guide/10.7/English.lproj/_1126.html), "position the VoiceOver
+  cursor on the first item or the sweet spot (if one exists) in the webpage when the webpage opens";
+  [Chapter 6](https://help.apple.com/voiceover/info/guide/10.7/English.lproj/_1134.html), "VoiceOver starts reading
+  from the sweet spot") and 10.11 guide ([web spots](https://help.apple.com/voiceover/info/guide/10.11/en.lproj/vo27959.html))
+  describe it, but the current Web › General page no longer mentions it: medium confidence. A reload or another page
+  and back makes new nodes, so the sweet spot is kept by its place in the document too (the nearest element with an
+  id, then each element's tag and nth-of-type below it, as Apple's VoiceOver finds "a new one that closely matches the
+  original one"); a sweet spot inside a frame or a shadow root isn't carried over. Without one, or when its place is
+  gone, the page loads as above.
+
   While the page loads, before that, `Preset.VoiceOverPageLoading` (`session.SetVoiceOverPageLoading`), "While a
   webpage loads", has VoiceOver speak the load's progress, Apple's stated default ("By default, VoiceOver speaks the
   percentage of the webpage that is loaded"), play a tone (`"play tone"`), or do nothing (`"do nothing"`, the
@@ -5771,7 +5785,8 @@ separate program). Everything below is spoken by VoiceOver alone.
     `]` / `[` is `}` / `{`.
   - **VO+Command+Shift+} pressed twice** (Apple's VO-Command-}-}, the second press right after the first, as VO+W+W is
     counted) makes that web spot the sweet spot of the tab and URL, in place of any other: it leads the rotor's Web
-    Spots list. Apple doesn't document what VoiceOver says: "Sweet spot set" (low confidence). Removing the web spot
+    Spots list, and VoiceOver's cursor starts on it when the page loads again (see the page load above). Apple doesn't
+    document what VoiceOver says: "Sweet spot set" (low confidence). Removing the web spot
     (VO+Command+Shift+{) removes the sweet spot too.
   - **VO+Command+=** turns table item grouping on or off for the table the cursor is on or in, without moving the cursor (see the VoiceOver cursor above).
   - **VO+B** reads from the top of the web page to the cursor's item, as VO+A does onwards; the cursor stays.

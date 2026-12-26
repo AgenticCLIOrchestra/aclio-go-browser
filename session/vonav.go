@@ -536,6 +536,11 @@ func voInitialFirstItem(a *announcer, cur *voCursor) bool {
 	if err != nil || t.root < 0 {
 		return false
 	}
+	return voInitialFirstItemIn(a, cur, t)
+}
+
+// voInitialFirstItemIn is voInitialFirstItem on the tree t already built.
+func voInitialFirstItemIn(a *announcer, cur *voCursor, t *voTree) bool {
 	all := voDropFlatGroups(t, voFlat(t, t.root, nil))
 	if len(all) == 0 {
 		return false

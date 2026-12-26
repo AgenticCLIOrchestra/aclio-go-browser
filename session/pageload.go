@@ -621,6 +621,18 @@ func voPageLoad(a *announcer, js string) {
 	cur.mark = 0           // and the item marked for drag and drop (vodragdrop.go)
 	a.vo.dropHotSpot = false
 	a.vo.menu, a.vo.findOpen, a.vo.labelOpen, a.vo.scrolling = nil, false, false, false
+	// A sweet spot set on the page (VO-Command-Shift-}-}) is found again
+	// in the new document before anything counts its web spots (the
+	// summary), a page that focuses an element keeping it too. The tree
+	// is built once, here, for what follows.
+	var t *voTree
+	sweet := -1
+	if _, id := voUserSpots(a); id != 0 {
+		if bt, err := buildVoTree(a); err == nil && bt.root >= 0 {
+			t = bt
+			sweet = voSweetSpot(a, t)
+		}
+	}
 	if e.Focused {
 		return
 	}
@@ -641,15 +653,27 @@ func voPageLoad(a *announcer, js string) {
 			}
 		}
 	}
+	// The sweet spot: the cursor starts there, whatever Initial position
+	// is, and automatic speaking reads from there (vosweet.go; medium
+	// confidence).
+	if voPageLoadSweet(a, cur, t, sweet) {
+		return
+	}
 	if !a.voLoad.autoSpeak {
 		// Initial position of VoiceOver cursor: First item in window
 		// (vonav.go).
-		voInitialFirstItem(a, cur)
+		if t == nil {
+			voInitialFirstItem(a, cur)
+		} else if voNavOf(a).initial == preset.VoiceOverInitialFirstItem {
+			voInitialFirstItemIn(a, cur, t)
+		}
 		return
 	}
-	t, err := buildVoTree(a)
-	if err != nil || t.root < 0 {
-		return
+	if t == nil {
+		var err error
+		if t, err = buildVoTree(a); err != nil || t.root < 0 {
+			return
+		}
 	}
 	all := voFlat(t, t.root, nil)
 	scroll := voScrollReader(a, t)

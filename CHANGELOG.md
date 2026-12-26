@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.427.0] - 2026-12-26
+
+### Added
+- VoiceOver: a page that loads with nothing focused puts VoiceOver's cursor on its sweet spot (VO+Command+Shift+} pressed twice), when the tab and URL have one. VoiceOver says the title, "web content" and the summary when it is on, then the sweet spot's item as the cursor says it. This happens whatever the Initial position setting is, and VO+ArrowRight goes on from there. With "Automatically speak the webpage" on, reading starts at the sweet spot, not at the top (`voPageLoadSweet` in `session/vosweet.go`, called from `voPageLoad`). Apple's 10.7 guide (Appendix B, Chapter 6) and 10.11 guide (web spots) describe it, but the current Web › General page doesn't, so confidence is medium. What is said on the sweet spot is a guess (low confidence). Focus doesn't move, so NVDA's page-load speech is unchanged
+- The sweet spot now survives a reload or another page and back. Node IDs change with the document, so the sweet spot also keeps its place in the DOM: the nearest element with an id, then each element's tag and nth-of-type below it, and a text node's place in its parent. A new document of the URL finds it again there, and the sweet spot and its web spot move to the new node, as VoiceOver "creates a new one that closely matches the original one". A sweet spot in a frame or a shadow root isn't carried over. Without a sweet spot, or when its place is gone, the page loads as before
+- Tests: `TestE2EVoiceOverPageLoad` sets a sweet spot and checks the page loading again, Initial position "First item in window", automatic speaking from the sweet spot, a URL without one, and NVDA's feed being the same with and without it. README and `agent/SCREEN_READER.md` updated
+
 ## [0.426.0] - 2026-12-26
 
 ### Added
@@ -6010,6 +6017,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.427.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.426.0...v0.427.0
 [0.426.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.425.0...v0.426.0
 [0.425.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.1...v0.425.0
 [0.424.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.0...v0.424.1

@@ -84,7 +84,8 @@ import (
 // items), as a rotor jump does; VO-Command-Shift-} sets a web spot on the
 // cursor's item, pressed twice (VO-Command-}-}) makes it the sweet spot, and
 // VO-Command-Shift-{ removes it, VO-Command-] / [ moving between them (kept
-// per tab and URL for the session, one sweet spot each). VO-B
+// per tab and URL for the session, one sweet spot each, where the cursor
+// starts when the page loads: vosweet.go). VO-B
 // reads from the top of the page to the cursor, which stays;
 // VO-Command-Page Down / Page Up read the next / previous sentence from the
 // cursor's item, moving on to the next item outside its paragraph at its
@@ -231,8 +232,12 @@ type voState struct {
 	spots map[any]map[string][]int
 	// sweet are the sweet spots set with VO-Command-Shift-}-}: per tab, then
 	// per URL (as spots), the backendDOMNodeId of the one web spot that
-	// leads the rotor's Web Spots list.
+	// leads the rotor's Web Spots list, and where VoiceOver's cursor starts
+	// when a document of the URL loads (vosweet.go).
 	sweet map[any]map[string]int
+	// sweetKeys are the sweet spots' places in their documents (as sweet,
+	// voSpotKeyJS), by which a later document of the URL finds its own.
+	sweetKeys map[any]map[string]string
 	// hot are the hot spots set with VO-Shift-[number]: per tab (by its
 	// playwright.Page), then per URL (without its fragment), ten by number
 	// key, for the session (vohotspot.go).
@@ -2040,6 +2045,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 			a.vo.spots[a.page][url] = slices.DeleteFunc(spots, func(s int) bool { return s == id })
 			if a.vo.sweet != nil && a.vo.sweet[a.page][url] == id {
 				delete(a.vo.sweet[a.page], url)
+				voSetSweetKey(a, url, "")
 			}
 			sayVO(a, voWebSpotSpeech(false))
 			return handled("VoiceOver removed the web spot on the item in its cursor; the key reached neither NVDA nor the page.")
@@ -2055,8 +2061,9 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 				a.vo.sweet[a.page] = map[string]int{}
 			}
 			a.vo.sweet[a.page][url] = id
+			voSetSweetKey(a, url, voSpotKeyOf(a, buf, n))
 			sayVOOwn(a, voWords["sweetSpotSet"])
-			return handled("VoiceOver made the web spot on the item in its cursor this page's sweet spot (in place of any other): it leads the rotor's Web Spots list (VO+U). The key reached neither NVDA nor the page.")
+			return handled("VoiceOver made the web spot on the item in its cursor this page's sweet spot (in place of any other): it leads the rotor's Web Spots list (VO+U), and VoiceOver's cursor starts there when the page loads again. The key reached neither NVDA nor the page.")
 		}
 		sayVO(a, voWebSpotSpeech(true))
 		return handled("VoiceOver set a web spot on the item in its cursor (VO+Command+] / VO+Command+[ move between this page's web spots; VO+Command+Shift+} again at once makes it the sweet spot, first in the rotor's Web Spots list); the key reached neither NVDA nor the page.")
