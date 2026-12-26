@@ -37,11 +37,10 @@ import (
 // the page, the popup staying open; a character with Control, Alt or Meta
 // closes it. As the field's text changes (typing, Backspace, Delete: its
 // input event), the rows are filtered again by the same rule, as Chrome
-// refilters its popup: the highlight stays on its option while that still
-// matches, else no row is highlighted (NVDA's focus the field again); no row
-// left closes it (medium-low confidence: components/autofill isn't in the
-// chromium reference checkout; upstream PopupViewViews::OnSuggestionsChanged
-// rebuilds the rows). Focus leaving the field closes it. A row is named
+// refilters its popup: the rows are rebuilt with none highlighted (NVDA's
+// focus the field again; PopupViewViews::OnSuggestionsChanged); an empty
+// value, a caret not at the end or selected text, or no row left closes it
+// (AutofillAgent::ShowSuggestions). Focus leaving the field closes it. A row is named
 // as Chrome names it for assistive technology
 // (GetVoiceOverStringFromSuggestion): the option's value, then its label
 // when that differs from the value (GetDataListOptions), joined by a
@@ -227,7 +226,7 @@ const formPopupJS = `(() => {
     for (const o of listOf(el).options) {
       if (!o.value || o.disabled) continue;
       const v = strip(o.value), l = strip(o.label);
-      if (words.every((w) => v.includes(w) || l.includes(w))) out.push({ value: o.value, label: o.label !== o.value ? o.label : '', option: o });
+      if (words.every((w) => v.includes(w) || l.includes(w))) out.push({ value: o.value, label: o.label !== o.value ? o.label : '' });
     }
     return out;
   };
@@ -267,16 +266,18 @@ const formPopupJS = `(() => {
   const close = () => { open = null; nvda(); };
   // refilter filters the open suggestions again as the field's text changes
   // (Chrome's popup refiltering as you type), by the rule that opened them.
-  // The highlight stays on its option while that still matches, else none
-  // is highlighted (NVDA's focus back on the field); no row left closes it.
-  // Medium-low confidence: Chrome's components/autofill isn't in the
-  // reference checkout.
+  // Chrome rebuilds the rows (PopupViewViews::OnSuggestionsChanged,
+  // CreateSuggestionViews) with none selected, so no row is highlighted
+  // (NVDA's focus back on the field). AutofillAgent::ShowSuggestions closes
+  // the popup when the value is empty (ShouldAutofillOnEmptyValues) or the
+  // caret isn't at the end or text is selected (RequiresCaretAtEnd); so does
+  // no row left. Fields without a selection (email, number) skip the caret test.
   const refilter = () => {
-    const p = open, rows = suggestions(p.el);
-    if (!rows.length) { close(); return; }
-    const was = p.hi >= 0 ? p.rows[p.hi].option : null;
+    const p = open, el = p.el, rows = suggestions(el);
+    const caretOff = el.selectionStart !== null && (el.selectionStart !== el.selectionEnd || el.selectionEnd !== el.value.length);
+    if (!rows.length || !el.value || caretOff) { close(); return; }
     p.rows = rows;
-    p.hi = was ? rows.findIndex((r) => r.option === was) : -1;
+    p.hi = -1;
     nvda();
   };
   window.addEventListener('input', (e) => {

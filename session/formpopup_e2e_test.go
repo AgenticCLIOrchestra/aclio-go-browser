@@ -122,19 +122,32 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 })()`))
 	runPopupSteps(t, b, "datalist refiltered", []popupStep{
 		{"ArrowDown", []string{"list", "Apple", "1 of 5"}, append([]string{"list box", "5 items"}, voRow("Apple", "1 of 5")...), ""},
-		{"a", nil, []string{"a"}, "input a"},
-		{"p", nil, []string{"p"}, "input ap"},
-		{"ArrowDown", []string{"Grape", "2 of 3"}, voRow("Grape", "2 of 3"), ""},
-		// Backspace widens it, Grape now the third of four.
-		{"Backspace", []string{"Grape", "3 of 4"}, append([]string{"(lower pitch)", "p"}, voRow("Grape", "3 of 4")...), "input a"},
-		{"ArrowUp", []string{"Banana Yellow", "2 of 4"}, voRow("Banana Yellow", "2 of 4"), ""},
-		{"p", field("ap"), append([]string{"p"}, voField("ap")...), "input ap"},
+		// The rows are rebuilt with none highlighted: the field is NVDA's focus.
+		{"a", field("a"), append([]string{"a"}, voField("a")...), "input a"},
+		{"p", []string{"p"}, []string{"p"}, "input ap"},
 		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, append([]string{"list box", "3 items"}, voRow("Apple", "1 of 3")...), ""},
-		{"x", field("apx"), append([]string{"x"}, voField("apx")...), "input apx"},
+		{"ArrowDown", []string{"Grape", "2 of 3"}, voRow("Grape", "2 of 3"), ""},
+		// Backspace widens it, none highlighted again.
+		{"Backspace", field("a"), append([]string{"(lower pitch)", "p"}, voField("a")...), "input a"},
+		{"ArrowDown", []string{"list", "Apple", "1 of 4"}, append([]string{"list box", "4 items"}, voRow("Apple", "1 of 4")...), ""},
+		{"x", field("ax"), append([]string{"x"}, voField("ax")...), "input ax"},
 	})
-	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"apx"}) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"ax"}) || len(vo) != 0 {
 		t.Errorf("ArrowDown with no suggestion left: NVDA %q, VoiceOver %q", nvda, vo)
 	}
+	// An empty value closes it (ShouldAutofillOnEmptyValues).
+	browseStep(t, b, js(`(() => { document.getElementById('f').value = 'a'; ev.length = 0; })()`))
+	browseStep(t, b, press("ArrowDown"))
+	runPopupSteps(t, b, "datalist emptied", []popupStep{
+		{"Backspace", field("blank"), []string{"(lower pitch)", "a", "Fruit", "list box pop-up", "combo box", "You are currently on a combo box, inside of a main.", "To enter text in this field, type."}, "input "},
+	})
+	// A caret not at the end closes it (RequiresCaretAtEnd).
+	browseStep(t, b, js(`(() => { const f = document.getElementById('f'); f.value = 'a'; ev.length = 0; })()`))
+	browseStep(t, b, press("ArrowDown"))
+	browseStep(t, b, press("Home"))
+	runPopupSteps(t, b, "datalist caret", []popupStep{
+		{"r", field("ra"), append([]string{"r"}, voField("ra")...), "input ra"},
+	})
 	// Tab fills the field with the highlighted one and goes on.
 	browseStep(t, b, js(`(() => { const f = document.getElementById('f'); f.value = ''; ev.length = 0; })()`))
 	browseStep(t, b, press("ArrowDown"))

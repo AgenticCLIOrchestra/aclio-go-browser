@@ -3026,12 +3026,12 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   and the last row; Enter fills the field with the highlighted value (firing `input` then `change`) and closes it, NVDA
   speaking the field again with its new value; Tab fills it too and moves focus on; Escape closes it. Other keys go to
   the page with it open (a character with Control, Alt or Meta closes it). Typing, Backspace or Delete change the text
-  and filter the rows again by the same rule, as Chrome refilters as you type: the highlight stays on its option while
-  that still matches ("ap" leaves "Apple", "Grape", "Apricot"; ArrowDown then says "Grape", "2 of 3"), else no row is
-  highlighted and NVDA hears the field again; no row left closes it. NVDA echoes no typed character while a row is its
-  focus (its typed-character echo is for edit controls); VoiceOver echoes them as before. Medium-low confidence: Chrome's
-  autofill popup code (`components/autofill`) isn't in the chromium reference checkout, and whether the highlight
-  survives a refilter is assumed. Focus leaving the field closes it.
+  and filter the rows again by the same rule, as Chrome refilters as you type: Chrome rebuilds the rows with none selected
+  (`PopupViewViews::OnSuggestionsChanged`), so no row is highlighted, NVDA hears the field again, and the next ArrowDown
+  says "list", "Apple", "1 of 3" ("ap" leaves "Apple", "Grape", "Apricot"). An empty value, a caret not at the end of
+  the text, selected text (`AutofillAgent::ShowSuggestions`) or no row left closes it. NVDA echoes no typed character
+  while a row is its focus (its typed-character echo is for edit controls); VoiceOver echoes them as before. Focus
+  leaving the field closes it.
 - **The date and time pickers** (Blink's `calendar_picker.js` and `time_picker.js`): Alt+ArrowDown, F4 or Space on a
   date or time input, or Enter or Space on its "Show date picker" / "Show time picker" button, opens it; open, it takes
   every key. The calendar's arrows move the day by a day or a week, Page Up / Page Down by a month (the nearest day within max; with a min from 1970-01-02 on they do nothing, as Chrome compares a month with it), Home / End to the
