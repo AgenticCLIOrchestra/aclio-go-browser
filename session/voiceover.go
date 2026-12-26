@@ -4872,9 +4872,17 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// "Open a shortcut menu" (AXShowMenu, Chromium's kShowContextMenu):
 		// a contextmenu event at the item, as a right-click gives, then
 		// Chrome's own menu for the item unless the page cancelled it
-		// (chromeui.go).
+		// (chromeui.go). On a pop-up button or a <select> AXShowMenu is
+		// the default action instead (voShowsMenuByPress): VO-Space's
+		// press, which opens it, and no contextmenu event.
 		if el < 0 || t.nodes[el].backend == 0 {
 			return msg("The VoiceOver cursor isn't on an item: there was no shortcut menu to open. " + voHandled)
+		}
+		if voShowsMenuByPress(t.nodes[el].role, voIsSelect(t, el), voElement(a, t, el)) {
+			if err := voActivate(a, t, el); err != nil {
+				return nil, err
+			}
+			return msg("VoiceOver pressed the pop-up button or <select> under the VoiceOver cursor, as VO+Space does (AXShowMenu on a pop-up button is its default action: no contextmenu event fired, and Chrome's context menu didn't open). It says nothing itself: the menu that opens is heard as any change. " + voHandled)
 		}
 		s, err := voShowMenu(a, t.nodes[el].backend)
 		if err != nil {
@@ -5304,10 +5312,16 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 // voActivateJS is Chromium's default action (AXPress) on an element: a
 // text field is focused, anything else clicked (a simulated click, as
 // accessibility gives it, clickElJS: an SVG element too), where
-// it is.
+// it is. A native <select> instead opens (or closes) its dropdown, as
+// Blink's AXMenuList::OnNativeClickAction does, through the emulated menu
+// (selectmenu.go: the Mac menu speech, "menu", "3 items", …); where it
+// isn't emulated (Firefox, NativeSelectMenus, a customizable or disabled
+// select) it is clicked as before.
 const voActivateJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (!el) return;
+  const menus = window[Symbol.for('aclio.selectMenu')];
+  if (el instanceof HTMLSelectElement && menus && menus.toggle(el)) return;
   const typed = (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'color', 'range'].includes(el.type))
     || el.tagName === 'TEXTAREA' || el.isContentEditable;
   if (typed) { if (el.focus) el.focus(); return; }
@@ -6262,6 +6276,17 @@ func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voActi
 		}
 	}
 	return out
+}
+
+// voShowsMenuByPress reports whether AXShowMenu on the element (role,
+// isSelect and fe as voActionsOf takes them) is its default action rather
+// than a context menu: Chromium's accessibilityPerformShowMenu presses a
+// node AlsoUseShowMenuActionForDefaultAction holds for, a clickable
+// kPopUpButton or kComboBoxSelect (ax_platform_node_cocoa.mm), disabled or
+// not (IsClickable falls back to the role). It holds exactly when the
+// Actions menu lists Show menu, so VO-Shift-M and that Show menu agree.
+func voShowsMenuByPress(role string, isSelect bool, fe *preset.FocusedElement) bool {
+	return slices.Contains(voActionsOf(role, isSelect, fe), voShowMenuAction)
 }
 
 // voActionItems are the Actions menu's items for acts (voActionsOf, for the
