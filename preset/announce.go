@@ -88,6 +88,10 @@ type wording struct {
 	// (VoiceOverOptions.Controls): a Custom order (customOrder) reorders
 	// that control's speech.
 	controls map[string]VoiceOverControlSetting
+	// speech is VoiceOver's default speech verbosity
+	// (VoiceOverOptions.SpeechVerbosity), the level of a control at Default
+	// (voControlLow). Set only in voWording: NVDA's wording leaves it "".
+	speech VoiceOverSpeechVerbosity
 	// cursor is speech for the VoiceOver cursor reaching an item
 	// (VoiceOverOptions.Cursor): a link keeps its name first (voRoleFirst),
 	// a table cell says its place around its text (cursorCellVoiceOver).
@@ -936,6 +940,7 @@ func voWording(lang Language, o VoiceOverOptions) wording {
 	w.noCellNumbers = o.RowColumnNumbersOff
 	w.noRowHeader = o.TableRowHeaderOff
 	w.controls = o.Controls
+	w.speech = o.SpeechVerbosity
 	w.cursor = o.Cursor
 	w.headingRoleFirst = o.HeadingRoleFirst
 	return w
@@ -1594,7 +1599,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
 	}
 	out = appendNonEmpty(out, sortSpeechVoiceOver(e))
-	if e.voClickable && !w.noClickable {
+	if voSaysClickable(e, w) {
 		out = append(out, VoiceOverClickableWord)
 	}
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
@@ -1717,7 +1722,7 @@ func announceInOrder(e element, w wording, before *BrowseTableCell, value string
 			}
 		case VoiceOverPartStatus:
 			out = append(out, stateWords(e, w)...)
-			if e.voClickable && !w.noClickable {
+			if voSaysClickable(e, w) {
 				out = append(out, VoiceOverClickableWord)
 			}
 		case VoiceOverPartType:
@@ -2321,6 +2326,9 @@ func stateWords(e element, w wording) []string {
 		switch c := *st.Checked; {
 		case e.role == "radio" || e.role == "menuitemradio":
 			switch {
+			case e.role == "radio" && voControlLow(w, VoiceOverControlRadioButton):
+				// At Low VoiceOver doesn't say a radio button's selection
+				// state (voControlLow).
 			case c == "true":
 				out = append(out, "selected")
 			case c == "false" && e.role == "radio":

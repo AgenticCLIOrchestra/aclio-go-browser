@@ -690,15 +690,22 @@ misspelled tone)"); numbers "digits" says "123" as "1 2 3". Apple states
 neither their defaults nor these words. A silence or difference from these
 settings is not a defect of the page. NVDA's echo is unchanged.
 The rotor's first list, Verbosity, is VoiceOver's default speech verbosity
-(High, the default, Medium or Low). Medium and Low are kept, but this
-simulation still speaks as at High, because Apple doesn't document what the
-lower levels leave out: speech unchanged after selecting one is not a defect
-of the page. The one difference: at Low, VoiceOver doesn't name an activity
-as a website switches to it (at High and Medium it says the activity's name
-first). A preset may also set a verbosity per control (VoiceOver
-Utility's "Additional options"): a Low or Medium level there is kept but
-spoken as at High too; a Custom order says that control's parts (VoiceOver's
-own list: name, status, content, type) in its order, leaving out those not
+(High, the default, Medium or Low). Medium and Low are kept, and this
+simulation speaks as at High but for what is documented or reported at Low:
+VoiceOver doesn't name an activity as a website switches to it (at High and
+Medium it says the activity's name first); it doesn't say a radio button's
+selection state ("Express", "radio button", "1 of 3", no "selected"); and it
+doesn't say "clickable" on text (a `<div onclick>` "Open settings" is just
+"Open settings"). No source says what Medium leaves out, or what else Low
+does: speech otherwise unchanged after selecting one is not a defect of the
+page. A preset may also set a verbosity per control (VoiceOver Utility's
+"Additional options", the controls including "radio button" and "text",
+static text said without a role word): a control's own level wins over the
+default one (a radio button at Medium with the default at Low says
+"selected"; text at Medium keeps "clickable"), and a Low or Medium level
+there is otherwise spoken as at High too; a Custom order says that
+control's parts (VoiceOver's own list: name, status, content, type; text's are
+name and status) in its order, leaving out those not
 listed ("checked", "Agree" for status, name: no "checkbox" without type).
 Content is the value of a link, text field or text area only; another
 control's value stays in its usual place. Position, description and key

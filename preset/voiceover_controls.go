@@ -20,8 +20,13 @@ import (
 // such as apps, checkboxes, headings, images, and more", but lists neither
 // every item nor what Low and Medium leave out. So the controls are named by
 // VoiceOver's role words (VoiceOverControls: the form controls low
-// confidence, headings and images medium-high, as Apple names them), and a control's Low or Medium level is kept but speaks as at
-// High, as the default level does (VoiceOverSpeechVerbosity). The parts
+// confidence, headings and images medium-high, as Apple names them; "text",
+// static text without a role word, from AppleVis, medium-low). A control's
+// effective level (its own, or the default speech verbosity,
+// VoiceOverSpeechVerbosity, at Default) of Low leaves out what users report
+// it leaving out (voControlLow, medium-low confidence): a radio button's
+// selection state, and "clickable" on text. Otherwise Low, and Medium, speak
+// as at High: no source says what else they leave out. The parts
 // Custom reorders are VoiceOver's own list, as AppleVis's verbosity guide
 // for macOS Sequoia 15.3
 // (https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover)
@@ -178,7 +183,18 @@ const (
 	VoiceOverControlSlider      = "slider"
 	VoiceOverControlSwitch      = "switch"
 	VoiceOverControlTab         = "tab"
-	VoiceOverControlTextField   = "text field"
+	// VoiceOverControlText is text VoiceOver says without a role word:
+	// static text, or a generic or paragraph element with text (a <div
+	// onclick> "Open settings"; voIsText). Chromium gives only static text
+	// the static-text role; a generic or paragraph is an AXGroup with no
+	// role word, counted as text by inference (low confidence). AppleVis,
+	// "What does 'Clickable'
+	// mean" (https://www.applevis.com/forum/macos-mac-apps/what-does-clickable-mean),
+	// names it "Text" in Verbosity > Speech's list (medium-low confidence:
+	// user reports). Custom's parts for it are name and status: it has no
+	// content (hasContentPart) and no type (no role word).
+	VoiceOverControlText      = "text"
+	VoiceOverControlTextField = "text field"
 )
 
 // VoiceOverControls returns every control VoiceOverControlVerbosity can be
@@ -187,7 +203,66 @@ func VoiceOverControls() []string {
 	return []string{VoiceOverControlButton, VoiceOverControlCheckbox, VoiceOverControlComboBox,
 		VoiceOverControlHeading, VoiceOverControlImage, VoiceOverControlLink, VoiceOverControlMenuItem,
 		VoiceOverControlPopUpButton, VoiceOverControlRadioButton, VoiceOverControlSlider, VoiceOverControlSwitch,
-		VoiceOverControlTab, VoiceOverControlTextField}
+		VoiceOverControlTab, VoiceOverControlText, VoiceOverControlTextField}
+}
+
+// voControlLow reports whether control's effective level under w is Low:
+// its own level in w.controls when that isn't Default, else VoiceOver's
+// default speech verbosity (w.speech). Custom is no level, so never Low.
+// What VoiceOver leaves out at Low, from user reports (AppleVis, medium-low
+// confidence; Apple's Speech page names the levels but not what they omit):
+//
+//   - a radio button's selection state ("selected" / "unselected";
+//     stateWords). AppleVis, "Radio Button Status on Mac with Low Verbosity"
+//     (https://www.applevis.com/forum/macos-mac-apps/radio-button-status-mac-low-verbosity):
+//     "by default, VoiceOver doesn't announce the status of radio buttons
+//     when verbosity is set to Low", fixed by setting Radio Button to
+//     Medium, "which announces their selection state";
+//   - "clickable" (VoiceOverClickableWord) on text (VoiceOverControlText;
+//     voSaysClickable). AppleVis, "What does 'Clickable' mean": setting the
+//     Text control to Low drops it; one user with the default at Low but
+//     Text at Medium still heard it, so the control's own level wins (one
+//     commenter remembers the opposite).
+//
+// Medium speaks as High: no source says what it leaves out. Only
+// VoiceOver's wording sets w.speech and w.controls (voWording), so NVDA's
+// speech never changes.
+func voControlLow(w wording, control string) bool {
+	switch l := w.controls[control].Verbosity; l {
+	case "", VoiceOverControlDefault:
+		return w.speech == VoiceOverSpeechVerbosityLow
+	default:
+		return l == VoiceOverControlLow
+	}
+}
+
+// voSaysClickable reports whether VoiceOver says VoiceOverClickableWord for
+// e under w: e is clickable by a click handler alone (element.voClickable),
+// w doesn't leave it out (wording.noClickable), and e isn't text at Low
+// (voControlLow). A button, link or other control keeps it.
+func voSaysClickable(e element, w wording) bool {
+	if !e.voClickable || w.noClickable {
+		return false
+	}
+	return !(voControlOf(e) == VoiceOverControlText && voControlLow(w, VoiceOverControlText))
+}
+
+// voIsText reports whether e is text VoiceOver says without a role word
+// (VoiceOverControlText): static text, a generic, or a paragraph, with a
+// name or text and no role word. Only static text is VoiceOver's static-text
+// role in Chromium; a generic or paragraph is an AXGroup, counted as text by
+// inference from AppleVis (low confidence). (An <img> or <canvas> kept as generic has
+// one, as do a role description and Chromium's own roles VoiceOver names).
+func voIsText(e element) bool {
+	switch e.role {
+	case "StaticText", "generic", "paragraph":
+	default:
+		return false
+	}
+	if e.name == "" && e.text == "" {
+		return false
+	}
+	return roleWord(e, wordings[DefaultLanguage]) == ""
 }
 
 // voControlOf is the control of "Additional options" e is, "" for none: a
@@ -202,7 +277,8 @@ func VoiceOverControls() []string {
 // keeps as SvgRoot, a "graphic"). An image VoiceOver says as "Unlabeled
 // graphic" (e.voImage) is an image too, but only after the controls: a
 // link holding only an unlabeled image has the annotation too, and stays
-// a link.
+// a link. Last, text that is none of these and that VoiceOver says without
+// a role word (voIsText: static text, a generic or paragraph with text).
 func voControlOf(e element) string {
 	switch {
 	case popupWord(e) != "" && !isComboBox(e):
@@ -245,6 +321,9 @@ func voControlOf(e element) string {
 	if e.voImage != VoiceOverImageNone {
 		return VoiceOverControlImage
 	}
+	if voIsText(e) {
+		return VoiceOverControlText
+	}
 	return ""
 }
 
@@ -280,7 +359,8 @@ func hasContentPart(e element) bool {
 // Custom, an unknown part (position and description, which this simulation
 // once offered, with why they aren't parts), a part listed twice (an alias
 // counts as the part it stands for), a Custom order with neither name nor
-// type.
+// type, and for text (VoiceOverControlText, whose parts are name and status)
+// an order without name or with content or type.
 func validateVoiceOverControls(p Preset) []error {
 	return validateVoiceOverControlMap("VoiceOverControlVerbosity", p.VoiceOverControlVerbosity)
 }
@@ -312,7 +392,12 @@ func validateVoiceOverControlMap(name string, controls map[string]VoiceOverContr
 			errs = append(errs, fmt.Errorf("%s: Order is only used with the custom verbosity, not %q", field, c.Verbosity))
 		}
 		canon := CanonicalVoiceOverOrder(c.Order)
-		if len(c.Order) > 0 && !slices.Contains(canon, VoiceOverPartName) && !slices.Contains(canon, VoiceOverPartType) {
+		text := k == VoiceOverControlText
+		switch {
+		case len(c.Order) == 0:
+		case text && !slices.Contains(canon, VoiceOverPartName):
+			errs = append(errs, fmt.Errorf("%s: Order must include name: text has no type, so without its name it says nothing (%v)", field, c.Order))
+		case !slices.Contains(canon, VoiceOverPartName) && !slices.Contains(canon, VoiceOverPartType):
 			errs = append(errs, fmt.Errorf("%s: Order must include name or type: a control with neither says nothing (%v)", field, c.Order))
 		}
 		for i, part := range c.Order {
@@ -321,6 +406,8 @@ func validateVoiceOverControlMap(name string, controls map[string]VoiceOverContr
 				errs = append(errs, fmt.Errorf("%s: part %q in Order is no longer accepted: %s; remove it (the parts are %v)", field, part, why, parts))
 			case !slices.Contains(parts, canon[i]):
 				errs = append(errs, fmt.Errorf("%s: unknown part %q in Order: it must be one of %v (role and value are accepted for type and content)", field, part, parts))
+			case text && (canon[i] == VoiceOverPartContent || canon[i] == VoiceOverPartType):
+				errs = append(errs, fmt.Errorf("%s: part %s doesn't apply to text, which has no content and no role word: its parts are name and status", field, voPartLabel(part, canon[i])))
 			case slices.Contains(canon[:i], canon[i]):
 				errs = append(errs, fmt.Errorf("%s: part %s is listed twice in Order: each part has one place", field, voPartLabel(part, canon[i])))
 			}

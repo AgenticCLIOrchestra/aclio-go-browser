@@ -522,12 +522,12 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	trackAncestorStates(a, fe)
 	rememberFocusSpeech(a, fe)
 	from := len(a.said)
-	said := voFocusItems(a, fe, voPrev)
+	said, high := voFocusItems(a, fe, voPrev)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 	cancelForFocus(a, fe, a.last, from)
-	voBrailleFocus(a, fe, said) // VoiceOver's braille display, when on (vobraille.go)
-	nvdaBrailleFocus(a, fe)     // NVDA's, when on (nvdabraille.go)
-	noteHint(a, fe, voPrev)     // VoiceOver's hint, after its pause (hints.go)
+	voBrailleFocus(a, fe, voPrev, said, high) // VoiceOver's braille display, when on (vobraille.go)
+	nvdaBrailleFocus(a, fe)                   // NVDA's, when on (nvdabraille.go)
+	noteHint(a, fe, voPrev)                   // VoiceOver's hint, after its pause (hints.go)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
 	}
@@ -552,9 +552,10 @@ func sayFocusVO(a *announcer, fe *preset.FocusedElement) {
 		return
 	}
 	voPrev := voFocusPrev(a, fe)
-	if vo := voOnly(voFocusItems(a, fe, voPrev)); len(vo) > 0 {
+	said, high := voFocusItems(a, fe, voPrev)
+	if vo := voOnly(said); len(vo) > 0 {
 		speakUtterances(a, 1, vo...)
-		voBrailleFocus(a, fe, vo) // VoiceOver's braille display, when on (vobraille.go)
+		voBrailleFocus(a, fe, voPrev, vo, high) // VoiceOver's braille display, when on (vobraille.go)
 	}
 	noteHint(a, fe, voPrev)
 }
@@ -576,10 +577,24 @@ func voFocusPrev(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement
 // by their custom labels (volabel.go); NVDA reads fe as it is. VoiceOver
 // says the landmark focus moves into after the element when its cursor
 // wasn't in it (voCursorContext), and its cursor then follows focus there
-// (voCursorFollowsFocus).
-func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) []preset.Announcement {
-	said := preset.AnnounceEachSinceAtWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), voCursorContext(a, fe, voPrev), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+// (voCursorFollowsFocus). It also words braille as at High (high, nil unless
+// the speech is trimmed), before the cursor follows focus.
+func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) (said, high []preset.Announcement) {
+	o := voOptions(a)
+	said = voFocusWords(a, fe, voPrev, o)
+	if a != nil && a.brailleOut && voSpeechLow(a) {
+		// Braille is worded as at High, before the cursor follows focus.
+		high = voFocusWords(a, fe, voPrev, voBrailleOptions(o))
+	}
 	voCursorFollowsFocus(a, fe, voPrev)
+	return said, high
+}
+
+// voFocusWords is the wording of the focus on fe after voPrev with
+// VoiceOver's options o, its languages marked and its redundant labels
+// skipped.
+func voFocusWords(a *announcer, fe, voPrev *preset.FocusedElement, o preset.VoiceOverOptions) []preset.Announcement {
+	said := preset.AnnounceEachSinceAtWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), voCursorContext(a, fe, voPrev), fe, a.last, a.lang, o, localeOf(a), settingsOf(a))
 	voFocusLangs(a, fe, said) // VoiceOver's Detect Languages: the name's and value's language (volanguage.go)
 	if fe != nil && fe.Name != nil {
 		// VoiceOver's Skip redundant labels: its share of a name it has just

@@ -815,10 +815,12 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverNumbers = preset.VoiceOverNumbersDigits
 	p.VoiceOverSpeechVerbosity = preset.VoiceOverSpeechVerbosityLow
 	p.VoiceOverControlVerbosity = map[string]preset.VoiceOverControlSetting{
-		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}}, // role: the alias of type
-		preset.VoiceOverControlLink:     {Verbosity: preset.VoiceOverControlMedium},
-		preset.VoiceOverControlHeading:  {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartType, preset.VoiceOverPartName}},
-		preset.VoiceOverControlImage:    {Verbosity: preset.VoiceOverControlLow},
+		preset.VoiceOverControlCheckbox:    {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}}, // role: the alias of type
+		preset.VoiceOverControlLink:        {Verbosity: preset.VoiceOverControlMedium},
+		preset.VoiceOverControlHeading:     {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartType, preset.VoiceOverPartName}},
+		preset.VoiceOverControlImage:       {Verbosity: preset.VoiceOverControlLow},
+		preset.VoiceOverControlRadioButton: {Verbosity: preset.VoiceOverControlLow},
+		preset.VoiceOverControlText:        {Verbosity: preset.VoiceOverControlLow},
 	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
@@ -830,6 +832,9 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 		`VoiceOver's speech verbosity for a link is "medium" (Additional options), but this simulation speaks it as at "high"`,
 		`VoiceOver speaks a heading in a custom order (Additional options): type, name (VoiceOver's parts`,
 		`VoiceOver's speech verbosity for an image is "low" (Additional options)`,
+		`VoiceOver's speech verbosity for a radio button is "low" (Additional options), but this simulation speaks it as at "high" but for its selection state ("selected" / "unselected"), which VoiceOver leaves out at Low`,
+		`VoiceOver's speech verbosity for text (static text said without a role word) is "low" (Additional options), but this simulation speaks it as at "high" but for "clickable", which VoiceOver leaves out at Low`,
+		`for a control at Default, doesn't say a radio button's selection state`,
 		"VoiceOver's punctuation level is All here",
 		`VoiceOver's typing echo is "words"`,
 		`VoiceOver says "cap" before a capital letter`,

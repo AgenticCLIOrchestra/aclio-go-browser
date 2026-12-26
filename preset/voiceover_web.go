@@ -150,9 +150,16 @@ type VoiceOverOptions struct {
 	TableRowHeaderOff bool
 	// Controls are Verbosity > Speech > "Additional options", by control
 	// (Preset's VoiceOverControlVerbosity): a control set to Custom says its
-	// parts in its Order (focus speech and VoiceOverItemWith); the other
-	// levels speak as at High. Nil keeps VoiceOver's own order.
+	// parts in its Order (focus speech and VoiceOverItemWith); a control
+	// whose level is Low (its own, or SpeechVerbosity for Default) leaves
+	// out what voControlLow says; the other levels speak as at High. Nil keeps
+	// VoiceOver's own order.
 	Controls map[string]VoiceOverControlSetting
+	// SpeechVerbosity is Verbosity > Speech > "Default Speech Verbosity"
+	// (Preset's VoiceOverSpeechVerbosity; "" is High), the level of each
+	// control of Controls at Default: at Low a radio button's selection
+	// state and "clickable" on text are left out (voControlLow).
+	SpeechVerbosity VoiceOverSpeechVerbosity
 	// Cursor is speech for the VoiceOver cursor reaching an item (its own
 	// words for it, or the focus change a cursor move makes), not for
 	// keyboard focus moving: a link is then its name, then "link" ("Read

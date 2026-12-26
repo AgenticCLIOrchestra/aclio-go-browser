@@ -311,17 +311,23 @@ type Preset struct {
 	// items on the screen." The zero value is High, VoiceOver's default ("By
 	// default, VoiceOver provides a high level of detail"). Apple documents
 	// one thing Low leaves out, the activity's name as a website switches
-	// to it (VoiceOverActivities); otherwise it doesn't say what Medium or
-	// Low leave out, so VoiceOver still speaks as at High for them here; the
-	// setting is kept, and the Verbosity rotor (VO+V)
-	// shows and changes it. NVDA is unaffected.
+	// to it (VoiceOverActivities). Users report two more (AppleVis,
+	// medium-low confidence), for a control at Default: Low leaves out a
+	// radio button's selection state and "clickable" on text
+	// (VoiceOverControlText). No source says what Medium leaves out, so
+	// VoiceOver speaks as at High for it, and for Low otherwise; the
+	// setting is kept, and the Verbosity rotor (VO+V) shows and changes
+	// it. NVDA is unaffected.
 	VoiceOverSpeechVerbosity VoiceOverSpeechVerbosity
 	// VoiceOverControlVerbosity is VoiceOver Utility's Verbosity > Speech >
 	// "Additional options", for a preset that perceives the focused element:
 	// each control's own verbosity level, keyed by the control
 	// (VoiceOverControls: "checkbox", "radio button", "button", "link",
-	// "text field", "pop-up button", …). Default, Low, Medium or High: the
-	// level is kept, but speech stays as at High, as for the default level.
+	// "text field", "pop-up button", "text", …). Default, Low, Medium or
+	// High: the level is kept (Default follows VoiceOverSpeechVerbosity),
+	// and speech stays as at High, as for the default level, but for a
+	// radio button at Low leaving out its selection state and text at Low
+	// leaving out "clickable".
 	// Custom ("To customize or reorder the information VoiceOver provides
 	// (for example, to hear Status first), choose Custom") says the
 	// control's parts (VoiceOverSpeechParts, VoiceOver's own list as

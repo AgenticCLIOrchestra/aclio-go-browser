@@ -207,6 +207,8 @@ func TestValidateCustom(t *testing.T) {
 		VoiceOverControlHeading: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartName}},
 		VoiceOverControlImage:   {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
 		VoiceOverControlButton:  {},
+		// Text's parts are name and status.
+		VoiceOverControlText: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName}},
 	}
 	if err := Validate(ctl); err != nil {
 		t.Fatalf("valid VoiceOver control verbosity: %v", err)
@@ -221,6 +223,7 @@ func TestValidateCustom(t *testing.T) {
 		"tab":          {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType, VoiceOverPartRole}},
 		"radio button": {Verbosity: VoiceOverControlCustom},
 		"text field":   {Verbosity: VoiceOverControlMedium, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
+		"text":         {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartType, "value"}},
 	}
 	err = Validate(ctl)
 	if err == nil {
@@ -241,6 +244,9 @@ func TestValidateCustom(t *testing.T) {
 		`unknown part "label" in Order: it must be one of [name status content type]`,
 		`VoiceOverControlVerbosity["radio button"]: custom verbosity needs an Order`,
 		`VoiceOverControlVerbosity["text field"]: Order is only used with the custom verbosity, not "medium"`,
+		`VoiceOverControlVerbosity["text"]: Order must include name: text has no type`,
+		`VoiceOverControlVerbosity["text"]: part "type" doesn't apply to text`,
+		`VoiceOverControlVerbosity["text"]: part "value" (content) doesn't apply to text`,
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
