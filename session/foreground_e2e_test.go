@@ -225,3 +225,31 @@ func TestE2ESpeakForeground(t *testing.T) {
 		t.Fatalf("speech mode %q, want talk", NVDASpeechMode(b))
 	}
 }
+
+// NVDA+B and object navigation speak an alert as an object: with its
+// Dialog overlay's description, its message text, after "alert"
+// (getDialogText). Browse mode's line speech doesn't.
+func TestE2ESpeakForegroundAlert(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Shop</title><div role="alert"><p>Saved</p></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, []string{"Shop", "document", "alert", "Saved", "Saved"}) || len(vo) != 0 {
+		t.Errorf("NVDA+B: NVDA %q (VoiceOver %q), want the alert's text after it", nvda, vo)
+	}
+	browseStep(t, b, press("NVDA+NumpadMinus"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Numpad2")); !reflect.DeepEqual(nvda, []string{"alert", "Saved"}) {
+		t.Errorf("NVDA+Numpad2 onto the alert: NVDA %q, want alert, Saved", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Numpad5")); !reflect.DeepEqual(nvda, []string{"alert", "Saved"}) {
+		t.Errorf("NVDA+Numpad5 on the alert: NVDA %q, want alert, Saved", nvda)
+	}
+	// The buffer's line: its text once, no Dialog description.
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"Saved"}) {
+		t.Errorf("browse mode line: NVDA %q, want Saved", nvda)
+	}
+}

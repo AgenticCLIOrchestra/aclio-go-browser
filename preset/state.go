@@ -220,6 +220,14 @@ type FocusedElement struct {
 	// Not part of the JSON.
 	NVDASelectedCells int `json:"-"`
 	NodeID            int `json:"-"` // Chromium's DOM node id, to tell whether focus moved
+	// NVDADialogText is, for an alert, alert dialog or native <dialog> with
+	// no description of its own, its message text, which NVDA's Dialog
+	// overlay gives it as its description (Dialog._get_description,
+	// getDialogText): NVDA says it after its role and states wherever it
+	// speaks it as an object (focus in focus mode, NVDA+Tab, object
+	// navigation, NVDA+B), not in browse mode's buffer. VoiceOver ignores
+	// it. Not part of the JSON.
+	NVDADialogText string `json:"-"`
 	// Focused is set by the session when the element has focus
 	// (the active element of its root, document or shadow root)
 	// before NVDA acts on it, for the focused state NVDA's #13221
@@ -592,6 +600,15 @@ type ContextItem struct {
 	// it: its accessible description, or for a dialog NVDA reads the text
 	// of (a native <dialog>, an alertdialog), that text.
 	Description string `json:"description,omitempty"`
+	// NVDADialogText is, for an alert (role="alert", Chromium's
+	// ROLE_SYSTEM_ALERT) with no description of its own, its message text:
+	// NVDA gives every alert its Dialog overlay (IAccessible's _staticMap,
+	// ia2Web's findExtraOverlayClasses), whose description is
+	// getDialogText's, so NVDA reads it after the alert's name, role and
+	// states as focus enters it. Only NVDA's speech and braille read it;
+	// VoiceOver's, and the context comparison (sameContext), ignore it, so
+	// an alert's changing text never re-enters it. Not part of the JSON.
+	NVDADialogText string `json:"-"`
 	// State is its states and properties, from Chromium's accessibility
 	// tree (a header's aria-sort and its aria-current from the DOM, its
 	// aria-details targets' kinds, as on FocusedElement): NVDA speaks them

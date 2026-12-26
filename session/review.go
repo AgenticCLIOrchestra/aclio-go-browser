@@ -908,7 +908,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	to := -1
 	switch cmd {
 	case navCurrent:
-		obj := objectElement(buf, cur)
+		obj := withDialogText(a, objectElement(buf, cur))
 		// A table's size (its aria-rowcount / aria-colcount when positive,
 		// else its grid's), which NVDA says only for a query.
 		if f := buf.nodes[cur].field; slices.Contains(tableRoles, f.Role) {
@@ -982,7 +982,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	}
 	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, to)
-	fe := objectElement(buf, to)
+	fe := withDialogText(a, objectElement(buf, to))
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)...)
 	nvdaBrailleNavigator(a, fe) // NVDA's braille display, when on (nvdabraille.go)
 }
@@ -1023,6 +1023,19 @@ func chromiumFocused(a *announcer, buf *vbuf, n int) bool {
 	c := buf.nodes[p].field
 	return (c.Role == "listbox" || c.Role == "menu") && !c.Multiselectable &&
 		buf.nodes[p].parent >= 0 && isFocus(buf.nodes[p].parent)
+}
+
+// withDialogText gives fe, an object of NVDA's buffer NVDA speaks as an
+// object (object navigation, NVDA+B), the message text NVDA's Dialog
+// overlay gives an alert, alert dialog or native <dialog> with no
+// description of its own (objectDialogText), read from Chromium's tree:
+// object speech reads it, the buffer's own speech doesn't. It returns fe.
+func withDialogText(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	if a == nil || a.cdp == nil || fe == nil {
+		return fe
+	}
+	fe.NVDADialogText = objectDialogText(a.cdp, derefString(fe.Role), fe.NodeID, derefString(fe.Description))
+	return fe
 }
 
 // objectElement is object n as an element NVDA speaks: its role, name, value,

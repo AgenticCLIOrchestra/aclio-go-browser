@@ -282,6 +282,43 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		}
 	}
 
+	// An alert focus enters says its message text, its Dialog overlay's
+	// description (NVDADialogText), after "alert"; not with object
+	// descriptions off, and its own description wins. VoiceOver ignores
+	// the text: its speech and braille are as without it.
+	alertText := func(text, desc string) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 5,
+			Context: []ContextItem{{Role: "alert", NVDADialogText: text, Description: desc, NodeID: 6}}}
+	}
+	if got, want := AnnounceNVDA(nil, nil, alertText("Unsaved", ""), nil), []string{"alert", "Unsaved", "Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into alert = %q, want %q", got, want)
+	}
+	noDesc := NVDADefaults()
+	noDesc.ReportObjectDescriptions = false
+	if got, want := AnnounceNVDA(nil, &noDesc, alertText("Unsaved", ""), nil), []string{"alert", "Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into alert, descriptions off = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, alertText("Unsaved", "Draft"), nil), []string{"alert", "Draft", "Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into described alert = %q, want %q", got, want)
+	}
+	// Its text changing between two focus moves inside it doesn't enter it
+	// again, for either reader.
+	moved := alertText("Unsaved, 2 changes", "")
+	moved.NodeID, moved.Name = 7, ptr("Discard")
+	if got, want := AnnounceNVDA(nil, nil, moved, alertText("Unsaved", "")), []string{"Discard", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("alert text changed = %q, want %q", got, want)
+	}
+	if got := enteredContext(moved.Context, alertText("Unsaved", "").Context); len(got) != 0 {
+		t.Errorf("VoiceOver entered %+v, want none", got)
+	}
+	if with, without := Announce(alertText("Unsaved", ""), nil, ""), Announce(alertText("", ""), nil, ""); !reflect.DeepEqual(with, without) {
+		t.Errorf("VoiceOver with the alert's text %q, without %q", with, without)
+	}
+	if with, without := VoiceOverBrailleContextSubstitutions(alertText("Unsaved", "").Context[0], "", VoiceOverOptions{}),
+		VoiceOverBrailleContextSubstitutions(alertText("", "").Context[0], "", VoiceOverOptions{}); !reflect.DeepEqual(with, without) {
+		t.Errorf("VoiceOver braille with the alert's text %q, without %q", with, without)
+	}
+
 	// A paragraph is layout to NVDA, named or not: it isn't said as focus
 	// enters a control inside it.
 	for _, name := range []string{"", "Intro"} {
@@ -1090,6 +1127,15 @@ func TestNVDAReportFocus(t *testing.T) {
 	if got := NVDAReportFocus(nil, nil, nil); got != nil {
 		t.Errorf("nil = %q", got)
 	}
+	// A focused alert says its message text (its Dialog overlay's
+	// description) after its states; VoiceOver doesn't.
+	alert := &FocusedElement{Role: ptr("alert"), Name: ptr(""), NVDADialogText: "Unsaved changes"}
+	if got, want := NVDAReportFocus(nil, nil, alert), []string{"alert", "focused", "Unsaved changes"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("alert = %q, want %q", got, want)
+	}
+	if got := Announce(alert, nil, ""); slices.Contains(got, "Unsaved changes") {
+		t.Errorf("VoiceOver alert = %q, want no dialog text", got)
+	}
 	// A link in a table cell: the link alone, not the cell's place.
 	link := &FocusedElement{Role: ptr("link"), Name: ptr("Ann"), Context: []ContextItem{{Role: "table", Name: "People"}, {Role: "row"},
 		{Role: "cell", TableCell: &BrowseTableCell{Table: 1, Row: 2, Column: 1, GridRow: 2, GridColumn: 1}}}}
@@ -1146,6 +1192,10 @@ func TestNVDASayAllObject(t *testing.T) {
 		{"document", &FocusedElement{Role: ptr("document"), Name: ptr("Shop"), AXState: AXState{ReadOnly: true}}, []string{"Shop", "document"}},
 		{"edit", &FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("one\ntwo")}, []string{"Notes", "edit", "one"}},
 		{"math", &FocusedElement{Role: ptr("math"), Name: ptr(""), MathSpeech: []string{"x squared"}}, []string{"x squared"}},
+		// An alert's message text, its Dialog overlay's description.
+		{"alert", &FocusedElement{Role: ptr("alert"), Name: ptr(""), NVDADialogText: "Saved"}, []string{"alert", "Saved"}},
+		{"alert dialog", &FocusedElement{Role: ptr("alertdialog"), Name: ptr("Delete?"), NVDADialogText: "This can't be undone."},
+			[]string{"Delete?", "dialog", "This can't be undone."}},
 	}
 	for _, c := range cases {
 		if got := NVDASayAllObject(nil, nil, c.cur, nil); !reflect.DeepEqual(got, c.want) {

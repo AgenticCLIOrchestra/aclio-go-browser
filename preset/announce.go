@@ -1308,9 +1308,13 @@ type element struct {
 	text        string
 	value       string
 	description string
-	state       AXState
-	posInSet    int
-	setSize     int
+	// nvdaDialogText is the message text NVDA's Dialog overlay gives it as
+	// its description when it has none (FocusedElement.NVDADialogText,
+	// ContextItem.NVDADialogText; nvdaDescription). VoiceOver ignores it.
+	nvdaDialogText string
+	state          AXState
+	posInSet       int
+	setSize        int
 	// nvdaPosInSet and nvdaSetSize are the position NVDA reads
 	// (FocusedElement.NVDAPosInSet / NVDASetSize).
 	nvdaPosInSet int
@@ -1412,7 +1416,7 @@ func treeGridRowNVDA(role string, ctx []ContextItem) bool {
 func elementOf(fe *FocusedElement) element {
 	return element{
 		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), inMenuGroup: parentIsMenuGroup(fe.Context), inTreeGrid: fe.InTreeGrid || treeGridRowNVDA(deref(fe.Role), fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
-		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
+		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description), nvdaDialogText: fe.NVDADialogText,
 		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize, nvdaSelectedCells: fe.NVDASelectedCells,
