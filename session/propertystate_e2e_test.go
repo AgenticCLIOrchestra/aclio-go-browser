@@ -226,7 +226,8 @@ func TestE2EVoiceOverComboGroupingRequired(t *testing.T) {
 	e2e(t)
 	srv := pageServer(t, `<!doctype html><title>Combo</title>
 <h1>Tasks</h1>
-<div role="combobox" aria-label="City" aria-required="true" aria-invalid="true" aria-expanded="false"><input aria-label="City text"></div>`)
+<div role="combobox" aria-label="City" aria-required="true" aria-invalid="true" aria-expanded="false"><input aria-label="City text"></div>
+<div role="combobox" aria-label="Town" aria-required="true" aria-invalid="true" aria-disabled="true" aria-expanded="false"><input aria-label="Town text"></div>`)
 	b := openAnnouncing(t, srv, "/")
 	if err := Navigate(b, srv.URL+"/"); err != nil {
 		t.Fatal(err)
@@ -236,5 +237,10 @@ func TestE2EVoiceOverComboGroupingRequired(t *testing.T) {
 	_, vo, _ := browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight"))
 	if !slices.Contains(vo, "required") || slices.Contains(vo, "invalid data") {
 		t.Errorf("VoiceOver %q, want required and no invalid data", vo)
+	}
+	// An aria-disabled wrapper is still a wrapper: required, no invalid data.
+	_, vo, _ = browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"))
+	if !slices.Contains(vo, "Town") || !slices.Contains(vo, "required") || slices.Contains(vo, "invalid data") {
+		t.Errorf("VoiceOver on the disabled wrapper %q, want Town, required and no invalid data", vo)
 	}
 }
