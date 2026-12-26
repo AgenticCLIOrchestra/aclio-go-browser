@@ -461,7 +461,11 @@ page doesn't cancel it, opens Chrome's Mac menu for that item: VoiceOver says
 shortcuts). ArrowUp / ArrowDown move (wrapping), letters typed close
 together, or in one `type` action, select the first enabled item starting
 with them, Return or Space chooses, Escape closes; NVDA hears only what the
-chosen item does.
+chosen item does. On a pop-up button (aria-haspopup) or a native <select>,
+VO+Shift+M instead presses it, as VO+Space does: no contextmenu event, no
+Chrome menu; the <select> opens its menu ("menu", "3 items", the selected
+option, "checkmark"), the button is clicked. A disabled <select> is pressed
+too, which does nothing; an ARIA combobox gets the context menu.
 
 Chrome's toolbar and app menu work as on Windows. Alt pressed alone, or
 F10, puts focus on Chrome's menu button: NVDA says "Chrome", "menu button",

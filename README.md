@@ -647,8 +647,10 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   stepper") and a Text category ("Read the line in the VoiceOver cursor", "Read the next word", "Move to the first
   visible word", …); keyboard help (VO+K) still says their navigation command.
   They are VO keys: neither NVDA nor the page gets them; NVDA's feed is empty for the text keys, but a slider's or stepper's new value is heard by NVDA too, except a native number input's, which NVDA leaves to editing (as for the Actions menu's Increment).
-- **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
-  clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
+- **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, a native `<select>`
+  opens its dropdown (Blink's `AXObject::OnNativeClickAction`, then `HTMLSelectElement::AccessKeyAction`: a focus and a simulated click, pointerdown, mousedown, pointerup, mouseup, click, whose mousedown opens it; a page cancelling pointerdown or mousedown keeps it shut: "menu", "3 items", the selected option, "checkmark", as
+  the emulated menu says it; pressed again it closes), anything else clicked (a static text's element). It says nothing
+  itself; what the page does is heard as any page change.
 - **Changes under the VoiceOver cursor**: Chromium on macOS posts its value changed notification (checked state, range
   value, selected value, a text field's value), its expanded changed notification (row expanded / collapsed on a row
   or tree item) and its row count changed notification (on a row or tree item's expanded change) for every element, not only the focused one
@@ -882,8 +884,13 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     tab); Escape closes, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching
     neither NVDA nor the page; NVDA hears only what a chosen item does to the page. Only "Search with Google Lens" and
     VoiceOver's "menu" / "menu item" are low confidence (`chromeMenus`, `chromeUIWords` in `session/chromeui.go`); the
-    Mac's own items (Look Up, the text services) and a popup button's or select's AXShowMenu (which opens it instead)
-    aren't simulated.
+    Mac's own items (Look Up, the text services) aren't simulated. On a pop-up button (a button with `aria-haspopup` other
+    than false) or a native `<select>`, AXShowMenu is the default action instead (Chromium's
+    `AlsoUseShowMenuActionForDefaultAction`, as the Actions menu's Show menu): VO+Shift+M presses it as VO+Space does, no
+    `contextmenu` event fires and Chrome's context menu doesn't open. A closed `<select>` opens its Mac menu ("menu", "3
+    items", the selected option, "checkmark"), a menu button is clicked and the page's menu is heard as any change; a
+    disabled `<select>` is pressed too (Chromium finds it clickable by its role), which does nothing. An editable combo box
+    or an ARIA `combobox` isn't a pop-up button and still gets the context menu.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
   **VO+B** reads from the top of the document to the cursor's item, the cursor staying (see the rotor's web commands
   below, with the sentence keys VO+Command+PageDown / PageUp).

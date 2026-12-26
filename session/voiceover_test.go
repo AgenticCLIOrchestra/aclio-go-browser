@@ -2316,6 +2316,32 @@ func TestVoActionsOf(t *testing.T) {
 			t.Errorf("%s (select %v): %q, want %q", c.role, c.isSelect, got, c.want)
 		}
 	}
+	// VO-Shift-M presses (AXShowMenu as the default action) exactly what
+	// lists Show menu: a <select>, disabled too (Chromium's IsClickable
+	// falls back to its role), and a pop-up button; aria-haspopup=false, an
+	// ARIA or editable combo box and anything else get the context menu.
+	off := "false"
+	for _, c := range []struct {
+		what     string
+		role     string
+		isSelect bool
+		fe       *preset.FocusedElement
+		want     bool
+	}{
+		{"<select>", "combobox", true, &preset.FocusedElement{}, true},
+		{"disabled <select>", "combobox", true, &preset.FocusedElement{AXState: preset.AXState{Disabled: true}}, true},
+		{"button aria-haspopup=menu", "button", false, &preset.FocusedElement{AXState: preset.AXState{HasPopup: &menu}}, true},
+		{"PopUpButton", "PopUpButton", false, nil, true},
+		{"button aria-haspopup=false", "button", false, &preset.FocusedElement{AXState: preset.AXState{HasPopup: &off}}, false},
+		{"role=combobox", "combobox", false, &preset.FocusedElement{AXState: preset.AXState{HasPopup: &menu}}, false},
+		{"plain button", "button", false, &preset.FocusedElement{}, false},
+		{"link", "link", false, nil, false},
+		{"ignored <select>", "combobox", true, &preset.FocusedElement{AXState: preset.AXState{Ignored: true}}, false},
+	} {
+		if got := voShowsMenuByPress(c.role, c.isSelect, c.fe); got != c.want {
+			t.Errorf("voShowsMenuByPress(%s) = %v, want %v", c.what, got, c.want)
+		}
+	}
 	for _, act := range []voAction{voPressAction, voDecrementAction, voIncrementAction, voShowMenuAction} {
 		if voWords[string(act)] == "" {
 			t.Errorf("no words for %q", act)

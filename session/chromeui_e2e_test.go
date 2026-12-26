@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -501,7 +502,10 @@ func barText(b *Browser) string {
 // Escape closes it, saying nothing; Return on Open Link in New Tab opens the
 // link in a background tab. NVDA hears none of the menu, and its own menu
 // stays shut. A page that cancels contextmenu gets no Chrome menu, and the
-// result says so.
+// result says so. On a <select> or a menu button VO+Shift+M presses it as
+// VO+Space does (the select's menu opening, the button clicked), with no
+// contextmenu event and both readers hearing what VO+Space gives; a
+// role=combobox still gets Chrome's menu.
 func TestE2EChromeContextMenuVoiceOver(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, chromeUIServer(t), "/menu")
@@ -558,6 +562,87 @@ func TestE2EChromeContextMenuVoiceOver(t *testing.T) {
 	_, _, results = browseStep(t, b, press("VO+Shift+M"))
 	if voChromeMenuOpen(b) || chromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "cancelled the contextmenu event") || !strings.Contains(results[0], "Chrome opened no menu") {
 		t.Errorf("VO+Shift+M on the button: menu %v, results %q", voChromeMenuOpen(b), results)
+	}
+
+	// On a <select> or a menu button (aria-haspopup) AXShowMenu is the
+	// default action (Chromium's AlsoUseShowMenuActionForDefaultAction):
+	// VO+Shift+M presses it as VO+Space does, with no contextmenu event and
+	// no Chrome menu, both readers hearing what VO+Space gives. A
+	// role=combobox still gets Chrome's menu.
+	p := openAnnouncing(t, pageServer(t, `<!doctype html><title>Popups</title>
+<label for="fruit">Fruit</label>
+<select id="fruit"><option>Apples</option><option selected>Bananas</option><option>Cherries</option></select>
+<button type="button" id="mb" aria-haspopup="menu" onclick="window.clicks++; document.getElementById('s').textContent = 'Menu ' + window.clicks">Actions</button>
+<div role="combobox" id="cb" tabindex="0" aria-expanded="false" aria-label="Colour">Red</div>
+<div role="status" id="s"></div>
+<script>window.clicks = 0; window.menus = 0; document.addEventListener('contextmenu', () => window.menus++, true);</script>`), "/")
+	browseStep(t, p, nvdaMode(action.NVDAModeFocus))
+	counts := func() string {
+		t.Helper()
+		v, err := p.active.Evaluate(`() => window.menus + ',' + window.clicks`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(v)
+	}
+	settle := func() {
+		t.Helper()
+		if nvda, vo, _ := browseStep(t, p, press("Escape")); len(nvda)+len(vo) > 0 {
+			browseStep(t, p) // the speech of closing, taken
+		}
+	}
+	// opening presses key on the select and takes the speech of its menu
+	// opening, which comes after the action.
+	opening := func(key string) (nvda, vo, results []string) {
+		t.Helper()
+		p.active.Focus("#fruit")
+		browseStep(t, p)
+		for _, d := range Perform(p, []action.Action{press(key)}) {
+			if !d.Succeeded {
+				t.Fatalf("%s failed: %s", key, *d.Reason)
+			}
+			if d.Result != nil {
+				results = append(results, *d.Result)
+			}
+		}
+		vo, nvda = heardBoth(t, p, "checkmark", 2*time.Second)
+		moreVO, moreNVDA := heardBoth(t, p, "", 400*time.Millisecond)
+		return append(nvda, moreNVDA...), append(vo, moreVO...), results
+	}
+	// The select, VO+Space then VO+Shift+M: the same Mac menu speech
+	// ("menu", "3 items", the selected option, "checkmark"), NVDA the same.
+	spaceNVDA, spaceVO, _ := opening("VO+Space")
+	if want := []string{"menu", "3 items", "Bananas", "checkmark"}; !reflect.DeepEqual(spaceVO, want) {
+		t.Errorf("VO+Space on the select: VoiceOver %q, want %q", spaceVO, want)
+	}
+	settle()
+	nvda, vo, results := opening("VO+Shift+M")
+	if !reflect.DeepEqual(vo, spaceVO) || !reflect.DeepEqual(nvda, spaceNVDA) || len(results) != 1 || !strings.Contains(results[0], "VoiceOver pressed the pop-up button or <select>") {
+		t.Errorf("VO+Shift+M on the select: NVDA %q, VoiceOver %q, results %q; want VO+Space's NVDA %q, VoiceOver %q", nvda, vo, results, spaceNVDA, spaceVO)
+	}
+	if voChromeMenuOpen(p) || chromeMenuOpen(p) || counts() != "0,0" {
+		t.Errorf("VO+Shift+M on the select: Chrome menu %v / %v, contextmenu events, clicks %s; want no menu, 0,0", voChromeMenuOpen(p), chromeMenuOpen(p), counts())
+	}
+	settle()
+
+	// The menu button: clicked, the page's change heard as with VO+Space.
+	p.active.Focus("#mb")
+	browseStep(t, p)
+	spaceNVDA, spaceVO, _ = browseStep(t, p, press("VO+Space"))
+	nvda, vo, results = browseStep(t, p, press("VO+Shift+M"))
+	if counts() != "0,2" || voChromeMenuOpen(p) || chromeMenuOpen(p) || len(results) != 1 || !strings.Contains(results[0], "VoiceOver pressed the pop-up button or <select>") {
+		t.Errorf("VO+Shift+M on the menu button: contextmenu events, clicks %s, Chrome menu %v / %v, results %q; want 0,2 and no menu", counts(), voChromeMenuOpen(p), chromeMenuOpen(p), results)
+	}
+	if strings.ReplaceAll(strings.Join(vo, "|"), "Menu 2", "Menu 1") != strings.Join(spaceVO, "|") || strings.ReplaceAll(strings.Join(nvda, "|"), "Menu 2", "Menu 1") != strings.Join(spaceNVDA, "|") || !slices.Contains(vo, "Menu 2") {
+		t.Errorf("VO+Shift+M on the menu button: NVDA %q, VoiceOver %q; want VO+Space's (NVDA %q, VoiceOver %q) with Menu 2", nvda, vo, spaceNVDA, spaceVO)
+	}
+
+	// A role=combobox isn't a pop-up button: Chrome's context menu.
+	p.active.Focus("#cb")
+	browseStep(t, p)
+	_, _, results = browseStep(t, p, press("VO+Shift+M"))
+	if !voChromeMenuOpen(p) || counts() != "1,2" || len(results) != 1 || !strings.Contains(results[0], "Chrome opened its context menu") {
+		t.Errorf("VO+Shift+M on the combobox: Chrome menu %v, contextmenu events, clicks %s, results %q", voChromeMenuOpen(p), counts(), results)
 	}
 }
 

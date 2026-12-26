@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.422.2] - 2026-12-26
+
+### Fixed
+- VoiceOver's VO+Shift+M ("Open a shortcut menu", AXShowMenu) on a pop-up button (a button with `aria-haspopup` other than false, Chromium's kPopUpButton) or a native `<select>` (kComboBoxSelect) now presses it, as VO+Space does, where it fired `contextmenu` and opened Chrome's Mac context menu. Chromium's `accessibilityPerformShowMenu` (`ax_platform_node_cocoa.mm`) performs Press when `AlsoUseShowMenuActionForDefaultAction` holds: a clickable kPopUpButton or kComboBoxSelect. The new `voShowsMenuByPress` (`session/voiceover.go`) holds exactly when `voActionsOf` lists Show menu, so the key and the Actions menu's Show menu agree. A closed `<select>` opens its Mac menu ("menu", "3 items", "Bananas", "checkmark"), a menu button is clicked and the page's menu is heard as any change; no `contextmenu` event fires and Chrome's menu doesn't open. A disabled `<select>` is pressed too, as Chromium's `IsClickable` falls back to its role, contrary to the work item (medium confidence), which does nothing. An ARIA `combobox`, an editable combo box, a button with `aria-haspopup="false"` and every other item keep the context menu. The result says VoiceOver pressed it
+- VO+Space (and the Actions menu's Press / Show menu) on a native `<select>` now opens its dropdown, as Chromium does (`AXObject::OnNativeClickAction`, then `HTMLSelectElement::AccessKeyAction`: focus and a simulated click): the page sees pointerdown, mousedown (unless pointerdown was cancelled), pointerup, mouseup and click, and the select emulation's mousedown listener opens the dropdown, so a page cancelling pointerdown or mousedown keeps it shut. VoiceOver says the emulated Mac menu's opening speech, and pressing again closes it unchanged. A disabled select is clicked as before
+- NVDA's own keys don't change: VO keys never reach it, and it hears only what the press does to the page, as with VO+Space
+- Tests: `TestVoActionsOf` covers `voShowsMenuByPress` (a `<select>`, a disabled one, `aria-haspopup=menu` and `false`, `role=combobox`); `TestE2EChromeContextMenuVoiceOver` checks VO+Shift+M on a `<select>` and a menu button against VO+Space (both feeds the same, no `contextmenu`, no Chrome menu) and a `role=combobox` still opening Chrome's menu. README and `agent/SCREEN_READER.md` updated
+
 ## [0.422.1] - 2026-12-26
 
 ### Fixed
@@ -5942,6 +5950,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.422.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.1...v0.422.2
 [0.422.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.0...v0.422.1
 [0.422.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.421.1...v0.422.0
 [0.421.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.421.0...v0.421.1

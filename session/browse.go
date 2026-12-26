@@ -3871,13 +3871,17 @@ func quickNavMatch(buf *vbuf, n int, q quickNavKey) bool {
 // whose Element::AccessKeyAction does nothing) is only focused.
 const clickElJS = `if (el instanceof HTMLElement) el.click();
   else if (el instanceof SVGElement) {
-    const fire = (C, type, buttons, detail) => el.dispatchEvent(new C(type, { bubbles: true, cancelable: true, composed: true, view: window, detail, button: 0, buttons, pointerType: 'mouse', pointerId: 1, isPrimary: true }));
+    ` + simulatedClickJS + `
+  } else if (el.focus) el.focus();`
+
+// simulatedClickJS is a JS statement dispatching on el the events of
+// EventDispatcher::DispatchSimulatedClick (see clickElJS).
+const simulatedClickJS = `const fire = (C, type, buttons, detail) => el.dispatchEvent(new C(type, { bubbles: true, cancelable: true, composed: true, view: window, detail, button: 0, buttons, pointerType: 'mouse', pointerId: 1, isPrimary: true }));
     const down = fire(PointerEvent, 'pointerdown', 1, 0);
     if (down) fire(MouseEvent, 'mousedown', 1, 0);
     fire(PointerEvent, 'pointerup', 0, 0);
     if (down) fire(MouseEvent, 'mouseup', 0, 0);
-    fire(PointerEvent, 'click', 1, 1);
-  } else if (el.focus) el.focus();`
+    fire(PointerEvent, 'click', 1, 1);`
 
 // activateJS is how NVDA activates an element in browse mode: it focuses it
 // and, unless it takes typed text (where focusing is the point), clicks it
