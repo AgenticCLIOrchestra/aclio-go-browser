@@ -97,10 +97,10 @@ var nvdaRoles = map[string]nvdaRole{
 	// name as content), a graphics-document ROLE_SYSTEM_DOCUMENT. A
 	// graphics-object is ROLE_SYSTEM_PANE, layout, left out here.
 	"graphics-symbol": {"GRAPHIC", "graphic"}, "graphics-document": {"DOCUMENT", "document"},
-	// A <header> / <footer> scoped to an article, section or main (or
+	// A <header> / <footer> scoped to an article, aside, main, nav or section (or
 	// role="sectionheader" / "sectionfooter"): Chromium's kSectionHeader /
 	// kSectionFooter, ROLE_SYSTEM_GROUPING with no IA2 role (ComputeIA2Role
-	// gives IA2_ROLE_SECTION only to kSection), a grouping to NVDA, an
+	// gives IA2_ROLE_SECTION only to kSection and kSectionWithoutName), a grouping to NVDA, an
 	// unnamed one layout.
 	"sectionheader": {"GROUPING", "grouping"}, "sectionfooter": {"GROUPING", "grouping"},
 	// ARIA DPUB roles, as Chromium exposes them on Windows (MSAARole and
