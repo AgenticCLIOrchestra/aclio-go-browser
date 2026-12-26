@@ -472,8 +472,9 @@ func resetCursor(st *nvdaState) {
 }
 
 // NVDAMode is b's simulated NVDA mode: action.NVDAModeFocus until an
-// nvdaChangeMode action, NVDA+Space or NVDA itself (browse mode switching to
-// focus mode in a field, and back) sets another. VoiceOver, a separate
+// nvdaChangeMode action, NVDA+Space or NVDA itself (a page's first focus,
+// StartPageFirstFocus's included, putting it in browse mode; browse mode
+// switching to focus mode in a field, and back) sets another. VoiceOver, a separate
 // program, doesn't depend on it.
 func NVDAMode(b *Browser) action.NVDAMode {
 	if b == nil {

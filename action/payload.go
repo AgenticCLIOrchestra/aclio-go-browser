@@ -107,7 +107,7 @@ type TabClose struct {
 // means NVDAModeFocus. VoiceOver, a separate program, stays on in every
 // mode.
 type NVDAChangeMode struct {
-	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode; Focus is the default; VoiceOver, a separate program, stays on in every mode"`
+	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode (Focus if left out); NVDA puts a page, the start page included, in Browse by itself, or Focus with focus in a field; VoiceOver, a separate program, stays on in every mode"`
 }
 
 // VOGesture makes one of VoiceOver's Trackpad Commander gestures. Like a VO

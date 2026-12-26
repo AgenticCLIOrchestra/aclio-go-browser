@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -110,6 +111,94 @@ func TestE2EPageLoad(t *testing.T) {
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode after loading = %q, want browse", got)
+	}
+}
+
+// startPage opens path, starts announcing with NVDA's settings s (nil: the
+// defaults) and, with first, gives the start page NVDA's first focus
+// (StartPageFirstFocus), as Run starts a task; it returns what NVDA and
+// VoiceOver said meanwhile.
+func startPage(t *testing.T, srv *httptest.Server, path string, s *preset.NVDASettings, first bool) (b *Browser, nvda, vo []string) {
+	t.Helper()
+	b, _ = open(t, engine.Chromium)
+	if err := Navigate(b, srv.URL+path); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartAnnouncing(b, ""); err != nil {
+		t.Fatal(err)
+	}
+	SetNVDASettings(b, s)
+	time.Sleep(200 * time.Millisecond)
+	if first {
+		StartPageFirstFocus(b)
+	}
+	said := TakeAnnouncements(b)
+	return b, preset.NVDASaid(said), preset.VoiceOverSaid(said)
+}
+
+// The start page, loaded before announcing starts, has NVDA's first focus
+// when StartPageFirstFocus is called (browseMode's first
+// event_treeInterceptor_gainFocus, which doesn't depend on a load): browse
+// mode with its sound, the title and the say all, as a page that loads; then
+// quick navigation works at once. Once only. Focus on a field: focus mode,
+// the field spoken once, with no title. enableOnPageLoad off: focus mode,
+// "<title> document". VoiceOver's feed is the same as without it.
+func TestE2EStartPageFirstFocus(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	_, _, voBefore := startPage(t, srv, "/doc", nil, false)
+	b, nvda, vo := startPage(t, srv, "/doc", nil, true)
+	if want := append([]string{"(sound: browse mode)", "Doc"}, docSayAll...); !reflect.DeepEqual(nvda, want) {
+		t.Errorf("start page's first focus: NVDA %q, want %q", nvda, want)
+	}
+	if !reflect.DeepEqual(vo, voBefore) {
+		t.Errorf("start page's first focus: VoiceOver %q, want %q as without it", vo, voBefore)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("start page mode = %q, want browse", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+Home"), press("2")); !slices.Contains(nvda, "Search") {
+		t.Errorf("2 after the first focus: NVDA %q, want the level 2 heading", nvda)
+	}
+	StartPageFirstFocus(b) // had already: nothing
+	if said := TakeAnnouncements(b); len(said) != 0 || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("a second StartPageFirstFocus: said %v, mode %q", said, NVDAMode(b))
+	}
+
+	_, _, voBefore = startPage(t, srv, "/autofocus", nil, false)
+	b, nvda, vo = startPage(t, srv, "/autofocus", nil, true)
+	if n := strings.Count(strings.Join(nvda, "|"), "Search"); n != 1 || slices.Contains(nvda, "Autofocus") || slices.Contains(nvda, "(sound: browse mode)") {
+		t.Errorf("start page focused on a field: NVDA %q, want the field once, no title, no sound", nvda)
+	}
+	if !reflect.DeepEqual(vo, voBefore) {
+		t.Errorf("start page focused on a field: VoiceOver %q, want %q as without it", vo, voBefore)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("start page focused on a field: mode = %q, want focus", got)
+	}
+
+	s := preset.NVDADefaults()
+	s.EnableOnPageLoad = false
+	b, nvda, _ = startPage(t, srv, "/doc", &s, true)
+	if want := []string{"Doc", "document"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("start page with enableOnPageLoad off: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("start page with enableOnPageLoad off: mode = %q, want focus", got)
+	}
+
+	// No browse mode allowed (Run's preset with no way out of it): nothing.
+	b, _ = open(t, engine.Chromium)
+	if err := Navigate(b, srv.URL+"/doc"); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartAnnouncing(b, ""); err != nil {
+		t.Fatal(err)
+	}
+	SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus})
+	StartPageFirstFocus(b)
+	if said := preset.NVDASaid(TakeAnnouncements(b)); len(said) != 0 || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("focus mode only: NVDA %q, mode %q; want nothing, focus", said, NVDAMode(b))
 	}
 }
 

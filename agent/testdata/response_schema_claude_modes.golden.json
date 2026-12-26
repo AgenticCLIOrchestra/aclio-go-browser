@@ -41,7 +41,7 @@
                 "type": "integer"
               },
               "mode": {
-                "description": "nvdaChangeMode: NVDA's mode; Focus is the default; VoiceOver, a separate program, stays on in every mode",
+                "description": "nvdaChangeMode: NVDA's mode (Focus if left out); NVDA puts a page, the start page included, in Browse by itself, or Focus with focus in a field; VoiceOver, a separate program, stays on in every mode",
                 "enum": [
                   "Focus",
                   "Browse"

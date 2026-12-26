@@ -42,7 +42,9 @@ import (
 // when it becomes active), when NVDA is in focus, browse or native
 // selection mode and its modes include browse mode. One that loads while
 // NVDA is asleep does it when NVDA wakes, after "Sleep mode off" (see
-// leaveSleep), from the mode NVDA was in before sleeping.
+// leaveSleep), from the mode NVDA was in before sleeping. The page already
+// loaded as announcing starts (Run's start page) does it when
+// StartPageFirstFocus is called.
 
 // pageLoad handles a load entry (its JSON: whether an element had focus).
 func pageLoad(a *announcer, js string) {
@@ -78,6 +80,53 @@ func pageLoad(a *announcer, js string) {
 		return
 	}
 	docLoaded(a, st, false)
+}
+
+// StartPageFirstFocus gives the page b's active tab shows, already loaded as
+// announcing started, NVDA's first focus there, as a page that loads while
+// announcing gets it (see pageload.go): browseMode's first
+// event_treeInterceptor_gainFocus doesn't depend on the document having just
+// loaded, so a document NVDA meets already open is put in browse mode and
+// read the same way (with the modes, settings and busy or editable top
+// document rules of a load). Call it once the modes and settings are set; Run
+// and the MCP server call it last as they start the screen readers. The
+// element focused when announcing started was spoken then (StartAnnouncing),
+// so the fake gainFocus says nothing again: a field keeps NVDA in focus mode,
+// silently. It does nothing when b isn't announcing, when that document had
+// its first focus already (a switch to browse mode, an earlier call), while
+// it is still loading (its load does it) or on a blank tab (Chrome's focus is
+// in its address bar, not the page). VoiceOver, a separate program, is left
+// as it is: only NVDA hears it.
+func StartPageFirstFocus(b *Browser) {
+	if b == nil || b.announcer == nil {
+		return
+	}
+	a := b.announcer
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.nvda == nil {
+		a.nvda = nvdaOf(b)
+	}
+	processLocked(a) // the focus queued as announcing started, spoken first
+	st := a.nvda
+	if a.cdp == nil || a.page == nil || st.focusedDocs[a.page] || st.sleepLoads[a.page] {
+		return
+	}
+	var doc struct {
+		Load  bool `json:"load"`
+		Blank bool `json:"blank"`
+	}
+	const js = `(() => {
+	  const an = window.__aclioAnnouncer;
+	  return {
+	    load: document.readyState !== 'complete' || !!(an && an.q.some((x) => x.kind === 'load')),
+	    blank: location.href === 'about:blank' && document.title === '',
+	  };
+	})()`
+	if evalValue(a, js, &doc) != nil || doc.Load || doc.Blank {
+		return
+	}
+	docLoaded(a, st, false) // nothing in sleep, review or input help mode
 }
 
 // docLoaded is NVDA's first focus on the active tab's new document

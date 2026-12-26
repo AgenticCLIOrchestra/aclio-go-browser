@@ -1100,7 +1100,7 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
 	}
 	if !s.EnableOnPageLoad {
-		lines = append(lines, "A page that loads starts in focus mode, not browse mode.")
+		lines = append(lines, "A page that loads, and the page you start on, start in focus mode, not browse mode.")
 	}
 	if s.ReportObjectRoleOnMouseEnter {
 		lines = append(lines, "As the mouse pointer enters an object, NVDA says its role and states before its text.")
@@ -1569,15 +1569,23 @@ func nvdaModeGuide(p preset.Preset) string {
 	for i, m := range allowed {
 		modes[i] = fmt.Sprintf("%q", m)
 	}
-	text := fmt.Sprintf(`The %s action sets NVDA's mode: %s. %q is the default. NVDA's mode
+	set := preset.NVDADefaults()
+	if p.NVDASettings != nil {
+		set = *p.NVDASettings
+	}
+	browse := slices.Contains(allowed, action.NVDAModeBrowse)
+	// The start page has had NVDA's first focus (session.StartPageFirstFocus).
+	start := fmt.Sprintf(`%q is the default.`, action.NVDAModeFocus)
+	if browse && set.EnableOnPageLoad {
+		start = fmt.Sprintf(`NVDA puts the page you start on, as every page it meets,
+in %q mode by itself (%q mode if focus is in a field), having spoken it as on
+a page load (below); the snapshot says which mode it is in.`, action.NVDAModeBrowse, action.NVDAModeFocus)
+	}
+	text := fmt.Sprintf(`The %s action sets NVDA's mode: %s. %s NVDA's mode
 is NVDA's alone: VoiceOver, a separate program, stays on and keeps speaking
 in every mode.`,
-		action.TypeNVDAChangeMode, strings.Join(modes, ", "), action.NVDAModeFocus)
-	if slices.Contains(allowed, action.NVDAModeBrowse) {
-		set := preset.NVDADefaults()
-		if p.NVDASettings != nil {
-			set = *p.NVDASettings
-		}
+		action.TypeNVDAChangeMode, strings.Join(modes, ", "), start)
+	if browse {
 		lines, sel := preset.NVDALinesPerPageOf(set), preset.NVDAMaxSelectionReportingLengthOf(set)
 		text += `
 

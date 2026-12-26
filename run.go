@@ -591,5 +591,9 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	session.SetVoiceOverMuteSounds(b, p.VoiceOverMuteSounds)
 	session.SetVoiceOverDetectLanguages(b, !p.VoiceOverDetectLanguagesOff)
 	session.SetVoiceOverActivities(b, p.VoiceOverActivities) // after the settings it applies over
+	// NVDA meets the start page, already open, as its first focus there
+	// (browseMode's event_treeInterceptor_gainFocus): browse mode and its
+	// say all, with the modes and settings above. Last, once they are all set.
+	session.StartPageFirstFocus(b)
 	return nil
 }
