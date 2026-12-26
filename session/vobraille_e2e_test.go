@@ -200,7 +200,12 @@ func TestE2EVoiceOverBrailleIgnoresSpeechVerbosity(t *testing.T) {
 	high := openAnnouncing(t, srv, "/blank")
 	low := openAnnouncing(t, srv, "/blank")
 	SetVoiceOverSpeechVerbosity(low, preset.VoiceOverSpeechVerbosityLow)
-	for _, b := range []*Browser{high, low} {
+	ctl := openAnnouncing(t, srv, "/blank")
+	SetVoiceOverControlVerbosity(ctl, map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlRadioButton: {Verbosity: preset.VoiceOverControlLow},
+		preset.VoiceOverControlText:        {Verbosity: preset.VoiceOverControlLow},
+	})
+	for _, b := range []*Browser{high, low, ctl} {
 		SetVoiceOverBraille(b, true)
 		SetVoiceOverHints(b, false)
 		do(t, b, js(`document.body.innerHTML = '<div tabindex="0" onclick="">Open settings</div>'
@@ -210,6 +215,13 @@ func TestE2EVoiceOverBrailleIgnoresSpeechVerbosity(t *testing.T) {
 	for _, key := range []string{"Tab", "Tab"} {
 		_, _, hiVO, hiBraille, _ := brailleStep(t, high, press(key))
 		_, _, loVO, loBraille, _ := brailleStep(t, low, press(key))
+		_, _, ctlVO, ctlBraille, _ := brailleStep(t, ctl, press(key))
+		if !reflect.DeepEqual(hiBraille, ctlBraille) {
+			t.Errorf("%s: braille at High %q, with controls at Low %q; want the same", key, hiBraille, ctlBraille)
+		}
+		if reflect.DeepEqual(hiVO, ctlVO) {
+			t.Errorf("%s: speech with controls at Low %q is as at High; want it trimmed", key, ctlVO)
+		}
 		if len(hiBraille) == 0 || !reflect.DeepEqual(hiBraille, loBraille) {
 			t.Errorf("%s: braille at High %q, at Low %q; want the same", key, hiBraille, loBraille)
 		}

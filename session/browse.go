@@ -575,10 +575,10 @@ func voFocusPrev(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement
 // voFocusItems words the focus on fe for both readers after voPrev, shared
 // by appendFocus and sayFocusVO. VoiceOver reads a copy of fe and voPrev named
 // by their custom labels (volabel.go); NVDA reads fe as it is. VoiceOver
+// says the landmark focus moves into after the element when its cursor
 // wasn't in it (voCursorContext), and its cursor then follows focus there
 // (voCursorFollowsFocus). It also words braille as at High (high, nil unless
 // the speech is trimmed), before the cursor follows focus.
-// wasn't in it (voCursorContext), and its cursor then follows focus there
 func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) (said, high []preset.Announcement) {
 	o := voOptions(a)
 	said = voFocusWords(a, fe, voPrev, o)
