@@ -877,8 +877,13 @@ front, NVDA hears nothing the page does: no live region or alert, no form
 validation message, no `ariaNotify` announcement and no progress bar beep
 (unless your prompt says NVDA reports background progress bars). They are
 dropped, not kept: closing the window doesn't say them, so close it before
-you wait for something the page will announce. VoiceOver, which has no such
-windows, hears them as usual. A JavaScript dialog or the address bar is
+you wait for something the page will announce. Nor does NVDA hear the page
+moving focus (a failed submit focusing the invalid field, a script's
+`focus()`) or the focused element's state or name changing (`aria-expanded`)
+while its window is open: closing the window says the focus as it is by
+then, once (in browse mode after the document and the cursor's line, a
+field switching NVDA to focus mode), never the states in between. VoiceOver,
+which has no such windows, hears them all as usual. A JavaScript dialog or the address bar is
 Chrome's own: NVDA hears the page's events there as before.
 
 NVDA+B reads every object of the active window, as a say all: in NVDA's own

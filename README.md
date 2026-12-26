@@ -5365,10 +5365,16 @@ description, NVDA+Control+F2):
   outside the foreground one, and nothing is brailled), no form validation message, no `ariaNotify` (its
   `event_UIA_notification` drops one from an application other than the focus's, and cuts no speech off) and no progress
   bar update (unless `ReportBackgroundProgressBars` is on), and no menu a `role=menu` reveals (`menuStart`). They are
-  dropped, not queued: closing the window says nothing of them, and only those after it are spoken. Not simulated yet:
-  the page's own focus moving (a failed form submit moving it to the invalid field), and a state or name change of the
-  focused element (`aria-expanded`): NVDA, whose focus object is its window, drops them, but the simulation still
-  speaks them. A JavaScript dialog, the address bar or another part of Chrome's own UI is the same application: the
+  dropped, not queued: closing the window says nothing of them, and only those after it are spoken. Nor does NVDA hear
+  the page's own focus moving (a failed form submit moving it to the invalid field, a script's `el.focus()`) or a state
+  or name change of the focused element (`aria-expanded`): `shouldAcceptEvent` drops gainFocus, stateChange and
+  nameChange too, and Chromium fires no focus event while its view hasn't the focus
+  (`BrowserAccessibilityManager::FireFocusEventsIfNeeded`). When Chrome has the focus back it fires one focus event for
+  the element then focused, so closing the window speaks the focus as it is by then, once, never the states in between:
+  in focus mode the focused element; in browse mode the document and the cursor's line, then, when focus moved meanwhile,
+  the new focus, with the switch to focus mode on a field (`autoPassThroughOnFocusChange`). The element focused before
+  the window opened isn't spoken again in browse mode (browse mode's `_lastFocusObj`), its line saying its new state. A
+  JavaScript dialog, the address bar or another part of Chrome's own UI is the same application: the
   page's events are heard there as before. VoiceOver has no such windows, and its feed is unchanged.
 
 Math is spoken as NVDA speaks it, by MathCAT, the rule engine NVDA bundles (`mathPres`). The simulation runs MathCAT

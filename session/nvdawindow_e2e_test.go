@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -133,15 +134,10 @@ func TestE2ENVDAWindowSilencesPageEvents(t *testing.T) {
 			}
 			reset()
 			vo, nvda := fire(ev.code(n+1), w.open)
-			switch {
-			case ev.name == "form submit":
-				// The validation message's alert event is dropped. The page's
-				// focus moving to the field is a gainFocus, which the
-				// simulation still speaks (not simulated here).
-				if slices.Contains(nvda, ev.want(n)) || slices.Contains(nvda, "alert") {
-					t.Errorf("%s with %s open: NVDA %q, want no validation message", ev.name, w.name, nvda)
-				}
-			case len(nvda) != 0:
+			if len(nvda) != 0 {
+				// The form submit's too: the validation message's alert event
+				// and the page's focus moving to the field (gainFocus) are
+				// dropped.
 				t.Errorf("%s with %s open: NVDA %q, want nothing", ev.name, w.name, nvda)
 			}
 			want := voClosed
@@ -166,10 +162,75 @@ func TestE2ENVDAWindowSilencesPageEvents(t *testing.T) {
 				t.Errorf("%s: closing %s said %q", ev.name, w.name, closing)
 			}
 			if ev.name == "form submit" {
-				continue // the field is focused already: checked with no window above
+				// The field focused meanwhile is spoken once, as focus comes
+				// back to the document; the field is focused already, so the
+				// submit fired again is checked with no window above.
+				if c := countItem(closing, "Email"); c != 1 {
+					t.Errorf("%s: closing %s said %q, want the field once", ev.name, w.name, closing)
+				}
+				continue
 			}
 			if _, nvda := fire(ev.code(n+2), ""); !slices.Contains(nvda, ev.want(n+2)) {
 				t.Errorf("%s after %s closed: NVDA %q, want %q", ev.name, w.name, nvda, ev.want(n+2))
+			}
+		}
+	}
+
+	// The page's focus moving (a timer's el.focus()) and the focused
+	// element's state changing (a timer toggling aria-expanded) while the
+	// window is open: NVDA hears nothing then (shouldAcceptEvent drops
+	// gainFocus and stateChange; Chromium fires no focus event while its
+	// view hasn't the focus), VoiceOver as with no window. Closing it, NVDA
+	// says the focus as it is by then, once: the field (switching to focus
+	// mode), or the button in its final state.
+	focusCases := []struct {
+		name, page, setup, code string
+		want                    string // the item said once on closing
+		mode                    action.NVDAMode
+	}{
+		{"timer focus", `<h1>Orders</h1><p>Intro</p><label>Email <input id="e"></label>`, "",
+			`document.getElementById('e').focus()`, "Email", action.NVDAModeFocus},
+		{"timer aria-expanded", `<h1>Orders</h1><button id="m" aria-expanded="false">Menu</button>`,
+			`document.getElementById('m').focus()`,
+			`const m = document.getElementById('m'); m.setAttribute('aria-expanded', 'true'); m.setAttribute('aria-expanded', 'false'); m.setAttribute('aria-expanded', 'true')`,
+			"expanded", action.NVDAModeBrowse},
+	}
+	for _, w := range []struct{ name, open string }{{"Elements List", "NVDA+F7"}, {"settings dialog", "NVDA+Control+G"}} {
+		for _, c := range focusCases {
+			setUp := func() {
+				t.Helper()
+				do(t, b, js(`scrollTo(0, 0); document.activeElement && document.activeElement.blur(); document.body.innerHTML = `+fmt.Sprintf("%q", c.page)))
+				heardBoth(t, b, "", 500*time.Millisecond)
+				if NVDAMode(b) != action.NVDAModeBrowse {
+					browseStep(t, b, press("NVDA+Space"))
+				}
+				if c.setup != "" {
+					do(t, b, js(c.setup))
+					heardBoth(t, b, "", 500*time.Millisecond)
+				}
+			}
+			setUp()
+			voClosed, nvdaClosed := fire(c.code, "")
+			if !slices.Contains(nvdaClosed, c.want) {
+				t.Errorf("%s, no window: NVDA %q, want %q", c.name, nvdaClosed, c.want)
+			}
+			setUp()
+			vo, nvda := fire(c.code, w.open)
+			if len(nvda) != 0 {
+				t.Errorf("%s with %s open: NVDA %q, want nothing", c.name, w.name, nvda)
+			}
+			if !reflect.DeepEqual(vo, voClosed) {
+				t.Errorf("%s with %s open: VoiceOver %q, want %q as with no window", c.name, w.name, vo, voClosed)
+			}
+			closing, voClosing, _ := browseStep(t, b, press("Escape"))
+			if countItem(closing, c.want) != 1 || slices.Contains(closing, "collapsed") {
+				t.Errorf("%s: closing %s said %q, want %q once", c.name, w.name, closing, c.want)
+			}
+			if len(voClosing) != 0 {
+				t.Errorf("%s: closing %s, VoiceOver %q", c.name, w.name, voClosing)
+			}
+			if m := NVDAMode(b); m != c.mode {
+				t.Errorf("%s: closing %s left NVDA in %s mode, want %s", c.name, w.name, m, c.mode)
 			}
 		}
 	}
@@ -184,4 +245,70 @@ func TestE2ENVDAWindowSilencesPageEvents(t *testing.T) {
 		t.Errorf("background progress bars on, Elements List open: NVDA %q, want the beep", nvda)
 	}
 	browseStep(t, b, press("Escape"))
+}
+
+// countItem is how many of items are item.
+func countItem(items []string, item string) int {
+	n := 0
+	for _, s := range items {
+		if s == item {
+			n++
+		}
+	}
+	return n
+}
+
+// Closing NVDA's window with the page's focus moved to a field meanwhile:
+// the document and its line are cut off by the switch to focus mode
+// (event_gainFocus cancels speech), and Move to hears the field first, then
+// moves the cursor to the element (ElementsListDialog.onAction closes first).
+func TestE2ENVDAWindowFocusAfterClose(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false)
+	const page = `<h1>Orders</h1><a href="#z">Zebra</a><label>Email <input id="e"></label>`
+	setUp := func() {
+		t.Helper()
+		do(t, b, js(`scrollTo(0, 0); document.activeElement && document.activeElement.blur(); document.body.innerHTML = `+fmt.Sprintf("%q", page)))
+		heardBoth(t, b, "", 500*time.Millisecond)
+		if NVDAMode(b) != action.NVDAModeBrowse {
+			browseStep(t, b, press("NVDA+Space"))
+		}
+		do(t, b, js(`setTimeout(() => document.getElementById('e').focus(), 700)`))
+		browseStep(t, b, press("NVDA+F7"))
+		heardBoth(t, b, "", 2000*time.Millisecond)
+		TakeAnnouncements(b)
+	}
+	setUp()
+	Perform(b, []action.Action{press("Escape")})
+	time.Sleep(300 * time.Millisecond)
+	said := TakeAnnouncements(b)
+	cut := false
+	for _, s := range said {
+		if s.Text == "Orders" {
+			cut = s.NVDACutOff
+		}
+	}
+	if !cut || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("Escape: want the line cut off and focus mode, got %+v (mode %s)", said, NVDAMode(b))
+	}
+
+	// Move to: the field is heard, then cut off by move()'s cancelSpeech, and
+	// the link is reported after it.
+	setUp()
+	Perform(b, []action.Action{press("Alt+M")})
+	time.Sleep(300 * time.Millisecond)
+	said = TakeAnnouncements(b)
+	fieldCut, linkAfter := false, false
+	for _, s := range said {
+		if s.NVDA && s.Text == "Email" {
+			fieldCut = s.NVDACutOff
+		}
+		if s.NVDA && s.Text == "Zebra" && !s.NVDACutOff {
+			linkAfter = true
+		}
+	}
+	if !fieldCut || !linkAfter {
+		t.Errorf("Move to: want the field cut off and the link said, got %+v", said)
+	}
 }

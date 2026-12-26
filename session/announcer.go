@@ -1942,6 +1942,12 @@ func processLocked(a *announcer) {
 	if a.cdp == nil || frozen {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}
+	// NVDA's own window closed without NVDA hearing the focus again: the
+	// focus it missed meanwhile is forgotten (see nvdawindow.go).
+	background := pageInBackground(a.nvda)
+	if !background {
+		releaseBackgroundFocus(a.nvda)
+	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup
 	// The site's VoiceOver activity, as the page navigated (voactivity.go).
 	voSyncActivity(a)
@@ -2177,7 +2183,11 @@ func processLocked(a *announcer) {
 			// A new focus queued after it wins, as NVDA's focus events
 			// coalesce.
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
-				lineRead = focusLostNVDA(a)
+				if background {
+					holdBackgroundFocus(a) // NVDA doesn't hear the document gain focus (see nvdawindow.go)
+				} else {
+					lineRead = focusLostNVDA(a)
+				}
 				if !a.voTabOff { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus), not the web area
 					focusLostVO(a, lostID)
 				}
@@ -2213,7 +2223,9 @@ func processLocked(a *announcer) {
 				} `json:"result"`
 			}
 			if callQueue(a, src, "selection", announcerGroup, &sel) == nil && sel.Result.Value {
-				selectionNVDA(a, ev.Result.ObjectID)
+				if !background { // NVDA's event_selection, from a window outside the foreground application, is dropped (see nvdawindow.go)
+					selectionNVDA(a, ev.Result.ObjectID)
+				}
 				continue
 			}
 		}
@@ -2229,7 +2241,7 @@ func processLocked(a *announcer) {
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 		if moved {
 			a.voHeardText = nil // the text VoiceOver heard was another field's, or this one's before it left
-			if a.nvda != nil {
+			if a.nvda != nil && !background {
 				nvdaBrailleAutoTether(a, false) // a focus change tethers braille back to focus (handleGainFocus)
 			}
 		}
@@ -2271,7 +2283,11 @@ func processLocked(a *announcer) {
 		if nvdaOnly && popupMoved(fe, a.last) {
 			// NVDA's focus went into, through or out of a popup Chrome draws
 			// for the element the page's focus stays on (formpopup.go).
-			popupFocusNVDA(a, fe)
+			if background {
+				backgroundShadowVO(a, fe) // NVDA hears nothing while its own window is in front (see nvdawindow.go)
+			} else {
+				popupFocusNVDA(a, fe)
+			}
 			a.nvdaChange = nil // NVDA's focus moved
 			continue
 		}
@@ -2280,9 +2296,13 @@ func processLocked(a *announcer) {
 			// the page's focus staying on its host (shadowfocus.go,
 			// addComponentFocus): NVDA's focus moves, then VoiceOver's, its
 			// cursor following (shadowVO).
-			voPrev := voHeard(a)
-			focusNVDA(a, fe)
-			shadowVO(a, fe, voPrev)
+			if background {
+				backgroundShadowVO(a, fe) // NVDA hears nothing while its own window is in front (see nvdawindow.go)
+			} else {
+				voPrev := voHeard(a)
+				focusNVDA(a, fe)
+				shadowVO(a, fe, voPrev)
+			}
 			a.nvdaChange, a.voChange = nil, nil // NVDA's focus moved, and VoiceOver's
 			continue
 		}
@@ -2290,7 +2310,11 @@ func processLocked(a *announcer) {
 			// Chromium's focus moved inside the shadow tree of the element the
 			// page's focus stays on: NVDA's focus moves, and VoiceOver's
 			// (shadowfocus.go).
-			shadowFocusNVDA(a, fe)
+			if background {
+				backgroundShadowVO(a, fe) // NVDA hears nothing while its own window is in front (see nvdawindow.go)
+			} else {
+				shadowFocusNVDA(a, fe)
+			}
 			a.nvdaChange, a.voChange = nil, nil // NVDA's focus moved, and VoiceOver's
 			continue
 		}
@@ -2322,19 +2346,32 @@ func processLocked(a *announcer) {
 		if shadow {
 			voPrev = voHeard(a)
 		}
-		if nvdaOnly && !moved {
+		switch {
+		case background:
+			// One of NVDA's own windows is in front: NVDA hears neither the
+			// focus moving nor the focus changing, VoiceOver both, as with
+			// no window open; the focus by the time the window closes is
+			// spoken then (see nvdawindow.go).
+			backgroundFocusVO(a, fe, nvdaOnly, moved)
+		case nvdaOnly && !moved:
 			changeNVDA(a, fe)
-		} else {
+		default:
 			announceFocus(a, fe)
 		}
 		if !(inRoot && fe.ComponentFocus) && !propChange {
 			from = voEchoAfterChange(a, fe, a.last, from, from, moved) // VoiceOver says an editable combo box's change before its echo of the key
 		}
-		noteFocusSpeech(a, fe.NodeID, from, moved)
+		if !background {
+			noteFocusSpeech(a, fe.NodeID, from, moved)
+		} else if moved && a.batching {
+			cutOffVO(a, a.batchFrom, from) // VoiceOver's speech for the focus left, as noteFocusSpeech cuts it; NVDA has none
+		}
 		// A new active descendant is a focus event for NVDA, pumped at once
 		// (internalWinEventHandler.py): no mark for it.
 		stamp := stampOf(a, src)
-		noteChangeNVDA(a, stamp, from, moved || descendantMoved(fe, a.last))   // live text given with a change in place goes before NVDA's speech for it
+		if !background {
+			noteChangeNVDA(a, stamp, from, moved || descendantMoved(fe, a.last)) // live text given with a change in place goes before NVDA's speech for it
+		}
 		noteChangeVO(a, stamp, fe, from, moved || descendantMoved(fe, a.last)) // and cuts off VoiceOver's
 		if moved {
 			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
@@ -2355,7 +2392,7 @@ func processLocked(a *announcer) {
 				voEchoAfterChange(a, fe, voPrev, from, shadowFrom, false)
 			}
 		}
-		if moved {
+		if moved && !background {
 			initAutoSelect(a) // NVDA's auto select detection starts on the new focus
 		}
 	}
