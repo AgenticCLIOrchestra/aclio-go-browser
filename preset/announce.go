@@ -2257,6 +2257,9 @@ func voSelectionReread(cur, prev *FocusedElement) (item element, ok bool) {
 // any other option and on macOS it sits in Chrome's native menu).
 func voIsControl(e element) bool {
 	switch e.chromeRole {
+	case "ComboBoxGrouping":
+		// An ARIA 1.1 wrapper combobox (kComboBoxGrouping) is not in IsControl.
+		return false
 	case "ColorWell", "Date", "DateTime", "DisclosureTriangle", "DisclosureTriangleGrouped", "InputTime", "ListGrid", "PdfActionableHighlight":
 		return true
 	}
@@ -2280,6 +2283,9 @@ func voIsControl(e element) bool {
 // popupWord tells it), a color well, a <summary>, a link or a group.
 func voSupportsRequired(e element) bool {
 	switch e.chromeRole {
+	case "ComboBoxGrouping":
+		// kComboBoxGrouping is in SupportsRequired, editable or not.
+		return true
 	case "Date", "DateTime", "InputTime":
 		return true
 	case "ColorWell", "DisclosureTriangle", "DisclosureTriangleGrouped":
