@@ -332,8 +332,11 @@ type nvdaState struct {
 	omnibox *omnibox
 	// findBar is Chrome's find bar while it has focus, chromeMenu its open
 	// context menu, and chromeFindText the find bar's last search, which it shows
-	// again as it opens (see chromeui.go).
+	// again as it opens (see chromeui.go). findBarIdle is the find bar left
+	// open without focus (a click in the page, another of Chrome's keys
+	// taking focus) until the page navigates.
 	findBar        *findBar
+	findBarIdle    *findBar
 	chromeMenu     *chromeMenu
 	chromeFindText string
 	// toolbar is Chrome's toolbar while it has pane focus (F10, Alt,

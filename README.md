@@ -1258,17 +1258,36 @@ What they expose that the chromium reference doesn't hold (no `chrome/browser/ui
 one table there (`chromeUIWords`, `chromeMenus`), low to medium confidence. **The find bar:** Control+F (in focus mode,
 in browse mode, which doesn't bind it, and as NVDA+Control+F in focus mode, which reaches Chrome as Control+F) opens it:
 a native text field, simulated as the address bar is, holding the last search all selected; NVDA says "Find", "edit",
-then "selected <text>" (or "blank"). Typing is echoed and searches the page as it goes (the top document's rendered text,
-case-insensitive, whitespace runs as one space, from the top; the active match scrolled into view), and NVDA hears the
+then "selected <text>" (or "blank"). Typing is echoed and searches the page as it goes (case-insensitive, whitespace
+runs as one space, from the top; the active match scrolled into view, the frames holding it first), and NVDA hears the
 match count label's accessible name as it changes, "1 of 3" (shown "1/3") or "No results", as Chrome's polite announcement
-of it makes it say it; a count that doesn't change isn't said again. Enter, F3 and
+of it makes it say it; a count that doesn't change isn't said again. Every frame is searched (same-origin,
+cross-origin and `srcdoc` iframes, a script in each, as for the context menu) and the values of text fields (an `<input>`
+that takes text, not a password, and `<textarea>`), as Blink searches a field's inner editor. The matches are counted in
+Chrome's order: `FindRequestManager` (`content/browser/find_request_manager.cc`) walks the frame tree as
+`blink::FrameTree`'s `TraverseNext` does, a frame's own matches (in document order) before its child frames', these in
+the frame tree's order; so a match in an `<input>` and one in an iframe below it are "1 of 2" and "2 of 2", and the top
+document's matches come before any frame's. Text is joined only within a block, as Blink's `FindBuffer` collects text up
+to a block boundary: an element that isn't display inline (or contents), a field, a frame or a replaced element ends
+the run a match can span (an inline-block one too, low confidence); a `<br>` is a space. Shadow trees aren't searched.
+Enter, F3 and
 Control+G (Command+G) go to the next match, Shift+Enter, Shift+F3 and Control+Shift+G (Command+Shift+G) to the previous one, wrapping; with the bar
 closed those keys open it and search its text again. Escape closes it as Chrome ends the find session: an element
-holding the match that can take focus (a link) is focused, heard as any focus change; otherwise the match is left as the
-page's selection and NVDA speaks focus returning to the document ("<title> document" and the cursor's line in browse
-mode). Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar and clicks a link holding the match (the last search is kept). The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
-the field, as in the address bar. Tab (its Previous, Next and Close buttons), frames, text in fields and highlighting
-aren't simulated; a click, `goTo`, the tab actions and Chrome's other focus keys close the bar silently. The page can
+holding the match that can take focus (a link; for a match in a field's value, the field, which keeps its own
+selection) is focused, heard as any focus change; otherwise the match is left as the page's (or its frame's)
+selection and NVDA speaks focus returning to the document ("<title> document" and the cursor's line in browse mode). A
+match in a frame focuses the frame first, as Blink's `TextFinder` makes the active match's frame the focused one.
+Tab and Shift+Tab go round the field and the bar's Previous, Next and Close buttons, wrapping (Previous and Next are
+disabled with no match, and skipped: low confidence); NVDA speaks each as a focus change, "Previous", "button" (the
+names are `chromeUIWords`', low confidence: the chromium reference holds no `IDS_ACCNAME_PREVIOUS`, `IDS_ACCNAME_NEXT`
+or `IDS_ACCNAME_CLOSE`), and the field coming back as "Find", "edit" and its text. Enter or Space press the focused
+button (Previous and Next as Shift+Enter and Enter, Close as Escape); Escape, F3 and Control+G work on a button too,
+other keys do nothing there, and Control+F takes focus back to the field, all selected. Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar and clicks a link holding the match (the last search is kept). The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
+the field (or the focused button), as in the address bar. The matches aren't highlighted. A click in the page and
+Chrome's other keys that take focus away (the address bar, the toolbar, the menus) leave the bar open without focus, as
+Chrome does until the page navigates: Control+F, F3 or Control+G give it focus again, heard as when it opens, on its
+search and count (Control+F says no count: it hasn't changed), F3 and Control+G going on from its active match (low
+confidence). `goTo`, a reload or another document close it (in another tab, the keys open that tab's bar). The page can
 cancel Control+F, F3 and Control+G (Command+F and Command+G) with `preventDefault`, as Chrome lets it. **The context menu:** the Applications key
 (Shift too) and Shift+F10 reach the page (in browse mode after NVDA focuses the element at its cursor; see Keys passed
 through), and Chromium fires its `contextmenu` event. When neither that event nor the key's keydown is cancelled,
@@ -1298,7 +1317,7 @@ The match count label is a `kStatus` view whose `SetResult` calls `AnnouncePolit
 speaks the same words NVDA hears ("1 of 3", "No results") as a polite announcement, queued after its typing echo,
 cutting nothing off, and kept for VO-N. It is silenced with `VoiceOverWebAnnouncementsOff` (a choice of low confidence:
 the label is browser UI, not web content; it keeps one setting for all of VoiceOver's announcements). Escape's focus
-back in the page is spoken as for the address bar, and VoiceOver's cursor commands do nothing in the find bar (the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all). VoiceOver hears none of the
+back in the page is spoken as for the address bar, and VoiceOver's cursor commands do nothing in the find bar (the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all). VoiceOver hears nothing of Tab and Shift+Tab in the bar, as before; only the match results, Chrome's for both readers, follow the frames and fields searched. VoiceOver hears none of the
 context menu when it opens from the Applications key or Shift+F10; it opens Chrome's menu its own way, with VO+Shift+M
 (see VoiceOver's keys above): the Mac's menu for the item under the VoiceOver cursor.
 
@@ -2259,11 +2278,11 @@ longer hears them, as with the VO lock; NVDA+ keys stay NVDA's.
   - **Chrome's own UI:** Chrome's window ("<title> - Google Chrome"), its tool bar with Back, Forward (each
     "unavailable" with no page to go to), Reload, the address bar (its text the address), the Downloads button once
     there are downloads, and the app menu button, "Chrome", its last object (see Chrome's toolbar and app menu), the
-    find bar's field while it is open, and its client pane with the page's document, which NVDA+Numpad2 walks into as
+    find bar's field and the buttons Tab reaches there while it is open, and its client pane with the page's document, which NVDA+Numpad2 walks into as
     above; Chrome's context menu, app menu and permission prompt are popups of their own (the menu and its items, the
     prompt and its buttons). With the address bar, a toolbar button or the find bar focused the navigator starts on
     it; with the toolbar focused, NVDA+NumpadMinus focuses a button and NVDA+NumpadEnter presses it. Chrome's
-    extensions and profile buttons and the find bar's match count, Previous, Next and Close are not simulated.
+    extensions and profile buttons and the find bar's match count are not simulated.
   - Object review reads the navigator object's text as `NVDAObjectTextInfo` has it (`basicText`: its name, value and
     description), a field's own text from its caret. Only a message window's document (its web view, in browse mode)
     has a document to review: there, on the document or its text, document review reads the message from the

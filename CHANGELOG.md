@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.425.0] - 2026-12-26
+
+### Added
+- Tab and Shift+Tab in Chrome's find bar go round its field and its Previous, Next and Close buttons, wrapping (`findBarTab`, `findBarControls` in `session/chromeui.go`). NVDA speaks each as a focus change ("Previous", "button"), and the field coming back as "Find", "edit" and its text. Previous and Next are disabled with no match (FindBarView's `UpdateForResult`), and views' focus traversal skips them (low confidence). Enter or Space press the focused button: Previous and Next go to the previous and next match, as Shift+Enter and Enter do; Close ends the find session, as Escape does. Escape, F3 and Control+G work on a button too, other keys do nothing there, and Control+F takes focus back to the field, all selected. The names "Previous", "Next" and "Close" are in `chromeUIWords` (low confidence: the chromium reference holds no `IDS_ACCNAME_PREVIOUS`, `IDS_ACCNAME_NEXT` or `IDS_ACCNAME_CLOSE`). NVDA's report commands and object review (`chromeWindowTree`) cover the buttons too
+- A click in the page, and Chrome's other keys that take focus away (the address bar, the toolbar, the menus), leave the find bar open without focus (`findBarIdle`), where before they closed it. Chrome does this until the page navigates. Control+F, F3 or Control+G give it focus again, heard as when it opens, on its search and count. Control+F says no count, because it hasn't changed. F3 and Control+G go on from the active match (low confidence). `goTo`, a reload or another document close the bar
+
+### Fixed
+- Chrome's find bar now searches every frame, where before it searched only the top document. This covers same-origin, cross-origin and `srcdoc` iframes, with a script in each frame, as the context menu already does. It also searches the values of text fields: an `<input>` that takes text (not a password) and a `<textarea>`, as Blink searches a field's inner editor. Before, a word in an iframe or a field got "No results" while browse mode read it. Matches are counted in Chrome's order: `FindRequestManager` (`content/browser/find_request_manager.cc`) walks the frame tree as `blink::FrameTree`'s `TraverseNext` does. A frame's own matches come first, in document order, then its child frames' matches, in frame tree order. So a match in an `<input>` and one in an iframe are "1 of 2" and "2 of 2". The active match is scrolled into view, the frames holding it first. A result says when the active match is "(in a frame)"
+- The find bar no longer joins text across block boundaries. Blink's `FindBuffer` collects text only up to a block boundary, so now an element that isn't display inline (or contents), a field, a frame or a replaced element ends the run a match can span. `<div>ki</div><div>wi</div>` no longer matches "kiwi"; `Ripe <b>ki</b>wi` still does. Inline-block elements also end the run (low confidence)
+- Escape (or Close, or Control+Enter) on a match in a frame ends the find session in that frame: the frame is focused first, as Blink's `TextFinder` makes the active match's frame the focused one. Then the element holding the match is focused, or the match becomes the frame's selection, spoken as for a match in the top document. A match in a field's value focuses the field (`TextFinder` takes a match in a text control's shadow tree as its host)
+- VoiceOver is unchanged: its wording for the bar, its silence for Tab there and its cursor commands stay as they were. Only the match results differ, because they are Chrome's and both readers hear them. The README and the package comment no longer list frames, field values, block joins, Tab or the bar closing on a click as gaps
+- Tests: `TestChromeUI` (Tab round the controls, NVDA alone speaking them, the disabled buttons skipped, the bar left open as focus leaves it); new `TestE2EChromeFindBarFrames`. It covers a field's match and a `srcdoc` frame's ("1 of 2"), the frame scrolled into view, Tab to Previous, Next and Close and back, Enter and Space on the buttons, Escape on the frame's match (selected there), "kiwi" not joined across blocks, joined across `<b>` and found in a cross-site frame, a click leaving the bar open and F3 going on, Escape on the field's match focusing it, and `goTo` closing the bar. VoiceOver's feed is checked at each step
+
 ## [0.424.1] - 2026-12-26
 
 ### Fixed
@@ -5989,6 +6002,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.425.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.1...v0.425.0
 [0.424.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.0...v0.424.1
 [0.424.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.423.0...v0.424.0
 [0.423.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.2...v0.423.0
