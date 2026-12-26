@@ -3054,7 +3054,7 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   that way: within min and max and on the input's `step` (`step="7"` with a Monday min moves Monday to Monday; the
   step base is min, else the `value` attribute), each move putting the day into the input (`input`); Enter closes
   it (`change` when the value changed), Escape puts the first day back, then closes it. In a language written right to
-  left (the input's `lang`, such as `he` or `ar`, as Blink's `isLocaleRTL`; `dir="rtl"` alone doesn't), ArrowLeft
+  left (the browser's, such as `he` or `ar`, as Blink's `isLocaleRTL`; the input's `lang` and `dir` don't count, as `LangAttributeAwareFormControlUI` is off), ArrowLeft
   moves forward a day and ArrowRight back, in every calendar (the time columns' arrows aren't swapped). NVDA says
   "table", "Monday, January 15, 2024", "selected", "row 3", "column 2" (Intl's long date, "current date" on today),
   then only the row or column that changed ("column 3" after ArrowRight), as its focus speech does with table cell
@@ -3064,7 +3064,7 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   Blink's `ListView` shows from the month's first, which a scroll animation or rows added out of order could change.
   A new popup is a new table, so its first cell says both again. VoiceOver's words stay as they were, without the
   place. Tab goes from the grid to the calendar's Clear and Today buttons (inside the grid, in DOM order; Today is
-  disabled, and skipped, when today is outside min / max) and stops there; NVDA and VoiceOver say "Clear", "button".
+  disabled, and skipped, when today is outside min / max). Tab past Today (or a datetime-local's last column) and Shift+Tab from the grid would wrap to the header's buttons, which aren't simulated, so they do nothing, except in the month picker, which wraps round its grid, Clear and Today; NVDA and VoiceOver say "Clear", "button".
   Enter or Space on Clear empties the input (`input`) and closes it (`change`); on Today it puts today's date in
   (`input`, the selection unchanged when today isn't on the step) and closes it (`change`; Blink waits 100 ms). The
   calendar's keys leave a focused button alone; Escape still reverts, then closes. The time picker's columns (Hours, Minutes,

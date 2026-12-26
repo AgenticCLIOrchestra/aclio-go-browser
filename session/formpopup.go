@@ -133,7 +133,8 @@ import (
 //     fills an empty input); Escape puts both back.
 //   Enter commits each (change, when the value changed) and Escape reverts
 //   then closes, as for a date. In a language written right to left (the
-//   input's, isLocaleRTL; not dir), the calendars' ArrowLeft and ArrowRight
+//   browser's, isLocaleRTL; not the input's lang or dir), the calendars'
+//   ArrowLeft and ArrowRight
 //   are swapped (onCalendarTableKeyDown, YearListView.onKeyDown); the time
 //   columns' aren't.
 //   Under each calendar are its Clear and Today buttons (CalendarTableView,
@@ -141,9 +142,11 @@ import (
 //   in a week picker and "This month" in a month picker, and disabled (not
 //   focusable) when today, this week or this month isn't valid. No picker
 //   has a Tab handler: Tab and Shift+Tab move in the popup's focus order,
-//   the grid, Clear, Today, then a datetime-local's time columns, stopping
-//   at either end (the header's buttons, before the grid, aren't simulated:
-//   low confidence). Enter or Space press a button: Clear empties the input
+//   the grid, Clear, Today, then a datetime-local's time columns. The month
+//   picker wraps round them (the popup can't take focus); in the others Tab
+//   past the last stop and Shift+Tab from the grid would wrap to the
+//   header's buttons, which aren't simulated, so they do nothing (low
+//   confidence). Enter or Space press a button: Clear empties the input
 //   (input) and closes it (change); Today puts today's date (week, month) in
 //   (input) and closes it (change), but a datetime-local's puts today's date
 //   and the time columns' time in and stays open (setSelectionAndCommit
@@ -566,18 +569,20 @@ const formPopupJS = `(() => {
     return validIn(p, x) ? x : null;
   };
   const nearest = (p, x) => { const f = forward(p, x); return f !== null ? f : backward(p, x); };
-  // rtlOf reports whether el's language is written right to left, as Blink
-  // gives the picker isLocaleRTL (Locale::IsRTL of the language it gets the
-  // picker's locale from, lang): the calendars' ArrowLeft and ArrowRight are
-  // swapped then (onCalendarTableKeyDown, YearListView.onKeyDown). The dir
-  // attribute alone doesn't.
-  const rtlOf = (el) => {
+  // rtlOf reports whether the browser's language is written right to left,
+  // as Blink gives the picker isLocaleRTL (Locale::IsRtl of the picker's
+  // locale): the calendars' ArrowLeft and ArrowRight are swapped then
+  // (onCalendarTableKeyDown, YearListView.onKeyDown). The picker's locale is
+  // the input's inherited lang only with LangAttributeAwareFormControlUI,
+  // which is off by default, so the input's lang and dir don't count.
+  const rtlOf = () => {
+    const l = navigator.language || 'en-US';
     try {
-      const l = new Intl.Locale(lang(el));
-      const ti = l.getTextInfo ? l.getTextInfo() : l.textInfo;
+      const x = new Intl.Locale(l);
+      const ti = x.getTextInfo ? x.getTextInfo() : x.textInfo;
       if (ti && ti.direction) return ti.direction === 'rtl';
     } catch (e) {}
-    return /^(ar|he|iw|fa|ur|yi|ji|ps|sd|ug|dv|ckb|syr)\b/i.test(lang(el));
+    return /^(ar|he|iw|fa|ur|yi|ji|ps|sd|ug|dv|ckb|syr)\b/i.test(l);
   };
   // The Clear and Today buttons under a calendar (CalendarTableView's, and
   // the month picker's own): Clear is IDS_FORM_CALENDAR_CLEAR; Today is the
@@ -643,7 +648,7 @@ const formPopupJS = `(() => {
   // calendar is what every calendar picker has: its step, its right-to-left
   // arrows, its own table, focus on its grid (btn '': not on its Clear or
   // Today button).
-  const calendar = (el, kind) => ({ ...stepState(el, kind), rtl: rtlOf(el), table: ++tables, btn: '' });
+  const calendar = (el, kind) => ({ ...stepState(el, kind), rtl: rtlOf(), table: ++tables, btn: '' });
   // dayCalendar is a date's calendar, or a datetime-local's: it starts on
   // the input's date, or today, the nearest valid day (CalendarPicker's
   // getNearestValidRange, getValidRangeNearestToDay); its months are those
@@ -910,8 +915,14 @@ const formPopupJS = `(() => {
     let k = e.key;
     if (p.rtl && !(p.col >= 0)) k = { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[k] || k;
     if (k === 'Tab' && p.kind !== 'time') {
-      const s = stops(p), to = s.indexOf(stopOf(p)) + (e.shiftKey ? -1 : 1);
-      if (to < 0 || to >= s.length) return;
+      const s = stops(p);
+      let to = s.indexOf(stopOf(p)) + (e.shiftKey ? -1 : 1);
+      // The month picker's grid is its first and Today its last focusable
+      // element, and the popup can't take focus, so Blink wraps round them.
+      // The other pickers' wrap to the header's buttons, not simulated: Tab
+      // past the last stop and Shift+Tab from the grid do nothing.
+      if (p.kind === 'month') to = (to + s.length) % s.length;
+      else if (to < 0 || to >= s.length) return;
       const st = s[to];
       p.btn = typeof st === 'string' && st !== 'grid' ? st : '';
       if (p.kind === 'datetime') p.col = typeof st === 'number' ? st : -1;

@@ -176,7 +176,7 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 // day's row and column in the calendar's table as they change. Enter on
 // the "Show date picker" button opens it too. Tab goes to its Clear and
 // Today buttons; Clear empties the input, Today puts today's date in, each
-// closing it. In Hebrew, ArrowLeft moves a day forward; with a step of a
+// closing it. With a Hebrew browser, ArrowLeft moves a day forward; with a step of a
 // week, the arrows go to the next day on the step.
 func TestE2EDatePickerPopup(t *testing.T) {
 	e2e(t)
@@ -219,6 +219,7 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		// the grid, the same cell says no place.
 		{"Tab", btn("Clear"), btn("Clear"), ""},
 		{"Tab", btn("Today"), btn("Today"), ""},
+		// The date picker's Tab past Today would wrap to the header: nothing.
 		{"Tab", nil, nil, ""},
 		{"Shift+Tab", btn("Clear"), btn("Clear"), ""},
 		{"Shift+Tab", dayN("Monday, January 8, 2024"), day("Monday, January 8, 2024"), ""},
@@ -256,13 +257,15 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		{"Space", []string{"Minutes", "list", "59", "59 of 60"}, []string{"Minutes", "list box", "60 items", "59", "selected", "59 of 60"}, ""},
 		{"Escape", []string{"Minutes Minutes", "spin button", "59"}, voStepper("Minutes Minutes", "59"), ""},
 	})
-	// In Hebrew, a language written right to left, ArrowLeft goes forward a
+	// In a browser whose language is Hebrew (written right to left; faked, as
+	// the input's lang does not count), ArrowLeft goes forward a
 	// day and ArrowRight back; the columns stay in the days' order.
 	names, err := b.active.Evaluate(`[15, 16].map((d) => new Intl.DateTimeFormat('he', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, d))))`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	he := names.([]any)
+	browseStep(t, b, js(`Object.defineProperty(navigator, 'language', { value: 'he', configurable: true })`))
 	browseStep(t, b, js(`document.getElementById('r').focus()`))
 	browseStep(t, b, js(`ev.length = 0`))
 	runPopupSteps(t, b, "right-to-left date picker", []popupStep{
@@ -271,6 +274,7 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		{"ArrowRight", dayN(he[0].(string), "column 2"), day(he[0].(string)), "input 2024-01-15"},
 	})
 	browseStep(t, b, press("Escape"))
+	browseStep(t, b, js(`delete navigator.language`))
 	// A step of a week: the arrows, Home and End go to the next Monday
 	// (min's weekday) that way.
 	browseStep(t, b, js(`document.getElementById('s').focus()`))
@@ -525,6 +529,10 @@ func TestE2EMonthWeekPickerPopup(t *testing.T) {
 		{"Tab", btn("Clear"), btn("Clear"), ""},
 		{"Tab", btn("This month"), btn("This month"), ""},
 		{"ArrowLeft", nil, nil, ""},
+		// Tab past This month wraps to the grid, and Shift+Tab from the grid
+		// to This month.
+		{"Tab", []string{"table", "December 2023", "selected"}, []string{"table", "December 2023", "selected"}, ""},
+		{"Shift+Tab", btn("This month"), btn("This month"), ""},
 		{"Shift+Tab", btn("Clear"), btn("Clear"), ""},
 		{"Shift+Tab", []string{"table", "December 2023", "selected"}, []string{"table", "December 2023", "selected"}, ""},
 		{"Enter", []string{"Month Month", "spin button", "12"}, vo("Month Month", "12"), "change 2023-12"},
