@@ -33,9 +33,15 @@ import (
 // field with the highlighted row's value, firing input then change, and
 // closing it: AutofillAgent::AcceptDataListSuggestion, the last address of
 // a multiple email field replaced); the page gets none of these. Tab fills
-// the field too, and goes on to the page (focus moves). Another key closes
-// the popup and goes to the page: Chrome refilters it as the text changes,
-// which isn't simulated. Focus leaving the field closes it. A row is named
+// the field too, and goes on to the page (focus moves). Other keys go to
+// the page, the popup staying open; a character with Control, Alt or Meta
+// closes it. As the field's text changes (typing, Backspace, Delete: its
+// input event), the rows are filtered again by the same rule, as Chrome
+// refilters its popup: the highlight stays on its option while that still
+// matches, else no row is highlighted (NVDA's focus the field again); no row
+// left closes it (medium-low confidence: components/autofill isn't in the
+// chromium reference checkout; upstream PopupViewViews::OnSuggestionsChanged
+// rebuilds the rows). Focus leaving the field closes it. A row is named
 // as Chrome names it for assistive technology
 // (GetVoiceOverStringFromSuggestion): the option's value, then its label
 // when that differs from the value (GetDataListOptions), joined by a
@@ -221,7 +227,7 @@ const formPopupJS = `(() => {
     for (const o of listOf(el).options) {
       if (!o.value || o.disabled) continue;
       const v = strip(o.value), l = strip(o.label);
-      if (words.every((w) => v.includes(w) || l.includes(w))) out.push({ value: o.value, label: o.label !== o.value ? o.label : '' });
+      if (words.every((w) => v.includes(w) || l.includes(w))) out.push({ value: o.value, label: o.label !== o.value ? o.label : '', option: o });
     }
     return out;
   };
@@ -259,13 +265,33 @@ const formPopupJS = `(() => {
     else nvda();
   };
   const close = () => { open = null; nvda(); };
+  // refilter filters the open suggestions again as the field's text changes
+  // (Chrome's popup refiltering as you type), by the rule that opened them.
+  // The highlight stays on its option while that still matches, else none
+  // is highlighted (NVDA's focus back on the field); no row left closes it.
+  // Medium-low confidence: Chrome's components/autofill isn't in the
+  // reference checkout.
+  const refilter = () => {
+    const p = open, rows = suggestions(p.el);
+    if (!rows.length) { close(); return; }
+    const was = p.hi >= 0 ? p.rows[p.hi].option : null;
+    p.rows = rows;
+    p.hi = was ? rows.findIndex((r) => r.option === was) : -1;
+    nvda();
+  };
+  window.addEventListener('input', (e) => {
+    if (live() && open.kind === 'datalist' && e.composedPath()[0] === open.el) refilter();
+  }, true);
   const datalistKey = (e) => {
     const k = e.key, n = open.rows.length;
     const takes = ['ArrowDown', 'ArrowUp', 'PageUp', 'PageDown', 'Escape'].includes(k) || (k === 'Enter' && open.hi >= 0 && !mods(e));
     if (!takes) {
       if (e.type !== 'keydown') return;
       if (k === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) { accept(); return; }
-      if (k.length === 1 || k === 'Backspace' || k === 'Delete') close();
+      // A printable key, Backspace or Delete reach the field, the popup
+      // staying open: its input event refilters the rows (refilter). A
+      // character with Control, Alt or Meta closes it.
+      if (k.length === 1 && (e.ctrlKey || e.altKey || e.metaKey)) close();
       return;
     }
     e.preventDefault();

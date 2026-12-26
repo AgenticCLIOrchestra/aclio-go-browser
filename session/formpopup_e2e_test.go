@@ -110,18 +110,29 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 		{"ArrowDown", []string{"list", "Banana Yellow", "1 of 1"}, append([]string{"list box", "1 item"}, voRow("Banana Yellow", "1 of 1")...), ""},
 		{"Escape", field("Banana"), voField("Banana"), ""},
 	})
-	// Typing closes it (NVDA's focus back on the field, with the character
-	// typed); a text no suggestion matches opens nothing.
-	browseStep(t, b, press("ArrowDown"))
-	if nvda, vo, _ := browseStep(t, b, press("Backspace")); len(vo) < 2 || vo[0] != "(lower pitch)" || vo[1] != "a" {
-		t.Errorf("Backspace with the suggestions open: NVDA %q, VoiceOver %q", nvda, vo)
-	}
-	browseStep(t, b, typeKeys("a"))
-	browseStep(t, b, press("ArrowDown"))
-	if nvda, vo, _ := browseStep(t, b, typeKeys("x")); !slices.Equal(nvda, field("Bananax")) || !slices.Equal(vo, append([]string{"x"}, voField("Bananax")...)) {
-		t.Errorf("typing with the suggestions open: NVDA %q, VoiceOver %q", nvda, vo)
-	}
-	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"Bananax"}) || len(vo) != 0 {
+	// Typing keeps it open and refilters it. NVDA, its focus on a row, echoes
+	// no character (speakTypedCharacters, only in edit controls) and hears
+	// the highlight only when it moves to another row; VoiceOver echoes the
+	// typing. A highlighted option that no longer matches leaves none
+	// highlighted (the field NVDA's focus again); none left closes it.
+	browseStep(t, b, js(`(() => {
+  document.getElementById('f').value = '';
+  for (const v of ['Grape', 'Apricot']) { const o = document.createElement('option'); o.value = v; document.getElementById('fruits').append(o); }
+  ev.length = 0;
+})()`))
+	runPopupSteps(t, b, "datalist refiltered", []popupStep{
+		{"ArrowDown", []string{"list", "Apple", "1 of 5"}, append([]string{"list box", "5 items"}, voRow("Apple", "1 of 5")...), ""},
+		{"a", nil, []string{"a"}, "input a"},
+		{"p", nil, []string{"p"}, "input ap"},
+		{"ArrowDown", []string{"Grape", "2 of 3"}, voRow("Grape", "2 of 3"), ""},
+		// Backspace widens it, Grape now the third of four.
+		{"Backspace", []string{"Grape", "3 of 4"}, append([]string{"(lower pitch)", "p"}, voRow("Grape", "3 of 4")...), "input a"},
+		{"ArrowUp", []string{"Banana Yellow", "2 of 4"}, voRow("Banana Yellow", "2 of 4"), ""},
+		{"p", field("ap"), append([]string{"p"}, voField("ap")...), "input ap"},
+		{"ArrowDown", []string{"list", "Apple", "1 of 3"}, append([]string{"list box", "3 items"}, voRow("Apple", "1 of 3")...), ""},
+		{"x", field("apx"), append([]string{"x"}, voField("apx")...), "input apx"},
+	})
+	if nvda, vo, _ := browseStep(t, b, press("ArrowDown")); !slices.Equal(nvda, []string{"apx"}) || len(vo) != 0 {
 		t.Errorf("ArrowDown with no suggestion left: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	// Tab fills the field with the highlighted one and goes on.
