@@ -110,11 +110,11 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 		{"ArrowDown", []string{"list", "Banana Yellow", "1 of 1"}, append([]string{"list box", "1 item"}, voRow("Banana Yellow", "1 of 1")...), ""},
 		{"Escape", field("Banana"), voField("Banana"), ""},
 	})
-	// Typing keeps it open and refilters it. NVDA, its focus on a row, echoes
-	// no character (speakTypedCharacters, only in edit controls) and hears
-	// the highlight only when it moves to another row; VoiceOver echoes the
-	// typing. A highlighted option that no longer matches leaves none
-	// highlighted (the field NVDA's focus again); none left closes it.
+	// Typing keeps it open and refilters it, with no row highlighted (Chrome
+	// rebuilds the rows, PopupViewViews::OnSuggestionsChanged), so the field is
+	// NVDA's focus again. NVDA echoes no character while a row is its focus
+	// (speakTypedCharacters, only in edit controls); VoiceOver echoes the
+	// typing. No row left closes it.
 	browseStep(t, b, js(`(() => {
   document.getElementById('f').value = '';
   for (const v of ['Grape', 'Apricot']) { const o = document.createElement('option'); o.value = v; document.getElementById('fruits').append(o); }
