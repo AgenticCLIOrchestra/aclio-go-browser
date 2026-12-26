@@ -681,9 +681,8 @@ func voTabEntered(a *announcer) {
 // context, as the next focus into that landmark doesn't say it again
 // (recorded, TestE2EVoiceOverLandmarkOnFocus). The caller has ruled out a
 // loss in a frame, one a new focus follows at once (spoken as that focus
-// alone) and one by Tab or Shift+Tab running off the page's end: Chromium
-// hands that focus to the browser's UI (WebContentsDelegate::TakeFocus), not
-// the web area, so VoiceOver says nothing here (not measured).
+// alone) and one by Tab or Shift+Tab running off the page's end, which
+// VoiceOver hears as the address bar gaining focus (tabOffVO).
 func focusLostVO(a *announcer, lostID int) {
 	if a.cdp == nil || a.page == nil {
 		return
@@ -704,6 +703,34 @@ func focusLostVO(a *announcer, lostID int) {
 	}
 	cur.window = nil // back into the page from Chrome's window (vowindow.go)
 	voLeaveAlert(a)  // and from a notification alert (voalert.go)
+}
+
+// tabOffVO is VoiceOver on Tab (Shift+Tab) pressed on the page's last
+// (first) element in tab order. Chromium hands focus to the browser's UI:
+// ChromeWebContentsViewDelegateViews::TakeFocus returns
+// ChromeWebContentsViewFocusHelper::TakeFocus, which calls the window's
+// FocusManager::AdvanceFocus(reverse), moving focus to the next focusable
+// view of Chrome's window. The tab strip and the toolbar buttons take focus
+// only with keyboard accessibility on, and macOS's full keyboard access is
+// off by default, so either way the view reached is the address bar, which
+// always takes focus, all of it selected (OmniboxViewViews::SetFocus, as
+// focusOmnibox has it). VoiceOver says it as Command+L's focus
+// (sayChromeFieldVO): "Address and search bar", the address, "edit text",
+// then the address and "selected". Read from Chromium's source, not
+// recorded: medium confidence. The web area's speech (focusLostVO) isn't
+// said. Only VoiceOver's speech is simulated: focus stays in the page
+// (st.omnibox unset), so NVDA's feed and key routing stay as they were.
+// Typing, Enter, Command+L and Escape after it still act on the page, and
+// VoiceOver's cursor stays where it was (not moved into Chrome's window,
+// vowindow.go); only the next Tab reaches the page's first element, as
+// Chrome's Tab from the address bar does.
+func tabOffVO(a *announcer) {
+	if a.cdp == nil || a.page == nil {
+		return
+	}
+	jd := &jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL())), focus: jsField}
+	jsSelectAll(jd, true)
+	sayChromeFieldVO(a, jd) // a throwaway field: Chrome's address bar isn't focused in the simulation
 }
 
 // voPageSummary is VoiceOver's webpage summary of the page titled title

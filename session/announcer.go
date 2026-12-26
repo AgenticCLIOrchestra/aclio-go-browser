@@ -2188,7 +2188,9 @@ func processLocked(a *announcer) {
 				} else {
 					lineRead = focusLostNVDA(a)
 				}
-				if !a.voTabOff { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus), not the web area
+				if a.voTabOff { // Tab or Shift+Tab off the page's end hands focus to the browser's UI (TakeFocus): the address bar
+					tabOffVO(a)
+				} else {
 					focusLostVO(a, lostID)
 				}
 			}

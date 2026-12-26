@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.420.2] - 2026-12-26
+
+### Fixed
+- VoiceOver now says Chrome's address bar when Tab on the page's last element in tab order (or Shift+Tab on its first) runs off the page, as on Command+L: "Address and search bar", the page's address, "edit text", then the address and "selected", where it said nothing. Chromium hands focus to the browser's UI: `ChromeWebContentsViewDelegateViews::TakeFocus` returns `ChromeWebContentsViewFocusHelper::TakeFocus`, which calls the window's `FocusManager::AdvanceFocus(reverse)`; the tab strip and the toolbar buttons take focus only with keyboard accessibility on, and macOS's full keyboard access is off by default, so either way the address bar gets focus, all of it selected (`OmniboxViewViews::SetFocus`). Read from Chromium's source, not recorded: medium confidence. The new `tabOffVO` (`session/pageload.go`) speaks a throwaway address bar field through `sayChromeFieldVO`; the web area's title and "web content" (`focusLostVO`) stay unsaid. Only VoiceOver's speech is simulated: its cursor stays where it was (not moved into Chrome's window) and the simulated address bar doesn't get focus (`st.omnibox` unset), so typing, Enter, Command+L and Escape after it still act on the page. NVDA's feed is byte-identical. The next Tab (Shift+Tab) goes back into the page, to its first (last) element, as Chrome's Tab from the address bar does
+
+### Added
+- Tests: `TestE2EFocusLostTabOffEnd` and `TestE2EFocusLostTabOffEndFieldset` expect VoiceOver's address bar items in browse and focus mode, NVDA's feed as before (nothing; "<title>", "document") and the next Tab on the first control; new `TestE2EFocusLostShiftTabOffStart` (Shift+Tab off the first control, Shift+Tab again on the last). README and the agent's guide (`agent/SCREEN_READER.md`) updated
+
 ## [0.420.1] - 2026-12-26
 
 ### Fixed
@@ -5898,6 +5906,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.420.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.1...v0.420.2
 [0.420.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.0...v0.420.1
 [0.420.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.419.0...v0.420.0
 [0.419.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.418.0...v0.419.0

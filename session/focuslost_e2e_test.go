@@ -237,28 +237,70 @@ func TestE2EFocusLostDialogClosed(t *testing.T) {
 	}
 }
 
-// Tab off the page's last control hands focus to the browser's UI, not the web
-// area: VoiceOver says nothing and its cursor stays.
+// tabOffPage opens page, Tabs onto its first control, sets NVDA's mode and
+// presses key, which runs off the page's end. VoiceOver says Chrome's address
+// bar, which Chromium's TakeFocus moves focus to (tabOffVO): "Address and
+// search bar", the address, "edit text", the address, "selected", not the
+// web area. NVDA's feed is as before VoiceOver said it: nothing in browse
+// mode, "<title> document" in focus mode. Only the speech is simulated (the
+// cursor stays, focus stays in the page); the next key press (key
+// again) goes back into the page, to the control next (again), as Chrome's
+// Tab from the address bar does.
+func tabOffPage(t *testing.T, page, title, key, again string) {
+	t.Helper()
+	for _, mode := range []action.NVDAMode{action.NVDAModeBrowse, action.NVDAModeFocus} {
+		srv := pageServer(t, page)
+		b := openAnnouncing(t, srv, "/")
+		browseStep(t, b, press("Tab"))
+		do(t, b, nvdaMode(mode))
+		heardBoth(t, b, "", 300*time.Millisecond)
+		url := "http: slash slash " + strings.TrimPrefix(srv.URL, "http://") + " slash"
+		nvda, vo, _ := browseStep(t, b, press(key))
+		if want := []string{"Address and search bar", url, "edit text", url, "selected"}; !reflect.DeepEqual(vo, want) {
+			t.Errorf("%s mode, %s off the page: VoiceOver %q, want %q", mode, key, vo, want)
+		}
+		var want []string
+		if mode == action.NVDAModeFocus {
+			want = []string{title, "document"}
+		}
+		if len(nvda) == 0 && len(want) == 0 {
+			nvda = nil
+		}
+		if !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s mode, %s off the page: NVDA %q, want %q", mode, key, nvda, want)
+		}
+		if got := NVDAMode(b); got != mode {
+			t.Errorf("%s mode, %s off the page: mode after %q", mode, key, got)
+		}
+		if omniboxFocused(b) {
+			t.Errorf("%s mode, %s off the page: the simulated address bar has focus", mode, key)
+		}
+		nvda, vo, _ = browseStep(t, b, press(key))
+		if want := []string{again, "button"}; !reflect.DeepEqual(nvda, want) || len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) {
+			t.Errorf("%s mode, %s again: NVDA %q, VoiceOver %q, want %q first", mode, key, nvda, vo, want)
+		}
+	}
+}
+
+// Tab off the page's last control hands focus to Chrome's address bar.
 func TestE2EFocusLostTabOffEnd(t *testing.T) {
 	e2e(t)
-	page := `<!doctype html><html lang="en"><head><title>Tab end</title></head><body><h1>Top</h1><button>A</button></body></html>`
-	b := openAnnouncing(t, pageServer(t, page), "/")
-	browseStep(t, b, press("Tab"))
-	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) != 0 {
-		t.Errorf("Tab past the last control: VoiceOver %q, want nothing", vo)
-	}
+	tabOffPage(t, `<!doctype html><html lang="en"><head><title>Tab end</title></head><body><h1>Top</h1><button>A</button></body></html>`, "Tab end", "Tab", "A")
 }
 
 // A button in a disabled fieldset can't take focus, so Tab from the last real
 // control still runs off the page's end.
 func TestE2EFocusLostTabOffEndFieldset(t *testing.T) {
 	e2e(t)
-	page := `<!doctype html><html lang="en"><head><title>FS</title></head><body><h1>Top</h1><button id="a">A</button><fieldset disabled><button>Off</button></fieldset></body></html>`
-	b := openAnnouncing(t, pageServer(t, page), "/")
-	browseStep(t, b, press("Tab"))
-	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) != 0 {
-		t.Errorf("Tab past the last enabled control: VoiceOver %q, want nothing", vo)
-	}
+	tabOffPage(t, `<!doctype html><html lang="en"><head><title>FS</title></head><body><h1>Top</h1><button id="a">A</button><fieldset disabled><button>Off</button></fieldset></body></html>`, "FS", "Tab", "A")
+}
+
+// Shift+Tab off the page's first control hands focus to Chrome's address bar
+// too (AdvanceFocus(reverse)); Shift+Tab again goes to the page's last
+// control.
+func TestE2EFocusLostShiftTabOffStart(t *testing.T) {
+	e2e(t)
+	tabOffPage(t, `<!doctype html><html lang="en"><head><title>Tab start</title></head><body><h1>Top</h1><button>A</button><p>Mid</p><button>B</button></body></html>`, "Tab start", "Shift+Tab", "B")
 }
 
 // A Tab onto a control that removes itself later stays in the page: the web
