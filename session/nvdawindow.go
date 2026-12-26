@@ -41,10 +41,124 @@ func nvdaWindowOpen(st *nvdaState) bool {
 // (the address bar, a JavaScript dialog) is the same application: the
 // page's events are accepted there. VoiceOver has no such windows.
 //
-// Not covered yet: the page's focus moving and a state or name change of the
-// focused element, which NVDA drops too.
+// The page's focus moving (gainFocus) and a state or name change of the
+// focused element (stateChange, nameChange) are dropped too, and Chromium
+// sends none of them anyway while its view hasn't the focus
+// (BrowserAccessibilityManager::FireFocusEventsIfNeeded returns while
+// AccessibilityViewHasFocus is false): backgroundFocusVO. When Chrome has
+// the focus back, OnWindowFocused fires one focus event for the node then
+// focused, which NVDA speaks as focus returning to the document
+// (focusAgainNVDA): the intermediate states are never spoken.
 func pageInBackground(st *nvdaState) bool {
 	return st != nil && (nvdaWindowOpen(st) || st.message != nil)
+}
+
+// holdBackgroundFocus notes that NVDA misses the page's focus event coming
+// now (pageInBackground): the first one keeps the focus NVDA last heard of,
+// a.last, the one closing the window speaks the focus against (bgFocus).
+func holdBackgroundFocus(a *announcer) {
+	if st := a.nvda; st != nil && !st.bgHeld {
+		st.bgHeld, st.bgFocus = true, a.last
+	}
+}
+
+// releaseBackgroundFocus forgets the focus kept by holdBackgroundFocus,
+// returning it and whether one was kept.
+func releaseBackgroundFocus(st *nvdaState) (*preset.FocusedElement, bool) {
+	if st == nil {
+		return nil, false
+	}
+	held, ok := st.bgFocus, st.bgHeld
+	st.bgFocus, st.bgHeld = nil, false
+	return held, ok
+}
+
+// backgroundFocusVO is the page's focus moving to fe (moved), or fe, still
+// focused, changing, while one of NVDA's own windows is in front
+// (pageInBackground): NVDA hears nothing (eventHandler.shouldAcceptEvent
+// drops gainFocus, stateChange and nameChange from a window outside the
+// foreground application), its speech and state left as they were.
+// VoiceOver, which has no such windows, hears it as with no window open: a
+// change queued for NVDA alone (nvdaOnly) leaves VoiceOver to go on from the
+// element it last heard of, as changeNVDA does; a change in place of a
+// focus in an application is NVDA's alone (announceFocusWith's
+// sayFocusNVDA); anything else is VoiceOver's share of the focus speech
+// (sayFocusVO, the same items appendFocus gives it). The caller goes on
+// with VoiceOver's bookkeeping and a.last.
+func backgroundFocusVO(a *announcer, fe *preset.FocusedElement, nvdaOnly, moved bool) {
+	holdBackgroundFocus(a)
+	switch {
+	case nvdaOnly && !moved:
+		voSkipNVDAFocus(a, fe)
+	case appChangeNVDA(a, fe):
+	default:
+		voMathFocus(a, fe)
+		sayFocusVO(a, fe)
+	}
+}
+
+// voSkipNVDAFocus is VoiceOver's side of a focus or change NVDA alone has
+// (changeNVDA, focusNVDA) without NVDA's speech: VoiceOver goes on from the
+// element it last heard of.
+func voSkipNVDAFocus(a *announcer, fe *preset.FocusedElement) {
+	if a.voFor == nil || a.voFor != a.last {
+		a.voLast = a.last
+	}
+	a.voFor = fe
+}
+
+// appChangeNVDA reports whether fe, focused in an application with no
+// browse mode document, is a change in place of the focus NVDA had
+// (announceFocusWith speaks it with sayFocusNVDA, for NVDA alone), not
+// changing NVDA's state as appFocus does.
+func appChangeNVDA(a *announcer, fe *preset.FocusedElement) bool {
+	st := a.nvda
+	if st == nil || popupMoved(fe, a.last) || a.last == nil || nvdaNodeID(fe) == 0 || nvdaNodeID(fe) != nvdaNodeID(a.last) {
+		return false
+	}
+	role, _ := innermostApp(fe, innerDocs(st))
+	return role == "application" && !(st.inApp && st.appBrowse)
+}
+
+// backgroundShadowVO is VoiceOver's side of NVDA's focus moving inside a
+// shadow tree or a popup Chrome draws (focusNVDA, shadowFocusNVDA,
+// popupFocusNVDA, each followed by shadowVO) while one of NVDA's own
+// windows is in front: NVDA hears nothing, VoiceOver's focus moves as with
+// no window open.
+func backgroundShadowVO(a *announcer, fe *preset.FocusedElement) {
+	holdBackgroundFocus(a)
+	voPrev := voHeard(a)
+	voSkipNVDAFocus(a, fe)
+	a.last = fe
+	shadowVO(a, fe, voPrev)
+}
+
+// backgroundFocusMoved reports whether the focus now differs from held, the
+// focus NVDA last heard of before one of its windows came in front:
+// browseMode's event_gainFocus ignores a focus event, entering the document
+// from outside, for the object it last had focus on (_lastFocusObj), and the
+// document itself (nil) gaining focus says nothing more.
+func backgroundFocusMoved(held, now *preset.FocusedElement) bool {
+	return now != nil && (held == nil || nvdaNodeID(now) == 0 || nvdaNodeID(now) != nvdaNodeID(held))
+}
+
+// focusAgainNVDA is the one focus event Chromium fires for a.last, focused
+// while one of NVDA's windows was in front, as Chrome gets the focus back
+// (BrowserAccessibilityManager::OnWindowFocused): NVDA's gainFocus, entering
+// the document from outside (no focus before it), with browse mode's
+// pass-through decision (autoPassThroughOnFocusChange: a field switches to
+// focus mode, reported after it; leaving a field auto focus mode entered,
+// back to browse mode), for NVDA alone: VoiceOver heard the focus move as it
+// happened.
+func focusAgainNVDA(a *announcer) {
+	fe := a.last
+	if fe == nil {
+		return
+	}
+	a.last = nil
+	announceFocusWith(a, fe, sayFocusNVDA, nil)
+	a.last = fe
+	initAutoSelect(a) // _postGainFocus
 }
 
 // nvdaWindow is the focused control of one of NVDA's own dialogs, as NVDA's

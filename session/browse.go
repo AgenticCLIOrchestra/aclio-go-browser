@@ -32,6 +32,12 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
+	// bgHeld is set once a focus event of the page was dropped while one of
+	// NVDA's own windows was in front (pageInBackground), bgFocus then the
+	// focus NVDA last heard of before it, nil for the document: closing the
+	// window speaks the focus by then against it (see nvdawindow.go).
+	bgHeld  bool
+	bgFocus *preset.FocusedElement
 	// dialogCursorDoc is the document (docRoot) whose cursor is owed the
 	// focus: a focus move inside one dialog skips the buffer build, and the
 	// next vbufFor puts the cursor on the then focus (passFocusDoc). 0: none.

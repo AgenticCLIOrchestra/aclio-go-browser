@@ -611,8 +611,21 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // With Chrome's address bar, find bar or context menu focused, focus goes
 // back to it instead, which NVDA says as a focus change (see omnibox.go,
 // chromeui.go).
+//
+// The page's focus moving, or the focused element changing, while NVDA's
+// window was in front was heard by none of NVDA (see pageInBackground): the
+// focus is spoken as it is by now, once. In focus mode, as the focused
+// element; when it moved meanwhile, as NVDA's gainFocus with browse mode's
+// pass-through decision (focusAgainNVDA: back to browse mode when it left
+// the field auto focus mode was entered for). In browse mode, the document
+// and the cursor's line, then, when it moved meanwhile, the new focus
+// (focusAgainNVDA: a field switches to focus mode); the element focused
+// before the window opened, changed or not, is ignored (browseMode's
+// _lastFocusObj), its line saying its state by now.
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
+	held, wasHeld := releaseBackgroundFocus(st)
+	movedAway := wasHeld && backgroundFocusMoved(held, a.last)
 	// Chrome has the focus again: its trigger exits and enters anew, the
 	// triggers NVDA's window suspended resumed (see profiles.go).
 	returnToChrome(st)
@@ -650,8 +663,15 @@ func returnToDocument(a *announcer, buf *vbuf) {
 		return
 	}
 	if modeOf(st) == action.NVDAModeFocus && a.last != nil {
+		if movedAway {
+			focusAgainNVDA(a)
+			return
+		}
 		sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), a.last, nil)...)
 		return
+	}
+	if movedAway {
+		defer focusAgainNVDA(a) // after the document and its line (event_treeInterceptor_gainFocus, then event_gainFocus)
 	}
 	var title string
 	_ = evalValue(a, `document.title`, &title)
