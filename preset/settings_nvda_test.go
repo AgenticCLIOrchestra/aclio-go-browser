@@ -1638,4 +1638,21 @@ func TestNVDAPreselectedTextLength(t *testing.T) {
 	if got := AnnounceNVDA(nil, short, fe, nil); !slices.Contains(got, "selected 30 characters") {
 		t.Errorf("length 30: %q, want selected 30 characters", got)
 	}
+	// A <textarea>'s line feeds are characters of its IA2 text: 511 a's
+	// and two line feeds are 513, from the default 512 on.
+	lines := strings.Repeat("a", 200) + "\n" + strings.Repeat("a", 200) + "\n" + strings.Repeat("a", 111)
+	ta := &FocusedElement{Role: ptr("textbox"), Name: ptr("Note"), Value: ptr(lines), NodeID: 1, AXState: AXState{Multiline: true, Editable: true}, Caret: &FieldCaret{Selected: lines, Line: strings.Repeat("a", 111)}}
+	if got := AnnounceNVDA(nil, nil, ta, nil); !slices.Contains(got, "selected 513 characters") {
+		t.Errorf("511 characters and 2 line feeds: %q, want selected 513 characters", got)
+	}
+	// Under the limit the text is read, its line feeds spaces.
+	if got := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("textbox"), Name: ptr("Note"), Value: ptr("one\ntwo"), NodeID: 1, AXState: AXState{Multiline: true, Editable: true}, Caret: &FieldCaret{Selected: "one\ntwo", Line: "two"}}, nil); !slices.Contains(got, "selected one two") {
+		t.Errorf("two short lines: %q, want selected one two", got)
+	}
+	// 510 a's and two line feeds reach 512: the count, not the text.
+	lines = strings.Repeat("a", 255) + "\n\n" + strings.Repeat("a", 255)
+	ta.Value, ta.Caret = ptr(lines), &FieldCaret{Selected: lines, Line: strings.Repeat("a", 255)}
+	if got := AnnounceNVDA(nil, nil, ta, nil); !slices.Contains(got, "selected 512 characters") {
+		t.Errorf("510 characters and 2 line feeds: %q, want selected 512 characters", got)
+	}
 }

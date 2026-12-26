@@ -155,3 +155,72 @@ func TestSelectionMessage(t *testing.T) {
 		t.Errorf("a dot = %q", got)
 	}
 }
+
+// Browse mode counts the line breaks that are text in NVDA's buffer (a
+// <br>'s "\n", a <pre>'s line feeds: gecko_ia2 keeps them), not the "\n"
+// flatText puts between blocks, which add no character to NVDA's text.
+func TestSelectionMessageLineBreaks(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2", "3", "4", "5"),
+		axn("2", "1", "paragraph", false, "", "21", "22", "23"),
+		axn("21", "2", "StaticText", true, "One"),
+		axn("22", "2", "LineBreak", true, "\n"),
+		axn("23", "2", "StaticText", true, "Two"),
+		axn("3", "1", "paragraph", false, "", "31"),
+		axn("31", "3", "StaticText", true, "Three"),
+		axn("4", "1", "generic", false, "", "41"),
+		axn("41", "4", "StaticText", true, "Four\nFive"),
+		axn("5", "1", "paragraph", false, "", "51"),
+		axn("51", "5", "StaticText", true, "Six"),
+	}
+	display := map[int]string{}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+		if n := nodes[i].NodeID; n == "2" || n == "3" || n == "4" || n == "5" {
+			display[i+1] = "block"
+		}
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: display}, nil)
+	text, starts := flatText(buf)
+	if string(text) != "One\nTwo\nThree\nFour\nFive\nSix" {
+		t.Fatalf("flat text = %q", string(text))
+	}
+	seps := flatSeparators(buf, starts)
+	if !reflect.DeepEqual(seps, []int{7, 13, 23}) {
+		t.Errorf("separators = %v, want the block ends 7, 13, 23", seps)
+	}
+	for _, c := range []struct {
+		s, e, want int
+	}{
+		{0, 7, 7},   // One, the <br>, Two
+		{4, 14, 8},  // Two, a block end, Three, a block end
+		{14, 23, 9}, // the <pre>'s Four, its line feed, Five
+		{0, len(text), len(text) - 3},
+		{5, 5, 0},
+	} {
+		if got := flatLength(seps, c.s, c.e); got != c.want {
+			t.Errorf("flatLength(%d, %d) = %d, want %d", c.s, c.e, got, c.want)
+		}
+	}
+	// At 7 characters: One, the <br> and Two are 7; "Two\nThre" across
+	// the paragraphs is 8 runes but 7 characters; Three alone is short.
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b)}
+	a.nvda.settings = preset.NVDADefaults()
+	a.nvda.settings.MaxSelectionReportingLength = 7
+	length := func(s, e int) int { return flatLength(seps, s, e) }
+	speakSelectionChangeIn(a, text, length, selection{0, 0}, selection{0, 7}, false)
+	speakSelectionChangeIn(a, text, length, selection{4, 4}, selection{4, 12}, false)
+	speakSelectionChangeIn(a, text, length, selection{7, 7}, selection{7, 13}, false)
+	want := []string{"7 characters selected", "7 characters selected", "Three selected"}
+	if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, want) {
+		t.Errorf("speakSelectionChangeIn: %q, want %q", got, want)
+	}
+	// The same pieces counted as a message window's (selectionMessage):
+	// every line feed left out.
+	a.said = nil
+	speakSelectionChange(a, text, selection{0, 0}, selection{0, 7}, false)
+	if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, []string{"One Two selected"}) {
+		t.Errorf("speakSelectionChange: %q", got)
+	}
+}

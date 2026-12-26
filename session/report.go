@@ -363,15 +363,20 @@ func richLinePart(a *announcer, toEnd bool, repeats int) error {
 // nothing).
 func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool, err error) {
 	var text []rune
+	n := 0 // NVDA's characters in text (len(info.text) in script_reportCurrentSelection)
 	if browse {
 		if sel := a.nvda.sel; sel != nil {
 			buf, err := vbufFor(a)
 			if err != nil {
 				return false, err
 			}
-			all, _ := flatText(buf)
+			all, starts := flatText(buf)
 			s, e := selectionBounds(*sel)
-			text = all[min(s, len(all)):min(e, len(all))]
+			s, e = min(s, len(all)), min(e, len(all))
+			text = all[s:e]
+			// The line breaks that are buffer text count (a <br>, a <pre>'s
+			// or a field's line feeds); flatText's between blocks don't.
+			n = flatLength(flatSeparators(buf, starts), s, e)
 		}
 	} else {
 		var s string
@@ -379,10 +384,11 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 			return false, err
 		}
 		text = []rune(s)
+		// A field's text: every character, its line feeds included.
+		n = len(text)
 	}
-	// NVDA's text has no breaks between blocks, as in selectionMessage.
-	n := len(text) - strings.Count(string(text), "\n")
-	// In browse mode the blocks' line feeds are not part of NVDA's text.
+	// Spelled or shown, browse mode's text is without the flat text's line
+	// feeds, as before.
 	spoken := string(text)
 	if browse {
 		spoken = strings.ReplaceAll(spoken, "\n", "")
@@ -396,7 +402,7 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 	case repeats > 0 && n < maxSelectionLength(settingsOf(a)):
 		saySpelling(a, spoken, repeats > 1)
 	default:
-		sayNVDA(a, selectedMessage(localeOf(a), settingsOf(a), text))
+		sayNVDA(a, selectionMessageN(localeOf(a), settingsOf(a), "%s selected", text, n))
 	}
 	return false, nil
 }
