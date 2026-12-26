@@ -1075,7 +1075,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
 - Any other `VO+` key does nothing (its result lists the keys).
 
 **NVDA's mode.** The `nvdaChangeMode` action sets the simulated NVDA's mode (`session.NVDAMode` reads it, and
-`State.NVDAMode` carries it each turn). `Focus` is the default. NVDA's mode is NVDA's alone: VoiceOver, a separate
+`State.NVDAMode` carries it each turn). `Focus` is the default, but `Run` starts the start page in `Browse`, as
+NVDA's first focus on a page does (see the page load). NVDA's mode is NVDA's alone: VoiceOver, a separate
 program with no such modes, stays on in every one, `Browse`, `Review`, `Input help`, `One-key pass-through`, `Native
 selection` and `Sleep` included: its focus speech, live regions, `ariaNotify`, hints, page load, dialogs,
 notifications and editing echo (where keys reach the field) are recorded, and its keys work (where a key is both NVDA's and VoiceOver's, NVDA's
@@ -5062,8 +5063,16 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     reach it), so a page that has loaded, or has content, is never busy to NVDA: in practice a still-empty document
     (`document.open()` not yet closed). VoiceOver is unchanged.
 
-  Only loads after `StartAnnouncing` count, so `Run`'s start pages don't, and a tab that loaded in the background
-  counts when it becomes active. A load in sleep mode is handled when NVDA wakes, after "Sleep mode off" (see `Sleep`
+  Only loads after `StartAnnouncing` count, and a tab that loaded in the background counts when it becomes active.
+  `Run`'s start page, already loaded as announcing starts, gets the same first focus from
+  `session.StartPageFirstFocus`, which `Run` and the MCP server call last as they start the screen readers, once the
+  preset's modes and settings are set: NVDA's `event_treeInterceptor_gainFocus` (`browseMode.py`) does this the
+  first time a document gets focus, whether or not it just loaded. So a task's first turn finds NVDA in browse mode,
+  having played its sound and said the title and the say all (or "<title> document" and the cursor's line), or in
+  focus mode with focus on a field, or with `EnableOnPageLoad` off ("<title> document" and the document's text). The
+  element focused as announcing started was spoken then, so it isn't spoken again. It does nothing on a blank tab
+  (Chrome's focus is in its address bar), on a page still loading (its load does it), or once the document had its
+  first focus (a switch to browse mode before). VoiceOver says nothing more: its start page feed is as before. A load in sleep mode is handled when NVDA wakes, after "Sleep mode off" (see `Sleep`
   among `nvdaChangeMode`'s modes). Nothing happens in review or input help mode, or for a preset whose modes
   leave out browse mode. `Run` gives a preset with neither `nvdaChangeMode` nor `press` focus mode alone, since it
   couldn't leave browse mode. An `autofocus` field is focused after the load event, so its page is read first and then

@@ -112,6 +112,10 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if !strings.Contains(text, "The nvdaChangeMode action sets NVDA's mode") || !strings.Contains(text, `"Native selection"`) {
 		t.Error("blind preset's prompt doesn't explain nvdaChangeMode")
 	}
+	// The start page has had NVDA's first focus: browse mode, not focus.
+	if !strings.Contains(text, "On the page you start on, NVDA is in \"Browse\" mode") || strings.Contains(text, `"Focus" is the default.`) {
+		t.Error("blind preset's prompt doesn't say the start page is in browse mode")
+	}
 	if strings.Contains(text, `"Sleep"`) || strings.Contains(text, `"Speech"`) {
 		t.Error("blind preset's prompt offers a mode it doesn't allow")
 	}
@@ -580,6 +584,15 @@ func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	}
 	if !strings.Contains(got, "NVDA doesn't announce") || !strings.Contains(got, "inserted and deleted content") {
 		t.Error("revisions off not in the announce list")
+	}
+	// enableOnPageLoad off: the start page is in focus mode, the default.
+	s = preset.NVDADefaults()
+	s.EnableOnPageLoad = false
+	p.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `"Focus" is the default.`) ||
+		!strings.Contains(got, "A page that loads, and the page you start on, start in focus mode, not browse mode.") ||
+		strings.Contains(got, "On the page you start on, NVDA is in") {
+		t.Errorf("enableOnPageLoad off: the start page's focus mode not in the prompt (err %v)", err)
 	}
 	// NVDA's 0 characters a line: no limit.
 	s = preset.NVDADefaults()

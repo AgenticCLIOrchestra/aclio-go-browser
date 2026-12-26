@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.423.0] - 2026-12-26
+
+### Added
+- `session.StartPageFirstFocus` gives the page already open when announcing starts NVDA's first focus there. Real NVDA's `BrowseModeDocumentTreeInterceptor.event_treeInterceptor_gainFocus` (`browseMode.py`) does this the first time a document gets focus, whether or not the page has just loaded. `Run` and the MCP server call it last in `startScreenReader`, after the preset's modes and settings are set. So a task's first turn finds NVDA in browse mode on an ordinary start page, where it sat silent in focus mode before. NVDA has played "(sound: browse mode)", said the title and read the page (say all), so the first `h` or arrow key is NVDA's quick navigation. It reuses the page-load path (`docLoaded`), with the same rules:
+  - "<title> document" and the cursor's line with `AutoSayAllOnPageLoad` off;
+  - focus mode, "<title> document" and the document's text with `EnableOnPageLoad` off;
+  - native selection mode with `NativeSelectionMode`;
+  - the editable and busy top documents;
+  - focus mode for a start page whose focus is on a field;
+  - nothing for a preset whose modes leave out browse mode, including `Run`'s focus-only case.
+
+  The element focused as announcing started was spoken then, so the fake gainFocus doesn't speak it again. Nothing happens on a blank tab, on a page still loading (its load does it), or when the document already had its first focus.
+- VoiceOver is unchanged: only NVDA state changes and only NVDA items are added (no `voPageLoad` or `voTabEntered`), so its start-page feed is the same
+- The agent prompt no longer calls Focus the default. With browse mode allowed and `EnableOnPageLoad` on, `nvdaModeGuide` says the start page is in Browse mode (Focus in a field). With `EnableOnPageLoad` off, it still says `"Focus" is the default.`, and the settings line now covers the start page. `nvdaChangeMode`'s schema description changed to match (golden files updated)
+- Tests: new `TestE2EStartPageFirstFocus` (browse mode, sound, title and say all, quick navigation right after, a second call silent, a focused field in focus mode spoken once, `EnableOnPageLoad` off, focus-only modes, VoiceOver's feed the same as without it); `TestScreenReaderGuideFollowsPreset` and `TestNVDAReadingSettingsInPrompt` check the prompt. README updated
+
 ## [0.422.2] - 2026-12-26
 
 ### Fixed

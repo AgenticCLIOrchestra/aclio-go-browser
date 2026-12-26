@@ -207,8 +207,9 @@ type NVDASettings struct {
 	// (useScreenLayout, NVDA+V toggles it); off, a new line starts at each
 	// one.
 	UseScreenLayout bool
-	// EnableOnPageLoad: a page that loads starts in browse mode
-	// (enableOnPageLoad); off, in focus mode.
+	// EnableOnPageLoad: a page that loads, and the start page at NVDA's
+	// first focus there, starts in browse mode (enableOnPageLoad); off, in
+	// focus mode.
 	EnableOnPageLoad bool
 	// AutoSayAllOnPageLoad: a page that loads in browse mode is read from
 	// the top, after its title (autoSayAllOnPageLoad); off, NVDA says
