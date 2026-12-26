@@ -429,6 +429,9 @@ type NameSource struct {
 // exposes it so a screen reader can announce it), so in practice this is set
 // only on an ActiveDescendant.
 type AXState struct {
+	// ComboGrouping marks an ARIA 1.1 wrapper combobox (Chromium's
+	// kComboBoxGrouping): CDP gives it the role "combobox", not an internal one.
+	ComboGrouping   bool     `json:"comboGrouping,omitempty"`
 	Checked         *string  `json:"checked,omitempty"`         // "true", "false" or "mixed": checkboxes, radios, switches, …
 	Pressed         *string  `json:"pressed,omitempty"`         // "true", "false" or "mixed": toggle buttons
 	Selected        *bool    `json:"selected,omitempty"`        // options, tabs, rows, …

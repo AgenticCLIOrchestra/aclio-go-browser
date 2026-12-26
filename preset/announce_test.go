@@ -509,6 +509,7 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), AXState: AXState{Expanded: ptr(false), Required: true, Invalid: ptr("true")}}, []string{"Fruit", "list box pop-up", "collapsed", "invalid data", "combo box"}},
 		// An ARIA 1.1 wrapper combobox (kComboBoxGrouping) has AXRequired, not AXInvalid.
 		{&FocusedElement{Role: ptr("combobox"), ChromeRole: "ComboBoxGrouping", Name: ptr("City"), AXState: AXState{Expanded: ptr(false), Required: true, Invalid: ptr("true")}}, []string{"City", "list box pop-up", "collapsed", "required", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{ComboGrouping: true, Expanded: ptr(false), Required: true, Invalid: ptr("true")}}, []string{"City", "list box pop-up", "collapsed", "required", "combo box"}},
 		{&FocusedElement{Role: ptr("link"), Name: ptr("Terms"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"link", "Terms"}},
 		{&FocusedElement{Role: ptr("radiogroup"), Name: ptr("Size"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"Size", "required", "radio group"}},
 		{&FocusedElement{Role: ptr("group"), Name: ptr("Address"), AXState: AXState{Required: true, Invalid: ptr("true")}}, []string{"Address", "group"}},

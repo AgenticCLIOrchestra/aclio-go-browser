@@ -1470,6 +1470,13 @@ func axState(n cdpAXNode) preset.AXState {
 			st.Editable = isStr && str != "" && str != "false"
 		}
 	}
+	// Blink's kComboBoxGrouping (ax_object.cc, ShouldUseComboboxMenuButtonRole):
+	// a combobox that is not a text field, a <select> or a button, and can't take
+	// focus. CDP reports it as a plain combobox, so tell it by that.
+	if n.Role != nil && n.Role.Type == "role" && n.Role.Value == "combobox" &&
+		!axBool(n, "focusable") && !st.Disabled && !st.Editable {
+		st.ComboGrouping = true
+	}
 	return st
 }
 

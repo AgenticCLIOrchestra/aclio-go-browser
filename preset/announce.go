@@ -2256,10 +2256,11 @@ func voSelectionReread(cur, prev *FocusedElement) (item element, ok bool) {
 // option of a <select>, kMenuListOption, is a control, but CDP gives it as
 // any other option and on macOS it sits in Chrome's native menu).
 func voIsControl(e element) bool {
-	switch e.chromeRole {
-	case "ComboBoxGrouping":
+	if e.chromeRole == "ComboBoxGrouping" || e.state.ComboGrouping {
 		// An ARIA 1.1 wrapper combobox (kComboBoxGrouping) is not in IsControl.
 		return false
+	}
+	switch e.chromeRole {
 	case "ColorWell", "Date", "DateTime", "DisclosureTriangle", "DisclosureTriangleGrouped", "InputTime", "ListGrid", "PdfActionableHighlight":
 		return true
 	}
@@ -2282,10 +2283,11 @@ func voIsControl(e element) bool {
 // (kComboBoxMenuButton), a button with aria-haspopup (kPopUpButton, as
 // popupWord tells it), a color well, a <summary>, a link or a group.
 func voSupportsRequired(e element) bool {
-	switch e.chromeRole {
-	case "ComboBoxGrouping":
+	if e.chromeRole == "ComboBoxGrouping" || e.state.ComboGrouping {
 		// kComboBoxGrouping is in SupportsRequired, editable or not.
 		return true
+	}
+	switch e.chromeRole {
 	case "Date", "DateTime", "InputTime":
 		return true
 	case "ColorWell", "DisclosureTriangle", "DisclosureTriangleGrouped":

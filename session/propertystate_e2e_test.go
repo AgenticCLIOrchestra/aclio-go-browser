@@ -217,3 +217,24 @@ window.$ = (id) => document.getElementById(id);
 	browseStep(t, b, append([]action.Action{press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")}, blur...)...) // radio B, form, text field
 	step("text field's form reset", nil, js("$('q').value = 'abc'; $('f2').reset()"))
 }
+
+// TestE2EVoiceOverComboGroupingRequired: a <div role=combobox> wrapping an
+// input is Chromium's kComboBoxGrouping, in SupportsRequired but not IsControl,
+// so VoiceOver says "required" and no "invalid data" for it. CDP gives it the
+// plain role "combobox", so the session tells it by not being focusable.
+func TestE2EVoiceOverComboGroupingRequired(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Combo</title>
+<h1>Tasks</h1>
+<div role="combobox" aria-label="City" aria-required="true" aria-invalid="true" aria-expanded="false"><input aria-label="City text"></div>`)
+	b := openAnnouncing(t, srv, "/")
+	if err := Navigate(b, srv.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	SetVoiceOverHints(b, false)
+	TakeAnnouncements(b)
+	_, vo, _ := browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight"))
+	if !slices.Contains(vo, "required") || slices.Contains(vo, "invalid data") {
+		t.Errorf("VoiceOver %q, want required and no invalid data", vo)
+	}
+}
