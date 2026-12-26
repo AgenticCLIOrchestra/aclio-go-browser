@@ -38,6 +38,9 @@ func TestNVDABrailleRoleLabels(t *testing.T) {
 		{"menuitem", "Open", AXState{}, "Open"},                           // a silent role with a name
 		{"menuitem", "", AXState{}, "mnuitem"},
 		{"region", "News", AXState{}, "News rgn"},
+		{"graphics-symbol", "Star", AXState{}, "Star gra"},
+		{"graphics-document", "Chart", AXState{}, "Chart doc"},
+		{"sectionfooter", "Card actions", AXState{}, "Card actions grp"},
 		{"button", "Go", AXState{RoleDescription: ptr("action")}, "Go action"},
 	} {
 		role, name := c.role, c.name

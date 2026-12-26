@@ -321,7 +321,9 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		+ '<div role="progressbar" aria-label="Upload" aria-valuenow="40" tabindex="0"></div>'
 		+ '<dl><dt>Cat</dt><dd>A pet <a href="#x">More</a></dd></dl>'
 		+ '<img alt="Floor plan" usemap="#m" width="100" height="100" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'
-		+ '<map name="m"><area shape="rect" coords="0,0,50,50" href="#k" alt="Kitchen"></map>'`))
+		+ '<map name="m"><area shape="rect" coords="0,0,50,50" href="#k" alt="Kitchen"></map>'
+		+ '<svg id="star" role="graphics-symbol" aria-label="Star" tabindex="0" width="10" height="10"><path d="M0 0h10v10z"/></svg>'
+		+ '<article><p>Card</p><footer aria-label="Card actions"><a id="share" href="#s">Share</a></footer></article>'`))
 	do(t, b, js(`document.getElementById('start').focus()`))
 	TakeAnnouncements(b)
 	for _, c := range []struct {
@@ -334,6 +336,12 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		{func() { do(t, b, press("Tab")) }, "40", []string{"Upload", "progress bar", "40"}, "40 percent"},
 		{func() { do(t, b, press("Tab")) }, "link", []string{"More", "link"}, "definition"},
 		{func() { do(t, b, js(`document.querySelector('area').focus()`)) }, "link", []string{"Floor plan", "image map", "Kitchen", "link"}, "image"},
+		// A graphics-symbol is ROLE_SYSTEM_GRAPHIC, a graphic; a named
+		// <footer> scoped to an <article> (kSectionFooter) is
+		// ROLE_SYSTEM_GROUPING with no IA2 role, a grouping NVDA presents
+		// as a focus ancestor.
+		{func() { do(t, b, js(`document.getElementById('star').focus()`)) }, "graphic", []string{"Star", "graphic"}, "graphics symbol"},
+		{func() { do(t, b, js(`document.getElementById('share').focus()`)) }, "link", []string{"article", "Card actions", "grouping", "Share", "link"}, "section footer"},
 	} {
 		c.step()
 		vo, nvda := heardBoth(t, b, c.last, 2*time.Second)
