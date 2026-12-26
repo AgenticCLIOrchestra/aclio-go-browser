@@ -66,11 +66,11 @@ import (
 // Close buttons (find_bar_view.cc's tab order), wrapping; Previous and Next
 // are disabled with no match, which views' focus traversal skips (low
 // confidence). NVDA speaks each as a focus change through IAccessible ("Previous",
-// "button"; the names are chromeUIWords', low confidence), and the field
+// "button"; the names are chromeUIWords'), and the field
 // coming back as at first. Enter or Space press the focused button (views'
 // Button: Previous and Next as Shift+Enter and Enter in the field, Close as
 // Escape); Escape closes the bar from any of them, F3 and Control+G work
-// there too; other keys do nothing on a button. VoiceOver hears none of
+// there too, and so does Control+Enter (FindBarHost registers it and Escape as accelerators while focus is in the bar); other keys do nothing on a button. VoiceOver hears none of
 // these moves: Tab in the bar was silent for it before.
 //
 // Clicking the page and Chrome's other keys that take focus away (the
@@ -208,8 +208,10 @@ var chromeUIWords = struct {
 	// label has no name, and NVDA hears nothing.
 	findCount, findCountShown, findNoResults string
 	// findPrev, findNext and findClose are the find bar's buttons'
-	// accessible names (find_bar_view.cc's IDS_ACCNAME_PREVIOUS,
-	// IDS_ACCNAME_NEXT, IDS_ACCNAME_CLOSE). Low confidence, and their
+	// accessible names: find_bar_view.cc gives Previous and Next
+	// IDS_ACCNAME_PREVIOUS and IDS_ACCNAME_NEXT, and Close no name of its
+	// own, so Button::OnTooltipTextChanged copies its tooltip,
+	// IDS_FIND_IN_PAGE_CLOSE_TOOLTIP ("Close find bar"), into it. Their
 	// tooltips, which could be spoken as a description, are left out.
 	findPrev, findNext, findClose string
 	// menuName is the context menu's name (none).
@@ -247,7 +249,7 @@ var chromeUIWords = struct {
 	findNoResults:  "No results",
 	findPrev:       "Previous",
 	findNext:       "Next",
-	findClose:      "Close",
+	findClose:      "Close find bar",
 	menuName:       "",
 	voMenu:         "menu",
 	voMenuItem:     "menu item",
@@ -887,7 +889,9 @@ const findJS = `(arg) => {
     cur.gap = false; cur.hay += fold(c); cur.at.push(at);
   };
   const walk = (parent) => {
+    let idx = -1;
     for (let n = parent.firstChild; n; n = n.nextSibling) {
+      idx++;
       if (n.nodeType === 3) {
         if (!n.parentElement || !visible(n.parentElement)) continue;
         const d = n.data;
@@ -914,7 +918,7 @@ const findJS = `(arg) => {
       const cs = getComputedStyle(el);
       if (cs.display === 'none') continue;
       if (el.localName === 'br') {
-        space([parent, Array.prototype.indexOf.call(parent.childNodes, el)]);
+        space([parent, idx]);
         continue;
       }
       if (el.matches('iframe, frame, object, embed, img, canvas, video, audio, select, hr, meter, progress, input, textarea')) {
@@ -1304,6 +1308,7 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 	case onButton && bare && !k.shift && (k.base == "Enter" || k.base == "NumpadEnter" || k.base == "Space"):
 		// views' Button: Enter (Windows' PlatformStyle) or Space presses it.
 		what := findBarControlName(jd.focus)
+		back := jd.focus == findPrevButton
 		if jd.focus == findCloseButton {
 			msg, _, err := closeFindBar(b, a)
 			unlock()
@@ -1313,22 +1318,11 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 			return report(fmt.Sprintf("%s pressed %s: %s", key, what, strings.TrimPrefix(msg, "Escape: ")))
 		}
 		unlock()
-		msg, err := findStep(b, jd.focus == findPrevButton)
+		msg, err := findStep(b, back)
 		if err != nil {
 			return nil, err
 		}
 		return report(fmt.Sprintf("%s pressed %s: %s", key, what, msg))
-	case onButton:
-		what := findBarControlName(jd.focus)
-		unlock()
-		return report(fmt.Sprintf("Chrome's find bar has focus on %s: %s does nothing there, so nothing happened.", what, key))
-	case bare && (k.base == "Enter" || k.base == "NumpadEnter"):
-		unlock()
-		msg, err := findStep(b, k.shift)
-		if err != nil {
-			return nil, err
-		}
-		return report(msg)
 	case k.ctrl && !k.alt && !k.shift && !k.nvda && !k.meta && (k.base == "Enter" || k.base == "NumpadEnter"):
 		// FindBarHost's Control+Enter: EndFindSession(kActivate, kClear). The
 		// last search stays (StopFinding keeps previous_find_text_).
@@ -1346,6 +1340,17 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 			if clicked, _ := v.(bool); clicked {
 				msg += " The link holding the match was clicked."
 			}
+		}
+		return report(msg)
+	case onButton:
+		what := findBarControlName(jd.focus)
+		unlock()
+		return report(fmt.Sprintf("Chrome's find bar has focus on %s: %s does nothing there, so nothing happened.", what, key))
+	case bare && (k.base == "Enter" || k.base == "NumpadEnter"):
+		unlock()
+		msg, err := findStep(b, k.shift)
+		if err != nil {
+			return nil, err
 		}
 		return report(msg)
 	case !k.nvda && !k.meta && (k.base == "ArrowUp" || k.base == "ArrowDown" || k.base == "PageUp" || k.base == "PageDown" ||

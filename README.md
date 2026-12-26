@@ -1279,9 +1279,8 @@ selection and NVDA speaks focus returning to the document ("<title> document" an
 match in a frame focuses the frame first, as Blink's `TextFinder` makes the active match's frame the focused one.
 Tab and Shift+Tab go round the field and the bar's Previous, Next and Close buttons, wrapping (Previous and Next are
 disabled with no match, and skipped: low confidence); NVDA speaks each as a focus change, "Previous", "button" (the
-names are `chromeUIWords`', low confidence: the chromium reference holds no `IDS_ACCNAME_PREVIOUS`, `IDS_ACCNAME_NEXT`
-or `IDS_ACCNAME_CLOSE`), and the field coming back as "Find", "edit" and its text. Enter or Space press the focused
-button (Previous and Next as Shift+Enter and Enter, Close as Escape); Escape, F3 and Control+G work on a button too,
+names are `chromeUIWords`': `IDS_ACCNAME_PREVIOUS` and `IDS_ACCNAME_NEXT`, and "Close find bar", the Close button's tooltip `IDS_FIND_IN_PAGE_CLOSE_TOOLTIP`, which views' `Button` copies into its empty name), and the field coming back as "Find", "edit" and its text (on a Mac with default keyboard settings Chrome's views buttons take Tab only with Full Keyboard Access, `PlatformStyle::kDefaultFocusBehavior`, and Enter doesn't press them, `kReturnClicksFocusedControl`; the simulation has no platform, one key feeding both screen readers, so it doesn't model that). Enter or Space press the focused
+button (Previous and Next as Shift+Enter and Enter, Close as Escape); Escape, Control+Enter (both are accelerators FindBarHost registers while focus is in the bar), F3 and Control+G work on a button too,
 other keys do nothing there, and Control+F takes focus back to the field, all selected. Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar and clicks a link holding the match (the last search is kept). The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
 the field (or the focused button), as in the address bar. The matches aren't highlighted. A click in the page and
 Chrome's other keys that take focus away (the address bar, the toolbar, the menus) leave the bar open without focus, as

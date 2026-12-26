@@ -766,9 +766,9 @@ func TestE2EChromeFindBarFrames(t *testing.T) {
 	step("Space on Previous", []string{"2 of 2"}, []string{"2 of 2"}, press("Space"))
 	step("typing on a button", none, none, typeKeys("x"))
 	step("Tab to Close", []string{"Next", "button"}, none, press("Tab"))
-	step("Tab to Close", []string{"Close", "button"}, none, press("Tab"))
+	step("Tab to Close", []string{"Close find bar", "button"}, none, press("Tab"))
 	step("Tab, wrapping", []string{"Find", "edit", "mango"}, none, press("Tab"))
-	step("Shift+Tab, wrapping", []string{"Close", "button"}, none, press("Shift+Tab"))
+	step("Shift+Tab, wrapping", []string{"Close find bar", "button"}, none, press("Shift+Tab"))
 	step("Control+F on a button", []string{"Find", "edit", "selected mango"}, none, press("Control+F"))
 	if b.nvda.findBar == nil || b.nvda.findBar.field.focus != jsField || string(b.nvda.findBar.field.text) != "mango" {
 		t.Fatal("Control+F didn't take focus back to the find bar's field")
