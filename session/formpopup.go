@@ -40,8 +40,8 @@ import (
 // refilters its popup: the rows are rebuilt with none highlighted (NVDA's
 // focus the field again; PopupViewViews::OnSuggestionsChanged); an empty
 // value, a caret not at the end or selected text, or no row left closes it
-// (AutofillAgent::ShowSuggestions). Focus leaving the field closes it. A row is named
-// as Chrome names it for assistive technology
+// (AutofillAgent::ShowSuggestions). Focus leaving the field closes it. A row
+// is named as Chrome names it for assistive technology
 // (GetVoiceOverStringFromSuggestion): the option's value, then its label
 // when that differs from the value (GetDataListOptions), joined by a
 // space; it is a list box option in an unnamed list box (PopupRowView,
