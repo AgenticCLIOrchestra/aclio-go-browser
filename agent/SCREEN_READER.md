@@ -56,9 +56,10 @@ are; VoiceOver never says it for a focused grid cell, matching real VoiceOver
 with Chrome. VoiceOver says "invalid data" only for controls (a text field,
 checkbox, radio button, button, combo box, `<select>`, slider, list box, tab,
 menu item, tree, …) and "required" only for fields that can be required (a
-text field, checkbox, radio button, radio group, editable combo box (an `<input>` or `<textarea>`; a `contenteditable` one says no "required"), list box,
-slider, switch, grid cell, …; not a `<select>`), as Chrome tells it nothing
-else; NVDA says them for any element that has them, so an `aria-invalid`
+text field, checkbox, radio button, radio group, editable combo box
+(an `<input>` or `<textarea>`; a `contenteditable` one says no
+"required"), list box, slider, switch, grid cell, …; not a `<select>`),
+as Chrome tells it nothing else; NVDA says them for any element that has them, so an `aria-invalid`
 link or radio group is "invalid entry" in NVDA's feed alone. As focus
 lands on an element, and on NVDA+Tab, NVDA leaves out a description that is
 exactly the element's name (a "Close" button whose tooltip says "Close" is
