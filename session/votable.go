@@ -257,8 +257,14 @@ func voHeaderChoices(a *announcer, t *voTree, g *voGrid, i int) []voHeaderChoice
 			row = append(row, j)
 		}
 	}
-	col, rh := pick(g.column(i), "columnheader"), pick(row, "rowheader")
-	if col < 0 || rh < 0 {
+	// The row header first: most tables have none, and picking the column
+	// header costs CDP round trips per candidate.
+	rh := pick(row, "rowheader")
+	if rh < 0 {
+		return nil
+	}
+	col := pick(g.column(i), "columnheader")
+	if col < 0 {
 		return nil
 	}
 	choice := func(h int, word string) voHeaderChoice {
@@ -336,6 +342,27 @@ func voInTableBeforeFocus(a *announcer, t *voTree, n int) {
 			return
 		}
 	}
+}
+
+// voSayHeaderIfFocused says the header (name, role, sort) before the sort
+// button n when focus is on it already, as it sounds when focus enters it:
+// a cell that takes no focus left it there. Said as the cursor's move, not
+// focus (NVDA hears no focus move).
+func voSayHeaderIfFocused(a *announcer, t *voTree, n, header int) {
+	f := voFocused(a)
+	if f == nil || f.NodeID != t.nodes[n].backend || header < 0 || header == n {
+		return
+	}
+	words := []string{voItemText(t, header)}
+	if w := voRoleWords(a, t, header); w != "" {
+		words = append(words, w)
+	}
+	if fe := voElement(a, t, header); fe != nil && fe.Sort != nil {
+		if w := map[string]string{"ascending": "sort up", "descending": "sort down"}[*fe.Sort]; w != "" {
+			words = append(words, w)
+		}
+	}
+	sayVO(a, words...)
 }
 
 // voButtonIn is the first button inside tree node n (not n itself), in
@@ -554,6 +581,9 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		}
 		from, was := t.nodes[item].backend, cur.table
 		voInTableBeforeFocus(a, t, target)
+		if item != header {
+			voSayHeaderIfFocused(a, t, target, header) // the cursor comes from outside the header
+		}
 		err := moveTo(target)
 		a.voCellPrev = nil // focus speech took it, or focus didn't move
 		if err != nil {

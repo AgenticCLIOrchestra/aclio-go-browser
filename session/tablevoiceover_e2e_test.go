@@ -667,6 +667,13 @@ func TestE2EVoiceOverSortHeaderMenu(t *testing.T) {
 		{"VO+|", menu, nil, "header menu"},
 		{"VO+Space", []string{"Math", "column header", "Math", "button", onIn("button", "table"), hint},
 			[]string{"Math", "column header", "row 1", "column 2", "Math", "button"}, "column header chosen"},
+		// Back to the cell, then to the same header's button again: focus
+		// entering the button enters its header as the first time did (the cell took no focus, so it stayed on the button;
+		// NVDA hears no focus move).
+		{"VO+|", []string{"row 2 of 3", "Ann", "90"}, nil, "back to the cell"},
+		{"VO+|", menu, nil, "header menu"},
+		{"VO+Space", []string{"Math", "column header", "Math", "button", onIn("button", "table"), hint},
+			nil, "column header chosen"},
 		// Moving off the header any other way forgets the cell: back on the
 		// header, VO+| jumps to its button again.
 		{"VO+ArrowLeft", []string{"Name", "column 1 of 2", onIn("column header", "table")}, nil, ""},
