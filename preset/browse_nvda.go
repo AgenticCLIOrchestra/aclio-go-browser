@@ -162,14 +162,16 @@ func NVDABrowseRole(f BrowseField) string {
 // VoiceOverBufferCategory is NVDABrowseCategory for the session's VoiceOver
 // buffer, which lays its lines out by it: the roles NVDA has only from
 // Chromium's Windows roles (a DPUB doc-* role, a table's <caption>, a
-// <figcaption>, a <dl>'s list) are left without a role there, as they
-// were before NVDA had them, so VoiceOver's reading doesn't change with
-// NVDA's (its own buffer has a <dl> as a list, voIsList). An unnamed
-// form stays layout there, as it was before NVDA's buffer had it as a
-// section container. A graphics-symbol, which NVDA's tables don't have, is
-// one item there, as VoiceOver gets it as an image.
+// <figcaption>, a <dl>'s list, a graphics-document, a scoped <header> or
+// <footer>) are left without a role there, as they were before NVDA had
+// them, so VoiceOver's reading doesn't change with NVDA's (its own buffer
+// has a <dl> as a list, voIsList). An unnamed form stays layout there, as
+// it was before NVDA's buffer had it as a section container. A
+// graphics-symbol, NVDA's graphic (Chromium's ROLE_SYSTEM_GRAPHIC), is one
+// item there whatever NVDA's settings, as VoiceOver gets it as an image.
 func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
-	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" || f.ChromeRole == "DescriptionList" {
+	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" || f.ChromeRole == "DescriptionList" ||
+		f.Role == "graphics-document" || f.Role == "sectionheader" || f.Role == "sectionfooter" {
 		f.Role, f.ChromeRole = "", ""
 	}
 	// A <canvas>, NVDA's graphic or canvas, stays the generic container it

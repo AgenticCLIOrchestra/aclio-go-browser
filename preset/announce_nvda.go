@@ -91,6 +91,18 @@ var nvdaRoles = map[string]nvdaRole{
 	// kCaption), NVDA's Role.CAPTION. A <figcaption> (Chromium's internal
 	// Figcaption, also IA2_ROLE_CAPTION) is roleOfNVDA's.
 	"caption": nvdaCaption,
+	// WAI-ARIA Graphics, as Chromium exposes them on Windows (MSAARole in
+	// ax_platform_node_win.cc, no IA2 role): a graphics-symbol is
+	// ROLE_SYSTEM_GRAPHIC, a graphic (G finds it, the buffer renders its
+	// name as content), a graphics-document ROLE_SYSTEM_DOCUMENT. A
+	// graphics-object is ROLE_SYSTEM_PANE, layout, left out here.
+	"graphics-symbol": {"GRAPHIC", "graphic"}, "graphics-document": {"DOCUMENT", "document"},
+	// A <header> / <footer> scoped to an article, aside, main, nav or
+	// section (or role="sectionheader" / "sectionfooter"): Chromium's
+	// kSectionHeader / kSectionFooter, ROLE_SYSTEM_GROUPING with no IA2
+	// role (ComputeIA2Role gives IA2_ROLE_SECTION only to kSection and
+	// kSectionWithoutName), a grouping to NVDA, an unnamed one layout.
+	"sectionheader": {"GROUPING", "grouping"}, "sectionfooter": {"GROUPING", "grouping"},
 	// ARIA DPUB roles, as Chromium exposes them on Windows (MSAARole and
 	// ComputeIA2Role in ax_platform_node_win.cc) and IAccessibleHandler
 	// maps them. The link roles are ROLE_SYSTEM_LINK and linked (ui::IsLink).

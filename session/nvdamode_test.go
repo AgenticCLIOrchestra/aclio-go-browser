@@ -871,6 +871,8 @@ func TestQuickNavRoleSets(t *testing.T) {
 		f    preset.BrowseField
 		want bool
 	}{
+		{"g", preset.BrowseField{Role: "graphics-symbol", Name: "Star"}, true}, // Chromium's ROLE_SYSTEM_GRAPHIC
+		{"g", preset.BrowseField{Role: "graphics-document"}, false},
 		{"x", preset.BrowseField{Role: "checkbox"}, true},
 		{"x", preset.BrowseField{Role: "switch"}, true},
 		{"x", preset.BrowseField{Role: "menuitemcheckbox"}, false},

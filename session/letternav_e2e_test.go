@@ -170,6 +170,33 @@ func TestE2EQuickNavGraphicImageMap(t *testing.T) {
 	}
 }
 
+// A graphics-symbol is Chromium's ROLE_SYSTEM_GRAPHIC on Windows
+// (MSAARole's kGraphicsSymbol), a graphic in NVDA's buffer: G and Shift+G
+// find it, its name read as its content by line, as an image's is.
+func TestE2EQuickNavGraphicsSymbol(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Start</p>'
+		+ '<p><svg role="graphics-symbol" aria-label="Star" width="10" height="10"><path d="M0 0h10v10z"/></svg></p>'
+		+ '<p>End</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"g", []string{"Star", "graphic"}},
+		{"g", []string{"no next graphic"}},
+		{"Control+Home", []string{"Start"}},
+		{"ArrowDown", []string{"graphic", "Star"}},
+		{"ArrowDown", []string{"End"}},
+		{"Shift+g", []string{"Star", "graphic"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+}
+
 // A named <canvas> without fallback content is a graphic in NVDA's buffer
 // (Chromium's ROLE_SYSTEM_GRAPHIC: IA2_ROLE_CANVAS only with fallback
 // content), read by line and found by G as an image is, and a graphic of

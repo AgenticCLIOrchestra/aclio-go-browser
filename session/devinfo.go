@@ -235,6 +235,10 @@ var chromiumRoles = map[string]chromiumRole{
 	"textbox": {"ROLE_SYSTEM_TEXT", ""}, "time": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_TEXT_FRAME"},
 	"timer": {"ROLE_SYSTEM_CLOCK", ""}, "toolbar": {"ROLE_SYSTEM_TOOLBAR", ""}, "tooltip": {"ROLE_SYSTEM_TOOLTIP", ""},
 	"tree": {"ROLE_SYSTEM_OUTLINE", ""}, "treegrid": {"ROLE_SYSTEM_OUTLINE", ""}, "treeitem": {"ROLE_SYSTEM_OUTLINEITEM", ""},
+	// WAI-ARIA Graphics and scoped <header> / <footer> (MSAARole's
+	// kGraphicsSymbol, kGraphicsDocument, kSectionHeader, kSectionFooter).
+	"graphics-symbol": {"ROLE_SYSTEM_GRAPHIC", ""}, "graphics-document": {"ROLE_SYSTEM_DOCUMENT", ""},
+	"sectionheader": {"ROLE_SYSTEM_GROUPING", ""}, "sectionfooter": {"ROLE_SYSTEM_GROUPING", ""},
 	// ARIA DPUB roles (MSAARole's and ComputeIA2Role's kDoc… cases).
 	"doc-cover":    {"ROLE_SYSTEM_GRAPHIC", ""},
 	"doc-backlink": {"ROLE_SYSTEM_LINK", ""}, "doc-biblioref": {"ROLE_SYSTEM_LINK", ""},

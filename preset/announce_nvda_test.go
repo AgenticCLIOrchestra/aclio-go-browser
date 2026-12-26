@@ -190,6 +190,14 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		// A table's <caption> and a <figcaption>: IA2_ROLE_CAPTION.
 		{&FocusedElement{Role: ptr("caption"), Name: ptr("Fruits")}, []string{"Fruits", "caption"}},
 		{&FocusedElement{ChromeRole: "Figcaption", Name: ptr("A cat")}, []string{"A cat", "caption"}},
+		// WAI-ARIA Graphics: Chromium's ROLE_SYSTEM_GRAPHIC for a
+		// graphics-symbol, ROLE_SYSTEM_DOCUMENT for a graphics-document; a
+		// scoped <header> / <footer> (sectionheader / sectionfooter) is
+		// ROLE_SYSTEM_GROUPING with no IA2 role.
+		{&FocusedElement{Role: ptr("graphics-symbol"), Name: ptr("Star")}, []string{"Star", "graphic"}},
+		{&FocusedElement{Role: ptr("graphics-document"), Name: ptr("Chart")}, []string{"Chart", "document"}},
+		{&FocusedElement{Role: ptr("sectionheader"), Name: ptr("Intro")}, []string{"Intro", "grouping"}},
+		{&FocusedElement{Role: ptr("sectionfooter"), Name: ptr("Card actions")}, []string{"Card actions", "grouping"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)

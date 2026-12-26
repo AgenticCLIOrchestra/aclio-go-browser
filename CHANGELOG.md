@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.424.1] - 2026-12-26
+
+### Fixed
+- NVDA now gives `graphics-symbol`, `graphics-document`, `sectionheader` and `sectionfooter` the roles Chromium exposes on Windows (`MSAARole` in `ax_platform_node_win.cc`, no IA2 role), where they had none (`nvdaRoles` in `preset/announce_nvda.go`; `chromiumRoles` in `session/devinfo.go` for NVDA+F1). Before, such an element was spoken by name with no role word, a named one was never a focus ancestor, and browse mode didn't treat a graphics-symbol as a graphic:
+  - `kGraphicsSymbol` is ROLE_SYSTEM_GRAPHIC, NVDA's graphic: a focused `<svg role="graphics-symbol" aria-label="Star">` is "Star", "graphic", G / Shift+G find it, and the buffer reads its name as content ("graphic", "Star"), as for an image
+  - `kGraphicsDocument` is ROLE_SYSTEM_DOCUMENT, "document" (`session/embedded.go` already made it a document for tree interceptors)
+  - `kSectionHeader` / `kSectionFooter` (a `<header>` / `<footer>` inside an article, aside, main, nav or section) are ROLE_SYSTEM_GROUPING (`ComputeIA2Role` gives IA2_ROLE_SECTION only to a section (`kSection`, `kSectionWithoutName`)): layout unnamed, so an unnamed footer's link is still "article", "Share", "link"; a named `<footer aria-label="Card actions">` is said "Card actions", "grouping" as focus enters it (`isPresentableFocusAncestor`), and is a container in browse mode with `reportGroupings`
+  - `graphics-object` (ROLE_SYSTEM_PANE) stays layout
+- VoiceOver is unchanged: `VoiceOverBufferCategory` leaves graphics-document, sectionheader and sectionfooter without a role, as it does the `doc-*` roles, and keeps a graphics-symbol one item. The comment there no longer says NVDA lacks graphics-symbol
+- Tests: `TestAnnounceNVDARoles`, `TestNVDABrailleRoleLabels` ("gra", "doc", "grp") and `TestQuickNavRoleSets` cover the roles; `TestE2ENVDAChromiumRoles` adds a focused graphics-symbol and a named scoped footer with a link; new `TestE2EQuickNavGraphicsSymbol` (G, Shift+G, by line). README updated
+
 ## [0.424.0] - 2026-12-26
 
 ### Added
@@ -5978,6 +5989,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.424.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.424.0...v0.424.1
 [0.424.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.423.0...v0.424.0
 [0.423.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.2...v0.423.0
 [0.422.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.1...v0.422.2
