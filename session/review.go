@@ -1176,9 +1176,10 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	mode := reviewModeOf(st)
 	var text []rune
 	pos := 0
+	var buf *vbuf
+	var starts []int
 	withReview(st, func() {
-		buf := reviewText(a, st, full)
-		var starts []int
+		buf = reviewText(a, st, full)
 		text, starts = flatText(buf)
 		pos = caretPos(st, starts)
 	})
@@ -1244,7 +1245,8 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	if st.sel != nil {
 		old = *st.sel
 	}
-	speakSelectionChange(a, text, old, *m.selected, false)
+	seps := flatSeparators(buf, starts)
+	speakSelectionChangeIn(a, text, func(s, e int) int { return flatLength(seps, s, e) }, old, *m.selected, false)
 	setSelection(st, *m.selected)
 	return done, syncAppSelection(a, full)
 }

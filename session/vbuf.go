@@ -99,6 +99,17 @@ type vbufLine struct {
 	// paragraph is a line without that limit (virtualBuffers'
 	// _getParagraphOffsets).
 	wraps bool
+	// brk is set when a line break that is text in NVDA's buffer ended the
+	// line: a <br>'s "\n" or a line feed in a text node's text (a <pre>'s,
+	// a text field's). gecko_ia2 keeps such a "\n" as buffer text (a node
+	// whose text holds L'\n' is not unneeded space), where a block's end
+	// adds no character: flatText's "\n" after a brk line is one of NVDA's
+	// characters (flatSeparators).
+	brk bool
+	// moreBrk is how many more line breaks followed brk's: NVDA's buffer
+	// keeps each "\n" of consecutive <br>s, but an empty line is dropped, so
+	// its break is counted here on the line before (flatSeparators).
+	moreBrk int
 }
 
 // vbufMaxLineLength is NVDA's maximum line length in browse mode under set
@@ -1723,7 +1734,24 @@ func (w *vbufWalker) flush() {
 		// A block ending right after a wrap ends the paragraph there.
 		w.b.lines[len(w.b.lines)-1].wraps = false
 	}
+	if w.cur.brk && len(w.b.lines) > 0 {
+		// The line just laid out (a wrapped paragraph's last) ends at the
+		// break; an empty line is dropped, its break then the line
+		// before's, counted in moreBrk when that line has one already.
+		last := &w.b.lines[len(w.b.lines)-1]
+		if len(w.cur.segs) == 0 && last.brk {
+			last.moreBrk++
+		}
+		last.brk = true
+	}
 	w.cur, w.n = vbufLine{}, 0
+}
+
+// lineBreak ends the current line at a line break that is text in NVDA's
+// buffer (a <br>, a line feed in a text node): see vbufLine.brk.
+func (w *vbufWalker) lineBreak() {
+	w.cur.brk = true
+	w.flush()
 }
 
 // wrap ends the current line at the maximum line length: the next line goes
@@ -1988,7 +2016,7 @@ func (w *vbufWalker) visit(i int) {
 			addTextLines(w, i, n.ax.Name.Value)
 		}
 	case n.internal == "LineBreak":
-		w.flush()
+		w.lineBreak()
 	case n.internal == "ListMarker":
 		if n.ax.Name != nil {
 			if t := strings.TrimSpace(n.ax.Name.Value); t != "" {
@@ -2018,7 +2046,7 @@ func addTextLines(w *vbufWalker, i int, raw string) {
 	pos := 0 // where the line starts in raw, in runes
 	for k, part := range strings.Split(raw, "\n") {
 		if k > 0 {
-			w.flush()
+			w.lineBreak()
 		}
 		if t := strings.TrimSpace(part); t != "" {
 			lead := utf8.RuneCountInString(part) - utf8.RuneCountInString(strings.TrimLeftFunc(part, unicode.IsSpace))

@@ -1331,7 +1331,10 @@ func caretTextNVDA(loc *nvdalocale.Locale, s NVDASettings, e element) string {
 	}
 	if c.Selected != "" {
 		text := c.Selected
-		if n := utf8.RuneCountInString(text) - strings.Count(text, "\n"); n >= NVDAMaxSelectionReportingLengthOf(s) {
+		// Every character counts, the field's line feeds included
+		// (len(text) in speech's _isSelectionShortEnoughToSpeak and
+		// _getSelectionMessageSpeech); spoken, white space is collapsed.
+		if n := utf8.RuneCountInString(text); n >= NVDAMaxSelectionReportingLengthOf(s) {
 			text = nvdalocale.TN(loc, "", "%d character", "%d characters", n, n)
 		} else {
 			text = strings.Join(strings.Fields(text), " ")

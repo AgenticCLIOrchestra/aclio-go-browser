@@ -1,6 +1,7 @@
 package session
 
 import (
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -48,6 +49,45 @@ func flatText(buf *vbuf) ([]rune, []int) {
 		text = append(text, []rune(lineText(l))...)
 	}
 	return text, starts
+}
+
+// flatSeps is how flatText's separators differ from NVDA's text: omit is
+// where flatText put a "\n" of its own that adds no character, extra where
+// NVDA's text has one more line feed than flatText (a <br> after a <br>:
+// the empty line between is dropped), a position once for each. Both are in
+// ascending order.
+type flatSeps struct{ omit, extra []int }
+
+// flatSeparators is where flatText put a "\n" of its own between buf's
+// lines (starts are flatText's): at a block's end, which adds no character
+// to NVDA's text (gecko_ia2). The "\n" after a line that a line break in the
+// buffer's text ended (vbufLine.brk: a <br>, a line feed in a <pre> or a
+// text field) is one of NVDA's characters, with one more for each break
+// that followed it (vbufLine.moreBrk), and a wrapped line's space is the
+// paragraph's own.
+func flatSeparators(buf *vbuf, starts []int) flatSeps {
+	var fs flatSeps
+	for i := 1; i < len(buf.lines) && i < len(starts); i++ {
+		p := buf.lines[i-1]
+		if !p.wraps && !p.brk {
+			fs.omit = append(fs.omit, starts[i]-1)
+		}
+		for range p.moreBrk {
+			fs.extra = append(fs.extra, starts[i]-1)
+		}
+	}
+	return fs
+}
+
+// flatLength is how many of NVDA's characters the flat text from s to e
+// holds: its runes but flatText's own separators (flatSeparators), plus the
+// line feeds flatText dropped.
+func flatLength(fs flatSeps, s, e int) int {
+	if e <= s {
+		return 0
+	}
+	n := func(l []int) int { return sort.SearchInts(l, e) - sort.SearchInts(l, s) }
+	return e - s - n(fs.omit) + n(fs.extra)
 }
 
 // caretPos is the reading cursor's position in the flat text.
@@ -103,18 +143,27 @@ func selectionText(loc *nvdalocale.Locale, set *preset.NVDASettings, t []rune) s
 // detection, see autoselect.go) it speaks more generally: the whole new
 // selection "… selected" when anything was newly selected; then, when
 // anything was unselected, the new selection "… selected instead", or
-// "selection removed" when none is left. text is the text new is in.
+// "selection removed" when none is left. text is the text new is in; a
+// piece's length is counted as selectionMessage counts it.
 func speakSelectionChange(a *announcer, text []rune, old, new selection, generalize bool) {
+	speakSelectionChangeIn(a, text, nil, old, new, generalize)
+}
+
+// speakSelectionChangeIn is speakSelectionChange with a piece from s to e
+// length(s, e) of NVDA's characters long (nil: as selectionMessage counts
+// it), as browse mode's flat text counts them (flatLength).
+func speakSelectionChangeIn(a *announcer, text []rune, length func(s, e int) int, old, new selection, generalize bool) {
 	os, oe := selectionBounds(old)
 	ns, ne := selectionBounds(new)
 	oldCollapsed, newCollapsed := os == oe, ns == ne
 	// piece is text from s to e: with generalize old's offsets may be past
 	// the end of the new text, where only whether there is a piece matters.
-	piece := func(s, e int) []rune {
+	type span struct{ s, e int }
+	piece := func(s, e int) span {
 		s, e = min(max(s, 0), len(text)), min(max(e, 0), len(text))
-		return text[s:max(s, e)]
+		return span{s, max(s, e)}
 	}
-	var selected, unselected [][]rune
+	var selected, unselected []span
 	switch {
 	case oldCollapsed && newCollapsed:
 		return
@@ -140,22 +189,30 @@ func speakSelectionChange(a *announcer, text []rune, old, new selection, general
 		}
 	}
 	loc := localeOf(a)
-	if !generalize {
-		for _, t := range selected {
-			sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s selected", t))
+	say := func(msg string, p span) {
+		t := text[p.s:p.e]
+		n := selectionLength(t)
+		if length != nil {
+			n = length(p.s, p.e)
 		}
-		for _, t := range unselected {
-			sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s unselected", t))
+		sayNVDA(a, selectionMessageN(loc, settingsOf(a), msg, t, n))
+	}
+	if !generalize {
+		for _, p := range selected {
+			say("%s selected", p)
+		}
+		for _, p := range unselected {
+			say("%s unselected", p)
 		}
 		return
 	}
 	if len(selected) > 0 {
-		sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s selected", piece(ns, ne)))
+		say("%s selected", piece(ns, ne))
 	}
 	switch {
 	case len(unselected) == 0:
 	case !newCollapsed:
-		sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s selected instead", piece(ns, ne)))
+		say("%s selected instead", piece(ns, ne))
 	default:
 		sayNVDA(a, nvdalocale.T(loc, "", "selection removed"))
 	}
@@ -163,12 +220,28 @@ func speakSelectionChange(a *announcer, text []rune, old, new selection, general
 
 // selectionMessage is NVDA's message msg ("%s selected", "%s unselected",
 // "%s selected instead") for text (speech's _getSelectionMessageSpeech), in
+// loc, under set, its length selectionLength's.
+func selectionMessage(loc *nvdalocale.Locale, set *preset.NVDASettings, msg string, text []rune) string {
+	return selectionMessageN(loc, set, msg, text, selectionLength(text))
+}
+
+// selectionLength is how many characters selectionMessage counts in text,
+// which has a line feed between its lines that NVDA's text doesn't: its
+// runes but its line feeds. Browse mode's flat text counts the line breaks
+// that are text in NVDA's buffer (a <br>, a <pre>'s or a text field's line
+// feeds) with flatLength instead.
+func selectionLength(text []rune) int {
+	return len(text) - strings.Count(string(text), "\n")
+}
+
+// selectionMessageN is NVDA's message msg for text, n characters of NVDA's
+// text (len(text) in speech's _isSelectionShortEnoughToSpeak and
+// _getSelectionMessageSpeech: every code point, line feeds included), in
 // loc, under set: with the text, or from its MaxSelectionReportingLength
 // characters on (speech.maxSelectionReportingLength, 512 by default), how
-// many ("1,000 characters selected"). The count is of NVDA's own text,
-// which has no line break between blocks (flatText's "\n").
-func selectionMessage(loc *nvdalocale.Locale, set *preset.NVDASettings, msg string, text []rune) string {
-	if n := len(text) - strings.Count(string(text), "\n"); n >= maxSelectionLength(set) {
+// many ("1,000 characters selected").
+func selectionMessageN(loc *nvdalocale.Locale, set *preset.NVDASettings, msg string, text []rune, n int) string {
+	if n >= maxSelectionLength(set) {
 		return nvdalocale.TF(loc, "", msg, nvdalocale.TN(loc, "", "%d character", "%d characters", n, n))
 	}
 	return nvdalocale.TF(loc, "", msg, selectionText(loc, set, text))
@@ -263,7 +336,8 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 	default:
 		return false, nil
 	}
-	speakSelectionChange(a, text, old, new, false)
+	seps := flatSeparators(buf, starts)
+	speakSelectionChangeIn(a, text, func(s, e int) int { return flatLength(seps, s, e) }, old, new, false)
 	setSelection(st, new)
 	moveCaretTo(st, buf, starts, new.active)
 	return true, syncAppSelection(a, buf)
@@ -281,13 +355,14 @@ func setSelection(st *nvdaState, s selection) {
 // Shift, saying what is no longer selected, as NVDA does after reading where
 // the cursor moved to.
 func unselect(a *announcer, buf *vbuf, old selection) error {
-	text, _ := flatText(buf)
+	text, starts := flatText(buf)
 	s, e := selectionBounds(old)
 	if e > len(text) {
 		e = len(text)
 	}
 	if s < e {
-		sayNVDA(a, selectionMessage(localeOf(a), settingsOf(a), "%s unselected", text[s:e]))
+		n := flatLength(flatSeparators(buf, starts), s, e)
+		sayNVDA(a, selectionMessageN(localeOf(a), settingsOf(a), "%s unselected", text[s:e], n))
 	}
 	a.nvda.sel = nil
 	return syncAppSelection(a, buf)

@@ -4221,7 +4221,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Selection length:** `MaxSelectionReportingLength` (NVDA's `speech.maxSelectionReportingLength`, 512; 0 is the
   default, else 1 to 10000): from that many characters on, a selection is reported by how many ("600 characters
   selected") instead of its text, as it changes, by NVDA+Shift+Up arrow (which spells only a shorter one) and for a
-  field's preselected text on focus.
+  field's preselected text on focus. Every character counts, as NVDA's `len(text)`: a field's line feeds too.
 - **CLDR symbols:** `CLDRSymbols` (NVDA's `cldr` entry of `speech.symbolDictionaries`, on) off leaves emoji and the
   other characters only `cldr.dic` names as they are ("✅ Saved"), in English and a locale's `cldr.dic` alike
   (`nvdalocale.WithoutCLDR`); `symbols.dic`'s symbols are still named.
@@ -4886,7 +4886,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   end, and pressed again it says nothing, as nothing changed). NVDA says what became selected ("ead selected") or
   unselected ("ad unselected"), spelling a single character ("space selected"). From 512 characters on
   (`maxSelectionReportingLength`, `NVDASettings.MaxSelectionReportingLength`), it says how many instead ("539 characters selected"), counted in NVDA's text, which
-  has no line break between blocks and a space where a long line wraps. Moving the cursor without Shift drops
+  has a space where a long line wraps and keeps a `<br>`'s line break and a `<pre>`'s or a text field's line feeds
+  (gecko_ia2 keeps a "\n" as buffer text), but no line break between blocks. Moving the cursor without Shift drops
   the selection ("Read unselected", after reading where it moved). Control+C copies the selection to the clipboard
   ("Copied to clipboard: …", the number of characters past 1024, "No selection" or "Unable to copy"), so pasting in a
   field later pastes it; in native selection mode the selection is the page's and Control+C reaches it instead. The

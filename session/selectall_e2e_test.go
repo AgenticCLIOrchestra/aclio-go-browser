@@ -35,7 +35,7 @@ func TestE2ESelectAll(t *testing.T) {
 
 // From NVDA's maxSelectionReportingLength (512 characters) on, NVDA says
 // how many characters were selected or unselected, not the text; NVDA's
-// text has no line break between blocks.
+// text has no line break between blocks (a <br>'s would count).
 func TestE2ESelectAllLong(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/long")

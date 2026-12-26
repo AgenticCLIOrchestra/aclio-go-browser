@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.420.1] - 2026-12-26
+
+### Fixed
+- NVDA now counts line breaks as NVDA does when choosing between reading a selection and saying how many characters it has (`len(text)` in speech's `_isSelectionShortEnoughToSpeak` and `_getSelectionMessageSpeech`: every code point counts, line feeds included). A focused text field's preselected text (`caretTextNVDA`) counts its line feeds, so a `<textarea>` with 511 a's and two line feeds selected says "selected 513 characters" at the default 512, where it was read aloud. NVDA+Shift+Up arrow counts a focused field's line feeds too. In browse mode (Shift with the arrow keys, Control+A, unselecting, NVDA+Shift+Up arrow) the count leaves out only the "\n" `flatText` puts between blocks, which add no character to NVDA's buffer. It keeps a `<br>`'s line break and a `<pre>`'s or a text field's line feeds, which gecko_ia2 keeps as buffer text (a node whose text holds `L'\n'` isn't unneeded space). The new `vbufLine.brk` marks a line that such a break ended, and `flatSeparators` / `flatLength` (`session/selection.go`) count with it. Each of consecutive `<br>`s counts (`vbufLine.moreBrk` keeps the breaks of the empty lines that are dropped). Document review's NVDA+F9 / NVDA+F10 and braille routing selections count the same way (`speakSelectionChangeIn`). The spoken text is unchanged (white space collapsed). Message windows, recognition results and the other documents that share `selectionMessage` count as before, and VoiceOver's feed is unchanged
+
+### Added
+- Tests: new `TestSelectionMessageConsecutiveBreaks` (two `<br>`s: 7 characters), `TestE2ESelection` also selects with NVDA+F9 / NVDA+F10 across a `<br>` ("5 characters selected"). `TestNVDAPreselectedTextLength` gains a textarea's line feeds (513 and 512 characters; short lines read with spaces). New `TestSelectionMessageLineBreaks` covers a `<br>`, a paragraph end and a `<pre>`'s line feed in the flat text, plus browse mode's count against a message window's. `TestE2ESelection` selects across a `<br>` ("4 characters selected" at 4) and on across a paragraph ("Two selected"), checks NVDA+Shift+Up arrow's "7 characters selected", and checks that VoiceOver says nothing. README updated
+
 ## [0.420.0] - 2026-12-26
 
 ### Fixed
@@ -5890,6 +5898,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.420.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.420.0...v0.420.1
 [0.420.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.419.0...v0.420.0
 [0.419.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.418.0...v0.419.0
 [0.418.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.417.1...v0.418.0
