@@ -170,21 +170,13 @@ func voSweetSpot(a *announcer, t *voTree) int {
 	return n
 }
 
-// voPageLoadSweet puts cur on the sweet spot of a's new document, after
-// its title and "web content" (voPageLoad), and says it; with
-// autoSpeak, VoiceOver reads from there to the end, its cursor ending on
-// the last item. It reports false, doing nothing, when the document has no
-// sweet spot VoiceOver finds among its items.
-func voPageLoadSweet(a *announcer, cur *voCursor) bool {
-	if _, sweet := voUserSpots(a); sweet == 0 {
-		return false
-	}
-	t, err := buildVoTree(a)
-	if err != nil || t.root < 0 {
-		return false
-	}
-	n := voSweetSpot(a, t)
-	if n < 0 {
+// voPageLoadSweet puts cur on node n (the sweet spot, found in t by
+// voSweetSpot) of a's new document, after its title and "web content"
+// (voPageLoad), and says it; with autoSpeak, VoiceOver reads from there to
+// the end, its cursor ending on the last item. It reports false, doing
+// nothing, when n is not among t's items.
+func voPageLoadSweet(a *announcer, cur *voCursor, t *voTree, n int) bool {
+	if t == nil || n < 0 {
 		return false
 	}
 	all := voFlat(t, t.root, nil)

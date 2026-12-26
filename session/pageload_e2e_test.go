@@ -421,6 +421,12 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Logo", "image", onPage("image")}) {
 		t.Errorf("VO+ArrowRight after loading at the sweet spot: NVDA %q, VoiceOver %q, want the image after it", nvda, vo)
 	}
+	// The summary counts the web spots after the sweet spot is found in
+	// the new document.
+	SetVoiceOverSpeakSummary(b, true)
+	load("loading Shop with a sweet spot and the summary on", []string{"Shop", "web content",
+		"The Shop page has 1 header 1 link 2 window spots 1 form control 2 web spots", "Fresh fruit daily. Order today."})
+	SetVoiceOverSpeakSummary(b, false)
 	// Another page and back: still the sweet spot, whatever Initial
 	// position is.
 	if nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/other")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Shop", "web content"}) {
