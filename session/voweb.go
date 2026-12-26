@@ -141,6 +141,9 @@ func voOptions(a *announcer) preset.VoiceOverOptions {
 		o.Controls = a.voControls
 		o.SpeechVerbosity = voSpeechVerbosity(a.voText)
 		o.Cursor = a.voByCursor
+		if a.voBraille {
+			o = voBrailleOptions(o)
+		}
 	}
 	return o
 }
@@ -926,4 +929,44 @@ func voGroupingStep(a *announcer, t *voTree, walk []int, item int, down bool) (i
 		}
 	}
 	return best, best >= 0
+}
+
+// voBrailleScope marks a as building braille (voOptions) until the returned
+// function is called.
+func voBrailleScope(a *announcer) func() {
+	was := a.voBraille
+	a.voBraille = true
+	return func() { a.voBraille = was }
+}
+
+// voBrailleOptions is o with the speech verbosity left out: VoiceOver's
+// braille has its own verbosity (Verbosity > Braille, High by default), so
+// neither the default speech verbosity nor a control's Low changes it.
+func voBrailleOptions(o preset.VoiceOverOptions) preset.VoiceOverOptions {
+	o.SpeechVerbosity = ""
+	if len(o.Controls) > 0 {
+		c := make(map[string]preset.VoiceOverControlSetting, len(o.Controls))
+		for k, v := range o.Controls {
+			if v.Verbosity == preset.VoiceOverControlLow {
+				v.Verbosity = preset.VoiceOverControlDefault
+			}
+			c[k] = v
+		}
+		o.Controls = c
+	}
+	return o
+}
+
+// voSpeechLow reports whether a's speech verbosity, or a control's, is Low,
+// so that its speech differs from braille's.
+func voSpeechLow(a *announcer) bool {
+	if voSpeechVerbosity(a.voText) == preset.VoiceOverSpeechVerbosityLow {
+		return true
+	}
+	for _, c := range a.voControls {
+		if c.Verbosity == preset.VoiceOverControlLow {
+			return true
+		}
+	}
+	return false
 }

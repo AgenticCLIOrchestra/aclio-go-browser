@@ -2088,7 +2088,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   `VoiceOverControlVerbosity` (`session.SetVoiceOverControlVerbosity`), keyed by control: `preset.VoiceOverControls`,
   named by VoiceOver's role words (button, checkbox, combo box, heading, image, link, menu item, pop-up button, radio
   button, slider, switch, tab, text, text field; text is static text, or a generic or paragraph with text, that
-  VoiceOver says without a role word, from AppleVis, medium-low confidence; its Custom parts are name and status, and
+  VoiceOver says without a role word (Chromium exposes generic and paragraph as AXGroup, so those count as text by inference, low confidence), from AppleVis, medium-low confidence; braille stays as at High; its Custom parts are name and status, and
   validation refuses content, type or an order without name). Apple's [Speech tab
   page](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac) says the tab sets "a verbosity level for
   items, such as apps, checkboxes, headings, images, and more", so headings and images are medium-high confidence;

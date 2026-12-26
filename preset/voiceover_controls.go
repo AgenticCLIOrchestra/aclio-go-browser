@@ -185,7 +185,10 @@ const (
 	VoiceOverControlTab         = "tab"
 	// VoiceOverControlText is text VoiceOver says without a role word:
 	// static text, or a generic or paragraph element with text (a <div
-	// onclick> "Open settings"; voIsText). AppleVis, "What does 'Clickable'
+	// onclick> "Open settings"; voIsText). Chromium gives only static text
+	// the static-text role; a generic or paragraph is an AXGroup with no
+	// role word, counted as text by inference (low confidence). AppleVis,
+	// "What does 'Clickable'
 	// mean" (https://www.applevis.com/forum/macos-mac-apps/what-does-clickable-mean),
 	// names it "Text" in Verbosity > Speech's list (medium-low confidence:
 	// user reports). Custom's parts for it are name and status: it has no
@@ -246,7 +249,9 @@ func voSaysClickable(e element, w wording) bool {
 
 // voIsText reports whether e is text VoiceOver says without a role word
 // (VoiceOverControlText): static text, a generic, or a paragraph, with a
-// name or text and no role word (an <img> or <canvas> kept as generic has
+// name or text and no role word. Only static text is VoiceOver's static-text
+// role in Chromium; a generic or paragraph is an AXGroup, counted as text by
+// inference from AppleVis (low confidence). (An <img> or <canvas> kept as generic has
 // one, as do a role description and Chromium's own roles VoiceOver names).
 func voIsText(e element) bool {
 	switch e.role {

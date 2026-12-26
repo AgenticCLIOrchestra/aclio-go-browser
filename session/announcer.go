@@ -65,6 +65,9 @@ type announcer struct {
 	// (voCursorFocus): the focus change is then spoken as the cursor reads
 	// its item (preset.VoiceOverOptions.Cursor), a link's name first.
 	voByCursor bool
+	// voBraille is set while VoiceOver's braille is built (vobraille.go):
+	// voOptions then words it as at High, whatever the speech verbosity.
+	voBraille bool
 	// nvdaMenu is the menu a menuStart moved NVDA's focus to (menustart.go),
 	// held while a.last is still it: the page's focus is then a.voLast's.
 	nvdaMenu *preset.FocusedElement
