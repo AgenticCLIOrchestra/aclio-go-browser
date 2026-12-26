@@ -573,6 +573,12 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 		return "NVDA closed its Elements List, back in the document."
 	}
 	st.elementsType = d.kind
+	// Chrome has the focus back as NVDA's window closes, before Activate or
+	// Move to report and move (ElementsListDialog.onAction): the focus the
+	// page moved to meanwhile is heard first.
+	if held, ok := releaseBackgroundFocus(st); ok && backgroundFocusMoved(held, a.last) {
+		focusAgainNVDA(a)
+	}
 	n := d.elements[d.selected].node
 	if button == ctlActivate {
 		if l, ok := buf.lineOf[n]; ok {
@@ -671,7 +677,18 @@ func returnToDocument(a *announcer, buf *vbuf) {
 		return
 	}
 	if movedAway {
-		defer focusAgainNVDA(a) // after the document and its line (event_treeInterceptor_gainFocus, then event_gainFocus)
+		// After the document and its line (event_treeInterceptor_gainFocus,
+		// then event_gainFocus): a switch to focus mode cancels speech
+		// ("a focus change should cause page reading to stop"), cutting
+		// them off.
+		from := len(a.said)
+		defer func() {
+			to := len(a.said)
+			focusAgainNVDA(a)
+			if modeOf(st) == action.NVDAModeFocus {
+				cutOffNVDA(a, from, to)
+			}
+		}()
 	}
 	var title string
 	_ = evalValue(a, `document.title`, &title)

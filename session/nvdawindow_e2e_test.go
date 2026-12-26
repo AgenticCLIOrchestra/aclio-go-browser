@@ -257,3 +257,39 @@ func countItem(items []string, item string) int {
 	}
 	return n
 }
+
+// Closing NVDA's window with the page's focus moved to a field meanwhile:
+// the document and its line are cut off by the switch to focus mode
+// (event_gainFocus cancels speech), and Move to hears the field first, then
+// moves the cursor to the element (ElementsListDialog.onAction closes first).
+func TestE2ENVDAWindowFocusAfterClose(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false)
+	const page = `<h1>Orders</h1><a href="#z">Zebra</a><label>Email <input id="e"></label>`
+	setUp := func() {
+		t.Helper()
+		do(t, b, js(`scrollTo(0, 0); document.activeElement && document.activeElement.blur(); document.body.innerHTML = `+fmt.Sprintf("%q", page)))
+		heardBoth(t, b, "", 500*time.Millisecond)
+		if NVDAMode(b) != action.NVDAModeBrowse {
+			browseStep(t, b, press("NVDA+Space"))
+		}
+		do(t, b, js(`setTimeout(() => document.getElementById('e').focus(), 700)`))
+		browseStep(t, b, press("NVDA+F7"))
+		heardBoth(t, b, "", 2000*time.Millisecond)
+		TakeAnnouncements(b)
+	}
+	setUp()
+	Perform(b, []action.Action{press("Escape")})
+	time.Sleep(300 * time.Millisecond)
+	said := TakeAnnouncements(b)
+	cut := false
+	for _, s := range said {
+		if s.Text == "Orders" {
+			cut = s.NVDACutOff
+		}
+	}
+	if !cut || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("Escape: want the line cut off and focus mode, got %+v (mode %s)", said, NVDAMode(b))
+	}
+}
