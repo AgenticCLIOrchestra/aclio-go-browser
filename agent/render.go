@@ -1577,9 +1577,9 @@ func nvdaModeGuide(p preset.Preset) string {
 	// The start page has had NVDA's first focus (session.StartPageFirstFocus).
 	start := fmt.Sprintf(`%q is the default.`, action.NVDAModeFocus)
 	if browse && set.EnableOnPageLoad {
-		start = fmt.Sprintf(`On the page you start on, NVDA is in %q mode, as
-on every page it meets, having spoken it as on a page load (below), or in
-%q mode if focus is in a field there.`, action.NVDAModeBrowse, action.NVDAModeFocus)
+		start = fmt.Sprintf(`NVDA puts the page you start on, as every page it meets,
+in %q mode by itself (%q mode if focus is in a field), having spoken it as on
+a page load (below); the snapshot says which mode it is in.`, action.NVDAModeBrowse, action.NVDAModeFocus)
 	}
 	text := fmt.Sprintf(`The %s action sets NVDA's mode: %s. %s NVDA's mode
 is NVDA's alone: VoiceOver, a separate program, stays on and keeps speaking
