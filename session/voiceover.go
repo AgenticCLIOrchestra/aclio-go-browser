@@ -5318,12 +5318,12 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 // pointerdown was cancelled), pointerup, mouseup, click. The emulated
 // menu's mousedown listener (selectmenu.go) opens the dropdown, or closes
 // it when open, as Blink's mousedown default handler does; a page that
-// cancels pointerdown or mousedown keeps it shut. A disabled select (it
+// cancels pointerdown or mousedown keeps it shut. A disabled select (also in a disabled fieldset; it
 // can't be focused) is clicked as before.
 const voActivateJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (!el) return;
-  if (el instanceof HTMLSelectElement && !el.disabled) {
+  if (el instanceof HTMLSelectElement && !el.matches(':disabled')) {
     el.focus();
     ` + simulatedClickJS + `
     return;
