@@ -227,8 +227,8 @@ type Preset struct {
     VoiceOverMovingCursor   preset.VoiceOverMovingCursor   // "When moving the cursor": "speak text the cursor passes" (default), "speak text to the right of the cursor"
     VoiceOverMisspelled     preset.VoiceOverMisspelled     // "When encountering a misspelled word": "do nothing" (default), "play tone", "speak attributes", "change pitch"
     VoiceOverNumbers        preset.VoiceOverNumbers        // "Read numbers as": "words" (default), "digits"
-    VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High, but Low doesn't name an activity as a website switches to it)
-    VoiceOverControlVerbosity map[string]preset.VoiceOverControlSetting // Speech > "Additional options", by control ("checkbox", "radio button", "button", "link", "text field", "pop-up button", "heading", "image", …): Verbosity "default" (default), "low", "medium", "high" (kept; speech stays as at High) or "custom" with an Order of VoiceOver's parts "name", "status", "content", "type" ("role" and "value" accepted as aliases of type and content)
+    VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High, but Low doesn't name an activity as a website switches to it and, for a control at Default, leaves out a radio button's selection state and "clickable" on text; Medium speaks as High)
+    VoiceOverControlVerbosity map[string]preset.VoiceOverControlSetting // Speech > "Additional options", by control ("checkbox", "radio button", "button", "link", "text field", "pop-up button", "heading", "image", "text", …): Verbosity "default" (default), "low", "medium", "high" (kept, winning over the default level; speech stays as at High, but a radio button at Low leaves out its selection state and text at Low "clickable") or "custom" with an Order of VoiceOver's parts "name", "status", "content", "type" ("role" and "value" accepted as aliases of type and content)
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -2071,14 +2071,25 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   working, press VO-V"); High is the default ("By default, VoiceOver provides a high level of detail",
   [vo27984](https://support.apple.com/guide/voiceover/vo27984/mac)). The one thing Apple documents Low leaving out is
   the activity's name as a website switches to it (VoiceOver "identifies the activity (if verbosity is set to Medium
-  or High)"; see VoiceOver's Activities). Apple doesn't say what else Medium or Low leave out, so the level is kept
-  (`voSpeechVerbosity`, the one place to add the omissions from evidence) but speech stays as at High otherwise; the
+  or High)"; see VoiceOver's Activities). Users report two more, for a control at Default (medium-low confidence: user
+  reports on AppleVis, not Apple): at Low VoiceOver doesn't say a radio button's selection state ("by default,
+  VoiceOver doesn't announce the status of radio buttons when verbosity is set to Low", [Radio Button Status on Mac
+  with Low Verbosity](https://www.applevis.com/forum/macos-mac-apps/radio-button-status-mac-low-verbosity)): Tab onto
+  a checked one says "Express", "radio button", "1 of 3", with no "selected" or "unselected", on focus, on the
+  VoiceOver cursor and after checking one; nor "clickable" on text ([What does 'Clickable'
+  mean](https://www.applevis.com/forum/macos-mac-apps/what-does-clickable-mean): setting the Text control to Low drops
+  it; one commenter remembers the opposite): `<div tabindex=0 onclick>Open settings</div>` says "Open settings" alone.
+  No source says what Medium leaves out, or what else Low does, so the level is kept (`voSpeechVerbosity`, the place to
+  add the omissions from evidence; `voOptions` passes it to preset's `voControlLow` as `VoiceOverOptions.SpeechVerbosity`)
+  and speech stays as at High otherwise; the
   result of selecting Medium or Low says so, as does the agent's prompt. The preset sets it as
   `VoiceOverSpeechVerbosity` (`session.SetVoiceOverSpeechVerbosity`). Its "Additional options" ("Display a list of
   controls for which you can individually set a verbosity level ... (Default, Low, Medium, or High)") are the preset's
   `VoiceOverControlVerbosity` (`session.SetVoiceOverControlVerbosity`), keyed by control: `preset.VoiceOverControls`,
   named by VoiceOver's role words (button, checkbox, combo box, heading, image, link, menu item, pop-up button, radio
-  button, slider, switch, tab, text field). Apple's [Speech tab
+  button, slider, switch, tab, text, text field; text is static text, or a generic or paragraph with text, that
+  VoiceOver says without a role word, from AppleVis, medium-low confidence; its Custom parts are name and status, and
+  validation refuses content, type or an order without name). Apple's [Speech tab
   page](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac) says the tab sets "a verbosity level for
   items, such as apps, checkboxes, headings, images, and more", so headings and images are medium-high confidence;
   the other form controls are low confidence, since Apple names no more. A heading is any `heading` role (its type
@@ -2089,7 +2100,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   AppleVis lists the parts only in general). VO+Command+H or the rotor's Headings list onto `<h2>Pricing</h2>` with
   type, name says "heading level 2", "Pricing"; an image with name alone says its alt text alone. voSayLast's "Last
   heading" keeps its own "heading level 1", name order whatever the heading's Custom order. A control's level is kept
-  like the default level (Default follows it), and speech stays as at High. Custom ("To customize or reorder the
+  like the default level (Default follows it; a control's own level wins: a radio button at Medium with the default at
+  Low says "selected" again, text at Medium keeps "clickable"), and speech stays as at High but for a radio button's
+  selection state and text's "clickable" at Low. Custom ("To customize or reorder the
   information VoiceOver provides (for example, to hear Status first), choose Custom") takes an `Order`
   of the parts in VoiceOver's own list, as AppleVis's [verbosity guide for macOS Sequoia
   15.3](https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) gives it (reordered with Command-Up

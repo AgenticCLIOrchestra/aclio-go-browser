@@ -16,9 +16,12 @@ import (
 // it is open, reaching neither the page nor NVDA. Typing echo Words then
 // echoes only "hi" for "hi "; Speak Cap says "cap H"; Deleting Text Do Nothing
 // says nothing for Backspace. The first list, Verbosity (the default speech
-// verbosity), keeps Medium, the result saying speech stays as at High. The six lists of votext.go take effect: numbers
-// as digits, repeated punctuation counted, "misspelled", the character right
-// of the caret, the indentation level. NVDA's echo is unchanged throughout.
+// verbosity), keeps Medium, the result saying speech stays as at High; Low
+// leaves out a radio button's selection state and "clickable" on text, unless
+// the control's own level is above Low. The six lists of votext.go take
+// effect: numbers as digits, repeated punctuation counted, "misspelled", the
+// character right of the caret, the indentation level. NVDA's echo is
+// unchanged throughout.
 func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, editingServer(t), "/edit")
@@ -364,9 +367,86 @@ CSS.highlights.set('spelling', h);
 	}
 	vo("open", []string{"Verbosity", "High"}, "VO+V")
 	_, _, results = browseStep(t, b, press("Space"))
-	if r := strings.Join(results, " "); !strings.Contains(r, "Per-control levels (Additional options) are kept: link low; their speech too is as at High.") ||
+	if r := strings.Join(results, " "); !strings.Contains(r, "Per-control levels (Additional options) are kept: link low; their speech too is as at High, but a radio button at Low") ||
 		!strings.Contains(r, "Per-control custom orders (Additional options) apply, whatever this level: checkbox (status, name);") {
 		t.Errorf("Space on Verbosity: result %q doesn't name the per-control settings", r)
 	}
 	vo("close", nil, "Escape")
+
+	// Low (AppleVis, medium-low confidence): a radio button says no
+	// selection state, by Tab, and text says no "clickable", by Tab and
+	// VO+ArrowRight. The control's own level wins over the default: a radio
+	// button at Medium says "selected" again, text at Medium keeps
+	// "clickable", text at Low drops it with the default at High. NVDA is
+	// unchanged throughout.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Low</title>
+<button id="start">Start</button>
+<div tabindex="0" id="open" onclick="document.title = 'Opened'">Open settings</div>
+<div role="radiogroup" aria-label="Shipping">
+<input type="radio" name="s" aria-label="Express" checked>
+<input type="radio" name="s" aria-label="Standard">
+<input type="radio" name="s" aria-label="Pickup">
+</div>`), "/")
+	type lowSpeech struct{ cursorVO, divVO, radioVO, cursorNVDA, divNVDA, radioNVDA []string }
+	walk := func() lowSpeech {
+		t.Helper()
+		var s lowSpeech
+		focus("#start")
+		s.cursorNVDA, s.cursorVO, _ = browseStep(t, b, press("VO+ArrowRight"))
+		focus("#start")
+		s.divNVDA, s.divVO, _ = browseStep(t, b, press("Tab"))
+		s.radioNVDA, s.radioVO, _ = browseStep(t, b, press("Tab"))
+		return s
+	}
+	without := func(said []string, word string) []string {
+		return slices.DeleteFunc(slices.Clone(said), func(s string) bool { return s == word })
+	}
+	high := walk()
+	clickable := []string{"Open settings", "clickable"}
+	if !reflect.DeepEqual(high.cursorVO, clickable) || !reflect.DeepEqual(high.divVO, clickable) {
+		t.Errorf("High: VO+ArrowRight %q, Tab %q, want %q", high.cursorVO, high.divVO, clickable)
+	}
+	if want := []string{"Express", "selected", "radio button", "1 of 3"}; !starts(high.radioVO[max(slices.Index(high.radioVO, "Express"), 0):], want) {
+		t.Errorf("High: Tab onto the radio button: VoiceOver %q, want it to hold %q", high.radioVO, want)
+	}
+	sameNVDA := func(label string, s lowSpeech) {
+		t.Helper()
+		if !reflect.DeepEqual(s.cursorNVDA, high.cursorNVDA) || !reflect.DeepEqual(s.divNVDA, high.divNVDA) || !reflect.DeepEqual(s.radioNVDA, high.radioNVDA) {
+			t.Errorf("%s: NVDA %q, %q, %q, want %q, %q, %q as at High", label, s.cursorNVDA, s.divNVDA, s.radioNVDA, high.cursorNVDA, high.divNVDA, high.radioNVDA)
+		}
+	}
+	vo("open", []string{"Verbosity", "High"}, "VO+V")
+	vo("medium", []string{"Medium"}, "ArrowDown")
+	vo("low", []string{"Low"}, "ArrowDown")
+	_, _, results = browseStep(t, b, press("Space"))
+	if r := strings.Join(results, " "); !strings.Contains(r, `set Verbosity to "Low"`) || !strings.Contains(r, "a radio button's selection state") || !strings.Contains(r, `"clickable" on text`) {
+		t.Errorf("Space on Low: result %q doesn't say what Low leaves out", r)
+	}
+	vo("close", nil, "Escape")
+	low := walk()
+	if want := []string{"Open settings"}; !reflect.DeepEqual(low.cursorVO, want) || !reflect.DeepEqual(low.divVO, want) {
+		t.Errorf("Low: VO+ArrowRight %q, Tab %q, want %q", low.cursorVO, low.divVO, want)
+	}
+	if want := without(high.radioVO, "selected"); !reflect.DeepEqual(low.radioVO, want) {
+		t.Errorf("Low: Tab onto the radio button: VoiceOver %q, want %q", low.radioVO, want)
+	}
+	sameNVDA("Low", low)
+	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlRadioButton: {Verbosity: preset.VoiceOverControlMedium},
+		preset.VoiceOverControlText:        {Verbosity: preset.VoiceOverControlMedium},
+	})
+	medium := walk()
+	if !reflect.DeepEqual(medium.cursorVO, clickable) || !reflect.DeepEqual(medium.divVO, clickable) || !reflect.DeepEqual(medium.radioVO, high.radioVO) {
+		t.Errorf("default Low, radio button and text Medium: VoiceOver %q, %q, %q, want %q, %q, %q as at High", medium.cursorVO, medium.divVO, medium.radioVO, clickable, clickable, high.radioVO)
+	}
+	sameNVDA("controls Medium", medium)
+	SetVoiceOverSpeechVerbosity(b, preset.VoiceOverSpeechVerbosityHigh)
+	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlText: {Verbosity: preset.VoiceOverControlLow},
+	})
+	textLow := walk()
+	if want := []string{"Open settings"}; !reflect.DeepEqual(textLow.cursorVO, want) || !reflect.DeepEqual(textLow.divVO, want) || !reflect.DeepEqual(textLow.radioVO, high.radioVO) {
+		t.Errorf("text Low: VoiceOver %q, %q, %q, want %q, %q, %q", textLow.cursorVO, textLow.divVO, textLow.radioVO, want, want, high.radioVO)
+	}
+	sameNVDA("text Low", textLow)
 }

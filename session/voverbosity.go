@@ -60,11 +60,15 @@ import (
 // VoiceOverSpeechVerbosity sets. The one thing Apple documents Low leaving
 // out is the activity's name as a website switches to it (voactivity.go:
 // "VoiceOver identifies the activity (if verbosity is set to Medium or
-// High)"); otherwise Apple doesn't say what Medium or Low leave out, so
-// speech stays as at High (voSpeechVerbosity). Its "Additional
-// options" set a level per control (SetVoiceOverControlVerbosity,
-// voControlVerbosity), kept the same way; a control's Custom order is
-// applied to its focus speech and its rotor and Item Chooser entry.
+// High)"). Users report two more (AppleVis; medium-low confidence): at Low
+// VoiceOver doesn't say a radio button's selection state ("Radio Button
+// Status on Mac with Low Verbosity"), nor "clickable" on text ("What does
+// 'Clickable' mean"). Both go by a control's effective level: its own in
+// "Additional options" (SetVoiceOverControlVerbosity, voControlVerbosity),
+// else the default (voSpeechVerbosity, passed to preset in voOptions;
+// preset's voControlLow applies them). No source says what Medium leaves
+// out, so it speaks as at High, as Low does otherwise. A control's Custom
+// order is applied to its focus speech and its rotor and Item Chooser entry.
 //
 // The rotor (Apple's "Hear punctuation", "Change typing echo", and "To use
 // the Verbosity rotor to change the default verbosity level while working,
@@ -115,10 +119,13 @@ type voTextSettings struct {
 // unset. It is the one place that reads the setting. Apple documents one
 // thing Low leaves out: the activity's name as a website switches to it
 // ("VoiceOver identifies the activity (if verbosity is set to Medium or
-// High)": voSiteActivitySaid). Otherwise Apple doesn't say what Medium or
-// Low leave out ("Choose the default verbosity level—High, Medium, or
-// Low—for items on the screen"), so nothing else speaks otherwise for them
-// yet. What they omit, once documented, goes through here.
+// High)": voSiteActivitySaid). Users report two more (AppleVis, medium-low
+// confidence), for a control at Default (voOptions passes the level to
+// preset's voControlLow): a radio button's selection state and "clickable"
+// on text. Otherwise no source says what Medium or Low leave out ("Choose
+// the default verbosity level—High, Medium, or Low—for items on the
+// screen"), so nothing else speaks otherwise for them yet. What they omit,
+// once documented, goes through here.
 func voSpeechVerbosity(s voTextSettings) preset.VoiceOverSpeechVerbosity {
 	if s.speech == "" {
 		return preset.VoiceOverSpeechVerbosityHigh
@@ -127,23 +134,26 @@ func voSpeechVerbosity(s voTextSettings) preset.VoiceOverSpeechVerbosity {
 }
 
 // voSpeechVerbosityNote is what a result adds when the speech verbosity is
-// set below High: the level is kept, but speech is as at High, but for Low
-// leaving out the activity's name as a website switches to it.
+// set below High: the level is kept, and speech is as at High, but for Low
+// leaving out the activity's name as a website switches to it, a radio
+// button's selection state and "clickable" on text.
 func voSpeechVerbosityNote(s voTextSettings) string {
 	switch voSpeechVerbosity(s) {
 	case preset.VoiceOverSpeechVerbosityHigh:
 		return ""
 	case preset.VoiceOverSpeechVerbosityLow:
-		return " The level is set; this simulation speaks as at High but for one thing Apple documents: at Low, VoiceOver doesn't name a VoiceOver activity as a website switches to it. Apple doesn't document what else Low leaves out, so otherwise unchanged speech is not a defect of the page."
+		return ` The level is set; this simulation speaks as at High but for what is documented or reported: at Low, VoiceOver doesn't name a VoiceOver activity as a website switches to it (Apple), and leaves out a radio button's selection state ("selected" / "unselected") and "clickable" on text (user reports), unless that control's own level in Additional options is above Low. Nothing else documents what Low leaves out, so otherwise unchanged speech is not a defect of the page.`
 	}
-	return " The level is set, but this simulation still speaks as at High: Apple doesn't document what Medium leaves out (it still names a VoiceOver activity as a website switches to it, as High does), so unchanged speech is not a defect of the page."
+	return " The level is set, but this simulation still speaks as at High: no source says what Medium leaves out (it still names a VoiceOver activity as a website switches to it, says a radio button's selection state and \"clickable\" on text, as High does), so unchanged speech is not a defect of the page."
 }
 
 // SetVoiceOverSpeechVerbosity sets VoiceOver Utility's Verbosity > Speech >
 // "Default Speech Verbosity" for b (preset.Preset's VoiceOverSpeechVerbosity;
 // "" is High, the default). Speech stays as at High for each level
 // (voSpeechVerbosity), but for Low leaving out the activity's name as a
-// website switches to it (voSiteActivitySaid). NVDA is unaffected.
+// website switches to it (voSiteActivitySaid), and, for a control at
+// Default, a radio button's selection state and "clickable" on text
+// (preset's voControlLow). NVDA is unaffected.
 func SetVoiceOverSpeechVerbosity(b *Browser, v preset.VoiceOverSpeechVerbosity) {
 	setVoiceOverText(b, func(s *voTextSettings) { s.speech = v })
 }
@@ -152,8 +162,10 @@ func SetVoiceOverSpeechVerbosity(b *Browser, v preset.VoiceOverSpeechVerbosity) 
 // "Additional options" for b (preset.Preset's VoiceOverControlVerbosity, by
 // control; nil keeps every control at Default): "a list of controls for
 // which you can individually set a verbosity level". A control's Low,
-// Medium or High is kept (voControlVerbosity) but speech stays as at High,
-// as for the default level; Custom says the control's parts in its order,
+// Medium or High is kept (voControlVerbosity) and speech stays as at High,
+// as for the default level, but for a radio button at Low leaving out its
+// selection state and text at Low leaving out "clickable" (its own level
+// wins over the default's either way); Custom says the control's parts in its order,
 // as focus reaches it and in the rotor and Item Chooser (voOptions). NVDA is
 // unaffected.
 func SetVoiceOverControlVerbosity(b *Browser, c map[string]preset.VoiceOverControlSetting) {
@@ -169,9 +181,10 @@ func SetVoiceOverControlVerbosity(b *Browser, c map[string]preset.VoiceOverContr
 // voControlVerbosity is the verbosity VoiceOver keeps for control (one of
 // preset.VoiceOverControls) under controls and the text settings s: its own
 // level, or for Default the default speech verbosity (voSpeechVerbosity);
-// Custom for a custom order. Like voSpeechVerbosity, it is the one place
-// that reads a control's level: Apple doesn't say what Medium or Low leave
-// out, so speech stays as at High for them.
+// Custom for a custom order. It names the level in results; speech gets it
+// from preset's voControlLow, which works it out the same way from
+// voOptions (Low leaves out a radio button's selection state and "clickable"
+// on text; otherwise speech stays as at High).
 func voControlVerbosity(s voTextSettings, controls map[string]preset.VoiceOverControlSetting, control string) preset.VoiceOverControlLevel {
 	switch l := controls[control].Verbosity; l {
 	case "", preset.VoiceOverControlDefault:
@@ -206,7 +219,7 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 	}
 	note := ""
 	if len(lower) > 0 {
-		note += fmt.Sprintf(" Per-control levels (Additional options) are kept: %s; their speech too is as at High.", strings.Join(lower, ", "))
+		note += fmt.Sprintf(" Per-control levels (Additional options) are kept: %s; their speech too is as at High, but a radio button at Low leaves out its selection state and text at Low \"clickable\".", strings.Join(lower, ", "))
 	}
 	if len(custom) > 0 {
 		note += fmt.Sprintf(" Per-control custom orders (Additional options) apply, whatever this level: %s; a part not listed isn't said, and position, description and key shortcuts follow.", strings.Join(custom, "; "))

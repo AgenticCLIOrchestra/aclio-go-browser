@@ -131,13 +131,15 @@ func voWebOf(a *announcer) voWebSettings {
 }
 
 // voOptions is a's VoiceOver's settings for focus speech
-// (preset.AnnounceWith), read as the VoiceOver cursor reads its item while
-// the cursor moves focus (announcer.voByCursor).
+// (preset.AnnounceWith), its default speech verbosity among them (a
+// control's level at Default, voSpeechVerbosity), read as the VoiceOver
+// cursor reads its item while the cursor moves focus (announcer.voByCursor).
 func voOptions(a *announcer) preset.VoiceOverOptions {
 	o := preset.VoiceOverOptions{RowColumnNumbersOff: voWebOf(a).numbersOff}
 	if a != nil {
 		o.TableRowHeaderOff = a.voAnnounce.rowHeaderOff
 		o.Controls = a.voControls
+		o.SpeechVerbosity = voSpeechVerbosity(a.voText)
 		o.Cursor = a.voByCursor
 	}
 	return o

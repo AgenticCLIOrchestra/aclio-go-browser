@@ -668,11 +668,13 @@ Typing Echo, Text Attributes, Capitals, Deleting Text, Links, Repeated
 Punctuation, Repeated Spaces, Line Indentation, Moving the Cursor, Misspelled
 Words, Numbers), ArrowUp / ArrowDown say each value, Space (or Return) selects
 the one said, for the rest of the session, and Escape closes it. Keys go to
-it, not the page, until it closes. Verbosity Medium or Low is kept, but this
-simulation still speaks as at High (Apple doesn't document what they leave
-out), so unchanged speech after it is not a defect of the page; the one
-difference is that at Low VoiceOver doesn't name an activity as a website
-switches to it.`
+it, not the page, until it closes. Verbosity Medium or Low is kept, and this
+simulation speaks as at High but for what is documented or reported at Low:
+VoiceOver doesn't name an activity as a website switches to it, doesn't say a
+radio button's selection state ("selected" / "unselected") and doesn't say
+"clickable" on text (a control's own level in Additional options, when not
+Default, wins over this one). No source says what Medium leaves out, so
+unchanged speech after it is not a defect of the page.`
 
 // voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings
 // and its default speech verbosity p sets to something other than
@@ -681,9 +683,9 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverSpeechVerbosity {
 	case preset.VoiceOverSpeechVerbosityMedium:
-		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
+		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (no source says what Medium leaves out): unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
 	case preset.VoiceOverSpeechVerbosityLow:
-		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (Apple doesn't document what the lower levels leave out) but for one thing: VoiceOver doesn't name an activity as a website switches to it. Unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
+		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" but for what is documented or reported at Low: VoiceOver doesn't name an activity as a website switches to it, and, for a control at Default, doesn't say a radio button's selection state ("selected" / "unselected") or "clickable" on text. Nothing else documents what Low leaves out, so otherwise unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
 	}
 	lines = append(lines, voiceOverControlDiffLines(p)...)
 	switch p.VoiceOverTypingEcho {
@@ -765,7 +767,8 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 // voiceOverControlDiffLines says which controls p sets a verbosity of their
 // own for in VoiceOver's Verbosity > Speech > "Additional options", in
 // preset.VoiceOverControls' order: a custom order as it is spoken, a Low or
-// Medium level as kept but spoken as at High. Default and High say nothing.
+// Medium level as kept but spoken as at High, but for what a radio button and
+// text leave out at Low. Default and High say nothing.
 func voiceOverControlDiffLines(p preset.Preset) []string {
 	var lines []string
 	for _, c := range preset.VoiceOverControls() {
@@ -781,7 +784,16 @@ func voiceOverControlDiffLines(p preset.Preset) []string {
 			}
 			lines = append(lines, fmt.Sprintf(`VoiceOver speaks %s in a custom order (Additional options): %s (VoiceOver's parts: name, status, content, type), as focus or the VoiceOver cursor reaches it, then its position, description and key shortcuts, which aren't parts and are always said; the rotor and Item Chooser list its name and type (role word) in that order. A part not listed isn't said; content applies only to a link, text field or text area.`, withArticle(c), strings.Join(parts, ", ")))
 		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:
-			lines = append(lines, fmt.Sprintf(`VoiceOver's speech verbosity for %s is %q (Additional options), but this simulation speaks it as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, withArticle(c), set.Verbosity))
+			omit := ""
+			if set.Verbosity == preset.VoiceOverControlLow {
+				switch c {
+				case preset.VoiceOverControlRadioButton:
+					omit = ` but for its selection state ("selected" / "unselected"), which VoiceOver leaves out at Low`
+				case preset.VoiceOverControlText:
+					omit = ` but for "clickable", which VoiceOver leaves out at Low`
+				}
+			}
+			lines = append(lines, fmt.Sprintf(`VoiceOver's speech verbosity for %s is %q (Additional options), but this simulation speaks it as at "high"%s (no source says what else the lower levels leave out): unchanged speech is not a defect of the page.`, withArticle(c), set.Verbosity, omit))
 		}
 	}
 	return lines
@@ -1799,8 +1811,12 @@ func nvdaMathGuide(s preset.NVDASettings) string {
 }
 
 // withArticle is the control c of preset.VoiceOverControls with its
-// indefinite article: "an image", "a checkbox".
+// indefinite article: "an image", "a checkbox"; text, a mass noun, as
+// "text (static text said without a role word)".
 func withArticle(c string) string {
+	if c == preset.VoiceOverControlText {
+		return "text (static text said without a role word)"
+	}
 	if strings.IndexByte("aeiou", c[0]) >= 0 {
 		return "an " + c
 	}

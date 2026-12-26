@@ -62,15 +62,22 @@ func TestAnnounceFull(t *testing.T) {
 		t.Errorf("Announce textarea, VoiceOver cursor =\n%q\nwant\n%q", got, want)
 	}
 	// Per-control settings that aren't Custom, or another control's Custom,
-	// keep the default order.
+	// keep the default order; Medium keeps a radio button's state.
 	o := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
-		VoiceOverControlRadioButton: {Verbosity: VoiceOverControlLow},
+		VoiceOverControlRadioButton: {Verbosity: VoiceOverControlMedium},
 		VoiceOverControlCheckbox:    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartType}},
 	}}
 	got = AnnounceWith(radioAsc(), nil, "", o)
 	want = []string{"Ascending", "selected", "radio button", "1 of 2", "Sort by", "group", "Prefs", "form"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("AnnounceWith other controls' settings =\n%q\nwant\n%q", got, want)
+	}
+	// At Low (AppleVis) a radio button leaves out its selection state.
+	o.Controls[VoiceOverControlRadioButton] = VoiceOverControlSetting{Verbosity: VoiceOverControlLow}
+	got = AnnounceWith(radioAsc(), nil, "", o)
+	want = []string{"Ascending", "radio button", "1 of 2", "Sort by", "group", "Prefs", "form"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("AnnounceWith radio button at Low =\n%q\nwant\n%q", got, want)
 	}
 }
 
@@ -175,6 +182,16 @@ func TestAnnounceCustomOrder(t *testing.T) {
 		{"clickable, no status", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 8, VoiceOverClickable: true},
 			custom(VoiceOverControlLink, VoiceOverPartType, VoiceOverPartName),
 			[]string{"link", "Home"}},
+		// Text (a <div onclick> said without a role word): its parts are
+		// name and status. Custom isn't Low, so it keeps "clickable", even
+		// with the default speech verbosity at Low.
+		{"text, status first", &FocusedElement{Role: ptr("generic"), Name: ptr("Open settings"), NodeID: 9, VoiceOverClickable: true},
+			VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow, Controls: map[string]VoiceOverControlSetting{
+				VoiceOverControlText: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName}}}},
+			[]string{"clickable", "Open settings"}},
+		{"text, no status", &FocusedElement{Role: ptr("generic"), Name: ptr("Open settings"), NodeID: 9, VoiceOverClickable: true},
+			custom(VoiceOverControlText, VoiceOverPartName),
+			[]string{"Open settings"}},
 		// Content applies only to links, text fields and text areas: a
 		// <select>'s value stays before its name, as by default, and Content
 		// is ignored.
@@ -888,6 +905,79 @@ func TestVoiceOverSaysControlAgain(t *testing.T) {
 		if got := Announce(fe(c.cur), fe(c.before), c.lang); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s = %q, want %q", c.name, got, c.want)
 		}
+	}
+	// At Low (AppleVis) a radio button checked in place says no selection
+	// state, but its other states; its own Medium says it again. A checkbox
+	// keeps its state.
+	low := VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow}
+	medium := VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow, Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlRadioButton: {Verbosity: VoiceOverControlMedium}}}
+	for _, c := range []struct {
+		name        string
+		role        string
+		o           VoiceOverOptions
+		before, cur AXState
+		want        []string
+	}{
+		{"radio at Low", "radio", low, AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"Bold", "radio button"}},
+		{"radio unchecked at Low", "radio", low, AXState{Checked: ptr("true")}, AXState{Checked: ptr("false")}, []string{"Bold", "radio button"}},
+		{"radio checked and invalid at Low", "radio", low, AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Invalid: ptr("true")}, []string{"Bold", "radio button", "invalid data"}},
+		{"radio at Medium, default Low", "radio", medium, AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"selected", "Bold", "radio button"}},
+		{"checkbox at Low", "checkbox", low, AXState{Checked: ptr("false")}, AXState{Checked: ptr("true")}, []string{"checked", "Bold", "checkbox"}},
+	} {
+		fe := func(st AXState) *FocusedElement {
+			return &FocusedElement{Role: ptr(c.role), Name: ptr("Bold"), NodeID: 7, AXState: st, Context: ctx}
+		}
+		if got := AnnounceWith(fe(c.cur), fe(c.before), "", c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// At an effective level of Low (the radio button control's own, else the
+// default speech verbosity) VoiceOver leaves out a radio button's
+// "selected" / "unselected" (AppleVis, "Radio Button Status on Mac with Low
+// Verbosity"), on focus and on the VoiceOver cursor, keeping its name, role,
+// position, description and other states. Medium and High keep it, and
+// NVDA's speech doesn't change.
+func TestAnnounceVoiceOverLowRadio(t *testing.T) {
+	express := func(checked string) *FocusedElement {
+		return &FocusedElement{Role: ptr("radio"), Name: ptr("Express"), NodeID: 4, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3,
+			Description: ptr("Next day"), AXState: AXState{Checked: ptr(checked), Required: true, Invalid: ptr("true"), Disabled: true}}
+	}
+	controls := func(l VoiceOverControlLevel) map[string]VoiceOverControlSetting {
+		return map[string]VoiceOverControlSetting{VoiceOverControlRadioButton: {Verbosity: l}}
+	}
+	for _, c := range []struct {
+		name    string
+		checked string
+		o       VoiceOverOptions
+		state   bool
+	}{
+		{"default High", "true", VoiceOverOptions{}, true},
+		{"default Medium", "true", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityMedium}, true},
+		{"default Low", "true", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow}, false},
+		{"default Low, unchecked", "false", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow}, false},
+		{"default Low, cursor", "true", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow, Cursor: true}, false},
+		{"default Low, control Default", "true", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow, Controls: controls(VoiceOverControlDefault)}, false},
+		{"default Low, control Medium", "true", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow, Controls: controls(VoiceOverControlMedium)}, true},
+		{"default Low, control High", "true", VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow, Controls: controls(VoiceOverControlHigh)}, true},
+		{"default High, control Low", "false", VoiceOverOptions{Controls: controls(VoiceOverControlLow)}, false},
+	} {
+		got := AnnounceWith(express(c.checked), nil, "", c.o)
+		word := map[string]string{"true": "selected", "false": "unselected"}[c.checked]
+		want := []string{"Express", word, "required", "invalid data", "dimmed", "radio button", "1 of 3", "Next day"}
+		if !c.state {
+			want = slices.Delete(want, 1, 2)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %q, want %q", c.name, got, want)
+		}
+	}
+	// NVDA hears the same whatever VoiceOver's levels.
+	low := VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityLow}
+	if got, want := AnnounceEachSinceWith(express("true"), nil, express("true"), nil, "", low, nil, nil), AnnounceAll(express("true"), nil, "", nil, nil); !reflect.DeepEqual(NVDASaid(got), NVDASaid(want)) {
+		t.Errorf("NVDA at VoiceOver's Low = %q, want %q", NVDASaid(got), NVDASaid(want))
 	}
 }
 
@@ -1795,6 +1885,43 @@ func TestAnnounceVoiceOverClickable(t *testing.T) {
 	}
 	if got := VoiceOverItem(DefaultLanguage, BrowseField{Role: "generic", Name: "Open settings", Clickable: true}); got != "Open settings" {
 		t.Errorf("Item Chooser = %q, want \"Open settings\"", got)
+	}
+
+	// Text (VoiceOverControlText) at an effective level of Low leaves out
+	// "clickable" (AppleVis, "What does 'Clickable' mean"), on focus and on
+	// the VoiceOver cursor; the text control's own level wins over the
+	// default. A heading or button keeps it; NVDA doesn't change.
+	text := func(l VoiceOverControlLevel) map[string]VoiceOverControlSetting {
+		return map[string]VoiceOverControlSetting{VoiceOverControlText: {Verbosity: l}}
+	}
+	lowDefault := VoiceOverSpeechVerbosityLow
+	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 6, VoiceOverClickable: true}
+	for _, c := range []struct {
+		name string
+		fe   *FocusedElement
+		o    VoiceOverOptions
+		want []string
+	}{
+		{"text Low", div, VoiceOverOptions{Controls: text(VoiceOverControlLow)}, []string{"Open settings"}},
+		{"text Low, cursor", div, VoiceOverOptions{Controls: text(VoiceOverControlLow), Cursor: true}, []string{"Open settings"}},
+		{"default Low", div, VoiceOverOptions{SpeechVerbosity: lowDefault}, []string{"Open settings"}},
+		{"default Low, text Medium", div, VoiceOverOptions{SpeechVerbosity: lowDefault, Controls: text(VoiceOverControlMedium)}, []string{"Open settings", "clickable"}},
+		{"default Medium", div, VoiceOverOptions{SpeechVerbosity: VoiceOverSpeechVerbosityMedium}, []string{"Open settings", "clickable"}},
+		{"default High", div, VoiceOverOptions{}, []string{"Open settings", "clickable"}},
+		{"paragraph default Low", &FocusedElement{Role: ptr("paragraph"), Name: ptr("Read on"), NodeID: 7, VoiceOverClickable: true},
+			VoiceOverOptions{SpeechVerbosity: lowDefault}, []string{"Read on"}},
+		{"active descendant default Low", ad, VoiceOverOptions{SpeechVerbosity: lowDefault}, []string{"Apple"}},
+		{"button default Low", btn, VoiceOverOptions{SpeechVerbosity: lowDefault}, []string{"Go", "button", "clickable"}},
+		{"heading default Low", h, VoiceOverOptions{SpeechVerbosity: lowDefault}, []string{"Title", "heading level 2", "clickable"}},
+		{"list item default Low", li, VoiceOverOptions{SpeechVerbosity: lowDefault}, []string{"Item", "clickable", "1 of 2", "More"}},
+	} {
+		if got := AnnounceWith(c.fe, nil, DefaultLanguage, c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.name, got, c.want)
+		}
+	}
+	low := VoiceOverOptions{SpeechVerbosity: lowDefault, Controls: text(VoiceOverControlLow)}
+	if got, want := AnnounceEachSinceWith(div, nil, div, nil, DefaultLanguage, low, nil, nil), AnnounceAll(div, nil, DefaultLanguage, nil, nil); !reflect.DeepEqual(NVDASaid(got), NVDASaid(want)) {
+		t.Errorf("NVDA at VoiceOver's Low = %q, want %q", NVDASaid(got), NVDASaid(want))
 	}
 }
 
