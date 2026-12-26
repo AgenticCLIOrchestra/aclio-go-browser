@@ -106,6 +106,10 @@ type vbufLine struct {
 	// adds no character: flatText's "\n" after a brk line is one of NVDA's
 	// characters (flatSeparators).
 	brk bool
+	// moreBrk is how many more line breaks followed brk's: NVDA's buffer
+	// keeps each "\n" of consecutive <br>s, but an empty line is dropped, so
+	// its break is counted here on the line before (flatSeparators).
+	moreBrk int
 }
 
 // vbufMaxLineLength is NVDA's maximum line length in browse mode under set
@@ -1733,8 +1737,12 @@ func (w *vbufWalker) flush() {
 	if w.cur.brk && len(w.b.lines) > 0 {
 		// The line just laid out (a wrapped paragraph's last) ends at the
 		// break; an empty line is dropped, its break then the line
-		// before's (consecutive breaks count as one).
-		w.b.lines[len(w.b.lines)-1].brk = true
+		// before's, counted in moreBrk when that line has one already.
+		last := &w.b.lines[len(w.b.lines)-1]
+		if len(w.cur.segs) == 0 && last.brk {
+			last.moreBrk++
+		}
+		last.brk = true
 	}
 	w.cur, w.n = vbufLine{}, 0
 }

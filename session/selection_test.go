@@ -186,7 +186,7 @@ func TestSelectionMessageLineBreaks(t *testing.T) {
 		t.Fatalf("flat text = %q", string(text))
 	}
 	seps := flatSeparators(buf, starts)
-	if !reflect.DeepEqual(seps, []int{7, 13, 23}) {
+	if !reflect.DeepEqual(seps.omit, []int{7, 13, 23}) || len(seps.extra) != 0 {
 		t.Errorf("separators = %v, want the block ends 7, 13, 23", seps)
 	}
 	for _, c := range []struct {
@@ -222,5 +222,32 @@ func TestSelectionMessageLineBreaks(t *testing.T) {
 	speakSelectionChange(a, text, selection{0, 0}, selection{0, 7}, false)
 	if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, []string{"One Two selected"}) {
 		t.Errorf("speakSelectionChange: %q", got)
+	}
+}
+
+// Each <br> of consecutive ones is a line feed in NVDA's buffer, though the
+// empty lines between are dropped from ours.
+func TestSelectionMessageConsecutiveBreaks(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2"),
+		axn("2", "1", "paragraph", false, "", "21", "22", "23", "24"),
+		axn("21", "2", "StaticText", true, "One"),
+		axn("22", "2", "LineBreak", true, "\n"),
+		axn("23", "2", "LineBreak", true, "\n"),
+		axn("24", "2", "StaticText", true, "Tw"),
+	}
+	display := map[int]string{}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	display[2] = "block"
+	buf := vbufFromNodes(nodes, pageDOM{display: display}, nil)
+	text, starts := flatText(buf)
+	if string(text) != "One\nTw" {
+		t.Fatalf("flat text = %q", string(text))
+	}
+	seps := flatSeparators(buf, starts)
+	if got := flatLength(seps, 0, len(text)); got != 7 {
+		t.Errorf("flatLength = %d, want 7 (One, two line feeds, Tw)", got)
 	}
 }

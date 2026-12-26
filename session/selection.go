@@ -51,29 +51,43 @@ func flatText(buf *vbuf) ([]rune, []int) {
 	return text, starts
 }
 
+// flatSeps is how flatText's separators differ from NVDA's text: omit is
+// where flatText put a "\n" of its own that adds no character, extra where
+// NVDA's text has one more line feed than flatText (a <br> after a <br>:
+// the empty line between is dropped), a position once for each. Both are in
+// ascending order.
+type flatSeps struct{ omit, extra []int }
+
 // flatSeparators is where flatText put a "\n" of its own between buf's
-// lines (starts are flatText's), in ascending order: at a block's end,
-// which adds no character to NVDA's text (gecko_ia2). The "\n" after a line
-// that a line break in the buffer's text ended (vbufLine.brk: a <br>, a
-// line feed in a <pre> or a text field) is one of NVDA's characters, and a
-// wrapped line's space is the paragraph's own.
-func flatSeparators(buf *vbuf, starts []int) []int {
-	var seps []int
+// lines (starts are flatText's): at a block's end, which adds no character
+// to NVDA's text (gecko_ia2). The "\n" after a line that a line break in the
+// buffer's text ended (vbufLine.brk: a <br>, a line feed in a <pre> or a
+// text field) is one of NVDA's characters, with one more for each break
+// that followed it (vbufLine.moreBrk), and a wrapped line's space is the
+// paragraph's own.
+func flatSeparators(buf *vbuf, starts []int) flatSeps {
+	var fs flatSeps
 	for i := 1; i < len(buf.lines) && i < len(starts); i++ {
-		if p := buf.lines[i-1]; !p.wraps && !p.brk {
-			seps = append(seps, starts[i]-1)
+		p := buf.lines[i-1]
+		if !p.wraps && !p.brk {
+			fs.omit = append(fs.omit, starts[i]-1)
+		}
+		for range p.moreBrk {
+			fs.extra = append(fs.extra, starts[i]-1)
 		}
 	}
-	return seps
+	return fs
 }
 
 // flatLength is how many of NVDA's characters the flat text from s to e
-// holds: its runes but flatText's own separators seps (flatSeparators).
-func flatLength(seps []int, s, e int) int {
+// holds: its runes but flatText's own separators (flatSeparators), plus the
+// line feeds flatText dropped.
+func flatLength(fs flatSeps, s, e int) int {
 	if e <= s {
 		return 0
 	}
-	return e - s - (sort.SearchInts(seps, e) - sort.SearchInts(seps, s))
+	n := func(l []int) int { return sort.SearchInts(l, e) - sort.SearchInts(l, s) }
+	return e - s - n(fs.omit) + n(fs.extra)
 }
 
 // caretPos is the reading cursor's position in the flat text.

@@ -1244,7 +1244,13 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	if st.sel != nil {
 		old = *st.sel
 	}
-	speakSelectionChange(a, text, old, *m.selected, false)
+	var seps flatSeps
+	withReview(st, func() {
+		buf := reviewText(a, st, full)
+		_, starts := flatText(buf)
+		seps = flatSeparators(buf, starts)
+	})
+	speakSelectionChangeIn(a, text, func(s, e int) int { return flatLength(seps, s, e) }, old, *m.selected, false)
 	setSelection(st, *m.selected)
 	return done, syncAppSelection(a, full)
 }

@@ -1062,7 +1062,8 @@ func nvdaBrailleSelect(a *announcer, first, last int) (string, error) {
 	sel := selection{anchor: start, active: end}
 	// In document review too the document's caret, not the review cursor,
 	// goes to the selection's start.
-	speakSelectionChange(a, text, old, sel, false) // reportSelectionChange
+	seps := flatSeparators(buf, starts)
+	speakSelectionChangeIn(a, text, func(s, e int) int { return flatLength(seps, s, e) }, old, sel, false) // reportSelectionChange
 	setSelection(st, sel)
 	moveCaretTo(st, buf, starts, start)
 	if s, ok := segAt(buf, st.line, st.offset); ok {

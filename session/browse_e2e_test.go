@@ -806,6 +806,23 @@ func TestE2ESelection(t *testing.T) {
 			t.Errorf("across a <br>, %s: NVDA %q, want %q; VoiceOver %q, want nothing", c.key, nvda, c.want, vo)
 		}
 	}
+	// Document review's NVDA+F9 / NVDA+F10 count as the keys above do: the
+	// start of "One", the next line's first character, is "One", the <br>'s
+	// line feed and "T": 5 characters.
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"One"}},
+		{"NVDA+F9", []string{"Start marked"}},
+		{"Numpad9", []string{"Two"}},
+		{"NVDA+F10", []string{"5 characters selected"}},
+		{"NVDA+Shift+ArrowUp", []string{"5 characters selected"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("review across a <br>, %s: NVDA %q, want %q; VoiceOver %q, want nothing", c.key, nvda, c.want, vo)
+		}
+	}
 	SetNVDASettings(b, nil)
 }
 
