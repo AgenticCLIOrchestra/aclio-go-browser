@@ -2297,7 +2297,10 @@ func voSupportsRequired(e element) bool {
 	case "button":
 		return e.state.HasPopup == nil || voToggleButton(e) || isFileInput(e)
 	case "combobox":
-		return e.state.Editable
+		// kTextFieldWithComboBox is an atomic text field (<input>,
+		// <textarea>) only; a focusable contenteditable one is
+		// kComboBoxMenuButton, which is not in SupportsRequired.
+		return e.state.Editable && e.state.AtomicTextField
 	case "checkbox", "columnheader", "gridcell", "listbox", "radio", "radiogroup", "rowheader",
 		"searchbox", "slider", "spinbutton", "switch", "textbox", "tree", "treegrid":
 		return true

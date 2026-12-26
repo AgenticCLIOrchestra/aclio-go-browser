@@ -206,6 +206,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.AccessKey = caret.AccessKey
 		fe.BrailleLabel, fe.BrailleRoleDescription = caret.BrailleLabel, caret.BrailleRoleDescription
 		fe.VoiceOverTextField = caret.TextField
+		fe.AtomicTextField = caret.TextField
 		groupPosition(fe.Context, caret.describedFrom)
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
@@ -216,6 +217,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		ad.Fieldset = caret.Descendant.Fieldset
 		ad.InputType, ad.DetailsElement, ad.SelectElement = caret.Descendant.InputType, caret.Descendant.DetailsElement, caret.Descendant.SelectElement
 		ad.ComboGrouping = ad.ComboGrouping && !nativeComboHost(caret.Descendant.Tag, caret.Descendant.InputType, caret.Descendant.SelectElement)
+		ad.AtomicTextField = caret.Descendant.TextField
 		ad.AccessKey = caret.Descendant.AccessKey
 		ad.BrailleLabel, ad.BrailleRoleDescription = caret.Descendant.BrailleLabel, caret.Descendant.BrailleRoleDescription
 		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)

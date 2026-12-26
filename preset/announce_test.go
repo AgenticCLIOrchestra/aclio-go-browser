@@ -497,7 +497,8 @@ func TestAnnounceRoles(t *testing.T) {
 		// VoiceOver as a combo box, with its popup (Blink's implicit listbox
 		// when it has no aria-haspopup) as a state.
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Editable: true, Expanded: ptr(false)}}, []string{"City", "list box pop-up", "collapsed", "combo box"}},
-		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), Value: ptr("Paris"), AXState: AXState{Editable: true, Expanded: ptr(true), HasPopup: ptr("listbox"), Required: true}}, []string{"City", "Paris", "list box pop-up", "expanded", "required", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), Value: ptr("Paris"), AXState: AXState{Editable: true, AtomicTextField: true, Expanded: ptr(true), HasPopup: ptr("listbox"), Required: true}}, []string{"City", "Paris", "list box pop-up", "expanded", "required", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), Value: ptr("x"), AXState: AXState{Editable: true, Expanded: ptr(false), HasPopup: ptr("listbox"), Required: true, Invalid: ptr("true")}}, []string{"City", "x", "list box pop-up", "collapsed", "invalid data", "combo box"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Tag"), AXState: AXState{Editable: true, HasPopup: ptr("grid"), Placeholder: ptr("Pick one")}}, []string{"Tag", "Pick one", "grid pop-up", "combo box"}},
 		// "required" and "invalid data" only where Chrome lists AXRequired
 		// (ui::SupportsRequired) and AXInvalid (ui::IsControl): a <select>
