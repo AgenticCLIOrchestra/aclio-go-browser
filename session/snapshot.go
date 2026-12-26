@@ -202,6 +202,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if !fe.Ignored {
 		fe.PosInSet, fe.SetSize = ariaPosition(fe.PosInSet, fe.SetSize, fe.Role, fe.ChromeRole, caret.describedFrom, fe.NVDAPosInSet, fe.NVDASetSize)
 		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
+		fe.ComboGrouping = fe.ComboGrouping && !nativeComboHost(caret.Tag, caret.InputType, caret.SelectElement)
 		fe.AccessKey = caret.AccessKey
 		fe.BrailleLabel, fe.BrailleRoleDescription = caret.BrailleLabel, caret.BrailleRoleDescription
 		fe.VoiceOverTextField = caret.TextField
@@ -214,6 +215,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		}
 		ad.Fieldset = caret.Descendant.Fieldset
 		ad.InputType, ad.DetailsElement, ad.SelectElement = caret.Descendant.InputType, caret.Descendant.DetailsElement, caret.Descendant.SelectElement
+		ad.ComboGrouping = ad.ComboGrouping && !nativeComboHost(caret.Descendant.Tag, caret.Descendant.InputType, caret.Descendant.SelectElement)
 		ad.AccessKey = caret.Descendant.AccessKey
 		ad.BrailleLabel, ad.BrailleRoleDescription = caret.Descendant.BrailleLabel, caret.Descendant.BrailleRoleDescription
 		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
@@ -1999,4 +2001,21 @@ func contextAriaDescriptions(s playwright.CDPSession, ctx []preset.ContextItem, 
 			}
 		}
 	}
+}
+
+// nativeComboHost reports whether an element with this tag, <input> type and
+// <select>-ness is one Blink's ShouldUseComboboxMenuButtonRole never makes a
+// kComboBoxGrouping of: a <select>, a <button> or an <input> of a button type.
+// It is these, not being disabled, that keep a role=combobox from the wrapper.
+func nativeComboHost(tag, inputType string, selectElement bool) bool {
+	if selectElement || tag == "button" {
+		return true
+	}
+	if tag == "input" {
+		switch inputType {
+		case "button", "submit", "reset", "image":
+			return true
+		}
+	}
+	return false
 }
