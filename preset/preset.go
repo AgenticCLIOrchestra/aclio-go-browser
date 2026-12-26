@@ -314,8 +314,10 @@ type Preset struct {
 	// to it (VoiceOverActivities). Users report two more (AppleVis,
 	// medium-low confidence), for a control at Default: Low leaves out a
 	// radio button's selection state and "clickable" on text
-	// (VoiceOverControlText). No source says what Medium leaves out, so
-	// VoiceOver speaks as at High for it, and for Low otherwise; the
+	// (VoiceOverControlText); below High, a table's blank columns are passed
+	// over (the table verbosity at Default, VoiceOverControlTable). No source
+	// says what else Medium leaves out, so VoiceOver speaks as at High for
+	// it, and for Low otherwise; the
 	// setting is kept, and the Verbosity rotor (VO+V) shows and changes
 	// it. NVDA is unaffected.
 	VoiceOverSpeechVerbosity VoiceOverSpeechVerbosity
@@ -327,7 +329,10 @@ type Preset struct {
 	// High: the level is kept (Default follows VoiceOverSpeechVerbosity),
 	// and speech stays as at High, as for the default level, but for a
 	// radio button at Low leaving out its selection state and text at Low
-	// leaving out "clickable".
+	// leaving out "clickable". "table" (VoiceOverControlTable) is the table
+	// verbosity: below High VoiceOver's cursor passes over a table's blank
+	// columns, at High it stops in them (medium-low confidence); Custom
+	// fails validation for it.
 	// Custom ("To customize or reorder the information VoiceOver provides
 	// (for example, to hear Status first), choose Custom") says the
 	// control's parts (VoiceOverSpeechParts, VoiceOver's own list as

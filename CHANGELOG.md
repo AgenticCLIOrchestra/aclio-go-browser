@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.424.0] - 2026-12-26
+
+### Added
+- VoiceOver's VO+| (VO-Vertical Line) opens a header menu when the cell's row has a row header too (`role="rowheader"`, `<th scope="row">`), as Apple's [Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac) has it ("If a row header also exists, pressing VO-Vertical Line displays a menu where you choose a column or row header ... Press VO-Right Arrow until you hear the header you want, then press the Space bar"; the [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac): "If the table also has a row header, a menu appears"). It lists the cell's column header, then its row header, each said by its text and role ("Math", "column header"; "Ann", "row header"); VO+ArrowRight / VO+ArrowLeft move through it, Space (or VO+Space, Return) goes to that header's sort button (the first button inside it, else the header with `aria-sort`; `(sound: not found)` for neither), focus following as VO+| does, and Escape closes it, the cursor staying. While it is open the keys go to it, as to the rotor and the Actions menu (`voHeaderChoices`, `voHeaderMenuKey` in `session/votable.go`; a `voMenu` with `headers`). Apple prints no words for its title: "Headers" (`voWords["headerMenu"]`, low confidence) is said before the first entry
+- VO+| again with the cursor still on the sort button VO+| moved it to, or on that button's header, goes back to the cell it left (Apple: "When you're done sorting columns, press VO-Vertical Line"), said as the table cursor says a cell (`cursorCellVoiceOver`: "row 2 of 3", "Alpha"), focus following when the cell can take it, and interacting with the table as before. The cell is remembered beside `cur.sortButton` (`sortFrom`, `sortHeader`, `sortTable`); moving off the header any other way forgets it. Apple writes the menu and the press to go back for tables in general, with app tables in mind: low confidence on the web
+- A "table" control in Verbosity > Speech > Additional options (`preset.VoiceOverControlTable`, in `VoiceOverControls()`): the table verbosity. Its effective level is its own when not Default, else the default speech verbosity, as for every control; Custom fails validation for it, as it speaks no element. Medium-low confidence: Apple doesn't say whether "table" is its own entry in Additional options
+
+### Changed
+- VO+ArrowRight / VO+ArrowLeft in a table stop in a blank column (nothing in any cell) at the table verbosity High, and pass over it at Medium or Low (`voSkipBlankColumns`, `session/voverbosity.go`), where they always passed over it. Apple: blank columns are passed over "unless table verbosity is set to High"; and VoiceOver's default speech verbosity is High ([Speech tab](https://support.apple.com/guide/voiceover/speech-tab-cpvouverbgeneral/mac): "Choose the default verbosity level—High, Medium, or Low"), as this simulation's is, so by default the cursor now stops there, said as any empty cell is ("column 2 of 3"). The Verbosity rotor's result for its Verbosity list says which applies; the agent's prompt (`agent/render.go`), `agent/SCREEN_READER.md`, the package comments and README say it too
+- NVDA is unchanged: VO keys never reach it, its table navigation is its own, and VoiceOver's verbosity is read only by VoiceOver
+- Tests: `TestVoTableGrid` (skipBlank at each level, the table control's own level winning), `TestValidateCustom` (the table control; Custom refused), `TestVoiceOverTextVerbosityInPrompt`; `TestE2EVoiceOverSortButton` (VO+| again back to the cell), new `TestE2EVoiceOverSortHeaderMenu` (the menu, VO+ArrowRight / VO+ArrowLeft, Escape, Space and VO+Space, VO+| back, moving off forgetting the cell), `TestE2EVoiceOverCursorTable` (the blank column a stop at the default, passed over with the table control at Low), `TestE2EVoiceOverUserCommandsTable` (the sort command on a User key opening the menu, a header with no sort button) and `TestE2EVoiceOverVerbosityRotor` (Low from the rotor passing the blank column, the table control at High stopping in it)
+
 ## [0.423.0] - 2026-12-26
 
 ### Added
@@ -5966,6 +5978,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.424.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.423.0...v0.424.0
 [0.423.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.2...v0.423.0
 [0.422.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.1...v0.422.2
 [0.422.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.422.0...v0.422.1

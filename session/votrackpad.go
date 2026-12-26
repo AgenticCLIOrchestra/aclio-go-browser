@@ -346,6 +346,7 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 		// item (and the focus it would follow), and reads on from the top.
 		cur := voCursorOf(a)
 		cur.focus, cur.item, cur.backend, cur.area, cur.sortButton, cur.table, cur.context = 0, "", 0, "", 0, "", nil
+		cur.sortHeader, cur.sortFrom, cur.sortTable = 0, 0, ""
 		voStopControl(cur)
 		_, res, err := voKey(a, parseKey(cmd.key))
 		return res, err

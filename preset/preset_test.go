@@ -209,6 +209,9 @@ func TestValidateCustom(t *testing.T) {
 		VoiceOverControlButton:  {},
 		// Text's parts are name and status.
 		VoiceOverControlText: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName}},
+		// Table verbosity takes a level: below High blank columns are passed
+		// over.
+		VoiceOverControlTable: {Verbosity: VoiceOverControlMedium},
 	}
 	if err := Validate(ctl); err != nil {
 		t.Fatalf("valid VoiceOver control verbosity: %v", err)
@@ -224,6 +227,7 @@ func TestValidateCustom(t *testing.T) {
 		"radio button": {Verbosity: VoiceOverControlCustom},
 		"text field":   {Verbosity: VoiceOverControlMedium, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
 		"text":         {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartType, "value"}},
+		"table":        {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
 	}
 	err = Validate(ctl)
 	if err == nil {
@@ -247,6 +251,7 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverControlVerbosity["text"]: Order must include name: text has no type`,
 		`VoiceOverControlVerbosity["text"]: part "type" doesn't apply to text`,
 		`VoiceOverControlVerbosity["text"]: part "value" (content) doesn't apply to text`,
+		`VoiceOverControlVerbosity["table"]: custom verbosity doesn't apply to table`,
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)

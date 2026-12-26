@@ -228,7 +228,7 @@ type Preset struct {
     VoiceOverMisspelled     preset.VoiceOverMisspelled     // "When encountering a misspelled word": "do nothing" (default), "play tone", "speak attributes", "change pitch"
     VoiceOverNumbers        preset.VoiceOverNumbers        // "Read numbers as": "words" (default), "digits"
     VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High, but Low doesn't name an activity as a website switches to it and, for a control at Default, leaves out a radio button's selection state and "clickable" on text; Medium speaks as High)
-    VoiceOverControlVerbosity map[string]preset.VoiceOverControlSetting // Speech > "Additional options", by control ("checkbox", "radio button", "button", "link", "text field", "pop-up button", "heading", "image", "text", …): Verbosity "default" (default), "low", "medium", "high" (kept, winning over the default level; speech stays as at High, but a radio button at Low leaves out its selection state and text at Low "clickable") or "custom" with an Order of VoiceOver's parts "name", "status", "content", "type" ("role" and "value" accepted as aliases of type and content)
+    VoiceOverControlVerbosity map[string]preset.VoiceOverControlSetting // Speech > "Additional options", by control ("checkbox", "radio button", "button", "link", "text field", "pop-up button", "heading", "image", "text", "table" (the table verbosity: below High blank columns are passed over), …): Verbosity "default" (default), "low", "medium", "high" (kept, winning over the default level; speech stays as at High, but a radio button at Low leaves out its selection state and text at Low "clickable") or "custom" with an Order of VoiceOver's parts "name", "status", "content", "type" ("role" and "value" accepted as aliases of type and content)
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -936,8 +936,13 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
   tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,
   VO+ArrowDown / VO+ArrowUp move up and down its column and, while VoiceOver is interacting with the table
-  (VO+Shift+ArrowDown), VO+ArrowRight / VO+ArrowLeft along its row, a column with nothing in any cell passed over
-  (VoiceOver announces blank columns only at the High table verbosity). A table walked into with VO+ArrowRight
+  (VO+Shift+ArrowDown), VO+ArrowRight / VO+ArrowLeft along its row. A column with nothing in any cell is passed over
+  "unless table verbosity is set to High" (Apple): the table verbosity is the "table" control of Verbosity > Speech >
+  Additional options (`preset.VoiceOverControlTable`), else the default speech verbosity, which is High by default
+  ([Speech tab](https://support.apple.com/guide/voiceover/speech-tab-cpvouverbgeneral/mac)). So at the defaults the
+  cursor stops in a blank column, said as any empty cell is ("column 2 of 3"), and at Medium or Low it passes over it
+  (`voSkipBlankColumns`). Medium-low confidence: Apple doesn't say whether "table" is its own entry in Additional
+  options. A table walked into with VO+ArrowRight
   (VoiceOver entering the page's groups on its own) is walked on through, cell by cell, and out after its last cell:
   VO+ArrowRight goes from the table straight to its first cell, a `<caption>` the table is named from (it is the
   table's name) and the rows (`<tr>`, `role="row"` of a table or grid, not a focusable row or a tree grid's) being
@@ -966,8 +971,19 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   follows onto the button, which says the header it enters ("Title", "column header", "sort up", "Title", "button").
   VO+Space after VO+| presses that button (a control that only keeps focus in the cell isn't pressed). In a column
   with neither, or off a table's cells, VoiceOver plays `(sound: not found)` and the cursor stays. Write it `VO+|`:
-  Shift with it (`VO+Shift+|`) is the page's statistics. Apple's menu of headers for a table with row headers too,
-  and the key pressed again to go back, are written for app tables and aren't simulated.
+  Shift with it (`VO+Shift+|`) is the page's statistics. When the cell's row has a row header too (`role="rowheader"`,
+  `<th scope="row">`), VO+| opens a small header menu instead (Apple: "If a row header also exists, pressing
+  VO-Vertical Line displays a menu where you choose a column or row header ... Press VO-Right Arrow until you hear the
+  header you want, then press the Space bar"): it lists the column header, then the row header, each said by its text
+  and role ("Math", "column header"; "Ann", "row header"); VO+ArrowRight / VO+ArrowLeft move through it, Space (or
+  VO+Space, Return) goes to that header's sort button (the first button inside it, else the header with `aria-sort`)
+  as VO+| does, `(sound: not found)` when it has neither, and Escape closes it, the cursor staying. While it is open
+  the keys go to it, as to VoiceOver's other menus. Apple prints no words for its title: "Headers" is said before the
+  first entry (low confidence). VO+| again with the cursor still on the sort button, or its header, goes back to the
+  cell it left (Apple: "When you're done sorting columns, press VO-Vertical Line"), said as the table cursor says a
+  cell ("row 2 of 3", "Alpha"), focus following when the cell can take it; moving off the header any other way
+  forgets that cell. Apple writes the menu and the press to go back for tables in general, with app tables in mind
+  (low confidence on the web). NVDA hears only the focus moves.
 - **VO+ArrowUp / VO+ArrowDown** ("Move the VoiceOver cursor up / down") outside a table's cells and a control
   VoiceOver is interacting with move to the previous / next item of the rotor's current list, in DOM order, as
   VO+Command+ArrowUp / ArrowDown and arrow-key Quick Nav's Up / Down do: VoiceOver Utility's Web > Navigation
@@ -2095,7 +2111,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   controls for which you can individually set a verbosity level ... (Default, Low, Medium, or High)") are the preset's
   `VoiceOverControlVerbosity` (`session.SetVoiceOverControlVerbosity`), keyed by control: `preset.VoiceOverControls`,
   named by VoiceOver's role words (button, checkbox, combo box, heading, image, link, menu item, pop-up button, radio
-  button, slider, switch, tab, text, text field; text is static text, or a generic or paragraph with text, that
+  button, slider, switch, tab, table, text, text field; table is the table verbosity, which speaks no element: below
+  High VO+ArrowRight / VO+ArrowLeft pass over a table's blank columns, at High they stop in them (medium-low
+  confidence, Apple not saying whether it is its own entry), and validation refuses Custom for it; text is static text, or a generic or paragraph with text, that
   VoiceOver says without a role word (Chromium exposes generic and paragraph as AXGroup, so those count as text by inference, low confidence), from AppleVis, medium-low confidence; braille stays as at High; its Custom parts are name and status, and
   validation refuses content, type or an order without name). Apple's [Speech tab
   page](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac) says the tab sets "a verbosity level for

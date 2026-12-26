@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -13,9 +14,14 @@ import (
 //     VO-Up / VO-Down move up and down its column and, while VoiceOver is
 //     interacting with the table, VO-Right / VO-Left along its row; at the
 //     table's edge it stays, playing its boundary sound. A column with
-//     nothing in any cell is passed over by VO-Right / VO-Left (VoiceOver
-//     announces blank columns only at the High table verbosity, which isn't
-//     its default). A table the cursor walked into with VO-Right (the page's
+//     nothing in any cell is passed over by VO-Right / VO-Left "unless table
+//     verbosity is set to High" (Apple, "Use VoiceOver to work with tables
+//     on Mac"): the table verbosity is the "table" control of Additional
+//     options, else the default speech verbosity, whose default is High
+//     (voSkipBlankColumns), so by default the cursor stops in a blank
+//     column, said as any empty cell is (medium-low confidence: Apple
+//     doesn't say whether "table" is its own entry in Additional options).
+//     A table the cursor walked into with VO-Right (the page's
 //     groups entered automatically) is walked on through and out of the same
 //     way, cell by cell, its caption and rows no stops (voTableCaption,
 //     voPassedRow).
@@ -179,24 +185,143 @@ func (g *voGrid) column(i int) []int {
 // sort button in a column header, then press VO-Space bar"): the first
 // column header of the cell's column, from the top, with a button in it,
 // that button; else with a sort order (aria-sort other than "none"), the
-// header itself. -1 for none ("Many tables can't be sorted"). Apple's menu
-// of headers for a table with row headers too, and the key pressed again to
-// go back, are left out: they are written for app tables (low confidence
-// on the web).
+// header itself. -1 for none ("Many tables can't be sorted"). A cell whose
+// row has a row header too opens the header menu instead (voHeaderChoices),
+// and the key pressed again on the sort button goes back to the cell
+// (voTableKey); Apple writes both for tables in general, with app tables in
+// mind (low confidence on the web).
 func voSortTarget(a *announcer, t *voTree, g *voGrid, i int) int {
 	for _, j := range g.column(i) {
 		h := g.cells[j].node
 		if t.nodes[h].role != "columnheader" {
 			continue
 		}
-		if b := voButtonIn(t, h); b >= 0 {
-			return b
-		}
-		if fe := voElement(a, t, h); fe != nil && fe.Sort != nil {
-			return h
+		if s := voSortTargetIn(a, t, h); s >= 0 {
+			return s
 		}
 	}
 	return -1
+}
+
+// voSortTargetIn is header cell h's sort button: the first button inside
+// it, else h itself when it has a sort order (aria-sort other than "none");
+// -1 for neither.
+func voSortTargetIn(a *announcer, t *voTree, h int) int {
+	if b := voButtonIn(t, h); b >= 0 {
+		return b
+	}
+	if fe := voElement(a, t, h); fe != nil && fe.Sort != nil {
+		return h
+	}
+	return -1
+}
+
+// voHeaderChoice is one entry of VO-Vertical Line's header menu: a header
+// cell (its backendDOMNodeId), said by its text and its role.
+type voHeaderChoice struct {
+	backend    int
+	text, role string
+}
+
+// voHeaderChoices is VO-Vertical Line's header menu for cell i of grid g,
+// nil when the cell's row has no row header or its column no column header.
+// Apple's VoiceOver guide (Navigate tables): "If a row header also exists,
+// pressing VO-Vertical Line displays a menu where you choose a column or row
+// header ... Press VO-Right Arrow until you hear the header you want, then
+// press the Space bar"; the navigation commands table: "If the table also
+// has a row header, a menu appears". Its entries are the column header
+// (the first of the cell's column, from the top, with a sort button, else
+// the first) then the row header (the same along the cell's row, from the
+// left), each said by its text and its role word ("column header", "row
+// header").
+func voHeaderChoices(a *announcer, t *voTree, g *voGrid, i int) []voHeaderChoice {
+	pick := func(cells []int, role string) int {
+		first := -1
+		for _, j := range cells {
+			h := g.cells[j].node
+			if t.nodes[h].role != role || t.nodes[h].backend == 0 {
+				continue
+			}
+			if first < 0 {
+				first = h
+			}
+			if voSortTargetIn(a, t, h) >= 0 {
+				return h
+			}
+		}
+		return first
+	}
+	var row []int
+	for c := 1; c <= g.columns; c++ {
+		if j := g.cellAt(g.cells[i].place.GridRow, c); j >= 0 && !slices.Contains(row, j) {
+			row = append(row, j)
+		}
+	}
+	// The row header first: most tables have none, and picking the column
+	// header costs CDP round trips per candidate.
+	rh := pick(row, "rowheader")
+	if rh < 0 {
+		return nil
+	}
+	col := pick(g.column(i), "columnheader")
+	if col < 0 {
+		return nil
+	}
+	choice := func(h int, word string) voHeaderChoice {
+		if w := voRoleWords(a, t, h); w != "" {
+			word = w
+		}
+		return voHeaderChoice{backend: t.nodes[h].backend, text: voItemText(t, h), role: word}
+	}
+	return []voHeaderChoice{choice(col, "column header"), choice(rh, "row header")}
+}
+
+// voSayHeaderChoice says the header menu's selected entry: its text, then
+// its role.
+func voSayHeaderChoice(a *announcer, m *voMenu) {
+	h := m.headers[m.sel]
+	sayVO(a, h.text, h.role)
+}
+
+// voHeaderMenuName names the header menu in a result.
+const voHeaderMenuName = "VoiceOver's header menu"
+
+// voHeaderMenuKey handles k while VO-Vertical Line's header menu is open:
+// as VoiceOver's other menus, it takes every key. VO-Right / VO-Left move
+// through its entries (no wrap, nothing said at its end); Space or Return,
+// with or without VO, close it and move the VoiceOver cursor to the chosen
+// header's sort button, as VO-Vertical Line does (voTableKey, with
+// cur.sortPick); Escape or Fn-Tab close it, the cursor staying.
+func voHeaderMenuKey(a *announcer, k key) (string, error) {
+	m := a.vo.menu
+	others := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.shift
+	switch {
+	case (k.base == "Escape" && !others && !k.vo) || (k.fn && k.base == "Tab"):
+		a.vo.menu = nil
+		return voHeaderMenuName + " closed; the VoiceOver cursor stayed on its cell.", nil
+	case (k.base == "ArrowRight" || k.base == "ArrowLeft") && k.vo && !others && !k.fn:
+		step := 1
+		if k.base == "ArrowLeft" {
+			step = -1
+		}
+		if m.sel+step < 0 || m.sel+step >= len(m.headers) {
+			return voHeaderMenuName + ": no header that way; the selection stayed and nothing was said.", nil
+		}
+		m.sel += step
+		voSayHeaderChoice(a, m)
+		return fmt.Sprintf("%s selected the %s %q (Space goes to its sort button).", voHeaderMenuName, m.headers[m.sel].role, m.headers[m.sel].text), nil
+	case (k.base == "Space" || k.base == "Enter" || k.base == "NumpadEnter") && !others && !k.fn:
+		a.vo.menu = nil
+		cur := voCursorOf(a)
+		cur.sortPick = m.headers[m.sel].backend
+		defer func() { cur.sortPick = 0 }()
+		msg, err := voCursorKey(a, key{base: "|", vo: true})
+		if msg == nil {
+			return "", err
+		}
+		return voHeaderMenuName + " closed. " + *msg, err
+	}
+	return voHeaderMenuName + " is open: that key does nothing there, and it reached neither the page nor NVDA (VO+ArrowRight / VO+ArrowLeft move, Space chooses, Escape closes it).", nil
 }
 
 // voInTableBeforeFocus has focus speech go on, as the VoiceOver cursor
@@ -217,6 +342,27 @@ func voInTableBeforeFocus(a *announcer, t *voTree, n int) {
 			return
 		}
 	}
+}
+
+// voSayHeaderIfFocused says the header (name, role, sort) before the sort
+// button n when focus is on it already, as it sounds when focus enters it:
+// a cell that takes no focus left it there. Said as the cursor's move, not
+// focus (NVDA hears no focus move).
+func voSayHeaderIfFocused(a *announcer, t *voTree, n, header int) {
+	f := voFocused(a)
+	if f == nil || f.NodeID != t.nodes[n].backend || header < 0 || header == n {
+		return
+	}
+	words := []string{voItemText(t, header)}
+	if w := voRoleWords(a, t, header); w != "" {
+		words = append(words, w)
+	}
+	if fe := voElement(a, t, header); fe != nil && fe.Sort != nil {
+		if w := preset.VoiceOverSortWord(*fe.Sort); w != "" {
+			words = append(words, w)
+		}
+	}
+	sayVO(a, words...)
 }
 
 // voButtonIn is the first button inside tree node n (not n itself), in
@@ -360,6 +506,30 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	if a.vo != nil && a.vo.textCommand && plain && k.base == "c" {
 		return nil, false, nil
 	}
+	// VO-Vertical Line ("VO+|"; with Shift it is the page's statistics).
+	sortKey := plain && k.base == "|"
+	// Pressed again with the cursor still on the sort button it moved to,
+	// or that button's header, it goes back to the cell it left (Apple:
+	// "When you're done sorting columns, press VO-Vertical Line"), said as
+	// the table cursor says a cell, focus following when the cell takes it.
+	if sortKey && cur.sortFrom != 0 && cur.sortPick == 0 && item >= 0 && t.nodes[item].backend != 0 &&
+		(t.nodes[item].backend == cur.sortButton || t.nodes[item].backend == cur.sortHeader) {
+		if n, ok := t.byBackend[cur.sortFrom]; ok {
+			if cell, _ := voLocate(t, n); cell >= 0 {
+				was := cur.sortTable
+				if h, ok := t.byBackend[cur.sortHeader]; ok {
+					// The cell says what changed since the header the
+					// cursor is on, as a move from that header does.
+					cur.cell = voCellPlace(a, t, h)
+				}
+				if err := moveTo(cell); err != nil {
+					return nil, true, err
+				}
+				cur.table = was
+				return handled("VoiceOver moved its cursor back to the cell VO+| left (focus too, when it can take focus). " + voHandled)
+			}
+		}
+	}
 	table := voTableOf(t, item)
 	if cur.table != "" && (table < 0 || t.nodes[table].id != cur.table) {
 		cur.table = "" // the cursor has left the table it interacted with
@@ -374,25 +544,53 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 			i = g.indexOf(item)
 		}
 	}
-	// VO-Vertical Line ("VO+|"; with Shift it is the page's statistics).
-	sortKey := plain && k.base == "|"
 	if sortKey {
-		target := -1
-		if i >= 0 {
+		target, header, what := -1, -1, "the column header of its column"
+		switch {
+		case cur.sortPick != 0:
+			// The header the header menu chose (voHeaderMenuKey).
+			if h, ok := t.byBackend[cur.sortPick]; ok && i >= 0 {
+				header, target = h, voSortTargetIn(a, t, h)
+				what = "the " + map[bool]string{true: "row", false: "column"}[t.nodes[h].role == "rowheader"] + " header chosen"
+			}
+		case i >= 0:
+			if choices := voHeaderChoices(a, t, g, i); choices != nil {
+				// The cell's row has a row header too: the header menu.
+				// Apple prints no words for its title (voWords'
+				// "headerMenu", low confidence).
+				m := &voMenu{url: a.page.URL(), headers: choices, lists: []voList{{name: voWords["headerMenu"]}}}
+				a.vo.menu = m
+				sayVO(a, m.lists[0].name)
+				voSayHeaderChoice(a, m)
+				return handled(fmt.Sprintf("The cell's row has a row header too, so VoiceOver opened its header menu, on the column header %q: VO+ArrowRight / VO+ArrowLeft move between the column header and the row header %q, Space (or Return) goes to the chosen header's sort button, Escape closes it, the cursor staying. Keys go to it, not the page or NVDA. ", choices[0].text, choices[1].text) + voHandled)
+			}
 			target = voSortTarget(a, t, g, i)
 		}
 		if target < 0 {
 			sayVO(a, voSoundNotFound)
-			return handled("VoiceOver found no sort button in a column header of the VoiceOver cursor's column (" + voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing") + "): its cursor stayed. " + voHandled)
+			return handled("VoiceOver found no sort button in " + what + " (" + voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing") + "): its cursor stayed. " + voHandled)
 		}
+		if header < 0 {
+			header = target
+			for p := target; p >= 0; p = t.nodes[p].parent {
+				if slices.Contains(cellRoles, t.nodes[p].role) {
+					header = p
+					break
+				}
+			}
+		}
+		from, was := t.nodes[item].backend, cur.table
 		voInTableBeforeFocus(a, t, target)
+		if item != header {
+			voSayHeaderIfFocused(a, t, target, header) // the cursor comes from outside the header
+		}
 		err := moveTo(target)
 		a.voCellPrev = nil // focus speech took it, or focus didn't move
 		if err != nil {
 			return nil, true, err
 		}
-		cur.sortButton = t.nodes[target].backend
-		return handled("VoiceOver moved its cursor to the sort button in the column header of its column (VO+Space presses it). " + voHandled)
+		cur.sortButton, cur.sortHeader, cur.sortFrom, cur.sortTable = t.nodes[target].backend, t.nodes[header].backend, from, was
+		return handled("VoiceOver moved its cursor to the sort button in " + what + " (VO+Space presses it; VO+| again goes back to the cell). " + voHandled)
 	}
 	if i < 0 {
 		// Off a table's cells VO-Up / VO-Down move by line (voCursorKey).
@@ -435,9 +633,9 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		}
 		return handled(voHandled)
 	case plain && k.base == "ArrowRight" && interacting:
-		return move(g.step(i, 0, 1, true), "the last cell of its row, the table's edge")
+		return move(g.step(i, 0, 1, voSkipBlankColumns(a.voText, a.voControls)), "the last cell of its row, the table's edge")
 	case plain && k.base == "ArrowLeft" && interacting:
-		return move(g.step(i, 0, -1, true), "the first cell of its row, the table's edge")
+		return move(g.step(i, 0, -1, voSkipBlankColumns(a.voText, a.voControls)), "the first cell of its row, the table's edge")
 	case plain && k.base == "ArrowDown":
 		return move(g.step(i, 1, 0, false), "the bottom of its column, the table's edge")
 	case plain && k.base == "ArrowUp":

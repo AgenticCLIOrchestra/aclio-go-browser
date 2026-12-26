@@ -746,7 +746,7 @@ func focusLostVO(a *announcer, lostID int) {
 		return
 	}
 	cur.item, cur.backend, cur.area, cur.endOf, cur.focus = "", 0, "", "", 0
-	cur.sortButton, cur.cell, cur.moved = 0, nil, false
+	cur.sortButton, cur.sortHeader, cur.sortFrom, cur.sortTable, cur.cell, cur.moved = 0, 0, 0, "", nil, false
 	if cur.control != "" {
 		voStopControl(cur) // moving the cursor off the control stops interacting
 	}

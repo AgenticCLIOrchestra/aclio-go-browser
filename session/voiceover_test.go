@@ -908,6 +908,45 @@ func TestVoTableGrid(t *testing.T) {
 			t.Errorf("%s: cell %d, want %d", c.name, got, c.want)
 		}
 	}
+	// The table verbosity decides skipBlank (voSkipBlankColumns): the
+	// "table" control's own level, else the default speech verbosity (High
+	// when unset); below High VO-Right / VO-Left pass over the blank column,
+	// at High they stop in it.
+	table := func(l preset.VoiceOverControlLevel) map[string]preset.VoiceOverControlSetting {
+		return map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlTable: {Verbosity: l}}
+	}
+	for _, c := range []struct {
+		name     string
+		speech   preset.VoiceOverSpeechVerbosity
+		controls map[string]preset.VoiceOverControlSetting
+		skip     bool
+	}{
+		{"defaults (High)", "", nil, false},
+		{"speech High", preset.VoiceOverSpeechVerbosityHigh, nil, false},
+		{"speech Medium", preset.VoiceOverSpeechVerbosityMedium, nil, true},
+		{"speech Low", preset.VoiceOverSpeechVerbosityLow, nil, true},
+		{"table Default, speech Low", preset.VoiceOverSpeechVerbosityLow, table(preset.VoiceOverControlDefault), true},
+		{"table High, speech Low", preset.VoiceOverSpeechVerbosityLow, table(preset.VoiceOverControlHigh), false},
+		{"table Medium, speech High", "", table(preset.VoiceOverControlMedium), true},
+		{"table Low, speech High", preset.VoiceOverSpeechVerbosityHigh, table(preset.VoiceOverControlLow), true},
+		{"table Custom counts as Default", preset.VoiceOverSpeechVerbosityMedium, table(preset.VoiceOverControlCustom), true},
+		{"another control Low", "", map[string]preset.VoiceOverControlSetting{preset.VoiceOverControlLink: {Verbosity: preset.VoiceOverControlLow}}, false},
+	} {
+		skip := voSkipBlankColumns(voTextSettings{speech: c.speech}, c.controls)
+		if skip != c.skip {
+			t.Errorf("%s: skipBlank %v, want %v", c.name, skip, c.skip)
+		}
+		want, wantLeft := 13, 13 // stopping in the blank column
+		if c.skip {
+			want, wantLeft = 14, 12
+		}
+		if got := node(g.step(at(12), 0, 1, skip)); got != want {
+			t.Errorf("%s: right from 12 to %d, want %d", c.name, got, want)
+		}
+		if got := node(g.step(at(14), 0, -1, skip)); got != wantLeft {
+			t.Errorf("%s: left from 14 to %d, want %d", c.name, got, wantLeft)
+		}
+	}
 	if first, last := node(g.corner(false)), node(g.corner(true)); first != 11 || last != 34 {
 		t.Errorf("first and last cells %d, %d", first, last)
 	}

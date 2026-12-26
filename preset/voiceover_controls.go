@@ -25,8 +25,11 @@ import (
 // effective level (its own, or the default speech verbosity,
 // VoiceOverSpeechVerbosity, at Default) of Low leaves out what users report
 // it leaving out (voControlLow, medium-low confidence): a radio button's
-// selection state, and "clickable" on text. Otherwise Low, and Medium, speak
-// as at High: no source says what else they leave out. The parts
+// selection state, and "clickable" on text. "table" (VoiceOverControlTable)
+// is the table verbosity: below High, VoiceOver's cursor passes over a blank
+// column (Apple; medium-low confidence that it is its own entry here).
+// Otherwise Low, and Medium, speak as at High: no source says what else they
+// leave out. The parts
 // Custom reorders are VoiceOver's own list, as AppleVis's verbosity guide
 // for macOS Sequoia 15.3
 // (https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover)
@@ -183,6 +186,19 @@ const (
 	VoiceOverControlSlider      = "slider"
 	VoiceOverControlSwitch      = "switch"
 	VoiceOverControlTab         = "tab"
+	// VoiceOverControlTable is the table verbosity Apple's "Use VoiceOver
+	// to work with tables on Mac"
+	// (https://support.apple.com/guide/voiceover/mchlp2723/mac) names:
+	// blank columns are passed over with the arrow keys "unless table
+	// verbosity is set to High". Its effective level (its own when not
+	// Default, else the default speech verbosity, High by default, as for
+	// any control) below High has VO-Right / VO-Left pass over a column
+	// with nothing in any cell; at High they stop in it (the session's
+	// voSkipBlankColumns). Medium-low confidence: Apple's Speech tab page
+	// doesn't list Additional options' entries, so "table" being its own
+	// entry there is inferred from the guide's wording. It sets no speech
+	// of an element, so Custom doesn't apply to it.
+	VoiceOverControlTable = "table"
 	// VoiceOverControlText is text VoiceOver says without a role word:
 	// static text, or a generic or paragraph element with text (a <div
 	// onclick> "Open settings"; voIsText). Chromium gives only static text
@@ -203,7 +219,7 @@ func VoiceOverControls() []string {
 	return []string{VoiceOverControlButton, VoiceOverControlCheckbox, VoiceOverControlComboBox,
 		VoiceOverControlHeading, VoiceOverControlImage, VoiceOverControlLink, VoiceOverControlMenuItem,
 		VoiceOverControlPopUpButton, VoiceOverControlRadioButton, VoiceOverControlSlider, VoiceOverControlSwitch,
-		VoiceOverControlTab, VoiceOverControlText, VoiceOverControlTextField}
+		VoiceOverControlTab, VoiceOverControlTable, VoiceOverControlText, VoiceOverControlTextField}
 }
 
 // voControlLow reports whether control's effective level under w is Low:
@@ -359,8 +375,9 @@ func hasContentPart(e element) bool {
 // Custom, an unknown part (position and description, which this simulation
 // once offered, with why they aren't parts), a part listed twice (an alias
 // counts as the part it stands for), a Custom order with neither name nor
-// type, and for text (VoiceOverControlText, whose parts are name and status)
-// an order without name or with content or type.
+// type, for text (VoiceOverControlText, whose parts are name and status)
+// an order without name or with content or type, and Custom for table
+// (VoiceOverControlTable), which speaks no element.
 func validateVoiceOverControls(p Preset) []error {
 	return validateVoiceOverControlMap("VoiceOverControlVerbosity", p.VoiceOverControlVerbosity)
 }
@@ -386,6 +403,9 @@ func validateVoiceOverControlMap(name string, controls map[string]VoiceOverContr
 			errs = append(errs, fmt.Errorf("%s: unknown verbosity %q: it must be one of %v", field, v, VoiceOverControlLevels()))
 		}
 		switch {
+		case k == VoiceOverControlTable && c.Verbosity == VoiceOverControlCustom:
+			errs = append(errs, fmt.Errorf("%s: custom verbosity doesn't apply to table: its level only decides whether VO+ArrowRight / VO+ArrowLeft pass over blank columns (default, low, medium or high)", field))
+			continue
 		case c.Verbosity == VoiceOverControlCustom && len(c.Order) == 0:
 			errs = append(errs, fmt.Errorf("%s: custom verbosity needs an Order: the parts to say, in order (%v)", field, parts))
 		case c.Verbosity != VoiceOverControlCustom && len(c.Order) > 0:

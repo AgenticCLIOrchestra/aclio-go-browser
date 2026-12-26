@@ -318,14 +318,23 @@ VO+Shift+A selects the text of the item in the VoiceOver cursor (in a focused
 text field, all its text) and says it, then "selected". VO+Shift+I reads
 the page's statistics, each rotor list with items counted ("The Shop page has 3 headers 12 links 2 form controls 4 landmarks"). In a table,
 VO+Shift+ArrowDown lands on its first cell; then VO+ArrowRight / VO+ArrowLeft
-move along the row (blank columns passed over; walked into with VO+ArrowRight
-instead, they walk on through the rows and out) and VO+ArrowDown /
+move along the row (a blank column, nothing in any cell, is a stop at the
+table verbosity High, the default, and passed over at Medium or Low: the
+"table" level of Additional options, else the default speech verbosity;
+medium-low confidence; walked into with VO+ArrowRight instead, they walk on
+through the rows and out) and VO+ArrowDown /
 VO+ArrowUp down and up the column, each cell said with the header that
 changed and "row 3 of 3, column 2 of 3"; VO+Home / VO+End go to the first /
 last cell, VO+Command+Y / VO+Command+Shift+Y to the next / previous column.
 In a cell VO+R says the row header (twice: reads the row on from the cursor),
 VO+C the column header (twice: reads the column down), VO+Shift+T the row
-and column numbers (twice: the table's size, "3 columns, 3 rows"). The
+and column numbers (twice: the table's size, "3 columns, 3 rows"). VO+|
+jumps to the sort button in the cell's column header (VO+Space presses it);
+when the cell's row has a row header too it opens a small header menu instead
+(the column header, then the row header, each said with its role:
+VO+ArrowRight / VO+ArrowLeft move, Space or Return goes to that header's
+sort button, Escape closes; keys go to it while it is open), and VO+| again
+on the sort button or its header goes back to the cell. The
 VoiceOver cursor is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it
 (that focus change is announced by both readers, as any is), and moving focus
 (Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
@@ -674,7 +683,9 @@ VoiceOver doesn't name an activity as a website switches to it, doesn't say a
 radio button's selection state ("selected" / "unselected") and doesn't say
 "clickable" on text (a control's own level in Additional options, when not
 Default, wins over this one). No source says what Medium leaves out, so
-unchanged speech after it is not a defect of the page.`
+unchanged speech after it is not a defect of the page. At Medium and Low
+VO+ArrowRight / VO+ArrowLeft in a table also pass over blank columns, unless
+the table level of Additional options is High (Apple; medium-low confidence).`
 
 // voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings
 // and its default speech verbosity p sets to something other than
@@ -683,9 +694,9 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverSpeechVerbosity {
 	case preset.VoiceOverSpeechVerbosityMedium:
-		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (no source says what Medium leaves out): unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
+		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (no source says what Medium leaves out): unchanged speech is not a defect of the page. Below High, unless the table level of Additional options is High, VO+ArrowRight / VO+ArrowLeft pass over a table's blank columns (Apple; medium-low confidence).`, p.VoiceOverSpeechVerbosity))
 	case preset.VoiceOverSpeechVerbosityLow:
-		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" but for what is documented or reported at Low: VoiceOver doesn't name an activity as a website switches to it, and, for a control at Default, doesn't say a radio button's selection state ("selected" / "unselected") or "clickable" on text. Nothing else documents what Low leaves out, so otherwise unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
+		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" but for what is documented or reported at Low: VoiceOver doesn't name an activity as a website switches to it, and, for a control at Default, doesn't say a radio button's selection state ("selected" / "unselected") or "clickable" on text. Nothing else documents what Low leaves out, so otherwise unchanged speech is not a defect of the page. Below High, unless the table level of Additional options is High, VO+ArrowRight / VO+ArrowLeft pass over a table's blank columns (Apple; medium-low confidence).`, p.VoiceOverSpeechVerbosity))
 	}
 	lines = append(lines, voiceOverControlDiffLines(p)...)
 	switch p.VoiceOverTypingEcho {
@@ -774,6 +785,18 @@ func voiceOverControlDiffLines(p preset.Preset) []string {
 	for _, c := range preset.VoiceOverControls() {
 		set, ok := p.VoiceOverControlVerbosity[c]
 		if !ok {
+			continue
+		}
+		if c == preset.VoiceOverControlTable {
+			// The table level sets no speech: it decides blank columns.
+			switch set.Verbosity {
+			case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:
+				lines = append(lines, fmt.Sprintf(`VoiceOver's table verbosity is %q (Additional options): VO+ArrowRight / VO+ArrowLeft pass over a table's blank columns, as below High (Apple; medium-low confidence that it is its own entry).`, set.Verbosity))
+			case preset.VoiceOverControlHigh:
+				if v := p.VoiceOverSpeechVerbosity; v != "" && v != preset.VoiceOverSpeechVerbosityHigh {
+					lines = append(lines, `VoiceOver's table verbosity is "high" (Additional options): VO+ArrowRight / VO+ArrowLeft stop in a table's blank columns, whatever the default speech verbosity.`)
+				}
+			}
 			continue
 		}
 		switch set.Verbosity {
