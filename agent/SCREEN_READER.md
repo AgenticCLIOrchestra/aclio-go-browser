@@ -53,11 +53,19 @@ item in a list, tree or grid that isn't selected. NVDA says no "selected"
 as focus lands on a selected grid cell or header that is the only one selected
 in its grid (VoiceOver does for a header), and says it when two or more
 are; VoiceOver never says it for a focused grid cell, matching real VoiceOver
-with Chrome. As focus
-lands on an element, and on NVDA+Tab, NVDA leaves out a description that is
-exactly the element's name (a "Close" button whose tooltip says "Close" is
-"Close", "button"); VoiceOver still says it, and so does NVDA where browse
-mode reads a description and when the description changes. Content repeated in the NVDA
+with Chrome. VoiceOver says "invalid data" only for controls (a text field,
+checkbox, radio button, button, combo box, `<select>`, slider, list box, tab,
+menu item, tree, …) and "required" only for fields that can be required (a
+text field, checkbox, radio button, radio group, editable combo box
+(an `<input>` or `<textarea>`; a `contenteditable` one says no
+"required"), list box, slider, switch, grid cell, …; not a `<select>`),
+as Chrome tells it nothing else; NVDA says them for any element that has
+them, so an `aria-invalid` link or radio group is "invalid entry" in NVDA's
+feed alone. As focus lands on an element, and on NVDA+Tab, NVDA leaves out
+a description that is exactly the element's name (a "Close" button whose
+tooltip says "Close" is "Close", "button"); VoiceOver still says it, and so
+does NVDA where browse mode reads a description and when the description
+changes. Content repeated in the NVDA
 feed when nothing new happened is what NVDA users hear, so it is a real
 finding. VoiceOver says nothing for an unselected item, so its silence there
 is not a defect, and a difference in wording alone is not a finding.

@@ -2146,7 +2146,10 @@ func voExpandedReread(e, before element) bool {
 // disabled ("dimmed") are left out. Checked, pressed (CHECKED_STATE_CHANGED,
 // a value change), expanded (kAXExpandedChangedNotification; a tree item's
 // or a row's is a row notification instead, voRowExpansion) and invalid
-// (kAXInvalidStatusChangedNotification) stay. A selection toggling in a
+// (kAXInvalidStatusChangedNotification) stay, invalid only on a control
+// (voIsControl, applied by stateWords): Chromium posts the notification for
+// any role, but lists AXInvalid only for a control, so a link's or a radio
+// group's invalid change says nothing. A selection toggling in a
 // multi-selectable container re-reads the item instead (voSelectionReread).
 func voNotifiedStates(e element) element {
 	e.state.Selected = nil
@@ -2226,10 +2229,91 @@ func voSelectionReread(cur, prev *FocusedElement) (item element, ok bool) {
 	return element{}, false
 }
 
+// VoiceOver can say only the attributes Chrome lists for an element
+// (AXPlatformNodeCocoa's internalAccessibilityAttributeNames,
+// https://source.chromium.org/chromium/chromium/src/+/main:ui/accessibility/platform/ax_platform_node_cocoa.mm):
+// AXInvalid ("invalid data") is listed only for ui::IsControl roles (voIsControl),
+// AXRequired ("required") only for ui::SupportsRequired roles
+// (voSupportsRequired), both role lists in
+// https://source.chromium.org/chromium/chromium/src/+/main:ui/accessibility/ax_role_properties.cc.
+// The new NSAccessibility API is no second path: supportsNewAccessibilityAPIMethod:
+// maps no method to either attribute, and isAccessibilitySelectorAllowed: names
+// neither. Confidence: medium-low, read from Chromium's source, not recorded.
+// The legacy accessibilityAttributeValue: still answers AXInvalid or AXRequired
+// on any role when asked by name, so this holds only if VoiceOver asks for the
+// attributes Chrome lists, which is taken to be so. stateWords applies both
+// gates, so focus speech, the VoiceOver cursor, Custom order's Status, state
+// changes (changedItems), table cells and braille (built from the spoken
+// items) follow; NVDA's IA2 states take another path and don't.
+
+// voIsControl reports whether e is one of Chromium's ui::IsControl roles,
+// whose AXInvalid VoiceOver can read: a button (kButton, kToggleButton,
+// kPopUpButton, a color well, a <summary>), checkbox, combo box (a <select>,
+// a select-only or an editable one), date or time input, list box, menu item
+// (plain, checkbox or radio), radio button, scroll bar, search box, slider,
+// spin button, switch, tab, text field, tree, tree grid or tree item. Not a
+// link, a group, a radio group, a grid cell, a header or an option (an
+// option of a <select>, kMenuListOption, is a control, but CDP gives it as
+// any other option and on macOS it sits in Chrome's native menu).
+func voIsControl(e element) bool {
+	if e.chromeRole == "ComboBoxGrouping" || e.state.ComboGrouping {
+		// An ARIA 1.1 wrapper combobox (kComboBoxGrouping) is not in IsControl.
+		return false
+	}
+	switch e.chromeRole {
+	case "ColorWell", "Date", "DateTime", "DisclosureTriangle", "DisclosureTriangleGrouped", "InputTime", "ListGrid", "PdfActionableHighlight":
+		return true
+	}
+	switch e.role {
+	case "button", "checkbox", "combobox", "listbox", "menuitem", "menuitemcheckbox", "menuitemradio",
+		"radio", "scrollbar", "searchbox", "slider", "spinbutton", "switch", "tab", "textbox",
+		"tree", "treegrid", "treeitem":
+		return true
+	}
+	return false
+}
+
+// voSupportsRequired reports whether e is one of Chromium's
+// ui::SupportsRequired roles, whose AXRequired VoiceOver can read: a plain
+// button (kButton, a file input) or a toggle button, a checkbox, an editable
+// combo box (kTextFieldWithComboBox), a date or time input, a list box, a
+// radio button, a radio group, a search box, a slider, a spin button, a
+// switch, a text field, a tree, a tree grid, a grid cell and a column or row
+// header. Not a <select> (kComboBoxSelect) or a select-only combo box
+// (kComboBoxMenuButton), a button with aria-haspopup (kPopUpButton, as
+// popupWord tells it), a color well, a <summary>, a link or a group.
+func voSupportsRequired(e element) bool {
+	if e.chromeRole == "ComboBoxGrouping" || e.state.ComboGrouping {
+		// kComboBoxGrouping is in SupportsRequired, editable or not.
+		return true
+	}
+	switch e.chromeRole {
+	case "Date", "DateTime", "InputTime":
+		return true
+	case "ColorWell", "DisclosureTriangle", "DisclosureTriangleGrouped":
+		return false
+	}
+	switch e.role {
+	case "button":
+		return e.state.HasPopup == nil || voToggleButton(e) || isFileInput(e)
+	case "combobox":
+		// kTextFieldWithComboBox is an atomic text field (<input>,
+		// <textarea>) only; a focusable contenteditable one is
+		// kComboBoxMenuButton, which is not in SupportsRequired.
+		return e.state.Editable && e.state.AtomicTextField
+	case "checkbox", "columnheader", "gridcell", "listbox", "radio", "radiogroup", "rowheader",
+		"searchbox", "slider", "spinbutton", "switch", "textbox", "tree", "treegrid":
+		return true
+	}
+	return false
+}
+
 // stateWords are e's states as spoken, in a fixed order; a popup's
 // (popupWord) comes before "collapsed" / "expanded". A toggle button's
 // "collapsed" / "expanded" is left out before it gets here on focus and on
-// the VoiceOver cursor (voUnsaidExpanded), not by stateWords.
+// the VoiceOver cursor (voUnsaidExpanded), not by stateWords. "required" and
+// "invalid data" are said only for the roles Chrome lists AXRequired
+// (voSupportsRequired) and AXInvalid (voIsControl) for.
 func stateWords(e element, w wording) []string {
 	var out []string
 	st := e.state
@@ -2276,10 +2360,10 @@ func stateWords(e element, w wording) []string {
 			out = append(out, "collapsed")
 		}
 	}
-	if st.Required {
+	if st.Required && voSupportsRequired(e) {
 		out = append(out, "required")
 	}
-	if st.Invalid != nil {
+	if st.Invalid != nil && voIsControl(e) {
 		out = append(out, "invalid data")
 	}
 	if st.Disabled {

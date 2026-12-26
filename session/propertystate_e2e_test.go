@@ -217,3 +217,43 @@ window.$ = (id) => document.getElementById(id);
 	browseStep(t, b, append([]action.Action{press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")}, blur...)...) // radio B, form, text field
 	step("text field's form reset", nil, js("$('q').value = 'abc'; $('f2').reset()"))
 }
+
+// TestE2EVoiceOverComboGroupingRequired: a <div role=combobox> wrapping an
+// input is Chromium's kComboBoxGrouping, in SupportsRequired but not IsControl,
+// so VoiceOver says "required" and no "invalid data" for it. CDP gives it the
+// plain role "combobox", so the session tells it by not being focusable.
+func TestE2EVoiceOverComboGroupingRequired(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Combo</title>
+<h1>Tasks</h1>
+<div role="combobox" aria-label="City" aria-required="true" aria-invalid="true" aria-expanded="false"><input aria-label="City text"></div>
+<div role="combobox" aria-label="Town" aria-required="true" aria-invalid="true" aria-disabled="true" aria-expanded="false"><input aria-label="Town text"></div>
+<label>Size <select disabled required aria-invalid="true"><option value="">Pick</option></select></label>
+<button role="combobox" disabled aria-required="true" aria-invalid="true" aria-expanded="false">B</button>`)
+	b := openAnnouncing(t, srv, "/")
+	if err := Navigate(b, srv.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	SetVoiceOverHints(b, false)
+	TakeAnnouncements(b)
+	_, vo, _ := browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight"))
+	if !slices.Contains(vo, "required") || slices.Contains(vo, "invalid data") {
+		t.Errorf("VoiceOver %q, want required and no invalid data", vo)
+	}
+	// An aria-disabled wrapper is still a wrapper: required, no invalid data.
+	_, vo, _ = browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"))
+	if !slices.Contains(vo, "Town") || !slices.Contains(vo, "required") || slices.Contains(vo, "invalid data") {
+		t.Errorf("VoiceOver on the disabled wrapper %q, want Town, required and no invalid data", vo)
+	}
+	// A natively disabled <select> and <button role=combobox> are controls
+	// without required: invalid data, no required.
+	for _, name := range []string{"Pick", "B"} {
+		vo = nil
+		for i := 0; i < 4 && !slices.Contains(vo, name); i++ {
+			_, vo, _ = browseStep(t, b, press("VO+ArrowRight"))
+		}
+		if !slices.Contains(vo, name) || !slices.Contains(vo, "invalid data") || slices.Contains(vo, "required") {
+			t.Errorf("VoiceOver on %s %q, want invalid data and no required", name, vo)
+		}
+	}
+}

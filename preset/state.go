@@ -518,6 +518,16 @@ type AXState struct {
 	// a pop-up button (kComboBoxSelect) where an ARIA one is a combo box
 	// (see isSelect). Not part of the JSON.
 	SelectElement bool `json:"-"`
+	// ComboGrouping marks an ARIA 1.1 wrapper combobox (Chromium's
+	// kComboBoxGrouping): CDP gives it the role "combobox", not an internal
+	// one, so the session tells it by not being focusable. VoiceOver says
+	// "required" for it and no "invalid data". Not part of the JSON.
+	ComboGrouping bool `json:"-"`
+	// AtomicTextField is set (by the session) on an <input> or a <textarea>,
+	// Blink's atomic text fields, from the DOM. An editable combobox is
+	// kTextFieldWithComboBox, which has AXRequired, only then; a
+	// contenteditable one is kComboBoxMenuButton. Not part of the JSON.
+	AtomicTextField bool `json:"-"`
 	// MathGraphic is set (by the session) on role="math" on an <img> where
 	// NVDA has it as a graphic, not math (#16007): always in its browse
 	// mode buffer (gecko_ia2, whose field the session gives the role

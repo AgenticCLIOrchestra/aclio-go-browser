@@ -663,23 +663,25 @@ func TestE2ERequiredOnlyWhereExposed(t *testing.T) {
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	for _, c := range []struct {
-		sel  string
-		want bool
+		sel      string
+		want, vo bool
 	}{
-		{"#btn", false},
-		{"#ariatab", false},
-		{"#range", false},
-		{"#box", true},
-		{"#sel", true},
-		{"#notes", true},
-		{"#tb", true},
+		{"#btn", false, false},
+		{"#ariatab", false, false},
+		{"#range", false, false},
+		{"#box", true, true},
+		// Chrome lists no AXRequired for a <select> (kComboBoxSelect isn't
+		// in ui::SupportsRequired), so VoiceOver says no "required".
+		{"#sel", true, false},
+		{"#notes", true, true},
+		{"#tb", true, true},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
 		}
 		_, vo, _ := browseStep(t, b)
-		if slices.Contains(vo, "required") != c.want {
-			t.Errorf("%s: VoiceOver %q, want required %v", c.sel, vo, c.want)
+		if slices.Contains(vo, "required") != c.vo {
+			t.Errorf("%s: VoiceOver %q, want required %v", c.sel, vo, c.vo)
 		}
 		if fe, err := Focused(b); err != nil || fe == nil || fe.Required != c.want {
 			t.Errorf("%s: Focused %+v, err %v, want required %v", c.sel, fe, err, c.want)
@@ -880,5 +882,52 @@ func TestE2EVoiceOverFormValidation(t *testing.T) {
 	wantMessage("sleep mode", vo, "Please fill out this field.")
 	if len(nvda) > 0 {
 		t.Errorf("sleep mode: NVDA said %q", nvda)
+	}
+
+	// VoiceOver says "required" and "invalid data" only where Chrome lists
+	// AXRequired (ui::SupportsRequired) and AXInvalid (ui::IsControl): a
+	// <select> is a control without AXRequired (its empty value makes it
+	// invalid: "invalid data" stays), a link has neither, a radio group
+	// AXRequired alone. An invalid change on the focused link says
+	// nothing. NVDA says them as before, for any role.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<label>Size <select id="sel" required><option value="">Pick</option><option>Small</option></select></label>'
+		+ '<a id="lnk" href="#x" aria-invalid="true">Terms</a>'
+		+ '<div id="rg" role="radiogroup" aria-label="Plan" aria-required="true" aria-invalid="true" tabindex="0"><div role="radio" aria-checked="false">Basic</div></div>'
+		+ '<a id="lnk2" href="#y">Help</a>'`))
+	for _, c := range []struct {
+		sel                   string
+		voRequired, voInvalid bool     // VoiceOver says "required", "invalid data"
+		nvda                  []string // among NVDA's words
+	}{
+		{"#sel", false, true, []string{"required", "invalid entry"}},
+		{"#lnk", false, false, []string{"invalid entry"}},
+		{"#rg", true, false, []string{"required", "invalid entry"}},
+	} {
+		if err := b.active.Focus("#start"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+		if err := b.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		nvda, vo, _ := browseStep(t, b)
+		if slices.Contains(vo, "required") != c.voRequired || slices.Contains(vo, "invalid data") != c.voInvalid {
+			t.Errorf("%s: VoiceOver %q, want required %v, invalid data %v", c.sel, vo, c.voRequired, c.voInvalid)
+		}
+		for _, w := range c.nvda {
+			if !slices.Contains(nvda, w) {
+				t.Errorf("%s: NVDA %q, want %q among them", c.sel, nvda, w)
+			}
+		}
+	}
+	if err := b.active.Focus("#lnk2"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	do(t, b, js(`document.getElementById('lnk2').setAttribute('aria-invalid', 'true')`))
+	if _, vo, _ := browseStep(t, b); slices.Contains(vo, "invalid data") {
+		t.Errorf("link turning invalid: VoiceOver %q, want no invalid data", vo)
 	}
 }
