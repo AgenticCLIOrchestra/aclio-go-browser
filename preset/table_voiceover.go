@@ -213,6 +213,10 @@ func cursorCellColumnVoiceOver(e element, before *BrowseTableCell, numbers bool)
 // stateWordsNVDA's.
 var sortWordsVoiceOver = map[string]string{"ascending": "sort up", "descending": "sort down"}
 
+// VoiceOverSortWord is VoiceOver's word for a sort direction ("ascending",
+// "descending"): "sort up", "sort down"; "" for any other.
+func VoiceOverSortWord(sort string) string { return sortWordsVoiceOver[sort] }
+
 // sortSpeechVoiceOver is what VoiceOver says of header e's sort direction,
 // after its role and any coordinates: "sort up", "sort down"; "" for none,
 // or for anything but a row or column header. A sorted header focus enters

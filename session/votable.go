@@ -358,7 +358,7 @@ func voSayHeaderIfFocused(a *announcer, t *voTree, n, header int) {
 		words = append(words, w)
 	}
 	if fe := voElement(a, t, header); fe != nil && fe.Sort != nil {
-		if w := map[string]string{"ascending": "sort up", "descending": "sort down"}[*fe.Sort]; w != "" {
+		if w := preset.VoiceOverSortWord(*fe.Sort); w != "" {
 			words = append(words, w)
 		}
 	}
