@@ -920,18 +920,19 @@ func voBrailleItem(a *announcer, t *voTree, n int, items []string) {
 
 // voBrailleFocus shows on the braille display fe, focused now, VoiceOver
 // having said its share of said (VoiceOver's labelled copy of fe, as
-// voFocusItems words it), the VoiceOver cursor following it. Nothing when
+// voFocusItems words it), or high, its wording as at High when the speech was
+// trimmed (nil otherwise), the VoiceOver cursor following it. Nothing when
 // VoiceOver said nothing of it. Its braille attributes and those of the
 // ancestors it speaks as context (voBrailleContextSubs) stand in for their
 // names and role words; in a text field the insertion point is shown.
-func voBrailleFocus(a *announcer, fe, voPrev *preset.FocusedElement, said []preset.Announcement) {
+func voBrailleFocus(a *announcer, fe, voPrev *preset.FocusedElement, said, high []preset.Announcement) {
 	if a == nil || !a.brailleOut || fe == nil {
 		return
 	}
 	defer voBrailleScope(a)()
-	if voSpeechLow(a) {
+	if high != nil {
 		// The speech was worded at a Low level; braille is worded as at High.
-		said = preset.AnnounceEachSinceAtWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), voCursorContext(a, fe, voPrev), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+		said = high
 	}
 	var spoken []string
 	for _, it := range said {
