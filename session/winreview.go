@@ -655,9 +655,23 @@ func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 		}
 	}
 	if fb := st.findBar; fb != nil {
-		i := t.add(0, findBarElement(fb.field), false)
+		// Its field, then the buttons Tab reaches (see chromeui.go).
+		at := func(c jsControl) *preset.FocusedElement {
+			jd := *fb.field
+			jd.focus = c
+			return findBarElement(&jd)
+		}
+		i := t.add(0, at(jsField), false)
 		t.setField(i, fb.field.text, fb.field.anchor, fb.field.caret, func(anc, pos int) { fb.field.anchor, fb.field.caret = anc, pos })
+		if fb.field.focus != jsField {
+			t.objs[i].setCaret, t.objs[i].setSel = nil, nil
+		}
 		t.focus, t.focusTag = i, fmt.Sprintf("%p", fb)
+		for _, c := range findBarControls(fb)[1:] {
+			if j := t.add(0, at(c), false); c == fb.field.focus {
+				t.focus = j
+			}
+		}
 	}
 	pane := t.add(0, &preset.FocusedElement{Role: strPtr("pane"), Name: strPtr("")}, true)
 	doc := &preset.FocusedElement{Role: strPtr("document"), Name: strPtr(title)}

@@ -39,12 +39,49 @@ import (
 // SetFindEndstateFocusAndSelection): a focusable element holding the active
 // match (a link) is focused, which NVDA hears as any focus change; otherwise
 // the match becomes the page's selection and NVDA speaks focus returning to
-// its document (returnToDocument). Searching is a script on the page's top
-// document: its frames, text fields' values and text split by block
-// boundaries Chrome wouldn't join aren't searched as Chrome does, and the
-// matches aren't highlighted. Clicking the page, goTo, the tab actions and
-// Chrome's other keys that take focus away close the bar silently (Chrome
-// would leave it open, unfocused, until navigation).
+// its document (returnToDocument).
+//
+// Every frame is searched (same-origin, cross-origin and srcdoc iframes: a
+// script in each of the page's frames, as for the context menu), the
+// matches counted in Chrome's order: FindRequestManager (content/browser/
+// find_request_manager.cc) walks the frame tree as blink::FrameTree's
+// TraverseNext does, a frame's own matches before its child frames', those
+// in the frame tree's order, so the active match's ordinal is the matches
+// of the frames before its own plus its place in its frame. In each frame
+// the matches are in document order. A text field's value (an <input> that
+// takes text, not a password; a <textarea>) is searched as Blink's find
+// searches the text in its inner editor, and text is joined only within a
+// block: Blink's FindBuffer collects text up to a block boundary, so an
+// element that isn't display inline (or contents), a field, a frame or a
+// replaced element ends the run a match can span (an inline-block one too:
+// low confidence). The active match is scrolled into view, the frames
+// holding it first. Escape on a match in a frame focuses the frame (Blink's
+// TextFinder makes the active match's frame the focused one) and ends the
+// session there; a match in a field focuses the field (TextFinder takes a
+// match in a text control's shadow tree as its host), which keeps its own
+// selection. Shadow trees aren't searched, and the matches aren't
+// highlighted.
+//
+// Tab and Shift+Tab go round the bar's field and its Previous, Next and
+// Close buttons (find_bar_view.cc's tab order), wrapping; Previous and Next
+// are disabled with no match, which views' focus traversal skips (low
+// confidence). NVDA speaks each as a focus change through IAccessible ("Previous",
+// "button"; the names are chromeUIWords'), and the field
+// coming back as at first. Enter or Space press the focused button (views'
+// Button: Previous and Next as Shift+Enter and Enter in the field, Close as
+// Escape); Escape closes the bar from any of them, F3 and Control+G work
+// there too, and so does Control+Enter (FindBarHost registers it and Escape as accelerators while focus is in the bar); other keys do nothing on a button. VoiceOver hears none of
+// these moves: Tab in the bar was silent for it before.
+//
+// Clicking the page and Chrome's other keys that take focus away (the
+// address bar, the toolbar, the menus) leave the bar open without focus
+// (findBarIdle), as Chrome does until the page navigates: Control+F, F3 or
+// Control+G give it focus again on its search and count, F3 and Control+G
+// going on from its active match (low confidence: FindBarController's Show
+// focusing the bar for each). goTo, a reload and another document close it
+// (a navigation of the page's top frame: the script's state there is gone);
+// in another tab the keys open that tab's bar, the one left open staying
+// with its tab while no other bar is left open.
 //
 // The context menu: the Applications key (Shift too) and Shift+F10 reach the
 // page (in browse mode after NVDA focused the element at its cursor, its
@@ -170,6 +207,13 @@ var chromeUIWords = struct {
 	// (IDS_ACCESSIBLE_FIND_IN_PAGE_NO_RESULTS). With the field empty the
 	// label has no name, and NVDA hears nothing.
 	findCount, findCountShown, findNoResults string
+	// findPrev, findNext and findClose are the find bar's buttons'
+	// accessible names: find_bar_view.cc gives Previous and Next
+	// IDS_ACCNAME_PREVIOUS and IDS_ACCNAME_NEXT, and Close no name of its
+	// own, so Button::OnTooltipTextChanged copies its tooltip,
+	// IDS_FIND_IN_PAGE_CLOSE_TOOLTIP ("Close find bar"), into it. Their
+	// tooltips, which could be spoken as a description, are left out.
+	findPrev, findNext, findClose string
 	// menuName is the context menu's name (none).
 	menuName string
 	// voMenu is what VoiceOver says as Chrome's NSMenu opens, before its
@@ -203,6 +247,9 @@ var chromeUIWords = struct {
 	findCount:      "%d of %d",
 	findCountShown: "%d/%d",
 	findNoResults:  "No results",
+	findPrev:       "Previous",
+	findNext:       "Next",
+	findClose:      "Close find bar",
 	menuName:       "",
 	voMenu:         "menu",
 	voMenuItem:     "menu item",
@@ -424,14 +471,45 @@ var chromeMenuWhat = map[chromeMenuKind]string{
 	ctxSelection: "the selection's",
 }
 
-// findBar is Chrome's find bar while it has focus.
+// findBar is Chrome's find bar while it has focus (or, as findBarIdle, open
+// without it).
 type findBar struct {
-	field *jsDialog // its text and selection, kind findBarKind
+	// field is its text and selection, kind findBarKind; its focus is the
+	// control with focus in the bar: jsField, findPrevButton, findNextButton
+	// or findCloseButton.
+	field *jsDialog
 	// count is the match count label's accessible name NVDA heard last (""
 	// for none); matches and active the count and the active match (1-based,
 	// 0 for none).
 	count           string
 	matches, active int
+	// page is the tab the bar is in; frames the frames its last search
+	// searched, in Chrome's order, with their match counts.
+	page   playwright.Page
+	frames []findFrame
+}
+
+// findFrame is a frame the find bar searched and its match count.
+type findFrame struct {
+	frame playwright.Frame
+	count int
+}
+
+// The find bar's buttons, as its jsDialog's focus.
+const (
+	findPrevButton jsControl = 130 + iota
+	findNextButton
+	findCloseButton
+)
+
+// findBarControls are the find bar's controls Tab reaches, in its order:
+// the field, Previous and Next (enabled with a match: FindBarView's
+// UpdateForResult), Close.
+func findBarControls(fb *findBar) []jsControl {
+	if fb.matches > 0 {
+		return []jsControl{jsField, findPrevButton, findNextButton, findCloseButton}
+	}
+	return []jsControl{jsField, findCloseButton}
 }
 
 // chromeMenu is Chrome's open context menu.
@@ -546,12 +624,14 @@ func closeChromeUI(b *Browser) {
 }
 
 // closeChromeUILocked is closeChromeUI with the announcer's lock held. The
-// find bar's text is kept for the next time it opens.
+// find bar stays open without focus (findBarIdle) until the page navigates,
+// and its text is kept for the next time it opens.
 func closeChromeUILocked(st *nvdaState) {
 	leavePermPrompt(st)
 	leaveDownloadBubble(st) // it closes as it deactivates (see downloads.go)
 	if st.findBar != nil {
 		st.chromeFindText = string(st.findBar.field.text)
+		st.findBarIdle = st.findBar
 	}
 	if st.findBar != nil || st.chromeMenu != nil || st.toolbar != nil {
 		st.typedWord = nil // focus moved: the word being typed is forgotten
@@ -581,16 +661,28 @@ func findCountShown(text string, matches, active int) string {
 	return fmt.Sprintf(chromeUIWords.findCountShown, active, matches)
 }
 
-// findBarElement is the find bar's field as NVDA sees it: a text field of
-// its own, outside the page, in no dialog.
+// findBarElement is the find bar's focused control as NVDA sees it: its
+// field, a text field of its own, outside the page, in no dialog; or one of
+// its buttons.
 func findBarElement(jd *jsDialog) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
+	button := func(name string, n int) *preset.FocusedElement {
+		return &preset.FocusedElement{Role: str("button"), Name: str(name), NodeID: findBarNode + n}
+	}
+	switch jd.focus {
+	case findPrevButton:
+		return button(chromeUIWords.findPrev, 1)
+	case findNextButton:
+		return button(chromeUIWords.findNext, 2)
+	case findCloseButton:
+		return button(chromeUIWords.findClose, 3)
+	}
 	fe := &preset.FocusedElement{Role: str("textbox"), Name: str(chromeUIWords.findName), Value: str(string(jd.text)), NodeID: findBarNode}
 	fe.Editable = true
 	return fe
 }
 
-// findResult is what the page's find script reports.
+// findResult is what the page's find script reports in a frame.
 type findResult struct {
 	Count   int    `json:"count"`
 	Active  int    `json:"active"`
@@ -598,10 +690,10 @@ type findResult struct {
 	Text    string `json:"text"`
 }
 
-// runFind runs findJS's operation op on the active page.
-func runFind(b *Browser, arg map[string]any) (findResult, error) {
+// runFindIn runs findJS's operation arg in frame f.
+func runFindIn(f playwright.Frame, arg map[string]any) (findResult, error) {
 	var r findResult
-	v, err := b.active.Evaluate(findJS, arg)
+	v, err := f.Evaluate(findJS, arg)
 	if err != nil {
 		return r, err
 	}
@@ -613,44 +705,158 @@ func runFind(b *Browser, arg map[string]any) (findResult, error) {
 	return r, err
 }
 
-// findJS is Chrome's find in page, on the top document: op "search" finds
-// text (whitespace runs as one space, case-insensitively, in the rendered
-// text nodes) and makes the first match active (the last with back), "step"
-// goes to the next or (back) previous match, wrapping, the active match
-// scrolled into view; "end" ends the session as Blink's
-// SetFindEndstateFocusAndSelection: the active match's focusable ancestor
-// focused, else the match selected.
+// findFramesOf are page's frames in Chrome's search order: FindRequestManager's
+// TraverseNext (blink::FrameTree's traverseNextWithWrap), a frame before its
+// child frames, these in the frame tree's order.
+func findFramesOf(page playwright.Page) []playwright.Frame {
+	var out []playwright.Frame
+	var walk func(f playwright.Frame)
+	walk = func(f playwright.Frame) {
+		if f == nil || f.IsDetached() {
+			return
+		}
+		out = append(out, f)
+		for _, c := range f.ChildFrames() {
+			walk(c)
+		}
+	}
+	walk(page.MainFrame())
+	return out
+}
+
+// findSearchFrames searches each of fb's page's frames for text, keeping
+// their match counts and the total. A frame whose script fails (going away)
+// has no match; the top document's failure is an error.
+func findSearchFrames(fb *findBar, text string) error {
+	fb.frames, fb.matches = nil, 0
+	main := fb.page.MainFrame()
+	for _, f := range findFramesOf(fb.page) {
+		r, err := runFindIn(f, map[string]any{"op": "search", "text": text})
+		if err != nil {
+			if f == main {
+				return err
+			}
+			continue
+		}
+		fb.frames = append(fb.frames, findFrame{frame: f, count: r.Count})
+		fb.matches += r.Count
+	}
+	return nil
+}
+
+// findAt is where fb's match n (1-based) is: its frame's index in fb.frames
+// and its index there; ok false for none.
+func findAt(fb *findBar, n int) (frame, index int, ok bool) {
+	if n <= 0 {
+		return 0, 0, false
+	}
+	for i, ff := range fb.frames {
+		if n <= ff.count {
+			return i, n - 1, true
+		}
+		n -= ff.count
+	}
+	return 0, 0, false
+}
+
+// onFrameElements runs js on the <iframe> elements holding frame f, the
+// outermost first (none for the top document).
+func onFrameElements(f playwright.Frame, js string) {
+	var chain []playwright.Frame
+	for ; f != nil && f.ParentFrame() != nil; f = f.ParentFrame() {
+		chain = append([]playwright.Frame{f}, chain...)
+	}
+	for _, c := range chain {
+		el, err := c.FrameElement()
+		if err != nil {
+			continue
+		}
+		_, _ = el.Evaluate(js)
+		_ = el.Dispose()
+	}
+}
+
+// findShow makes fb's match fb.active the active one, scrolled into view,
+// the frames holding it first. It reports false when the page changed
+// under the bar (the frame went away, or its matches did).
+func findShow(fb *findBar) bool {
+	i, n, ok := findAt(fb, fb.active)
+	if !ok {
+		return false
+	}
+	f := fb.frames[i].frame
+	onFrameElements(f, `(e) => e.scrollIntoView({ block: 'center', inline: 'nearest' })`)
+	r, err := runFindIn(f, map[string]any{"op": "show", "index": n})
+	return err == nil && r.Count == fb.frames[i].count
+}
+
+// findSearchAgain searches fb's page for its text and makes the first match
+// (the last with back) active, scrolled into view.
+func findSearchAgain(fb *findBar, back bool) error {
+	if err := findSearchFrames(fb, string(fb.field.text)); err != nil {
+		return err
+	}
+	fb.active = 0
+	if fb.matches > 0 {
+		fb.active = 1
+		if back {
+			fb.active = fb.matches
+		}
+		findShow(fb)
+	}
+	return nil
+}
+
+// findJS is Chrome's find in page in one frame's document: op "search"
+// finds text (whitespace runs as one space, case-insensitively) in its
+// rendered text nodes, a run joined only within a block (Blink's
+// FindBuffer), and in its text fields' values, and reports the count, the
+// matches in document order; "show" makes match index the active one,
+// scrolled into view; "end" ends the session on match index as Blink's
+// SetFindEndstateFocusAndSelection: its focusable ancestor focused (a field
+// for a match in its value), else the match selected; "clear" forgets the
+// matches.
 const findJS = `(arg) => {
   const K = Symbol.for('aclio.findInPage');
-  const st = window[K] || (window[K] = { ranges: [], active: -1 });
-  const show = () => {
-    const r = st.ranges[st.active];
-    const el = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement);
-    if (el) el.scrollIntoView({ block: 'center', inline: 'nearest' });
-    return { count: st.ranges.length, active: st.active + 1 };
-  };
-  if (arg.op === 'step') {
-    const n = st.ranges.length;
-    if (n) st.active = (st.active + (arg.back ? n - 1 : 1)) % n;
-    return show();
+  const st = window[K] || (window[K] = { hits: [], active: -1 });
+  if (arg.op === 'clear') {
+    st.hits = []; st.active = -1;
+    return { count: 0 };
+  }
+  if (arg.op === 'show') {
+    const h = st.hits[arg.index];
+    if (h) {
+      st.active = arg.index;
+      const el = h.field || (h.range.startContainer.nodeType === 1 ? h.range.startContainer : h.range.startContainer.parentElement);
+      if (el && el.isConnected) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+    return { count: st.hits.length, active: st.active + 1 };
   }
   if (arg.op === 'end') {
-    const r = st.ranges[st.active];
-    st.ranges = []; st.active = -1;
-    if (!r) return { focused: false, text: '' };
-    for (let el = r.startContainer.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    const h = st.hits[arg.index];
+    st.hits = []; st.active = -1;
+    if (!h) return { focused: false, text: '' };
+    const text = h.field ? h.field.value.slice(h.start, h.end) : h.range.toString();
+    // A match in a text field's value is in its shadow tree: TextFinder
+    // starts from the field.
+    const from = h.field || (h.range.startContainer.nodeType === 1 ? h.range.startContainer : h.range.startContainer.parentElement);
+    for (let el = from; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
       if ((el.tabIndex >= 0 || el.hasAttribute('tabindex')) && !el.disabled) {
         el.focus();
-        if (document.activeElement === el) return { focused: true, text: r.toString() };
+        if (document.activeElement === el) return { focused: true, text };
         break;
       }
     }
+    if (h.field) {
+      try { h.field.setSelectionRange(h.start, h.end); } catch (e) {}
+      return { focused: false, text };
+    }
     const sel = getSelection();
     sel.removeAllRanges();
-    sel.addRange(r);
+    sel.addRange(h.range);
     return { focused: false, text: sel.toString() };
   }
-  st.ranges = []; st.active = -1;
+  st.hits = []; st.active = -1;
   const fold = (c) => { const l = c.toLowerCase(); return l.length === 1 ? l : c; };
   let q = '';
   let gap = false;
@@ -659,51 +865,99 @@ const findJS = `(arg) => {
     gap = false;
     q += fold(c);
   }
-  if (q === '') return show();
-  const root = document.body || document.documentElement;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => {
-    const p = n.parentElement;
-    if (!p || p.closest('script, style, noscript, template, title')) return NodeFilter.FILTER_REJECT;
-    if (!p.getClientRects().length || getComputedStyle(p).visibility !== 'visible') return NodeFilter.FILTER_REJECT;
-    return NodeFilter.FILTER_ACCEPT;
-  } });
-  let hay = '';
-  const at = [];
-  gap = false;
-  for (let n; (n = walker.nextNode()); ) {
-    const d = n.data;
-    for (let i = 0; i < d.length; i++) {
-      const c = d[i];
-      if (/\s/.test(c)) {
-        if (gap) continue;
-        gap = true; hay += ' '; at.push([n, i]);
+  if (q === '') return { count: 0 };
+  const notText = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit', 'password']);
+  const isField = (el) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !notText.has(el.type));
+  const shown = new Map();
+  const visible = (el) => {
+    let v = shown.get(el);
+    if (v === undefined) {
+      v = el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+      shown.set(el, v);
+    }
+    return v;
+  };
+  // segs are the runs a match can't cross: a block's text, a field's value.
+  const segs = [];
+  let cur = null;
+  const brk = () => { cur = null; };
+  const space = (at) => {
+    if (cur && !cur.gap) { cur.gap = true; cur.hay += ' '; cur.at.push(at); }
+  };
+  const char = (c, at) => {
+    if (!cur) { cur = { hay: '', at: [], gap: false }; segs.push(cur); }
+    cur.gap = false; cur.hay += fold(c); cur.at.push(at);
+  };
+  const walk = (parent) => {
+    let idx = -1;
+    for (let n = parent.firstChild; n; n = n.nextSibling) {
+      idx++;
+      if (n.nodeType === 3) {
+        if (!n.parentElement || !visible(n.parentElement)) continue;
+        const d = n.data;
+        for (let i = 0; i < d.length; i++) {
+          if (/\s/.test(d[i])) space([n, i]); else char(d[i], [n, i]);
+        }
         continue;
       }
-      gap = false;
-      hay += fold(c); at.push([n, i]);
+      if (n.nodeType !== 1) continue;
+      const el = n;
+      if (el.matches('script, style, noscript, template, title, head')) continue;
+      if (isField(el)) {
+        brk();
+        if (visible(el)) {
+          const v = String(el.value || '');
+          for (let i = 0; i < v.length; i++) {
+            if (/\s/.test(v[i])) space(i); else char(v[i], i);
+          }
+          if (cur) cur.field = el;
+        }
+        brk();
+        continue;
+      }
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none') continue;
+      if (el.localName === 'br') {
+        space([parent, idx]);
+        continue;
+      }
+      if (el.matches('iframe, frame, object, embed, img, canvas, video, audio, select, hr, meter, progress, input, textarea')) {
+        brk();
+        continue;
+      }
+      const inline = cs.display === 'inline' || cs.display === 'contents';
+      if (!inline) brk();
+      walk(el);
+      if (!inline) brk();
+    }
+  };
+  walk(document.body || document.documentElement);
+  for (const s of segs) {
+    for (let i = s.hay.indexOf(q); i >= 0 && st.hits.length < 10000; i = s.hay.indexOf(q, i + q.length)) {
+      const a = s.at[i], z = s.at[i + q.length - 1];
+      if (s.field) {
+        st.hits.push({ field: s.field, start: a, end: z + 1 });
+        continue;
+      }
+      const r = document.createRange();
+      r.setStart(a[0], a[1]);
+      r.setEnd(z[0], z[1] + 1);
+      st.hits.push({ range: r });
     }
   }
-  for (let i = hay.indexOf(q); i >= 0 && st.ranges.length < 10000; i = hay.indexOf(q, i + q.length)) {
-    const [sn, so] = at[i];
-    const [en, eo] = at[i + q.length - 1];
-    const r = document.createRange();
-    r.setStart(sn, so);
-    r.setEnd(en, eo + 1);
-    st.ranges.push(r);
-  }
-  if (st.ranges.length) st.active = arg.back ? st.ranges.length - 1 : 0;
-  return show();
+  return { count: st.hits.length };
 }`
 
 // findSearch searches the page for the find bar's text (from the last match
 // with back), and has NVDA say the match count label's new name, as Chrome's
 // polite announcement of it makes it.
 func findSearch(b *Browser, a *announcer, fb *findBar, back bool) error {
-	r, err := runFind(b, map[string]any{"op": "search", "text": string(fb.field.text), "back": back})
-	if err != nil {
+	if fb.page == nil {
+		fb.page = b.active
+	}
+	if err := findSearchAgain(fb, back); err != nil {
 		return err
 	}
-	fb.matches, fb.active = r.Count, r.Active
 	findCountChanged(a, fb)
 	return nil
 }
@@ -736,7 +990,8 @@ func findCountChanged(a *announcer, fb *findBar) {
 	}
 }
 
-// findBarStatus describes the find bar's search, for a result.
+// findBarStatus describes the find bar's search, for a result: where the
+// active match is when it is in a frame.
 func findBarStatus(fb *findBar) string {
 	text := string(fb.field.text)
 	if text == "" {
@@ -745,7 +1000,37 @@ func findBarStatus(fb *findBar) string {
 	if fb.matches == 0 {
 		return fmt.Sprintf("%q has no match on the page (%s)", text, findCountShown(text, 0, 0))
 	}
-	return fmt.Sprintf("%q: match %s on the page", text, findCountShown(text, fb.matches, fb.active))
+	where := ""
+	if i, _, ok := findAt(fb, fb.active); ok && fb.frames[i].frame.ParentFrame() != nil {
+		where = " (in a frame)"
+	}
+	return fmt.Sprintf("%q: match %s on the page%s", text, findCountShown(text, fb.matches, fb.active), where)
+}
+
+// findBarHelp is what a result says the find bar's keys do.
+func findBarHelp(mac bool) string {
+	next, prev := "F3 or Control+G", "Shift+F3 or Control+Shift+G"
+	if mac {
+		next, prev = "Command+G or F3", "Command+Shift+G or Shift+F3"
+	}
+	return "Type to search the page as you type; Enter, " + next + " go to the next match, Shift+Enter, " + prev + " to the previous; Tab and Shift+Tab go round its field and its Previous, Next and Close buttons; Escape closes it, the match left selected."
+}
+
+// idleFindBar is the find bar left open without focus on the active tab,
+// nil when there is none or the tab's top document changed since (Chrome
+// closes the bar as the page navigates; the find script's state is gone
+// with the document).
+func idleFindBar(b *Browser, st *nvdaState) *findBar {
+	fb := st.findBarIdle
+	if fb == nil || fb.page != b.active {
+		return nil
+	}
+	v, err := b.active.MainFrame().Evaluate(`() => !!window[Symbol.for('aclio.findInPage')]`)
+	if live, _ := v.(bool); err != nil || !live {
+		st.findBarIdle = nil
+		return nil
+	}
+	return fb
 }
 
 // findCommand runs Control+F (IDC_FIND), F3 / Control+G (IDC_FIND_NEXT) or
@@ -761,9 +1046,12 @@ func findCommand(b *Browser, c browserKeyCmd) (string, error) {
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	st := a.nvda
+	if fb := idleFindBar(b, st); fb != nil {
+		return refocusIdleFindBar(b, a, fb, c)
+	}
 	jd := &jsDialog{kind: findBarKind, text: []rune(st.chromeFindText), focus: jsField}
 	jsSelectAll(jd, false)
-	fb := &findBar{field: jd}
+	fb := &findBar{field: jd, page: b.active}
 	st.findBar = fb
 	st.math = nil // focus left the math NVDA was interacting with
 	st.typedWord = nil
@@ -781,26 +1069,68 @@ func findCommand(b *Browser, c browserKeyCmd) (string, error) {
 	} else {
 		how += " (empty)"
 	}
-	next, prev := "F3 or Control+G", "Shift+F3 or Control+Shift+G"
-	if c.mac {
-		next, prev = "Command+G or F3", "Command+Shift+G or Shift+F3"
+	return how + ". " + findBarHelp(c.mac), nil
+}
+
+// refocusIdleFindBar gives focus back to fb, the find bar left open
+// without focus, with a.mu held: its field, all selected (the bar's
+// SetFocusAndSelection), heard as when it opens; Control+F keeps its
+// search and count (unchanged, the count label isn't announced again), F3
+// and Control+G go on from its active match.
+func refocusIdleFindBar(b *Browser, a *announcer, fb *findBar, c browserKeyCmd) (string, error) {
+	st := a.nvda
+	st.findBarIdle = nil
+	st.findBar = fb
+	st.math = nil
+	st.typedWord = nil
+	jd := fb.field
+	jd.focus = jsField
+	jsSelectAll(jd, false)
+	jd.last = nil // focus comes from the page
+	sayJSDialogControl(a, jd)
+	sayChromeFieldVO(a, jd)
+	how := "Chrome gave focus back to its find bar, left open without focus, its text all selected"
+	switch {
+	case len(jd.text) == 0:
+		how += " (empty)"
+	case c.cmd == cmdFind:
+		how += ": " + findBarStatus(fb)
+	case fb.matches > 0:
+		msg, err := findStepLocked(a, fb, c.cmd == cmdFindPrev)
+		if err != nil {
+			return "", err
+		}
+		how += "; " + strings.TrimSuffix(msg, ".")
+	default:
+		if err := findSearch(b, a, fb, c.cmd == cmdFindPrev); err != nil {
+			return "", err
+		}
+		how += ", and searched again: " + findBarStatus(fb)
 	}
-	return how + ". Type to search the page as you type; Enter, " + next + " go to the next match, Shift+Enter, " + prev + " to the previous; Escape closes it, the match left selected.", nil
+	return how + ". " + findBarHelp(c.mac), nil
 }
 
 // refocusFindBar is Control+F with the find bar focused: Chrome selects all
-// of its text again, which NVDA speaks as a selection change.
+// of its text again, which NVDA speaks as a selection change; from one of
+// its buttons focus goes back to the field, which NVDA speaks as a focus
+// change.
 func refocusFindBar(b *Browser) string {
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	jd := a.nvda.findBar.field
+	if jd.focus != jsField {
+		jd.focus = jsField
+		jsSelectAll(jd, false)
+		sayJSDialogControl(a, jd)
+		return fmt.Sprintf("Chrome moved focus to its find bar's field, all of it selected (%q).", string(jd.text))
+	}
 	reselectChromeField(a, jd, false)
 	return fmt.Sprintf("Chrome's find bar already had focus: Chrome selected all of it (%q).", string(jd.text))
 }
 
 // findStep goes to the next (or with back the previous) match, as the find
-// bar's Enter / Shift+Enter, F3 / Shift+F3 and Control+G / Control+Shift+G
-// do.
+// bar's Enter / Shift+Enter, F3 / Shift+F3, Control+G / Control+Shift+G
+// and its Next and Previous buttons do.
 func findStep(b *Browser, back bool) (string, error) {
 	a, unlock := omniboxLock(b)
 	defer unlock()
@@ -808,6 +1138,13 @@ func findStep(b *Browser, back bool) (string, error) {
 	if fb == nil {
 		return "Chrome's find bar is no longer open: nothing happened.", nil
 	}
+	return findStepLocked(a, fb, back)
+}
+
+// findStepLocked is findStep on fb with a.mu held. When the page changed
+// under the bar (the active match's frame went away or reloaded), Chrome's
+// results follow it: it is searched again.
+func findStepLocked(a *announcer, fb *findBar, back bool) (string, error) {
 	word := "next"
 	if back {
 		word = "previous"
@@ -818,28 +1155,48 @@ func findStep(b *Browser, back bool) (string, error) {
 	if fb.matches == 0 {
 		return fmt.Sprintf("Chrome's find bar: %s, so there is no %s match: nothing happened.", findBarStatus(fb), word), nil
 	}
-	r, err := runFind(b, map[string]any{"op": "step", "back": back})
-	if err != nil {
-		return "", err
+	n := fb.matches
+	step := 1
+	if back {
+		step = n - 1
 	}
-	fb.matches, fb.active = r.Count, r.Active
+	fb.active = (max(fb.active, 1)-1+step)%n + 1
+	if !findShow(fb) {
+		if err := findSearchAgain(fb, back); err != nil {
+			return "", err
+		}
+	}
 	findCountChanged(a, fb)
 	return fmt.Sprintf("Chrome went to the %s match: %s.", word, findBarStatus(fb)), nil
 }
 
-// closeFindBar ends the find session (Escape), with a.mu held: the active
-// match's focusable element focused, which the announcer hears, or the match
-// selected and focus back in the document, which NVDA speaks, and VoiceOver
-// (voFocusBack).
-func closeFindBar(b *Browser, a *announcer) (string, bool, error) {
+// closeFindBar ends the find session (Escape), with a.mu held, and closes
+// the bar: the active match's focusable element focused (in a frame, the
+// frame focused first, as Blink's TextFinder made it the focused frame),
+// which the announcer hears, or the match selected and focus back in the
+// document, which NVDA speaks, and VoiceOver (voFocusBack). It returns the
+// frame whose element took focus, nil for none.
+func closeFindBar(b *Browser, a *announcer) (string, playwright.Frame, error) {
 	st := a.nvda
 	fb := st.findBar
 	closeChromeUILocked(st)
+	st.findBarIdle = nil // the session ends: the bar closes
 	var r findResult
-	if fb.matches > 0 {
+	var in playwright.Frame
+	if i, n, ok := findAt(fb, fb.active); ok && fb.matches > 0 {
+		in = fb.frames[i].frame
+		onFrameElements(in, `(e) => e.focus()`)
 		var err error
-		if r, err = runFind(b, map[string]any{"op": "end"}); err != nil {
-			return "", false, err
+		if r, err = runFindIn(in, map[string]any{"op": "end", "index": n}); err != nil {
+			if in == fb.page.MainFrame() {
+				return "", nil, err
+			}
+			r = findResult{}
+		}
+	}
+	for _, ff := range fb.frames {
+		if ff.frame != in && ff.count > 0 {
+			_, _ = runFindIn(ff.frame, map[string]any{"op": "clear"})
 		}
 	}
 	if a.cdp != nil && modeOf(st) != action.NVDAModeSleep {
@@ -853,11 +1210,40 @@ func closeFindBar(b *Browser, a *announcer) (string, bool, error) {
 	}
 	switch {
 	case r.Focused:
-		return fmt.Sprintf("Escape: Chrome closed its find bar and focused the element holding the match (%q), back in the page.", r.Text), true, nil
+		return fmt.Sprintf("Escape: Chrome closed its find bar and focused the element holding the match (%q), back in the page.", r.Text), in, nil
 	case r.Text != "":
-		return fmt.Sprintf("Escape: Chrome closed its find bar, the match (%q) left selected in the page, and focus went back to the page.", r.Text), false, nil
+		return fmt.Sprintf("Escape: Chrome closed its find bar, the match (%q) left selected in the page, and focus went back to the page.", r.Text), nil, nil
 	}
-	return "Escape: Chrome closed its find bar (no match to select), and focus went back to the page.", false, nil
+	return "Escape: Chrome closed its find bar (no match to select), and focus went back to the page.", nil, nil
+}
+
+// findBarControlName names the find bar's control c, for a result.
+func findBarControlName(c jsControl) string {
+	switch c {
+	case findPrevButton:
+		return "its " + chromeUIWords.findPrev + " button"
+	case findNextButton:
+		return "its " + chromeUIWords.findNext + " button"
+	case findCloseButton:
+		return "its " + chromeUIWords.findClose + " button"
+	}
+	return fmt.Sprintf("its field (%q)", chromeUIWords.findName)
+}
+
+// findBarTab moves focus in fb to the next control (with back the previous
+// one), wrapping, with a.mu held, which NVDA speaks as a focus change
+// (sayJSDialogControl), and says what happened. VoiceOver hears nothing.
+func findBarTab(a *announcer, fb *findBar, back bool) string {
+	jd := fb.field
+	ctls := findBarControls(fb)
+	i := max(slices.Index(ctls, jd.focus), 0)
+	step, key := 1, "Tab"
+	if back {
+		step, key = len(ctls)-1, "Shift+Tab"
+	}
+	jd.focus = ctls[(i+step)%len(ctls)]
+	sayJSDialogControl(a, jd)
+	return fmt.Sprintf("%s: focus moved to %s in Chrome's find bar.", key, findBarControlName(jd.focus))
 }
 
 // quietSettle reads what the page queued (a.mu held) and forgets the speech it
@@ -892,8 +1278,10 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 	}
 	jd := fb.field
 	k := numLockKey(st, parseKey(key))
-	// NVDA's typing echo (event_typedCharacter), as in the prompt's field.
-	if modeOf(st) != action.NVDAModeSleep {
+	onButton := jd.focus != jsField
+	// NVDA's typing echo (event_typedCharacter), as in the prompt's field;
+	// a button takes no typing.
+	if modeOf(st) != action.NVDAModeSleep && !onButton {
 		if movesCaret(editKindOf(k)) {
 			st.typedWord = nil
 		}
@@ -913,30 +1301,56 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 			return nil, err
 		}
 		return report(msg)
-	case bare && (k.base == "Enter" || k.base == "NumpadEnter"):
+	case bare && k.base == "Tab":
+		msg := findBarTab(a, fb, k.shift)
 		unlock()
-		msg, err := findStep(b, k.shift)
+		return report(msg)
+	case onButton && bare && !k.shift && (k.base == "Enter" || k.base == "NumpadEnter" || k.base == "Space"):
+		// views' Button: Enter (Windows' PlatformStyle) or Space presses it.
+		what := findBarControlName(jd.focus)
+		back := jd.focus == findPrevButton
+		if jd.focus == findCloseButton {
+			msg, _, err := closeFindBar(b, a)
+			unlock()
+			if err != nil {
+				return nil, err
+			}
+			return report(fmt.Sprintf("%s pressed %s: %s", key, what, strings.TrimPrefix(msg, "Escape: ")))
+		}
+		unlock()
+		msg, err := findStep(b, back)
 		if err != nil {
 			return nil, err
 		}
-		return report(msg)
+		return report(fmt.Sprintf("%s pressed %s: %s", key, what, msg))
 	case k.ctrl && !k.alt && !k.shift && !k.nvda && !k.meta && (k.base == "Enter" || k.base == "NumpadEnter"):
 		// FindBarHost's Control+Enter: EndFindSession(kActivate, kClear). The
 		// last search stays (StopFinding keeps previous_find_text_).
-		msg, focused, err := closeFindBar(b, a)
+		msg, in, err := closeFindBar(b, a)
 		unlock()
 		if err != nil {
 			return nil, err
 		}
 		msg = "Control+Enter: " + strings.TrimPrefix(msg, "Escape: ")
-		if focused {
-			v, err := b.active.Evaluate(`() => { const e = document.activeElement; const l = e && e.closest ? e.closest('a[href], area[href]') : null; if (l) { l.click(); return true; } return false; }`)
+		if in != nil {
+			v, err := in.Evaluate(`() => { const e = document.activeElement; const l = e && e.closest ? e.closest('a[href], area[href]') : null; if (l) { l.click(); return true; } return false; }`)
 			if err != nil {
 				return nil, err
 			}
 			if clicked, _ := v.(bool); clicked {
 				msg += " The link holding the match was clicked."
 			}
+		}
+		return report(msg)
+	case onButton:
+		what := findBarControlName(jd.focus)
+		unlock()
+		return report(fmt.Sprintf("Chrome's find bar has focus on %s: %s does nothing there, so nothing happened.", what, key))
+	case bare && (k.base == "Enter" || k.base == "NumpadEnter"):
+		unlock()
+		msg, err := findStep(b, k.shift)
+		if err != nil {
+			return nil, err
 		}
 		return report(msg)
 	case !k.nvda && !k.meta && (k.base == "ArrowUp" || k.base == "ArrowDown" || k.base == "PageUp" || k.base == "PageDown" ||
@@ -956,9 +1370,9 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 			return nil, err
 		}
 		return report(fmt.Sprintf("Chrome's find bar has focus: %s went to the page (its focus cleared first), and the bar kept focus.", key))
-	case k.base == "Tab" || k.base == "Enter":
+	case k.base == "Tab" || k.base == "Enter" || k.base == "NumpadEnter":
 		unlock()
-		return report(fmt.Sprintf("Chrome's find bar has focus: %s isn't simulated there (its Previous, Next and Close buttons aren't), so nothing happened.", key))
+		return report(fmt.Sprintf("Chrome's find bar has focus: %s isn't simulated there, so nothing happened.", key))
 	case strings.EqualFold(k.base, "a") && k.ctrl != k.meta && !k.shift && !k.alt && !k.nvda:
 		reselectChromeField(a, jd, false)
 		unlock()

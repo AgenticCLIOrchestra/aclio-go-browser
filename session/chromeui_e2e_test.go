@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // chromeUIServer serves the pages Chrome's find bar and context menu are
@@ -671,5 +672,167 @@ func TestE2EVoiceOverMenuTargetSelection(t *testing.T) {
 	}
 	if k := kind(`() => (` + contextMenuKindJS + `)(document.getElementById('b'), false)`); k != "selection" {
 		t.Errorf("selection elsewhere, not located: kind %q, want selection", k)
+	}
+}
+
+// findFramesServer serves the page Chrome's find bar searches across frames
+// and field values on: "mango" in a text field's value and in a srcdoc
+// iframe below the fold; "kiwi" split across two blocks (no match), in a
+// paragraph with an inline element (a match), in the srcdoc frame and in a
+// cross-site iframe (localhost, another port: its own process).
+func findFramesServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Abroad</title><p>Kiwi abroad.</p>`)
+	}))
+	t.Cleanup(other.Close)
+	otherURL := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprintf(w, `<!doctype html><title>Frames</title>
+<p id="intro">Intro</p>
+<input aria-label="Note" value="a mango">
+<div style="height:3000px"></div>
+<iframe id="inline" title="Inline" srcdoc="<p>A mango and a kiwi.</p>"></iframe>
+<iframe id="other" title="Other" src="%s/kiwi"></iframe>
+<div>ki</div><div>wi</div>
+<p>Ripe <b>ki</b>wi.</p>`, otherURL)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// Chrome's find bar searches every frame and the text fields' values
+// (chromeui.go): "mango" in a field and in an iframe is "1 of 2", the
+// field's first (the top document's matches before its frames', as
+// FindRequestManager walks the frame tree), the frame's scrolled into view;
+// "kiwi" isn't joined across blocks, is across an inline element, and is
+// found in a cross-site frame. Tab and Shift+Tab go round the field and
+// the Previous, Next and Close buttons, NVDA speaking each as a focused
+// button, VoiceOver nothing; Enter or Space press them. Escape on a match
+// in a frame ends the session there, the match selected in the frame; on
+// one in a field the field is focused. A click leaves the bar open without
+// focus, F3 giving it focus again and going on; goTo closes it. VoiceOver
+// hears the field and the counts as before.
+func TestE2EChromeFindBarFrames(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, findFramesServer(t), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	step := func(what string, want, voWant []string, as ...action.Action) []string {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, as...)
+		if want != nil && strings.Join(nvda, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: NVDA %q, want %q (results %q)", what, nvda, want, results)
+		}
+		if voWant != nil && strings.Join(vo, "|") != strings.Join(voWant, "|") {
+			t.Errorf("%s: VoiceOver %q, want %q (results %q)", what, vo, voWant, results)
+		}
+		return results
+	}
+	none := []string{}
+	frame := func() playwright.Frame {
+		t.Helper()
+		for _, f := range b.active.Frames() {
+			if strings.HasPrefix(f.URL(), "about:srcdoc") {
+				return f
+			}
+		}
+		t.Fatal("no srcdoc frame")
+		return nil
+	}
+
+	step("Control+F", []string{"Find", "edit", "blank"}, []string{"Find", "edit text"}, press("Control+F"))
+	results := step("typing mango", []string{"m", "1 of 2", "a", "n", "g", "o"}, []string{"m", "1 of 2", "a", "n", "g", "o"}, typeKeys("mango"))
+	if len(results) != 1 || !strings.Contains(results[0], `"mango": match 1/2 on the page.`) {
+		t.Errorf("typing mango: results %q, want the field's match first, not in a frame", results)
+	}
+	// Tab: the Previous button, then Next; VoiceOver hears no move.
+	results = step("Tab", []string{"Previous", "button"}, none, press("Tab"))
+	if len(results) != 1 || !strings.Contains(results[0], "its Previous button") {
+		t.Errorf("Tab: results %q", results)
+	}
+	step("Tab again", []string{"Next", "button"}, none, press("Tab"))
+	// Enter on Next: the frame's match, scrolled into view.
+	results = step("Enter on Next", []string{"2 of 2"}, []string{"2 of 2"}, press("Enter"))
+	if len(results) != 1 || !strings.Contains(results[0], "2/2 on the page (in a frame)") {
+		t.Errorf("Enter on Next: results %q", results)
+	}
+	if v, err := b.active.Evaluate(`() => { const r = document.getElementById('inline').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }`); err != nil || v != true {
+		t.Errorf("the frame holding the active match isn't in view: %v (%v)", v, err)
+	}
+	step("Space on Next", []string{"1 of 2"}, []string{"1 of 2"}, press("Space"))
+	step("Shift+Tab", []string{"Previous", "button"}, none, press("Shift+Tab"))
+	step("Space on Previous", []string{"2 of 2"}, []string{"2 of 2"}, press("Space"))
+	step("typing on a button", none, none, typeKeys("x"))
+	step("Tab to Close", []string{"Next", "button"}, none, press("Tab"))
+	step("Tab to Close", []string{"Close find bar", "button"}, none, press("Tab"))
+	step("Tab, wrapping", []string{"Find", "edit", "mango"}, none, press("Tab"))
+	step("Shift+Tab, wrapping", []string{"Close find bar", "button"}, none, press("Shift+Tab"))
+	step("Control+F on a button", []string{"Find", "edit", "selected mango"}, none, press("Control+F"))
+	if b.nvda.findBar == nil || b.nvda.findBar.field.focus != jsField || string(b.nvda.findBar.field.text) != "mango" {
+		t.Fatal("Control+F didn't take focus back to the find bar's field")
+	}
+
+	// Escape on the frame's match: the find session ends, the match
+	// selected in the frame, focus back in the page, spoken as for a match
+	// in the top document: its title, then the line at NVDA's cursor.
+	nvda, vo, results := browseStep(t, b, press("Escape"))
+	if findBarFocused(b) || b.nvda.findBarIdle != nil {
+		t.Errorf("Escape on the frame's match: bar focused %v, left open %v (results %q)", findBarFocused(b), b.nvda.findBarIdle != nil, results)
+	}
+	if !reflect.DeepEqual(nvda, []string{"Frames", "document", "Intro"}) || !reflect.DeepEqual(vo, []string{"Frames", "web content"}) {
+		t.Errorf("Escape on the frame's match: NVDA %q, VoiceOver %q (results %q)", nvda, vo, results)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], `the match ("mango") left selected`) {
+		t.Errorf("Escape on the frame's match: results %q", results)
+	}
+	if sel, err := frame().Evaluate(`() => getSelection().toString()`); err != nil || sel != "mango" {
+		t.Errorf("the frame's selection after Escape: %v (%v), want mango", sel, err)
+	}
+
+	// kiwi: "ki" and "wi" in two blocks aren't joined; across <b> they are;
+	// the top document's match first, then the srcdoc frame's, then the
+	// cross-site frame's.
+	step("Control+F again", []string{"Find", "edit", "selected mango", "1 of 2"}, []string{"Find", "mango", "edit text", "mango", "selected", "1 of 2"}, press("Control+F"))
+	step("typing kiwi", []string{"k", "selection removed", "1 of 4", "i", "w", "1 of 3", "i"}, nil, typeKeys("kiwi"))
+	results = step("Shift+F3", []string{"3 of 3"}, []string{"3 of 3"}, press("Shift+F3"))
+	if len(results) != 1 || !strings.Contains(results[0], "(in a frame)") {
+		t.Errorf("Shift+F3 to the cross-site frame's match: results %q", results)
+	}
+	step("Shift+Enter", []string{"2 of 3"}, []string{"2 of 3"}, press("Shift+Enter"))
+	step("Shift+Enter again", []string{"1 of 3"}, []string{"1 of 3"}, press("Shift+Enter"))
+
+	// A click leaves the bar open without focus; F3 gives it focus again
+	// and goes on from its active match.
+	browseStep(t, b, click("#intro"))
+	if findBarFocused(b) || b.nvda.findBarIdle == nil {
+		t.Errorf("after a click: bar focused %v, left open %v", findBarFocused(b), b.nvda.findBarIdle != nil)
+	}
+	results = step("F3 on the bar left open", []string{"Find", "edit", "selected kiwi", "2 of 3"}, []string{"Find", "kiwi", "edit text", "kiwi", "selected", "2 of 3"}, press("F3"))
+	if len(results) != 1 || !strings.Contains(results[0], "gave focus back to its find bar") {
+		t.Errorf("F3 on the bar left open: results %q", results)
+	}
+	step("Shift+F3", []string{"1 of 3"}, []string{"1 of 3"}, press("Shift+F3"))
+	browseStep(t, b, press("Escape"))
+	if sel, err := b.active.Evaluate(`() => getSelection().toString()`); err != nil || sel != "kiwi" {
+		t.Errorf("the page's selection after Escape: %v (%v), want kiwi", sel, err)
+	}
+
+	// Escape on the field's match: the field focused.
+	step("Control+F, kiwi", nil, nil, press("Control+F"))
+	step("typing mango again", nil, nil, typeKeys("mango"))
+	browseStep(t, b, press("Escape"))
+	if v, err := b.active.Evaluate(`() => document.activeElement && document.activeElement.getAttribute('aria-label')`); err != nil || v != "Note" {
+		t.Errorf("Escape on the field's match: focus on %v (%v), want the Note field", v, err)
+	}
+
+	// A click, then goTo: the page navigated, the bar is closed; F3 opens it.
+	step("Control+F once more", nil, nil, press("Control+F"))
+	browseStep(t, b, click("#intro"))
+	browseStep(t, b, goTo(b.active.URL()))
+	results = step("F3 after goTo", nil, nil, press("F3"))
+	if len(results) != 1 || !strings.Contains(results[0], "Chrome opened its find bar") {
+		t.Errorf("F3 after goTo: results %q", results)
 	}
 }

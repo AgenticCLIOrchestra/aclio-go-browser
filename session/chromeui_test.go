@@ -491,9 +491,42 @@ func TestChromeUI(t *testing.T) {
 		if !nativeUIOpen(a.nvda) || nativeUIName(a.nvda) != "Chrome's find bar" {
 			t.Errorf("find bar open: %v, %q", nativeUIOpen(a.nvda), nativeUIName(a.nvda))
 		}
+		// Tab and Shift+Tab go round the field and the buttons, NVDA
+		// speaking each as a focus change, VoiceOver nothing; with no match
+		// Previous and Next are disabled and skipped.
+		a.said = nil
+		fb.matches, fb.active = 2, 1
+		if msg := findBarTab(a, fb, false); !strings.Contains(msg, "its Previous button") {
+			t.Errorf("Tab: %q", msg)
+		}
+		findBarTab(a, fb, false)
+		findBarTab(a, fb, false)
+		findBarTab(a, fb, false)
+		findBarTab(a, fb, true)
+		if got, want := preset.NVDASaid(a.said), []string{"Previous", "button", "Next", "button", "Close find bar", "button", "Find", "edit", "x", "Close find bar", "button"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab in the find bar: NVDA said %q, want %q", got, want)
+		}
+		if got := preset.VoiceOverSaid(a.said); len(got) != 0 {
+			t.Errorf("Tab in the find bar: VoiceOver said %q", got)
+		}
+		if got, want := jsDialogElement(jd), "Close find bar"; got.Name == nil || *got.Name != want || roleOf(got) != "button" {
+			t.Errorf("the find bar's focused control: %+v", got)
+		}
+		a.said = nil
+		fb.matches, fb.active = 0, 0
+		findBarTab(a, fb, false)
+		findBarTab(a, fb, false)
+		if got, want := preset.NVDASaid(a.said), []string{"Find", "edit", "x", "Close find bar", "button"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab with no match: NVDA said %q, want %q", got, want)
+		}
+		jd.focus = jsField
+		// Focus leaving the bar leaves it open without focus.
 		closeChromeUILocked(a.nvda)
 		if nativeUIOpen(a.nvda) || modeOf(a.nvda) == action.NVDAModeSleep {
-			t.Error("the find bar is still open")
+			t.Error("the find bar is still focused")
+		}
+		if a.nvda.findBarIdle != fb || a.nvda.chromeFindText != "x" {
+			t.Errorf("the find bar isn't left open: %v, %q", a.nvda.findBarIdle, a.nvda.chromeFindText)
 		}
 	})
 }
