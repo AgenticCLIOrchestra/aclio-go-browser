@@ -199,8 +199,9 @@ func TestFileChooser(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(art, "cv.txt"), []byte("hello"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		// Opening, as openFileChooser does: the title, "dialog", then File
-		// name in VoiceOver's focus wording.
+		// Opening, as openFileChooser does: AppKit's open sheet, "sheet" with
+		// no title (Chrome sets none), then File name in VoiceOver's focus
+		// wording.
 		a := &announcer{nvda: nvdaOf(&Browser{}), hintsOff: true}
 		jd := &jsDialog{kind: fileChooserKind, title: fileChooserTitle, focus: jsField, dir: art}
 		a.nvda.jsDialog = jd
@@ -215,7 +216,7 @@ func TestFileChooser(t *testing.T) {
 			f()
 			return preset.VoiceOverSaid(a.said)
 		}
-		opened := []string{"Open", "dialog", "File name:", "list box pop-up", "combo box"}
+		opened := []string{"sheet", "File name:", "list box pop-up", "combo box"}
 		if got := preset.VoiceOverSaid(a.said); !reflect.DeepEqual(got, opened) {
 			t.Errorf("opening: VoiceOver %q, want %q", got, opened)
 		}
@@ -236,12 +237,12 @@ func TestFileChooser(t *testing.T) {
 			t.Errorf("Shift+Tab: VoiceOver %q", got)
 		}
 		// VO+ArrowLeft goes to File name, focus following; VO+ArrowLeft again
-		// to the title.
+		// is the sheet's start: it has no title to stop on.
 		if got := vo(voKey("VO+ArrowLeft")); len(got) == 0 || got[0] != "File name:" || jd.focus != jsField {
 			t.Errorf("VO+ArrowLeft: VoiceOver %q, focus %v", got, jd.focus)
 		}
-		if got := vo(voKey("VO+ArrowLeft")); !reflect.DeepEqual(got, []string{"Open"}) {
-			t.Errorf("VO+ArrowLeft onto the title: VoiceOver %q", got)
+		if got := vo(voKey("VO+ArrowLeft")); !reflect.DeepEqual(got, []string{voSoundBoundary}) {
+			t.Errorf("VO+ArrowLeft past File name: VoiceOver %q", got)
 		}
 		// Typing is echoed.
 		var typed []string
@@ -251,26 +252,83 @@ func TestFileChooser(t *testing.T) {
 		if !reflect.DeepEqual(typed, []string{"n", "o"}) {
 			t.Errorf("typing: VoiceOver %q", typed)
 		}
-		// A missing name: the message box as a dialog with its text; VO+Space
+		// A missing name: the message box as the sheet with its text; VO+Space
 		// on its OK closes it, back in File name.
-		if got, want := vo(k("Enter")), []string{"Open", "dialog", "no File not found. Check the file name and try again.", "OK", "button"}; len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
+		if got, want := vo(k("Enter")), []string{"sheet", "no File not found. Check the file name and try again.", "OK", "button"}; len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
 			t.Errorf("missing name: VoiceOver %q, want it to start %q", got, want)
 		}
-		if items := jsVOItems(jd); len(items) != 3 || items[2].control != jsMessageOK {
+		if items := jsVOItems(jd); len(items) != 2 || !items[0].isText || items[1].control != jsMessageOK {
 			t.Errorf("the message box's items: %+v", items)
 		}
-		if got := vo(voKey("VO+Space")); len(got) < 3 || !reflect.DeepEqual(got[:3], []string{"Open", "dialog", "File name:"}) || jd.focus != jsField || jd.errorBox != "" {
+		if got := vo(voKey("VO+Space")); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"sheet", "File name:"}) || jd.focus != jsField || jd.errorBox != "" {
 			t.Errorf("VO+Space on OK: VoiceOver %q, focus %v", got, jd.focus)
+		}
+		// The walk: File name, Open, Cancel, in AppKit's button names.
+		if items := jsVOItems(jd); len(items) != 3 || items[0].control != jsField || items[1].control != jsOK || items[2].control != jsCancel {
+			t.Errorf("the sheet's items: %+v", items)
 		}
 		// VO+Space on Open picks the file; on Cancel closes it.
 		jd.text = []rune("cv.txt")
-		jd.voCursor = 2 // Open
+		jd.voCursor = 1 // Open
 		if msg, accept, closes := jsDialogVOKey(a, jd, parseKey("VO+Space")); !accept || !closes || len(jd.files) != 1 || !strings.Contains(msg, `"cv.txt"`) {
 			t.Errorf("VO+Space on Open: %q, accept %v, closes %v", msg, accept, closes)
 		}
-		jd.voCursor = 3 // Cancel
+		jd.voCursor = 2 // Cancel
 		if msg, accept, closes := jsDialogVOKey(a, jd, parseKey("VO+Space")); accept || !closes || !strings.Contains(msg, "no file was chosen") {
 			t.Errorf("VO+Space on Cancel: %q, accept %v, closes %v", msg, accept, closes)
+		}
+	})
+
+	// Command+Shift+G (Meta+Shift+g), the Mac way to type a path: AppKit's
+	// "Go to the folder:" field, which VoiceOver says as a sheet; Return goes
+	// to the name, back in File name, and Return again uploads it. NVDA says
+	// nothing of the field; Escape gives File name back as it was.
+	t.Run("Go to the folder", func(t *testing.T) {
+		art := t.TempDir()
+		if err := os.WriteFile(filepath.Join(art, "cv.txt"), []byte("hello"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a := &announcer{nvda: nvdaOf(&Browser{}), hintsOff: true}
+		jd := &jsDialog{kind: fileChooserKind, title: fileChooserTitle, focus: jsField, dir: art}
+		a.nvda.jsDialog = jd
+		sayJSDialogControl(a, jd)
+		sayJSDialogVO(a, jd)
+		key := func(k string) (string, bool, bool, []string, []string) {
+			a.said = nil
+			msg, accept, closes := jsDialogKeyLocked(a, jd, parseKey(k), 0)
+			return msg, accept, closes, preset.NVDASaid(a.said), preset.VoiceOverSaid(a.said)
+		}
+		msg, _, closes, nvda, vo := key("Meta+Shift+g")
+		if want := []string{"sheet", "Go to the folder:", "edit text"}; closes || len(nvda) != 0 || len(vo) < 2 || !reflect.DeepEqual(vo[:2], want[:2]) || !jd.goTo || !strings.Contains(msg, "Go to the folder:") {
+			t.Errorf("Meta+Shift+g: %q, NVDA %q, VoiceOver %q, want VoiceOver to start %q", msg, nvda, vo, want[:2])
+		}
+		if items := jsVOItems(jd); len(items) != 1 || items[0].control != jsField {
+			t.Errorf("the Go to field's items: %+v", items)
+		}
+		for _, c := range []string{"c", "v", ".", "t", "x", "t"} {
+			if _, _, _, _, vo := key(c); len(vo) == 0 {
+				t.Errorf("typing %q in the Go to field: no VoiceOver echo", c)
+			}
+		}
+		msg, accept, closes, nvda, vo := key("Enter")
+		if accept || closes || jd.goTo || jd.focus != jsField || string(jd.text) != "cv.txt" || len(nvda) != 0 || len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"File name:", "cv.txt"}) || !strings.Contains(msg, "Return again") {
+			t.Errorf("Return in the Go to field: %q, NVDA %q, VoiceOver %q, text %q", msg, nvda, vo, string(jd.text))
+		}
+		if _, accept, closes, _, _ := key("Enter"); !accept || !closes || len(jd.files) != 1 || string(jd.files[0].Buffer) != "hello" {
+			t.Errorf("Return again: accept %v, closes %v, files %+v", accept, closes, jd.files)
+		}
+
+		// Escape closes the field, File name and focus as they were.
+		jd.files, jd.text, jd.focus = nil, []rune("keep"), jsOK
+		key("Meta+Shift+g")
+		key("x")
+		if _, accept, closes, nvda, vo := key("Escape"); accept || closes || jd.goTo || jd.focus != jsOK || string(jd.text) != "keep" || len(nvda) != 0 || len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Open", "button"}) {
+			t.Errorf("Escape in the Go to field: closes %v, focus %v, text %q, NVDA %q, VoiceOver %q", closes, jd.focus, string(jd.text), nvda, vo)
+		}
+		// NVDA's own Windows keys are untouched: Meta+Shift+g isn't one, and
+		// Command+Shift+G isn't Meta.
+		if isGoToKey(parseKey("Command+Shift+G")) || isGoToKey(parseKey("Control+Shift+g")) || !isGoToKey(parseKey("Meta+Shift+G")) {
+			t.Error("isGoToKey: wrong keys")
 		}
 	})
 }

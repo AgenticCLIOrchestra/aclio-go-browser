@@ -311,6 +311,13 @@ type jsDialog struct {
 	dir      string
 	files    []playwright.InputFile
 	errorBox string
+	// goTo is AppKit's "Go to the folder:" field open over the file chooser
+	// (Command+Shift+G, VoiceOver's Mac way in: see filechooser.go), its
+	// text jd.text meanwhile; goToSaved and goToFocus are File name's text
+	// and the focused control it was opened from, given back by Escape.
+	goTo      bool
+	goToSaved []rune
+	goToFocus jsControl
 	// The Color dialog's (kind colorChooserKind, see colorchooser.go): its
 	// Red:, Green: and Blue: fields' text, and which of them jd.text and its
 	// selection are (0 red, 1 green, 2 blue).
@@ -483,7 +490,15 @@ type jsVOItem struct {
 // the field's name; in the file chooser, the "File not found" message box's
 // text while it is open), then the controls in tab order.
 func jsVOItems(jd *jsDialog) []jsVOItem {
-	items := []jsVOItem{{text: jd.title, isText: true}}
+	if jd.kind == fileChooserKind && jd.goTo {
+		// The "Go to the folder:" field, alone (its Go and Cancel buttons
+		// aren't simulated).
+		return []jsVOItem{{control: jsField}}
+	}
+	var items []jsVOItem
+	if title, _ := jsVOTitle(jd); title != "" {
+		items = append(items, jsVOItem{text: title, isText: true})
+	}
 	if msg := jsVOMessage(jd); strings.TrimSpace(msg) != "" {
 		items = append(items, jsVOItem{text: msg, isText: true})
 	}
@@ -491,6 +506,41 @@ func jsVOItems(jd *jsDialog) []jsVOItem {
 		items = append(items, jsVOItem{control: c})
 	}
 	return items
+}
+
+// jsVOTitle is the title and role word VoiceOver says as focus enters jd
+// (sayJSDialogVO), the title the first item of its cursor's walk
+// (jsVOItems). A JavaScript dialog is its title and "dialog". On a Mac,
+// Chrome shows AppKit's panels for the file and colour choosers: the file
+// chooser is AppKit's open sheet (an NSOpenPanel run as a sheet on the
+// browser window: select_file_dialog_bridge.mm's beginSheetModalForWindow:),
+// which Chrome gives no title (an <input type=file> passes none, and a
+// caller's would go to panel_.message), said by its role description alone,
+// NSAccessibilitySheetRole's "sheet"; the Color dialog is AppKit's shared
+// NSColorPanel (color_panel_bridge.mm), titled "Colors", a window
+// (NSAccessibilityWindowRole, "window"). Low-medium confidence: AppKit's
+// role descriptions and titles are the source, and Apple prints no
+// transcript of VoiceOver in these panels. NVDA reads the Windows dialogs
+// (jd.title, "dialog") as before.
+func jsVOTitle(jd *jsDialog) (title, role string) {
+	switch jd.kind {
+	case fileChooserKind:
+		return "", voWords["openSheet"]
+	case colorChooserKind:
+		return colorPanelTitle, voWords["colorWindow"]
+	}
+	return jd.title, voWords["jsDialog"]
+}
+
+// jsDialogVOElement is jd's focused control as VoiceOver sees it: as NVDA
+// does (jsDialogElement), but for AppKit's "Go to the folder:" field open
+// over the file chooser (fileChooserGoToElement), which NVDA's Windows
+// dialog hasn't got.
+func jsDialogVOElement(jd *jsDialog) *preset.FocusedElement {
+	if jd.kind == fileChooserKind && jd.goTo {
+		return fileChooserGoToElement(jd)
+	}
+	return jsDialogElement(jd)
 }
 
 // jsVOMessage is the text VoiceOver reads in jd after its title: its message
@@ -529,11 +579,14 @@ func voiceOverTracks(a *announcer) bool {
 // (Automatically speak text in dialog boxes; with it off, the focused
 // control alone, voAnnounceSettings.dialogTextOff). The VoiceOver cursor follows
 // focus, whatever NVDA's mode. The file chooser (see
-// filechooser.go) is said so too, its message box's text as its message,
-// and so is the Color dialog (colorchooser.go), once jd.focus is its
-// control again (not jsField, which isn't among its jsVOItems).
+// filechooser.go) is said so too, as AppKit's open sheet ("sheet", no
+// title: jsVOTitle), its message box's text as its message, its "Go to the
+// folder:" field as VoiceOver alone sees it (jsDialogVOElement); and so is
+// the Color dialog (colorchooser.go), as AppKit's "Colors" window, once
+// jd.focus is its control again (not jsField, which isn't among its
+// jsVOItems).
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
-	cur := jsDialogElement(jd)
+	cur := jsDialogVOElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
 		jd.voCursor = jsVOFocusItem(jd)
 	}
@@ -542,7 +595,8 @@ func sayJSDialogVO(a *announcer, jd *jsDialog) {
 	prev := jd.voLast
 	if prev == nil {
 		if !a.voAnnounce.dialogTextOff {
-			sayVO(a, jd.title, voWords["jsDialog"], jsVOMessage(jd))
+			title, role := jsVOTitle(jd) // AppKit's sheet and window for the choosers
+			sayVO(a, title, role, jsVOMessage(jd))
 		}
 		// The dialog is said, or left out with Automatically speak text in
 		// dialog boxes off: only the focused control is spoken.
@@ -1011,7 +1065,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			sayJSDialogControl(a, jd)
 			sayJSDialogVO(a, jd)
 		default:
-			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, colors: jd.colors, colorAt: jd.colorAt, focus: it.control})
+			fe := jsDialogVOElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, colors: jd.colors, colorAt: jd.colorAt, goTo: jd.goTo, focus: it.control})
 			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
 			noteItemHint(a, fe)
 		}
@@ -1031,6 +1085,8 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			return "VoiceOver pressed Cancel: the Color dialog closed, and the colour input kept its colour.", false, true
 		case color:
 			return fmt.Sprintf("VoiceOver pressed OK: the Color dialog closed, choosing %s.", colorChooserHex(jd)), true, true
+		case chooser && jd.goTo:
+			return "VoiceOver's cursor is on the \"Go to the folder:\" field, which has focus: type an artifact's name and press Return to go to it.", false, false
 		case it.control == jsField:
 			if jd.focus != jsField {
 				jd.focus = jsField
@@ -1074,6 +1130,10 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	if jd.kind == fileChooserKind && jd.focus == jsMessageOK {
 		return fileChooserKeyLocked(a, jd, k)
 	}
+	if jd.kind == fileChooserKind && !jd.goTo && isGoToKey(k) {
+		// Command+Shift+G, a Mac key NVDA doesn't use (see filechooser.go).
+		return openFileChooserGoTo(a, jd), false, false
+	}
 	// In the field, the character a key types reaches NVDA's typing echo
 	// (event_typedCharacter: the word being typed, then the character),
 	// after a caret key forgot the word, as in a page's field (editing.go).
@@ -1090,6 +1150,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	}
 	if jd.kind == colorChooserKind {
 		return colorChooserKeyLocked(a, jd, k) // see colorchooser.go
+	}
+	if jd.kind == fileChooserKind && jd.goTo {
+		return fileChooserGoToKey(a, jd, k) // see filechooser.go
 	}
 	press := func(c jsControl) (string, bool, bool) {
 		if c == jsCancel {
@@ -1227,6 +1290,10 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	if jd.kind == fileChooserKind {
 		what, field = "The Open dialog", "its File name field"
 		typed, empty = what+": typed into its File name field; Enter presses Open with that name.", what+"'s File name field is empty."
+		if jd.goTo {
+			field = "its \"Go to the folder:\" field"
+			typed, empty = what+": typed into "+field+"; Return goes to that name, then Return again presses Open.", what+"'s \"Go to the folder:\" field is empty."
+		}
 	}
 	if jd.kind == findBarKind {
 		what, field = "Chrome's find bar", "it"
@@ -1384,7 +1451,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 func jsFieldEchoVO(a *announcer, before fieldCaret, jd *jsDialog) {
 	sayVO(a, voiceOverEdit(voSpeechOf(a), before, jsFieldCaret(jd))...)
 	if jd.voLast != nil && jd.focus == jsField {
-		jd.voLast = jsDialogElement(jd)
+		jd.voLast = jsDialogVOElement(jd)
 	}
 }
 

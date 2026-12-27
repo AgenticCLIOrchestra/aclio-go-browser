@@ -294,10 +294,11 @@ func TestE2EDatePickerPopup(t *testing.T) {
 // A colour input opens Windows' Color dialog: NVDA reads "Color", "dialog",
 // then OK; Tab goes round OK, Cancel and the Red:, Green: and Blue: fields;
 // Enter gives the input the colour (input, change), Escape leaves it.
-// VoiceOver reads the same dialog as it reads the Open dialog: its title,
-// "dialog", the focused control in its words, its typing echo, its cursor
-// over the dialog (VO+Space pressing a button), and the page's focus again
-// as it closes, then the input's new value.
+// VoiceOver reads it as Chrome's colour panel on a Mac, AppKit's "Colors"
+// window: "Colors", "window", the focused control in its words, its typing
+// echo, its cursor over the panel (its title first; VO+Space pressing a
+// button), and the page's focus again as it closes, then the input's new
+// value. NVDA's speech is the Windows dialog's, unchanged.
 func TestE2EColorChooser(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "c")
@@ -307,7 +308,8 @@ func TestE2EColorChooser(t *testing.T) {
 	voField := func(name, value string) []string {
 		return []string{name, value, "edit text", onIn("edit text", "dialog"), "To enter text in this field, type."}
 	}
-	voOpened := append([]string{"Color", "dialog"}, voButton("OK")...)
+	// VoiceOver: AppKit's colour panel, "Colors", "window", then OK.
+	voOpened := append([]string{"Colors", "window"}, voButton("OK")...)
 	nvda, vo, results := browseStep(t, b, press("Space"))
 	if want := []string{"Color", "dialog", "OK", "button"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voOpened) {
 		t.Errorf("Space on the colour input: NVDA %q, VoiceOver %q, want %q, %q", nvda, vo, want, voOpened)
@@ -386,7 +388,7 @@ func TestE2EColorChooser(t *testing.T) {
 	// VO+Space presses the button VoiceOver's cursor is on: OK, where it
 	// starts, chooses the colour; Cancel leaves it.
 	browseStep(t, b, click("#c"))
-	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !slices.Equal(vo, []string{"Color"}) {
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !slices.Equal(vo, []string{"Colors"}) {
 		t.Errorf("VO+ArrowLeft onto the title: VoiceOver %q", vo)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !slices.Equal(vo, voButton("OK")) {

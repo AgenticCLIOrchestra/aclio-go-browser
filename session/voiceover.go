@@ -6169,6 +6169,17 @@ var voWords = map[string]string{
 	// Mac mapping of the window isn't quoted, and Apple prints no words.
 	"jsDialog": "dialog",
 
+	// The role words of AppKit's panels Chrome opens on a Mac
+	// (filechooser.go, colorchooser.go): the NSOpenPanel a file input opens,
+	// shown as a sheet on the browser window (select_file_dialog_bridge.mm's
+	// beginSheetModalForWindow:), is AppKit's NSAccessibilitySheetRole, whose
+	// role description is "sheet"; the shared NSColorPanel a colour input
+	// opens (color_panel_bridge.mm) is a window, NSAccessibilityWindowRole,
+	// "window". Low-medium confidence: AppKit's role descriptions are the
+	// source, and Apple prints no transcript of VoiceOver in these panels.
+	"openSheet":   "sheet",
+	"colorWindow": "window",
+
 	// VoiceOver's "While a webpage loads" (pageload.go): Speak Progress's
 	// "<N> percent loaded" (users report hearing "90% loaded"; medium-low
 	// confidence) and Play Tone's sound (Apple names none: low confidence).

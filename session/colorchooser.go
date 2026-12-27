@@ -46,18 +46,23 @@ import (
 // Chrome's ChooseColor flags (CC_FULLOPEN) are medium confidence.
 //
 // VoiceOver, whatever NVDA's mode, reads the dialog as it reads the file
-// chooser's Open dialog (filechooser.go) and a JavaScript dialog (see
+// chooser's open sheet (filechooser.go) and a JavaScript dialog (see
 // jsdialog.go). On a Mac, Chrome opens AppKit's shared colour panel and
 // makes it key ([[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil],
-// components/remote_cocoa/app_shim/color_panel_bridge.mm), so VoiceOver speaks there;
-// that panel (titled "Colors" in AppKit, with controls of its own) isn't
-// simulated: VoiceOver gets the same simulated Windows Color dialog, its
-// strings Windows' as the file chooser keeps Windows' Open strings, so its
-// wording is of low confidence (Apple prints none). With "Automatically
-// speak text in dialog boxes" taken as on, it says as the dialog opens its
-// title, its role word (voWords["jsDialog"]), then the focused OK button in
-// its focus wording (sayJSDialogVO, voAnnounce: "OK", "button", …); with it
-// off (VoiceOverDialogTextOff), OK alone. Tab and Shift+Tab are spoken as
+// components/remote_cocoa/app_shim/color_panel_bridge.mm), so VoiceOver
+// speaks there: a window (NSAccessibilityWindowRole, role description
+// "window") titled "Colors". The dialogs share one model, NVDA's Windows one
+// (the gate, the controls, the keys, the colour applied): VoiceOver says the
+// panel's title and role, "Colors", "window" (colorPanelTitle,
+// voWords["colorWindow"], jsVOTitle), as it opens and as the first stop of
+// its cursor, and the shared controls in their Windows words (the panel's
+// own colour wheel, sliders and swatches aren't simulated). Low-medium
+// confidence: AppKit's title and role descriptions are the source, and
+// Apple prints no transcript of VoiceOver in the panel. With "Automatically
+// speak text in dialog boxes" taken as on, it says as the panel opens
+// "Colors", "window", then the focused OK button in its focus wording
+// (sayJSDialogVO, voAnnounce: "OK", "button", …); with it off
+// (VoiceOverDialogTextOff), OK alone. Tab and Shift+Tab are spoken as
 // any focus change, a field as its name, value and role ("Red:", "255",
 // "edit text", …: VoiceOver's focus wording has no word for the number
 // selected in it, as for the Open dialog's File name); typing, the deleting
@@ -67,7 +72,7 @@ import (
 // presses the button the cursor is on, or focuses the field it is on
 // (jsDialogVOKey, jsVOItems). Closing the dialog, VoiceOver speaks the
 // page's focus again (voDescribeFocus), then hears the input's value change
-// as any.
+// as any. NVDA's speech and keys are those of the Windows dialog alone.
 
 // colorChooserKind is the Color dialog's jsDialog kind.
 const colorChooserKind = "colorchooser"
@@ -79,6 +84,11 @@ const (
 	colorChooserOK     = "OK"
 	colorChooserCancel = "Cancel"
 )
+
+// colorPanelTitle is the title of AppKit's shared NSColorPanel, which Chrome
+// shows for a colour input on a Mac, as VoiceOver says it (jsVOTitle).
+// Low-medium confidence: AppKit's English title, no VoiceOver transcript.
+const colorPanelTitle = "Colors"
 
 // colorFieldLabels are the Color dialog's fields' labels: "&Red:", "&Green:"
 // and "Bl&ue:", their access keys taken out as NVDA reads them.
@@ -178,7 +188,7 @@ func openColorChooser(a *announcer, value string) *jsDialog {
 
 // colorChooserResult is what an action that opened the Color dialog reports.
 func colorChooserResult(jd *jsDialog) string {
-	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape or Alt+F4 cancels. VoiceOver read it too (Chrome's colour panel on a Mac isn't simulated: VoiceOver gets the same dialog, worded with low confidence); VO+ArrowRight / VO+ArrowLeft go over it, and VO+Space presses the button VoiceOver's cursor is on.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
+	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape or Alt+F4 cancels. VoiceOver read it too, as Chrome's colour panel on a Mac (AppKit's \"Colors\" window, its controls the same as NVDA's; worded with low-medium confidence); VO+ArrowRight / VO+ArrowLeft go over it, and VO+Space presses the button VoiceOver's cursor is on.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
 }
 
 // colorChooserHex is the colour the Color dialog's fields make, "#rrggbb":

@@ -50,29 +50,50 @@ import (
 // control, its global commands work as anywhere, and input help, sleep mode
 // and NVDA+F2 are as in a JavaScript dialog.
 //
-// VoiceOver, whatever NVDA's mode, reads the dialog
-// as it reads a JavaScript dialog (see jsdialog.go). On a Mac, Chrome shows
-// AppKit's NSOpenPanel (select_file_dialog_bridge.mm), whose sidebar and
-// column browser are macOS UI outside Chromium's accessibility tree; it
-// isn't simulated: VoiceOver gets the same simulated Open dialog, so its
-// wording is of low confidence (Apple prints none). VoiceOver Utility ›
-// Verbosity › Announcements' "Automatically speak text in dialog boxes"
-// ("Hear labels and other text in dialogs") taken as on, as for JavaScript
-// dialogs, it says as the dialog opens its title, its role word
-// (voWords["jsDialog"]), then the focused File name field in its focus
+// VoiceOver, whatever NVDA's mode, reads the dialog as Chrome shows it on a
+// Mac: AppKit's open panel (an NSOpenPanel, select_file_dialog_bridge.mm),
+// run as a sheet on the browser window (beginSheetModalForWindow:, as the
+// parent is a titled, normal-level window). Chrome sets no title on it (an
+// <input type=file> gives none; a caller's would go to panel_.message), and
+// leaves its buttons AppKit's "Cancel" and "Open" (only a folder picker sets
+// prompt). The dialogs share one model, NVDA's Windows one (the gate, the
+// controls, the keys, the upload): only what VoiceOver says, and the Mac key
+// below, are its own; the panel's sidebar and column browser, macOS UI
+// outside Chromium's accessibility tree, aren't simulated. VoiceOver
+// Utility › Verbosity › Announcements' "Automatically speak text in dialog
+// boxes" ("Hear labels and other text in dialogs") taken as on, as for
+// JavaScript dialogs, it says as the sheet opens its role description,
+// AppKit's NSAccessibilitySheetRole's "sheet" (voWords["openSheet"],
+// jsVOTitle), no title, then the focused File name field in its focus
 // wording (sayJSDialogVO, voAnnounce: name, value or "blank", role); with
 // it off (VoiceOverDialogTextOff), File name alone, and for the "File not
-// found" box its OK button alone, the text still reached with VO+ArrowRight
-// (medium-low confidence, as for JavaScript dialogs). Tab and
-// Shift+Tab are spoken as any focus change ("Open", "button"); typing, the
-// deleting keys, the caret and selection keys are echoed as in a prompt's
-// field (voiceOverEdit, voiceOverEcho). The "File not found" message box is
-// said as a dialog with its text, then its OK button; closing it, the Open
-// dialog and File name again. VO+ArrowRight / VO+ArrowLeft go over the
-// title (the box's text while it is open) and the controls, and VO+Space
-// presses the button the cursor is on (jsDialogVOKey, jsVOItems). Closing
-// the dialog, VoiceOver speaks the page's focus again (voDescribeFocus); the
-// page's reaction is heard after it, as any page change.
+// found" box its OK button alone, the text still reached with VO+ArrowRight.
+// Low-medium confidence: AppKit's role descriptions are the source, and
+// Apple prints no transcript of VoiceOver in the panel. Tab and Shift+Tab
+// are spoken as any focus change ("Open", "button"; "Cancel", "button");
+// typing, the deleting keys, the caret and selection keys are echoed as in a
+// prompt's field (voiceOverEdit, voiceOverEcho). The "File not found"
+// message box is said as the sheet with its text, then its OK button;
+// closing it, the sheet and File name again. VO+ArrowRight / VO+ArrowLeft go
+// over the box's text while it is open, and the controls (the sheet has no
+// title to stop on), and VO+Space presses the button the cursor is on
+// (jsDialogVOKey, jsVOItems). Closing the dialog, VoiceOver speaks the
+// page's focus again (voDescribeFocus); the page's reaction is heard after
+// it, as any page change.
+//
+// The Mac way to type a path in an Open panel is Command+Shift+G (Apple's Mac
+// keyboard shortcuts: "Go to Folder"), Meta+Shift+g here, a key NVDA
+// doesn't use (typedRune ignores Meta). It opens AppKit's "Go to the
+// folder:" field over the sheet (labelled so on older macOS; newer versions
+// show an unlabelled path field: low-medium confidence), which VoiceOver says
+// as a sheet opening, then the field (fileChooserGoToElement). Typing edits
+// it, echoed as File name is; Return goes to the name typed, selecting the
+// file named there: the field closes and File name holds the name, focus
+// back in it, which VoiceOver says; Return again presses Open, uploading it
+// as Enter in File name does (a missing name opens the "File not found" box
+// then). Escape closes the field, File name as it was. NVDA says nothing of
+// the field opening or closing (its Windows dialog has none); its typing echo
+// goes on as in File name.
 //
 // Without a screen reader (no StartAnnouncing) no listener is registered:
 // Playwright doesn't intercept the chooser, and nothing opens, as before.
@@ -83,8 +104,9 @@ const fileChooserKind = "filechooser"
 // Windows' strings for its Open dialog and its "File not found" message box,
 // all in one place. They are Windows UI text (comdlg32's resources), which
 // neither the NVDA nor the Chromium reference holds: low confidence.
-// VoiceOver reads the same strings (macOS's own open panel isn't simulated),
-// with its role words: low confidence too.
+// VoiceOver reads AppKit's open sheet instead (no title, "sheet": jsVOTitle),
+// whose buttons are AppKit's "Open" (NSOpenPanel's default prompt, which
+// Chrome leaves for a file input) and "Cancel", the same words as Windows'.
 const (
 	fileChooserTitle        = "Open"
 	fileChooserNameLabel    = "File name:"
@@ -93,6 +115,12 @@ const (
 	fileNotFoundText        = "%s\nFile not found.\nCheck the file name and try again."
 	fileNotFoundOKButton    = "OK"
 )
+
+// fileChooserGoToLabel is the label of AppKit's "Go to the folder:" field
+// (Command+Shift+G in an open panel), as older macOS shows it; newer versions
+// show an unlabelled path field. Low-medium confidence: Apple prints no
+// transcript of VoiceOver in it.
+const fileChooserGoToLabel = "Go to the folder:"
 
 // jsMessageOK is the OK button of the "File not found" message box open over
 // the file chooser.
@@ -188,8 +216,8 @@ func isDirectoryInput(fc playwright.FileChooser) bool {
 }
 
 // openFileChooser makes fc NVDA's to handle, as the Open dialog with focus
-// in its empty File name field, and says it: NVDA's speech, then
-// VoiceOver's.
+// in its empty File name field, and says it: NVDA's speech (the Windows Open
+// dialog), then VoiceOver's (AppKit's open sheet: "sheet", then File name).
 func openFileChooser(a *announcer, fc playwright.FileChooser) {
 	jd := &jsDialog{kind: fileChooserKind, title: fileChooserTitle, focus: jsField, fc: fc, multiple: fc.IsMultiple(), dir: a.artifactsDir}
 	a.nvda.jsDialog = jd
@@ -319,7 +347,7 @@ func quoteAll(names []string) []string {
 
 // showFileNotFound opens Windows' "File not found" message box for name over
 // jd, which NVDA speaks as a new foreground window: its title, "dialog", its
-// text, then its OK button; VoiceOver too, as a dialog opening, its text
+// text, then its OK button; VoiceOver too, as the sheet opening, its text
 // read with it (sayJSDialogVO).
 func showFileNotFound(a *announcer, jd *jsDialog, name string) {
 	jd.errorBox = fmt.Sprintf(fileNotFoundText, name)
@@ -331,7 +359,8 @@ func showFileNotFound(a *announcer, jd *jsDialog, name string) {
 
 // closeFileNotFound closes the message box: focus goes back to File name,
 // its text selected, which NVDA speaks with the Open dialog, the foreground
-// window again, and VoiceOver as focus landing in the Open dialog.
+// window again, and VoiceOver as focus landing in the open sheet ("sheet",
+// then File name).
 func closeFileNotFound(a *announcer, jd *jsDialog) {
 	jd.errorBox = ""
 	jd.focus = jsField
@@ -339,6 +368,81 @@ func closeFileNotFound(a *announcer, jd *jsDialog) {
 	jd.last, jd.voLast = nil, nil
 	sayJSDialogControl(a, jd)
 	sayJSDialogVO(a, jd)
+}
+
+// isGoToKey reports whether k is Command+Shift+G as Meta+Shift+g: the open
+// panel's "Go to Folder" on a Mac, which NVDA doesn't use.
+func isGoToKey(k key) bool {
+	return k.meta && k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo && !k.cmd && strings.EqualFold(k.base, "g")
+}
+
+// fileChooserGoToElement is AppKit's "Go to the folder:" field open over the
+// open sheet as VoiceOver sees it: a text field holding jd.text, in the
+// sheet.
+func fileChooserGoToElement(jd *jsDialog) *preset.FocusedElement {
+	str := func(s string) *string { return &s }
+	fe := &preset.FocusedElement{Role: str("textbox"), Name: str(fileChooserGoToLabel), Value: str(string(jd.text)), NodeID: 444, Context: []preset.ContextItem{{Role: "dialog", Name: fileChooserTitle}}}
+	fe.Editable = true
+	return fe
+}
+
+// openFileChooserGoTo opens AppKit's "Go to the folder:" field over the file
+// chooser jd (Command+Shift+G), empty, with a.mu held: VoiceOver says it as a
+// sheet opening, then the field. NVDA, whose Windows dialog has none, says
+// nothing.
+func openFileChooserGoTo(a *announcer, jd *jsDialog) string {
+	jd.goToSaved, jd.goToFocus = jd.text, jd.focus
+	jd.text, jd.anchor, jd.caret = nil, 0, 0
+	jd.focus, jd.goTo = jsField, true
+	jd.voLast = nil // a sheet of its own, over the open sheet
+	sayJSDialogVO(a, jd)
+	return "Command+Shift+G opened the Mac open sheet's \"Go to the folder:\" field (VoiceOver read it; NVDA's Windows Open dialog has none, and NVDA said nothing): type an artifact's plain name and press Return to go to it, then Return again to press Open. Escape closes the field."
+}
+
+// closeFileChooserGoTo closes the "Go to the folder:" field, focus back in
+// the open sheet, which VoiceOver says as a focus change: on File name
+// holding name, its caret at the end, when Return went to a name; else on the
+// control it was opened from, File name's text as it was.
+func closeFileChooserGoTo(a *announcer, jd *jsDialog, name string) {
+	jd.goTo = false
+	if name != "" {
+		jd.text, jd.focus = []rune(name), jsField
+	} else {
+		jd.text, jd.focus = jd.goToSaved, jd.goToFocus
+	}
+	jd.goToSaved = nil
+	jd.anchor, jd.caret = len(jd.text), len(jd.text)
+	sayJSDialogVO(a, jd)
+}
+
+// fileChooserGoToKey handles k in the file chooser jd while its "Go to the
+// folder:" field is open, with a.mu held (NVDA's typing echo done): Return
+// goes to the name typed, Escape closes the field, the editing keys edit it
+// (jsFieldKey). Its Go and Cancel buttons aren't simulated.
+func fileChooserGoToKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
+	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
+	switch {
+	case bare && k.base == "Enter":
+		name := strings.TrimSpace(string(jd.text))
+		if name == "" {
+			closeFileChooserGoTo(a, jd, "")
+			return "The \"Go to the folder:\" field was empty: Return closed it, and the Open sheet is as it was.", false, false
+		}
+		closeFileChooserGoTo(a, jd, name)
+		return fmt.Sprintf("Return went to %q: the \"Go to the folder:\" field closed, and the Open sheet's File name holds that name, focus in it. Press Return again to press Open and upload it.", name), false, false
+	case bare && k.base == "Escape":
+		closeFileChooserGoTo(a, jd, "")
+		return "Escape closed the \"Go to the folder:\" field: the Open sheet is as it was.", false, false
+	case isGoToKey(k):
+		return "The \"Go to the folder:\" field is already open: type an artifact's name and press Return.", false, false
+	case jsIsSelectAll(k):
+		return jsSelectAllKey(a, jd, dialogWhat(jd)), false, false
+	case bare && k.base == "Tab":
+		return "The \"Go to the folder:\" field's Go and Cancel buttons aren't simulated: focus stayed in the field (Return goes, Escape cancels).", false, false
+	case !k.nvda && !k.meta:
+		return jsFieldKey(a, jd, k), false, false
+	}
+	return "The \"Go to the folder:\" field is open over the Open dialog: that key isn't simulated there, and it didn't reach the page.", false, false
 }
 
 // fileChooserKeyLocked handles k in the file chooser jd while its "File not
@@ -403,7 +507,7 @@ func fileChooserResult(jd *jsDialog) string {
 	if jd.multiple {
 		several = ", or several, each in double quotes"
 	}
-	return fmt.Sprintf("The page's file input opened Windows' %q dialog, which NVDA read: it is open, and keys go to it until it closes. Type an artifact's plain name into its File name field (listArtifacts lists them%s) and press Enter to upload it; Tab moves to the Open and Cancel buttons, Escape or Alt+F4 cancels.", fileChooserTitle, several)
+	return fmt.Sprintf("The page's file input opened Windows' %q dialog, which NVDA read: it is open, and keys go to it until it closes. Type an artifact's plain name into its File name field (listArtifacts lists them%s) and press Enter to upload it; Tab moves to the Open and Cancel buttons, Escape or Alt+F4 cancels. VoiceOver read it as Chrome's open sheet on a Mac; there, Meta+Shift+g (Command+Shift+G) opens its \"Go to the folder:\" field: type the name, press Enter (Return) to go to it, then Enter again to press Open.", fileChooserTitle, several)
 }
 
 // fileChooserOpened reports the file chooser an action opened after it
