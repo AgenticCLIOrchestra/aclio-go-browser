@@ -36,9 +36,11 @@ import "github.com/agenticcliorchestra/aclio-go-browser/action"
 //   - Pause speech when not touching the trackpad: "Have VoiceOver pause
 //     speech when you lift your finger off the trackpad while dragging". A
 //     drag's speech of the item is paused at its end, the finger lifted
-//     (pauseVO's state, the speech cut off and kept), and a touch or drag
-//     resumes it, the finger back on the trackpad, as a two-finger tap does
-//     ("pause or resume speaking"). The resuming gesture says nothing new:
+//     (pauseVO's state, the speech cut off and kept), and the next touch or
+//     drag resumes it, the finger back on the trackpad, as a two-finger tap
+//     does ("pause or resume speaking"). A resuming drag pauses it again as
+//     its own finger lifts at its end; a touch leaves it resumed. The
+//     resuming gesture says nothing new:
 //     gestures have no position here, so the finger is back on the item the
 //     paused speech was about. As for the two-finger tap's pause, new
 //     VoiceOver speech, the batch's end or a wait drops it. A touch or tap
