@@ -1349,6 +1349,7 @@ func voShowDisplay(a *announcer, d *voBrailleDisplay) {
 	if a.vo == nil {
 		a.vo = &voState{}
 	}
+	a.vo.historyOpen = false // the display shows this line, not the history
 	follow := d.row.From
 	if d.row.Insertion >= 0 {
 		follow = min(d.row.Insertion, utf8.RuneCountInString(d.row.Line)-1)
@@ -1491,6 +1492,7 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 	if a.vo == nil || a.vo.brailleShown == nil {
 		return label + "the braille display shows nothing yet (it shows the item the VoiceOver cursor or focus lands on): nothing happened." + rest
 	}
+	a.vo.historyOpen = false // the display shows the line again, not the history
 	d, wrap := a.vo.brailleShown, !a.brailleLayout.WordWrapOff
 	left := c == voBrailleChordFor("2", true) // d+Space pans left, k+Space (dot 5) right
 	starts := preset.VoiceOverBrailleWindows(d.row.Line, wrap)

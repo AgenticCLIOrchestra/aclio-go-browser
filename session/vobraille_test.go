@@ -266,6 +266,21 @@ func TestVOBrailleAnnouncementHistory(t *testing.T) {
 	if a.vo.historyOpen {
 		t.Error("the display off left the history open")
 	}
+	// A line shown while it is open (a cursor move) closes it.
+	a.brailleOut = true
+	voBrailleToggleHistory(a, toggle, cmd)
+	voShowBraille(a, "Button Next")
+	if a.vo.historyOpen {
+		t.Error("moving the cursor left the history open")
+	}
+	// So does panning.
+	voBrailleToggleHistory(a, toggle, cmd)
+	pan, _ := voBrailleChordOf("k+Space")
+	panCmd, _ := voBrailleCommandOf(pan)
+	voBraillePanned(a, pan, panCmd)
+	if a.vo.historyOpen {
+		t.Error("panning left the history open")
+	}
 	// Empty, it doesn't open.
 	e := &announcer{brailleOut: true, vo: &voState{}}
 	if got := voBrailleToggleHistory(e, toggle, cmd); e.vo.historyOpen || !strings.Contains(got, "history is empty") || len(e.said) != 0 {
