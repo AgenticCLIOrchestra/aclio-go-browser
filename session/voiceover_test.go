@@ -2296,7 +2296,7 @@ func TestVoModalScope(t *testing.T) {
 		axn("3", "2", "heading", false, "Home", "31"),
 		axn("31", "3", "StaticText", true, "Home"),
 		axn("4", "2", "button", false, "Open"),
-		axn("5", "1", "generic", false, "", "6"),
+		axn("5", "1", "main", false, "Page", "6"),
 		axn("6", "5", "dialog", false, "Settings", "7", "8"),
 		axn("7", "6", "heading", false, "Options", "71"),
 		axn("71", "7", "StaticText", true, "Options"),
@@ -2326,6 +2326,9 @@ func TestVoModalScope(t *testing.T) {
 	voConfineTree(tr, tr.byBackend[id["6"]])
 	if got, want := names(tr, voFlat(tr, tr.root, nil)), []string{"Settings", "Options", "Close"}; !slices.Equal(got, want) {
 		t.Errorf("confined walk %q, want %q", got, want)
+	}
+	if !tr.nodes[tr.byBackend[id["5"]]].ignored {
+		t.Error("the landmark around the dialog is still an item")
 	}
 	if it, _ := voLocate(tr, tr.byBackend[id["4"]]); it >= 0 {
 		t.Errorf("Open behind the dialog located as item %d", it)

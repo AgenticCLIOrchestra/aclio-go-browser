@@ -512,7 +512,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
 - **Inside an active `aria-modal` dialog** (a role `dialog` or `alertdialog` with `aria-modal="true"`, or a native
   `<dialog>` opened with `showModal()`), the VoiceOver cursor's page is that dialog: Chromium on macOS removes
   everything outside it from what VoiceOver gets (Blink's `ariaModalPrunesAXTree`, on for Mac and Android only;
-  `IsBlockedByAriaModalDialog`), keeping the dialog and the elements around it. Which dialog is active follows
+  `IsBlockedByAriaModalDialog`), keeping the dialog and its ancestors, ignored. Which dialog is active follows
   Blink's `UpdateActiveAriaModalDialog`, as for live regions (see "Live regions behind a modal dialog";
   `session/livemodal.go`): focus moving inside it makes it active; focus on it keeps it only if it already was; focus
   on an element containing it (the body, once focus is lost) keeps it; focus elsewhere, `aria-modal` taken away, or

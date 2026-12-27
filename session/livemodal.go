@@ -167,9 +167,12 @@ func voBackendOf(a *announcer, obj string) int {
 // voConfineTree prunes VoiceOver's tree t to the subtree of node dialog (-1:
 // none), as Chromium on macOS does around the active aria-modal dialog
 // (IsBlockedByAriaModalDialog): the dialog and what is in it stay, and so
-// do the nodes around it, each with the one child on the way to it; every
-// other subtree is cut off, out of reach of the cursor (voLocate) and of
-// every walk from the root.
+// do the dialog's ancestors below the root, each with the one child on the
+// way to it but ignored (Chromium makes every object without the dialog as an
+// ancestor inert and ignored), so no landmark or group around the dialog is
+// spoken, visited or named in an "inside of a …" hint; every other subtree is
+// cut off, out of reach of the cursor (voLocate) and of every walk from the
+// root.
 func voConfineTree(t *voTree, dialog int) {
 	if dialog < 0 || dialog >= len(t.nodes) {
 		return
@@ -181,6 +184,9 @@ func voConfineTree(t *voTree, dialog int) {
 			}
 		}
 		t.nodes[p].children = []int{c}
+		if t.nodes[p].parent >= 0 {
+			t.nodes[p].ignored = true
+		}
 	}
 	clear(t.kinds) // worked out from the shape before, if anything was
 	clear(t.itemsOf)
