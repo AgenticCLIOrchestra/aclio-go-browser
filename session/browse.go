@@ -3203,12 +3203,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 	case k.base == "Enter" || k.base == "Space":
-		did, err := activate(a, buf)
+		did, result, err := activate(a, buf, true)
 		if err != nil {
 			return true, nil, err
 		}
-		if !did {
-			return handled("NVDA had nothing to activate under its reading cursor.")
+		switch did {
+		case activatedNothing:
+			return handled("NVDA had nothing to activate under its reading cursor (the document itself, or math without MathML, with which NVDA does nothing).")
+		case activatedMath:
+			return handled(result)
 		}
 		if modeOf(st) == action.NVDAModeFocus {
 			return handled("NVDA focused the element under its reading cursor and switched to focus mode: keys reach the page.")
@@ -3934,25 +3937,64 @@ const activateJS = `function () {
   if (!typed) { ` + clickElJS + ` }
 }`
 
-// activate activates the element under the reading cursor (Enter or Space in
-// browse mode), as browseMode's _activatePosition does: a field or widget
-// NVDA can't operate in browse mode is focused and NVDA switches to focus
-// mode, even when it already had focus (editable text that can't take focus,
-// inside a contenteditable, focuses its editing host, the focusable element
-// at the cursor); anything else is clicked, except
-// the document itself (text right in <body> or <html>), to which nothing
-// happens.
-func activate(a *announcer, buf *vbuf) (bool, error) {
+// activation is what activate did.
+type activation int
+
+const (
+	// activatedNothing: nothing under the cursor to activate (the document
+	// itself), or math without MathML, with which NVDA does nothing.
+	activatedNothing activation = iota
+	// activatedElement: the element was clicked, or focused with NVDA
+	// switching to focus mode.
+	activatedElement
+	// activatedMath: NVDA started its math interaction (or said MathCAT
+	// refused the MathML), activate's string saying which.
+	activatedMath
+)
+
+// activate activates the element under the reading cursor, as browseMode's
+// _activatePosition does with NVDAObjectAtStart: math (an object of role
+// math: a <math>, role="math", on an <img> only with MathML, see math.go)
+// starts NVDA's math interaction on its MathML as NVDA+Alt+M does
+// (mathPres.interactWithMathMl), nothing happening without MathML
+// (NotImplementedError, LookupError: no click, no message); a field or
+// widget NVDA can't operate in browse mode is focused and NVDA switches to
+// focus mode, even when it already had focus (editable text that can't take
+// focus, inside a contenteditable, focuses its editing host, the focusable
+// element at the cursor); anything else is clicked, except the document
+// itself (text right in <body> or <html>), to which nothing happens.
+//
+// With focusFirst (Enter or Space: script_activatePosition, not the
+// Elements List's Activate, which calls _activatePosition alone) the
+// innermost focusable element at the cursor is focused first
+// (focusBeforeActivate): a focusable row or card around the text the cursor
+// is on. NVDA set that focus itself, so its focus event overlaps the cursor
+// (event_gainFocus's objPendingFocusBeforeActivate): nothing is said and
+// NVDA stays in browse mode, a focusable table row included, and the object
+// at the cursor is then activated. When the activation itself passes
+// through, NVDA is in focus mode by the time that focus event is handled,
+// after the script, and speaks it (nextHandler): that focus is left to the
+// activation (the element itself, or a contenteditable's editing host),
+// which focusByID has spoken in focus mode.
+//
+// The string is the result of the math interaction (activatedMath).
+func activate(a *announcer, buf *vbuf, focusFirst bool) (activation, string, error) {
 	s, ok := segAt(buf, a.nvda.line, a.nvda.offset)
 	if !ok {
-		return false, nil
+		return activatedNothing, "", nil
 	}
 	n := s.node
+	if m := mathAtStart(buf, n); m >= 0 && segOffset(buf, a.nvda.line, n) == a.nvda.offset {
+		// At the start of a single-line field (a link) that begins with
+		// math, laid out as one segment here: NVDA's buffer has the math in
+		// it as a field of its own, NVDAObjectAtStart there.
+		n = m
+	}
 	for n >= 0 && (buf.nodes[n].ax.BackendNodeID == 0 || buf.nodes[n].internal == "StaticText") {
 		n = buf.nodes[n].parent
 	}
 	if n < 0 {
-		return false, nil
+		return activatedNothing, "", nil
 	}
 	var res struct {
 		Object struct {
@@ -3960,7 +4002,7 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 		} `json:"object"`
 	}
 	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": buf.nodes[n].ax.BackendNodeID}, &res); err != nil {
-		return false, err
+		return activatedNothing, "", err
 	}
 	// A field or widget NVDA can't operate in browse mode is focused, and
 	// NVDA switches to focus mode (with its sound) instead of clicking it.
@@ -3968,21 +4010,45 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 	// does, when focus moves on.
 	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
 	if err != nil {
-		return false, err
+		return activatedNothing, "", err
+	}
+	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
+		return activatedNothing, "", err
+	}
+	// Math as an object: role math; on an <img> only with MathML, else a
+	// graphic (ia2Web.Math._get_role), clicked as any.
+	ml, hasML, math := "", false, isMathNode(buf, n)
+	if math {
+		ml, hasML = mathMLOf(a, buf, n)
+		math = hasML || tagOf(buf, n) != "img"
+	}
+	// shouldPassThrough: anything editable; else nothing that can't take
+	// focus and hasn't it (but a popup menu), as a table cell of a focusable
+	// row, which is clicked.
+	pass := !math && fe != nil && preset.NVDAShouldPassThroughOnActivate(fe) &&
+		(fe.Editable || fe.Focused || isFocusable(buf, n) || derefString(fe.Role) == "menu")
+	if focusFirst && !pass {
+		if err := focusBeforeActivate(a, buf); err != nil {
+			return activatedNothing, "", err
+		}
+	}
+	if math {
+		if !hasML {
+			return activatedNothing, "", nil
+		}
+		result, err := startMathInteraction(a, a.nvda, ml)
+		return activatedMath, result, err
 	}
 	if fe == nil {
 		// Text right in <body> or <html>: its object is the document root,
 		// which NVDA neither passes through on nor activates
 		// (_activateNVDAObject stops at rootNVDAObject).
-		return false, nil
+		return activatedNothing, "", nil
 	}
-	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
-		return false, err
-	}
-	if preset.NVDAShouldPassThroughOnActivate(fe) {
+	if pass {
 		focused, err := focusByID(a, res.Object.ObjectID)
 		if err != nil {
-			return false, err
+			return activatedNothing, "", err
 		}
 		if !focused && fe.Editable {
 			// Text inside a contenteditable (a <p> in the editor), which
@@ -3993,17 +4059,17 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 			// focus event comes in focus mode, so it is spoken.
 			n, obj, _, err := focusableAtCursor(a, buf)
 			if err != nil {
-				return false, err
+				return activatedNothing, "", err
 			}
 			if n >= 0 {
 				if focused, err = focusByID(a, obj); err != nil {
-					return false, err
+					return activatedNothing, "", err
 				}
 			}
 		}
 		if focused {
 			switchMode(a, a.nvda, action.NVDAModeFocus, true)
-			return true, nil
+			return activatedElement, "", nil
 		}
 	}
 	var out struct {
@@ -4013,12 +4079,49 @@ func activate(a *announcer, buf *vbuf) (bool, error) {
 		"objectId":            res.Object.ObjectID,
 		"functionDeclaration": activateJS,
 	}, &out); err != nil {
-		return false, err
+		return activatedNothing, "", err
 	}
 	if out.ExceptionDetails != nil {
-		return false, fmt.Errorf("session: activate: %v", out.ExceptionDetails)
+		return activatedNothing, "", fmt.Errorf("session: activate: %v", out.ExceptionDetails)
 	}
-	return true, nil
+	return activatedElement, "", nil
+}
+
+// mathAtStart is the math a single-line field n (a link, laid out as one
+// segment) begins with, through its first children, or -1: in NVDA's buffer
+// the field's children are rendered, the math a field of its own there.
+func mathAtStart(buf *vbuf, n int) int {
+	if n < 0 || buf.nodes[n].cat != preset.BrowseSingleLine {
+		return -1
+	}
+	for c := n; c >= 0; {
+		if c != n && isMathNode(buf, c) {
+			return c
+		}
+		next := -1
+		for _, ch := range buf.nodes[c].children {
+			if !buf.nodes[ch].ax.Ignored {
+				next = ch
+				break
+			}
+		}
+		c = next
+	}
+	return -1
+}
+
+// focusBeforeActivate is _focusLastFocusableObject as script_activatePosition
+// calls it: the innermost focusable element at the cursor is focused,
+// silently in browse mode (focusSilently: NVDA's focus event overlaps the
+// cursor), unless it is the document itself, an application, dialog or
+// embedded object (_shouldSetFocusToObj) or NVDA's focus already. VoiceOver
+// hears the page's focus move as any.
+func focusBeforeActivate(a *announcer, buf *vbuf) error {
+	n, obj, _, err := focusableAtCursor(a, buf)
+	if err != nil || n < 0 || n == buf.root || embeddedApp(buf, n) {
+		return err
+	}
+	return focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj)
 }
 
 // focusByID focuses the element with CDP object id obj (focusJS),
