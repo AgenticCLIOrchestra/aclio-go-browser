@@ -297,9 +297,9 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 	case voTrackpadScrollPage:
 		return voSayScrollPage(a)
 	case voTrackpadPause:
-		return msg(voPauseSpeech(a, pt, "two-finger tap", "gesture"))
+		return msg(voPauseSpeech(a, pt, "two-finger tap", "a second two-finger tap", "gesture"))
 	case voTrackpadMute:
-		return msg(voToggleMute(a, "three-finger double-tap", "gesture"))
+		return msg(voToggleMute(a, "a second three-finger double-tap", "gesture"))
 	case voTrackpadCurtain:
 		// VO-Shift-Fn-F11's command (vovisual.go), one flag for both;
 		// Apple prints no words for it: VoiceOver says nothing.
@@ -454,24 +454,24 @@ func voTrackpadMenuKey(g action.VOGestureName) (key, what string, ok bool) {
 // voPauseSpeech pauses or resumes VoiceOver's speech (pauseVO, pt its
 // voBeforePauseTap taken before the command cut the speech off), as the
 // two-finger tap does, and reports which: by is the command doing it
-// ("two-finger tap"), what what was pressed ("gesture", "keys"). Apple
+// ("two-finger tap"), again what pressing it once more is called, what what was pressed ("gesture", "keys"). Apple
 // prints no words for it: VoiceOver says nothing. Call it with a.mu held.
-func voPauseSpeech(a *announcer, pt voPauseTap, by, what string) string {
+func voPauseSpeech(a *announcer, pt voPauseTap, by, again, what string) string {
 	if pauseVO(a, pt) {
 		return "VoiceOver's speech is resumed: what it was saying in this batch before the first " + by + " is heard after all. Nothing was said, and the " + what + " reached neither NVDA nor the page."
 	}
-	return "VoiceOver's speech is paused: what it said so far in this batch is unheard unless a second " + by + " resumes it before VoiceOver says anything new (new speech, a wait or the end of the actions drops it). Nothing was said, and the " + what + " reached neither NVDA nor the page."
+	return "VoiceOver's speech is paused: what it said so far in this batch is unheard unless " + again + " resumes it before VoiceOver says anything new (new speech, a wait or the end of the actions drops it). Nothing was said, and the " + what + " reached neither NVDA nor the page."
 }
 
 // voToggleMute mutes or unmutes VoiceOver's speech (voState.muted), as the
 // three-finger double-tap does, and reports which: by is the command doing
-// it ("three-finger double-tap"), what what was pressed ("gesture",
+// it, again what pressing it once more is called ("a second three-finger double-tap"), what what was pressed ("gesture",
 // "keys"). Apple prints no words for it: VoiceOver says nothing. Call it
 // with a.mu held.
-func voToggleMute(a *announcer, by, what string) string {
+func voToggleMute(a *announcer, again, what string) string {
 	a.vo.muted = !a.vo.muted
 	if a.vo.muted {
-		return "VoiceOver's speech is muted: VoiceOver says nothing (its sound effects still play) until a second " + by + " unmutes it. Nothing was said, and the " + what + " reached neither NVDA nor the page."
+		return "VoiceOver's speech is muted: VoiceOver says nothing (its sound effects still play) until " + again + " unmutes it. Nothing was said, and the " + what + " reached neither NVDA nor the page."
 	}
 	return "VoiceOver's speech is unmuted: VoiceOver speaks again. Nothing was said, and the " + what + " reached neither NVDA nor the page."
 }

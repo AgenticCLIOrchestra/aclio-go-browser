@@ -267,9 +267,9 @@ func voBrailleDo(a *announcer, c voBrailleChord, cmd voBrailleCommand, open bool
 	}
 	switch cmd.kind {
 	case voBrailleSpeechPause:
-		return msg(voPauseSpeech(a, pt, voBrailleName(c), "keys"))
+		return msg(voPauseSpeech(a, pt, voBrailleName(c), "another press of "+voBrailleName(c), "keys"))
 	case voBrailleSpeechMute:
-		return msg(voToggleMute(a, voBrailleName(c), "keys"))
+		return msg(voToggleMute(a, "another press of Dots 1-3-4 + Space or Dots 1-3-4-7 + Space", "keys"))
 	case voBrailleScroll:
 		d := voBrailleScrollBy[cmd.what]
 		r, err := voScrollBy(a, d[0], d[1], true, false)
