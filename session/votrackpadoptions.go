@@ -232,6 +232,9 @@ func voHoldsControl(t *voTree, it int) bool {
 		if n.ignored {
 			continue
 		}
+		if n.focusable && n.role == "generic" {
+			return true // a <span tabindex="0"> is a control here too
+		}
 		switch n.role {
 		case "link", "button", "textbox", "checkbox", "radio", "switch", "combobox", "slider", "spinbutton", "searchbox", "menuitem", "tab":
 			return true
