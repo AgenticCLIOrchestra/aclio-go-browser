@@ -247,6 +247,14 @@ func TestVOBrailleDots(t *testing.T) {
 			if row.cmd.key != "Escape" {
 				t.Errorf("%s: key %q, want Escape", voBrailleName(c), row.cmd.key)
 			}
+		case voBrailleSelect:
+			if !slices.Contains([]string{"Shift+ArrowLeft", "Shift+ArrowRight"}, row.cmd.key) {
+				t.Errorf("%s: select key %q", voBrailleName(c), row.cmd.key)
+			}
+		case voBrailleModifier, voBrailleModifierToggle:
+			if voBrailleModBit(row.cmd.key) == 0 {
+				t.Errorf("%s: modifier %q", voBrailleName(c), row.cmd.key)
+			}
 		default:
 			if row.cmd.key != "" {
 				t.Errorf("%s: key %q, want none", voBrailleName(c), row.cmd.key)
@@ -396,6 +404,20 @@ func TestVOBrailleChords(t *testing.T) {
 		"s+j+k+l+Space":     {voBrailleScroll, "", "Scroll up one page"},
 		"f+j+k+l+Space":     {voBrailleScroll, "", "Scroll down one page"},
 		"s+j+Space":         {voBrailleScrollPage, "", "Speak page number or rows being displayed"},
+		"d+j+k+l+Space":     {voBrailleReadTop, "", "Read page starting at the top"},
+		"d+s+k+Space":       {voBrailleSelect, "Shift+ArrowLeft", "Select left"},
+		"d+k+l+Space":       {voBrailleSelect, "Shift+ArrowRight", "Select right"},
+		"f+s+j+k+Space":     {voBrailleHistory, "", "Toggle announcement history"},
+		"j+a+Space":         {voBrailleModifier, "Shift", "Map Braille key to Shift key"},
+		"j+;+Space":         {voBrailleModifierToggle, "Shift", "Map Braille key to toggle Shift key"},
+		"f+a+Space":         {voBrailleModifier, "Meta", "Map Braille key to Command key"},
+		"f+;+Space":         {voBrailleModifierToggle, "Meta", "Map Braille key to toggle Command key"},
+		"s+a+Space":         {voBrailleModifier, "Control", "Map Braille key to Control key"},
+		"s+;+Space":         {voBrailleModifierToggle, "Control", "Map Braille key to toggle Control key"},
+		"d+a+Space":         {voBrailleModifier, "Alt", "Map Braille key to Option key"},
+		"d+;+Space":         {voBrailleModifierToggle, "Alt", "Map Braille key to toggle Option key"},
+		"k+a+Space":         {voBrailleModifier, "Fn", "Map Braille key to Fn key"},
+		"k+;+Space":         {voBrailleModifierToggle, "Fn", "Map Braille key to toggle Fn key"},
 	} {
 		c, _ := voBrailleChordOf(written)
 		if cmd, ok := voBrailleCommandOf(c); !ok || cmd != want {
@@ -413,8 +435,27 @@ func TestVOBrailleChords(t *testing.T) {
 			left = append(left, row.dots)
 		}
 	}
-	if want := []string{"345", "126", "2456", "235", "256", "1345", "45", "1245", "47", "48", "17", "18", "37", "38", "27", "28", "57", "58"}; !slices.Equal(left, want) {
+	if want := []string{"345", "126", "45", "1245"}; !slices.Equal(left, want) {
 		t.Errorf("not simulated: %v, want %v", left, want)
+	}
+	for _, written := range []string{"s+j+k+Space", "f+d+l+Space", "j+k+Space", "f+d+j+k+Space"} {
+		c, _ := voBrailleChordOf(written)
+		cmd, _ := voBrailleCommandOf(c)
+		if got := voBrailleNotDone(c, cmd, true); !strings.HasSuffix(got, "this command isn't simulated: nothing happened, and the keys reached neither NVDA nor the page.") {
+			t.Errorf("%s: %q, want it not simulated", written, got)
+		}
+	}
+	// The announcement history, with no braille display, has none to show
+	// it on, as panning.
+	if c, _ := voBrailleChordOf("f+s+j+k+Space"); !strings.Contains(voBrailleNotDone(c, voBrailleCommand{kind: voBrailleHistory, what: "Toggle announcement history"}, true), "no braille display to show the announcement history on") {
+		t.Error("the announcement history doesn't say there is no display")
+	}
+	// Select left / right outside a text field do nothing, and say so.
+	sa := &announcer{vo: &voState{}}
+	sel, _ := voBrailleChordOf("d+k+l+Space")
+	selCmd, _ := voBrailleCommandOf(sel)
+	if res, err := voBrailleDo(sa, sel, selCmd, false, voPauseTap{}); err != nil || res == nil || !strings.Contains(*res, "focus isn't in a text field, so VoiceOver selected nothing") || sa.vo.then != nil || len(sa.said) != 0 {
+		t.Errorf("d+k+l+Space outside a text field: %v, %v, said %+v", res, err, sa.said)
 	}
 	// Toggle speech flips VoiceOver's mute as the three-finger double-tap
 	// does, saying nothing; pause or continue pauses its speech.

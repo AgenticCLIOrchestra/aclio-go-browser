@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's NumPad Commander: VO-Clear turns it on, and the keypad's keys
@@ -395,6 +396,86 @@ func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
 			t.Errorf("%s: VoiceOver %q, NVDA %q, results %q; want %q", k, vo, nvda, results, want)
 		}
 	}
+
+	// The announcement history (Dots 1-3-4-5 + Space) has no display to
+	// show it on with braille output off. With it on, the live region's
+	// updates are reviewed on the display alone, the most recent first: Dot
+	// 3 + Space goes to the older one, Down Arrow back; the chord again
+	// closes it. Neither reader says anything, and the page gets no key.
+	if nvda, vo, results := browseStep(t, br, press("f+s+j+k+Space")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no braille display to show the announcement history on") {
+		t.Errorf("f+s+j+k+Space with braille output off: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	}
+	for _, b := range []*Browser{keys, br} {
+		do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div aria-live="polite" id="live"></div>')`))
+		TakeAnnouncements(b)
+	}
+	for _, text := range []string{"First update", "Saved 3 items"} {
+		browseStep(t, keys, js(`document.getElementById('live').textContent = '`+text+`'`))
+		if _, vo, _ := browseStep(t, br, js(`document.getElementById('live').textContent = '`+text+`'`)); !slices.Contains(vo, text) {
+			t.Errorf("the live region's %q: VoiceOver %q", text, vo)
+		}
+	}
+	SetVoiceOverBraille(br, true)
+	takePageKeys(t, br)
+	history := func(key, shown, result string) {
+		t.Helper()
+		_, nvda, vo, braille, results := brailleStep(t, br, press(key))
+		if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], result) {
+			t.Errorf("%s: VoiceOver %q, NVDA %q, results %q; want %q", key, vo, nvda, results, result)
+		}
+		if shown != "" && (len(braille) != 1 || preset.VoiceOverBrailleCellsOf(braille[0]) != shown) {
+			t.Errorf("%s: braille %q, want %q", key, braille, shown)
+		}
+		if ks := takePageKeys(t, br); len(ks) != 0 {
+			t.Errorf("%s: the page got keydowns %v", key, ks)
+		}
+	}
+	history("f+s+j+k+Space", "Saved 3 items", "announcement history, 1 of 2, the most recent")
+	history("s+Space", "First update", "announcement 2 of 2")
+	history("s+Space", "", "already shows the oldest announcement")
+	history("ArrowDown", "Saved 3 items", "announcement 1 of 2")
+	history("f+s+j+k+Space", "", "closed the announcement history")
+	SetVoiceOverBraille(br, false)
+
+	// Read page starting at the top (Dots 2-4-5-6 + Space): from the first
+	// item to the end, as the two-finger flick up in the other browser.
+	if vo := gesture("d+j+k+l+Space", action.VOGestureTwoFingerFlickUp); len(vo) == 0 || vo[0] != "Top" {
+		t.Errorf("d+j+k+l+Space (Read page starting at the top): VoiceOver %q, want it to start at Top", vo)
+	}
+
+	// Select right (Dots 2-5-6 + Space) in the field: Shift+ArrowRight, as
+	// pressed in the other browser, VoiceOver saying the character and
+	// "selected"; NVDA hears that key, never the chord.
+	for _, b := range []*Browser{keys, br} {
+		do(t, b, js(`const q = document.getElementById('q'); q.focus(); q.value = 'abc'; q.setSelectionRange(0, 0)`))
+		TakeAnnouncements(b)
+	}
+	takePageKeys(t, br)
+	kNVDA, kVO, _ = browseStep(t, keys, press("Shift+ArrowRight"))
+	if nvda, vo, results := browseStep(t, br, press("d+k+l+Space")); !sameSpeech(vo, kVO) || !sameSpeech(nvda, kNVDA) || !slices.Contains(vo, "a") || !slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "selected") }) ||
+		len(results) != 1 || !strings.HasPrefix(results[0], "Braille keyboard input, d+k+l+Space (Dots 2-5-6 + Space, Select right): VoiceOver pressed Shift+ArrowRight") {
+		t.Errorf("d+k+l+Space (Select right): VoiceOver %q, NVDA %q, results %q; Shift+ArrowRight: VoiceOver %q, NVDA %q", vo, nvda, results, kVO, kNVDA)
+	}
+	if got := eval(`[document.getElementById('q').selectionStart, document.getElementById('q').selectionEnd].join()`); got != "0,1" {
+		t.Errorf("d+k+l+Space: the field's selection is %v, want 0,1", got)
+	}
+	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"Shift", "ArrowRight"}) {
+		t.Errorf("d+k+l+Space: the page got keydowns %v, want Shift+ArrowRight's", ks)
+	}
+	// Map Braille key to Command (Dots 1-7 + Space), then Dot 1: Meta+a
+	// reaches the page, as a press of it does.
+	if nvda, vo, results := browseStep(t, br, press("f+a+Space")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "mapped Command to the next braille key") {
+		t.Errorf("f+a+Space: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	}
+	kNVDA, _, _ = browseStep(t, keys, press("Meta+a"))
+	if nvda, _, results := browseStep(t, br, press("f")); !sameSpeech(nvda, kNVDA) || len(results) != 1 || !strings.Contains(results[0], "VoiceOver pressed Meta+a") {
+		t.Errorf("f after f+a+Space: NVDA %q, results %q; Meta+a: NVDA %q", nvda, results, kNVDA)
+	}
+	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"Meta", "a"}) {
+		t.Errorf("f after f+a+Space: the page got keydowns %v, want Meta+a's", ks)
+	}
+	browseStep(t, br, press("ArrowLeft")) // the selection collapsed, as NVDA knows
+	takePageKeys(t, br)
 
 	// Off again: in the field f is typed as ever, NVDA echoing it.
 	if nvda, vo, _ := browseStep(t, br, press("VO+Y")); !reflect.DeepEqual(vo, []string{"Braille keyboard input off"}) || len(nvda) != 0 {

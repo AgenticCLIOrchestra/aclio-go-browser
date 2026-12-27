@@ -194,3 +194,171 @@ func TestVOBraillePannedLongLine(t *testing.T) {
 		t.Errorf("got %q, want the rest of the line", got)
 	}
 }
+
+// The braille display's announcement history keeps VoiceOver's last 30
+// announcements (the Notifications menu's 20 apart), the most recent first:
+// Dots 1-3-4-5 + Space shows the most recent, Up Arrow (Dot 3 + Space)
+// goes toward the oldest, Down Arrow (Dot 6 + Space) toward the most
+// recent, and the chord again closes it, the current line shown again.
+// VoiceOver and NVDA say nothing.
+func TestVOBrailleAnnouncementHistory(t *testing.T) {
+	a := &announcer{brailleOut: true}
+	for i := 1; i <= 35; i++ {
+		voRecordNotification(a, fmt.Sprintf("update %d", i))
+	}
+	if n := len(a.vo.notifications); n != voNotificationsKept || a.vo.notifications[0] != "update 16" {
+		t.Errorf("the Notifications menu keeps %d from %q, want 20 from update 16", n, a.vo.notifications[0])
+	}
+	list := voBrailleHistoryList(a.vo)
+	if len(list) != 30 || list[0] != "update 35" || list[29] != "update 6" {
+		t.Fatalf("history %q, want 30, update 35 first and update 6 last", list)
+	}
+	voRecordBanner(a, "Mail, New message")
+	if list := voBrailleHistoryList(a.vo); len(list) != 30 || list[0] != "Mail, New message" || list[29] != "update 7" {
+		t.Errorf("a banner: history %q", list)
+	}
+
+	toggle, _ := voBrailleChordOf("f+s+j+k+Space")
+	cmd, _ := voBrailleCommandOf(toggle)
+	up, _ := voBrailleChordOf("s+Space")
+	upCmd, _ := voBrailleCommandOf(up)
+	shown := func(want string) {
+		t.Helper()
+		if len(a.said) != 1 || !a.said[0].Braille || a.said[0].VoiceOver || a.said[0].NVDA || preset.VoiceOverBrailleCellsOf(a.said[0].Text) != want {
+			t.Errorf("shown %+v, want %q on the display alone", a.said, want)
+		}
+		a.said = nil
+	}
+	got := voBrailleToggleHistory(a, toggle, cmd)
+	if !a.vo.historyOpen || !strings.HasPrefix(got, "Braille keyboard input, f+s+j+k+Space (Dots 1-3-4-5 + Space, Toggle announcement history): ") || !strings.Contains(got, "1 of 30") {
+		t.Errorf("open: %q", got)
+	}
+	shown("Mail, New message")
+	if got := voBrailleHistoryMove(a, false, ""); !strings.Contains(got, "already shows the most recent") || len(a.said) != 0 {
+		t.Errorf("Down Arrow at the most recent: %q, %+v", got, a.said)
+	}
+	if got := voBrailleHistoryMove(a, voBrailleHistoryStep(up) > 0, voBrailleLabel(up, upCmd)); !strings.Contains(got, "announcement 2 of 30") {
+		t.Errorf("Dot 3 + Space: %q", got)
+	}
+	shown("update 35")
+	// A new announcement while it is open: the display stays on update 35.
+	voRecordNotification(a, "update 36")
+	if a.vo.historyAt != 2 {
+		t.Errorf("after a new announcement at %d, want 2", a.vo.historyAt)
+	}
+	for range 40 {
+		voBrailleHistoryMove(a, true, "")
+	}
+	a.said = nil
+	if got := voBrailleHistoryMove(a, true, ""); !strings.Contains(got, "already shows the oldest announcement of the history, 30 of 30") {
+		t.Errorf("Up Arrow at the oldest: %q", got)
+	}
+	voBrailleHistoryMove(a, false, "")
+	shown("update 9") // the oldest kept is update 8 now
+	got = voBrailleToggleHistory(a, toggle, cmd)
+	if a.vo.historyOpen || !strings.Contains(got, "closed the announcement history") || len(a.said) != 0 {
+		t.Errorf("close: %q, %+v", got, a.said)
+	}
+	// The display off closes it.
+	voBrailleToggleHistory(a, toggle, cmd)
+	b := &Browser{announcer: a}
+	SetVoiceOverBraille(b, false)
+	if a.vo.historyOpen {
+		t.Error("the display off left the history open")
+	}
+	// A line shown while it is open (a cursor move) closes it.
+	a.brailleOut = true
+	voBrailleToggleHistory(a, toggle, cmd)
+	voShowBraille(a, "Button Next")
+	if a.vo.historyOpen {
+		t.Error("moving the cursor left the history open")
+	}
+	// So does panning.
+	voBrailleToggleHistory(a, toggle, cmd)
+	pan, _ := voBrailleChordOf("k+Space")
+	panCmd, _ := voBrailleCommandOf(pan)
+	voBraillePanned(a, pan, panCmd)
+	if a.vo.historyOpen {
+		t.Error("panning left the history open")
+	}
+	// Empty, it doesn't open.
+	e := &announcer{brailleOut: true, vo: &voState{}}
+	if got := voBrailleToggleHistory(e, toggle, cmd); e.vo.historyOpen || !strings.Contains(got, "history is empty") || len(e.said) != 0 {
+		t.Errorf("empty: %q, %+v", got, e.said)
+	}
+}
+
+// The "Map Braille key to …" chords: Dots 1-7 + Space adds Command to the
+// next braille key alone, Dots 4-8 + Space latches Shift until it comes
+// again; a character, Space, Tab, Delete, Return or Escape takes them,
+// another command drops the next key's; Fn makes Delete Forward Delete.
+func TestVOBrailleModifierLatch(t *testing.T) {
+	a := &announcer{vo: &voState{braille: true}}
+	chord := func(s string) (voBrailleChord, voBrailleCommand, bool) {
+		c, _ := voBrailleChordOf(s)
+		cmd, ok := voBrailleCommandOf(c)
+		return c, cmd, ok
+	}
+	modded := func(s, want string) {
+		t.Helper()
+		c, cmd, ok := chord(s)
+		got, is := voBrailleModdedKey(a, c, cmd, ok)
+		if want == "" && is || want != "" && got != want {
+			t.Errorf("%s: %q (%v), want %q", s, got, is, want)
+		}
+	}
+	modded("f", "") // nothing mapped: typed as ever
+	if a.vo.brailleCap || a.vo.brailleNum {
+		t.Error("the indicators changed")
+	}
+	c, cmd, _ := chord("f+a+Space")
+	if got := voBrailleMapModifier(a, c, cmd); !strings.Contains(got, "mapped Command to the next braille key") || !strings.Contains(got, "Mapped to the next key: Command; latched: none.") || len(a.said) != 0 {
+		t.Errorf("f+a+Space: %q, said %+v", got, a.said)
+	}
+	modded("f", "Meta+a")
+	modded("f", "") // used up
+	// A capital: Shift with the letter.
+	voBrailleMapModifier(a, c, cmd)
+	modded("l", "") // the capital indicator waits
+	modded("f", "Shift+Meta+a")
+	// Another command drops the next key's modifier.
+	voBrailleMapModifier(a, c, cmd)
+	modded("j+Space", "")
+	modded("f+d", "")
+	// Latched Shift stays until its chord again; the next key's adds to it.
+	lc, lcmd, _ := chord("j+;+Space")
+	if got := voBrailleMapModifier(a, lc, lcmd); !strings.Contains(got, "latched Shift") || a.vo.brailleLatched == 0 {
+		t.Errorf("j+;+Space: %q", got)
+	}
+	modded("Space", "Shift+Space")
+	modded("d+s+j+k+Space", "Shift+Tab")
+	voBrailleMapModifier(a, c, cmd)
+	modded("f+d", "Shift+Meta+b")
+	modded("f+d", "Shift+b")
+	if got := voBrailleMapModifier(a, lc, lcmd); !strings.Contains(got, "unlatched Shift") || a.vo.brailleLatched != 0 {
+		t.Errorf("j+;+Space again: %q", got)
+	}
+	modded("f+d", "")
+	// Fn: Delete is Forward Delete; Control and Option in order.
+	fc, fcmd, _ := chord("k+a+Space")
+	voBrailleMapModifier(a, fc, fcmd)
+	modded("a", "Delete")
+	voBrailleMapModifier(a, fc, fcmd)
+	modded("f", "") // Fn dropped with a plain key: typed as ever
+	oc, ocmd, _ := chord("d+a+Space")
+	cc, ccmd, _ := chord("s+a+Space")
+	voBrailleMapModifier(a, oc, ocmd)
+	voBrailleMapModifier(a, cc, ccmd)
+	modded("f+d+Space", "Control+Alt+Escape")
+	// VO+Y off forgets them.
+	voBrailleMapModifier(a, lc, lcmd)
+	voToggleBraille(a, parseKey("VO+Y"))
+	if a.vo.brailleHeld != 0 || a.vo.brailleLatched != 0 {
+		t.Errorf("VO+Y off kept %d, %d", a.vo.brailleHeld, a.vo.brailleLatched)
+	}
+	for _, s := range a.said {
+		if s.NVDA {
+			t.Errorf("NVDA heard %+v", s)
+		}
+	}
+}

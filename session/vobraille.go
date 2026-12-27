@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -54,14 +55,23 @@ import (
 //     VO-Shift-Fn-F11, VoiceOver Utility VO-Fn-F8 and Go to Desktop
 //     VO-Shift-D, the last two leaving the browser); pausing and muting
 //     speech, scrolling a page and saying the page number run Trackpad
-//     Commander's gesture for them (voBrailleDo); Escape,
+//     Commander's gesture for them, Read page starting at the top the
+//     two-finger flick up's reading from the first item (voBrailleDo);
+//     Select left / right press Shift-ArrowLeft / Shift-ArrowRight in a
+//     focused text field (voBrailleSelectKey); Escape,
 //     Delete, Return and Tab are those keys (the last three reaching the
 //     page, VoiceOver echoing a field's change); panning moves the braille
 //     display along its line, and on to the next or previous one, with
 //     preset.Preset's VoiceOverBraille on
-//     (voBraillePanned), and has no braille display to pan with it off;
-//     the rest aren't simulated. Dot 7 alone is Delete and
-//     dot 8 alone Return, as on Apple's 8-dot list.
+//     (voBraillePanned), and has no braille display to pan with it off; the
+//     announcement history shows VoiceOver's last 30 announcements on the
+//     display, Up Arrow and Down Arrow going through them
+//     (voBrailleToggleHistory), and has no display to show them on with it
+//     off; the modifier mappings add Shift, Command, Control, Option or Fn
+//     to the next braille key, or latch it, the key then pressed on the
+//     page as a press action of it is (voBrailleMapModifier); the volume,
+//     Translate and contracted braille aren't simulated. Dot 7 alone is
+//     Delete and dot 8 alone Return, as on Apple's 8-dot list.
 //
 // NVDA hears none of the keys, only their effects through its own rules (a
 // focus change, the page's reaction). Keyboard help (VO-K) says a chord's
@@ -214,15 +224,20 @@ func voBrailleName(c voBrailleChord) string {
 type voBrailleKind int
 
 const (
-	voBrailleKey          voBrailleKind = iota // the VO key's command (as the key does)
-	voBrailleEscape                            // Escape
-	voBraillePage                              // a key reaching the page (Tab, Delete, Return)
-	voBraillePan                               // panning the braille display (VoiceOverBraille on; else there is none)
-	voBrailleSpeechPause                       // pause or continue speech, as Trackpad Commander's two-finger tap
-	voBrailleSpeechMute                        // speech on or off, as Trackpad Commander's three-finger double-tap
-	voBrailleScroll                            // scroll the page one page (voBrailleScrollBy), as a three-finger flick
-	voBrailleScrollPage                        // say the scroll page, as Trackpad Commander's three-finger tap
-	voBrailleNotSimulated                      // Apple's command, which the session has no key for
+	voBrailleKey            voBrailleKind = iota // the VO key's command (as the key does)
+	voBrailleEscape                              // Escape
+	voBraillePage                                // a key reaching the page (Tab, Delete, Return)
+	voBraillePan                                 // panning the braille display (VoiceOverBraille on; else there is none)
+	voBrailleSpeechPause                         // pause or continue speech, as Trackpad Commander's two-finger tap
+	voBrailleSpeechMute                          // speech on or off, as Trackpad Commander's three-finger double-tap
+	voBrailleScroll                              // scroll the page one page (voBrailleScrollBy), as a three-finger flick
+	voBrailleScrollPage                          // say the scroll page, as Trackpad Commander's three-finger tap
+	voBrailleReadTop                             // read the page from its first item, as VO-Home then VO-A
+	voBrailleSelect                              // Shift plus an arrow (its key) sent to the focused text field
+	voBrailleHistory                             // the announcement history on the braille display, open or closed
+	voBrailleModifier                            // the next braille key gets this modifier (its key)
+	voBrailleModifierToggle                      // this modifier (its key) latched on or off for every braille key
+	voBrailleNotSimulated                        // Apple's command, which the session has no key for
 )
 
 // voBrailleScrollBy is the way each scroll command moves the page, by its
@@ -238,7 +253,7 @@ var voBrailleScrollBy = map[string][2]int{
 // session runs it by, its gesture's command run instead (voBrailleDo).
 func voBrailleKeyless(cmd voBrailleCommand) bool {
 	switch cmd.kind {
-	case voBrailleSpeechPause, voBrailleSpeechMute, voBrailleScroll, voBrailleScrollPage:
+	case voBrailleSpeechPause, voBrailleSpeechMute, voBrailleScroll, voBrailleScrollPage, voBrailleReadTop, voBrailleSelect:
 		return true
 	}
 	return false
@@ -249,11 +264,14 @@ func voBrailleKeyless(cmd voBrailleCommand) bool {
 // (votrackpad.go's voTrackpadDo): pause or continue speech as the
 // two-finger tap, speech on or off as the three-finger double-tap, a page
 // scrolled as a three-finger flick (voScrolled, the boundary sound when it
-// can't move), the scroll page said as the three-finger tap. open is
+// can't move), the scroll page said as the three-finger tap, the page read
+// from the top as the two-finger flick up (voReadFromTop). Select left /
+// right send their Shift-arrow to the focused text field
+// (voBrailleSelectKey). open is
 // whether VoiceOver's rotor menus, Item Chooser or Actions menu have the
 // keys; they, its Find and label fields and scrolling keep them, the
 // command doing nothing, as the gestures do. At the window level
-// (vowindow.go) scrolling and the page number do nothing, as there. pt is
+// (vowindow.go) all but pausing and muting do nothing, as there. pt is
 // voBeforePauseTap's, taken before the chord cut VoiceOver's speech off.
 // Call it with a's lock held.
 func voBrailleDo(a *announcer, c voBrailleChord, cmd voBrailleCommand, open bool, pt voPauseTap) (*string, error) {
@@ -262,10 +280,18 @@ func voBrailleDo(a *announcer, c voBrailleChord, cmd voBrailleCommand, open bool
 	if open || a.vo.findOpen || a.vo.labelOpen || a.vo.scrolling {
 		return msg("VoiceOver's menu, Find field, custom label field or scrolling has the keys: this command isn't simulated there, and nothing happened; the keys reached neither NVDA nor the page (f+d+Space, Escape, closes it).")
 	}
-	if (cmd.kind == voBrailleScroll || cmd.kind == voBrailleScrollPage) && voAtWindow(a) {
+	if (cmd.kind == voBrailleScroll || cmd.kind == voBrailleScrollPage || cmd.kind == voBrailleReadTop || cmd.kind == voBrailleSelect) && voAtWindow(a) {
 		return msg(voWindowRefuse(a, voCursorOf(a).window))
 	}
 	switch cmd.kind {
+	case voBrailleReadTop:
+		res, err := voReadFromTop(a)
+		if err != nil || res == nil {
+			return res, err
+		}
+		return msg(*res)
+	case voBrailleSelect:
+		return msg(voBrailleSelectKey(a, cmd))
 	case voBrailleSpeechPause:
 		return msg(voPauseSpeech(a, pt, voBrailleName(c), "another press of "+voBrailleName(c), "keys"))
 	case voBrailleSpeechMute:
@@ -306,11 +332,16 @@ type voBrailleCommandRow struct {
 // Control, Braille, 8-dot. A command the session has a VO key for runs
 // that key (voBrailleKey); pausing and muting speech, scrolling a page and
 // the page number, which have only a Trackpad Commander gesture, run its
-// command (voBrailleDo). Those with no key or gesture in the session are
-// not simulated: the volume, Select left / right (Apple gives no VO key
-// for them), Read page starting at the top, announcement history,
-// Translate, contracted braille and the modifier mappings (README, Braille
-// Keyboard Input).
+// command (voBrailleDo), as do Read page starting at the top (VO-Home's
+// first item, then VO-A's reading to the end: medium confidence) and
+// Select left / right (Shift-ArrowLeft / Shift-ArrowRight sent to the
+// focused text field: low confidence, Apple gives the names only). The
+// announcement history shows VoiceOver's recent announcements on the
+// braille display (voBrailleToggleHistory), and the modifier mappings add
+// Shift, Command, Control, Option or Fn to the next braille key, or latch
+// it (voBrailleMapModifier; low confidence). The volume, Translate and
+// contracted braille, which the session has nothing for, are not
+// simulated (README, Braille Keyboard Input).
 var voBrailleCommands = []voBrailleCommandRow{
 	// Navigation.
 	{"1", true, voBrailleCommand{voBrailleKey, "VO+ArrowLeft", "Move to previous item"}},
@@ -340,13 +371,13 @@ var voBrailleCommands = []voBrailleCommandRow{
 	{"345", true, voBrailleCommand{voBrailleNotSimulated, "", "Increase Volume"}},
 	{"126", true, voBrailleCommand{voBrailleNotSimulated, "", "Decrease Volume"}},
 	// Reading.
-	{"2456", true, voBrailleCommand{voBrailleNotSimulated, "", "Read page starting at the top"}},
+	{"2456", true, voBrailleCommand{voBrailleReadTop, "", "Read page starting at the top"}},
 	{"1235", true, voBrailleCommand{voBrailleKey, "VO+A", "Read contents of the VoiceOver Cursor"}},
 	{"23456", true, voBrailleCommand{voBrailleKey, "VO+T", "Read text attributes"}},
 	// Editing.
 	{"2356", true, voBrailleCommand{voBrailleKey, "VO+Shift+A", "Select all"}},
-	{"235", true, voBrailleCommand{voBrailleNotSimulated, "", "Select left"}},
-	{"256", true, voBrailleCommand{voBrailleNotSimulated, "", "Select right"}},
+	{"235", true, voBrailleCommand{voBrailleSelect, "Shift+ArrowLeft", "Select left"}},
+	{"256", true, voBrailleCommand{voBrailleSelect, "Shift+ArrowRight", "Select right"}},
 	// Control.
 	{"136", true, voBrailleCommand{voBrailleKey, "VO+Fn+F8", "Open VoiceOver Utility"}},
 	{"123456", true, voBrailleCommand{voBrailleKey, "VO+Shift+Fn+F11", "Toggle Screen Curtain on and off"}},
@@ -359,7 +390,7 @@ var voBrailleCommands = []voBrailleCommandRow{
 	// Braille.
 	{"2", true, voBrailleCommand{voBraillePan, "", "Pan braille to the left"}},
 	{"5", true, voBrailleCommand{voBraillePan, "", "Pan braille to the right"}},
-	{"1345", true, voBrailleCommand{voBrailleNotSimulated, "", "Toggle announcement history"}},
+	{"1345", true, voBrailleCommand{voBrailleHistory, "", "Toggle announcement history"}},
 	{"45", true, voBrailleCommand{voBrailleNotSimulated, "", "Translate"}},
 	{"145", true, voBrailleCommand{voBraillePage, "Backspace", "Map Braille key to Delete key"}},
 	{"15", true, voBrailleCommand{voBraillePage, "Enter", "Map Braille key to Return key"}},
@@ -369,16 +400,16 @@ var voBrailleCommands = []voBrailleCommandRow{
 	{"2567", true, voBrailleCommand{voBrailleKey, "VO+Shift+D", "Go to Desktop"}},
 	{"137", true, voBrailleCommand{voBrailleKey, "VO+K", "Keyboard Help"}},
 	{"1347", true, voBrailleCommand{voBrailleSpeechMute, "", "Toggle Speech On or Off"}},
-	{"47", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Shift key"}},
-	{"48", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to toggle Shift key"}},
-	{"17", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Command key"}},
-	{"18", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to toggle Command key"}},
-	{"37", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Control key"}},
-	{"38", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to toggle Control key"}},
-	{"27", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Option key"}},
-	{"28", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to toggle Option key"}},
-	{"57", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Fn key"}},
-	{"58", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to toggle Fn key"}},
+	{"47", true, voBrailleCommand{voBrailleModifier, "Shift", "Map Braille key to Shift key"}},
+	{"48", true, voBrailleCommand{voBrailleModifierToggle, "Shift", "Map Braille key to toggle Shift key"}},
+	{"17", true, voBrailleCommand{voBrailleModifier, "Meta", "Map Braille key to Command key"}},
+	{"18", true, voBrailleCommand{voBrailleModifierToggle, "Meta", "Map Braille key to toggle Command key"}},
+	{"37", true, voBrailleCommand{voBrailleModifier, "Control", "Map Braille key to Control key"}},
+	{"38", true, voBrailleCommand{voBrailleModifierToggle, "Control", "Map Braille key to toggle Control key"}},
+	{"27", true, voBrailleCommand{voBrailleModifier, "Alt", "Map Braille key to Option key"}},
+	{"28", true, voBrailleCommand{voBrailleModifierToggle, "Alt", "Map Braille key to toggle Option key"}},
+	{"57", true, voBrailleCommand{voBrailleModifier, "Fn", "Map Braille key to Fn key"}},
+	{"58", true, voBrailleCommand{voBrailleModifierToggle, "Fn", "Map Braille key to toggle Fn key"}},
 	{"7", false, voBrailleCommand{voBraillePage, "Backspace", "Map Braille key to Delete key"}},
 	{"7", true, voBrailleCommand{voBraillePage, "Backspace", "Map Braille key to Delete key"}},
 	{"8", false, voBrailleCommand{voBraillePage, "Enter", "Map Braille key to Return key"}},
@@ -473,6 +504,8 @@ func voBrailleNotDone(c voBrailleChord, cmd voBrailleCommand, ok bool) string {
 		return voBrailleLabel(c, cmd) + "Apple's braille commands have no command for these keys, so VoiceOver did nothing; they reached neither NVDA nor the page (VO+Y turns Braille Keyboard Input off)."
 	case cmd.kind == voBraillePan:
 		return voBrailleLabel(c, cmd) + "there is no braille display to pan here: nothing happened, and the keys reached neither NVDA nor the page."
+	case cmd.kind == voBrailleHistory:
+		return voBrailleLabel(c, cmd) + "there is no braille display to show the announcement history on here: nothing happened, and the keys reached neither NVDA nor the page."
 	}
 	return voBrailleLabel(c, cmd) + "this command isn't simulated: nothing happened, and the keys reached neither NVDA nor the page."
 }
@@ -483,6 +516,8 @@ func voBrailleNotDone(c voBrailleChord, cmd voBrailleCommand, ok bool) string {
 func voToggleBraille(a *announcer, k key) string {
 	a.vo.braille = !a.vo.braille
 	a.vo.brailleCap, a.vo.brailleNum = false, false
+	a.vo.brailleHeld, a.vo.brailleLatched = 0, 0
+	a.vo.historyOpen = false // its chord can't close it any more
 	doc := voCommandDoc(k)
 	if a.vo.braille {
 		sayVOOwn(a, voWords["brailleOn"])
@@ -666,8 +701,12 @@ func voBrailleRun(a *announcer, s string) (*string, error) {
 	switch {
 	case ok && cmd.kind == voBraillePan && a.brailleOut:
 		return msg(voBraillePanned(a, c, cmd))
-	case !ok, cmd.kind == voBraillePan, cmd.kind == voBrailleNotSimulated:
+	case ok && cmd.kind == voBrailleHistory && a.brailleOut:
+		return msg(voBrailleToggleHistory(a, c, cmd))
+	case !ok, cmd.kind == voBraillePan, cmd.kind == voBrailleHistory, cmd.kind == voBrailleNotSimulated:
 		return msg(voBrailleNotDone(c, cmd, ok))
+	case cmd.kind == voBrailleModifier, cmd.kind == voBrailleModifierToggle:
+		return msg(voBrailleMapModifier(a, c, cmd))
 	case cmd.kind == voBrailleEscape:
 		return voBrailleEscapeNothing(a, c, cmd)
 	case cmd.kind == voBraillePage:
@@ -712,7 +751,30 @@ func voBrailleChromeMenuKey(b *Browser, s string, typing vkTyping) (bool, *strin
 	cmd, known := voBrailleCommandOf(c)
 	label := voBrailleLabel(c, cmd)
 	key := cmd.key
+	if known && a.vo.historyOpen && a.brailleOut && voBrailleHistoryStep(c) != 0 {
+		// The announcement history on the braille display takes Move up /
+		// down whatever has the keys: it is the display's.
+		voTakeKey(a)
+		msg := voBrailleHistoryMove(a, voBrailleHistoryStep(c) > 0, label)
+		a.mu.Unlock()
+		return true, &msg, nil
+	}
+	modded, isModded := voBrailleModdedKey(a, c, cmd, known)
 	switch {
+	case isModded:
+		// The key with the modifiers mapped to it: as that key in the menu.
+		key = modded
+		label += fmt.Sprintf("VoiceOver pressed %s (the braille key with the modifiers mapped to it): ", modded)
+	case known && cmd.kind == voBrailleHistory && a.brailleOut:
+		voTakeKey(a)
+		msg := voBrailleToggleHistory(a, c, cmd)
+		a.mu.Unlock()
+		return true, &msg, nil
+	case known && (cmd.kind == voBrailleModifier || cmd.kind == voBrailleModifierToggle):
+		voTakeKey(a)
+		msg := voBrailleMapModifier(a, c, cmd)
+		a.mu.Unlock()
+		return true, &msg, nil
 	case !voBrailleIsCommand(c):
 		text, why := voBrailleCharOf(a, c)
 		if text == "" {
@@ -727,7 +789,7 @@ func voBrailleChromeMenuKey(b *Browser, s string, typing vkTyping) (bool, *strin
 		msg := voBraillePanned(a, c, cmd)
 		a.mu.Unlock()
 		return true, &msg, nil
-	case !known || cmd.kind == voBraillePan || cmd.kind == voBrailleNotSimulated:
+	case !known || cmd.kind == voBraillePan || cmd.kind == voBrailleHistory || cmd.kind == voBrailleNotSimulated:
 		voTakeKey(a)
 		a.mu.Unlock()
 		msg := voBrailleNotDone(c, cmd, known)
@@ -748,6 +810,281 @@ func voBrailleChromeMenuKey(b *Browser, s string, typing vkTyping) (bool, *strin
 		msg = &s
 	}
 	return handled, msg, err
+}
+
+// voBrailleSendKey has VoiceOver press key (Shift+ArrowRight, Meta+a) once
+// it lets go of the chord (a.vo.then, voRunThen): the key goes on as a
+// press action of it does, through NVDA's rules and to the page, NVDA
+// hearing that key and never the chord, VoiceOver echoing what it does in
+// a field as for that key. why says what the key is. label starts the
+// result, which ends with what the press reported. Call it with a's lock
+// held.
+func voBrailleSendKey(a *announcer, label, key, why string) string {
+	a.vo.then = func(b *Browser) (string, error) {
+		res, err := perform(b, action.Action{Data: action.Press{Key: key}})
+		if err != nil {
+			return "", err
+		}
+		if res == nil {
+			return "The press reported nothing more.", nil
+		}
+		return "The press: " + *res, nil
+	}
+	return label + fmt.Sprintf("VoiceOver pressed %s (%s), which went on as a press action of %s does: NVDA heard that key, not the chord, and VoiceOver echoed what it did as for that key.", key, why, key)
+}
+
+// voBrailleSelectKey is Select left / Select right (Dots 2-3-5 / 2-5-6 +
+// Space), cmd: in a focused text field of the page, Shift+ArrowLeft /
+// Shift+ArrowRight (cmd.key) pressed there (voBrailleSendKey), VoiceOver's
+// selection echo saying the selected text and "selected"; elsewhere
+// nothing. Apple gives the names only (support.apple.com/en-us/103560):
+// low confidence. Call it with a's lock held.
+func voBrailleSelectKey(a *announcer, cmd voBrailleCommand) string {
+	switch {
+	case chromeFieldFocused(a.nvda):
+		return "selecting in Chrome's address bar or find bar this way isn't simulated: nothing was selected, and the keys reached neither NVDA nor the page."
+	case a.page == nil || !voBrailleInField(a):
+		return "focus isn't in a text field, so VoiceOver selected nothing; the keys reached neither NVDA nor the page."
+	}
+	return voBrailleSendKey(a, "", cmd.key, "in the focused text field")
+}
+
+// voBrailleMods are the modifiers the "Map Braille key to …" chords map,
+// by a press action's name for them (the order a key written with several
+// has them), with the Mac's name, bit n for the nth.
+var voBrailleMods = []struct{ key, mac string }{
+	{"Control", "Control"}, {"Alt", "Option"}, {"Shift", "Shift"}, {"Meta", "Command"}, {"Fn", "Fn"},
+}
+
+// voBrailleModBit is modifier key's bit (voBrailleMods).
+func voBrailleModBit(key string) uint8 {
+	for i, m := range voBrailleMods {
+		if m.key == key {
+			return 1 << i
+		}
+	}
+	return 0
+}
+
+// voBrailleModNames are the Mac's names of the modifiers in bits, "none"
+// for none.
+func voBrailleModNames(bits uint8) string {
+	var names []string
+	for i, m := range voBrailleMods {
+		if bits&(1<<i) != 0 {
+			names = append(names, m.mac)
+		}
+	}
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
+}
+
+// voBrailleFnKeys are the keys Fn makes another on a Mac keyboard: Fn-Delete
+// is Forward Delete; with any other key Fn is dropped. No braille key's base
+// is an arrow, so there are no arrow entries.
+var voBrailleFnKeys = map[string]string{
+	"Backspace": "Delete",
+}
+
+// voBrailleMapModifier runs a "Map Braille key to …" chord c (cmd, its
+// modifier cmd.key): Dots 4-7, 1-7, 3-7, 2-7, 5-7 + Space add Shift,
+// Command, Control, Option or Fn to the next braille key
+// (voBrailleModdedKey), Dots 4-8, 1-8, 3-8, 2-8, 5-8 + Space latch it for
+// every braille key until the same chord comes again. VoiceOver says
+// nothing (low confidence: Apple gives the names only); the result says
+// what is mapped. Call it with a's lock held.
+func voBrailleMapModifier(a *announcer, c voBrailleChord, cmd voBrailleCommand) string {
+	label := voBrailleLabel(c, cmd)
+	const rest = " VoiceOver said nothing, and the keys reached neither NVDA nor the page."
+	bit, name := voBrailleModBit(cmd.key), voBrailleModNames(voBrailleModBit(cmd.key))
+	vo := a.vo
+	var did string
+	switch {
+	case cmd.kind == voBrailleModifier:
+		vo.brailleHeld |= bit
+		did = fmt.Sprintf("VoiceOver mapped %s to the next braille key: that key (a character, Space, Tab, Delete, Return or Escape) goes to the page with it, as a press action of it does; any other command takes no modifier, and drops it.", name)
+	case vo.brailleLatched&bit == 0:
+		vo.brailleLatched |= bit
+		did = fmt.Sprintf("VoiceOver latched %s: every braille key from here (a character, Space, Tab, Delete, Return or Escape) goes to the page with it, as a press action of it does, until %s again unlatches it.", name, voBrailleWritten(c))
+	default:
+		vo.brailleLatched &^= bit
+		did = fmt.Sprintf("VoiceOver unlatched %s: braille keys no longer get it.", name)
+	}
+	return label + did + fmt.Sprintf(" Mapped to the next key: %s; latched: %s.", voBrailleModNames(vo.brailleHeld), voBrailleModNames(vo.brailleLatched)) + rest
+}
+
+// voBrailleModdedKey is chord c's key with the modifiers mapped to it
+// (voBrailleMapModifier), written as a press action writes it ("Meta+a",
+// "Shift+Tab"), and whether there is one: some modifier is mapped or
+// latched, and c is a key that takes it, a character chord (its character,
+// a capital as Shift with the letter, translated with a's indicators,
+// which it updates), Space alone, or Tab, Delete, Return or Escape. The
+// modifiers mapped to the next key are used up by it; and by any other
+// command chord, which takes none (but a mapping's own). Call it with a's
+// lock held.
+func voBrailleModdedKey(a *announcer, c voBrailleChord, cmd voBrailleCommand, known bool) (string, bool) {
+	vo := a.vo
+	mods := vo.brailleHeld | vo.brailleLatched
+	if mods == 0 {
+		return "", false
+	}
+	var base string
+	switch {
+	case !voBrailleIsCommand(c):
+		text, _ := voBrailleCharOf(a, c)
+		if text == "" {
+			return "", false // an indicator: the modifiers wait for the character
+		}
+		if low := strings.ToLower(text); low != text {
+			mods |= voBrailleModBit("Shift")
+			text = low
+		}
+		base = voBrailleCharKey(text)
+	case known && (cmd.kind == voBraillePage || cmd.kind == voBrailleEscape):
+		base = cmd.key
+	case known && (cmd.kind == voBrailleModifier || cmd.kind == voBrailleModifierToggle):
+		return "", false
+	default:
+		vo.brailleHeld = 0
+		return "", false
+	}
+	vo.brailleHeld = 0
+	orig := base
+	if fn := voBrailleModBit("Fn"); mods&fn != 0 {
+		if k, ok := voBrailleFnKeys[base]; ok {
+			base = k
+		}
+		mods &^= fn
+		if mods == 0 && base == orig {
+			return "", false // Fn dropped: typed or run as with nothing mapped
+		}
+	}
+	var parts []string
+	for i, m := range voBrailleMods {
+		if mods&(1<<i) != 0 {
+			parts = append(parts, m.key)
+		}
+	}
+	return strings.Join(append(parts, base), "+"), true
+}
+
+// voBrailleHistoryKept is how many announcements the braille display's
+// announcement history keeps: "VoiceOver stores up to 30 announcements in
+// the history, with the most recent one listed first" (Apple, "Use a
+// braille display to review VoiceOver announcements on Mac",
+// support.apple.com/guide/voiceover/review-announcements-vo15621/mac).
+const voBrailleHistoryKept = 30
+
+// voRecordHistory keeps text, an announcement VoiceOver made (what its
+// Notifications menu keeps, voRecordNotification, and a web
+// notification's banner or alert), in the braille display's announcement
+// history, its last voBrailleHistoryKept. While the display shows the
+// history it goes on showing the same one.
+func voRecordHistory(a *announcer, text string) {
+	if text == "" {
+		return
+	}
+	if a.vo == nil {
+		a.vo = &voState{}
+	}
+	vo := a.vo
+	vo.history = append(vo.history, text)
+	if vo.historyOpen {
+		vo.historyAt++
+	}
+	if n := len(vo.history); n > voBrailleHistoryKept {
+		vo.history = vo.history[n-voBrailleHistoryKept:]
+	}
+	vo.historyAt = min(vo.historyAt, len(vo.history)-1)
+}
+
+// voBrailleHistoryList is vo's announcement history, the most recent
+// first.
+func voBrailleHistoryList(vo *voState) []string {
+	out := slices.Clone(vo.history)
+	slices.Reverse(out)
+	return out
+}
+
+// voBrailleShowText shows text on the braille display (a braille
+// announcement, VoiceOverBrailleShow's first window of it), with no cursor
+// dots: an announcement of the history, not an item.
+func voBrailleShowText(a *announcer, text string) {
+	row := preset.VoiceOverBrailleRow{Line: text, From: -1, To: -1, Insertion: -1}
+	a.said = append(a.said, preset.Announcement{Text: preset.VoiceOverBrailleShow(row, 0, a.brailleLayout), Braille: true})
+}
+
+// voBrailleHistoryStep is how chord c moves through the announcement
+// history while the display shows it: Dot 3 + Space (Move up, as Up Arrow)
+// 1 toward the oldest, Dot 6 + Space (Move down, as Down Arrow) -1 toward
+// the most recent, 0 for any other chord.
+func voBrailleHistoryStep(c voBrailleChord) int {
+	switch c {
+	case voBrailleChordFor("3", true):
+		return 1
+	case voBrailleChordFor("6", true):
+		return -1
+	}
+	return 0
+}
+
+// voBrailleToggleHistory is Toggle announcement history (Dots 1-3-4-5 +
+// Space) with the braille display on: "press dots 1, 3, 4, 5 and Space"
+// shows VoiceOver's announcement history on the display, the most recent
+// first, and the same chord closes it, the display showing the current
+// line again (vo15621). VoiceOver says nothing: braille only (low
+// confidence). The status cell's dots for unread announcements aren't
+// simulated, as status cells aren't. Call it with a's lock held.
+func voBrailleToggleHistory(a *announcer, c voBrailleChord, cmd voBrailleCommand) string {
+	label := voBrailleLabel(c, cmd)
+	const rest = " VoiceOver said nothing, and the keys reached neither NVDA nor the page."
+	vo := a.vo
+	if vo.historyOpen {
+		vo.historyOpen = false
+		if d := vo.brailleShown; d != nil {
+			a.said = append(a.said, preset.Announcement{Text: preset.VoiceOverBrailleShow(d.row, d.pan, a.brailleLayout), Braille: true})
+			return label + "the braille display closed the announcement history and shows the current line again." + rest
+		}
+		return label + "the braille display closed the announcement history; it showed no line before it, and shows none now." + rest
+	}
+	list := voBrailleHistoryList(vo)
+	if len(list) == 0 {
+		return label + "VoiceOver's announcement history is empty (live regions, ariaNotify calls and notifications fill it): the braille display didn't change." + rest
+	}
+	vo.historyOpen, vo.historyAt = true, 0
+	voBrailleShowText(a, list[0])
+	return label + fmt.Sprintf("the braille display shows VoiceOver's announcement history, 1 of %d, the most recent: %q. ArrowUp or Dot 3 + Space (s+Space) goes to older announcements, ArrowDown or Dot 6 + Space (l+Space) to more recent ones; %s again closes it.", len(list), list[0], voBrailleWritten(c)) + rest
+}
+
+// voBrailleHistoryMove moves through the announcement history the display
+// shows, toward the oldest (older: Up Arrow, Dot 3 + Space) or the most
+// recent (Down Arrow, Dot 6 + Space), as vo15621 has them, and shows it;
+// at either end it stays. VoiceOver says nothing (low confidence). label
+// starts the result. Call it with a's lock held.
+func voBrailleHistoryMove(a *announcer, older bool, label string) string {
+	const rest = " VoiceOver said nothing, and the key reached neither NVDA nor the page."
+	vo := a.vo
+	list := voBrailleHistoryList(vo)
+	if len(list) == 0 {
+		vo.historyOpen = false
+		return label + "VoiceOver's announcement history is empty: nothing happened." + rest
+	}
+	at := vo.historyAt
+	switch {
+	case older && at+1 < len(list):
+		at++
+	case !older && at > 0:
+		at--
+	case older:
+		return label + fmt.Sprintf("the braille display already shows the oldest announcement of the history, %d of %d (%q): it didn't move.", at+1, len(list), list[at]) + rest
+	default:
+		return label + fmt.Sprintf("the braille display already shows the most recent announcement of the history (%q): it didn't move.", list[at]) + rest
+	}
+	vo.historyAt = at
+	voBrailleShowText(a, list[at])
+	return label + fmt.Sprintf("the braille display shows announcement %d of %d of the history (1 the most recent): %q.", at+1, len(list), list[at]) + rest
 }
 
 // VoiceOver's braille display output (preset.Preset's VoiceOverBraille,
@@ -780,6 +1117,7 @@ func SetVoiceOverBraille(b *Browser, on bool) {
 		a.brailleOut = on
 		if !on && a.vo != nil {
 			a.vo.brailleShown = nil
+			a.vo.historyOpen = false
 		}
 	}
 	b.voiceOverBraille = on
@@ -1011,6 +1349,7 @@ func voShowDisplay(a *announcer, d *voBrailleDisplay) {
 	if a.vo == nil {
 		a.vo = &voState{}
 	}
+	a.vo.historyOpen = false // the display shows this line, not the history
 	follow := d.row.From
 	if d.row.Insertion >= 0 {
 		follow = min(d.row.Insertion, utf8.RuneCountInString(d.row.Line)-1)
@@ -1153,6 +1492,7 @@ func voBraillePanned(a *announcer, c voBrailleChord, cmd voBrailleCommand) strin
 	if a.vo == nil || a.vo.brailleShown == nil {
 		return label + "the braille display shows nothing yet (it shows the item the VoiceOver cursor or focus lands on): nothing happened." + rest
 	}
+	a.vo.historyOpen = false // the display shows the line again, not the history
 	d, wrap := a.vo.brailleShown, !a.brailleLayout.WordWrapOff
 	left := c == voBrailleChordFor("2", true) // d+Space pans left, k+Space (dot 5) right
 	starts := preset.VoiceOverBrailleWindows(d.row.Line, wrap)

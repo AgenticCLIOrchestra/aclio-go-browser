@@ -334,14 +334,7 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 	case voTrackpadSpeakItem:
 		return voTrackpadSpeak(a, g, pt)
 	case voTrackpadReadTop:
-		// VO-A from before the page's first item: the cursor leaves its
-		// item (and the focus it would follow), and reads on from the top.
-		cur := voCursorOf(a)
-		cur.focus, cur.item, cur.backend, cur.area, cur.sortButton, cur.table, cur.context = 0, "", 0, "", 0, "", nil
-		cur.sortHeader, cur.sortFrom, cur.sortTable = 0, 0, ""
-		voStopControl(cur)
-		_, res, err := voKey(a, parseKey(cmd.key))
-		return res, err
+		return voReadFromTop(a)
 	case voTrackpadRotor:
 		// As its VO key, but each setting the rotor turns to comes after
 		// a click (Apple: "As you 'turn' the rotor, VoiceOver speaks each
@@ -364,6 +357,21 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 	a.vo.flick = flick
 	_, res, err := voKey(a, parseKey(cmd.key))
 	a.vo.flick = false
+	return res, err
+}
+
+// voReadFromTop reads the page from its first item to the end: VO-A from
+// before the page's first item, the cursor leaving its item (and the focus
+// it would follow) and reading on from the top, so that it ends where VO-A's
+// reading stops. Trackpad Commander's two-finger flick up and Braille
+// Keyboard Input's Read page starting at the top (vobraille.go) run it. Call
+// it with a's lock held.
+func voReadFromTop(a *announcer) (*string, error) {
+	cur := voCursorOf(a)
+	cur.focus, cur.item, cur.backend, cur.area, cur.sortButton, cur.table, cur.context = 0, "", 0, "", 0, "", nil
+	cur.sortHeader, cur.sortFrom, cur.sortTable = 0, 0, ""
+	voStopControl(cur)
+	_, res, err := voKey(a, parseKey("VO+A"))
 	return res, err
 }
 

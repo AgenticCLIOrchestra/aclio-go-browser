@@ -1867,11 +1867,32 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     nothing and leaving the VoiceOver cursor where it is; past the line's end it shows the next line, past its start
     the previous one, and at the page's first or last line it stays. Move to next item (Dot 4 + Space) is apart: it
     moves the VoiceOver cursor.
-  - Left out, doing nothing (the result says the command isn't simulated): volume up / down (3-4-5, 1-2-6), read page
-    from the top (2-4-5-6), select left / right (2-3-5, 2-5-6; Apple gives no VO key for them), announcement history
-    (1-3-4-5), translate (4-5), contracted braille (1-2-4-5), and mapping a braille key to Shift, Command, Control,
-    Option or Fn, held or toggled (4-7, 4-8, 1-7, 1-8, 3-7, 3-8, 2-7, 2-8, 5-7, 5-8), each + Space. A chord with Space
-    Apple's list lacks does nothing either.
+  - Dots 2-4-5-6 + Space reads the page starting at the top: the VoiceOver cursor goes to the page's first item and
+    VO+A's reading ("Read from the current location on a webpage to the end of the page",
+    [vo27972](https://support.apple.com/guide/voiceover/web-commands-vo27972/mac)) goes on from there, the cursor
+    ending where it stops, as Trackpad Commander's two-finger flick up (medium confidence).
+  - Select left / right (Dots 2-3-5 / 2-5-6 + Space) press Shift+ArrowLeft / Shift+ArrowRight in a focused text field:
+    the key goes on as a `press` of it does, so VoiceOver's selection echo says the selected text and "selected" and
+    NVDA hears that key (never the chord), as it would the same `press`. Outside a text field they do nothing and the
+    result says so (low confidence: Apple gives the names only).
+  - Dots 1-3-4-5 + Space toggles the announcement history
+    ([vo15621](https://support.apple.com/guide/voiceover/review-announcements-vo15621/mac)): with
+    `Preset.VoiceOverBraille` on the display shows VoiceOver's last 30 announcements (the live region and `ariaNotify`
+    announcements VO+N's Notifications menu keeps its last 20 of, and web notifications' banners and alerts), the most
+    recent first, as a "VoiceOver braille: …" announcement. While it is shown, ArrowUp or Dot 3 + Space goes toward the
+    oldest and ArrowDown or Dot 6 + Space toward the most recent (where NVDA's mode doesn't take the arrows), VoiceOver
+    saying nothing (braille only, low confidence); the chord again closes it and shows the current line again. With
+    the display off there is nothing to show it on, and the result says so, as with panning. Router keys, and the
+    status cell's dots for unread announcements, aren't simulated (status cells are off).
+  - Mapping a braille key to Shift, Command, Control, Option or Fn: Dots 4-7, 1-7, 3-7, 2-7, 5-7 + Space add that
+    modifier to the next chord's key; Dots 4-8, 1-8, 3-8, 2-8, 5-8 + Space latch it until the same chord comes again.
+    The keys that take them are a character chord (its character, a capital as Shift with the letter), Space, Tab,
+    Delete, Return and Escape: Dots 1-7 + Space then Dot 1 presses `Meta+a`, which goes on as that `press` would
+    (NVDA hears `Meta+a`, the page gets it). Fn makes Delete Forward Delete and is otherwise dropped. Any other command
+    chord takes no modifier and drops the one-key mapping. VoiceOver says nothing (low confidence); the result says
+    what is mapped and latched. VO+Y off forgets them.
+  - Left out, doing nothing (the result says the command isn't simulated): volume up / down (3-4-5, 1-2-6), translate
+    (4-5) and contracted braille (1-2-4-5), each + Space. A chord with Space Apple's list lacks does nothing either.
   - Every chord cuts VoiceOver's speech off and reaches neither NVDA nor the page as a key; NVDA hears only its
     effects through its own rules (the text a field got, a focus change). Where NVDA's browse mode (or another mode
     that looks at the keys) would take the keys, it wins, as over Quick Nav (see "When both readers would take a key"):
@@ -1910,6 +1931,11 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     line, which is displayed after you pan": a window never ends inside a word (a word longer than the display is
     split). Braille Keyboard Input's panning chords (Dot 2 / Dot 5 + Space) move it a window at a time, "even
     wrapping to the previous or next line", saying nothing and leaving the VoiceOver cursor where it is.
+  - The announcement history (Braille Keyboard Input's Dots 1-3-4-5 + Space,
+    [vo15621](https://support.apple.com/guide/voiceover/review-announcements-vo15621/mac)): VoiceOver "stores up to
+    30 announcements in the history, with the most recent one listed first", and the display shows one at a time
+    (its first window, no dots 7-8 row) until the chord again brings the current line back. See **Braille
+    Keyboard Input** above for the keys.
   - VoiceOver Utility > Braille > Layout ([cpvoubralayout](https://support.apple.com/guide/voiceover/cpvoubralayout/mac))
     is `Preset.VoiceOverBrailleLayout` (`session.SetVoiceOverBrailleLayout`), each option on by default as Apple's:
     `SingleItem` turns "Show multiple items" off ("only the item in the VoiceOver cursor is shown", without the dots
