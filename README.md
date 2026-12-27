@@ -1711,20 +1711,28 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     or scrolling open, gestures other than the scrub do nothing.
   - Command-drag (`drag` with `modifier` `Command`: "Press Command while dragging your finger around on the trackpad
     in a text field or while interacting with a text element", "Change the granularity with which VoiceOver reads
-    text (by word, line, sentence, or paragraph)"), in a text field VoiceOver interacts with (`twoFingerFlickRight`,
-    VO+Shift+ArrowDown), steps that field's reading granularity word → line → sentence → paragraph → word,
-    saying the new unit's name ("Line", "Sentence", "Paragraph", "Word"; low confidence: Apple prints no words for
-    it). `flickRight` / `flickLeft` then read the next / previous line, sentence or paragraph from VoiceOver's own
-    position in the text, as VO+L, VO+S or VO+P reads it there ("blank" for an empty one; the boundary sound past
-    either end; the caret doesn't move); at word they read words, as before. The granularity starts at word each
-    time VoiceOver starts interacting with the field, and VO+ArrowRight / VO+ArrowLeft on the keyboard keep to words
-    (low confidence: Apple doesn't say whether the gesture changes them too). Low confidence too: that the flicks
-    are what reads by the chosen unit. Apple's row says only that Command-drag changes the granularity VoiceOver
-    reads text by, and lists flickRight / flickLeft as "Move the VoiceOver cursor to the next / previous item"; they
-    were chosen because they are the gestures that step through text, and the drag itself reads nothing. Known gap:
-    Apple also accepts the gesture on a text element under the VoiceOver cursor without interacting; here it is
-    accepted only while VoiceOver interacts with the field (the granularity lives in the interaction's state).
-    Elsewhere, unless the User command set assigns it, nothing is said and the result says so.
+    text (by word, line, sentence, or paragraph)"), on a text field or a text element (a static text or paragraph)
+    the VoiceOver cursor is on, interacting with it (`twoFingerFlickRight`, VO+Shift+ArrowDown) or not, steps that
+    item's reading granularity word → line → sentence → paragraph → word, saying the new unit's name ("Line",
+    "Sentence", "Paragraph", "Word"; low confidence: Apple prints no words for it). The granularity is the
+    cursor's, kept on its item: stopping interaction keeps it, and the cursor leaving the item resets it, the flicks
+    moving by item again.
+    - In a text field VoiceOver interacts with, `flickRight` / `flickLeft` then read the next / previous line,
+      sentence or paragraph from VoiceOver's own position in the text, as VO+L, VO+S or VO+P reads it there ("blank"
+      for an empty one; the boundary sound past either end; the caret doesn't move); at word they read words, as
+      VO+ArrowRight / VO+ArrowLeft do there.
+    - On a text field or text element without interacting, `flickRight` / `flickLeft` read the next / previous
+      word, line, sentence or paragraph of its text instead of moving the cursor, from VoiceOver's own position in
+      that text, as VO+W, VO+L, VO+S or VO+P reads it, the cursor staying on the item (the boundary sound past
+      either end). That position starts where those readers read: a text field's caret when it is focused, else the
+      start of its text; for a text element, its paragraph's text (as VO+P reads it, "link" before a link's text,
+      laid out in the lines it is drawn on), from the item's own start in it.
+    - VO+ArrowRight / VO+ArrowLeft on the keyboard keep to words in a field VoiceOver interacts with, and to items
+      elsewhere (low confidence: Apple doesn't say whether the gesture changes them too). Low confidence too: that
+      the flicks are what reads by the chosen unit. Apple's row says only that Command-drag changes the granularity
+      VoiceOver reads text by, and lists flickRight / flickLeft as "Move the VoiceOver cursor to the next / previous
+      item"; they were chosen because they are the gestures that step through text, and the drag itself reads
+      nothing. Elsewhere, unless the User command set assigns it, nothing is said and the result says so.
   - Trackpad Options (VoiceOver Utility > Commands > Trackpad Options, Apple's
     [Commands category](https://support.apple.com/guide/voiceover/commands-category-voe7adb19917/mac);
     `session/votrackpadoptions.go`). Apple states no default for any of them; each is off by default, the behaviour

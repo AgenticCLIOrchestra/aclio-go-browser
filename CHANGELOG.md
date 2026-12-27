@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.433.0] - 2026-12-27
+
+### Added
+- VoiceOver's Trackpad Commander: Command-drag ("Press Command while dragging your finger around on the trackpad in a text field or while interacting with a text element", Apple's [gestures table](https://support.apple.com/guide/voiceover/vo27992/mac)) now changes the reading granularity on a text field or text element the VoiceOver cursor is on without interacting, not only in a text field VoiceOver interacts with
+  - On a text field the cursor is on, or a static text or paragraph, it steps word → line → sentence → paragraph → word, saying the unit's name as before (`voWords[voGranularityWords[unit]]`, "Line"; low confidence, Apple prints no words for it). `flickRight` / `flickLeft` then read the next / previous unit of the item's text from VoiceOver's own position in it, as VO+W, VO+L, VO+S or VO+P reads it, instead of moving the cursor (`voItemGranStep` in `session/vocontrol.go`). The position starts where those readers read: a focused field's caret, else the start of its text; a text element's paragraph (as VO+P reads it, laid out in its drawn lines) from the item's own start. The boundary sound plays past either end, and the caret doesn't move
+  - The granularity is now the cursor's, kept on its item (`voCursor.gran`): `voStopControl` no longer clears it, so it outlives an interaction, and the cursor leaving the item (or a new document) resets it, the flicks moving by item again. Anywhere else the gesture still does nothing, and its result says the cursor isn't on a text field or text element
+  - The package comment in `session/votrackpad.go`, the gesture's result and the README's Trackpad Commander section no longer list a text element without interacting as a gap
+- NVDA doesn't change: the gestures never reach it, nor the page
+- Tests: `TestVOTrackpadCommands` checks the word spans and where the flicks start before reading; `TestE2EVoiceOverTrackpadCommander` covers Command-drag and the flicks on a focused text area after interaction stops and on a paragraph's text the cursor is on, the cursor leaving the item moving by item again, NVDA's feed pinned empty throughout
+
 ## [0.432.0] - 2026-12-27
 
 ### Added

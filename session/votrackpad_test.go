@@ -150,21 +150,33 @@ func TestVOTrackpadCommands(t *testing.T) {
 	sents := voGranularitySpans(ft, "s")
 	for _, c := range []struct {
 		p       voTextPos
+		start   int
 		forward bool
 		want    int
 	}{
-		{voTextPos{}, true, 0},
-		{voTextPos{}, false, -1},
-		{voTextPos{read: true, at: 0}, true, 1},
-		{voTextPos{read: true, at: 0}, false, -1},
-		{voTextPos{read: true, at: 5}, true, 2},
-		{voTextPos{read: true, at: 7}, false, 0},  // after a word in the second sentence
-		{voTextPos{read: true, at: 10}, false, 1}, // the empty line between paragraphs
-		{voTextPos{read: true, at: 23}, true, -1},
+		{voTextPos{}, 0, true, 0},
+		{voTextPos{}, 0, false, -1},
+		// Before reading any, from a start inside the text (a focused
+		// field's caret, a static text's own start in its paragraph): the
+		// unit there forward, the one before it back.
+		{voTextPos{}, 7, true, 1},
+		{voTextPos{}, 7, false, 0},
+		{voTextPos{}, 10, true, 2}, // the empty line between paragraphs: the next
+		{voTextPos{}, 10, false, 1},
+		{voTextPos{read: true, at: 0}, 7, true, 1}, // start only counts before reading
+		{voTextPos{read: true, at: 0}, 0, false, -1},
+		{voTextPos{read: true, at: 5}, 0, true, 2},
+		{voTextPos{read: true, at: 7}, 0, false, 0},  // after a word in the second sentence
+		{voTextPos{read: true, at: 10}, 0, false, 1}, // the empty line between paragraphs
+		{voTextPos{read: true, at: 23}, 0, true, -1},
 	} {
-		if got := voGranularityNext(sents, c.p, c.forward); got != c.want {
-			t.Errorf("next sentence from %+v (forward %v): %d, want %d", c.p, c.forward, got, c.want)
+		if got := voGranularityNext(sents, c.p, c.start, c.forward); got != c.want {
+			t.Errorf("next sentence from %+v, start %d (forward %v): %d, want %d", c.p, c.start, c.forward, got, c.want)
 		}
+	}
+	// Words are VO-W's.
+	if got := fmt.Sprint(voGranularitySpans(ft, "w")); got != "[[0 3] [5 8] [11 16] [17 21] [23 27]]" {
+		t.Errorf("w spans: %s", got)
 	}
 	// The three-finger tap's scroll page, in Apple's example's words.
 	if got := fmt.Sprintf(voWords["scrollPageAcross"], fmt.Sprintf(voWords["scrollPage"], 4, 15), 1, 2); got != "Page 4 of 15 and Horizontal page 1 of 2" {

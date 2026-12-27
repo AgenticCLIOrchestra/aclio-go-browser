@@ -146,7 +146,8 @@ type voState struct {
 	rotorClick bool
 	// flick is set while a flick right / left (votrackpad.go) is its VO
 	// arrow: in a text field VoiceOver interacts with it reads by the
-	// granularity Command-drag set (voTextPos.gran), which the keys don't.
+	// granularity Command-drag set (voCursor.gran), which the keys don't; so
+	// it does on a text field or text element Command-drag set one on.
 	flick bool
 	// numPad is on while NumPad Commander, numeric keypad control, is
 	// (VO-Clear, vonumpad.go).
@@ -345,6 +346,16 @@ type voCursor struct {
 	// (vocontrol.go). Moving the cursor off the control stops interacting.
 	control string
 	text    voTextPos
+	// gran is the reading granularity Trackpad Commander's Command-drag set
+	// (an index of voGranularities) on granItem, the accessibility node id
+	// of the text field or text element the cursor was on, "" for none: the
+	// flicks right / left read that item's text by it (vocontrol.go).
+	// granText is VoiceOver's position in that text while it doesn't
+	// interact with the item. Stopping interaction keeps them; the cursor
+	// moving to another item, or a new document, clears them (voClearGran).
+	gran     int
+	granItem string
+	granText voTextPos
 	// groupTables is VO-Command-Equals's per-table override of Group items
 	// within (web tables), by the page's URL and the table's index among its
 	// tables (voTableGroupKey), so it is remembered for that table across reloads,
@@ -4037,6 +4048,9 @@ func voSetItem(cur *voCursor, t *voTree, n int) {
 	if cur.control != "" && cur.control != cur.item {
 		voStopControl(cur)
 	}
+	if cur.granItem != "" && cur.granItem != cur.item {
+		voClearGran(cur) // off its item, the cursor moves by item again
+	}
 }
 
 // voContextOf is the containers of t's node n, outermost first, with n
@@ -6591,6 +6605,13 @@ func voParagraph(t *voTree, n int) (string, int) {
 // voParagraphIn is block's text as voParagraph reads it, "link" before each
 // link's text, and where item n's text starts in it, in runes.
 func voParagraphIn(t *voTree, block, n int) (string, int) {
+	return voParagraphSegs(t, block, n, nil)
+}
+
+// voParagraphSegs is voParagraphIn, calling seg (when not nil) for each
+// static text whose text it adds: its node, the rune offset its text starts
+// at, and lead, where its words start ("link" put before it, else at).
+func voParagraphSegs(t *voTree, block, n int, seg func(node, at, lead int)) (string, int) {
 	var parts []string
 	at, pos := -1, 0
 	link := false // inside a link whose "link" isn't said yet
@@ -6610,9 +6631,13 @@ func voParagraphIn(t *voTree, block, n int) (string, int) {
 				if nd.role == "StaticText" {
 					s = voStaticText(t, i)
 				}
+				lead := pos
 				if link && !t.noLinkWord {
 					add(voLinkWordOf(t), in)
 					link = false
+				}
+				if seg != nil && nd.role == "StaticText" {
+					seg(i, pos, lead)
 				}
 				add(s, in)
 			}
