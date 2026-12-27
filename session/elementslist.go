@@ -596,7 +596,7 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 		}
 		switch did {
 		case activatedNothing:
-			return "NVDA closed its Elements List, but had nothing to activate (the document itself, or math without MathML, with which NVDA does nothing)."
+			return "NVDA closed its Elements List, but had nothing to activate (the document itself, a list marker, or math without MathML, with which NVDA does nothing)."
 		case activatedMath:
 			return "NVDA closed its Elements List. " + result
 		}

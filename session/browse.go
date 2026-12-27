@@ -3214,7 +3214,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			if moved {
 				return handled(focusNote + "but had nothing to activate there (a list marker, or math without MathML, with which NVDA does nothing).")
 			}
-			return handled("NVDA had nothing to activate under its reading cursor (the document itself, or math without MathML, with which NVDA does nothing).")
+			return handled("NVDA had nothing to activate under its reading cursor (the document itself, a list marker, or math without MathML, with which NVDA does nothing).")
 		case activatedMath:
 			if moved {
 				return handled(focusNote + "then started math interaction. " + result)
