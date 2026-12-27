@@ -1844,20 +1844,34 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     with Space) Delete, Dots 1-5 + Space or dot 8 (alone or with Space) Return: these keys reach
     the page (VoiceOver echoing what they did in a field: Delete the deleted text, Return submitting a form), NVDA
     not hearing them.
+  - More commands run the VO key Apple's command is, said and done as that key: Dots 1-2-4 + Space Find (VO+F; the
+    chords after it type into the Find field, as any character goes to it, and Dots 1-5 + Space or dot 8 is its
+    Return), Dots 1-2-3-5 + Space reads the VoiceOver cursor (VO+A), Dots 2-3-4-5-6 + Space its text attributes
+    (VO+T), Dots 2-3-5-6 + Space selects all the text in the VoiceOver cursor (VO+Shift+A, Apple's [text
+    commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)), Dots 1-2-5 + Space VoiceOver Help (VO+H),
+    Dots 1-3 or 1-3-7 + Space keyboard help (VO+K; while it is on, the chords after it are described, not run, as keys
+    are), Dots 1-2-3-4-6 + Space a custom label (VO+Slash), Dots 1-2-3-4-5-6 + Space the screen curtain
+    (VO+Shift+Fn+F11). Dots 1-3-6 + Space (VoiceOver Utility, VO+Fn+F8) and Dots 2-5-6-7 + Space (the desktop,
+    VO+Shift+D) give that key's answer: it leaves the browser, which isn't simulated.
+  - Those with no VO key do what Trackpad Commander's gesture for them does: Dots 1-2-3-4 + Space pauses or continues
+    VoiceOver's speech (the two-finger tap), Dots 1-3-4 or 1-3-4-7 + Space turns it off or on (the three-finger
+    double-tap; muted, VoiceOver says nothing until it is on again), Dots 2-4-6 / 1-3-5 / 3-4-5-6 / 1-4-5-6 + Space
+    scroll the page one page left / right / up / down (as a three-finger flick, silently, the boundary sound when it
+    can't go farther), and Dots 3-4 + Space says the page number ("Page 2 of 5", and the horizontal page when it
+    scrolls sideways; the three-finger tap). Scrolling and the page number do nothing at the window level, and these
+    commands do nothing while VoiceOver's menus, Find field, label field or scrolling, or Chrome's context menu or
+    menu bar, have the keys.
   - Panning (Dot 2 / Dot 5 + Space) does nothing with `Preset.VoiceOverBraille` off: there is no braille display to
     pan, and the result says so. With it on, it moves the display one window (40 cells, fewer where word wrap ends it
     before a word) left or right along the line VoiceOver shows (see **Braille display output** below), saying
     nothing and leaving the VoiceOver cursor where it is; past the line's end it shows the next line, past its start
     the previous one, and at the page's first or last line it stays. Move to next item (Dot 4 + Space) is apart: it
     moves the VoiceOver cursor.
-  - Left out, doing nothing (the result says the command isn't simulated): Find (1-2-4), scrolling one page left /
-    right / up / down (2-4-6, 1-3-5, 3-4-5-6, 1-4-5-6), speak page number (3-4), volume up / down (3-4-5, 1-2-6), read
-    page from the top (2-4-5-6), read the VoiceOver cursor (1-2-3-5), read text attributes (2-3-4-5-6), select all /
-    left / right (2-3-5-6, 2-3-5, 2-5-6), VoiceOver Utility (1-3-6), screen curtain (1-2-3-4-5-6), pause speech
-    (1-2-3-4), speech on or off (1-3-4, 1-3-4-7), VoiceOver Help (1-2-5), keyboard help (1-3, 1-3-7), custom label
-    (1-2-3-4-6), announcement history (1-3-4-5), translate (4-5), contracted braille (1-2-4-5), the desktop (2-5-6-7),
-    and mapping a braille key to Shift, Command, Control, Option or Fn, held or toggled (4-7, 4-8, 1-7, 1-8, 3-7,
-    3-8, 2-7, 2-8, 5-7, 5-8), each + Space. A chord with Space Apple's list lacks does nothing either.
+  - Left out, doing nothing (the result says the command isn't simulated): volume up / down (3-4-5, 1-2-6), read page
+    from the top (2-4-5-6), select left / right (2-3-5, 2-5-6; Apple gives no VO key for them), announcement history
+    (1-3-4-5), translate (4-5), contracted braille (1-2-4-5), and mapping a braille key to Shift, Command, Control,
+    Option or Fn, held or toggled (4-7, 4-8, 1-7, 1-8, 3-7, 3-8, 2-7, 2-8, 5-7, 5-8), each + Space. A chord with Space
+    Apple's list lacks does nothing either.
   - Every chord cuts VoiceOver's speech off and reaches neither NVDA nor the page as a key; NVDA hears only its
     effects through its own rules (the text a field got, a focus change). Where NVDA's browse mode (or another mode
     that looks at the keys) would take the keys, it wins, as over Quick Nav (see "When both readers would take a key"):

@@ -968,6 +968,17 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 			voTakeKey(a)
 			msg, err := voBraillePageKey(a, br, cmd)
 			return true, msg, err
+		case voBrailleKeyless(cmd):
+			// No VO key: its Trackpad Commander gesture's command. A pause
+			// is taken before the chord cuts the speech off, as the
+			// two-finger tap's is.
+			var pt voPauseTap
+			if cmd.kind == voBrailleSpeechPause {
+				pt = voBeforePauseTap(a)
+			}
+			voTakeKey(a)
+			msg, err := voBrailleDo(a, br, cmd, open, pt)
+			return true, msg, err
 		default:
 			key = cmd.key
 		}

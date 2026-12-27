@@ -374,6 +374,70 @@ func TestVOBrailleChords(t *testing.T) {
 		t.Error("panning doesn't say there is no display")
 	}
 
+	// The commands the session has a VO key for run it; those with only a
+	// Trackpad Commander gesture run its command; the rest aren't simulated.
+	for written, want := range map[string]voBrailleCommand{
+		"f+d+j+Space":       {voBrailleKey, "VO+F", "Find"},
+		"f+d+s+k+Space":     {voBrailleKey, "VO+A", "Read contents of the VoiceOver Cursor"},
+		"d+s+j+k+l+Space":   {voBrailleKey, "VO+T", "Read text attributes"},
+		"d+s+k+l+Space":     {voBrailleKey, "VO+Shift+A", "Select all"},
+		"f+d+k+Space":       {voBrailleKey, "VO+H", "Open VoiceOver Help"},
+		"f+s+Space":         {voBrailleKey, "VO+K", "Keyboard Help"},
+		"f+s+a+Space":       {voBrailleKey, "VO+K", "Keyboard Help"},
+		"f+d+s+j+l+Space":   {voBrailleKey, "VO+Slash", "Create custom label"},
+		"f+d+s+j+k+l+Space": {voBrailleKey, "VO+Shift+Fn+F11", "Toggle Screen Curtain on and off"},
+		"f+s+l+Space":       {voBrailleKey, "VO+Fn+F8", "Open VoiceOver Utility"},
+		"d+k+l+a+Space":     {voBrailleKey, "VO+Shift+D", "Go to Desktop"},
+		"f+d+s+j+Space":     {voBrailleSpeechPause, "", "Pause or continue speech"},
+		"f+s+j+Space":       {voBrailleSpeechMute, "", "Toggle speech on or off"},
+		"f+s+j+a+Space":     {voBrailleSpeechMute, "", "Toggle Speech On or Off"},
+		"d+j+l+Space":       {voBrailleScroll, "", "Scroll left one page"},
+		"f+s+k+Space":       {voBrailleScroll, "", "Scroll right one page"},
+		"s+j+k+l+Space":     {voBrailleScroll, "", "Scroll up one page"},
+		"f+j+k+l+Space":     {voBrailleScroll, "", "Scroll down one page"},
+		"s+j+Space":         {voBrailleScrollPage, "", "Speak page number or rows being displayed"},
+	} {
+		c, _ := voBrailleChordOf(written)
+		if cmd, ok := voBrailleCommandOf(c); !ok || cmd != want {
+			t.Errorf("%s: %+v, want %+v", written, cmd, want)
+		}
+	}
+	for what, d := range map[string][2]int{"Scroll left one page": {-1, 0}, "Scroll right one page": {1, 0}, "Scroll up one page": {0, -1}, "Scroll down one page": {0, 1}} {
+		if voBrailleScrollBy[what] != d {
+			t.Errorf("%s: scrolls %v, want %v", what, voBrailleScrollBy[what], d)
+		}
+	}
+	var left []string
+	for _, row := range voBrailleCommands {
+		if row.cmd.kind == voBrailleNotSimulated {
+			left = append(left, row.dots)
+		}
+	}
+	if want := []string{"345", "126", "2456", "235", "256", "1345", "45", "1245", "47", "48", "17", "18", "37", "38", "27", "28", "57", "58"}; !slices.Equal(left, want) {
+		t.Errorf("not simulated: %v, want %v", left, want)
+	}
+	// Toggle speech flips VoiceOver's mute as the three-finger double-tap
+	// does, saying nothing; pause or continue pauses its speech.
+	ma := &announcer{vo: &voState{}}
+	mute, _ := voBrailleChordOf("f+s+j+Space")
+	muteCmd, _ := voBrailleCommandOf(mute)
+	for _, on := range []bool{true, false} {
+		res, err := voBrailleDo(ma, mute, muteCmd, false, voPauseTap{})
+		if err != nil || res == nil || ma.vo.muted != on || !strings.HasPrefix(*res, "Braille keyboard input, f+s+j+Space (Dots 1-3-4 + Space, Toggle speech on or off): VoiceOver's speech is ") || len(ma.said) != 0 {
+			t.Errorf("f+s+j+Space: %v, %v, muted %v, said %+v", res, err, ma.vo.muted, ma.said)
+		}
+	}
+	pause, _ := voBrailleChordOf("f+d+s+j+Space")
+	pauseCmd, _ := voBrailleCommandOf(pause)
+	if res, _ := voBrailleDo(ma, pause, pauseCmd, false, voPauseTap{}); res == nil || !strings.Contains(*res, "VoiceOver's speech is paused") || ma.vo.paused == nil {
+		t.Errorf("f+d+s+j+Space: %v, paused %+v", res, ma.vo.paused)
+	}
+	// VoiceOver's open windows keep the keys.
+	ma.vo.findOpen = true
+	if res, _ := voBrailleDo(ma, mute, muteCmd, false, voPauseTap{}); res == nil || !strings.Contains(*res, "isn't simulated there") || ma.vo.muted {
+		t.Errorf("f+s+j+Space in the Find field: %v, muted %v", res, ma.vo.muted)
+	}
+
 	// VO+Y turns it on and off, saying so; NVDA hears nothing.
 	va := &announcer{vo: &voState{}}
 	for i, want := range []string{"Braille keyboard input on", "Braille keyboard input off"} {

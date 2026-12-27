@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"reflect"
 	"slices"
@@ -295,8 +296,101 @@ func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
 	// The rotor's next setting, and the first item.
 	step("k+l+Space", "VO+Command+ArrowRight")
 	step("f+d+s+Space", "VO+Home")
+	// Out of the form (stop interacting), the first item is the page's.
+	step("s+k+l+Space", "VO+Shift+ArrowUp")
+	if vo := step("f+d+s+Space", "VO+Home"); len(vo) == 0 || vo[0] != "Top" {
+		t.Errorf("f+d+s+Space out of the form: VoiceOver %q, want Top", vo)
+	}
+	// Find (VO+F): the chords after it type into the Find field, and Return
+	// (Dots 1-5 + Space) finds the text.
+	if vo := step("f+d+j+Space", "VO+F"); !reflect.DeepEqual(vo, []string{"Find"}) {
+		t.Errorf("f+d+j+Space (Find): VoiceOver %q, want the Find field", vo)
+	}
+	step("d+s+j+k", "t")
+	step("d+j+k+l", "w")
+	step("f+s+k", "o")
+	if vo := step("f+k+Space", "Enter"); !reflect.DeepEqual(vo, []string{"Two"}) {
+		t.Errorf("f+k+Space in the Find field: VoiceOver %q, want it to find Two", vo)
+	}
+	// Read text attributes (VO+T) and the VoiceOver cursor's contents (VO+A).
+	if vo := step("d+s+j+k+l+Space", "VO+T"); len(vo) == 0 {
+		t.Error("d+s+j+k+l+Space (Read text attributes) said nothing")
+	}
+	if vo := step("f+d+s+k+Space", "VO+A"); len(vo) == 0 {
+		t.Error("f+d+s+k+Space (Read contents of the VoiceOver Cursor) said nothing")
+	}
+	// The commands with no VO key are Trackpad Commander's gestures, made in
+	// the other browser.
+	browseStep(t, keys, voGesture(action.VOGestureVORotateClockwise))
+	body := func(results []string) string {
+		if len(results) == 0 {
+			return ""
+		}
+		_, s, _ := strings.Cut(results[len(results)-1], "): ")
+		return s
+	}
+	gesture := func(chord string, g action.VOGestureName) []string {
+		t.Helper()
+		kNVDA, kVO, kResults := browseStep(t, keys, voGesture(g))
+		bNVDA, bVO, results := browseStep(t, br, press(chord))
+		if !sameSpeech(bVO, kVO) || len(bNVDA) != 0 || len(kNVDA) != 0 {
+			t.Errorf("%s: VoiceOver %q, NVDA %q (%q); %s: VoiceOver %q, NVDA %q", chord, bVO, bNVDA, results, g, kVO, kNVDA)
+		}
+		if len(results) != 1 || !strings.HasPrefix(results[0], "Braille keyboard input, "+chord+" (") || strings.Contains(results[0], "isn't simulated") {
+			t.Errorf("%s: results %q, want them to name the keys and run the command", chord, results)
+		}
+		if g != action.VOGestureThreeFingerDoubleTap && body(results) != body(kResults) {
+			t.Errorf("%s: %q; %s: %q, want the same", chord, body(results), g, body(kResults))
+		}
+		if ks := takePageKeys(t, br); len(ks) != 0 {
+			t.Errorf("%s: the page got keydowns %v", chord, ks)
+		}
+		return bVO
+	}
+	// Toggle speech (Dots 1-3-4 + Space) mutes VoiceOver: the next move is
+	// silent; Dots 1-3-4-7 + Space unmutes it.
+	if vo := gesture("f+s+j+Space", action.VOGestureThreeFingerDoubleTap); len(vo) != 0 {
+		t.Errorf("f+s+j+Space (Toggle speech): VoiceOver %q, want nothing said", vo)
+	}
+	if vo := step("j+Space", "VO+ArrowRight"); slices.ContainsFunc(vo, func(s string) bool { return !strings.HasPrefix(s, "(sound: ") }) {
+		t.Errorf("j+Space muted: VoiceOver %q, want nothing said", vo)
+	}
+	gesture("f+s+j+a+Space", action.VOGestureThreeFingerDoubleTap)
+	if vo := step("j+Space", "VO+ArrowRight"); len(vo) == 0 {
+		t.Error("j+Space unmuted said nothing")
+	}
+	// Scroll down one page (Dots 1-4-5-6 + Space) on a page made tall, then
+	// the page number (Dots 3-4 + Space), as the three-finger flick and tap;
+	// up past the top, the boundary sound.
+	num := func(expr string) int {
+		t.Helper()
+		switch n := eval(`Math.round(` + expr + `)`).(type) {
+		case int:
+			return n
+		case float64:
+			return int(n)
+		}
+		t.Fatalf("%s: not a number", expr)
+		return 0
+	}
+	for _, b := range []*Browser{keys, br} {
+		do(t, b, js(`const tall = document.createElement('div'); tall.style.height = '4000px'; document.body.append(tall); window.scrollTo(0, 0)`))
+		TakeAnnouncements(b)
+	}
+	viewport := num(`document.documentElement.clientHeight`)
+	pages := num(`Math.ceil(document.documentElement.scrollHeight / document.documentElement.clientHeight)`)
+	if vo := gesture("f+j+k+l+Space", action.VOGestureThreeFingerFlickDown); len(vo) != 0 || num(`scrollY`) != viewport {
+		t.Errorf("f+j+k+l+Space (Scroll down one page): VoiceOver %q, scrollY %d; want it scrolled by the viewport (%d)", vo, num(`scrollY`), viewport)
+	}
+	if vo := gesture("s+j+Space", action.VOGestureThreeFingerTap); !reflect.DeepEqual(vo, []string{fmt.Sprintf("Page 2 of %d", pages)}) {
+		t.Errorf("s+j+Space (Speak page number): VoiceOver %q, want Page 2 of %d", vo, pages)
+	}
+	gesture("s+j+k+l+Space", action.VOGestureThreeFingerFlickUp)
+	if vo := gesture("s+j+k+l+Space", action.VOGestureThreeFingerFlickUp); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || num(`scrollY`) != 0 {
+		t.Errorf("s+j+k+l+Space at the top: VoiceOver %q, scrollY %d; want the boundary sound", vo, num(`scrollY`))
+	}
 	// Panning has no display, and a chord Apple's list lacks does nothing.
-	for k, want := range map[string]string{"d+Space": "no braille display to pan", "k+Space": "no braille display to pan", "f+d+s+j+k+l+a+Space": "have no command for these keys", "f+d+j+Space": "isn't simulated"} {
+	for k, want := range map[string]string{"d+Space": "no braille display to pan", "k+Space": "no braille display to pan", "f+d+s+j+k+l+a+Space": "have no command for these keys", "s+j+k+Space": "isn't simulated"} {
 		if nvda, vo, results := browseStep(t, br, press(k)); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], want) {
 			t.Errorf("%s: VoiceOver %q, NVDA %q, results %q; want %q", k, vo, nvda, results, want)
 		}

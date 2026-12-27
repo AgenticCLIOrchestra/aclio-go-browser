@@ -279,12 +279,20 @@ typing; outside a text field it does nothing. With Space it is a braille
 command: f+Space / j+Space the previous / next item (VO+ArrowLeft /
 VO+ArrowRight), s+Space / l+Space up / down, d+s+l+Space / s+k+l+Space start /
 stop interacting, s+l+Space the item's action (VO+Space), d+j+Space the Item
-Chooser, d+k+Space the shortcut menu, f+d+Space Escape; a alone (or
-f+j+k+Space) is Delete, ; alone (or f+k+Space) Return and d+s+j+k+Space Tab,
-reaching the page. NVDA hears none of these keys, only what they did (its
-feed is empty for them); where NVDA's browse mode takes the keys it still
-does, so the chords work in focus mode and text fields. Other keys keep their
-meaning.
+Chooser, d+k+Space the shortcut menu, f+d+Space Escape, f+d+j+Space Find
+(VO+F; the chords after it type into the Find field), f+d+s+k+Space reads the
+VoiceOver cursor (VO+A), d+s+j+k+l+Space its text attributes (VO+T),
+d+s+k+l+Space selects all (VO+Shift+A), f+d+k+Space VoiceOver Help (VO+H),
+f+s+Space keyboard help (VO+K), f+d+s+j+l+Space a custom label (VO+Slash),
+f+d+s+j+k+l+Space the screen curtain; f+d+s+j+Space pauses or continues
+VoiceOver's speech, f+s+j+Space mutes or unmutes it, d+j+l+Space /
+f+s+k+Space / s+j+k+l+Space / f+j+k+l+Space scroll the page one page left /
+right / up / down, and s+j+Space says "Page N of M", as Trackpad Commander's
+gestures do; a alone (or f+j+k+Space) is Delete, ; alone (or f+k+Space)
+Return and d+s+j+k+Space Tab, reaching the page. NVDA hears none of these
+keys, only what they did (its feed is empty for them); where NVDA's
+browse mode takes the keys it still does, so the chords work in focus mode
+and text fields. Other keys keep their meaning.
 VO+Shift+S ("Interact with scroll bars") starts scrolling the page, or the
 scroll area the VoiceOver cursor's item is in ("Scrolling"): the arrow keys
 scroll a little, PageUp / PageDown a page (with Shift, sideways), silently,
