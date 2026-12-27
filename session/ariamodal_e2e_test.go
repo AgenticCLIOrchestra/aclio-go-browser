@@ -219,7 +219,8 @@ func TestE2EVoiceOverNativeModalCursor(t *testing.T) {
 // A dialog inside a landmark: Chromium makes the dialog's ancestors inert and
 // ignored, so VoiceOver gets the dialog directly under the web area; the
 // <main> around it is not an item, not in the "inside of" hint, and VO+End
-// ends on the dialog's last item.
+// from the dialog stays on the dialog, the last top-level item (it does not
+// enter it).
 func TestE2EVoiceOverAriaModalInLandmark(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Landmark</title>
@@ -231,5 +232,6 @@ func TestE2EVoiceOverAriaModalInLandmark(t *testing.T) {
 		{"VO+ArrowLeft", []string{"Options", "heading level 2", "You are currently on a heading level 2, inside of a dialog."}},
 		{"VO+ArrowLeft", []string{"Settings", "dialog", "You are currently on a dialog.", "To enter this dialog, press Control-Option-Shift-Down Arrow."}},
 		{"VO+ArrowLeft", []string{voSoundBoundary}},
+		{"VO+End", []string{"Settings", "dialog", "You are currently on a dialog.", "To enter this dialog, press Control-Option-Shift-Down Arrow."}},
 	})
 }
