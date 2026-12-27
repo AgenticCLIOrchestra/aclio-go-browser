@@ -1301,8 +1301,9 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 		out = appendNonEmpty(out, deref(e.state.ErrorMessage))
 	}
 	// The placeholder only while the field is empty, after the rest
-	// (speech's _getPlaceholderSpeechIfTextEmpty).
-	if e.value == "" {
+	// (speech's _getPlaceholderSpeechIfTextEmpty), and only for an object
+	// with navigable text (shouldReportTextContent needs _hasNavigableText).
+	if navigable && e.value == "" {
 		out = appendNonEmpty(out, deref(e.state.Placeholder))
 	}
 	switch {

@@ -190,11 +190,11 @@ func TestE2EPlaceholderBlank(t *testing.T) {
 	}
 }
 
-// Chrome gives a placeholder name source only to a text field (Blink's
-// ax_node_object.cc: placeholder under IsTextControl, aria-placeholder under
-// IsTextField), so a non-editable combo box or list box has none and NVDA
-// says none (getObjectSpeech reads it only with _hasNavigableText). An
-// editable combo box keeps it, read before its empty line.
+// Chrome exposes aria-placeholder on any element (AXNodeObject::Placeholder),
+// but NVDA reads a placeholder only for an object with navigable text
+// (getObjectSpeech asks for it only with shouldReportTextContent, which needs
+// _hasNavigableText), so a non-editable combo box or list box says none. An
+// editable combo box says it, before its empty line.
 func TestE2EPlaceholderNonEditable(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -218,17 +218,6 @@ func TestE2EPlaceholderNonEditable(t *testing.T) {
 		placeholder bool
 	}{{"c", false}, {"l", false}, {"e", true}} {
 		nvda, _, _ := browseStep(t, b, press("Tab"))
-		fe, err := Focused(b)
-		if err != nil || fe == nil {
-			t.Fatalf("Focused #%s: %+v, err %v", c.id, fe, err)
-		}
-		want := ""
-		if c.placeholder {
-			want = "Pick one"
-		}
-		if (fe.Placeholder == nil) != !c.placeholder || derefString(fe.Placeholder) != want {
-			t.Errorf("#%s: Placeholder %q (nil %v), want %q", c.id, derefString(fe.Placeholder), fe.Placeholder == nil, want)
-		}
 		if slices.Contains(nvda, "Pick one") != c.placeholder {
 			t.Errorf("#%s: NVDA %q, placeholder spoken want %v", c.id, nvda, c.placeholder)
 		}

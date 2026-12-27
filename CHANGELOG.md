@@ -8,8 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.436.1] - 2026-12-27
 
 ### Added
-- Tests: new `TestE2EPlaceholderNonEditable` pins that Chrome gives no placeholder to a non-editable control. NVDA reads a placeholder on focus only for an object with navigable text (`getObjectSpeech` asks `_getPlaceholderSpeechIfTextEmpty` only when `shouldReportTextContent`, which needs `_hasNavigableText`: EDITABLETEXT, TERMINAL, DOCUMENT or `State.EDITABLE`). Blink makes a `placeholder` / `aria-placeholder` name source only for a text field (`ax_node_object.cc`: `IsTextControl`, `IsTextField`). So a focused `<div role="combobox" aria-placeholder>` or `role="listbox"` that isn't editable has no `Placeholder` in `Focused`, and NVDA's feed doesn't say it. An editable `<input role="combobox" placeholder>` keeps it and NVDA says it. NVDA's speech (`announceElementNVDAWith`) and VoiceOver's don't change: no real page can give a non-editable control a placeholder
+- Tests: new `TestE2EPlaceholderNonEditable` pins that NVDA doesn't read the placeholder of a focused non-editable combo box or list box. Chrome does expose `aria-placeholder` on any element (`AXNodeObject::Placeholder`, the IA2 `placeholder` attribute), but NVDA reads a placeholder on focus only for an object with navigable text (`getObjectSpeech` asks `_getPlaceholderSpeechIfTextEmpty` only when `shouldReportTextContent`, which needs `_hasNavigableText`: EDITABLETEXT, TERMINAL, DOCUMENT or `State.EDITABLE`). An editable `<input role="combobox" placeholder>` still says it
 
+### Changed
+- NVDA reads a placeholder only for an object with navigable text, as `getObjectSpeech` does (`announceElementNVDAWith`). VoiceOver is unchanged
+
+## [0.436.0] - 2026-12-27
 
 ### Changed
 - VoiceOver now reads a file input's chooser as Chrome shows it on a Mac: AppKit's open panel (`NSOpenPanel`, `select_file_dialog_bridge.mm`), run as a sheet on the browser window (`beginSheetModalForWindow:`), with no title, since Chrome sets none for `<input type=file>`. As it opens VoiceOver says AppKit's sheet role description (`NSAccessibilitySheetRole`, "sheet") and then the focused control ("sheet", "File name:", "list box pop-up", "combo box"), not "Open", "dialog". Its buttons keep AppKit's names, "Open" and "Cancel". The "File not found" box is said as the sheet with its text. VoiceOver's VO+ArrowRight / VO+ArrowLeft walk no longer stops on an "Open" title (`jsVOTitle` in `session/jsdialog.go`)
