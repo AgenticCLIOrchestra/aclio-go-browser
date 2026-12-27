@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.432.0] - 2026-12-27
+
+### Added
+- VoiceOver Utility's Commands > Trackpad Options for Trackpad Commander (Apple's [Commands category](https://support.apple.com/guide/voiceover/commands-category-voe7adb19917/mac); `session/votrackpadoptions.go`), each a `preset.Preset` switch with a `session` setter. Apple states no default for any of them: all are off by default, so the gestures behave as before
+  - "Scroll gesture moves content instead of scroll bar" (`VoiceOverTrackpadScrollContent`, `session.SetVoiceOverTrackpadScrollContent`). Apple: "When you scroll, by default content moves in the opposite direction of the direction you're scrolling". On, the content follows the finger: each three-finger flick scrolls the opposite way (`threeFingerFlickDown` scrolls up, `threeFingerFlickRight` left, and so on), with the boundary sound and results as before. `voFlickScroll` no longer hard-codes the default
+  - "Automatically select items in lists and tables" (`VoiceOverTrackpadAutoSelect`, `session.SetVoiceOverTrackpadAutoSelect`). Apple: "select the list or table item you're touching when you lift your finger from the trackpad". On, `touch`, `tap` and `drag` on an option, row, grid cell or tree item of a list box, grid, tree grid or tree (the VoiceOver cursor on the item itself, not a control inside it) say it, then select it with a click at its centre, as VO+Return selects (a Command-click adding it while VO+Command+Return's multiple selection is on there; an item already selected there is left alone). VoiceOver says nothing of its own: the page's selection change is heard as any change. Flicks and VO keys don't select (low confidence)
+  - "Pause speech when not touching the trackpad" (`VoiceOverTrackpadPauseSpeech`, `session.SetVoiceOverTrackpadPauseSpeech`). Apple: "pause speech when you lift your finger off the trackpad while dragging". On, what `drag` says is paused as its finger lifts (cut off, as `twoFingerTap` pauses it); the next `touch` or `drag` resumes it without saying anything new (a resuming `drag` pauses it again as its finger lifts), and so does `twoFingerTap`; new VoiceOver speech, a wait or the end of the actions drops it. `touch` and `tap` aren't paused (low confidence)
+  - `preset.Validate` refuses any of them turned on in a preset that doesn't allow `voGesture`. The agent's prompt says which are on (`voiceOverTrackpadDiffGuide`), and the README documents them in the fields list and under Trackpad Commander. They aren't activity settings: Apple's activities don't cover Commands
+- NVDA doesn't change: the gestures never reach it, and its feed is the same with the options on
+- Tests: new `TestValidateVoiceOverTrackpadOptions`; `TestVOTrackpadCommands` checks the flick directions and the lift pause and resume; `TestVoiceOverGestureNoAnnouncer` the setters; `TestVoiceOverCommandsInPrompt` the prompt; `TestE2EVoiceOverTrackpadCommander` covers each option, NVDA's feed pinned (empty for the flicks and drags, and for an auto-selecting touch the same as for VO+Shift+Space's click in another browser)
+
 ## [0.431.0] - 2026-12-27
 
 ### Added
@@ -6069,6 +6080,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.432.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.431.0...v0.432.0
 [0.431.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.430.0...v0.431.0
 [0.430.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.429.0...v0.430.0
 [0.429.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.428.0...v0.429.0

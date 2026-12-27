@@ -18,7 +18,10 @@ import (
 // flicks, which scroll the page a page, and the three-finger tap, which says
 // its scroll page (voscroll.go). Like a VO key a gesture reaches
 // VoiceOver alone (in any of NVDA's modes), cuts its speech
-// off, and never reaches NVDA or the page.
+// off, and never reaches NVDA or the page. VoiceOver Utility's Commands >
+// Trackpad Options (votrackpadoptions.go) change the three-finger flicks'
+// direction, select a list or table item a touch, tap or drag lifts off, and
+// pause a drag's speech as its finger lifts.
 //
 // VO with a two-finger rotate clockwise turns gesture control on,
 // counterclockwise off; every other gesture does nothing until it is on.
@@ -29,7 +32,10 @@ import (
 // A two-finger tap, "pause or resume speaking", pauses what VoiceOver said
 // so far in the batch, unheard unless a second two-finger tap resumes it
 // before VoiceOver says anything new (pauseVO, as NVDA's Shift pauses its
-// speech). A three-finger double-tap, "mute or unmute VoiceOver", mutes
+// speech). With "Pause speech when not touching the trackpad" on, a drag's
+// speech is paused as its finger lifts; the next touch or drag resumes it (a
+// resuming drag pauses it again as its own finger lifts), as does a
+// two-finger tap. A three-finger double-tap, "mute or unmute VoiceOver", mutes
 // VoiceOver's speech until a second one: its spoken items are left out of
 // its feed (speakUtterances). Apple doesn't say whether the mute silences
 // VoiceOver's sound effects too (VoiceOver Utility mutes them with a
@@ -170,9 +176,11 @@ func voiceOverGestureTaken(b *Browser, g action.VOGestureName) (*string, error) 
 	}
 	// VoiceOver takes the gesture, as a VO key: its pause is cut short (see
 	// hints.go), and what it was still saying in the batch is cut off. A
-	// two-finger tap's pause is taken before that cut (voBeforePauseTap).
+	// two-finger tap's pause is taken before that cut (voBeforePauseTap), and
+	// so is a touch's or drag's, which resumes a drag's lift pause
+	// (votrackpadoptions.go).
 	var pt voPauseTap
-	if cmd.kind == voTrackpadPause {
+	if cmd.kind == voTrackpadPause || voTrackpadLiftResumes(g) {
 		pt = voBeforePauseTap(a)
 	}
 	a.hint = nil
@@ -329,18 +337,7 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 		_, res, err := voKey(a, parseKey(rk))
 		return res, err
 	case voTrackpadSpeakItem:
-		// Apple: speak the item in the VoiceOver cursor, else a sound
-		// for a blank area.
-		said, ok, err := voCursorItemSpeech(a)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			sayVO(a, voSoundBlank)
-			return msg("The VoiceOver cursor is on no item: VoiceOver played the blank-area sound. The gesture reached neither NVDA nor the page.")
-		}
-		sayVO(a, said...)
-		return msg("VoiceOver described the item in its cursor, with its state. The gesture reached neither NVDA nor the page.")
+		return voTrackpadSpeak(a, g, pt)
 	case voTrackpadReadTop:
 		// VO-A from before the page's first item: the cursor leaves its
 		// item (and the focus it would follow), and reads on from the top.
@@ -373,6 +370,55 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 	_, res, err := voKey(a, parseKey(cmd.key))
 	a.vo.flick = false
 	return res, err
+}
+
+// voTrackpadSpeak is a touch, tap or drag g: Apple's "speak the item in the
+// VoiceOver cursor or, if there isn't an item, play a sound effect to
+// indicate a blank area", with the Trackpad Options
+// (votrackpadoptions.go): a touch or drag resumes the speech a drag's lift
+// paused instead (a resuming drag pauses it again as its own finger lifts),
+// a drag's speech is paused as the finger lifts with "Pause speech when not
+// touching the trackpad" on, and an item of a list or table
+// is selected as the finger lifts with "Automatically select items in lists
+// and tables" on. pt is voBeforePauseTap's, taken before the gesture cut
+// VoiceOver off.
+func voTrackpadSpeak(a *announcer, g action.VOGestureName, pt voPauseTap) (*string, error) {
+	opts := voTrackpadOf(a)
+	var s string
+	var resumed []int
+	if a.vo != nil && a.vo.paused != nil {
+		resumed = a.vo.paused.marked
+	}
+	if voTrackpadLiftResumes(g) && voLiftResume(a, pt) {
+		s = "The finger back on the trackpad, VoiceOver resumed the speech paused when the drag's finger lifted (\"Pause speech when not touching the trackpad\"): it is heard after all, and nothing new was said, the VoiceOver cursor on the same item. The gesture reached neither NVDA nor the page."
+		if g == action.VOGestureDrag && opts.pauseLift && voLiftRepause(a, resumed) {
+			s += " That drag's finger lifts at its end too, so the resumed speech paused again."
+		}
+	} else {
+		said, ok, err := voCursorItemSpeech(a)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			sayVO(a, voSoundBlank)
+			s := "The VoiceOver cursor is on no item: VoiceOver played the blank-area sound. The gesture reached neither NVDA nor the page."
+			return &s, nil
+		}
+		from := len(a.said)
+		sayVO(a, said...)
+		s = "VoiceOver described the item in its cursor, with its state. The gesture reached neither NVDA nor the page."
+		if g == action.VOGestureDrag && opts.pauseLift && voLiftPause(a, from) {
+			s += " With \"Pause speech when not touching the trackpad\" on, its speech paused as the finger lifted at the drag's end: unheard unless a touch, a drag or a two-finger tap resumes it before VoiceOver says anything new (new speech, a wait or the end of the actions drops it)."
+		}
+	}
+	if opts.autoSelect {
+		more, err := voTrackpadAutoSelect(a)
+		if err != nil {
+			return nil, err
+		}
+		s += more
+	}
+	return &s, nil
 }
 
 // voTrackpadEdgeTap is whether g is a two-finger double-tap near the

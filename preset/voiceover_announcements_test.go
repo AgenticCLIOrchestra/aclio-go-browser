@@ -1,8 +1,11 @@
 package preset
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
 // VoiceOver's Verbosity > Announcements settings: "" (the default) or one of
@@ -179,5 +182,30 @@ func TestValidateVoiceOverQuickNav(t *testing.T) {
 	err := Validate(p)
 	if err == nil || !strings.Contains(err.Error(), `VoiceOverQuickNavLeftRight: unknown setting "toggle"`) {
 		t.Errorf("error %v, want the unknown Left and right arrow keys setting", err)
+	}
+}
+
+// TestValidateVoiceOverTrackpadOptions checks VoiceOver Utility's Commands >
+// Trackpad Options: off (the defaults) in any preset; on, each needs the
+// voGesture action (Trackpad Commander), which the blind preset allows.
+func TestValidateVoiceOverTrackpadOptions(t *testing.T) {
+	p := Blind()
+	if !Allows(p, action.TypeVOGesture) {
+		t.Fatal("the blind preset doesn't allow voGesture")
+	}
+	p.VoiceOverTrackpadScrollContent, p.VoiceOverTrackpadAutoSelect, p.VoiceOverTrackpadPauseSpeech = true, true, true
+	if err := Validate(p); err != nil {
+		t.Errorf("Trackpad Options on with voGesture: %v", err)
+	}
+	p.Actions = slices.DeleteFunc(slices.Clone(p.Actions), func(a action.Type) bool { return a == action.TypeVOGesture })
+	err := Validate(p)
+	for _, name := range []string{"VoiceOverTrackpadScrollContent", "VoiceOverTrackpadAutoSelect", "VoiceOverTrackpadPauseSpeech"} {
+		if want := name + " needs the voGesture action"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error %v, want %q", err, want)
+		}
+	}
+	p.VoiceOverTrackpadScrollContent, p.VoiceOverTrackpadAutoSelect, p.VoiceOverTrackpadPauseSpeech = false, false, false
+	if err := Validate(p); err != nil {
+		t.Errorf("Trackpad Options off without voGesture: %v", err)
 	}
 }

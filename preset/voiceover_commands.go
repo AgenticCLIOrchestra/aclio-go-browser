@@ -680,12 +680,36 @@ func VoiceOverQuickNavLeftRightSettings() []VoiceOverQuickNavLeftRight {
 	return []VoiceOverQuickNavLeftRight{VoiceOverLeftRightArrow, VoiceOverLeftRightSingle, VoiceOverLeftRightBoth, VoiceOverLeftRightNothing}
 }
 
+// validateVoiceOverTrackpadOptions reports a VoiceOver Utility Commands >
+// Trackpad Options switch turned on in a preset that doesn't allow the
+// voGesture action: no gesture there would use it.
+func validateVoiceOverTrackpadOptions(p Preset) []error {
+	if Allows(p, action.TypeVOGesture) {
+		return nil
+	}
+	var errs []error
+	for _, o := range []struct {
+		name string
+		on   bool
+	}{
+		{"VoiceOverTrackpadScrollContent", p.VoiceOverTrackpadScrollContent},
+		{"VoiceOverTrackpadAutoSelect", p.VoiceOverTrackpadAutoSelect},
+		{"VoiceOverTrackpadPauseSpeech", p.VoiceOverTrackpadPauseSpeech},
+	} {
+		if o.on {
+			errs = append(errs, fmt.Errorf("%s needs the %s action: without Trackpad Commander's gestures it has nothing to change", o.name, action.TypeVOGesture))
+		}
+	}
+	return errs
+}
+
 // validateVoiceOverCommands reports what is wrong with p's
 // VoiceOverCommands: an unknown command, input, key or gesture, a standard
-// gesture reassigned, an input given twice; and an unknown
-// VoiceOverQuickNavLeftRight.
+// gesture reassigned, an input given twice; an unknown
+// VoiceOverQuickNavLeftRight; and a Trackpad Option on without the voGesture
+// action (validateVoiceOverTrackpadOptions).
 func validateVoiceOverCommands(p Preset) []error {
-	var errs []error
+	errs := validateVoiceOverTrackpadOptions(p)
 	if v := p.VoiceOverQuickNavLeftRight; v != "" && !slices.Contains(VoiceOverQuickNavLeftRightSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverQuickNavLeftRight: unknown setting %q", v))
 	}

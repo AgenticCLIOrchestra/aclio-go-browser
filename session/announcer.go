@@ -174,6 +174,9 @@ type announcer struct {
 	// voQuickNav are VoiceOver's Commands > Quick Nav options, as the preset
 	// set them (voquicknav.go).
 	voQuickNav voQuickNavSettings
+	// voTrackpad are VoiceOver's Commands > Trackpad Options, as the preset
+	// set them (votrackpadoptions.go).
+	voTrackpad voTrackpadSettings
 	// gate holds the active tab's JavaScript dialog while it is open (see
 	// jsdialog.go): cdp goes through it, so nothing reads the frozen page.
 	gate *dialogGate
@@ -1838,7 +1841,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, nvdaBrailleOut: b.nvdaBraille, nvdaBrailleCells: b.nvdaBrailleCells,
 		instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, moreContent: b.voiceOverMoreContent, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
-		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, voQuickNav: b.voiceOverQuickNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, voQuickNav: b.voiceOverQuickNav, voTrackpad: b.voiceOverTrackpad, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)

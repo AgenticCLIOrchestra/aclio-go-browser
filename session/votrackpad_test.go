@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Every Trackpad Commander gesture has its command: the VO key of Apple's
@@ -176,6 +177,69 @@ func TestVOTrackpadCommands(t *testing.T) {
 	if got := voCommandDoc(parseKey("VO+Shift+S")); got != "Interact with scroll bars" {
 		t.Errorf("VO+Shift+S: %q, want Interact with scroll bars", got)
 	}
+
+	// Trackpad Options: the three-finger flicks scroll the scroll bar's way
+	// by default, the opposite with "Scroll gesture moves content instead
+	// of scroll bar" on.
+	for g, want := range map[action.VOGestureName][2]int{
+		action.VOGestureThreeFingerFlickUp: {0, -1}, action.VOGestureThreeFingerFlickDown: {0, 1},
+		action.VOGestureThreeFingerFlickLeft: {-1, 0}, action.VOGestureThreeFingerFlickRight: {1, 0},
+	} {
+		if dx, dy := voFlickDirection(g, false); [2]int{dx, dy} != want {
+			t.Errorf("%s, scroll bar: %d, %d; want %v", g, dx, dy, want)
+		}
+		if dx, dy := voFlickDirection(g, true); [2]int{dx, dy} != [2]int{-want[0], -want[1]} {
+			t.Errorf("%s, content: %d, %d; want the opposite of %v", g, dx, dy, want)
+		}
+	}
+	// Only a touch or a drag puts the finger back on the trackpad, resuming
+	// a drag's lift pause.
+	for _, g := range action.VOGestures() {
+		if got, want := voTrackpadLiftResumes(g), g == action.VOGestureTouch || g == action.VOGestureDrag; got != want {
+			t.Errorf("%s resumes a lift pause: %v, want %v", g, got, want)
+		}
+	}
+	// A drag's lift pause cuts off its speech (not its sounds), a touch
+	// resumes it unless VoiceOver said anything since, and the two-finger
+	// tap resumes it too.
+	said := func(texts ...string) []preset.Announcement {
+		var out []preset.Announcement
+		for _, s := range texts {
+			out = append(out, preset.Announcement{Text: s, VoiceOver: true})
+		}
+		return out
+	}
+	a := &announcer{batching: true, vo: &voState{}, said: said("Top", "heading level 1", voSoundBlank)}
+	if !voLiftPause(a, 0) || !a.said[0].VoiceOverCutOff || !a.said[1].VoiceOverCutOff || a.said[2].VoiceOverCutOff || a.vo.paused == nil || !a.vo.paused.lift {
+		t.Fatalf("lift pause: said %+v, paused %+v", a.said, a.vo.paused)
+	}
+	pt := voBeforePauseTap(a)
+	cutOffVO(a, a.batchFrom, len(a.said)) // the touch taking VoiceOver
+	if !voLiftResume(a, pt) || a.said[0].VoiceOverCutOff || a.said[1].VoiceOverCutOff || a.vo.paused != nil {
+		t.Errorf("touch after a lift pause: said %+v, paused %+v; want it resumed", a.said, a.vo.paused)
+	}
+	voLiftPause(a, 0)
+	a.said = append(a.said, said("Mid")...)
+	if pt := voBeforePauseTap(a); voLiftResume(a, pt) {
+		t.Error("a touch resumed a lift pause after new speech")
+	}
+	a = &announcer{batching: true, vo: &voState{}, said: said("Top")}
+	voLiftPause(a, 0)
+	if pt := voBeforePauseTap(a); !pauseVO(a, pt) || a.said[0].VoiceOverCutOff {
+		t.Errorf("two-finger tap after a lift pause: said %+v; want it resumed", a.said)
+	}
+	// A two-finger tap's pause isn't the finger's: a touch doesn't resume it.
+	a = &announcer{batching: true, vo: &voState{}, said: said("Top")}
+	pt = voBeforePauseTap(a)
+	cutOffVO(a, 0, 1)
+	pauseVO(a, pt)
+	if pt := voBeforePauseTap(a); voLiftResume(a, pt) {
+		t.Error("a touch resumed a two-finger tap's pause")
+	}
+	// Outside a batch nothing is paused.
+	if voLiftPause(&announcer{vo: &voState{}, said: said("Top")}, 0) {
+		t.Error("a lift pause outside a batch")
+	}
 }
 
 // With no screen reader listening, a gesture does nothing and says so.
@@ -186,5 +250,19 @@ func TestVoiceOverGestureNoAnnouncer(t *testing.T) {
 	}
 	if _, err := voiceOverGesture(&Browser{}, "swipe"); err == nil {
 		t.Error("an unknown gesture: want an error")
+	}
+	// The Trackpad Options are kept for an announcer to come, off by default.
+	b := &Browser{}
+	if voTrackpadOf(nil) != (voTrackpadSettings{}) || b.voiceOverTrackpad != (voTrackpadSettings{}) {
+		t.Error("Trackpad Options on by default")
+	}
+	SetVoiceOverTrackpadScrollContent(b, true)
+	SetVoiceOverTrackpadAutoSelect(b, true)
+	SetVoiceOverTrackpadPauseSpeech(b, true)
+	if b.voiceOverTrackpad != (voTrackpadSettings{scrollContent: true, autoSelect: true, pauseLift: true}) {
+		t.Errorf("Trackpad Options set: %+v", b.voiceOverTrackpad)
+	}
+	if res, err := voiceOverGesture(b, action.VOGestureDrag); err != nil || res == nil {
+		t.Errorf("drag with the options on and no announcer: %v, %v", res, err)
 	}
 }
