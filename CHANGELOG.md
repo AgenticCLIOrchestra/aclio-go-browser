@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.437.0] - 2026-12-27
+
+### Added
+- VoiceOver's Braille Keyboard Input (VO+Y) now runs the braille commands (Apple's [braille display commands](https://support.apple.com/en-us/103560)) the session has a key or gesture for, instead of saying they aren't simulated. Each is said and done as its key or gesture, and its result keeps the "Braille keyboard input, <chords> (Dots …, <Apple's words>): " start
+  - The VO key: Dots 1-2-4 + Space Find (VO+F; the chords after it type into the Find field, Dots 1-5 + Space its Return), Dots 1-2-3-5 + Space Read contents of the VoiceOver Cursor (VO+A), Dots 2-3-4-5-6 + Space Read text attributes (VO+T), Dots 2-3-5-6 + Space Select all (VO+Shift+A, "Select all text in the VoiceOver cursor"), Dots 1-2-5 + Space VoiceOver Help (VO+H), Dots 1-3 and 1-3-7 + Space Keyboard Help (VO+K; the chords after it are described, not run), Dots 1-2-3-4-6 + Space Create custom label (VO+Slash), Dots 1-2-3-4-5-6 + Space the screen curtain (VO+Shift+Fn+F11). Dots 1-3-6 + Space (VoiceOver Utility, VO+Fn+F8) and Dots 2-5-6-7 + Space (Go to Desktop, VO+Shift+D) give that key's answer: it leaves the browser, which isn't simulated
+  - Trackpad Commander's gesture, for the commands with no VO key: Dots 1-2-3-4 + Space pauses or continues speech (the two-finger tap), Dots 1-3-4 and 1-3-4-7 + Space mute or unmute VoiceOver (the three-finger double-tap), Dots 2-4-6 / 1-3-5 / 3-4-5-6 / 1-4-5-6 + Space scroll the page one page left / right / up / down (a three-finger flick: silent, the boundary sound when it can't move), Dots 3-4 + Space says "Page N of M" (the three-finger tap). As the gestures, they do nothing while VoiceOver's menus, Find or label field or scrolling, or Chrome's context menu or menu bar, have the keys, and scrolling and the page number do nothing at the window level. This holds from the keys, from the Commands menu and with Chrome's menus open
+- Tests: `TestVOBrailleChords` pins the new rows, the rows still not simulated, and muting and pausing; `TestE2EVoiceOverBrailleKeyboardInput` finds text from Dots 1-2-4 + Space and chords, reads text attributes and the cursor, mutes and unmutes VoiceOver, scrolls a tall page, says its page and plays the boundary sound, each as the key or gesture in another browser, NVDA hearing nothing
+
+### Changed
+- Still not simulated: the volume, Read page starting at the top, Select left / right (Apple gives no VO key for them), Toggle announcement history, Translate, contracted braille and the modifier mappings. The README's Braille Keyboard Input section and `agent/SCREEN_READER.md` say so. NVDA doesn't change: it hears none of the chords, only their effects through its own rules
+- The trackpad's pause and mute results come from shared helpers (`voPauseSpeech`, `voToggleMute`); their words don't change
+
 ## [0.436.1] - 2026-12-27
 
 ### Added
@@ -6139,6 +6151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.437.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.436.1...v0.437.0
 [0.436.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.436.0...v0.436.1
 [0.436.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.435.0...v0.436.0
 [0.435.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.434.0...v0.435.0

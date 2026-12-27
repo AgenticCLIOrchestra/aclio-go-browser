@@ -48,7 +48,13 @@ import (
 //     them as its key would.
 //   - With Space a chord is one of Apple's braille display commands
 //     (https://support.apple.com/en-us/103560, voBrailleCommands): most run
-//     the session's VO key for them, said as that key says it; Escape,
+//     the session's VO key for them, said as that key says it (Find VO-F,
+//     Read contents VO-A, text attributes VO-T, Select all VO-Shift-A,
+//     Help VO-H, Keyboard Help VO-K, custom label VO-/, Screen Curtain
+//     VO-Shift-Fn-F11, VoiceOver Utility VO-Fn-F8 and Go to Desktop
+//     VO-Shift-D, the last two leaving the browser); pausing and muting
+//     speech, scrolling a page and saying the page number run Trackpad
+//     Commander's gesture for them (voBrailleDo); Escape,
 //     Delete, Return and Tab are those keys (the last three reaching the
 //     page, VoiceOver echoing a field's change); panning moves the braille
 //     display along its line, and on to the next or previous one, with
@@ -212,8 +218,72 @@ const (
 	voBrailleEscape                            // Escape
 	voBraillePage                              // a key reaching the page (Tab, Delete, Return)
 	voBraillePan                               // panning the braille display (VoiceOverBraille on; else there is none)
+	voBrailleSpeechPause                       // pause or continue speech, as Trackpad Commander's two-finger tap
+	voBrailleSpeechMute                        // speech on or off, as Trackpad Commander's three-finger double-tap
+	voBrailleScroll                            // scroll the page one page (voBrailleScrollBy), as a three-finger flick
+	voBrailleScrollPage                        // say the scroll page, as Trackpad Commander's three-finger tap
 	voBrailleNotSimulated                      // Apple's command, which the session has no key for
 )
+
+// voBrailleScrollBy is the way each scroll command moves the page, by its
+// words in Apple's list: dx, dy in pages.
+var voBrailleScrollBy = map[string][2]int{
+	"Scroll left one page":  {-1, 0},
+	"Scroll right one page": {1, 0},
+	"Scroll up one page":    {0, -1},
+	"Scroll down one page":  {0, 1},
+}
+
+// voBrailleKeyless reports whether cmd is a command with no VO key the
+// session runs it by, its gesture's command run instead (voBrailleDo).
+func voBrailleKeyless(cmd voBrailleCommand) bool {
+	switch cmd.kind {
+	case voBrailleSpeechPause, voBrailleSpeechMute, voBrailleScroll, voBrailleScrollPage:
+		return true
+	}
+	return false
+}
+
+// voBrailleDo runs keyless command chord c (voBrailleKeyless) with
+// VoiceOver on and taking it, as Trackpad Commander's gesture for it does
+// (votrackpad.go's voTrackpadDo): pause or continue speech as the
+// two-finger tap, speech on or off as the three-finger double-tap, a page
+// scrolled as a three-finger flick (voScrolled, the boundary sound when it
+// can't move), the scroll page said as the three-finger tap. open is
+// whether VoiceOver's rotor menus, Item Chooser or Actions menu have the
+// keys; they, its Find and label fields and scrolling keep them, the
+// command doing nothing, as the gestures do. At the window level
+// (vowindow.go) scrolling and the page number do nothing, as there. pt is
+// voBeforePauseTap's, taken before the chord cut VoiceOver's speech off.
+// Call it with a's lock held.
+func voBrailleDo(a *announcer, c voBrailleChord, cmd voBrailleCommand, open bool, pt voPauseTap) (*string, error) {
+	label := voBrailleLabel(c, cmd)
+	msg := func(s string) (*string, error) { s = label + s; return &s, nil }
+	if open || a.vo.findOpen || a.vo.labelOpen || a.vo.scrolling {
+		return msg("VoiceOver's menu, Find field, custom label field or scrolling has the keys: this command isn't simulated there, and nothing happened; the keys reached neither NVDA nor the page (f+d+Space, Escape, closes it).")
+	}
+	if (cmd.kind == voBrailleScroll || cmd.kind == voBrailleScrollPage) && voAtWindow(a) {
+		return msg(voWindowRefuse(a, voCursorOf(a).window))
+	}
+	switch cmd.kind {
+	case voBrailleSpeechPause:
+		return msg(voPauseSpeech(a, pt, voBrailleName(c), "another press of "+voBrailleName(c), "keys"))
+	case voBrailleSpeechMute:
+		return msg(voToggleMute(a, "another press of Dots 1-3-4 + Space or Dots 1-3-4-7 + Space", "keys"))
+	case voBrailleScroll:
+		d := voBrailleScrollBy[cmd.what]
+		r, err := voScrollBy(a, d[0], d[1], true, false)
+		if err != nil {
+			return nil, err
+		}
+		return msg(voScrolled(a, r, d[0], d[1], true))
+	}
+	res, err := voSayScrollPage(a)
+	if err != nil || res == nil {
+		return res, err
+	}
+	return msg(*res)
+}
 
 // voBrailleCommand is the command a chord is: its kind, the key it stands
 // for (as a press action writes it, "" for none) and Apple's words for it.
@@ -233,9 +303,14 @@ type voBrailleCommandRow struct {
 
 // voBrailleCommands are Apple's braille display commands (103560), in its
 // order: Navigation, Scrolling, Rotor, Interaction, Reading, Editing,
-// Control, Braille, 8-dot. The task's commands run the session's VO key;
-// those Apple lists that no display or no key of the session does are not
-// simulated (README, Braille Keyboard Input).
+// Control, Braille, 8-dot. A command the session has a VO key for runs
+// that key (voBrailleKey); pausing and muting speech, scrolling a page and
+// the page number, which have only a Trackpad Commander gesture, run its
+// command (voBrailleDo). Those with no key or gesture in the session are
+// not simulated: the volume, Select left / right (Apple gives no VO key
+// for them), Read page starting at the top, announcement history,
+// Translate, contracted braille and the modifier mappings (README, Braille
+// Keyboard Input).
 var voBrailleCommands = []voBrailleCommandRow{
 	// Navigation.
 	{"1", true, voBrailleCommand{voBrailleKey, "VO+ArrowLeft", "Move to previous item"}},
@@ -247,16 +322,16 @@ var voBrailleCommands = []voBrailleCommandRow{
 	{"236", true, voBrailleCommand{voBrailleKey, "VO+Shift+ArrowDown", "Start Interacting"}},
 	{"356", true, voBrailleCommand{voBrailleKey, "VO+Shift+ArrowUp", "Stop Interacting"}},
 	{"24", true, voBrailleCommand{voBrailleKey, "VO+I", "Item Chooser"}},
-	{"124", true, voBrailleCommand{voBrailleNotSimulated, "", "Find"}},
+	{"124", true, voBrailleCommand{voBrailleKey, "VO+F", "Find"}},
 	{"234", true, voBrailleCommand{voBrailleKey, "VO+M", "Go to Menu bar"}},
 	{"25", true, voBrailleCommand{voBrailleKey, "VO+Shift+M", "Open Shortcut Menu"}},
 	{"12", true, voBrailleCommand{voBrailleEscape, "Escape", "Escape"}},
 	// Scrolling.
-	{"246", true, voBrailleCommand{voBrailleNotSimulated, "", "Scroll left one page"}},
-	{"135", true, voBrailleCommand{voBrailleNotSimulated, "", "Scroll right one page"}},
-	{"3456", true, voBrailleCommand{voBrailleNotSimulated, "", "Scroll up one page"}},
-	{"1456", true, voBrailleCommand{voBrailleNotSimulated, "", "Scroll down one page"}},
-	{"34", true, voBrailleCommand{voBrailleNotSimulated, "", "Speak page number or rows being displayed"}},
+	{"246", true, voBrailleCommand{voBrailleScroll, "", "Scroll left one page"}},
+	{"135", true, voBrailleCommand{voBrailleScroll, "", "Scroll right one page"}},
+	{"3456", true, voBrailleCommand{voBrailleScroll, "", "Scroll up one page"}},
+	{"1456", true, voBrailleCommand{voBrailleScroll, "", "Scroll down one page"}},
+	{"34", true, voBrailleCommand{voBrailleScrollPage, "", "Speak page number or rows being displayed"}},
 	// Rotor.
 	{"23", true, voBrailleCommand{voBrailleKey, "VO+Command+ArrowLeft", "Select previous rotor setting"}},
 	{"56", true, voBrailleCommand{voBrailleKey, "VO+Command+ArrowRight", "Select next rotor setting"}},
@@ -266,20 +341,20 @@ var voBrailleCommands = []voBrailleCommandRow{
 	{"126", true, voBrailleCommand{voBrailleNotSimulated, "", "Decrease Volume"}},
 	// Reading.
 	{"2456", true, voBrailleCommand{voBrailleNotSimulated, "", "Read page starting at the top"}},
-	{"1235", true, voBrailleCommand{voBrailleNotSimulated, "", "Read contents of the VoiceOver Cursor"}},
-	{"23456", true, voBrailleCommand{voBrailleNotSimulated, "", "Read text attributes"}},
+	{"1235", true, voBrailleCommand{voBrailleKey, "VO+A", "Read contents of the VoiceOver Cursor"}},
+	{"23456", true, voBrailleCommand{voBrailleKey, "VO+T", "Read text attributes"}},
 	// Editing.
-	{"2356", true, voBrailleCommand{voBrailleNotSimulated, "", "Select all"}},
+	{"2356", true, voBrailleCommand{voBrailleKey, "VO+Shift+A", "Select all"}},
 	{"235", true, voBrailleCommand{voBrailleNotSimulated, "", "Select left"}},
 	{"256", true, voBrailleCommand{voBrailleNotSimulated, "", "Select right"}},
 	// Control.
-	{"136", true, voBrailleCommand{voBrailleNotSimulated, "", "Open VoiceOver Utility"}},
-	{"123456", true, voBrailleCommand{voBrailleNotSimulated, "", "Toggle Screen Curtain on and off"}},
-	{"1234", true, voBrailleCommand{voBrailleNotSimulated, "", "Pause or continue speech"}},
-	{"134", true, voBrailleCommand{voBrailleNotSimulated, "", "Toggle speech on or off"}},
-	{"125", true, voBrailleCommand{voBrailleNotSimulated, "", "Open VoiceOver Help"}},
-	{"13", true, voBrailleCommand{voBrailleNotSimulated, "", "Keyboard Help"}},
-	{"12346", true, voBrailleCommand{voBrailleNotSimulated, "", "Create custom label"}},
+	{"136", true, voBrailleCommand{voBrailleKey, "VO+Fn+F8", "Open VoiceOver Utility"}},
+	{"123456", true, voBrailleCommand{voBrailleKey, "VO+Shift+Fn+F11", "Toggle Screen Curtain on and off"}},
+	{"1234", true, voBrailleCommand{voBrailleSpeechPause, "", "Pause or continue speech"}},
+	{"134", true, voBrailleCommand{voBrailleSpeechMute, "", "Toggle speech on or off"}},
+	{"125", true, voBrailleCommand{voBrailleKey, "VO+H", "Open VoiceOver Help"}},
+	{"13", true, voBrailleCommand{voBrailleKey, "VO+K", "Keyboard Help"}},
+	{"12346", true, voBrailleCommand{voBrailleKey, "VO+Slash", "Create custom label"}},
 	{"12345", true, voBrailleCommand{voBrailleKey, "VO+Shift+Q", "Toggle QuickNav"}},
 	// Braille.
 	{"2", true, voBrailleCommand{voBraillePan, "", "Pan braille to the left"}},
@@ -291,9 +366,9 @@ var voBrailleCommands = []voBrailleCommandRow{
 	{"2345", true, voBrailleCommand{voBraillePage, "Tab", "Map Braille key to Tab key"}},
 	{"1245", true, voBrailleCommand{voBrailleNotSimulated, "", "Switch between contracted and uncontracted braille"}},
 	// 8-dot.
-	{"2567", true, voBrailleCommand{voBrailleNotSimulated, "", "Go to Desktop"}},
-	{"137", true, voBrailleCommand{voBrailleNotSimulated, "", "Keyboard Help"}},
-	{"1347", true, voBrailleCommand{voBrailleNotSimulated, "", "Toggle Speech On or Off"}},
+	{"2567", true, voBrailleCommand{voBrailleKey, "VO+Shift+D", "Go to Desktop"}},
+	{"137", true, voBrailleCommand{voBrailleKey, "VO+K", "Keyboard Help"}},
+	{"1347", true, voBrailleCommand{voBrailleSpeechMute, "", "Toggle Speech On or Off"}},
 	{"47", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Shift key"}},
 	{"48", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to toggle Shift key"}},
 	{"17", true, voBrailleCommand{voBrailleNotSimulated, "", "Map Braille key to Command key"}},
@@ -597,6 +672,8 @@ func voBrailleRun(a *announcer, s string) (*string, error) {
 		return voBrailleEscapeNothing(a, c, cmd)
 	case cmd.kind == voBraillePage:
 		return voBraillePageKey(a, c, cmd)
+	case voBrailleKeyless(cmd):
+		return voBrailleDo(a, c, cmd, false, voBeforePauseTap(a))
 	}
 	res, err := voRunCommand(a, voCommand{key: cmd.key})
 	if err != nil || res == nil {
@@ -654,6 +731,14 @@ func voBrailleChromeMenuKey(b *Browser, s string, typing vkTyping) (bool, *strin
 		voTakeKey(a)
 		a.mu.Unlock()
 		msg := voBrailleNotDone(c, cmd, known)
+		return true, &msg, nil
+	case voBrailleKeyless(cmd):
+		// Chrome's menu has every key, as it has VO keys: the command
+		// does nothing there, as a Trackpad Commander gesture with no key
+		// of the menu's does.
+		voTakeKey(a)
+		a.mu.Unlock()
+		msg := label + "Chrome's menu has the keys: this command isn't simulated there, and nothing happened; the keys reached neither NVDA nor the page (f+d+Space, Escape, closes the menu)."
 		return true, &msg, nil
 	}
 	a.mu.Unlock()
