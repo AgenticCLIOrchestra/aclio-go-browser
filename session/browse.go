@@ -3224,6 +3224,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if modeOf(st) == action.NVDAModeFocus {
 			return handled("NVDA focused the element under its reading cursor and switched to focus mode: keys reach the page.")
 		}
+		if moved {
+			return handled(focusNote + "then activated the element under its reading cursor.")
+		}
 		return handled("NVDA activated the element under its reading cursor.")
 	case k.isChar():
 		if start, ok := containerKeyOf(k); ok {

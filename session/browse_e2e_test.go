@@ -146,7 +146,8 @@ func TestE2EBrowseModeReading(t *testing.T) {
 // reads on from it, and Tab goes on from it too. The same link again
 // moves there again; in focus mode a script setting location.hash does
 // it too. VoiceOver says nothing of the scroll; it hears the link taking
-// focus as Enter clicks it, as any focus change.
+// focus as Enter is pressed (the focus comes first, then the click), as
+// any focus change.
 func TestE2EBrowseSamePageLink(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -418,7 +419,7 @@ func TestE2EActivateFocusesFirstNVDA(t *testing.T) {
 		t.Fatalf("t to the table, Control+Alt+ArrowDown to the row's cell: NVDA %q, focus on %q", nvda, active())
 	}
 	nvda, vo, results := browseStep(t, b, press("Enter"))
-	if NVDAMode(b) != action.NVDAModeBrowse || len(nvda) != 0 || active() != "row" || eval(`() => String(window.rowClicks)`) != "1" || len(results) != 1 || !strings.Contains(results[0], "activated the element") {
+	if NVDAMode(b) != action.NVDAModeBrowse || len(nvda) != 0 || active() != "row" || eval(`() => String(window.rowClicks)`) != "1" || len(results) != 1 || !strings.Contains(results[0], "moved the page's focus") || !strings.Contains(results[0], "then activated the element") {
 		t.Errorf("Enter on a cell of a focusable row: mode %q, NVDA %q, focus on %q, clicks %s, results %q", NVDAMode(b), nvda, active(), eval(`() => String(window.rowClicks)`), results)
 	}
 	if want := []string{"table", "2 columns, 2 rows", "clickable"}; !reflect.DeepEqual(vo, want) {

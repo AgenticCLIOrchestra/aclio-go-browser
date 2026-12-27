@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tests: new `TestE2EActivateFocusesFirstNVDA`. Enter on a cell of a `<tr tabindex=0>` with an onclick: silent, still browse mode, the row focused, the click fired. Enter on a heading inside a `<div tabindex=0>`: silent, the div focused, Shift+Tab going on from it. VoiceOver's feed is pinned to what it says for a script focus of each
   - `TestE2EMath` covers Enter and Space on the `<math>` (NVDA+Alt+M's speech, no click), Enter on a `role="math"` element without MathML (silent, no click), the Elements List's Activate on a link starting with math (no click, no focus), and Enter on an `<img role="math">` without MathML (clicked) and with it (interaction), VoiceOver's feed pinned
   - `TestE2EFocusableInHeadingNVDA`: Space on an unfocused button is now silent for NVDA, as the focus overlaps
+  - `TestE2EBrowseSamePageLink`: VoiceOver's first Enter on the same-page link now hears `link, Skip to content, Blank, web content`, as the unvisited link takes focus before the click
+  - The result of Enter or Space that focused first and then clicked says so ("NVDA moved the page's focus to the focusable element at its reading cursor, silently, then activated the element under its reading cursor."), so the agent knows the next Tab starts from there
 
 ## [0.434.0] - 2026-12-27
 
