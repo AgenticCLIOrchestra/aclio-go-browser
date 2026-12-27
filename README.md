@@ -250,8 +250,8 @@ type Preset struct {
     VoiceOverQuickNavLeftRight preset.VoiceOverQuickNavLeftRight // Commands > Quick Nav > "Left and right arrow keys": "arrow" (default, low confidence: toggle arrow-key Quick Nav), "single", "both", "nothing"
     VoiceOverQuickNavToggleTone bool // Commands > Quick Nav > "When toggling Quick Nav" at Play Tone: "(sound: quick nav on)" / "(sound: quick nav off)" in place of the words (Speak by default, low confidence)
     VoiceOverTrackpadScrollContent bool // Commands > Trackpad Options > "Scroll gesture moves content instead of scroll bar" on: each three-finger flick scrolls the opposite way, threeFingerFlickDown scrolling up (off by default; needs voGesture)
-    VoiceOverTrackpadAutoSelect bool // Commands > Trackpad Options > "Automatically select items in lists and tables" on: touch, tap or drag on an option, row or cell of a list box, grid or tree selects it as the finger lifts (off by default, low confidence; needs voGesture)
-    VoiceOverTrackpadPauseSpeech bool // Commands > Trackpad Options > "Pause speech when not touching the trackpad" on: a drag's speech is paused as its finger lifts, resumed by the next touch, drag or twoFingerTap (off by default, low confidence; needs voGesture)
+    VoiceOverTrackpadAutoSelect bool // Commands > Trackpad Options > "Automatically select items in lists and tables" on: touch, tap or drag on an option, row or cell of a list box, grid or tree selects it as the finger lifts (only when the cursor is on the item itself, not a control inside it) (off by default, low confidence; needs voGesture)
+    VoiceOverTrackpadPauseSpeech bool // Commands > Trackpad Options > "Pause speech when not touching the trackpad" on: a drag's speech is paused as its finger lifts, resumed by the next touch, drag (which pauses it again as it lifts) or twoFingerTap (off by default, low confidence; needs voGesture)
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
@@ -1752,7 +1752,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
       the trackpad while dragging". The gestures are discrete, so it is modelled narrowly (low confidence): on, what
       `drag` says is paused as its finger lifts at its end, marked cut off (`VoiceOverCutOff`) as `twoFingerTap`
       pauses it, and the result says so. The next `touch` or `drag` (the finger back on the trackpad) resumes it,
-      heard whole, and says nothing new, the VoiceOver cursor being on the same item; `twoFingerTap` resumes it too.
+      heard whole, and says nothing new, the VoiceOver cursor being on the same item; a resuming `drag` lifts at its end too, so it pauses the speech again (only a `touch` leaves it resumed); `twoFingerTap` resumes it too.
       New VoiceOver speech, a wait or the end of the actions drops it. `touch` and `tap` aren't paused.
 - **NumPad Commander** (Apple's [general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac): VO-Clear
   "turn the option to control VoiceOver with numeric keypad keys on or off", "only available if your keyboard has a

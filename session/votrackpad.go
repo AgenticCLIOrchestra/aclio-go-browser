@@ -381,8 +381,15 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 func voTrackpadSpeak(a *announcer, g action.VOGestureName, pt voPauseTap) (*string, error) {
 	opts := voTrackpadOf(a)
 	var s string
+	var resumed []int
+	if a.vo != nil && a.vo.paused != nil {
+		resumed = a.vo.paused.marked
+	}
 	if voTrackpadLiftResumes(g) && voLiftResume(a, pt) {
 		s = "The finger back on the trackpad, VoiceOver resumed the speech paused when the drag's finger lifted (\"Pause speech when not touching the trackpad\"): it is heard after all, and nothing new was said, the VoiceOver cursor on the same item. The gesture reached neither NVDA nor the page."
+		if g == action.VOGestureDrag && opts.pauseLift && voLiftRepause(a, resumed) {
+			s += " That drag's finger lifts at its end too, so the resumed speech paused again."
+		}
 	} else {
 		said, ok, err := voCursorItemSpeech(a)
 		if err != nil {

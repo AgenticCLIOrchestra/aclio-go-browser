@@ -542,7 +542,7 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	// NVDA hears exactly as it hears VO+Shift+Space's click on the same
 	// option in the other browser.
 	focus("#o2")
-	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureTouch)); len(vo) == 0 || !slices.Contains(vo, "Pear") || len(nvda) != 0 || selected(gest) != "" || strings.Contains(results[0], "Automatically select") {
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureTouch)); len(vo) == 0 || !slices.Contains(vo, "Pear") || len(nvda) != 0 || selected(gest) != "" || len(results) != 1 || strings.Contains(results[0], "Automatically select") {
 		t.Errorf("touch on an option, auto-select off: VoiceOver %q, NVDA %q, results %q, selected %q; want it said, nothing selected", vo, nvda, results, selected(gest))
 	}
 	SetVoiceOverTrackpadAutoSelect(gest, true)
@@ -579,7 +579,10 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if cut, results := cuts(drag); !cutThenWhole(cut, true, false) || len(results) != 1 || !strings.Contains(results[0], "paused as the finger lifted") {
 		t.Errorf("drag, pause on: cut off %v, results %q; want its speech paused, unheard", cut, results)
 	}
-	for _, resume := range []action.Action{touch, drag, tap} {
+	if cut, results := cuts(drag, drag); !cutThenWhole(cut, true, false) || len(results) != 2 || !strings.Contains(results[1], "paused again") {
+		t.Errorf("drag, drag: cut off %v, results %q; want the speech resumed, then paused again as the second drag lifts", cut, results)
+	}
+	for _, resume := range []action.Action{touch, tap} {
 		if cut, results := cuts(drag, resume); !cutThenWhole(cut, false, true) || len(results) != 2 || !strings.Contains(results[1], "resumed") {
 			t.Errorf("drag, %v: cut off %v, results %q; want the drag's speech resumed, heard whole", resume.Data, cut, results)
 		}

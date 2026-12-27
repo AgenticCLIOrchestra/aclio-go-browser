@@ -147,6 +147,23 @@ func voLiftPause(a *announcer, from int) bool {
 	return true
 }
 
+// voLiftRepause pauses again the speech a drag just resumed (marked, its
+// indexes in a.said), as that drag's finger lifts at its end. It reports
+// whether it paused anything; outside a batch nothing is cut off. Call it
+// with a.mu held.
+func voLiftRepause(a *announcer, marked []int) bool {
+	if !a.batching || len(marked) == 0 {
+		return false
+	}
+	for _, i := range marked {
+		if i < len(a.said) {
+			a.said[i].VoiceOverCutOff = true
+		}
+	}
+	a.vo.paused = &speechPause{said: len(a.said), marked: marked, lift: true}
+	return true
+}
+
 // voLiftResume resumes the speech a drag's lift paused (voLiftPause), with
 // pt taken before the gesture cut VoiceOver off (voBeforePauseTap); it
 // reports whether it did. Call it with a.mu held.
@@ -168,7 +185,10 @@ func voTrackpadAutoSelect(a *announcer) (string, error) {
 		return "", err
 	}
 	it, c := voMultiItem(t, n)
-	if it < 0 || !voMultiSelectable(t, it, c) {
+	// Only the item itself: a control inside it (a link in a grid cell) is
+	// what the finger is on, and a click at the item's centre would miss it
+	// and move focus away.
+	if it < 0 || n != it || !voMultiSelectable(t, it, c) {
 		return "", nil
 	}
 	what := voMultiContainers[t.nodes[c].role]
