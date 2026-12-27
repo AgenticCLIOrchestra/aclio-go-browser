@@ -146,7 +146,8 @@ func TestE2EBrowseModeReading(t *testing.T) {
 // reads on from it, and Tab goes on from it too. The same link again
 // moves there again; in focus mode a script setting location.hash does
 // it too. VoiceOver says nothing of the scroll; it hears the link taking
-// focus as Enter clicks it, as any focus change.
+// focus as Enter is pressed (the focus comes first, then the click), as
+// any focus change.
 func TestE2EBrowseSamePageLink(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -164,7 +165,7 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 		vo   []string
 	}{
 		{"Control+Home", []string{"same page", "link", "Skip to content"}, false, nil},
-		{"Enter", heading, true, linkFocus},
+		{"Enter", heading, true, []string{"link", "Skip to content", "Blank", "web content"}}, // the unvisited link takes focus first, then the click follows it
 		{"ArrowDown", []string{"After"}, false, nil},
 		{"Control+Home", []string{"visited", "same page", "link", "Skip to content"}, false, nil},
 		{"Enter", heading, true, linkFocus}, // the same fragment again
@@ -385,6 +386,75 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	nvda, _, _ = browseStep(t, b, press("Tab"))
 	if want := []string{"Messages", "list", "level 1", "Todd Kloots Hello all. At 1:30 PM", "1 of 1", "(sound: focus mode)"}; NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Tab to a focusable list's item: mode %q, NVDA %q, want %q", NVDAMode(b), nvda, want)
+	}
+}
+
+// Enter in browse mode focuses the innermost focusable element at the
+// cursor first (script_activatePosition's _focusLastFocusableObject), then
+// activates the object at the cursor. NVDA set that focus itself, so its
+// focus event overlaps the cursor: nothing is said and NVDA stays in browse
+// mode, even on a focusable table row (event_gainFocus checks
+// shouldPassThrough only when the focus doesn't overlap), and the cell,
+// which can't take focus, is clicked. VoiceOver hears the focus move as any.
+func TestE2EActivateFocusesFirstNVDA(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	do(t, b, js(`document.body.innerHTML = '<h1>Top</h1>'
+		+ '<table><tr><th>Name</th><th>Kind</th></tr><tr tabindex="0" id="row" onclick="window.rowClicks = (window.rowClicks || 0) + 1"><td>Alpha</td><td>Beta</td></tr></table>'
+		+ '<div tabindex="0" id="card"><h2>Card title</h2><p>Card body</p></div><p>End</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	eval := func(code string) string {
+		t.Helper()
+		v, err := b.active.Evaluate(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, _ := v.(string)
+		return s
+	}
+	active := func() string { return eval(`() => document.activeElement.id`) }
+
+	browseStep(t, b, press("t"))
+	if nvda, _, _ := browseStep(t, b, press("Control+Alt+ArrowDown")); len(nvda) == 0 || nvda[len(nvda)-1] != "Alpha" || active() == "row" {
+		t.Fatalf("t to the table, Control+Alt+ArrowDown to the row's cell: NVDA %q, focus on %q", nvda, active())
+	}
+	nvda, vo, results := browseStep(t, b, press("Enter"))
+	if NVDAMode(b) != action.NVDAModeBrowse || len(nvda) != 0 || active() != "row" || eval(`() => String(window.rowClicks)`) != "1" || len(results) != 1 || !strings.Contains(results[0], "moved the page's focus") || !strings.Contains(results[0], "then activated the element") {
+		t.Errorf("Enter on a cell of a focusable row: mode %q, NVDA %q, focus on %q, clicks %s, results %q", NVDAMode(b), nvda, active(), eval(`() => String(window.rowClicks)`), results)
+	}
+	if want := []string{"table", "2 columns, 2 rows", "clickable"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Enter on a cell of a focusable row: VoiceOver %q, want %q", vo, want)
+	}
+	// Again: the row has focus already, so only the click.
+	if nvda, vo, _ := browseStep(t, b, press("Enter")); len(nvda) != 0 || len(vo) != 0 || eval(`() => String(window.rowClicks)`) != "2" {
+		t.Errorf("Enter again on the cell: NVDA %q, VoiceOver %q, clicks %s", nvda, vo, eval(`() => String(window.rowClicks)`))
+	}
+
+	// A heading inside a focusable card: the card gets focus, silently.
+	if nvda, _, _ := browseStep(t, b, press("2")); !reflect.DeepEqual(nvda, []string{"Card title", "heading", "level 2"}) {
+		t.Fatalf("2 to the card's heading: NVDA %q", nvda)
+	}
+	nvda, vo, _ = browseStep(t, b, press("Enter"))
+	if NVDAMode(b) != action.NVDAModeBrowse || len(nvda) != 0 || active() != "card" {
+		t.Errorf("Enter on the card's heading: mode %q, NVDA %q, focus on %q", NVDAMode(b), nvda, active())
+	}
+	if want := []string{"Card title Card body"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Enter on the card's heading: VoiceOver %q, want %q", vo, want)
+	}
+	// The next key starts from the card: Shift+Tab goes back to the row.
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab")); active() != "row" || len(nvda) == 0 {
+		t.Errorf("Shift+Tab from the card: NVDA %q, focus on %q", nvda, active())
+	}
+
+	// VoiceOver heard what it hears for any focus move to them.
+	for _, c := range []struct {
+		id   string
+		want []string
+	}{{"card", []string{"Card title Card body"}}, {"row", []string{"table", "2 columns, 2 rows", "clickable"}}} {
+		browseStep(t, b, js(`document.activeElement.blur()`))
+		if _, vo, _ := browseStep(t, b, js(`document.getElementById('`+c.id+`').focus()`)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("script focus on the %s: VoiceOver %q, want %q", c.id, vo, c.want)
+		}
 	}
 }
 

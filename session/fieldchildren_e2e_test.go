@@ -42,10 +42,12 @@ func TestE2EFocusableInHeadingNVDA(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, fieldChildrenPage), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	// Focus on "Back to documents", the cursor with it (Space presses it,
-	// focusing it).
-	if nvda, _, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"Back to documents", "button"}) {
-		t.Errorf("Space: NVDA %q", nvda)
+	// Focus on "Back to documents", the cursor with it (Space focuses it
+	// first, _focusLastFocusableObject, then presses it): NVDA set that
+	// focus itself, at its cursor, so it says nothing; VoiceOver hears the
+	// focus move.
+	if nvda, vo, _ := browseStep(t, b, press("Space")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Back to documents", "button", "You are currently on a button.", buttonHint}) {
+		t.Errorf("Space: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	want := []string{"Rename document Audit walkthrough document", "button", "heading", "level 1"}
 	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, want) {

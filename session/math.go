@@ -149,6 +149,20 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 		sayNVDA(a, tr(a, "Not math"))
 		return "NVDA found no math at its review cursor or navigator object, and said so; the key didn't reach the page.", nil
 	}
+	result, err := startMathInteraction(a, st, ml)
+	if err != nil {
+		return "", err
+	}
+	return result + " The key didn't reach the page.", nil
+}
+
+// startMathInteraction is mathPres.interactWithMathMl with the MathML ml
+// (MathCAT's _startMathInteraction), as NVDA+Alt+M and browse mode's
+// activation of math (_activatePosition) call it: MathCAT gets the MathML
+// (NVDA saying "Invalid MathML found." when it refuses it), NVDA's focus
+// moves to its math object, which says "math", then MathCAT's speech for
+// zooming in. It returns what happened, for the agent.
+func startMathInteraction(a *announcer, st *nvdaState, ml string) (string, error) {
 	e, err := mathEngine(st)
 	if err != nil {
 		return "", err
@@ -156,7 +170,7 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 	if _, err := e.SetMathML(ml); err != nil {
 		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid MathML found."))
 		_, _ = e.SetMathML("<math></math>")
-		return "NVDA found the math's MathML invalid (MathCAT refused it), said so, and didn't start interacting with it; the key didn't reach the page.", nil
+		return "NVDA found the math's MathML invalid (MathCAT refused it), said so, and didn't start interacting with it.", nil
 	}
 	st.math = &mathInteraction{mathml: ml}
 	// The math object's focus: its role (no name), then MathCAT zooming in.
@@ -166,7 +180,7 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 	} else {
 		sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e), speechLanguageOf(a.nvda))...)
 	}
-	return "NVDA started interacting with the math (MathCAT's navigation): arrows move through it (Left / Right to the previous / next item, Down zooms in, Up out), Home / End to its start / end, Enter says where you are, Space reads the current item, Control+C copies it (as NVDA's Copy math as setting says, MathML by default), and Escape leaves. The key didn't reach the page.", nil
+	return "NVDA started interacting with the math (MathCAT's navigation): arrows move through it (Left / Right to the previous / next item, Down zooms in, Up out), Home / End to its start / end, Enter says where you are, Space reads the current item, Control+C copies it (as NVDA's Copy math as setting says, MathML by default), and Escape leaves.", nil
 }
 
 // mathInteraction is NVDA's math interaction (MathCATInteraction) while it

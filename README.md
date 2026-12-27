@@ -5088,11 +5088,21 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   field later pastes it; in native selection mode the selection is the page's and Control+C reaches it instead. The
   page's selection covers exactly the text NVDA selected, even where the DOM's whitespace differs from what is read
   (runs of spaces and line breaks collapsed, whitespace at a line's start dropped).
-- **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
+- **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on, as NVDA's
+  `script_activatePosition` does: first the innermost focusable element at the cursor, a focusable row or card around
+  the text say, gets the page's focus (`_focusLastFocusableObject`; not the document itself, an application, dialog or
+  embedded object, nor the element focus is already on). NVDA set that focus itself, so its focus event overlaps the
+  cursor: NVDA says nothing and stays in browse mode, a focusable table row included (`event_gainFocus` asks
+  `shouldPassThrough` only of a focus that doesn't overlap), and VoiceOver hears the focus move as any. Then the
+  object at the cursor is activated (`_activatePosition`): math (a `<math>`, `role="math"`, an `<img role="math">` only
+  with MathML) starts NVDA's math interaction as NVDA+Alt+M does ("math", then MathCAT zooming in), with no click,
+  and with no MathML nothing happens, silently; a link or button
   is clicked, an SVG element with a role too (Chromium's default action: where the element has no
-  `click()`, the simulated pointerdown, mousedown, pointerup, mouseup and click `AccessKeyAction` sends; a MathML element, whose `AccessKeyAction` does nothing, is only focused); a field or a widget NVDA can't
+  `click()`, the simulated pointerdown, mousedown, pointerup, mouseup and click `AccessKeyAction` sends); a field or a widget NVDA can't
   operate in browse mode, a combo box say, is focused and NVDA switches to
-  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. A trapped key plays Windows' default beep
+  focus mode, even when it already had focus, as NVDA's `_activatePosition` does, its focus spoken (in a
+  contenteditable, the editing host's); anything that can't take focus and isn't editable, a cell of a focusable row
+  say, is clicked. NVDA's Elements List's Activate does the second step alone), and any other character key, as NVDA traps keys with no command. A trapped key plays Windows' default beep
   (`script_trapNonCommandGesture`'s `winsound.MessageBeep()`), recorded in NVDA's feed as "(sound: default beep)": a
   sound, so it plays in every speech mode and isn't NVDA+X's last speech. So `type` in browse mode sends each character
   to NVDA: letters jump around instead of typing, each trapped one beeps, and the action's result says how many
@@ -5680,6 +5690,8 @@ breaks and prosody silent, the language switched to MathCAT's).
 - **NVDA+Alt+M** ("Begins interaction with math content") is NVDA's in every mode and never reaches the page. It looks
   for math with MathML around the review cursor's position, then at the navigator object; with none, NVDA says "Not
   math". On math, NVDA's focus moves to its math object, which says "math", then MathCAT zooming in ("in base", "x").
+  Enter or Space on math in browse mode, and the Elements List's Activate on a link starting with math, start the same
+  interaction (`_activatePosition` on a math object); on math with no MathML they do nothing, silently.
   From there MathCAT's navigation commands have the keys (`navCommands.py`): arrows move (Left / Right, Down zooms in,
   Up out), Control+arrows by table cell or digit, Shift+arrows read or change the zoom mode, Control+Shift+arrows
   describe or zoom all the way, Enter and Control+Enter say where you are, Space and its modifiers read, describe or

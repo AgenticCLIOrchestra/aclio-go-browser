@@ -871,6 +871,15 @@ sound, then that element spoken as focus ("Submit", "button"), and the keys
 that follow reach it. On plain text, or on the element that already has
 focus, focus stays where it is and only the sound plays.
 
+Enter or Space in browse mode also first moves the page's focus to the
+focusable element at NVDA's reading cursor (a focusable row or card around
+the text you are on), silently: NVDA stays in browse mode and says nothing of
+it (VoiceOver hears the focus move), then activates what the cursor is on (a
+click, or focus mode in a field). The next Tab starts from there. On math,
+Enter or Space starts NVDA's math interaction as NVDA+Alt+M does ("math",
+then the expression's first part); on math NVDA finds no MathML for, nothing
+happens.
+
 A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have

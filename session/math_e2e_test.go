@@ -27,7 +27,7 @@ func TestE2EMath(t *testing.T) {
 	step := func(what string, want []string, as ...action.Action) []string {
 		t.Helper()
 		nvda, vo, results := browseStep(t, b, as...)
-		if !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		if !reflect.DeepEqual(nvda, want) && (len(nvda) != 0 || len(want) != 0) || len(vo) != 0 {
 			t.Errorf("%s: NVDA %q (VoiceOver %q, results %q), want %q", what, nvda, vo, results, want)
 		}
 		return results
@@ -122,9 +122,52 @@ func TestE2EMath(t *testing.T) {
 	step("Escape", []string{"Math", "document", "x", "squared"}, press("Escape"))
 	step("ArrowDown after Escape", []string{"here"}, press("ArrowDown"))
 
+	// Enter (or Space) on math in browse mode (_activatePosition on a
+	// Role.MATH object) starts the same interaction, with no click.
+	do(t, b, js(`window.mathClicks = 0; for (const m of document.querySelectorAll('math, [role="math"]')) m.addEventListener('click', () => window.mathClicks++)`))
+	mathClicks := func() string {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => String(window.mathClicks)`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, _ := v.(string)
+		return s
+	}
+	step("ArrowUp back to the math", []string{"x", "squared"}, press("ArrowUp"))
+	if results := step("Enter on <math>", []string{"math", "in base", "x"}, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "started interacting with the math") || mathClicks() != "0" {
+		t.Errorf("Enter on <math>: results %q, clicks %s", results, mathClicks())
+	}
+	step("ArrowRight after Enter", []string{"in exponent", "2"}, press("ArrowRight"))
+	step("Escape after Enter", []string{"Math", "document", "x", "squared"}, press("Escape"))
+	step("Space on <math>", []string{"math", "in base", "x"}, press("Space"))
+	browseStep(t, b, press("Escape"))
+
 	// A role="math" element without MathML.
 	browseStep(t, b, press("Control+End"))
 	notMath(`on role="math" without MathML`)
+	// Enter: NVDA finds no MathML (LookupError) and does nothing, silently,
+	// without clicking it.
+	if results := step(`Enter on role="math" without MathML`, nil, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "nothing to activate") || mathClicks() != "0" || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf(`Enter on role="math" without MathML: results %q, clicks %s, mode %q`, results, mathClicks(), NVDAMode(b))
+	}
+
+	// The Elements List's Activate on a link that starts with math: the
+	// object at its start is the math (_activatePosition with
+	// info.NVDAObjectAtStart), so its interaction starts, the link neither
+	// clicked nor focused (no _focusLastFocusableObject).
+	do(t, b, js(`document.body.insertAdjacentHTML('afterbegin', '<p id="zw"><a href="#nowhere" id="zl"><math><mi>z</mi></math> link</a></p>');
+		document.getElementById('zl').addEventListener('click', (e) => { e.preventDefault(); window.mathClicks++ })`))
+	browseStep(t, b, press("Control+Home"), press("NVDA+F7"))
+	if results := step("Elements List Activate on the math link", []string{"math", "zoomed in all of the way", "z"}, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "started interacting with the math") || mathClicks() != "0" {
+		t.Errorf("Elements List Activate on the math link: results %q, clicks %s", results, mathClicks())
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement.id`); v == "zl" {
+		t.Errorf("Elements List Activate focused the link")
+	}
+	browseStep(t, b, press("Escape"))
+	do(t, b, js(`document.getElementById('zw').remove()`))
+	browseStep(t, b, press("Control+End"))
 
 	// Review mode.
 	browseStep(t, b, press("Control+Home"), nvdaMode(action.NVDAModeReview))
@@ -170,6 +213,28 @@ func TestE2EMath(t *testing.T) {
 	step("ArrowDown to the <img role=\"math\" data-mathml>", []string{"graphic", "a over b"}, press("ArrowDown"))
 	step("G past the last graphic", []string{"no next graphic"}, press("g"))
 	step("Shift+G", []string{"E equals m c squared", "graphic"}, press("Shift+G"))
+
+	// Enter on them: focused first, silently (VoiceOver hearing the focus
+	// move as any, "clickable" for the listener added), then activated.
+	// Without MathML a graphic, clicked; with it math as an object, its
+	// interaction started, with no click.
+	do(t, b, js(`document.getElementById('emc').blur(); window.imgClicks = '';
+		for (const id of ['emc', 'ab']) document.getElementById(id).addEventListener('click', () => window.imgClicks += id)`))
+	imgClicks := func() string {
+		t.Helper()
+		v, _ := b.active.Evaluate(`() => window.imgClicks`)
+		s, _ := v.(string)
+		return s
+	}
+	nvda, vo, _ := browseStep(t, b, press("Enter"))
+	if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"E equals m c squared", "math", "clickable", onPage("math")}) || imgClicks() != "emc" {
+		t.Errorf(`Enter on <img role="math">: NVDA %q, VoiceOver %q, clicks %q`, nvda, vo, imgClicks())
+	}
+	step(`ArrowDown to the <img role="math" data-mathml>`, []string{"graphic", "a over b"}, press("ArrowDown"))
+	nvda, vo, results := browseStep(t, b, press("Enter"))
+	if !reflect.DeepEqual(nvda, []string{"math", "in numerator", "a"}) || !reflect.DeepEqual(vo, []string{"a over b", "math", "clickable", onPage("math")}) || imgClicks() != "emc" || len(results) != 1 || !strings.Contains(results[0], "started interacting with the math") {
+		t.Errorf(`Enter on <img role="math" data-mathml>: NVDA %q, VoiceOver %q, clicks %q, results %q`, nvda, vo, imgClicks(), results)
+	}
 }
 
 // gif1x1 is a 1×1 GIF image, as a data URL.

@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.435.0] - 2026-12-27
+
+### Changed
+- NVDA's Enter and Space in browse mode (`script_activatePosition` in NVDA's `browseMode.py`) now first focus the innermost focusable element at the reading cursor (`_focusLastFocusableObject(activatePosition=True)`), then activate the object at the cursor. So the page's focus moves to a focusable row (`<tr tabindex=0>`) or card (`<div tabindex=0>`, `<li tabindex=0>`) around the text Enter is on, its focus handlers run, and the next Tab starts from there. Before, only the element right at the cursor was focused, and only by its click
+  - It is skipped for the document itself, an application, dialog or embedded object (`_shouldSetFocusToObj`, `embeddedApp`), and for the element NVDA's focus is already on (`focusBeforeActivate` in `session/browse.go`, through `focusSilently`, as `passThrough()` and `collapseOrExpand()` do)
+  - NVDA set that focus itself, so its focus event overlaps the cursor (`event_gainFocus`'s `objPendingFocusBeforeActivate`). NVDA says nothing and stays in browse mode, a focusable table row included: it doesn't switch to focus mode or speak the row, since it asks `shouldPassThrough` only of a focus that doesn't overlap. The cell, which can't take focus, is then clicked
+  - When the activation itself passes through (a field, or editable text in a contenteditable), NVDA is in focus mode by the time it handles that focus event, and speaks it. That focus is left to the activation, as before
+  - `activate` now applies `shouldPassThrough`'s focusable test: an element that can't take focus, hasn't got it and isn't editable (or a popup menu) isn't passed through on (a table cell of a focusable row). It was clicked before anyway, the focus failing
+- Enter and Space on math in browse mode start NVDA's math interaction, as `_activatePosition` does for a `Role.MATH` object (`mathPres.interactWithMathMl`). NVDA says "math", then MathCAT zooms in, as with NVDA+Alt+M (`startMathInteraction`, split out of `interactWithMath` in `session/math.go`). Nothing is clicked. With no MathML (a `role="math"` element without `data-mathml` or one `<math>` child) nothing happens and nothing is said (NVDA's `NotImplementedError` / `LookupError`). Before, the math was clicked
+  - Math here is a `<math>` or `role="math"` element. An `<img role="math">` counts only when it has MathML, as `ia2Web.Math._get_role` has it; without MathML it is a graphic and is clicked as before
+  - The Elements List's Activate (`TextInfoQuickNavItem.activate`, which calls `_activatePosition` without focusing first) starts the interaction too, when the object at the item's start is math: a link that begins with `<math>` (`mathAtStart`: the simulation's buffer draws a link as one segment, and NVDA's has the math as a field of its own)
+  - The results say whether the math interaction started or nothing happened. The README's browse mode keys and NVDA+Alt+M sections and `agent/SCREEN_READER.md` describe it
+- VoiceOver's rules don't change. It only hears the page's focus moving to the focusable element, as it hears any focus move NVDA causes (as with NVDA+Space)
+- Tests: new `TestE2EActivateFocusesFirstNVDA`. Enter on a cell of a `<tr tabindex=0>` with an onclick: silent, still browse mode, the row focused, the click fired. Enter on a heading inside a `<div tabindex=0>`: silent, the div focused, Shift+Tab going on from it. VoiceOver's feed is pinned to what it says for a script focus of each
+  - `TestE2EMath` covers Enter and Space on the `<math>` (NVDA+Alt+M's speech, no click), Enter on a `role="math"` element without MathML (silent, no click), the Elements List's Activate on a link starting with math (no click, no focus), and Enter on an `<img role="math">` without MathML (clicked) and with it (interaction), VoiceOver's feed pinned
+  - `TestE2EFocusableInHeadingNVDA`: Space on an unfocused button is now silent for NVDA, as the focus overlaps
+  - `TestE2EBrowseSamePageLink`: VoiceOver's first Enter on the same-page link now hears `link, Skip to content, Blank, web content`, as the unvisited link takes focus before the click
+  - The result of Enter or Space that focused first and then clicked says so ("NVDA moved the page's focus to the focusable element at its reading cursor, silently, then activated the element under its reading cursor."), so the agent knows the next Tab starts from there
+
 ## [0.434.0] - 2026-12-27
 
 ### Added
@@ -6100,6 +6119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.435.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.434.0...v0.435.0
 [0.434.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.433.0...v0.434.0
 [0.433.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.432.0...v0.433.0
 [0.432.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.431.0...v0.432.0
