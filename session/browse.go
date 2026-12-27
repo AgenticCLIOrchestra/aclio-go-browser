@@ -3203,14 +3203,22 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 	case k.base == "Enter" || k.base == "Space":
-		did, result, err := activate(a, buf, true)
+		var moved bool
+		did, result, err := activate(a, buf, true, &moved)
 		if err != nil {
 			return true, nil, err
 		}
+		const focusNote = "NVDA moved the page's focus to the focusable element at its reading cursor, silently, "
 		switch did {
 		case activatedNothing:
+			if moved {
+				return handled(focusNote + "but had nothing to activate there (a list marker, or math without MathML, with which NVDA does nothing).")
+			}
 			return handled("NVDA had nothing to activate under its reading cursor (the document itself, or math without MathML, with which NVDA does nothing).")
 		case activatedMath:
+			if moved {
+				return handled(focusNote + "then started math interaction. " + result)
+			}
 			return handled(result)
 		}
 		if modeOf(st) == action.NVDAModeFocus {
@@ -3977,8 +3985,9 @@ const (
 // activation (the element itself, or a contenteditable's editing host),
 // which focusByID has spoken in focus mode.
 //
-// The string is the result of the math interaction (activatedMath).
-func activate(a *announcer, buf *vbuf, focusFirst bool) (activation, string, error) {
+// The string is the result of the math interaction (activatedMath). moved,
+// when not nil, reports whether the page's focus was moved first.
+func activate(a *announcer, buf *vbuf, focusFirst bool, moved *bool) (activation, string, error) {
 	s, ok := segAt(buf, a.nvda.line, a.nvda.offset)
 	if !ok {
 		return activatedNothing, "", nil
@@ -4028,8 +4037,12 @@ func activate(a *announcer, buf *vbuf, focusFirst bool) (activation, string, err
 	pass := !math && fe != nil && preset.NVDAShouldPassThroughOnActivate(fe) &&
 		(fe.Editable || fe.Focused || isFocusable(buf, n) || derefString(fe.Role) == "menu")
 	if focusFirst && !pass {
-		if err := focusBeforeActivate(a, buf); err != nil {
+		m, err := focusBeforeActivate(a, buf)
+		if err != nil {
 			return activatedNothing, "", err
+		}
+		if moved != nil {
+			*moved = m
 		}
 	}
 	if math {
@@ -4116,12 +4129,17 @@ func mathAtStart(buf *vbuf, n int) int {
 // cursor), unless it is the document itself, an application, dialog or
 // embedded object (_shouldSetFocusToObj) or NVDA's focus already. VoiceOver
 // hears the page's focus move as any.
-func focusBeforeActivate(a *announcer, buf *vbuf) error {
+// It reports whether it moved the page's focus.
+func focusBeforeActivate(a *announcer, buf *vbuf) (bool, error) {
 	n, obj, _, err := focusableAtCursor(a, buf)
 	if err != nil || n < 0 || n == buf.root || embeddedApp(buf, n) {
-		return err
+		return false, err
 	}
-	return focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj)
+	id := buf.nodes[n].ax.BackendNodeID
+	if a.last != nil && a.last.NodeID == id {
+		return false, nil
+	}
+	return true, focusSilently(a, id, obj)
 }
 
 // focusByID focuses the element with CDP object id obj (focusJS),

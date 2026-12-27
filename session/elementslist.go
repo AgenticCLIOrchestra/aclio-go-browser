@@ -590,7 +590,7 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 		if l, ok := buf.lineOf[n]; ok {
 			setCursor(st, buf, l, segOffset(buf, l, n))
 		}
-		did, result, err := activate(a, buf, false)
+		did, result, err := activate(a, buf, false, nil)
 		if err != nil {
 			return "NVDA couldn't activate the element: " + err.Error()
 		}
