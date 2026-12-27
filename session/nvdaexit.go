@@ -80,10 +80,10 @@ func exitNVDA(a *announcer) string {
 	st.nvdaMenu, st.exitDialog, st.factoryUndo, st.curtain.dialog = nil, nil, nil, nil
 	st.math = nil
 	st.bgHeld, st.bgFocus = false, nil
-	saved := "dropped its unsaved configuration changes (\"Save configuration on exit\" is off)"
+	saved := "dropped its unsaved configuration changes (\"Save configuration when exiting NVDA\" is off)"
 	if preset.NVDAInertOf(st.settings, preset.NVDASaveConfigurationOnExit) != 0 {
 		saveConfig(st) // config.saveOnExit
-		saved = "saved its configuration first (\"Save configuration on exit\" is on)"
+		saved = "saved its configuration first (\"Save configuration when exiting NVDA\" is on)"
 	}
 	// speech.cancelSpeech: what NVDA was saying in this batch is cut off.
 	cutOffNVDA(a, a.batchFrom, len(a.said))

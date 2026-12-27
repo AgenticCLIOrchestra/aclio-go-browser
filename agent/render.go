@@ -641,12 +641,12 @@ mode you asked for.`, action.TypeNVDAChangeMode)
 arrow choose Exit or Restart (the two "Restart with …" choices restart it the
 same way here), Enter is OK, Escape Cancel. OK on Exit really exits NVDA, as
 NVDA+Q does at once with "Show exit options when exiting NVDA" off: it saves
-its configuration first if "Save configuration on exit" is on, plays its exit
+its configuration first if "Save configuration when exiting NVDA" is on, plays its exit
 sound ("(sound: exit)"), and is then no longer running: it says nothing at all
 (no focus, typing or live region), and every key reaches the page as pressed,
 the snapshot reminding you each turn. ` + again + ` OK on Restart starts a new
 NVDA ("(sound: exit)", "(sound: start)") with only its saved configuration
-(unsaved changes are kept only if "Save configuration on exit" is on): sleep
+(unsaved changes are kept only if "Save configuration when exiting NVDA" is on): sleep
 mode, the temporary speech dictionary, a screen curtain enabled until restart,
 the speech mode and NVDA+X's last speech are reset, every tab's browse mode
 cursor starts anew, and NVDA reads the page as it does a page it meets the
