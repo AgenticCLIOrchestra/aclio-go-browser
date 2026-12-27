@@ -62,12 +62,11 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/mxschmitt/playwright-go"
-
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // imeKey stands for the key each composition step and the commit is to

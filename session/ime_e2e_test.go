@@ -7,10 +7,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mxschmitt/playwright-go"
-
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 const imePage = `<!doctype html><title>IME</title>
