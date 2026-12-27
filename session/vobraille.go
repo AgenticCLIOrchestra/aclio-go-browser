@@ -560,18 +560,18 @@ func voBrailleEscapeNothing(a *announcer, c voBrailleChord, cmd voBrailleCommand
 // dialog. The page gets keydown/keyup Escape, VoiceOver echoing nothing of
 // its own, and what the page does (a dialog closing and focus returning, a
 // popup collapsing) is heard as any focus or state change; NVDA hears only
-// that, never the key. With multiple selection on, VoiceOver stops it, as
-// Escape does (vomultiselect.go), saying nothing, and keeps the Escape from
-// the page: Apple says nothing of that case, and that is the cautious
-// choice. In Chrome's address bar or find bar it isn't simulated, as with
+// that, never the key. With multiple selection on, VoiceOver stops it, saying
+// nothing, and the Escape goes on to the page, as plain Escape does
+// (voiceOverKeyTaken's stopMulti). In Chrome's address bar or find bar it isn't simulated, as with
 // voBraillePageKey. Call it with a's lock held.
 func voEscapeToPage(a *announcer, label, what string) (*string, error) {
 	msg := func(s string) (*string, error) { return &s, nil }
+	stopped := ""
 	if voStopMultiSelect(voCursorOf(a)) {
-		return msg(label + "VoiceOver stopped multiple selection, cursor tracking back as it was; nothing was said, and the Escape was kept from the page (Apple doesn't say it goes on there): the " + what + " reached neither NVDA nor the page.")
+		stopped = "VoiceOver stopped multiple selection, cursor tracking back as it was, saying nothing; "
 	}
 	if chromeFieldFocused(a.nvda) {
-		return msg(label + "in Chrome's address bar or find bar this isn't simulated: no Escape was pressed, and the " + what + " reached neither NVDA nor the page.")
+		return msg(label + stopped + "in Chrome's address bar or find bar this isn't simulated: no Escape was pressed, and the " + what + " reached neither NVDA nor the page.")
 	}
 	if a.page == nil {
 		return msg(label + "VoiceOver has no page: nothing happened.")
@@ -579,7 +579,7 @@ func voEscapeToPage(a *announcer, label, what string) (*string, error) {
 	if err := voBraillePress(a, "Escape"); err != nil {
 		return nil, err
 	}
-	return msg(label + "VoiceOver has no menu, Find field, label field or keyboard help open for the Escape to close, so it pressed Escape, which reached the page; VoiceOver said nothing of its own, and NVDA didn't hear the key, only what the page did.")
+	return msg(label + stopped + "VoiceOver has no menu, Find field, label field or keyboard help open for the Escape to close, so it pressed Escape, which reached the page; VoiceOver said nothing of its own, and NVDA didn't hear the key, only what the page did.")
 }
 
 // voBrailleRun runs chord s's command (from the Commands menu, the menu

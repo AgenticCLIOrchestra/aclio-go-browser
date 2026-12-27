@@ -1779,7 +1779,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     desktop (VO+Shift+D), 7 / 9 stop / start interacting (VO+Shift+ArrowUp / ArrowDown), 8 / 2 / 4 / 6 move up / down
     / left / right (VO+arrows), 5 the default action (VO+Space), `−` the VoiceOver Help menu (VO+H), `+` the shortcut
     menu (VO+Shift+M), 1 the Item Chooser (VO+I), `.` Escape (closing VoiceOver's menu, Find field, label field or
-    scrolling, or stopping multiple selection, which keeps the key from the page; with nothing of VoiceOver's open,
+    scrolling, or stopping multiple selection, after which the Escape reaches the page as plain Escape does; with nothing of VoiceOver's open,
     Escape reaches the page, VoiceOver saying nothing of its own and NVDA hearing only what the page did, such as a
     dialog closing and its focus returning; not in Chrome's address bar or find bar); 3, 0 and Enter are
     unassigned.
