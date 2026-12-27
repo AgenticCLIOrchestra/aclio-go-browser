@@ -124,9 +124,9 @@ func TestIMENVDASpeech(t *testing.T) {
 		}
 		m := &imeNVDA{}
 		for _, s := range c.steps {
-			m.step(a, s)
+			imeStep(a, m, s)
 		}
-		m.end(a, c.result)
+		imeEnd(a, m, c.result)
 		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: said %q, want %q", c.label, got, c.want)
 		}

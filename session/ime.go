@@ -159,7 +159,7 @@ func composeText(b *Browser, d action.Typing) (*string, error) {
 			return fail(err)
 		}
 		if nv != nil {
-			nv.step(a, s)
+			imeStep(a, nv, s)
 		}
 	}
 	cutOffForKeyIn(a, imeKey)
@@ -170,7 +170,7 @@ func composeText(b *Browser, d action.Typing) (*string, error) {
 		voiceOverEnd(a, vo, false, false)
 	}
 	if nv != nil {
-		nv.end(a, d.Text)
+		imeEnd(a, nv, d.Text)
 	}
 	if a.nvda != nil {
 		textChanged(a)
@@ -196,15 +196,18 @@ func composeText(b *Browser, d action.Typing) (*string, error) {
 // and same-origin frames, takes text: a text field, a textarea, or an
 // editable element.
 const imeEditableJS = `(() => {
-  let el = document.activeElement;
+  let el = document.activeElement, doc = null;
   for (;;) {
     if (el && el.shadowRoot && el.shadowRoot.activeElement) { el = el.shadowRoot.activeElement; continue; }
-    let doc = null;
+    doc = null;
     try { doc = el && el.contentDocument; } catch (e) {}
     if (doc && doc.activeElement) { el = doc.activeElement; continue; }
     break;
   }
   if (!el) return false;
+  // A cross-origin frame's field can't be inspected from here: CDP sends
+  // the composition to the focused frame, so let it decide.
+  if ((el.tagName === 'IFRAME' || el.tagName === 'FRAME') && !doc) return true;
   if (el.isContentEditable) return true;
   if (el.disabled || el.readOnly) return false;
   if (el.tagName === 'TEXTAREA') return true;
@@ -240,40 +243,40 @@ type imeNVDA struct {
 	cand       *imeCandidate
 }
 
-// step is one composition step: its composition update, then its candidate
+// imeStep is one composition step: its composition update, then its candidate
 // list, or the list closing.
-func (m *imeNVDA) step(a *announcer, s action.CompositionStep) {
+func imeStep(a *announcer, m *imeNVDA, s action.CompositionStep) {
 	set := nvdaSettingsOf(a.nvda)
 	if len(s.Candidates) == 0 && m.focus == imeOnCandidate {
-		m.closeCandidates()
+		imeCloseCandidates(m)
 	}
-	m.update(a, set, s)
+	imeUpdate(a, m, set, s)
 	if len(s.Candidates) > 0 {
-		m.candidates(a, set, s.Candidates, s.Selected-1)
+		imeCandidates(a, m, set, s.Candidates, s.Selected-1)
 	}
 }
 
-// update is nvdaControllerInternal_inputCompositionUpdate, then
+// imeUpdate is nvdaControllerInternal_inputCompositionUpdate, then
 // handleInputCompositionStart when focus isn't on the composition.
-func (m *imeNVDA) update(a *announcer, set preset.NVDASettings, s action.CompositionStep) {
+func imeUpdate(a *announcer, m *imeNVDA, set preset.NVDASettings, s action.CompositionStep) {
 	switch {
 	case m.focus == imeOnComposition:
-		m.compositionUpdate(a, set, s, true)
+		imeCompositionUpdate(a, m, set, s, true)
 	case m.focus == imeOnCandidate && m.cand.parentComp:
 		// Candidates in front of the composition.
-		m.compositionUpdate(a, set, s, !set.AnnounceSelectedCandidate)
+		imeCompositionUpdate(a, m, set, s, !set.AnnounceSelectedCandidate)
 	case m.focus == imeOnCandidate && set.AnnounceSelectedCandidate:
 		// The input method keeps updating while its list is open.
 	default:
 		// A new InputComposition, focused silently.
 		m.focus, m.cand, m.hasComp = imeOnComposition, nil, true
 		m.comp, m.read = "", ""
-		m.compositionUpdate(a, set, s, true)
+		imeCompositionUpdate(a, m, set, s, true)
 	}
 }
 
-// compositionUpdate is InputComposition.compositionUpdate.
-func (m *imeNVDA) compositionUpdate(a *announcer, set preset.NVDASettings, s action.CompositionStep, announce bool) {
+// imeCompositionUpdate is InputComposition.compositionUpdate.
+func imeCompositionUpdate(a *announcer, m *imeNVDA, set preset.NVDASettings, s action.CompositionStep, announce bool) {
 	if s.Reading && !set.ReportReadingStringChanges || !s.Reading && !set.ReportCompositionStringChanges {
 		return
 	}
@@ -332,11 +335,11 @@ func imeInsertedChars(oldComp, newComp string) string {
 	return string(n[diffStart:min(diffEnd, len(n))])
 }
 
-// candidates is handleInputCandidateListUpdate for list, index selected.
-func (m *imeNVDA) candidates(a *announcer, set preset.NVDASettings, list []string, index int) {
+// imeCandidates is handleInputCandidateListUpdate for list, index selected.
+func imeCandidates(a *announcer, m *imeNVDA, set preset.NVDASettings, list []string, index int) {
 	if index < 0 || index >= len(list) {
 		if m.focus == imeOnCandidate {
-			m.closeCandidates()
+			imeCloseCandidates(m)
 		}
 		return
 	}
@@ -367,9 +370,9 @@ func (m *imeNVDA) candidates(a *announcer, set preset.NVDASettings, list []strin
 	}
 }
 
-// closeCandidates is the candidate list closing: focus goes back to the
+// imeCloseCandidates is the candidate list closing: focus goes back to the
 // selected candidate's parent, silently.
-func (m *imeNVDA) closeCandidates() {
+func imeCloseCandidates(m *imeNVDA) {
 	if m.cand != nil && m.cand.parentComp {
 		m.focus = imeOnComposition
 	} else {
@@ -378,11 +381,11 @@ func (m *imeNVDA) closeCandidates() {
 	m.cand = nil
 }
 
-// end is handleInputCompositionEnd: focus back on the field, silently, and
+// imeEnd is handleInputCompositionEnd: focus back on the field, silently, and
 // the result spoken.
-func (m *imeNVDA) end(a *announcer, result string) {
+func imeEnd(a *announcer, m *imeNVDA, result string) {
 	if m.focus == imeOnCandidate {
-		m.closeCandidates()
+		imeCloseCandidates(m)
 	}
 	cur := m.focus == imeOnComposition && m.hasComp
 	m.focus = imeOnField

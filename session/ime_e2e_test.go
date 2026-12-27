@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"github.com/mxschmitt/playwright-go"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -201,5 +202,43 @@ func TestE2EIMEComposition(t *testing.T) {
 		if d.Succeeded {
 			t.Errorf("composing on a button succeeded")
 		}
+	}
+}
+
+// A text field in a cross-origin frame can't be inspected from the page
+// that holds it, but CDP composes in the focused frame: it isn't refused.
+func TestE2EIMECrossOriginFrame(t *testing.T) {
+	e2e(t)
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Inner</title><input id="in" aria-label="Inner">`)
+	}))
+	t.Cleanup(inner.Close)
+	outer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprintf(w, `<!doctype html><title>Outer</title><iframe id="fr" title="Frame" src=%q></iframe>`, inner.URL)
+	}))
+	t.Cleanup(outer.Close)
+	b := openAnnouncing(t, outer, "/")
+	var frame playwright.Frame
+	for _, f := range b.active.Frames() {
+		if f.URL() != b.active.URL() {
+			frame = f
+		}
+	}
+	if frame == nil {
+		t.Fatal("no inner frame")
+	}
+	if err := frame.Locator("#in").Focus(); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	for _, d := range Perform(b, []action.Action{{Type: action.TypeType, Data: action.Typing{Text: "日本", Composition: []action.CompositionStep{{Text: "に"}, {Text: "日本"}}}}}) {
+		if !d.Succeeded {
+			t.Errorf("composing in a cross-origin frame's field failed: %+v", d)
+		}
+	}
+	if v, err := frame.Locator("#in").InputValue(); err != nil || v != "日本" {
+		t.Errorf("inner field = %q, %v; want 日本", v, err)
 	}
 }
