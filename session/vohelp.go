@@ -699,6 +699,7 @@ func voRecordBanner(a *announcer, text string) {
 	now := time.Now()
 	voShownBanners(a, now) // the banners gone are forgotten
 	a.vo.banners = append(a.vo.banners, voBanner{text: text, until: now.Add(bannerWords.shown)})
+	voRecordHistory(a, text) // the braille display's announcement history (vobraille.go)
 }
 
 // voShownBanners are the texts of the banners still shown at now, and of
@@ -784,4 +785,5 @@ func voRecordNotification(a *announcer, text string) {
 	if n := len(a.vo.notifications); n > voNotificationsKept {
 		a.vo.notifications = a.vo.notifications[n-voNotificationsKept:]
 	}
+	voRecordHistory(a, text) // the braille display's announcement history (vobraille.go)
 }

@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.438.0] - 2026-12-27
+
+### Added
+- VoiceOver's Braille Keyboard Input (VO+Y) runs more of Apple's [braille display commands](https://support.apple.com/en-us/103560) instead of saying they aren't simulated. Each result keeps the "Braille keyboard input, <chords> (Dots …, <Apple's words>): " start
+  - Dots 1-3-4-5 + Space toggles the announcement history ([vo15621](https://support.apple.com/guide/voiceover/review-announcements-vo15621/mac)). With `Preset.VoiceOverBraille` on, the display shows VoiceOver's last 30 announcements, the most recent first, as a "VoiceOver braille: …" announcement in neither reader's feed. The history holds what VO+N's Notifications menu keeps (live region and `ariaNotify` announcements; that menu still lists its last 20) plus web notifications' banners and alerts. While it is shown, ArrowUp or Dot 3 + Space goes toward the oldest and ArrowDown or Dot 6 + Space toward the most recent (where NVDA's mode doesn't take the arrows). VoiceOver says nothing (braille only, low confidence). The same chord closes it and shows the current line again. With the display off, the result says there is no braille display to show it on, as panning does. Router keys and the status cell's dots aren't simulated
+  - Dots 2-4-5-6 + Space reads the page starting at the top: the VoiceOver cursor goes to the first item and VO+A reads from there to the end, as Trackpad Commander's two-finger flick up does (shared helper `voReadFromTop`; medium confidence)
+  - Dots 2-3-5 / 2-5-6 + Space (Select left / right) press Shift+ArrowLeft / Shift+ArrowRight in a focused text field. The key goes on as a `press` of it does, so VoiceOver's selection echo says the text and "selected". Outside a text field they do nothing and say so (low confidence: Apple gives the names only)
+  - Dots 4-7, 1-7, 3-7, 2-7, 5-7 + Space add Shift, Command, Control, Option or Fn to the next chord's key. Dots 4-8, 1-8, 3-8, 2-8, 5-8 + Space latch the modifier until the same chord comes again. The keys that take a modifier are a character chord, Space, Tab, Delete, Return and Escape: Dots 1-7 + Space then Dot 1 presses `Meta+a` as a `press` of it does. VoiceOver says nothing (low confidence); the result says what is mapped and latched
+- Tests: `TestVOBrailleChords` pins the new rows and the four rows still not simulated. New `TestVOBrailleAnnouncementHistory` covers the 30-entry history, newest first, and `TestVOBrailleModifierLatch` covers the mappings and the latch. `TestE2EVoiceOverBrailleKeyboardInput` now checks these steps:
+  - it reviews a live region's updates with Dots 1-3-4-5 + Space, Dot 3 + Space and ArrowDown;
+  - read-from-top starts at the first item;
+  - Select right in a text field says the character and "selected", as Shift+ArrowRight does;
+  - Dots 1-7 + Space then Dot 1 sends Meta+a;
+  - NVDA hears no chord.
+
+### Changed
+- Still not simulated: volume up / down, Translate and contracted braille. Their result text doesn't change. NVDA doesn't change either: it hears none of the chords. A Shift+arrow or a modified key reaches NVDA exactly as the same `press` would
+- The README's Braille Keyboard Input section and `agent/SCREEN_READER.md` describe the new commands
+
 ## [0.437.0] - 2026-12-27
 
 ### Added

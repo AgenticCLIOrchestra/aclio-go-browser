@@ -156,6 +156,19 @@ type voState struct {
 	// brailleCap and brailleNum are its capital and numeric indicators,
 	// typed and waiting for the next letters.
 	braille, brailleCap, brailleNum bool
+	// brailleHeld are the modifiers Braille Keyboard Input's "Map Braille
+	// key to …" chords mapped to the next braille key, brailleLatched those
+	// its "toggle" chords latched, by voBrailleMods' bits (vobraille.go).
+	brailleHeld, brailleLatched uint8
+	// history is VoiceOver's announcement history for the braille display
+	// (vobraille.go), oldest first, its last voBrailleHistoryKept: what
+	// the Notifications menu keeps (notifications) and the web
+	// notifications' banners and alerts. historyOpen is on while the
+	// display shows it (Dots 1-3-4-5 + Space), historyAt the shown one,
+	// counted from the most recent.
+	history     []string
+	historyOpen bool
+	historyAt   int
 	// brailleShown is what VoiceOver's braille display shows, the line of
 	// the item it last landed on as panning left it (vobraille.go;
 	// preset's VoiceOverBraille); nil for nothing yet.
@@ -865,11 +878,27 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 	optKey = optKey && !open && !isNP && !isBr
 	// A key VoiceOver can't take goes on untouched (the page's queued
 	// events still waiting for NVDA, as before).
-	if !k.vo && !open && !quick && chord == "" && !stopMulti && !fast && !optKey && !isNP && !isBr {
+	// Up Arrow / Down Arrow while the braille display shows the
+	// announcement history (vobraille.go): VoiceOver's, where NVDA's mode
+	// doesn't take them.
+	histKey := a.vo != nil && a.vo.historyOpen && a.brailleOut && !open && chord == "" && k.plain() && !k.cmd && !k.fn &&
+		(k.base == "ArrowUp" || k.base == "ArrowDown") && !a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.scrolling
+	early := !k.vo && !open && !quick && chord == "" && !stopMulti && !fast && !optKey && !isNP && !isBr
+	if early && !histKey {
 		return false, nil, nil
 	}
 	if !open {
 		processLocked(a) // where focus is now, and NVDA's mode
+	}
+	if histKey {
+		if !nvdaModeTakesKeys(a.nvda) && !nvdaWindowHasKeys(a.nvda) {
+			a.hint = nil
+			voTakeKey(a)
+			return handled(voBrailleHistoryMove(a, k.base == "ArrowUp", "VoiceOver's announcement history, "+k.base+": "))
+		}
+		if early {
+			return false, nil, nil
+		}
 	}
 	// VoiceOver's key cuts its pause short (see hints.go), along with the
 	// hint of a focus change processing it just set off.
@@ -940,10 +969,28 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 		cmd, known := voBrailleCommandOf(br)
 		window := open || a.vo.findOpen || a.vo.labelOpen || a.vo.scrolling
 		label := voBrailleLabel(br, cmd)
-		switch {
-		case a.vo.keyHelp:
+		if a.vo.keyHelp {
 			voTakeKey(a)
 			return handled(voBrailleHelp(a, br))
+		}
+		modded, isModded := voBrailleModdedKey(a, br, cmd, known)
+		switch {
+		case known && a.vo.historyOpen && a.brailleOut && voBrailleHistoryStep(br) != 0:
+			// The announcement history on the braille display: Move up /
+			// down go through it (vobraille.go).
+			voTakeKey(a)
+			return handled(voBrailleHistoryMove(a, voBrailleHistoryStep(br) > 0, label))
+		case isModded:
+			// A key with the modifiers mapped to it: pressed as a press
+			// action of it is, once VoiceOver lets go of the chord.
+			voTakeKey(a)
+			return handled(voBrailleSendKey(a, label, modded, "the braille key with the modifiers mapped to it"))
+		case known && cmd.kind == voBrailleHistory && a.brailleOut:
+			voTakeKey(a)
+			return handled(voBrailleToggleHistory(a, br, cmd))
+		case known && (cmd.kind == voBrailleModifier || cmd.kind == voBrailleModifierToggle):
+			voTakeKey(a)
+			return handled(voBrailleMapModifier(a, br, cmd))
 		case !voBrailleIsCommand(br) && !window:
 			voTakeKey(a)
 			return voBrailleType(a, br)
@@ -957,7 +1004,7 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 		case known && cmd.kind == voBraillePan && a.brailleOut:
 			voTakeKey(a)
 			return handled(voBraillePanned(a, br, cmd))
-		case !known || cmd.kind == voBraillePan || cmd.kind == voBrailleNotSimulated:
+		case !known || cmd.kind == voBraillePan || cmd.kind == voBrailleHistory || cmd.kind == voBrailleNotSimulated:
 			voTakeKey(a)
 			return handled(voBrailleNotDone(br, cmd, known))
 		case cmd.kind == voBrailleEscape && !window:

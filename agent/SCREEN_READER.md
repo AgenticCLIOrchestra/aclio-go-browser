@@ -288,9 +288,22 @@ f+d+s+j+k+l+Space the screen curtain; f+d+s+j+Space pauses or continues
 VoiceOver's speech, f+s+j+Space mutes or unmutes it, d+j+l+Space /
 f+s+k+Space / s+j+k+l+Space / f+j+k+l+Space scroll the page one page left /
 right / up / down, and s+j+Space says "Page N of M", as Trackpad Commander's
-gestures do; a alone (or f+j+k+Space) is Delete, ; alone (or f+k+Space)
-Return and d+s+j+k+Space Tab, reaching the page. NVDA hears none of these
-keys, only what they did (its feed is empty for them); where NVDA's
+gestures do; d+j+k+l+Space reads the page from its first item to the end;
+in a text field d+s+k+Space / d+k+l+Space select left / right, pressing
+Shift+ArrowLeft / Shift+ArrowRight (VoiceOver says the text and "selected");
+a alone (or f+j+k+Space) is Delete, ; alone (or f+k+Space)
+Return and d+s+j+k+Space Tab, reaching the page. j+a+Space, f+a+Space,
+s+a+Space, d+a+Space and k+a+Space add Shift, Command, Control, Option or Fn
+to the next chord's key (f+a+Space then f presses Meta+a, as a press of it
+would); with ; in place of a they latch it until the same chord again.
+f+s+j+k+Space shows VoiceOver's last 30 announcements (live regions,
+ariaNotify, notifications) on its braille display, the most recent first, as
+a VoiceOver braille line when the braille display is on; ArrowUp (or s+Space)
+goes to older ones, ArrowDown (or l+Space) to newer, f+s+j+k+Space again
+closes it; VoiceOver says nothing. The volume, translate and contracted
+braille chords aren't simulated. NVDA hears none of these
+chords, only what they did (its feed is empty for them, but for a key they
+pressed on the page, which it hears as that key); where NVDA's
 browse mode takes the keys it still does, so the chords work in focus mode
 and text fields. Other keys keep their meaning.
 VO+Shift+S ("Interact with scroll bars") starts scrolling the page, or the

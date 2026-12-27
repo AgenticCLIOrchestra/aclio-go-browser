@@ -101,6 +101,7 @@ func voShowAlert(a *announcer, n toastNote, frame playwright.Frame) []string {
 	a.vo.alerts = append(a.vo.alerts, al)
 	voShownBanners(a, time.Now()) // the banners gone are forgotten
 	a.vo.banners = append(a.vo.banners, voBanner{text: strings.Join(al.items, bannerWords.menu), alert: id})
+	voRecordHistory(a, strings.Join(al.items, bannerWords.menu)) // the braille display's announcement history (vobraille.go)
 	a.vo.alertAt = al
 	return alertSpeech(n.Title, n.Body, n.Origin)
 }
