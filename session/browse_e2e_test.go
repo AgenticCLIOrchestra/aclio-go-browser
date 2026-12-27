@@ -164,7 +164,7 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 		vo   []string
 	}{
 		{"Control+Home", []string{"same page", "link", "Skip to content"}, false, nil},
-		{"Enter", heading, true, linkFocus},
+		{"Enter", heading, true, []string{"link", "Skip to content", "Blank", "web content"}}, // the unvisited link takes focus first, then the click follows it
 		{"ArrowDown", []string{"After"}, false, nil},
 		{"Control+Home", []string{"visited", "same page", "link", "Skip to content"}, false, nil},
 		{"Enter", heading, true, linkFocus}, // the same fragment again
