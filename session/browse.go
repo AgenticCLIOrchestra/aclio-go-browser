@@ -2405,10 +2405,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if removed {
 		return unboundDefaultKey(a, st, pressed, mode)
 	}
-	// documentBase's toggleIncludeLayoutTables, bound in Gestures: the
-	// browse mode document asks its user bindings first.
-	if !remapped && !st.touchKey && boundLayoutTables(a, st, pressed, mode) {
-		return handled(toggleLayoutTables(a, st))
+	// documentBase's toggleIncludeLayoutTables or browseMode's
+	// activateLongDesc, bound in Gestures: the browse mode document asks its
+	// user bindings first.
+	if script, ok := boundKeylessScript(a, st, pressed, mode); ok && !remapped && !st.touchKey {
+		return handled(runKeylessScript(a, st, script, "key"))
 	}
 	if unbound {
 		// A user binding written as kb: works in every layout (a key

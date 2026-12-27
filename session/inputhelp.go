@@ -115,9 +115,10 @@ func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (st
 		// A globalCommands script bound in Gestures: its description.
 		return globalScriptDoc(loc, script), true
 	}
-	if boundLayoutTables(a, st, pressed, st.before) {
-		// documentBase's toggleIncludeLayoutTables bound in Gestures.
-		s, _ := preset.NVDABoundScriptOf(preset.NVDALayoutTablesScript)
+	if script, ok := boundKeylessScript(a, st, pressed, st.before); ok {
+		// documentBase's toggleIncludeLayoutTables or browseMode's
+		// activateLongDesc bound in Gestures.
+		s, _ := preset.NVDABoundScriptOf(script)
 		return boundScriptDoc(loc, s), true
 	}
 	mode := st.before

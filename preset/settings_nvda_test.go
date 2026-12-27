@@ -577,7 +577,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		t.Errorf("Validate(default-bound commands, None): %v", err)
 	}
 	for _, s := range NVDABoundScripts() {
-		if s.Doc == "" || s.Category == "" || len(s.Gestures) == 0 && s.Script != NVDALayoutTablesScript {
+		if s.Doc == "" || s.Category == "" || len(s.Gestures) == 0 && s.Script != NVDALayoutTablesScript && s.Script != NVDALongDescScript {
 			t.Errorf("%+v: no description, category or default gesture", s)
 		}
 		if IsNVDAGlobalScript(s.Script) {
@@ -590,6 +590,14 @@ func TestValidateNVDASettings(t *testing.T) {
 	if s, ok := NVDABoundScriptOf(NVDALayoutTablesScript); !ok || s.Doc != "Toggles on and off the inclusion of layout tables in browse mode" ||
 		s.Category != NVDAScriptCategoryBrowseMode || s.Class != NVDAClassDocumentTables || len(s.Gestures) != 0 {
 		t.Errorf("toggleIncludeLayoutTables: %+v", s)
+	}
+	if s, ok := NVDABoundScriptOf(NVDALongDescScript); !ok || s.Doc != "Shows the long description at this position if one is found." ||
+		s.Category != NVDAScriptCategoryBrowseMode || s.Class != NVDAClassBrowseMode || len(s.Gestures) != 0 || s.Focus {
+		t.Errorf("activateLongDesc: %+v", s)
+	}
+	p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:NVDA+shift+l": "activateLongDesc"} })
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(kb:NVDA+shift+l = activateLongDesc): %v", err)
 	}
 	if got := NVDADefaultScriptsFor("NVDA+F7"); len(got) != 1 || got[0].Script != "elementsList" || !got[0].Focus {
 		t.Errorf("NVDADefaultScriptsFor(NVDA+F7) = %+v", got)

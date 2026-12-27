@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.431.0] - 2026-12-27
+
+### Added
+- NVDA's browse mode script activateLongDesc (`browseMode.BrowseModeDocumentTreeInterceptor.script_activateLongDesc`), which NVDA ships without a key, can be bound in `NVDASettings.Gestures` (`"kb:NVDA+shift+l": "activateLongDesc"`; `preset.NVDALongDescScript`). Validation no longer refuses it as an unknown script
+  - In browse mode the bound key says "No long description" through NVDA's message path (speech mode, sleep, last speech and braille message as for `ui.message`), and the key doesn't reach the page. NVDA looks for a control at the caret with `State.HASLONGDESC`, which NVDA's buffer sets from an IAccessibleAction named `showlongdesc` (gecko_ia2) that Chromium never exposes, so a page's `longdesc` changes nothing. In focus mode it doesn't run (no `ignoreTreeInterceptorPassThrough`). A touch gesture bound to it does the same in browse mode, instead of failing on its missing default key
+  - Input help gives its description, "Shows the long description at this position if one is found.", and the Input Gestures dialog lists it under Browse mode, with no gesture. Both strings come from NVDA's catalogues (`nvdalocale`)
+  - The agent's prompt says what the bound key does
+- VoiceOver doesn't change
+- Tests: `TestValidateNVDASettings` validates the binding and checks the script's entry; `TestInputGesturesDialogDefaults` checks it is listed; `TestE2ENVDACustomQuickNav` covers the bound key in browse mode (on an image with `longdesc`, VoiceOver silent), in input help and in focus mode
+
 ## [0.430.0] - 2026-12-27
 
 ### Added
@@ -6059,6 +6069,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.431.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.430.0...v0.431.0
 [0.430.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.429.0...v0.430.0
 [0.429.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.428.0...v0.429.0
 [0.428.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.427.0...v0.428.0
