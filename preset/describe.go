@@ -35,13 +35,21 @@ func DescribeFocused(s State) string {
 // NVDA's part is one line when it said the same, and the
 // whole is one line when neither said anything. NVDA's mode
 // (State.NVDAMode) doesn't change it: VoiceOver, a separate program, speaks
-// in every one of NVDA's modes.
+// in every one of NVDA's modes. When NVDA has exited (State.NVDAExited), a
+// line says so first, in place of the speech mode's reminder.
 func DescribeAnnouncement(s State) string {
+	if s.NVDAExited {
+		return nvdaExitedNote + "\n" + describeAnnouncement(s)
+	}
 	if note := speechModeNote(s.NVDASpeechMode); note != "" {
 		return note + "\n" + describeAnnouncement(s)
 	}
 	return describeAnnouncement(s)
 }
+
+// nvdaExitedNote reminds the agent that NVDA isn't running, as its user, who
+// exited it, would know.
+const nvdaExitedNote = `NVDA isn't running (it exited): it says nothing and every key reaches the page as pressed; VoiceOver goes on. An nvdaChangeMode action, where you have it, starts NVDA again; no key does.`
 
 // speechModeNote reminds the agent how NVDA speaks when it isn't talking
 // normally, as the user who set it would know; "" for talk.

@@ -26,6 +26,10 @@ import (
 // nvdaState is the simulated NVDA's state.
 type nvdaState struct {
 	mode action.NVDAMode // "" means action.NVDAModeFocus
+	// exited is set once NVDA has exited (the Exit dialog's OK on Exit,
+	// NVDA+Q with askToExit off), until it is started again: mode is then
+	// sleep, and NVDA says and shows nothing at all (see nvdaexit.go).
+	exited bool
 	// pendingFocus is the element NVDA is focusing itself, at its browse
 	// mode cursor (see collapseOrExpand); expandedControl the one
 	// Alt+ArrowDown expanded, which focus landing on again returns to browse
@@ -725,6 +729,13 @@ func appendLiveSaid(a *announcer, items ...preset.Announcement) []preset.Announc
 
 // speakUtterances is appendUtterances in any NVDA mode, sleep included.
 func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset.Announcement {
+	if nvdaExited(a.nvda) {
+		// NVDA has exited: nothing of its speech is left, its live regions'
+		// included (no last speech either); VoiceOver says its share.
+		if items = voOnly(items); len(items) == 0 {
+			return a.said
+		}
+	}
 	if n == 1 && a.nvda != nil {
 		// NVDA keeps its last speech (speech's _setLastSpeechString, before
 		// the speech mode applies) for NVDA+X: the text it spoke and its pitch changes, not its
@@ -941,6 +952,18 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 		a.nvda = nvdaOf(b)
 	}
 	processLocked(a)
+	if nvdaExited(a.nvda) {
+		// NVDA has exited: it starts again, as a restart's new copy does
+		// (see nvdaexit.go), then goes on to the mode asked for.
+		from := len(a.said)
+		startNVDA(a)
+		if modeOf(a.nvda) != m && !(m == action.NVDAModeNativeSelection && modeOf(a.nvda) == action.NVDAModeBrowse) {
+			// Its first focus on the page started a say all, which the mode
+			// change cancels.
+			cutOffNVDA(a, from, len(a.said))
+			stopSayAll(a)
+		}
+	}
 	switch {
 	case m == action.NVDAModeOneKeyPass:
 		enterPassThrough(a, a.nvda)
@@ -2191,6 +2214,17 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		pressed = numLockKey(st, pressed) // a touch gesture's script has no numpad key
 	}
 	toggle := toggleKeys[pressed.base]
+	// NVDA has exited: no keyboard hook, so every key reaches the page as
+	// pressed, the lock keys toggling as they do without NVDA (see
+	// nvdaexit.go). VoiceOver hears the key as it does with NVDA running.
+	if nvdaExited(st) {
+		voModifierKey(a, pressed)
+		if toggle {
+			voToggleKey(a, pressed.base, flipToggle(&st.keys, pressed.base))
+		}
+		msg := "NVDA isn't running (it exited): the key reached the page as pressed."
+		return false, &msg, nil
+	}
 	// The same key as just before, with no other action between, within one
 	// batch of actions, is a repeated press (NVDA+F10 twice, NVDA+T three
 	// times): presses in one batch are ActionDelay apart, within NVDA's

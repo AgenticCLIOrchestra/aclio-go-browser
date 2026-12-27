@@ -400,6 +400,7 @@ func snapshot(b *session.Browser, p preset.Preset, turnsDir string, r aclio.Requ
 		st.Announcement = session.TakeAnnouncements(b)
 		st.NVDAMode = session.NVDAMode(b)
 		st.NVDASpeechMode = session.NVDASpeechMode(b)
+		st.NVDAExited = session.NVDAExited(b)
 	}
 	if p.Perceive.DOM {
 		return st, nil

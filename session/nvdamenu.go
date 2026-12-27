@@ -54,9 +54,10 @@ import (
 // like to &do?" choice (Exit, Restart, Restart with add-ons disabled and
 // debug logging enabled, Restart with debug logging enabled), then OK and
 // Cancel. Enter is OK (the default button), Escape Cancel, which goes back
-// where focus was. OK doesn't exit or restart: the dialog closes, NVDA says
-// nothing, and the result says what NVDA would have done. With askToExit
-// off NVDA would exit at once: nothing is said, and the result says so.
+// where focus was. OK on Exit exits NVDA (ExitDialog.onOk's
+// core.triggerNVDAExit), and on any Restart restarts it (core.restart: the
+// two "Restart with …" are plain restarts here); with askToExit off NVDA+Q
+// exits at once. See nvdaexit.go for what exiting and restarting do.
 // The dialog is a singleton: NVDA+Q with it open leaves it as it is.
 //
 // NVDA+N is blocked while a modal message box waits for an answer
@@ -65,8 +66,8 @@ import (
 // pronunciation dialogs' message boxes, "Factory Defaults Restored"): NVDA says "Action unavailable while a
 // dialog requires a response". script_quit has no such block, but stacking
 // the Exit dialog over a message box isn't simulated: NVDA+Q says nothing
-// there and the result says so (with askToExit off NVDA exits at once, as
-// anywhere). Both work from NVDA's other windows (the Elements List, the
+// there and the result says so (with askToExit off NVDA doesn't exit:
+// triggerNVDAExit refuses while a modal message box is active). Both work from NVDA's other windows (the Elements List, the
 // Find dialog, the settings dialog, the speech dictionary dialogs, the
 // symbol pronunciation dialog, the Log Viewer and message windows), which keep their state under the menu or the
 // Exit dialog. NVDA's global commands that
@@ -406,8 +407,9 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 		// dialog over the box. That stacking isn't simulated.
 		return "NVDA would open its Exit dialog over the message box (NVDA+Q isn't blocked by it): that stacking isn't simulated, so nothing happened and NVDA said nothing; the box keeps its focus (Enter or Escape closes it). The key didn't reach the page.", true, nil
 	case quit && modalBoxOpen(st):
-		// askToExit is off (the case above took the other): NVDA exits at once.
-		return exitCommand(a, buf, false), true, nil
+		// askToExit is off (the case above took the other): triggerNVDAExit
+		// refuses while a modal message box is active.
+		return exitRefused, true, nil
 	case st.curtain.dialog != nil:
 		// The topmost: it opens over any other window.
 		return curtainDialogKey(a, buf, k), true, nil
@@ -606,21 +608,32 @@ const (
 
 // exitActions are the Exit dialog's choices (_ExitAction, outside secure
 // mode with no pending update: Restart with add-ons disabled is removed),
-// and what each would do, for the result.
-var exitActions = []struct{ label, did string }{
-	{"Exit", "exited"},
-	{"Restart", "restarted"},
-	{"Restart with add-ons disabled and debug logging enabled", "restarted with its add-ons disabled and debug logging on"},
-	{"Restart with debug logging enabled", "restarted with debug logging on"},
+// and what the simulation leaves out of each restart, for the result.
+var exitActions = []struct{ label, note string }{
+	{"Exit", ""},
+	{"Restart", ""},
+	{"Restart with add-ons disabled and debug logging enabled", " (the simulation has no add-ons and no debug log, so it was a plain restart)"},
+	{"Restart with debug logging enabled", " (the simulation has no debug log, so it was a plain restart)"},
+}
+
+// exitedResult is the result once NVDA has exited, saved what it did with
+// its configuration.
+func exitedResult(saved string) string {
+	return "NVDA exited: it " + saved + ", and is no longer running. It says nothing and shows nothing on its braille display from now on, and every key reaches the page as pressed (Insert and Caps Lock are no NVDA keys); VoiceOver goes on as before. No key starts it again here (Control+Alt+N, the desktop shortcut, isn't simulated): an nvdaChangeMode action starts it again, as a restart does."
+}
+
+// restartedResult is the result once NVDA has restarted, with choice c.
+func restartedResult(st *nvdaState, saved string, c int) string {
+	return "NVDA restarted" + exitActions[c].note + ": it " + saved + ", then a new copy started with only the saved configuration (focus mode first, talk speech mode, awake, its temporary dictionary empty, a screen curtain enabled until restart gone, no last speech for NVDA+X, and every tab's browse mode document new), and met the page as a first focus: now in " + string(modeOf(st)) + " mode."
 }
 
 // exitCommand is gui's onExitCommand (NVDA+Q, the menu's Exit): the Exit
-// dialog with askToExit on, else NVDA exiting at once, which isn't
-// simulated. fromMenu: the menu just closed.
+// dialog with askToExit on, else NVDA exiting at once (core.triggerNVDAExit,
+// see nvdaexit.go). fromMenu: the menu just closed.
 func exitCommand(a *announcer, buf *vbuf, fromMenu bool) string {
 	st := a.nvda
 	if preset.NVDAInertOf(st.settings, preset.NVDAAskToExit) == 0 {
-		return "NVDA would have exited now (\"" + askToExitNote + "\" is off, so it asks nothing): exiting isn't simulated, so NVDA stays on as it was and said nothing. The key didn't reach the page."
+		return exitedResult(exitNVDA(a))
 	}
 	if st.exitDialog != nil {
 		// ExitDialog is a singleton: Raise and Show bring it back.
@@ -632,7 +645,7 @@ func exitCommand(a *announcer, buf *vbuf, fromMenu bool) string {
 	d := &exitDialog{}
 	st.exitDialog = d
 	sayExitControl(a, d)
-	return "NVDA opened its Exit dialog (\"Exit NVDA\"): keys go to it (Up and Down arrow choose what to do: Exit, Restart, Restart with add-ons disabled and debug logging enabled, Restart with debug logging enabled; Tab moves to OK and Cancel; Enter is OK, Escape or Alt+F4 Cancel). OK doesn't end the session: the result says what NVDA would have done."
+	return "NVDA opened its Exit dialog (\"Exit NVDA\"): keys go to it (Up and Down arrow choose what to do: Exit, Restart, Restart with add-ons disabled and debug logging enabled, Restart with debug logging enabled; Tab moves to OK and Cancel; Enter is OK, Escape or Alt+F4 Cancel). OK on Exit ends NVDA (not the session: VoiceOver and the page go on); OK on a Restart starts a new NVDA, which meets the page anew."
 }
 
 // exitElement is d's focused control as NVDA sees it, in loc.
@@ -693,8 +706,15 @@ func exitDialogKey(a *announcer, buf *vbuf, k key) string {
 		if d.focus == exitCancel {
 			return "NVDA closed its Exit dialog (Cancel), back in " + returnFocus(a, buf) + ": nothing else happened."
 		}
-		did := exitActions[d.choice]
-		return "NVDA's Exit dialog: OK with \"" + did.label + "\" chosen. NVDA would have " + did.did + " now; that isn't simulated, so the session goes on: the dialog closed, NVDA said nothing, and it stays on as it was."
+		// ExitDialog.onOk: triggerNVDAExit, or core.restart queued (see
+		// nvdaexit.go).
+		if modalBoxOpen(st) {
+			return exitRefused
+		}
+		if d.choice == 0 {
+			return exitedResult(exitNVDA(a))
+		}
+		return restartedResult(st, restartNVDA(a), d.choice)
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta:
 		step := 1
 		if k.shift {

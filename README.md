@@ -3942,9 +3942,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     update check, so all are enabled): NVDA Language (requires restart) (inert; User default, then NVDA's locales that have an nvda.mo as
     "{desc}, {lc}", "Afrikaans (South Africa), af_ZA", named as an English Windows names them, or by NVDA for Aragonese,
     Burmese, Central Kurdish, Northern Kurdish and Somali, sorted by name; low confidence for Windows' names and so the
-    order), Save configuration when exiting NVDA, Show exit options when exiting NVDA (inert in the page; off, NVDA+Q
+    order), Save configuration when exiting NVDA (on: exiting or restarting NVDA saves the configuration first), Show exit options when exiting NVDA (off, NVDA+Q
     and the NVDA menu's Exit exit at once instead of opening the Exit dialog, see Keys below), Play sounds when
-    starting or exiting NVDA (inert, on), Start NVDA after I sign in and Use NVDA during sign-in (requires administrator
+    starting or exiting NVDA (on: "(sound: exit)" and "(sound: start)" as NVDA exits and starts), Start NVDA after I sign in and Use NVDA during sign-in (requires administrator
     privileges) (off, as NVDA's installer leaves them; Windows' registry, not NVDA's configuration, so OK applies them
     but NVDA+Control+R leaves them), the Use currently saved settings during sign-in and on secure screens button,
     Automatically check for updates to NVDA, Notify for pending update on startup (inert, on), the Update mirror
@@ -5344,10 +5344,35 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   NVDA" (`askToExit`, on) on: "Exit NVDA dialog What would you like to do? combo box Exit collapsed Alt plus D". Its
   choices (outside secure mode, with no pending update): Exit, Restart, Restart with add-ons disabled and debug
   logging enabled, Restart with debug logging enabled; ArrowDown / ArrowUp, Home / End choose, Tab moves to OK and
-  Cancel. Enter is OK, Escape or Alt+F4 (or Cancel) closes it, back where focus was. OK doesn't end the session or restart:
-  the dialog closes, NVDA says nothing, and the result says what NVDA would have done. With `askToExit` off, NVDA
-  would exit at once: nothing is said, and the result says so. The dialog is a singleton: NVDA+Q with it open leaves
-  it as it is. NVDA+N opens the menu over it.
+  Cancel. Enter is OK, Escape or Alt+F4 (or Cancel) closes it, back where focus was. With `askToExit` off, NVDA+Q
+  and the menu's Exit exit at once. The dialog is a singleton: NVDA+Q with it open leaves it as it is. NVDA+N opens
+  the menu over it. `core.triggerNVDAExit` refuses while a modal message box waits for an answer: NVDA doesn't exit.
+  - **OK on Exit** (`ExitDialog.onOk`, `core.triggerNVDAExit`, then `core.main`'s shutdown): NVDA saves its
+    configuration if "Save configuration when exiting NVDA" is on (`config.saveOnExit`), cancels its speech, closes its
+    windows, turns a running screen curtain off (`screenCurtain.terminate`, "(sound: screen curtain off)" with its
+    toggle sounds on) and plays `exit.wav` with "Play sounds when starting or exiting NVDA" on: "(sound: exit)". Then
+    NVDA isn't running: its feed stays empty (no focus, typing, live region or key), its braille display shows
+    nothing, its touch and braille display gestures do nothing, and every key reaches the page as pressed, its
+    keyboard hook gone (NVDA+H is Insert+H, Caps Lock no NVDA key, NVDA+Shift+S and NVDA+Q the page's). `NVDAExited`
+    and `State.NVDAExited` say so, `NVDAMode` is Sleep, and `DescribeAnnouncement` and the agent's prompt tell the
+    agent NVDA isn't running.
+  - **Starting NVDA again:** no key does. Control+Alt+N, the desktop shortcut that starts NVDA, isn't simulated (it
+    reaches the page). An `nvdaChangeMode` action starts NVDA again, as a restart's new copy starts (below), then
+    sets the mode asked for (a say all the start began is cut off by a mode change).
+  - **OK on Restart** (`core.restart`: `triggerNVDAExit` with a new instance): the shutdown above ("(sound: exit)"),
+    then a new NVDA starts with nothing of the old process: the saved configuration loaded (just written by
+    "Save configuration when exiting NVDA", or else the last saved one, unsaved changes dropped; the profiles
+    inactive), focus mode, talk speech mode, awake, the temporary speech dictionary empty, a screen curtain enabled
+    until restart gone, no last speech for NVDA+X, no remembered caret positions, Find history or log, and no browse
+    mode document in any tab (each tab's cursor, mode and native selection mode start anew on its first focus). It
+    plays `start.wav` ("(sound: start)"), starts the screen curtain the configuration has enabled, shows "NVDA started"
+    (or "NVDA started with screen curtain enabled") on its braille display, and the focus event
+    `IAccessibleHandler.initialize` queues gives the page NVDA's first focus (`event_treeInterceptor_gainFocus`, as
+    `StartPageFirstFocus` and waking from sleep mode after a load): the focus spoken, then browse mode with its sound,
+    the title and say all, or focus mode on a focused field. Restart with add-ons disabled and debug logging enabled
+    and Restart with debug logging enabled are plain restarts (the simulation has neither add-ons nor a debug log).
+  - VoiceOver, a separate program, isn't touched: its feed is the same before, during and after NVDA's exit or
+    restart.
 - **Screen curtain** (NVDA+Control+Escape; globalCommands' `script_toggleScreenCurtain`, `screenCurtain`'s
   `WarnOnLoadDialog`), in browse, focus and review mode, in NVDA+R's Result and in NVDA's other windows (the Elements List, menus, message boxes; Yes and No give the focus back to the window). Nothing visible changes (the
   simulation shows no screen): NVDA says and plays what it would. The Privacy and Security panel's Make screen black
@@ -5517,7 +5542,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   "0 matches", a settings dialog's message box, "Factory Defaults Restored", the screen curtain's warning dialog),
   which keeps the focus. NVDA+Q has no
   such block (`script_quit`): NVDA would open the modeless Exit dialog over the box, which isn't simulated, so
-  nothing is said and the result says so (with `askToExit` off NVDA exits at once, as anywhere). In sleep mode both
+  nothing is said and the result says so (with `askToExit` off NVDA doesn't exit: `triggerNVDAExit` refuses). In sleep mode both
   keys reach the page, and input help only describes them.
 - **Exit dialog choice:** a letter chooses the next choice starting with it (a drop-down list's type-ahead).
 
@@ -5537,7 +5562,7 @@ description, NVDA+Control+F2):
   NVDA+Alt+L, NVDA+Alt+J), NVDA+Control+Alt+T and NVDA+Control+F3 say what NVDA says (see above). NVDA+Control+S opens the Select Synthesizer dialog (see NVDA's settings above). NVDA+N and NVDA+Q
   open the NVDA menu and the Exit dialog (see above); of the menu's items only Settings..., View log, Revert to saved
   configuration, Reset configuration to factory defaults, Save configuration and Exit are simulated, and the Exit
-  dialog's OK doesn't exit or restart: the result says so.
+  dialog's OK exits or restarts NVDA (see above).
 - **Not bound** (NVDA+H; in focus mode, browse mode's own keys, whose scripts NVDA doesn't run while it passes keys
   through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the
   NVDA+Control+Alt+arrows table reading keys): NVDA keeps only the NVDA key, which it never passes on, and the rest
