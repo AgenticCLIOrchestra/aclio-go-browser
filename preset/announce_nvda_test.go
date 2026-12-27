@@ -30,6 +30,10 @@ func TestAnnounceNVDARoles(t *testing.T) {
 			[]string{"Size", "combo box", "Large", "collapsed", "opens list"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list"), Expanded: ptr(false), HasPopup: ptr("listbox")}},
 			[]string{"City", "combo box", "collapsed", "has auto complete"}},
+		// A placeholder only for an object with navigable text (_hasNavigableText).
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), AXState: AXState{Placeholder: ptr("Pick one"), Expanded: ptr(false)}}, []string{"Fruit", "combo box", "collapsed", "opens list"}},
+		{&FocusedElement{Role: ptr("listbox"), Name: ptr("Veg"), AXState: AXState{Placeholder: ptr("Pick one")}}, []string{"Veg", "list"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Nut"), AXState: AXState{Placeholder: ptr("Pick one"), Editable: true, Expanded: ptr(false)}}, []string{"Nut", "combo box", "collapsed", "editable", "opens list", "Pick one", "blank"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu button", "expanded", "subMenu"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "button", "opens dialog"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "toggle button", "pressed"}},

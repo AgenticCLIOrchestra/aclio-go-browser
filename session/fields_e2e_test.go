@@ -190,6 +190,40 @@ func TestE2EPlaceholderBlank(t *testing.T) {
 	}
 }
 
+// Chrome exposes aria-placeholder on any element (AXNodeObject::Placeholder),
+// but NVDA reads a placeholder only for an object with navigable text
+// (getObjectSpeech asks for it only with shouldReportTextContent, which needs
+// _hasNavigableText), so a non-editable combo box or list box says none. An
+// editable combo box says it, before its empty line.
+func TestE2EPlaceholderNonEditable(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Placeholders</title><main>
+<p><button>Start</button></p>
+<div id="c" role="combobox" tabindex=0 aria-label="Fruit" aria-placeholder="Pick one" aria-expanded="false"></div>
+<div id="l" role="listbox" tabindex=0 aria-label="Veg" aria-placeholder="Pick one"></div>
+<input id="e" role="combobox" aria-label="Nut" placeholder="Pick one" aria-expanded="false">
+</main>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("button"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		id          string
+		placeholder bool
+	}{{"c", false}, {"l", false}, {"e", true}} {
+		nvda, _, _ := browseStep(t, b, press("Tab"))
+		if slices.Contains(nvda, "Pick one") != c.placeholder {
+			t.Errorf("#%s: NVDA %q, placeholder spoken want %v", c.id, nvda, c.placeholder)
+		}
+	}
+}
+
 // Focus on an editable field reads its text at the caret, after the rest
 // (NVDA's getObjectSpeech, which leaves out the value of an object with
 // navigable text): a multi-line field the caret's line, not all of it.
