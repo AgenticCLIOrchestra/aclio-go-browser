@@ -543,8 +543,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"reportCaretLanguage", "reportScreenCurtainState",
 		// The line cut at the caret or the review cursor (NVDA 2027.2).
 		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
-		// The Braille and Input Composition panels, with no simulated
-		// controls, and the mouse wheel.
+		// The Braille and Input Composition panels, and the mouse wheel.
 		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
 		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 		// The braille display's routing scripts (a keyboard key has no

@@ -8,6 +8,38 @@
           "data": {
             "additionalProperties": false,
             "properties": {
+              "composition": {
+                "description": "type: compose text through an input method (IME, as for Chinese, Japanese or Korean) instead of typing it key by key: the input method's successive composition (or reading) strings, before it commits text; omit to type key by key",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "candidates": {
+                      "description": "type: the candidate list the input method shows at this step, in its order",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "reading": {
+                      "description": "type: the step's text is the input method's reading string (shown in its own window, not the field), not the composition string",
+                      "type": "boolean"
+                    },
+                    "selected": {
+                      "description": "type: 1-based position of the selected candidate in candidates; needed with candidates",
+                      "type": "integer"
+                    },
+                    "text": {
+                      "description": "type: the input method's whole composition string at this step (e.g. \"にほ\", then \"にほん\"), or its reading string with reading",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
               "index": {
                 "description": "tabSwitch/tabClose: 1-based position of the tab",
                 "type": "integer"
@@ -21,7 +53,7 @@
                 "type": "integer"
               },
               "text": {
-                "description": "type: the text to type",
+                "description": "type: the text to type; with composition, the result the input method commits",
                 "type": "string"
               },
               "url": {

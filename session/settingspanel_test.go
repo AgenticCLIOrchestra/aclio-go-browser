@@ -567,10 +567,29 @@ func TestSettingsPanel(t *testing.T) {
 	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Space on Simple review mode: %q, want %q", got, want)
 	}
-	// Control+Tab: the next panel, Input Composition, has no control
-	// simulated, so focus is on the list.
-	if got, want := step(a, "Control+Tab"), []string{"Categories:", "list", "Alt plus C", "Input Composition", "11 of 20"}; !reflect.DeepEqual(got, want) {
+	// Control+Tab: the next panel, Input Composition (InputCompositionPanel),
+	// its five check boxes, all checked by default.
+	if got, want := step(a, "Control+Tab"), []string{"Input Composition", "property page", "Automatically report all available candidates", "check box", "checked", "Alt plus C"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Control+Tab: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on Automatically report all available candidates: %q, want %q", got, want)
+	}
+	for _, want := range [][]string{
+		{"Announce selected candidate", "check box", "checked", "Alt plus S"},
+		{"Always include short character description when announcing candidates", "check box", "checked", "Alt plus D"},
+		{"Report changes to the reading string", "check box", "checked", "Alt plus R"},
+		{"Report changes to the composition string", "check box", "checked", "Alt plus C"},
+	} {
+		if got := step(a, "Tab"); !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab on Input Composition: %q, want %q", got, want)
+		}
+	}
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on Report changes to the composition string: %q, want %q", got, want)
+	}
+	for range 5 {
+		step(a, "Shift+Tab")
 	}
 	for range 4 {
 		step(a, "ArrowDown")
@@ -588,7 +607,13 @@ func TestSettingsPanel(t *testing.T) {
 	saveAndClose(a)
 	s = a.nvda.settings
 	if s.MouseTextUnit != preset.NVDAMouseLine || s.FollowFocus || s.SimpleReviewMode || s.ParagraphStyle != preset.NVDAParagraphSingleLineBreak {
-		t.Errorf("after OK on three panels: text unit %q, follow focus %v, simple review mode %v, paragraph style %q", s.MouseTextUnit, s.FollowFocus, s.SimpleReviewMode, s.ParagraphStyle)
+		t.Errorf("after OK on four panels: text unit %q, follow focus %v, simple review mode %v, paragraph style %q", s.MouseTextUnit, s.FollowFocus, s.SimpleReviewMode, s.ParagraphStyle)
+	}
+	if s.AutoReportAllCandidates || !s.AnnounceSelectedCandidate || !s.AlwaysIncludeShortCharacterDescriptionInCandidateName ||
+		!s.ReportReadingStringChanges || s.ReportCompositionStringChanges {
+		t.Errorf("after OK, input composition: all candidates %v, selected %v, descriptions %v, reading %v, composition %v",
+			s.AutoReportAllCandidates, s.AnnounceSelectedCandidate, s.AlwaysIncludeShortCharacterDescriptionInCandidateName,
+			s.ReportReadingStringChanges, s.ReportCompositionStringChanges)
 	}
 	// Escape drops every panel's changes.
 	open(a, panelMouse)

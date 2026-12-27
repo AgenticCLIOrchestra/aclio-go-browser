@@ -152,6 +152,11 @@ func cutOffForKey(b *Browser, k string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	cutOffForKeyIn(a, k)
+}
+
+// cutOffForKeyIn is cutOffForKey with a's lock held.
+func cutOffForKeyIn(a *announcer, k string) {
 	if a.batching {
 		a.hint = nil // a key cuts VoiceOver's pause short (hints.go)
 	}

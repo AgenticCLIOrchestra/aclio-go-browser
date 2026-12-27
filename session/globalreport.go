@@ -38,9 +38,7 @@ import (
 //     activateInputCompositionDialog, activateDocumentNavigationDialog,
 //     activateMathSettings, activateWindowsOCRSettings,
 //     activateAdvancedSettings: NVDA's settings dialog on that panel
-//     (settingspanel.go); the Braille and Input Composition panels have
-//     no simulated controls, so focus starts on the categories list, as
-//     NVDA+Control+W's Magnifier panel.
+//     (settingspanel.go), focus on its first control.
 //   - activateDefaultDictionaryDialog, activateVoiceDictionaryDialog,
 //     activateTemporaryDictionaryDialog: NVDA's speech dictionary dialog
 //     for that dictionary (speechdictdialog.go), blocked while a modal

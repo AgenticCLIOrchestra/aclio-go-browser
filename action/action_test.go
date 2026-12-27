@@ -269,6 +269,13 @@ func TestValidateRejects(t *testing.T) {
 		"empty selector":                     {Type: TypeHover, Data: Hover{Target: Target{Selector: ptr(" ")}}},
 		"zero scroll":                        {Type: TypeScroll, Data: Scroll{}},
 		"empty text":                         {Type: TypeType, Data: Typing{}},
+		"composition step without text":      {Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{{}}}},
+		"candidates without selected":        {Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{{Text: "日本", Candidates: []string{"日本"}}}}},
+		"selected past candidates":           {Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{{Text: "日本", Candidates: []string{"日本"}, Selected: 2}}}},
+		"selected without candidates":        {Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{{Text: "日本", Selected: 1}}}},
+		"candidate with a line break":        {Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{{Text: "日本", Candidates: []string{"日\n本"}, Selected: 1}}}},
+		"empty candidate":                    {Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{{Text: "日本", Candidates: []string{""}, Selected: 1}}}},
+		"composition without a result":       {Type: TypeType, Data: Typing{Composition: []CompositionStep{{Text: "に"}}}},
 		"empty key":                          {Type: TypePress, Data: Press{}},
 		"zero wait":                          {Type: TypeWait, Data: Wait{}},
 		"long wait":                          {Type: TypeWait, Data: Wait{Milliseconds: 60_001}},
@@ -508,6 +515,29 @@ func TestNVDATouchIDs(t *testing.T) {
 					t.Errorf("%q is both %s's and %s's", id, other, g)
 				}
 				seen[id] = g
+			}
+		}
+	}
+}
+
+// A type action composing through an input method validates, and the
+// schema offers its steps in both dialects.
+func TestComposition(t *testing.T) {
+	a := Action{Type: TypeType, Data: Typing{Text: "日本", Composition: []CompositionStep{
+		{Text: "に", Reading: true}, {Text: "にほん"}, {Text: "日本", Candidates: []string{"日本", "二本"}, Selected: 2},
+	}}}
+	if err := Validate(a); err != nil {
+		t.Errorf("Validate: %v", err)
+	}
+	for _, d := range []jsonschema.Dialect{jsonschema.DialectClaude, jsonschema.DialectOpenAIStrict} {
+		s, err := Schema([]Type{TypeType}, Targeting{Selector: true}, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(s)
+		for _, field := range []string{`"composition"`, `"reading"`, `"candidates"`, `"selected"`} {
+			if !strings.Contains(string(b), field) {
+				t.Errorf("dialect %d: schema lacks %s: %s", d, field, b)
 			}
 		}
 	}

@@ -316,6 +316,28 @@ type NVDASettings struct {
 	// (reviewCursor.simpleReviewMode, on by default). The flattened view
 	// (NVDA+Numpad3 / 9) is simple either way, as in NVDA.
 	SimpleReviewMode bool
+	// NVDA's input composition settings (config's [inputComposition], all
+	// on by default; the Input Composition panel's check boxes), for text
+	// composed through an input method (the type action's Composition).
+	// AutoReportAllCandidates: a candidate list that shows, or changes,
+	// is read through, every candidate's number and name
+	// (autoReportAllCandidates).
+	AutoReportAllCandidates bool
+	// AnnounceSelectedCandidate: the selected candidate is spoken, its
+	// number, name and description; on, composition updates while a
+	// candidate is selected aren't (announceSelectedCandidate).
+	AnnounceSelectedCandidate bool
+	// AlwaysIncludeShortCharacterDescriptionInCandidateName: a candidate's
+	// name says each of its characters "{symbol} as in {description}", by
+	// its first character description
+	// (alwaysIncludeShortCharacterDescriptionInCandidateName).
+	AlwaysIncludeShortCharacterDescriptionInCandidateName bool
+	// ReportReadingStringChanges: the characters a reading string's
+	// change inserts are spoken (reportReadingStringChanges).
+	ReportReadingStringChanges bool
+	// ReportCompositionStringChanges: the characters a composition
+	// string's change inserts are spoken (reportCompositionStringChanges).
+	ReportCompositionStringChanges bool
 	// ReportLinkType: a link into the page it is on says "same page"
 	// (documentFormatting.reportLinkType, on by default: its link type
 	// states, processAndLabelStates' STATES_LINK_TYPE).
@@ -2320,6 +2342,13 @@ func NVDADefaults() NVDASettings {
 		Math:                                   NVDAMathDefaults(),
 		ScreenCurtainWarnOnLoad:                true,
 		ScreenCurtainPlayToggleSounds:          true,
+
+		// [inputComposition]
+		AutoReportAllCandidates:                               true,
+		AnnounceSelectedCandidate:                             true,
+		AlwaysIncludeShortCharacterDescriptionInCandidateName: true,
+		ReportReadingStringChanges:                            true,
+		ReportCompositionStringChanges:                        true,
 	}
 }
 
