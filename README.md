@@ -4915,8 +4915,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   inclusion of layout tables in browse mode", listed in the Browse mode category. browseMode's **activateLongDesc**,
   which NVDA ships without a key either (`"kb:NVDA+shift+l": "activateLongDesc"`), says "No long description" in
   browse mode only (`ui.message`: speech mode, sleep, last speech and a braille message as for NVDA's other
-  messages): NVDA looks for a control at the caret with `State.HASLONGDESC`, which NVDA's buffer sets from an IAccessibleAction named `showlongdesc` (gecko_ia2), which Chromium never exposes,
-  so a page's `longdesc` changes nothing. Its description is "Shows the long description
+  messages): NVDA looks for a control at the caret with `State.HASLONGDESC`, which NVDA's buffer sets from an
+  IAccessibleAction named `showlongdesc` (gecko_ia2), which Chromium never exposes, so a page's `longdesc`
+  changes nothing. Its description is "Shows the long description
   at this position if one is found.", listed in the Browse mode category. The Input Gestures dialog lists
   them all under their categories (Browse mode, Audio, System status, Configuration profiles, Math navigation, …),
   each with the user's gestures, then its default gestures; Remove on a default saves it as `"None"`, and adding it

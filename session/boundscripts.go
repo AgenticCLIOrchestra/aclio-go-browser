@@ -134,12 +134,11 @@ func runKeylessScript(a *announcer, st *nvdaState, script, input string) string 
 
 // activateLongDesc is browseMode's script_activateLongDesc: it looks for a
 // control field with State.HASLONGDESC around the caret's character and
-// shows its long description, or says "No long description"
-// (ui.message). MS Word's and MSHTML's objects set
-// that state; NVDA's buffer sets it from an IAccessibleAction named
-// showlongdesc (gecko_ia2), which Chromium never exposes, so in a page it always says that,
-// whatever longdesc or aria-details the page has. It returns the result for
-// the agent.
+// shows its long description, or says "No long description" (ui.message).
+// MS Word's and MSHTML's objects set that state; NVDA's buffer sets it from
+// an IAccessibleAction named showlongdesc (gecko_ia2), which Chromium never
+// exposes, so in a page it always says that, whatever longdesc or
+// aria-details the page has. It returns the result for the agent.
 func activateLongDesc(a *announcer, input string) string {
 	messageNVDA(a, tr(a, "No long description"))
 	return "NVDA ran activateLongDesc, the script NVDASettings.Gestures binds this " + input + " to: no control at the caret has a long description NVDA can show (Chromium exposes no showlongdesc action, so Chrome never reports one to NVDA), so it said \"No long description\". The " + input + " didn't reach the page."
