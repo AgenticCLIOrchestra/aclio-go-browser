@@ -2,11 +2,12 @@ package session
 
 import (
 	"fmt"
-	"github.com/mxschmitt/playwright-go"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"github.com/mxschmitt/playwright-go"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -205,13 +206,13 @@ func TestE2EIMEComposition(t *testing.T) {
 	}
 }
 
-// A text field in a cross-origin frame can't be inspected from the page
-// that holds it, but CDP composes in the focused frame: it isn't refused.
+// Focus is judged in the frame that holds it, cross-origin or not: a text
+// field there composes, a button there is refused.
 func TestE2EIMECrossOriginFrame(t *testing.T) {
 	e2e(t)
 	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, `<!doctype html><title>Inner</title><input id="in" aria-label="Inner">`)
+		fmt.Fprint(w, `<!doctype html><title>Inner</title><input id="in" aria-label="Inner"><button id="btn">Go</button>`)
 	}))
 	t.Cleanup(inner.Close)
 	outer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -240,5 +241,13 @@ func TestE2EIMECrossOriginFrame(t *testing.T) {
 	}
 	if v, err := frame.Locator("#in").InputValue(); err != nil || v != "日本" {
 		t.Errorf("inner field = %q, %v; want 日本", v, err)
+	}
+	if err := frame.Locator("#btn").Focus(); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range Perform(b, []action.Action{{Type: action.TypeType, Data: action.Typing{Text: "日本", Composition: []action.CompositionStep{{Text: "に"}, {Text: "日本"}}}}}) {
+		if d.Succeeded {
+			t.Errorf("composing with a button focused in a cross-origin frame succeeded")
+		}
 	}
 }

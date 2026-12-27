@@ -62,6 +62,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/mxschmitt/playwright-go"
+
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -85,11 +87,7 @@ func composeText(b *Browser, d action.Typing) (*string, error) {
 		return nil, errors.New("NVDA has the keys (browse mode, one-key pass-through, input help, or one of its own windows), so the input method gets none: switch NVDA to focus mode (or focus the field) first")
 	}
 	page := b.active
-	v, err := page.Evaluate(imeEditableJS)
-	if err != nil {
-		return nil, err
-	}
-	if ok, _ := v.(bool); !ok {
+	if !imeFocusEditable(page) {
 		return nil, errors.New("focus isn't in a text field, so the input method has nowhere to compose")
 	}
 	cdp, err := page.Context().NewCDPSession(page)
@@ -192,28 +190,38 @@ func composeText(b *Browser, d action.Typing) (*string, error) {
 	return nil, nil
 }
 
-// imeEditableJS reports whether the focused element, through shadow roots
-// and same-origin frames, takes text: a text field, a textarea, or an
+// imeEditableJS runs in each frame of the page. It returns null when the
+// frame isn't the one holding focus (no document focus, or its active
+// element is a frame whose own document holds it), else whether the focused
+// element, through shadow roots, takes text: a text field, a textarea, or an
 // editable element.
 const imeEditableJS = `(() => {
-  let el = document.activeElement, doc = null;
-  for (;;) {
-    if (el && el.shadowRoot && el.shadowRoot.activeElement) { el = el.shadowRoot.activeElement; continue; }
-    doc = null;
-    try { doc = el && el.contentDocument; } catch (e) {}
-    if (doc && doc.activeElement) { el = doc.activeElement; continue; }
-    break;
-  }
-  if (!el) return false;
-  // A cross-origin frame's field can't be inspected from here: CDP sends
-  // the composition to the focused frame, so let it decide.
-  if ((el.tagName === 'IFRAME' || el.tagName === 'FRAME') && !doc) return true;
+  if (!document.hasFocus()) return null;
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el) return null;
+  if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') return null;
   if (el.isContentEditable) return true;
   if (el.disabled || el.readOnly) return false;
   if (el.tagName === 'TEXTAREA') return true;
   if (el.tagName !== 'INPUT') return false;
   return ['text', 'search', 'url', 'tel', 'email', 'password', 'number', ''].includes((el.getAttribute('type') || '').toLowerCase()) || el.type === 'text';
 })()`
+
+// imeFocusEditable reports whether the element holding focus, in whichever
+// frame has it, takes text.
+func imeFocusEditable(page playwright.Page) bool {
+	for _, f := range page.Frames() {
+		v, err := f.Evaluate(imeEditableJS)
+		if err != nil {
+			continue
+		}
+		if ok, isBool := v.(bool); isBool {
+			return ok
+		}
+	}
+	return false
+}
 
 // imeFocus is what NVDA's focus is while composing.
 type imeFocus int
