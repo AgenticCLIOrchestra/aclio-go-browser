@@ -2284,6 +2284,82 @@ func TestVoRotorEnabled(t *testing.T) {
 	}
 }
 
+// The active aria-modal dialog confines VoiceOver: its tree (voConfineTree)
+// keeps the dialog's subtree and the nodes around it, so the cursor's walk
+// and locate reach nothing behind it; its buffers (pageDOM.voModal, voScope)
+// start at the dialog and confine the find commands (voStop) and the rotor
+// (voReaches). With no dialog, or in NVDA's buffer, nothing is confined.
+func TestVoModalScope(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", false, "Modal", "2", "5"),
+		axn("2", "1", "main", false, "", "3", "4"),
+		axn("3", "2", "heading", false, "Home", "31"),
+		axn("31", "3", "StaticText", true, "Home"),
+		axn("4", "2", "button", false, "Open"),
+		axn("5", "1", "generic", false, "", "6"),
+		axn("6", "5", "dialog", false, "Settings", "7", "8"),
+		axn("7", "6", "heading", false, "Options", "71"),
+		axn("71", "7", "StaticText", true, "Options"),
+		axn("8", "6", "button", false, "Close"),
+	}
+	id := map[string]int{}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+		id[nodes[i].NodeID] = i + 1
+	}
+	names := func(tr *voTree, items []int) []string {
+		var out []string
+		for _, n := range items {
+			out = append(out, tr.nodes[n].name)
+		}
+		return out
+	}
+	whole := voTreeOf(nodes)
+	if got := names(whole, voFlat(whole, whole.root, nil)); !slices.Contains(got, "Open") || !slices.Contains(got, "Close") {
+		t.Errorf("unconfined walk %q, want the whole page", got)
+	}
+	tr := voTreeOf(nodes)
+	voConfineTree(tr, -1) // none: unchanged
+	if got, want := names(tr, voFlat(tr, tr.root, nil)), names(whole, voFlat(whole, whole.root, nil)); !slices.Equal(got, want) {
+		t.Errorf("no dialog: walk %q, want %q", got, want)
+	}
+	voConfineTree(tr, tr.byBackend[id["6"]])
+	if got, want := names(tr, voFlat(tr, tr.root, nil)), []string{"Settings", "Options", "Close"}; !slices.Equal(got, want) {
+		t.Errorf("confined walk %q, want %q", got, want)
+	}
+	if it, _ := voLocate(tr, tr.byBackend[id["4"]]); it >= 0 {
+		t.Errorf("Open behind the dialog located as item %d", it)
+	}
+	if it, _ := voLocate(tr, tr.byBackend[id["8"]]); it != tr.byBackend[id["8"]] {
+		t.Errorf("Close in the dialog located as item %d", it)
+	}
+
+	buf := vbufFromNodesFor(nodes, pageDOM{}, nil, false, true)
+	home, options := buf.byBackend[id["3"]], buf.byBackend[id["7"]]
+	if voScope(buf) != -1 || !voStop(buf, home) || !voReaches(buf, home, voScope(buf)) {
+		t.Errorf("no dialog: scope %d, Home not reached", voScope(buf))
+	}
+	if voScope(vbufFromNodesFor(nodes, pageDOM{voModal: 999}, nil, false, true)) != -1 {
+		t.Error("a dialog not in the buffer scoped it")
+	}
+	// Focus on none of it (as on the body once focus is lost, which keeps
+	// the dialog active): the buffer still starts at the dialog.
+	buf = vbufFromNodesFor(nodes, pageDOM{voModal: id["6"]}, nil, false, true)
+	if dlg := buf.byBackend[id["6"]]; voScope(buf) != dlg || buf.root != dlg {
+		t.Errorf("scope %d, root %d, want the dialog %d", voScope(buf), buf.root, dlg)
+	}
+	if voStop(buf, home) || voReaches(buf, home, voScope(buf)) {
+		t.Error("Home behind the dialog reached")
+	}
+	if !voStop(buf, options) || !voReaches(buf, options, voScope(buf)) {
+		t.Error("Options in the dialog not reached")
+	}
+	// NVDA's buffer has no scope: browse mode reads behind the dialog.
+	if nvda := vbufFromNodes(nodes, pageDOM{voModal: id["6"]}, nil); voScope(nvda) != -1 || nvda.root != 0 {
+		t.Errorf("NVDA's buffer scoped to %d, root %d", voScope(nvda), nvda.root)
+	}
+}
+
 // Opening the rotor or changing its list says "<Name> menu" and the selected
 // item, or "No items in", "<Name> menu" for an empty list (VoiceOver's "No
 // items in, Articles menu.").

@@ -54,7 +54,8 @@ type announcer struct {
 	// doesn't speak.
 	voSeen map[string]map[int]string
 	// modals are, per document, the active aria-modal dialog's id
-	// (livemodal.go), which VoiceOver's live regions are confined to.
+	// (livemodal.go), which VoiceOver is confined to: its live regions, its
+	// cursor, find commands, Quick Nav, rotor and spots (voActiveModal).
 	modals map[string]int
 	// voLast is the focused element as VoiceOver last heard of it, while
 	// NVDA alone has heard of it since (changeNVDA): voFor is then a.last
@@ -1783,6 +1784,13 @@ const announcerJS = `(() => {
     },
     // node is the node a batch calls id, undefined once it is gone.
     node: nodeOf,
+    // modal is this document's active modal dialog, its id taken from
+    // byDoc (Go's announcer.modals, by DOC), while it is still shown and
+    // modal (livemodal.go); undefined for none.
+    modal: (byDoc) => {
+      const el = byDoc && byDoc[DOC] ? nodeOf(byDoc[DOC]) : undefined;
+      return el && isModal(el) && !hidden(el) ? el : undefined;
+    },
     // inner is the element focus is on inside el's shadow roots, closed
     // ones included, null when it isn't inside them: NVDA's focus in a web
     // component (focusedOf, NVDAFocus).

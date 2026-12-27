@@ -1683,7 +1683,7 @@ func voCount(m *voMenu) string {
 // voBuf builds the page's buffer as VoiceOver reads it: NVDA's settings and
 // reading cursor play no part.
 func voBuf(a *announcer) (*vbuf, error) {
-	buf, err := buildVoVbuf(a.cdp, nil, contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVoVbuf(a.cdp, nil, contentLangsOf(a), browserSpellOn(a), voActiveModal(a))
 	voAnnotateBuf(a, buf) // Chrome's unlabeled images (voimage.go)
 	voLabelBuf(a, buf)    // VoiceOver's custom labels (volabel.go)
 	return buf, err
@@ -1701,27 +1701,18 @@ func voFindBuf(a *announcer, format bool) (*vbuf, error) {
 	if format {
 		set.ReportFontName, set.ReportFontSize, set.ReportFontAttributes, set.ReportColor = true, true, true, true
 	}
-	buf, err := buildVoVbuf(a.cdp, &set, contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVoVbuf(a.cdp, &set, contentLangsOf(a), browserSpellOn(a), voActiveModal(a))
 	voAnnotateBuf(a, buf) // Chrome's unlabeled images (voimage.go)
 	voLabelBuf(a, buf)    // VoiceOver's custom labels (volabel.go)
 	return buf, err
 }
 
-// voScope is the active aria-modal dialog focus is in (the node), which
-// Chromium on macOS prunes VoiceOver's tree to (see livemodal.go), -1 for
-// none.
+// voScope is the node of the active aria-modal dialog VoiceOver is
+// confined to (buf's modal, from voActiveModal: Blink's rules, as for live
+// regions, see livemodal.go), which Chromium on macOS prunes VoiceOver's
+// tree to; -1 for none.
 func voScope(buf *vbuf) int {
-	for i, n := range buf.nodes {
-		if !axBool(n.ax, "focused") {
-			continue
-		}
-		for p := i; p >= 0; p = buf.nodes[p].parent {
-			if axBool(buf.nodes[p].ax, "modal") {
-				return p
-			}
-		}
-	}
-	return -1
+	return buf.modal - 1
 }
 
 // axBool is ax's boolean property name.
@@ -3004,6 +2995,9 @@ func voStop(buf *vbuf, n int) bool {
 	if !voOnLine(buf, n) {
 		return false
 	}
+	if s := voScope(buf); s >= 0 && !buf.isInside(n, s) {
+		return false // pruned: outside the active aria-modal dialog (livemodal.go)
+	}
 	for p := vn.parent; p >= 0; p = buf.nodes[p].parent {
 		if buf.nodes[p].cat == preset.BrowseSingleLine {
 			return false
@@ -3339,6 +3333,13 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
+	if id := voActiveModal(a); id != 0 {
+		// Only the active aria-modal dialog, as Chromium on macOS gives
+		// VoiceOver (livemodal.go).
+		if n, ok := t.byBackend[id]; ok {
+			voConfineTree(t, n)
+		}
+	}
 	voAnnotateTree(a, t) // Chrome's unlabeled images (voimage.go)
 	voLabelTree(a, t)    // VoiceOver's custom labels (volabel.go)
 	t.lang = langOf(a)
