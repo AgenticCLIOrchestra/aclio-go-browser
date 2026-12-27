@@ -866,12 +866,15 @@ func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
 //	a date picker's day       "table", "Monday, January 15, 2024", "selected"
 //	                          ("current date" after "selected" on today)
 //	a time picker's column    "Hours", "list box", "12 items", "09", "selected", "9 of 12"
+//	a calendar's Clear button "Clear", "button"
 //	closing the popup         the field again, with its new value
 //
-// A popup row has no hint (voiceOverHint).
+// A popup row has no hint (voiceOverHint). A calendar cell's place in its
+// table (TableCell, which NVDA speaks) is left out, as it always was here.
 func voPopupRow(fe *FocusedElement) *FocusedElement {
 	in := *fe.NVDAPopup
 	in.NVDAFocus, in.NVDAPopup = nil, nil
+	in.TableCell = nil
 	in.Unfocused = fe.Unfocused
 	return &in
 }

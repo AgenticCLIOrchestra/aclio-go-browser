@@ -12,8 +12,10 @@ import (
 )
 
 // formPopupPage has a text field with a <datalist> (one option without a
-// value, one disabled, one labelled), a date input, a time input and a
-// colour input, each logging its input and change events into window.ev.
+// value, one disabled, one labelled), a date input, a time input, a
+// colour input, a date input in Hebrew (written right to left) and one
+// with a step of a week, each logging its input and change events into
+// window.ev.
 const formPopupPage = `<!doctype html><title>Form</title><main>
 <button id="b">Before</button>
 <label for="f">Fruit</label> <input id="f" list="fruits">
@@ -21,10 +23,12 @@ const formPopupPage = `<!doctype html><title>Form</title><main>
 <label for="d">Born</label> <input type="date" id="d" value="2024-01-15" min="2024-01-01">
 <label for="t">Alarm</label> <input type="time" id="t" value="09:30">
 <label for="c">Paint</label> <input type="color" id="c" value="#ff0000">
+<label for="r">Moed</label> <input type="date" id="r" lang="he" value="2024-01-15">
+<label for="s">Payday</label> <input type="date" id="s" value="2024-01-15" min="2024-01-01" step="7">
 <button id="a">After</button>
 </main><script>
 window.ev = [];
-for (const id of ['f', 'd', 't', 'c']) {
+for (const id of ['f', 'd', 't', 'c', 'r', 's']) {
   const el = document.getElementById(id);
   el.addEventListener('input', () => ev.push('input ' + el.value));
   el.addEventListener('change', () => ev.push('change ' + el.value));
@@ -168,8 +172,12 @@ func TestE2EDatalistSuggestions(t *testing.T) {
 // and Page Up / Page Down move the day, each putting it into the input
 // (input), Escape puts the first day back then closes it, Enter closes it
 // on the day (change). NVDA and VoiceOver hear the days as their focus
-// (VoiceOver with no hint), then the field again on closing. Enter on the
-// "Show date picker" button opens it too.
+// (VoiceOver with no hint), then the field again on closing; NVDA says a
+// day's row and column in the calendar's table as they change. Enter on
+// the "Show date picker" button opens it too. Tab goes to its Clear and
+// Today buttons; Clear empties the input, Today puts today's date in, each
+// closing it. With a Hebrew browser, ArrowLeft moves a day forward; with a step of a
+// week, the arrows go to the next day on the step.
 func TestE2EDatePickerPopup(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "")
@@ -177,32 +185,61 @@ func TestE2EDatePickerPopup(t *testing.T) {
 	voStepper := func(name, v string) []string {
 		return []string{name, v, "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
 	}
+	// NVDA hears a day with its place as it changed; VoiceOver without.
+	dayN := func(name string, place ...string) []string { return append([]string{name, "selected"}, place...) }
 	day := func(name string) []string { return []string{name, "selected"} }
+	openedN := func(name string, place ...string) []string { return append([]string{"table"}, dayN(name, place...)...) }
 	opened := func(name string) []string { return append([]string{"table"}, day(name)...) }
+	btn := func(name string) []string { return []string{name, "button"} }
 	button := []string{"Show date picker Show date picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}
+	nvdaButton := []string{"Show date picker Show date picker", "menu button", "sub Menu"}
 	runPopupSteps(t, b, "date picker", []popupStep{
 		{"Tab", []string{"Born", "date edit", "Month Month", "spin button", "1"}, []string{"Born", "2024-01-15", "date picker", "You are currently on a date picker, inside of a main.", "To enter text in this field, type."}, ""},
-		{"Alt+ArrowDown", opened("Monday, January 15, 2024"), opened("Monday, January 15, 2024"), ""},
-		{"ArrowRight", day("Tuesday, January 16, 2024"), day("Tuesday, January 16, 2024"), "input 2024-01-16"},
-		{"ArrowDown", day("Tuesday, January 23, 2024"), day("Tuesday, January 23, 2024"), "input 2024-01-23"},
+		{"Alt+ArrowDown", openedN("Monday, January 15, 2024", "row 3", "column 2"), opened("Monday, January 15, 2024"), ""},
+		{"ArrowRight", dayN("Tuesday, January 16, 2024", "column 3"), day("Tuesday, January 16, 2024"), "input 2024-01-16"},
+		{"ArrowDown", dayN("Tuesday, January 23, 2024", "row 4"), day("Tuesday, January 23, 2024"), "input 2024-01-23"},
 		// A min from 1970 on leaves Page Down without effect in Chrome.
 		{"PageDown", nil, nil, ""},
-		{"Home", day("Monday, January 1, 2024"), day("Monday, January 1, 2024"), "input 2024-01-01"},
-		{"Escape", day("Monday, January 15, 2024"), day("Monday, January 15, 2024"), "input 2024-01-15"},
+		{"Home", dayN("Monday, January 1, 2024", "row 1", "column 2"), day("Monday, January 1, 2024"), "input 2024-01-01"},
+		{"Escape", dayN("Monday, January 15, 2024", "row 3"), day("Monday, January 15, 2024"), "input 2024-01-15"},
 		{"Escape", []string{"Month Month", "spin button", "1"}, voStepper("Month Month", "1"), ""},
-		// min stops it.
-		{"F4", opened("Monday, January 15, 2024"), opened("Monday, January 15, 2024"), ""},
+		// min stops it. A new popup is a new table: its row and column again.
+		{"F4", openedN("Monday, January 15, 2024", "row 3", "column 2"), opened("Monday, January 15, 2024"), ""},
 		{"PageUp", nil, nil, ""},
-		{"ArrowUp", day("Monday, January 8, 2024"), day("Monday, January 8, 2024"), "input 2024-01-08"},
+		{"ArrowUp", dayN("Monday, January 8, 2024", "row 2"), day("Monday, January 8, 2024"), "input 2024-01-08"},
 		{"Enter", []string{"Month Month", "spin button", "1"}, voStepper("Month Month", "1"), "change 2024-01-08"},
 		// The picker button: Enter opens it.
 		{"Tab", []string{"01", "Day Day", "spin button", "8"}, voStepper("Day Day", "8"), ""},
 		{"Tab", []string{"08", "Year Year", "spin button", "2024"}, voStepper("Year Year", "2024"), ""},
-		{"Tab", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, button, ""},
-		{"Enter", opened("Monday, January 8, 2024"), opened("Monday, January 8, 2024"), ""},
-		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, button, ""},
-		{"Space", opened("Monday, January 8, 2024"), opened("Monday, January 8, 2024"), ""},
-		{"Escape", []string{"Show date picker Show date picker", "menu button", "sub Menu"}, button, ""},
+		{"Tab", nvdaButton, button, ""},
+		{"Enter", openedN("Monday, January 8, 2024", "row 2", "column 2"), opened("Monday, January 8, 2024"), ""},
+		{"Escape", nvdaButton, button, ""},
+		{"Space", openedN("Monday, January 8, 2024", "row 2", "column 2"), opened("Monday, January 8, 2024"), ""},
+		// Tab goes to Clear and Today, in the grid, and no further; back on
+		// the grid, the same cell says no place.
+		{"Tab", btn("Clear"), btn("Clear"), ""},
+		{"Tab", btn("Today"), btn("Today"), ""},
+		// The date picker's Tab past Today would wrap to the header: nothing.
+		{"Tab", nil, nil, ""},
+		{"Shift+Tab", btn("Clear"), btn("Clear"), ""},
+		{"Shift+Tab", dayN("Monday, January 8, 2024"), day("Monday, January 8, 2024"), ""},
+		{"ArrowRight", dayN("Tuesday, January 9, 2024", "column 3"), day("Tuesday, January 9, 2024"), "input 2024-01-09"},
+		// A button leaves the arrows alone.
+		{"Tab", btn("Clear"), btn("Clear"), ""},
+		{"ArrowLeft", nil, nil, ""},
+		// Clear empties the input and closes the picker.
+		{"Space", nvdaButton, button, "input , change "},
+	})
+	// Today puts today's date in and closes it.
+	v, err := b.active.Evaluate(`(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := v.(string)
+	browseStep(t, b, press("Space"), press("Tab"), press("Tab"))
+	browseStep(t, b, js(`ev.length = 0`))
+	runPopupSteps(t, b, "date picker's Today", []popupStep{
+		{"Enter", nvdaButton, button, "input " + today + ", change " + today},
 	})
 	// The time input's picker: its columns are list boxes, which VoiceOver
 	// enters with their count of values.
@@ -220,8 +257,37 @@ func TestE2EDatePickerPopup(t *testing.T) {
 		{"Space", []string{"Minutes", "list", "59", "59 of 60"}, []string{"Minutes", "list box", "60 items", "59", "selected", "59 of 60"}, ""},
 		{"Escape", []string{"Minutes Minutes", "spin button", "59"}, voStepper("Minutes Minutes", "59"), ""},
 	})
+	// In a browser whose language is Hebrew (written right to left; faked, as
+	// the input's lang does not count), ArrowLeft goes forward a
+	// day and ArrowRight back; the columns stay in the days' order.
+	names, err := b.active.Evaluate(`[15, 16].map((d) => new Intl.DateTimeFormat('he', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, d))))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	he := names.([]any)
+	browseStep(t, b, js(`Object.defineProperty(navigator, 'language', { value: 'he', configurable: true })`))
+	browseStep(t, b, js(`document.getElementById('r').focus()`))
+	browseStep(t, b, js(`ev.length = 0`))
+	runPopupSteps(t, b, "right-to-left date picker", []popupStep{
+		{"Alt+ArrowDown", openedN(he[0].(string), "row 3", "column 2"), opened(he[0].(string)), ""},
+		{"ArrowLeft", dayN(he[1].(string), "column 3"), day(he[1].(string)), "input 2024-01-16"},
+		{"ArrowRight", dayN(he[0].(string), "column 2"), day(he[0].(string)), "input 2024-01-15"},
+	})
+	browseStep(t, b, press("Escape"))
+	browseStep(t, b, js(`delete navigator.language`))
+	// A step of a week: the arrows, Home and End go to the next Monday
+	// (min's weekday) that way.
+	browseStep(t, b, js(`document.getElementById('s').focus()`))
+	browseStep(t, b, js(`ev.length = 0`))
+	runPopupSteps(t, b, "stepped date picker", []popupStep{
+		{"Alt+ArrowDown", openedN("Monday, January 15, 2024", "row 3", "column 2"), opened("Monday, January 15, 2024"), ""},
+		{"ArrowRight", dayN("Monday, January 22, 2024", "row 4"), day("Monday, January 22, 2024"), "input 2024-01-22"},
+		{"ArrowLeft", dayN("Monday, January 15, 2024", "row 3"), day("Monday, January 15, 2024"), "input 2024-01-15"},
+		{"End", dayN("Monday, February 5, 2024", "row 2"), day("Monday, February 5, 2024"), "input 2024-02-05"},
+		{"Enter", []string{"Month Month", "spin button", "2"}, voStepper("Month Month", "2"), "change 2024-02-05"},
+	})
 	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
-		t.Errorf("Focused after the time picker closed: %+v (%v)", fe, err)
+		t.Errorf("Focused after the pickers closed: %+v (%v)", fe, err)
 	}
 }
 
@@ -423,9 +489,13 @@ for (const id of ['m', 'w', 'l']) {
 // popups have them: Alt+ArrowDown, F4 or Space open them, each move puts
 // the value into the input (input), Escape puts the first value back then
 // closes, Enter closes on the value (change). NVDA hears the month and
-// week cells and the datetime-local's days and time columns as its focus;
-// VoiceOver hears the same rows as its focus (with "selected" and the
-// list box's count), and the field again, with its value, when it closes.
+// week cells and the datetime-local's days and time columns as its focus,
+// and a week's or day's row and column in the calendar's table as they
+// change; VoiceOver hears the same rows as its focus (with "selected" and
+// the list box's count, no place), and the field again, with its value,
+// when it closes. Tab goes from the grid to the Clear and Today ("This
+// month", "This week") buttons, then a datetime-local's time columns;
+// its Today puts today's date in, the picker staying open.
 func TestE2EMonthWeekPickerPopup(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -438,6 +508,7 @@ func TestE2EMonthWeekPickerPopup(t *testing.T) {
 	vo := func(field, v string) []string {
 		return []string{field, v, "stepper", "You are currently on a stepper, inside of a main.", "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}
 	}
+	btn := func(name string) []string { return []string{name, "button"} }
 	runPopupSteps(t, b, "month picker", []popupStep{
 		{"Tab", []string{"Trip", "date edit", "Month Month", "spin button", "1"}, []string{"Trip", "2024-01", "month picker", "You are currently on a month picker, inside of a main.", "To enter text in this field, type."}, ""},
 		{"Alt+ArrowDown", []string{"table", "January 2024", "selected"}, []string{"table", "January 2024", "selected"}, ""},
@@ -453,42 +524,68 @@ func TestE2EMonthWeekPickerPopup(t *testing.T) {
 		{"Escape", []string{"Month Month", "spin button", "1"}, vo("Month Month", "1"), ""},
 		{"F4", []string{"table", "January 2024", "selected"}, []string{"table", "January 2024", "selected"}, ""},
 		{"ArrowLeft", []string{"December 2023", "selected"}, []string{"December 2023", "selected"}, "input 2023-12"},
+		// The month picker's buttons are beside its grid; a move key there
+		// still puts the month into the input (here unchanged).
+		{"Tab", btn("Clear"), btn("Clear"), ""},
+		{"Tab", btn("This month"), btn("This month"), ""},
+		{"ArrowLeft", nil, nil, ""},
+		// Tab past This month wraps to the grid, and Shift+Tab from the grid
+		// to This month.
+		{"Tab", []string{"table", "December 2023", "selected"}, []string{"table", "December 2023", "selected"}, ""},
+		{"Shift+Tab", btn("This month"), btn("This month"), ""},
+		{"Shift+Tab", btn("Clear"), btn("Clear"), ""},
+		{"Shift+Tab", []string{"table", "December 2023", "selected"}, []string{"table", "December 2023", "selected"}, ""},
 		{"Enter", []string{"Month Month", "spin button", "12"}, vo("Month Month", "12"), "change 2023-12"},
 	})
 	browseStep(t, b, js(`document.getElementById('w').focus()`))
 	runPopupSteps(t, b, "week picker", []popupStep{
-		{"Space", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, ""},
+		{"Space", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected", "row 3", "column 1"}, []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, ""},
 		// Every arrow moves a week; Page Down the month, the same place
 		// among its Mondays; Home / End to the month's first and last week.
-		{"ArrowDown", []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, "input 2024-W04"},
-		{"PageDown", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, "input 2024-W09"},
-		{"Home", []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, "input 2024-W05"},
-		{"End", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, "input 2024-W09"},
-		{"ArrowLeft", []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, "input 2024-W08"},
-		{"Escape", []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, "input 2024-W03"},
+		// The week number cell is the row's first: only its row changes.
+		{"ArrowDown", []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected", "row 4"}, []string{"Week 04, 2024, starting on Monday, January 22, 2024", "selected"}, "input 2024-W04"},
+		{"PageDown", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected", "row 5"}, []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, "input 2024-W09"},
+		{"Home", []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected", "row 1"}, []string{"Week 05, 2024, starting on Monday, January 29, 2024", "selected"}, "input 2024-W05"},
+		{"End", []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected", "row 5"}, []string{"Week 09, 2024, starting on Monday, February 26, 2024", "selected"}, "input 2024-W09"},
+		{"ArrowLeft", []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected", "row 4"}, []string{"Week 08, 2024, starting on Monday, February 19, 2024", "selected"}, "input 2024-W08"},
+		{"Escape", []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected", "row 3"}, []string{"Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, "input 2024-W03"},
 		{"Escape", []string{"Week Week", "spin button", "3"}, vo("Week Week", "3"), ""},
-		{"Alt+ArrowDown", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, ""},
-		{"ArrowUp", []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, "input 2024-W02"},
+		{"Alt+ArrowDown", []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected", "row 3", "column 1"}, []string{"table", "Week 03, 2024, starting on Monday, January 15, 2024", "selected"}, ""},
+		{"ArrowUp", []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected", "row 2"}, []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, "input 2024-W02"},
+		{"Tab", btn("Clear"), btn("Clear"), ""},
+		{"Tab", btn("This week"), btn("This week"), ""},
+		{"Shift+Tab", btn("Clear"), btn("Clear"), ""},
+		{"Shift+Tab", []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, []string{"Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, ""},
 		{"Enter", []string{"Week Week", "spin button", "2"}, vo("Week Week", "2"), "change 2024-W02"},
 		// The picker button: Enter opens it.
 		{"Tab", []string{"02", "Year Year", "spin button", "2024"}, vo("Year Year", "2024"), ""},
 		{"Tab", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, []string{"Show week picker Show week picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
-		{"Enter", []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, ""},
+		{"Enter", []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected", "row 2", "column 1"}, []string{"table", "Week 02, 2024, starting on Monday, January 8, 2024", "selected"}, ""},
 		{"Escape", []string{"Show week picker Show week picker", "menu button", "sub Menu"}, []string{"Show week picker Show week picker", "menu pop-up", "button", "You are currently on a button, inside of a main.", "To display a list of options, press Control-Option-Space."}, ""},
 	})
+	v, err := b.active.Evaluate(`(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := v.(string)
 	browseStep(t, b, js(`document.getElementById('l').focus()`))
 	runPopupSteps(t, b, "datetime-local picker", []popupStep{
 		// From a date field, the calendar's grid.
-		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected"}, []string{"table", "Monday, January 15, 2024", "selected"}, ""},
-		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected"}, []string{"Tuesday, January 16, 2024", "selected"}, "input 2024-01-16T09:30"},
-		// Tab goes on to the time columns.
+		{"Alt+ArrowDown", []string{"table", "Monday, January 15, 2024", "selected", "row 3", "column 2"}, []string{"table", "Monday, January 15, 2024", "selected"}, ""},
+		{"ArrowRight", []string{"Tuesday, January 16, 2024", "selected", "column 3"}, []string{"Tuesday, January 16, 2024", "selected"}, "input 2024-01-16T09:30"},
+		// Tab goes on to Clear, Today, then the time columns.
+		{"Tab", btn("Clear"), btn("Clear"), ""},
+		{"Tab", btn("Today"), btn("Today"), ""},
 		{"Tab", []string{"Hours", "list", "09", "9 of 12"}, []string{"Hours", "list box", "12 items", "09", "selected", "9 of 12"}, ""},
 		{"ArrowDown", []string{"10", "10 of 12"}, []string{"10", "selected", "10 of 12"}, "input 2024-01-16T10:30"},
 		{"ArrowRight", []string{"Minutes", "list", "30", "30 of 60"}, []string{"Minutes", "list box", "60 items", "30", "selected", "30 of 60"}, ""},
 		{"Shift+Tab", []string{"Hours", "list", "10", "10 of 12"}, []string{"Hours", "list box", "12 items", "10", "selected", "10 of 12"}, ""},
-		{"Shift+Tab", []string{"table", "Tuesday, January 16, 2024", "selected"}, []string{"table", "Tuesday, January 16, 2024", "selected"}, ""},
+		// The buttons are in the grid: focus enters it again.
+		{"Shift+Tab", []string{"table", "Today", "button"}, []string{"table", "Today", "button"}, ""},
+		{"Shift+Tab", btn("Clear"), btn("Clear"), ""},
+		{"Shift+Tab", []string{"Tuesday, January 16, 2024", "selected"}, []string{"Tuesday, January 16, 2024", "selected"}, ""},
 		// Escape puts the date and the time back.
-		{"Escape", []string{"Monday, January 15, 2024", "selected"}, []string{"Monday, January 15, 2024", "selected"}, "input 2024-01-15T09:30"},
+		{"Escape", []string{"Monday, January 15, 2024", "selected", "column 2"}, []string{"Monday, January 15, 2024", "selected"}, "input 2024-01-15T09:30"},
 		{"Escape", []string{"Month Month", "spin button", "1"}, vo("Month Month", "1"), ""},
 		// It opens on the time column of the field that has focus.
 		{"Tab", []string{"01", "Day Day", "spin button", "15"}, vo("Day Day", "15"), ""},
@@ -496,7 +593,11 @@ func TestE2EMonthWeekPickerPopup(t *testing.T) {
 		{"Tab", []string{"Hours Hours", "spin button", "9"}, vo("Hours Hours", "9"), ""},
 		{"F4", []string{"Hours", "list", "09", "9 of 12"}, []string{"Hours", "list box", "12 items", "09", "selected", "9 of 12"}, ""},
 		{"End", []string{"12", "12 of 12"}, []string{"12", "selected", "12 of 12"}, "input 2024-01-15T00:30"},
-		{"Enter", []string{"Hours Hours", "spin button", "12"}, vo("Hours Hours", "12"), "change 2024-01-15T00:30"},
+		// Today puts today's date in, with the time; the picker stays open.
+		{"Shift+Tab", []string{"table", "Today", "button"}, []string{"table", "Today", "button"}, ""},
+		{"Space", nil, nil, "input " + today + "T00:30"},
+		{"Tab", []string{"Hours", "list", "12", "12 of 12"}, []string{"Hours", "list box", "12 items", "12", "selected", "12 of 12"}, ""},
+		{"Enter", []string{"Hours Hours", "spin button", "12"}, vo("Hours Hours", "12"), "change " + today + "T00:30"},
 	})
 	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
 		t.Errorf("Focused after the datetime-local picker closed: %+v (%v)", fe, err)

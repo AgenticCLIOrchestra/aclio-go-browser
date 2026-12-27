@@ -3048,30 +3048,54 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   leaving the field closes it.
 - **The date and time pickers** (Blink's `calendar_picker.js` and `time_picker.js`): Alt+ArrowDown, F4 or Space on a
   date or time input, or Enter or Space on its "Show date picker" / "Show time picker" button, opens it; open, it takes
-  every key. The calendar's arrows move the day by a day or a week, Page Up / Page Down by a month (the nearest day within max; with a min from 1970-01-02 on they do nothing, as Chrome compares a month with it), Home / End to the
-  month's first and last day (min and max respected), each move putting the day into the input (`input`); Enter closes
-  it (`change` when the value changed), Escape puts the first day back, then closes it. NVDA says "table", "Monday,
-  January 15, 2024", "selected" (Intl's long date, "current date" on today). The time picker's columns (Hours, Minutes,
+  every key. The calendar's arrows move the day by a day or a week, Page Up / Page Down by a month (the month kept
+  within min's and max's, then the same day or the nearest valid one; with a min from 1970-01-02 on they do nothing,
+  as Chrome compares a month with it), Home / End to the month's first and last day, always to the nearest valid day
+  that way: within min and max and on the input's `step` (`step="7"` with a Monday min moves Monday to Monday; the
+  step base is min, else the `value` attribute), each move putting the day into the input (`input`); Enter closes
+  it (`change` when the value changed), Escape puts the first day back, then closes it. In a language written right to
+  left (the browser's, such as `he` or `ar`, as Blink's `isLocaleRTL`; the input's `lang` and `dir` don't count, as `LangAttributeAwareFormControlUI` is off), ArrowLeft
+  moves forward a day and ArrowRight back, in every calendar (the time columns' arrows aren't swapped). NVDA says
+  "table", "Monday, January 15, 2024", "selected", "row 3", "column 2" (Intl's long date, "current date" on today),
+  then only the row or column that changed ("column 3" after ArrowRight), as its focus speech does with table cell
+  coordinates on: Chromium finds the calendar's rows and cells through the generic containers between them
+  (`AXTableInfo`), so it gives NVDA their row and column numbers, and the weekday labels, which have no role, are no
+  column headers. The column is medium confidence; the row low, as it is the row element's place among the six rows
+  Blink's `ListView` shows from the month's first, which a scroll animation or rows added out of order could change.
+  A new popup is a new table, so its first cell says both again. VoiceOver's words stay as they were, without the
+  place. Tab goes from the grid to the calendar's Clear and Today buttons (inside the grid, in DOM order; Today is
+  disabled, and skipped, when today is outside min / max). Tab past Today (or a datetime-local's last column) and Shift+Tab from the grid would wrap to the header's buttons, which aren't simulated, so they do nothing, except in the month picker, which wraps round its grid, Clear and Today; NVDA and VoiceOver say "Clear", "button".
+  Enter or Space on Clear empties the input (`input`) and closes it (`change`); on Today it puts today's date in
+  (`input`, the selection unchanged when today isn't on the step) and closes it (`change`; Blink waits 100 ms). The
+  calendar's keys leave a focused button alone; Escape still reverts, then closes. The time picker's columns (Hours, Minutes,
   Seconds when the step isn't a whole minute or the value has them, Milliseconds when the step or value has them, AM/PM in a 12-hour language, the input's own) are list boxes of two-digit options, built from the step and the input's min as Blink's `granularityForColumn` does (step="900" gives 15, 30, 45, 00 in Minutes; a step that is a whole multiple of the column gives one cell), opening on the column of the input's focused field (the first word of its name, as Chrome passes its index): ArrowUp /
   ArrowDown move in a column, round its values, Home / End to its ends, ArrowLeft / ArrowRight to the next column, each
-  move putting the time in; NVDA says "Hours", "list", "09", "9 of 12". The calendar's table coordinates aren't
-  simulated.
+  move putting the time in; NVDA says "Hours", "list", "09", "9 of 12".
 - **The month, week and `datetime-local` pickers** (Blink's `month_picker.js`, `calendar_picker.js` and
   `datetimelocal_picker.js`): opened the same way (Alt+ArrowDown, F4 or Space on the input; Enter or Space on its
   "Show month picker" / "Show week picker" / "Show local date and time picker" button), each move key putting
   the value into the input (`input` when it changes; even an unmoved key fills an empty input); Enter commits it
   (`change` when the value changed), Escape puts the first value back, then closes it. The month picker is a grid
   of months: ArrowLeft / ArrowRight move a month, ArrowUp / ArrowDown four (a row), Page Up / Page Down a year,
-  Home / End to January / December (of the year before / after from there), always to the nearest month within min
-  and max that way; NVDA says "table", "January 2024", "selected" (Blink's medium month format, Intl's long month
-  and year). The week picker is the calendar selecting whole weeks: every arrow moves a week, Page Up / Page Down
+  Home / End to January / December (of the year before / after from there), always to the nearest valid month (within
+  min and max, on the step) that way; NVDA says "table", "January 2024", "selected" (Blink's medium month format,
+  Intl's long month and year; no row or column: its rows, three for each year Blink's list shows, aren't
+  simulated). The week picker is the calendar selecting whole weeks: every arrow moves a week, Page Up / Page Down
   the month (the week at the same place among its Mondays; with a min, nothing, as for a date), Home / End to the
-  week of the month's first / last day; NVDA says "table", "Week 03, 2024, starting on Monday, January 15, 2024",
-  "selected" (Chrome's week description, the Monday as Blink's `Day.format`). The `datetime-local` picker is the
-  calendar (its days as a date's) and the time columns (as a time's), the value the date, "T", the time; it opens
-  on the time column of the input's focused field, else the grid, and Tab / Shift+Tab move between the grid and
-  the columns (its Clear and Today buttons between them aren't simulated). Right-to-left arrows and a non-default
-  step aren't simulated.
+  week of the month's first / last day, each to the nearest valid week; NVDA says "table", "Week 03, 2024, starting
+  on Monday, January 15, 2024", "selected", "row 3", "column 1" (Chrome's week description, the Monday as Blink's
+  `Day.format`; the week number cell is each row's first, so after that only "row 4"). The month and week pickers'
+  Today buttons are "This month" and "This week" (disabled when this month isn't valid, or this week is outside min
+  / max); the month picker's buttons are beside its grid, so Shift+Tab back says "table" again, and its move keys on
+  a button still put the month into the input. The `datetime-local` picker is the calendar (its days as a date's) and
+  the time columns (as a time's), the value the date, "T", the time; it opens on the time column of the input's
+  focused field, else the grid, and Tab / Shift+Tab go from the grid to Clear, Today, then each column (Shift+Tab
+  from Hours to Today enters the grid again: "table", "Today", "button"). Its Today puts today's date in with the
+  columns' time (`input`) and stays open (Blink's `setSelectionAndCommit` returns early for it); Space on Clear
+  empties the input and closes it, but Enter there commits the date and time, as Blink's own Enter handler closes the
+  popup before the button's click (low confidence); Home / End on a button put the value in. The header's buttons
+  (month switcher, previous and next month), before the grid, aren't simulated: Shift+Tab from the grid does
+  nothing.
 - **The colour chooser** (`session/colorchooser.go`): activating an `<input type="color">` (Enter or Space in focus
   mode, a click) opens the Windows "Color" dialog, held in the JavaScript dialogs' gate like the file chooser: keys and
   `type` go to it, any other page action fails. NVDA says "Color", "dialog", "OK", "button". OK, Cancel and the Red:,
