@@ -3111,8 +3111,9 @@ following onto a control, and VO+Space presses the button it is on (Open picks t
 type a path works too: Command+Shift+G (`Meta+Shift+g`, a key NVDA doesn't use) opens AppKit's "Go to the folder:"
 field over the sheet, which VoiceOver says as a sheet ("sheet", "Go to the folder:", "edit text"); typing an artifact's
 name there and pressing Return goes to it (the field closes, File name holds the name, focus back in it), and Return
-again presses Open, uploading it; Escape closes the field, File name as it was. NVDA says nothing of that field (its
-Windows dialog has none). Closing the dialog, VoiceOver speaks the page's focus again, then hears the page's reaction
+again presses Open, uploading it; Escape closes the field, File name as it was. NVDA says nothing of that field and echoes nothing typed or edited in it (its
+Windows dialog has none, and its focus stays on File name). VoiceOver's hint after the pause for every control says
+"inside of a sheet" (the sheet unnamed), not "inside of a dialog". Closing the dialog, VoiceOver speaks the page's focus again, then hears the page's reaction
 like any change. The panel's sidebar and column browser (macOS UI outside Chromium's accessibility tree) aren't
 simulated. VoiceOver's words here are low-medium confidence: AppKit's role descriptions are the source, Apple prints no
 transcript, and newer macOS shows the Go to field unlabelled. NVDA's speech and keys don't change. Without a preset that
@@ -3199,7 +3200,7 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   window (`NSAccessibilityWindowRole`, "window") titled "Colors". The model (the gate, the controls, the keys, the
   colour applied) is shared with NVDA's: VoiceOver says the panel's title and role, and the shared controls in their
   Windows words (the panel's own wheel, sliders and swatches aren't simulated). As it opens VoiceOver says "Colors",
-  "window", then "OK", "button" and the button's hint (with `VoiceOverDialogTextOff`, OK alone); Tab and Shift+Tab are spoken in its focus wording, a field as
+  "window", then "OK", "button" and the button's hint, which now ends "inside of a window", not "inside of a dialog" (with `VoiceOverDialogTextOff`, OK alone); Tab and Shift+Tab are spoken in its focus wording, a field as
   "Red:", "255", "edit text" and its hint (VoiceOver's focus wording has no word for the selected number, as for the
   Open dialog's File name); typing, Backspace and the caret keys are echoed as in `prompt()`'s field. VO+ArrowRight /
   VO+ArrowLeft go over the title ("Colors") and the controls, focus following onto a control (a field's number

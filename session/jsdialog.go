@@ -1163,7 +1163,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	// In the field, the character a key types reaches NVDA's typing echo
 	// (event_typedCharacter: the word being typed, then the character),
 	// after a caret key forgot the word, as in a page's field (editing.go).
-	if st := a.nvda; (jd.focus == jsField || colorField(jd.focus) >= 0) && modeOf(st) != action.NVDAModeSleep {
+	// NVDA doesn't see the Go to field (its focus is still File name's, see
+	// filechooser.go), so it echoes nothing there.
+	if st := a.nvda; (jd.focus == jsField || colorField(jd.focus) >= 0) && !jd.goTo && modeOf(st) != action.NVDAModeSleep {
 		if movesCaret(editKindOf(k)) {
 			st.typedWord = nil
 		}
@@ -1438,7 +1440,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		return what + ": that key isn't simulated in " + field + ", and it didn't reach the page."
 	}
 	changed := string(jd.text) != before.Text
-	if modeOf(a.nvda) != action.NVDAModeSleep {
+	if modeOf(a.nvda) != action.NVDAModeSleep && !jd.goTo { // NVDA doesn't see the Go to field
 		if kind != editChar && kind != editSelect {
 			speakEdit(a, kind, before, jsFieldCaret(jd))
 		}
