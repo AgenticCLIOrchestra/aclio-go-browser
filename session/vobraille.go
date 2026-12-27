@@ -562,8 +562,8 @@ func voBrailleEscapeNothing(a *announcer, c voBrailleChord, cmd voBrailleCommand
 // popup collapsing) is heard as any focus or state change; NVDA hears only
 // that, never the key. With multiple selection on, VoiceOver stops it, saying
 // nothing, and the Escape goes on to the page, as plain Escape does
-// (voiceOverKeyTaken's stopMulti). In Chrome's address bar or find bar it isn't simulated, as with
-// voBraillePageKey. Call it with a's lock held.
+// (voiceOverKeyTaken's stopMulti). In Chrome's address bar or find bar it
+// isn't simulated, as with voBraillePageKey. Call it with a's lock held.
 func voEscapeToPage(a *announcer, label, what string) (*string, error) {
 	msg := func(s string) (*string, error) { return &s, nil }
 	stopped := ""
