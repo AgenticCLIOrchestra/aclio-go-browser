@@ -32,7 +32,10 @@ import (
 // A two-finger tap, "pause or resume speaking", pauses what VoiceOver said
 // so far in the batch, unheard unless a second two-finger tap resumes it
 // before VoiceOver says anything new (pauseVO, as NVDA's Shift pauses its
-// speech). A three-finger double-tap, "mute or unmute VoiceOver", mutes
+// speech). With "Pause speech when not touching the trackpad" on, a drag's
+// speech is paused as its finger lifts; the next touch or drag resumes it (a
+// resuming drag pauses it again as its own finger lifts), as does a
+// two-finger tap. A three-finger double-tap, "mute or unmute VoiceOver", mutes
 // VoiceOver's speech until a second one: its spoken items are left out of
 // its feed (speakUtterances). Apple doesn't say whether the mute silences
 // VoiceOver's sound effects too (VoiceOver Utility mutes them with a
@@ -373,8 +376,9 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 // VoiceOver cursor or, if there isn't an item, play a sound effect to
 // indicate a blank area", with the Trackpad Options
 // (votrackpadoptions.go): a touch or drag resumes the speech a drag's lift
-// paused instead (a resuming drag pauses it again as its own finger lifts), a drag's speech is paused as the finger lifts with "Pause
-// speech when not touching the trackpad" on, and an item of a list or table
+// paused instead (a resuming drag pauses it again as its own finger lifts),
+// a drag's speech is paused as the finger lifts with "Pause speech when not
+// touching the trackpad" on, and an item of a list or table
 // is selected as the finger lifts with "Automatically select items in lists
 // and tables" on. pt is voBeforePauseTap's, taken before the gesture cut
 // VoiceOver off.

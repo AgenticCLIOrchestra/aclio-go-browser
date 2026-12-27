@@ -561,6 +561,26 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if selected(gest) != "o2" || selected(keys) != "o2" || !sameSpeech(gNVDA, kNVDA) || len(gVO) == 0 || gVO[0] != "Pear" || len(results) != 1 || !strings.Contains(results[0], "With \"Automatically select items in lists and tables\" on, VoiceOver selected the item of the list box") {
 		t.Errorf("touch on an option, auto-select on: selected %q (VO+Shift+Space: %q), VoiceOver %q, NVDA %q (VO+Shift+Space: %q), results %q; want it said, then selected", selected(gest), selected(keys), gVO, gNVDA, kNVDA, results)
 	}
+	// A control inside a grid cell: a touch on a link or a focusable span
+	// selects nothing and leaves focus where it is.
+	for _, ctl := range []string{`<a href="#x" id="ctl">Doc</a>`, `<span tabindex="0" id="ctl">Doc</span>`} {
+		page := js(`document.body.innerHTML = '<div role="grid" aria-label="Files"><div role="row"><div role="gridcell" id="gc" style="width: 300px" tabindex="-1">` + ctl + `</div></div></div>';
+			window.__clicks = 0;
+			document.getElementById('gc').addEventListener("click", () => window.__clicks++)`)
+		for _, b := range []*Browser{keys, gest} {
+			do(t, b, page)
+		}
+		focus("#ctl")
+		TakeAnnouncements(gest)
+		nvda, _, results := browseStep(t, gest, voGesture(action.VOGestureTouch))
+		v, err := gest.active.Evaluate(`() => document.activeElement.id + ' ' + window.__clicks`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(v) != "ctl 0" || len(nvda) != 0 || len(results) != 1 || strings.Contains(results[0], "selected the item") {
+			t.Errorf("touch on %s in a grid cell, auto-select on: active element and clicks %v, NVDA %q, results %q; want focus kept, nothing clicked", ctl, v, nvda, results)
+		}
+	}
 	SetVoiceOverTrackpadAutoSelect(gest, false)
 	if got := takePageKeys(t, gest); len(got) != 0 {
 		t.Errorf("the page got %q from the Trackpad Options' gestures, want nothing", got)
