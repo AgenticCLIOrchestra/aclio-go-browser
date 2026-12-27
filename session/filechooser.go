@@ -92,8 +92,8 @@ import (
 // back in it, which VoiceOver says; Return again presses Open, uploading it
 // as Enter in File name does (a missing name opens the "File not found" box
 // then). Escape closes the field, File name as it was. NVDA says nothing of
-// the field opening or closing (its Windows dialog has none); its typing echo
-// goes on as in File name.
+// the field opening or closing (its Windows dialog has none), nor echoes typing
+// or editing in it: its focus is still File name's.
 //
 // Without a screen reader (no StartAnnouncing) no listener is registered:
 // Playwright doesn't intercept the chooser, and nothing opens, as before.
@@ -417,9 +417,10 @@ func closeFileChooserGoTo(a *announcer, jd *jsDialog, name string) {
 }
 
 // fileChooserGoToKey handles k in the file chooser jd while its "Go to the
-// folder:" field is open, with a.mu held (NVDA's typing echo done): Return
-// goes to the name typed, Escape closes the field, the editing keys edit it
-// (jsFieldKey). Its Go and Cancel buttons aren't simulated.
+// folder:" field is open, with a.mu held (NVDA's typing echo skipped: it
+// doesn't see the field): Return goes to the name typed, Escape closes the
+// field, the editing keys edit it (jsFieldKey). Its Go and Cancel buttons
+// aren't simulated.
 func fileChooserGoToKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta && !k.cmd
 	switch {
