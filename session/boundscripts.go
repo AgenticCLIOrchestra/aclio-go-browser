@@ -17,8 +17,8 @@ import (
 // script. A default key mapped to "None" runs nothing for its class
 // (inputCore's GlobalGestureMap): it reaches the page, or is trapped, as a
 // key NVDA binds nothing to (unboundDefaultKey). And documentBase's
-// toggleIncludeLayoutTables, which NVDA ships without a key, runs here
-// (toggleLayoutTables).
+// toggleIncludeLayoutTables and browseMode's activateLongDesc, which NVDA
+// ships without a key, run here (runKeylessScript).
 
 // keyRemap is what Gestures makes of a key (boundRemap).
 type keyRemap int
@@ -103,14 +103,46 @@ func unboundDefaultKey(a *announcer, st *nvdaState, pressed key, mode action.NVD
 	return false, &msg, nil
 }
 
-// boundLayoutTables reports whether pressed runs toggleIncludeLayoutTables
-// in mode: bound to it in st's Gestures, in browse mode (the script has no
-// ignoreTreeInterceptorPassThrough), but for a character key with single
-// letter navigation off.
-func boundLayoutTables(a *announcer, st *nvdaState, pressed key, mode action.NVDAMode) bool {
+// keylessScript reports whether script is one of the document's scripts
+// NVDA ships without a key that the simulation runs itself
+// (runKeylessScript): toggleIncludeLayoutTables and activateLongDesc.
+func keylessScript(script string) bool {
+	return script == preset.NVDALayoutTablesScript || script == preset.NVDALongDescScript
+}
+
+// boundKeylessScript is the keyless document script (keylessScript)
+// pressed runs in mode, if any: bound to it in st's Gestures, in browse
+// mode (neither script has ignoreTreeInterceptorPassThrough), but for a
+// character key with single letter navigation off.
+func boundKeylessScript(a *announcer, st *nvdaState, pressed key, mode action.NVDAMode) (string, bool) {
 	script, ok := boundScript(st, pressed)
-	return ok && script == preset.NVDALayoutTablesScript && browseDocKeys(a, st) && browseLike(st, mode) &&
-		!(st.letterNavOff && isCharacterKey(pressed))
+	if !ok || !keylessScript(script) || !browseDocKeys(a, st) || !browseLike(st, mode) ||
+		st.letterNavOff && isCharacterKey(pressed) {
+		return "", false
+	}
+	return script, true
+}
+
+// runKeylessScript runs script, one of keylessScript's. It returns the
+// result for the agent.
+func runKeylessScript(a *announcer, st *nvdaState, script string) string {
+	if script == preset.NVDALongDescScript {
+		return activateLongDesc(a)
+	}
+	return toggleLayoutTables(a, st)
+}
+
+// activateLongDesc is browseMode's script_activateLongDesc: it looks for a
+// control field with State.HASLONGDESC around the caret's character and
+// shows its long description, or says "No long description"
+// (ui.message). Only MS Word's objects (NVDAObjects/window/winword.py) set
+// that state; NVDA's IAccessible2 code for Chrome never does (Chromium
+// exposes no long description action), so in a page it always says that,
+// whatever longdesc or aria-details the page has. It returns the result for
+// the agent.
+func activateLongDesc(a *announcer) string {
+	messageNVDA(a, tr(a, "No long description"))
+	return "NVDA ran activateLongDesc, the script NVDASettings.Gestures binds this key to: no control at the caret has a long description NVDA can show (Chrome never reports one to NVDA), so it said \"No long description\". The key didn't reach the page."
 }
 
 // toggleLayoutTables is documentBase's script_toggleIncludeLayoutTables:

@@ -1325,8 +1325,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 // Gestures) bind to NVDA's unbound quick navigation scripts and to its
 // unbound globalCommands scripts (setting toggles, and commands that report
 // something or open a settings panel), to NVDA's default-bound commands
-// (preset.NVDABoundScripts, toggleIncludeLayoutTables among them) and which
-// default keys it unbinds ("None"), or is empty when none are bound.
+// (preset.NVDABoundScripts, toggleIncludeLayoutTables and activateLongDesc
+// among them) and which default keys it unbinds ("None"), or is empty when
+// none are bound.
 func nvdaGesturesGuide(gestures map[string]string) string {
 	ids := make([]string, 0, len(gestures))
 	for id := range gestures {
@@ -1388,7 +1389,7 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 			strings.Join(reports, "; ")+".")
 	}
 	if len(rebound) > 0 {
-		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that have keys of their own, as those keys do (browse mode's and table navigation's in browse mode only, the Elements List in focus mode too, global commands wherever the document doesn't keep the key); toggleIncludeLayoutTables, which NVDA has no key for, includes or leaves out layout tables in browse mode, saying \"layout tables on\" / \"layout tables off\": "+
+		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that have keys of their own, as those keys do (browse mode's and table navigation's in browse mode only, the Elements List in focus mode too, global commands wherever the document doesn't keep the key); toggleIncludeLayoutTables, which NVDA has no key for, includes or leaves out layout tables in browse mode, saying \"layout tables on\" / \"layout tables off\", and activateLongDesc, which NVDA has no key for either, says \"No long description\" in browse mode (Chrome gives NVDA no long description to show): "+
 			strings.Join(rebound, "; ")+".")
 	}
 	if len(unbound) > 0 {

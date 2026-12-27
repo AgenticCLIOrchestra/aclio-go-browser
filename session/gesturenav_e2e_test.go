@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -153,6 +154,27 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 	browseStep(t, b, press("NVDA+Shift+Space"), press("NVDA+Space"))
 	if nvda, _, _ := browseStep(t, b, press("j")); len(nvda) != 0 {
 		t.Errorf("j in focus mode: NVDA %q", nvda)
+	}
+
+	// browseMode's activateLongDesc, which NVDA ships with no key, bound in
+	// Gestures: in browse mode it says "No long description", even on an
+	// image with longdesc (Chrome never gives NVDA State.HASLONGDESC), and
+	// input help gives its description; in focus mode it doesn't run (no
+	// ignoreTreeInterceptorPassThrough). VoiceOver hears nothing of it.
+	do(t, b, js(`document.body.innerHTML = '<p><img alt="Chart" longdesc="/chart-description" src="`+gif1x1+`"></p>'`))
+	s.Gestures = map[string]string{"kb:NVDA+shift+l": "activateLongDesc"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+l")); !reflect.DeepEqual(nvda, []string{"No long description"}) || len(vo) != 0 {
+		t.Errorf("activateLongDesc: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("NVDA+1"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+l")); !reflect.DeepEqual(nvda, []string{"NVDA plus shift plus l", "Shows the long description at this position if one is found."}) {
+		t.Errorf("input help, activateLongDesc: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+1"), nvdaMode(action.NVDAModeFocus))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+l")); slices.Contains(nvda, "No long description") {
+		t.Errorf("activateLongDesc in focus mode: NVDA %q", nvda)
 	}
 }
 

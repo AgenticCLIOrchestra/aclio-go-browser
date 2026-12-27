@@ -299,7 +299,8 @@ func TestInputGesturesDialog(t *testing.T) {
 // NVDA's default-bound commands in the Input Gestures dialog: listed under
 // their categories with their default gestures, their descriptions those
 // input help gives; removing a default saves it as "None" (OK), adding it
-// back drops the "None"; toggleIncludeLayoutTables is listed, with none.
+// back drops the "None"; toggleIncludeLayoutTables and activateLongDesc are
+// listed, with none.
 func TestInputGesturesDialogDefaults(t *testing.T) {
 	for _, s := range preset.NVDABoundScripts() {
 		if got := boundScriptDoc(nil, s); got != s.Doc {
@@ -346,6 +347,7 @@ func TestInputGesturesDialogDefaults(t *testing.T) {
 		"toggleVirtualBufferPassThrough": {"kb:nvda+space"},
 		"dateTime":                       {"kb:f12+nvda"},
 		preset.NVDALayoutTablesScript:    nil,
+		preset.NVDALongDescScript:        nil,
 	} {
 		cat, sc := script(name)
 		if sc == nil {
@@ -361,6 +363,9 @@ func TestInputGesturesDialogDefaults(t *testing.T) {
 	}
 	if cat, sc := script(preset.NVDALayoutTablesScript); cat != "Browse mode" || sc.display != "Toggles on and off the inclusion of layout tables in browse mode" {
 		t.Errorf("toggleIncludeLayoutTables: %q under %q", sc.display, cat)
+	}
+	if cat, sc := script(preset.NVDALongDescScript); cat != "Browse mode" || sc.display != "Shows the long description at this position if one is found." {
+		t.Errorf("activateLongDesc: %q under %q", sc.display, cat)
 	}
 	if cat, _ := script("dateTime"); cat != "System status" {
 		t.Errorf("dateTime under %q", cat)

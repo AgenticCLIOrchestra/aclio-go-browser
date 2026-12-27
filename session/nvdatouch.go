@@ -543,8 +543,8 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 		return msg("NVDA's hover up does something only on a touch keyboard, and touch typing mode is off (a key there takes a double tap): nothing happened.")
 	case touchBound:
 		ran = "NVDA ran " + script.bound.Script + ", the script NVDASettings.Gestures binds this touch gesture to. "
-		if script.bound.Script == preset.NVDALayoutTablesScript {
-			return msg(strings.Replace(toggleLayoutTables(a, st), "binds this key to", "binds this touch gesture to", 1))
+		if keylessScript(script.bound.Script) {
+			return msg(strings.Replace(runKeylessScript(a, st, script.bound.Script), "binds this key to", "binds this touch gesture to", 1))
 		}
 		script = nvdaTouchScript{kind: touchKey, key: keyText(defaultGestureKey(script.bound.Gestures[0]))}
 	case touchChangeMode:

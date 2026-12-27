@@ -10,8 +10,9 @@ import (
 // NVDA's scripts that it ships with a key (their class's __gestures or
 // @script gesture), whose feature the simulation runs, which
 // NVDASettings.Gestures can give another key or unbind (a default gesture
-// mapped to "None", as gestures.ini does), and toggleIncludeLayoutTables,
-// which documentBase ships without one. They are browse mode's
+// mapped to "None", as gestures.ini does), and toggleIncludeLayoutTables
+// and activateLongDesc, which documentBase and browseMode ship without one.
+// They are browse mode's
 // (browseMode.BrowseModeTreeInterceptor: its quick navigation letters, the
 // Elements List, …), the document's table navigation
 // (documentBase.DocumentWithTableNavigation), cursorManager's find
@@ -39,7 +40,7 @@ const (
 )
 
 // NVDABoundScript is one of NVDA's default-bound scripts (or
-// toggleIncludeLayoutTables).
+// toggleIncludeLayoutTables or activateLongDesc).
 type NVDABoundScript struct {
 	// Script is its name as gestures.ini names it, without "script_":
 	// "elementsList", "nextHeading", "dateTime".
@@ -53,7 +54,8 @@ type NVDABoundScript struct {
 	// Doc is its description, in English, word for word.
 	Doc string
 	// Gestures are its default gestures, as NVDA's source binds them
-	// ("kb:NVDA+f7"); none for toggleIncludeLayoutTables.
+	// ("kb:NVDA+f7"); none for toggleIncludeLayoutTables and
+	// activateLongDesc.
 	Gestures []string
 	// Focus is set for a browse mode script NVDA runs in focus mode too
 	// (ignoreTreeInterceptorPassThrough: elementsList).
@@ -82,6 +84,13 @@ var nvdaQuickNavDefaults = []struct{ item, key, what string }{
 // that toggles documentFormatting.includeLayoutTables
 // (NVDASettings.IncludeLayoutTables).
 const NVDALayoutTablesScript = "toggleIncludeLayoutTables"
+
+// NVDALongDescScript is browse mode's script NVDA ships with no key
+// (BrowseModeDocumentTreeInterceptor.script_activateLongDesc) that shows
+// the long description of a control at the caret with State.HASLONGDESC,
+// saying "No long description" otherwise. Only MS Word's objects set that
+// state, never Chrome's over IA2, so in a page it always says that.
+const NVDALongDescScript = "activateLongDesc"
 
 // NVDABoundScripts are the scripts above, browse mode's first, then the
 // document's, then globalCommands', each in its class's order.
@@ -112,6 +121,7 @@ var NVDABoundScripts = sync.OnceValue(func() []NVDABoundScript {
 		"When off, these keys are passed to the application", false, "kb:NVDA+shift+space")
 	browse("elementsList", "Lists various types of elements in this document", true, "kb:NVDA+f7")
 	browse("activatePosition", "Activates the current object in the document", false, "kb:enter", "kb:numpadEnter", "kb:space")
+	browse(NVDALongDescScript, "Shows the long description at this position if one is found.", false)
 	browse("moveToStartOfContainer", "Moves to the start of the container element, such as a list or table", false, "kb:shift+,")
 	browse("movePastEndOfContainer", "Moves past the end of the container element, such as a list or table", false, "kb:,")
 	browse("toggleScreenLayout", "Toggles on and off if the screen layout is preserved while rendering the document content", false, "kb:NVDA+v")
