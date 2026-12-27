@@ -1017,7 +1017,7 @@ func voiceOverTrackpadDiffGuide(p preset.Preset) string {
 		lines = append(lines, `The scroll gesture moves content instead of the scroll bar: each three-finger flick scrolls the opposite way, the content following the finger (threeFingerFlickDown scrolls the page up, threeFingerFlickUp down, threeFingerFlickRight left, threeFingerFlickLeft right).`)
 	}
 	if p.VoiceOverTrackpadAutoSelect {
-		lines = append(lines, `VoiceOver automatically selects items in lists and tables: a touch, tap or drag on an option, row, grid cell or tree item of a list box, grid, tree grid or tree also selects it as the finger lifts (a click, as VO+Return; a Command-click adding it while VO+Command+Return's multiple selection is on there), the page's change heard as any. Flicks and VO keys don't select.`)
+		lines = append(lines, `VoiceOver automatically selects items in lists and tables: a touch, tap or drag on an option, row, grid cell or tree item itself (not a control such as a link inside it) of a list box, grid, tree grid or tree also selects it as the finger lifts (a click, as VO+Return; a Command-click adding it while VO+Command+Return's multiple selection is on there), the page's change heard as any. Flicks and VO keys don't select.`)
 	}
 	if p.VoiceOverTrackpadPauseSpeech {
 		lines = append(lines, `VoiceOver pauses speech when the finger isn't touching the trackpad: what a drag says is paused as its finger lifts, unheard unless the next touch, drag or twoFingerTap resumes it before VoiceOver says anything new (a resuming drag pauses it again as it lifts; new speech, a wait or the end of the actions drops it).`)

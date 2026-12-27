@@ -191,9 +191,18 @@ func voTrackpadAutoSelect(a *announcer) (string, error) {
 	if it < 0 || n != it || !voMultiSelectable(t, it, c) || voHoldsControl(t, it) {
 		return "", nil
 	}
+	// voLocate maps a focused link in a grid cell to the cell itself, so
+	// check the node the cursor is really on too.
+	cur := voCursorOf(a)
+	if i, ok := t.byBackend[cur.focus]; ok && cur.focus != 0 && voWithin(t, i, it) {
+		return "", nil
+	}
+	if i, ok := t.byID[cur.item]; ok && cur.item != "" && voWithin(t, i, it) {
+		return "", nil
+	}
 	what := voMultiContainers[t.nodes[c].role]
 	var mods []string
-	if cur := voCursorOf(a); cur.multi == t.nodes[c].id {
+	if cur.multi == t.nodes[c].id {
 		if t.nodes[it].selected {
 			return " It is already selected in the " + what + ", where VoiceOver is selecting multiple items, so \"Automatically select items in lists and tables\" left it as it was.", nil
 		}

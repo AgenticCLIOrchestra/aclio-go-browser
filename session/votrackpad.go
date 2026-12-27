@@ -373,7 +373,7 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 // VoiceOver cursor or, if there isn't an item, play a sound effect to
 // indicate a blank area", with the Trackpad Options
 // (votrackpadoptions.go): a touch or drag resumes the speech a drag's lift
-// paused instead, a drag's speech is paused as the finger lifts with "Pause
+// paused instead (a resuming drag pauses it again as its own finger lifts), a drag's speech is paused as the finger lifts with "Pause
 // speech when not touching the trackpad" on, and an item of a list or table
 // is selected as the finger lifts with "Automatically select items in lists
 // and tables" on. pt is voBeforePauseTap's, taken before the gesture cut

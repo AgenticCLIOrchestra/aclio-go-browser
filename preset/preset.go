@@ -589,7 +589,8 @@ type Preset struct {
 	// Trackpad Options > "Pause speech when not touching the trackpad", for
 	// a preset that allows the voGesture action: a drag's speech is paused as
 	// its finger lifts (as a two-finger tap pauses it), and resumed by the
-	// next touch, drag or two-finger tap before VoiceOver says anything new.
+	// next touch, drag (which pauses it again as it lifts) or two-finger tap
+	// before VoiceOver says anything new.
 	// Apple states no default; the zero value is off (low confidence). NVDA
 	// is unaffected.
 	VoiceOverTrackpadPauseSpeech bool
