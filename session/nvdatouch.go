@@ -544,7 +544,7 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 	case touchBound:
 		ran = "NVDA ran " + script.bound.Script + ", the script NVDASettings.Gestures binds this touch gesture to. "
 		if keylessScript(script.bound.Script) {
-			return msg(strings.Replace(runKeylessScript(a, st, script.bound.Script), "binds this key to", "binds this touch gesture to", 1))
+			return msg(runKeylessScript(a, st, script.bound.Script, "touch gesture"))
 		}
 		script = nvdaTouchScript{kind: touchKey, key: keyText(defaultGestureKey(script.bound.Gestures[0]))}
 	case touchChangeMode:

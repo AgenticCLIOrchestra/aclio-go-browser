@@ -88,8 +88,9 @@ const NVDALayoutTablesScript = "toggleIncludeLayoutTables"
 // NVDALongDescScript is browse mode's script NVDA ships with no key
 // (BrowseModeDocumentTreeInterceptor.script_activateLongDesc) that shows
 // the long description of a control at the caret with State.HASLONGDESC,
-// saying "No long description" otherwise. Only MS Word's objects set that
-// state, never Chrome's over IA2, so in a page it always says that.
+// saying "No long description" otherwise. NVDA's buffer sets it from an
+// IAccessibleAction named showlongdesc (gecko_ia2), which Chromium never
+// exposes, so in Chrome it always says that.
 const NVDALongDescScript = "activateLongDesc"
 
 // NVDABoundScripts are the scripts above, browse mode's first, then the

@@ -1334,7 +1334,7 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var binds, globals, reports, rebound, unbound, touch []string
+	var binds, globals, reports, rebound, unbound, touch, notes []string
 	for _, id := range ids {
 		if preset.IsNVDATouchGestureID(id) {
 			if s, ok := preset.NVDABoundScriptOf(gestures[id]); ok {
@@ -1364,6 +1364,12 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 			continue
 		} else if s, ok := preset.NVDABoundScriptOf(script); ok {
 			rebound = append(rebound, fmt.Sprintf("%s: %s (%s)", name, s.Doc, script))
+			switch script {
+			case preset.NVDALayoutTablesScript:
+				notes = append(notes, `toggleIncludeLayoutTables, which NVDA has no key for, includes or leaves out layout tables in browse mode, saying "layout tables on" / "layout tables off"`)
+			case preset.NVDALongDescScript:
+				notes = append(notes, `activateLongDesc, which NVDA has no key for, says "No long description" in browse mode (Chrome gives NVDA no long description to show)`)
+			}
 			continue
 		} else if script == preset.NVDAUnbind {
 			unbound = append(unbound, name)
@@ -1389,7 +1395,11 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 			strings.Join(reports, "; ")+".")
 	}
 	if len(rebound) > 0 {
-		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that have keys of their own, as those keys do (browse mode's and table navigation's in browse mode only, the Elements List in focus mode too, global commands wherever the document doesn't keep the key); toggleIncludeLayoutTables, which NVDA has no key for, includes or leaves out layout tables in browse mode, saying \"layout tables on\" / \"layout tables off\", and activateLongDesc, which NVDA has no key for either, says \"No long description\" in browse mode (Chrome gives NVDA no long description to show): "+
+		intro := "Keys bound in NVDA's Input Gestures run NVDA commands that have keys of their own, as those keys do (browse mode's and table navigation's in browse mode only, the Elements List in focus mode too, global commands wherever the document doesn't keep the key)"
+		if len(notes) > 0 {
+			intro += "; " + strings.Join(notes, "; ")
+		}
+		out = append(out, intro+": "+
 			strings.Join(rebound, "; ")+".")
 	}
 	if len(unbound) > 0 {

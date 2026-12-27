@@ -2409,7 +2409,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// activateLongDesc, bound in Gestures: the browse mode document asks its
 	// user bindings first.
 	if script, ok := boundKeylessScript(a, st, pressed, mode); ok && !remapped && !st.touchKey {
-		return handled(runKeylessScript(a, st, script))
+		return handled(runKeylessScript(a, st, script, "key"))
 	}
 	if unbound {
 		// A user binding written as kb: works in every layout (a key

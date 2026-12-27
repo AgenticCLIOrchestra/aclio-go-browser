@@ -125,38 +125,38 @@ func boundKeylessScript(a *announcer, st *nvdaState, pressed key, mode action.NV
 
 // runKeylessScript runs script, one of keylessScript's. It returns the
 // result for the agent.
-func runKeylessScript(a *announcer, st *nvdaState, script string) string {
+func runKeylessScript(a *announcer, st *nvdaState, script, input string) string {
 	if script == preset.NVDALongDescScript {
-		return activateLongDesc(a)
+		return activateLongDesc(a, input)
 	}
-	return toggleLayoutTables(a, st)
+	return toggleLayoutTables(a, st, input)
 }
 
 // activateLongDesc is browseMode's script_activateLongDesc: it looks for a
 // control field with State.HASLONGDESC around the caret's character and
 // shows its long description, or says "No long description"
-// (ui.message). Only MS Word's objects (NVDAObjects/window/winword.py) set
-// that state; NVDA's IAccessible2 code for Chrome never does (Chromium
-// exposes no long description action), so in a page it always says that,
+// (ui.message). MS Word's and MSHTML's objects set
+// that state; NVDA's buffer sets it from an IAccessibleAction named
+// showlongdesc (gecko_ia2), which Chromium never exposes, so in a page it always says that,
 // whatever longdesc or aria-details the page has. It returns the result for
 // the agent.
-func activateLongDesc(a *announcer) string {
+func activateLongDesc(a *announcer, input string) string {
 	messageNVDA(a, tr(a, "No long description"))
-	return "NVDA ran activateLongDesc, the script NVDASettings.Gestures binds this key to: no control at the caret has a long description NVDA can show (Chrome never reports one to NVDA), so it said \"No long description\". The key didn't reach the page."
+	return "NVDA ran activateLongDesc, the script NVDASettings.Gestures binds this " + input + " to: no control at the caret has a long description NVDA can show (Chromium exposes no showlongdesc action, so Chrome never reports one to NVDA), so it said \"No long description\". The " + input + " didn't reach the page."
 }
 
 // toggleLayoutTables is documentBase's script_toggleIncludeLayoutTables:
 // it flips documentFormatting.includeLayoutTables and says its new state
 // (ui.message). It returns the result for the agent.
-func toggleLayoutTables(a *announcer, st *nvdaState) string {
+func toggleLayoutTables(a *announcer, st *nvdaState, input string) string {
 	s := &st.settings
 	s.IncludeLayoutTables = !s.IncludeLayoutTables
 	if s.IncludeLayoutTables {
 		messageNVDA(a, tr(a, "layout tables on"))
-		return "NVDA ran toggleIncludeLayoutTables, the script NVDASettings.Gestures binds this key to: browse mode now treats layout tables as tables (IncludeLayoutTables on). The key didn't reach the page."
+		return "NVDA ran toggleIncludeLayoutTables, the script NVDASettings.Gestures binds this " + input + " to: browse mode now treats layout tables as tables (IncludeLayoutTables on). The " + input + " didn't reach the page."
 	}
 	messageNVDA(a, tr(a, "layout tables off"))
-	return "NVDA ran toggleIncludeLayoutTables, the script NVDASettings.Gestures binds this key to: browse mode reads layout tables as plain text again (IncludeLayoutTables off). The key didn't reach the page."
+	return "NVDA ran toggleIncludeLayoutTables, the script NVDASettings.Gestures binds this " + input + " to: browse mode reads layout tables as plain text again (IncludeLayoutTables off). The " + input + " didn't reach the page."
 }
 
 // boundScriptDoc is s's description in loc, as input help and the Input
