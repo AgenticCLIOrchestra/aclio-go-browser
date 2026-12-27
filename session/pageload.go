@@ -624,6 +624,7 @@ func voPageLoad(a *announcer, js string) {
 	cur.window = nil // in the new document, out of Chrome's window (vowindow.go)
 	voLeaveAlert(a)  // and off a notification alert, which stays shown (voalert.go)
 	voStopControl(cur)
+	voClearGran(cur)       // the granularity Command-drag set went with its item
 	voStopMultiSelect(cur) // its list went with the old document
 	cur.mark = 0           // and the item marked for drag and drop (vodragdrop.go)
 	a.vo.dropHotSpot = false

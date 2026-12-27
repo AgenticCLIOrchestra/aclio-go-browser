@@ -443,11 +443,11 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 	both("Escape")
 	like(action.VOGestureTwoFingerDoubleTapBottom, "VO+D", []string{}, "to the Dock")
-	// Command-drag, the granularity change, does nothing outside a text
-	// field VoiceOver interacts with, and says so.
+	// Command-drag, the granularity change, does nothing off a text field
+	// or text element (here the cursor is in the Dock), and says so.
 	cmdDrag := action.Action{Type: action.TypeVOGesture, Data: action.VOGesture{Gesture: action.VOGestureDrag, Modifier: action.VOGestureModifierCommand}}
-	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "only a text field VoiceOver is interacting with is simulated") {
-		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying only a text field VoiceOver interacts with is simulated", vo, nvda, results)
+	if nvda, vo, results := browseStep(t, gest, cmdDrag); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "granularity") || !strings.Contains(results[0], "isn't on a text field or text element") {
+		t.Errorf("Command+drag: VoiceOver %q, NVDA %q, results %q; want nothing said, the result saying the cursor isn't on a text field or text element", vo, nvda, results)
 	}
 	if got := takePageKeys(t, gest); len(got) != 0 {
 		t.Errorf("the page got %q from the menu gestures, want nothing", got)
@@ -482,7 +482,16 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		{voGesture(action.VOGestureFlickLeft), []string{"now"}, "previous word"},
 		{cmdDrag, []string{"Line"}, "by line now"},
 		{voGesture(action.VOGestureTwoFingerFlickLeft), []string{voSoundStopInteracting, "out of text entry area"}, "stopped interacting"},
-		{cmdDrag, []string{}, "only a text field VoiceOver is interacting with is simulated"},
+		// Not interacting, the cursor still on the field: the granularity
+		// stays the cursor's, Command-drag steps on, and the flicks read
+		// the field's text from the caret (focused; at its start).
+		{cmdDrag, []string{"Sentence"}, "by sentence now, without interacting"},
+		{voGesture(action.VOGestureFlickRight), []string{"Hi there."}, "next sentence of the text field"},
+		{voGesture(action.VOGestureFlickRight), []string{"Bye now."}, "next sentence of the text field"},
+		{voGesture(action.VOGestureFlickLeft), []string{"Hi there."}, "previous sentence of the text field"},
+		{voGesture(action.VOGestureFlickLeft), []string{voSoundBoundary}, "no previous sentence"},
+		{cmdDrag, []string{"Paragraph"}, "by paragraph now, without interacting"},
+		{voGesture(action.VOGestureFlickRight), []string{"Second line"}, "next paragraph of the text field"},
 	} {
 		nvda, vo, results := browseStep(t, gest, c.act)
 		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
@@ -491,6 +500,54 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 	if got := takePageKeys(t, gest); len(got) != 0 {
 		t.Errorf("the page got %q from the text field gestures, want nothing", got)
+	}
+	// On a paragraph's text under the cursor (no interacting), Command-drag
+	// steps the granularity too, and the flicks read the paragraph's text
+	// by it from the item's start, the cursor staying on the item; the
+	// cursor leaving the item moves it by item again.
+	do(t, gest, js(`document.body.innerHTML = '<p>Hi there. Bye now.<br>Second line</p><p>After</p>'`))
+	browseStep(t, gest)
+	TakeAnnouncements(gest)
+	if nvda, vo, _ := browseStep(t, gest, press("VO+ArrowRight")); len(nvda) != 0 || len(vo) == 0 || vo[0] != "Hi there. Bye now." {
+		t.Errorf("VO+ArrowRight onto the paragraph: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	for _, c := range []struct {
+		act    action.Action
+		want   []string
+		result string
+	}{
+		{cmdDrag, []string{"Line"}, "text element (its paragraph's text) under its cursor by line now"},
+		{voGesture(action.VOGestureFlickRight), []string{"Hi there. Bye now."}, "next line of the text"},
+		{voGesture(action.VOGestureFlickRight), []string{"Second line"}, "next line of the text"},
+		{voGesture(action.VOGestureFlickRight), []string{voSoundBoundary}, "no next line"},
+		{cmdDrag, []string{"Sentence"}, "by sentence now"},
+		{voGesture(action.VOGestureFlickLeft), []string{"Bye now."}, "previous sentence of the text"},
+		{voGesture(action.VOGestureFlickLeft), []string{"Hi there."}, "previous sentence of the text"},
+		{cmdDrag, []string{"Paragraph"}, "by paragraph now"},
+		{voGesture(action.VOGestureFlickRight), []string{voSoundBoundary}, "no next paragraph"},
+		{cmdDrag, []string{"Word"}, "by word now"},
+		{voGesture(action.VOGestureFlickRight), []string{"Hi"}, "next word of the text"},
+		{voGesture(action.VOGestureFlickRight), []string{"there"}, "next word of the text"},
+		{cmdDrag, []string{"Line"}, "by line now"},
+	} {
+		nvda, vo, results := browseStep(t, gest, c.act)
+		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("paragraph %v: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, a result with %q", c.act.Data, nvda, vo, results, c.want, c.result)
+		}
+	}
+	// Off the item (the text after the paragraph's line break is an item of
+	// its own) and back, the flicks move by item again.
+	if nvda, vo, _ := browseStep(t, gest, press("VO+ArrowRight")); len(nvda) != 0 || !sameSpeech(vo, []string{"Second line"}) {
+		t.Errorf("VO+ArrowRight off the item: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickLeft)); len(nvda) != 0 || len(vo) == 0 || vo[0] != "Hi there. Bye now." || len(results) != 1 || strings.Contains(results[0], "Command-drag") {
+		t.Errorf("flickLeft back onto the item: VoiceOver %q, NVDA %q, results %q; want the cursor moved by item", vo, nvda, results)
+	}
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickRight)); len(nvda) != 0 || !sameSpeech(vo, []string{"Second line"}) || len(results) != 1 || strings.Contains(results[0], "Command-drag") {
+		t.Errorf("flickRight from the item: VoiceOver %q, NVDA %q, results %q; want the cursor moved by item", vo, nvda, results)
+	}
+	if got := takePageKeys(t, gest); len(got) != 0 {
+		t.Errorf("the page got %q from the paragraph gestures, want nothing", got)
 	}
 
 	// VoiceOver Utility's Commands > Trackpad Options, on a tall page with a

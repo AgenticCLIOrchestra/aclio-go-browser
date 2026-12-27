@@ -1,6 +1,7 @@
 package session
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -53,7 +54,10 @@ import (
 //     next / previous line, sentence or paragraph from VoiceOver's position
 //     as VO-L, VO-S or VO-P reads it (voTextGranStep). The VO arrows keep
 //     to words and lines (low confidence: Apple doesn't say whether the
-//     gesture changes them too).
+//     gesture changes them too). The granularity is the cursor's, kept on
+//     its item (voCursor.gran): stopping interaction keeps it, and it takes
+//     a text field or text element the cursor is on without interacting
+//     too (voItemGranStep).
 //
 // VO-L, VO-P, VO-S, VO-W and VO-C on a text field (cpvokys06: "Read the line
 // in the VoiceOver cursor", …) read its text, not its label
@@ -76,10 +80,6 @@ type voTextPos struct {
 	read    bool
 	at, end int
 	line    bool
-	// gran is the reading granularity Command-drag set for the flicks
-	// right / left, an index of voGranularities (0, word, at the start of
-	// each interaction with the field).
-	gran int
 	// selecting is set between VO-Return's start and stop of a text
 	// selection, anchored at [selAt, selEnd), the unit read when it started.
 	selecting     bool
@@ -153,6 +153,13 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		voStopControl(cur) // the cursor has left the control
 	}
 	el := voElementOf(t, item)
+	if cur.control == "" && plain && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && a.vo != nil && a.vo.flick {
+		// A flick right / left on a text field or text element Command-drag
+		// set a granularity on reads its text by it, not by item.
+		if _, ok := voGranOf(cur, t.nodes[item].id); ok {
+			return voItemGranStep(a, t, item, cur, k.base == "ArrowRight")
+		}
+	}
 	if cur.control == "" {
 		if !shiftOnly || k.base != "ArrowDown" || item < 0 || voTreeKind(t, item) == voGroup {
 			return nil, false, nil
@@ -204,7 +211,7 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		// Actions menu's Increment.
 		processLocked(a)
 		return handled("VoiceOver " + map[bool]string{true: "increased", false: "decreased"}[act == voIncrementAction] + " the control's value (Chromium's " + voWords[string(act)] + " action); the new value is heard as any value change (nothing when it was at its limit). " + voHandled)
-	case plain && (k.base == "ArrowRight" || k.base == "ArrowLeft") && kind == voTextControl && a.vo != nil && a.vo.flick && voGranularities[cur.text.gran] != "w":
+	case plain && (k.base == "ArrowRight" || k.base == "ArrowLeft") && kind == voTextControl && a.vo != nil && a.vo.flick && voGranularities[voGranAt(cur, cur.control)] != "w":
 		// A flick right / left reads by the granularity Command-drag set.
 		return voTextGranStep(a, t, el, cur, k.base == "ArrowRight")
 	case plain && arrow && kind == voTextControl:
@@ -440,12 +447,14 @@ func voTextStep(a *announcer, t *voTree, el int, cur *voCursor, base string) (*s
 }
 
 // voGranularities are the reading granularities Command-drag steps through
-// in a text field VoiceOver interacts with (Apple's "Standard trackpad
-// gestures", Text: "Change the granularity with which VoiceOver reads text
-// (by word, line, sentence, or paragraph)"; the row's gesture is "in a text
-// field or while interacting with a text element"), in that order, wrapping
-// round. That the flicks read by it is low confidence (Apple's row names no
-// flick; flickRight / flickLeft are "Move the VoiceOver cursor to the next /
+// (Apple's "Standard trackpad gestures", Text: "Change the granularity with
+// which VoiceOver reads text (by word, line, sentence, or paragraph)"; the
+// row's gesture is "in a text field or while interacting with a text
+// element"), in that order, wrapping round: in a text field VoiceOver
+// interacts with, and in a text field or a text element (a static text or
+// paragraph) the cursor is on without interacting (voCursor.gran). That
+// the flicks read by it is low confidence (Apple's row names no flick;
+// flickRight / flickLeft are "Move the VoiceOver cursor to the next /
 // previous item"): they are the gestures that step through text.
 // Each is the VO-W, VO-L, VO-S or VO-P command (voTextUnits) whose reading
 // (voFieldTextUnit) the flicks right / left reuse; its name, said as it is
@@ -456,13 +465,55 @@ var voGranularities = []string{"w", "l", "s", "p"}
 // voGranularityWords are the voWords keys of voGranularities' names.
 var voGranularityWords = map[string]string{"w": "granularityWord", "l": "granularityLine", "s": "granularitySentence", "p": "granularityParagraph"}
 
-// voGranularitySpans are the lines, sentences or paragraphs (cmd: "l", "s",
-// "p") of ft, as rune offsets [start, end), in order. A paragraph runs from
-// after a line break to the next one, as VO-P reads it; its sentences are
-// VO-S's, an empty paragraph having none.
+// voGranOf is the granularity (an index of voGranularities) Command-drag
+// set on the item with accessibility node id id, and whether it set one
+// there: the cursor keeps one, for its item (voCursor.gran).
+func voGranOf(cur *voCursor, id string) (int, bool) {
+	if cur.granItem == "" || cur.granItem != id {
+		return 0, false
+	}
+	return cur.gran, true
+}
+
+// voGranAt is voGranOf's granularity, 0 (word) when none is set on id.
+func voGranAt(cur *voCursor, id string) int {
+	g, _ := voGranOf(cur, id)
+	return g
+}
+
+// voClearGran forgets the granularity Command-drag set and VoiceOver's
+// position in its item's text: the cursor left the item, which is read by
+// item again.
+func voClearGran(cur *voCursor) {
+	cur.gran, cur.granItem, cur.granText = 0, "", voTextPos{}
+}
+
+// voGranularityText reports whether the cursor's item n (its element el)
+// takes Command-drag without VoiceOver interacting with it: a text field
+// (Apple: "in a text field"), or a text element, a static text or a
+// paragraph ("a text element").
+func voGranularityText(a *announcer, t *voTree, n int) (field, ok bool) {
+	if voInteractKindOf(a, t, voElementOf(t, n)) == voTextControl {
+		return true, true
+	}
+	switch t.nodes[n].role {
+	case "StaticText", "paragraph":
+		return false, true
+	}
+	return false, false
+}
+
+// voGranularitySpans are the words, lines, sentences or paragraphs (cmd:
+// "w", "l", "s", "p") of ft, as rune offsets [start, end), in order. A word
+// is VO-W's (voWordSpans). A paragraph runs from after a line break to the
+// next one, as VO-P reads it; its sentences are VO-S's, an empty paragraph
+// having none.
 func voGranularitySpans(ft voFieldText, cmd string) [][2]int {
 	var out [][2]int
-	if cmd == "l" {
+	switch cmd {
+	case "w":
+		return voWordSpans(ft.text)
+	case "l":
 		for _, l := range ft.lines {
 			out = append(out, [2]int{l.start, l.end})
 		}
@@ -494,61 +545,133 @@ func voGranularitySpans(ft voFieldText, cmd string) [][2]int {
 }
 
 // voTextGranStep reads the next (forward) or previous line, sentence or
-// paragraph of text field el from cur's position in it, by the granularity
-// Command-drag set (cur.text.gran): a flick right / left. The unit is read
-// as VO-L, VO-S or VO-P reads it there ("blank" for an empty one); past
-// either end VoiceOver plays its boundary sound, as the VO arrows do.
+// paragraph of text field el VoiceOver interacts with, from cur's position
+// in it, by the granularity Command-drag set (voCursor.gran): a flick right
+// / left. The unit is read as VO-L, VO-S or VO-P reads it there ("blank"
+// for an empty one); past either end VoiceOver plays its boundary sound, as
+// the VO arrows do.
 func voTextGranStep(a *announcer, t *voTree, el int, cur *voCursor, forward bool) (*string, bool, error) {
+	ft := voFieldTextOf(a, t, el, &cur.text)
+	return voGranStep(a, ft, &cur.text, voGranularities[voGranAt(cur, cur.control)], 0, forward, false)
+}
+
+// voItemGranStep is a flick right / left on item n, a text field VoiceOver
+// doesn't interact with or a text element (voGranularityText) Command-drag
+// set a granularity on: it reads the next (forward) or previous unit of the
+// item's text by it, from VoiceOver's position in that text (cur.granText),
+// the cursor staying on the item. Before it read any, the position is where
+// the VO-W, VO-L, VO-S and VO-P readers read: a text field's caret when it
+// is focused, else the start of its text (voFieldTextCommand); a static
+// text's own start in its paragraph, which is its text (voParagraph, as
+// voTextCommand reads it). A flick forward then reads the unit there.
+func voItemGranStep(a *announcer, t *voTree, n int, cur *voCursor, forward bool) (*string, bool, error) {
 	handled := func(s string) (*string, bool, error) { return &s, true, nil }
-	p := &cur.text
-	cmd := voGranularities[p.gran]
-	unit := voTextUnits[cmd]
-	ft := voFieldTextOf(a, t, el, p)
+	cmd := voGranularities[voGranAt(cur, t.nodes[n].id)]
+	field, ok := voGranularityText(a, t, n)
+	if !ok {
+		return handled("VoiceOver's cursor isn't on a text field or text element: nothing was said. " + voHandled)
+	}
+	p := &cur.granText
+	if field {
+		el := voElementOf(t, n)
+		focused := t.nodes[el].backend != 0 && t.nodes[el].backend == voFocusID(a)
+		ft := voFieldTextRead(a, t, el, p, focused)
+		start := 0
+		if focused {
+			start = ft.caret
+		}
+		return voGranStep(a, ft, p, cmd, start, forward, false)
+	}
+	ft, start := voParagraphText(a, t, n, cmd == "l")
+	return voGranStep(a, ft, p, cmd, start, forward, true)
+}
+
+// voGranStep reads the next (forward) or previous unit cmd (VO-W, VO-L,
+// VO-S or VO-P's) of ft from VoiceOver's position p in it (start, a rune
+// offset, before it read any), and moves p to it: a text field's as
+// voFieldTextUnit reads it ("blank" for an empty one), a text element's
+// (para) as voTextCommand reads its paragraph. Past either end VoiceOver
+// plays its boundary sound, p staying.
+func voGranStep(a *announcer, ft voFieldText, p *voTextPos, cmd string, start int, forward, para bool) (*string, bool, error) {
+	handled := func(s string) (*string, bool, error) { return &s, true, nil }
+	what := "the text field"
+	if para {
+		what = "the text"
+	}
 	if !ft.ok {
-		return handled("VoiceOver couldn't read the text field's text: nothing was said. " + voHandled)
+		return handled("VoiceOver couldn't read " + what + ": nothing was said. " + voHandled)
 	}
 	if ft.protected {
 		return handled("The text field is a password field: VoiceOver doesn't reveal its text, and nothing was said. " + voHandled)
 	}
+	unit := voTextUnits[cmd]
 	dir := map[bool]string{true: "next", false: "previous"}[forward]
 	spans := voGranularitySpans(ft, cmd)
-	next := voGranularityNext(spans, *p, forward)
+	next := voGranularityNext(spans, *p, min(max(start, 0), len(ft.text)), forward)
+	if cmd == "w" && forward && p.read && p.line {
+		// After a line, sentence or paragraph, its own first word is next.
+		next = slices.IndexFunc(spans, func(w [2]int) bool { return w[0] >= p.at })
+	}
 	if next < 0 {
 		sayVO(a, voSoundBoundary)
 		edge := map[bool]string{true: "end", false: "start"}[forward]
-		return handled("There is no " + dir + " " + unit + " in the text field (VoiceOver is at the " + edge + " of its text): " + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + ", and its position stayed. " + voHandled)
+		return handled("There is no " + dir + " " + unit + " in " + what + " (VoiceOver is at the " + edge + " of its text): " + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + ", and its position stayed. " + voHandled)
 	}
 	s := spans[next]
-	p.read, p.at, p.end, p.line = true, s[0], s[1], true
-	said := voFieldTextUnit(a, ft, s[0], cmd, 0, false)
+	p.read, p.at, p.end, p.line = true, s[0], s[1], cmd != "w"
+	var said []string
+	switch {
+	case cmd == "w":
+		said = voiceOverWordText(voSpeechOf(a), ft.text[s[0]:s[1]])
+	case para:
+		said = voSplitTones(strings.TrimSpace(string(ft.text[s[0]:s[1]])))
+	default:
+		said = voFieldTextUnit(a, ft, s[0], cmd, 0, false)
+	}
 	if len(said) == 0 {
 		said = []string{"blank"}
 	}
 	sayVO(a, said...)
-	return handled("VoiceOver read the " + dir + " " + unit + " of the text field by the granularity Command-drag set, as VO+" + strings.ToUpper(cmd) + " reads it (its own position in the text; the caret didn't move). " + voHandled)
+	where := "its own position in the text; the caret didn't move"
+	if para {
+		where = "its own position in the text; the cursor stays on the item"
+	}
+	return handled("VoiceOver read the " + dir + " " + unit + " of " + what + " by the granularity Command-drag set, as VO+" + strings.ToUpper(cmd) + " reads it (" + where + "). " + voHandled)
 }
 
 // voGranularityNext is the index in spans (voGranularitySpans') of the unit
-// after (forward) or before VoiceOver's position p, -1 for none: from
-// before the text, the first unit forward and none back; else the unit
-// after or before the one p is in (the last starting at or before it).
-func voGranularityNext(spans [][2]int, p voTextPos, forward bool) int {
+// after (forward) or before VoiceOver's position p, -1 for none: before it
+// read any, from rune offset start, the unit start is in (or the first after
+// it) forward and the one before back; else the unit after or before the one
+// p is in (the last starting at or before it).
+func voGranularityNext(spans [][2]int, p voTextPos, start int, forward bool) int {
+	at := p.at
 	if !p.read {
-		if forward && len(spans) > 0 {
-			return 0
-		}
-		return -1
+		at = start
 	}
 	in := -1
 	for i, s := range spans {
-		if s[0] <= p.at {
+		if s[0] <= at {
 			in = i
 		}
 	}
-	next := in + 1
-	if !forward {
+	var next int
+	switch {
+	case !p.read && forward:
+		next = in + 1
+		if in >= 0 && at < spans[in][1] {
+			next = in
+		}
+	case !p.read:
 		next = in - 1
-		if in >= 0 && p.at >= spans[in][1] && p.at > spans[in][0] {
+		if in >= 0 && at >= spans[in][1] {
+			next = in // in no unit: the one before it
+		}
+	case forward:
+		next = in + 1
+	default:
+		next = in - 1
+		if in >= 0 && at >= spans[in][1] && at > spans[in][0] {
 			next = in // in no unit (an empty paragraph has no sentence): the one before it
 		}
 	}
@@ -556,6 +679,164 @@ func voGranularityNext(spans [][2]int, p voTextPos, forward bool) int {
 		return -1
 	}
 	return next
+}
+
+// voTextLineStartsJS is where the drawn lines of a text node start: for
+// each, the rune offset in its text with white space collapsed (as
+// collapseSpace has it) and the top of its first character; null for
+// anything but a text node.
+const voTextLineStartsJS = `function () {
+  if (!this || this.nodeType !== 3) return null;
+  return (` + voLineStartsOfJS + `)(this);
+}`
+
+// voLineStartsOfJS is the function of a text node voTextLineStartsJS applies.
+const voLineStartsOfJS = `function (t) {
+  const s = t.data, r = document.createRange(), out = [];
+  let ci = 0, last = null, space = false, started = false;
+  for (let i = 0; i < s.length; i++) {
+    if (/\s/.test(s[i])) { if (started) space = true; continue; }
+    if (space) { ci++; space = false; }
+    const w = s.codePointAt(i) > 0xffff ? 2 : 1;
+    r.setStart(t, i); r.setEnd(t, i + w);
+    const b = r.getClientRects();
+    if (b.length) {
+      const y = b[0].top;
+      if (last === null || Math.abs(y - last) > 2) out.push([ci, y]);
+      last = y;
+    }
+    started = true;
+    ci++;
+    i += w - 1;
+  }
+  return out;
+}`
+
+// voBlockLineStartsJS is, for an element, each of its text nodes with some
+// text, in order: the text with white space collapsed and the line starts of
+// voTextLineStartsJS, all in one call.
+const voBlockLineStartsJS = `function () {
+  const f = ` + voLineStartsOfJS + `;
+  const w = document.createTreeWalker(this, NodeFilter.SHOW_TEXT), out = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!/\S/.test(n.data)) continue;
+    out.push({d: n.data.replace(/\s+/g, " ").trim(), s: f(n)});
+  }
+  return out;
+}`
+
+type voBlockStart struct {
+	D string       `json:"d"`
+	S [][2]float64 `json:"s"`
+}
+
+// voBlockLineStarts is voBlockLineStartsJS for the element with
+// backendDOMNodeId id, nil when it can't be read.
+func voBlockLineStarts(a *announcer, id int) []voBlockStart {
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return nil
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var out []voBlockStart
+	if callOn(a, obj, voBlockLineStartsJS, &out) != nil {
+		return nil
+	}
+	return out
+}
+
+// voTextLineStarts is voTextLineStartsJS for the text node with
+// backendDOMNodeId id, nil when it can't be read.
+func voTextLineStarts(a *announcer, id int) [][2]float64 {
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return nil
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var out [][2]float64
+	if callOn(a, obj, voTextLineStartsJS, &out) != nil {
+		return nil
+	}
+	return out
+}
+
+// voParagraphText is the text of item n, a static text or paragraph, as the
+// flicks read it by a granularity (voItemGranStep): its paragraph as VO-P
+// reads it (voParagraph: "link" before a link's text), one paragraph laid
+// out in the lines its static texts are drawn on (a new line where a text
+// starts lower than the one before it ends, or wraps); and where n's own
+// text starts in it, in runes. Only the Line granularity looks at the lines,
+// so only with wrapped are they measured (a browser call per static text);
+// otherwise the paragraph is one line.
+func voParagraphText(a *announcer, t *voTree, n int, wrapped bool) (voFieldText, int) {
+	type seg struct{ node, at, lead int }
+	var segs []seg
+	add := func(node, at, lead int) { segs = append(segs, seg{node, at, lead}) }
+	var text string
+	at := 0
+	if nd, block := t.nodes[n], voBlock(t, n); block == n && nd.role != "link" && !voBlockRoles[nd.role] && !voGroupingNode(t, n) {
+		// As voParagraph: the item's own line, a run's word before it.
+		text = voItemLine(t, n)
+		if nd.role == "StaticText" {
+			add(n, max(len([]rune(text))-len([]rune(voStaticText(t, n))), 0), 0)
+		}
+	} else {
+		text, at = voParagraphSegs(t, block, n, add)
+	}
+	runes := []rune(strings.ReplaceAll(text, "\n", " "))
+	var wraps []int
+	last, have := 0.0, false
+	// The starts of every text under the block in one call, matched to the
+	// static texts in order by their text; one without a match is read alone.
+	var blockStarts []voBlockStart
+	if wrapped && len(segs) > 1 {
+		if bn := t.nodes[voBlock(t, n)]; bn.backend != 0 {
+			blockStarts = voBlockLineStarts(a, bn.backend)
+		}
+	}
+	scan := 0
+	for _, s := range segs {
+		nd := t.nodes[s.node]
+		if !wrapped || nd.backend == 0 {
+			continue
+		}
+		var starts [][2]float64
+		want := collapseSpace(nd.name)
+		for k := scan; k < len(blockStarts); k++ {
+			if blockStarts[k].D == want {
+				starts, scan = blockStarts[k].S, k+1
+				break
+			}
+		}
+		if starts == nil {
+			starts = voTextLineStarts(a, nd.backend)
+		}
+		if len(starts) == 0 {
+			continue
+		}
+		if voStaticText(t, s.node) != collapseSpace(nd.name) {
+			// Said otherwise ("space"): only where it starts is known.
+			starts = [][2]float64{{0, starts[0][1]}, {-1, starts[len(starts)-1][1]}}
+		}
+		for j, ls := range starts {
+			if ls[0] < 0 {
+				break
+			}
+			if j == 0 && have && math.Abs(ls[1]-last) <= 2 {
+				continue // on the line the text before it ends on
+			}
+			off := s.at + int(ls[0])
+			if j == 0 {
+				off = s.lead
+			}
+			if have && off > 0 && off < len(runes) {
+				wraps = append(wraps, off)
+			}
+			have = true
+		}
+		last = starts[len(starts)-1][1]
+	}
+	return voFieldText{text: runes, lines: fieldLines(runes, wraps), ok: true}, min(max(at, 0), len(runes))
 }
 
 // voTextSelect starts or stops VoiceOver's text selection (VO-Return) in text

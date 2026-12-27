@@ -51,18 +51,22 @@ import (
 // are the keys NumPad Commander maps to the same commands, run as it runs
 // them (voRunCommand). Command-drag ("Press Command while dragging your
 // finger around on the trackpad in a text field or while interacting with a
-// text element"), in a text field VoiceOver interacts with, steps the
-// granularity the flicks right / left read by: word, line, sentence,
-// paragraph, wrapping round (voGranularities, voTextGranStep in vocontrol.go).
-// Apple prints no words for it: VoiceOver says the unit's name ("Line"; low
-// confidence, voWords). That the flicks are what reads by the unit is low
-// confidence too: Apple's row names no flick (they are "Move the VoiceOver
-// cursor to the next / previous item"); they are the gestures that step
-// through text. Known gap: Apple also takes the gesture on a text element
-// under the cursor without interacting; it is accepted here only while
-// interacting (the granularity lives in voTextPos, which voStopControl
-// clears). Elsewhere it does nothing (voiceOverUserGesture says so), unless a
-// User command set assigns it.
+// text element"), on a text field or a text element (a static text or
+// paragraph) the VoiceOver cursor is on, interacting with it or not, steps
+// the granularity the flicks right / left read by: word, line, sentence,
+// paragraph, wrapping round (voGranularities in vocontrol.go). The
+// granularity is the cursor's, kept on its item (voCursor.gran): stopping
+// interaction keeps it, the cursor leaving the item moves by item again.
+// While VoiceOver interacts with a field the flicks read from its position
+// in the field (voTextGranStep); without interacting, from VoiceOver's own
+// position in the item's text, starting where VO-W, VO-L, VO-S and VO-P read
+// (a focused field's caret, a static text's start in its paragraph;
+// voItemGranStep). Apple prints no words for it: VoiceOver says the unit's
+// name ("Line"; low confidence, voWords). That the flicks are what reads by
+// the unit is low confidence too: Apple's row names no flick (they are "Move
+// the VoiceOver cursor to the next / previous item"); they are the gestures
+// that step through text. Elsewhere it does nothing (voiceOverUserGesture
+// says so), unless a User command set assigns it.
 
 // voTrackpadKind is what a gesture does.
 type voTrackpadKind int
@@ -362,8 +366,8 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 		// (two top double-taps aren't VO+M+M).
 		return voRunCommand(a, voCommand{key: cmd.key})
 	}
-	// A flick right / left reads a text field VoiceOver interacts with by
-	// the granularity Command-drag set (voControlKey), which its VO arrow
+	// A flick right / left reads a text field or text element by the
+	// granularity Command-drag set on it (voControlKey), which its VO arrow
 	// pressed on the keyboard doesn't.
 	flick := g == action.VOGestureFlickRight || g == action.VOGestureFlickLeft
 	a.vo.flick = flick
