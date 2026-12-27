@@ -38,6 +38,10 @@ type vbuf struct {
 	// voiceOver is set for VoiceOver's buffer (buildVoVbuf), which keeps
 	// math's children, where NVDA's has math as one field (see visit).
 	voiceOver bool
+	// modal is, in VoiceOver's own buffers (voBuf, voFindBuf), the node
+	// index plus one of the active aria-modal dialog VoiceOver is confined
+	// to (voActiveModal, voScope); 0 for none, and always in NVDA's.
+	modal int
 	// mathSpeech is MathCAT's speech for math node n, as NVDA speaks it
 	// where the math is read (see mathcat.go); nil when not given (math
 	// then says nothing more than its field).
@@ -145,7 +149,7 @@ func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang fu
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
 func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, spell bool) (*vbuf, error) {
-	return buildVbufFor(s, set, forceApp, contentLang, false, spell)
+	return buildVbufFor(s, set, forceApp, contentLang, false, spell, 0)
 }
 
 // buildVoVbuf is buildVbuf for VoiceOver, which walks the page by NVDA's
@@ -153,13 +157,16 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 // it (VoiceOver has the input as its focus), where NVDA's buffer has the
 // spin buttons as fields of their own (shadowfocus.go). spell adds Chrome's
 // own spell checker's markers, which Chromium on a Mac hands VoiceOver as
-// misspelled text (spellcheck.go).
-func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool) (*vbuf, error) {
-	return buildVbufFor(s, set, false, contentLang, true, spell)
+// misspelled text (spellcheck.go). modal is the backendDOMNodeId of the
+// active aria-modal dialog it is confined to (voActiveModal; 0 for none).
+func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool, modal int) (*vbuf, error) {
+	return buildVbufFor(s, set, false, contentLang, true, spell, modal)
 }
 
-// buildVbufFor is buildVbufAt, for VoiceOver when voiceOver is set.
-func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver, spell bool) (*vbuf, error) {
+// buildVbufFor is buildVbufAt, for VoiceOver when voiceOver is set, confined
+// to the active aria-modal dialog with backendDOMNodeId modal (0: none;
+// pageDOM.voModal).
+func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver, spell bool, modal int) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -191,6 +198,7 @@ func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bo
 	if readingFormatOn(set) {
 		dom.formats = textFormatsOf(s)
 	}
+	dom.voModal = modal
 	return vbufFromNodesFor(nodes, dom, set, forceApp, voiceOver), nil
 }
 
@@ -201,6 +209,10 @@ func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bo
 // addresses the tab has been to (for visited links); and the top
 // document's address (for same page links).
 type pageDOM struct {
+	// voModal is the backendDOMNodeId of the active aria-modal dialog
+	// VoiceOver is confined to (voActiveModal), 0 for none: VoiceOver's
+	// buffer starts there (its root and modal). NVDA's never has one.
+	voModal  int
 	display  map[int]string
 	current  map[int]string
 	password map[int]bool
@@ -763,6 +775,12 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 	}
 	assignTableCells(b)
 	root := docRoot(b, forceApp)
+	if n, ok := b.byBackend[dom.voModal]; ok && voiceOver && dom.voModal != 0 {
+		// Only the active aria-modal dialog, as Chromium on macOS gives
+		// VoiceOver (livemodal.go), focus on it or on an element around
+		// it (the body, once focus is lost) included.
+		root, b.modal = n, n+1
+	}
 	b.root = root
 	// A dialog or application inside the document (or inside another
 	// field) is a marker; categories are worked out once fields know

@@ -86,3 +86,108 @@ func liveModalAfterFocus(active int, f liveFocusMove) int {
 	}
 	return 0
 }
+
+// voModalGroup holds the objects voActiveModal resolves, released as it
+// returns.
+const voModalGroup = "aclio-vomodal"
+
+// voActiveModal is the backendDOMNodeId of the active aria-modal dialog
+// (a.modals, by Blink's rules above), 0 for none: the one VoiceOver's
+// cursor, find commands, Quick Nav, rotor, Item Chooser and spots are
+// confined to, as its live regions are (voPruned), since Chromium on macOS
+// prunes everything else from what VoiceOver gets. The page script gives
+// the element back while it is still shown and modal (its modal); the top
+// document's comes first, then each iframe's. NVDA, on Windows, isn't
+// confined: nothing calls it for NVDA.
+func voActiveModal(a *announcer) int {
+	if len(a.modals) == 0 || a.cdp == nil {
+		return 0
+	}
+	byDoc, err := json.Marshal(a.modals)
+	if err != nil {
+		return 0
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voModalGroup}) //nolint:errcheck // best-effort cleanup
+	var ev struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	_ = cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":  fmt.Sprintf("window.__aclioAnnouncer && window.__aclioAnnouncer.modal ? window.__aclioAnnouncer.modal(%s) : undefined", byDoc),
+		"objectGroup": voModalGroup,
+	}, &ev)
+	if id := voBackendOf(a, ev.Result.ObjectID); id != 0 {
+		return id
+	}
+	frames, _ := childFrames(a.cdp)
+	for _, f := range frames {
+		var doc struct {
+			Object struct {
+				ObjectID string `json:"objectId"`
+			} `json:"object"`
+		}
+		if cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": f.doc, "objectGroup": voModalGroup}, &doc) != nil || doc.Object.ObjectID == "" {
+			continue
+		}
+		ev.Result.ObjectID = ""
+		_ = cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+			"objectId": doc.Object.ObjectID,
+			"functionDeclaration": `function (byDoc) {
+  const a = this.defaultView && this.defaultView.__aclioAnnouncer;
+  return a && a.modal ? a.modal(byDoc) : undefined;
+}`,
+			"arguments":   []map[string]any{{"value": a.modals}},
+			"objectGroup": voModalGroup,
+		}, &ev)
+		if id := voBackendOf(a, ev.Result.ObjectID); id != 0 {
+			return id
+		}
+	}
+	return 0
+}
+
+// voBackendOf is the backendDOMNodeId of the node with CDP object id obj, 0
+// for none.
+func voBackendOf(a *announcer, obj string) int {
+	if obj == "" {
+		return 0
+	}
+	var desc struct {
+		Node struct {
+			BackendNodeID int `json:"backendNodeId"`
+		} `json:"node"`
+	}
+	if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": obj, "depth": 0}, &desc) != nil {
+		return 0
+	}
+	return desc.Node.BackendNodeID
+}
+
+// voConfineTree prunes VoiceOver's tree t to the subtree of node dialog (-1:
+// none), as Chromium on macOS does around the active aria-modal dialog
+// (IsBlockedByAriaModalDialog): the dialog and what is in it stay, and so
+// do the dialog's ancestors below the root, each with the one child on the
+// way to it but ignored (Chromium makes every object without the dialog as an
+// ancestor inert and ignored), so no landmark or group around the dialog is
+// spoken, visited or named in an "inside of a …" hint; every other subtree is
+// cut off, out of reach of the cursor (voLocate) and of every walk from the
+// root.
+func voConfineTree(t *voTree, dialog int) {
+	if dialog < 0 || dialog >= len(t.nodes) {
+		return
+	}
+	for c, p := dialog, t.nodes[dialog].parent; p >= 0; c, p = p, t.nodes[p].parent {
+		for _, o := range t.nodes[p].children {
+			if o != c {
+				t.nodes[o].parent = -1
+			}
+		}
+		t.nodes[p].children = []int{c}
+		if t.nodes[p].parent >= 0 {
+			t.nodes[p].ignored = true
+		}
+	}
+	clear(t.kinds) // worked out from the shape before, if anything was
+	clear(t.itemsOf)
+}

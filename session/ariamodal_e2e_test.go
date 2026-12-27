@@ -7,14 +7,17 @@ import (
 )
 
 // modalPage has live regions behind and inside an aria-modal dialog, and a
-// non-modal dialog, with helpers to update each.
+// non-modal dialog, with helpers to update each, and a heading behind the
+// aria-modal dialog and in it.
 const modalPage = `<!doctype html><title>Modal</title>
 <main>
+  <h1>Home</h1>
   <p id="zoom" role="status">Zoom 100%</p>
   <button id="open">Open</button>
   <button id="plain">Plain</button>
 </main>
 <div id="dlg" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+  <h2>Options</h2>
   <p id="inner" role="status"></p>
   <button id="close">Close</button>
 </div>
@@ -125,4 +128,110 @@ func TestE2EAriaModalLiveRegions(t *testing.T) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver %q", c.label, nvda, vo, wantNVDA, c.vo)
 		}
 	}
+}
+
+// With focus in an open aria-modal dialog, the VoiceOver cursor, its find
+// commands, single-key Quick Nav and VO+A stay in the dialog, as Chromium
+// on macOS prunes everything else from what VoiceOver gets (livemodal.go):
+// VO+ArrowRight / ArrowLeft play the boundary sound at its ends (the
+// dialog itself its first stop), VO+Command+Shift+H, Quick Nav B and 1
+// don't reach the heading and buttons behind it. Once it closes, they all
+// reach the page again.
+func TestE2EVoiceOverAriaModalCursor(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, modalPage), "/")
+	browseStep(t, b, click("#open")) // focus on #close
+	TakeAnnouncements(b)
+	options := []string{"Options", "heading level 2", "You are currently on a heading level 2, inside of a dialog."}
+	closeBtn := []string{"Close", "button", "You are currently on a button, inside of a dialog.", buttonHint}
+	voSteps(t, b, []voKeyStep{
+		{"VO+ArrowRight", []string{voSoundBoundary}},
+		{"VO+ArrowLeft", options},
+		{"VO+ArrowLeft", []string{"Settings", "dialog", "You are currently on a dialog.", "To enter this dialog, press Control-Option-Shift-Down Arrow."}},
+		{"VO+ArrowLeft", []string{voSoundBoundary}},
+		{"VO+Command+H", options},
+		{"VO+Command+Shift+H", []string{voSoundNotFound}},
+		{"VO+Command+J", closeBtn},
+		{"VO+Command+Shift+J", []string{voSoundNotFound}},
+		{"VO+Home", options},
+		{"VO+A", []string{"Options", "heading level 2", "Close", "button"}},
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"Shift+B", []string{voSoundNotFound}},
+		{"h", []string{"Heading not found"}},
+		{"Shift+H", options},
+		{"1", []string{voSoundNotFound}},
+		{"Shift+1", []string{voSoundNotFound}},
+		{"VO+Q", []string{"Single-Key Quick Nav off"}},
+	})
+	// Focus lost, to the body around the dialog: it stays the active one.
+	browseStep(t, b, js("document.activeElement.blur()"))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		// The cursor, with focus, is on no item: back from the end, the
+		// dialog's heading, not Home.
+		{"VO+Command+Shift+H", options},
+		{"VO+Command+Shift+H", []string{voSoundNotFound}},
+		{"VO+Command+Shift+B", []string{voSoundNotFound}},
+	})
+	// VO+End enters the dialog to its last item, focus following (NVDA says
+	// the focus change its own way, as before).
+	if _, vo, _ := browseStep(t, b, press("VO+End")); !reflect.DeepEqual(vo, append([]string{"Settings", "dialog", "with 2 items"}, closeBtn...)) {
+		t.Errorf("VO+End with focus lost: VoiceOver %q", vo)
+	}
+	voSteps(t, b, []voKeyStep{{"VO+ArrowRight", []string{voSoundBoundary}}})
+	// Closed: focus back on Open, the whole page is VoiceOver's again.
+	browseStep(t, b, click("#close"))
+	TakeAnnouncements(b)
+	home := []string{"Home", "heading level 1", "You are currently on a heading level 1, inside of a main."}
+	open := []string{"Open", "button", "You are currently on a button, inside of a main.", buttonHint}
+	voSteps(t, b, []voKeyStep{
+		{"VO+ArrowLeft", []string{"Zoom 100 percent"}},
+		{"VO+ArrowLeft", home},
+		{"VO+Command+Shift+H", []string{voSoundNotFound}},
+		{"VO+Command+J", open},
+		{"VO+Command+Shift+H", home},
+		{"VO+A", []string{"Home", "heading level 1", "Zoom 100 percent", "Open", "button", "Plain", "button"}},
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"Shift+B", open},
+		{"Shift+1", home},
+		{"b", open},
+		{"VO+Q", []string{"Single-Key Quick Nav off"}},
+	})
+}
+
+// A native <dialog> opened with showModal() confines the VoiceOver cursor
+// too: Chromium makes the page behind it inert, and it is the active modal
+// dialog by Blink's rules (livemodal.go).
+func TestE2EVoiceOverNativeModalCursor(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, modalRulesPage), "/")
+	browseStep(t, b, js("$('nd').showModal()")) // focus on its OK button
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+ArrowRight", []string{voSoundBoundary}},
+		{"VO+ArrowLeft", []string{"dialog", "You are currently on a dialog."}},
+		{"VO+ArrowLeft", []string{voSoundBoundary}},
+		{"VO+A", []string{"dialog", "OK", "button"}},
+		{"VO+Command+Shift+J", []string{voSoundNotFound}}, // not Out, behind it
+	})
+}
+
+// A dialog inside a landmark: Chromium makes the dialog's ancestors inert and
+// ignored, so VoiceOver gets the dialog directly under the web area; the
+// <main> around it is not an item, not in the "inside of" hint, and VO+End
+// from the dialog stays on the dialog, the last top-level item (it does not
+// enter it).
+func TestE2EVoiceOverAriaModalInLandmark(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Landmark</title>
+<nav><a href="#">Behind</a></nav><main><h1>Home</h1><div role=dialog aria-modal=true aria-label=Settings><h2>Options</h2><button id=close>Close</button></div><p>After</p></main>
+<script>document.getElementById('close').focus()</script>`), "/")
+	browseStep(t, b, js("document.getElementById('close').blur(),document.getElementById('close').focus()"))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+ArrowLeft", []string{"Options", "heading level 2", "You are currently on a heading level 2, inside of a dialog."}},
+		{"VO+ArrowLeft", []string{"Settings", "dialog", "You are currently on a dialog.", "To enter this dialog, press Control-Option-Shift-Down Arrow."}},
+		{"VO+ArrowLeft", []string{voSoundBoundary}},
+		{"VO+End", []string{"Settings", "dialog", "You are currently on a dialog.", "To enter this dialog, press Control-Option-Shift-Down Arrow."}},
+	})
 }

@@ -258,7 +258,7 @@ func voiceOverStartIn(a *announcer, moves, typed bool) *voiceOverCaret {
 		return nil
 	}
 	if c.Rich && moves {
-		if buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a)); err == nil {
+		if buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a), 0); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
 			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
@@ -471,7 +471,7 @@ func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCar
 	if !before.richOK {
 		return nil
 	}
-	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a), browserSpellOn(a), 0)
 	if err != nil {
 		return nil
 	}

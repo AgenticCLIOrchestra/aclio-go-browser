@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.438.2] - 2026-12-27
+
+### Fixed
+- VoiceOver stays inside the active `aria-modal` dialog everywhere, not only for live regions, the rotor, the Item Chooser and hot spots. Chromium on macOS removes everything outside that dialog from what VoiceOver gets (Blink's `ariaModalPrunesAXTree`, on for Mac and Android only; `IsBlockedByAriaModalDialog`). Before, VO+ArrowRight past a modal's last button, VO+Command+H or Quick Nav H, 1 or B could reach the page behind it
+  - The VoiceOver cursor's tree keeps the dialog, what is in it and its ancestors, ignored. The dialog is the first item, and VO+ArrowRight on its last item plays `(sound: boundary)`, as at the page's end. VO+ArrowLeft on the dialog does the same. VO+Home / End, VO+A, the grouping moves, fast searching, the webpage summary and VO+Shift+I, VO+Command+N / F and the window spots work from that tree too
+  - VoiceOver's find buffer starts at the dialog and its items are the only ones found: every VO+Command+letter find command, single-key Quick Nav's heading levels 1-6 and its letters, arrow-key Quick Nav, the rotor, the Item Chooser, VO+] / [ and hot spots
+  - One active dialog for all of them, by Blink's `UpdateActiveAriaModalDialog` rules already in `session/livemodal.go`. It is the per-document state live regions use (`announcer.modals`), resolved to its node by the page script (its `modal`). So focus on the dialog keeps it only if it already was active, and focus on an element containing it (the body, once focus is lost) keeps it. Before, the rotor and the Item Chooser used any `modal` node around the focused element (`voScope`). `aria-modal` taken away, or the dialog hidden or removed, ends it. A native `<dialog>` opened with `showModal()` counts, and the page behind it stays inert in CDP's tree
+  - NVDA doesn't change: its browse mode still reads behind the dialog, as real NVDA can
+- Tests: new `TestE2EVoiceOverAriaModalCursor`, on `modalPage`, now with a heading behind the dialog and one in it. With focus on Close it checks that VO+ArrowRight / ArrowLeft stop at the dialog's ends, and that VO+Command+H / Shift+H / J / Shift+J, VO+Home, VO+A and Quick Nav B, H and 1 stay in the dialog, also with focus lost to the body. After Close they reach the page again. New `TestE2EVoiceOverNativeModalCursor` covers a native modal `<dialog>`, and the new unit test `TestVoModalScope` covers the tree pruning (`voConfineTree`) and the buffer's scope
+- The README's "Live regions behind a modal dialog", its VoiceOver cursor section ("Inside an active `aria-modal` dialog") and its rotor section describe the change
+
 ## [0.438.1] - 2026-12-27
 
 ### Fixed
@@ -6177,6 +6188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.438.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.1...v0.438.2
 [0.438.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.0...v0.438.1
 [0.438.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.437.0...v0.438.0
 [0.437.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.436.1...v0.437.0
