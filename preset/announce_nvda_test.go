@@ -11,7 +11,7 @@ import (
 
 func TestAnnounceNVDAFull(t *testing.T) {
 	got := AnnounceNVDA(nil, nil, radioAsc(), nil)
-	want := []string{"main landmark", "Prefs", "form", "Sort by", "grouping", "Ascending", "radio button", "checked", "1 of 2"}
+	want := []string{"main landmark", "Prefs", "form landmark", "Sort by", "grouping", "Ascending", "radio button", "checked", "1 of 2"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("AnnounceNVDA =\n%q\nwant\n%q", got, want)
 	}
@@ -1376,6 +1376,51 @@ func TestAnnounceNVDAUnnamedFormFocus(t *testing.T) {
 	want = []string{"Email", "edit", "blank"}
 	if got := AnnounceNVDA(nil, &s, fe, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("unnamed form, landmarks off = %q, want %q", got, want)
+	}
+}
+
+// A named form is "form landmark" too, spoken as an object: Chromium gives
+// every kForm node xml-roles "form" (IA2_ROLE_FORM when named), which
+// Ia2Web._get_landmark keeps as xmlRoles[0], so _get_roleText is the
+// landmark's. As a focus ancestor, as the navigator object (object review,
+// NVDA+Tab) and under the mouse. Layout with ReportLandmarks off; an
+// aria-roledescription still wins (Ia2Web._get_roleText).
+func TestAnnounceNVDANamedFormObject(t *testing.T) {
+	fe := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 1, Context: []ContextItem{{Role: "form", Name: "Prefs"}}}
+	want := []string{"Prefs", "form landmark", "Email", "edit", "blank"}
+	if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("focus entering a named form = %q, want %q", got, want)
+	}
+	s := NVDADefaults()
+	s.ReportLandmarks = false
+	want = []string{"Email", "edit", "blank"}
+	if got := AnnounceNVDA(nil, &s, fe, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("named form, landmarks off = %q, want %q", got, want)
+	}
+	fe.Context[0].State.RoleDescription = ptr("preferences")
+	want = []string{"Prefs", "preferences", "Email", "edit", "blank"}
+	if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("named form with aria-roledescription = %q, want %q", got, want)
+	}
+
+	form := &FocusedElement{Role: ptr("form"), Name: ptr("Prefs"), NodeID: 2}
+	want = []string{"Prefs", "form landmark"}
+	if got := AnnounceNVDA(nil, nil, form, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("named form as the navigator object = %q, want %q", got, want)
+	}
+	if got, want := NVDAReportFocus(nil, nil, form), []string{"Prefs", "form landmark", "focused"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named form, NVDA+Tab = %q, want %q", got, want)
+	}
+	if got, want := NVDAMouseObject(nil, nil, form), []string{"form landmark"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named form under the mouse = %q, want %q", got, want)
+	}
+	unnamed := &FocusedElement{Role: ptr("form"), NodeID: 3}
+	if got, want := AnnounceNVDA(nil, nil, unnamed, nil), []string{"form landmark"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed form as the navigator object = %q, want %q", got, want)
+	}
+	form.AXState.RoleDescription = ptr("preferences")
+	if got, want := AnnounceNVDA(nil, nil, form, nil), []string{"Prefs", "preferences"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named form with aria-roledescription as the navigator object = %q, want %q", got, want)
 	}
 }
 

@@ -955,7 +955,7 @@ func TestE2EAnnouncerFocusRegression(t *testing.T) {
 		t.Errorf("said %q, want %q", said, want)
 	}
 	// The same steps in NVDA's wording and order.
-	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "blank", "Second", "edit", "blank", "x"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"main landmark", "Prefs", "form landmark", "First", "edit", "blank", "Second", "edit", "blank", "x"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
 	}
 
@@ -1202,7 +1202,7 @@ func TestE2ENVDAModeKeepsVoiceOverOn(t *testing.T) {
 	if want := []string{"First", "edit text", "Prefs", "form", "Second", "edit text", onIn("edit text", "form"), fieldHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("VoiceOver said %q, want %q (on in Review too)", vo, want)
 	}
-	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "blank", "Document review", "Second", "edit", "blank"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"main landmark", "Prefs", "form landmark", "First", "edit", "blank", "Document review", "Second", "edit", "blank"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeReview {

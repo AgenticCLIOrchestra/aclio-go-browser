@@ -444,7 +444,7 @@ func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElemen
 	set := settingsOrDefaults(s)
 	e := elementOf(obj)
 	r := roleOfNVDA(e)
-	out := appendNonEmpty(nil, roleWordNVDA(loc, e, r))
+	out := appendNonEmpty(nil, objectRoleWordNVDA(loc, e, r))
 	out = append(out, stateWordsNVDA(loc, set, e, r, nvdaFocus)...)
 	// The description is left out, but an aria-description is still read
 	// as an annotation (getObjectPropertiesSpeech's descriptionFrom).
@@ -1045,13 +1045,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 	}
 	out := appendNonEmpty(nil, c.Name)
 	if deref(c.State.RoleDescription) != "" || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (c.Name == "" && !numbered) {
-		word := roleWordNVDA(loc, e, r)
-		if r.kind == "FORM" && c.Role == "form" && c.Name == "" && deref(c.State.RoleDescription) == "" {
-			// Chromium gives every form the xml-roles "form", so NVDA's
-			// roleText for an unnamed one is "form landmark" (_get_landmark).
-			word = nvdalocale.T(loc, "aria", "form") + " " + nvdalocale.T(loc, "", "landmark")
-		}
-		out = appendNonEmpty(out, word)
+		out = appendNonEmpty(out, objectRoleWordNVDA(loc, e, r))
 	}
 	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocus)...)
 	// An alert with no description of its own: its message text, its
@@ -1265,7 +1259,7 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	// SAYALL): its MathCAT speech follows.
 	if (query || deref(e.state.RoleDescription) != "" || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !numbered)) &&
 		(reason != nvdaSayAll || r.kind != "MATH") {
-		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
+		out = appendNonEmpty(out, objectRoleWordNVDA(loc, e, r))
 	}
 	out = appendNonEmpty(out, value)
 	out = append(out, stateWordsNVDA(loc, s, e, r, reason)...)
@@ -1485,6 +1479,22 @@ func roleWordNVDA(loc *nvdalocale.Locale, e element, r nvdaRole) string {
 		return d
 	}
 	return roleLabelNVDA(loc, r)
+}
+
+// objectRoleWordNVDA is e's role as NVDA speaks it for e as an object
+// (getObjectSpeech: focus, focus entering it, object review, the mouse), in
+// loc. A form, named or not, is "form landmark": Chromium gives every kForm
+// node the xml-roles "form" (ax_platform_node_win.cc's IA2Role), which
+// Ia2Web._get_landmark keeps as xmlRoles[0], so NVDAObject._get_roleText is
+// the landmark's label and "landmark". An aria-roledescription still wins
+// (Ia2Web._get_roleText). The browse mode buffer doesn't use this: its
+// getControlFieldSpeech says "landmark" only for Role.LANDMARK
+// (browseRoleWordNVDA).
+func objectRoleWordNVDA(loc *nvdalocale.Locale, e element, r nvdaRole) string {
+	if r.kind == "FORM" && e.role == "form" && deref(e.state.RoleDescription) == "" {
+		return nvdalocale.T(loc, "aria", "form") + " " + nvdalocale.T(loc, "", "landmark")
+	}
+	return roleWordNVDA(loc, e, r)
 }
 
 // changedItemsNVDA is what NVDA says when e is still focused but has changed
