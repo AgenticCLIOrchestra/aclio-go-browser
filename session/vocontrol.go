@@ -582,7 +582,7 @@ func voItemGranStep(a *announcer, t *voTree, n int, cur *voCursor, forward bool)
 		}
 		return voGranStep(a, ft, p, cmd, start, forward, false)
 	}
-	ft, start := voParagraphText(a, t, n)
+	ft, start := voParagraphText(a, t, n, cmd == "l")
 	return voGranStep(a, ft, p, cmd, start, forward, true)
 }
 
@@ -728,8 +728,10 @@ func voTextLineStarts(a *announcer, id int) [][2]float64 {
 // reads it (voParagraph: "link" before a link's text), one paragraph laid
 // out in the lines its static texts are drawn on (a new line where a text
 // starts lower than the one before it ends, or wraps); and where n's own
-// text starts in it, in runes.
-func voParagraphText(a *announcer, t *voTree, n int) (voFieldText, int) {
+// text starts in it, in runes. Only the Line granularity looks at the lines,
+// so only with wrapped are they measured (a browser call per static text);
+// otherwise the paragraph is one line.
+func voParagraphText(a *announcer, t *voTree, n int, wrapped bool) (voFieldText, int) {
 	type seg struct{ node, at, lead int }
 	var segs []seg
 	add := func(node, at, lead int) { segs = append(segs, seg{node, at, lead}) }
@@ -749,7 +751,7 @@ func voParagraphText(a *announcer, t *voTree, n int) (voFieldText, int) {
 	last, have := 0.0, false
 	for _, s := range segs {
 		nd := t.nodes[s.node]
-		if nd.backend == 0 {
+		if !wrapped || nd.backend == 0 {
 			continue
 		}
 		starts := voTextLineStarts(a, nd.backend)
