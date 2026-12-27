@@ -188,7 +188,7 @@ func voTrackpadAutoSelect(a *announcer) (string, error) {
 	// Only the item itself: a control inside it (a link in a grid cell) is
 	// what the finger is on, and a click at the item's centre would miss it
 	// and move focus away.
-	if it < 0 || n != it || !voMultiSelectable(t, it, c) {
+	if it < 0 || n != it || !voMultiSelectable(t, it, c) || voHoldsControl(t, it) {
 		return "", nil
 	}
 	what := voMultiContainers[t.nodes[c].role]
@@ -211,4 +211,25 @@ func voTrackpadAutoSelect(a *announcer) (string, error) {
 		how = "Command-clicked it (real pointer events at its centre), adding it to the multiple selection as VO+Command+Return would"
 	}
 	return " With \"Automatically select items in lists and tables\" on, VoiceOver selected the item of the " + what + " as the finger lifted: it " + how + ". It says nothing itself: the page's selection change is heard as any change.", nil
+}
+
+// voHoldsControl reports whether item it holds a control of its own (a link
+// or button in a grid cell): the finger is on that, and a click at the item's
+// centre would miss it or move focus away. Other items (a row's cells) are
+// not controls here.
+func voHoldsControl(t *voTree, it int) bool {
+	for _, c := range t.nodes[it].children {
+		n := t.nodes[c]
+		if n.ignored {
+			continue
+		}
+		switch n.role {
+		case "link", "button", "textbox", "checkbox", "radio", "switch", "combobox", "slider", "spinbutton", "searchbox", "menuitem", "tab":
+			return true
+		}
+		if voHoldsControl(t, c) {
+			return true
+		}
+	}
+	return false
 }
