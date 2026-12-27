@@ -260,6 +260,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			// before the first key.
 			processAnnouncements(b.announcer)
 		}
+		if len(d.Composition) > 0 {
+			return composeText(b, d) // through an input method (ime.go)
+		}
 		text := d.Text
 		if voChromeMenuOpen(b) {
 			// Chrome's menu VO+Shift+M opened takes the typing (type-select,

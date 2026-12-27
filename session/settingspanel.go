@@ -948,6 +948,18 @@ var reviewCursorCtls = []panelCtl{
 	check("", "&Simple review mode", func(s *preset.NVDASettings) *bool { return &s.SimpleReviewMode }),
 }
 
+// inputCompositionCtls are InputCompositionPanel's controls, its five
+// check boxes ([inputComposition]; see ime.go).
+var inputCompositionCtls = []panelCtl{
+	check("", "Automatically report all available &candidates", func(s *preset.NVDASettings) *bool { return &s.AutoReportAllCandidates }),
+	check("", "Announce &selected candidate", func(s *preset.NVDASettings) *bool { return &s.AnnounceSelectedCandidate }),
+	check("", "Always include short character &description when announcing candidates", func(s *preset.NVDASettings) *bool {
+		return &s.AlwaysIncludeShortCharacterDescriptionInCandidateName
+	}),
+	check("", "Report changes to the &reading string", func(s *preset.NVDASettings) *bool { return &s.ReportReadingStringChanges }),
+	check("", "Report changes to the &composition string", func(s *preset.NVDASettings) *bool { return &s.ReportCompositionStringChanges }),
+}
+
 // documentNavigationCtls are DocumentNavigationPanel's controls.
 var documentNavigationCtls = []panelCtl{
 	// ParagraphNavigationFlag, whose default behaviour is the
@@ -1483,7 +1495,7 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 	panelKeyboard:         {title: "Keyboard", ctls: keyboardCtls},
 	panelMouse:            {title: "Mouse", ctls: mouseCtls},
 	panelReviewCursor:     {title: "Review Cursor", ctls: reviewCursorCtls},
-	panelInputComposition: {title: "Input Composition"},
+	panelInputComposition: {title: "Input Composition", ctls: inputCompositionCtls},
 	panelObjectPresentation: {title: "Object Presentation",
 		description: "Configure how much information NVDA will present about controls." +
 			" These options apply to focus reporting and NVDA object navigation," +

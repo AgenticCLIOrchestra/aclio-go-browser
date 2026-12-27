@@ -544,23 +544,23 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 		t.Errorf("NVDA+Alt+l: NVDA %q (VoiceOver %q)", nvda, vo)
 	}
 	browseStep(t, b, press("Escape"))
-	// The Input Composition panel, none of whose controls is simulated,
-	// opens with focus on the categories list, as NVDA+Control+W's
-	// Magnifier panel; VoiceOver hears none of it.
+	// The Input Composition panel opens on its first check box;
+	// VoiceOver hears none of it.
 	for _, c := range []struct {
 		key  string
 		kind settingsPanelKind
 	}{{"NVDA+Alt+i", panelInputComposition}} {
 		title := settingsPanels[c.kind].title
-		want := []string{"NVDA Settings: " + title + " (normal configuration)", "dialog", "Categories:", "list"}
+		want := []string{"NVDA Settings: " + title + " (normal configuration)", "dialog", title, "property page",
+			"Automatically report all available candidates", "check box", "checked"}
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if d := b.nvda.settingsPanel; d == nil || d.kind != c.kind {
 			t.Errorf("%s: panel %+v, want %s", c.key, d, title)
 		}
-		if len(nvda) < 4 || !reflect.DeepEqual(nvda[:4], want) || len(vo) != 0 {
+		if len(nvda) < len(want) || !reflect.DeepEqual(nvda[:len(want)], want) || len(vo) != 0 {
 			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q first", c.key, nvda, vo, want)
 		}
-		if len(results) != 1 || !strings.Contains(results[0], title+" panel (none of that panel's controls is simulated") {
+		if len(results) != 1 || !strings.Contains(results[0], title+" panel: keys go to it") {
 			t.Errorf("%s: results %q", c.key, results)
 		}
 		browseStep(t, b, press("Escape"))

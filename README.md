@@ -156,7 +156,7 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 | Group         | Types                                                                                                                                                                                                                                                                                                                                                               |
 |---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Pointer       | `click`, `doubleClick`, `hover`, `mouseDown`, `mouseUp`, `scroll`                                                                                                                                                                                                                                                                                                   |
-| Keyboard      | `type` (keystrokes, appends), `fill` (replaces an input's value), `press` (a key or chord like `Shift+Tab`)                                                                                                                                                                                                                                                         |
+| Keyboard      | `type` (keystrokes, appends; or composed through an input method with `composition`), `fill` (replaces an input's value), `press` (a key or chord like `Shift+Tab`)                                                                                                                                                                                                 |
 | Page          | `wait`, `goTo`, `javascript`                                                                                                                                                                                                                                                                                                                                        |
 | Tabs          | `tabOpen`, `tabSwitch`, `tabClose`                                                                                                                                                                                                                                                                                                                                  |
 | Artifacts     | `screenshot`, `createArtifact`, `readArtifact`, `listArtifacts`: create-only files in the artifacts directory (never edited or overwritten)                                                                                                                                                                                                                         |
@@ -2431,6 +2431,44 @@ VoiceOver in an editable field below).
     key that isn't a typed character ("tab", "home", "NVDA+t"), as input help names it, before the key does
     anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named (NVDA says their new state
     instead, see below).
+- **NVDA and an input method** (`session/ime.go`): `type` with `composition` composes `text` through an input method
+  (an IME, as for Chinese, Japanese or Korean) instead of typing it key by key. Each step is the input method's whole
+  composition string at that point (`{"text": "にほ"}`), or its reading string (`"reading": true`). A step can show a
+  candidate list (`"candidates"`, with `"selected"`, 1-based). `text` is the result it commits. Validation refuses a
+  step with no text, a candidate list without a selected candidate within it, a selected candidate without a list, and
+  an empty candidate or one with a line break.
+  - **The page** gets each composition step as Chrome's composition (CDP `Input.imeSetComposition`, the caret at its
+    end): `compositionstart`, then `compositionupdate` and an `input` event with `isComposing` for each step. The
+    commit is CDP `Input.insertText`, which updates the composition once more and ends it (`compositionend` with the
+    result). No key events fire. A reading string stays in the input method's own window (IMM's `GCS_COMPREADSTR`),
+    so the page doesn't get it. Composing needs Chromium and focus in a text field, a textarea or an editable element,
+    with the keys reaching the page: it fails in Firefox, in NVDA's browse mode, one-key pass-through, input help or
+    one of its windows, in VoiceOver's menus and fields, in Chrome's address bar, find bar and menus, and while a
+    JavaScript dialog is open.
+  - **NVDA's speech** comes from NVDAHelper's in-process IME hooks, as NVDA handles them (`NVDAObjects/inputComposition.py`,
+    `NVDAHelper/__init__.py`). Chromium's own composition event (`AXPlatformNodeWin::OnActiveComposition`) isn't the source:
+    - Composing: a step speaks only the characters it inserted, at symbol level all (`InputComposition.reportNewText`,
+      `calculateInsertedChars` on the old and new strings stripped of U+3000): "に", "ほ", "ん", then "日本" as "にほん"
+      becomes "日本". It speaks only when Speak typed characters or Speak typed words isn't off. With Report changes to
+      the reading string, or to the composition string, off, that kind of string says nothing. Entering the
+      composition says nothing (`InputComposition.reportFocus`).
+    - Candidates (`handleInputCandidateListUpdate`, `CandidateItem`): with Automatically report all available
+      candidates, a list that shows or changes is read through ("1 日本, 2 二本, 3 にほん, "). Nothing is read for a
+      list of one. Then the selected candidate is spoken with Announce selected candidate: "1 日本", plus its other
+      descriptions for a single character. Candidates are numbered from 1. With Always include short character
+      description, each character of a candidate is "日 as in …", from its first description in NVDA's speech
+      language (`getFormattedCandidateName`), and a description in parentheses is said bare. A character with no
+      description is said alone, so in English "日本" is "1 日, 本". The same candidate again says nothing. While a
+      candidate is selected, a composition update speaks only with Announce selected candidate off. A step without a
+      list closes it silently.
+    - Commit (`handleInputCompositionEnd`): the result is spoken at symbol level all, with leading U+3000 and spaces
+      stripped (an empty result falls back to the composition string). This happens whatever the typing echo
+      settings, and the result isn't echoed again as typed characters or a typed word.
+    - Each step and the commit is a key that cuts NVDA's speech off as a typed character does (which key commits
+      isn't known; low confidence). NVDA says nothing asleep, and its speech mode applies as to all its speech. The
+      Boshiami input method's candidates counting from 0 (`LIUNT.IME`) isn't simulated.
+  - **VoiceOver** doesn't change: it hears the committed text arrive in the field as it does for text inserted
+    there, at its typing echo ("日本"), and none of the composition or the candidates.
 - **Toggle keys** (keyboardHandler's `TOGGLE_KEYS` and `_reportToggleKey`): each session's keyboard starts with Caps
   Lock, Num Lock and Scroll Lock off. Pressing one toggles it and NVDA says its new state, "caps lock on", "num lock
   off", "scroll lock on" (in NVDA's language), cutting its speech off as any key does. VoiceOver, in any NVDA mode, says Caps Lock's alone, "caps lock on" /
@@ -4016,7 +4054,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Mouse: Report mouse shape changes (`ReportMouseShapeChanges`), Enable mouse tracking, Text unit resolution (character / word /
     line / paragraph), Report object when mouse enters it, Play audio coordinates when mouse moves
     (`AudioCoordinatesOnMouseMove`), Brightness controls audio coordinates volume (`AudioCoordinatesDetectBrightness`), Ignore mouse input from other applications (inert, off). Review Cursor: Follow system
-    focus, Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: the
+    focus, Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Input Composition
+    (`InputCompositionPanel`): Automatically report all available candidates (`AutoReportAllCandidates`), Announce
+    selected candidate (`AnnounceSelectedCandidate`), Always include short character description when announcing
+    candidates (`AlwaysIncludeShortCharacterDescriptionInCandidateName`), Report changes to the reading string
+    (`ReportReadingStringChanges`), Report changes to the composition string (`ReportCompositionStringChanges`), all on
+    by default (see NVDA and an input method). Document Formatting: the
     Font group's Font name, Font size, Font attributes (Off / Speech / Braille / Speech and braille; on is Speech),
     Superscripts and subscripts, Small Caps, Emphasis (inert, off), Highlighted (marked) text, Style (inert, off),
     Colors; Document information's Comments, Bookmarks (inert, on), Editor revisions, Spelling or grammar errors (a
@@ -4097,7 +4140,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with
     the warning box unchecked. Left out: the Advanced panel's other controls (NVDA Development, the Microsoft
-    UI Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other categories (Vision, Magnifier, Input Composition, Remote Access, Add-on
+    UI Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other categories (Vision, Magnifier, Remote Access, Add-on
     Store), which the categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
@@ -4795,8 +4838,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     and Security ("Shows NVDA's privacy and security settings"), Review Cursor, Document Navigation, Math, Windows OCR
     or Advanced panel, spoken as NVDA+Control+V's panels are. activateBrailleSettingsDialog ("Shows NVDA's braille
     settings") and activateInputCompositionDialog ("Shows NVDA's input composition settings") open it on the Braille
-    or Input Composition panel, none of whose controls is simulated: focus starts on the categories list, as
-    NVDA+Control+W's Magnifier panel. The other panels' commands (Vision, Remote Access, Add-on Store) are refused:
+    or Input Composition panel, focus on its first control. The other panels' commands (Vision, Remote Access, Add-on Store) are refused:
     their settings aren't simulated.
   - **activateDefaultDictionaryDialog, activateVoiceDictionaryDialog, activateTemporaryDictionaryDialog:** NVDA's
     speech dictionary dialog for that dictionary (see NVDA's speech dictionaries), blocked while a modal message box

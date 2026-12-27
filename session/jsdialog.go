@@ -671,8 +671,8 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 	case action.Press:
 		return jsDialogKey(b, d.Key)
 	case action.Typing:
-		if d.Target != nil {
-			break
+		if d.Target != nil || len(d.Composition) > 0 {
+			break // composing (ime.go) is the page's alone
 		}
 		var msg *string
 		for i, r := range d.Text {

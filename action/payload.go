@@ -57,9 +57,27 @@ type Scroll struct {
 // the action discriminator). It types Text key by key into the focused
 // element, focusing Target first if given, appending to whatever the element
 // holds; use Fill to replace the value instead.
+//
+// With Composition, Text is composed through an input method (an IME, as
+// for Chinese, Japanese or Korean) instead: the input method shows each
+// step's string in turn (and its candidate list, if any), then commits
+// Text, the result, which goes into the field. The page gets composition
+// events (compositionstart, compositionupdate, compositionend) rather than
+// key events.
 type Typing struct {
-	Text   string  `json:"text" description:"type: the text to type"`
-	Target *Target `json:"target,omitempty" description:"type: element to focus before typing; omit to type into the focused element"`
+	Text        string            `json:"text" description:"type: the text to type; with composition, the result the input method commits"`
+	Target      *Target           `json:"target,omitempty" description:"type: element to focus before typing; omit to type into the focused element"`
+	Composition []CompositionStep `json:"composition,omitempty" description:"type: compose text through an input method (IME, as for Chinese, Japanese or Korean) instead of typing it key by key: the input method's successive composition (or reading) strings, before it commits text; omit to type key by key"`
+}
+
+// CompositionStep is one step of an input method's composition (see
+// Typing): the whole string it shows then, and the candidate list it
+// shows with it, if any.
+type CompositionStep struct {
+	Text       string   `json:"text" description:"type: the input method's whole composition string at this step (e.g. \"にほ\", then \"にほん\"), or its reading string with reading"`
+	Reading    bool     `json:"reading,omitempty" description:"type: the step's text is the input method's reading string (shown in its own window, not the field), not the composition string"`
+	Candidates []string `json:"candidates,omitempty" description:"type: the candidate list the input method shows at this step, in its order"`
+	Selected   int      `json:"selected,omitempty" description:"type: 1-based position of the selected candidate in candidates; needed with candidates"`
 }
 
 // Fill replaces the value of the target input with Value. An empty Value

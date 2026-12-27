@@ -55,6 +55,9 @@ func validateData(d Data) error {
 		if d.Text == "" {
 			return errors.New("text is empty")
 		}
+		if err := ValidateComposition(d.Composition); err != nil {
+			return err
+		}
 		return validateOptionalTarget(d.Target)
 	case Fill:
 		return validateTarget(d.Target)
@@ -102,6 +105,35 @@ func validateData(d Data) error {
 		return ValidateVOGestureModifier(d.Gesture, d.Modifier)
 	case NVDATouch:
 		return ValidateNVDATouch(d)
+	}
+	return nil
+}
+
+// ValidateComposition checks a type action's composition steps: each has a
+// string; a candidate list has a selected candidate within it, and no
+// empty candidate or one with a line break (the input method hands NVDA
+// the list as one string, a candidate per line); a selected candidate
+// needs a candidate list. No steps is no composition, which is valid.
+func ValidateComposition(steps []CompositionStep) error {
+	for i, s := range steps {
+		n := i + 1
+		if s.Text == "" {
+			return fmt.Errorf("composition step %d: text is empty", n)
+		}
+		if len(s.Candidates) == 0 {
+			if s.Selected != 0 {
+				return fmt.Errorf("composition step %d: selected needs candidates", n)
+			}
+			continue
+		}
+		for j, c := range s.Candidates {
+			if c == "" || strings.ContainsAny(c, "\r\n") {
+				return fmt.Errorf("composition step %d: candidate %d is empty or has a line break", n, j+1)
+			}
+		}
+		if s.Selected < 1 || s.Selected > len(s.Candidates) {
+			return fmt.Errorf("composition step %d: selected must be between 1 and %d, got %d", n, len(s.Candidates), s.Selected)
+		}
 	}
 	return nil
 }

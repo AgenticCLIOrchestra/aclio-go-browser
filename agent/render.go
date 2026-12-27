@@ -1086,6 +1086,11 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportDetails }, `"has details" ("has comment", "has foot note") for aria-details on focus`},
 	{func(s preset.NVDASettings) bool { return s.ReportAriaDescription }, "aria-descriptions while reading (and on focus with descriptions off)"},
 	{func(s preset.NVDASettings) bool { return s.AlertForSpellingErrors }, `an error sound ("(sound: text error)") for a word typed with a spelling error`},
+	{func(s preset.NVDASettings) bool { return s.AutoReportAllCandidates }, "an input method's whole candidate list as it shows"},
+	{func(s preset.NVDASettings) bool { return s.AnnounceSelectedCandidate }, "an input method's selected candidate (and its description)"},
+	{func(s preset.NVDASettings) bool { return s.AlwaysIncludeShortCharacterDescriptionInCandidateName }, `each character of an input method's candidate named "{symbol} as in {description}"`},
+	{func(s preset.NVDASettings) bool { return s.ReportReadingStringChanges }, "the characters an input method's reading string inserts"},
+	{func(s preset.NVDASettings) bool { return s.ReportCompositionStringChanges }, "the characters an input method's composition string inserts"},
 	{func(s preset.NVDASettings) bool { return s.SpeakCommandKeys }, `command keys' names as they are pressed ("NVDA plus t"; NVDA+4 toggles it)`},
 }
 
