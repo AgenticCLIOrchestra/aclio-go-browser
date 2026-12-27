@@ -921,11 +921,11 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 			return handled(voNumPadOffTable(npKey, np))
 		case np.kind == voNumPadEscape && !open && !a.vo.findOpen && !a.vo.labelOpen && !a.vo.scrolling:
 			voTakeKey(a)
-			if voStopMultiSelect(voCursorOf(a)) {
-				// As Escape stops it (vomultiselect.go), saying nothing.
-				return handled(voNumPadLabel(npKey, np) + "VoiceOver stopped multiple selection, cursor tracking back as it was; nothing was said, and Escape sent on to the page isn't simulated: the key reached neither NVDA nor the page.")
-			}
-			return handled(voNumPadLabel(npKey, np) + "VoiceOver has no menu, Find field, label field or keyboard help open for the Escape to close, and Escape sent on to the page isn't simulated: nothing happened, and the key reached neither NVDA nor the page.")
+			// Escape goes on to the page (voEscapeToPage), which checks
+			// Chrome's address bar or find bar itself: this returns before
+			// the Chrome-field block below.
+			msg, err := voEscapeToPage(a, voNumPadLabel(npKey, np), "key")
+			return true, msg, err
 		}
 		npLabel = voNumPadLabel(npKey, np)
 		key, k, chord = np.key, parseKey(np.key), ""
@@ -962,7 +962,8 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 			return handled(voBrailleNotDone(br, cmd, known))
 		case cmd.kind == voBrailleEscape && !window:
 			voTakeKey(a)
-			return handled(voBrailleEscapeNothing(a, br, cmd))
+			msg, err := voBrailleEscapeNothing(a, br, cmd)
+			return true, msg, err
 		case cmd.kind == voBraillePage && !window:
 			voTakeKey(a)
 			msg, err := voBraillePageKey(a, br, cmd)
