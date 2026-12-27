@@ -1,6 +1,7 @@
 package session
 
 import (
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -96,8 +97,16 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 		t.Errorf("NumpadDecimal in the Help menu: NVDA %q, results %q, menu open %v", nvda, results, voMenuOpen(pad))
 	}
 	browseStep(t, keys, press("Escape"))
-	if nvda, vo, results := browseStep(t, pad, press("NumpadDecimal")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "nothing happened") {
+	if ks := takePageKeys(t, pad); len(ks) != 0 {
+		t.Errorf("NumpadDecimal in the Help menu: the page got keydowns %v", ks)
+	}
+	// With nothing open, Escape goes on to the page, VoiceOver and NVDA
+	// saying nothing (the page does nothing with it here).
+	if nvda, vo, results := browseStep(t, pad, press("NumpadDecimal")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "pressed Escape, which reached the page") {
 		t.Errorf("NumpadDecimal with nothing open: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	}
+	if ks := takePageKeys(t, pad); !reflect.DeepEqual(ks, []string{"Escape"}) {
+		t.Errorf("NumpadDecimal with nothing open: the page got keydowns %v, want Escape", ks)
 	}
 	// Unassigned keys, and a command the session lacks, do nothing and reach
 	// no one: no digit is typed.
@@ -128,6 +137,9 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, pad, press("Numpad8")); len(vo) != 0 || len(nvda) == 0 {
 		t.Errorf("Numpad8 with NumPad Commander off again: VoiceOver %q, NVDA %q; want NVDA's review key", vo, nvda)
 	}
+
+	// A page's modal dialog closing on Escape closes from keypad `.`.
+	voEscapeDialogCase(t, srv, "VO+Clear", "NumpadDecimal", "NumPad Commander, NumpadDecimal (Escape): ")
 }
 
 // braillePage is voicePage with a search form at its end, counting the
@@ -302,5 +314,52 @@ func TestE2EVoiceOverBrailleKeyboardInput(t *testing.T) {
 	}
 	if ks := takePageKeys(t, br); !reflect.DeepEqual(ks, []string{"f"}) || eval(`document.getElementById('q').value`) != "f" {
 		t.Errorf("f with Braille Keyboard Input off: the page got keydowns %v", ks)
+	}
+
+	// A page's modal dialog closing on Escape closes from f+d+Space.
+	voEscapeDialogCase(t, srv, "VO+Y", "f+d+Space", "Braille keyboard input, f+d+Space (")
+}
+
+// voEscapeDialogCase opens /modal's dialog in a fresh browser, turns on
+// NumPad Commander or Braille Keyboard Input with key on, and presses esc,
+// its Escape, with nothing of VoiceOver's open: the Escape reaches the page,
+// which closes the dialog and returns focus to the button that opened it,
+// heard as that focus change; VoiceOver says nothing of its own, and NVDA
+// hears only the page's focus return, as for an Escape the page got some
+// other way (here a keydown the page is sent by script), never the key.
+func voEscapeDialogCase(t *testing.T, srv *httptest.Server, on, esc, prefix string) {
+	t.Helper()
+	b := openAnnouncing(t, srv, "/modal")
+	ref := openAnnouncing(t, srv, "/modal")
+	browseStep(t, b, press(on))
+	const open = `document.getElementById('open').focus(); document.getElementById('open').click()`
+	for _, x := range []*Browser{b, ref} {
+		do(t, x, js(open))
+		TakeAnnouncements(x)
+	}
+	state := func(x *Browser) (hidden, focus any) {
+		t.Helper()
+		v, err := x.active.Evaluate(`() => [document.getElementById('d').hidden, document.activeElement.id]`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.([]any)[0], v.([]any)[1]
+	}
+	if hidden, focus := state(b); hidden != false || focus == "open" {
+		t.Fatalf("%s: the dialog didn't open (hidden %v, focus on %q)", esc, hidden, focus)
+	}
+	rNVDA, rVO, _ := browseStep(t, ref, js(`document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))`))
+	nvda, vo, results := browseStep(t, b, press(esc))
+	if hidden, focus := state(b); hidden != true || focus != "open" {
+		t.Errorf("%s: the dialog hidden %v, focus on %q; want it closed, focus back on its button", esc, hidden, focus)
+	}
+	if len(results) != 1 || !strings.HasPrefix(results[0], prefix) || !strings.Contains(results[0], "pressed Escape, which reached the page") {
+		t.Errorf("%s: results %q, want Escape sent on to the page", esc, results)
+	}
+	if len(vo) == 0 || !slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "Delete dashboard") }) || !sameSpeech(vo, rVO) {
+		t.Errorf("%s: VoiceOver %q, want the focus return to the button, as %q", esc, vo, rVO)
+	}
+	if len(nvda) == 0 || !sameSpeech(nvda, rNVDA) || slices.Contains(nvda, "escape") {
+		t.Errorf("%s: NVDA %q, want only the page's focus return, as %q", esc, nvda, rNVDA)
 	}
 }

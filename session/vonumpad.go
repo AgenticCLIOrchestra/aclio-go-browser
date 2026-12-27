@@ -356,7 +356,7 @@ func voNumPadRun(a *announcer, s string) (*string, error) {
 	case voNumPadNotSimulated:
 		return msg(voNumPadNotDone(s, cmd))
 	case voNumPadEscape:
-		return msg(voNumPadLabel(s, cmd) + "VoiceOver has no menu, Find field, label field or keyboard help open for the Escape to close, and Escape sent on to the page isn't simulated: nothing happened.")
+		return voEscapeToPage(a, voNumPadLabel(s, cmd), "key")
 	case voNumPadTable:
 		if !voCursorOnCell(a) {
 			return msg(voNumPadOffTable(s, cmd))

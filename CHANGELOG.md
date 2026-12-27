@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.434.0] - 2026-12-27
+
+### Added
+- VoiceOver's NumPad Commander and Braille Keyboard Input: their Escape (keypad `.`, and the f+d+Space chord, Apple's "Dot 1 + Dot 2 + Space bar" in its [braille commands](https://support.apple.com/en-us/103560)) now sends Escape on to the page when VoiceOver has no menu, Find field, label field, keyboard help or scrolling open, instead of doing nothing. Apple doesn't say the key reaches the app; it is taken to (medium confidence), as that is how a keypad or braille-keyboard user dismisses a dialog
+  - The page gets keydown/keyup Escape (`voEscapeToPage` in `session/vobraille.go`, pressing it as `voBraillePress` presses Tab, Delete and Return), VoiceOver echoing nothing of its own; what the page does (a dialog closing and focus returning, a combo box popup collapsing) is heard as any focus or state change. The same goes for the Commands menu's runners (`voNumPadRun`, `voBrailleRun`)
+  - With multiple selection on, it still only stops it, keeping the Escape from the page (Apple says nothing of that case: the cautious choice); in Chrome's address bar or find bar it isn't simulated, as with braille Tab, Delete and Return
+  - The results and the README's NumPad Commander and Braille Keyboard Input sections no longer call Escape sent on to the page "not simulated"
+- NVDA doesn't change: it never hears the key (no cut-off, no command), only what the page did
+- Tests: `TestE2EVoiceOverNumPadCommander` checks keypad `.` with nothing open reaches the page; it and `TestE2EVoiceOverBrailleKeyboardInput` close `/modal`'s dialog from keypad `.` and from f+d+Space, the focus return to its button spoken, and pin NVDA's feed to what an Escape keydown the page gets by script makes it say
+
 ## [0.433.0] - 2026-12-27
 
 ### Added
@@ -6090,6 +6100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.434.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.433.0...v0.434.0
 [0.433.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.432.0...v0.433.0
 [0.432.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.431.0...v0.432.0
 [0.431.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.430.0...v0.431.0

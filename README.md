@@ -1779,7 +1779,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     desktop (VO+Shift+D), 7 / 9 stop / start interacting (VO+Shift+ArrowUp / ArrowDown), 8 / 2 / 4 / 6 move up / down
     / left / right (VO+arrows), 5 the default action (VO+Space), `−` the VoiceOver Help menu (VO+H), `+` the shortcut
     menu (VO+Shift+M), 1 the Item Chooser (VO+I), `.` Escape (closing VoiceOver's menu, Find field, label field or
-    scrolling, or stopping multiple selection; Escape sent on to the page isn't simulated); 3, 0 and Enter are
+    scrolling, or stopping multiple selection, which keeps the key from the page; with nothing of VoiceOver's open,
+    Escape reaches the page, VoiceOver saying nothing of its own and NVDA hearing only what the page did, such as a
+    dialog closing and its focus returning; not in Chrome's address bar or find bar); 3, 0 and Enter are
     unassigned.
   - Command, reading text: Clear / `=` the previous / next sentence (VO+Command+PageUp / PageDown), 7 / 8 the previous
     / next word and 4 / 5 the previous / next line (the Text table's VO+ArrowLeft / ArrowRight and VO+ArrowUp /
@@ -1837,10 +1839,10 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     (VO+Command+ArrowLeft / ArrowRight), Dots 2-4 + Space the Item Chooser (VO+I), Dots 2-3-4 + Space the menu bar
     (VO+M), Dots 2-5 + Space the shortcut menu (VO+Shift+M), Dots 1-2-3-4-5 + Space QuickNav (VO+Shift+Q), Dots 1-2 +
     Space Escape (closing VoiceOver's menu, Find field, label field or scrolling, or stopping multiple selection;
-    Escape sent on to the page isn't simulated, as with NumPad Commander). Dots 2-3-4-5 + Space is Tab, Dots 1-4-5 +
-    Space or dot 7 (alone or with Space) Delete, Dots 1-5 + Space or dot 8 (alone or with Space) Return: these keys
-    reach the page (VoiceOver echoing what they did in a field: Delete the deleted text, Return submitting a form),
-    NVDA not hearing them.
+    with nothing of VoiceOver's open Escape reaching the page, as with NumPad Commander). Dots 2-3-4-5 + Space is
+    Tab, Dots 1-4-5 + Space or dot 7 (alone or with Space) Delete, Dots 1-5 + Space or dot 8 (alone or with Space)
+    Return: these keys reach the page (VoiceOver echoing what they did in a field: Delete the deleted text, Return
+    submitting a form), NVDA not hearing them.
   - Panning (Dot 2 / Dot 5 + Space) does nothing with `Preset.VoiceOverBraille` off: there is no braille display to
     pan, and the result says so. With it on, it moves the display one window (40 cells, fewer where word wrap ends it
     before a word) left or right along the line VoiceOver shows (see **Braille display output** below), saying
