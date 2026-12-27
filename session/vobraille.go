@@ -882,11 +882,10 @@ func voBrailleModNames(bits uint8) string {
 }
 
 // voBrailleFnKeys are the keys Fn makes another on a Mac keyboard: Fn-Delete
-// is Forward Delete, Fn with an arrow Home, End, Page Up or Page Down
-// (voFnArrows); with any other key Fn changes nothing.
+// is Forward Delete; with any other key Fn is dropped. No braille key's base
+// is an arrow, so there are no arrow entries.
 var voBrailleFnKeys = map[string]string{
 	"Backspace": "Delete",
-	"ArrowLeft": "Home", "ArrowRight": "End", "ArrowUp": "PageUp", "ArrowDown": "PageDown",
 }
 
 // voBrailleMapModifier runs a "Map Braille key to …" chord c (cmd, its
@@ -952,11 +951,15 @@ func voBrailleModdedKey(a *announcer, c voBrailleChord, cmd voBrailleCommand, kn
 		return "", false
 	}
 	vo.brailleHeld = 0
+	orig := base
 	if fn := voBrailleModBit("Fn"); mods&fn != 0 {
 		if k, ok := voBrailleFnKeys[base]; ok {
 			base = k
 		}
 		mods &^= fn
+		if mods == 0 && base == orig {
+			return "", false // Fn dropped: typed or run as with nothing mapped
+		}
 	}
 	var parts []string
 	for i, m := range voBrailleMods {

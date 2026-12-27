@@ -328,6 +328,8 @@ func TestVOBrailleModifierLatch(t *testing.T) {
 	fc, fcmd, _ := chord("k+a+Space")
 	voBrailleMapModifier(a, fc, fcmd)
 	modded("a", "Delete")
+	voBrailleMapModifier(a, fc, fcmd)
+	modded("f", "") // Fn dropped with a plain key: typed as ever
 	oc, ocmd, _ := chord("d+a+Space")
 	cc, ccmd, _ := chord("s+a+Space")
 	voBrailleMapModifier(a, oc, ocmd)
