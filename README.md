@@ -731,7 +731,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     with `Preset.VoiceOverDialogTextOff` (`session.SetVoiceOverDialogText(b, false)`), a JavaScript dialog, the file
     chooser's Open dialog (and its "File not found" box) and Chrome's permission prompt say, as they open, only the
     focused control as any focus change says it ("OK", "button"; `prompt()`'s field "Name?", "Ann", "edit text"),
-    leaving out the dialog's title, "dialog" and its message. VO+ArrowRight / VO+ArrowLeft still reach them. Apple
+    leaving out the dialog's title, "dialog" (the file chooser's "sheet") and its message. VO+ArrowRight / VO+ArrowLeft still reach them. Apple
     prints no words for off: this reading is of medium-low confidence. NVDA's dialog speech doesn't change.
   - "Speak size and position in" ("Choose how you want to hear size and position: Inches, Millimetres, or Points"):
     `Preset.VoiceOverSizeUnits` (`session.SetVoiceOverSizeUnits`), `"inches"`, `"millimeters"` or `"points"`, is the
@@ -3094,21 +3094,30 @@ as after a JavaScript dialog, then the page's `change` / `input` reaction is hea
 the dialog's title ("Open"); its report commands report the focused control; input help, sleep mode, NVDA+F2 and
 NVDA's global commands behave as in a JavaScript dialog. The Windows strings ("Open", "File name:", "Cancel", the
 message box's text) are Windows UI text that neither NVDA's nor Chromium's source holds: low confidence, kept in one
-table. VoiceOver (in any NVDA mode) reads the same dialog as it reads a JavaScript dialog, VoiceOver
-Utility's "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on (with
-`VoiceOverDialogTextOff`, File name alone, and for the message box its OK button alone; medium-low confidence): as it opens
-it says the title, "dialog", then File name in its focus wording ("Open", "dialog", "File name:", "list box pop-up",
-"combo box", then its hint after the pause); Tab and Shift+Tab speak each control in its words ("Open", "button";
-"Cancel", "button"); typing, Backspace, Delete, the caret and selection keys are echoed as in `prompt()`'s field; the
-"File not found" message box is said as a dialog with its text ("Open", "dialog", "no.txt File not found. Check the
-file name and try again.", "OK", "button"), closing it the Open dialog and File name again; VO+ArrowRight /
-VO+ArrowLeft go over the title (the message box's text while it is open) and the controls, keyboard focus following
-onto a control, and VO+Space presses the button it is on (Open picks the file, as Enter does). Closing it, VoiceOver
-speaks the page's focus again, then hears the page's reaction like any change. On a Mac Chrome shows AppKit's open
-panel (its sidebar and column browser are macOS UI, outside Chromium's accessibility tree), which isn't simulated: the
-dialog stays this one, and VoiceOver's wording for it is low confidence (Apple prints none), with the same strings
-table. NVDA's speech and keys don't change. Without a preset that announces, no listener is registered and nothing
-opens, as before.
+table. VoiceOver (in any NVDA mode) reads it as Chrome shows it on a Mac: AppKit's open panel (an `NSOpenPanel`,
+`components/remote_cocoa/app_shim/select_file_dialog_bridge.mm`), run as a sheet on the browser window
+(`beginSheetModalForWindow:`). Chrome sets no title on it (an `<input type=file>` passes none) and leaves its buttons
+AppKit's "Open" and "Cancel". The dialog's model (the gate, the controls, the keys, the upload) is shared with NVDA's;
+only VoiceOver's words, and one Mac key, are its own. VoiceOver Utility's "Automatically speak text in dialog boxes"
+("Hear labels and other text in dialogs") taken as on (with `VoiceOverDialogTextOff`, File name alone, and for the
+message box its OK button alone; medium-low confidence), as it opens it says AppKit's sheet role description
+(`NSAccessibilitySheetRole`, "sheet"), no title, then File name in its focus wording ("sheet", "File name:", "list box
+pop-up", "combo box", then its hint after the pause); Tab and Shift+Tab speak each control in its words ("Open",
+"button"; "Cancel", "button"); typing, Backspace, Delete, the caret and selection keys are echoed as in `prompt()`'s
+field; the "File not found" message box is said as the sheet with its text ("sheet", "no.txt File not found. Check the
+file name and try again.", "OK", "button"), closing it the sheet and File name again; VO+ArrowRight / VO+ArrowLeft go
+over the message box's text while it is open and the controls (the sheet has no title to stop on), keyboard focus
+following onto a control, and VO+Space presses the button it is on (Open picks the file, as Enter does). The Mac way to
+type a path works too: Command+Shift+G (`Meta+Shift+g`, a key NVDA doesn't use) opens AppKit's "Go to the folder:"
+field over the sheet, which VoiceOver says as a sheet ("sheet", "Go to the folder:", "edit text"); typing an artifact's
+name there and pressing Return goes to it (the field closes, File name holds the name, focus back in it), and Return
+again presses Open, uploading it; Escape closes the field, File name as it was. NVDA says nothing of that field and echoes nothing typed or edited in it (its
+Windows dialog has none, and its focus stays on what it was). VoiceOver's hint after the pause for every control says
+"inside of a sheet" (the sheet unnamed), not "inside of a dialog". Closing the dialog, VoiceOver speaks the page's focus again, then hears the page's reaction
+like any change. The panel's sidebar and column browser (macOS UI outside Chromium's accessibility tree) aren't
+simulated. VoiceOver's words here are low-medium confidence: AppKit's role descriptions are the source, Apple prints no
+transcript, and newer macOS shows the Go to field unlabelled. NVDA's speech and keys don't change. Without a preset that
+announces, no listener is registered and nothing opens, as before.
 
 **Form popups** (`session/formpopup.go`). Chrome draws three form popups itself, outside the page, and headless
 Chromium doesn't show them. With Chromium they are emulated in the page, key for key as Chrome has them on Windows,
@@ -3185,18 +3194,20 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   into a field selects its number ("Red:", "edit", "selected 255"), and typing is echoed as in a page's field. Enter, or
   OK, gives the input the fields' colour (a number over 255 is 255, anything else 0), firing `input` and `change`;
   Escape, Alt+F4 or Cancel leaves it as it was. Closing it NVDA speaks the page's focus again, then the new value. NVDA+T says
-  "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated. VoiceOver reads the same dialog
-  as it reads the file chooser's Open dialog: on a Mac Chrome opens AppKit's shared colour panel and makes it key
-  (`[[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil]`, `components/remote_cocoa/app_shim/color_panel_bridge.mm`), so
-  VoiceOver speaks there, but that panel (titled "Colors" in AppKit) isn't simulated: VoiceOver gets the Windows
-  dialog, its strings Windows'. As it opens VoiceOver says "Color", "dialog", then "OK", "button" and the button's
-  hint (with `VoiceOverDialogTextOff`, OK alone); Tab and Shift+Tab are spoken in its focus wording, a field as
+  "Color". Its colour boxes, matrix and Hue:, Sat: and Lum: fields aren't simulated. VoiceOver reads it as Chrome's
+  colour panel on a Mac: Chrome opens AppKit's shared colour panel and makes it key
+  (`[[NSColorPanel sharedColorPanel] makeKeyAndOrderFront:nil]`, `components/remote_cocoa/app_shim/color_panel_bridge.mm`), a
+  window (`NSAccessibilityWindowRole`, "window") titled "Colors". The model (the gate, the controls, the keys, the
+  colour applied) is shared with NVDA's: VoiceOver says the panel's title and role, and the shared controls in their
+  Windows words (the panel's own wheel, sliders and swatches aren't simulated). As it opens VoiceOver says "Colors",
+  "window", then "OK", "button" and the button's hint, which now ends "inside of a window", not "inside of a dialog" (with `VoiceOverDialogTextOff`, OK alone); Tab and Shift+Tab are spoken in its focus wording, a field as
   "Red:", "255", "edit text" and its hint (VoiceOver's focus wording has no word for the selected number, as for the
   Open dialog's File name); typing, Backspace and the caret keys are echoed as in `prompt()`'s field. VO+ArrowRight /
-  VO+ArrowLeft go over the title and the controls, focus following onto a control (a field's number selected), and
-  VO+Space presses the button the cursor is on (OK chooses the colour, Cancel leaves it). Closing the dialog,
-  VoiceOver speaks the page's focus again ("Paint", "number sign ff0000", "color well"), then the new value ("number
-  sign ff8000"). Low confidence for VoiceOver's wording here: Apple prints none, and the real panel isn't simulated.
+  VO+ArrowLeft go over the title ("Colors") and the controls, focus following onto a control (a field's number
+  selected), and VO+Space presses the button the cursor is on (OK chooses the colour, Cancel leaves it). Closing the
+  dialog, VoiceOver speaks the page's focus again ("Paint", "number sign ff0000", "color well"), then the new value
+  ("number sign ff8000"). Low-medium confidence for VoiceOver's "Colors" and "window": AppKit's title and role
+  descriptions are the source, and Apple prints no transcript; NVDA's speech and keys don't change.
 
 The wording is NVDA's own focus speech (medium confidence); the names come from Chromium's and Blink's source (the
 suggestion rows' names, the picker labels and the day format: medium-high); the field coming back after the

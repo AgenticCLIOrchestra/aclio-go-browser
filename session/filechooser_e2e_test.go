@@ -18,10 +18,12 @@ import (
 // the artifact named there, and the page's reaction to the change is heard
 // once NVDA is back on the page's focus. A name that isn't there opens
 // Windows' "File not found" message box; Escape cancels. VoiceOver, in any
-// NVDA mode, reads the same dialog as it reads a JavaScript dialog: its
-// title, "dialog", the focused control in its words, its typing echo, the
-// message box with its text, the page's focus again as it closes; its
-// cursor goes over the dialog and VO+Space presses a button.
+// NVDA mode, reads it as Chrome's open sheet on a Mac: "sheet" (no title),
+// the focused control in its words ("Open" and "Cancel" buttons), its typing
+// echo, the message box with its text, the page's focus again as it closes;
+// its cursor goes over the sheet and VO+Space presses a button. Command+Shift+G
+// (Meta+Shift+g) opens AppKit's "Go to the folder:" field: the name and
+// Return twice upload the file, NVDA saying nothing of the field.
 func TestE2EFileChooser(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -59,11 +61,12 @@ for (const id of ['f', 'm']) {
 		return len(said) >= len(want) && reflect.DeepEqual(said[len(said)-len(want):], want)
 	}
 	opened := []string{"Open", "dialog", "File name:", "combo box", "blank"}
-	// VoiceOver: the title, "dialog", then File name in its focus wording.
-	voField := []string{"File name:", "list box pop-up", "combo box", onIn("combo box", "dialog"), "To enter text in this field, type."}
-	voOpened := append([]string{"Open", "dialog"}, voField...)
+	// VoiceOver: AppKit's open sheet, "sheet" with no title (Chrome sets
+	// none), then File name in its focus wording.
+	voField := []string{"File name:", "list box pop-up", "combo box", onIn("combo box", "sheet"), "To enter text in this field, type."}
+	voOpened := append([]string{"sheet"}, voField...)
 	voButton := func(name string) []string {
-		return []string{name, "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}
+		return []string{name, "button", onIn("button", "sheet"), "To click this button, press Control-Option-Space."}
 	}
 	voOpen := func(what string, vo []string) {
 		t.Helper()
@@ -121,7 +124,7 @@ for (const id of ['f', 'm']) {
 	if want := []string{"Open", "dialog", "no dot txt File not found. Check the file name and try again.", "OK", "button"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Enter on a missing name: NVDA %q, want %q", nvda, want)
 	}
-	if want := append([]string{"Open", "dialog", "no.txt File not found. Check the file name and try again."}, voButton("OK")...); !reflect.DeepEqual(vo, want) {
+	if want := append([]string{"sheet", "no.txt File not found. Check the file name and try again."}, voButton("OK")...); !reflect.DeepEqual(vo, want) {
 		t.Errorf("Enter on a missing name: VoiceOver %q, want %q", vo, want)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "File not found") {
@@ -131,7 +134,7 @@ for (const id of ['f', 'm']) {
 	if want := []string{"Open", "dialog", "File name:", "combo box", "selected no dot txt"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("closing the message box: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Open", "dialog", "File name:", "no.txt", "list box pop-up", "combo box", onIn("combo box", "dialog"), "To enter text in this field, type."}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"sheet", "File name:", "no.txt", "list box pop-up", "combo box", onIn("combo box", "sheet"), "To enter text in this field, type."}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("closing the message box: VoiceOver %q, want %q", vo, want)
 	}
 	if !dialogOpen(gateOf(b)) {
@@ -246,14 +249,14 @@ for (const id of ['f', 'm']) {
 
 	// "Automatically speak text in dialog boxes" off: VoiceOver says only
 	// the focused control as the dialog (or its message box) opens, not its
-	// title, "dialog" or the box's text, which its cursor still reaches.
+	// "sheet" or the box's text, which its cursor still reaches.
 	// NVDA is unchanged.
 	SetVoiceOverDialogText(b, false)
 	nvda, vo, _ = browseStep(t, b, click("#f"))
 	if !ends(nvda, opened) {
 		t.Errorf("click, dialog text off: NVDA %q", nvda)
 	}
-	if !ends(vo, voField) || slices.Contains(vo, "Open") || slices.Contains(vo, "dialog") {
+	if !ends(vo, voField) || slices.Contains(vo, "sheet") || slices.Contains(vo, "Open") || slices.Contains(vo, "dialog") {
 		t.Errorf("click, dialog text off: VoiceOver %q, want it to end %q alone", vo, voField)
 	}
 	browseStep(t, b, typeKeys("no.txt"))
@@ -270,8 +273,7 @@ for (const id of ['f', 'm']) {
 		vo  []string
 	}{
 		{"VO+ArrowLeft", []string{notFound}},
-		{"VO+ArrowLeft", []string{"Open"}},
-		{"VO+ArrowRight", []string{notFound}},
+		{"VO+ArrowLeft", []string{voSoundBoundary}}, // the sheet has no title to stop on
 	} {
 		if nvda, vo, _ := browseStep(t, b, press(step.key)); len(nvda) != 0 || !slices.Equal(vo, step.vo) {
 			t.Errorf("%s in the message box, dialog text off: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.vo)
@@ -328,5 +330,29 @@ for (const id of ['f', 'm']) {
 	}
 	if len(results) > 0 && strings.Contains(strings.Join(results, " "), "Open dialog") {
 		t.Errorf("click on the folder input: results %q", results)
+	}
+
+	// The Mac way to type a path: Command+Shift+G (Meta+Shift+g) opens
+	// AppKit's "Go to the folder:" field, which VoiceOver says as a sheet and
+	// NVDA not at all; Return goes to the name typed, File name holding it,
+	// and Return again presses Open, uploading it.
+	browseStep(t, b, click("#f"))
+	nvda, vo, results = browseStep(t, b, press("Meta+Shift+g"))
+	if len(nvda) != 0 || len(vo) < 3 || !slices.Equal(vo[:3], []string{"sheet", "Go to the folder:", "edit text"}) || len(results) != 1 || !strings.Contains(results[0], "Go to the folder:") || !dialogOpen(gateOf(b)) {
+		t.Errorf("Meta+Shift+g in the open sheet: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if _, vo, _ := browseStep(t, b, typeKeys("b.txt")); len(vo) == 0 {
+		t.Error("typing in the Go to field: no VoiceOver echo")
+	}
+	nvda, vo, results = browseStep(t, b, press("Enter"))
+	if len(nvda) != 0 || len(vo) < 2 || !slices.Equal(vo[:2], []string{"File name:", "b.txt"}) || !dialogOpen(gateOf(b)) || len(results) != 1 || !strings.Contains(results[0], "Return again") {
+		t.Errorf("Return in the Go to field: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	nvda, _, results = browseStep(t, b, press("Enter"))
+	if dialogOpen(gateOf(b)) || !slices.Contains(nvda, "Chosen: b dot txt (2)") || len(results) != 1 || !strings.Contains(results[0], `"b.txt"`) {
+		t.Errorf("Return again: NVDA %q, results %q", nvda, results)
+	}
+	if v := eval(`() => document.getElementById('f').files[0].name`); v != "b.txt" {
+		t.Errorf("the input's file after Go to: %v", v)
 	}
 }

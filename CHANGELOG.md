@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.436.0] - 2026-12-27
+
+### Changed
+- VoiceOver now reads a file input's chooser as Chrome shows it on a Mac: AppKit's open panel (`NSOpenPanel`, `select_file_dialog_bridge.mm`), run as a sheet on the browser window (`beginSheetModalForWindow:`), with no title, since Chrome sets none for `<input type=file>`. As it opens VoiceOver says AppKit's sheet role description (`NSAccessibilitySheetRole`, "sheet") and then the focused control ("sheet", "File name:", "list box pop-up", "combo box"), not "Open", "dialog". Its buttons keep AppKit's names, "Open" and "Cancel". The "File not found" box is said as the sheet with its text. VoiceOver's VO+ArrowRight / VO+ArrowLeft walk no longer stops on an "Open" title (`jsVOTitle` in `session/jsdialog.go`)
+- VoiceOver now reads a colour input's chooser as AppKit's shared colour panel (`NSColorPanel`, `color_panel_bridge.mm`): "Colors" (the panel's title) and "window" (`NSAccessibilityWindowRole`), not "Color" and "dialog". The walk's first stop is "Colors". VoiceOver's hint after the pause for every control in both choosers now ends "inside of a sheet" (file chooser, the sheet unnamed) or "inside of a window" (Colors panel), not "inside of a dialog" (the Context `jsDialogVOElement` gives it)
+- The dialogs' shared model (the gate, the controls, the keys, the upload, the colour applied) doesn't change, nor do NVDA's speech and keys. VoiceOver's new words are low-medium confidence (AppKit's role descriptions and titles are the source, and Apple prints no transcript), as the code comments say
+
+### Added
+- In the file chooser, Command+Shift+G (`Command+Shift+G` or `Meta+Shift+g`, a Mac key NVDA doesn't use) opens AppKit's "Go to the folder:" field over the sheet. VoiceOver says "sheet", "Go to the folder:", "edit text"; NVDA says nothing and echoes nothing typed or edited there, since its Windows dialog has no such field and its focus stays on what it was. Typing an artifact's name there and pressing Return goes to it: the field closes and File name holds the name, focus back in it. Return again presses Open and uploads the file, as Enter in File name does. Escape closes the field and leaves File name as it was. The Windows keys keep working. Newer macOS shows the field unlabelled (low-medium confidence for the label)
+- The README's file chooser and colour chooser sections, and `agent/SCREEN_READER.md`, describe the Mac wording and the key
+- Tests: `TestFileChooser` checks VoiceOver's sheet wording and walk, and has a new "Go to the folder" subtest: NVDA stays silent, Return goes to the name, Return again uploads it, and Escape restores the field. `TestE2EFileChooser` pins VoiceOver's "sheet" wording and uploads a file through `Meta+Shift+g`, the name and Return twice. `TestE2EColorChooser` pins "Colors", "window". Every NVDA expectation is unchanged
+
 ## [0.435.0] - 2026-12-27
 
 ### Changed
@@ -6119,6 +6131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.436.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.435.0...v0.436.0
 [0.435.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.434.0...v0.435.0
 [0.434.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.433.0...v0.434.0
 [0.433.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.432.0...v0.433.0
