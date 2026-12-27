@@ -493,6 +493,110 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		t.Errorf("the page got %q from the text field gestures, want nothing", got)
 	}
 
+	// VoiceOver Utility's Commands > Trackpad Options, on a tall page with a
+	// list box whose options a click selects, in both browsers.
+	for _, b := range []*Browser{keys, gest} {
+		do(t, b, js(`document.body.innerHTML = '<h1>Options</h1><div role="listbox" id="lb" aria-label="Fruit"><div role="option" id="o1" tabindex="-1" aria-selected="false">Apple</div><div role="option" id="o2" tabindex="-1" aria-selected="false">Pear</div></div><div style="height: 4000px"></div>';
+			document.getElementById('lb').addEventListener('click', e => {
+				const o = e.target.closest('[role=option]');
+				if (!o) return;
+				for (const x of document.querySelectorAll('[role=option]')) x.setAttribute('aria-selected', String(x === o));
+				o.focus();
+			});
+			window.scrollTo(0, 0)`))
+		TakeAnnouncements(b)
+	}
+	selected := func(b *Browser) string {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => [...document.querySelectorAll('[role=option][aria-selected=true]')].map(o => o.id).join(' ')`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(v)
+	}
+	// "Scroll gesture moves content instead of scroll bar": off, a flick down
+	// scrolls down; on, the content follows the finger, so a flick down at
+	// the top can't scroll (the boundary sound) and a flick up scrolls down
+	// a page. NVDA hears nothing either way.
+	viewport = num(`document.documentElement.clientHeight`)
+	SetVoiceOverTrackpadScrollContent(gest, true)
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickDown)); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(nvda) != 0 || num(`scrollY`) != 0 || len(results) != 1 || !strings.Contains(results[0], "any farther up") {
+		t.Errorf("threeFingerFlickDown at the top, moving content: VoiceOver %q, NVDA %q, results %q, scrollY %d; want the boundary sound, nothing scrolled", vo, nvda, results, num(`scrollY`))
+	}
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickUp)); len(vo) != 0 || len(nvda) != 0 || num(`scrollY`) != viewport || len(results) != 1 || !strings.Contains(results[0], "scrolled the page down a page") {
+		t.Errorf("threeFingerFlickUp, moving content: VoiceOver %q, NVDA %q, results %q, scrollY %d; want it scrolled down by the viewport (%d)", vo, nvda, results, num(`scrollY`), viewport)
+	}
+	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickDown)); len(vo) != 0 || len(nvda) != 0 || num(`scrollY`) != 0 {
+		t.Errorf("threeFingerFlickDown, moving content: VoiceOver %q, NVDA %q, scrollY %d; want it back at the top", vo, nvda, num(`scrollY`))
+	}
+	SetVoiceOverTrackpadScrollContent(gest, false)
+	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickDown)); len(vo) != 0 || len(nvda) != 0 || num(`scrollY`) != viewport {
+		t.Errorf("threeFingerFlickDown, moving the scroll bar again: VoiceOver %q, NVDA %q, scrollY %d; want %d", vo, nvda, num(`scrollY`), viewport)
+	}
+	browseStep(t, gest, js(`window.scrollTo(0, 0)`))
+	TakeAnnouncements(gest)
+
+	// "Automatically select items in lists and tables": off, a touch on an
+	// option says it and selects nothing; on, flicks still select nothing,
+	// and a touch selects the option as the finger lifts, a click, which
+	// NVDA hears exactly as it hears VO+Shift+Space's click on the same
+	// option in the other browser.
+	focus("#o2")
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureTouch)); len(vo) == 0 || !slices.Contains(vo, "Pear") || len(nvda) != 0 || selected(gest) != "" || strings.Contains(results[0], "Automatically select") {
+		t.Errorf("touch on an option, auto-select off: VoiceOver %q, NVDA %q, results %q, selected %q; want it said, nothing selected", vo, nvda, results, selected(gest))
+	}
+	SetVoiceOverTrackpadAutoSelect(gest, true)
+	for _, f := range []struct {
+		g   action.VOGestureName
+		key string
+	}{{action.VOGestureFlickLeft, "VO+ArrowLeft"}, {action.VOGestureFlickRight, "VO+ArrowRight"}} {
+		// NVDA hears the focus the flick moves, as for the VO key.
+		if step(f.g, f.key); selected(gest) != "" {
+			t.Errorf("%s with auto-select on: selected %q; want nothing selected", f.g, selected(gest))
+		}
+	}
+	focus("#o2")
+	kNVDA, _, _ := browseStep(t, keys, press("VO+Shift+Space"))
+	gNVDA, gVO, results := browseStep(t, gest, voGesture(action.VOGestureTouch))
+	if selected(gest) != "o2" || selected(keys) != "o2" || !sameSpeech(gNVDA, kNVDA) || len(gVO) == 0 || gVO[0] != "Pear" || len(results) != 1 || !strings.Contains(results[0], "With \"Automatically select items in lists and tables\" on, VoiceOver selected the item of the list box") {
+		t.Errorf("touch on an option, auto-select on: selected %q (VO+Shift+Space: %q), VoiceOver %q, NVDA %q (VO+Shift+Space: %q), results %q; want it said, then selected", selected(gest), selected(keys), gVO, gNVDA, kNVDA, results)
+	}
+	SetVoiceOverTrackpadAutoSelect(gest, false)
+	if got := takePageKeys(t, gest); len(got) != 0 {
+		t.Errorf("the page got %q from the Trackpad Options' gestures, want nothing", got)
+	}
+
+	// "Pause speech when not touching the trackpad": a drag's speech pauses
+	// as its finger lifts, unheard unless a touch, a drag or a two-finger
+	// tap resumes it before VoiceOver says anything new; a touch or tap
+	// isn't paused. NVDA hears none of it (cuts fails on any NVDA speech).
+	drag, touch := voGesture(action.VOGestureDrag), voGesture(action.VOGestureTouch)
+	dragSaid, _ := cuts(drag)
+	if !cutThenWhole(dragSaid, false, true) {
+		t.Errorf("drag, pause off: cut off %v; want it heard whole", dragSaid)
+	}
+	SetVoiceOverTrackpadPauseSpeech(gest, true)
+	if cut, results := cuts(drag); !cutThenWhole(cut, true, false) || len(results) != 1 || !strings.Contains(results[0], "paused as the finger lifted") {
+		t.Errorf("drag, pause on: cut off %v, results %q; want its speech paused, unheard", cut, results)
+	}
+	for _, resume := range []action.Action{touch, drag, tap} {
+		if cut, results := cuts(drag, resume); !cutThenWhole(cut, false, true) || len(results) != 2 || !strings.Contains(results[1], "resumed") {
+			t.Errorf("drag, %v: cut off %v, results %q; want the drag's speech resumed, heard whole", resume.Data, cut, results)
+		}
+	}
+	if cut, _ := cuts(drag, touch); len(cut) != len(dragSaid) {
+		t.Errorf("drag, touch: VoiceOver spoke %d items; want the drag's %d alone, the touch adding nothing", len(cut), len(dragSaid))
+	}
+	if cut, _ := cuts(drag, voGesture(action.VOGestureThreeFingerTap)); !cutThenWhole(cut, true, true) {
+		t.Errorf("drag, threeFingerTap: cut off %v; want the paused speech dropped by the new (the scroll page)", cut)
+	}
+	for _, g := range []action.Action{touch, voGesture(action.VOGestureTap)} {
+		if cut, _ := cuts(g); !cutThenWhole(cut, false, true) {
+			t.Errorf("%v, pause on: cut off %v; want it heard whole, no drag lifting", g.Data, cut)
+		}
+	}
+	SetVoiceOverTrackpadPauseSpeech(gest, false)
+
 	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureVORotateCounterclockwise)); !reflect.DeepEqual(vo, []string{"Trackpad Commander off"}) || len(nvda) != 0 {
 		t.Errorf("VO + two-finger rotate counterclockwise: VoiceOver %q, NVDA %q", vo, nvda)
 	}

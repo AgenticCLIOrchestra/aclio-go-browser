@@ -566,6 +566,33 @@ type Preset struct {
 	// the names) in place of the words; VoiceOverMuteSounds mutes it. Apple
 	// states no default; the zero value is Speak (low confidence).
 	VoiceOverQuickNavToggleTone bool
+	// VoiceOverTrackpadScrollContent turns on VoiceOver Utility's Commands >
+	// Trackpad Options > "Scroll gesture moves content instead of scroll
+	// bar", for a preset that allows the voGesture action (Trackpad
+	// Commander). Apple states no default; the zero value is off (Apple: "by
+	// default content moves in the opposite direction of the direction
+	// you're scrolling"), a three-finger flick down scrolling the page down.
+	// On, the content follows the finger: a flick down scrolls up, a flick
+	// right scrolls left, and so on. NVDA is unaffected: gestures never
+	// reach it.
+	VoiceOverTrackpadScrollContent bool
+	// VoiceOverTrackpadAutoSelect turns on VoiceOver Utility's Commands >
+	// Trackpad Options > "Automatically select items in lists and tables",
+	// for a preset that allows the voGesture action: a touch, tap or drag on
+	// an option, row, grid cell or tree item of a list box, grid, tree grid
+	// or tree selects it as the finger lifts (a click, as VO+Return selects;
+	// a Command-click adding it while VoiceOver is selecting multiple items
+	// there). Flicks and VO keys don't. Apple states no default; the zero
+	// value is off (low confidence). NVDA is unaffected.
+	VoiceOverTrackpadAutoSelect bool
+	// VoiceOverTrackpadPauseSpeech turns on VoiceOver Utility's Commands >
+	// Trackpad Options > "Pause speech when not touching the trackpad", for
+	// a preset that allows the voGesture action: a drag's speech is paused as
+	// its finger lifts (as a two-finger tap pauses it), and resumed by the
+	// next touch, drag or two-finger tap before VoiceOver says anything new.
+	// Apple states no default; the zero value is off (low confidence). NVDA
+	// is unaffected.
+	VoiceOverTrackpadPauseSpeech bool
 	// VoiceOverInitialPosition is VoiceOver Utility's Navigation > "Initial
 	// position of VoiceOver cursor", for a preset that perceives the focused
 	// element: the zero value is "keyboard focused item" (taken as the

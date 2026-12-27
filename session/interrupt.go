@@ -247,11 +247,14 @@ func stopSayAll(a *announcer) {
 // (pauseNVDA, speech.pauseSpeech) or VoiceOver's two-finger tap (pauseVO).
 // It holds where the feed ended then (said), the items the pause cut off
 // (marked) and whether the reader cancelled its speech since (cancelled),
-// which cutOffNVDA or cutOffVO sets.
+// which cutOffNVDA or cutOffVO sets. lift is set on VoiceOver's pause that
+// a drag's lift made ("Pause speech when not touching the trackpad",
+// voLiftPause), which a touch or drag resumes too.
 type speechPause struct {
 	said      int
 	marked    []int
 	cancelled bool
+	lift      bool
 }
 
 // pauseNVDA is Shift alone (speechEffectWhenExecuted's SPEECHEFFECT_PAUSE,

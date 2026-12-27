@@ -195,6 +195,10 @@ type Browser struct {
 	// voiceOverQuickNav are VoiceOver's Commands > Quick Nav options
 	// (SetVoiceOverQuickNavTyping and the others; see voquicknav.go).
 	voiceOverQuickNav voQuickNavSettings
+	// voiceOverTrackpad are VoiceOver's Commands > Trackpad Options
+	// (SetVoiceOverTrackpadScrollContent and the others; see
+	// votrackpadoptions.go).
+	voiceOverTrackpad voTrackpadSettings
 	// closedTabs are the addresses of the tabs closed (closeTab), the last
 	// closed last, which Control+Shift+T reopens (see browserkeys.go).
 	closedTabs []string

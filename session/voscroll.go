@@ -31,7 +31,9 @@ import (
 // or right one page sideways, as "Scroll gesture moves content instead of
 // scroll bar" (VoiceOver Utility › Commands › Trackpad Options) is by
 // default: off, the gesture moving the scroll bar, so a flick down scrolls
-// down. A three-finger tap says the page's scroll page ("Page 4 of 15 and
+// down. Turned on (SetVoiceOverTrackpadScrollContent), the content follows
+// the finger and each flick scrolls the opposite way (voFlickDirection,
+// votrackpadoptions.go). A three-finger tap says the page's scroll page ("Page 4 of 15 and
 // Horizontal page 1 of 2", Apple's example; medium confidence).
 //
 // NVDA hears none of it: only what the page does when it scrolls, as any
@@ -181,19 +183,10 @@ func voScrolled(a *announcer, r voScrollResult, dx, dy int, page bool) string {
 
 // voFlickScroll is a three-finger flick g: the page scrolled one page
 // (its viewport's height or width) the way the scroll bar moves, as
-// "Scroll gesture moves content instead of scroll bar" is off by default.
+// "Scroll gesture moves content instead of scroll bar" is off by default;
+// the way the content moves, the opposite, with it on.
 func voFlickScroll(a *announcer, g action.VOGestureName) (*string, error) {
-	dx, dy := 0, 0
-	switch g {
-	case action.VOGestureThreeFingerFlickUp:
-		dy = -1
-	case action.VOGestureThreeFingerFlickDown:
-		dy = 1
-	case action.VOGestureThreeFingerFlickLeft:
-		dx = -1
-	case action.VOGestureThreeFingerFlickRight:
-		dx = 1
-	}
+	dx, dy := voFlickDirection(g, voTrackpadOf(a).scrollContent)
 	r, err := voScrollBy(a, dx, dy, true, false)
 	if err != nil {
 		return nil, err

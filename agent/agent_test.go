@@ -1494,6 +1494,32 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 			}
 		}
 	}
+
+	// VoiceOver Utility's Commands > Trackpad Options: the defaults (all
+	// off) say nothing; each one on is described.
+	if strings.Contains(got, "Trackpad Options here differ") {
+		t.Error("prompt names Trackpad Options for the defaults")
+	}
+	for _, c := range []struct {
+		set  func(*preset.Preset)
+		want []string
+	}{
+		{func(p *preset.Preset) { p.VoiceOverTrackpadScrollContent = true }, []string{"moves content instead of the scroll bar", "threeFingerFlickDown scrolls the page up"}},
+		{func(p *preset.Preset) { p.VoiceOverTrackpadAutoSelect = true }, []string{"automatically selects items in lists and tables", "as the finger lifts", "Flicks and VO keys don't select"}},
+		{func(p *preset.Preset) { p.VoiceOverTrackpadPauseSpeech = true }, []string{"pauses speech when the finger isn't touching the trackpad", "what a drag says is paused as its finger lifts", "touch, drag or twoFingerTap resumes it"}},
+	} {
+		q := preset.Blind()
+		c.set(&q)
+		out, err := RenderInitial(initial(t, q))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range append(c.want, "VoiceOver's Trackpad Options here differ from its defaults.") {
+			if !strings.Contains(out, want) {
+				t.Errorf("prompt lacks %q", want)
+			}
+		}
+	}
 }
 
 func TestCheckCodexConfigToolKeys(t *testing.T) {

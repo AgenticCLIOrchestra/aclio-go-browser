@@ -192,6 +192,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverQuickNavDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverTrackpadDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := voiceOverActivitiesGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -1004,6 +1007,25 @@ func voiceOverQuickNavDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's Quick Nav options here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverTrackpadDiffGuide says which of VoiceOver Utility's Commands >
+// Trackpad Options p turns on (all are off by default), "" when none.
+func voiceOverTrackpadDiffGuide(p preset.Preset) string {
+	var lines []string
+	if p.VoiceOverTrackpadScrollContent {
+		lines = append(lines, `The scroll gesture moves content instead of the scroll bar: each three-finger flick scrolls the opposite way, the content following the finger (threeFingerFlickDown scrolls the page up, threeFingerFlickUp down, threeFingerFlickRight left, threeFingerFlickLeft right).`)
+	}
+	if p.VoiceOverTrackpadAutoSelect {
+		lines = append(lines, `VoiceOver automatically selects items in lists and tables: a touch, tap or drag on an option, row, grid cell or tree item of a list box, grid, tree grid or tree also selects it as the finger lifts (a click, as VO+Return; a Command-click adding it while VO+Command+Return's multiple selection is on there), the page's change heard as any. Flicks and VO keys don't select.`)
+	}
+	if p.VoiceOverTrackpadPauseSpeech {
+		lines = append(lines, `VoiceOver pauses speech when the finger isn't touching the trackpad: what a drag says is paused as its finger lifts, unheard unless the next touch, drag or twoFingerTap resumes it before VoiceOver says anything new (new speech, a wait or the end of the actions drops it).`)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "VoiceOver's Trackpad Options here differ from its defaults. " + strings.Join(lines, " ")
 }
 
 // voiceOverCommandsGuide says which inputs p's VoiceOver User command set
