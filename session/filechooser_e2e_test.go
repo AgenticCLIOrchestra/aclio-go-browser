@@ -63,10 +63,10 @@ for (const id of ['f', 'm']) {
 	opened := []string{"Open", "dialog", "File name:", "combo box", "blank"}
 	// VoiceOver: AppKit's open sheet, "sheet" with no title (Chrome sets
 	// none), then File name in its focus wording.
-	voField := []string{"File name:", "list box pop-up", "combo box", onIn("combo box", "dialog"), "To enter text in this field, type."}
+	voField := []string{"File name:", "list box pop-up", "combo box", onIn("combo box", "sheet"), "To enter text in this field, type."}
 	voOpened := append([]string{"sheet"}, voField...)
 	voButton := func(name string) []string {
-		return []string{name, "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}
+		return []string{name, "button", onIn("button", "sheet"), "To click this button, press Control-Option-Space."}
 	}
 	voOpen := func(what string, vo []string) {
 		t.Helper()
@@ -134,7 +134,7 @@ for (const id of ['f', 'm']) {
 	if want := []string{"Open", "dialog", "File name:", "combo box", "selected no dot txt"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("closing the message box: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"sheet", "File name:", "no.txt", "list box pop-up", "combo box", onIn("combo box", "dialog"), "To enter text in this field, type."}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"sheet", "File name:", "no.txt", "list box pop-up", "combo box", onIn("combo box", "sheet"), "To enter text in this field, type."}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("closing the message box: VoiceOver %q, want %q", vo, want)
 	}
 	if !dialogOpen(gateOf(b)) {

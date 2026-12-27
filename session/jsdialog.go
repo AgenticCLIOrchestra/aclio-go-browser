@@ -408,6 +408,13 @@ func jsDialogControls(jd *jsDialog) []jsControl {
 // jsDialogElement is jd's focused control as NVDA sees it: inside the
 // dialog, its text the dialog's description.
 func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
+	if jd.kind == fileChooserKind && jd.goTo {
+		// NVDA's Windows dialog has no "Go to the folder:" field: it still
+		// sees File name as it was, its text and focus saved.
+		c := *jd
+		c.goTo, c.text, c.focus = false, jd.goToSaved, jd.goToFocus
+		jd = &c
+	}
 	str := func(s string) *string { return &s }
 	if jd.kind == omniboxKind {
 		// Chrome's address bar (see omnibox.go): a text field of its own,
@@ -537,10 +544,22 @@ func jsVOTitle(jd *jsDialog) (title, role string) {
 // over the file chooser (fileChooserGoToElement), which NVDA's Windows
 // dialog hasn't got.
 func jsDialogVOElement(jd *jsDialog) *preset.FocusedElement {
+	var fe *preset.FocusedElement
 	if jd.kind == fileChooserKind && jd.goTo {
-		return fileChooserGoToElement(jd)
+		fe = fileChooserGoToElement(jd)
+	} else {
+		fe = jsDialogElement(jd)
 	}
-	return jsDialogElement(jd)
+	if jd.kind != fileChooserKind && jd.kind != colorChooserKind {
+		return fe
+	}
+	// VoiceOver's container word for a hint is the sheet's or the window's
+	// role word (the sheet unnamed), not a "dialog" named "Open".
+	title, role := jsVOTitle(jd)
+	c := *fe
+	c.Context = []preset.ContextItem{{Role: "dialog", Name: title}}
+	c.Context[0].State.RoleDescription = &role
+	return &c
 }
 
 // jsVOMessage is the text VoiceOver reads in jd after its title: its message
@@ -936,6 +955,13 @@ func jsDialogMessageKey(a *announcer, st *nvdaState, k key, unbound bool, repeat
 // (see jsDialogMessageKey). Later presses of NVDA+Shift+Up arrow spell the
 // selection again.
 func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) string {
+	if jd.kind == fileChooserKind && jd.goTo {
+		// NVDA doesn't see the Mac's "Go to the folder:" field: it reports
+		// File name as it was.
+		c := *jd
+		c.goTo, c.text, c.focus = false, jd.goToSaved, jd.goToFocus
+		jd = &c
+	}
 	what := dialogWhat(jd)
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return fmt.Sprintf("NVDA is asleep: it reported nothing, and %s is still open.", what)

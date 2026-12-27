@@ -370,10 +370,11 @@ func closeFileNotFound(a *announcer, jd *jsDialog) {
 	sayJSDialogVO(a, jd)
 }
 
-// isGoToKey reports whether k is Command+Shift+G as Meta+Shift+g: the open
-// panel's "Go to Folder" on a Mac, which NVDA doesn't use.
+// isGoToKey reports whether k is Command+Shift+G, written Meta+Shift+g or
+// Command+Shift+G (the Mac's Command key, as browserkeys.go reads both): the
+// open panel's "Go to Folder" on a Mac, which NVDA doesn't use.
 func isGoToKey(k key) bool {
-	return k.meta && k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo && !k.cmd && strings.EqualFold(k.base, "g")
+	return (k.meta || k.cmd) && k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo && strings.EqualFold(k.base, "g")
 }
 
 // fileChooserGoToElement is AppKit's "Go to the folder:" field open over the
@@ -420,7 +421,7 @@ func closeFileChooserGoTo(a *announcer, jd *jsDialog, name string) {
 // goes to the name typed, Escape closes the field, the editing keys edit it
 // (jsFieldKey). Its Go and Cancel buttons aren't simulated.
 func fileChooserGoToKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
-	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
+	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta && !k.cmd
 	switch {
 	case bare && k.base == "Enter":
 		name := strings.TrimSpace(string(jd.text))
@@ -439,7 +440,7 @@ func fileChooserGoToKey(a *announcer, jd *jsDialog, k key) (msg string, accept, 
 		return jsSelectAllKey(a, jd, dialogWhat(jd)), false, false
 	case bare && k.base == "Tab":
 		return "The \"Go to the folder:\" field's Go and Cancel buttons aren't simulated: focus stayed in the field (Return goes, Escape cancels).", false, false
-	case !k.nvda && !k.meta:
+	case !k.nvda && !k.meta && !k.cmd:
 		return jsFieldKey(a, jd, k), false, false
 	}
 	return "The \"Go to the folder:\" field is open over the Open dialog: that key isn't simulated there, and it didn't reach the page.", false, false

@@ -303,10 +303,10 @@ func TestE2EColorChooser(t *testing.T) {
 	e2e(t)
 	b := formPopupBrowser(t, "c")
 	voButton := func(name string) []string {
-		return []string{name, "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}
+		return []string{name, "button", onIn("button", "window"), "To click this button, press Control-Option-Space."}
 	}
 	voField := func(name, value string) []string {
-		return []string{name, value, "edit text", onIn("edit text", "dialog"), "To enter text in this field, type."}
+		return []string{name, value, "edit text", onIn("edit text", "window"), "To enter text in this field, type."}
 	}
 	// VoiceOver: AppKit's colour panel, "Colors", "window", then OK.
 	voOpened := append([]string{"Colors", "window"}, voButton("OK")...)

@@ -327,7 +327,7 @@ func TestFileChooser(t *testing.T) {
 		}
 		// NVDA's own Windows keys are untouched: Meta+Shift+g isn't one, and
 		// Command+Shift+G isn't Meta.
-		if isGoToKey(parseKey("Command+Shift+G")) || isGoToKey(parseKey("Control+Shift+g")) || !isGoToKey(parseKey("Meta+Shift+G")) {
+		if !isGoToKey(parseKey("Command+Shift+G")) || !isGoToKey(parseKey("Cmd+Shift+g")) || isGoToKey(parseKey("Control+Shift+g")) || !isGoToKey(parseKey("Meta+Shift+G")) {
 			t.Error("isGoToKey: wrong keys")
 		}
 	})
