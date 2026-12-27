@@ -3112,7 +3112,7 @@ type a path works too: Command+Shift+G (`Meta+Shift+g`, a key NVDA doesn't use) 
 field over the sheet, which VoiceOver says as a sheet ("sheet", "Go to the folder:", "edit text"); typing an artifact's
 name there and pressing Return goes to it (the field closes, File name holds the name, focus back in it), and Return
 again presses Open, uploading it; Escape closes the field, File name as it was. NVDA says nothing of that field and echoes nothing typed or edited in it (its
-Windows dialog has none, and its focus stays on File name). VoiceOver's hint after the pause for every control says
+Windows dialog has none, and its focus stays on what it was). VoiceOver's hint after the pause for every control says
 "inside of a sheet" (the sheet unnamed), not "inside of a dialog". Closing the dialog, VoiceOver speaks the page's focus again, then hears the page's reaction
 like any change. The panel's sidebar and column browser (macOS UI outside Chromium's accessibility tree) aren't
 simulated. VoiceOver's words here are low-medium confidence: AppKit's role descriptions are the source, Apple prints no

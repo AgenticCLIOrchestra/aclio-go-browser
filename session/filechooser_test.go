@@ -310,6 +310,10 @@ func TestFileChooser(t *testing.T) {
 				t.Errorf("typing %q in the Go to field: no VoiceOver echo", c)
 			}
 		}
+		// Select all: VoiceOver says it, NVDA nothing.
+		if _, _, _, nvda, vo := key("Meta+a"); len(nvda) != 0 || len(vo) == 0 {
+			t.Errorf("Meta+a in the Go to field: NVDA %q, VoiceOver %q", nvda, vo)
+		}
 		msg, accept, closes, nvda, vo := key("Enter")
 		if accept || closes || jd.goTo || jd.focus != jsField || string(jd.text) != "cv.txt" || len(nvda) != 0 || len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"File name:", "cv.txt"}) || !strings.Contains(msg, "Return again") {
 			t.Errorf("Return in the Go to field: %q, NVDA %q, VoiceOver %q, text %q", msg, nvda, vo, string(jd.text))

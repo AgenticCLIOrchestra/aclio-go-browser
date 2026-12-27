@@ -1267,7 +1267,7 @@ func jsSelectAllKey(a *announcer, jd *jsDialog, what string) string {
 	old, before := jsSel(jd), jsFieldCaret(jd)
 	jsSelectAll(jd, false)
 	if os, oe := selectionBounds(old); os != 0 || oe != len(jd.text) {
-		if modeOf(a.nvda) != action.NVDAModeSleep {
+		if modeOf(a.nvda) != action.NVDAModeSleep && !jd.goTo {
 			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
 		}
 		sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
