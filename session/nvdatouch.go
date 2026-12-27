@@ -470,6 +470,9 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 	if !nvdaTouchSupported(st) {
 		return msg("The simulated desktop has no touch screen (the preset's NVDASettings.TouchScreen is off): the touch gesture did nothing.")
 	}
+	if nvdaExited(st) {
+		return msg("NVDA isn't running (it exited): it took no touch gesture, and Windows' own handling of the touch isn't simulated, so nothing happened.")
+	}
 	nvdaTouchSync(a, st)
 	if !st.touch.on {
 		return msg("NVDA's touch interaction is off (touch.enabled; NVDA+Control+Alt+T turns it on): NVDA took no touch gesture, and Windows' own handling of the touch isn't simulated, so nothing happened.")

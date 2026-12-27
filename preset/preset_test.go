@@ -683,6 +683,21 @@ func TestDescribeAnnouncementEveryNVDAMode(t *testing.T) {
 	}
 }
 
+// Once NVDA has exited, the agent is told first, every turn, in place of the
+// speech mode's reminder; VoiceOver's feed is described as ever.
+func TestDescribeAnnouncementNVDAExited(t *testing.T) {
+	vo := Announcement{Text: "Example", VoiceOver: true}
+	got := DescribeAnnouncement(State{NVDAExited: true, NVDAMode: action.NVDAModeSleep, NVDASpeechMode: NVDASpeechOff, Announcement: []Announcement{vo}})
+	want := "NVDA isn't running (it exited): it says nothing and every key reaches the page as pressed; VoiceOver goes on. An nvdaChangeMode action, where you have it, starts NVDA again; no key does.\n" +
+		"VoiceOver said, in order:\n- Example\nNVDA said nothing this turn."
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if got := DescribeAnnouncement(State{NVDAMode: action.NVDAModeSleep}); strings.Contains(got, "isn't running") {
+		t.Errorf("sleep mode isn't exiting: %q", got)
+	}
+}
+
 // When NVDA isn't talking normally, the agent is reminded of its speech mode
 // first, every turn.
 func TestDescribeAnnouncementSpeechMode(t *testing.T) {

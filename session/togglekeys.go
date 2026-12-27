@@ -65,7 +65,7 @@ func reportToggleKey(a *announcer, base string, on bool) {
 // capsLockNVDAKey reports whether b's Caps Lock is one of NVDA's modifier
 // keys: with a screen reader listening and NVDASettings.CapsLockNVDAKey on.
 func capsLockNVDAKey(b *Browser) bool {
-	return b.announcer != nil && nvdaSettingsOf(b.nvda).CapsLockNVDAKey
+	return b.announcer != nil && nvdaSettingsOf(b.nvda).CapsLockNVDAKey && !NVDAExited(b)
 }
 
 // splitCapsLock is key s ("CapsLock+Shift+T") without its Caps Lock

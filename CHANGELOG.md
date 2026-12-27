@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.430.0] - 2026-12-27
+
+### Added
+- NVDA really exits and restarts (`session/nvdaexit.go`). The Exit dialog's OK (`ExitDialog.onOk`), and NVDA+Q or the NVDA menu's Exit with "Show exit options when exiting NVDA" off, now do what they say instead of describing it:
+  - Exit (`core.triggerNVDAExit`, then `core.main`'s shutdown): NVDA saves its configuration if "Save configuration when exiting NVDA" is on (`config.saveOnExit`), cancels its speech, closes its windows, turns a running screen curtain off ("(sound: screen curtain off)", `screenCurtain.terminate`), and plays "(sound: exit)" with "Play sounds when starting or exiting NVDA" on. From then on NVDA's feed stays empty: no focus, typing, live region or key, nothing on its braille display, no touch or braille display gesture. Its keyboard hook gone, every key reaches the page as pressed: Insert+, Caps Lock no NVDA key, NVDA+Shift+S and NVDA+Q included
+  - Restart, Restart with add-ons disabled and debug logging enabled, and Restart with debug logging enabled (`core.restart`; the last two are plain restarts here) shut down as above, then start a new NVDA with nothing of the old process. It loads the saved configuration (unsaved changes dropped unless saved on exit, the profiles inactive) and starts in focus mode, talk speech mode and awake. The temporary speech dictionary is empty, a screen curtain enabled until restart is gone, and NVDA+X has no last speech. Remembered caret positions, Find history and log are cleared, and every tab's browse mode document (cursor, mode, native selection mode) starts anew. It plays "(sound: start)", starts the configuration's screen curtain and shows "NVDA started" on its braille display. The focus event `IAccessibleHandler.initialize` queues then gives the page NVDA's first focus (`event_treeInterceptor_gainFocus`, as `StartPageFirstFocus` and waking with a load): the focus spoken, then browse mode with its sound, the title and say all, or focus mode on a focused field
+  - Starting NVDA again: no key does it, since Control+Alt+N, the desktop shortcut, isn't simulated (it reaches the page). An `nvdaChangeMode` action starts NVDA again, as a restart's new copy, then sets the mode asked for
+  - With "Show exit options when exiting NVDA" off, NVDA+Q over a modal message box no longer exits: `triggerNVDAExit` refuses while one is active
+- `session.NVDAExited` and `preset.State.NVDAExited` tell the agent that NVDA isn't running. `DescribeAnnouncement` then starts with "NVDA isn't running (it exited): …". The agent's prompt explains exiting and restarting (`nvdaExitGuide`), and `SCREEN_READER.md` describes it. `NVDAMode` is Sleep while NVDA has exited
+- VoiceOver doesn't change: its feed is the same before, during and after NVDA's exit or restart
+- Tests: new `TestDescribeAnnouncementNVDAExited`. `TestE2ENVDAMenu` covers OK on Restart (state reset, save on exit on and off), NVDA+Q exiting at once and refused over a message box, keys and an alert with NVDA exited, and `nvdaChangeMode` starting it again. `TestE2ENVDAMenuOverWindows` covers restarting and exiting over the Elements List, and pins VoiceOver's feed against a session whose NVDA never exited. The blind preset's prompt test checks the new guide
+
 ## [0.429.0] - 2026-12-27
 
 ### Added
@@ -6047,6 +6059,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.430.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.429.0...v0.430.0
 [0.429.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.428.0...v0.429.0
 [0.428.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.427.0...v0.428.0
 [0.427.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.426.0...v0.427.0

@@ -1046,11 +1046,20 @@ Configuration Profiles dialog, as NVDA+Control+P does. The other items
 aren't simulated:
 the menu closes and the action's result says so. NVDA+Q, or Exit, opens the
 "Exit NVDA" dialog: a combo box of what to do (Exit, Restart, …), then OK
-and Cancel; Escape or Alt+F4 cancels. OK doesn't end anything: the dialog closes and
-the result says NVDA would have exited (or restarted). While one of NVDA's
+and Cancel; Escape or Alt+F4 cancels. OK on Exit exits NVDA (as NVDA+Q does at
+once with "Show exit options when exiting NVDA" off): it saves its
+configuration if "Save configuration when exiting NVDA" is on, plays
+"(sound: exit)", and is then not running: it says nothing at all and every key
+reaches the page as pressed, until it is started again (no key starts it:
+Control+Alt+N isn't simulated). OK on Restart (any of the three)
+plays "(sound: exit)" and "(sound: start)", and a new NVDA with only the saved
+configuration (sleep mode, the temporary dictionary, a screen curtain enabled
+until restart, the speech mode, NVDA+X's last speech and every tab's browse
+mode cursor reset) reads the page as on its first focus. While one of NVDA's
 message boxes waits for an answer, NVDA+N only says "Action unavailable
 while a dialog requires a response"; NVDA+Q would open the Exit dialog over
-it, which isn't simulated, so it says nothing. VoiceOver hears none of it.
+it, which isn't simulated, so it says nothing (with the exit options off,
+NVDA refuses to exit). VoiceOver hears none of it.
 
 NVDA+Control+P opens NVDA's "Configuration Profiles" dialog: a list of
 "(normal configuration)" and the preset's profiles, each with its states

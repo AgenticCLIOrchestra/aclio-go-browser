@@ -458,7 +458,7 @@ func nvdaBrailleShows(a *announcer, review, live bool) bool {
 		return false
 	}
 	st := a.nvda
-	if st.brailleConf.speechOutput || modeOf(st) == action.NVDAModeSleep {
+	if st.brailleConf.speechOutput || modeOf(st) == action.NVDAModeSleep || st.exited {
 		return false
 	}
 	if live {
@@ -488,6 +488,9 @@ func nvdaShowBraille(a *announcer, text string) {
 // start (scrollToCursorOrSelection). With braille.unicodeNormalization
 // enabled the text is normalised first (nvdaBrailleNormalize).
 func nvdaShowWrite(a *announcer, w nvdaBrailleWrite) {
+	if nvdaExited(a.nvda) {
+		return // no NVDA to show anything (nvdaexit.go)
+	}
 	text := w.text
 	if cells, row, ok := strings.Cut(text, "\n"); ok && strings.TrimSpace(row) != "" {
 		// A line with its cursor's or selection's row, lined up already: a
@@ -698,7 +701,7 @@ func nvdaBrailleResetMessageTimer(a *announcer) {
 // it, if anything did, as the display shows its main buffer again. Call it
 // with a.mu held.
 func nvdaBrailleMessageEnded(a *announcer) {
-	if a == nil || a.nvda == nil {
+	if a == nil || a.nvda == nil || a.nvda.exited {
 		return
 	}
 	st := &a.nvda.braille

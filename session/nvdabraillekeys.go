@@ -250,6 +250,10 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 	}
 	processLocked(a)
 	st := a.nvda
+	if nvdaExited(st) {
+		a.mu.Unlock()
+		return msg("NVDA isn't running (it exited): nothing drives the braille display, so " + s + " did nothing.")
+	}
 	size := nvdaBrailleSize(a)
 	if bad != "" {
 		a.mu.Unlock()

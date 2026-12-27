@@ -224,6 +224,11 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if text, err := RenderInitial(initial(t, open)); err != nil || !strings.Contains(text, `"Sleep" (or pressing NVDA+Shift+S) puts NVDA to sleep`) {
 		t.Errorf("a preset allowing every mode should be told about sleep mode (err %v)", err)
 	}
+	// NVDA+Q really exits or restarts NVDA, and nvdaChangeMode starts it again.
+	if !strings.Contains(text, "OK on Exit really exits NVDA") || !strings.Contains(text, `"(sound: exit)", "(sound: start)"`) ||
+		!strings.Contains(text, "an nvdaChangeMode action does, as a restart") {
+		t.Error("blind preset's prompt doesn't explain exiting and restarting NVDA")
+	}
 	// Input help names only the commands not performed; the elements list,
 	// find, object navigation and the settings dialogs are.
 	if strings.Contains(text, "this simulation doesn't perform (the elements list") ||

@@ -212,7 +212,7 @@ func screenReaderText(p preset.Preset) string {
 	}
 	if preset.Allows(p, action.TypePress) {
 		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + voiceOverReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
-			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverKeysGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverFindGuide
+			"\n\n" + nvdaExitGuide(p) + "\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverKeysGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverFindGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
 		}
@@ -626,6 +626,32 @@ hover action makes NVDA speak the text under the pointer). Numpad Slash /
 Numpad Star click the left / right mouse button where the pointer is;
 NVDA+Numpad Slash moves the pointer to the review cursor, and NVDA+Numpad
 Star makes the object under the pointer the navigator object.`
+
+// nvdaExitGuide explains exiting and restarting NVDA (NVDA+Q), for a preset
+// that allows pressing keys, and how p lets NVDA start again.
+func nvdaExitGuide(p preset.Preset) string {
+	again := `Nothing starts it again in this session (Control+Alt+N, the desktop
+shortcut, isn't simulated and reaches the page).`
+	if preset.Allows(p, action.TypeNVDAChangeMode) {
+		again = fmt.Sprintf(`No key starts it again (Control+Alt+N, the desktop shortcut, isn't
+simulated and reaches the page): an %s action does, as a restart, then sets the
+mode you asked for.`, action.TypeNVDAChangeMode)
+	}
+	return `NVDA+Q (or the NVDA menu's Exit, NVDA+N) opens NVDA's Exit dialog: Up and Down
+arrow choose Exit or Restart (the two "Restart with …" choices restart it the
+same way here), Enter is OK, Escape Cancel. OK on Exit really exits NVDA, as
+NVDA+Q does at once with "Show exit options when exiting NVDA" off: it saves
+its configuration first if "Save configuration on exit" is on, plays its exit
+sound ("(sound: exit)"), and is then no longer running: it says nothing at all
+(no focus, typing or live region), and every key reaches the page as pressed,
+the snapshot reminding you each turn. ` + again + ` OK on Restart starts a new
+NVDA ("(sound: exit)", "(sound: start)") with only its saved configuration
+(unsaved changes are kept only if "Save configuration on exit" is on): sleep
+mode, the temporary speech dictionary, a screen curtain enabled until restart,
+the speech mode and NVDA+X's last speech are reset, every tab's browse mode
+cursor starts anew, and NVDA reads the page as it does a page it meets the
+first time. VoiceOver, a separate program, is never affected.`
+}
 
 // nvdaElementsListGuide explains NVDA's Elements List, for a preset that
 // allows pressing keys.

@@ -803,10 +803,10 @@ type NVDAInertSetting string
 // The NVDAInertSettings, by panel of NVDA's settings dialog.
 const (
 	// General.
-	NVDALanguage                 NVDAInertSetting = "language" // the option's index, 0 "User default" (Windows)
-	NVDASaveConfigurationOnExit  NVDAInertSetting = "saveConfigurationOnExit"
-	NVDAAskToExit                NVDAInertSetting = "askToExit"
-	NVDAPlayStartAndExitSounds   NVDAInertSetting = "playStartAndExitSounds"
+	NVDALanguage                 NVDAInertSetting = "language"                // the option's index, 0 "User default" (Windows)
+	NVDASaveConfigurationOnExit  NVDAInertSetting = "saveConfigurationOnExit" // read as NVDA exits or restarts (session's nvdaexit.go)
+	NVDAAskToExit                NVDAInertSetting = "askToExit"               // NVDA+Q: the Exit dialog, or exiting at once
+	NVDAPlayStartAndExitSounds   NVDAInertSetting = "playStartAndExitSounds"  // "(sound: exit)", "(sound: start)"
 	NVDAAutoCheckForUpdates      NVDAInertSetting = "autoCheck"
 	NVDAUpdateStartupNotify      NVDAInertSetting = "startupNotification"
 	NVDAPreventDisplayTurningOff NVDAInertSetting = "preventDisplayTurningOff"

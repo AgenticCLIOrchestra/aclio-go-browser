@@ -24,7 +24,13 @@ type State struct {
 	// taken (session.NVDASpeechMode), filled with Announcement. "" means
 	// NVDASpeechTalk.
 	NVDASpeechMode NVDASpeechMode
-	Tabs           []Tab // in browser order, if Perceive.Tabs
+	// NVDAExited is set when the simulated NVDA has exited (its Exit dialog's
+	// OK on Exit, or NVDA+Q with "Show exit options when exiting NVDA"
+	// off) and hasn't been started again (session.NVDAExited), filled with
+	// Announcement: NVDA isn't running, so it says nothing and every key
+	// reaches the page. VoiceOver, a separate program, goes on.
+	NVDAExited bool
+	Tabs       []Tab // in browser order, if Perceive.Tabs
 }
 
 // Announcement is one item a screen reader spoke, and which of the two

@@ -109,9 +109,19 @@ func StartPageFirstFocus(b *Browser) {
 	}
 	processLocked(a) // the focus queued as announcing started, spoken first
 	st := a.nvda
-	if a.cdp == nil || a.page == nil || st.focusedDocs[a.page] || st.sleepLoads[a.page] {
+	if a.cdp == nil || a.page == nil || st.focusedDocs[a.page] || st.sleepLoads[a.page] || nvdaExited(st) {
 		return
 	}
+	if !firstFocusReady(a) {
+		return
+	}
+	docLoaded(a, st, false) // nothing in sleep, review or input help mode
+}
+
+// firstFocusReady reports whether the active tab's document can have NVDA's
+// first focus now: loaded (a load still to come gives it), and no blank tab
+// (Chrome's focus is in its address bar, not the page).
+func firstFocusReady(a *announcer) bool {
 	var doc struct {
 		Load  bool `json:"load"`
 		Blank bool `json:"blank"`
@@ -123,10 +133,7 @@ func StartPageFirstFocus(b *Browser) {
 	    blank: location.href === 'about:blank' && document.title === '',
 	  };
 	})()`
-	if evalValue(a, js, &doc) != nil || doc.Load || doc.Blank {
-		return
-	}
-	docLoaded(a, st, false) // nothing in sleep, review or input help mode
+	return evalValue(a, js, &doc) == nil && !doc.Load && !doc.Blank
 }
 
 // docLoaded is NVDA's first focus on the active tab's new document

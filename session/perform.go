@@ -351,7 +351,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return perform(b, action.Action{Data: action.Press{Key: rest}})
 		}
 		cutOffForKey(b, d.Key)
-		passing := NVDAMode(b) == action.NVDAModeOneKeyPass
+		// With NVDA exited, no NVDA keeps its key either (nvdaexit.go).
+		passing := NVDAMode(b) == action.NVDAModeOneKeyPass || NVDAExited(b)
 		// NVDA hears the Mac's Command as the Windows key it stands for.
 		handled, result, err := nvdaKey(b, commandAsMeta(d.Key))
 		if handled {
