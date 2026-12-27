@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.438.1] - 2026-12-27
+
+### Fixed
+- NVDA says "form landmark" for a named `<form>` spoken as an object, as it already did for an unnamed one on focus: focus entering a field in `<form aria-label="Prefs">` says "Prefs", "form landmark" (it said "Prefs", "form"). Object review, NVDA+Tab and the mouse landing on a form, named or not, say "form landmark" too (they said "form"). Chromium gives every kForm node the xml-roles "form" (`ax_platform_node_win.cc`'s `IA2Role`), which NVDA's `Ia2Web._get_landmark` keeps as `xmlRoles[0]`, so `NVDAObject._get_roleText` is the landmark's. An `aria-roledescription` still takes its place, and with `ReportLandmarks` off the form is still layout. Browse mode doesn't change ("form" / "out of form" for a named form, "section" / "out of section" for an unnamed one), and neither does VoiceOver
+- Tests: `TestAnnounceNVDAFull`, `TestE2EAnnouncerFocusRegression` and `TestE2ENVDAModeKeepsVoiceOverOn` expect "Prefs", "form landmark" from NVDA. New `TestAnnounceNVDANamedFormObject` covers a named form as a focus ancestor, with `ReportLandmarks` off, with an `aria-roledescription`, as the navigator object, with NVDA+Tab and under the mouse
+- The README's browse mode section describes the named form
+
 ## [0.438.0] - 2026-12-27
 
 ### Added
