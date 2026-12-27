@@ -190,6 +190,51 @@ func TestE2EPlaceholderBlank(t *testing.T) {
 	}
 }
 
+// Chrome gives a placeholder name source only to a text field (Blink's
+// ax_node_object.cc: placeholder under IsTextControl, aria-placeholder under
+// IsTextField), so a non-editable combo box or list box has none and NVDA
+// says none (getObjectSpeech reads it only with _hasNavigableText). An
+// editable combo box keeps it, read before its empty line.
+func TestE2EPlaceholderNonEditable(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Placeholders</title><main>
+<p><button>Start</button></p>
+<div id="c" role="combobox" tabindex=0 aria-label="Fruit" aria-placeholder="Pick one" aria-expanded="false"></div>
+<div id="l" role="listbox" tabindex=0 aria-label="Veg" aria-placeholder="Pick one"></div>
+<input id="e" role="combobox" aria-label="Nut" placeholder="Pick one" aria-expanded="false">
+</main>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("button"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		id          string
+		placeholder bool
+	}{{"c", false}, {"l", false}, {"e", true}} {
+		nvda, _, _ := browseStep(t, b, press("Tab"))
+		fe, err := Focused(b)
+		if err != nil || fe == nil {
+			t.Fatalf("Focused #%s: %+v, err %v", c.id, fe, err)
+		}
+		want := ""
+		if c.placeholder {
+			want = "Pick one"
+		}
+		if (fe.Placeholder == nil) != !c.placeholder || derefString(fe.Placeholder) != want {
+			t.Errorf("#%s: Placeholder %q (nil %v), want %q", c.id, derefString(fe.Placeholder), fe.Placeholder == nil, want)
+		}
+		if slices.Contains(nvda, "Pick one") != c.placeholder {
+			t.Errorf("#%s: NVDA %q, placeholder spoken want %v", c.id, nvda, c.placeholder)
+		}
+	}
+}
+
 // Focus on an editable field reads its text at the caret, after the rest
 // (NVDA's getObjectSpeech, which leaves out the value of an object with
 // navigable text): a multi-line field the caret's line, not all of it.
