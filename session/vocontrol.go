@@ -686,8 +686,12 @@ func voGranularityNext(spans [][2]int, p voTextPos, start int, forward bool) int
 // collapseSpace has it) and the top of its first character; null for
 // anything but a text node.
 const voTextLineStartsJS = `function () {
-  const t = this;
-  if (!t || t.nodeType !== 3) return null;
+  if (!this || this.nodeType !== 3) return null;
+  return (` + voLineStartsOfJS + `)(this);
+}`
+
+// voLineStartsOfJS is the function of a text node voTextLineStartsJS applies.
+const voLineStartsOfJS = `function (t) {
   const s = t.data, r = document.createRange(), out = [];
   let ci = 0, last = null, space = false, started = false;
   for (let i = 0; i < s.length; i++) {
@@ -707,6 +711,39 @@ const voTextLineStartsJS = `function () {
   }
   return out;
 }`
+
+// voBlockLineStartsJS is, for an element, each of its text nodes with some
+// text, in order: the text with white space collapsed and the line starts of
+// voTextLineStartsJS, all in one call.
+const voBlockLineStartsJS = `function () {
+  const f = ` + voLineStartsOfJS + `;
+  const w = document.createTreeWalker(this, NodeFilter.SHOW_TEXT), out = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!/\S/.test(n.data)) continue;
+    out.push({d: n.data.replace(/\s+/g, " ").trim(), s: f(n)});
+  }
+  return out;
+}`
+
+type voBlockStart struct {
+	D string       `json:"d"`
+	S [][2]float64 `json:"s"`
+}
+
+// voBlockLineStarts is voBlockLineStartsJS for the element with
+// backendDOMNodeId id, nil when it can't be read.
+func voBlockLineStarts(a *announcer, id int) []voBlockStart {
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return nil
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var out []voBlockStart
+	if callOn(a, obj, voBlockLineStartsJS, &out) != nil {
+		return nil
+	}
+	return out
+}
 
 // voTextLineStarts is voTextLineStartsJS for the text node with
 // backendDOMNodeId id, nil when it can't be read.
@@ -749,12 +786,31 @@ func voParagraphText(a *announcer, t *voTree, n int, wrapped bool) (voFieldText,
 	runes := []rune(strings.ReplaceAll(text, "\n", " "))
 	var wraps []int
 	last, have := 0.0, false
+	// The starts of every text under the block in one call, matched to the
+	// static texts in order by their text; one without a match is read alone.
+	var blockStarts []voBlockStart
+	if wrapped && len(segs) > 1 {
+		if bn := t.nodes[voBlock(t, n)]; bn.backend != 0 {
+			blockStarts = voBlockLineStarts(a, bn.backend)
+		}
+	}
+	scan := 0
 	for _, s := range segs {
 		nd := t.nodes[s.node]
 		if !wrapped || nd.backend == 0 {
 			continue
 		}
-		starts := voTextLineStarts(a, nd.backend)
+		var starts [][2]float64
+		want := collapseSpace(nd.name)
+		for k := scan; k < len(blockStarts); k++ {
+			if blockStarts[k].D == want {
+				starts, scan = blockStarts[k].S, k+1
+				break
+			}
+		}
+		if starts == nil {
+			starts = voTextLineStarts(a, nd.backend)
+		}
 		if len(starts) == 0 {
 			continue
 		}
