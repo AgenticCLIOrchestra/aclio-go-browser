@@ -150,6 +150,11 @@ func TestE2EVoiceOverOutlineRows(t *testing.T) {
 // outlineParentPage is outlinePage with Sales open, a treegrid of
 // aria-level rows, Docs > Notes > Draft, then Media, and the page's
 // keydowns recorded (takePageKeys).
+const outlineActivePage = `<ul role="tree" id="at" tabindex="0" aria-label="T" aria-activedescendant="c1">
+  <li role="treeitem" id="p1" aria-expanded="true">P1<ul role="group"><li role="treeitem" id="c1">C1</li></ul></li>
+  <li role="treeitem" id="p2">P2</li>
+</ul>`
+
 const outlineParentPage = outlinePage + `
 <table role="treegrid" aria-label="Files">
   <tr role="row" id="docs" aria-level="1" aria-expanded="true" tabindex="-1"><td role="gridcell">Docs</td></tr>
@@ -257,5 +262,30 @@ func TestE2EVoiceOverOutlineParent(t *testing.T) {
 
 	if ks := takePageKeys(t, b); len(ks) != 0 {
 		t.Errorf("the page got keydowns %v", ks)
+	}
+}
+
+// A tree using aria-activedescendant: the focused element is the tree, and
+// the cursor is on its active descendant, so the key jumps from there; at
+// the window level the key still leaves the browser.
+func TestE2EVoiceOverOutlineParentActiveDescendant(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, outlineActivePage), "/")
+	if err := b.active.Focus("#at"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	_, _, results := browseStep(t, b, press("VO+Command+Backslash"))
+	if len(results) == 0 || strings.Contains(results[len(results)-1], "out of the browser") || !strings.Contains(results[len(results)-1], "P1") {
+		t.Errorf("key on the active descendant: results %q; want a jump to P1", results)
+	}
+	browseStep(t, b, press("VO+K"))
+	if _, vo, _ := browseStep(t, b, press("VO+Command+Backslash")); len(vo) < 2 || vo[1] != "Jump to the parent level of the current cell" {
+		t.Errorf("keyboard help on the active descendant: VoiceOver %q", vo)
+	}
+	browseStep(t, b, press("Escape"))
+	browseStep(t, b, press("VO+Shift+Escape"))
+	if _, _, results := browseStep(t, b, press("VO+Command+Backslash")); len(results) == 0 || !strings.Contains(results[len(results)-1], "out of the browser") {
+		t.Errorf("key at the window level: results %q; want the Finder's answer", results)
 	}
 }

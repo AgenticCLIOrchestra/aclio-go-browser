@@ -181,8 +181,15 @@ func voOutlineRows(t *voTree, n int) treeRows {
 // (role description "outline"), its tree items as AXRow with the
 // AXOutlineRow subrole, and a treegrid's rows as rows with a disclosure level
 // (nativeRoleFromAXRole, accessibilityDisclosureLevel: kHierarchicalLevel - 1,
-// ax_platform_node_cocoa.mm), whose disclosing row "should be the same as
-// the first parent that is a treeitem" (accessibilityDisclosedByRow). So on,
+// ax_platform_node_cocoa.mm). Two facts limit what is known: the line "the
+// first parent that is a treeitem" is only a comment inside
+// accessibilityDisclosedByRow, which returns nil (as does
+// accessibilityDisclosedRows), so Chrome gives VoiceOver no AXDisclosedByRow,
+// only the disclosure level; and kTreeGrid maps to NSAccessibilityTableRole,
+// not to an outline (only kTreeItem gets AXOutlineRow), so for VoiceOver a
+// treegrid is a table, while Apple's command is for "an outline view". That
+// real VoiceOver jumps at all in Chrome is inferred, not documented (low
+// confidence), the treegrid case an inference from AXDisclosureLevel. So on,
 // or inside, a tree item or a treegrid row or cell, the VoiceOver cursor goes
 // to the parent row (voOutlineParent), as it reads an item: a focusable one
 // takes focus and focus speech says it, and it is scrolled into view. On a
@@ -307,6 +314,31 @@ func voOutlineStart(t *voTree, item int, exact []int) int {
 	return item
 }
 
+// voOutlineFrom is voOutlineStart's node, or, with the cursor on a tree whose
+// focus is an active descendant (aria-activedescendant: Chromium gives it to
+// VoiceOver as the focus, voFocusedNode) inside an outline row, that row's
+// node.
+func voOutlineFrom(a *announcer, t *voTree, item int, exact []int) int {
+	start := voOutlineStart(t, item, exact)
+	if row, _ := voOutlineRow(t, start); row >= 0 || item < 0 {
+		return start
+	}
+	f := voFocused(a)
+	if f == nil || f.ActiveDescendant == nil || f.ActiveDescendant.NodeID <= 0 {
+		return start
+	}
+	if n, ok := t.byBackend[f.ActiveDescendant.NodeID]; ok {
+		if r, _ := voOutlineRow(t, n); r >= 0 {
+			for p := n; p >= 0; p = t.nodes[p].parent {
+				if p == item {
+					return n
+				}
+			}
+		}
+	}
+	return start
+}
+
 // voOutlineParentKey does VO key k, VO-Command-Backslash, from tree node
 // start (-1 for none), moving the cursor with moveTo (voCursorKey's).
 func voOutlineParentKey(a *announcer, t *voTree, k key, start int, moveTo func(int) error) (*string, error) {
@@ -334,7 +366,7 @@ func voOutlineParentKey(a *announcer, t *voTree, k key, start int, moveTo func(i
 	if t.nodes[parent].role == "row" {
 		what = "row"
 	}
-	s := fmt.Sprintf("VO+Command+Backslash (%q): the VoiceOver cursor jumped to the parent row, the %s %q, reading it (focusing it when focusable). %s",
+	s := fmt.Sprintf("VO+Command+Backslash (%q): the VoiceOver cursor jumped to the parent row, the %s %q, reading it (focusing it when focusable). Low confidence: Chrome gives VoiceOver no disclosing row, only the disclosure level, and a treegrid is a table to it, so this jump is inferred, not documented. %s",
 		voOutlineParentDesc, what, collapseSpace(t.nodes[parent].name), voHandled)
 	return &s, nil
 }
@@ -351,7 +383,7 @@ func voCursorInOutline(a *announcer) bool {
 		return false
 	}
 	cur := voCursorOf(a)
-	row, _ := voOutlineRow(t, voOutlineStart(t, n, voOutlineExact(a, t, cur)))
+	row, _ := voOutlineRow(t, voOutlineFrom(a, t, n, voOutlineExact(a, t, cur)))
 	return row >= 0
 }
 

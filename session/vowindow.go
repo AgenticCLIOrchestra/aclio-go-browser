@@ -345,6 +345,10 @@ func voWindowKey(a *announcer, k key) (bool, *string, error) {
 		}
 		return handled("The item in VoiceOver's cursor has no help tag: VoiceOver said nothing.")
 	}
+	if voCommandID(k) == voOutlineParentID && k.vo {
+		s, _ := voOSKey(a, k) // no outline row out here: the Finder's parent folder
+		return handled(s)
+	}
 	return handled(voWindowRefuse(a, w))
 }
 

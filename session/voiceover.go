@@ -4235,6 +4235,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// At the level of Chrome's window: the page's commands do nothing
 		// there (vowindow.go).
 		cur.readyTree = nil
+		if voCommandID(k) == voOutlineParentID && k.vo {
+			// No outline row out there: voOSKey's answer.
+			s, _ := voOSKey(a, k)
+			return &s, nil
+		}
 		return msg(voWindowRefuse(a, cur.window))
 	}
 	t := cur.readyTree
@@ -4359,7 +4364,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	if outlineKey {
 		// "Jump to the parent level of the current cell" in an outline
 		// (voutline.go); elsewhere the Finder's parent folder.
-		return voOutlineParentKey(a, t, k, voOutlineStart(t, item, exact), moveTo)
+		return voOutlineParentKey(a, t, k, voOutlineFrom(a, t, item, exact), moveTo)
 	}
 	// VO-Command-Return and VO-Command-F4: multiple selection in a list or
 	// table (vomultiselect.go).

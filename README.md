@@ -3420,8 +3420,12 @@ From Apple's VoiceOver guide (navigation and general commands):
 - **The parent row in an outline (VO+Command+Backslash)**: Apple's
   [tables page](https://support.apple.com/guide/voiceover/mchlp2723/mac): "In an outline view, to jump to the parent
   level of the current cell, press VO-Command-Backslash." Chromium gives VoiceOver a tree as an outline, its tree items
-  as outline rows (`AXRow`, `AXOutlineRow`) and a treegrid's rows with their disclosure level (`aria-level` − 1), the
-  disclosing row being "the first parent that is a treeitem" (`ax_platform_node_cocoa.mm`). With the VoiceOver cursor
+  as outline rows (`AXRow`, `AXOutlineRow`) and a treegrid's rows with their disclosure level (`aria-level` − 1);
+  "the first parent that is a treeitem" is a comment in `accessibilityDisclosedByRow`
+  (`ax_platform_node_cocoa.mm`), which returns `nil`, so Chrome gives VoiceOver no disclosing row, and `kTreeGrid` maps to
+  `NSAccessibilityTableRole`, so a treegrid is a table to VoiceOver, not an outline. That VoiceOver jumps at all in
+  Chrome, a treegrid especially (inferred from the disclosure level), is inferred, not documented: low confidence, as
+  the result text says. With the VoiceOver cursor
   on, or inside, a tree item or a treegrid row or cell, the key moves the cursor to the parent row: a tree item's
   nearest ancestor tree item (`role="group"` nesting or `aria-owns`), else the nearest row before it with a lower
   `aria-level` (a flat tree's or a treegrid's). It is read as the cursor reads an item: a focusable row takes focus and
