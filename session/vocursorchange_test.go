@@ -173,7 +173,7 @@ func TestVoCursorMovedOff(t *testing.T) {
 		if voCursorMovedOff(a) {
 			t.Errorf("%s: moved off before focus moved", tc.name)
 		}
-		voFollowFocus(a, 11) // the menu button's menu item
+		voFollowFocus(a, 11, nil) // the menu button's menu item
 		if got := voCursorMovedOff(a); got != tc.want {
 			t.Errorf("%s: moved off %v, want %v", tc.name, got, tc.want)
 		}

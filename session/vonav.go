@@ -587,7 +587,31 @@ func voTabInteract(a *announcer, id int) {
 	// VoiceOver's pause short: the focus's hint still waits (hints.go).
 	hint := a.hint
 	sayVO(a, voSoundInteract)
-	a.hint = hint
+	if voInteractKindOf(a, t, voElementOf(t, item)) == voTextControl {
+		a.hint = hint // a range control's hint says to begin interacting: it already is
+	}
+}
+
+// voMayInteract reports whether the focused element fe may be one VoiceOver
+// interacts with (see voInteractKindOf), so that Tab need not build the page's
+// tree for any other. True when fe is not known.
+func voMayInteract(fe *preset.FocusedElement) bool {
+	if fe == nil {
+		return true
+	}
+	if f := preset.VoiceOverFocus(fe); f != nil {
+		fe = f
+	}
+	if fe.Editable {
+		return true
+	}
+	if fe.Role != nil {
+		switch *fe.Role {
+		case "slider", "spinbutton", "textbox", "searchbox", "separator":
+			return true
+		}
+	}
+	return false
 }
 
 // noteTabKey records whether the action b performs now is a Tab key press
