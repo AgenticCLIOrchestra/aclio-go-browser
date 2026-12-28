@@ -1832,6 +1832,10 @@ func voWindowSpotItems(a *announcer, buf *vbuf, auto []voItem) []voItem {
 func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 	scope := voScope(buf)
 	l := voList{name: string(def.name)}
+	var all *voAllLines
+	if def.text && def.lines {
+		all = voFetchAllLines(a)
+	}
 	for _, n := range buf.order {
 		if !voReaches(buf, n, scope) {
 			continue
@@ -1843,7 +1847,7 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 					l.items = append(l.items, voItem{node: n, text: t, name: t})
 					continue
 				}
-				for _, line := range voRotorLines(a, buf, n, t) {
+				for _, line := range all.lines(a, buf, n, t) {
 					l.items = append(l.items, voItem{node: n, text: line, name: line})
 				}
 			}
@@ -6644,6 +6648,59 @@ const voLinesJS = `function () {
   if (start >= 0) out.push(s.slice(start).replace(/\s+/g, ' ').trim());
   return out.filter((l) => l !== '');
 }`
+
+// voAllLinesJS is, for every text node of the document in order, its drawn
+// lines (voLinesJS), in one go.
+const voAllLinesJS = `(function () {
+  const f = ` + voLinesJS + `;
+  const out = [];
+  const w = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!/\S/.test(n.data)) continue;
+    out.push(f.call(n) || []);
+  }
+  return out;
+})()`
+
+// voAllLines are the lines of all the document's text nodes, asked of the
+// page once for a whole gather; lines matches them with buffer nodes in
+// order, and asks the page node by node (voRotorLines) for a run it can't
+// match. A nil *voAllLines asks node by node.
+type voAllLines struct {
+	runs [][]string
+	next int
+}
+
+func voFetchAllLines(a *announcer) *voAllLines {
+	if a == nil || a.cdp == nil {
+		return nil
+	}
+	var res struct {
+		Result struct {
+			Value [][]string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":    voAllLinesJS,
+		"returnByValue": true,
+	}, &res); err != nil || len(res.Result.Value) == 0 {
+		return nil
+	}
+	return &voAllLines{runs: res.Result.Value}
+}
+
+func (v *voAllLines) lines(a *announcer, buf *vbuf, n int, text string) []string {
+	if v != nil && text != "" {
+		want := collapseSpace(text)
+		for i := v.next; i < len(v.runs); i++ {
+			if len(v.runs[i]) > 0 && collapseSpace(strings.Join(v.runs[i], " ")) == want {
+				v.next = i + 1
+				return v.runs[i]
+			}
+		}
+	}
+	return voRotorLines(a, buf, n, text)
+}
 
 // voRotorLines are the rotor's Lines items for buffer node n, a run of text
 // (text: voBufText's): each line the page draws it on (voLinesJS), else the

@@ -853,7 +853,6 @@ func voPageSummary(title string, lists []voList) string {
 // "header(s)" for Headings, Apple's word. Medium confidence: Apple prints
 // one example ("14 headers 52 links 8 window spots 1 form control"), worded
 // the same in two guides; the other lists' words follow it.
-
 var voSummaryWords = map[preset.VoiceOverRotorList][2]string{
 	preset.VoiceOverRotorHeadings:        {"header", "headers"},
 	preset.VoiceOverRotorLinks:           {"link", "links"},
