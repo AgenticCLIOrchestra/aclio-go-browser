@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.445.0] - 2026-12-28
+
+### Changed
+- VoiceOver's Navigation > "Automatically interact when using tab key" is on by default. Apple's Tab key page (vo2753, https://support.apple.com/guide/voiceover/vo2753/mac, the same text in macOS 13's guide) says: "When the VoiceOver cursor lands on an item, you immediately interact with the item (you don't need to enter a command)". To stop that, it says to "uncheck 'Automatically interact when using tab key'" in VoiceOver Utility > Navigation. Medium-high confidence; before, it was off (low confidence)
+  - `preset.Preset.VoiceOverTabInteract` is replaced by `VoiceOverTabInteractOff` (JSON `VoiceOverTabInteractOff`), which turns the option off, as `VoiceOverCursorTrackingOff` and `VoiceOverHintsOff` do. `session.SetVoiceOverTabInteract(b, on)` stays, on by default (`voNavSettings.tabInteractOff`, so its zero value is VoiceOver's defaults)
+  - By default, a Tab that focuses a slider, stepper, splitter or text field gives VoiceOver's focus speech, then `(sound: interact)`, and VoiceOver interacts with the control. So VO+ArrowRight / VO+ArrowLeft read the field's words (or change the slider's value), and `(sound: boundary)` plays at its ends, until VO+Shift+ArrowUp or moving the cursor off it. Only Tab does this (`noteTabKey`). A text field's hint still follows after VoiceOver's pause (the interact sound no longer drops it). A slider's, stepper's or splitter's hint, which says to begin interacting, is dropped as before
+  - With the option off, Tab only focuses the control, as before
+  - NVDA is unchanged: the interaction is VoiceOver's cursor's own, and no key reaches NVDA differently
+  - The README (the `VoiceOverTabInteractOff` field and the Navigation bullet, citing vo2753) and the agent's prompt (`agent/render.go`, which names the option only when it is off) describe it. `agent/SCREEN_READER.md` didn't describe the default, so it is unchanged
+- Tests: `TestE2EVoiceOverNavigationSettings`'s "tab auto-interact" case is now the default case. New cases "no tab auto-interact" (Tab, then VO+ArrowRight leaves the field) and "tab auto-interact reads the field" (VO+ArrowRight reads the field's words, then the boundary sound). `TestE2EFieldProperties`, `TestE2ELiveRegionAlertAndOrder`, `TestE2EAnnouncerFocusRegression`, `TestE2ENVDAModeKeepsVoiceOverOn`, `TestE2ENVDAMediaControls`, `TestE2EEmbeddedApps` (Tab into Search) and `TestE2EVoiceOverRoleDescriptions` (and its German, French and Spanish versions) expect the interact sound after Tab. `TestE2EVoiceOverHints` and the focused-field parts of `TestE2EVoiceOverTextCommands` turn the option off, as does `TestE2EVoiceOverReportCommands`. In `TestE2EVoiceOverActionsMenu`, the stepper's VO+Shift+ArrowDown is now "already interacting". `TestValidateVoiceOverNavigation` and `TestVoiceOverNavigationInPrompt` use `VoiceOverTabInteractOff`
+
 ## [0.444.0] - 2026-12-28
 
 ### Added
@@ -6261,6 +6272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.445.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.444.0...v0.445.0
 [0.444.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.443.0...v0.444.0
 [0.443.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.442.0...v0.443.0
 [0.442.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.441.0...v0.442.0

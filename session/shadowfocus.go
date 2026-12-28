@@ -228,7 +228,7 @@ func shadowVO(a *announcer, fe, prev *preset.FocusedElement) {
 	sayVO(a, voAnnounce(a, voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, prev)))...)
 	noteHint(a, fe, prev)
 	if id := voNodeID(fe); id != voNodeID(prev) {
-		voFollowFocus(a, id)
+		voFollowFocus(a, id, fe)
 	}
 	a.voLast, a.voFor = nil, nil
 }

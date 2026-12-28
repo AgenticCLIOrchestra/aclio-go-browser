@@ -2295,7 +2295,7 @@ func processLocked(a *announcer) {
 			// Back in a tab's browse mode document, the element NVDA last
 			// saw focused there: ignored (see tabdoc.go).
 			if moved {
-				voFollowFocus(a, voNodeID(fe))
+				voFollowFocus(a, voNodeID(fe), fe)
 				a.nvdaChange, a.voChange = nil, nil
 			}
 			a.last = fe
@@ -2398,7 +2398,7 @@ func processLocked(a *announcer) {
 		}
 		noteChangeVO(a, stamp, fe, from, moved || descendantMoved(fe, a.last)) // and cuts off VoiceOver's
 		if moved {
-			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
+			voFollowFocus(a, voNodeID(fe), fe) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
 		}
 		a.last = fe
 		if shadow {

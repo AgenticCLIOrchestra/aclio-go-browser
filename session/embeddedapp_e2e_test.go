@@ -171,12 +171,12 @@ func TestE2EEmbeddedApps(t *testing.T) {
 			{"Tab", []string{"Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button"},
 				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voAppButton, voClick}, action.NVDAModeFocus},
 			{"Tab", []string{"Search", "edit", "blank", "(sound: focus mode)"},
-				[]string{"Search", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
+				[]string{"Search", "edit text", voSoundInteract, "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
 			// From focus mode.
 			{"Shift+Tab", []string{"Tools", "navigation landmark", "Format", "grouping", "Editor", "Bold", "button"},
 				[]string{"Editor", "application", "Bold", "button", "Format", "group", "Tools", "navigation", voAppButton, voClick}, action.NVDAModeFocus},
 			{"Tab", []string{"Search", "edit", "blank"},
-				[]string{"Search", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
+				[]string{"Search", "edit text", voSoundInteract, "You are currently on an edit text.", "To enter text in this field, type."}, action.NVDAModeFocus},
 			{"Tab", []string{"Edit", "navigation landmark", "Tool", "button", "(sound: browse mode)"},
 				[]string{"Tool", "button", "Edit", "navigation", "You are currently on a button, inside of a navigation.", voClick}, action.NVDAModeBrowse},
 			// From inside the same landmark: only the application is new.

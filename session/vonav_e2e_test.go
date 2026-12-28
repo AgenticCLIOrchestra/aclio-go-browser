@@ -22,7 +22,7 @@ import (
 // pointer with the cursor and Moves has a hover move the cursor; fast
 // searching's Command-letter finds the next item starting with it;
 // Initial position First item in window puts the cursor on the first item
-// as the page loads; Tab auto-interact starts interacting with a text
+// as the page loads; Tab auto-interact (on by default) starts interacting with a text
 // field. NVDA hears none of it.
 func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 	e2e(t)
@@ -138,9 +138,39 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 			t.Errorf("Meta+e in a text field: VoiceOver %q, results %q, want the key the field's", vo, results)
 		}
 	})
-	run("tab auto-interact", func(b *Browser) { SetVoiceOverTabInteract(b, true) }, []step{
+	// "Automatically interact when using tab key" is on by default (Apple's
+	// vo2753): Tab into the field starts interacting with it.
+	run("tab auto-interact", func(*Browser) {}, []step{
 		{"Tab", []string{"Email", "edit text", voSoundInteract}},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}},
+	})
+	// Off, Tab only focuses the field, and VO+ArrowRight moves on from it.
+	run("no tab auto-interact", func(b *Browser) { SetVoiceOverTabInteract(b, false) }, []step{
+		{"Tab", []string{"Email", "edit text"}},
+		{"VO+ArrowRight", []string{"End"}},
+	})
+	t.Run("tab auto-interact reads the field", func(t *testing.T) {
+		srv := pageServer(t, `<!doctype html><title>Field</title>
+<label for="e">Email</label> <input id="e" value="hello world">
+<p>End</p>`)
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		nvda, vo, _ := browseStep(t, b, press("Tab"))
+		if len(vo) == 0 || vo[len(vo)-1] != voSoundInteract || slices.Contains(nvda, voSoundInteract) {
+			t.Errorf("Tab into the field: NVDA %q, VoiceOver %q, want VoiceOver's focus speech then %q", nvda, vo, voSoundInteract)
+		}
+		for _, s := range []struct {
+			key string
+			vo  []string
+		}{
+			{"VO+ArrowRight", []string{"hello"}},
+			{"VO+ArrowRight", []string{"world"}},
+			{"VO+ArrowRight", []string{voSoundBoundary}},
+		} {
+			if _, got, results := browseStep(t, b, press(s.key)); !reflect.DeepEqual(got, s.vo) {
+				t.Errorf("%s interacting with the field: VoiceOver %q, want %q (%q)", s.key, got, s.vo, results)
+			}
+		}
 	})
 
 	t.Run("not synchronised", func(t *testing.T) {

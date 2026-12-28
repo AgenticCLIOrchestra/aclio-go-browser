@@ -1253,7 +1253,7 @@ func TestVoiceOverNavigationInPrompt(t *testing.T) {
 		{func(p *preset.Preset) { p.VoiceOverMousePointer = preset.VoiceOverPointerMoves }, "mouse pointer moves its cursor"},
 		{func(p *preset.Preset) { p.VoiceOverCursorWrapping = true }, "cursor wrapping is on"},
 		{func(p *preset.Preset) { p.VoiceOverSkipRedundantLabels = true }, "skips redundant labels"},
-		{func(p *preset.Preset) { p.VoiceOverTabInteract = true }, "interacts automatically when Tab focuses"},
+		{func(p *preset.Preset) { p.VoiceOverTabInteractOff = true }, "doesn't interact automatically when Tab focuses"},
 		{func(p *preset.Preset) { p.VoiceOverFastSearching = true }, "fast searching is on"},
 	} {
 		p := preset.Blind()

@@ -4162,8 +4162,9 @@ func voCursorFollowsFocus(a *announcer, fe, voPrev *preset.FocusedElement) {
 
 // voFollowFocus has the VoiceOver cursor of a's tab follow focus, moved to
 // the element with backendDOMNodeId id, at its next key; not while cursor
-// tracking is off (VO-Shift-Fn-F3).
-func voFollowFocus(a *announcer, id int) {
+// tracking is off (VO-Shift-Fn-F3). fe is the focused element (nil if not
+// known): Tab auto-interaction is tried only for one that may interact.
+func voFollowFocus(a *announcer, id int, fe *preset.FocusedElement) {
 	if id == 0 || a.page == nil {
 		return
 	}
@@ -4171,7 +4172,7 @@ func voFollowFocus(a *announcer, id int) {
 		cur.focus = id
 		cur.window = nil // back into the page from Chrome's window (vowindow.go)
 		voLeaveAlert(a)  // and from a notification alert (voalert.go)
-		if a.voTab {
+		if a.voTab && voMayInteract(fe) {
 			voTabInteract(a, id) // Automatically interact when using tab key (vonav.go)
 		}
 	}
