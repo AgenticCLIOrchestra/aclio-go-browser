@@ -751,5 +751,6 @@ func goHome(b *Browser) (string, error) {
 
 // tabNumber is the active tab's 1-based position.
 func tabNumber(b *Browser) int {
-	return slices.Index(b.context.Pages(), b.active) + 1
+	n, _ := tabIndex(b, b.active)
+	return n
 }

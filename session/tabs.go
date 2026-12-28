@@ -11,8 +11,8 @@ import (
 //
 // A tab the page opens itself (a target=_blank link, window.open(), a form
 // with target=_blank) during an action becomes the active one, as Chrome
-// brings it to the front, unless the opening key had Control (or Command)
-// without Shift: that one stays in the background, as the context menu's
+// brings it to the front, unless the opening key was Enter with Control (Command on a
+// Mac), without Shift or Alt: that one stays in the background, as the context menu's
 // "Open link in new tab" does, and the agent switches to it with tabSwitch
 // (see popups.go).
 func Tabs(b *Browser) ([]preset.Tab, error) {

@@ -436,12 +436,12 @@ the front: it becomes the active tab, and your next actions act on it. NVDA
 hears its page load as on a tab entered the first time: its title and say
 all, "<title> document", or focus mode on a field the page focused. The
 action's result says that the page opened tab N of M and that it is now
-active. Control+Enter (in browse mode too, where NVDA passes it to the page)
+active. Control+Enter (in browse mode too, where NVDA passes it to the page; Command+Enter
+on a Mac)
 opens such a link in a background tab instead, the result saying so; switch
 to it with tabSwitch. When that page closes its own tab, you are back in the
-tab that opened it, and hear its focus as after tabClose. VoiceOver says
-nothing of a tab the page opened or closed, but its keys act in the new
-active tab.
+tab that opened it, and hear its focus as after tabClose. VoiceOver hears the
+opener's speech for the action, then enters the new tab as on tabSwitch.
 
 Chrome's address bar works as on Windows: Control+L or Alt+D (or F6) puts
 focus in it, its address all selected, and NVDA says "Address and search

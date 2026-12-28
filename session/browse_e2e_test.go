@@ -1944,7 +1944,7 @@ func TestE2EPageOpensTabNVDA(t *testing.T) {
 	srv := popupServer(t)
 	b := openAnnouncing(t, srv, "/opener")
 	newSayAll := []string{"New", "heading", "level 1", "Fresh", "Body text", "button", "Close"}
-	linkVO := []string{"link", "New page", "You are currently on a link.", "To click this link, press Control-Option-Space."}
+	linkVO := []string{"link", "New page", "New", "web content"}
 	check := func(name string, nvda, vo, res []string, wantNVDA, wantVO []string, wantTab, wantTabs int, wantRes string) {
 		t.Helper()
 		if !slices.Equal(nvda, wantNVDA) {
@@ -1980,7 +1980,7 @@ func TestE2EPageOpensTabNVDA(t *testing.T) {
 	// Enter in focus mode: the new document's browse mode, with its sound.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), js(`document.querySelector('a').focus()`))
 	nvda, vo, res = browseStep(t, b, press("Enter"))
-	check("Enter on the link in focus mode", nvda, vo, res, append([]string{"(sound: browse mode)"}, newSayAll...), nil, 3, 3, "tab 3 of 3, which Chrome brought to the front")
+	check("Enter on the link in focus mode", nvda, vo, res, append([]string{"(sound: browse mode)"}, newSayAll...), []string{"New", "web content"}, 3, 3, "tab 3 of 3, which Chrome brought to the front")
 
 	// Each tab keeps its own document: the opener's focus mode comes back.
 	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
@@ -1991,7 +1991,7 @@ func TestE2EPageOpensTabNVDA(t *testing.T) {
 	// window.open from a button: its autofocused field, in focus mode.
 	nvda, vo, res = browseStep(t, b, click("#w"))
 	check("window.open from a button", nvda, vo, res, []string{"Open window", "button", "Name", "edit", "blank"},
-		[]string{"Open window", "button", "You are currently on a button.", "To click this button, press Control-Option-Space."}, 4, 4, "opened \"Field\"")
+		[]string{"Open window", "button", "Name", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, 4, 4, "opened \"Field\"")
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode in the window.open tab = %q, want focus", got)
 	}

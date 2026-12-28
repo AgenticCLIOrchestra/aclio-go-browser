@@ -758,14 +758,6 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 	muted := a.vo != nil && a.vo.muted
 	kept := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if a.voHeld && (it.VoiceOver || it.Braille) {
-			// VoiceOver's feed held while a tab the page opened becomes
-			// active (popups.go): NVDA's share alone.
-			if !it.NVDA {
-				continue
-			}
-			it.VoiceOver = false
-		}
 		if muted && (voCuttable(it) || voPitchMarker(it)) {
 			if !it.NVDA {
 				continue

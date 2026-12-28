@@ -37,12 +37,6 @@ type announcer struct {
 	// pageSince is when page became the active tab: a load that started
 	// before it went on in the background (voLoadProgress).
 	pageSince time.Time
-	// voHeld holds VoiceOver's speech while a tab the page opened, or the
-	// tab that opened it, becomes active (popups.go): VoiceOver's feed for
-	// that action stays as it was. voHeldHint is the hint waiting for its
-	// pause as the hold began, kept for after it.
-	voHeld     bool
-	voHeldHint []string
 	// nvda is the simulated NVDA's state (mode, reading cursor), shared with
 	// the Browser; guarded by mu while a exists.
 	nvda *nvdaState
@@ -2655,9 +2649,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		a.pageSince = time.Now()
 	}
 	a.page, a.cdp, a.last = p, cdp, nil
-	if !a.voHeld {
-		a.hint = nil
-	}
+	a.hint = nil
 	if a.gate != nil {
 		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
 		setDialogPage(a.gate, p)
@@ -2692,11 +2684,6 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	}
 	voSyncActivity(a)   // the tab's site's activity (voactivity.go)
 	voFollowHotSpots(a) // this tab's marks follow the set in force, changed while it wasn't active
-	if a.voHeld {
-		// A tab the page opened, or the one it goes back to: VoiceOver's
-		// cursor, menus and speech stay as they were (popups.go).
-		return nil
-	}
 	if a.vo != nil {
 		// And VoiceOver's cursor in this tab starts over (it follows focus
 		// there); its menus, Find field, label field and scrolling close with the document.

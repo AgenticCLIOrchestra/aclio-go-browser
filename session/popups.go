@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -18,10 +19,12 @@ import (
 // modifier the user's policy is "current tab", so the page's own wins, a new
 // foreground tab (kNavigationPolicyNewForegroundTab), or a popup
 // (kNavigationPolicyNewPopup) when the window features ask for one; both are
-// in front. Only Control (Command on a Mac, Meta here) without Shift, or a
-// middle click, gives a background tab; Shift gives a new window and
-// Control+Shift a foreground tab, both in front. No action here clicks with
-// the middle button, so the modifiers of a press decide (popupInBackground):
+// in front. Only the new-tab modifier (Control on Windows and Linux, Command
+// (Meta) on a Mac) without Shift or Alt on Enter, or a middle click, gives a
+// background tab; Shift gives a new window and Control+Shift a foreground tab,
+// both in front, and Control+Alt is the split view. Of the keys only Return
+// counts (NavigationPolicyFromCurrentEvent). No action here clicks with the
+// middle button, so the modifiers of a press decide (popupInBackground):
 // Control+Enter, Shift+Enter and Control+Shift+Enter in NVDA's browse mode
 // are its passThrough keys, which reach the page with their modifiers.
 //
@@ -34,10 +37,9 @@ import (
 // When the page closes it again (window.close()), the tab that opened it is
 // active again, its focus spoken as after tabClose.
 //
-// VoiceOver shares the active tab, but its feed for the action is kept as it
-// was before tabs the page opened became active: it says nothing of the new
-// tab, or of the opener coming back, and its cursor in the opener is kept
-// (holdVoiceOver).
+// VoiceOver shares the active tab and enters it as a tabSwitch does: its feed
+// for the action in the opener first, then what it says on entering a tab
+// (voTabEntered).
 //
 // Only a tab opened during an action of Perform's is brought forward: one a
 // page opens as it loads by itself (Navigate) has no user activation, which
@@ -54,6 +56,9 @@ type popupWatch struct {
 	// openers are, by tab the page opened and that became active, the tab
 	// that was active as it opened: window.close() goes back to it.
 	openers map[playwright.Page]playwright.Page
+	// before are the tabs, in order, as the action began: the place a tab the
+	// page closes leaves, for the neighbour that takes over.
+	before []playwright.Page
 }
 
 // watchPopups starts recording b's new tabs.
@@ -81,6 +86,7 @@ func startPopupWatch(b *Browser) {
 	if w := b.popups; w != nil {
 		w.mu.Lock()
 		w.opened = nil
+		w.before = b.context.Pages()
 		for p := range w.own {
 			if p.IsClosed() {
 				delete(w.own, p)
@@ -121,20 +127,30 @@ func takePopups(b *Browser, opener playwright.Page) []playwright.Page {
 }
 
 // popupInBackground reports whether the input of act opens the page's new
-// tab in the background (Blink's NavigationPolicyFromEvent): Control, or the
-// Mac's Command (Meta), without Shift. NVDA's and VoiceOver's own keys reach
-// the page with no modifier: an activation (Enter in browse mode, VO+Space)
-// is the element's default action.
+// tab in the background (Blink's NavigationPolicyFromCurrentEvent): Enter
+// (the only key it looks at) with the new-tab modifier, Control on Windows
+// and Linux, Command (Meta) on a Mac, and neither Shift (a new window) nor Alt
+// (the split view). NVDA's and VoiceOver's own keys reach the page with no
+// modifier: an activation (Enter in browse mode, VO+Space) is the element's
+// default action.
 func popupInBackground(act action.Action) bool {
+	return popupInBackgroundOn(act, runtime.GOOS)
+}
+
+// popupInBackgroundOn is popupInBackground on the host goos.
+func popupInBackgroundOn(act action.Action, goos string) bool {
 	d, ok := act.Data.(action.Press)
 	if !ok {
 		return false
 	}
 	k := parseKey(d.Key)
-	if k.nvda || k.vo {
+	if k.nvda || k.vo || k.shift || k.alt || (k.base != "Enter" && k.base != "NumpadEnter") {
 		return false
 	}
-	return (k.ctrl || k.meta || k.cmd) && !k.shift
+	if goos == "darwin" {
+		return (k.meta || k.cmd) && !k.ctrl
+	}
+	return k.ctrl && !k.meta && !k.cmd
 }
 
 // popupOpenTimeout bounds the wait for a new tab's first document to load
@@ -164,6 +180,9 @@ func pageTabsChanged(b *Browser, act action.Action, opener playwright.Page) *str
 		// Chrome opens it behind: the page keeps the front.
 		_ = opener.BringToFront()
 		for _, p := range pages {
+			b.popups.mu.Lock()
+			b.popups.openers[p] = opener
+			b.popups.mu.Unlock()
 			n, m := tabIndex(b, p)
 			said = append(said, fmt.Sprintf("The page opened %s in a new background tab, tab %d of %d; the active tab stays the one it was (tabSwitch goes to the new tab).", pageName(p), n, m))
 		}
@@ -183,7 +202,7 @@ func pageTabsChanged(b *Browser, act action.Action, opener playwright.Page) *str
 		b.popups.mu.Lock()
 		b.popups.openers[p] = from
 		b.popups.mu.Unlock()
-		activateHeld(b, p)
+		activateTab(b, p)
 		n, m := tabIndex(b, p)
 		said = append(said, fmt.Sprintf("The page opened %s in a new tab, tab %d of %d, which Chrome brought to the front: it is now the active tab, and the actions that follow act on it.", pageName(p), n, m))
 	}
@@ -196,12 +215,14 @@ func pageTabsChanged(b *Browser, act action.Action, opener playwright.Page) *str
 
 // popupClosed makes the tab that opened b's active tab, which the page has
 // just closed (window.close()), the active one again; with that one gone
-// too, the last tab. NVDA speaks its focus as after tabClose.
+// too, or none recorded, the closed tab's neighbour as closeTab picks it: the
+// next tab, else the previous one. NVDA speaks its focus as after tabClose.
 func popupClosed(b *Browser) *string {
 	closed := b.active
 	w := b.popups
 	w.mu.Lock()
 	back := w.openers[closed]
+	at := slices.Index(w.before, closed)
 	delete(w.openers, closed)
 	for p := range w.openers {
 		if p.IsClosed() {
@@ -216,11 +237,14 @@ func popupClosed(b *Browser) *string {
 	}
 	if back == nil || back.IsClosed() || !slices.Contains(pages, back) {
 		back = pages[len(pages)-1]
+		if at >= 0 {
+			back = pages[min(at, len(pages)-1)]
+		}
 	}
 	if err := back.BringToFront(); err != nil {
 		return nil
 	}
-	activateHeld(b, back)
+	activateTab(b, back)
 	n, m := tabIndex(b, back)
 	msg := fmt.Sprintf("The page closed its tab (window.close()); tab %d of %d, %s, is the active tab again.", n, m, pageName(back))
 	return &msg
@@ -245,33 +269,14 @@ func pageClosedItself(b *Browser, err error) bool {
 	return true
 }
 
-// activateHeld makes p the active tab, as a tab switch does, NVDA speaking
-// what it says on entering it, VoiceOver's feed held (holdVoiceOver).
-func activateHeld(b *Browser, p playwright.Page) {
-	a := b.announcer
-	holdVoiceOver(a, true)
-	defer holdVoiceOver(a, false)
+// activateTab makes p the active tab, as a tab switch does, each screen
+// reader speaking what it says on entering it.
+func activateTab(b *Browser, p playwright.Page) {
 	setActive(b, p)
-	if a != nil {
+	if a := b.announcer; a != nil {
 		settle(b, ActionDelay)
 		processAnnouncements(a)
 	}
-}
-
-// holdVoiceOver starts (on) or ends holding VoiceOver's speech: while held,
-// VoiceOver says nothing (speakUtterances drops its share), and attachAnnouncer
-// leaves its cursors, menus and the hint waiting for its pause as they were.
-func holdVoiceOver(a *announcer, on bool) {
-	if a == nil {
-		return
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if on {
-		a.voHeld, a.voHeldHint = true, a.hint
-		return
-	}
-	a.voHeld, a.hint, a.voHeldHint = false, a.voHeldHint, nil
 }
 
 // tabIndex is p's number among b's tabs (1-based) and how many there are.
