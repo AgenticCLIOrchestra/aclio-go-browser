@@ -43,6 +43,14 @@ type announcer struct {
 	// vo is VoiceOver's own state (its cursors, one per tab, its rotor and
 	// menus, see voiceover.go); nil until first needed. Guarded by mu.
 	vo *voState
+	// imageOf is focused elements as Chrome gives them with their image
+	// annotation status, by the element read (voImageFocused), which
+	// VoiceOver and NVDA both read (voimage.go).
+	imageOf map[*preset.FocusedElement]*preset.FocusedElement
+	// imageSlots are the images that took their frame's eligible slot, per
+	// tab, by the frame's document backendDOMNodeId (voImageSlots): Chrome's,
+	// whichever reader reads the page.
+	imageSlots map[any]map[int]int
 	// contentLangs are the Browser's record of the documents'
 	// Content-Language headers (see doclang.go); nil for none.
 	contentLangs *sync.Map

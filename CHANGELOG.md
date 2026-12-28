@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.441.0] - 2026-12-28
+
+### Added
+- NVDA hears Chrome's unlabeled-image annotation, as Chrome on Windows gives it. Before, only VoiceOver did, and NVDA never heard the words that flag missing alt text. The status is the one `session/voimage.go` already works out for VoiceOver (`voImageAnnotationsOf`, with Chromium's rules and the container rule for a link or document holding exactly one such image). The slot of the first eligible image and the cache of focused elements are now Chrome's, kept on the announcer for both readers (`imageSlots`, `imageOf`), no longer VoiceOver's alone
+  - The name: Chrome's prompt "To get missing image descriptions, open the context menu." is added to the eligible image's name, after ". " when it has one, and to the name of a link or document holding it. This is `AXPlatformNodeBase::GetName`, which looks at the status alone. A silently eligible image gets nothing
+  - The role: "Unlabeled graphic", for the image alone. Chromium's `GetRoleDescriptionFromImageAnnotationStatusOrFromAttribute` gives it only to a `kImage` node, not an `<svg>`, a link or a document, and it wins over an `aria-roledescription`. It reaches NVDA as the IA2 `roledescription` attribute, which NVDA speaks as the role text as it is (`Ia2Web._get_roleText`, not lowercased). So the session sets it as NVDA's `AXState.RoleDescription`, and a link holding only such an image stays a "link" to NVDA, where VoiceOver says "Unlabeled graphic" in its place (the Mac's `accessibilityRoleDescription` looks at the status alone)
+  - Where: focus speech, NVDA+Tab, braille, and NVDA's buffer (by line, say all, quick navigation, the Elements List, object navigation, the mouse). A focused eligible image is "To get missing image descriptions, open the context menu.", "Unlabeled graphic". NVDA's own copy of the focused element is `nvdaImageFocused`, and its buffer's nodes are annotated before it is built (`nvdaAnnotateNodes`, a new `images` argument of `buildVbuf` / `buildVbufAt`). VoiceOver's copies and buffers are made as before
+  - NVDA's buffer renders an eligible image by its name, where it would have skipped it or named it from a URL. The URL name (`nameForURL`) is used only when Chrome gives no name: a silently eligible image is "Unlabeled graphic", "team-photo". A graphic with that role inside a link or button is a graphic of its own there (`BrowseContentPart.RoleText`), even as the field's only content. A button holding only one reads "button", "Unlabeled graphic", then its name by line, and its name, "Unlabeled graphic", "button" by quick navigation and focus, as [PowerMapper](https://www.powermapper.com/tests/screen-readers/labelling/button-img-no-alt/) heard NVDA 2023.3–2026.3 with Chrome 120–159 say it. A link holding only the eligible image reads "link", "Unlabeled graphic", then the prompt
+  - Chrome's language (`Preset.Language`) words the prompt as for VoiceOver, and the role by IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION's Windows string (message 7533959249147584474 in `auto_image_annotation_strings_*.xtb`): "Grafik ohne Label" in German, "Image sans libellé" in French (the same as the Mac's) and "Gráfico sin descripción" in Spanish. The new `preset.NVDAUnlabeledImageRoleIn` gives it. These are the only words of NVDA's feed that follow `Preset.Language`
+  - VoiceOver is unchanged
+- Tests: the new e2e `TestE2ENVDAUnlabeledImage` covers a focusable eligible image, a silently eligible one in a link and one in a button: focus, NVDA+Tab, object navigation, by line, G, K, and the German role. The new unit test `TestNVDAImageAnnotations` covers the annotated tree and buffer, and `TestVoiceOverUnlabeledImage` covers NVDA's wording and the Windows strings. `TestE2EUnlabelledLinks`, whose two images qualify, now expects "link", "Unlabeled graphic", the prompt, and "Unlabeled graphic", "team-photo". `TestE2EVoiceOverUnlabeledImage` now checks that NVDA hears the prompt in the link's name, and "Unlabeled graphic" for the image inside it
+- The README's unlabeled-images paragraph, its role-description and language notes, and the agent prompt (`agent/SCREEN_READER.md`) describe NVDA's share
+
 ## [0.440.0] - 2026-12-28
 
 ### Added
@@ -6207,6 +6220,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.441.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.440.0...v0.441.0
 [0.440.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.439.0...v0.440.0
 [0.439.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.2...v0.439.0
 [0.438.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.1...v0.438.2

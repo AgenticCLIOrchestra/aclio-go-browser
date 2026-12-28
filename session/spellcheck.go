@@ -729,7 +729,7 @@ func caretSpelling(a *announcer, browse bool) bool {
 		return false
 	}
 	if c.Rich {
-		buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), true)
+		buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), true, nvdaImages(a))
 		if err != nil {
 			return false
 		}

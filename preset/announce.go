@@ -12,8 +12,10 @@ import (
 
 // Language is the language and spelling VoiceOver's announcement is worded
 // in: the Mac's system language, which Chrome's own role descriptions follow
-// too. NVDA's wording is NVDALocale's, apart from it. The zero value means
-// DefaultLanguage.
+// too. NVDA's wording is NVDALocale's, apart from it, but for the words
+// Chrome itself gives NVDA for an unlabeled image (its prompt,
+// VoiceOverImageNameIn, and Windows' role, NVDAUnlabeledImageRoleIn), which
+// follow Chrome's language too. The zero value means DefaultLanguage.
 type Language string
 
 const (
@@ -569,7 +571,10 @@ var voChromeRoleWords = map[string]string{
 // whenever a screen reader is, with Google's image descriptions off):
 // the first eligible image in a frame is VoiceOverImageEligible
 // (kEligibleForAnnotation), every later one VoiceOverImageSilentlyEligible
-// (kSilentlyEligibleForAnnotation). The zero value is none.
+// (kSilentlyEligibleForAnnotation). The zero value is none. Despite its
+// name, NVDA's elements and buffer have it too, with Chrome's prompt in
+// their name and, for an image, Chrome on Windows' role description
+// (NVDAUnlabeledImageRoleIn) as their AXState.RoleDescription.
 type VoiceOverImageAnnotation int
 
 const (
@@ -610,6 +615,39 @@ var voUnlabeledImageWords = struct{ prompt, role string }{
 // VoiceOverUnlabeledImageRole is VoiceOver's role word for an image with
 // an image annotation status ("Unlabeled graphic").
 func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
+
+// nvdaUnlabeledImageRoles are IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION's
+// Windows variant (ui/strings/auto_image_annotation_strings.grd's is_win
+// message, 7533959249147584474 in auto_image_annotation_strings_*.xtb), the
+// role description Chrome on Windows gives NVDA for an image with an image
+// annotation status (VoiceOverImageAnnotation), by Chrome's language
+// (Language): German's "Grafik ohne Label" and Spanish's "Gráfico sin
+// descripción" differ from the Mac's (voiceover_de.go, voiceover_es.go),
+// French's is the same. US and UK English, and any language not here, have
+// voUnlabeledImageWords.role, the .grd's Windows string.
+var nvdaUnlabeledImageRoles = map[Language]string{
+	LanguageDe: "Grafik ohne Label",
+	LanguageFr: "Image sans libellé",
+	LanguageEs: "Gráfico sin descripción",
+}
+
+// NVDAUnlabeledImageRoleIn is the role description Chrome on Windows gives
+// NVDA for an image (Chromium's kImage alone) with an image annotation
+// status, eligible or silently eligible, in Chrome's language lang:
+// GetRoleDescriptionFromImageAnnotationStatusOrFromAttribute
+// (ax_platform_node_base.cc), over an aria-roledescription, handed to NVDA
+// as the IA2 roledescription attribute and get_localizedExtendedRole.
+// NVDA speaks it as the role text as it is (Ia2Web._get_roleText), not
+// lowercased: "Unlabeled graphic" in English, "Grafik ohne Label" in German.
+// The session sets it as the element's AXState.RoleDescription, which NVDA's
+// wording reads as any aria-roledescription. Chrome's prompt in the name is
+// VoiceOverImageNameIn's, the same on Windows.
+func NVDAUnlabeledImageRoleIn(lang Language) string {
+	if r, ok := nvdaUnlabeledImageRoles[lang]; ok {
+		return r
+	}
+	return voUnlabeledImageWords.role
+}
 
 // VoiceOverImageName is VoiceOverImageNameIn in the default language.
 func VoiceOverImageName(name string, st VoiceOverImageAnnotation) string {

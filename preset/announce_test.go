@@ -2118,7 +2118,9 @@ func TestAnnounceVoiceOverLandmarks(t *testing.T) {
 // over an aria-roledescription; a silently eligible one keeps its name with
 // the same role word. A link holding such an image keeps its "link". The
 // rotor's and Item Chooser's item and the hint use the same word. NVDA's
-// speech doesn't use the status.
+// speech doesn't use the status itself, but the role description Chrome on
+// Windows gives an image with it (NVDAUnlabeledImageRoleIn), which the
+// session sets on NVDA's copy.
 func TestVoiceOverUnlabeledImage(t *testing.T) {
 	const prompt = "To get missing image descriptions, open the context menu."
 	for _, c := range []struct {
@@ -2173,6 +2175,31 @@ func TestVoiceOverUnlabeledImage(t *testing.T) {
 	marked := &FocusedElement{Role: ptr("image"), Name: ptr(""), VoiceOverImageAnnotation: VoiceOverImageEligible}
 	if got, want := AnnounceNVDA(nil, nil, marked, nil), AnnounceNVDA(nil, nil, plain, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA = %q, want %q as without the status", got, want)
+	}
+	// NVDA's copy, as the session makes it (nvdaImageFocused): Chrome's
+	// prompt in the name and, on Windows, the role description
+	// "Unlabeled graphic" (an IA2 roledescription, kept as it is), which
+	// NVDA speaks as the role text; the Windows string by Chrome's language.
+	for lang, want := range map[Language]string{
+		LanguageEnUS: "Unlabeled graphic", LanguageEnGB: "Unlabeled graphic", "": "Unlabeled graphic",
+		LanguageDe: "Grafik ohne Label", LanguageFr: "Image sans libellé", LanguageEs: "Gráfico sin descripción",
+	} {
+		if got := NVDAUnlabeledImageRoleIn(lang); got != want {
+			t.Errorf("NVDAUnlabeledImageRoleIn(%q) = %q, want %q", lang, got, want)
+		}
+	}
+	role := NVDAUnlabeledImageRoleIn(LanguageEnUS)
+	nvda := &FocusedElement{Role: ptr("image"), Name: ptr(prompt), NodeID: 3, AXState: AXState{RoleDescription: &role}, VoiceOverImageAnnotation: VoiceOverImageEligible}
+	if got, want := AnnounceNVDA(nil, nil, nvda, nil), []string{prompt, "Unlabeled graphic"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA, eligible image = %q, want %q", got, want)
+	}
+	// A graphic inside a link or button, its role text in place of "graphic".
+	part := BrowseField{Role: "button", Content: "the", ContentParts: []BrowseContentPart{{Text: "the", Graphic: true, RoleText: role}}}
+	if got, want := NVDABrowseEnter(nil, nil, part, BrowseCaret), []string{"button", "Unlabeled graphic", "the"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA, button by line = %q, want %q", got, want)
+	}
+	if got, want := NVDABrowseEnter(nil, nil, part, BrowseQuickNav), []string{"the", "Unlabeled graphic", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA, button by quick navigation = %q, want %q", got, want)
 	}
 }
 

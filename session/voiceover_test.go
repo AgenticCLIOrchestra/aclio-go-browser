@@ -3238,6 +3238,85 @@ func TestVoImageAnnotations(t *testing.T) {
 	}
 }
 
+// TestNVDAImageAnnotations covers Chrome's image annotation as Chrome on
+// Windows gives it to NVDA (nvdaAnnotateNodesWith): the status and the
+// prompt in the name as VoiceOver gets them, a link included (GetName looks
+// at the status alone), and the role description "Unlabeled graphic" on an
+// image alone (GetRoleDescriptionFromImageAnnotationStatusOrFromAttribute),
+// so a link stays a link. NVDA's buffer then renders an eligible image by
+// its name, not a URL, and speaks the role text; a button holding only such
+// an image reads it, as NVDA with Chrome does.
+func TestNVDAImageAnnotations(t *testing.T) {
+	page := func() []cdpAXNode {
+		nodes := []cdpAXNode{
+			axn("1", "", "RootWebArea", true, "", "2", "4", "6", "7"),
+			axn("2", "1", "link", false, "", "3"), // a link holding only an image
+			axn("3", "2", "image", false, ""),     // the first: eligible
+			axn("4", "1", "button", false, "", "5"),
+			axn("5", "4", "image", false, "the"), // silently eligible, trivially named
+			axn("6", "1", "image", false, ""),    // silently eligible, not rendered
+			axn("7", "1", "SvgRoot", true, ""),   // not kImage: no role description
+		}
+		for i := range nodes {
+			nodes[i].BackendNodeID = i + 1
+		}
+		return nodes
+	}
+	facts := func(ids []int) map[int]voImageFacts {
+		out := map[int]voImageFacts{}
+		for _, id := range ids {
+			out[id] = voImageFacts{Src: "http://x/a.png", Width: 20, Height: 20, Origin: "http://x"}
+		}
+		return out
+	}
+	prompt := preset.VoiceOverImageName("", preset.VoiceOverImageEligible)
+	nodes := page()
+	nvdaAnnotateNodesWith(preset.LanguageEnUS, nodes, facts, map[int]int{})
+	e, s := preset.VoiceOverImageEligible, preset.VoiceOverImageSilentlyEligible
+	for _, c := range []struct {
+		i    int
+		st   preset.VoiceOverImageAnnotation
+		name string
+		role string
+	}{
+		{1, e, prompt, ""}, // the link: the prompt, still a link
+		{2, e, prompt, "Unlabeled graphic"},
+		{3, preset.VoiceOverImageNone, "", ""}, // a button doesn't take its image's status
+		{4, s, "the", "Unlabeled graphic"},
+		{5, s, "", "Unlabeled graphic"},
+		{6, s, "", ""},
+	} {
+		n := nodes[c.i]
+		name := ""
+		if n.Name != nil {
+			name = n.Name.Value
+		}
+		if n.image != c.st || name != c.name || n.imageRole != c.role {
+			t.Errorf("node %s = %d %q %q, want %d %q %q", n.NodeID, n.image, name, n.imageRole, c.st, c.name, c.role)
+		}
+	}
+	buf := vbufFromNodes(nodes, pageDOM{}, nil)
+	img := buf.nodes[2].field
+	if img.VoiceOverImageAnnotation != e || derefString(img.RoleDescription) != "Unlabeled graphic" || img.Name != prompt {
+		t.Errorf("image field = %d %q %q", img.VoiceOverImageAnnotation, derefString(img.RoleDescription), img.Name)
+	}
+	if got, want := preset.NVDABrowseEnter(nil, nil, buf.nodes[1].field, preset.BrowseCaret), []string{"link", "Unlabeled graphic", prompt}; !reflect.DeepEqual(got, want) {
+		t.Errorf("link by line = %q, want %q", got, want)
+	}
+	if got, want := preset.NVDABrowseEnter(nil, nil, buf.nodes[3].field, preset.BrowseCaret), []string{"button", "Unlabeled graphic", "the"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("button by line = %q, want %q", got, want)
+	}
+	if got, want := preset.NVDABrowseEnter(nil, nil, buf.nodes[3].field, preset.BrowseQuickNav), []string{"the", "Unlabeled graphic", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("button by quick navigation = %q, want %q", got, want)
+	}
+	// Chrome's language: Windows' German role and Chrome's German prompt.
+	nodes = page()
+	nvdaAnnotateNodesWith(preset.LanguageDe, nodes, facts, map[int]int{})
+	if got, want := nodes[2].Name.Value, preset.VoiceOverImageNameIn(preset.LanguageDe, "", e); got != want || nodes[2].imageRole != "Grafik ohne Label" {
+		t.Errorf("German image = %q %q, want %q Grafik ohne Label", got, nodes[2].imageRole, want)
+	}
+}
+
 // TestVoImageSnapshotDecode decodes a recorded DOMSnapshot.captureSnapshot
 // reply, whose frameId is an index into strings (a number), so the snapshot
 // path can't fail silently.

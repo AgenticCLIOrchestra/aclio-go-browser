@@ -85,16 +85,21 @@ type BrowseField struct {
 	// it has no aria-details (see the session's vbuf.bufferDetails).
 	BufferDetails []string
 	// VoiceOverImageAnnotation is as FocusedElement's, set (by the session)
-	// in VoiceOver's own buffers alone, whose Name it has already
-	// augmented (VoiceOverImageName). NVDA's buffer never has it.
+	// in VoiceOver's own buffers and in NVDA's, whose Name it has already
+	// augmented (VoiceOverImageName). In NVDA's, an image with it also has
+	// Chrome on Windows' role description (NVDAUnlabeledImageRoleIn) as its
+	// AXState.RoleDescription, which NVDA's buffer speaks as any.
 	VoiceOverImageAnnotation VoiceOverImageAnnotation
 }
 
 // BrowseContentPart is a piece of a single-line field's content: text, or
-// a graphic inside the field, its name as its text.
+// a graphic inside the field, its name as its text, its role text RoleText
+// when Chrome gives it one: an unlabeled image's "Unlabeled graphic"
+// (NVDAUnlabeledImageRoleIn), said in place of "graphic".
 type BrowseContentPart struct {
-	Text    string
-	Graphic bool
+	Text     string
+	Graphic  bool
+	RoleText string
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
@@ -547,7 +552,10 @@ func browseContentNVDA(loc *nvdalocale.Locale, set *NVDASettings, f BrowseField,
 			out = appendNonEmpty(out, p.Text)
 			continue
 		}
-		role := roleLabelNVDA(loc, nvdaRole{"GRAPHIC", "graphic"})
+		role := p.RoleText
+		if role == "" {
+			role = roleLabelNVDA(loc, nvdaRole{"GRAPHIC", "graphic"})
+		}
 		if reason == BrowseQuickNav {
 			out = appendNonEmpty(out, p.Text, role)
 		} else {
