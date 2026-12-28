@@ -334,6 +334,17 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(rotor); err != nil {
 		t.Fatalf("valid Web Rotor: %v", err)
 	}
+	// Non-Visited Links, Auto Web Spots and Lines can be chosen, off by
+	// default.
+	rotor.VoiceOverWebRotor = []VoiceOverRotorList{"Non-Visited Links", "Auto Web Spots", "Lines"}
+	if err := Validate(rotor); err != nil {
+		t.Fatalf("valid Web Rotor: %v", err)
+	}
+	for _, l := range rotor.VoiceOverWebRotor {
+		if slices.Contains(VoiceOverRotorDefault(), l) {
+			t.Errorf("%q is on by default", l)
+		}
+	}
 	rotor.VoiceOverWebRotor = []VoiceOverRotorList{"images", VoiceOverRotorLinks, VoiceOverRotorLinks}
 	err = Validate(rotor)
 	for _, want := range []string{`VoiceOverWebRotor: unknown list "images"`, `VoiceOverWebRotor: list "Links" given twice`} {

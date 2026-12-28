@@ -513,6 +513,9 @@ type voRotorList struct {
 	name  preset.VoiceOverRotorList
 	match func(preset.BrowseField) bool
 	text  bool
+	// lines, with text, makes each drawn line of a run of text an item of
+	// its own (Lines), rather than each run (Static Text).
+	lines bool
 	spots voRotorSpots
 	node  func(buf *vbuf, n int) bool
 	item  func(a *announcer, buf *vbuf, n int) voItem
@@ -547,26 +550,35 @@ func voAutoWebSpot(f preset.BrowseField) bool {
 // checkboxes, list boxes, description lists; medium confidence), Static Text as
 // AXStaticTextSearchKey, each run of text. Web Spots and Window Spots hold
 // the auto web spots (voAutoWebSpot) and the web spots the user created
-// (voRotorSpots).
+// (voRotorSpots); Auto Web Spots holds the auto web spots alone (whether
+// VoiceOver then drops them from Web Spots is unknown: Web Spots keeps
+// them). Non-Visited Links matches as Chromium's AXUnvisitedLinkSearchKey
+// does, the links not visited. Lines is each drawn line of the text
+// VoiceOver's cursor reads, in reading order (voRotorLines): Chromium has
+// no line search key, so its items come from the page's layout, as VO-L's
+// line does (low confidence on what each item says).
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
-	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, match: roleIn("heading")},
-	preset.VoiceOverRotorLinks:        {name: preset.VoiceOverRotorLinks, match: roleIn("link")},
-	preset.VoiceOverRotorFormControls: {name: preset.VoiceOverRotorFormControls, match: voFormControl},
-	preset.VoiceOverRotorTables:       {name: preset.VoiceOverRotorTables, match: roleIn("table", "grid", "treegrid")},
-	preset.VoiceOverRotorLandmarks:    {name: preset.VoiceOverRotorLandmarks, match: voLandmark},
-	preset.VoiceOverRotorWindowSpots:  {name: preset.VoiceOverRotorWindowSpots, match: voAutoWebSpot, spots: voSpotsInOrder},
-	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, match: voAutoWebSpot, spots: voSpotsFirst},
-	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
-	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
-	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: voGraphic},
-	preset.VoiceOverRotorFrames:       {name: preset.VoiceOverRotorFrames, match: voFrame},
-	preset.VoiceOverRotorButtons:      {name: preset.VoiceOverRotorButtons, match: roleIn("button", "switch")},
-	preset.VoiceOverRotorTextFields:   {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
-	preset.VoiceOverRotorCheckboxes:   {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox", "menuitemcheckbox")},
-	preset.VoiceOverRotorRadioGroups:  {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
-	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: voIsList},
-	preset.VoiceOverRotorStaticText:   {name: preset.VoiceOverRotorStaticText, text: true},
-	preset.VoiceOverRotorLiveRegions:  {name: preset.VoiceOverRotorLiveRegions, node: voLiveRegionNode, item: voLiveRegionItem},
+	preset.VoiceOverRotorHeadings:        {name: preset.VoiceOverRotorHeadings, match: roleIn("heading")},
+	preset.VoiceOverRotorLinks:           {name: preset.VoiceOverRotorLinks, match: roleIn("link")},
+	preset.VoiceOverRotorFormControls:    {name: preset.VoiceOverRotorFormControls, match: voFormControl},
+	preset.VoiceOverRotorTables:          {name: preset.VoiceOverRotorTables, match: roleIn("table", "grid", "treegrid")},
+	preset.VoiceOverRotorLandmarks:       {name: preset.VoiceOverRotorLandmarks, match: voLandmark},
+	preset.VoiceOverRotorWindowSpots:     {name: preset.VoiceOverRotorWindowSpots, match: voAutoWebSpot, spots: voSpotsInOrder},
+	preset.VoiceOverRotorWebSpots:        {name: preset.VoiceOverRotorWebSpots, match: voAutoWebSpot, spots: voSpotsFirst},
+	preset.VoiceOverRotorArticles:        {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
+	preset.VoiceOverRotorVisitedLinks:    {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
+	preset.VoiceOverRotorImages:          {name: preset.VoiceOverRotorImages, match: voGraphic},
+	preset.VoiceOverRotorFrames:          {name: preset.VoiceOverRotorFrames, match: voFrame},
+	preset.VoiceOverRotorButtons:         {name: preset.VoiceOverRotorButtons, match: roleIn("button", "switch")},
+	preset.VoiceOverRotorTextFields:      {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
+	preset.VoiceOverRotorCheckboxes:      {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox", "menuitemcheckbox")},
+	preset.VoiceOverRotorRadioGroups:     {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
+	preset.VoiceOverRotorLists:           {name: preset.VoiceOverRotorLists, match: voIsList},
+	preset.VoiceOverRotorStaticText:      {name: preset.VoiceOverRotorStaticText, text: true},
+	preset.VoiceOverRotorLiveRegions:     {name: preset.VoiceOverRotorLiveRegions, node: voLiveRegionNode, item: voLiveRegionItem},
+	preset.VoiceOverRotorNonVisitedLinks: {name: preset.VoiceOverRotorNonVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && !f.Visited }},
+	preset.VoiceOverRotorAutoWebSpots:    {name: preset.VoiceOverRotorAutoWebSpots, match: voAutoWebSpot},
+	preset.VoiceOverRotorLines:           {name: preset.VoiceOverRotorLines, text: true, lines: true},
 }
 
 // voLiveRoles are the roles that make an element a live region for the
@@ -1827,7 +1839,13 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 		if def.text {
 			if buf.nodes[n].internal == "StaticText" && voStop(buf, n) {
 				t := voBufText(buf, n)
-				l.items = append(l.items, voItem{node: n, text: t, name: t})
+				if !def.lines {
+					l.items = append(l.items, voItem{node: n, text: t, name: t})
+					continue
+				}
+				for _, line := range voRotorLines(a, buf, n, t) {
+					l.items = append(l.items, voItem{node: n, text: line, name: line})
+				}
 			}
 			continue
 		}
@@ -1866,10 +1884,13 @@ func voRotorIndex(a *announcer, lists []voList) int {
 func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 	lists := voRotor(a, buf) // never empty: every included list stays, even with no items
 	// Interacting with a text field, its text units come first
-	// (voTextRotorUnits); their steps are voTextRotorStep's.
+	// (voTextRotorUnits); their steps are voTextRotorStep's. A web list of
+	// the same name (the Web Rotor's Lines) gives way to the field's unit,
+	// as voRotorStep takes the unit, so the rotor names each list once.
 	var units []voList
 	for _, name := range voTextRotorNames(a) {
 		units = append(units, voList{name: name})
+		lists = slices.DeleteFunc(lists, func(l voList) bool { return l.name == name })
 	}
 	lists = append(units, lists...)
 	i := voRotorIndex(a, lists)
@@ -6600,6 +6621,67 @@ const voLineJS = `function () {
   }
   return s.slice(i, end).replace(/\s+/g, ' ').trim();
 }`
+
+// voLinesJS is every drawn line of a text node, in order, white space
+// collapsed, as voLineJS finds the first: a character whose box sits on
+// another line top starts a new line; null for anything but a text node.
+const voLinesJS = `function () {
+  const t = this;
+  if (!t || t.nodeType !== 3) return null;
+  const s = t.data, r = document.createRange();
+  const top = (i) => { r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getClientRects(); return b.length ? b[0].top : null; };
+  const out = [];
+  let start = -1, y = null;
+  for (let i = 0; i < s.length; i++) {
+    if (/\s/.test(s[i])) continue;
+    const yy = top(i);
+    if (start < 0) { start = i; y = yy; continue; }
+    if (y !== null && yy !== null && Math.abs(yy - y) > 2) {
+      out.push(s.slice(start, i).replace(/\s+/g, ' ').trim());
+      start = i; y = yy;
+    }
+  }
+  if (start >= 0) out.push(s.slice(start).replace(/\s+/g, ' ').trim());
+  return out.filter((l) => l !== '');
+}`
+
+// voRotorLines are the rotor's Lines items for buffer node n, a run of text
+// (text: voBufText's): each line the page draws it on (voLinesJS), else the
+// run's text as one line, when the page can't be asked or draws none, and
+// for a run of no-break spaces ("space", as VO-L says). Each item is on the
+// run's node, so choosing one moves the cursor to its run. Low confidence:
+// VoiceOver takes Lines from its own text layout, and no source quotes its
+// items.
+func voRotorLines(a *announcer, buf *vbuf, n int, text string) []string {
+	one := func() []string {
+		if text == "" {
+			return nil
+		}
+		return []string{text}
+	}
+	vn := buf.nodes[n]
+	if a == nil || a.cdp == nil || vn.ax.BackendNodeID == 0 || (vn.ax.Name != nil && voNbspRun(vn.ax.Name.Value)) {
+		return one()
+	}
+	obj, err := resolveBackend(a.cdp, vn.ax.BackendNodeID, voGroupName)
+	if err != nil || obj == "" {
+		return one()
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			Value []string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": voLinesJS,
+		"returnByValue":       true,
+	}, &res); err != nil || len(res.Result.Value) == 0 {
+		return one()
+	}
+	return res.Result.Value
+}
 
 // voItemText is item n's text, as the text commands read it: a static
 // text's, else its name, else the text inside it.

@@ -214,6 +214,22 @@ const (
 	// default isn't documented: it is left out of VoiceOverRotorDefault (low
 	// confidence).
 	VoiceOverRotorLiveRegions VoiceOverRotorList = "Live Regions"
+	// VoiceOverRotorNonVisitedLinks is the page's links not visited, beside
+	// Visited Links. VoiceOverRotorAutoWebSpots is VoiceOver's auto web spots
+	// alone ("automatically generated list of structural and significant
+	// items on the page", WebAIM), without the web spots the user created.
+	// VoiceOverRotorLines is each drawn line of the page's text, in reading
+	// order. The macOS 12 VoiceOver guide lists all three among the Web
+	// Rotor's 19 items
+	// (https://irma.math.unistra.fr/~coornaer/Mathematics-in-the-dark/voiceover12/safari.html),
+	// and WebAIM (https://webaim.org/articles/voiceover/) names Auto Web
+	// Spots and Non-Visited Links as rotor categories; Apple's Web Rotor page
+	// doesn't print them (medium confidence on the names). They are off by
+	// default: Apple's default list (vo28035) and Mozilla bug 1662155 leave
+	// them out.
+	VoiceOverRotorNonVisitedLinks VoiceOverRotorList = "Non-Visited Links"
+	VoiceOverRotorAutoWebSpots    VoiceOverRotorList = "Auto Web Spots"
+	VoiceOverRotorLines           VoiceOverRotorList = "Lines"
 )
 
 // VoiceOverRotorDefault returns the Web Rotor's lists on by default, in
@@ -248,7 +264,8 @@ func VoiceOverRotorListsAll() []VoiceOverRotorList {
 	return append(VoiceOverRotorDefault(),
 		VoiceOverRotorVisitedLinks, VoiceOverRotorImages, VoiceOverRotorButtons,
 		VoiceOverRotorTextFields, VoiceOverRotorCheckboxes, VoiceOverRotorRadioGroups, VoiceOverRotorLists,
-		VoiceOverRotorStaticText, VoiceOverRotorLiveRegions)
+		VoiceOverRotorStaticText, VoiceOverRotorLiveRegions,
+		VoiceOverRotorNonVisitedLinks, VoiceOverRotorAutoWebSpots, VoiceOverRotorLines)
 }
 
 // validateVoiceOverWeb reports p's VoiceOver Web settings that are neither

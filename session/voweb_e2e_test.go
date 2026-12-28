@@ -512,6 +512,49 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if _, vo, results := browseStep(t, b, press("VO+Command+ArrowDown")); len(vo) != 0 || len(results) == 0 || !strings.Contains(results[0], "found no next item") {
 		t.Errorf("VO+Command+ArrowDown on an empty list: VoiceOver %q, results %q", vo, results)
 	}
+	// Non-Visited Links, Auto Web Spots and Lines (off by default): the links
+	// not visited, the auto web spots alone (no web spot the user created),
+	// and each drawn line of the text, one text node wrapped onto two lines
+	// giving two items.
+	srv3 := pageServer(t, `<!doctype html><title>More</title>
+<h1>Shop</h1>
+<p><a href="/">Again</a> <a href="/never">Elsewhere</a></p>
+<p style="width: 12ch; font: 16px monospace">First line Second line</p>`)
+	b = openAnnouncing(t, srv3, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorNonVisitedLinks, preset.VoiceOverRotorAutoWebSpots, preset.VoiceOverRotorLines})
+	if got, want := lists(b), []string{"Non-Visited Links", "Auto Web Spots", "Lines"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("rotor lists set %q, want %q", got, want)
+	}
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+U", []string{"Non-Visited Links menu", "Elsewhere link"}, "1 item"},
+		{"ArrowRight", []string{"Auto Web Spots menu", "Shop heading level 1"}, "1 item"},
+		{"ArrowRight", []string{"Lines menu", "First line"}, "2 items"},
+		{"ArrowDown", []string{"Second line"}, "item 2 of 2"},
+		{"ArrowUp", []string{"First line"}, "item 1 of 2"},
+		{"ArrowRight", []string{"Non-Visited Links menu", "Elsewhere link"}, "1 item"},
+		{"ArrowLeft", []string{"Lines menu", "First line"}, "2 items"},
+		{"s", nil, "2 items"}, // both lines hold an "s": the selection stays, unsaid
+		{"e", []string{"Second line"}, "1 item"},
+		{"Escape", nil, "closed without moving"},
+	} {
+		_, vo, results := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.want) || len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("%s on the new lists: VoiceOver %q, results %q; want %q, %q", c.key, vo, results, c.want, c.result)
+		}
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Non-Visited Links"}) {
+		t.Errorf("VO+Command+ArrowRight from Lines: VoiceOver %q, want Non-Visited Links", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowLeft")); !reflect.DeepEqual(vo, []string{"Lines"}) {
+		t.Errorf("VO+Command+ArrowLeft from Non-Visited Links: VoiceOver %q, want Lines", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"The More page has 1 non-visited link 1 auto web spot 2 lines"}) {
+		t.Errorf("VO+Shift+I: VoiceOver %q, want the new lists counted", vo)
+	}
 }
 
 // VoiceOver's Navigate webpages by Grouping items: VO+ArrowRight reads each

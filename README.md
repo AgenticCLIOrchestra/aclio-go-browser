@@ -244,7 +244,7 @@ type Preset struct {
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles); may add Visited Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles); may add Visited Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions, Non-Visited Links, Auto Web Spots, Lines
     VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the VoiceOver rotor", "Find the next heading"; an earlier one, "Open the rotor", still works) given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
     VoiceOverQuickNavTypingOff bool // Commands > Quick Nav > "Always allow typing in text fields" off: with single-key Quick Nav on, a character key in a focused text field is Quick Nav's unless VoiceOver interacts with the field (on by default, low confidence)
     VoiceOverQuickNavLeftRight preset.VoiceOverQuickNavLeftRight // Commands > Quick Nav > "Left and right arrow keys": "arrow" (default, low confidence: toggle arrow-key Quick Nav), "single", "both", "nothing"
@@ -1114,7 +1114,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     selected in the Web Rotor tab", and "The items you include in the VoiceOver rotor determine the details VoiceOver
     speaks in the webpage summary" ([vo15219](https://support.apple.com/guide/voiceover/vo15219/mac)), so every list
     `Preset.VoiceOverWebRotor` has is counted, in its order, and one it leaves out isn't. A list is worded by its rotor
-    name in lower case, singular for 1 ("1 link", "8 window spots", "2 radio groups", "5 static text"), but Headings
+    name in lower case, singular for 1 ("1 link", "8 window spots", "2 radio groups", "5 static text", "1 non-visited
+    link", "3 auto web spots", "2 lines"), but Headings
     as "header" / "headers", Apple's word. A list with no items is left out (Apple's example has no tables, though
     the default rotor includes them); with none counted the sentence is "The Shop page has", and with no lists in the
     rotor nothing is said. Window Spots counts the web spots you created and the auto web spots. Medium confidence on
@@ -6082,7 +6083,18 @@ separate program). Everything below is spoken by VoiceOver alone.
   doesn't print the names: low to medium confidence) and Live Regions (the page's live regions, `aria-live` polite or
   assertive or role alert, status, log, marquee or timer, each by its name, else its text, and its role word; Apple: "Live
   Regions are one specific type of web announcement that you can access through the rotor in VoiceOver Utility".
-  Whether it is in the default list isn't documented, so it is left out: low confidence). Every list included is shown, even with no item on the page; on an empty
+  Whether it is in the default list isn't documented, so it is left out: low confidence), Non-Visited Links (the links
+  not visited, beside Visited Links, as Chromium's `AXUnvisitedLinkSearchKey`), Auto Web Spots (VoiceOver's automatic
+  web spots alone, the same headings-and-landmarks stand-in, without the web spots you created; Web Spots and Window
+  Spots still hold them too, as whether VoiceOver drops them there is unknown) and Lines (each drawn line of the text
+  Static Text lists, in reading order, a run wrapped onto two lines giving two items; while VoiceOver interacts with a
+  text field the field's own Lines unit takes its place; low confidence on what each item says). The
+  [macOS 12 VoiceOver guide](https://irma.math.unistra.fr/~coornaer/Mathematics-in-the-dark/voiceover12/safari.html)
+  lists these three among the Web Rotor's 19 items, and [WebAIM](https://webaim.org/articles/voiceover/) names Auto Web
+  Spots ("automatically generated list of structural and significant items on the page") and Non-Visited Links as
+  rotor categories; Apple's pane page doesn't print them (medium confidence on the names). They are off by default, as
+  Apple's default list ([vo28035](https://support.apple.com/guide/voiceover/vo28035/mac)) leaves them out; the summary
+  words them "non-visited link(s)", "auto web spot(s)" and "line(s)". Every list included is shown, even with no item on the page; on an empty
   one, VO+Command+ArrowDown / ArrowUp and Quick Nav find nothing there as on any list with no next item. It changes the rotor menus, VO+Command+arrows,
   arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
   / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's
