@@ -24,7 +24,9 @@ import (
 // a capital and Shift with a letter as a lowercase one, for which NVDA
 // beeps (NVDAObject.event_typedCharacter with beepForLowercaseWithCapslock).
 // Caps Lock is no NVDA key unless NVDASettings.CapsLockNVDAKey says so (its
-// NVDAModifierKeys, 6 by default: the Insert keys alone).
+// NVDAModifierKeys, 6 by default: the Insert keys alone); the Insert keys
+// are, unless InsertNVDAKey or NumpadInsertNVDAKey says otherwise (the
+// numpad's being Numpad0 with Num Lock off).
 
 // toggleKeys are the toggle keys by Playwright's name.
 var toggleKeys = map[string]bool{"CapsLock": true, "NumLock": true, "ScrollLock": true}
@@ -71,6 +73,57 @@ func capsLockNVDAKey(b *Browser) bool {
 // splitCapsLock is key s ("CapsLock+Shift+T") without its Caps Lock
 // modifier ("Shift+T"), and whether it had one.
 func splitCapsLock(s string) (string, bool) {
+	return splitModifier(s, "capslock")
+}
+
+// splitPlainModifier splits key s written with an Insert key as a modifier
+// that isn't one of b's NVDA keys ("Insert+T" with
+// NVDASettings.InsertNVDAKey off, "Numpad0+T" with NumpadInsertNVDAKey off
+// or Num Lock on) into that key and the rest ("Insert", "T"): with no
+// such modifier NVDA tracks, Windows gets the key pressed, then the other
+// (keyboardHandler's isModifier is false for it, so the next key's
+// gesture has no such modifier). Only with a screen reader listening and
+// NVDA running: without, the keys reach the page as written.
+func splitPlainModifier(b *Browser, s string) (first, rest string, ok bool) {
+	if b.announcer == nil || NVDAExited(b) {
+		return "", "", false
+	}
+	if rest, ok := splitModifier(s, "insert"); ok && !nvdaModifierKey(b.nvda, key{base: "Insert"}) {
+		return "Insert", rest, true
+	}
+	if rest, ok := splitModifier(s, "numpad0"); ok && !nvdaModifierKey(b.nvda, numLockKey(b.nvda, key{base: "Numpad0"})) {
+		return "Numpad0", rest, true
+	}
+	return "", "", false
+}
+
+// numpadInsertAsNVDA is key s with its Numpad0 modifier written NVDA when
+// the numpad's Insert is one of b's NVDA keys (NumpadInsertNVDAKey, Num
+// Lock off): "Numpad0+T" is NVDA+T. Without a screen reader listening, or
+// with NVDA exited, s as it is.
+func numpadInsertAsNVDA(b *Browser, s string) string {
+	if b.announcer == nil || NVDAExited(b) || !nvdaModifierKey(b.nvda, numLockKey(b.nvda, key{base: "Numpad0"})) {
+		return s
+	}
+	parts := splitKeyParts(s)
+	if len(parts) < 2 {
+		return s
+	}
+	found := false
+	for i, m := range parts[:len(parts)-1] {
+		if strings.EqualFold(m, "numpad0") {
+			parts[i], found = "NVDA", true
+		}
+	}
+	if !found {
+		return s
+	}
+	return strings.Join(parts, "+")
+}
+
+// splitModifier is key s without its modifier mod (lower-cased; matched
+// ignoring case), and whether it had one.
+func splitModifier(s, mod string) (string, bool) {
 	parts := strings.Split(s, "+")
 	if strings.HasSuffix(s, "++") { // a "+" key with modifiers
 		parts = append(strings.Split(strings.TrimSuffix(s, "++"), "+"), "+")
@@ -81,7 +134,7 @@ func splitCapsLock(s string) (string, bool) {
 	var kept []string
 	found := false
 	for _, m := range parts[:len(parts)-1] {
-		if strings.EqualFold(m, "capslock") {
+		if strings.EqualFold(m, mod) {
 			found = true
 			continue
 		}

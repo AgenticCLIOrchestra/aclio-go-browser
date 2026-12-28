@@ -59,6 +59,12 @@ var nvdaProfileCompanions = map[string]string{
 	"ReportSpellingErrors": "spellingErrorsBraille",
 }
 
+// nvdaModifierKeyFields are the NVDASettings fields that hold NVDA's one
+// keyboard.NVDAModifierKeys bit mask: a profile overrides it whole, so
+// overriding one of them overrides the three, and a profile that changes
+// one of them names the three.
+var nvdaModifierKeyFields = map[string]bool{"CapsLockNVDAKey": true, "NumpadInsertNVDAKey": true, "InsertNVDAKey": true}
+
 // nvdaNotProfileFields are NVDASettings' fields a profile can't override:
 // what isn't nvda.ini (the speech dictionaries' .dic files, the user symbols
 // files, gestures.ini, the profiles themselves, the OneCore voices Windows
@@ -146,6 +152,10 @@ func ApplyNVDAProfile(dst *NVDASettings, src NVDASettings, keys []string) {
 		}
 		if nvdaProfileKeySet[k] {
 			copyNVDAField(dst, src, k)
+			if nvdaModifierKeyFields[k] {
+				// keyboard.NVDAModifierKeys is one key: the three go together.
+				dst.CapsLockNVDAKey, dst.NumpadInsertNVDAKey, dst.InsertNVDAKey = src.CapsLockNVDAKey, src.NumpadInsertNVDAKey, src.InsertNVDAKey
+			}
 		}
 	}
 }
@@ -163,6 +173,9 @@ func NVDAProfileDiff(a, b NVDASettings) []string {
 			continue
 		}
 		differ := !reflect.DeepEqual(va.FieldByName(k).Interface(), vb.FieldByName(k).Interface())
+		if nvdaModifierKeyFields[k] {
+			differ = a.CapsLockNVDAKey != b.CapsLockNVDAKey || a.NumpadInsertNVDAKey != b.NumpadInsertNVDAKey || a.InsertNVDAKey != b.InsertNVDAKey
+		}
 		switch nvdaProfileCompanions[k] {
 		case "unicodeNormalizationEnabled":
 			differ = differ || a.unicodeNormalizationEnabled != b.unicodeNormalizationEnabled

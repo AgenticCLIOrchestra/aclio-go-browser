@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.443.0] - 2026-12-28
+
+### Added
+- NVDA's Insert keys can stop being NVDA modifier keys, as NVDA's Keyboard settings › "Select NVDA Modifier Keys" allows (`keyboard.NVDAModifierKeys`, a bit mask: 1 Caps Lock, 2 numpad Insert, 4 extended Insert, default 6). Before, only Caps Lock could change, and both Insert keys were always NVDA's
+  - `preset.NVDASettings` has `NumpadInsertNVDAKey` and `InsertNVDAKey` besides `CapsLockNVDAKey` (unchanged, its JSON name kept), both on in `NVDADefaults`, so the defaults are NVDA's 6 as before
+  - Keys follow them as `keyboardHandler.isNVDAModifierKey` does: `nvdaModifierKey` and `loneModifier` check each key. The extended Insert is `Insert`; the numpad's Insert is `Numpad0` with Num Lock off (VK_INSERT, not extended), so a lone `Numpad0` with Num Lock off is now kept as the NVDA key, and `Numpad0+T` is NVDA+T, while it is one (by default). With Num Lock on it is the digit key, as before
+  - A key written with an Insert key that isn't an NVDA key is split, as `CapsLock+` already was: `Insert+T` is Insert pressed, then T, both reaching the page, NVDA saying nothing for Insert. VoiceOver hears them as any page key; it doesn't read `NVDASettings`, and its keys are still taken first. `NVDA+` stays the NVDA key, whichever it is; `NVDA` alone is the first of extended Insert, numpad Insert and Caps Lock that is one (`getNVDAModifierKeys`), so with Caps Lock alone it is Caps Lock, toggling it when pressed twice
+  - Input help and Speak command keys name an Insert key that isn't an NVDA key by its own name ("insert", "numpad insert"), and a passed second press of the numpad's Insert is "numpad insert" (its gesture `kb:numpadinsert`)
+  - The Keyboard panel's check list has no locked items: Space toggles each, and OK writes all three. Its new `keyboardInvalid` is `KeyboardSettingsPanel.isValid` (#2871): with none checked, OK shows the "Invalid configuration" message box with "At least one key must be used as the NVDA key." for the option "Select NVDA Modifier Keys" (from NVDA's catalogue, through `nvdalocale`), like the panel's other validation boxes, and the dialog stays open with nothing saved
+  - `preset.Validate` refuses NVDA settings, or a profile's settings applied over them, with no NVDA key. A profile overrides the three as the one setting NVDA has (`NVDAProfileDiff` and `ApplyNVDAProfile`); NVDA+Control+C and NVDA+Control+R save and restore them with the rest
+  - The agent prompt says when Insert or the numpad's Insert isn't an NVDA key, and the README's keyboard sections describe the three keys
+- Tests: the new e2e `TestE2ENVDAModifierKeys` covers Insert unchecked in the panel (`Insert+t` reaching the page, NVDA silent, `NVDA+t` and `Numpad0+t` still the title), Caps Lock only (`CapsLock+t` the title, `Insert+t` the page's) and the refusal, pinning VoiceOver's feed. `TestSettingsPanel` toggles the Insert items and checks the refusal; `TestNVDAKeyDoublePress`, the new `TestSplitPlainModifier`, `TestInsertForNVDAKey`, `TestValidateNVDASettings` and `TestNVDAKeyboardAndAnnotationSettingsInPrompt` cover the rest
+
 ## [0.442.0] - 2026-12-28
 
 ### Added
@@ -6235,6 +6248,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.443.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.442.0...v0.443.0
 [0.442.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.441.0...v0.442.0
 [0.441.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.440.0...v0.441.0
 [0.440.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.439.0...v0.440.0

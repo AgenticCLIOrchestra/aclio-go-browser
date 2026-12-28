@@ -2186,9 +2186,11 @@ func segAt(buf *vbuf, l, off int) (vbufSeg, bool) {
 // and Space activate what is under it; the quick navigation letters (H, 1–9,
 // K, F, L, I, B, E, R, C, X, G, D, T, S, Q; with Shift, backwards) jump;
 // NVDA+Down arrow reads to the end (say all); any other character key is
-// kept from the page. NVDA's modifier is written NVDA+ or Insert+, and
-// CapsLock+ when NVDASettings.CapsLockNVDAKey makes Caps Lock one (perform
-// splits it into a Caps Lock press and the key otherwise). Caps Lock, Num
+// kept from the page. NVDA's modifier is written NVDA+, or as the key it
+// is, as NVDASettings' NVDAModifierKeys make them: Insert+ (InsertNVDAKey,
+// on by default), Numpad0+ with Num Lock off (NumpadInsertNVDAKey, on by
+// default) and CapsLock+ (CapsLockNVDAKey); perform splits a key written
+// with one that isn't into that key's press and the key. Caps Lock, Num
 // Lock and Scroll Lock toggle, NVDA saying their new state, and the numpad
 // with Num Lock on types (see togglekeys.go). Without the screen readers,
 // nothing is handled but the toggle keys' state.
@@ -2214,6 +2216,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if !st.touchKey {
 		pressed = numLockKey(st, pressed) // a touch gesture's script has no numpad key
 	}
+	// The NVDA key alone with Caps Lock the only one is Caps Lock
+	// (nvdaKeyAlone).
+	if pressed.base == "NVDA" && nvdaKeyAlone(st) == "CapsLock" {
+		pressed.base = "CapsLock"
+	}
 	toggle := toggleKeys[pressed.base]
 	// NVDA has exited: no keyboard hook, so every key reaches the page as
 	// pressed, the lock keys toggling as they do without NVDA (see
@@ -2231,11 +2238,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// times): presses in one batch are ActionDelay apart, within NVDA's
 	// multiPressTimeout, while the agent's turns are seconds apart, so
 	// Perform forgets the last key when a batch starts (resetRepeats).
-	// NVDA alone and Insert are the same key.
+	// NVDA alone and the key it is (nvdaKeyAlone: Insert by default) are the
+	// same key.
 	id := gestureID(pressed)
 	if pressed.base == "NVDA" {
 		insert := pressed
-		insert.base = "Insert"
+		insert.base = nvdaKeyAlone(st)
 		id = gestureID(insert)
 	}
 	if id == st.lastKey {
@@ -2308,16 +2316,23 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
 	}
-	// Insert, the NVDA key, NVDA keeps, with or without other modifiers:
-	// it has no script, so keyboardHandler traps it (_executeKeyDownGesture),
-	// asleep too. Pressed again alone (bypass), it is an ordinary key that
-	// reaches the page; asleep, as every key does.
+	// An Insert key that is the NVDA key, NVDA keeps, with or without other
+	// modifiers: it has no script, so keyboardHandler traps it
+	// (_executeKeyDownGesture), asleep too. Pressed again alone (bypass), it
+	// is an ordinary key that reaches the page; asleep, as every key does.
 	if nvdaModifier && pressed.base != "CapsLock" && mode != action.NVDAModeInputHelp && !capturing {
+		name := "Insert"
+		if pressed.base == "Numpad0" || pressed.base == "NVDA" && nvdaKeyAlone(st) == "Numpad0" {
+			name = "The numpad's Insert (Numpad0 with Num Lock off)"
+		}
 		if !bypass {
-			return handled("Insert is NVDA's modifier key: pressed alone it did nothing, and it didn't reach the page. Pressed again right after, with no other key between, NVDA passes it through to the page.")
+			return handled(name + " is NVDA's modifier key: pressed alone it did nothing, and it didn't reach the page. Pressed again right after, with no other key between, NVDA passes it through to the page.")
 		}
 		if mode != action.NVDAModeSleep {
-			msg := "NVDA passed Insert through to the page: the NVDA key pressed twice is an ordinary key."
+			if name != "Insert" {
+				name = "the numpad's Insert"
+			}
+			msg := "NVDA passed " + name + " through to the page: the NVDA key pressed twice is an ordinary key."
 			return false, &msg, nil
 		}
 	}
@@ -3435,15 +3450,22 @@ func withoutNVDAKey(s string) string {
 	return strings.Join(append(kept, base), "+")
 }
 
-// insertForNVDAKey is key s with its NVDA key named Insert, the NVDA key's
-// default, which is what Windows gets when NVDA passes a whole key through
-// (keyboardHandler) or the NVDA key pressed twice, and a name Playwright
-// knows: "NVDA+h" is "Insert+h", "NVDA" "Insert".
-func insertForNVDAKey(s string) string {
+// insertForNVDAKey is key s with its NVDA key named as the key it is
+// (nvdaKeyAlone), which is what Windows gets when NVDA passes a whole key
+// through (keyboardHandler) or the NVDA key pressed twice, and a name
+// Playwright knows: with the default NVDA keys "NVDA+h" is "Insert+h",
+// "NVDA" "Insert". The numpad's Insert is Insert too (with Num Lock off
+// the page gets the Insert key from it; Playwright's Numpad0 types a
+// digit); with Caps Lock the only NVDA key, it is CapsLock.
+func insertForNVDAKey(st *nvdaState, s string) string {
+	name := "Insert"
+	if nvdaKeyAlone(st) == "CapsLock" {
+		name = "CapsLock"
+	}
 	parts := splitKeyParts(s)
 	for i, m := range parts {
 		if strings.EqualFold(m, "nvda") {
-			parts[i] = "Insert"
+			parts[i] = name
 		}
 	}
 	return strings.Join(parts, "+")

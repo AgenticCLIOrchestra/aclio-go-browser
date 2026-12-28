@@ -1258,6 +1258,12 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if s.CapsLockNVDAKey {
 		lines = append(lines, "Caps Lock is one of NVDA's modifier keys: CapsLock+ is NVDA+, and Caps Lock pressed alone does nothing.")
 	}
+	if !s.InsertNVDAKey {
+		lines = append(lines, "Insert is no NVDA modifier key: it is a plain key that reaches the page, and Insert+ is Insert pressed, then the key (write NVDA+ for NVDA's keys).")
+	}
+	if !s.NumpadInsertNVDAKey {
+		lines = append(lines, "The numpad's Insert (Numpad0 with Num Lock off) is no NVDA modifier key: Numpad0+ is Numpad0 pressed, then the key.")
+	}
 	if !s.BeepForLowercaseWithCapsLock {
 		lines = append(lines, "NVDA doesn't beep for a lowercase letter typed with Caps Lock on.")
 	}

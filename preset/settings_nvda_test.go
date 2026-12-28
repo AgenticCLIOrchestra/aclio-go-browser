@@ -140,6 +140,43 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "ReportTableHeaders") {
 		t.Errorf("Validate = %v, want a ReportTableHeaders error", err)
 	}
+	// NVDAModifierKeys: 6 by default (the Insert keys); any one key will
+	// do, none is refused (KeyboardSettingsPanel.isValid, #2871).
+	if d := NVDADefaults(); d.CapsLockNVDAKey || !d.NumpadInsertNVDAKey || !d.InsertNVDAKey {
+		t.Errorf("default NVDA keys: Caps Lock %v, numpad Insert %v, Insert %v; want NVDA's 6", d.CapsLockNVDAKey, d.NumpadInsertNVDAKey, d.InsertNVDAKey)
+	}
+	for _, keys := range [][3]bool{{true, false, false}, {false, true, false}, {false, false, true}} {
+		p.NVDASettings = with(func(s *NVDASettings) {
+			s.CapsLockNVDAKey, s.NumpadInsertNVDAKey, s.InsertNVDAKey = keys[0], keys[1], keys[2]
+		})
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate with NVDA keys %v: %v", keys, err)
+		}
+	}
+	p.NVDASettings = with(func(s *NVDASettings) { s.NumpadInsertNVDAKey, s.InsertNVDAKey = false, false })
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "At least one key must be used as the NVDA key.") {
+		t.Errorf("Validate with no NVDA key = %v, want the refusal", err)
+	}
+	// A profile that leaves none is refused too; one that overrides a key
+	// overrides the three (keyboard.NVDAModifierKeys is one setting).
+	p.NVDASettings = with(func(s *NVDASettings) {
+		off := NVDADefaults()
+		off.NumpadInsertNVDAKey, off.InsertNVDAKey = false, false
+		s.Profiles = []NVDAProfile{{Name: "none", Settings: off, Override: []string{"InsertNVDAKey"}}}
+	})
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "At least one key must be used as the NVDA key.") {
+		t.Errorf("Validate with a profile leaving no NVDA key = %v, want the refusal", err)
+	}
+	caps := NVDADefaults()
+	caps.CapsLockNVDAKey, caps.NumpadInsertNVDAKey, caps.InsertNVDAKey = true, false, false
+	if got := NVDAProfileDiff(NVDADefaults(), caps); !reflect.DeepEqual(got, []string{"CapsLockNVDAKey", "NumpadInsertNVDAKey", "InsertNVDAKey"}) {
+		t.Errorf("NVDAProfileDiff for the NVDA keys = %q, want the three", got)
+	}
+	merged := NVDADefaults()
+	ApplyNVDAProfile(&merged, caps, []string{"CapsLockNVDAKey"})
+	if !merged.CapsLockNVDAKey || merged.NumpadInsertNVDAKey || merged.InsertNVDAKey {
+		t.Errorf("ApplyNVDAProfile with CapsLockNVDAKey: %v %v %v, want Caps Lock alone", merged.CapsLockNVDAKey, merged.NumpadInsertNVDAKey, merged.InsertNVDAKey)
+	}
 	// The speech dictionaries' entries: what NVDA's entry dialog takes
 	// (onOk: a pattern, one that compiles, a replacement whose group
 	// references the pattern has, tried with sub("test")), NVDA's seven

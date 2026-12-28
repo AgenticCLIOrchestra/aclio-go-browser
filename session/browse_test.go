@@ -358,9 +358,20 @@ func TestBrowseCursorContentRemoved(t *testing.T) {
 
 func TestInsertForNVDAKey(t *testing.T) {
 	for in, want := range map[string]string{"NVDA+h": "Insert+h", "nvda+Control+F": "Insert+Control+F", "NVDA++": "Insert++", "Tab": "Tab", "Control+F": "Control+F", "NVDA": "Insert", "Insert": "Insert"} {
-		if got := insertForNVDAKey(in); got != want {
+		if got := insertForNVDAKey(nil, in); got != want {
 			t.Errorf("insertForNVDAKey(%q) = %q, want %q", in, got, want)
 		}
+	}
+	// The first NVDA key there is (getNVDAModifierKeys): the numpad's Insert
+	// gives the page Insert too; Caps Lock alone is CapsLock.
+	st := &nvdaState{settings: preset.NVDADefaults()}
+	st.settings.InsertNVDAKey = false
+	if got := insertForNVDAKey(st, "NVDA+h"); got != "Insert+h" {
+		t.Errorf("numpad Insert alone: insertForNVDAKey(NVDA+h) = %q, want Insert+h", got)
+	}
+	st.settings.NumpadInsertNVDAKey, st.settings.CapsLockNVDAKey = false, true
+	if got := insertForNVDAKey(st, "NVDA"); got != "CapsLock" {
+		t.Errorf("Caps Lock alone: insertForNVDAKey(NVDA) = %q, want CapsLock", got)
 	}
 }
 

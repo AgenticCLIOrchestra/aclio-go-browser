@@ -54,12 +54,13 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 // desktop key of a laptop key's command); unbound is set for a key the
 // layout leaves without a command.
 func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound, passed bool) string {
-	name := keyDisplayName(localeOf(a), pressed)
+	name := nvdaKeyDisplayName(localeOf(a), st, pressed)
 	if passed {
 		// The second press of the NVDA key is no NVDA modifier: input help names
-		// it by its own key, "insert" or "caps lock" (mainKeyName).
+		// it by its own key, "insert", "numpad insert" or "caps lock"
+		// (mainKeyName).
 		if pressed.base == "NVDA" {
-			pressed.base = "Insert"
+			pressed.base = nvdaKeyAlone(st)
 		}
 		name = nvdalocale.T(localeOf(a), "", keyLabels[pressed.base])
 	}
@@ -227,8 +228,9 @@ var keyLabels = map[string]string{
 // keyDisplayName is k's name as NVDA's input help says it: the modifiers,
 // then the key, joined with "+" ("NVDA+f2", "ctrl+home", "shift+h",
 // "down arrow"), each a key label in loc (keyLabels.localizedKeyLabels; the
-// tab key's in context "keyLabel"). NVDA's modifier key (Insert, or Caps
-// Lock when it is one) is "NVDA", as a modifier and alone, in every language:
+// tab key's in context "keyLabel"). NVDA's modifier key (k.nvda, or a k
+// whose base is "NVDA": callers name a pressed NVDA key so, see
+// nvdaKeyDisplayName) is "NVDA", as a modifier and alone, in every language:
 // KeyboardInputGesture's modifierNames and mainKeyName name it "NVDA", and
 // localizedKeyLabels has no "nvda" to translate. A symbol typed with Shift
 // on a US keyboard is Shift and its unshifted key ("<" is "shift+,", "!"
@@ -269,7 +271,7 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 		parts = append(parts, label("num lock"))
 	}
 	base, ok := keyLabels[k.base]
-	if k.base == "Insert" || k.base == "NVDA" {
+	if k.base == "NVDA" {
 		base = "NVDA"
 	} else if numLockName != "" {
 		base = numLockName
@@ -279,6 +281,16 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 		base = strings.ToLower(k.base)
 	}
 	return strings.Join(append(parts, base), "+")
+}
+
+// nvdaKeyDisplayName is keyDisplayName for key k as st's NVDA gets it: a
+// key that is one of its NVDA modifier keys (nvdaModifierKey) is "NVDA"
+// (mainKeyName), any other by its own name ("insert", "numpad insert").
+func nvdaKeyDisplayName(loc *nvdalocale.Locale, st *nvdaState, k key) string {
+	if nvdaModifierKey(st, k) {
+		k.base = "NVDA"
+	}
+	return keyDisplayName(loc, k)
 }
 
 // inputHelpCharacter is the character k would type, or "" for a key that

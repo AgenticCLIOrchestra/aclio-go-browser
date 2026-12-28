@@ -350,6 +350,17 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			}
 			return perform(b, action.Action{Data: action.Press{Key: rest}})
 		}
+		// So are Insert+ and Numpad0+ with that key no NVDA key
+		// (NVDASettings' InsertNVDAKey, NumpadInsertNVDAKey; Numpad0 with
+		// Num Lock on is no Insert); Numpad0+ with the numpad's Insert one
+		// is NVDA+ (see nvdaModifierKey).
+		if first, rest, ok := splitPlainModifier(b, d.Key); ok {
+			if _, err := perform(b, action.Action{Data: action.Press{Key: first}}); err != nil {
+				return nil, err
+			}
+			return perform(b, action.Action{Data: action.Press{Key: rest}})
+		}
+		d.Key = numpadInsertAsNVDA(b, d.Key)
 		cutOffForKey(b, d.Key)
 		// With NVDA exited, no NVDA keeps its key either (nvdaexit.go).
 		passing := NVDAMode(b) == action.NVDAModeOneKeyPass || NVDAExited(b)
@@ -365,13 +376,13 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		echoKey := key
 		if b.announcer != nil && !passing {
 			// The NVDA key alone, pressed twice: Insert (insertForNVDAKey).
-			key = insertForNVDAKey(withoutNVDAKey(key))
+			key = insertForNVDAKey(b.nvda, withoutNVDAKey(key))
 			echoKey = key
 		} else if passing {
 			// Windows gets Insert+h, but NVDA's keyboardHandler still
 			// echoes the typed "h" (ToUnicodeEx in its finally block).
 			echoKey = withoutNVDAKey(key)
-			key = insertForNVDAKey(key)
+			key = insertForNVDAKey(b.nvda, key)
 		}
 		// result: e.g. NVDA passed it through. In an editable field NVDA
 		// speaks for the key (see editing.go). Caps Lock on, a letter key
