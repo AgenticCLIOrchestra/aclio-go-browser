@@ -113,6 +113,18 @@ type Opts struct {
 	// only follows the page (its wording is unchanged). It changes nothing
 	// with NativeSelectMenus or in Firefox.
 	MacSelectKeys bool
+	// MacColorPanel has an <input type="color"> open a model of AppKit's
+	// shared Colors panel (NSColorPanel), as Chrome on macOS does, in place
+	// of Windows' Color dialog (see colorpanel.go): a non-modal "Colors"
+	// window of Red, Green and Blue sliders and a "Hex Color #" field, with
+	// no OK and no Cancel, each change given to the input at once (input),
+	// and closing it (Command+W, Escape) or a click back in the page ending
+	// the chooser (change, if the value changed). Off (the default), both
+	// screen readers get Windows' Color dialog, as before. On, VoiceOver
+	// meets the Mac panel; NVDA, which has no Mac version, hears the same
+	// panel and page in its own unchanged wording. It changes nothing in
+	// Firefox.
+	MacColorPanel bool
 }
 
 // Browser is one live browser session. Its fields are private: use the
@@ -130,6 +142,9 @@ type Browser struct {
 	closed       bool
 	selectMenus  bool // native <select> menus behave as on Linux (see selectmenu.go)
 	formPopups   bool // Chrome's datalist, date and time popups are emulated (see formpopup.go)
+	// macColorPanel has a colour input open the Mac's Colors panel, not
+	// Windows' Color dialog (Opts.MacColorPanel, see colorpanel.go).
+	macColorPanel bool
 	// contentLangs are the documents' Content-Language headers (their first
 	// language) by URL, from every response since Open (see doclang.go).
 	contentLangs *sync.Map
@@ -229,7 +244,7 @@ func Open(opts Opts) (*Browser, error) {
 	if err != nil {
 		return nil, fmt.Errorf("session: starting playwright (call browserinstall.Ensure first?): %w", err)
 	}
-	b := &Browser{engine: eng, pw: pw, artifactsDir: opts.ArtifactsDir, contentLangs: &sync.Map{}}
+	b := &Browser{engine: eng, pw: pw, artifactsDir: opts.ArtifactsDir, contentLangs: &sync.Map{}, macColorPanel: opts.MacColorPanel}
 	b.logs = startLogs(opts, eng)
 
 	if err := launch(b, browserType(pw, eng), opts, size); err != nil {

@@ -160,6 +160,12 @@ func TestSessionOpts(t *testing.T) {
 	if o := sessionOpts(Options{}, preset.Preset{VoiceOverMacSelectKeys: true}, Dirs{}); !o.MacSelectKeys {
 		t.Error("VoiceOverMacSelectKeys: MacSelectKeys off")
 	}
+	if o.MacColorPanel {
+		t.Error("MacColorPanel on by default")
+	}
+	if o := sessionOpts(Options{}, preset.Preset{VoiceOverMacColorPanel: true}, Dirs{}); !o.MacColorPanel || o.MacSelectKeys {
+		t.Errorf("VoiceOverMacColorPanel: MacColorPanel %v, MacSelectKeys %v", o.MacColorPanel, o.MacSelectKeys)
+	}
 }
 
 func TestErrTurnLimitIsMatchable(t *testing.T) {

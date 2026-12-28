@@ -554,6 +554,9 @@ func dialogWhat(jd *jsDialog) string {
 	case fileChooserKind:
 		return "the Open dialog"
 	case colorChooserKind:
+		if jd.mac {
+			return "the Colors panel" // see colorpanel.go
+		}
 		return "the Color dialog" // see colorchooser.go
 	}
 	return "the JavaScript dialog"

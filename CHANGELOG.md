@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.442.0] - 2026-12-28
+
+### Added
+- An opt-in Mac Colors panel for `<input type="color">`: `preset.VoiceOverMacColorPanel`, passed to the new `session.Opts.MacColorPanel`, off by default. With it on, a colour input opens a model of AppKit's shared `NSColorPanel`, as Chrome on a Mac does (`components/remote_cocoa/app_shim/color_panel_bridge.mm`), in place of the Windows "Color" dialog, so VoiceOver meets AppKit's panel and never hears OK, Cancel or the Windows RGB fields. The new `session/colorpanel.go` holds the model
+  - The panel is a window titled "Colors", with no OK and no Cancel. VoiceOver says "Colors", "window" as it opens (as before), then the focused "Red", "255", "slider"
+  - Its controls are AppKit's RGB Sliders mode: Red, Green and Blue sliders (0 to 255) and the "Hex Color #" field. The mode, the names, their order and the first focus are low confidence: they are AppKit UI strings, and Apple prints no transcript. Tab and Shift+Tab go round them. On a slider, the arrow keys move it by 1, and both readers say the new value. In the field, typing is echoed as in `prompt()`'s field, and Return or Tab applies six hex digits
+  - Each change applies at once, as `didChooseColor:` sends `DidChooseColorInColorPanel`: the input's value is set and `input` fires while the panel stays open (formPopupJS's new `pickColor`)
+  - Command+W or Escape (low confidence) closes the panel and ends the chooser (`windowWillClose:`, `DidCloseColorPanel`): `change` fires once if the value changed (the new `endColor`). VoiceOver, and NVDA, then speak the page's focus again, as after the Windows dialog, with the new value and no separate value change
+  - Page actions: the panel is non-modal on a Mac but is the key window. So keys and typing go to it. A click, double click or mouse press on the page closes it first, as `windowDidResignKey:` does, then lands. Every other page action fails until the panel closes
+  - NVDA has no Mac version. With the option on, it hears the same panel and page in its own unchanged wording ("Colors", "dialog", "Red", "slider", "255"). With it off, both readers get the Windows dialog, byte for byte as before
+  - `preset.Validate` refuses `VoiceOverMacColorPanel` without `Perceive.Focused`: with no screen reader listening, no chooser opens
+  - The agent prompt describes the panel when the option is on (`voiceOverMacColorPanelGuide`)
+- Tests: the new e2e `TestE2EVoiceOverMacColorPanel` covers opening, the slider steps and the Hex field with their `input` events, Command+W, Escape, a click in the page with one `change`, a blocked scroll, and a VoiceOver feed with no "OK" or "Cancel". `TestE2EColorChooser` passes unchanged. The new unit tests are `TestMacColorPanelKeys` (session), `TestValidateMacColorPanel` (preset) and `TestVoiceOverMacColorPanelInPrompt` (agent). `TestSessionOpts` checks that the option is passed through
+- The README's colour chooser paragraph describes the panel, the choice made for page actions and NVDA's share
+
 ## [0.441.0] - 2026-12-28
 
 ### Added
@@ -6220,6 +6235,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.442.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.441.0...v0.442.0
 [0.441.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.440.0...v0.441.0
 [0.440.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.439.0...v0.440.0
 [0.439.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.2...v0.439.0

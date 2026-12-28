@@ -73,6 +73,12 @@ import (
 // (jsDialogVOKey, jsVOItems). Closing the dialog, VoiceOver speaks the
 // page's focus again (voDescribeFocus), then hears the input's value change
 // as any. NVDA's speech and keys are those of the Windows dialog alone.
+//
+// All that is the default. With Opts.MacColorPanel (the preset's
+// VoiceOverMacColorPanel), the colour input opens a model of the Mac's
+// Colors panel instead, for both readers (jd.mac: see colorpanel.go): no OK
+// and no Cancel, the Red, Green and Blue sliders and the Hex Color # field,
+// each change given to the input at once.
 
 // colorChooserKind is the Color dialog's jsDialog kind.
 const colorChooserKind = "colorchooser"
@@ -117,6 +123,9 @@ var colorChooserControls = []jsControl{jsOK, jsCancel, colorRed, colorGreen, col
 // colorChooserElement is the Color dialog's focused control as NVDA sees it.
 // While a key edits a field, the field is jsField, its text jd.text.
 func colorChooserElement(jd *jsDialog) *preset.FocusedElement {
+	if jd.mac {
+		return colorPanelElement(jd) // see colorpanel.go
+	}
 	str := func(s string) *string { return &s }
 	dialog := []preset.ContextItem{{Role: "dialog", Name: colorChooserTitle}}
 	i, text := colorField(jd.focus), ""
@@ -161,7 +170,7 @@ func colorChooserOpened(b *Browser) *string {
 	close(g.opened)
 	g.mu.Unlock()
 	a.mu.Lock()
-	jd := openColorChooser(a, value)
+	jd := openColorChooser(a, value, b.macColorPanel)
 	a.mu.Unlock()
 	msg := colorChooserResult(jd)
 	return &msg
@@ -170,14 +179,21 @@ func colorChooserOpened(b *Browser) *string {
 // openColorChooser makes the Color dialog NVDA's to handle, its fields
 // holding value's red, green and blue, focus on OK, and NVDA says it, then
 // VoiceOver.
-func openColorChooser(a *announcer, value string) *jsDialog {
+func openColorChooser(a *announcer, value string, mac bool) *jsDialog {
 	jd := &jsDialog{kind: colorChooserKind, title: colorChooserTitle, focus: jsOK}
+	if mac {
+		jd.mac, jd.title, jd.focus = true, colorPanelTitle, colorRed // see colorpanel.go
+	}
 	c, err := strconv.ParseUint(strings.TrimPrefix(value, "#"), 16, 32)
 	if err != nil || len(value) != 7 {
 		c = 0
 	}
 	for i := range jd.colors {
 		jd.colors[i] = strconv.Itoa(int(c >> (16 - 8*i) & 255))
+	}
+	if mac {
+		jd.colorStart = colorChooserHex(jd)
+		jd.text = []rune(colorPanelHexText(jd))
 	}
 	a.nvda.jsDialog = jd
 	a.hint = nil // VoiceOver's pending hint is for the page, frozen now
@@ -188,6 +204,9 @@ func openColorChooser(a *announcer, value string) *jsDialog {
 
 // colorChooserResult is what an action that opened the Color dialog reports.
 func colorChooserResult(jd *jsDialog) string {
+	if jd.mac {
+		return colorPanelResult(jd) // see colorpanel.go
+	}
 	return fmt.Sprintf("The colour input opened Windows' %q dialog (red %s, green %s, blue %s), which NVDA read: it is open, and keys go to it until it closes. Tab goes round OK, Cancel and its Red:, Green: and Blue: fields (0 to 255; tabbing into one selects its number, so typing replaces it); Enter presses OK, giving the input that colour, Escape or Alt+F4 cancels. VoiceOver read it too, as Chrome's colour panel on a Mac (AppKit's \"Colors\" window, its controls the same as NVDA's; worded with low-medium confidence); VO+ArrowRight / VO+ArrowLeft go over it, and VO+Space presses the button VoiceOver's cursor is on.", colorChooserTitle, jd.colors[0], jd.colors[1], jd.colors[2])
 }
 
@@ -209,6 +228,10 @@ func colorChooserHex(jd *jsDialog) string {
 // field gets its number selected (the dialog manager selects an edit's
 // text as Tab reaches it), read as preselected text.
 func colorFocus(a *announcer, jd *jsDialog, c jsControl) {
+	if jd.mac {
+		colorPanelFocus(a, jd, c) // see colorpanel.go
+		return
+	}
 	jd.focus = c
 	i := colorField(c)
 	if i < 0 {
@@ -227,6 +250,9 @@ func colorFocus(a *announcer, jd *jsDialog, c jsControl) {
 // when it closes the dialog, whether it chooses the colour. VoiceOver
 // speaks a focus change, and echoes a field's editing (jsFieldKey).
 func colorChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
+	if jd.mac {
+		return colorPanelKeyLocked(a, jd, k) // see colorpanel.go
+	}
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
 	ctrls := colorChooserControls
 	switch {
@@ -293,10 +319,13 @@ func closeColorChooser(b *Browser, jd *jsDialog, accept bool) error {
 	a.mu.Lock()
 	a.nvda.jsDialog = nil
 	a.nvda.typedWord = nil // focus left the dialog: the word being typed is forgotten
-	last := a.last
+	if jd.mac {
+		colorPanelSeenFocus(a) // see colorpanel.go
+	}
+	last, said := a.last, len(a.said)
 	processLocked(a)
 	syncClipboard(a)
-	if a.cdp != nil && a.last == last {
+	if a.cdp != nil && (a.last == last || (jd.mac && colorPanelFocusStayed(a, last, said))) {
 		if modeOf(a.nvda) != action.NVDAModeSleep {
 			if buf, err := vbufFor(a); err == nil {
 				returnToDocument(a, buf)
@@ -307,6 +336,14 @@ func closeColorChooser(b *Browser, jd *jsDialog, accept bool) error {
 		}
 	}
 	a.mu.Unlock()
+	if jd.mac {
+		// The Mac's Colors panel gave the input each colour as it was chosen:
+		// closing ends the chooser (see colorpanel.go).
+		if _, err := b.active.Evaluate(`() => { const p = window[Symbol.for('aclio.formPopup')]; return p ? p.endColor() : false; }`); err != nil {
+			return fmt.Errorf("ending the colour input's chooser: %w", err)
+		}
+		return nil
+	}
 	var value any
 	if accept {
 		value = colorChooserHex(jd)

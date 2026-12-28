@@ -235,8 +235,8 @@ const formPopupJS = `(() => {
   let open = null;
   // armed is the input whose picker button has focus as Enter is pressed
   // (armPickerButton); colorEl the colour input that asked for its chooser,
-  // colorFor the one whose chooser is open.
-  let armed = null, hintName = null, colorEl = null, colorFor = null;
+  // colorFor the one whose chooser is open, colorStart its value as it opened.
+  let armed = null, hintName = null, colorEl = null, colorFor = null, colorStart = null;
   // focused reports whether el has focus: a date or time input whose picker
   // button has it matches :focus-within, not :focus.
   const focused = (el) => el.matches(':focus-within');
@@ -1106,6 +1106,7 @@ const formPopupJS = `(() => {
       colorEl = null;
       if (!el || !el.isConnected) return null;
       colorFor = el;
+      colorStart = el.value;
       return { value: el.value };
     },
     // setColor gives the colour input that asked last its chosen value,
@@ -1117,6 +1118,28 @@ const formPopupJS = `(() => {
       if (typeof value !== 'string' || !el || !el.isConnected || el.value === value) return false;
       el.value = value;
       fireInput(el);
+      fireChange(el);
+      return true;
+    },
+    // pickColor gives the colour input whose chooser is open value at once,
+    // firing input alone, the chooser staying open: the Mac's Colors panel
+    // (color_panel_bridge.mm's didChooseColor:, DidChooseColorInColorPanel,
+    // ColorInputType::DidChooseColor).
+    pickColor: (value) => {
+      const el = colorFor;
+      if (typeof value !== 'string' || !el || !el.isConnected || el.value === value) return false;
+      el.value = value;
+      fireInput(el);
+      return true;
+    },
+    // endColor ends the chooser pickColor fed (DidCloseColorPanel, then
+    // ColorInputType::DidEndChooser): change, when the value changed since
+    // it opened.
+    endColor: () => {
+      const el = colorFor, start = colorStart;
+      colorFor = null;
+      colorStart = null;
+      if (!el || !el.isConnected || el.value === start) return false;
       fireChange(el);
       return true;
     },

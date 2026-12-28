@@ -474,6 +474,13 @@ func jsDialogTree(a *announcer, jd *jsDialog) *winTree {
 			if jd.focus == f {
 				return
 			}
+			if jd.mac {
+				// The Mac's Colors panel (colorpanel.go): its Hex Color #
+				// field gets its text selected, and leaving it applies it.
+				colorFocus(a, jd, f)
+				sayJSDialogVO(a, jd)
+				return
+			}
 			jd.focus = f
 			if f == jsField {
 				jsSelectAll(jd, false)
