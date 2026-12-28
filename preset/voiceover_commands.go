@@ -244,6 +244,11 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+C+C", "Interaction", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column"},
 	{"VO+Shift+T", "Interaction", "Read row and column numbers in a table"},
 	{"VO+Shift+T+T", "Interaction", "Read the number of columns and rows (the dimensions) in a table"},
+	// In an outline (mchlp2723: "In an outline view, to jump to the parent
+	// level of the current cell, press VO-Command-Backslash"; session/voutline.go):
+	// keyboard help says it on a tree item or a treegrid row or cell, the
+	// Navigation row elsewhere.
+	{"VO+Command+Backslash", "Interaction", "Jump to the parent level of the current cell"},
 	// Activities (cpvokys07; session/voactivity.go).
 	{"VO+X", "Interaction", "Open the Activity Chooser"},
 	{"VO+X+X", "Interaction", "Switch to the previous activity"},

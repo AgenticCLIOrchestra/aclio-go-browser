@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -171,4 +172,195 @@ func voOutlineRows(t *voTree, n int) treeRows {
 	}
 	walk(n)
 	return r
+}
+
+// VO-Command-Backslash in an outline. Apple's tables page (mchlp2723): "In an
+// outline view, to jump to the parent level of the current cell, press
+// VO-Command-Backslash"; elsewhere the key is "Jump back to a parent folder",
+// in the Finder (voOSKeys). Chromium gives VoiceOver a web tree as an outline
+// (role description "outline"), its tree items as AXRow with the
+// AXOutlineRow subrole, and a treegrid's rows as rows with a disclosure level
+// (nativeRoleFromAXRole, accessibilityDisclosureLevel: kHierarchicalLevel - 1,
+// ax_platform_node_cocoa.mm), whose disclosing row "should be the same as
+// the first parent that is a treeitem" (accessibilityDisclosedByRow). So on,
+// or inside, a tree item or a treegrid row or cell, the VoiceOver cursor goes
+// to the parent row (voOutlineParent), as it reads an item: a focusable one
+// takes focus and focus speech says it, and it is scrolled into view. On a
+// top-level row it plays the boundary sound and stays (low confidence: Apple
+// documents nothing for it; there are no words to keep in voWords). Off an
+// outline row the key keeps voOSKey's answer. The key is VoiceOver's: it
+// reaches neither the page nor NVDA (a focus change it makes is heard as any
+// is, by both readers).
+
+// voOutlineParentID is VO-Command-Backslash's voCommandID.
+const voOutlineParentID = "vo+cmd+backslash"
+
+// voOutlineParentDesc is Apple's words for VO-Command-Backslash in an
+// outline, a table command (voTableCommands) said on an outline row
+// (voCursorOnTableKey).
+const voOutlineParentDesc = "Jump to the parent level of the current cell"
+
+// voOutlineRow is the outline row tree node n is or is in, and its outline:
+// the nearest tree item in a tree or treegrid, or row of a treegrid; -1, -1
+// for none (a row of a table or grid, or no row).
+func voOutlineRow(t *voTree, n int) (row, outline int) {
+	row = -1
+	for p := n; p >= 0; p = t.nodes[p].parent {
+		nd := t.nodes[p]
+		if nd.ignored {
+			continue
+		}
+		switch nd.role {
+		case "treeitem", "row":
+			if row < 0 {
+				row = p
+			}
+		case "tree", "treegrid":
+			if row >= 0 && (t.nodes[row].role == "treeitem" || nd.role == "treegrid") {
+				return row, p
+			}
+			return -1, -1
+		case "table", "grid":
+			return -1, -1
+		}
+	}
+	return -1, -1
+}
+
+// voOutlineParent is the parent row of outline row row in outline: a tree
+// item's nearest ancestor tree item (aria-owns included, as the tree has
+// it), else the nearest row before it of a lower level (aria-level, a flat
+// tree's or a treegrid's); -1 for a top-level row.
+func voOutlineParent(t *voTree, row, outline int) int {
+	if t.nodes[row].role == "treeitem" {
+		for p := t.nodes[row].parent; p >= 0 && p != outline; p = t.nodes[p].parent {
+			if nd := t.nodes[p]; !nd.ignored && nd.role == "treeitem" {
+				return p
+			}
+		}
+	}
+	level := t.nodes[row].level
+	if level <= 1 {
+		return -1
+	}
+	parent, done := -1, false
+	var walk func(int)
+	walk = func(i int) {
+		for _, c := range t.nodes[i].children {
+			if done {
+				return
+			}
+			if c == row {
+				done = true
+				return
+			}
+			if nd := t.nodes[c]; !nd.ignored && (nd.role == "treeitem" || nd.role == "row") && nd.level > 0 && nd.level < level {
+				parent = c
+			}
+			walk(c)
+		}
+	}
+	walk(outline)
+	if !done {
+		return -1
+	}
+	return parent
+}
+
+// voOutlineExact are the nodes of t the cursor is on more closely than its
+// item, for voOutlineStart: the one focus put it on (cur.focus), the one it
+// was put on (cur.item) and the focused element.
+func voOutlineExact(a *announcer, t *voTree, cur *voCursor) []int {
+	var out []int
+	if n, ok := t.byBackend[cur.focus]; ok && cur.focus != 0 {
+		out = append(out, n)
+	}
+	if n, ok := t.byID[cur.item]; ok && cur.item != "" {
+		out = append(out, n)
+	}
+	if f := voFocused(a); f != nil && f.NodeID > 0 {
+		if n, ok := t.byBackend[f.NodeID]; ok {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// voOutlineStart is the node VO-Command-Backslash starts from with the
+// cursor on t's item: when the item is on or in an outline row, the first
+// of exact inside it (a tree item is one item with its nested items,
+// voLeafRoles), else the item.
+func voOutlineStart(t *voTree, item int, exact []int) int {
+	if item < 0 {
+		return -1
+	}
+	if row, _ := voOutlineRow(t, item); row < 0 {
+		return item // on the tree, not one of its rows
+	}
+	for _, n := range exact {
+		for p := n; p >= 0; p = t.nodes[p].parent {
+			if p == item {
+				return n
+			}
+		}
+	}
+	return item
+}
+
+// voOutlineParentKey does VO key k, VO-Command-Backslash, from tree node
+// start (-1 for none), moving the cursor with moveTo (voCursorKey's).
+func voOutlineParentKey(a *announcer, t *voTree, k key, start int, moveTo func(int) error) (*string, error) {
+	row, outline := -1, -1
+	if start >= 0 {
+		row, outline = voOutlineRow(t, start)
+	}
+	if row < 0 {
+		s, _ := voOSKey(a, k) // the Finder's parent folder
+		return &s, nil
+	}
+	parent := voOutlineParent(t, row, outline)
+	if parent < 0 {
+		// A top-level row: no parent level (low confidence: Apple
+		// documents nothing for it).
+		sayVO(a, voSoundBoundary)
+		s := fmt.Sprintf("VO+Command+Backslash (%q): the VoiceOver cursor is on a top-level row of the outline, which has no parent row, so it stayed (%s; low confidence: Apple doesn't document this case). %s",
+			voOutlineParentDesc, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled)
+		return &s, nil
+	}
+	if err := moveTo(parent); err != nil {
+		return nil, err
+	}
+	what := "tree item"
+	if t.nodes[parent].role == "row" {
+		what = "row"
+	}
+	s := fmt.Sprintf("VO+Command+Backslash (%q): the VoiceOver cursor jumped to the parent row, the %s %q, reading it (focusing it when focusable). %s",
+		voOutlineParentDesc, what, collapseSpace(t.nodes[parent].name), voHandled)
+	return &s, nil
+}
+
+// voCursorInOutline reports whether VoiceOver's cursor is on or in an
+// outline row (voOutlineRow), where VO-Command-Backslash jumps to the
+// parent row.
+func voCursorInOutline(a *announcer) bool {
+	if a == nil || a.vo == nil || a.cdp == nil || a.page == nil {
+		return false
+	}
+	t, n, err := voCursorItem(a)
+	if err != nil || n < 0 {
+		return false
+	}
+	cur := voCursorOf(a)
+	row, _ := voOutlineRow(t, voOutlineStart(t, n, voOutlineExact(a, t, cur)))
+	return row >= 0
+}
+
+// voCursorOnTableKey reports whether the table command desc
+// (voTableCommands) is what its key does where VoiceOver's cursor is: on an
+// outline row for VO-Command-Backslash's, on a table cell for the others.
+func voCursorOnTableKey(a *announcer, desc string) bool {
+	if desc == voOutlineParentDesc {
+		return voCursorInOutline(a)
+	}
+	return voCursorOnCell(a)
 }

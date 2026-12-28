@@ -3208,6 +3208,10 @@ type voNode struct {
 	// alt text, or a link holding only one (voimage.go); an eligible one's
 	// name has Chrome's prompt.
 	image preset.VoiceOverImageAnnotation
+	// level is Chromium's hierarchical level (aria-level, or as Chromium
+	// works it out for a tree item), 0 for none: an outline row's, for
+	// VO-Command-Backslash (voOutlineParent).
+	level int
 }
 
 type voKindOf int
@@ -3373,6 +3377,10 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 			case "selected":
 				vn.selected, _ = p.Value.Value.(bool)
 				vn.selectable = true
+			case "level":
+				if f, ok := p.Value.Value.(float64); ok {
+					vn.level = int(f)
+				}
 			}
 		}
 		t.nodes = append(t.nodes, vn)
@@ -4238,8 +4246,21 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 	}
 	cur.keyTree = t
+	outlineKey := voCommandID(k) == voOutlineParentID && k.vo
 	if t.root < 0 {
+		if outlineKey {
+			s, _ := voOSKey(a, k) // no outline row: the Finder's parent folder
+			return &s, nil
+		}
 		return msg("VoiceOver has nothing to read in this page: " + voHandled)
+	}
+	// The nodes the cursor is on more closely than its item (a tree item
+	// nested in the leaf item of its parent): the one focus put it on, the
+	// one it was put on, the focused element; VO-Command-Backslash starts
+	// from them (voOutlineStart).
+	var exact []int
+	if outlineKey {
+		exact = voOutlineExact(a, t, cur)
 	}
 	// The cursor follows focus, then finds its item in the page as it is
 	// now.
@@ -4334,6 +4355,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// and table VoiceOver interacts with, and out of the web area, to
 		// the level of Chrome's window (vowindow.go).
 		return voExitWebArea(a, cur, true)
+	}
+	if outlineKey {
+		// "Jump to the parent level of the current cell" in an outline
+		// (voutline.go); elsewhere the Finder's parent folder.
+		return voOutlineParentKey(a, t, k, voOutlineStart(t, item, exact), moveTo)
 	}
 	// VO-Command-Return and VO-Command-F4: multiple selection in a list or
 	// table (vomultiselect.go).

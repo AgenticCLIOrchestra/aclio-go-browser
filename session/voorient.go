@@ -41,6 +41,9 @@ import (
 //     browser, which the simulation doesn't follow: nothing is said. VO-M
 //     is the exception: it moves to Chrome's menu bar (vomenubar.go), and
 //     only VO-M-M, pressed again right after, leaves for the status menus.
+//     VO-Command-Backslash leaves for the Finder's parent folder only off
+//     an outline row: on or in a tree item or a treegrid row it jumps to
+//     the parent row (voutline.go).
 //
 // Apple prints none of the words VoiceOver speaks for them: the app's and
 // windows' counts, the choosers' names and the window's dimensions are low
@@ -171,6 +174,11 @@ func voOrientationKey(a *announcer, k key) (*string, bool, error) {
 		if voCommandID(parseKey(w.key)) == voCommandID(k) {
 			return handled(fmt.Sprintf("%s (%q): %s by VoiceOver isn't simulated, so VoiceOver said nothing and its cursor stayed", w.key, voCommandDoc(k), w.what) + unchanged)
 		}
+	}
+	if voCommandID(k) == voOutlineParentID && a.page != nil {
+		// On or in an outline row it jumps to the parent row; voCursorKey
+		// decides, answering as voOSKey does off one (voutline.go).
+		return nil, false, nil
 	}
 	if msg, ok := voOSKey(a, k); ok {
 		return handled(msg)

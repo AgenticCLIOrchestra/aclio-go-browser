@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.439.0] - 2026-12-28
+
+### Added
+- VoiceOver's VO+Command+Backslash jumps to the parent row in a web tree or treegrid. Apple's [tables page](https://support.apple.com/guide/voiceover/mchlp2723/mac) says: "In an outline view, to jump to the parent level of the current cell, press VO-Command-Backslash". Chromium gives VoiceOver a tree as an outline, its tree items as `AXOutlineRow` rows and a treegrid's rows with their disclosure level; the disclosing row is "the first parent that is a treeitem" (`ax_platform_node_cocoa.mm`). Before, the key always answered that it leaves the browser for the Finder's parent folder
+  - With the VoiceOver cursor on, or inside, a tree item or a treegrid row or cell, the cursor goes to the parent row. For a tree item that is its nearest ancestor tree item (`role="group"` nesting or `aria-owns`); otherwise it is the nearest row before it with a lower `aria-level` (a flat tree or a treegrid). The cursor reads it as it reads any item (`voCursorKey`'s `moveTo`): a focusable row takes focus and focus speech says it ("Sales, expanded, outline row, 1 of 5"), and it is scrolled into view. Focus speech no longer stays silent for this move to an ancestor tree item, because the cursor made it (`VoiceOverOptions.Cursor`). The page's own move, ArrowLeft from Q1 to Sales, still says nothing
+  - On a top-level row VoiceOver plays `(sound: boundary)` and the cursor stays (low confidence: Apple documents nothing for this case)
+  - Anywhere else the key still leaves the browser (`voOSKey`'s answer)
+  - NumPad Commander's Shift+7 ("Move to parent row") runs it; before, it wasn't simulated
+  - Keyboard help (VO+K) and the Commands menu give Apple's "Jump to the parent level of the current cell" for the key on such a row. It is a new Interaction row and a `voTableCommands` entry, checked on an outline row (`voCursorOnTableKey`) rather than a table cell. Elsewhere they give "Jump back to a parent folder"
+  - The key reaches neither the page nor NVDA. NVDA's own handling doesn't change; it hears the focus change as it hears any the VoiceOver cursor makes
+- Tests: the new e2e `TestE2EVoiceOverOutlineParent` covers a nested tree and an `aria-level` treegrid: the parent is focused and said, top-level rows play the boundary sound, the key off a tree still leaves the browser, and it checks keyboard help and NumPad Shift+7. The new unit test `TestVoOutlineParent` covers finding the parent row. `TestVoiceOver…`'s description tables, `TestVONumPad…` and `TestE2EVoiceOverHelpMenus` (the Interaction list now has 41 items) are updated
+- The README describes the key, its place among the keys that leave the browser, the NumPad list and the tree section
+
 ## [0.438.2] - 2026-12-27
 
 ### Fixed

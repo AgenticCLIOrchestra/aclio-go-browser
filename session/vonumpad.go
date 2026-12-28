@@ -153,7 +153,7 @@ var voNumPadCommands = map[string]map[string]voNumPadCommand{
 		"NumpadEqual":    {voNumPadKey, "VO+Fn+Command+F5", "Mouse to VoiceOver cursor"},
 		"NumpadDivide":   {voNumPadKey, "VO+Shift+Fn+F4", "VoiceOver cursor to keyboard"},
 		"NumpadMultiply": {voNumPadKey, "VO+Fn+Command+F4", "Keyboard to VoiceOver cursor"},
-		"Numpad7":        {voNumPadNotSimulated, "", "Move to parent row"},
+		"Numpad7":        {voNumPadKey, "VO+Command+Backslash", "Move to parent row"}, // in an outline (voutline.go)
 		"Numpad9":        {voNumPadNotSimulated, "", "Jump to header"},
 		"Numpad5":        {voNumPadTable, "VO+Shift+T", "Read row and column numbers"},
 		"Numpad1":        {voNumPadTable, "VO+R", "Read row description"},
