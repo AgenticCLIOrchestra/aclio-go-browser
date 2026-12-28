@@ -6650,15 +6650,15 @@ const voLinesJS = `function () {
 }`
 
 // voAllLinesJS is, for every text node of the document in order (but those of
-// HTML white space only, which DevTools' DOM leaves out, so the indexes match
-// its), its drawn lines
+// white space only as Blink's IsSpaceOrNewline has it, which DevTools' DOM
+// leaves out, so the indexes match its), its drawn lines
 // (voLinesJS), in one go.
 const voAllLinesJS = `(function () {
   const f = ` + voLinesJS + `;
   const out = [];
   const w = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (/^[ \t\n\f\r]*$/.test(n.data)) continue;
+    if (/^[\t\n\v\f\r \u1680\u2000-\u200A\u2028\u2029\u205F\u3000]*$/.test(n.data)) continue;
     out.push(f.call(n) || []);
   }
   return out;
