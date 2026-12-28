@@ -1038,6 +1038,29 @@ func TestVoiceOverMacSelectKeysInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt describes the Mac's Colors panel only when a preset turns on
+// VoiceOverMacColorPanel.
+func TestVoiceOverMacColorPanelInPrompt(t *testing.T) {
+	const want = "AppKit's Colors panel"
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, want) {
+		t.Error("prompt describes the Mac's Colors panel at the default")
+	}
+	p.VoiceOverMacColorPanel = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{want, "no OK and no Cancel", "fires `input`", "fires `change`", "Command+W", "NVDA hears the same panel and page"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("prompt lacks %q", w)
+		}
+	}
+}
+
 // The prompt says VoiceOver doesn't switch voices only when a preset turns
 // "Detect Languages" off; the guide tells of the markers either way.
 func TestVoiceOverDetectLanguagesInPrompt(t *testing.T) {

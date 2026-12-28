@@ -922,3 +922,24 @@ func TestNVDAModesRestriction(t *testing.T) {
 		}
 	}
 }
+
+// VoiceOverMacColorPanel is off by default, and needs Perceive.Focused: with
+// no screen reader listening, no colour chooser opens.
+func TestValidateMacColorPanel(t *testing.T) {
+	if Blind().VoiceOverMacColorPanel {
+		t.Error("VoiceOverMacColorPanel on by default")
+	}
+	p := Blind()
+	p.VoiceOverMacColorPanel = true
+	if err := Validate(p); err != nil {
+		t.Errorf("VoiceOverMacColorPanel with Perceive.Focused: %v", err)
+	}
+	p.Perceive.Focused = false
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "VoiceOverMacColorPanel needs Perceive.Focused") {
+		t.Errorf("VoiceOverMacColorPanel without Perceive.Focused: %v", err)
+	}
+	p.VoiceOverMacColorPanel = false
+	if err := Validate(p); err != nil && strings.Contains(err.Error(), "VoiceOverMacColorPanel") {
+		t.Errorf("VoiceOverMacColorPanel off: %v", err)
+	}
+}

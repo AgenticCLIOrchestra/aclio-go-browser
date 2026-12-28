@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 )
 
 // formPopupPage has a text field with a <datalist> (one option without a
@@ -603,5 +605,135 @@ func TestE2EMonthWeekPickerPopup(t *testing.T) {
 	})
 	if fe, err := Focused(b); err != nil || fe == nil || fe.NVDAPopup != nil {
 		t.Errorf("Focused after the datetime-local picker closed: %+v (%v)", fe, err)
+	}
+}
+
+// With Opts.MacColorPanel, a colour input opens the Mac's Colors panel
+// (colorpanel.go), not Windows' Color dialog: VoiceOver says "Colors",
+// "window", then its Red slider, and never OK or Cancel; each slider step
+// and the Hex Color # field's Return give the input its colour at once,
+// firing input; Command+W, Escape or a click in the page closes it, firing
+// change once when the colour changed, and the page's focus is spoken
+// again. Other page actions fail while it is open. NVDA hears the same
+// panel in its own words.
+func TestE2EVoiceOverMacColorPanel(t *testing.T) {
+	e2e(t)
+	dir := t.TempDir()
+	b, err := Open(Opts{Browser: engine.Chromium, VideoDir: filepath.Join(dir, "video"), ArtifactsDir: filepath.Join(dir, "artifacts"), MacColorPanel: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close(b) })
+	if err := Navigate(b, pageServer(t, formPopupPage).URL); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartAnnouncing(b, ""); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	browseStep(t, b, js(`document.getElementById('b').focus()`), nvdaMode(action.NVDAModeFocus))
+	browseStep(t, b, js(`document.getElementById('c').focus()`))
+	var heardVO []string
+	step := func(a action.Action) (nvda, vo, results []string, events string) {
+		t.Helper()
+		nvda, vo, results = browseStep(t, b, a)
+		heardVO = append(heardVO, vo...)
+		v, err := b.active.Evaluate(`ev.splice(0).join(', ')`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return nvda, vo, results, v.(string)
+	}
+	voSlider := func(name, value string) []string {
+		return []string{name, value, "slider", "You are currently on a slider, inside of a window.", "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."}
+	}
+	voOpened := append([]string{"Colors", "window"}, voSlider("Red", "255")...)
+	nvda, vo, results, events := step(press("Space"))
+	if want := []string{"Colors", "dialog", "Red", "slider", "255"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voOpened) || events != "" {
+		t.Errorf("Space on the colour input: NVDA %q, VoiceOver %q, events %q; want %q, %q", nvda, vo, events, want, voOpened)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "the Mac's Colors panel") || !strings.Contains(results[0], "no OK and no Cancel") {
+		t.Errorf("Space on the colour input: results %q", results)
+	}
+	if !dialogOpen(gateOf(b)) {
+		t.Fatal("no Colors panel")
+	}
+	// The panel is the key window: a page action other than a click fails.
+	if d := Perform(b, []action.Action{{Type: action.TypeScroll, Data: action.Scroll{DeltaY: 100}}}); d[0].Succeeded || !strings.Contains(*d[0].Reason, "Colors panel") {
+		t.Errorf("a scroll with the Colors panel open: %+v", d[0])
+	}
+	for _, s := range []struct {
+		key      string
+		nvda, vo []string
+		events   string
+	}{
+		{"ArrowRight", nil, nil, ""}, // Red is at 255 already
+		{"ArrowLeft", []string{"254"}, []string{"254"}, "input #fe0000"},
+		{"Tab", []string{"Green", "slider", "0"}, voSlider("Green", "0"), ""},
+		{"ArrowUp", []string{"1"}, []string{"1"}, "input #fe0100"},
+		{"Tab", []string{"Blue", "slider", "0"}, voSlider("Blue", "0"), ""},
+		{"Tab", []string{"Hex Color number", "edit", "selected FE 0100"}, []string{"Hex Color number sign", "FE0100", "edit text", "You are currently on an edit text, inside of a window.", "To enter text in this field, type."}, ""},
+		{"NVDA+t", []string{"Colors"}, nil, ""},
+	} {
+		if nvda, vo, _, events := step(press(s.key)); !slices.Equal(nvda, s.nvda) || !slices.Equal(vo, s.vo) || events != s.events {
+			t.Errorf("%s in the Colors panel: NVDA %q, VoiceOver %q, events %q; want %q, %q, %q", s.key, nvda, vo, events, s.nvda, s.vo, s.events)
+		}
+	}
+	if _, _, _, events := step(typeKeys("00ff80")); events != "" {
+		t.Errorf("typing in Hex Color #: events %q", events)
+	}
+	if _, _, results, events := step(press("Enter")); events != "input #00ff80" || len(results) != 1 || !strings.Contains(results[0], "the panel is still open") {
+		t.Errorf("Return in Hex Color #: events %q, results %q", events, results)
+	}
+	// VoiceOver's cursor goes over the panel, to its title at the start.
+	if nvda, vo, _, _ := step(press("VO+ArrowLeft")); !slices.Equal(nvda, []string{"Blue", "slider", "128"}) || !slices.Equal(vo, voSlider("Blue", "128")) {
+		t.Errorf("VO+ArrowLeft onto Blue: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	step(press("VO+ArrowLeft"))
+	step(press("VO+ArrowLeft"))
+	if _, vo, _, _ := step(press("VO+ArrowLeft")); !slices.Equal(vo, []string{"Colors"}) {
+		t.Errorf("VO+ArrowLeft onto the title: VoiceOver %q", vo)
+	}
+	// Command+W closes it: change, once; the page's focus is spoken again.
+	voBack := []string{"Paint", "number sign 00ff80", "color well"}
+	nvda, vo, results, events = step(press("Command+W"))
+	if want := []string{"main landmark", "Paint", "color chooser", "0 percent red 100 percent green 50 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) || events != "change #00ff80" {
+		t.Errorf("Command+W: NVDA %q, VoiceOver %q, events %q; want %q, %q", nvda, vo, events, want, voBack)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "fired change") {
+		t.Errorf("Command+W: results %q", results)
+	}
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the Colors panel is still open after Command+W")
+	}
+	if _, _, _, events := step(press("Tab")); events != "" {
+		t.Errorf("Tab after the panel closed: events %q", events)
+	}
+	// Escape closes it too; unchanged, no change fires.
+	step(click("#c"))
+	if _, vo, results, events := step(press("Escape")); !slices.Equal(vo, voBack) || events != "" || len(results) != 1 || !strings.Contains(results[0], "no change fired") {
+		t.Errorf("Escape, unchanged: VoiceOver %q, events %q, results %q", vo, events, results)
+	}
+	// A click in the page closes it first (windowDidResignKey:), firing
+	// change, then lands.
+	step(click("#c"))
+	if _, _, _, events := step(press("ArrowRight")); events != "input #01ff80" {
+		t.Errorf("ArrowRight on Red: events %q", events)
+	}
+	nvda, vo, results, events = step(click("#a"))
+	if want := []string{"main landmark", "Paint", "color chooser", "0 percent red 100 percent green 50 percent blue", "After", "button"}; !slices.Equal(nvda[:min(len(nvda), len(want))], want) ||
+		!slices.Equal(vo[:min(len(vo), 5)], []string{"Paint", "number sign 01ff80", "color well", "After", "button"}) || events != "change #01ff80" {
+		t.Errorf("a click in the page: NVDA %q, VoiceOver %q, events %q", nvda, vo, events)
+	}
+	if len(results) != 1 || !strings.HasPrefix(results[0], "The Colors panel closed as the click made the browser window key, and the colour input fired change.") {
+		t.Errorf("a click in the page: results %q", results)
+	}
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the Colors panel is still open after a click in the page")
+	}
+	for _, w := range heardVO {
+		if w == "OK" || w == "Cancel" {
+			t.Errorf("VoiceOver said %q in the Colors panel's feed %q", w, heardVO)
+		}
 	}
 }

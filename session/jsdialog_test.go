@@ -101,7 +101,7 @@ func TestJSDialogAltF4(t *testing.T) {
 		a := &announcer{nvda: nvdaOf(&Browser{})}
 		var jd *jsDialog
 		if kind == colorChooserKind {
-			jd = openColorChooser(a, "#336699")
+			jd = openColorChooser(a, "#336699", false)
 		} else {
 			jd = &jsDialog{kind: kind, title: "example.com says", message: "Sure?", text: []rune("x"), focus: focus}
 			if kind == fileChooserKind {

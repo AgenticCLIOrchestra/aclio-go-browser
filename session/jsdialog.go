@@ -323,6 +323,14 @@ type jsDialog struct {
 	// selection are (0 red, 1 green, 2 blue).
 	colors  [3]string
 	colorAt int
+	// mac makes the Color dialog the Mac's Colors panel (Opts.MacColorPanel,
+	// see colorpanel.go): colors are its Red, Green and Blue sliders, text
+	// its Hex Color # field's text, colorStart the colour it opened on, and
+	// colorLive the colour a key just chose, given to the input once a.mu is
+	// let go (applyColorLive), "" for none.
+	mac        bool
+	colorStart string
+	colorLive  string
 }
 
 // jsDialogTitleFor is Chrome's title for a dialog from the page at pageURL:
@@ -390,6 +398,9 @@ func jsFieldCaret(jd *jsDialog) fieldCaret {
 // jsDialogControls are jd's controls in tab order: in the file chooser with
 // its "File not found" message box open, the box's OK button alone.
 func jsDialogControls(jd *jsDialog) []jsControl {
+	if jd.kind == colorChooserKind && jd.mac {
+		return colorPanelControls // see colorpanel.go
+	}
 	if jd.kind == colorChooserKind {
 		return colorChooserControls // see colorchooser.go
 	}
@@ -773,6 +784,9 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 	case action.CreateArtifact, action.ReadArtifact, action.ListArtifacts:
 		return perform(b, act)
 	}
+	if jd := openDialogOf(b); jd != nil && jd.kind == colorChooserKind && jd.mac {
+		return colorPanelPageAction(b, jd, act) // see colorpanel.go
+	}
 	if jd := openDialogOf(b); jd != nil && jd.kind == colorChooserKind {
 		return nil, fmt.Errorf("the page's colour input opened Windows' Color dialog, and keys go to it, so %s can't act on the page: close the dialog first (Enter presses OK, choosing the colour, Escape or Alt+F4 cancels)", act.Type)
 	}
@@ -806,6 +820,9 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	if k.vo {
 		msg, answer, closes := jsDialogVOKey(a, jd, k)
 		a.mu.Unlock()
+		if err := applyColorLive(b, jd); err != nil {
+			return nil, err
+		}
 		if closes {
 			if err := closeJSDialog(b, jd, answer); err != nil {
 				return nil, err
@@ -885,6 +902,11 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		msg, answer, closes = jsDialogKeyLocked(a, jd, pressed, st.repeats)
 	}
 	a.mu.Unlock()
+	// The Mac's Colors panel gives the input each colour at once (see
+	// colorpanel.go).
+	if err := applyColorLive(b, jd); err != nil {
+		return nil, err
+	}
 	if !closes {
 		return handled(msg)
 	}
@@ -977,7 +999,10 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 				line = string(jd.text)
 			}
 			if i := colorField(jd.focus); i >= 0 {
-				line = jd.colors[i] // a Color dialog field's number (colorchooser.go)
+				line = jd.colors[i] // a Color dialog field's number (colorchooser.go), or a Colors panel slider's
+			}
+			if jd.focus == colorHex {
+				line = string(jd.text) // the Colors panel's Hex Color # field (colorpanel.go)
 			}
 			switch {
 			case repeats > 0:
@@ -1091,16 +1116,22 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			sayJSDialogControl(a, jd)
 			sayJSDialogVO(a, jd)
 		default:
-			fe := jsDialogVOElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, colors: jd.colors, colorAt: jd.colorAt, goTo: jd.goTo, focus: it.control})
+			fe := jsDialogVOElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, colors: jd.colors, colorAt: jd.colorAt, mac: jd.mac, goTo: jd.goTo, focus: it.control})
 			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
 			noteItemHint(a, fe)
 		}
-		return fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what), false, false
+		note := ""
+		if color && jd.mac {
+			note = colorPanelLiveNote(jd)
+		}
+		return fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what) + note, false, false
 	case plain && k.base == "Space":
 		it := items[jd.voCursor]
 		switch {
 		case it.isText:
 			return fmt.Sprintf("VoiceOver's cursor is on the text of %s, which has no action: nothing happened.", what), false, false
+		case color && jd.mac:
+			return colorPanelVOSpace(a, jd, it.control), false, false // see colorpanel.go
 		case color && colorField(it.control) >= 0:
 			if jd.focus != it.control {
 				colorFocus(a, jd, it.control)
@@ -1165,7 +1196,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	// after a caret key forgot the word, as in a page's field (editing.go).
 	// NVDA doesn't see the Go to field (its focus is still File name's, see
 	// filechooser.go), so it echoes nothing there.
-	if st := a.nvda; (jd.focus == jsField || colorField(jd.focus) >= 0) && !jd.goTo && modeOf(st) != action.NVDAModeSleep {
+	if st := a.nvda; (jd.focus == jsField || colorTextField(jd)) && !jd.goTo && modeOf(st) != action.NVDAModeSleep {
 		if movesCaret(editKindOf(k)) {
 			st.typedWord = nil
 		}
@@ -1327,7 +1358,11 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		what, field = "Chrome's find bar", "it"
 		typed, empty = what+": typed into it.", what+" is empty."
 	}
-	if jd.kind == colorChooserKind {
+	if jd.kind == colorChooserKind && jd.mac {
+		// The Mac's Colors panel's "Hex Color #" field (colorpanel.go).
+		what, field = "The Colors panel", "its "+colorPanelHexLabel+" field"
+		typed, empty = what+": typed into "+field+"; Return gives the colour input that colour.", what+"'s "+colorPanelHexLabel+" field is empty."
+	} else if jd.kind == colorChooserKind {
 		what, field = "The Color dialog", "its "+strings.TrimSuffix(colorFieldLabels[jd.colorAt], ":")+" field"
 		typed, empty = what+": typed into "+field+"; Enter presses OK with that colour.", what+"'s "+strings.TrimSuffix(colorFieldLabels[jd.colorAt], ":")+" field is empty."
 	}

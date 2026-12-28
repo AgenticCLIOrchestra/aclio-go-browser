@@ -3285,7 +3285,31 @@ new row as a focus change: the list or table it enters, then the row's name, sta
   selected), and VO+Space presses the button the cursor is on (OK chooses the colour, Cancel leaves it). Closing the
   dialog, VoiceOver speaks the page's focus again ("Paint", "number sign ff0000", "color well"), then the new value
   ("number sign ff8000"). Low-medium confidence for VoiceOver's "Colors" and "window": AppKit's title and role
-  descriptions are the source, and Apple prints no transcript; NVDA's speech and keys don't change.
+  descriptions are the source, and Apple prints no transcript; NVDA's speech and keys don't change. That is the
+  default, for both readers. **A preset's `VoiceOverMacColorPanel`** (off by default; `session.Opts.MacColorPanel`,
+  `session/colorpanel.go`) opens a model of the Mac panel instead, as Chrome on a Mac does it
+  (`color_panel_bridge.mm`: the panel seeded with the input's colour, `setShowsAlpha:NO`, `setTarget:`,
+  `setAction:@selector(didChooseColor:)`, `makeKeyAndOrderFront:`). It is a window titled "Colors" with no OK and no
+  Cancel. VoiceOver says "Colors", "window", then the focused "Red", "255", "slider" and its hint. Its controls are
+  AppKit's RGB Sliders mode: the Red, Green and Blue sliders (0 to 255) and the "Hex Color #" field (six upper-case
+  hex digits, its text selected as Tab reaches it). The mode, the names, their order and the first focus on Red are
+  low confidence: they are AppKit UI strings, and Apple prints no transcript. Tab and Shift+Tab go round them. On a
+  slider, ArrowRight / ArrowUp raise it by 1 and ArrowLeft / ArrowDown lower it, both readers saying the new value
+  ("254"). In the field, typing is echoed as in `prompt()`'s field, and Return, or focus leaving it, applies six hex
+  digits (anything else is put back). Each change gives the input its colour at once and fires `input`, the panel
+  staying open, as every `didChooseColor:` sends `DidChooseColorInColorPanel`. Command+W or Escape (low confidence)
+  closes the panel, which ends the chooser (`windowWillClose:`, `DidCloseColorPanel`) and fires `change` once if the
+  colour changed. VoiceOver then speaks the page's focus again ("Paint", "number sign 00ff80", "color well"), with no
+  separate value change, since the value changed while the panel was the key window. VO+ArrowRight / VO+ArrowLeft go
+  over the title and the controls, and VO+Space on a control focuses it. NVDA+T says "Colors". The panel's wheel, other
+  modes, eyedropper and swatches aren't simulated. **Page actions:** the panel is non-modal on a Mac, but it is the key
+  window, so the page gets no keys while it is open (keys and `type` go to the panel). A click, double click or
+  mouse press on the page makes the browser window key, which closes the panel (`windowDidResignKey:`): the session
+  closes it first (`change` if the colour changed, the page's focus spoken again), then performs the click. Any
+  other page action (scroll, hover, fill, script, navigation, tabs, gestures) fails until the panel is closed. The
+  agent's prompt describes the panel when the option is on. NVDA, which has no Mac version, hears the same panel
+  and page in its own unchanged wording ("Colors", "dialog", "Red", "slider", "255"; the field as "Hex Color number",
+  "edit"), as with `VoiceOverMacSelectKeys`. Off, both readers get the Windows dialog above, unchanged.
 
 The wording is NVDA's own focus speech (medium confidence); the names come from Chromium's and Blink's source (the
 suggestion rows' names, the picker labels and the day format: medium-high); the field coming back after the
@@ -3301,7 +3325,8 @@ suggestions "list box", "3 items", then "Apple", "selected", "1 of 3", and each 
 longer heard as the field's value changing. Closing a popup, VoiceOver speaks the field again with its new value (its
 containers not entered again), then its hint after the pause. Low confidence for this wording: no recording of
 VoiceOver in these popups was found (the table is in `preset/announce.go`'s `voPopupRow`). The colour input's chooser
-is the simulated Windows Color dialog for VoiceOver too (see above), not macOS's colour panel. The native
+is the simulated Windows Color dialog for VoiceOver too (see above), not macOS's colour panel, unless a preset's
+`VoiceOverMacColorPanel` opens the Mac's Colors panel instead (see above). The native
 `<select>` menu isn't simulated for a Mac (see [`NativeSelectMenus`](#options)): on a Mac ArrowUp, ArrowDown and Space on a closed `<select>`
 open Chrome's macOS menu and leave the value as it is, which changes only when an option is chosen there; by default
 the simulation changes the value on the arrow keys, as Chrome on Windows does, and VoiceOver hears that change (for

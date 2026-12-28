@@ -686,6 +686,20 @@ type Preset struct {
 	// setting: on, NVDA (which has no Mac version) hears the page behave as
 	// on a Mac, in its own unchanged words.
 	VoiceOverMacSelectKeys bool
+	// VoiceOverMacColorPanel has an <input type="color"> open AppKit's
+	// shared Colors panel, as Chrome on macOS does
+	// (session.Opts.MacColorPanel; off by default), in place of Windows'
+	// Color dialog: a non-modal window, "Colors", "window", with Red, Green
+	// and Blue sliders (0 to 255) and a "Hex Color #" field (AppKit's RGB
+	// Sliders mode: low confidence), and no OK or Cancel. Each change
+	// gives the input its colour at once (input); closing the panel
+	// (Command+W or Escape) or a click back in the page ends the chooser
+	// (change, if the value changed). Off, both readers get Windows' Color
+	// dialog, as before. It is the browser's behaviour, not a VoiceOver
+	// setting: on, NVDA (which has no Mac version) hears the panel and the
+	// page behave as on a Mac, in its own unchanged words. It needs
+	// Perceive.Focused: with no screen reader listening, no chooser opens.
+	VoiceOverMacColorPanel bool
 	// VoiceOverDetectLanguagesOff turns off VoiceOver Utility's Speech >
 	// Voices > "Detect Languages" ("When VoiceOver recognizes the language
 	// of the text that it's reading, it automatically switches to a voice
@@ -832,6 +846,9 @@ func Validate(p Preset) error {
 	}
 	if Allows(p, action.TypeNVDATouch) && !p.Perceive.Focused {
 		errs = append(errs, fmt.Errorf("%s needs Perceive.Focused: without it there is no NVDA to hear the gesture", action.TypeNVDATouch))
+	}
+	if p.VoiceOverMacColorPanel && !p.Perceive.Focused {
+		errs = append(errs, errors.New("VoiceOverMacColorPanel needs Perceive.Focused: with no screen reader listening, a colour input opens no chooser"))
 	}
 	if Allows(p, action.TypeNVDATouch) && (p.NVDASettings == nil || !p.NVDASettings.TouchScreen) {
 		errs = append(errs, fmt.Errorf("%s needs NVDASettings.TouchScreen: without a touch screen NVDA takes no touch gestures", action.TypeNVDATouch))

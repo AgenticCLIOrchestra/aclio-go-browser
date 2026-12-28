@@ -182,6 +182,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverMacSelectKeys {
 		text += "\n\n" + voiceOverMacSelectKeysGuide
 	}
+	if p.VoiceOverMacColorPanel {
+		text += "\n\n" + voiceOverMacColorPanelGuide
+	}
 	if p.VoiceOverDetectLanguagesOff {
 		text += "\n\n" + fmt.Sprintf(voiceOverDetectLanguagesOffGuide, voiceOverLanguageName(p.Language))
 	}
@@ -534,6 +537,17 @@ VoiceOver says "menu", its count of items and the highlighted option ("menu, 3 i
 Mac; the value stays until you choose an option in the open menu (arrow keys, then Enter). ArrowLeft, ArrowRight,
 Home, End, PageUp and PageDown don't change a closed dropdown (they scroll the page), and Enter doesn't open it (it
 submits its form, if the form has an enabled submit button). NVDA hears the same page, as if it ran on a Mac.`
+
+// voiceOverMacColorPanelGuide is the screen reader guide's note for a preset
+// with VoiceOverMacColorPanel on.
+const voiceOverMacColorPanelGuide = `Colour inputs (` + "`<input type=\"color\">`" + `) open a Mac's colour picker here, not
+Windows' Color dialog: AppKit's Colors panel, which VoiceOver announces as "Colors", "window". It has Red, Green and
+Blue sliders (0 to 255; Tab moves between them, the arrow keys change the focused one by 1) and a "Hex Color #"
+field (type six hex digits, then Return); these control names are low confidence. There is no OK and no Cancel:
+each change gives the input its colour at once and fires ` + "`input`" + ` on the page. Command+W or Escape closes
+the panel, and so does a click on the page; closing fires ` + "`change`" + ` once if the colour changed, and
+VoiceOver reads the page's focus again. Other page actions fail while the panel is open.
+NVDA hears the same panel and page, in its own words, as if it ran on a Mac.`
 
 // voiceOverDetectLanguagesOffGuide is the screen reader guide's note for a
 // preset with VoiceOver Utility's Speech > Voices > "Detect Languages" off.
