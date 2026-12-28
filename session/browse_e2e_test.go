@@ -1937,8 +1937,9 @@ func activeTab(t *testing.T, b *Browser) (int, int) {
 // title and say all; a focused field in focus mode), and Tabs flags it
 // active. Control+Enter, a passThrough key, leaves it in the background;
 // window.close() goes back to the opener, its focus spoken as after
-// tabClose. VoiceOver hears only what it heard before in the opener: none
-// of the new tab.
+// tabClose. VoiceOver hears the opener's speech for the action, then enters
+// the new tab as on tabSwitch (its title and "web content", or its focused
+// field).
 func TestE2EPageOpensTabNVDA(t *testing.T) {
 	e2e(t)
 	srv := popupServer(t)
