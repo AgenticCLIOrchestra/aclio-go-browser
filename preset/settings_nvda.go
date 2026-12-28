@@ -449,6 +449,26 @@ type NVDASettings struct {
 	// alone NVDA says "caps lock on" / "caps lock off", and `CapsLock+T` is
 	// Caps Lock pressed, then T. On, Caps Lock pressed alone does nothing.
 	CapsLockNVDAKey bool
+	// NumpadInsertNVDAKey: the numpad's Insert key (`Numpad0` with Num Lock
+	// off, VK_INSERT not extended) is one of NVDA's modifier keys, so
+	// `Numpad0+T` is NVDA+T and `Numpad0` alone does nothing
+	// (keyboard.NVDAModifierKeys with its NUMPAD_INSERT bit, 2; on by
+	// default). Off, or with Num Lock on (the key is then VK_NUMPAD0), it
+	// is a plain key: `Numpad0+T` is Numpad0 pressed, then T.
+	NumpadInsertNVDAKey bool
+	// InsertNVDAKey: the extended Insert key (`Insert`) is one of NVDA's
+	// modifier keys, so `Insert+T` is NVDA+T and `Insert` alone does
+	// nothing (keyboard.NVDAModifierKeys with its EXTENDED_INSERT bit, 4; on
+	// by default). Off, it is a plain key that reaches the page: `Insert+T`
+	// is Insert pressed, then T.
+	//
+	// NVDA takes no fewer than one NVDA key: Validate refuses settings with
+	// CapsLockNVDAKey, NumpadInsertNVDAKey and InsertNVDAKey all off, as the
+	// Keyboard panel's isValid does. `NVDA+` is the NVDA key, whichever it
+	// is; the NVDA key pressed alone (`NVDA`) is the first of extended
+	// Insert, numpad Insert and Caps Lock that is one, as
+	// getNVDAModifierKeys lists them.
+	InsertNVDAKey bool
 	// MaxLineLength is the most characters on one line of NVDA's browse
 	// mode buffer, the space after a word counted, past which a line wraps
 	// at the last word start or text edge within it, else right at it
@@ -2320,6 +2340,8 @@ func NVDADefaults() NVDASettings {
 		SpeakTypedCharacters:                   NVDAEchoEditControls,
 		SpeakTypedWords:                        NVDAEchoOff,
 		SpeakCommandKeys:                       false,
+		NumpadInsertNVDAKey:                    true,
+		InsertNVDAKey:                          true,
 		MaxLineLength:                          nvdaMaxLineLength,
 		LinesPerPage:                           nvdaLinesPerPage,
 		MaxSelectionReportingLength:            nvdaMaxSelectionReportingLength,
@@ -2511,6 +2533,10 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDASymbolNone, NVDASymbolSome, NVDASymbolMost, NVDASymbolAll: // "" is some
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.SymbolLevel: unknown level %q", s.SymbolLevel))
+	}
+	// KeyboardSettingsPanel.isValid (#2871): at least one NVDA key.
+	if !s.CapsLockNVDAKey && !s.NumpadInsertNVDAKey && !s.InsertNVDAKey {
+		errs = append(errs, errors.New("NVDASettings: CapsLockNVDAKey, NumpadInsertNVDAKey and InsertNVDAKey are all off: At least one key must be used as the NVDA key."))
 	}
 	switch s.SpellingErrorReport {
 	case "", NVDASpellingSpeech, NVDASpellingSound, NVDASpellingSpeechAndSound, NVDASpellingBraille: // "" is speech

@@ -273,10 +273,11 @@ func gestureID(k key) string {
 }
 
 // playwrightKeyNames are NVDA's names of keys Playwright names differently,
-// both lower-cased.
+// both lower-cased (Numpad0 is numpadInsert with Num Lock off; with it on,
+// numLockGestureBase names it numLockNumpad0).
 var playwrightKeyNames = map[string]string{
 	"arrowdown": "downarrow", "arrowup": "uparrow", "arrowleft": "leftarrow", "arrowright": "rightarrow",
-	"numpadadd": "numpadplus", "numpadsubtract": "numpadminus", "numpaddecimal": "numpaddelete",
+	"numpadadd": "numpadplus", "numpadsubtract": "numpadminus", "numpaddecimal": "numpaddelete", "numpad0": "numpadinsert",
 	"contextmenu": "applications", " ": "space", "equal": "=", "minus": "-", "comma": ",",
 	"period": ".", "slash": "/", "semicolon": ";", "quote": "'", "backquote": "`",
 	"bracketleft": "[", "bracketright": "]", "backslash": "\\",

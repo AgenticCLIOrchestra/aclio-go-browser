@@ -450,6 +450,7 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	s.AlertForSpellingErrors, s.BeepForLowercaseWithCapsLock = false, false
 	s.SpeechInterruptForCharacters, s.SpeechInterruptForEnter = false, false
 	s.ReportMultiSelect, s.SpeakCommandKeys, s.CapsLockNVDAKey = true, true, true
+	s.InsertNVDAKey, s.NumpadInsertNVDAKey = false, false
 	s.SymbolLevel, s.SpeakTypedCharacters, s.SpeakTypedWords = preset.NVDASymbolAll, preset.NVDAEchoOff, preset.NVDAEchoAlways
 	p.NVDASettings = &s
 	got, err := RenderInitial(initial(t, p))
@@ -462,6 +463,8 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 		`NVDA announces "multi-select" for a list box`, "command keys' names as they are pressed",
 		"A typed character doesn't cut NVDA's speech off", "Enter doesn't cut NVDA's speech off",
 		"Caps Lock is one of NVDA's modifier keys: CapsLock+ is NVDA+, and Caps Lock pressed alone does nothing.",
+		"Insert is no NVDA modifier key: it is a plain key that reaches the page, and Insert+ is Insert pressed, then the key",
+		"The numpad's Insert (Numpad0 with Num Lock off) is no NVDA modifier key",
 		"NVDA doesn't beep for a lowercase letter typed with Caps Lock on.",
 		`NVDA's symbol level is "all"`, `NVDA's typed character echo is "off"`, `NVDA's typed word echo is "always"`,
 	} {

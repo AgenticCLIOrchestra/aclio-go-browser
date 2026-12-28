@@ -489,7 +489,7 @@ func TestSettingsPanel(t *testing.T) {
 	}
 
 	// Keyboard (NVDA+Control+K): the layout, a check list of modifier keys
-	// (the Insert keys stay NVDA keys), typing echo. The symbol level just
+	// (each can be unchecked), typing echo. The symbol level just
 	// saved, most, is NVDA's at once.
 	if got, want := open(a, panelKeyboard), []string{
 		"NVDA Settings colon: Keyboard left paren(normal configuration right paren)", "dialog", "Keyboard", "property page",
@@ -506,9 +506,31 @@ func TestSettingsPanel(t *testing.T) {
 	if got, want := step(a, "ArrowDown"), []string{"numpad insert", "check box", "checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("keyboard modifiers ArrowDown: %q, want %q", got, want)
 	}
-	if got := step(a, "Space"); len(got) != 0 || a.nvda.settingsPanel.vals[1] != 0b111 {
-		t.Errorf("an Insert key toggled: %q", got)
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) || a.nvda.settingsPanel.vals[1] != 0b101 {
+		t.Errorf("numpad insert unchecked: %q, want %q, value %03b", got, want, a.nvda.settingsPanel.vals[1])
 	}
+	if got, want := step(a, "ArrowDown"), []string{"insert", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("keyboard modifiers ArrowDown to insert: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) || a.nvda.settingsPanel.vals[1] != 0b001 {
+		t.Errorf("insert unchecked: %q, want %q, value %03b", got, want, a.nvda.settingsPanel.vals[1])
+	}
+	// None checked: OK refuses (isValid, #2871), and the dialog stays open.
+	for _, k := range []string{"ArrowUp", "ArrowUp", "Space"} {
+		step(a, k)
+	}
+	if got, want := step(a, "Enter"), []string{"Invalid configuration", "dialog",
+		"At least one key must be used as the NVDA key. Category: Keyboard Option: Select NVDA Modifier Keys",
+		"OK", "button"}; !reflect.DeepEqual(got, want) || a.nvda.settingsPanel == nil {
+		t.Errorf("OK with no NVDA key: %q, want %q", got, want)
+	}
+	if s := a.nvda.settings; !s.NumpadInsertNVDAKey || !s.InsertNVDAKey || s.CapsLockNVDAKey {
+		t.Errorf("OK refused, yet the NVDA keys changed: %+v", s)
+	}
+	step(a, "Enter")
+	step(a, "Space") // Caps Lock
+	step(a, "End")
+	step(a, "Space") // and Insert: the NVDA keys
 	if got, want := step(a, "Alt+C"), []string{"Speak typed characters:", "combo box", "Only in edit controls", "collapsed", "Alt plus C"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("keyboard Alt+C: %q, want %q", got, want)
 	}
@@ -516,9 +538,11 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("typed characters ArrowUp: %q, want %q", got, want)
 	}
 	saveAndClose(a)
-	if s := a.nvda.settings; s.SpeakTypedCharacters != preset.NVDAEchoOff || !s.CapsLockNVDAKey || a.nvda.layout != preset.NVDAKeyboardLaptop {
-		t.Errorf("keyboard after OK: typed characters %q, Caps Lock %v, layout %q", s.SpeakTypedCharacters, s.CapsLockNVDAKey, a.nvda.layout)
+	if s := a.nvda.settings; s.SpeakTypedCharacters != preset.NVDAEchoOff || !s.CapsLockNVDAKey || s.NumpadInsertNVDAKey || !s.InsertNVDAKey || a.nvda.layout != preset.NVDAKeyboardLaptop {
+		t.Errorf("keyboard after OK: typed characters %q, Caps Lock %v, numpad Insert %v, Insert %v, layout %q",
+			s.SpeakTypedCharacters, s.CapsLockNVDAKey, s.NumpadInsertNVDAKey, s.InsertNVDAKey, a.nvda.layout)
 	}
+	a.nvda.settings.NumpadInsertNVDAKey = true
 	// With spelling errors not reported, their sound is disabled.
 	a.nvda.settings.ReportSpellingErrors = false
 	open(a, panelKeyboard)

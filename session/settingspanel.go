@@ -216,8 +216,7 @@ type logonSettings struct {
 
 // panelCtl is one of a panel's controls: its kind, its label (with the
 // access key's "&"; in context labelCtx), the group box it is in ("" for
-// none), its options (a combo box) or items (a check list box, those in
-// locked being ones whose setting isn't simulated, which stay as they are)
+// none), its options (a combo box) or items (a check list box)
 // or range (a spin control), how it reads its value from the settings (a
 // check box: 1 checked; a combo box: the option's index; a spin control: the
 // number; a check list box: a bit for each item checked) and writes it
@@ -243,7 +242,6 @@ type panelCtl struct {
 	choicesOf func(d *settingsPanel) []panelChoice
 	changed   func(d *settingsPanel)
 	page      int
-	locked    int
 	min, max  int
 	get       func(s panelSettings) int
 	set       func(s *panelSettings, v int)
@@ -589,6 +587,9 @@ var speechCtls = []panelCtl{
 // soundSplitModesLabel is the Audio panel's sound split modes list's label.
 const soundSplitModesLabel = "&Modes available in the 'Cycle sound split mode' command:"
 
+// modifierKeysLabel is the Keyboard panel's NVDA modifier keys list's label.
+const modifierKeysLabel = "&Select NVDA Modifier Keys"
+
 // soundSplitChoices are SoundSplitState's display strings, as the Audio
 // panel's combo box and check list have them.
 var soundSplitChoices = func() []panelChoice {
@@ -899,17 +900,23 @@ var keyboardCtls = []panelCtl{
 		set: func(s *panelSettings, v int) {
 			s.layout = []preset.NVDAKeyboardLayout{preset.NVDAKeyboardDesktop, preset.NVDAKeyboardLaptop}[v]
 		}},
-	// NVDAKey: Caps Lock, numpad Insert, extended Insert. Both Insert keys
-	// are always NVDA keys here.
-	{kind: ctlCheckList, label: "&Select NVDA Modifier Keys",
-		choices: []panelChoice{{id: "caps lock"}, {id: "numpad insert"}, {id: "insert"}}, locked: 0b110,
+	// NVDAKey: Caps Lock, numpad Insert, extended Insert, their bits in
+	// NVDAModifierKeys. onSave writes the sum of the checked ones; isValid
+	// refuses none (keyboardInvalid).
+	{kind: ctlCheckList, label: modifierKeysLabel,
+		choices: []panelChoice{{id: "caps lock"}, {id: "numpad insert"}, {id: "insert"}},
 		get: func(s panelSettings) int {
-			if s.CapsLockNVDAKey {
-				return 0b111
+			v := 0
+			for i, on := range []bool{s.CapsLockNVDAKey, s.NumpadInsertNVDAKey, s.InsertNVDAKey} {
+				if on {
+					v |= 1 << i
+				}
 			}
-			return 0b110
+			return v
 		},
-		set: func(s *panelSettings, v int) { s.CapsLockNVDAKey = v&1 != 0 }},
+		set: func(s *panelSettings, v int) {
+			s.CapsLockNVDAKey, s.NumpadInsertNVDAKey, s.InsertNVDAKey = v&1 != 0, v&2 != 0, v&4 != 0
+		}},
 	enumCombo("", "Speak typed &characters:", typingEchoChoices, typingEchoValues, preset.NVDAEchoEditControls,
 		func(s *preset.NVDASettings) *preset.NVDATypingEcho { return &s.SpeakTypedCharacters }),
 	enumCombo("", "Speak typed &words:", typingEchoChoices, typingEchoValues, preset.NVDAEchoOff,
@@ -1481,6 +1488,15 @@ func audioInvalid(p *settingsPage) (string, string, string) {
 	return "At least one sound split mode has to be checked.", "Modes available in the 'Cycle sound split mode' command", ""
 }
 
+// keyboardInvalid is KeyboardSettingsPanel.isValid (#2871): no NVDA
+// modifier key checked.
+func keyboardInvalid(p *settingsPage) (string, string, string) {
+	if checkedCount(p, modifierKeysLabel) >= 1 {
+		return "", "", ""
+	}
+	return "At least one key must be used as the NVDA key.", "Select NVDA Modifier Keys", ""
+}
+
 // settingsPanels are the categories, in the categories list's order.
 var settingsPanels = [panelCount]settingsPanelInfo{
 	panelGeneral: {title: "General", ctls: generalCtls},
@@ -1492,7 +1508,7 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 	panelPrivacy:          {title: "Privacy and Security", ctls: privacyCtls},
 	panelVision:           {title: "Vision", description: "Configure visual aids."},
 	panelMagnifier:        {title: "Magnifier"},
-	panelKeyboard:         {title: "Keyboard", ctls: keyboardCtls},
+	panelKeyboard:         {title: "Keyboard", ctls: keyboardCtls, invalid: keyboardInvalid},
 	panelMouse:            {title: "Mouse", ctls: mouseCtls},
 	panelReviewCursor:     {title: "Review Cursor", ctls: reviewCursorCtls},
 	panelInputComposition: {title: "Input Composition", ctls: inputCompositionCtls},
@@ -2495,9 +2511,6 @@ func checkListKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string
 			d.sel[d.focus] = len(c.choices) - 1
 		}
 	case k.base == "Space" && k.plain():
-		if c.locked&(1<<i) != 0 {
-			return name + ": that item isn't simulated (the Insert keys are always NVDA keys here): it stays as it is."
-		}
 		d.vals[d.focus] ^= 1 << i
 		saySettingsControl(a, d)
 		// _onSpeechModesListChange: unchecking talk asks first.
@@ -2625,7 +2638,8 @@ func spinKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) str
 // invalidPanel is the message box NVDA shows when a panel shown can't be
 // saved (_validateAllPanels, the first panel in the order they were shown
 // whose isValid refuses: VoiceSettingsPanel's fewer than two speech modes,
-// AudioPanel's no sound split mode, AdvancedPanel's text paragraph regular
+// AudioPanel's no sound split mode, KeyboardSettingsPanel's no NVDA key,
+// AdvancedPanel's text paragraph regular
 // expression that doesn't compile, whose message formats detail in), with its
 // message in English for the agent; nil when all can.
 func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) (*panelMessage, string) {

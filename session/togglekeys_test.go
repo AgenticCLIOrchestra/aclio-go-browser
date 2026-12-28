@@ -188,4 +188,77 @@ func TestNVDAKeyDoublePress(t *testing.T) {
 	if press(b, "CapsLock") || !b.nvda.keys.capsLock {
 		t.Errorf("CapsLock, no NVDA key: kept, or caps lock %v", b.nvda.keys.capsLock)
 	}
+
+	// The numpad's Insert (Numpad0, Num Lock off), an NVDA key by default:
+	// kept, passed, kept. Num Lock on, it is Numpad0, a digit key.
+	b = newBrowser()
+	for i := range 3 {
+		if got, want := press(b, "Numpad0"), i != 1; got != want {
+			t.Errorf("Numpad0, press %d: kept %v, want %v", i+1, got, want)
+		}
+	}
+	b = newBrowser()
+	flipToggle(&b.nvda.keys, "NumLock")
+	if press(b, "Numpad0") {
+		t.Error("Numpad0 with Num Lock on: kept as an NVDA key")
+	}
+	// InsertNVDAKey off: Insert is a plain key, never kept, NVDA saying
+	// nothing; NVDA alone is the numpad's Insert then.
+	b = newBrowser()
+	b.nvda.settings.CapsLockNVDAKey, b.nvda.settings.InsertNVDAKey = false, false
+	if press(b, "Insert") || press(b, "Insert") || len(b.announcer.said) != 0 {
+		t.Errorf("Insert, no NVDA key: kept, or NVDA said %q", preset.NVDASaid(b.announcer.said))
+	}
+	if loneModifier(b.nvda, key{base: "Insert"}) || !loneModifier(b.nvda, key{base: "Numpad0"}) || !nvdaModifierKey(b.nvda, key{base: "NVDA"}) {
+		t.Error("InsertNVDAKey off: Insert a modifier, or the numpad's Insert or NVDA none")
+	}
+	if nvdaKeyAlone(b.nvda) != "Numpad0" {
+		t.Errorf("NVDA alone is %q, want Numpad0", nvdaKeyAlone(b.nvda))
+	}
+	// Caps Lock the only NVDA key: NVDA alone is Caps Lock, kept, then
+	// toggling Caps Lock, NVDA saying so; Insert and Numpad0 are plain.
+	b = newBrowser()
+	b.nvda.settings.NumpadInsertNVDAKey, b.nvda.settings.InsertNVDAKey = false, false
+	if !press(b, "NVDA") || press(b, "NVDA") || !b.nvda.keys.capsLock {
+		t.Errorf("NVDA twice, Caps Lock the NVDA key: caps lock %v", b.nvda.keys.capsLock)
+	}
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"caps lock on"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA twice, Caps Lock the NVDA key: NVDA said %q, want %q", got, want)
+	}
+	if press(b, "Insert") || press(b, "Numpad0") {
+		t.Error("Caps Lock the only NVDA key: an Insert key kept")
+	}
+}
+
+// Insert+ and Numpad0+ are the key, then the rest, when that key is no NVDA
+// key (NVDASettings' InsertNVDAKey, NumpadInsertNVDAKey; Num Lock on), and
+// Numpad0+ is NVDA+ when it is one; without a screen reader, as written.
+func TestSplitPlainModifier(t *testing.T) {
+	b := &Browser{}
+	if _, _, ok := splitPlainModifier(b, "Insert+t"); ok || numpadInsertAsNVDA(b, "Numpad0+t") != "Numpad0+t" {
+		t.Error("no screen reader: a key split or rewritten")
+	}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	for _, k := range []string{"Insert+t", "Numpad0+t", "NVDA+t", "CapsLock+t", "Insert"} {
+		if first, rest, ok := splitPlainModifier(b, k); ok {
+			t.Errorf("defaults: %q split into %q, %q", k, first, rest)
+		}
+	}
+	if got := numpadInsertAsNVDA(b, "Shift+Numpad0+F7"); got != "Shift+NVDA+F7" {
+		t.Errorf("numpadInsertAsNVDA(Shift+Numpad0+F7) = %q, want Shift+NVDA+F7", got)
+	}
+	if got := numpadInsertAsNVDA(b, "Numpad0"); got != "Numpad0" {
+		t.Errorf("numpadInsertAsNVDA(Numpad0) = %q", got)
+	}
+	b.nvda.settings.InsertNVDAKey = false
+	if first, rest, ok := splitPlainModifier(b, "Insert+Shift+t"); !ok || first != "Insert" || rest != "Shift+t" {
+		t.Errorf("InsertNVDAKey off: Insert+Shift+t split into %q, %q, %v", first, rest, ok)
+	}
+	flipToggle(&b.nvda.keys, "NumLock")
+	if first, rest, ok := splitPlainModifier(b, "Numpad0+Numpad4"); !ok || first != "Numpad0" || rest != "Numpad4" {
+		t.Errorf("Num Lock on: Numpad0+Numpad4 split into %q, %q, %v", first, rest, ok)
+	}
+	if got := numpadInsertAsNVDA(b, "Numpad0+t"); got != "Numpad0+t" {
+		t.Errorf("Num Lock on: numpadInsertAsNVDA(Numpad0+t) = %q", got)
+	}
 }

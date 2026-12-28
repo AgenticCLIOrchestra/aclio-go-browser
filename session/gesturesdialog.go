@@ -445,12 +445,9 @@ func gestureDisplay(loc *nvdalocale.Locale, id string) string {
 	if layout != "" {
 		source = nvdalocale.TF(loc, "", "%s keyboard", nvdalocale.T(loc, "", layout))
 	}
+	// kb:insert is the Insert key itself (the passed second press of the NVDA
+	// key, no NVDA modifier), named "insert" (mainKeyName), not "NVDA".
 	main := keyDisplayName(loc, k)
-	if k.base == "Insert" {
-		// kb:insert is the Insert key itself (the passed second press of the NVDA
-		// key, no NVDA modifier), named "insert" (mainKeyName), not "NVDA".
-		main = strings.TrimSuffix(main, "NVDA") + nvdalocale.T(loc, "", keyLabels["Insert"])
-	}
 	return nvdalocale.TNamed(loc, "", "{main} ({source})", map[string]string{"main": main, "source": source})
 }
 
@@ -964,7 +961,7 @@ func gestureCaptured(a *announcer, pressed key, passed bool) string {
 	}
 	gd.capturing = false
 	if passed && pressed.base == "NVDA" {
-		pressed.base = "Insert" // the passed press is the Insert key; NVDA has no kb:nvda
+		pressed.base = nvdaKeyAlone(st) // the passed press is the key itself (Insert by default); NVDA has no kb:nvda
 	}
 	ids := capturedGestureIDs(st, pressed)
 	s := gd.pending

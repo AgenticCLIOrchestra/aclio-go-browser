@@ -3055,12 +3055,12 @@ turns never copies. VoiceOver's repeats (VO-W-W) are counted as before.
   formatting information" again. A third press does nothing.
 - **NVDA+K:** the second press shows the destination in a browseable message ("Destination of: terms", "Graphic" for a
   link with no text).
-- **The NVDA key alone** (`Insert`, written `NVDA` too, and `CapsLock` with `NVDASettings.CapsLockNVDAKey`): NVDA
+- **The NVDA key alone** (`Insert` with `NVDASettings.InsertNVDAKey`, `Numpad0` with Num Lock off with `NumpadInsertNVDAKey`, both on by default, `CapsLock` with `CapsLockNVDAKey`, and `NVDA`, the first of them that is one): NVDA
   keeps a first press, which does nothing and doesn't reach the page (keyboardHandler traps an NVDA modifier with no
   script; `Shift+Insert` and the like too, and asleep). The second press, alone, is an ordinary key
-  (`_processKeyDownEvent`'s `bypassNVDAModifier`): Insert reaches the page, and Caps Lock toggles Caps Lock, NVDA
+  (`_processKeyDownEvent`'s `bypassNVDAModifier`): Insert (either) reaches the page, and Caps Lock toggles Caps Lock, NVDA
   saying "caps lock on" / "caps lock off" (see the toggle keys). The third press is NVDA's again, the fourth passed:
-  kept, passed, kept, passed. In input help the first press is named "NVDA", the passed one by its own key ("caps lock", "insert"), and the Input Gestures dialog takes it as that key's gesture; in one-key pass-through (NVDA+F2) the key
+  kept, passed, kept, passed. In input help the first press is named "NVDA", the passed one by its own key ("caps lock", "insert", "numpad insert"), and the Input Gestures dialog takes it as that key's gesture; in one-key pass-through (NVDA+F2) the key
   goes straight to the page, Caps Lock toggling without a word.
 
 **Browseable messages** (`ui.browseableMessage`) are a dialog of NVDA's own, with the message in a web view NVDA reads
@@ -4223,7 +4223,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     warning dialog over it (only the script sets `_waitingOnScreenCurtainWarningDialog`); here the panel's dialog is read again.
     VoiceOver hears none of it. Keyboard: Keyboard layout (desktop /
     laptop, `session.SetNVDAKeyboardLayout`'s), Select NVDA Modifier Keys (a check list: caps lock, `CapsLockNVDAKey`,
-    and numpad insert and insert, which are always NVDA keys here: Space doesn't toggle them), Speak typed characters
+    numpad insert, `NumpadInsertNVDAKey`, and insert, `InsertNVDAKey`; OK writes the three, and with none checked it
+    refuses, as `isValid` does (#2871): NVDA's "Invalid configuration" message box says "At least one key must be used
+    as the NVDA key." for the option "Select NVDA Modifier Keys", and the dialog stays open), Speak typed characters
     and Speak typed words (Off / Only in edit controls / Always), Speech interrupt for typed characters, Speech
     interrupt for Enter key, Allow skim reading in Say All, Beep if typing lowercase letters when caps lock is on, Speak
     command keys, Play sound for spelling errors while typing (disabled with `ReportSpellingErrors` off), Handle keys
@@ -4489,7 +4491,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
   does nothing. Pressed twice, with no other action between, in one batch (within NVDA's `multiPressTimeout`, see
   pressing twice or three times), the second press toggles Caps Lock, NVDA saying "caps lock on" / "caps lock off",
   and typing then goes as with Caps Lock on (the lowercase beep, capitals); a third press is NVDA's key again.
-  VoiceOver doesn't announce that toggle.
+  VoiceOver doesn't announce that toggle. `NumpadInsertNVDAKey` and `InsertNVDAKey` (the NUMPAD_INSERT and
+  EXTENDED_INSERT bits, both on by default) make the numpad's Insert (`Numpad0` with Num Lock off) and the extended
+  Insert NVDA's keys; off, the key is a plain one (`Insert` reaches the page, and `Insert+T` is Insert, then T, NVDA
+  saying nothing for either but what it says for T). `preset.Validate` refuses settings with none of the three, as
+  the Keyboard panel does.
 - **Line indentation:** `ReportLineIndentation` (NVDA's `reportLineIndentation`: `off`, the default, `speech`, `tones`
   or `both`) has a line moved to in a text field in focus mode say its indentation first when it differs from the last
   line read there: "4 space", "tab", "no indent" back at none, or a tone a quarter tone above 220 Hz for each space
@@ -4533,7 +4539,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   word, in a plain `<input>` or `<textarea>` too (a typed digit belongs to Chrome's word, which then isn't checked); not with `ReportSpellingErrors` off (whatever its
   `SpellingErrorReport`, braille alone included), nor in the off and on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
   letter typed while Caps Lock is on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is a `press` of
-  `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too in any NVDA mode (unless `VoiceOverCapsLockOff`),
+  `CapsLock` on its own (NVDA's modifier keys are the Insert keys by default): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too in any NVDA mode (unless `VoiceOverCapsLockOff`),
   or, with `CapsLockNVDAKey`, `CapsLock` pressed twice in one batch (the second press; NVDA alone says it),
   and while it is on a letter key types the other case, as in Windows (`a` types "A", `Shift+a` "a"); `type` types
   its text as given.
@@ -4791,8 +4797,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   A live region that speaks while say all is still being said (until the next `Perform`,
   or a `wait`) is spoken within it, as NVDA's speech priorities have it: an assertive one after the sentence being
   said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`
-  or `Insert+`; `CapsLock+` is NVDA's only with `NVDASettings.CapsLockNVDAKey` (off by default, as in NVDA), and
-  otherwise a Caps Lock press, then the key (see the toggle keys).
+  or as the key it is, as NVDA's Select NVDA Modifier Keys have them: `Insert+` with `NVDASettings.InsertNVDAKey` and
+  `Numpad0+` (Num Lock off) with `NumpadInsertNVDAKey` (both on by default), `CapsLock+` with `CapsLockNVDAKey` (off
+  by default, as in NVDA); with that key no NVDA key, the key is pressed, then the other: `CapsLock+T` is a Caps Lock
+  press, then T, and `Insert+T` an Insert press (which reaches the page), then T, as Windows gets them; VoiceOver hears
+  them as any page key, and NVDA as any keys
+  (see the toggle keys).
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style
   ("application") uses the buffer's paragraph: a line without the 100-character wrapping. From the middle of a

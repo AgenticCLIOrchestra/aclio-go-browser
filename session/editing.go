@@ -902,7 +902,12 @@ func speakCommandKey(a *announcer, k key) {
 		return
 	}
 	switch k.base {
-	case "Shift", "Control", "Alt", "Meta", "NVDA", "Insert", "CapsLock", "NumLock", "ScrollLock":
+	case "CapsLock", "NumLock", "ScrollLock":
+		return
+	}
+	// A modifier on its own: Shift, Control, Alt, Windows, an NVDA key (an
+	// Insert key that isn't one is a command key, "insert").
+	if loneModifier(a.nvda, k) {
 		return
 	}
 	character := !k.ctrl && !k.alt && !k.meta && !k.nvda && (utf8.RuneCountInString(k.base) == 1 || k.base == "Space")

@@ -382,22 +382,53 @@ func nvdaSaidSince(a *announcer, from int) bool {
 
 // loneModifier reports whether k is a modifier key on its own to NVDA
 // (KeyboardInputGesture.isModifier): Shift, Control, Alt, Windows, the NVDA
-// key, and Caps Lock when it is one. NVDA runs nothing for it, but a say
-// all it came during is kept for the next key (executeGesture's
-// lastModifierWasInSayAll), for skim reading.
+// key (Insert, the numpad's Insert, Caps Lock: those that are one). NVDA
+// runs nothing for it, but a say all it came during is kept for the next
+// key (executeGesture's lastModifierWasInSayAll), for skim reading.
 func loneModifier(st *nvdaState, k key) bool {
 	switch k.base {
-	case "Shift", "Control", "Alt", "Meta", "NVDA", "Insert":
+	case "Shift", "Control", "Alt", "Meta":
 		return true
 	}
-	return k.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey
+	return nvdaModifierKey(st, k)
 }
 
 // nvdaModifierKey reports whether k's key is an NVDA modifier
-// (KeyboardInputGesture.isNVDAModifierKey): Insert (written NVDA or
-// Insert), and Caps Lock when NVDASettings.CapsLockNVDAKey makes it one.
+// (keyboardHandler.isNVDAModifierKey), as NVDASettings' NVDAModifierKeys
+// make them: the NVDA key written NVDA, the extended Insert key (Insert)
+// with InsertNVDAKey, the numpad's Insert (Numpad0 with Num Lock off,
+// VK_INSERT not extended) with NumpadInsertNVDAKey, and Caps Lock with
+// CapsLockNVDAKey.
 func nvdaModifierKey(st *nvdaState, k key) bool {
-	return k.base == "NVDA" || k.base == "Insert" || k.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey
+	s := nvdaSettingsOf(st)
+	switch k.base {
+	case "NVDA":
+		return true
+	case "Insert":
+		return s.InsertNVDAKey
+	case "Numpad0":
+		return !k.numLock && s.NumpadInsertNVDAKey
+	case "CapsLock":
+		return s.CapsLockNVDAKey
+	}
+	return false
+}
+
+// nvdaKeyAlone is the key st's NVDA key pressed alone (written NVDA) is,
+// by Playwright's name: the first of the extended Insert, the numpad's
+// Insert and Caps Lock that is one of NVDA's keys, as
+// getNVDAModifierKeys lists them (KeyboardInputGesture.fromName's "nvda").
+func nvdaKeyAlone(st *nvdaState) string {
+	s := nvdaSettingsOf(st)
+	switch {
+	case s.InsertNVDAKey:
+		return "Insert"
+	case s.NumpadInsertNVDAKey:
+		return "Numpad0"
+	case s.CapsLockNVDAKey:
+		return "CapsLock"
+	}
+	return "Insert" // no NVDA key: not valid settings (preset.Validate)
 }
 
 // sayAllLiveAt is where, in the feed, NVDA speaks a live region that speaks
