@@ -379,8 +379,13 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			// The NVDA key alone, pressed twice: Insert (insertForNVDAKey).
 			// Num Lock turns a written numpad key into its digit, but not
 			// the NVDA key passed on (VK_INSERT, never a digit).
-			key = insertForNVDAKey(b.nvda, withoutNVDAKey(key))
+			written := withoutNVDAKey(key)
+			key = insertForNVDAKey(b.nvda, written)
 			echoKey = key
+			if key == "Numpad0" && written != "Numpad0" {
+				// The NVDA key passed on is never echoed as a digit.
+				echoKey = "Insert"
+			}
 			pressed = insertForNVDAKey(b.nvda, numLockPress(b, capsLockPress(b, withoutNVDAKey(d.Key))))
 		} else if passing {
 			// Windows gets Insert+h, but NVDA's keyboardHandler still

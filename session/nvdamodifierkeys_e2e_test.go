@@ -68,6 +68,19 @@ func TestE2ENVDAModifierKeys(t *testing.T) {
 	expect("Insert alone, Insert unchecked", "Insert", nil, []string{"Insert"}, nil)
 	expect("NVDA+t, Insert unchecked", "NVDA+t", []string{title}, nil, nil)
 	expect("Numpad0+t, Insert unchecked", "Numpad0+t", []string{title}, nil, nil)
+	// Num Lock on: NVDA pressed twice passes the NVDA key, never a digit,
+	// and NVDA echoes nothing for it.
+	browseStep(t, b, press("NumLock"))
+	takePageKeys(t, b)
+	nvda, _, _ := browseStep(t, b, press("NVDA"), press("NVDA"))
+	if len(nvda) != 0 {
+		t.Errorf("NVDA twice, Num Lock on: NVDA said %q", nvda)
+	}
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"Insert"}) {
+		t.Errorf("NVDA twice, Num Lock on: the page got %q, want Insert", got)
+	}
+	browseStep(t, b, press("NumLock"))
+	takePageKeys(t, b)
 
 	// Caps Lock the only NVDA key: CapsLock+T is NVDA+T, Insert+T and
 	// Numpad0+T plain keys.
