@@ -3309,7 +3309,7 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		// At the page's top level: out of the web area, to Chrome's
 		// window (vowindow.go); Tab's focus change brings it back in.
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of web content", "Actions", "web content", webAreaHint("Actions"), enterWebAreaHint}, "stopped interacting with the web area"},
-		// Tab into the stepper, a text field, interacts with it already.
+		// Tab into the stepper interacts with it already (vo2753).
 		{"Tab", nil, ""},
 		{"VO+Shift+ArrowDown", nil, "already interacting"},
 		{"VO+ArrowUp", []string{"3"}, "increased"},
