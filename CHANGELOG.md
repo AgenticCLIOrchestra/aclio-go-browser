@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - VO+Command+ArrowLeft / ArrowRight and arrow-key Quick Nav's `ArrowLeft+ArrowUp` / `ArrowRight+ArrowUp` say the list's name. With no list chosen yet, the rotor starts on the first web list, as before
   - VO+Command+ArrowDown / ArrowUp and Quick Nav's ArrowDown / ArrowUp move VoiceOver's position in the text by that unit, saying it as VO+C, VO+W or VO+L would, with the boundary sound past either end
   - With arrow-key Quick Nav on, Shift+ArrowDown ("select an item by pressing Shift-Down Arrow") adds the item just read to the field's real selection, and Shift+ArrowUp ("Shift-Up Arrow deselects") takes it out. Each says the item, then "selected" or "unselected". Elsewhere these keys reach the page as before
+  - Shift+ArrowDown and Shift+ArrowUp grow from the earlier selection only while the page's selection is still that text; after typing, Backspace, a click or Shift+arrows they start from the item alone
   - The list names are in `voWords` (`rotorCharacters`, `rotorWords`, `rotorLines`). Apple prints no other words for these keys and no order for the lists: low confidence
   - NVDA hears none of these keys. In focus mode it hears the selection changes, as above
 - The README (the text field bullet of interacting with a control) and the agent prompt (`agent/SCREEN_READER.md`) describe both changes

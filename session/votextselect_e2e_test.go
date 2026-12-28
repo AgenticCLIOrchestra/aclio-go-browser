@@ -176,6 +176,26 @@ func TestE2EVoiceOverTextSelection(t *testing.T) {
 			}
 		}
 	}
+	// The page's selection changes under VoiceOver (a click, Shift+arrows): the
+	// next Shift+ArrowDown selects the item read (16,20) alone, not joined to the old pick.
+	if _, err := b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(0, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+		sel  string
+	}{
+		{"ArrowDown", []string{"line"}, "0,2"},
+		{"Shift+ArrowDown", []string{"line", "selected"}, "16,20"},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("after a page selection change %s: VoiceOver %q, results %q; want %q", c.key, vo, results, c.want)
+		}
+		if got := fieldSelection(t, b); got != c.sel {
+			t.Errorf("after a page selection change %s: the page's selection is %s, want %s", c.key, got, c.sel)
+		}
+	}
 	if keys := pageKeys(t, b); !reflect.DeepEqual(keys, []any{"Tab"}) {
 		t.Errorf("rotor: the page got keys %v, want only Tab", keys)
 	}

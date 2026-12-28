@@ -1113,6 +1113,9 @@ func voTextRotorPick(a *announcer, pick bool) (string, bool) {
 	}
 	at, end := min(max(p.at, 0), len(ft.text)), min(max(p.end, 0), len(ft.text))
 	lo, hi := at, end
+	if p.picked && !voPickStillSelected(a, t, el, ft, p) {
+		p.picked = false // the text or the selection changed on the page since
+	}
 	if pick {
 		if p.picked {
 			lo, hi = min(p.pickLo, at), max(p.pickHi, end)
@@ -1154,6 +1157,35 @@ func voTextRotorPick(a *announcer, pick bool) (string, bool) {
 		return "VoiceOver added the item it read to the text field's selection in the page and said it, then \"selected\". " + voHandled, true
 	}
 	return "VoiceOver took the item it read out of the text field's selection in the page and said it, then \"unselected\". " + voHandled, true
+}
+
+// voPickStillSelected reports whether the page's selection in text field el
+// is still the text [pickLo, pickHi) of ft that VO-Return or Shift-Down set,
+// compared without white space as a contenteditable's text isn't the DOM's.
+// Typing, Backspace, a click or Shift-arrows reaching the page change it.
+func voPickStillSelected(a *announcer, t *voTree, el int, ft voFieldText, p *voTextPos) bool {
+	id := t.nodes[el].backend
+	if id == 0 || p.pickLo < 0 || p.pickHi > len(ft.text) || p.pickLo >= p.pickHi {
+		return false
+	}
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return false
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var sel string
+	const js = `function () {
+  if (this.tagName === 'INPUT' || this.tagName === 'TEXTAREA') {
+    try { return this.value.slice(this.selectionStart, this.selectionEnd); } catch (e) { return ''; }
+  }
+  const s = this.ownerDocument.getSelection();
+  return s ? s.toString() : '';
+}`
+	if callOn(a, obj, js, &sel) != nil {
+		return false
+	}
+	strip := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	return strip(sel) == strip(string(ft.text[p.pickLo:p.pickHi]))
 }
 
 // voTextUnits name what VO-L, VO-P, VO-S, VO-W and VO-C read.
