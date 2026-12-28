@@ -648,14 +648,17 @@ type Preset struct {
 	// has just said (its label's text, read by the VoiceOver cursor) is said
 	// without it. Low confidence. NVDA is unaffected.
 	VoiceOverSkipRedundantLabels bool
-	// VoiceOverTabInteract turns on VoiceOver Utility's Navigation >
-	// "Automatically interact when using tab key" (taken to be off by
-	// default), for a preset that perceives the focused element: Tab
-	// focusing a control VoiceOver interacts with (a slider, stepper,
-	// splitter or text field) starts interacting with it, with the interact
-	// sound, as VO+Shift+ArrowDown would. Low confidence. NVDA is
-	// unaffected.
-	VoiceOverTabInteract bool
+	// VoiceOverTabInteractOff turns off VoiceOver Utility's Navigation >
+	// "Automatically interact when using tab key", for a preset that
+	// perceives the focused element. It is on by default, as Apple's Tab key
+	// page says (https://support.apple.com/guide/voiceover/vo2753/mac: "you
+	// immediately interact with the item", and to stop it, "uncheck
+	// 'Automatically interact when using tab key'"): Tab focusing a control
+	// VoiceOver interacts with (a slider, stepper, splitter or text field)
+	// starts interacting with it, with the interact sound, as
+	// VO+Shift+ArrowDown would. Off, Tab only focuses it, the VO arrows
+	// moving on to other items. Medium-high confidence. NVDA is unaffected.
+	VoiceOverTabInteractOff bool
 	// VoiceOverFastSearching turns on VoiceOver Utility's Navigation >
 	// "Enable fast searching" (taken to be off by default), for a preset
 	// that perceives the focused element: Command+letter (Meta+letter) out

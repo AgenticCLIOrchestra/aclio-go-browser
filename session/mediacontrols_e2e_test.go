@@ -108,7 +108,7 @@ func TestE2ENVDAMediaControls(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	scrubber := chromeFocus(t, b, "Video")
 	want := []string{scrubber.name, "slider", scrubber.value, scrubber.description}
-	wantVO := []string{scrubber.name, scrubber.value, "slider", scrubber.description, onIn("slider", "group"),
+	wantVO := []string{scrubber.name, scrubber.value, "slider", scrubber.description, voSoundInteract, onIn("slider", "group"), // Tab interacts with the slider (vo2753)
 		"To begin interacting with this slider, press Control-Option-Shift-Down Arrow."}
 	if scrubber.role != "slider" || scrubber.description == "" || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
 		t.Errorf("Tab to the time scrubber (Chrome's %+v): NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", scrubber, nvda, vo, want, wantVO)

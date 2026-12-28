@@ -14,10 +14,14 @@ import (
 // (https://support.apple.com/guide/voiceover/cpvounav/mac), which the preset
 // sets (preset.Preset's VoiceOverInitialPosition, VoiceOverGrouping,
 // VoiceOverCursorTrackingOff, VoiceOverMousePointer, VoiceOverCursorWrapping,
-// VoiceOverSkipRedundantLabels, VoiceOverTabInteract, VoiceOverFastSearching).
-// Apple states a default only for Mouse pointer (Ignores VoiceOver cursor);
-// each other default is taken as the behaviour simulated before (low
-// confidence): the zero value of voNavSettings changes nothing.
+// VoiceOverSkipRedundantLabels, VoiceOverTabInteractOff,
+// VoiceOverFastSearching). Apple states a default for Mouse pointer (Ignores
+// VoiceOver cursor), and its Tab key page
+// (https://support.apple.com/guide/voiceover/vo2753/mac) has "Automatically
+// interact when using tab key" on ("you immediately interact with the
+// item", unchecked to stop it); each other default is taken as the
+// behaviour simulated before (low confidence). The zero value of
+// voNavSettings is these defaults.
 //
 //   - Initial position of VoiceOver cursor: Keyboard focused item (the
 //     default) leaves a page that loads, or a tab entered, with nothing
@@ -68,14 +72,14 @@ import (
 // voNavSettings are VoiceOver's Navigation settings, the zero value its
 // defaults.
 type voNavSettings struct {
-	initial      preset.VoiceOverInitialPosition
-	grouping     preset.VoiceOverGrouping
-	trackingOff  bool
-	pointer      preset.VoiceOverMousePointer
-	wrap         bool
-	skipLabels   bool
-	tabInteract  bool
-	fastSearches bool
+	initial        preset.VoiceOverInitialPosition
+	grouping       preset.VoiceOverGrouping
+	trackingOff    bool
+	pointer        preset.VoiceOverMousePointer
+	wrap           bool
+	skipLabels     bool
+	tabInteractOff bool
+	fastSearches   bool
 }
 
 // voNavOf is a's VoiceOver's Navigation settings, the defaults for no
@@ -142,9 +146,10 @@ func SetVoiceOverSkipRedundantLabels(b *Browser, on bool) {
 
 // SetVoiceOverTabInteract turns VoiceOver's Navigation > "Automatically
 // interact when using tab key" on or off for b (preset.Preset's
-// VoiceOverTabInteract; off by default).
+// VoiceOverTabInteractOff; on by default, as Apple's Tab key page, vo2753,
+// says).
 func SetVoiceOverTabInteract(b *Browser, on bool) {
-	setVoiceOverNav(b, func(s *voNavSettings) { s.tabInteract = on })
+	setVoiceOverNav(b, func(s *voNavSettings) { s.tabInteractOff = !on })
 }
 
 // SetVoiceOverFastSearching turns VoiceOver's Navigation > "Enable fast
@@ -557,7 +562,7 @@ func voInitialFirstItemIn(a *announcer, cur *voCursor, t *voTree) bool {
 // on: a slider, stepper, splitter or text field, as VO-Shift-Down does, its
 // interact sound played. Anything else is left as focus speech says it.
 func voTabInteract(a *announcer, id int) {
-	if !voNavOf(a).tabInteract || id == 0 || a.page == nil {
+	if voNavOf(a).tabInteractOff || id == 0 || a.page == nil {
 		return
 	}
 	cur := voCursorOf(a)
@@ -578,7 +583,11 @@ func voTabInteract(a *announcer, id int) {
 	}
 	voSetItem(cur, t, item)
 	cur.control, cur.text = t.nodes[item].id, voTextPos{}
+	// The sound is part of landing on the control, not speech cutting
+	// VoiceOver's pause short: the focus's hint still waits (hints.go).
+	hint := a.hint
 	sayVO(a, voSoundInteract)
+	a.hint = hint
 }
 
 // noteTabKey records whether the action b performs now is a Tab key press

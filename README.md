@@ -258,7 +258,7 @@ type Preset struct {
     VoiceOverMousePointer preset.VoiceOverMousePointer // Navigation > "Mouse pointer": "ignores" (default), "follows" (the pointer goes to each cursor item), "moves" (a hover moves the cursor)
     VoiceOverCursorWrapping bool // "Allow cursor wrapping" on: VO+ArrowRight / VO+ArrowLeft past the last / first item go to the first / last; VO+ArrowDown / VO+ArrowUp likewise when navigating by grouping items (off by default)
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
-    VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
+    VoiceOverTabInteractOff bool // "Automatically interact when using tab key" off: Tab to a slider, stepper, splitter or text field only focuses it, with no interaction (on by default, as Apple's vo2753 says)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
     VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one (VoiceOver says its name as a site switches to it, but at Low verbosity); VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
     BrowserSpellcheckOff bool // Chrome's own spell checker off: neither NVDA nor VoiceOver hears spelling errors in editable fields but the page's own (on by default, as in Chrome)
@@ -636,9 +636,12 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     default) leaves the cursor on the web area when a page loads or a tab is entered with nothing focused; "first item
     in window" puts it on the page's first item, said after the web area ("Shop", "web content", "Welcome", "heading
     level 1"). A page that focuses an element is followed there either way.
-  - **Automatically interact when using tab key** (`Preset.VoiceOverTabInteract`, off by default): Tab focusing a
-    slider, stepper, splitter or text field starts interacting with it, `(sound: interact)` after its focus speech, as
-    VO+Shift+ArrowDown would (VO+Shift+ArrowUp stops). Low confidence.
+  - **Automatically interact when using tab key** (`Preset.VoiceOverTabInteractOff` turns it off; on by default, as
+    Apple's [Tab key page](https://support.apple.com/guide/voiceover/vo2753/mac) says: "you immediately interact with
+    the item", and to stop it, uncheck the option): Tab focusing a slider, stepper, splitter or text field starts
+    interacting with it, `(sound: interact)` after its focus speech, as VO+Shift+ArrowDown would (VO+Shift+ArrowUp
+    stops). VO+ArrowRight / VO+ArrowLeft then read the field's words and its ends give `(sound: boundary)`. Off, Tab
+    only focuses it and the VO arrows move on to other items. Medium-high confidence.
   - **Enable fast searching** (`Preset.VoiceOverFastSearching`, off by default): Command+letter (`Meta+s`) out of a
     text field moves the VoiceOver cursor to the next item whose text (its name, or a group's own name) starts with
     the letter, with Shift the previous one; with none, `(sound: not found)`. In a text field the key is the field's.

@@ -2205,6 +2205,7 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 	// command selects the cursor's item, not the field's text.
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Name</title>
 <p>Between.</p><input id="n" value="Ann Lee">`), "/")
+	SetVoiceOverTabInteract(b, false) // Tab only focuses the field: VO+ArrowLeft leaves it
 	browseStep(t, b, press("Tab"))
 	browseStep(t, b, press("End"))
 	_, vo, _ = browseStep(t, b, press("VO+ArrowLeft"))
@@ -2265,6 +2266,7 @@ Second line
 
 End</textarea>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	SetVoiceOverTabInteract(b, false) // Tab only focuses the field, for the caret's reading
 	browseStep(t, b, press("Tab"))
 	if _, err := b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(3, 3)`); err != nil {
 		t.Fatal(err)
@@ -2335,6 +2337,7 @@ End</textarea>
 	// margin isn't a blank line).
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Draft</title>
 <div contenteditable="true" aria-label="Draft"><p>One two</p><p>Three</p></div>`), "/")
+	SetVoiceOverTabInteract(b, false) // Tab only focuses the editor, for the caret's reading
 	browseStep(t, b, press("Tab"))
 	if _, err := b.active.Evaluate(`() => { const t = document.querySelectorAll('p')[1].firstChild; getSelection().collapse(t, 2); }`); err != nil {
 		t.Fatal(err)
@@ -2367,6 +2370,7 @@ End</textarea>
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Two</title>
 <div contenteditable="true" aria-label="A"><p>One two</p><p>Three</p></div>
 <div contenteditable="true" aria-label="B"><p>One two</p><p>Three</p></div>`), "/")
+	SetVoiceOverTabInteract(b, false) // Tab only focuses each editor, for the caret's reading
 	browseStep(t, b, press("Tab"))
 	browseStep(t, b, press("VO+L"))
 	browseStep(t, b, press("Tab"))
@@ -2402,6 +2406,7 @@ d4</textarea>
 <input aria-label="Message" value="Hello world">
 <input type="password" aria-label="Pin" value="secret">
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	SetVoiceOverTabInteract(b, false) // Tab only focuses the text area, for the caret's reading
 	browseStep(t, b, press("Tab"))
 	if _, err := b.active.Evaluate(`() => { document.getElementById('a').setSelectionRange(7, 7); }`); err != nil {
 		t.Fatal(err)
@@ -3467,9 +3472,9 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	for _, c := range []struct {
 		nvda, vo []string
 	}{
-		{[]string{"Email", "edit", "blank"}, []string{"Email", "email", onPage("email"), fieldHint}},
-		{[]string{"Phone", "edit", "blank"}, []string{"Phone", "telephone", onPage("telephone"), fieldHint}},
-		{[]string{"Site", "edit", "blank"}, []string{"Site", "url", onPage("url"), fieldHint}},
+		{[]string{"Email", "edit", "blank"}, []string{"Email", "email", voSoundInteract, onPage("email"), fieldHint}}, // Tab interacts with the field (vo2753)
+		{[]string{"Phone", "edit", "blank"}, []string{"Phone", "telephone", voSoundInteract, onPage("telephone"), fieldHint}},
+		{[]string{"Site", "edit", "blank"}, []string{"Site", "url", voSoundInteract, onPage("url"), fieldHint}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press("Tab"))
 		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
@@ -3701,7 +3706,7 @@ func TestE2EVoiceOverRoleDescriptionsGerman(t *testing.T) {
 	}
 	step("focus", "#start")
 	for _, want := range [][]string{
-		{"Email", "E-Mail", onPage("email")}, // the hint stays English, with its English role word
+		{"Email", "E-Mail", voSoundInteract, onPage("email")}, // Tab interacts with the field (vo2753); the hint stays English, with its English role word
 		{"Phone", "Telefonnummer"},
 		{"Site", "URL"},
 	} {
@@ -3794,7 +3799,7 @@ func TestE2EVoiceOverRoleDescriptionsFrench(t *testing.T) {
 	}
 	step("focus", "#start")
 	for _, want := range [][]string{
-		{"Email", "e-mail", onPage("email")}, // the hint stays English, with its English role word
+		{"Email", "e-mail", voSoundInteract, onPage("email")}, // Tab interacts with the field (vo2753); the hint stays English, with its English role word
 		{"Phone", "téléphone"},
 		{"Site", "URL"},
 	} {
@@ -3903,7 +3908,7 @@ func TestE2EVoiceOverRoleDescriptionsSpanish(t *testing.T) {
 	}
 	step("focus", "#start")
 	for _, want := range [][]string{
-		{"Email", "correo electrónico", onPage("email")}, // the hint stays English, with its English role word
+		{"Email", "correo electrónico", voSoundInteract, onPage("email")}, // Tab interacts with the field (vo2753); the hint stays English, with its English role word
 		{"Phone", "teléfono"},
 		{"Site", "URL"},
 	} {

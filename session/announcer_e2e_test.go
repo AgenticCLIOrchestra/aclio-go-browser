@@ -750,7 +750,7 @@ func TestE2ELiveRegionAlertAndOrder(t *testing.T) {
 		js(`document.querySelector('[role=status]').textContent = 'Saved'`),
 	)
 	said := heard(t, b, "Saved", 3*time.Second)
-	want := []string{"Saving", "Second", "edit text", "Saved"}
+	want := []string{"Saving", "Second", "edit text", voSoundInteract, "Saved"} // Tab interacts with the field (vo2753)
 	if !reflect.DeepEqual(said, want) {
 		t.Errorf("said %q, want %q", said, want)
 	}
@@ -950,7 +950,7 @@ func TestE2EAnnouncerFocusRegression(t *testing.T) {
 	b := openAnnouncing(t, srv, "/form")
 	do(t, b, press("Tab"), press("Tab"), typeText("#b", "x"))
 	said, nvda := heardBoth(t, b, "", 500*time.Millisecond)
-	want := []string{"First", "edit text", "Prefs", "form", "Second", "edit text", "x"}
+	want := []string{"First", "edit text", "Prefs", "form", voSoundInteract, "Second", "edit text", voSoundInteract, "x"} // Tab interacts with each field (vo2753)
 	if !reflect.DeepEqual(said, want) {
 		t.Errorf("said %q, want %q", said, want)
 	}
@@ -1199,7 +1199,7 @@ func TestE2ENVDAModeKeepsVoiceOverOn(t *testing.T) {
 	// Sleep silences NVDA alone, see TestE2ESleepMode).
 	do(t, b, press("Tab"), mode(action.NVDAModeReview), press("Tab"))
 	vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
-	if want := []string{"First", "edit text", "Prefs", "form", "Second", "edit text", onIn("edit text", "form"), fieldHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"First", "edit text", "Prefs", "form", voSoundInteract, "Second", "edit text", voSoundInteract, onIn("edit text", "form"), fieldHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("VoiceOver said %q, want %q (on in Review too)", vo, want)
 	}
 	if want := []string{"main landmark", "Prefs", "form landmark", "First", "edit", "blank", "Document review", "Second", "edit", "blank"}; !reflect.DeepEqual(nvda, want) {

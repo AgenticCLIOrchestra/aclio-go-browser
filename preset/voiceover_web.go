@@ -75,9 +75,11 @@ func VoiceOverPageLoadingSettings() []VoiceOverPageLoading {
 // (https://support.apple.com/guide/voiceover/cpvounav/mac), as Preset's
 // VoiceOverInitialPosition, VoiceOverGrouping, VoiceOverCursorTrackingOff,
 // VoiceOverMousePointer, VoiceOverCursorWrapping,
-// VoiceOverSkipRedundantLabels, VoiceOverTabInteract and
-// VoiceOverFastSearching set them. Apple states a default only for Mouse
-// pointer (Ignores VoiceOver cursor); the others are taken as the behaviour
+// VoiceOverSkipRedundantLabels, VoiceOverTabInteractOff and
+// VoiceOverFastSearching set them. Apple states a default for Mouse pointer
+// (Ignores VoiceOver cursor), and its Tab key page
+// (https://support.apple.com/guide/voiceover/vo2753/mac) has "Automatically
+// interact when using tab key" on; the others are taken as the behaviour
 // simulated before they were (Keyboard focused item, Standard, synchronised,
 // the rest off): low confidence. The zero value of each is that default.
 

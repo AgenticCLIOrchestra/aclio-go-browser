@@ -108,6 +108,11 @@ func hintsServer(t *testing.T) *httptest.Server {
 func TestE2EVoiceOverHints(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, hintsServer(t), "/")
+	// Tab only focuses each control, so that the slider's hint leads to
+	// VO+Shift+ArrowDown below; with "Automatically interact when using tab
+	// key" on (the default), TestE2EFieldProperties has the interact sound
+	// before a field's hint.
+	SetVoiceOverTabInteract(b, false)
 	focusOn := func(id string) {
 		t.Helper()
 		if err := b.active.Focus("#" + id); err != nil {

@@ -59,13 +59,13 @@ func TestE2EFieldProperties(t *testing.T) {
 	for _, c := range []struct{ nvda, vo []string }{
 		{[]string{"main landmark", "Skip", "link"}, []string{"link", "Skip", "main", onIn("link", "main"), linkHint}},
 		{[]string{"Other", "link", "visited"}, []string{"visited", "link", "Other", onIn("link", "main"), linkHint}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"visited", "current page", "link", "Home", onIn("link", "main"), linkHint}},                   // the page itself is visited
-		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", onIn("edit text", "main"), fieldHint}}, // NVDA's symbol level, "some"; then its empty text
-		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", onIn("secure edit text", "main"), fieldHint}},
-		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "text entry area", onIn("text entry area", "main"), fieldHint}},
-		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", onIn("edit text", "main"), fieldHint}}, // Tab selects its text; NVDA reads it last
-		{[]string{"Save", "button", "Control plus S", "has comment"}, []string{"Save", "button", "Control plus S", onIn("button", "main"), buttonHint}},                                // the shortcut's "+" said by both readers' symbol levels
-		{[]string{"Help", "button", "Shift plus question"}, []string{"Help", "button", "Shift plus?", onIn("button", "main"), buttonHint}},                                             // NVDA names the "?" (getKeyboardShortcutsSpeech); VoiceOver reads the string as written
+		{[]string{"Home", "link", "visited", "current page"}, []string{"visited", "current page", "link", "Home", onIn("link", "main"), linkHint}},                                    // the page itself is visited
+		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", voSoundInteract, onIn("edit text", "main"), fieldHint}}, // Tab interacts with the field (vo2753). NVDA's symbol level, "some"; then its empty text
+		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", voSoundInteract, onIn("secure edit text", "main"), fieldHint}},
+		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "text entry area", voSoundInteract, onIn("text entry area", "main"), fieldHint}},
+		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", voSoundInteract, onIn("edit text", "main"), fieldHint}}, // Tab selects its text; NVDA reads it last
+		{[]string{"Save", "button", "Control plus S", "has comment"}, []string{"Save", "button", "Control plus S", onIn("button", "main"), buttonHint}},                                                 // the shortcut's "+" said by both readers' symbol levels
+		{[]string{"Help", "button", "Shift plus question"}, []string{"Help", "button", "Shift plus?", onIn("button", "main"), buttonHint}},                                                              // NVDA names the "?" (getKeyboardShortcutsSpeech); VoiceOver reads the string as written
 	} {
 		if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
 			t.Errorf("Tab: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", nvda, vo, c.nvda, c.vo)

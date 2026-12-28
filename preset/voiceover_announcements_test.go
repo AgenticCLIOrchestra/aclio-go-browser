@@ -130,7 +130,7 @@ func TestValidateVoiceOverNavigation(t *testing.T) {
 		}
 	}
 	p.VoiceOverCursorTrackingOff, p.VoiceOverCursorWrapping, p.VoiceOverSkipRedundantLabels = true, true, true
-	p.VoiceOverTabInteract, p.VoiceOverFastSearching = true, true
+	p.VoiceOverTabInteractOff, p.VoiceOverFastSearching = true, true
 	if err := Validate(p); err != nil {
 		t.Errorf("Navigation switches on: %v", err)
 	}

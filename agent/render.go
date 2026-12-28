@@ -997,8 +997,8 @@ func voiceOverNavDiffGuide(p preset.Preset) string {
 	if p.VoiceOverSkipRedundantLabels {
 		lines = append(lines, `VoiceOver skips redundant labels: a control whose name it has just said (its label's text, read by the VoiceOver cursor) is said without it ("edit text" alone); NVDA still says it.`)
 	}
-	if p.VoiceOverTabInteract {
-		lines = append(lines, `VoiceOver interacts automatically when Tab focuses a slider, stepper, splitter or text field (its interact sound), as VO+Shift+ArrowDown would; VO+Shift+ArrowUp stops.`)
+	if p.VoiceOverTabInteractOff {
+		lines = append(lines, `VoiceOver doesn't interact automatically when Tab focuses a slider, stepper, splitter or text field: Tab only focuses it (no interact sound), and VO+ArrowRight / VO+ArrowLeft move on to other items; VO+Shift+ArrowDown interacts with it.`)
 	}
 	if p.VoiceOverFastSearching {
 		lines = append(lines, `VoiceOver's fast searching is on: Meta+letter (Command), out of a text field, moves the VoiceOver cursor to the next item starting with that letter (Meta+Shift+letter the previous one), the key reaching neither NVDA nor the page.`)
