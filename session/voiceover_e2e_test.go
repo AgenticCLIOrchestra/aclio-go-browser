@@ -2542,6 +2542,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	clock = func() time.Time { return time.Date(2026, 12, 6, 15, 45, 30, 0, time.Local) }
 	t.Cleanup(func() { clock = saved })
 	b := openAnnouncing(t, pageServer(t, voKeysPage), "/")
+	SetVoiceOverTabInteract(b, false) // Tab only focuses the text area, as the cursor tracking test needs
 	step := func(key string) (nvda, vo, results []string) {
 		t.Helper()
 		return browseStep(t, b, press(key))
@@ -3308,8 +3309,9 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		// At the page's top level: out of the web area, to Chrome's
 		// window (vowindow.go); Tab's focus change brings it back in.
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of web content", "Actions", "web content", webAreaHint("Actions"), enterWebAreaHint}, "stopped interacting with the web area"},
+		// Tab into the stepper, a text field, interacts with it already.
 		{"Tab", nil, ""},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
+		{"VO+Shift+ArrowDown", nil, "already interacting"},
 		{"VO+ArrowUp", []string{"3"}, "increased"},
 		{"VO+ArrowLeft", []string{"2"}, "decreased"},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of stepper"}, "stopped interacting"},
