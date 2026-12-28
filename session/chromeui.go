@@ -1910,6 +1910,7 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 		if err != nil {
 			return nil, err
 		}
+		ownTab(b, p) // Chrome's own tab, not the page's: it stays behind
 		if _, err := p.Goto(m.href); err != nil {
 			return nil, err
 		}

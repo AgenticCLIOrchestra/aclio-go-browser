@@ -217,6 +217,9 @@ type Browser struct {
 	// closedTabs are the addresses of the tabs closed (closeTab), the last
 	// closed last, which Control+Shift+T reopens (see browserkeys.go).
 	closedTabs []string
+	// popups records the tabs opened during an action, which Chrome brings
+	// to the front when the page opened them (see popups.go).
+	popups *popupWatch
 }
 
 // Engine reports which browser b is.
@@ -253,6 +256,7 @@ func Open(opts Opts) (*Browser, error) {
 	}
 	// Before any page loads, so every document's language is known.
 	listenContentLangs(b.contentLangs, b.context)
+	watchPopups(b)
 	if b.logs != nil {
 		// Before any page loads, so the first document's events are kept.
 		listenLogs(b.logs, b.context)

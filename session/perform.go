@@ -57,11 +57,29 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 		// A JavaScript dialog the action opens returns it at once, the page
 		// frozen until the dialog closes: nothing waits on the page then
 		// (see jsdialog.go).
+		// The tabs the page opens during the action, and its window.close(),
+		// change the active tab as in Chrome (see popups.go).
+		opener := b.active
+		startPopupWatch(b)
 		result, err := performHeld(b, p.Action)
-		if err == nil && touchesPage(p.Type) && !dialogOpen(gateOf(b)) {
+		if err != nil && b.active == opener && pageClosedItself(b, err) {
+			err = nil // the page closed its own tab as the action ran
+		}
+		if err == nil && touchesPage(p.Type) && !dialogOpen(gateOf(b)) && !b.active.IsClosed() {
 			err = waitForLoad(b)
-			if err == nil && p.Type != action.TypeWait {
+			if err != nil && b.active == opener && pageClosedItself(b, err) {
+				err = nil
+			} else if err == nil && p.Type != action.TypeWait {
 				settle(b, ActionDelay)
+			}
+		}
+		if err == nil && !dialogOpen(gateOf(b)) {
+			if msg := pageTabsChanged(b, p.Action, opener); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
 			}
 		}
 		// A file chooser the action opened (Playwright's event comes a little

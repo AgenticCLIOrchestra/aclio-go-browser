@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.444.0] - 2026-12-28
+
+### Added
+- A tab or popup the page opens comes to the front and becomes the active tab, as Chrome does, so NVDA's focus and browse mode move into the new document and NVDA says its page load. Before, such tabs stayed in the background, and the agent heard nothing and kept acting on the old tab. This covers a `target=_blank` link activated with Enter or Space (also from NVDA's browse mode) or a click, `window.open()`, and a form with `target=_blank`. The new `session/popups.go` holds the model
+  - This follows Blink's `NavigationPolicyForCreateWindow`. With no modifier the page's own policy wins: a foreground tab, or a popup. Both are in front. Only Control (Command, Meta, on a Mac) without Shift gives a background tab; Shift and Control+Shift stay in front. Control+Enter, Shift+Enter and Control+Shift+Enter are NVDA's browse mode `passThrough` keys, which reach the page with their modifiers. No action clicks with the middle button
+  - The new tab gets NVDA's page load, as a tab entered the first time does with `tabSwitch`: the title and say all, "<title> document", or focus mode on a focused field. Each tab keeps its own NVDA cursor, mode and native selection mode, and the new tab starts afresh
+  - The action's result says the page opened tab N of M and that it is now the active tab, or that it is in the background
+  - When the page closes the tab it opened (`window.close()`), the tab that opened it is active again, and NVDA speaks its focus as after `tabClose`. An action that failed only because its own tab closed now succeeds
+  - Only tabs opened during an action of `Perform` are brought forward. A tab a page opens by itself as it loads (`Navigate`) stays in the background, so the console and network logs keep their single "active" record. The context menu's "Open link in new tab" stays a background tab, as in Chrome
+  - VoiceOver's behaviour is unchanged. It shares the active tab, but its feed for the opening action, and for `window.close()`'s return, says only what the action set off in the opener. Its cursor in the opener and its pending hint are kept (the announcer's new `voHeld`). No new VoiceOver speech was added, so no preset option was needed
+  - `Tabs`' comment, the README's `Tabs`, screen reader announcement and NVDA page load sections, and the agent prompt (`agent/SCREEN_READER.md`) describe it
+- Tests: the new e2e `TestE2EPageOpensTabNVDA` covers a `target=_blank` link pressed with Enter in browse mode and in focus mode, `window.open` from a button (focus mode on its autofocused field), a Control+Enter background tab staying behind, and `window.close()` returning to the opener. It checks NVDA's page-load speech, VoiceOver's opener-only feed, the results, and the active tab in `Tabs`. The new unit test `TestPopupInBackground` covers the modifier rule
+
 ## [0.443.0] - 2026-12-28
 
 ### Added
