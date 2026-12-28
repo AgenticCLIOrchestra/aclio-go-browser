@@ -3454,14 +3454,11 @@ func withoutNVDAKey(s string) string {
 // (nvdaKeyAlone), which is what Windows gets when NVDA passes a whole key
 // through (keyboardHandler) or the NVDA key pressed twice, and a name
 // Playwright knows: with the default NVDA keys "NVDA+h" is "Insert+h",
-// "NVDA" "Insert". The numpad's Insert is Insert too (with Num Lock off
-// the page gets the Insert key from it; Playwright's Numpad0 types a
-// digit); with Caps Lock the only NVDA key, it is CapsLock.
+// "NVDA" "Insert". With only the numpad's Insert an NVDA key it is
+// Numpad0 (VK_INSERT without the extended flag; Playwright sends it as key
+// Insert, code Numpad0); with Caps Lock the only one, CapsLock.
 func insertForNVDAKey(st *nvdaState, s string) string {
-	name := "Insert"
-	if nvdaKeyAlone(st) == "CapsLock" {
-		name = "CapsLock"
-	}
+	name := nvdaKeyAlone(st)
 	parts := splitKeyParts(s)
 	for i, m := range parts {
 		if strings.EqualFold(m, "nvda") {

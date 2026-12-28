@@ -363,11 +363,11 @@ func TestInsertForNVDAKey(t *testing.T) {
 		}
 	}
 	// The first NVDA key there is (getNVDAModifierKeys): the numpad's Insert
-	// gives the page Insert too; Caps Lock alone is CapsLock.
+	// gives the page Numpad0; Caps Lock alone is CapsLock.
 	st := &nvdaState{settings: preset.NVDADefaults()}
 	st.settings.InsertNVDAKey = false
-	if got := insertForNVDAKey(st, "NVDA+h"); got != "Insert+h" {
-		t.Errorf("numpad Insert alone: insertForNVDAKey(NVDA+h) = %q, want Insert+h", got)
+	if got := insertForNVDAKey(st, "NVDA+h"); got != "Numpad0+h" {
+		t.Errorf("numpad Insert alone: insertForNVDAKey(NVDA+h) = %q, want Numpad0+h", got)
 	}
 	st.settings.NumpadInsertNVDAKey, st.settings.CapsLockNVDAKey = false, true
 	if got := insertForNVDAKey(st, "NVDA"); got != "CapsLock" {
