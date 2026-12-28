@@ -374,21 +374,28 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// mode), but when NVDA passes the whole key through (NVDA+F2).
 		key := d.Key
 		echoKey := key
+		pressed := ""
 		if b.announcer != nil && !passing {
 			// The NVDA key alone, pressed twice: Insert (insertForNVDAKey).
+			// Num Lock turns a written numpad key into its digit, but not
+			// the NVDA key passed on (VK_INSERT, never a digit).
 			key = insertForNVDAKey(b.nvda, withoutNVDAKey(key))
 			echoKey = key
+			pressed = insertForNVDAKey(b.nvda, numLockPress(b, capsLockPress(b, withoutNVDAKey(d.Key))))
 		} else if passing {
 			// Windows gets Insert+h, but NVDA's keyboardHandler still
 			// echoes the typed "h" (ToUnicodeEx in its finally block).
 			echoKey = withoutNVDAKey(key)
 			key = insertForNVDAKey(b.nvda, key)
+			pressed = insertForNVDAKey(b.nvda, numLockPress(b, capsLockPress(b, d.Key)))
 		}
 		// result: e.g. NVDA passed it through. In an editable field NVDA
 		// speaks for the key (see editing.go). Caps Lock on, a letter key
 		// types its other case; Num Lock on, a numpad key its digit (see
 		// togglekeys.go).
-		pressed := numLockPress(b, capsLockPress(b, key))
+		if pressed == "" {
+			pressed = numLockPress(b, capsLockPress(b, key))
+		}
 		// Chrome's own keys (back, forward, reload, the tab keys), which
 		// NVDA lets through to Chrome (see browserkeys.go), the Mac's
 		// Command keys too, pressed on the page as Meta.
