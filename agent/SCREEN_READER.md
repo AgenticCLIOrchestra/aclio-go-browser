@@ -396,13 +396,19 @@ next / previous word and VO+ArrowDown / VO+ArrowUp its next / previous line
 before its first word; the caret doesn't move, and past either end you hear
 "(sound: boundary)". VO+Return there starts a VoiceOver text selection
 ("Start text selection") and, pressed again, stops it, saying the text from
-where it started to what was read last, then "selected" (the page's
-selection is left alone). VO+Home / VO+End move VoiceOver's place to the
+where it started to what was read last, then "selected": that text becomes
+the field's real selection, so Backspace, Delete, Command+C or typing then act
+on it (NVDA, in focus mode, hears the selection change as any). While
+interacting with a text field, the rotor (VO+Command+ArrowLeft /
+ArrowRight) offers Characters, Words and Lines first; VO+Command+ArrowDown /
+ArrowUp then read the next / previous one, and with arrow-key Quick Nav on
+Shift+ArrowDown adds the item just read to the field's selection
+("selected") and Shift+ArrowUp takes it out ("unselected"). VO+Home / VO+End move VoiceOver's place to the
 text's first / last word and VO+Shift+Home / VO+Shift+End to the first / last
 word the field's box shows, saying it (the caret stays). VO+L, VO+P, VO+S,
 VO+W and VO+C read the field's own text, not its label: at VoiceOver's place
 while interacting, at the caret when the field is focused, else from its
-start ("blank" for an empty line); a password field says nothing. The text keys are in VoiceOver's feed alone: NVDA's is
+start ("blank" for an empty line); a password field says nothing. The text keys are in VoiceOver's feed alone (but the selection change above): NVDA's is
 empty for them, and the page gets none of the keys. A slider's or stepper's new value is heard by NVDA too, except a native number input's, which NVDA leaves to editing, as for the Actions menu's Increment.
 
 When a new page loads (after goTo, a link, a reload, Alt+ArrowLeft) without the page putting

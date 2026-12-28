@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.446.0] - 2026-12-28
+
+### Changed
+- VoiceOver's VO+Return text selection in a text field it interacts with now selects the text in the page. Apple's "Select text" (https://support.apple.com/guide/voiceover/mchlp2741/mac) says: "press VO-Return … then press VO-Return again. The text that was read is selected." Before, the selection was VoiceOver's own and the page's selection was left alone, so a following Delete, Command+C or typing acted on the wrong text
+  - When the second VO+Return stops a selection that holds text, the field's real selection is set to it (`voSetFieldSelection`): `setSelectionRange` for an `<input>` or `<textarea>`, a DOM Range for a contenteditable. A contenteditable's text is NVDA's buffer lines, so the range is found by matching its characters other than white space in order. VoiceOver sets `AXSelectedTextRange`, which Chromium applies as the document's selection (`ax_platform_node_cocoa.mm`). Medium confidence on the mechanism, high that the text ends up selected. Focus doesn't move
+  - The spoken words are unchanged: the text, then "selected". The result now says the text is the field's selection in the page. A following Backspace deletes it, with VoiceOver's deletion echo
+  - NVDA's rules are unchanged. It doesn't hear the key, but in a focused field in focus mode its auto select detection hears the selection change ("Hi there Second line selected"), as it hears a script's `setSelectionRange`, the way it already hears VO+Shift+A's
+
+### Added
+- While VoiceOver interacts with a text field, the rotor offers Characters, Words and Lines ahead of the web lists. Apple's "Select text" page lists "the Characters, Words, Headings, Lines, or Static Text list". Its rotor page (mchlp2719) has VO-Command-Left/Right Arrow pick modes "such as Links, Window Spots, or Characters", which depend on where the VoiceOver cursor is. Lower confidence
+  - VO+Command+ArrowLeft / ArrowRight and arrow-key Quick Nav's `ArrowLeft+ArrowUp` / `ArrowRight+ArrowUp` say the list's name. With no list chosen yet, the rotor starts on the first web list, as before
+  - VO+Command+ArrowDown / ArrowUp and Quick Nav's ArrowDown / ArrowUp move VoiceOver's position in the text by that unit, saying it as VO+C, VO+W or VO+L would, with the boundary sound past either end
+  - With arrow-key Quick Nav on, Shift+ArrowDown ("select an item by pressing Shift-Down Arrow") adds the item just read to the field's real selection, and Shift+ArrowUp ("Shift-Up Arrow deselects") takes it out. Each says the item, then "selected" or "unselected". Elsewhere these keys reach the page as before
+  - Shift+ArrowDown and Shift+ArrowUp grow from the earlier selection only while the page's selection is still that text; after typing, Backspace, a click or Shift+arrows they start from the item alone
+  - The list names are in `voWords` (`rotorCharacters`, `rotorWords`, `rotorLines`). Apple prints no other words for these keys and no order for the lists: low confidence
+  - NVDA hears none of these keys. In focus mode it hears the selection changes, as above
+- The README (the text field bullet of interacting with a control) and the agent prompt (`agent/SCREEN_READER.md`) describe both changes
+- Tests: `TestE2EVoiceOverTextCommands`'s second VO+Return now checks the page's selection (0,20) and NVDA's selection echo. The new e2e `TestE2EVoiceOverTextSelection` covers:
+  - VO+Shift+ArrowDown into a text area, VO+ArrowRight twice, VO+Return, VO+ArrowRight, VO+Return, which selects 3,15 ("there\nSecond")
+  - NVDA's feed: empty for the VO keys, and the same selection echo and Backspace feed as a script's `setSelectionRange`
+  - Backspace deleting the selected words, with VoiceOver's deletion echo
+  - a contenteditable's DOM Range
+  - the rotor's text units, with Quick Nav's Shift+ArrowDown / Shift+ArrowUp
+  - `TestVOTrackpadCommands` also checks the Characters spans and the list names
+
 ## [0.445.0] - 2026-12-28
 
 ### Changed
@@ -6272,6 +6297,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.446.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.445.0...v0.446.0
 [0.445.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.444.0...v0.445.0
 [0.444.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.443.0...v0.444.0
 [0.443.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.442.0...v0.443.0

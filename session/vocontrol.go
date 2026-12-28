@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -40,9 +41,18 @@ import (
 //     its first word; the caret doesn't move. Past either end VoiceOver plays
 //     its boundary sound. VO-Return starts a VoiceOver text selection at the
 //     word or line read last and, pressed again, stops it, saying the text
-//     selected then "selected" (text selection tracking taken as on; the page's
-//     selection is left alone). Apple prints no words for any of it (low
-//     confidence; voWords). VO-Home / VO-End ("Move to the beginning / end of
+//     selected then "selected" (text selection tracking taken as on), and
+//     sets the field's real selection to it (voSetFieldSelection): Apple's
+//     "Select text" (https://support.apple.com/guide/voiceover/mchlp2741/mac)
+//     says "The text that was read is selected". VoiceOver sets
+//     AXSelectedTextRange, which Chromium applies as the document's selection
+//     (ax_platform_node_cocoa.mm; medium confidence on the path). Apple prints
+//     no words for any of it (low confidence; voWords). While VoiceOver
+//     interacts with a text field, the rotor (VO-Command-Left / Right, Quick
+//     Nav's Left-Up / Right-Up) offers its Characters, Words and Lines ahead
+//     of the web lists (voTextRotorUnits), VO-Command-Down / Up and Quick
+//     Nav's Down / Up reading by them; with Quick Nav on, Shift-Down selects
+//     the item read and Shift-Up deselects it (voTextRotorPick). VO-Home / VO-End ("Move to the beginning / end of
 //     text, scrolling if necessary") move VoiceOver's position to the text's
 //     first / last word, VO-Shift-Home / VO-Shift-End ("Move to the first /
 //     last visible word") to the first / last word of the lines its box shows
@@ -84,6 +94,15 @@ type voTextPos struct {
 	// selection, anchored at [selAt, selEnd), the unit read when it started.
 	selecting     bool
 	selAt, selEnd int
+	// field is set while the control is a text field (its kind when
+	// interaction started): the rotor then offers its text units
+	// (voTextRotorUnits).
+	field bool
+	// picked is set once VO-Return or arrow-key Quick Nav's Shift-Down set
+	// the field's real selection, [pickLo, pickHi) in runes of its text:
+	// Shift-Down extends it, Shift-Up takes the item read out of it.
+	picked         bool
+	pickLo, pickHi int
 	// rich is a contenteditable's lines as built last, for the field text
 	// richFor, so the page's buffer is built once, not on every key.
 	rich    voFieldText
@@ -169,9 +188,9 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 			return nil, false, nil
 		}
 		sayVO(a, voSoundInteract)
-		cur.control, cur.text = t.nodes[item].id, voTextPos{}
+		cur.control, cur.text = t.nodes[item].id, voTextPos{field: kind == voTextControl}
 		if kind == voTextControl {
-			return handled("VoiceOver is interacting with the text field: VO+ArrowRight / VO+ArrowLeft read the next / previous word of its text, VO+ArrowDown / VO+ArrowUp the next / previous line, from the start of its text (the caret doesn't move), VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End to its first / last visible word, VO+L / VO+P / VO+S / VO+W / VO+C read the line, paragraph, sentence, word or character at VoiceOver's position, VO+Return starts and stops a VoiceOver text selection, VO+Shift+ArrowUp stops interacting. " + voHandled)
+			return handled("VoiceOver is interacting with the text field: VO+ArrowRight / VO+ArrowLeft read the next / previous word of its text, VO+ArrowDown / VO+ArrowUp the next / previous line, from the start of its text (the caret doesn't move), VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End to its first / last visible word, VO+L / VO+P / VO+S / VO+W / VO+C read the line, paragraph, sentence, word or character at VoiceOver's position, VO+Return starts a text selection and, pressed again, selects in the field the text read since, the rotor (VO+Command+ArrowLeft / ArrowRight) offers its Characters, Words and Lines, VO+Command+ArrowDown / ArrowUp then reading by them, VO+Shift+ArrowUp stops interacting. " + voHandled)
 		}
 		return handled("VoiceOver is interacting with the control: VO+ArrowUp / VO+ArrowRight increase its value, VO+ArrowDown / VO+ArrowLeft decrease it (the new value is heard as any value change), VO+Shift+ArrowUp stops interacting. " + voHandled)
 	}
@@ -518,6 +537,15 @@ func voGranularitySpans(ft voFieldText, cmd string) [][2]int {
 			out = append(out, [2]int{l.start, l.end})
 		}
 		return out
+	case "c":
+		// Each character of each line, as VO-C reads it; the line breaks
+		// between them aren't characters.
+		for _, l := range ft.lines {
+			for i := l.start; i < l.end; i++ {
+				out = append(out, [2]int{i, i + 1})
+			}
+		}
+		return out
 	}
 	for first := 0; first < len(ft.lines); {
 		last := first
@@ -552,7 +580,7 @@ func voGranularitySpans(ft voFieldText, cmd string) [][2]int {
 // the VO arrows do.
 func voTextGranStep(a *announcer, t *voTree, el int, cur *voCursor, forward bool) (*string, bool, error) {
 	ft := voFieldTextOf(a, t, el, &cur.text)
-	return voGranStep(a, ft, &cur.text, voGranularities[voGranAt(cur, cur.control)], 0, forward, false)
+	return voGranStep(a, ft, &cur.text, voGranularities[voGranAt(cur, cur.control)], 0, forward, false, voGranByDrag)
 }
 
 // voItemGranStep is a flick right / left on item n, a text field VoiceOver
@@ -580,19 +608,23 @@ func voItemGranStep(a *announcer, t *voTree, n int, cur *voCursor, forward bool)
 		if focused {
 			start = ft.caret
 		}
-		return voGranStep(a, ft, p, cmd, start, forward, false)
+		return voGranStep(a, ft, p, cmd, start, forward, false, voGranByDrag)
 	}
 	ft, start := voParagraphText(a, t, n, cmd == "l")
-	return voGranStep(a, ft, p, cmd, start, forward, true)
+	return voGranStep(a, ft, p, cmd, start, forward, true, voGranByDrag)
 }
 
+// voGranByDrag is voGranStep's by for the granularity Command-drag set.
+const voGranByDrag = "by the granularity Command-drag set"
+
 // voGranStep reads the next (forward) or previous unit cmd (VO-W, VO-L,
-// VO-S or VO-P's) of ft from VoiceOver's position p in it (start, a rune
+// VO-S, VO-P or VO-C's) of ft from VoiceOver's position p in it (start, a rune
 // offset, before it read any), and moves p to it: a text field's as
 // voFieldTextUnit reads it ("blank" for an empty one), a text element's
 // (para) as voTextCommand reads its paragraph. Past either end VoiceOver
-// plays its boundary sound, p staying.
-func voGranStep(a *announcer, ft voFieldText, p *voTextPos, cmd string, start int, forward, para bool) (*string, bool, error) {
+// plays its boundary sound, p staying. by says what chose the unit, for the
+// result (voGranByDrag, or the rotor's text unit list).
+func voGranStep(a *announcer, ft voFieldText, p *voTextPos, cmd string, start int, forward, para bool, by string) (*string, bool, error) {
 	handled := func(s string) (*string, bool, error) { return &s, true, nil }
 	what := "the text field"
 	if para {
@@ -618,7 +650,9 @@ func voGranStep(a *announcer, ft voFieldText, p *voTextPos, cmd string, start in
 		return handled("There is no " + dir + " " + unit + " in " + what + " (VoiceOver is at the " + edge + " of its text): " + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + ", and its position stayed. " + voHandled)
 	}
 	s := spans[next]
-	p.read, p.at, p.end, p.line = true, s[0], s[1], cmd != "w"
+	// A character isn't a unit read whole: the next word is the one after
+	// the word it is in, as after a word.
+	p.read, p.at, p.end, p.line = true, s[0], s[1], cmd != "w" && cmd != "c"
 	var said []string
 	switch {
 	case cmd == "w":
@@ -636,7 +670,7 @@ func voGranStep(a *announcer, ft voFieldText, p *voTextPos, cmd string, start in
 	if para {
 		where = "its own position in the text; the cursor stays on the item"
 	}
-	return handled("VoiceOver read the " + dir + " " + unit + " of " + what + " by the granularity Command-drag set, as VO+" + strings.ToUpper(cmd) + " reads it (" + where + "). " + voHandled)
+	return handled("VoiceOver read the " + dir + " " + unit + " of " + what + " " + by + ", as VO+" + strings.ToUpper(cmd) + " reads it (" + where + "). " + voHandled)
 }
 
 // voGranularityNext is the index in spans (voGranularitySpans') of the unit
@@ -849,7 +883,7 @@ func voTextSelect(a *announcer, t *voTree, el int, cur *voCursor) (*string, bool
 		p.selecting = true
 		p.selAt, p.selEnd = p.at, p.end
 		sayVOOwn(a, voWords["textSelectionStart"])
-		return handled("VoiceOver started a text selection at its position in the text field (text selection tracking on): read on with VO+arrows, then VO+Return again stops it. The page's selection and caret are left alone. " + voHandled)
+		return handled("VoiceOver started a text selection at its position in the text field (text selection tracking on): read on with VO+arrows, then VO+Return again selects the text read. The page's selection and caret don't change yet. " + voHandled)
 	}
 	p.selecting = false
 	ft := voFieldTextOf(a, t, el, p)
@@ -861,10 +895,297 @@ func voTextSelect(a *announcer, t *voTree, el int, cur *voCursor) (*string, bool
 	}
 	if len(said) == 0 {
 		sayVOOwn(a, voWords["textSelectionEnd"])
-		return handled("VoiceOver stopped its text selection: it held no text. " + voHandled)
+		return handled("VoiceOver stopped its text selection: it held no text, and the page's selection didn't change. " + voHandled)
 	}
 	sayVO(a, append(said, voiceOverSelectionWords[voiceOverSelected])...)
-	return handled("VoiceOver stopped its text selection and said the text it holds, then \"selected\" (VoiceOver's own; the page's selection and caret are left alone). " + voHandled)
+	if !voSetFieldSelection(a, t, el, ft, lo, hi) {
+		return handled("VoiceOver stopped its text selection and said the text it holds, then \"selected\", but couldn't set the text field's selection: the page's selection is unchanged. " + voHandled)
+	}
+	p.picked, p.pickLo, p.pickHi = true, lo, hi
+	return handled("VoiceOver stopped its text selection and said the text it holds, then \"selected\": that text is now the text field's selection in the page (as VoiceOver sets AXSelectedTextRange), so Delete, Command+C or typing act on it. " + voHandled)
+}
+
+// voSetFieldSelection sets text field el's real selection to [lo, hi), rune
+// offsets in ft (its voFieldTextOf text), as VoiceOver setting the field's
+// AXSelectedTextRange has Chromium select it in the document: an input's or
+// text area's with setSelectionRange (UTF-16 offsets), a contenteditable's
+// with a DOM Range. A contenteditable's text is NVDA's buffer lines
+// (voRichFieldText), whose offsets don't map onto the DOM: the range runs
+// from the text node character that is the field's (k+1)th non-space
+// character, k the non-space characters before lo, to the one that is its
+// mth, m those before hi (voSelectRangeJS). lo == hi collapses it. The
+// field isn't focused (Chromium's set-selection action doesn't move focus;
+// medium confidence). A change in the focused field is a page selection
+// change NVDA's auto select detection hears in focus mode, as a script's
+// setSelectionRange (autoselect.go); VoiceOver says nothing more for it. It
+// reports whether the selection was set.
+func voSetFieldSelection(a *announcer, t *voTree, el int, ft voFieldText, lo, hi int) bool {
+	id := t.nodes[el].backend
+	if id == 0 || !ft.ok {
+		return false
+	}
+	lo, hi = min(max(lo, 0), len(ft.text)), min(max(hi, lo), len(ft.text))
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return false
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	nonSpace := func(r []rune) int {
+		n := 0
+		for _, c := range r {
+			if !unicode.IsSpace(c) {
+				n++
+			}
+		}
+		return n
+	}
+	// Plain fields count UTF-16 units; a password field's bullets stand one
+	// for each character.
+	start, end := voUTF16Len(ft.text[:lo]), voUTF16Len(ft.text[:hi])
+	if ft.protected {
+		start, end = lo, hi
+	}
+	var ok bool
+	js := fmt.Sprintf(voSelectRangeJS, start, end, nonSpace(ft.text[:lo]), nonSpace(ft.text[:hi]))
+	if callOn(a, obj, js, &ok) != nil {
+		return false
+	}
+	if ok {
+		// The field's text is what VoiceOver heard: the selection isn't
+		// said again from the page.
+		if c := voiceOverCaretOf(a); c.OK && id == voFocusID(a) {
+			noteVOHeard(a, c)
+		}
+	}
+	return ok
+}
+
+// voSelectRangeJS sets the selection of the text field it is called on (see
+// voSetFieldSelection): an input's or text area's from UTF-16 offset %[1]d to
+// %[2]d, else from before its non-space character %[3]d (counted from 0) to
+// after its non-space character %[4]d (counted from 1), the editor's text
+// nodes walked in order.
+const voSelectRangeJS = `function () {
+  if (this.tagName === 'INPUT' || this.tagName === 'TEXTAREA') {
+    try { this.setSelectionRange(%[1]d, %[2]d, 'forward'); } catch (e) { return false; }
+    return true;
+  }
+  const lo = %[3]d, hi = %[4]d, doc = this.ownerDocument, s = doc.getSelection();
+  if (!s) return false;
+  const w = doc.createTreeWalker(this, NodeFilter.SHOW_TEXT);
+  let n = 0, start = null, end = null, last = null;
+  for (let t = w.nextNode(); t; t = w.nextNode()) {
+    let i = 0;
+    for (const ch of t.data) {
+      if (!/\s/.test(ch)) {
+        if (!start && n === lo) start = [t, i];
+        n++;
+        if (!end && n === hi) end = [t, i + ch.length];
+      }
+      i += ch.length;
+    }
+    last = t;
+  }
+  if (!last) return false;
+  if (!start) start = [last, last.data.length];
+  if (!end || hi <= lo) end = start;
+  const r = doc.createRange();
+  r.setStart(start[0], start[1]);
+  r.setEnd(end[0], end[1]);
+  s.removeAllRanges();
+  s.addRange(r);
+  return true;
+}`
+
+// voTextRotorUnits are the rotor's lists while VoiceOver interacts with a
+// text field, ahead of the web lists: Apple's "Select text"
+// (https://support.apple.com/guide/voiceover/mchlp2741/mac) has the Quick
+// Nav rotor's "Characters, Words, Headings, Lines, or Static Text" lists,
+// and its rotor page (mchlp2719) VO-Command-Left / Right choosing modes
+// "such as Links, Window Spots, or Characters", which "depend on where the
+// VoiceOver cursor is". Each is the voTextUnits command it reads by; its
+// name is voWords[voTextRotorWords[…]] (low confidence on everything but the
+// names: Apple prints no words, nor their order).
+var voTextRotorUnits = []string{"c", "w", "l"}
+
+// voTextRotorWords are the voWords keys of voTextRotorUnits' names.
+var voTextRotorWords = map[string]string{"c": "rotorCharacters", "w": "rotorWords", "l": "rotorLines"}
+
+// voTextRotorUnit is the unit (a voTextRotorUnits command) the rotor's list
+// name reads by, "" for a web list.
+func voTextRotorUnit(name string) string {
+	for _, u := range voTextRotorUnits {
+		if voWords[voTextRotorWords[u]] == name {
+			return u
+		}
+	}
+	return ""
+}
+
+// voTextRotorNames are the rotor's text unit lists' names when VoiceOver's
+// cursor interacts with a text field (cur.text.field), else none.
+func voTextRotorNames(a *announcer) []string {
+	if a.page == nil {
+		return nil
+	}
+	cur := voCursorOf(a)
+	if cur.control == "" || !cur.text.field {
+		return nil
+	}
+	var out []string
+	for _, u := range voTextRotorUnits {
+		out = append(out, voWords[voTextRotorWords[u]])
+	}
+	return out
+}
+
+// voTextRotorField is the text field VoiceOver interacts with when the
+// rotor is on one of its text units: its tree, element, the unit and true.
+// The cursor must still be on it (focus moved elsewhere takes it off).
+func voTextRotorField(a *announcer) (*voTree, int, string, bool) {
+	if a.vo == nil || a.page == nil {
+		return nil, -1, "", false
+	}
+	unit := voTextRotorUnit(a.vo.rotor)
+	cur := voCursorOf(a)
+	if unit == "" || cur.control == "" || !cur.text.field {
+		return nil, -1, "", false
+	}
+	t, err := buildVoTree(a)
+	if err != nil || t.root < 0 {
+		return nil, -1, "", false
+	}
+	n, ok := t.byID[cur.control]
+	if !ok {
+		return nil, -1, "", false
+	}
+	if cur.focus != 0 {
+		if f, ok := t.byBackend[cur.focus]; ok {
+			if it, _ := voLocate(t, f); it >= 0 && t.nodes[it].id != cur.control {
+				return nil, -1, "", false // focus took the cursor off the field
+			}
+		}
+	}
+	el := voElementOf(t, n)
+	if voInteractKindOf(a, t, el) != voTextControl {
+		return nil, -1, "", false
+	}
+	return t, el, unit, true
+}
+
+// voTextRotorStep is VO-Command-Down / Up, or arrow-key Quick Nav's Down /
+// Up, with the rotor on a text unit while VoiceOver interacts with a text
+// field: VoiceOver's position in its text moves to the next (down) or
+// previous character, word or line, which it says as VO-C, VO-W or VO-L
+// would, the boundary sound past either end. It reports false when the
+// rotor isn't on a text unit there.
+func voTextRotorStep(a *announcer, down bool) (string, bool) {
+	t, el, unit, ok := voTextRotorField(a)
+	if !ok {
+		return "", false
+	}
+	cur := voCursorOf(a)
+	ft := voFieldTextOf(a, t, el, &cur.text)
+	res, _, _ := voGranStep(a, ft, &cur.text, unit, 0, down, false, "by the rotor's "+a.vo.rotor+" list")
+	return strings.TrimSuffix(*res, " "+voHandled), true // its callers add voHandled where they do
+}
+
+// voTextRotorPick is arrow-key Quick Nav's Shift-Down (pick) or Shift-Up
+// with the rotor on a text unit while VoiceOver interacts with a text field
+// (mchlp2741: "select an item by pressing Shift-Down Arrow", "To deselect an
+// item, press Shift-Up Arrow"): the item read last (VoiceOver's position) is
+// added to the field's real selection, or taken out of it, and said, then
+// "selected" or "unselected", as VO-Return's echo. The selection grows from
+// the one VO-Return or Shift-Down set last (voTextPos.picked). It reports
+// false when the rotor isn't on a text unit there: the key goes on.
+func voTextRotorPick(a *announcer, pick bool) (string, bool) {
+	t, el, _, ok := voTextRotorField(a)
+	if !ok {
+		return "", false
+	}
+	p := &voCursorOf(a).text
+	if !p.read {
+		return "VoiceOver has read no item of the text field yet: there was nothing to " + map[bool]string{true: "select", false: "deselect"}[pick] + ", and nothing was said. " + voHandled, true
+	}
+	ft := voFieldTextOf(a, t, el, p)
+	if !ft.ok {
+		return "VoiceOver couldn't read the text field's text: nothing was said, and the page's selection didn't change. " + voHandled, true
+	}
+	at, end := min(max(p.at, 0), len(ft.text)), min(max(p.end, 0), len(ft.text))
+	lo, hi := at, end
+	if p.picked && !voPickStillSelected(a, t, el, ft, p) {
+		p.picked = false // the text or the selection changed on the page since
+	}
+	if pick {
+		if p.picked {
+			lo, hi = min(p.pickLo, at), max(p.pickHi, end)
+		}
+	} else {
+		if !p.picked || end <= p.pickLo || at >= p.pickHi {
+			return "The item VoiceOver read isn't in the text field's selection: nothing was deselected, and nothing was said. " + voHandled, true
+		}
+		lo, hi = p.pickLo, p.pickHi
+		switch {
+		case at <= lo && end >= hi:
+			hi = lo // all of it
+		case at <= lo:
+			lo = end
+			for lo < hi && unicode.IsSpace(ft.text[lo]) {
+				lo++ // the space between items goes with the item
+			}
+		default:
+			hi = at // from the item on
+			for hi > lo && unicode.IsSpace(ft.text[hi-1]) {
+				hi--
+			}
+		}
+	}
+	said := voiceOverWordText(voSpeechOf(a), ft.text[at:end])
+	if len(said) == 0 {
+		said = []string{"blank"}
+	}
+	word := voiceOverSelectionWords[voiceOverSelected]
+	if !pick {
+		word = voiceOverSelectionWords[voiceOverUnselected]
+	}
+	sayVO(a, append(said, word)...)
+	if !voSetFieldSelection(a, t, el, ft, lo, hi) {
+		return "VoiceOver said the item, then \"" + word + "\", but couldn't set the text field's selection: the page's selection is unchanged. " + voHandled, true
+	}
+	p.picked, p.pickLo, p.pickHi = lo < hi, lo, hi
+	if pick {
+		return "VoiceOver added the item it read to the text field's selection in the page and said it, then \"selected\". " + voHandled, true
+	}
+	return "VoiceOver took the item it read out of the text field's selection in the page and said it, then \"unselected\". " + voHandled, true
+}
+
+// voPickStillSelected reports whether the page's selection in text field el
+// is still the text [pickLo, pickHi) of ft that VO-Return or Shift-Down set,
+// compared without white space as a contenteditable's text isn't the DOM's.
+// Typing, Backspace, a click or Shift-arrows reaching the page change it.
+func voPickStillSelected(a *announcer, t *voTree, el int, ft voFieldText, p *voTextPos) bool {
+	id := t.nodes[el].backend
+	if id == 0 || p.pickLo < 0 || p.pickHi > len(ft.text) || p.pickLo >= p.pickHi {
+		return false
+	}
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return false
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var sel string
+	const js = `function () {
+  if (this.tagName === 'INPUT' || this.tagName === 'TEXTAREA') {
+    try { return this.value.slice(this.selectionStart, this.selectionEnd); } catch (e) { return ''; }
+  }
+  const s = this.ownerDocument.getSelection();
+  return s ? s.toString() : '';
+}`
+	if callOn(a, obj, js, &sel) != nil {
+		return false
+	}
+	strip := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	return strip(sel) == strip(string(ft.text[p.pickLo:p.pickHi]))
 }
 
 // voTextUnits name what VO-L, VO-P, VO-S, VO-W and VO-C read.

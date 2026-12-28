@@ -178,6 +178,27 @@ func TestVOTrackpadCommands(t *testing.T) {
 	if got := fmt.Sprint(voGranularitySpans(ft, "w")); got != "[[0 3] [5 8] [11 16] [17 21] [23 27]]" {
 		t.Errorf("w spans: %s", got)
 	}
+	// Characters (the rotor's Characters list) are each line's own, the
+	// line breaks left out.
+	short := []rune("Hi\n\nA b")
+	if got := fmt.Sprint(voGranularitySpans(voFieldText{text: short, lines: fieldLines(short, nil), ok: true}, "c")); got != "[[0 1] [1 2] [4 5] [5 6] [6 7]]" {
+		t.Errorf("c spans: %s", got)
+	}
+	// The rotor's text unit lists, by Apple's names, in the order its
+	// "Select text" page gives them.
+	var names []string
+	for _, u := range voTextRotorUnits {
+		names = append(names, voWords[voTextRotorWords[u]])
+		if voTextRotorUnit(voWords[voTextRotorWords[u]]) != u || voTextUnits[u] == "" {
+			t.Errorf("text rotor unit %q: not found back by its name", u)
+		}
+	}
+	if fmt.Sprint(names) != "[Characters Words Lines]" {
+		t.Errorf("the rotor's text units: %q", names)
+	}
+	if voTextRotorUnit("Headings") != "" || voTextRotorUnit("") != "" {
+		t.Error("a web list, or none, taken for a text unit")
+	}
 	// The three-finger tap's scroll page, in Apple's example's words.
 	if got := fmt.Sprintf(voWords["scrollPageAcross"], fmt.Sprintf(voWords["scrollPage"], 4, 15), 1, 2); got != "Page 4 of 15 and Horizontal page 1 of 2" {
 		t.Errorf("the scroll page: %q", got)
