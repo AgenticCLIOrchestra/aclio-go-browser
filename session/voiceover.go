@@ -554,7 +554,7 @@ func voAutoWebSpot(f preset.BrowseField) bool {
 // VoiceOver then drops them from Web Spots is unknown: Web Spots keeps
 // them). Non-Visited Links matches as Chromium's AXUnvisitedLinkSearchKey
 // does, the links not visited. Lines is each drawn line of the text
-// VoiceOver's cursor reads, in reading order (voRotorLines): Chromium has
+// VoiceOver's cursor reads, in reading order (voAllLinesFor): Chromium has
 // no line search key, so its items come from the page's layout, as VO-L's
 // line does (low confidence on what each item says).
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
@@ -1847,7 +1847,7 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 					l.items = append(l.items, voItem{node: n, text: t, name: t})
 					continue
 				}
-				for _, line := range all.lines(a, buf, n, t) {
+				for _, line := range voAllLinesFor(all, buf, n, t) {
 					l.items = append(l.items, voItem{node: n, text: line, name: line})
 				}
 			}
@@ -6649,26 +6649,27 @@ const voLinesJS = `function () {
   return out.filter((l) => l !== '');
 }`
 
-// voAllLinesJS is, for every text node of the document in order, its drawn
-// lines (voLinesJS), in one go.
+// voAllLinesJS is, for every text node of the document in order (but those of
+// HTML white space only, which DevTools' DOM leaves out, so the indexes match
+// its), its drawn lines
+// (voLinesJS), in one go.
 const voAllLinesJS = `(function () {
   const f = ` + voLinesJS + `;
   const out = [];
   const w = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (!/\S/.test(n.data)) continue;
+    if (/^[ \t\n\f\r]*$/.test(n.data)) continue;
     out.push(f.call(n) || []);
   }
   return out;
 })()`
 
-// voAllLines are the lines of all the document's text nodes, asked of the
-// page once for a whole gather; lines matches them with buffer nodes in
-// order, and asks the page node by node (voRotorLines) for a run it can't
-// match. A nil *voAllLines asks node by node.
+// voAllLines are the lines of the document's text nodes by backend node ID,
+// asked of the page for a whole gather: one evaluate for the lines, one
+// DOM.getFlattenedDocument for the nodes' identities. A nil *voAllLines, or
+// a node it doesn't know, has the run as one line.
 type voAllLines struct {
-	runs [][]string
-	next int
+	byNode map[int][]string
 }
 
 func voFetchAllLines(a *announcer) *voAllLines {
@@ -6686,58 +6687,78 @@ func voFetchAllLines(a *announcer) *voAllLines {
 	}, &res); err != nil || len(res.Result.Value) == 0 {
 		return nil
 	}
-	return &voAllLines{runs: res.Result.Value}
-}
-
-func (v *voAllLines) lines(a *announcer, buf *vbuf, n int, text string) []string {
-	if v != nil && text != "" {
-		want := collapseSpace(text)
-		for i := v.next; i < len(v.runs); i++ {
-			if len(v.runs[i]) > 0 && collapseSpace(strings.Join(v.runs[i], " ")) == want {
-				v.next = i + 1
-				return v.runs[i]
-			}
+	var doc struct {
+		Nodes []struct {
+			NodeType      int    `json:"nodeType"`
+			NodeValue     string `json:"nodeValue"`
+			BackendNodeID int    `json:"backendNodeId"`
+		} `json:"nodes"`
+	}
+	var none map[string]any
+	_ = cdpSend(a.cdp, "DOM.enable", map[string]any{}, &none)
+	_ = cdpSend(a.cdp, "DOM.getDocument", map[string]any{"depth": 0}, &none)
+	if err := cdpSend(a.cdp, "DOM.getFlattenedDocument", map[string]any{"depth": -1}, &doc); err != nil {
+		return nil
+	}
+	v := &voAllLines{byNode: map[int][]string{}}
+	i := 0
+	for _, n := range doc.Nodes {
+		if n.NodeType != 3 {
+			continue
+		}
+		if i >= len(res.Result.Value) {
+			break
+		}
+		lines := res.Result.Value[i]
+		i++
+		// The walk and the flattened document must agree, node by node.
+		if collapseSpace(strings.Join(lines, " ")) == collapseSpace(n.NodeValue) {
+			v.byNode[n.BackendNodeID] = lines
 		}
 	}
-	return voRotorLines(a, buf, n, text)
+	return v
 }
 
-// voRotorLines are the rotor's Lines items for buffer node n, a run of text
-// (text: voBufText's): each line the page draws it on (voLinesJS), else the
-// run's text as one line, when the page can't be asked or draws none, and
-// for a run of no-break spaces ("space", as VO-L says). Each item is on the
-// run's node, so choosing one moves the cursor to its run. Low confidence:
-// VoiceOver takes Lines from its own text layout, and no source quotes its
-// items.
-func voRotorLines(a *announcer, buf *vbuf, n int, text string) []string {
-	one := func() []string {
-		if text == "" {
-			return nil
-		}
-		return []string{text}
+// voAllLinesFor are the rotor's Lines items for buffer node n, a run of text
+// (text: voBufText's): each line the page draws its text node on, else the
+// run's text as one line, when the page can't be asked, draws none, or the
+// node isn't known, and for a run of no-break spaces ("space", as VO-L says).
+// The buffer's text is the accessible name, which can differ from the DOM's
+// (text-transform and the like), so when it does the run is split at the
+// same word counts per line. Each item is on the run's node, so choosing one
+// moves the cursor to its run. Low confidence: VoiceOver takes Lines from its
+// own text layout, and no source quotes its items.
+func voAllLinesFor(all *voAllLines, buf *vbuf, n int, text string) []string {
+	if text == "" {
+		return nil
 	}
+	one := []string{text}
 	vn := buf.nodes[n]
-	if a == nil || a.cdp == nil || vn.ax.BackendNodeID == 0 || (vn.ax.Name != nil && voNbspRun(vn.ax.Name.Value)) {
-		return one()
+	if all == nil || vn.ax.BackendNodeID == 0 || (vn.ax.Name != nil && voNbspRun(vn.ax.Name.Value)) {
+		return one
 	}
-	obj, err := resolveBackend(a.cdp, vn.ax.BackendNodeID, voGroupName)
-	if err != nil || obj == "" {
-		return one()
+	lines := all.byNode[vn.ax.BackendNodeID]
+	if len(lines) <= 1 {
+		return one
 	}
-	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
-	var res struct {
-		Result struct {
-			Value []string `json:"value"`
-		} `json:"result"`
+	want := collapseSpace(text)
+	if collapseSpace(strings.Join(lines, " ")) == want {
+		return lines
 	}
-	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
-		"objectId":            obj,
-		"functionDeclaration": voLinesJS,
-		"returnByValue":       true,
-	}, &res); err != nil || len(res.Result.Value) == 0 {
-		return one()
+	words := strings.Fields(want)
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		k := len(strings.Fields(l))
+		if k > len(words) {
+			return one
+		}
+		out = append(out, strings.Join(words[:k], " "))
+		words = words[k:]
 	}
-	return res.Result.Value
+	if len(words) != 0 {
+		return one
+	}
+	return out
 }
 
 // voItemText is item n's text, as the text commands read it: a static
