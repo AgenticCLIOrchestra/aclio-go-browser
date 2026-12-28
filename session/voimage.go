@@ -26,9 +26,16 @@ import (
 // later gets alt text or goes (voImageSlots); every other one is
 // preset.VoiceOverImageSilentlyEligible. CDP's tree (Blink's computed name)
 // doesn't carry the browser side's augmentation, so the session adds it to
-// VoiceOver's view of the page alone: its tree (buildVoTree), its buffers
-// (voBuf, voFindBuf) and the elements it reads (voLabelled, voElementWith).
-// NVDA's buffer and speech are left as they are.
+// each reader's view of the page. VoiceOver's: its tree (buildVoTree), its
+// buffers (voBuf, voFindBuf) and the elements it reads (voLabelled,
+// voElementWith). NVDA's, as Chrome on Windows gives it: its buffer
+// (nvdaImages, for every buildVbuf) and the focused element it reads
+// (nvdaImageFocused). Both have the same status and name (Chrome's prompt
+// for an eligible node, AXPlatformNodeBase::GetName, which looks at the
+// status alone, so a link with it too); NVDA's role text is the IA2
+// roledescription attribute Chrome gives a kImage node alone
+// (GetRoleDescriptionFromImageAnnotationStatusOrFromAttribute), so a link
+// stays a link (preset.NVDAUnlabeledImageRoleIn).
 
 // voImageMinSize is Chrome's kMinImageAnnotationWidth and Height, in CSS px.
 const voImageMinSize = 16
@@ -400,19 +407,19 @@ func voFrameRoot(t *voTree, i int) int {
 // voImageSlots are the images that took their frame's slot as the eligible
 // one (first_unlabeled_image_id_), by tab (playwright.Page), then the
 // backendDOMNodeId of the frame's document: the image's backendDOMNodeId.
-// Chrome never gives the slot to another image. Without a session, a
-// throwaway map.
+// Chrome never gives the slot to another image. They are Chrome's, so
+// VoiceOver and NVDA share them. Without a session, a throwaway map.
 func voImageSlots(a *announcer) map[int]int {
-	if a == nil || a.vo == nil || a.page == nil {
+	if a == nil || a.page == nil {
 		return map[int]int{}
 	}
-	if a.vo.imageSlots == nil {
-		a.vo.imageSlots = map[any]map[int]int{}
+	if a.imageSlots == nil {
+		a.imageSlots = map[any]map[int]int{}
 	}
-	if a.vo.imageSlots[a.page] == nil {
-		a.vo.imageSlots[a.page] = map[int]int{}
+	if a.imageSlots[a.page] == nil {
+		a.imageSlots[a.page] = map[int]int{}
 	}
-	return a.vo.imageSlots[a.page]
+	return a.imageSlots[a.page]
 }
 
 // voImageAnnotationsOf is Chrome's image annotation status of t's nodes, by
@@ -559,36 +566,108 @@ func voImageMaybe(fe *preset.FocusedElement) bool {
 // voImageFocused is focused element fe as Chrome gives it to VoiceOver
 // (voImageOf), found in the page's tree when it may have an image
 // annotation status (voImageMaybe); fe itself otherwise. fe is never
-// changed, as NVDA reads the same element. The answer is kept for fe, which
-// focus speech and its hint both read.
+// changed, as NVDA reads the same element (its own copy, nvdaImageFocused).
+// The answer is kept for fe, which focus speech, its hint and NVDA all read.
 func voImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
 	if a == nil || a.cdp == nil || !voImageMaybe(fe) {
 		return fe
 	}
-	if a.vo != nil {
-		if got, ok := a.vo.imageOf[fe]; ok {
-			return got
-		}
-	}
-	if derefString(fe.Role) == "link" {
-		// A link only matters when it may hold an image: ask the page first,
-		// as building the whole tree costs more on a large page.
-		var has bool
-		if voCallBackendInto(a, fe.NodeID, "function () { return !!this.querySelector('img, svg, [role=img], [role=graphics-document], [role=graphics-symbol]'); }", &has) == nil && !has {
-			return fe
-		}
+	if got, ok := a.imageOf[fe]; ok {
+		return got
 	}
 	out := fe
-	if t, err := buildVoTree(a); err == nil {
-		if n, ok := t.byBackend[fe.NodeID]; ok {
-			out = voImageOfIn(langOf(a), t, n, fe)
+	// A link only matters when it may hold an image: ask the page first,
+	// as building the whole tree costs more on a large page. That answer is
+	// kept too, as NVDA asks again for the same element.
+	var has bool
+	if derefString(fe.Role) != "link" || voCallBackendInto(a, fe.NodeID, "function () { return !!this.querySelector('img, svg, [role=img], [role=graphics-document], [role=graphics-symbol]'); }", &has) != nil || has {
+		if t, err := buildVoTree(a); err == nil {
+			if n, ok := t.byBackend[fe.NodeID]; ok {
+				out = voImageOfIn(langOf(a), t, n, fe)
+			}
 		}
 	}
-	if a.vo != nil {
-		if len(a.vo.imageOf) >= 8 || a.vo.imageOf == nil {
-			a.vo.imageOf = map[*preset.FocusedElement]*preset.FocusedElement{}
-		}
-		a.vo.imageOf[fe] = out
+	if len(a.imageOf) >= 8 || a.imageOf == nil {
+		a.imageOf = map[*preset.FocusedElement]*preset.FocusedElement{}
 	}
+	a.imageOf[fe] = out
 	return out
+}
+
+// nvdaImageRole reports whether a node of role role (CDP's role, internal
+// when internal is set) is Chromium's kImage, the one role Chrome on Windows
+// gives an unlabeled image's role description to: an <img> or role="img",
+// not an <svg> (SvgRoot), a <canvas> or a graphics-symbol.
+func nvdaImageRole(role string, internal bool) bool {
+	return !internal && (role == "image" || role == "img")
+}
+
+// nvdaImageFocused is focused element fe as Chrome on Windows gives it to
+// NVDA: a copy of fe with Chrome's image annotation status and name
+// (voImageFocused's: Chrome's prompt after an eligible node's name, a link's
+// included), and for an image (nvdaImageRole) the role description
+// "Unlabeled graphic" in Chrome's language (preset.NVDAUnlabeledImageRoleIn),
+// the IA2 roledescription attribute NVDA speaks as its role text
+// (Ia2Web._get_roleText), over an aria-roledescription. fe itself when it
+// has no status. fe is never changed, as VoiceOver reads it too.
+func nvdaImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil {
+		return nil
+	}
+	got := voImageFocused(a, fe)
+	if got == nil || got.VoiceOverImageAnnotation == preset.VoiceOverImageNone {
+		return fe
+	}
+	c := *fe
+	c.VoiceOverImageAnnotation, c.Name = got.VoiceOverImageAnnotation, got.Name
+	if nvdaImageRole(derefString(c.Role), c.ChromeRole != "") {
+		role := preset.NVDAUnlabeledImageRoleIn(langOf(a))
+		c.RoleDescription = &role
+	}
+	return &c
+}
+
+// nvdaImages gives the accessibility nodes NVDA's buffer is built from
+// (buildVbufFor) Chrome's image annotation as Chrome on Windows gives it to
+// NVDA (nvdaAnnotateNodes); nil without a page.
+func nvdaImages(a *announcer) func([]cdpAXNode) {
+	if a == nil || a.cdp == nil {
+		return nil
+	}
+	return func(nodes []cdpAXNode) { nvdaAnnotateNodes(a, nodes) }
+}
+
+// nvdaAnnotateNodes gives nodes, the page's tree with its frames grafted in,
+// Chrome's image annotation status (voImageAnnotationsOf), an eligible one
+// Chrome's prompt in its name, and an image (nvdaImageRole) the role
+// description "Unlabeled graphic" (cdpAXNode.imageRole). So NVDA's buffer
+// renders an eligible image by its name, where it would skip it or name it
+// from a URL (nameForURL, which a silently eligible one, with no name,
+// still takes), and speaks its role text.
+func nvdaAnnotateNodes(a *announcer, nodes []cdpAXNode) {
+	nvdaAnnotateNodesWith(langOf(a), nodes, func(ids []int) map[int]voImageFacts { return voImageFactsMany(a, ids) }, voImageSlots(a))
+}
+
+// nvdaAnnotateNodesWith is nvdaAnnotateNodes in Chrome's language lang,
+// facts and slots as voImageAnnotationsOf takes them.
+func nvdaAnnotateNodesWith(lang preset.Language, nodes []cdpAXNode, facts func(backends []int) map[int]voImageFacts, slots map[int]int) {
+	if len(nodes) == 0 {
+		return
+	}
+	t := voTreeOf(nodes)
+	for i, st := range voImageAnnotationsOf(t, facts, slots) {
+		n := &nodes[i]
+		n.image = st
+		if st == preset.VoiceOverImageEligible {
+			name := cdpName{}
+			if n.Name != nil {
+				name = *n.Name
+			}
+			name.Value = preset.VoiceOverImageNameIn(lang, name.Value, st)
+			n.Name = &name
+		}
+		if n.Role != nil && nvdaImageRole(n.Role.Value, n.Role.Type == "internalRole") {
+			n.imageRole = preset.NVDAUnlabeledImageRoleIn(lang)
+		}
+	}
 }

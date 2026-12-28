@@ -728,7 +728,7 @@ func messageNVDA(a *announcer, text string) {
 // shown. In browse mode a change of the focused element is shown by the
 // line instead.
 func nvdaBrailleFocus(a *announcer, fe *preset.FocusedElement) {
-	nvdaBrailleFocusFrom(a, fe, a.last)
+	nvdaBrailleFocusFrom(a, nvdaImageFocused(a, fe), nvdaImageFocused(a, a.last)) // as Chrome gives NVDA its unlabeled images (voimage.go)
 }
 
 // nvdaBrailleFocusFrom is nvdaBrailleFocus with prev the focus the display

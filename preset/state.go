@@ -331,10 +331,13 @@ type FocusedElement struct {
 
 	// VoiceOverImageAnnotation is Chrome's image annotation status for an
 	// image without usable alt text (or a link whose only content is one),
-	// set (by the session) on VoiceOver's copies alone: VoiceOver says an
-	// image with it "Unlabeled graphic", and the session has already put
-	// Chrome's prompt in Name for VoiceOverImageEligible
-	// (VoiceOverImageName). NVDA's speech doesn't use it.
+	// set (by the session) on each reader's own copy: VoiceOver says an
+	// image or link with it "Unlabeled graphic", and the session has already
+	// put Chrome's prompt in Name for VoiceOverImageEligible
+	// (VoiceOverImageName). NVDA's copy has the same name and, for an image
+	// alone, Chrome on Windows' "Unlabeled graphic" as its
+	// AXState.RoleDescription (NVDAUnlabeledImageRoleIn), which NVDA's speech
+	// reads; NVDA's speech doesn't read the status itself.
 	VoiceOverImageAnnotation VoiceOverImageAnnotation `json:"-"`
 
 	// VoiceOverGroup is set (by the session) when the VoiceOver cursor is

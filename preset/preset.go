@@ -42,8 +42,11 @@ type Preset struct {
 	Describe func(State) string
 	// Language is what VoiceOver's announcement (State.Announcement) is
 	// worded in, for a preset that perceives the focused element: "en-US",
-	// "en-GB", "de", "fr" or "es" (Languages). NVDA's is NVDALocale's. The zero value
-	// means DefaultLanguage (US English).
+	// "en-GB", "de", "fr" or "es" (Languages). NVDA's is NVDALocale's, but
+	// for the words Chrome gives NVDA for an unlabeled image (its prompt and
+	// Windows' role "Unlabeled graphic", NVDAUnlabeledImageRoleIn), which follow
+	// it as Chrome's language. The zero value means DefaultLanguage (US
+	// English).
 	Language Language
 	// VoiceOverHintsOff turns VoiceOver's hints off, for a preset that
 	// perceives the focused element: VoiceOver Utility's Verbosity > Hints

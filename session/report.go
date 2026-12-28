@@ -330,7 +330,7 @@ func reportLinePart(a *announcer, browse, toEnd bool, repeats int) error {
 // state (see richLine), or spelled in its languages.
 func richLinePart(a *announcer, toEnd bool, repeats int) error {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil {
 		return err
 	}
@@ -440,11 +440,11 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 				fe = now
 			}
 		}
-		q := *fe // a copy: a.last stays as it was
+		q := *nvdaImageFocused(a, fe) // a copy: a.last stays as it was; as Chrome gives NVDA its unlabeled images (voimage.go)
 		q.Unfocused, q.Offscreen = held, focusOffscreen(a, fe, focusID)
 		obj = &q
-		if fe.Name != nil {
-			name = *fe.Name
+		if q.Name != nil {
+			name = *q.Name
 		}
 	} else {
 		// Nothing focused: Chromium's focus is the document (its root web

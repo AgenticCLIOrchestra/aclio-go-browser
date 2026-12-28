@@ -582,11 +582,12 @@ func voFocusPrev(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement
 
 // voFocusItems words the focus on fe for both readers after voPrev, shared
 // by appendFocus and sayFocusVO. VoiceOver reads a copy of fe and voPrev named
-// by their custom labels (volabel.go); NVDA reads fe as it is. VoiceOver
-// says the landmark focus moves into after the element when its cursor
-// wasn't in it (voCursorContext), and its cursor then follows focus there
-// (voCursorFollowsFocus). It also words braille as at High (high, nil unless
-// the speech is trimmed), before the cursor follows focus.
+// by their custom labels (volabel.go); NVDA reads its own copy of fe, as
+// Chrome on Windows gives it (nvdaImageFocused). VoiceOver says the
+// landmark focus moves into after the element when its cursor wasn't in it
+// (voCursorContext), and its cursor then follows focus there
+// (voCursorFollowsFocus). It also words braille as at High (high, nil
+// unless the speech is trimmed), before the cursor follows focus.
 func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) (said, high []preset.Announcement) {
 	o := voOptions(a)
 	said = voFocusWords(a, fe, voPrev, o)
@@ -602,7 +603,7 @@ func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) (said, high [
 // VoiceOver's options o, its languages marked and its redundant labels
 // skipped.
 func voFocusWords(a *announcer, fe, voPrev *preset.FocusedElement, o preset.VoiceOverOptions) []preset.Announcement {
-	said := preset.AnnounceEachSinceAtWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), voCursorContext(a, fe, voPrev), fe, a.last, a.lang, o, localeOf(a), settingsOf(a))
+	said := preset.AnnounceEachSinceAtWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), voCursorContext(a, fe, voPrev), nvdaImageFocused(a, fe), nvdaImageFocused(a, a.last), a.lang, o, localeOf(a), settingsOf(a))
 	voFocusLangs(a, fe, said) // VoiceOver's Detect Languages: the name's and value's language (volanguage.go)
 	if fe != nil && fe.Name != nil {
 		// VoiceOver's Skip redundant labels: its share of a name it has just
@@ -667,7 +668,7 @@ func trackAncestorStates(a *announcer, fe *preset.FocusedElement) {
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
 // changed after a.last) as its last speech (see appendUtterances).
 func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
-	if u := preset.NVDAUtteranceList(localeOf(a), settingsOf(a), fe, a.last); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+	if u := preset.NVDAUtteranceList(localeOf(a), settingsOf(a), nvdaImageFocused(a, fe), nvdaImageFocused(a, a.last)); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
 		a.nvda.lastSpeech = u[len(u)-1]
 	}
 }
@@ -687,7 +688,7 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 		}(a.last)
 	}
 	var said []preset.Announcement
-	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, a.last) {
+	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), nvdaImageFocused(a, fe), nvdaImageFocused(a, a.last)) { // as Chrome gives NVDA its unlabeled images (voimage.go)
 		said = append(said, preset.Announcement{Text: t, NVDA: true})
 	}
 	if len(said) > 0 {
@@ -1446,7 +1447,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		return nil, fmt.Errorf("session: no page to read")
 	}
 	st := a.nvda
-	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil {
 		return nil, err
 	}

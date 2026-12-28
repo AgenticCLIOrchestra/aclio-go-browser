@@ -871,7 +871,10 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 
 	// A link holding only such an image is read with its prompt, as an
 	// image-only link with alt text is with its alt, by the cursor and on
-	// focus; NVDA's speech has neither the prompt nor "Unlabeled graphic".
+	// focus. NVDA hears the prompt in the link's name too (Chrome's GetName
+	// looks at the status alone), but the link stays a link: on Windows
+	// "Unlabeled graphic" is the role description of the image inside it
+	// alone, which NVDA's buffer renders as a graphic of its own.
 	srv = pageServer(t, `<!doctype html><title>Link</title>
 <h1>Shop</h1>
 <a href="#home"><img src="/a.png" width="20" height="20"></a>
@@ -886,14 +889,22 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	if !slices.Contains(vo, prompt) || !slices.Contains(vo, unlabeled) || slices.Contains(vo, "link") {
 		t.Errorf("Tab to the link: VoiceOver %q, want its prompt and Unlabeled graphic, not link (%q)", vo, results)
 	}
-	if s := strings.Join(nvda, " "); strings.Contains(s, "missing image") || strings.Contains(s, "Unlabeled") {
-		t.Errorf("Tab to the link: NVDA %q, want no annotation", nvda)
+	if want := []string{prompt, "link"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Tab to the link: NVDA %q, want %q", nvda, want)
 	}
 	b = openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	for _, key := range []string{"Control+Home", "ArrowDown", "ArrowDown", "k"} {
-		if got, _, _ := browseStep(t, b, press(key)); strings.Contains(strings.Join(got, " "), "missing image") || strings.Contains(strings.Join(got, " "), "Unlabeled") {
-			t.Errorf("NVDA browse %s: %q, want no annotation", key, got)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"heading", "level 1", "Shop"}},
+		{"ArrowDown", []string{"same page", "link", unlabeled, prompt}},
+		{"ArrowDown", []string{"End"}},
+		{"Shift+k", []string{prompt, unlabeled, "same page", "link"}},
+	} {
+		if got, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("NVDA browse %s: %q, want %q", c.key, got, c.want)
 		}
 	}
 }

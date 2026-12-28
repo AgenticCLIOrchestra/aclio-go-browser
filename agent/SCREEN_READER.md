@@ -144,7 +144,16 @@ on it, and says it and every later such image "Unlabeled graphic" (its
 "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
-item grouping, you are told below). With VoiceOver's Quick Nav on, a key the
+item grouping, you are told below). NVDA hears Chrome's words for
+such images too, as Chrome on Windows gives them: the first one's name is
+that prompt (so is a link's that holds only it), and the image itself, not a
+link around it, has the role "Unlabeled graphic" in place of "graphic", on
+focus, in browse mode, with G and in object navigation: "To get missing
+image descriptions, open the context menu.", "Unlabeled graphic"; a later
+one has no name, so where NVDA names any unlabelled graphic by its file
+(focusable, or in a link) it does so ("Unlabeled graphic", "team-photo"),
+and a button holding only the first says "button", "Unlabeled graphic" and
+the prompt. With VoiceOver's Quick Nav on, a key the
 focused widget handles itself still reaches the page, as with Quick Nav off:
 the arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list,
 radio group, slider, spin button or combo box (also when it holds the active

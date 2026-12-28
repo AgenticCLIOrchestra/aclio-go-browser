@@ -141,15 +141,17 @@ func lineText(l vbufLine) string {
 // buildVbuf builds the virtual buffer of the page s is attached to, under
 // NVDA's settings set (nil: its defaults); contentLang gives a document's
 // Content-Language header by URL (see pageDOMOf). spell adds Chrome's own
-// spell checker's markers (spellcheck.go).
-func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool) (*vbuf, error) {
-	return buildVbufAt(s, set, false, contentLang, spell)
+// spell checker's markers (spellcheck.go). images, when not nil, gives the
+// tree what Chrome adds to it for NVDA (nvdaImages: its unlabeled images,
+// voimage.go) before the buffer is built from it.
+func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool, images func([]cdpAXNode)) (*vbuf, error) {
+	return buildVbufAt(s, set, false, contentLang, spell, images)
 }
 
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
-func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, spell bool) (*vbuf, error) {
-	return buildVbufFor(s, set, forceApp, contentLang, false, spell, 0)
+func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, spell bool, images func([]cdpAXNode)) (*vbuf, error) {
+	return buildVbufFor(s, set, forceApp, contentLang, false, spell, 0, images)
 }
 
 // buildVoVbuf is buildVbuf for VoiceOver, which walks the page by NVDA's
@@ -160,13 +162,13 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 // misspelled text (spellcheck.go). modal is the backendDOMNodeId of the
 // active aria-modal dialog it is confined to (voActiveModal; 0 for none).
 func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool, modal int) (*vbuf, error) {
-	return buildVbufFor(s, set, false, contentLang, true, spell, modal)
+	return buildVbufFor(s, set, false, contentLang, true, spell, modal, nil)
 }
 
 // buildVbufFor is buildVbufAt, for VoiceOver when voiceOver is set, confined
 // to the active aria-modal dialog with backendDOMNodeId modal (0: none;
-// pageDOM.voModal).
-func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver, spell bool, modal int) (*vbuf, error) {
+// pageDOM.voModal), images (NVDA's alone) applied to the tree first.
+func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver, spell bool, modal int, images func([]cdpAXNode)) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -199,6 +201,9 @@ func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bo
 		dom.formats = textFormatsOf(s)
 	}
 	dom.voModal = modal
+	if images != nil && !voiceOver {
+		images(nodes) // Chrome's unlabeled images, as NVDA gets them (voimage.go)
+	}
 	return vbufFromNodesFor(nodes, dom, set, forceApp, voiceOver), nil
 }
 
@@ -973,6 +978,10 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	ax := axFromNode(n)
 	f := preset.BrowseField{AXState: ax.State, InMenu: inMenu(b, i), InMenuGroup: inMenuGroup(b, i)}
+	// Chrome's image annotation, which NVDA's buffer has from its nodes
+	// (nvdaAnnotateNodes: its name and role description are in them already);
+	// VoiceOver's is given it afterwards (voAnnotateBuf).
+	f.VoiceOverImageAnnotation = n.image
 	// An internal role for which noBrowseRole holds (the "generic"
 	// fallback: a <dl>, a <legend>, a <ruby>, …; and <math>) keeps no role
 	// in the buffers, as before: NVDA's and VoiceOver's wording there (and
@@ -1099,6 +1108,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// A link with no name and no text, and an unlabelled graphic NVDA
 	// counts as interactive (in a link, or focusable), are named from a
 	// URL (gecko_ia2's getNameForURL): the link's, else the graphic's src.
+	// Only when Chrome gives no name: an eligible image (and a link holding
+	// one) has Chrome's prompt as its name (nvdaAnnotateNodes), a silently
+	// eligible one none.
 	switch {
 	case (f.Role == "link" || !b.voiceOver && preset.NVDABrowseRole(f) == "LINK") && f.Name == "" && !preset.NVDAUsefulContent(f.Content):
 		f.Content = nameForURL(ax.URL)
@@ -1556,14 +1568,22 @@ func geckoBlock(d string) bool {
 // editable field, a list box or a tree (their content is their selected
 // item), a combo box (gecko_ia2 renders none of its children) and a field
 // with an explicit name (whose name, for a link, button or heading, the
-// buffer renders in place of its children).
+// buffer renders in place of its children). An image Chrome gives an image
+// annotation status and the role description "Unlabeled graphic"
+// (nvdaAnnotateNodes) is a part with that role text, and is kept even with
+// no text beside it: a button holding only one reads "button", "Unlabeled
+// graphic", its name (Chrome's prompt, a silently eligible one's alt, or
+// for one in a link or focusable with no name, its URL name) by line, and that name, "Unlabeled graphic", "button" by quick navigation
+// and focus, as NVDA with Chrome says it
+// (https://www.powermapper.com/tests/screen-readers/labelling/button-img-no-alt/);
+// so does a link holding only one, whose name is Chrome's prompt too.
 func graphicContent(b *vbuf, i int) {
 	f := &b.nodes[i].field
 	if !rendersChildrenNVDA(*f) {
 		return
 	}
 	var parts []preset.BrowseContentPart
-	graphic, text := false, false
+	graphic, text, unlabeled := false, false, false
 	// Text is gathered as nvdaTextOf does (each text node as it is, a line
 	// break or a block a newline), a part ending at a graphic, and each
 	// part's white space is collapsed on its own.
@@ -1586,8 +1606,17 @@ func graphicContent(b *vbuf, i int) {
 		}
 		if n != i && graphicPart(b, n) {
 			flush()
-			parts = append(parts, preset.BrowseContentPart{Text: strings.TrimSpace(vn.ax.Name.Value), Graphic: true})
+			parts = append(parts, preset.BrowseContentPart{Text: strings.TrimSpace(vn.ax.Name.Value), Graphic: true, RoleText: vn.ax.imageRole})
 			graphic = true
+			unlabeled = unlabeled || vn.ax.imageRole != ""
+			return
+		}
+		if n != i && vn.ax.imageRole != "" && !vn.field.ImageMap && vn.field.Content != "" {
+			// A silently eligible image with no name, rendered all the same
+			// (interactive: in a link, or focusable), named from a URL.
+			flush()
+			parts = append(parts, preset.BrowseContentPart{Text: vn.field.Content, Graphic: true, RoleText: vn.ax.imageRole})
+			graphic, unlabeled = true, true
 			return
 		}
 		switch vn.internal {
@@ -1613,7 +1642,7 @@ func graphicContent(b *vbuf, i int) {
 	}
 	walk(i)
 	flush()
-	if !graphic || !text {
+	if !graphic || !text && !unlabeled {
 		return
 	}
 	texts := make([]string, len(parts))

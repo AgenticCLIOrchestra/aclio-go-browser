@@ -1211,6 +1211,12 @@ type cdpAXNode struct {
 			} `json:"relatedNodes"` // a relation's targets (details, errormessage, …)
 		} `json:"value"`
 	} `json:"properties"`
+	// image is Chrome's image annotation status and imageRole the role
+	// description Chrome on Windows gives an unlabeled image, set in the
+	// nodes NVDA's buffer is built from alone (nvdaAnnotateNodes, voimage.go);
+	// never in CDP's reply.
+	image     preset.VoiceOverImageAnnotation
+	imageRole string
 }
 
 // axInfo is what we take from an accessibility node. The zero value means no
@@ -1511,6 +1517,12 @@ func axState(n cdpAXNode) preset.AXState {
 	if n.Role != nil && n.Role.Type == "role" && n.Role.Value == "combobox" &&
 		!axBool(n, "focusable") && !st.Editable {
 		st.ComboGrouping = true
+	}
+	// Chrome on Windows' role description for an unlabeled image (NVDA's
+	// buffer alone, nvdaAnnotateNodes), over an aria-roledescription.
+	if n.imageRole != "" {
+		role := n.imageRole
+		st.RoleDescription = &role
 	}
 	return st
 }

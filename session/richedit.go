@@ -211,7 +211,7 @@ func fieldTextBefore(a *announcer, nodeObj string, field int) int {
 // the buffer: then the field's plain text is read instead).
 func richEditSpeech(a *announcer, kind editKind) bool {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil || a.last == nil {
 		return false
 	}
@@ -302,7 +302,7 @@ func richCaretLine(a *announcer, buf *vbuf, id, ed int) (l, off int, ok bool) {
 // editor's speech state (started anew for another editor).
 func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil {
 		return
 	}
@@ -342,7 +342,7 @@ func richLine(a *announcer, buf *vbuf, l int) {
 // moves to the last chunk's start. It returns how many chunks it read.
 func richSayAll(a *announcer) int {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil || a.last == nil {
 		return 0
 	}
@@ -453,7 +453,7 @@ func richTextOf(a *announcer) richText {
 	if a.last == nil {
 		return richText{}
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil {
 		return richText{}
 	}
@@ -647,7 +647,7 @@ func richTableKey(a *announcer, k key) string {
 		sayNVDA(a, tr(a, "Not in a table cell"))
 		return "The editor's caret isn't in a table cell: nothing moved."
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
 	if err != nil || a.last == nil {
 		return notInCell()
 	}
