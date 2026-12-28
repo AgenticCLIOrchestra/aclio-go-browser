@@ -38,6 +38,16 @@ func TestVoiceOverDetectLanguagesMarkers(t *testing.T) {
 		t.Errorf("fr: VoiceOver %q, want %q", got, want)
 	}
 
+	// A Spanish VoiceOver (Preset.Language "es"), as French.
+	es := &announcer{lang: preset.LanguageEs}
+	sayVO(es, langItem("es-MX"), "Hola", langItem(""), "encabezado 1")
+	sayVO(es, langItem("en"), "Hello", langItem(""), "enlace")
+	sayVOOwn(es, "caps lock on")
+	if got, want := preset.VoiceOverSaid(es.said), []string{"Hola", "encabezado 1",
+		"(voice: English)", "Hello", "(voice: Spanish)", "enlace", "caps lock on"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("es: VoiceOver %q, want %q", got, want)
+	}
+
 	off := &announcer{voDetectLangsOff: true}
 	sayVO(off, langItem("fr"), "Bonjour", langItem(""), "heading level 1")
 	if got := preset.VoiceOverSaid(off.said); !reflect.DeepEqual(got, []string{"Bonjour", "heading level 1"}) {

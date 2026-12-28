@@ -3855,6 +3855,117 @@ func TestE2EVoiceOverRoleDescriptionsFrench(t *testing.T) {
 	}
 }
 
+// spanishSettingsPage is a Spanish page (lang="es") with a button, a
+// heading level 2 and a checkbox.
+const spanishSettingsPage = `<!doctype html><html lang="es"><meta charset="utf-8"><title>Ajustes</title>
+<p><a id="go" href="#ajustes">Inicio</a></p>
+<p><button>Enviar</button></p>
+<h2 id="ajustes" tabindex="0">Ajustes</h2>
+<p><input type="checkbox" aria-label="Aceptar"></p>`
+
+// With Preset.Language "es" VoiceOver says the role descriptions Chrome
+// hands it in Spanish (ax_strings_es.xtb), as French: "correo electrónico",
+// "selector de fecha", "campo para buscar texto", "botón", "encabezado 2",
+// "casilla de verificación", "Contenido HTML" for the page; AppKit's and
+// VoiceOver's own words stay English. Its own voice is Spanish: English
+// text is marked "(voice: English)", Spanish text has no marker. NVDA's
+// feed is byte-identical to the one with VoiceOver in US English.
+func TestE2EVoiceOverRoleDescriptionsSpanish(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, roleWordsPage)
+	en := openAnnouncingIn(t, srv, "/", preset.LanguageEnUS)
+	es := openAnnouncingIn(t, srv, "/", preset.LanguageEs)
+	var marked []string // the first Tab's speech, voice changes kept
+	var raw []string    // the last step's speech, voice changes kept
+	// step runs as on both browsers and returns the Spanish VoiceOver's
+	// speech, its voice changes left out, failing when the two NVDA feeds
+	// differ.
+	step := func(name string, focus string, as ...action.Action) []string {
+		t.Helper()
+		var nvda [2][]string
+		var vo []string
+		for i, b := range []*Browser{en, es} {
+			if focus != "" {
+				if err := b.active.Focus(focus); err != nil {
+					t.Fatal(err)
+				}
+			}
+			nvda[i], vo, _ = browseStep(t, b, as...)
+		}
+		raw = vo
+		if name == "Tab" && marked == nil {
+			marked = vo
+		}
+		if strings.Join(nvda[0], "\n") != strings.Join(nvda[1], "\n") {
+			t.Errorf("%s: NVDA %q with VoiceOver in Spanish, %q in English: want the same", name, nvda[1], nvda[0])
+		}
+		return slices.DeleteFunc(slices.Clone(vo), func(s string) bool { return strings.HasPrefix(s, "(voice: ") })
+	}
+	step("focus", "#start")
+	for _, want := range [][]string{
+		{"Email", "correo electrónico", onPage("email")}, // the hint stays English, with its English role word
+		{"Phone", "teléfono"},
+		{"Site", "URL"},
+	} {
+		if vo := step("Tab", "", press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
+			t.Errorf("Tab: VoiceOver %q, want it to start %q", vo, want)
+		}
+	}
+	// VoiceOver's own voice is Spanish: the page's English text (no lang,
+	// the browser's accept language) is read in its English voice.
+	if want := []string{"(voice: English)", "Email", "(voice: Spanish)", "correo electrónico"}; len(marked) < len(want) || !reflect.DeepEqual(marked[:len(want)], want) {
+		t.Errorf("Tab: VoiceOver %q, want it to start %q", marked, want)
+	}
+	for _, c := range []struct {
+		sel  string
+		want []string
+	}{
+		{`[aria-label="Born"]`, []string{"Born", "selector de fecha"}},
+		{`[aria-label="Week"]`, []string{"Week", "selector de semana"}},
+		{`[aria-label="Ink"]`, []string{"Ink", "number sign 000000", "color well"}}, // AppKit's word
+		{`[role="tooltip"]`, []string{"Tip", "descripción emergente"}},
+		{`[role="treegrid"]`, []string{"Files", "cuadrícula de árbol"}},
+		{`[type="search"]`, []string{"Query", "campo para buscar texto"}},
+		{`[type="password"]`, []string{"PIN", "secure edit text"}},
+		{`select`, []string{"Medium", "Size", "menu pop-up", "collapsed", "botón"}},
+		{`[type="radio"]`, []string{"Red", "unselected", "botón de selección", "1 of 1"}},
+		{`del`, []string{"Old", "eliminación"}},
+		{`#sum`, []string{"42", "estado"}},
+	} {
+		if vo := step(c.sel, c.sel); len(vo) < len(c.want) || !reflect.DeepEqual(vo[:len(c.want)], c.want) {
+			t.Errorf("%s: VoiceOver %q, want it to start %q", c.sel, vo, c.want)
+		}
+	}
+	// The page itself, as it loads: its title, then Chrome's Spanish word for
+	// the web area.
+	for _, b := range []*Browser{en, es} {
+		SetVoiceOverHints(b, false)
+		SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus}) // VoiceOver stays on as the page loads
+	}
+	if vo := step("page load", "", goTo(srv.URL+"/")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Role words", "Contenido HTML"}) {
+		t.Errorf("page load: VoiceOver %q, want it to start [\"Role words\" \"Contenido HTML\"]", vo)
+	}
+	// A Spanish page: a button is "botón", a heading level 2 "encabezado 2",
+	// a checkbox "casilla de verificación" with VoiceOver's English
+	// "unchecked", and the Spanish text is read in VoiceOver's own voice,
+	// with no voice change.
+	ssrv := pageServer(t, spanishSettingsPage)
+	step("Spanish page load", "", goTo(ssrv.URL+"/"))
+	step("focus", "#go")
+	for _, want := range [][]string{
+		{"Enviar", "botón"},
+		{"Ajustes", "encabezado 2"},
+		{"Aceptar", "unchecked", "casilla de verificación"},
+	} {
+		if vo := step("Tab", "", press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
+			t.Errorf("Tab: VoiceOver %q, want it to start %q", vo, want)
+		}
+		if slices.ContainsFunc(raw, func(s string) bool { return strings.HasPrefix(s, "(voice: ") }) {
+			t.Errorf("Tab on the Spanish page: VoiceOver %q, want no voice change", raw)
+		}
+	}
+}
+
 // mediaServer serves a page with an <audio controls aria-label="Podcast">,
 // an <embed> and an <object> (each a small HTML document), a labelled
 // <canvas> and one with fallback content, focusable where the element

@@ -420,7 +420,7 @@ func TestAnnounceLanguages(t *testing.T) {
 		AXState: AXState{SelectElement: true, Required: true, Invalid: ptr("true")}}
 	group := &FocusedElement{Role: ptr("radiogroup"), Name: ptr("Size"), NodeID: 21, AXState: AXState{Required: true, Invalid: ptr("true")}}
 	link := &FocusedElement{Role: ptr("link"), Name: ptr("Terms"), NodeID: 22, AXState: AXState{Required: true, Invalid: ptr("true")}}
-	for _, lang := range []Language{LanguageEnUS, LanguageDe, LanguageFr} {
+	for _, lang := range []Language{LanguageEnUS, LanguageDe, LanguageFr, LanguageEs} {
 		if got := Announce(sel, nil, lang); slices.Contains(got, "required") || !slices.Contains(got, "invalid data") {
 			t.Errorf("%s select = %q, want \"invalid data\" without \"required\"", lang, got)
 		}
@@ -473,6 +473,56 @@ func TestAnnounceLanguages(t *testing.T) {
 	}
 	if got, want := wordings[LanguageFr].menuChecked, "checkmark"; got != want {
 		t.Errorf("fr menuChecked = %q, want %q", got, want)
+	}
+
+	// Spanish: Chromium's ax_strings_es.xtb, the same way, with VoiceOver's
+	// own words in English.
+	es := func(fe *FocusedElement) []string { return Announce(fe, nil, LanguageEs) }
+	if got, want := es(cb), []string{"Agree", "unchecked", "required", "invalid data", "casilla de verificación", "You must agree"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("es checkbox = %q, want %q", got, want)
+	}
+	if got, want := es(heading), []string{"Einstellungen", "encabezado 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("es heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
+	}
+	if got, want := es(email), []string{"Email", "correo electrónico"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("es email field = %q, want %q", got, want) // IDS_AX_ROLE_EMAIL
+	}
+	if got, want := es(date), []string{"Born", "selector de fecha"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("es date field = %q, want %q", got, want)
+	}
+	if got := VoiceOverWebAreaIn(LanguageEs); got != "Contenido HTML" {
+		t.Errorf("es web area = %q, want %q", got, "Contenido HTML") // IDS_AX_ROLE_WEB_AREA
+	}
+	for _, c := range []struct {
+		name string
+		fe   *FocusedElement
+		want string
+	}{
+		{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Búsqueda"), NodeID: 5}, "campo para buscar texto"},
+		{"spin button", &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Cantidad"), NodeID: 13}, "secuenciador"},
+		{"slider", &FocusedElement{Role: ptr("slider"), Name: ptr("Volumen"), NodeID: 15}, "control deslizante"},
+		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Enviar"), NodeID: 6}, "botón"},
+		{"link", &FocusedElement{Role: ptr("link"), Name: ptr("Inicio"), NodeID: 14}, "enlace"},
+		{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tel"), NodeID: 7, AXState: AXState{InputType: "tel"}}, "teléfono"},
+		{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Semana"), NodeID: 8, AXState: AXState{InputType: "week"}}, "selector de semana"},
+		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Negrita"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, "botón de activación"},
+		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Guardado"), NodeID: 10}, "estado"},
+		// AppKit's words stay English (low confidence).
+		{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
+		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Nombre"), NodeID: 12}, "edit text"},
+	} {
+		if got := VoiceOverRoleWords(c.fe, LanguageEs, VoiceOverOptions{}); !slices.Contains(got, c.want) {
+			t.Errorf("es %s role words = %q, want %q among them", c.name, got, c.want)
+		}
+	}
+	// Every DPUB role has its Spanish word from the xtb.
+	for role := range roleWords {
+		if _, ok := voSpanishRoleWords[role]; strings.HasPrefix(role, "doc-") && !ok {
+			t.Errorf("es %s keeps the English %q", role, roleWords[role])
+		}
+	}
+	if got, want := wordings[LanguageEs].menuChecked, "checkmark"; got != want {
+		t.Errorf("es menuChecked = %q, want %q", got, want)
 	}
 	// Language words VoiceOver alone: NVDA's feed for the same element is
 	// byte-identical whatever it is.
@@ -1666,9 +1716,12 @@ func TestResolveLanguage(t *testing.T) {
 	if l, err := ResolveLanguage("fr"); err != nil || l != LanguageFr {
 		t.Errorf("fr = %q, %v", l, err)
 	}
+	if l, err := ResolveLanguage("es"); err != nil || l != LanguageEs {
+		t.Errorf("es = %q, %v", l, err)
+	}
 	if _, err := ResolveLanguage("de-DE"); err == nil {
 		t.Error("de-DE should be refused")
-	} else if !strings.Contains(err.Error(), "de") || !strings.Contains(err.Error(), "en-GB") || !strings.Contains(err.Error(), "fr") {
+	} else if !strings.Contains(err.Error(), "de") || !strings.Contains(err.Error(), "en-GB") || !strings.Contains(err.Error(), "fr") || !strings.Contains(err.Error(), "es") {
 		t.Errorf("error %q should list the supported languages", err)
 	}
 	if _, err := ResolveLanguage("fr-FR"); err == nil {
