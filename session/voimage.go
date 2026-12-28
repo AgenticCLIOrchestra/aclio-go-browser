@@ -645,7 +645,14 @@ func nvdaImages(a *announcer) func([]cdpAXNode) {
 // from a URL (nameForURL, which a silently eligible one, with no name,
 // still takes), and speaks its role text.
 func nvdaAnnotateNodes(a *announcer, nodes []cdpAXNode) {
-	nvdaAnnotateNodesWith(langOf(a), nodes, func(ids []int) map[int]voImageFacts { return voImageFactsMany(a, ids) }, voImageSlots(a))
+	// NVDA builds its buffer on every key press, so only the candidate images
+	// are read, by one call on their elements, not a snapshot of the page.
+	nvdaAnnotateNodesWith(langOf(a), nodes, func(ids []int) map[int]voImageFacts {
+		if a == nil || a.cdp == nil {
+			return map[int]voImageFacts{}
+		}
+		return voImageFactsEach(a, ids)
+	}, voImageSlots(a))
 }
 
 // nvdaAnnotateNodesWith is nvdaAnnotateNodes in Chrome's language lang,
