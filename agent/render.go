@@ -127,6 +127,8 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + voiceOverGermanGuide
 	case preset.LanguageFr:
 		text += "\n\n" + voiceOverFrenchGuide
+	case preset.LanguageEs:
+		text += "\n\n" + voiceOverSpanishGuide
 	}
 	if code := nvdalocale.Code(p.NVDALocale); code != "en" {
 		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code, voiceOverLanguageName(p.Language))
@@ -237,13 +239,15 @@ has it, in either.`
 
 // voiceOverLanguageName is the language VoiceOver speaks with Preset.Language
 // lang, in English: "English" for either English variant (and the zero
-// value), "German", "French".
+// value), "German", "French", "Spanish".
 func voiceOverLanguageName(lang preset.Language) string {
 	switch lang {
 	case preset.LanguageDe:
 		return "German"
 	case preset.LanguageFr:
 		return "French"
+	case preset.LanguageEs:
+		return "Spanish"
 	}
 	return "English"
 }
@@ -269,6 +273,17 @@ only name them. Words macOS and VoiceOver supply themselves stay English in its 
 doesn't publish their French. Its own voice is French: French text is read with no "(voice: …)" marker, English
 text gets "(voice: English)", and "(voice: French)" marks it switching back. NVDA's words are its own, apart from
 VoiceOver's.`
+
+// voiceOverSpanishGuide tells an agent whose preset has VoiceOver speak
+// Spanish (Preset.Language "es") which of its words are Spanish.
+const voiceOverSpanishGuide = `VoiceOver speaks Spanish here, as on a Mac set to Spanish: the role words Chrome hands it
+are Chrome's Spanish ones ("encabezado 2" for a heading level 2, "casilla de verificación" for a checkbox, "enlace",
+"botón", "correo electrónico", "campo para buscar texto", "Contenido HTML" for the page), not the English words
+quoted here, which only name them. Words macOS and VoiceOver supply themselves stay English in its feed ("edit
+text", "outline row", "tab group", states such as "selected", "dimmed" or "checked", counts such as "2 of 5", and
+its hints), as Apple doesn't publish their Spanish. Its own voice is Spanish: Spanish text is read with no "(voice:
+…)" marker, English text gets "(voice: English)", and "(voice: Spanish)" marks it switching back. NVDA's words are
+its own, apart from VoiceOver's.`
 
 // voiceOverKeysGuide explains VoiceOver's keys and its VoiceOver cursor, for
 // a preset that allows pressing keys.

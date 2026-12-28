@@ -1122,6 +1122,30 @@ func TestVoiceOverLanguageInPrompt(t *testing.T) {
 	if got, err = RenderInitial(initial(t, preset.Blind())); err != nil || strings.Contains(got, frNote) {
 		t.Errorf("an English VoiceOver's prompt says it speaks French (err %v)", err)
 	}
+
+	// Spanish, as French.
+	const esNote = "VoiceOver speaks Spanish here"
+	p = preset.Blind()
+	p.Language = preset.LanguageEs
+	p.VoiceOverDetectLanguagesOff = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{esNote, `"encabezado 2"`, `"casilla de verificación"`, `"Contenido HTML"`, `"(voice: English)"`, `"(voice: Spanish)"`, "in its own\n(Spanish) voice"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("Spanish VoiceOver's prompt lacks %q", w)
+		}
+	}
+	if strings.Contains(got, note) || strings.Contains(got, frNote) {
+		t.Error("a Spanish VoiceOver's prompt says it speaks German or French")
+	}
+	p.NVDALocale = loc
+	if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks Spanish. The page's own text") {
+		t.Errorf("a German NVDA's note should say VoiceOver speaks Spanish (err %v)", err)
+	}
+	if got, err = RenderInitial(initial(t, preset.Blind())); err != nil || strings.Contains(got, esNote) {
+		t.Errorf("an English VoiceOver's prompt says it speaks Spanish (err %v)", err)
+	}
 }
 
 // The prompt names VoiceOver's Web > Navigation settings a preset sets to

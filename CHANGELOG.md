@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.440.0] - 2026-12-28
+
+### Added
+- Spanish as a VoiceOver system language: `preset.LanguageEs` ("es"), in `preset.Languages()`, so `ResolveLanguage("es")` and `Preset.Language` "es" are accepted. As French does (`preset/voiceover_fr.go`), the new `preset/voiceover_es.go`'s `spanishWording()` takes the role descriptions Chrome hands VoiceOver on a Mac set to Spanish from Chromium's `ui/strings/translations/ax_strings_es.xtb`, keyed by the same message ids (read from the raw file): a checkbox is "casilla de verificación", a heading level 2 "encabezado 2" (`IDS_AX_ROLE_HEADING_WITH_LEVEL`, low confidence as for German and French), a link "enlace", a button "botón", a search field "campo para buscar texto" (the non-Windows string), a spin button "secuenciador" (the macOS string), a slider "control deslizante", an email field "correo electrónico", a date input "selector de fecha", a toggle button "botón de activación", a `<select>` "botón emergente", a status "estado", all 41 DPUB `doc-*` roles, and the page "Contenido HTML" (low confidence). Chromium's text is kept as it is, oddities included ("cifra" for a figure, "tabulador" for a tab, "buscar" for a search landmark, "destacado" for a mark, "Preguntas" for a Q&A section, the capital in "Cuadro de diálogo de alerta", the English "banner", "feed" and "marquee", one word for two DPUB roles: "epílogo", "prefacio", "índice"). The unlabeled image's prompt and role are `auto_image_annotation_strings_es.xtb`'s ("Para obtener las descripciones de las imágenes, abre el menú contextual.", "Imagen sin descripción"). Words AppKit and VoiceOver supply stay English with low confidence, as for German and French: "edit text", "outline", "tab group", "level indicator", the states ("dimmed", "checked"), popup words, counts, positions, "checkmark" (`voSelectMenuWords.checkmark`), hints and `voWords`. Detect Languages treats Spanish as VoiceOver's own voice: Spanish text in the default voice, English text marked "(voice: English)", and "(voice: Spanish)" switching back. The agent prompt gets a Spanish note (`voiceOverSpanishGuide`), and `voiceOverLanguageName` says "Spanish" in the NVDA locale and Detect Languages Off notes. NVDA is unchanged: its feeds are byte-identical with Language "es"
+- Tests: `TestAnnounceLanguages` covers Spanish focus speech, role words (AppKit's words staying English), the required/invalid role gate, the DPUB table, "checkmark" and NVDA's feeds under every language. `TestResolveLanguage` accepts "es". `TestVoiceOverLanguageInPrompt` checks the Spanish note. `TestVoiceOverDetectLanguagesMarkers` checks a Spanish VoiceOver's voice changes. New `TestE2EVoiceOverRoleDescriptionsSpanish` tabs through the role words page and a Spanish page ("Enviar" "botón", "encabezado 2", "casilla de verificación" with English "unchecked", no voice change) and checks that NVDA's feeds match US English's. README updated
+
 ## [0.439.0] - 2026-12-28
 
 ### Added
@@ -6201,6 +6207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.440.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.439.0...v0.440.0
 [0.439.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.2...v0.439.0
 [0.438.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.1...v0.438.2
 [0.438.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.438.0...v0.438.1
