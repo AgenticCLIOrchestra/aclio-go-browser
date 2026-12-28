@@ -6666,7 +6666,7 @@ const voAllLinesJS = `(function () {
 
 // voAllLines are the lines of the document's text nodes by backend node ID,
 // asked of the page for a whole gather: one evaluate for the lines, one
-// DOM.getFlattenedDocument for the nodes' identities. A nil *voAllLines, or
+// DOM.getDocument for the nodes' identities (domTexts, as textFormatsOf). A nil *voAllLines, or
 // a node it doesn't know, has the run as one line.
 type voAllLines struct {
 	byNode map[int][]string
@@ -6688,32 +6688,25 @@ func voFetchAllLines(a *announcer) *voAllLines {
 		return nil
 	}
 	var doc struct {
-		Nodes []struct {
-			NodeType      int    `json:"nodeType"`
-			NodeValue     string `json:"nodeValue"`
-			BackendNodeID int    `json:"backendNodeId"`
-		} `json:"nodes"`
+		Root json.RawMessage `json:"root"`
 	}
 	var none map[string]any
-	_ = cdpSend(a.cdp, "DOM.enable", map[string]any{}, &none)
-	_ = cdpSend(a.cdp, "DOM.getDocument", map[string]any{"depth": 0}, &none)
-	if err := cdpSend(a.cdp, "DOM.getFlattenedDocument", map[string]any{"depth": -1}, &doc); err != nil {
+	if err := cdpSend(a.cdp, "DOM.enable", map[string]any{}, &none); err != nil {
 		return nil
 	}
+	if err := cdpSend(a.cdp, "DOM.getDocument", map[string]any{"depth": -1}, &doc); err != nil {
+		return nil
+	}
+	texts := domTexts(doc.Root, 0, nil)
+	if len(texts) != len(res.Result.Value) {
+		return nil // the page changed in between
+	}
 	v := &voAllLines{byNode: map[int][]string{}}
-	i := 0
-	for _, n := range doc.Nodes {
-		if n.NodeType != 3 {
-			continue
-		}
-		if i >= len(res.Result.Value) {
-			break
-		}
+	for i, n := range texts {
 		lines := res.Result.Value[i]
-		i++
-		// The walk and the flattened document must agree, node by node.
-		if collapseSpace(strings.Join(lines, " ")) == collapseSpace(n.NodeValue) {
-			v.byNode[n.BackendNodeID] = lines
+		// The walk and the DOM tree must agree, node by node.
+		if collapseSpace(strings.Join(lines, " ")) == collapseSpace(n.value) {
+			v.byNode[n.backend] = lines
 		}
 	}
 	return v

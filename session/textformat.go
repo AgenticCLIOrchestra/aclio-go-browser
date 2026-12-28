@@ -37,6 +37,7 @@ const textFormatsJS = `(() => {
 // its parent's node id.
 type domTextNode struct {
 	backend, parent int
+	value           string
 }
 
 // textFormatsOf is the formatting of the document's text nodes, by
@@ -93,13 +94,14 @@ func domTexts(raw json.RawMessage, parent int, out []domTextNode) []domTextNode 
 		NodeID        int               `json:"nodeId"`
 		BackendNodeID int               `json:"backendNodeId"`
 		NodeType      int               `json:"nodeType"`
+		NodeValue     string            `json:"nodeValue"`
 		Children      []json.RawMessage `json:"children"`
 	}
 	if json.Unmarshal(raw, &n) != nil {
 		return out
 	}
 	if n.NodeType == 3 {
-		return append(out, domTextNode{backend: n.BackendNodeID, parent: parent})
+		return append(out, domTextNode{backend: n.BackendNodeID, parent: parent, value: n.NodeValue})
 	}
 	for _, c := range n.Children {
 		out = domTexts(c, n.NodeID, out)
