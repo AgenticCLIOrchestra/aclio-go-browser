@@ -1889,3 +1889,111 @@ func TestE2EActivateSVGButtonNVDA(t *testing.T) {
 		t.Errorf("Enter on the HTML button: events %q, want its one click", got)
 	}
 }
+
+// popupServer serves /opener, a page that opens tabs (a target=_blank link,
+// window.open from a button, a target=_blank form), and the pages it opens.
+func popupServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	pages := map[string]string{
+		"/opener": `<!doctype html><title>Opener</title><p>Top</p><p><a href="/new" target="_blank">New page</a></p>
+<p><button id="w" onclick="window.open('/field')">Open window</button></p>
+<form action="/new" target="_blank"><button id="f">Send</button></form>`,
+		"/new":   `<!doctype html><title>New</title><h1>Fresh</h1><p>Body text</p><button id="c" onclick="window.close()">Close</button>`,
+		"/field": `<!doctype html><title>Field</title><p>Intro</p><input aria-label="Name" autofocus>`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := pages[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// activeTab is the number of b's active tab, and how many there are.
+func activeTab(t *testing.T, b *Browser) (int, int) {
+	t.Helper()
+	tabs, err := Tabs(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for i, tab := range tabs {
+		if tab.Active {
+			n = i + 1
+		}
+	}
+	return n, len(tabs)
+}
+
+// A tab the page opens comes to the front, as Chrome brings it
+// (NavigationPolicyForCreateWindow): a target=_blank link pressed with Enter
+// in browse mode and in focus mode, window.open from a button, a
+// target=_blank form. NVDA hears its page load as after tabSwitch (the
+// title and say all; a focused field in focus mode), and Tabs flags it
+// active. Control+Enter, a passThrough key, leaves it in the background;
+// window.close() goes back to the opener, its focus spoken as after
+// tabClose. VoiceOver hears the opener's speech for the action, then enters
+// the new tab as on tabSwitch (its title and "web content", or its focused
+// field).
+func TestE2EPageOpensTabNVDA(t *testing.T) {
+	e2e(t)
+	srv := popupServer(t)
+	b := openAnnouncing(t, srv, "/opener")
+	newSayAll := []string{"New", "heading", "level 1", "Fresh", "Body text", "button", "Close"}
+	linkVO := []string{"link", "New page", "New", "web content"}
+	check := func(name string, nvda, vo, res []string, wantNVDA, wantVO []string, wantTab, wantTabs int, wantRes string) {
+		t.Helper()
+		if !slices.Equal(nvda, wantNVDA) {
+			t.Errorf("%s: NVDA %q, want %q", name, nvda, wantNVDA)
+		}
+		if !slices.Equal(vo, wantVO) {
+			t.Errorf("%s: VoiceOver %q, want %q", name, vo, wantVO)
+		}
+		if n, m := activeTab(t, b); n != wantTab || m != wantTabs {
+			t.Errorf("%s: active tab %d of %d, want %d of %d", name, n, m, wantTab, wantTabs)
+		}
+		if !strings.Contains(strings.Join(res, " "), wantRes) {
+			t.Errorf("%s: results %q, want %q in them", name, res, wantRes)
+		}
+	}
+
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("k"))
+	nvda, vo, res := browseStep(t, b, press("Enter"))
+	check("Enter on the link in browse mode", nvda, vo, res, newSayAll, linkVO, 2, 2, "in a new tab, tab 2 of 2, which Chrome brought to the front: it is now the active tab")
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode in the new tab = %q, want browse", got)
+	}
+
+	// The new page closes itself: back in the opener, as after tabClose.
+	nvda, vo, res = browseStep(t, b, click("#c"))
+	check("window.close()", nvda, vo, res, []string{"Opener", "document", "link", "New page"}, nil, 1, 1, "The page closed its tab (window.close()); tab 1 of 1")
+
+	// Control+Enter: a background tab, the opener keeping the front.
+	browseStep(t, b, press("Control+Home"), press("k"))
+	nvda, vo, res = browseStep(t, b, press("Control+Enter"))
+	check("Control+Enter on the link", nvda, vo, res, nil, nil, 1, 2, "in a new background tab, tab 2 of 2; the active tab stays the one it was")
+
+	// Enter in focus mode: the new document's browse mode, with its sound.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), js(`document.querySelector('a').focus()`))
+	nvda, vo, res = browseStep(t, b, press("Enter"))
+	check("Enter on the link in focus mode", nvda, vo, res, append([]string{"(sound: browse mode)"}, newSayAll...), []string{"New", "web content"}, 3, 3, "tab 3 of 3, which Chrome brought to the front")
+
+	// Each tab keeps its own document: the opener's focus mode comes back.
+	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if want := []string{"(sound: focus mode)", "New page", "link"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("back in the opener: NVDA %q, want %q", nvda, want)
+	}
+
+	// window.open from a button: its autofocused field, in focus mode.
+	nvda, vo, res = browseStep(t, b, click("#w"))
+	check("window.open from a button", nvda, vo, res, []string{"Open window", "button", "Name", "edit", "blank"},
+		[]string{"Open window", "button", "Name", "edit text", "You are currently on an edit text.", "To enter text in this field, type."}, 4, 4, "opened \"Field\"")
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("mode in the window.open tab = %q, want focus", got)
+	}
+}

@@ -2648,7 +2648,8 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	if a.page != p {
 		a.pageSince = time.Now()
 	}
-	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
+	a.page, a.cdp, a.last = p, cdp, nil
+	a.hint = nil
 	if a.gate != nil {
 		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
 		setDialogPage(a.gate, p)

@@ -9,8 +9,12 @@ import (
 // Tabs lists every open tab in browser order, with the active one flagged.
 // Titles are read best-effort.
 //
-// Tabs the page opens by itself (e.g. a link with target=_blank) show up here
-// but do not become active; the agent switches to them with tabSwitch.
+// A tab the page opens itself (a target=_blank link, window.open(), a form
+// with target=_blank) during an action becomes the active one, as Chrome
+// brings it to the front, unless the opening key was Enter with Control (Command on a
+// Mac), without Shift or Alt: that one stays in the background, as the context menu's
+// "Open link in new tab" does, and the agent switches to it with tabSwitch
+// (see popups.go).
 func Tabs(b *Browser) ([]preset.Tab, error) {
 	if err := checkOpen(b); err != nil {
 		return nil, err
@@ -29,6 +33,7 @@ func openTab(b *Browser) error {
 	if err != nil {
 		return err
 	}
+	ownTab(b, p)
 	if err := p.BringToFront(); err != nil {
 		return err
 	}
