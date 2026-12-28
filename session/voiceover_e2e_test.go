@@ -2258,8 +2258,10 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 	// VO+ArrowLeft read its next / previous word, VO+ArrowDown / VO+ArrowUp
 	// its next / previous line, from VoiceOver's own position (the caret
 	// doesn't move), with the boundary sound past either end; VO+Return
-	// starts and stops a VoiceOver text selection. VO+Shift+ArrowUp stops
-	// interacting. NVDA hears none of it, and no key reaches the page.
+	// starts a VoiceOver text selection and, pressed again, selects the text
+	// read in the page. VO+Shift+ArrowUp stops
+	// interacting. NVDA hears no key (only the selection change, in focus
+	// mode), and no key reaches the page.
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Notes</title>
 <textarea id="n" aria-label="Notes" cols="40" rows="4">Hi there
 Second line
@@ -2323,12 +2325,22 @@ End</textarea>
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of text entry area"}, "stopped interacting"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
-		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
-			t.Errorf("text area %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		var wantNVDA []string
+		if c.result == "stopped its text selection" {
+			// VO+Return selected the text read in the page: NVDA's auto
+			// select detection, in focus mode, hears the selection change as
+			// a script's setSelectionRange.
+			wantNVDA = []string{"Hi there Second line selected"}
+			if v, err := b.active.Evaluate(`() => { const n = document.getElementById('n'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "0,20" {
+				t.Errorf("text area VO+Return: the page's selection is %v (%v), want 0,20, the lines read", v, err)
+			}
+		}
+		if !slices.Equal(nvda, wantNVDA) || !reflect.DeepEqual(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("text area %s: NVDA %q, VoiceOver %q, results %q; want NVDA %q, VoiceOver %q, %q", c.key, nvda, vo, results, wantNVDA, c.want, c.result)
 		}
 	}
-	if v, err := b.active.Evaluate(`() => { const n = document.getElementById('n'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "3,3" {
-		t.Errorf("text area: the caret is at %v (%v), want it where it was, 3,3", v, err)
+	if v, err := b.active.Evaluate(`() => { const n = document.getElementById('n'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "0,20" {
+		t.Errorf("text area: the selection is %v (%v), want VO+Return's, 0,20 (the VO keys after it don't move it)", v, err)
 	}
 	if keys := pageKeys(t, b); len(keys) != 1 || keys[0] != "Tab" {
 		t.Errorf("text area: the page got keys %v, want only Tab", keys)

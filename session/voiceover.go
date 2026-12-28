@@ -1865,7 +1865,17 @@ func voRotorIndex(a *announcer, lists []voList) int {
 // its name, and returns it.
 func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 	lists := voRotor(a, buf) // never empty: every included list stays, even with no items
+	// Interacting with a text field, its text units come first
+	// (voTextRotorUnits); their steps are voTextRotorStep's.
+	var units []voList
+	for _, name := range voTextRotorNames(a) {
+		units = append(units, voList{name: name})
+	}
+	lists = append(units, lists...)
 	i := voRotorIndex(a, lists)
+	if len(units) > 0 && !slices.ContainsFunc(lists, func(l voList) bool { return l.name == a.vo.rotor }) {
+		i = len(units) // no list chosen yet: the first web list, as without them
+	}
 	if forward {
 		i = (i + 1) % len(lists)
 	} else {
@@ -2332,6 +2342,14 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 	if voAtWindow(a) {
 		return voWindowQuickNav(a, k, chord)
 	}
+	if a.vo.arrows && chord == "" && voShiftArrow(k) && (k.base == "ArrowDown" || k.base == "ArrowUp") {
+		// Shift-Down / Shift-Up select / deselect the item read, with the
+		// rotor on a text unit of the text field VoiceOver interacts with
+		// (vocontrol.go); else they reach the page as before.
+		if msg, ok := voTextRotorPick(a, k.base == "ArrowDown"); ok {
+			return true, &msg, nil
+		}
+	}
 	if a.vo.arrows && (chord != "" || voQuickNavArrow(k)) {
 		return voArrowKey(a, k, chord)
 	}
@@ -2436,6 +2454,9 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 // its not-found sound (VO-Command-ArrowDown / ArrowUp stay silent: Apple
 // documents neither).
 func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
+	if res, ok := voTextRotorStep(a, down); ok {
+		return res, nil // a text unit of the text field VoiceOver interacts with
+	}
 	dir := map[bool]string{true: "next", false: "previous"}[down]
 	lists := voRotor(a, buf) // never empty: every included list stays, even with no items
 	l := lists[voRotorIndex(a, lists)]
@@ -6283,6 +6304,14 @@ var voWords = map[string]string{
 	// text, then "selected", as VoiceOver's selection echo does.
 	"textSelectionStart": "Start text selection",
 	"textSelectionEnd":   "End text selection",
+
+	// The rotor's text unit lists while VoiceOver interacts with a text
+	// field (vocontrol.go's voTextRotorUnits): Apple's "Select text"
+	// (mchlp2741) names the Characters, Words and Lines lists; it prints
+	// nothing said beyond the names (low confidence).
+	"rotorCharacters": "Characters",
+	"rotorWords":      "Words",
+	"rotorLines":      "Lines",
 
 	// Verbosity > Announcements' "Announce when the Caps Lock key is
 	// pressed" (medium-low confidence: commonly heard, Apple prints no

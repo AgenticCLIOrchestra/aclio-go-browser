@@ -670,8 +670,29 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     VoiceOver plays `(sound: boundary)` and stays. **VO+Return** ("Start and stop text selection in a text field (text
     selection tracking must be on)"; tracking is taken as on) starts a VoiceOver text selection at the word or line
     read last, saying "Start text selection"; pressed again it stops it, saying the text from there to the word or
-    line read last, then "selected" ("End text selection" when it holds none). The page's selection is left alone.
-    Apple prints none of the words: low confidence, in `voWords`. **VO+Home / VO+End** ("Move to the beginning / end
+    line read last, then "selected" ("End text selection" when it holds none). That text then becomes the field's
+    real selection: Apple's [Select text](https://support.apple.com/guide/voiceover/mchlp2741/mac) says "The text that
+    was read is selected". VoiceOver sets the field's `AXSelectedTextRange`, which Chromium applies as the document's
+    selection (`ax_platform_node_cocoa.mm`; medium confidence on the mechanism, high that the text ends up selected).
+    So an input or text area gets `setSelectionRange`, and a contenteditable a DOM Range over the same text (its
+    characters other than white space matched in order to the text VoiceOver read). Focus doesn't move, and
+    VoiceOver says nothing more for the change. Delete, Command+C or typing then act on that text: Backspace deletes
+    it, with VoiceOver's deletion echo. NVDA doesn't hear the key, but in a focused field in focus mode its auto
+    select detection hears the selection change ("… selected"), as it hears a script's `setSelectionRange`.
+    Apple prints none of the words: low confidence, in `voWords`. While VoiceOver interacts with a text field, the
+    rotor offers **Characters, Words and Lines** ahead of the web lists: Apple's Select text page lists "the
+    Characters, Words, Headings, Lines, or Static Text list", and its
+    [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac) says VO+Command+ArrowLeft / ArrowRight pick
+    modes "such as Links, Window Spots, or Characters", which depend on where the VoiceOver cursor is.
+    **VO+Command+ArrowLeft / ArrowRight** (or arrow-key Quick Nav's `ArrowLeft+ArrowUp` / `ArrowRight+ArrowUp`) say
+    the list's name. **VO+Command+ArrowDown / ArrowUp** (or Quick Nav's ArrowDown / ArrowUp) then move VoiceOver's
+    position in the text to the next / previous character, word or line and say it, as VO+C, VO+W or VO+L would,
+    with `(sound: boundary)` past either end. With arrow-key Quick Nav on, **Shift+ArrowDown** ("select an item by
+    pressing Shift-Down Arrow") adds the item just read to the field's real selection, extending the one VO+Return
+    or Shift+ArrowDown made, and **Shift+ArrowUp** ("Shift-Up Arrow deselects") takes it out. Each says the item, then
+    "selected" or "unselected". Off a text unit list, or not interacting, Shift+ArrowDown / ArrowUp reach the page
+    as before. Apple prints nothing said beyond the list names, nor their order (low confidence, in `voWords`).
+    NVDA hears none of these keys; in focus mode it hears the selection changes, as above. **VO+Home / VO+End** ("Move to the beginning / end
     of text, scrolling if necessary") move VoiceOver's position to the text's first / last word and **VO+Shift+Home /
     VO+Shift+End** ("Move to the first / last visible word") to the first / last word of the lines the field's box
     shows, saying the word ("blank" when there is none); the caret doesn't move and the field isn't scrolled. Apple

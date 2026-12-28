@@ -582,7 +582,7 @@ func voTabInteract(a *announcer, id int) {
 		return
 	}
 	voSetItem(cur, t, item)
-	cur.control, cur.text = t.nodes[item].id, voTextPos{}
+	cur.control, cur.text = t.nodes[item].id, voTextPos{field: voInteractKindOf(a, t, voElementOf(t, item)) == voTextControl}
 	// The sound is part of landing on the control, not speech cutting
 	// VoiceOver's pause short: the focus's hint still waits (hints.go).
 	hint := a.hint
