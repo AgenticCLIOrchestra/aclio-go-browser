@@ -92,3 +92,93 @@ func TestOutlineContainer(t *testing.T) {
 		}
 	}
 }
+
+// VO-Command-Backslash's parent row: a tree item's nearest ancestor tree
+// item, a flat tree's or treegrid's nearest earlier row of a lower level;
+// none for a top-level row; a cell's row is the row it is in; a plain
+// table's or grid's rows aren't an outline's.
+func TestVoOutlineParent(t *testing.T) {
+	node := func(id string, backend, level int, role string, children ...string) cdpAXNode {
+		n := voAXNode(id, role, false, "", children...)
+		n.BackendNodeID = backend
+		if level > 0 {
+			n = withAXProp(t, n, "level", level)
+		}
+		return n
+	}
+	tr := voTreeOf([]cdpAXNode{
+		node("1", 300, 0, "RootWebArea", "10", "20", "30", "40"),
+		// A nested tree: Sales (Q1 (Jan), Q2), Finance.
+		node("10", 310, 0, "tree", "11", "15"),
+		node("11", 311, 1, "treeitem", "12"),
+		node("12", 312, 0, "group", "13", "14"),
+		node("13", 313, 2, "treeitem", "13g"),
+		node("13g", 0, 0, "group", "13a"),
+		node("13a", 333, 3, "treeitem"),
+		node("14", 314, 2, "treeitem"),
+		node("15", 315, 1, "treeitem"),
+		// A treegrid with aria-level rows: A (A1 (A1a), A2), B.
+		node("20", 320, 0, "treegrid", "21", "22", "23", "24", "25"),
+		node("21", 321, 1, "row", "21c"),
+		node("21c", 351, 0, "gridcell"),
+		node("22", 322, 2, "row", "22c"),
+		node("22c", 352, 0, "gridcell"),
+		node("23", 323, 3, "row"),
+		node("24", 324, 2, "row"),
+		node("25", 325, 1, "row"),
+		// A plain grid's row isn't an outline row.
+		node("30", 330, 0, "grid", "31"),
+		node("31", 331, 2, "row"),
+		node("40", 340, 0, "button"),
+	})
+	by := func(backend int) int { return tr.byBackend[backend] }
+	for _, c := range []struct {
+		name         string
+		from, parent int // backends; 0 for none
+		inOutline    bool
+	}{
+		{"Q1", 313, 311, true},
+		{"Q2", 314, 311, true},
+		{"Jan", 333, 313, true},
+		{"Sales", 311, 0, true},
+		{"Finance", 315, 0, true},
+		{"A1", 322, 321, true},
+		{"A1's cell", 352, 321, true},
+		{"A1a", 323, 322, true},
+		{"A2", 324, 321, true},
+		{"A's cell", 351, 0, true},
+		{"B", 325, 0, true},
+		{"the tree", 310, 0, false},
+		{"a grid row", 331, 0, false},
+		{"a button", 340, 0, false},
+	} {
+		row, outline := voOutlineRow(tr, by(c.from))
+		if (row >= 0) != c.inOutline {
+			t.Errorf("%s: voOutlineRow = %d, %d; in an outline %v", c.name, row, outline, c.inOutline)
+			continue
+		}
+		if row < 0 {
+			continue
+		}
+		got := voOutlineParent(tr, row, outline)
+		want := -1
+		if c.parent != 0 {
+			want = by(c.parent)
+		}
+		if got != want {
+			t.Errorf("%s: parent %d, want %d", c.name, got, want)
+		}
+	}
+	// The start: a node the cursor is on inside its item (a nested tree
+	// item inside its parent's leaf item), else the item; never from the
+	// tree itself.
+	if got := voOutlineStart(tr, by(311), []int{by(340), by(313)}); got != by(313) {
+		t.Errorf("voOutlineStart in Sales = %d, want Q1's %d", got, by(313))
+	}
+	if got := voOutlineStart(tr, by(310), []int{by(313)}); got != by(310) {
+		t.Errorf("voOutlineStart on the tree = %d, want the tree", got)
+	}
+	if got := voOutlineStart(tr, -1, []int{by(313)}); got != -1 {
+		t.Errorf("voOutlineStart with no item = %d", got)
+	}
+}

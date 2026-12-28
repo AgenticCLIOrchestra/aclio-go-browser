@@ -80,7 +80,7 @@ func TestVONumPadCommands(t *testing.T) {
 	for base, want := range map[string][2]string{
 		"Clear": {"VO+Shift+Fn+F5", "VoiceOver cursor to mouse"}, "NumpadEqual": {"VO+Fn+Command+F5", "Mouse to VoiceOver cursor"},
 		"NumpadDivide": {"VO+Shift+Fn+F4", "VoiceOver cursor to keyboard"}, "NumpadMultiply": {"VO+Fn+Command+F4", "Keyboard to VoiceOver cursor"},
-		"Numpad7": {"", "Move to parent row"}, "Numpad9": {"", "Jump to header"},
+		"Numpad7": {"VO+Command+Backslash", "Move to parent row"}, "Numpad9": {"", "Jump to header"},
 	} {
 		if c := voNumPadCommands[voNumPadShift][base]; c.key != want[0] || c.what != want[1] {
 			t.Errorf("Shift+%s: %+v, want %v", base, c, want)

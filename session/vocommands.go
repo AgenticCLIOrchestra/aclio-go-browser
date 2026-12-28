@@ -269,8 +269,12 @@ func voRunCommand(a *announcer, c voCommand) (*string, error) {
 		// A table command runs only on a table cell (VO+R off a table does
 		// nothing); the Text row of VO+C / VO+C+C reads the character even
 		// on a cell.
-		if voTableCommands[c.desc] && !voCursorOnCell(a) {
-			s := "The VoiceOver cursor isn't on a table cell: this table command did nothing (" + c.desc + "). " + voHandled
+		if voTableCommands[c.desc] && !voCursorOnTableKey(a, c.desc) {
+			where := "a table cell"
+			if c.desc == voOutlineParentDesc {
+				where = "a tree item or a treegrid row or cell" // voutline.go
+			}
+			s := "The VoiceOver cursor isn't on " + where + ": this table command did nothing (" + c.desc + "). " + voHandled
 			return &s, nil
 		}
 		if c.category == "Text" && a.vo != nil {

@@ -257,6 +257,9 @@ var voTableCommands = map[string]bool{
 	"Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column": true,
 	"Read row and column numbers in a table":                          true,
 	"Read the number of columns and rows (the dimensions) in a table": true,
+	// VO-Command-Backslash's in an outline (mchlp2723; voutline.go): said
+	// on an outline row rather than a table cell (voCursorOnTableKey).
+	voOutlineParentDesc: true,
 }
 
 // voCommandDocIn is voCommandDoc with the VoiceOver cursor on a table cell
@@ -492,15 +495,16 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 	// for (VO-Fn-Left Arrow as VO-Home: voCommandID). A Quick Nav key, while
 	// Quick Nav is on, is described as its command.
 	// On a table cell a key doing a table command there (VO-C, VO-C-C) is
-	// described as it (voTableCommands); the tree is read only for such a
-	// key.
+	// described as it (voTableCommands), and VO-Command-Backslash on an
+	// outline row; the tree is read only for such a key.
 	name := voKeyName(k)
 	doc := voCommandDoc(k)
 	inTable := false
 	off, _ := voDoubleCommandIn(raw, false)
 	on, _ := voDoubleCommandIn(raw, true)
-	if voCommandDocIn(k, true) != doc || on.desc != off.desc {
-		inTable = voCursorOnCell(a)
+	if in := voCommandDocIn(k, true); in != doc || on.desc != off.desc {
+		// VO-Command-Backslash's on an outline row, the others' on a cell.
+		inTable = voCursorOnTableKey(a, in)
 	}
 	doc = voCommandDocIn(k, inTable)
 	if doc == "" {

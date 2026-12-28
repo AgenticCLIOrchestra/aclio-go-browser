@@ -1063,7 +1063,10 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		ctx := voFocusContext(cur)
 		tree, nested, inTree := voOutlineOf(cur)
 		if inTree {
-			if voToAncestorRow(cur, prev) {
+			if voToAncestorRow(cur, prev) && !w.cursor {
+				// The page moved focus to the parent row. The VoiceOver
+				// cursor jumping there (VO-Command-Backslash) reads it as
+				// it reads any item it lands on.
 				return voAncestorExpansion(cur, prev)
 			}
 			// VoiceOver says nothing of the tree or of anything in it as

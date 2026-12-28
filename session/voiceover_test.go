@@ -1332,6 +1332,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+C+C", "Interaction", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column"},
 		{"VO+Shift+T", "Interaction", "Read row and column numbers in a table"},
 		{"VO+Shift+T+T", "Interaction", "Read the number of columns and rows (the dimensions) in a table"},
+		{"VO+Command+Backslash", "Interaction", "Jump to the parent level of the current cell"},
 		{"VO+Shift+ArrowRight", "Interaction", "Navigate without automatically interacting with a group on a webpage"},
 		{"VO+~", "Interaction", "Resize a window"},
 		{"VO+`", "Interaction", "Move a window"},
@@ -1389,6 +1390,10 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+C+C", "Read the contents of a table column from the location of the VoiceOver cursor to the bottom of the column", "Read the character at the cursor phonetically", true},
 		{"VO+R+R", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row", "Read the contents of a table row from the location of the VoiceOver cursor to the end of the row", true},
 		{"VO+Shift+T+T", "Read the number of columns and rows (the dimensions) in a table", "Read the number of columns and rows (the dimensions) in a table", true},
+		// On an outline row (voCursorOnTableKey) VO-Command-Backslash is the
+		// tables page's, elsewhere the Finder's parent folder.
+		{"VO+Command+Backslash", "Jump to the parent level of the current cell", "Jump back to a parent folder", false},
+		{`VO+Command+\`, "Jump to the parent level of the current cell", "Jump back to a parent folder", false},
 	} {
 		in, off := voCommandDocIn(parseKey(c.key), true), voCommandDocIn(parseKey(c.key), false)
 		if c.pressedTwice {

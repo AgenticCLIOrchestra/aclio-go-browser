@@ -146,3 +146,151 @@ func TestE2EVoiceOverOutlineRows(t *testing.T) {
 		}
 	}
 }
+
+// outlineParentPage is outlinePage with Sales open, a treegrid of
+// aria-level rows, Docs > Notes > Draft, then Media, and the page's
+// keydowns recorded (takePageKeys).
+const outlineParentPage = outlinePage + `
+<table role="treegrid" aria-label="Files">
+  <tr role="row" id="docs" aria-level="1" aria-expanded="true" tabindex="-1"><td role="gridcell">Docs</td></tr>
+  <tr role="row" id="notes" aria-level="2" aria-expanded="true" tabindex="-1"><td role="gridcell">Notes</td></tr>
+  <tr role="row" id="draft" aria-level="3" tabindex="-1"><td role="gridcell">Draft</td></tr>
+  <tr role="row" id="media" aria-level="1" tabindex="-1"><td role="gridcell">Media</td></tr>
+</table>
+<script>
+document.getElementById('sales').setAttribute('aria-expanded', 'true');
+document.querySelector('#sales > [role=group]').hidden = false;
+window.keys = [];
+addEventListener('keydown', (e) => window.keys.push(e.key), true);
+</script>`
+
+// VO+Command+Backslash in an outline ("Jump to the parent level of the
+// current cell", Apple's tables page): on a nested tree item or a treegrid
+// row of level 2 or more, the VoiceOver cursor goes to the parent row,
+// focusing it and saying it; on a top-level row it plays the boundary sound;
+// elsewhere the key still leaves the browser. NumPad Commander's Shift+7 does
+// the same, and keyboard help says Apple's words for the place. The key
+// reaches neither the page nor NVDA: NVDA hears only the focus change.
+func TestE2EVoiceOverOutlineParent(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, outlineParentPage), "/")
+	focus := func(sel string) {
+		t.Helper()
+		if err := b.active.Focus(sel); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+	}
+	active := func() string {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => document.activeElement.id || document.activeElement.tagName`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(string)
+	}
+	noHint := func(vo []string) []string {
+		return slices.DeleteFunc(vo, func(s string) bool { return strings.HasPrefix(s, "You are currently on") })
+	}
+	// jump presses key and checks the cursor landed on, and focused, row
+	// want, said with its name first.
+	jump := func(key, from, want, name string) {
+		t.Helper()
+		focus(from)
+		nvda, vo, results := browseStep(t, b, press(key))
+		vo = noHint(vo)
+		if active() != want || len(vo) == 0 || vo[0] != name || len(results) == 0 || !strings.Contains(results[len(results)-1], "jumped to the parent row") {
+			t.Errorf("%s on %s: focus on #%s, VoiceOver %q, results %q; want #%s said", key, from, active(), vo, results, want)
+		}
+		if len(nvda) == 0 || !slices.Contains(nvda, name) {
+			t.Errorf("%s on %s: NVDA %q; want the focus change on %s", key, from, nvda, name)
+		}
+	}
+	// boundary presses key on top-level row from: the boundary sound, the
+	// cursor and focus staying.
+	boundary := func(key, from string) {
+		t.Helper()
+		focus(from)
+		nvda, vo, results := browseStep(t, b, press(key))
+		if !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(nvda) != 0 || "#"+active() != from || len(results) == 0 || !strings.Contains(results[len(results)-1], "top-level row") {
+			t.Errorf("%s on %s: VoiceOver %q, NVDA %q, focus #%s, results %q; want the boundary sound", key, from, vo, nvda, active(), results)
+		}
+	}
+	const key = "VO+Command+Backslash"
+	jump(key, "#q1", "sales", "Sales")
+	jump(key, "#q2", "sales", "Sales")
+	boundary(key, "#sales")
+	boundary(key, "#finance")
+	jump(key, "#notes", "docs", "Docs")
+	jump(key, "#draft", "notes", "Notes")
+	boundary(key, "#docs")
+	boundary(key, "#media")
+
+	// Outside an outline the key still leaves the browser.
+	focus("button")
+	if nvda, vo, results := browseStep(t, b, press(key)); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "out of the browser, to the parent folder in the Finder") || active() != "BUTTON" {
+		t.Errorf("%s on a button: VoiceOver %q, NVDA %q, results %q", key, vo, nvda, results)
+	}
+
+	// Keyboard help: Apple's tables page's words on a tree item or treegrid
+	// row, the Finder's elsewhere.
+	browseStep(t, b, press("VO+K"))
+	for _, c := range []struct{ at, want string }{
+		{"#q1", "Jump to the parent level of the current cell"},
+		{"#notes", "Jump to the parent level of the current cell"},
+		{"button", "Jump back to a parent folder"},
+	} {
+		focus(c.at)
+		if nvda, vo, _ := browseStep(t, b, press(key)); !reflect.DeepEqual(vo, []string{"Control-Option-Command-Backslash", c.want}) || len(nvda) != 0 {
+			t.Errorf("keyboard help on %s: VoiceOver %q, NVDA %q; want %q", c.at, vo, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+
+	// NumPad Commander's Shift+7, "Move to parent row".
+	browseStep(t, b, press("VO+Clear"))
+	focus("#q1")
+	if _, vo, results := browseStep(t, b, press("Shift+Numpad7")); active() != "sales" || len(noHint(vo)) == 0 || noHint(vo)[0] != "Sales" || len(results) == 0 || !strings.HasPrefix(results[len(results)-1], "NumPad Commander, Shift+Numpad7 (Move to parent row): ") {
+		t.Errorf("Shift+Numpad7 on Q1: focus #%s, VoiceOver %q, results %q", active(), vo, results)
+	}
+	browseStep(t, b, press("VO+Clear"))
+
+	if ks := takePageKeys(t, b); len(ks) != 0 {
+		t.Errorf("the page got keydowns %v", ks)
+	}
+}
+
+// outlineActivePage is a tree using aria-activedescendant, P1 > C1, then P2,
+// with C1 active.
+const outlineActivePage = `<ul role="tree" id="at" tabindex="0" aria-label="T" aria-activedescendant="c1">
+  <li role="treeitem" id="p1" aria-expanded="true">P1<ul role="group"><li role="treeitem" id="c1">C1</li></ul></li>
+  <li role="treeitem" id="p2">P2</li>
+</ul>`
+
+// A tree using aria-activedescendant: the focused element is the tree, and
+// the cursor is on its active descendant, so the key jumps from there; at
+// the window level the key still leaves the browser.
+func TestE2EVoiceOverOutlineParentActiveDescendant(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, outlineActivePage), "/")
+	if err := b.active.Focus("#at"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	_, _, results := browseStep(t, b, press("VO+Command+Backslash"))
+	if len(results) == 0 || strings.Contains(results[len(results)-1], "out of the browser") || !strings.Contains(results[len(results)-1], "P1") {
+		t.Errorf("key on the active descendant: results %q; want a jump to P1", results)
+	}
+	if _, vo, results := browseStep(t, b, press("VO+Command+Backslash")); len(vo) != 1 || vo[0] != voSoundBoundary || len(results) == 0 || !strings.Contains(results[len(results)-1], "top-level row") {
+		t.Errorf("second press on P1: VoiceOver %q, results %q; want the boundary sound and a top-level row", vo, results)
+	}
+	browseStep(t, b, press("VO+K"))
+	if _, vo, _ := browseStep(t, b, press("VO+Command+Backslash")); len(vo) < 2 || vo[1] != "Jump to the parent level of the current cell" {
+		t.Errorf("keyboard help on the active descendant: VoiceOver %q", vo)
+	}
+	browseStep(t, b, press("Escape"))
+	browseStep(t, b, press("VO+Shift+Escape"))
+	if _, _, results := browseStep(t, b, press("VO+Command+Backslash")); len(results) == 0 || !strings.Contains(results[len(results)-1], "out of the browser") {
+		t.Errorf("key at the window level: results %q; want the Finder's answer", results)
+	}
+}
