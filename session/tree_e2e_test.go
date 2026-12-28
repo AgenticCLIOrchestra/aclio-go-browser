@@ -150,11 +150,6 @@ func TestE2EVoiceOverOutlineRows(t *testing.T) {
 // outlineParentPage is outlinePage with Sales open, a treegrid of
 // aria-level rows, Docs > Notes > Draft, then Media, and the page's
 // keydowns recorded (takePageKeys).
-const outlineActivePage = `<ul role="tree" id="at" tabindex="0" aria-label="T" aria-activedescendant="c1">
-  <li role="treeitem" id="p1" aria-expanded="true">P1<ul role="group"><li role="treeitem" id="c1">C1</li></ul></li>
-  <li role="treeitem" id="p2">P2</li>
-</ul>`
-
 const outlineParentPage = outlinePage + `
 <table role="treegrid" aria-label="Files">
   <tr role="row" id="docs" aria-level="1" aria-expanded="true" tabindex="-1"><td role="gridcell">Docs</td></tr>
@@ -264,6 +259,13 @@ func TestE2EVoiceOverOutlineParent(t *testing.T) {
 		t.Errorf("the page got keydowns %v", ks)
 	}
 }
+
+// outlineActivePage is a tree using aria-activedescendant, P1 > C1, then P2,
+// with C1 active.
+const outlineActivePage = `<ul role="tree" id="at" tabindex="0" aria-label="T" aria-activedescendant="c1">
+  <li role="treeitem" id="p1" aria-expanded="true">P1<ul role="group"><li role="treeitem" id="c1">C1</li></ul></li>
+  <li role="treeitem" id="p2">P2</li>
+</ul>`
 
 // A tree using aria-activedescendant: the focused element is the tree, and
 // the cursor is on its active descendant, so the key jumps from there; at
