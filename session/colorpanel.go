@@ -158,6 +158,15 @@ func colorPanelCommitHex(jd *jsDialog) bool {
 	return true
 }
 
+// colorPanelLiveNote says the colour input got a colour a focus change just
+// applied (leaving the Hex Color # field), or nothing.
+func colorPanelLiveNote(jd *jsDialog) string {
+	if jd.colorLive == "" {
+		return ""
+	}
+	return fmt.Sprintf(" The colour input got %s at once, firing input.", jd.colorLive)
+}
+
 // colorPanelClosed is what closing the Colors panel reports, after its key.
 func colorPanelClosed(jd *jsDialog) string {
 	if hex := colorChooserHex(jd); hex != jd.colorStart {
@@ -197,7 +206,7 @@ func colorPanelKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept,
 		}
 		colorPanelFocus(a, jd, ctrls[i])
 		sayJSDialogVO(a, jd)
-		return "The Colors panel: focus moved.", false, false
+		return "The Colors panel: focus moved." + colorPanelLiveNote(jd), false, false
 	case jd.focus == colorHex && bare && !k.shift && k.base == "Enter":
 		text := string(jd.text)
 		if !colorPanelCommitHex(jd) {
@@ -253,9 +262,9 @@ func colorPanelVOSpace(a *announcer, jd *jsDialog, c jsControl) string {
 		sayJSDialogVO(a, jd)
 	}
 	if c == colorHex {
-		return fmt.Sprintf("VoiceOver focused the Colors panel's %s field, its text selected: type six hex digits, then Return.", colorPanelHexLabel)
+		return fmt.Sprintf("VoiceOver focused the Colors panel's %s field, its text selected: type six hex digits, then Return.", colorPanelHexLabel) + colorPanelLiveNote(jd)
 	}
-	return fmt.Sprintf("VoiceOver's cursor is on the Colors panel's %s slider, which has focus: ArrowRight / ArrowUp raise it, ArrowLeft / ArrowDown lower it.", colorPanelSliderLabels[max(colorField(c), 0)])
+	return fmt.Sprintf("VoiceOver's cursor is on the Colors panel's %s slider, which has focus: ArrowRight / ArrowUp raise it, ArrowLeft / ArrowDown lower it.", colorPanelSliderLabels[max(colorField(c), 0)]) + colorPanelLiveNote(jd)
 }
 
 // applyColorLive gives the colour input the colour a key just chose in the

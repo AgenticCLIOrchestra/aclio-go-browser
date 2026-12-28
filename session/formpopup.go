@@ -1127,7 +1127,7 @@ const formPopupJS = `(() => {
     // ColorInputType::DidChooseColor).
     pickColor: (value) => {
       const el = colorFor;
-      if (typeof value !== 'string' || !el || !el.isConnected || el.value === value) return false;
+      if (typeof value !== 'string' || !el || !el.isConnected || el.matches(':disabled') || el.value === value) return false;
       el.value = value;
       fireInput(el);
       return true;

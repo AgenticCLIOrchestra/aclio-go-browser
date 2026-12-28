@@ -1120,7 +1120,11 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
 			noteItemHint(a, fe)
 		}
-		return fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what), false, false
+		note := ""
+		if color && jd.mac {
+			note = colorPanelLiveNote(jd)
+		}
+		return fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what) + note, false, false
 	case plain && k.base == "Space":
 		it := items[jd.voCursor]
 		switch {
