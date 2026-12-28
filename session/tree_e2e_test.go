@@ -281,6 +281,9 @@ func TestE2EVoiceOverOutlineParentActiveDescendant(t *testing.T) {
 	if len(results) == 0 || strings.Contains(results[len(results)-1], "out of the browser") || !strings.Contains(results[len(results)-1], "P1") {
 		t.Errorf("key on the active descendant: results %q; want a jump to P1", results)
 	}
+	if _, vo, results := browseStep(t, b, press("VO+Command+Backslash")); len(vo) != 1 || vo[0] != voSoundBoundary || len(results) == 0 || !strings.Contains(results[len(results)-1], "top-level row") {
+		t.Errorf("second press on P1: VoiceOver %q, results %q; want the boundary sound and a top-level row", vo, results)
+	}
 	browseStep(t, b, press("VO+K"))
 	if _, vo, _ := browseStep(t, b, press("VO+Command+Backslash")); len(vo) < 2 || vo[1] != "Jump to the parent level of the current cell" {
 		t.Errorf("keyboard help on the active descendant: VoiceOver %q", vo)
