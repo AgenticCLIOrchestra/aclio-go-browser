@@ -2271,7 +2271,7 @@ func TestVoRotorEnabled(t *testing.T) {
 		t.Errorf("rotor set to %q: %q", set, got)
 	}
 	for _, l := range preset.VoiceOverRotorListsAll() {
-		if def, ok := voRotorLists[l]; !ok || def.name != l || (def.match == nil && def.node == nil) == !def.text || (def.node == nil) != (def.item == nil) {
+		if def, ok := voRotorLists[l]; !ok || def.name != l || (def.match == nil && def.node == nil) == !def.text || (def.node == nil && def.item != nil) {
 			t.Errorf("list %q: definition %+v", l, def)
 		}
 	}
@@ -2301,6 +2301,59 @@ func TestVoRotorEnabled(t *testing.T) {
 	}
 	if l := voRotorLists[preset.VoiceOverRotorLines]; !l.text || !l.lines {
 		t.Errorf("Lines %+v, want a text list by line", l)
+	}
+	// Headings, Links, Landmarks and Form Controls match as Chromium's
+	// heading, link, landmark and control search predicates.
+	field := func(role, name string) preset.BrowseField { return preset.BrowseField{Role: role, Name: name} }
+	headings := voRotorLists[preset.VoiceOverRotorHeadings].match
+	if !headings(field("heading", "")) || !headings(field("doc-subtitle", "")) || headings(field("paragraph", "")) {
+		t.Error("Headings doesn't match ui::IsHeading")
+	}
+	links := voRotorLists[preset.VoiceOverRotorLinks].match
+	for _, r := range []string{"link", "doc-backlink", "doc-biblioref", "doc-glossref", "doc-noteref"} {
+		if !links(field(r, "")) {
+			t.Errorf("Links doesn't list a %s", r)
+		}
+	}
+	if links(field("button", "")) || nonVisited(field("doc-noteref", "")) {
+		t.Error("Links lists a button, or Non-Visited Links a doc-noteref")
+	}
+	landmarks := voRotorLists[preset.VoiceOverRotorLandmarks].match
+	for _, f := range []preset.BrowseField{field("application", ""), field("article", ""), field("form", ""), field("region", "News"), field("banner", ""), field("main", "")} {
+		if !landmarks(f) {
+			t.Errorf("Landmarks doesn't list %+v", f)
+		}
+	}
+	for _, f := range []preset.BrowseField{field("region", ""), field("sectionheader", ""), field("group", "Tools")} {
+		if landmarks(f) {
+			t.Errorf("Landmarks lists %+v", f)
+		}
+	}
+	// The cursor's landmarks and the auto web spots keep a form with a name alone.
+	if voLandmark(field("form", "")) || voLandmark(field("article", "")) || voAutoWebSpot(field("form", "")) {
+		t.Error("an unnamed form or an article is a landmark to the cursor")
+	}
+	controls := voRotorLists[preset.VoiceOverRotorFormControls]
+	node := func(f preset.BrowseField, focusable bool) vbufNode {
+		var ax cdpAXNode
+		if focusable {
+			ax = withAXProp(t, ax, "focusable", true)
+		}
+		return vbufNode{field: f, ax: ax}
+	}
+	color := field("button", "")
+	color.ChromeRole = "ColorWell"
+	buf := &vbuf{nodes: []vbufNode{
+		node(field("tab", ""), false), node(field("menuitem", ""), false), node(field("scrollbar", ""), false),
+		node(field("tree", ""), false), node(field("treeitem", ""), false), node(field("treegrid", ""), false),
+		node(color, false), node(field("generic", ""), true), node(field("heading", ""), true),
+		node(field("generic", ""), false), node(field("link", ""), true), node(field("doc-noteref", ""), true),
+		node(field("iframe", ""), true), node(field("RootWebArea", ""), true), node(field("paragraph", ""), false),
+	}}
+	for n := range buf.nodes {
+		if got, want := voRotorMatches(buf, n, controls), n < 9; got != want {
+			t.Errorf("Form Controls lists %+v (focusable %v): %v, want %v", buf.nodes[n].field, axBool(buf.nodes[n].ax, "focusable"), got, want)
+		}
 	}
 	for _, l := range []preset.VoiceOverRotorList{preset.VoiceOverRotorNonVisitedLinks, preset.VoiceOverRotorAutoWebSpots, preset.VoiceOverRotorLines} {
 		if slices.Contains(preset.VoiceOverRotorDefault(), l) {

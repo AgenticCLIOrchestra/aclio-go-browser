@@ -555,6 +555,37 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"The More page has 1 non-visited link 1 auto web spot 2 lines"}) {
 		t.Errorf("VO+Shift+I: VoiceOver %q, want the new lists counted", vo)
 	}
+	// Landmarks, Form Controls and Links hold what Chromium's landmark,
+	// control and link search predicates find (an article, an unnamed form,
+	// a role="application"; a <summary>, a focusable <div>, a tab, a colour
+	// input; a doc-noteref), and the summary counts them; the unnamed
+	// <section> isn't a landmark, nor are the article and the form web spots.
+	b = openAnnouncing(t, pageServer(t, chromiumRotorPage), "/")
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"The Search keys page has 1 header 1 link 1 window spot 4 form controls 3 landmarks 1 web spot 1 article"}) {
+		t.Errorf("VO+Shift+I on Chromium's lists: VoiceOver %q", vo)
+	}
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorLandmarks, preset.VoiceOverRotorFormControls, preset.VoiceOverRotorLinks})
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+U", []string{"Landmarks menu", "Story text article"}, "3 items"},
+		{"ArrowDown", []string{"Signup text form"}, "item 2 of 3"},
+		{"ArrowDown", []string{"Editor application"}, "item 3 of 3"},
+		{"ArrowRight", []string{"Form Controls menu", "More summary"}, "4 items"},
+		{"ArrowDown", []string{"Card"}, "item 2 of 4"},
+		{"ArrowDown", []string{"First tab tab"}, "item 3 of 4"},
+		{"ArrowDown", []string{"Colour color well"}, "item 4 of 4"},
+		{"ArrowRight", []string{"Links menu", "1 note reference"}, "1 item"},
+		{"Escape", nil, "closed without moving"},
+		{"VO+Shift+I", []string{"The Search keys page has 3 landmarks 4 form controls 1 link"}, "statistics"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.want) || len(nvda) != 0 || len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("%s on Chromium's lists: VoiceOver %q (NVDA %q), results %q; want %q, %q", c.key, vo, nvda, results, c.want, c.result)
+		}
+	}
 }
 
 // VoiceOver's Navigate webpages by Grouping items: VO+ArrowRight reads each

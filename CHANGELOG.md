@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.452.0] - 2026-12-29
+
+### Changed
+- VoiceOver's rotor lists Headings, Links, Form Controls and Landmarks now hold what Chrome answers to VoiceOver's search keys (`PredicateForSearchKey` in Chromium's `ui/accessibility/platform/browser_accessibility_cocoa.mm`, with the predicates of `one_shot_accessibility_tree_search.cc` and the role sets of `ui/accessibility/ax_role_properties.cc`; high confidence that Chrome's predicates are these). VO+Command+ArrowUp / ArrowDown, VO+ArrowUp / ArrowDown in DOM mode, arrow-key Quick Nav's Up / Down, the trackpad rotor, single-key Quick Nav's C and W, the find commands VO+Command+H, J and L, the webpage summary and VO+Shift+I follow them. The items keep their wording, and the default rotor order is unchanged
+  - Form Controls is `AXControlSearchKey`'s `AccessibilityControlPredicate`: a control (`ui::IsControl`), now with menu items, tabs, scroll bars, trees, tree items and tree grids, or any focusable element that isn't a link, an iframe or the page (a `<div tabindex=0>`, a focusable heading or cell; a scroller reached only by Tab isn't, as Chrome flags it focusable only while a screen reader runs). Colour, date and time inputs and a `<summary>` were already listed. Medium confidence that VoiceOver's list uses this search key
+  - Landmarks is `AccessibilityLandmarkPredicate`: an article, a role="application" and a form are listed named or not; a `<section>` or role="region" without a name (Chromium's `kSectionWithoutName`) still isn't. Medium confidence. The cursor's landmarks (the "end of …" stops, hints and focus speech), the auto web spots, Web Spots, Window Spots and VO+Command+N keep `preset.VoiceOverLandmark`
+  - Links is `ui::IsLink`: links and `doc-backlink`, `doc-biblioref`, `doc-glossref` and `doc-noteref`. Visited and Non-Visited Links still test plain links alone
+  - Headings is `ui::IsHeading`: headings and `doc-subtitle`s. A `doc-subtitle` has no level, so the heading levels don't find it; on Headings, "Heading not found" counts it as a heading
+  - NVDA's Elements List and quick navigation are unchanged
+- Tests: `TestE2EVoiceOverRotor` and `TestE2EVoiceOverWebRotor` have a page with an article, an unnamed form, a role="application", an unnamed `<section>`, a `<summary>`, a `<div tabindex=0>`, a tab, a colour input and a doc-noteref, through VO+U, VO+Command+ArrowUp / ArrowDown, single-key C and W and VO+Shift+I. `TestE2EVoiceOverFindChromiumLists` runs VO+Command+J, L and H over the same page. `TestVoRotorEnabled` checks each list's matcher. README and `agent/SCREEN_READER.md` describe what each list holds
+
 ## [0.451.0] - 2026-12-29
 
 ### Added
@@ -6363,6 +6374,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.452.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.451.0...v0.452.0
 [0.451.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.450.0...v0.451.0
 [0.450.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.449.0...v0.450.0
 [0.449.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.448.0...v0.449.0

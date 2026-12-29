@@ -245,7 +245,7 @@ type Preset struct {
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles); may add Visited Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions, Non-Visited Links, Auto Web Spots, Lines
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Window Spots, Form Controls, Tables, Landmarks, Frames, Web Spots, Articles); may add Visited Links, Images, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions, Non-Visited Links, Auto Web Spots, Lines. Headings, Links, Form Controls and Landmarks hold what Chromium's heading, link, control and landmark search predicates find (doc-subtitles; DPUB links; any focusable non-link; articles, applications and forms named or not)
     VoiceOverCommands []preset.VoiceOverCommandAssignment // Commands > "Command set" at User: commands (by their Commands menu description, "Open the VoiceOver rotor", "Find the next heading"; an earlier one, "Open the rotor", still works) given a VO key ("key", "VO+Shift+Y"), an Option-key command ("optionKey", "Option+J"), a Quick Nav key ("quickNav", "y", "Shift+ArrowUp", "ArrowLeft+ArrowDown") or a modified gesture ("trackpad", "Command+flickRight"); nil is Built-in
     VoiceOverQuickNavTypingOff bool // Commands > Quick Nav > "Always allow typing in text fields" off: with single-key Quick Nav on, a character key in a focused text field is Quick Nav's unless VoiceOver interacts with the field (on by default, low confidence)
     VoiceOverQuickNavLeftRight preset.VoiceOverQuickNavLeftRight // Commands > Quick Nav > "Left and right arrow keys": "arrow" (default, low confidence: toggle arrow-key Quick Nav), "single", "both", "nothing"
@@ -6128,6 +6128,41 @@ separate program). Everything below is spoken by VoiceOver alone.
     names it among the rotor's lists ("such as Window Spots, Headings, or Audio Graphs") but not where it sits: it is placed
     after Links, where Apple's webpage summary example has it ("52 links 8 window spots 1 form control"; low confidence).
   - Both are counted by the webpage summary and VO+Shift+I when the rotor has them ("… 8 window spots …").
+  - **Headings, Links, Form Controls and Landmarks** hold what Chrome answers to VoiceOver's search keys
+    (`PredicateForSearchKey` in Chromium's
+    [`browser_accessibility_cocoa.mm`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_cocoa.mm),
+    with the predicates of
+    [`one_shot_accessibility_tree_search.cc`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/one_shot_accessibility_tree_search.cc)
+    and the role sets of
+    [`ax_role_properties.cc`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/ax_role_properties.cc);
+    high confidence that Chrome's predicates are these):
+    - **Headings** (`AccessibilityHeadingPredicate`, `ui::IsHeading`): headings and `doc-subtitle`s. A `doc-subtitle`
+      has no level, so the heading levels (a digit in the menu, single-key 1–6) don't find it. A `<summary>` counts
+      only behind a Chromium feature flag, so it isn't listed.
+    - **Links** (`AccessibilityLinkPredicate`, `ui::IsLink`): links and the DPUB link roles `doc-backlink`,
+      `doc-biblioref`, `doc-glossref` and `doc-noteref` ("1 note reference"). Visited Links and Non-Visited Links keep
+      Chromium's own predicates, which test `kLink` alone.
+    - **Form Controls**: VoiceOver has no form control search key of its own, so this is `AXControlSearchKey`,
+      `AccessibilityControlPredicate` (medium confidence that VoiceOver's list uses it): a control (`ui::IsControl`:
+      buttons, toggle and pop-up buttons, checkboxes, radio buttons, switches, text and search fields, combo boxes,
+      `<select>`s, list boxes, sliders, spin buttons, scroll bars, menu items (plain, checkbox and radio), tabs, trees,
+      tree grids and tree items, colour, date and time inputs, and a `<summary>`), or any focusable element that isn't a
+      link, an iframe or the page itself: a `<div tabindex=0>` ("Card"), a focusable heading or cell. A
+      scroller reached only by Tab isn't listed: Chrome flags it focusable only while a screen reader is running.
+      Single-key Quick Nav's C and VO+Command+J find the same; VO+Command+H and VO+Command+L follow the Headings and
+      Links lists too.
+    - **Landmarks** (`AXLandmarkSearchKey`, `AccessibilityLandmarkPredicate`; medium confidence that VoiceOver's list
+      uses it): banner, complementary, content information, main, navigation and search, and an article, a
+      role="application" and a form, named or not ("Story text article", "Signup text form", "Editor application"); a
+      `<section>` or role="region" only with a name, an unnamed one being Chromium's `kSectionWithoutName` (medium
+      confidence on how Blink maps an unnamed form and region). Single-key Quick Nav's W finds the same. Reading
+      through landmarks with the cursor (the "end of …" stops, hints and focus speech), the auto web spots, Web Spots and
+      Window Spots keep Chromium's landmark subroles instead, where a form is one only with a name and an article and an
+      application aren't.
+
+    VO+Command+ArrowUp / ArrowDown, VO+ArrowUp / ArrowDown in DOM mode, arrow-key Quick Nav's Up / Down, the trackpad
+    rotor, the webpage summary and VO+Shift+I use these lists too. NVDA's Elements List and quick navigation are
+    separate and unchanged.
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
