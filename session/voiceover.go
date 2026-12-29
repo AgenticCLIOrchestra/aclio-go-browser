@@ -6658,7 +6658,7 @@ const voAllLinesJS = `(function () {
   const out = [];
   const w = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (/^[\t\n\v\f\r \u1680\u2000-\u200A\u2028\u2029\u205F\u3000]*$/.test(n.data)) continue;
+    if (/^[\t\n\v\f\r \u1680\u2000-\u200A\u2028\u205F\u3000]*$/.test(n.data)) continue;
     out.push(f.call(n) || []);
   }
   return out;
