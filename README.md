@@ -1623,7 +1623,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
   word (Chromium's spelling marker), Q blockquote, W blockquote of the same level, D a different kind of item
   (its role), S the same kind; B / I / U bold / italic / underlined text, C / K / O a style / colour / font change.
-  B, I and U find each item the cursor stops on whose own computed style is bold (weight from 600), italic or
+  B, I and U find each item the cursor stops on whose own computed style is bold (weight 700), italic or
   underlined, an element or text, as Chrome's `AccessibilityTextStyleBoldPredicate` / `Italic` / `Underline` do
   (`node->HasTextStyle(kBold)`; Blink's `SerializeStyleAttributes` in `ax_object.cc` sets `kTextStyle` on every node
   from its own style, not compared with its parent's): a bold-by-default `<h2>` is found and said as the cursor says

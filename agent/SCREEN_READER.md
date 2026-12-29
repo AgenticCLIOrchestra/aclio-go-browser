@@ -191,7 +191,7 @@ an svg, a named <video> or a <canvas>, as Images holds, except a graphic inside 
 as VO+Command+Q does, since Chrome ignores the "same level" part; single-key
 B a button or a switch, as Buttons holds.
 VO+Command+B / I / U find each item the cursor stops on, element or text,
-whose own computed style is bold (weight from 600), italic or underlined, as
+whose own computed style is bold (weight 700), italic or underlined, as
 Chrome's AccessibilityTextStyleBoldPredicate / Italic / Underline do
 (node->HasTextStyle, in one_shot_accessibility_tree_search.cc; Blink's
 SerializeStyleAttributes in ax_object.cc sets kTextStyle on every node from

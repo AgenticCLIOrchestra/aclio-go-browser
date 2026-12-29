@@ -2421,6 +2421,9 @@ func TestVoHasTextStyle(t *testing.T) {
 		id["21"]: {}, id["31"]: bold, id["71"]: bold, id["72"]: bold, id["73"]: bold, id["74"]: italic, id["91"]: under,
 	}
 	els := map[int]preset.TextFormat{id["2"]: {}, id["3"]: bold, id["7"]: {}, id["9"]: under}
+	for k, f := range formats { // a text node's style is its parent's, from the same reader
+		els[k] = f
+	}
 	buf := vbufFromNodesFor(nodes, pageDOM{formats: formats}, nil, false, true)
 	found := func(name string) []string {
 		var out []string
@@ -2436,10 +2439,9 @@ func TestVoHasTextStyle(t *testing.T) {
 			t.Errorf("VO+Command+%s finds %q, want %q", strings.ToUpper(name), got, want)
 		}
 	}
-	// Without the elements' styles the heading isn't bold; its text still
-	// isn't a stop.
-	if got := slices.DeleteFunc(slices.Clone(buf.order), func(n int) bool { return !voHasTextStyle(buf, nil, n, "b") }); len(got) != 2 {
-		t.Errorf("without element styles, bold finds %d items, want the two runs", len(got))
+	// Without the styles (the reader failed), nothing is found.
+	if got := slices.DeleteFunc(slices.Clone(buf.order), func(n int) bool { return !voHasTextStyle(buf, nil, n, "b") }); len(got) != 0 {
+		t.Errorf("without styles, bold finds %d items, want none", len(got))
 	}
 	// NVDA's buffer keeps its text formats alone: no element has one.
 	for i, vn := range vbufFromNodes(nodes, pageDOM{formats: formats}, nil).nodes {

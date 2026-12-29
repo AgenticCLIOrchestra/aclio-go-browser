@@ -2864,7 +2864,7 @@ var voFindKeys = map[string]voFindKey{
 	"v": {"visited link", false}, "p": {"plain text", false}, "e": {"misspelled word", false},
 	"q": {"blockquote", false}, "w": {"blockquote of the same level", false},
 	"d": {"different item", false}, "s": {"item of the same type", false},
-	"b": {"bold text", true}, "i": {"italic text", true}, "u": {"underlined text", true},
+	"b": {"bold text", false}, "i": {"italic text", false}, "u": {"underlined text", false},
 	"c": {"style change", false}, "k": {"colour change", false}, "o": {"font change", false},
 }
 
@@ -3257,22 +3257,14 @@ func voAncestor(buf *vbuf, n int, role string) int {
 // predicates match (AccessibilityTextStyleBoldPredicate and the others in
 // Chromium's one_shot_accessibility_tree_search.cc: node->HasTextStyle,
 // which Blink sets on every node whose computed style has it, whatever the
-// text before it). A text node's style is its formatting (vbufNode.format),
-// an element's from els, by backendDOMNodeId (elementStylesOf).
+// text before it). The style, an element's or a text node's (its parent's, as
+// in Blink), is from els, by backendDOMNodeId (elementStylesOf).
 func voHasTextStyle(buf *vbuf, els map[int]preset.TextFormat, n int, name string) bool {
 	if !voStop(buf, n) {
 		return false
 	}
-	vn := buf.nodes[n]
-	f := vn.format
-	if vn.internal != "StaticText" {
-		e, ok := els[vn.ax.BackendNodeID]
-		if !ok {
-			return false
-		}
-		f = &e
-	}
-	if f == nil {
+	f, ok := els[buf.nodes[n].ax.BackendNodeID]
+	if !ok {
 		return false
 	}
 	switch name {

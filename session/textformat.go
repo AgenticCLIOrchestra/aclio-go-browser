@@ -135,16 +135,19 @@ func platformFontOf(s playwright.CDPSession, id int) string {
 	return best
 }
 
-// elementStylesJS is, for every element of the document in document order,
-// its text style as Blink serializes it into each node's kTextStyle
-// (SerializeStyleAttributes in Chromium's ax_object.cc, from the element's
-// own computed style, not compared with its parent's): [bold (weight from
-// 600, Blink's threshold), italic, underline (from ancestors too)], by the
-// same rules as formatJS.
+// elementStylesJS is, for every element of the document and every text node
+// that isn't all whitespace (CDP's DOM tree leaves those out), in document
+// order, its text style as Blink sets it in kTextStyle
+// (GetTextStyleAndTextDecorationStyle in Chromium's ax_node_object.cc):
+// [bold (weight exactly 700, kBoldWeightValue), italic (font-style italic, or
+// oblique, which Blink resolves to the italic slope), underline (from
+// ancestors too)]. A text node's is its parent element's, as in Blink.
 const elementStylesJS = `(() => {
   const out = [];
-  const w = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT);
-  for (let el = w.nextNode(); el; el = w.nextNode()) {
+  const memo = new Map();
+  const styleOf = el => {
+    let r = memo.get(el);
+    if (r) return r;
     const cs = getComputedStyle(el);
     let underline = false;
     for (let e = el; e; e = e.parentElement) {
@@ -152,15 +155,21 @@ const elementStylesJS = `(() => {
       if ((s.textDecorationLine || '').includes('underline')) { underline = true; break; }
       if (e !== el && (s.display.startsWith('inline-') || s.float !== 'none' || s.position === 'absolute' || s.position === 'fixed')) break;
     }
-    out.push([parseInt(cs.fontWeight, 10) >= 600, cs.fontStyle === 'italic', underline]);
+    r = [parseInt(cs.fontWeight, 10) === 700, cs.fontStyle === 'italic' || cs.fontStyle.startsWith('oblique'), underline];
+    memo.set(el, r);
+    return r;
+  };
+  const w = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.nodeType === 1) out.push(styleOf(n));
+    else if (/\S/.test(n.data) && n.parentElement) out.push(styleOf(n.parentElement));
   }
   return out;
 })()`
 
-// elementStylesOf is the text style of the document's elements
+// elementStylesOf is the text style of the document's elements and text nodes
 // (elementStylesJS: Bold, Italic and Underline alone), by backendDOMNodeId,
 // for VoiceOver's bold, italic and underline finds; none on any failure.
-// Text nodes' formatting is textFormatsOf's.
 func elementStylesOf(s playwright.CDPSession) map[int]preset.TextFormat {
 	var res struct {
 		Result struct {
@@ -180,34 +189,41 @@ func elementStylesOf(s playwright.CDPSession) map[int]preset.TextFormat {
 	if cdpSend(s, "DOM.getDocument", map[string]any{"depth": -1}, &doc) != nil {
 		return nil
 	}
-	els := domElements(doc.Root, nil)
-	if len(els) != len(res.Result.Value) {
+	ids := domStyled(doc.Root, nil)
+	if len(ids) != len(res.Result.Value) {
 		return nil // the page changed in between
 	}
-	styles := make(map[int]preset.TextFormat, len(els))
+	styles := make(map[int]preset.TextFormat, len(ids))
 	for i, v := range res.Result.Value {
-		styles[els[i]] = preset.TextFormat{Bold: v[0], Italic: v[1], Underline: v[2]}
+		styles[ids[i]] = preset.TextFormat{Bold: v[0], Italic: v[1], Underline: v[2]}
 	}
 	return styles
 }
 
-// domElements appends the backend ids of the elements of DOM.getDocument's
-// node raw to out, in document order, as a tree walker from the document
-// goes (domTexts).
-func domElements(raw json.RawMessage, out []int) []int {
+// domStyled appends the backend ids of the elements and of the text nodes
+// that aren't all whitespace of DOM.getDocument's node raw to out, in
+// document order, as a tree walker from the document goes (domTexts).
+func domStyled(raw json.RawMessage, out []int) []int {
 	var n struct {
 		BackendNodeID int               `json:"backendNodeId"`
 		NodeType      int               `json:"nodeType"`
+		NodeValue     string            `json:"nodeValue"`
 		Children      []json.RawMessage `json:"children"`
 	}
 	if json.Unmarshal(raw, &n) != nil {
 		return out
 	}
-	if n.NodeType == 1 {
+	switch n.NodeType {
+	case 1:
 		out = append(out, n.BackendNodeID)
+	case 3:
+		if jsTrim(n.NodeValue) != "" {
+			out = append(out, n.BackendNodeID)
+		}
+		return out
 	}
 	for _, c := range n.Children {
-		out = domElements(c, out)
+		out = domStyled(c, out)
 	}
 	return out
 }
