@@ -134,3 +134,80 @@ func platformFontOf(s playwright.CDPSession, id int) string {
 	}
 	return best
 }
+
+// elementStylesJS is, for every element of the document in document order,
+// its text style as Blink serializes it into each node's kTextStyle
+// (SerializeStyleAttributes in Chromium's ax_object.cc, from the element's
+// own computed style, not compared with its parent's): [bold (weight from
+// 600, Blink's threshold), italic, underline (from ancestors too)], by the
+// same rules as formatJS.
+const elementStylesJS = `(() => {
+  const out = [];
+  const w = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT);
+  for (let el = w.nextNode(); el; el = w.nextNode()) {
+    const cs = getComputedStyle(el);
+    let underline = false;
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if ((s.textDecorationLine || '').includes('underline')) { underline = true; break; }
+      if (e !== el && (s.display.startsWith('inline-') || s.float !== 'none' || s.position === 'absolute' || s.position === 'fixed')) break;
+    }
+    out.push([parseInt(cs.fontWeight, 10) >= 600, cs.fontStyle === 'italic', underline]);
+  }
+  return out;
+})()`
+
+// elementStylesOf is the text style of the document's elements
+// (elementStylesJS: Bold, Italic and Underline alone), by backendDOMNodeId,
+// for VoiceOver's bold, italic and underline finds; none on any failure.
+// Text nodes' formatting is textFormatsOf's.
+func elementStylesOf(s playwright.CDPSession) map[int]preset.TextFormat {
+	var res struct {
+		Result struct {
+			Value [][3]bool `json:"value"`
+		} `json:"result"`
+	}
+	if s == nil || cdpSend(s, "Runtime.evaluate", map[string]any{"expression": elementStylesJS, "returnByValue": true}, &res) != nil {
+		return nil
+	}
+	var out map[string]any
+	if cdpSend(s, "DOM.enable", map[string]any{}, &out) != nil {
+		return nil
+	}
+	var doc struct {
+		Root json.RawMessage `json:"root"`
+	}
+	if cdpSend(s, "DOM.getDocument", map[string]any{"depth": -1}, &doc) != nil {
+		return nil
+	}
+	els := domElements(doc.Root, nil)
+	if len(els) != len(res.Result.Value) {
+		return nil // the page changed in between
+	}
+	styles := make(map[int]preset.TextFormat, len(els))
+	for i, v := range res.Result.Value {
+		styles[els[i]] = preset.TextFormat{Bold: v[0], Italic: v[1], Underline: v[2]}
+	}
+	return styles
+}
+
+// domElements appends the backend ids of the elements of DOM.getDocument's
+// node raw to out, in document order, as a tree walker from the document
+// goes (domTexts).
+func domElements(raw json.RawMessage, out []int) []int {
+	var n struct {
+		BackendNodeID int               `json:"backendNodeId"`
+		NodeType      int               `json:"nodeType"`
+		Children      []json.RawMessage `json:"children"`
+	}
+	if json.Unmarshal(raw, &n) != nil {
+		return out
+	}
+	if n.NodeType == 1 {
+		out = append(out, n.BackendNodeID)
+	}
+	for _, c := range n.Children {
+		out = domElements(c, out)
+	}
+	return out
+}

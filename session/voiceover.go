@@ -2865,7 +2865,7 @@ var voFindKeys = map[string]voFindKey{
 	"q": {"blockquote", false}, "w": {"blockquote of the same level", false},
 	"d": {"different item", false}, "s": {"item of the same type", false},
 	"b": {"bold text", true}, "i": {"italic text", true}, "u": {"underlined text", true},
-	"c": {"style change", true}, "k": {"colour change", true}, "o": {"font change", true},
+	"c": {"style change", false}, "k": {"colour change", false}, "o": {"font change", false},
 }
 
 // voFind runs find command name from the VoiceOver cursor.
@@ -2915,8 +2915,15 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		// implement the "same level" part."), so W finds any blockquote, at any
 		// depth and from anywhere, as Q does (medium-high confidence).
 		match = role("blockquote")
-	case "p":
-		match = text
+	case "p", "c", "k", "o":
+		// Chrome has no predicate for NSAccessibilityPlainTextSearchKey,
+		// StyleChangeSearchKey, FontColorChangeSearchKey or FontChangeSearchKey
+		// (PredicateForSearchKey: nullptr, "TODO(dmazzoni): implement this."),
+		// and a search with no predicate matches every node that isn't
+		// invisible or ignored (OneShotAccessibilityTreeSearch::Matches): the
+		// next item of any kind, as VoiceOver's cursor stops on it.
+		// Medium-low confidence that VoiceOver passes that answer through.
+		match = func(n int) bool { return voStop(buf, n) }
 	case "e":
 		match = func(n int) bool {
 			return text(n) && len(voSpellingRuns(buf.nodes[n].marks)) > 0
@@ -2934,8 +2941,12 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		}
 		kind := voKind(buf, cur)
 		match = func(n int) bool { return voStop(buf, n) && (voKind(buf, n) == kind) == (name == "s") }
-	case "b", "i", "u", "c", "k", "o":
-		match = func(n int) bool { return text(n) && voFormatStart(buf, n, name) }
+	case "b", "i", "u":
+		// Chrome's AccessibilityTextStyleBoldPredicate (Italic, Underline):
+		// node->HasTextStyle(kBold), each item with the style, an element
+		// (a bold-by-default <h2>) or text, whatever the text before it.
+		els := elementStylesOf(a.cdp)
+		match = func(n int) bool { return voHasTextStyle(buf, els, n, name) }
 	}
 	if match == nil {
 		sayVO(a, voSoundNotFound)
@@ -3240,40 +3251,37 @@ func voAncestor(buf *vbuf, n int, role string) int {
 	return -1
 }
 
-// voFormatStart reports whether text node n starts a run of text the
-// formatting find command name finds: bold, italic or underlined text that
-// the text before it isn't; or, for a style, colour or font change, text
-// formatted otherwise than the text before it.
-func voFormatStart(buf *vbuf, n int, name string) bool {
-	f := buf.nodes[n].format
+// voHasTextStyle reports whether node n is an item the VoiceOver cursor stops
+// on (voStop, an element or text) whose own text style has what find command
+// name finds (b bold, i italic, u underline), as Chrome's text style
+// predicates match (AccessibilityTextStyleBoldPredicate and the others in
+// Chromium's one_shot_accessibility_tree_search.cc: node->HasTextStyle,
+// which Blink sets on every node whose computed style has it, whatever the
+// text before it). A text node's style is its formatting (vbufNode.format),
+// an element's from els, by backendDOMNodeId (elementStylesOf).
+func voHasTextStyle(buf *vbuf, els map[int]preset.TextFormat, n int, name string) bool {
+	if !voStop(buf, n) {
+		return false
+	}
+	vn := buf.nodes[n]
+	f := vn.format
+	if vn.internal != "StaticText" {
+		e, ok := els[vn.ax.BackendNodeID]
+		if !ok {
+			return false
+		}
+		f = &e
+	}
 	if f == nil {
 		return false
 	}
-	var prev *preset.TextFormat
-	for p := buf.orderOf[n] - 1; p >= 0; p-- {
-		if m := buf.order[p]; buf.nodes[m].internal == "StaticText" && buf.nodes[m].format != nil {
-			prev = buf.nodes[m].format
-			break
-		}
-	}
-	switch {
-	case name == "b":
-		return f.Bold && (prev == nil || !prev.Bold)
-	case name == "i":
-		return f.Italic && (prev == nil || !prev.Italic)
-	case name == "u":
-		return f.Underline && (prev == nil || !prev.Underline)
-	case prev == nil:
-		return false // the first text is no change
-	}
 	switch name {
-	case "c":
-		return f.Bold != prev.Bold || f.Italic != prev.Italic || f.Underline != prev.Underline || f.Strike != prev.Strike ||
-			f.FontFamily != prev.FontFamily || f.FontSizePt != prev.FontSizePt || f.Color != prev.Color
-	case "k":
-		return f.Color != prev.Color
-	case "o":
-		return f.FontFamily != prev.FontFamily || f.FontSizePt != prev.FontSizePt
+	case "b":
+		return f.Bold
+	case "i":
+		return f.Italic
+	case "u":
+		return f.Underline
 	}
 	return false
 }
