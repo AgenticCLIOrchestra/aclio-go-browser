@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.452.2] - 2026-12-29
+
+### Fixed
+- VoiceOver's bold, italic, underline, plain text and style finds now land where VoiceOver with Chrome lands (`PredicateForSearchKey` in Chromium's `ui/accessibility/platform/browser_accessibility_cocoa.mm`, with the predicates of `one_shot_accessibility_tree_search.cc`). Before, they followed WebKit-like run logic over text alone
+  - VO+Command+B / I / U (and their Shift forms, single-key U and the NumPad Commander's bindings) find each item the VoiceOver cursor stops on, an element or text, whose own computed style is bold (weight 700), italic (or oblique) or underlined, as `AccessibilityTextStyleBoldPredicate` / `Italic` / `Underline` (`node->HasTextStyle`) do: Blink's `SerializeStyleAttributes` (`ax_object.cc`) sets `kTextStyle` on every node from its own style, not compared with its parent's. A bold-by-default `<h2>` is found and said as the cursor says it ("Mid", "heading level 2"), and two adjacent bold runs are both found. High confidence
+  - VO+Command+P / C / K / O (and single-key P, K and O) move to the next / previous item of any kind, as VO+ArrowRight's item. Chrome answers `NSAccessibilityPlainTextSearchKey`, `StyleChangeSearchKey`, `FontColorChangeSearchKey` and `FontChangeSearchKey` with no predicate (`nullptr`, "TODO"), and a search with none matches every node that isn't invisible or ignored. Each keeps its name and its "(sound: not found)". Medium-low confidence that VoiceOver passes Chrome's answer through
+  - VO+Command+E is unchanged: newer VoiceOver probably asks for misspellings through `AXRangesForSearchPredicate`, which Chrome doesn't implement (low confidence)
+  - NVDA's quick navigation, Elements List and formatting reports are unchanged: elements' styles are read for VoiceOver's finds alone
+- Tests: `TestE2EVoiceOverFindCommands` runs VO+Command+B, I, U, P, C, K and O over a page with a paragraph, an `<h2>`, two adjacent `<b>` runs and an `<em>`, with NVDA's feed checked; `TestE2EVoiceOverSingleKeyQuickNav` presses P, K, O and U; `TestE2EVoiceOverTextCommands` steps item by item with P, C, K and O; `TestE2EVoiceOverFindChromiumLists` steps into a `<dl>` with P. `TestVoHasTextStyle` checks the new matcher. README and `agent/SCREEN_READER.md` describe what the commands find, with Chromium's sources and the confidence levels
+
 ## [0.452.1] - 2026-12-29
 
 ### Fixed
@@ -6386,6 +6396,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.452.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.1...v0.452.2
 [0.452.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.0...v0.452.1
 [0.452.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.451.0...v0.452.0
 [0.451.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.450.0...v0.451.0

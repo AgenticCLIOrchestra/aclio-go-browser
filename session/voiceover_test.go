@@ -2391,6 +2391,66 @@ func TestVoRotorEnabled(t *testing.T) {
 	}
 }
 
+// VO+Command+B, I and U match as Chrome's text style predicates
+// (HasTextStyle): each item the cursor stops on whose own style has the
+// flag, an element (a bold heading) from its computed style, text from its
+// formatting, each of two adjacent bold runs too; not an element or text the
+// cursor doesn't stop on (a heading's own text), nor one without the style.
+func TestVoHasTextStyle(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2", "3", "7", "9"),
+		axn("2", "1", "paragraph", false, "", "21"),
+		axn("21", "2", "StaticText", true, "Plain start"),
+		axn("3", "1", "heading", false, "Mid", "31"),
+		axn("31", "3", "StaticText", true, "Mid"),
+		axn("7", "1", "paragraph", false, "", "71", "72", "73", "74"),
+		axn("71", "7", "StaticText", true, "One"),
+		axn("72", "7", "StaticText", true, " "),
+		axn("73", "7", "StaticText", true, "Two"),
+		axn("74", "7", "StaticText", true, "soft"),
+		axn("9", "1", "link", false, "Go", "91"),
+		axn("91", "9", "StaticText", true, "Go"),
+	}
+	id := map[string]int{}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+		id[nodes[i].NodeID] = i + 1
+	}
+	bold, italic, under := preset.TextFormat{Bold: true}, preset.TextFormat{Italic: true}, preset.TextFormat{Underline: true}
+	formats := map[int]preset.TextFormat{
+		id["21"]: {}, id["31"]: bold, id["71"]: bold, id["72"]: bold, id["73"]: bold, id["74"]: italic, id["91"]: under,
+	}
+	els := map[int]preset.TextFormat{id["2"]: {}, id["3"]: bold, id["7"]: {}, id["9"]: under}
+	for k, f := range formats { // a text node's style is its parent's, from the same reader
+		els[k] = f
+	}
+	buf := vbufFromNodesFor(nodes, pageDOM{formats: formats}, nil, false, true)
+	found := func(name string) []string {
+		var out []string
+		for _, n := range buf.order {
+			if voHasTextStyle(buf, els, n, name) {
+				out = append(out, voBufText(buf, n))
+			}
+		}
+		return out
+	}
+	for name, want := range map[string][]string{"b": {"Mid", "One", "Two"}, "i": {"soft"}, "u": {"Go"}} {
+		if got := found(name); !slices.Equal(got, want) {
+			t.Errorf("VO+Command+%s finds %q, want %q", strings.ToUpper(name), got, want)
+		}
+	}
+	// Without the styles (the reader failed), nothing is found.
+	if got := slices.DeleteFunc(slices.Clone(buf.order), func(n int) bool { return !voHasTextStyle(buf, nil, n, "b") }); len(got) != 0 {
+		t.Errorf("without styles, bold finds %d items, want none", len(got))
+	}
+	// NVDA's buffer keeps its text formats alone: no element has one.
+	for i, vn := range vbufFromNodes(nodes, pageDOM{formats: formats}, nil).nodes {
+		if vn.format != nil && vn.internal != "StaticText" {
+			t.Errorf("NVDA's node %d (%s) has a format", i, vn.ax.NodeID)
+		}
+	}
+}
+
 // The active aria-modal dialog confines VoiceOver: its tree (voConfineTree)
 // keeps the dialog's subtree and the nodes around it, so the cursor's walk
 // and locate reach nothing behind it; its buffers (pageDOM.voModal, voScope)

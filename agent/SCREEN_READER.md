@@ -190,6 +190,22 @@ an svg, a named <video> or a <canvas>, as Images holds, except a graphic inside 
 ("blockquote of the same level") any blockquote at any depth, from anywhere,
 as VO+Command+Q does, since Chrome ignores the "same level" part; single-key
 B a button or a switch, as Buttons holds.
+VO+Command+B / I / U find each item the cursor stops on, element or text,
+whose own computed style is bold (weight 700), italic or underlined, as
+Chrome's AccessibilityTextStyleBoldPredicate / Italic / Underline do
+(node->HasTextStyle, in one_shot_accessibility_tree_search.cc; Blink's
+SerializeStyleAttributes in ax_object.cc sets kTextStyle on every node from
+its own style): a bold <h2> is found and said as the cursor says it ("Mid",
+"heading level 2"), and two adjacent bold runs are both found (high
+confidence). VO+Command+P / C / K / O (and single-key P, K and O) move to the
+next / previous item of any kind, as VO+ArrowRight / ArrowLeft would:
+PredicateForSearchKey in browser_accessibility_cocoa.mm returns no predicate
+for the plain-text, style, font colour and font change keys, and a search
+with none matches every node that isn't invisible or ignored
+(medium-low confidence that VoiceOver passes this through). Each keeps its
+name and "(sound: not found)". VO+Command+E is as before: newer VoiceOver
+probably asks for misspellings through AXRangesForSearchPredicate, which
+Chrome doesn't implement (low confidence).
 VO+Shift+I and the page load summary count the items of every list it has
 ("The <title> page has 3 headers 12 links …", the address without a title),
 in its order, leaving out a list with none.

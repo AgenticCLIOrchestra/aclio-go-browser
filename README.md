@@ -1622,8 +1622,20 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
   graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
   word (Chromium's spelling marker), Q blockquote, W blockquote of the same level, D a different kind of item
-  (its role), S the same kind; B / I / U bold / italic / underlined text (where a run of it starts), C / K / O a
-  style / colour / font change from the text before. X, G and W find what Chrome answers to VoiceOver's search keys
+  (its role), S the same kind; B / I / U bold / italic / underlined text, C / K / O a style / colour / font change.
+  B, I and U find each item the cursor stops on whose own computed style is bold (weight 700), italic or
+  underlined, an element or text, as Chrome's `AccessibilityTextStyleBoldPredicate` / `Italic` / `Underline` do
+  (`node->HasTextStyle(kBold)`; Blink's `SerializeStyleAttributes` in `ax_object.cc` sets `kTextStyle` on every node
+  from its own style, not compared with its parent's): a bold-by-default `<h2>` is found and said as the cursor says
+  it ("Mid", "heading level 2"), and each of two adjacent bold runs is found, not only where bold starts. High
+  confidence. P, C, K and O move to the next / previous item of any kind, as VO+ArrowRight / VO+ArrowLeft's item:
+  Chrome answers `NSAccessibilityPlainTextSearchKey`, `StyleChangeSearchKey`, `FontColorChangeSearchKey` and
+  `FontChangeSearchKey` with no predicate (`nullptr`, `// TODO(dmazzoni): implement this.`), and a search with none
+  matches every node that isn't invisible or ignored (`OneShotAccessibilityTreeSearch::Matches`); each keeps its name
+  and its "(sound: not found)" past the last item. Medium-low confidence that VoiceOver passes that answer through. E
+  is unchanged: Chrome has no misspelled-word predicate either, but newer VoiceOver probably asks for misspellings
+  through `AXRangesForSearchPredicate` ([WebKit's change](https://www.mail-archive.com/webkit-changes@lists.webkit.org/msg218148.html)), which Chrome doesn't implement (low confidence). Single-key Quick Nav's P, U,
+  K and O are these commands. X, G and W find what Chrome answers to VoiceOver's search keys
   (`PredicateForSearchKey` in Chromium's `browser_accessibility_cocoa.mm`, with the predicates of
   `one_shot_accessibility_tree_search.cc` and the role sets of `ax_role_properties.cc`): X a list, a description list
   (`<dl>`), a list box or a `doc-bibliography` (`IsList`, as the rotor's Lists list); G an image, an `<svg>`, a

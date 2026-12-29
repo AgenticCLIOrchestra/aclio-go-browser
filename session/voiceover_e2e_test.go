@@ -806,6 +806,38 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Mid", "heading", "level 2"}) {
 		t.Errorf("h in browse mode: NVDA %q", nvda)
 	}
+
+	// VO+Command+B, I and U find each item whose own style is bold, italic
+	// or underlined, as Chrome's text style predicates (HasTextStyle) do: a
+	// bold-by-default heading, said as the cursor says it, then each of two
+	// adjacent bold runs, not only where bold starts. VO+Command+P, C, K and
+	// O, which Chrome has no predicate for, step item by item. NVDA says
+	// nothing (voSteps).
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Styles</title>
+<p>Plain start</p><h2>Mid</h2><p><b>One</b> <b>Two</b> then <em>soft</em> end</p>`), "/")
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Command+B", []string{"Mid", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+B", []string{"One"}},
+		{"VO+Command+B", []string{"Two"}},
+		{"VO+Command+B", []string{voSoundNotFound}},
+		{"VO+Command+Shift+B", []string{"One"}},
+		{"VO+Command+I", []string{"soft"}},
+		{"VO+Command+U", []string{voSoundNotFound}},
+		{"VO+Command+Shift+P", []string{"then"}},
+		{"VO+Command+Shift+C", []string{"Two"}},
+		{"VO+Command+Shift+K", []string{"One"}},
+		{"VO+Command+Shift+O", []string{"Mid", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+Shift+P", []string{"Plain start"}},
+		{"VO+Command+Shift+P", []string{voSoundNotFound}},
+		{"VO+Command+P", []string{"Mid", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+C", []string{"One"}},
+		{"VO+Command+K", []string{"Two"}},
+		{"VO+Command+O", []string{"then"}},
+		{"VO+Command+P", []string{"soft"}},
+		{"VO+Command+P", []string{"end"}},
+		{"VO+Command+O", []string{voSoundNotFound}},
+	})
 }
 
 // VO+Q turns single-key Quick Nav on: letters outside text fields jump
@@ -841,6 +873,17 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, typeKeys("h")); !reflect.DeepEqual(vo, []string{"End", "heading level 2", onPage("heading level 2")}) {
 		t.Errorf("typed h: VoiceOver %q", vo)
 	}
+	// p, k and o are the find commands VO+Command+P, K and O: the next item
+	// of any kind (Chrome has no predicate for their search keys); u finds
+	// an underlined item, a link as Chrome styles one.
+	voSteps(t, b, []voKeyStep{
+		{"p", []string{"Read more", "link", onPage("link"), linkHint}},
+		{"Shift+O", []string{"End", "heading level 2", onPage("heading level 2")}},
+		{"k", []string{"Read more", "link", onPage("link"), linkHint}},
+		{"Shift+U", []string{"Go there", "link", onPage("link"), linkHint}},
+		{"u", []string{"Read more", "link", onPage("link"), linkHint}},
+		{"Shift+K", []string{"End", "heading level 2", onPage("heading level 2")}},
+	})
 	// Single-key Quick Nav's own letters: w landmark, s static text, i image,
 	// c form control, r text field (not the find commands' blockquote,
 	// item of the same type, italic text and style change). A landmark's hint
@@ -2161,6 +2204,31 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		}
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("link paragraph %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
+	// VO+Command+P (plain text), C (style change), K (colour change) and O
+	// (font change) move item by item, as VO+ArrowRight does: Chrome answers
+	// their search keys with no predicate, so with any next item, a style
+	// change or not.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Fish</title>
+<p>One fish</p><p><i>Two</i> fish</p><p style="color: red">Red fish</p><h2>Blue</h2>`), "/")
+	browseStep(t, b, press("VO+ArrowRight"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+L", []string{"One fish"}},
+		{"VO+Command+P", []string{"Two"}},
+		{"VO+Command+C", []string{"fish"}},
+		{"VO+Command+K", []string{"Red fish"}},
+		{"VO+Command+O", []string{"Blue", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+P", []string{voSoundNotFound}},
+		{"VO+Command+Shift+O", []string{"Red fish"}},
+		{"VO+Command+Shift+C", []string{"fish"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("item by item %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
 	// Symbols: VoiceOver says them at its punctuation level, Some by default
@@ -4782,6 +4850,9 @@ func TestE2EVoiceOverFindChromiumLists(t *testing.T) {
 		{"VO+Command+Shift+G", []string{"Intro"}, nil},
 		{"VO+Home", []string{"Opening text"}, nil},
 		{"VO+Command+P", []string{"Term"}, nil}, // outside any blockquote
+		// P is the next item of any kind (Chrome has no plain-text predicate).
+		{"VO+Command+P", []string{"Meaning"}, nil},
+		{"VO+Command+Shift+P", []string{"Term"}, nil},
 		{"VO+Command+W", []string{"Outer quote Inner quote"}, nil},
 		{"VO+Command+W", []string{"Inner quote"}, nil}, // one level deeper
 		{"VO+Command+W", []string{voSoundNotFound}, nil},
