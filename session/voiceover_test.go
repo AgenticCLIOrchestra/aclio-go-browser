@@ -2287,6 +2287,26 @@ func TestVoRotorEnabled(t *testing.T) {
 	if s := voRotorLists[preset.VoiceOverRotorWebSpots].spots; s != voSpotsFirst {
 		t.Errorf("Web Spots holds the web spots %v, want first", s)
 	}
+	// Non-Visited Links mirrors Visited Links; Auto Web Spots is the auto web
+	// spots alone; Lines is a text list, one item per drawn line.
+	nonVisited := voRotorLists[preset.VoiceOverRotorNonVisitedLinks].match
+	visited := preset.BrowseField{Role: "link"}
+	visited.Visited = true
+	if !nonVisited(preset.BrowseField{Role: "link"}) || nonVisited(visited) || nonVisited(preset.BrowseField{Role: "button"}) {
+		t.Error("Non-Visited Links doesn't match the links not visited alone")
+	}
+	auto := voRotorLists[preset.VoiceOverRotorAutoWebSpots]
+	if auto.spots != voNoSpots || !auto.match(preset.BrowseField{Role: "heading"}) || auto.match(preset.BrowseField{Role: "link"}) {
+		t.Errorf("Auto Web Spots %+v, want the auto web spots without the user's", auto)
+	}
+	if l := voRotorLists[preset.VoiceOverRotorLines]; !l.text || !l.lines {
+		t.Errorf("Lines %+v, want a text list by line", l)
+	}
+	for _, l := range []preset.VoiceOverRotorList{preset.VoiceOverRotorNonVisitedLinks, preset.VoiceOverRotorAutoWebSpots, preset.VoiceOverRotorLines} {
+		if slices.Contains(preset.VoiceOverRotorDefault(), l) {
+			t.Errorf("%q is on by default", l)
+		}
+	}
 }
 
 // The active aria-modal dialog confines VoiceOver: its tree (voConfineTree)

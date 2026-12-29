@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.447.0] - 2026-12-28
+
+### Added
+- VoiceOver's Web Rotor can now include "Non-Visited Links", "Auto Web Spots" and "Lines" (`preset.VoiceOverRotorNonVisitedLinks`, `preset.VoiceOverRotorAutoWebSpots` and `preset.VoiceOverRotorLines`, chosen with `Preset.VoiceOverWebRotor`). Before, a preset naming one of them failed validation with `unknown list`. All three are in `preset.VoiceOverRotorListsAll` but off by default: Apple's default list (vo28035: "Links, Headings, Form Controls, Tables, Landmarks, and Frames") and Mozilla bug 1662155 leave them out, and the default order is unchanged. The macOS 12 VoiceOver guide (https://irma.math.unistra.fr/~coornaer/Mathematics-in-the-dark/voiceover12/safari.html) lists the three among the Web Rotor's 19 items. WebAIM (https://webaim.org/articles/voiceover/) names Auto Web Spots ("automatically generated list of structural and significant items on the page") and Non-Visited Links as rotor categories. Apple's Web Rotor pane page (https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) doesn't print the items, so confidence in the names is medium
+  - Non-Visited Links lists the links that aren't visited, the counterpart of Visited Links and of Chromium's `AXUnvisitedLinkSearchKey`
+  - Auto Web Spots lists VoiceOver's auto web spots without the web spots the user created. It uses the same headings-and-landmarks stand-in as the others, which is low confidence. Web Spots and Window Spots are unchanged, because it's unknown whether VoiceOver drops the auto spots from them
+  - Lines lists each drawn line of the text that Static Text lists, in reading order. A run wrapped onto two lines gives two items, found from the page's layout as VO+L finds its line (`voLinesJS`). Choosing an item moves the cursor to its run. Confidence in what each item says is low, because Chromium has no line search key. While VoiceOver interacts with a text field, the field's own Lines unit replaces this list, so the rotor names each list once
+  - VO+U, the typed filter, VO+Command+ArrowRight / ArrowLeft and Quick Nav use the new lists. The webpage summary and VO+Shift+I count them as "non-visited link(s)", "auto web spot(s)" and "line(s)"
+  - NVDA is unchanged: its Elements List is separate
+- The README (`Preset.VoiceOverWebRotor`, the webpage summary and the rotor section) and the agent prompt (`agent/SCREEN_READER.md`) describe the three lists
+- Tests: `TestValidateCustom` validates a rotor of the three lists. `TestVoRotorEnabled` checks their definitions and that they're off by default. `TestE2EVoiceOverWebRotor` adds a page with a visited and an unvisited link, a heading and a paragraph wrapped onto two lines. It checks VO+U on each list, moving and filtering in Lines, VO+Command+ArrowRight / ArrowLeft, and VO+Shift+I's "1 non-visited link 1 auto web spot 2 lines"
+
 ## [0.446.0] - 2026-12-28
 
 ### Changed
@@ -6297,6 +6309,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.447.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.446.0...v0.447.0
 [0.446.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.445.0...v0.446.0
 [0.445.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.444.0...v0.445.0
 [0.444.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.443.0...v0.444.0
