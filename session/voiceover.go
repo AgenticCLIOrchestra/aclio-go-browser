@@ -2640,9 +2640,11 @@ type voSingleKeyDef struct {
 // confidence; it matches as the find command VO-Command-S does ("the same
 // kind"; S is static text here), and VO-Command-M stays heading of the same
 // level. Each but B and M matches with the rotor's list test of that name
-// (voRotorGather).
+// (voRotorGather); B matches as the rotor's Buttons list does, Chrome's
+// NSAccessibilityButtonSearchKey (AccessibilityButtonPredicate: buttons, pop-up
+// and toggle buttons, which carry role "button" here, and switches).
 var voSingleKeys = map[string]voSingleKeyDef{
-	"b": {what: "button", match: roleIn("button")},
+	"b": {what: "button", match: roleIn("button", "switch")},
 	"w": {what: "landmark", list: preset.VoiceOverRotorLandmarks},
 	"r": {what: "text field", list: preset.VoiceOverRotorTextFields},
 	"c": {what: "form control", list: preset.VoiceOverRotorFormControls},
@@ -2881,7 +2883,11 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 	var match func(int) bool
 	switch name {
 	case "x":
-		match = role("list")
+		// Chrome's NSAccessibilityListSearchKey, AccessibilityListPredicate:
+		// IsList, as the rotor's Lists list (a <dl>, a list box too), reached
+		// as the rotor reaches it.
+		scope := voScope(buf)
+		match = func(n int) bool { return voReaches(buf, n, scope) && voIsList(f(n)) }
 	case "t":
 		match = role("table", "grid", "treegrid")
 	case "j":
@@ -2889,14 +2895,25 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 			return voReaches(buf, n, -1) && voFormControlNode(buf, n)
 		}
 	case "g":
-		match = func(n int) bool { return voStop(buf, n) && (voIsImage(f(n).Role) || f(n).ChromeRole == voSvgRole) }
+		// Chrome's NSAccessibilityGraphicSearchKey, AccessibilityGraphicPredicate:
+		// IsImageOrVideo, as the rotor's Images list (a named <video> and
+		// <canvas> too), reached as the rotor reaches it. As before, G
+		// doesn't stop on a graphic inside a link (voInSingleLine).
+		scope := voScope(buf)
+		match = func(n int) bool {
+			return voReaches(buf, n, scope) && voGraphic(f(n)) && !voInSingleLine(buf, n)
+		}
 	case "h":
 		match = func(n int) bool { return voReaches(buf, n, -1) && voRotorHeading(f(n)) }
 	case "l":
 		match = func(n int) bool { return voReaches(buf, n, -1) && voIsLink(f(n)) }
 	case "v":
 		match = func(n int) bool { return role("link")(n) && f(n).Visited }
-	case "q":
+	case "q", "w":
+		// Chrome answers VoiceOver's NSAccessibilityBlockquoteSameLevelSearchKey
+		// with the plain AccessibilityBlockquotePredicate ("TODO(dmazzoni):
+		// implement the "same level" part."), so W finds any blockquote, at any
+		// depth and from anywhere, as Q does (medium-high confidence).
 		match = role("blockquote")
 	case "p":
 		match = text
@@ -2911,13 +2928,6 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		}
 		level := *f(h).Level
 		match = func(n int) bool { return role("heading")(n) && f(n).Level != nil && *f(n).Level == level }
-	case "w":
-		q := voAncestor(buf, cur, "blockquote")
-		if q < 0 {
-			break
-		}
-		depth := voDepth(buf, q, "blockquote")
-		match = func(n int) bool { return role("blockquote")(n) && voDepth(buf, n, "blockquote") == depth }
 	case "d", "s":
 		if cur < 0 || !voStop(buf, cur) {
 			break
@@ -3143,10 +3153,8 @@ func voStop(buf *vbuf, n int) bool {
 	if s := voScope(buf); s >= 0 && !buf.isInside(n, s) {
 		return false // pruned: outside the active aria-modal dialog (livemodal.go)
 	}
-	for p := vn.parent; p >= 0; p = buf.nodes[p].parent {
-		if buf.nodes[p].cat == preset.BrowseSingleLine {
-			return false
-		}
+	if voInSingleLine(buf, n) {
+		return false
 	}
 	if vn.internal == "StaticText" {
 		return voBufText(buf, n) != ""
@@ -3158,6 +3166,17 @@ func voStop(buf *vbuf, n int) bool {
 	switch vn.cat {
 	case preset.BrowseSingleLine, preset.BrowseContainer, preset.BrowseMarker:
 		return true
+	}
+	return false
+}
+
+// voInSingleLine reports whether node n is inside a field read as one piece
+// (a link, a button: preset.BrowseSingleLine).
+func voInSingleLine(buf *vbuf, n int) bool {
+	for p := buf.nodes[n].parent; p >= 0; p = buf.nodes[p].parent {
+		if buf.nodes[p].cat == preset.BrowseSingleLine {
+			return true
+		}
 	}
 	return false
 }
@@ -3219,17 +3238,6 @@ func voAncestor(buf *vbuf, n int, role string) int {
 		}
 	}
 	return -1
-}
-
-// voDepth is how many nodes with role n is in, itself included.
-func voDepth(buf *vbuf, n int, role string) int {
-	d := 0
-	for ; n >= 0; n = buf.nodes[n].parent {
-		if buf.nodes[n].field.Role == role {
-			d++
-		}
-	}
-	return d
 }
 
 // voFormatStart reports whether text node n starts a run of text the

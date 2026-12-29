@@ -1621,9 +1621,17 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
   VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
   graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
-  word (Chromium's spelling marker), Q blockquote, W blockquote of the same nesting level, D a different kind of item
+  word (Chromium's spelling marker), Q blockquote, W blockquote of the same level, D a different kind of item
   (its role), S the same kind; B / I / U bold / italic / underlined text (where a run of it starts), C / K / O a
-  style / colour / font change from the text before. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
+  style / colour / font change from the text before. X, G and W find what Chrome answers to VoiceOver's search keys
+  (`PredicateForSearchKey` in Chromium's `browser_accessibility_cocoa.mm`, with the predicates of
+  `one_shot_accessibility_tree_search.cc` and the role sets of `ax_role_properties.cc`): X a list, a description list
+  (`<dl>`), a list box or a `doc-bibliography` (`IsList`, as the rotor's Lists list); G an image, an `<svg>`, a
+  `graphics-symbol`, a named `<video>` or a `<canvas>` (`IsImageOrVideo`, as the rotor's Images list); W any
+  blockquote, whatever its depth and wherever the cursor is, as Q does: Chrome answers
+  `NSAccessibilityBlockquoteSameLevelSearchKey` with the plain blockquote predicate (`// TODO(dmazzoni): implement the
+  "same level" part.`; medium-high confidence, taking VoiceOver to filter nothing on top). Single-key Quick Nav's X and
+  G match the same. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
   text go into it, Enter finds it (any case) from the cursor and Escape closes it; VO+G / VO+Shift+G find it again
   forwards / backwards (Escape or an empty field keeps the last search). The field is a native text field, so VoiceOver
   echoes typing in it as in any text field, at the session's typing echo, capitals, punctuation and phonetics settings
@@ -1654,7 +1662,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     ArrowUp / ArrowDown move to the previous / next item of that list, as VO+Command+ArrowUp / ArrowDown do. These
     arrows don't reach the page.
   - **Single-key Quick Nav**, VO+Q: outside a text field (where they type), character keys are VoiceOver's and don't
-    reach the page. Apple's examples: `b` / `B` next / previous button, `1` / `!` next / previous heading of level 1
+    reach the page. Apple's examples: `b` / `B` next / previous button (a button, pop-up or toggle button, or a
+    switch: Chrome's `AccessibilityButtonPredicate`, as the rotor's Buttons list), `1` / `!` next / previous heading of level 1
     (likewise 2–6, Shift giving `@ # $ % ^`). The others are VoiceOver Utility's Quick Nav Commander defaults, not
     published by Apple. `w` / `W` next / previous landmark, as the rotor's Landmarks list matches them (medium
     confidence; the [W3C APG landmarks page](https://www.w3.org/WAI/ARIA/apg/example-index/landmarks/at.html): "W

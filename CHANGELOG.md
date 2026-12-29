@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.452.1] - 2026-12-29
+
+### Fixed
+- VoiceOver's list, graphic, same-level blockquote and button finds now match what Chrome answers to VoiceOver's search keys (`PredicateForSearchKey` in Chromium's `ui/accessibility/platform/browser_accessibility_cocoa.mm`, with the predicates of `one_shot_accessibility_tree_search.cc` and the role sets of `ui/accessibility/ax_role_properties.cc`). Before, VoiceOver skipped items that VoiceOver with Chrome lands on. Each command keeps its wording, its not-found sound and its "Last …" behaviour
+  - VO+Command+X / Shift+X and single-key Quick Nav's X (`NSAccessibilityListSearchKey`, `IsList`) find a description list (`<dl>`), a `role="listbox"` and a `doc-bibliography` too, as the rotor's Lists list does. High confidence
+  - VO+Command+G / Shift+G and single-key G (`NSAccessibilityGraphicSearchKey`, `IsImageOrVideo`) find a named `<video>` ("Intro, group") and a named `<canvas>` too, as the rotor's Images list does. A graphic inside a link is still skipped. High confidence
+  - VO+Command+W / Shift+W, "blockquote of the same level", finds any blockquote, whatever its depth, even with the cursor outside one, as VO+Command+Q does. Chrome answers `NSAccessibilityBlockquoteSameLevelSearchKey` with the plain blockquote predicate (`// TODO(dmazzoni): implement the "same level" part.`). Medium-high confidence: this assumes VoiceOver adds no same-level filtering of its own. The command keeps its name in the Find Commands menu and keyboard help
+  - Single-key B / Shift+B (`NSAccessibilityButtonSearchKey`, `AccessibilityButtonPredicate`) finds a `role="switch"` too, as the rotor's Buttons list does. High confidence
+  - VO+Command+M (heading of the same level) and T (table) were already Chrome's and are unchanged
+  - NVDA's quick navigation and Elements List are separate code paths and unchanged
+- Tests: `TestE2EVoiceOverFindChromiumLists` has a page with a `<dl>`, a list box, a named `<video>` and `<canvas>`, two nested blockquotes and a switch, run through VO+Command+X, G and W and single-key X, G and B, with NVDA's feed checked. `TestVoRotorEnabled` checks the Lists, Images and single-key B matchers. README and `agent/SCREEN_READER.md` describe what X, G, W and B find
+
 ## [0.452.0] - 2026-12-29
 
 ### Changed
@@ -6374,6 +6386,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.452.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.0...v0.452.1
 [0.452.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.451.0...v0.452.0
 [0.451.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.450.0...v0.451.0
 [0.450.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.449.0...v0.450.0
