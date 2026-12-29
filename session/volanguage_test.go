@@ -48,6 +48,18 @@ func TestVoiceOverDetectLanguagesMarkers(t *testing.T) {
 		t.Errorf("es: VoiceOver %q, want %q", got, want)
 	}
 
+	// An English VoiceOver names the voices of Korean, Russian, Swedish,
+	// Polish and Chinese text by the language's English name, Chinese
+	// whether Simplified or Traditional (their root "zh").
+	en := &announcer{}
+	sayVO(en, langItem("ko-KR"), "안녕하세요", langItem("ru"), "Привет", langItem("sv"), "Hej",
+		langItem("pl"), "Cześć", langItem("zh-CN"), "你好", langItem("zh-TW"), "您好", langItem(""), "link")
+	if got, want := preset.VoiceOverSaid(en.said), []string{"(voice: Korean)", "안녕하세요", "(voice: Russian)", "Привет",
+		"(voice: Swedish)", "Hej", "(voice: Polish)", "Cześć", "(voice: Chinese)", "你好", "您好",
+		"(voice: English)", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("en: VoiceOver %q, want %q", got, want)
+	}
+
 	off := &announcer{voDetectLangsOff: true}
 	sayVO(off, langItem("fr"), "Bonjour", langItem(""), "heading level 1")
 	if got := preset.VoiceOverSaid(off.said); !reflect.DeepEqual(got, []string{"Bonjour", "heading level 1"}) {
@@ -118,8 +130,10 @@ func TestVoiceOverLanguageMarks(t *testing.T) {
 	}
 }
 
-// An Italian, Brazilian Portuguese, Dutch or Japanese VoiceOver, as Spanish:
-// its language (pt-BR's root "pt") is its own voice, English text is marked.
+// An Italian, Brazilian Portuguese, Dutch, Japanese, Simplified or
+// Traditional Chinese, Korean, Russian, Swedish or Polish VoiceOver, as
+// Spanish: its language (pt-BR's root "pt", zh-CN's and zh-TW's "zh") is
+// its own voice, English text is marked.
 func TestVoiceOverDetectLanguagesMarkersNewLanguages(t *testing.T) {
 	for _, c := range []struct {
 		lang                          preset.Language
@@ -130,6 +144,15 @@ func TestVoiceOverDetectLanguagesMarkersNewLanguages(t *testing.T) {
 		{preset.LanguagePtBR, "pt", "Olá", "cabeçalho 1", "link", "(voice: Portuguese)"},
 		{preset.LanguageNl, "nl-BE", "Hallo", "koptekst 1", "link", "(voice: Dutch)"},
 		{preset.LanguageJa, "ja-JP", "こんにちは", "見出し 1", "リンク", "(voice: Japanese)"},
+		// zh-CN and zh-TW share the root "zh": a Simplified Chinese VoiceOver
+		// reads Traditional Chinese text in its own voice, and the other way
+		// round, with no voice change (low confidence).
+		{preset.LanguageZhCN, "zh-TW", "您好", "标题 1", "链接", "(voice: Chinese)"},
+		{preset.LanguageZhTW, "zh-CN", "你好", "標題 1", "連結", "(voice: Chinese)"},
+		{preset.LanguageKo, "ko-KR", "안녕하세요", "제목 1", "링크", "(voice: Korean)"},
+		{preset.LanguageRu, "ru", "Привет", "заголовок 1", "ссылка", "(voice: Russian)"},
+		{preset.LanguageSv, "sv-FI", "Hej", "rubrik 1", "länk", "(voice: Swedish)"},
+		{preset.LanguagePl, "pl-PL", "Cześć", "nagłówek 1", "link", "(voice: Polish)"},
 	} {
 		a := &announcer{lang: c.lang}
 		sayVO(a, langItem(c.textLang), c.text, langItem(""), c.heading)

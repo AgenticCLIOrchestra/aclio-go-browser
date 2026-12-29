@@ -1678,8 +1678,9 @@ func TestNVDABrailleGuide(t *testing.T) {
 	}
 }
 
-// Italian, Brazilian Portuguese, Dutch and Japanese VoiceOver each get their
-// own note in the prompt, as Spanish does, and the NVDA-locale and Detect
+// Italian, Brazilian Portuguese, Dutch, Japanese, Simplified and Traditional
+// Chinese, Korean, Russian, Swedish and Polish VoiceOver each get their own
+// note in the prompt, as Spanish does, and the NVDA-locale and Detect
 // Languages notes name the language.
 func TestVoiceOverNewLanguagesInPrompt(t *testing.T) {
 	loc, err := nvdalocale.Load(nvdalocale.Files{Code: "de"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
@@ -1691,6 +1692,12 @@ func TestVoiceOverNewLanguagesInPrompt(t *testing.T) {
 		preset.LanguagePtBR: "VoiceOver speaks Brazilian Portuguese here",
 		preset.LanguageNl:   "VoiceOver speaks Dutch here",
 		preset.LanguageJa:   "VoiceOver speaks Japanese here",
+		preset.LanguageZhCN: "VoiceOver speaks Simplified Chinese here",
+		preset.LanguageZhTW: "VoiceOver speaks Traditional Chinese here",
+		preset.LanguageKo:   "VoiceOver speaks Korean here",
+		preset.LanguageRu:   "VoiceOver speaks Russian here",
+		preset.LanguageSv:   "VoiceOver speaks Swedish here",
+		preset.LanguagePl:   "VoiceOver speaks Polish here",
 	}
 	for _, c := range []struct {
 		lang        preset.Language
@@ -1701,6 +1708,12 @@ func TestVoiceOverNewLanguagesInPrompt(t *testing.T) {
 		{preset.LanguagePtBR, "Brazilian Portuguese", "Portuguese", []string{`"cabeçalho 2"`, `"caixa de seleção"`, `"Conteúdo HTML"`}},
 		{preset.LanguageNl, "Dutch", "Dutch", []string{`"koptekst 2"`, `"selectievakje"`, `"HTML-content"`}},
 		{preset.LanguageJa, "Japanese", "Japanese", []string{`"見出し 2"`, `"チェックボックス"`, `"HTML コンテンツ"`}},
+		{preset.LanguageZhCN, "Simplified Chinese", "Chinese", []string{`"标题 2"`, `"复选框"`, `"HTML 内容"`}},
+		{preset.LanguageZhTW, "Traditional Chinese", "Chinese", []string{`"標題 2"`, `"核取方塊"`, `"HTML 內容"`}},
+		{preset.LanguageKo, "Korean", "Korean", []string{`"제목 2"`, `"체크박스"`, `"HTML 콘텐츠"`}},
+		{preset.LanguageRu, "Russian", "Russian", []string{`"заголовок 2"`, `"флажок"`, `"HTML-содержание"`}},
+		{preset.LanguageSv, "Swedish", "Swedish", []string{`"rubrik 2"`, `"kryssruta"`, `"HTML-innehåll"`}},
+		{preset.LanguagePl, "Polish", "Polish", []string{`"nagłówek 2"`, `"pole wyboru"`, `"Treść HTML"`}},
 	} {
 		p := preset.Blind()
 		p.Language = c.lang
