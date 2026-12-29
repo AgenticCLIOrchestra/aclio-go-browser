@@ -117,3 +117,27 @@ func TestVoiceOverLanguageMarks(t *testing.T) {
 		t.Errorf("unknown node: %q", got)
 	}
 }
+
+// An Italian, Brazilian Portuguese, Dutch or Japanese VoiceOver, as Spanish:
+// its language (pt-BR's root "pt") is its own voice, English text is marked.
+func TestVoiceOverDetectLanguagesMarkersNewLanguages(t *testing.T) {
+	for _, c := range []struct {
+		lang                          preset.Language
+		textLang, text, heading, link string
+		voice                         string
+	}{
+		{preset.LanguageIt, "it-CH", "Ciao", "intestazione 1", "link", "(voice: Italian)"},
+		{preset.LanguagePtBR, "pt", "Olá", "cabeçalho 1", "link", "(voice: Portuguese)"},
+		{preset.LanguageNl, "nl-BE", "Hallo", "koptekst 1", "link", "(voice: Dutch)"},
+		{preset.LanguageJa, "ja-JP", "こんにちは", "見出し 1", "リンク", "(voice: Japanese)"},
+	} {
+		a := &announcer{lang: c.lang}
+		sayVO(a, langItem(c.textLang), c.text, langItem(""), c.heading)
+		sayVO(a, langItem("en"), "Hello", langItem(""), c.link)
+		sayVOOwn(a, "caps lock on")
+		if got, want := preset.VoiceOverSaid(a.said), []string{c.text, c.heading,
+			"(voice: English)", "Hello", c.voice, c.link, "caps lock on"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.lang, got, want)
+		}
+	}
+}

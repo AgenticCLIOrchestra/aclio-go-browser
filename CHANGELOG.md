@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.449.0] - 2026-12-29
+
+### Added
+- VoiceOver in four more Mac system languages: Italian (`preset.LanguageIt`, `"it"`), Brazilian Portuguese (`preset.LanguagePtBR`, `"pt-BR"`), Dutch (`preset.LanguageNl`, `"nl"`) and Japanese (`preset.LanguageJa`, `"ja"`). Before, `ResolveLanguage` refused them and `preset.Validate` rejected the preset. VoiceOver speaks in the Mac's system language, and Chrome hands it Chrome's own localized role descriptions (`accessibilityRoleDescription` in `ui/accessibility/platform/ax_platform_node_cocoa.mm`: the `IDS_AX_ROLE_*` strings of `ui/strings/ax_strings.grd`, and `IDS_AX_ROLE_WEB_AREA` for the page)
+  - Each language is built as Spanish is (`preset/voiceover_it.go`, `voiceover_pt_br.go`, `voiceover_nl.go`, `voiceover_ja.go`). Its words come from Chromium's `ui/strings/translations/ax_strings_<locale>.xtb`, with the grit message id beside each word. They cover every role Spanish covers, including the DPUB and graphics roles, the text-field and date/time words, the toggle button, the `<select>`'s pop-up button and the heading with its level ("intestazione 2", "cabeçalho 2", "koptekst 2", "見出し 2"). The checkbox is "casella di controllo", "caixa de seleção", "selectievakje" or "チェックボックス". The page is "Contenuti HTML", "Conteúdo HTML", "HTML-content" or "HTML コンテンツ". High confidence that these are Chrome's words. Chromium's translations are kept as they are, oddities included (Dutch "kop" for a heading but "koptekst" for one with a level, Brazilian Portuguese's toggle button `botão "alternar"` and its English "article" and "note", Japanese "捕捉" for complementary content)
+  - The unlabeled image's prompt and role come from each language's `auto_image_annotation_strings_<locale>.xtb`
+  - As for German, French and Spanish, the words AppKit and VoiceOver supply stay English, with low confidence, because Apple doesn't publish their localized strings: "edit text", "outline", "tab group", "level indicator", "dimmed", "checked" / "unchecked", the hints, counts and positions
+  - Detect Languages: VoiceOver's own voice is the language's (`"pt"` for pt-BR). English text is marked `(voice: English)`, and the switch back is marked `(voice: Italian)`, `(voice: Portuguese)`, `(voice: Dutch)` or `(voice: Japanese)`
+  - The agent prompt has a note for each language, like the Spanish one, and its NVDA-locale and Detect-Languages notes name the language
+  - NVDA: its output for every existing language is unchanged. For the new languages, Chrome on Windows' unlabeled-image role (`NVDAUnlabeledImageRoleIn`) is "Immagine senza etichetta", "Elemento gráfico sem etiqueta", "Ongelabelde afbeelding" or "ラベルのない画像" (message 7533959249147584474), and Chrome's prompt is in the language. NVDA's own wording stays `NVDALocale`'s
+- The README's `Language` option line and its language notes describe the four languages
+- Tests: `TestE2EVoiceOverRoleDescriptionsItalian`, `…BrazilianPortuguese`, `…Dutch` and `…Japanese` check, as the Spanish test does, the role words, the web area, a page in the language with no voice change, the voice markers, the toggle button, the unlabeled image, and that NVDA's feed matches the one with VoiceOver in US English. `TestAnnounceLanguages`, `TestResolveLanguage` and `TestVoiceOverUnlabeledImage` cover the new languages. `TestResolveLanguage` now uses Swedish (`"sv"`) as its unsupported example, replacing Italian. `TestVoiceOverDetectLanguagesMarkersNewLanguages` and `TestVoiceOverNewLanguagesInPrompt` are new
+
 ## [0.448.0] - 2026-12-29
 
 ### Added
@@ -6320,6 +6333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.449.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.448.0...v0.449.0
 [0.448.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.447.0...v0.448.0
 [0.447.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.446.0...v0.447.0
 [0.446.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.445.0...v0.446.0

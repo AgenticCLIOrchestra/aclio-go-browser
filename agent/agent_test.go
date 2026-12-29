@@ -1677,3 +1677,65 @@ func TestNVDABrailleGuide(t *testing.T) {
 		t.Errorf("display off, the braille settings said: %q", got)
 	}
 }
+
+// Italian, Brazilian Portuguese, Dutch and Japanese VoiceOver each get their
+// own note in the prompt, as Spanish does, and the NVDA-locale and Detect
+// Languages notes name the language.
+func TestVoiceOverNewLanguagesInPrompt(t *testing.T) {
+	loc, err := nvdalocale.Load(nvdalocale.Files{Code: "de"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := map[preset.Language]string{
+		preset.LanguageIt:   "VoiceOver speaks Italian here",
+		preset.LanguagePtBR: "VoiceOver speaks Brazilian Portuguese here",
+		preset.LanguageNl:   "VoiceOver speaks Dutch here",
+		preset.LanguageJa:   "VoiceOver speaks Japanese here",
+	}
+	for _, c := range []struct {
+		lang        preset.Language
+		name, voice string
+		words       []string
+	}{
+		{preset.LanguageIt, "Italian", "Italian", []string{`"intestazione 2"`, `"casella di controllo"`, `"Contenuti HTML"`}},
+		{preset.LanguagePtBR, "Brazilian Portuguese", "Portuguese", []string{`"cabeçalho 2"`, `"caixa de seleção"`, `"Conteúdo HTML"`}},
+		{preset.LanguageNl, "Dutch", "Dutch", []string{`"koptekst 2"`, `"selectievakje"`, `"HTML-content"`}},
+		{preset.LanguageJa, "Japanese", "Japanese", []string{`"見出し 2"`, `"チェックボックス"`, `"HTML コンテンツ"`}},
+	} {
+		p := preset.Blind()
+		p.Language = c.lang
+		p.VoiceOverDetectLanguagesOff = true
+		got, err := RenderInitial(initial(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range append(c.words, notes[c.lang], `"(voice: English)"`, `"(voice: `+c.voice+`)"`, "("+c.name+") voice") {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s VoiceOver's prompt lacks %q", c.name, w)
+			}
+		}
+		for lang, note := range notes {
+			if lang != c.lang && strings.Contains(got, note) {
+				t.Errorf("%s VoiceOver's prompt says %q", c.name, note)
+			}
+		}
+		for _, other := range []string{"VoiceOver speaks German here", "VoiceOver speaks French here", "VoiceOver speaks Spanish here"} {
+			if strings.Contains(got, other) {
+				t.Errorf("%s VoiceOver's prompt says %q", c.name, other)
+			}
+		}
+		p.NVDALocale = loc
+		if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks "+c.name+". The page's own text") {
+			t.Errorf("a German NVDA's note should say VoiceOver speaks %s (err %v)", c.name, err)
+		}
+	}
+	got, err := RenderInitial(initial(t, preset.Blind()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range notes {
+		if strings.Contains(got, note) {
+			t.Errorf("an English VoiceOver's prompt says %q", note)
+		}
+	}
+}
