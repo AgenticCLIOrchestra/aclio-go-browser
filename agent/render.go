@@ -129,6 +129,14 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + voiceOverFrenchGuide
 	case preset.LanguageEs:
 		text += "\n\n" + voiceOverSpanishGuide
+	case preset.LanguageIt:
+		text += "\n\n" + voiceOverItalianGuide
+	case preset.LanguagePtBR:
+		text += "\n\n" + voiceOverPortugueseGuide
+	case preset.LanguageNl:
+		text += "\n\n" + voiceOverDutchGuide
+	case preset.LanguageJa:
+		text += "\n\n" + voiceOverJapaneseGuide
 	}
 	if code := nvdalocale.Code(p.NVDALocale); code != "en" {
 		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code, voiceOverLanguageName(p.Language))
@@ -242,7 +250,8 @@ has it, in either.`
 
 // voiceOverLanguageName is the language VoiceOver speaks with Preset.Language
 // lang, in English: "English" for either English variant (and the zero
-// value), "German", "French", "Spanish".
+// value), "German", "French", "Spanish", "Italian", "Brazilian
+// Portuguese", "Dutch", "Japanese".
 func voiceOverLanguageName(lang preset.Language) string {
 	switch lang {
 	case preset.LanguageDe:
@@ -251,6 +260,14 @@ func voiceOverLanguageName(lang preset.Language) string {
 		return "French"
 	case preset.LanguageEs:
 		return "Spanish"
+	case preset.LanguageIt:
+		return "Italian"
+	case preset.LanguagePtBR:
+		return "Brazilian Portuguese"
+	case preset.LanguageNl:
+		return "Dutch"
+	case preset.LanguageJa:
+		return "Japanese"
 	}
 	return "English"
 }
@@ -287,6 +304,50 @@ text", "outline row", "tab group", states such as "selected", "dimmed" or "check
 its hints), as Apple doesn't publish their Spanish. Its own voice is Spanish: Spanish text is read with no "(voice:
 …)" marker, English text gets "(voice: English)", and "(voice: Spanish)" marks it switching back. NVDA's words are
 its own, apart from VoiceOver's.`
+
+// voiceOverItalianGuide tells an agent whose preset has VoiceOver speak
+// Italian (Preset.Language "it") which of its words are Italian.
+const voiceOverItalianGuide = `VoiceOver speaks Italian here, as on a Mac set to Italian: the role words Chrome hands it
+are Chrome's Italian ones ("intestazione 2" for a heading level 2, "casella di controllo" for a checkbox, "link",
+"pulsante", "email", "campo di testo della ricerca", "Contenuti HTML" for the page), not the English words quoted
+here, which only name them. Words macOS and VoiceOver supply themselves stay English in its feed ("edit text",
+"outline row", "tab group", states such as "selected", "dimmed" or "checked", counts such as "2 of 5", and its
+hints), as Apple doesn't publish their Italian. Its own voice is Italian: Italian text is read with no "(voice: …)"
+marker, English text gets "(voice: English)", and "(voice: Italian)" marks it switching back. NVDA's words are its
+own, apart from VoiceOver's.`
+
+// voiceOverPortugueseGuide tells an agent whose preset has VoiceOver speak
+// Brazilian Portuguese (Preset.Language "pt-BR") which of its words are
+// Portuguese.
+const voiceOverPortugueseGuide = `VoiceOver speaks Brazilian Portuguese here, as on a Mac set to Portuguese (Brazil): the role
+words Chrome hands it are Chrome's Brazilian Portuguese ones ("cabeçalho 2" for a heading level 2,
+"caixa de seleção" for a checkbox, "link", "botão", "e-mail", "campo de texto da pesquisa", "Conteúdo HTML" for
+the page), not the English words quoted here, which only name them. Words macOS and VoiceOver supply themselves
+stay English in its feed ("edit text", "outline row", "tab group", states such as "selected", "dimmed" or
+"checked", counts such as "2 of 5", and its hints), as Apple doesn't publish their Portuguese. Its own voice is
+Portuguese: Portuguese text is read with no "(voice: …)" marker, English text gets "(voice: English)", and
+"(voice: Portuguese)" marks it switching back. NVDA's words are its own, apart from VoiceOver's.`
+
+// voiceOverDutchGuide tells an agent whose preset has VoiceOver speak Dutch
+// (Preset.Language "nl") which of its words are Dutch.
+const voiceOverDutchGuide = `VoiceOver speaks Dutch here, as on a Mac set to Dutch: the role words Chrome hands it are
+Chrome's Dutch ones ("koptekst 2" for a heading level 2, "selectievakje" for a checkbox, "link", "knop", "e-mail",
+"zoektekstveld", "HTML-content" for the page), not the English words quoted here, which only name them. Words macOS
+and VoiceOver supply themselves stay English in its feed ("edit text", "outline row", "tab group", states such as
+"selected", "dimmed" or "checked", counts such as "2 of 5", and its hints), as Apple doesn't publish their Dutch.
+Its own voice is Dutch: Dutch text is read with no "(voice: …)" marker, English text gets "(voice: English)", and
+"(voice: Dutch)" marks it switching back. NVDA's words are its own, apart from VoiceOver's.`
+
+// voiceOverJapaneseGuide tells an agent whose preset has VoiceOver speak
+// Japanese (Preset.Language "ja") which of its words are Japanese.
+const voiceOverJapaneseGuide = `VoiceOver speaks Japanese here, as on a Mac set to Japanese: the role words Chrome hands it
+are Chrome's Japanese ones ("見出し 2" for a heading level 2, "チェックボックス" for a checkbox, "リンク", "ボタン",
+"メール", "検索テキスト欄", "HTML コンテンツ" for the page), not the English words quoted here, which only name them.
+Words macOS and VoiceOver supply themselves stay English in its feed ("edit text", "outline row", "tab group",
+states such as "selected", "dimmed" or "checked", counts such as "2 of 5", and its hints), as Apple doesn't publish
+their Japanese. Its own voice is Japanese: Japanese text is read with no "(voice: …)" marker, English text gets
+"(voice: English)", and "(voice: Japanese)" marks it switching back. NVDA's words are its own, apart from
+VoiceOver's.`
 
 // voiceOverKeysGuide explains VoiceOver's keys and its VoiceOver cursor, for
 // a preset that allows pressing keys.

@@ -4818,3 +4818,211 @@ func voCursorNbsp(t *testing.T) {
 		t.Errorf("NVDA's lines %q, want %q", nvdaLines, want)
 	}
 }
+
+// voLanguageRoleWords are the words VoiceOver says with a Preset.Language
+// Chrome hands its role descriptions for (ax_strings_<locale>.xtb), for
+// voRoleDescriptionsIn: roleWordsPage's elements in it, then a page in the
+// language (lang) with a link, a button, a heading level 2 and a checkbox,
+// then a toggle button and an unlabeled image.
+type voLanguageRoleWords struct {
+	lang  preset.Language
+	voice string // VoiceOver's own voice, "(voice: <voice>)"
+	// roleWordsPage's elements' role words.
+	email, tel, url, date, week, tooltip, treegrid, search, button, radio, deletion, status, webArea string
+	// The page in the language.
+	pageLang, title, home, send, settings, agree, heading, checkbox string
+	// The toggle button's role word, as spoken, and the unlabeled image's
+	// prompt and role.
+	toggle, imagePrompt, imageRole string
+}
+
+// voRoleDescriptionsIn checks VoiceOver in c.lang as
+// TestE2EVoiceOverRoleDescriptionsSpanish checks it in Spanish: Chrome's
+// role descriptions in the language, AppKit's and VoiceOver's own words in
+// English, English text in its English voice and the language's in its own,
+// and NVDA's feed byte-identical to the one with VoiceOver in US English.
+func voRoleDescriptionsIn(t *testing.T, c voLanguageRoleWords) {
+	t.Helper()
+	srv := pageServer(t, roleWordsPage)
+	en := openAnnouncingIn(t, srv, "/", preset.LanguageEnUS)
+	lb := openAnnouncingIn(t, srv, "/", c.lang)
+	var marked []string // the first Tab's speech, voice changes kept
+	var raw []string    // the last step's speech, voice changes kept
+	// step runs as on both browsers and returns c.lang's VoiceOver's
+	// speech, its voice changes left out, failing when the two NVDA feeds
+	// differ.
+	step := func(name string, focus string, as ...action.Action) []string {
+		t.Helper()
+		var nvda [2][]string
+		var vo []string
+		for i, b := range []*Browser{en, lb} {
+			if focus != "" {
+				if err := b.active.Focus(focus); err != nil {
+					t.Fatal(err)
+				}
+			}
+			nvda[i], vo, _ = browseStep(t, b, as...)
+		}
+		raw = vo
+		if name == "Tab" && marked == nil {
+			marked = vo
+		}
+		if strings.Join(nvda[0], "\n") != strings.Join(nvda[1], "\n") {
+			t.Errorf("%s: NVDA %q with VoiceOver in %s, %q in English: want the same", name, nvda[1], c.lang, nvda[0])
+		}
+		return slices.DeleteFunc(slices.Clone(vo), func(s string) bool { return strings.HasPrefix(s, "(voice: ") })
+	}
+	step("focus", "#start")
+	for _, want := range [][]string{
+		{"Email", c.email, voSoundInteract, onPage("email")}, // Tab interacts with the field (vo2753); the hint stays English, with its English role word
+		{"Phone", c.tel},
+		{"Site", c.url},
+	} {
+		if vo := step("Tab", "", press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
+			t.Errorf("Tab: VoiceOver %q, want it to start %q", vo, want)
+		}
+	}
+	// VoiceOver's own voice is the language's: the page's English text (no
+	// lang, the browser's accept language) is read in its English voice.
+	if want := []string{"(voice: English)", "Email", "(voice: " + c.voice + ")", c.email}; len(marked) < len(want) || !reflect.DeepEqual(marked[:len(want)], want) {
+		t.Errorf("Tab: VoiceOver %q, want it to start %q", marked, want)
+	}
+	for _, e := range []struct {
+		sel  string
+		want []string
+	}{
+		{`[aria-label="Born"]`, []string{"Born", c.date}},
+		{`[aria-label="Week"]`, []string{"Week", c.week}},
+		{`[aria-label="Ink"]`, []string{"Ink", "number sign 000000", "color well"}}, // AppKit's word
+		{`[role="tooltip"]`, []string{"Tip", c.tooltip}},
+		{`[role="treegrid"]`, []string{"Files", c.treegrid}},
+		{`[type="search"]`, []string{"Query", c.search}},
+		{`[type="password"]`, []string{"PIN", "secure edit text"}},
+		{`select`, []string{"Medium", "Size", "menu pop-up", "collapsed", c.button}},
+		{`[type="radio"]`, []string{"Red", "unselected", c.radio, "1 of 1"}},
+		{`del`, []string{"Old", c.deletion}},
+		{`#sum`, []string{"42", c.status}},
+	} {
+		if vo := step(e.sel, e.sel); len(vo) < len(e.want) || !reflect.DeepEqual(vo[:len(e.want)], e.want) {
+			t.Errorf("%s: VoiceOver %q, want it to start %q", e.sel, vo, e.want)
+		}
+	}
+	// The page itself, as it loads: its title, then Chrome's word for the
+	// web area.
+	for _, b := range []*Browser{en, lb} {
+		SetVoiceOverHints(b, false)
+		SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus}) // VoiceOver stays on as the page loads
+	}
+	if vo := step("page load", "", goTo(srv.URL+"/")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Role words", c.webArea}) {
+		t.Errorf("page load: VoiceOver %q, want it to start [\"Role words\" %q]", vo, c.webArea)
+	}
+	// A page in the language: a button, a heading level 2 and a checkbox in
+	// Chrome's words, with VoiceOver's English "unchecked", and the text read
+	// in VoiceOver's own voice, with no voice change.
+	lsrv := pageServer(t, `<!doctype html><html lang="`+c.pageLang+`"><meta charset="utf-8"><title>`+c.title+`</title>
+<p><a id="go" href="#s">`+c.home+`</a></p>
+<p><button>`+c.send+`</button></p>
+<h2 id="s" tabindex="0">`+c.settings+`</h2>
+<p><input type="checkbox" aria-label="`+c.agree+`"></p>`)
+	step("page load", "", goTo(lsrv.URL+"/"))
+	step("focus", "#go")
+	for _, want := range [][]string{
+		{c.send, c.button},
+		{c.settings, c.heading},
+		{c.agree, "unchecked", c.checkbox},
+	} {
+		if vo := step("Tab", "", press("Tab")); len(vo) < len(want) || !reflect.DeepEqual(vo[:len(want)], want) {
+			t.Errorf("Tab: VoiceOver %q, want it to start %q", vo, want)
+		}
+		if slices.ContainsFunc(raw, func(s string) bool { return strings.HasPrefix(s, "(voice: ") }) {
+			t.Errorf("Tab on the %s page: VoiceOver %q, want no voice change", c.lang, raw)
+		}
+	}
+	// A toggle button and an unlabeled image (Chrome's prompt and role in
+	// the language), as TestE2EVoiceOverGermanToggleAndUnlabeledImage.
+	isrv := pageServer(t, `<!doctype html><title>Toggle</title>
+<button id="tog" aria-pressed="true">B</button>
+<img id="im" src="/a.png" width="40" height="40" tabindex="0">`)
+	b := openAnnouncingIn(t, isrv, "/", c.lang)
+	SetVoiceOverHints(b, false)
+	if err := b.active.Focus("#tog"); err != nil {
+		t.Fatal(err)
+	}
+	if _, vo, _ := browseStep(t, b, press("Shift+Tab"), press("Tab")); !slices.Contains(vo, c.toggle) {
+		t.Errorf("toggle button: VoiceOver %q, want %q among it", vo, c.toggle)
+	}
+	_, vo, _ := browseStep(t, b, press("Tab"))
+	vo = slices.DeleteFunc(vo, func(s string) bool { return strings.HasPrefix(s, "(voice: ") })
+	if want := []string{c.imagePrompt, c.imageRole}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) {
+		t.Errorf("unlabeled image: VoiceOver %q, want it to start %q", vo, want)
+	}
+}
+
+// With Preset.Language "it" VoiceOver says the role descriptions Chrome
+// hands it in Italian (ax_strings_it.xtb), as Spanish: "intestazione 2",
+// "casella di controllo", "Contenuti HTML" for the page; AppKit's and
+// VoiceOver's own words stay English. NVDA's feed is unchanged.
+func TestE2EVoiceOverRoleDescriptionsItalian(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageIt, voice: "Italian",
+		email: "email", tel: "telefono", url: "url", date: "selettore di data", week: "selettore della settimana",
+		tooltip: "descrizione comando", treegrid: "griglia ad albero", search: "campo di testo della ricerca",
+		button: "pulsante", radio: "pulsante di opzione", deletion: "eliminazione", status: "stato", webArea: "Contenuti HTML",
+		pageLang: "it", title: "Impostazioni", home: "Home", send: "Invia", settings: "Impostazioni", agree: "Accetta",
+		heading: "intestazione 2", checkbox: "casella di controllo",
+		toggle:      "pulsante di attivazione o disattivazione",
+		imagePrompt: "Per accedere alle descrizioni mancanti delle immagini, apri il menu contestuale.", imageRole: "immagine senza etichetta",
+	})
+}
+
+// With Preset.Language "pt-BR" VoiceOver says Chrome's Brazilian Portuguese
+// role descriptions (ax_strings_pt-BR.xtb), as Spanish: "cabeçalho 2",
+// "caixa de seleção", "Conteúdo HTML"; its own voice is Portuguese.
+func TestE2EVoiceOverRoleDescriptionsBrazilianPortuguese(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguagePtBR, voice: "Portuguese",
+		email: "e-mail", tel: "telefone", url: "url", date: "seletor de data", week: "seletor de semana",
+		tooltip: "dica", treegrid: "grade de árvore", search: "campo de texto da pesquisa",
+		button: "botão", radio: "botão de opção", deletion: "exclusão", status: "status", webArea: "Conteúdo HTML",
+		pageLang: "pt-BR", title: "Configurações", home: "Início", send: "Enviar", settings: "Configurações", agree: "Aceitar",
+		heading: "cabeçalho 2", checkbox: "caixa de seleção",
+		toggle:      `botão "alternar"`,
+		imagePrompt: "Para acessar descrições ausentes de imagens, abra o menu de contexto.", imageRole: "Imagem sem etiqueta",
+	})
+}
+
+// With Preset.Language "nl" VoiceOver says Chrome's Dutch role descriptions
+// (ax_strings_nl.xtb), as Spanish: "koptekst 2" (though a heading alone is
+// "kop"), "selectievakje", "HTML-content".
+func TestE2EVoiceOverRoleDescriptionsDutch(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageNl, voice: "Dutch",
+		email: "e-mail", tel: "telefoon", url: "url", date: "datumkiezer", week: "weekkiezer",
+		tooltip: "tooltip", treegrid: "boomstructuur", search: "zoektekstveld",
+		button: "knop", radio: "keuzerondje", deletion: "verwijdering", status: "status", webArea: "HTML-content",
+		pageLang: "nl", title: "Instellingen", home: "Start", send: "Verzenden", settings: "Instellingen", agree: "Akkoord",
+		heading: "koptekst 2", checkbox: "selectievakje",
+		toggle:      "schakelknop",
+		imagePrompt: "Als je ontbrekende afbeeldingsbeschrijvingen wilt ophalen, open je het contextmenu.", imageRole: "Ongelabelde afbeelding",
+	})
+}
+
+// With Preset.Language "ja" VoiceOver says Chrome's Japanese role
+// descriptions (ax_strings_ja.xtb), as Spanish: "見出し 2", "チェックボックス",
+// "HTML コンテンツ".
+func TestE2EVoiceOverRoleDescriptionsJapanese(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageJa, voice: "Japanese",
+		email: "メール", tel: "電話", url: "URL", date: "日付選択ツール", week: "週選択ツール",
+		tooltip: "ツールチップ", treegrid: "ツリーグリッド", search: "検索テキスト欄",
+		button: "ボタン", radio: "ラジオボタン", deletion: "削除", status: "ステータス", webArea: "HTML コンテンツ",
+		pageLang: "ja", title: "設定", home: "ホーム", send: "送信", settings: "設定", agree: "同意する",
+		heading: "見出し 2", checkbox: "チェックボックス",
+		toggle:      "切り替えボタン",
+		imagePrompt: "画像の説明がない場合に取得するには、コンテキスト メニューを開きます。", imageRole: "ラベルのない画像",
+	})
+}

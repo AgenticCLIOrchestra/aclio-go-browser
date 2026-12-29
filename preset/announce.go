@@ -35,13 +35,30 @@ const (
 	// voiceover_es.go), the words AppKit and VoiceOver supply still in
 	// English, as for German and French.
 	LanguageEs Language = "es"
+	// LanguageIt is Italian: Chrome's role descriptions in Italian ("casella
+	// di controllo", "intestazione 2", "Contenuti HTML"; voiceover_it.go), the
+	// words AppKit and VoiceOver supply still in English, as for German.
+	LanguageIt Language = "it"
+	// LanguagePtBR is Brazilian Portuguese: Chrome's role descriptions in
+	// Brazilian Portuguese ("caixa de seleção", "cabeçalho 2", "Conteúdo
+	// HTML"; voiceover_pt_br.go), the words AppKit and VoiceOver supply still
+	// in English, as for German.
+	LanguagePtBR Language = "pt-BR"
+	// LanguageNl is Dutch: Chrome's role descriptions in Dutch
+	// ("selectievakje", "koptekst 2", "HTML-content"; voiceover_nl.go), the
+	// words AppKit and VoiceOver supply still in English, as for German.
+	LanguageNl Language = "nl"
+	// LanguageJa is Japanese: Chrome's role descriptions in Japanese
+	// ("チェックボックス", "見出し 2", "HTML コンテンツ"; voiceover_ja.go), the
+	// words AppKit and VoiceOver supply still in English, as for German.
+	LanguageJa Language = "ja"
 
 	DefaultLanguage = LanguageEnUS
 )
 
 // Languages returns every supported Language.
 func Languages() []Language {
-	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe, LanguageFr, LanguageEs}
+	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe, LanguageFr, LanguageEs, LanguageIt, LanguagePtBR, LanguageNl, LanguageJa}
 }
 
 // ResolveLanguage returns l, DefaultLanguage for the zero value, or an error
@@ -621,14 +638,21 @@ func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
 // message, 7533959249147584474 in auto_image_annotation_strings_*.xtb), the
 // role description Chrome on Windows gives NVDA for an image with an image
 // annotation status (VoiceOverImageAnnotation), by Chrome's language
-// (Language): German's "Grafik ohne Label" and Spanish's "Gráfico sin
-// descripción" differ from the Mac's (voiceover_de.go, voiceover_es.go),
-// French's is the same. US and UK English, and any language not here, have
+// (Language): German's "Grafik ohne Label", Spanish's "Gráfico sin
+// descripción", Italian's "Immagine senza etichetta" and Brazilian
+// Portuguese's "Elemento gráfico sem etiqueta" differ from the Mac's
+// (voiceover_de.go, voiceover_es.go, voiceover_it.go, voiceover_pt_br.go),
+// French's, Dutch's and Japanese's are the same. US and UK English, and any
+// language not here, have
 // voUnlabeledImageWords.role, the .grd's Windows string.
 var nvdaUnlabeledImageRoles = map[Language]string{
-	LanguageDe: "Grafik ohne Label",
-	LanguageFr: "Image sans libellé",
-	LanguageEs: "Gráfico sin descripción",
+	LanguageDe:   "Grafik ohne Label",
+	LanguageFr:   "Image sans libellé",
+	LanguageEs:   "Gráfico sin descripción",
+	LanguageIt:   "Immagine senza etichetta",
+	LanguagePtBR: "Elemento gráfico sem etiqueta",
+	LanguageNl:   "Ongelabelde afbeelding",
+	LanguageJa:   "ラベルのない画像",
 }
 
 // NVDAUnlabeledImageRoleIn is the role description Chrome on Windows gives
@@ -706,6 +730,10 @@ var wordings = map[Language]wording{
 	LanguageDe:   germanWording(),
 	LanguageFr:   frenchWording(),
 	LanguageEs:   spanishWording(),
+	LanguageIt:   italianWording(),
+	LanguagePtBR: portugueseWording(),
+	LanguageNl:   dutchWording(),
+	LanguageJa:   japaneseWording(),
 }
 
 // englishWording is an English variant's wording: Chromium's English words
@@ -2884,10 +2912,12 @@ var voSelectMenuWords = struct {
 }{
 	menu:    "menu",
 	closing: "Closing menu",
-	// German, French and Spanish keep the English word: VoiceOver's own,
+	// German, French, Spanish, Italian, Brazilian Portuguese, Dutch and
+	// Japanese keep the English word: VoiceOver's own,
 	// which Apple doesn't publish (low confidence).
-	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark", LanguageFr: "checkmark", LanguageEs: "checkmark"},
-	dimmed:    "dimmed",
+	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark", LanguageFr: "checkmark", LanguageEs: "checkmark",
+		LanguageIt: "checkmark", LanguagePtBR: "checkmark", LanguageNl: "checkmark", LanguageJa: "checkmark"},
+	dimmed: "dimmed",
 }
 
 // voSelectMenu is what VoiceOver says when focus stays on a native <select>
