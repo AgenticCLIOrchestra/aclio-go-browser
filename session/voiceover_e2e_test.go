@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -722,6 +723,81 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Mid", "heading", "level 2"}) {
 		t.Errorf("h in browse mode: NVDA %q", nvda)
 	}
+
+	// The find commands match what Chrome hands VoiceOver for each search
+	// key (PredicateForSearchKey, browser_accessibility_cocoa.mm): G is
+	// IsImageOrVideo (a video, a named canvas), X IsList (a <dl>, a
+	// listbox), J the control predicate (IsControl, or any focusable node
+	// but a link: a <div tabindex=0>, a <summary>, a switch), L IsLink (a
+	// doc-noteref), W any blockquote, M only from a heading itself; P, E, C,
+	// K and O have no predicate, so they move to the next item of any kind.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	// The video has a source (silent audio), so Chrome names it and gives it
+	// a line, as a page's video would.
+	wav := "data:audio/wav;base64," + base64.StdEncoding.EncodeToString(silenceWAV())
+	do(t, b, js(`document.body.innerHTML = '<h2>Alpha</h2>'
+		+ '<p>Lead <a href="#q" role="doc-noteref">1</a> text</p>'
+		+ '<video controls aria-label="Clip" src="`+wav+`" width="100" height="50"></video>'
+		+ '<canvas aria-label="Chart" width="10" height="10"></canvas>'
+		+ '<dl><dt>Term</dt><dd>Meaning</dd></dl>'
+		+ '<div role="listbox" aria-label="Fruits"><div role="option">Apple</div></div>'
+		+ '<div tabindex="0">Card</div>'
+		+ '<details><summary>More</summary><p>Hidden</p></details>'
+		+ '<button role="switch" aria-checked="false">Wifi</button>'
+		+ '<blockquote id="q"><p>Quoted</p></blockquote>'
+		+ '<h2>Beta</h2><p>Last words</p>'`))
+	if _, err := b.active.Evaluate(`() => new Promise((ok) => { const v = document.querySelector('video'); if (v.readyState >= 1) ok(); else v.addEventListener('loadedmetadata', ok, { once: true }); })`); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	// Focus follows the cursor onto the link, the video and the controls;
+	// NVDA words the focus change its own way, so only VoiceOver is checked.
+	summary := []string{"More", "collapsed", "summary", "group", "You are currently on a summary, inside of a group.", "To expand or collapse this disclosure triangle, press Control-Option-Space."}
+	wifi := []string{"Wifi", "off", "switch", onPage("switch"), checkboxHint}
+	for _, c := range []voKeyStep{
+		{"VO+Command+H", []string{"Alpha", "heading level 2", onPage("heading level 2")}},
+		// M from a heading: the next heading of its level.
+		{"VO+Command+M", []string{"Beta", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+Shift+H", []string{"Alpha", "heading level 2", onPage("heading level 2")}},
+		// L: a doc-noteref link is a link (IsLink).
+		{"VO+Command+L", []string{"1", "note reference", onPage("note reference")}},
+		// M off a heading (the cursor's item is the link): nothing to match.
+		{"VO+Command+M", []string{voSoundNotFound}},
+		// G: the video, then the named canvas.
+		{"VO+Command+G", []string{"Clip", "group", onPage("group")}},
+		{"VO+Command+G", []string{"Chart"}},
+		{"VO+Command+Shift+G", []string{"Clip"}},
+		// X: the <dl>, then the listbox.
+		{"VO+Command+X", []string{"Term Meaning"}},
+		{"VO+Command+X", []string{"Fruits", "list box", onPage("list box"), "To enter this list box, press Control-Option-Shift-Down Arrow."}},
+		// J: the focusable <div>, the <summary>, the switch.
+		{"VO+Command+J", []string{"Card"}},
+		{"VO+Command+J", summary},
+		{"VO+Command+J", wifi},
+		{"VO+Command+Shift+J", summary},
+		// Single-key b: the switch (Chromium's button predicate), not the
+		// <summary>, which is a "button" to NVDA.
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"b", wifi},
+		{"VO+Q", []string{"Single-Key Quick Nav off"}},
+		// W from outside any blockquote: the next blockquote.
+		{"VO+Command+W", []string{"Quoted"}},
+		// P, E, C, K, O: the next (previous) item of any kind, into the
+		// blockquote first.
+		{"VO+Command+P", []string{"Quoted"}},
+		{"VO+Command+E", []string{"Beta", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+C", []string{"Last words"}},
+		{"VO+Command+K", []string{voSoundNotFound}},
+		{"VO+Command+Shift+O", []string{"Beta", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+Shift+W", []string{"Quoted"}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
 }
 
 // VO+Q turns single-key Quick Nav on: letters outside text fields jump
@@ -881,6 +957,27 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	browseStep(t, b, press("b"))
 	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b"}) {
 		t.Errorf("b with Quick Nav off: the page got %q", got)
+	}
+
+	// b follows Chromium's button predicate, which has the switch; g its
+	// graphic predicate (IsImageOrVideo), which has the video.
+	wav := "data:audio/wav;base64," + base64.StdEncoding.EncodeToString(silenceWAV())
+	do(t, b, js(`document.querySelector('h1').insertAdjacentHTML('afterend', '<button role="switch" aria-checked="true">Dark mode</button>'
+		+ '<video controls aria-label="Trailer" src="`+wav+`" width="100" height="50"></video>')`))
+	if _, err := b.active.Evaluate(`() => new Promise((ok) => { const v = document.querySelector('video'); if (v.readyState >= 1) ok(); else v.addEventListener('loadedmetadata', ok, { once: true }); })`); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	for _, c := range []voKeyStep{
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"VO+Home", nil},
+		{"b", []string{"Dark mode", "on", "switch", onPage("switch"), checkboxHint}},
+		{"g", []string{"Trailer", "group", onPage("group")}},
+		{"VO+Q", []string{"Single-Key Quick Nav off"}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(c.key)); c.want != nil && !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
 	}
 }
 
@@ -2150,8 +2247,8 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 	// Chrome's own spell checker's markers (spellcheck.go), which Chromium
 	// on a Mac hands VoiceOver as misspelled text: in a focused <textarea>
 	// holding "teh cat", once the caret has left "teh", VO+T says
-	// "misspelled", VO+Command+E finds it and VO+L marks it; with the
-	// emulation off (preset.Preset's BrowserSpellcheckOff), none of these.
+	// "misspelled" and VO+L marks it; with the emulation off
+	// (preset.Preset's BrowserSpellcheckOff), neither.
 	for _, on := range []bool{true, false} {
 		b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Notes</title>
 <p>Top</p>
@@ -2161,6 +2258,7 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 			t.Fatal(err)
 		}
 		browseStep(t, b, typeText("#t", "teh cat"))
+		notes := []string{"Notes", "teh cat", "text entry area", onPage("text entry area"), fieldHint}
 		for _, c := range []struct {
 			set  func()
 			key  string
@@ -2173,7 +2271,9 @@ const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spell
 			{func() {}, "VO+W", []string{"cat"}, []string{"cat"}},
 			{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledPlayTone) }, "VO+P", []string{voMisspelledTone, "teh cat"}, []string{"teh cat"}},
 			{func() { SetVoiceOverMisspelled(b, "") }, "VO+Shift+Home", []string{"Top"}, []string{"Top"}},
-			{func() {}, "VO+Command+E", []string{"teh cat"}, []string{voSoundNotFound}}, // the text holding "teh"
+			// VO+Command+E: Chrome gives the misspelled-word key no predicate,
+			// so it moves to the next item, the field, markers or not.
+			{func() {}, "VO+Command+E", notes, notes},
 		} {
 			c.set()
 			want := c.want

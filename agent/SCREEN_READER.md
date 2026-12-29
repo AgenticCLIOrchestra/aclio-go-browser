@@ -359,6 +359,23 @@ Medium or Low: the "table" level of Additional options, else the default speech 
 ("Table item grouping on") or off: on, VO+ArrowRight / VO+ArrowLeft take a
 table as one item, said by its name and size ("2 columns, 3 rows"), and step
 over it, and only VO+Shift+ArrowDown goes into its cells.
+VoiceOver's VO+Command+letter find commands, and single-key Quick Nav's
+letters, find what Chrome hands VoiceOver for each search key (Chromium's
+`PredicateForSearchKey` in browser_accessibility_cocoa.mm, with
+one_shot_accessibility_tree_search.cc and ax_role_properties.cc): G a graphic
+(an image, svg, canvas, video or doc-cover), X a list (also a list box, a
+`<dl>`, a doc-bibliography), J a control (a button, checkbox, combo box, date
+or time input, `<summary>`, switch, slider, tab, text field, tree, tree item,
+…, or any other focusable element but a link, such as a `<div tabindex=0>`),
+L a link (also doc-noteref, doc-backlink, doc-biblioref, doc-glossref), V a
+visited link, H a heading (also doc-subtitle), Q and W any blockquote (W's
+"same level" isn't implemented in Chrome), M the next heading of the cursor's
+heading level, only with the cursor on a heading itself, D / S an item of a
+different / the same Chromium role; single-key Quick Nav's b a button, pop-up
+button, switch or toggle button (not a `<summary>` or colour well). For P,
+E, C, K and O Chrome supplies no filter, so they move to the next / previous
+item of any kind (medium-low confidence: VoiceOver might refine it itself);
+don't take them as finding plain text, a misspelling or a formatting change.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
 found)" when it finds nothing (a heading search, VO+Command+H, Quick Nav's H
 or the rotor's Headings, finding none says "Heading not found" in its place
@@ -836,9 +853,8 @@ NVDA+F) says "spelling error" before it. On a username, e-mail, code or
 search field, or text in another language, that noise is what NVDA users
 hear, and `spellcheck="false"` is what silences it; on prose it is the help
 they expect. VoiceOver hears the same markers, as Chrome on a Mac hands them to
-it: VO+T says "misspelled" on that text, VO+Command+E finds it, and with its
-misspelled words setting at "speak attributes" it says "misspelled" before the
-word it reads or the caret passes ("play tone": "(sound: misspelled tone)";
+it: VO+T says "misspelled" on that text, and with its misspelled words
+setting at "speak attributes" it says "misspelled" before the word it reads or the caret passes ("play tone": "(sound: misspelled tone)";
 the default says nothing more).
 
 A date or time input (`type="date"`, `datetime-local`, `month`, `week`,

@@ -642,12 +642,14 @@ func voLiveRegionItem(a *announcer, buf *vbuf, n int) voItem {
 // voGraphic matches Chromium's graphic search key (IsImageOrVideo): images and
 // svgs (an <svg> with accessible children keeps Chromium's SvgRoot, which
 // VoiceOver gets as an image: voIsImage), and the video and canvas, which
-// carry the generic role here and their own ChromeRole. Doc covers are left out (no role here). A canvas without
-// a name or fallback content has no line in the buffer, so voReaches skips
-// it and the list does not show it; a named canvas is one item of VoiceOver's
-// buffer ("Chart image"), and one with fallback content is listed too.
+// carry the generic role here and their own ChromeRole, and doc covers
+// (role doc-cover, Chromium's kDocCover). A canvas without a name or
+// fallback content has no line in the buffer, so voReaches skips it and the
+// list does not show it; a named canvas is one item of VoiceOver's buffer
+// ("Chart image"), and one with fallback content is listed too. VO-Command-G
+// (voFind) uses it as well.
 func voGraphic(f preset.BrowseField) bool {
-	return voIsImage(f.Role) || f.ChromeRole == voSvgRole || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
+	return voIsImage(f.Role) || f.Role == "doc-cover" || f.ChromeRole == voSvgRole || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
 }
 
 // voFrame matches the rotor's Frames list and VO-Command-F: an <iframe>
@@ -2552,7 +2554,7 @@ type voSingleKeyDef struct {
 // level. Each but B and M matches with the rotor's list test of that name
 // (voRotorGather).
 var voSingleKeys = map[string]voSingleKeyDef{
-	"b": {what: "button", match: roleIn("button")},
+	"b": {what: "button", match: voIsButton},
 	"w": {what: "landmark", list: preset.VoiceOverRotorLandmarks},
 	"r": {what: "text field", list: preset.VoiceOverRotorTextFields},
 	"c": {what: "form control", list: preset.VoiceOverRotorFormControls},
@@ -2773,14 +2775,64 @@ var voFindKeys = map[string]voFindKey{
 	"q": {"blockquote", false}, "w": {"blockquote of the same level", false},
 	"d": {"different item", false}, "s": {"item of the same type", false},
 	"b": {"bold text", true}, "i": {"italic text", true}, "u": {"underlined text", true},
-	"c": {"style change", true}, "k": {"colour change", true}, "o": {"font change", true},
+	"c": {"style change", false}, "k": {"colour change", false}, "o": {"font change", false},
 }
 
-// voFindControlRoles are the roles VoiceOver's "control" find command finds.
-var voFindControlRoles = []string{"button", "checkbox", "radio", "switch", "combobox", "textbox", "searchbox",
-	"listbox", "slider", "spinbutton", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "scrollbar"}
+// voFindControlRoles are Chromium's IsControl roles (ax_role_properties.cc)
+// as the buffer has them: their ARIA role, and the internal role (the
+// field's ChromeRole) of those Chromium gives no ARIA role or one shared
+// with others: a colour well and a <summary> (DisclosureTriangle) are
+// "button" here, a date or time input "textbox". A combo box (select, menu
+// button, text field with combo box) is "combobox", a toggle button
+// "button" with aria-pressed. PdfActionableHighlight is left out (no PDF
+// here); a <select>'s options (MenuListOption) are hidden while it is
+// collapsed, so not reached.
+var voFindControlRoles = []string{"button", "checkbox", "combobox", "listbox", "listgrid", "menuitem",
+	"menuitemcheckbox", "menuitemradio", "radio", "scrollbar", "searchbox", "slider", "spinbutton", "switch",
+	"tab", "textbox", "tree", "treegrid", "treeitem",
+	"ColorWell", "ComboBoxMenuButton", "ComboBoxSelect", "Date", "DateTime", "DisclosureTriangle",
+	"DisclosureTriangleGrouped", "InputTime", "ListGrid", "MenuListOption", "PopUpButton",
+	"TextFieldWithComboBox", "ToggleButton"}
 
-// voFind runs find command name from the VoiceOver cursor.
+// voIsControl matches Chromium's AccessibilityControlPredicate
+// (one_shot_accessibility_tree_search.cc): an IsControl role
+// (voFindControlRoles), or any focusable node that isn't a link (IsLink), an
+// iframe or a document (a <div tabindex=0>). An editable field is one too.
+func voIsControl(buf *vbuf, n int) bool {
+	f := buf.nodes[n].field
+	if slices.Contains(voFindControlRoles, f.Role) || (f.ChromeRole != "" && slices.Contains(voFindControlRoles, f.ChromeRole)) || f.Editable {
+		return true
+	}
+	internal := buf.nodes[n].internal
+	return isFocusable(buf, n) && !voIsLink(f) && f.Role != "iframe" && internal != "Iframe" &&
+		internal != "RootWebArea" && f.Role != "document"
+}
+
+// voIsLink matches Chromium's IsLink: links and the DPUB link roles.
+func voIsLink(f preset.BrowseField) bool {
+	return roleIn("link", "doc-backlink", "doc-biblioref", "doc-glossref", "doc-noteref")(f)
+}
+
+// voIsButton matches Chromium's AccessibilityButtonPredicate
+// (one_shot_accessibility_tree_search.cc): a button, a pop-up button, a
+// switch and a toggle button (a button with aria-pressed), not a colour
+// well or a <summary>, which are "button" here too.
+func voIsButton(f preset.BrowseField) bool {
+	switch f.ChromeRole {
+	case "ColorWell", "DisclosureTriangle", "DisclosureTriangleGrouped":
+		return false
+	case "PopUpButton", "ToggleButton":
+		return true
+	}
+	return roleIn("button", "switch")(f)
+}
+
+// voFind runs find command name from the VoiceOver cursor. Each command
+// matches what Chrome hands VoiceOver for its search key
+// (PredicateForSearchKey in ui/accessibility/platform/
+// browser_accessibility_cocoa.mm; its predicates in
+// one_shot_accessibility_tree_search.cc, their role sets in
+// ax_role_properties.cc).
 func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 	buf, err := voFindBuf(a, voFindKeys[name].format)
 	if err != nil {
@@ -2788,57 +2840,65 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 	}
 	cur := voCursorNode(a, buf)
 	f := func(n int) preset.BrowseField { return buf.nodes[n].field }
+	// reach: a node Chromium's search keeps (Matches: visible, not
+	// ignored), as the rotor's lists reach them (voReaches): a <dl>, a
+	// DPUB link or a focusable <div> is found though the cursor doesn't
+	// stop on it by itself (voStop).
+	scope := voScope(buf)
+	reach := func(n int) bool { return buf.nodes[n].ax.BackendNodeID != 0 && voReaches(buf, n, scope) }
 	role := func(roles ...string) func(int) bool {
-		return func(n int) bool { return voStop(buf, n) && slices.Contains(roles, f(n).Role) }
+		return func(n int) bool { return reach(n) && slices.Contains(roles, f(n).Role) }
 	}
 	text := func(n int) bool { return voStop(buf, n) && buf.nodes[n].internal == "StaticText" }
+	heading := role("heading", "doc-subtitle") // IsHeading
 	var match func(int) bool
 	switch name {
 	case "x":
-		match = role("list")
+		match = func(n int) bool { return reach(n) && voIsList(f(n)) }
 	case "t":
 		match = role("table", "grid", "treegrid")
 	case "j":
-		match = func(n int) bool {
-			return voStop(buf, n) && (slices.Contains(voFindControlRoles, f(n).Role) || f(n).Editable)
-		}
+		match = func(n int) bool { return reach(n) && voIsControl(buf, n) }
 	case "g":
-		match = func(n int) bool { return voStop(buf, n) && (voIsImage(f(n).Role) || f(n).ChromeRole == voSvgRole) }
+		match = func(n int) bool { return reach(n) && voGraphic(f(n)) }
 	case "h":
-		match = role("heading")
+		match = heading
 	case "l":
-		match = role("link")
+		match = func(n int) bool { return reach(n) && voIsLink(f(n)) }
 	case "v":
+		// AccessibilityVisitedLinkPredicate: role link only, and visited.
 		match = func(n int) bool { return role("link")(n) && f(n).Visited }
-	case "q":
+	case "q", "w":
+		// W, BlockquoteSameLevel: Chrome returns the plain blockquote
+		// predicate ("TODO(dmazzoni): implement the 'same level' part").
 		match = role("blockquote")
-	case "p":
-		match = text
-	case "e":
-		match = func(n int) bool {
-			return text(n) && len(voSpellingRuns(buf.nodes[n].marks)) > 0
-		}
 	case "m":
-		h := voAncestor(buf, cur, "heading")
-		if h < 0 || f(h).Level == nil {
+		// AccessibilityHeadingSameLevelPredicate: the start node, the
+		// cursor's item itself, must be a heading of that level.
+		item := cur
+		for item >= 0 && !voStop(buf, item) {
+			item = buf.nodes[item].parent
+		}
+		if item < 0 || !heading(item) || f(item).Level == nil {
 			break
 		}
-		level := *f(h).Level
-		match = func(n int) bool { return role("heading")(n) && f(n).Level != nil && *f(n).Level == level }
-	case "w":
-		q := voAncestor(buf, cur, "blockquote")
-		if q < 0 {
-			break
-		}
-		depth := voDepth(buf, q, "blockquote")
-		match = func(n int) bool { return role("blockquote")(n) && voDepth(buf, n, "blockquote") == depth }
+		level := *f(item).Level
+		match = func(n int) bool { return heading(n) && f(n).Level != nil && *f(n).Level == level }
 	case "d", "s":
 		if cur < 0 || !voStop(buf, cur) {
 			break
 		}
 		kind := voKind(buf, cur)
 		match = func(n int) bool { return voStop(buf, n) && (voKind(buf, n) == kind) == (name == "s") }
-	case "b", "i", "u", "c", "k", "o":
+	case "p", "e", "c", "k", "o":
+		// Plain text, misspelled word, style, colour and font change: Chrome
+		// returns no predicate ("TODO(dmazzoni): implement this"), and its
+		// search applies predicates only when it has some, so the next
+		// visible, unignored node of any kind matches: the next item, as D /
+		// S without the role test. Whether VoiceOver filters the result
+		// itself isn't known (medium-low confidence).
+		match = func(n int) bool { return voStop(buf, n) }
+	case "b", "i", "u":
 		match = func(n int) bool { return text(n) && voFormatStart(buf, n, name) }
 	}
 	if match == nil {
@@ -3117,39 +3177,22 @@ func voNodeText(buf *vbuf, n int) string {
 }
 
 // voKind is the kind of item n is, for "different item" / "item of the
-// same type": its role, "text" for plain text.
+// same type", as Chromium's DifferentType / SameType keys compare GetRole():
+// its role, Chromium's own (the ChromeRole) where the buffer's stands in for
+// one (a <dl>, a date input, a <summary>), "text" for plain text.
 func voKind(buf *vbuf, n int) string {
 	if buf.nodes[n].internal == "StaticText" {
 		return "text"
 	}
+	if r := buf.nodes[n].field.ChromeRole; r != "" {
+		return r
+	}
 	return buf.nodes[n].field.Role
-}
-
-// voAncestor is n, or its nearest ancestor, with role; -1 for none.
-func voAncestor(buf *vbuf, n int, role string) int {
-	for ; n >= 0; n = buf.nodes[n].parent {
-		if buf.nodes[n].field.Role == role {
-			return n
-		}
-	}
-	return -1
-}
-
-// voDepth is how many nodes with role n is in, itself included.
-func voDepth(buf *vbuf, n int, role string) int {
-	d := 0
-	for ; n >= 0; n = buf.nodes[n].parent {
-		if buf.nodes[n].field.Role == role {
-			d++
-		}
-	}
-	return d
 }
 
 // voFormatStart reports whether text node n starts a run of text the
 // formatting find command name finds: bold, italic or underlined text that
-// the text before it isn't; or, for a style, colour or font change, text
-// formatted otherwise than the text before it.
+// the text before it isn't.
 func voFormatStart(buf *vbuf, n int, name string) bool {
 	f := buf.nodes[n].format
 	if f == nil {
@@ -3162,24 +3205,13 @@ func voFormatStart(buf *vbuf, n int, name string) bool {
 			break
 		}
 	}
-	switch {
-	case name == "b":
-		return f.Bold && (prev == nil || !prev.Bold)
-	case name == "i":
-		return f.Italic && (prev == nil || !prev.Italic)
-	case name == "u":
-		return f.Underline && (prev == nil || !prev.Underline)
-	case prev == nil:
-		return false // the first text is no change
-	}
 	switch name {
-	case "c":
-		return f.Bold != prev.Bold || f.Italic != prev.Italic || f.Underline != prev.Underline || f.Strike != prev.Strike ||
-			f.FontFamily != prev.FontFamily || f.FontSizePt != prev.FontSizePt || f.Color != prev.Color
-	case "k":
-		return f.Color != prev.Color
-	case "o":
-		return f.FontFamily != prev.FontFamily || f.FontSizePt != prev.FontSizePt
+	case "b":
+		return f.Bold && (prev == nil || !prev.Bold)
+	case "i":
+		return f.Italic && (prev == nil || !prev.Italic)
+	case "u":
+		return f.Underline && (prev == nil || !prev.Underline)
 	}
 	return false
 }
