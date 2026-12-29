@@ -1622,11 +1622,31 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   `VoiceOverDetectLanguagesOff` (or `session.SetVoiceOverDetectLanguages`) turns it off: no markers, and the agent's
   prompt says so.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
-  VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
-  graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
-  word (Chromium's spelling marker), Q blockquote, W blockquote of the same nesting level, D a different kind of item
-  (its role), S the same kind; B / I / U bold / italic / underlined text (where a run of it starts), C / K / O a
-  style / colour / font change from the text before. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
+  VO+Command and a letter jumps to the next item of a type, with Shift the previous one. VoiceOver asks Chrome for the
+  item (`AXUIElementsForSearchPredicate`), and Chrome answers with its own predicate for each key
+  (`PredicateForSearchKey` in Chromium's
+  [`browser_accessibility_cocoa.mm`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_cocoa.mm),
+  the predicates in
+  [`one_shot_accessibility_tree_search.cc`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/one_shot_accessibility_tree_search.cc),
+  their role sets in
+  [`ax_role_properties.cc`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/ax_role_properties.cc)),
+  so these follow Chrome's (high confidence), any visible, unignored node of the kind counting, as the rotor's lists
+  have them: X list (`IsList`: list, listbox, listgrid, `<dl>`, doc-bibliography), T table, J control
+  (`AccessibilityControlPredicate`: a button, checkbox, colour well, combo box, date / time input, `<summary>`,
+  listbox, menu item, radio, scrollbar, searchbox, slider, spin button, switch, tab, text field, toggle button, tree,
+  treegrid or tree item, or any other focusable node but a link, an iframe or the document, such as a
+  `<div tabindex=0>`), G graphic (`IsImageOrVideo`: image, svg, canvas, graphics-symbol, doc-cover, video; a canvas
+  with neither a name nor fallback content isn't reached), H heading (`IsHeading`: heading, doc-subtitle; `<summary>`
+  stays a control), M the next heading of the same level as the cursor's item, which must be a heading itself
+  (`AccessibilityHeadingSameLevelPredicate`), L link (`IsLink`: link, doc-backlink, doc-biblioref, doc-glossref,
+  doc-noteref), V visited link (role link only), Q blockquote, W any blockquote too (Chrome's "same level" key returns
+  the plain blockquote predicate: "TODO(dmazzoni): implement the 'same level' part"), D a different kind of item (its
+  Chromium role), S the same kind (the forward walk enters the cursor item's own subtree, so D from a list lands on
+  its first item); B / I / U bold / italic / underlined text (where a run of it starts). For P plain text, E
+  misspelled word and C / K / O style / colour / font change Chrome returns no predicate ("TODO(dmazzoni): implement
+  this"), so its search takes the next visible, unignored node of any kind: these keys move to the next / previous
+  item of any kind, as D / S do without the role test. That is medium-low confidence: Chrome certainly supplies no
+  filter, but VoiceOver could refine the result itself, and no recording shows it. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
   text go into it, Enter finds it (any case) from the cursor and Escape closes it; VO+G / VO+Shift+G find it again
   forwards / backwards (Escape or an empty field keeps the last search). The field is a native text field, so VoiceOver
   echoes typing in it as in any text field, at the session's typing echo, capitals, punctuation and phonetics settings
@@ -1657,8 +1677,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     ArrowUp / ArrowDown move to the previous / next item of that list, as VO+Command+ArrowUp / ArrowDown do. These
     arrows don't reach the page.
   - **Single-key Quick Nav**, VO+Q: outside a text field (where they type), character keys are VoiceOver's and don't
-    reach the page. Apple's examples: `b` / `B` next / previous button, `1` / `!` next / previous heading of level 1
-    (likewise 2–6, Shift giving `@ # $ % ^`). The others are VoiceOver Utility's Quick Nav Commander defaults, not
+    reach the page. Apple's examples: `b` / `B` next / previous button (Chromium's `AccessibilityButtonPredicate`:
+    a button, pop-up button, switch or toggle button, not a colour well or a `<summary>`), `1` / `!` next / previous
+    heading of level 1 (likewise 2–6, Shift giving `@ # $ % ^`). The others are VoiceOver Utility's Quick Nav Commander defaults, not
     published by Apple. `w` / `W` next / previous landmark, as the rotor's Landmarks list matches them (medium
     confidence; the [W3C APG landmarks page](https://www.w3.org/WAI/ARIA/apg/example-index/landmarks/at.html): "W
     (Quick Nav): Go to next landmark"); `r` text field, `c` form control, `i` image and `s` static text, matched as
@@ -1669,7 +1690,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     [Quick Nav page](https://srt.csb-cde.ca.gov/voiceover/mac/mac-12.0-quicknav.html)); H heading, L link, T table
     (medium confidence;
     [AAT Solutions' VoiceOver tutorial](https://aatsolutions.uk/resources/screen-reader-tutorials/voiceover)), and
-    the find commands' other letters (X, J, G, V, P, E, Q, D, U, K, O). They are one table in the code
+    the find commands' other letters (X, J, G, V, P, E, Q, D, U, K, O), which match as the find commands above do
+    (Chrome's predicates: `g` reaches a video, `j` a `<div tabindex=0>`, `x` a `<dl>`). They are one table in the code
     (`voSingleKeys`), and the VO+Command find commands keep their letters (VO+Command+M stays heading of the same
     level). Another character key does nothing.
   - **User Quick Nav keys** (`Preset.VoiceOverCommands`, `session.SetVoiceOverCommands`; Apple's Quick Nav page: you
@@ -2825,7 +2847,7 @@ only in NVDA's focus mode.
     the pitch") "(lower pitch)" there, an item of its own just before the word ("my", "(lower pitch)", "teh"); Do
     Nothing (taken as the default) adds nothing. A misspelled word is text under a
     spelling marker, which Chromium hands VoiceOver in its attributed string (`ax_platform_node_cocoa.mm` sets
-    `NSAccessibilityMarkedMisspelledTextAttribute`; VO+T's "misspelled", VO+Command+E): the page's own `spelling-error`
+    `NSAccessibilityMarkedMisspelledTextAttribute`; VO+T's "misspelled"; VO+Command+E doesn't use it, see Find commands): the page's own `spelling-error`
     highlights, and Chrome's own spell checker's markers (`MarkerType::kSpelling`), worked out as for NVDA (see Chrome's
     spell checker below: the same fields, the same timing, none under `spellcheck="false"` or with the preset's
     `BrowserSpellcheckOff`), in a `<textarea>`'s or `<input>`'s text as in a rich text editor. Chromium hands VoiceOver
@@ -2903,7 +2925,7 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
     single-line field read in browse mode is read as its value, without markers. The preset's `BrowserSpellcheckOff`
     (`session.SetBrowserSpellcheck`) turns the emulation off, as turning off Chrome's spell check does; it is separate
     from `NVDASettings`, being Chrome's. VoiceOver hears these markers too, as Chromium on a Mac hands them to it as
-    misspelled text: VO+T's "misspelled", VO+Command+E and its misspelled word setting (see there); `BrowserSpellcheckOff`
+    misspelled text: VO+T's "misspelled" and its misspelled word setting (see there); `BrowserSpellcheckOff`
     turns them off for it as well.
   - **Paragraph indentation:** none in browse mode. Chromium gives a paragraph's CSS `text-indent` as an object
     attribute, which NVDA's virtual buffer doesn't take (it copies only `text-align`), so NVDA+F, which reports

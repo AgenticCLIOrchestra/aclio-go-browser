@@ -61,10 +61,10 @@ import (
 // the attributed string it hands VoiceOver as misspelled text
 // (ax_platform_node_cocoa.mm, addTextAnnotationsIn:to:, sets
 // NSAccessibilityMarkedMisspelledTextAttribute for MarkerType kSpelling as
-// for a spelling-error highlight). So VO+T's "misspelled", the misspelled
-// word find command (VO+Command+E, Quick Nav's E) and the "When
+// for a spelling-error highlight). So VO+T's "misspelled" and the "When
 // encountering a misspelled word" setting (votext.go) have them, in the same
-// fields and at the same times. Chromium hands VoiceOver no grammar marker.
+// fields and at the same times. The misspelled word find command
+// (VO+Command+E) doesn't: Chrome gives its search key no predicate (voFind). Chromium hands VoiceOver no grammar marker.
 //
 // preset.Preset's BrowserSpellcheckOff turns the emulation off, for NVDA
 // and VoiceOver alike, as turning Chrome's spell check off does.

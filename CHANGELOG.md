@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.451.0] - 2026-12-29
+
+### Changed
+- VoiceOver's find commands (VO+Command+letter) and single-key Quick Nav now find what Chrome hands VoiceOver for each search key. VoiceOver asks Chrome (`AXUIElementsForSearchPredicate`), and Chrome answers in `PredicateForSearchKey` (`ui/accessibility/platform/browser_accessibility_cocoa.mm`), with the predicates of `one_shot_accessibility_tree_search.cc` and the role sets of `ax_role_properties.cc`. Before, `voFind` used its own role lists, which disagreed. High confidence for G, X, J, L, V, H, W, M and `b`
+  - G is `IsImageOrVideo`: image, svg, canvas, graphics-symbol, doc-cover and video. It reuses the rotor's `voGraphic`, which gains doc-cover (so the rotor's Images list lists a doc-cover too). A canvas with neither a name nor fallback content has no line, so it stays unreachable
+  - X is `IsList` (`voIsList`): list, listbox, listgrid, `<dl>` and doc-bibliography
+  - J is `AccessibilityControlPredicate`: an `IsControl` role (now with tree, treegrid, treeitem, listgrid, colour well, date / time inputs, `<summary>`, pop-up and toggle button), or any focusable node that isn't a link, an iframe or the document, such as a `<div tabindex=0>`. Editable fields stay
+  - L is `IsLink`: link, doc-backlink, doc-biblioref, doc-glossref, doc-noteref. V stays role link with visited, as `AccessibilityVisitedLinkPredicate`
+  - H also finds doc-subtitle (`IsHeading`); `<summary>` stays a control
+  - W finds any blockquote, as Q does: Chrome's same-level key returns the plain blockquote predicate ("TODO(dmazzoni): implement the 'same level' part"). The cursor no longer has to be inside a blockquote
+  - M follows `AccessibilityHeadingSameLevelPredicate`: the cursor's item itself must be a heading of that level, not an ancestor heading
+  - D / S compare Chromium's role (the field's `ChromeRole` where the buffer's role stands in for one, such as a `<dl>` or a date input)
+  - These keys find any visible, unignored node of their kind, as the rotor's lists do (`voReaches`), so a `<dl>`, a DPUB link or a focusable `<div>` is found though the cursor doesn't stop on it by itself
+  - P (plain text), E (misspelled word), C (style change), K (colour change) and O (font change): Chrome returns no predicate ("TODO(dmazzoni): implement this"), so its search takes the next visible, unignored node of any kind. These keys now move to the next / previous item of any kind, as D / S do without the role test. Medium-low confidence: Chrome certainly supplies no filter, but VoiceOver could refine the result itself
+  - Single-key Quick Nav's `b` follows `AccessibilityButtonPredicate`: button, pop-up button, switch and toggle button. It now finds a switch, and no longer a colour well or a `<summary>`. `g`, `x`, `j`, `l`, `h`, `q`, `w` and the levels went through `voFind` already
+  - Unchanged: "Last link" / "Last heading" / "Heading not found", the not-found sound, the active `aria-modal` scope and what each item says. NVDA doesn't change: its single-letter navigation and Elements List are its own
+- The README's "Find commands" and "Quick Nav" bullets and the agent prompt describe the letters, citing the Chromium files; the README and the prompt no longer say VO+Command+E finds a misspelling
+- Tests: `TestE2EVoiceOverFindCommands` gains a page with a video, a named canvas, a `<dl>`, a listbox, a `<div tabindex=0>`, a `<summary>`, a doc-noteref link, a switch and a blockquote. It checks G, X, J, L, W, single-key `b`, M on and off a heading, and P / E / C / K / O moving to the next item. `TestE2EVoiceOverSingleKeyQuickNav` checks `b` on a switch and `g` on a video. `TestE2EVoiceOverTextCommands`' VO+Command+E step now moves to the next item, the field, with or without spelling markers
+
 ## [0.450.0] - 2026-12-29
 
 ### Added
