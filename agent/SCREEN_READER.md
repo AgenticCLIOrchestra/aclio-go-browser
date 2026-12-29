@@ -186,7 +186,7 @@ the cursor's landmark speech and the auto web spots keep a form only with a
 name and no article or application. NVDA's Elements List is unchanged.
 VO+Command+X (and single-key X) finds a list, a <dl>, a list box or a
 doc-bibliography, as Lists holds; VO+Command+G (and single-key G) an image,
-an svg, a named <video> or a <canvas>, as Images holds; VO+Command+W
+an svg, a named <video> or a <canvas>, as Images holds, except a graphic inside a link, which G skips; VO+Command+W
 ("blockquote of the same level") any blockquote at any depth, from anywhere,
 as VO+Command+Q does, since Chrome ignores the "same level" part; single-key
 B a button or a switch, as Buttons holds.

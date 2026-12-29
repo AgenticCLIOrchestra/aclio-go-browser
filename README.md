@@ -1627,7 +1627,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   (`PredicateForSearchKey` in Chromium's `browser_accessibility_cocoa.mm`, with the predicates of
   `one_shot_accessibility_tree_search.cc` and the role sets of `ax_role_properties.cc`): X a list, a description list
   (`<dl>`), a list box or a `doc-bibliography` (`IsList`, as the rotor's Lists list); G an image, an `<svg>`, a
-  `graphics-symbol`, a named `<video>` or a `<canvas>` (`IsImageOrVideo`, as the rotor's Images list); W any
+  `graphics-symbol`, a named `<video>` or a `<canvas>` (`IsImageOrVideo`, as the rotor's Images list, but G skips a graphic inside a link, which Images lists); W any
   blockquote, whatever its depth and wherever the cursor is, as Q does: Chrome answers
   `NSAccessibilityBlockquoteSameLevelSearchKey` with the plain blockquote predicate (`// TODO(dmazzoni): implement the
   "same level" part.`; medium-high confidence, taking VoiceOver to filter nothing on top). Single-key Quick Nav's X and
