@@ -2886,14 +2886,14 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		match = role("table", "grid", "treegrid")
 	case "j":
 		match = func(n int) bool {
-			return voStop(buf, n) && voFormControlNode(buf, n)
+			return voReaches(buf, n, -1) && voFormControlNode(buf, n)
 		}
 	case "g":
 		match = func(n int) bool { return voStop(buf, n) && (voIsImage(f(n).Role) || f(n).ChromeRole == voSvgRole) }
 	case "h":
-		match = func(n int) bool { return voStop(buf, n) && voRotorHeading(f(n)) }
+		match = func(n int) bool { return voReaches(buf, n, -1) && voRotorHeading(f(n)) }
 	case "l":
-		match = func(n int) bool { return voStop(buf, n) && voIsLink(f(n)) }
+		match = func(n int) bool { return voReaches(buf, n, -1) && voIsLink(f(n)) }
 	case "v":
 		match = func(n int) bool { return role("link")(n) && f(n).Visited }
 	case "q":

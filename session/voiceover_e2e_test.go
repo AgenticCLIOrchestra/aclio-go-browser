@@ -4718,3 +4718,27 @@ const chromiumRotorPage = `<!doctype html><title>Search keys</title>
 <input type="color" aria-label="Colour">
 <p>See the note<a role="doc-noteref" href="#n1">1</a>.</p>
 <p id="n1">The note.</p>`
+
+// VO+Command+H, J and L find what the rotor's Headings, Form Controls and
+// Links lists hold, such as a doc-noteref link, a focusable <div> and a tab.
+func TestE2EVoiceOverFindChromiumLists(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, chromiumRotorPage), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Command+J", []string{"More", "collapsed", "summary", "group", "You are currently on a summary, inside of a group.", "To expand or collapse this disclosure triangle, press Control-Option-Space."}},
+		{"VO+Command+J", []string{"Card"}},
+		{"VO+Command+J", []string{"First tab", "selected", "tab", "You are currently on a tab, inside of a tab group.", "To select this tab, press Control-Option-Space."}},
+		{"VO+Command+J", []string{"Colour", "number sign 000000", "color well", "You are currently on a color well.", "To click this button, press Control-Option-Space."}},
+		{"VO+Command+J", []string{voSoundNotFound}},
+		{"VO+Command+L", []string{"1", "note reference", "You are currently on a note reference."}},
+		{"VO+Command+Shift+H", []string{"Start", "heading level 1", "You are currently on a heading level 1."}},
+	} {
+		_, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
+}
