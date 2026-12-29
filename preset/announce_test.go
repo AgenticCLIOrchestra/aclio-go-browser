@@ -524,7 +524,8 @@ func TestAnnounceLanguages(t *testing.T) {
 	if got, want := wordings[LanguageEs].menuChecked, "checkmark"; got != want {
 		t.Errorf("es menuChecked = %q, want %q", got, want)
 	}
-	// Italian, Brazilian Portuguese, Dutch and Japanese: Chromium's
+	// Italian, Brazilian Portuguese, Dutch, Japanese, Simplified and
+	// Traditional Chinese, Korean, Russian, Swedish and Polish: Chromium's
 	// ax_strings_<locale>.xtb, the same way, with VoiceOver's own words in
 	// English.
 	for _, c := range []struct {
@@ -550,6 +551,32 @@ func TestAnnounceLanguages(t *testing.T) {
 			"検索テキスト欄", "ステッパー", "ボタン", "リンク", "電話", "週選択ツール",
 			"切り替えボタン", "ステータス", "ポップアップ ボタン",
 			"画像の説明がない場合に取得するには、コンテキスト メニューを開きます。", "ラベルのない画像"},
+		// Simplified and Traditional Chinese, Korean, Russian, Swedish and
+		// Polish, the same way.
+		{LanguageZhCN, voChineseSimplifiedRoleWords, "复选框", "标题 2", "邮箱", "日期选择器", "HTML 内容",
+			"搜索文本字段", "步进器", "按钮", "链接", "电话号码", "星期选择器",
+			"切换按钮", "状态", "弹出式按钮",
+			"要获取缺失的图片说明，请打开上下文菜单。", "未加标签的图片"},
+		{LanguageZhTW, voChineseTraditionalRoleWords, "核取方塊", "標題 2", "電子郵件", "日期選擇器", "HTML 內容",
+			"搜尋文字欄位", "步進器", "按鈕", "連結", "電話", "週挑選器",
+			"切換鈕", "狀態", "彈出式按鈕",
+			"如要為缺少說明的圖片取得說明，請開啟內容選單。", "未標示的圖片"},
+		{LanguageKo, voKoreanRoleWords, "체크박스", "제목 2", "이메일", "날짜 선택기", "HTML 콘텐츠",
+			"검색어 입력란", "증감자", "버튼", "링크", "전화번호", "주 선택도구",
+			"전환 버튼", "상태", "팝업 버튼",
+			"누락된 이미지 설명을 확인하려면 컨텍스트 메뉴를 여세요.", "라벨이 없는 이미지"},
+		{LanguageRu, voRussianRoleWords, "флажок", "заголовок 2", "электронная почта", "окно выбора даты", "HTML-содержание",
+			"поле поиска", "счетчик", "кнопка", "ссылка", "телефон", "выбор недели",
+			"кнопка-переключатель", "статус", "всплывающая кнопка",
+			"Чтобы получить недостающие описания изображений, откройте контекстное меню.", "Изображение без описания"},
+		{LanguageSv, voSwedishRoleWords, "kryssruta", "rubrik 2", "e-post", "datumväljare", "HTML-innehåll",
+			"fält för söktext", "knappreglage", "knapp", "länk", "telefon", "veckoväljare",
+			"växlingsknapp", "status", "popup-knapp",
+			"Öppna snabbmenyn om du vill hämta en bildbeskrivning när en sådan saknas.", "Bild utan etikett"},
+		{LanguagePl, voPolishRoleWords, "pole wyboru", "nagłówek 2", "e-mail", "selektor daty", "Treść HTML",
+			"pole tekstowe wyszukiwania", "element kroczący", "przycisk", "link", "telefon", "selektor tygodnia",
+			"przycisk przełączania", "stan", "przycisk wyskakującego okienka",
+			"Aby uzyskać brakujące opisy obrazów, otwórz menu kontekstowe.", "Obraz bez etykiety"},
 	} {
 		say := func(fe *FocusedElement) []string { return Announce(fe, nil, c.lang) }
 		if got, want := say(cb), []string{"Agree", "unchecked", "required", "invalid data", c.checkbox, "You must agree"}; !reflect.DeepEqual(got, want) {
@@ -1806,7 +1833,7 @@ func TestResolveLanguage(t *testing.T) {
 	if l, err := ResolveLanguage("es"); err != nil || l != LanguageEs {
 		t.Errorf("es = %q, %v", l, err)
 	}
-	for _, l := range []Language{"it", "pt-BR", "nl", "ja"} {
+	for _, l := range []Language{"it", "pt-BR", "nl", "ja", "zh-CN", "zh-TW", "ko", "ru", "sv", "pl"} {
 		if got, err := ResolveLanguage(l); err != nil || got != l {
 			t.Errorf("%s = %q, %v", l, got, err)
 		}
@@ -1822,18 +1849,21 @@ func TestResolveLanguage(t *testing.T) {
 	if _, err := ResolveLanguage("pt"); err == nil {
 		t.Error("pt should be refused: only Brazilian Portuguese, pt-BR, is supported")
 	}
+	if _, err := ResolveLanguage("zh"); err == nil {
+		t.Error("zh should be refused: only zh-CN and zh-TW are supported")
+	}
 	p := Blind()
 	p.Language = "fr"
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate should accept French: %v", err)
 	}
-	for _, l := range []Language{LanguageIt, LanguagePtBR, LanguageNl, LanguageJa} {
+	for _, l := range []Language{LanguageIt, LanguagePtBR, LanguageNl, LanguageJa, LanguageZhCN, LanguageZhTW, LanguageKo, LanguageRu, LanguageSv, LanguagePl} {
 		p.Language = l
 		if err := Validate(p); err != nil {
 			t.Errorf("Validate should accept %s: %v", l, err)
 		}
 	}
-	p.Language = "sv"
+	p.Language = "fi"
 	if err := Validate(p); err == nil {
 		t.Error("Validate should refuse an unsupported language")
 	}
@@ -2285,7 +2315,8 @@ func TestVoiceOverUnlabeledImage(t *testing.T) {
 		LanguageEnUS: "Unlabeled graphic", LanguageEnGB: "Unlabeled graphic", "": "Unlabeled graphic",
 		LanguageDe: "Grafik ohne Label", LanguageFr: "Image sans libellé", LanguageEs: "Gráfico sin descripción",
 		LanguageIt: "Immagine senza etichetta", LanguagePtBR: "Elemento gráfico sem etiqueta", LanguageNl: "Ongelabelde afbeelding",
-		LanguageJa: "ラベルのない画像",
+		LanguageJa: "ラベルのない画像", LanguageZhCN: "未加标签的图片", LanguageZhTW: "未標示的圖片", LanguageKo: "라벨이 없는 그래픽",
+		LanguageRu: "Графическое изображение без описания", LanguageSv: "Bild utan etikett", LanguagePl: "Grafika bez etykiety",
 	} {
 		if got := NVDAUnlabeledImageRoleIn(lang); got != want {
 			t.Errorf("NVDAUnlabeledImageRoleIn(%q) = %q, want %q", lang, got, want)

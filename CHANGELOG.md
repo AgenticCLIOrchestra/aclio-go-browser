@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.450.0] - 2026-12-29
+
+### Added
+- VoiceOver in six more Mac system languages: Simplified Chinese (`preset.LanguageZhCN`, `"zh-CN"`), Traditional Chinese (`preset.LanguageZhTW`, `"zh-TW"`), Korean (`preset.LanguageKo`, `"ko"`), Russian (`preset.LanguageRu`, `"ru"`), Swedish (`preset.LanguageSv`, `"sv"`) and Polish (`preset.LanguagePl`, `"pl"`). Before, `ResolveLanguage` refused them and `preset.Validate` rejected the preset. VoiceOver speaks in the Mac's system language, and Chrome hands it its own localized role descriptions (`accessibilityRoleDescription` in `ui/accessibility/platform/ax_platform_node_cocoa.mm`, `IDS_AX_ROLE_WEB_AREA` for the page)
+  - Each language is built as the 0.449.0 languages are, one file each (`preset/voiceover_zh_cn.go`, `voiceover_zh_tw.go`, `voiceover_ko.go`, `voiceover_ru.go`, `voiceover_sv.go`, `voiceover_pl.go`). Its words come from Chromium's `ui/strings/translations/ax_strings_<locale>.xtb`, with the grit message id beside each word. They cover every role Spanish covers: the DPUB and graphics roles, the text-field and date/time words, the toggle button, the `<select>`'s pop-up button and the heading with its level ("标题 2", "標題 2", "제목 2", "заголовок 2", "rubrik 2", "nagłówek 2"). The checkbox is "复选框", "核取方塊", "체크박스", "флажок", "kryssruta" or "pole wyboru". The page is "HTML 内容", "HTML 內容", "HTML 콘텐츠", "HTML-содержание", "HTML-innehåll" or "Treść HTML". High confidence that these are Chrome's words. Chromium's translations are kept as they are, oddities included: Korean "항목" for a heading with no level but "제목 2" with one, Russian "узнать определение" for a definition, Swedish "anm" for a note, Polish "transparent" for a marquee and its non-breaking spaces, and English words left untranslated ("article", "note", "tab", "search", "marquee")
+  - The unlabeled image's prompt and role come from each language's `ui/strings/translations/auto_image_annotation_strings_<locale>.xtb`, e.g. Korean's "누락된 이미지 설명을 확인하려면 컨텍스트 메뉴를 여세요." and "라벨이 없는 이미지"
+  - As for the earlier languages, the words AppKit and VoiceOver supply stay English, with low confidence, because Apple doesn't publish their localized strings: "edit text", "outline", "tab group", "level indicator", "dimmed", "checked" / "unchecked", the hints, counts and positions
+  - Detect Languages: VoiceOver's own voice is the language's. English text is marked `(voice: English)`, and the switch back is marked `(voice: Chinese)`, `(voice: Korean)`, `(voice: Russian)`, `(voice: Swedish)` or `(voice: Polish)`. Simplified and Traditional Chinese share the root `"zh"`, so a `"zh-CN"` VoiceOver reads `lang="zh-TW"` text with no voice change, and the other way round, as pt-BR reads any `"pt"` text. Whether a Mac switches between its Simplified and Traditional Chinese voices there isn't published (low confidence)
+  - The agent prompt has a note for each language, and its NVDA-locale and Detect-Languages notes name the language
+  - NVDA: its output for every existing language is unchanged. For the new languages, Chrome on Windows' unlabeled-image role (`NVDAUnlabeledImageRoleIn`, message 7533959249147584474) is "未加标签的图片", "未標示的圖片", "라벨이 없는 그래픽", "Графическое изображение без описания", "Bild utan etikett" or "Grafika bez etykiety", and Chrome's prompt is in the language. NVDA's own wording stays `NVDALocale`'s
+- The README's `Language` option line and its language notes describe the six languages
+- Tests: `TestE2EVoiceOverRoleDescriptionsChineseSimplified`, `…ChineseTraditional`, `…Korean`, `…Russian`, `…Swedish` and `…Polish` check the role words, the web area, the toggle button, the unlabeled image, the voice markers, a page in the language with no voice change, and that NVDA's feed equals the one with VoiceOver in US English. `TestAnnounceLanguages`, `TestResolveLanguage`, `TestVoiceOverUnlabeledImage`, `TestVoiceOverDetectLanguagesMarkers`, `TestVoiceOverDetectLanguagesMarkersNewLanguages` and `TestVoiceOverNewLanguagesInPrompt` cover the new languages. `TestResolveLanguage`'s unsupported example is now `"fi"`, and it checks that a bare `"zh"` is refused
+
 ## [0.449.0] - 2026-12-29
 
 ### Added
@@ -6333,6 +6346,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.450.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.449.0...v0.450.0
 [0.449.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.448.0...v0.449.0
 [0.448.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.447.0...v0.448.0
 [0.447.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.446.0...v0.447.0

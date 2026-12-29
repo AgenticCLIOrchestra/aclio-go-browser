@@ -52,13 +52,39 @@ const (
 	// ("チェックボックス", "見出し 2", "HTML コンテンツ"; voiceover_ja.go), the
 	// words AppKit and VoiceOver supply still in English, as for German.
 	LanguageJa Language = "ja"
+	// LanguageZhCN is Simplified Chinese: Chrome's role descriptions in
+	// Simplified Chinese ("复选框", "标题 2", "HTML 内容"; voiceover_zh_cn.go),
+	// the words AppKit and VoiceOver supply still in English, as for German.
+	LanguageZhCN Language = "zh-CN"
+	// LanguageZhTW is Traditional Chinese: Chrome's role descriptions in
+	// Traditional Chinese ("核取方塊", "標題 2", "HTML 內容";
+	// voiceover_zh_tw.go), the words AppKit and VoiceOver supply still in
+	// English, as for German.
+	LanguageZhTW Language = "zh-TW"
+	// LanguageKo is Korean: Chrome's role descriptions in Korean ("체크박스",
+	// "제목 2", "HTML 콘텐츠"; voiceover_ko.go), the words AppKit and
+	// VoiceOver supply still in English, as for German.
+	LanguageKo Language = "ko"
+	// LanguageRu is Russian: Chrome's role descriptions in Russian
+	// ("флажок", "заголовок 2", "HTML-содержание"; voiceover_ru.go), the words
+	// AppKit and VoiceOver supply still in English, as for German.
+	LanguageRu Language = "ru"
+	// LanguageSv is Swedish: Chrome's role descriptions in Swedish
+	// ("kryssruta", "rubrik 2", "HTML-innehåll"; voiceover_sv.go), the words
+	// AppKit and VoiceOver supply still in English, as for German.
+	LanguageSv Language = "sv"
+	// LanguagePl is Polish: Chrome's role descriptions in Polish ("pole
+	// wyboru", "nagłówek 2", "Treść HTML"; voiceover_pl.go), the words AppKit
+	// and VoiceOver supply still in English, as for German.
+	LanguagePl Language = "pl"
 
 	DefaultLanguage = LanguageEnUS
 )
 
 // Languages returns every supported Language.
 func Languages() []Language {
-	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe, LanguageFr, LanguageEs, LanguageIt, LanguagePtBR, LanguageNl, LanguageJa}
+	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe, LanguageFr, LanguageEs, LanguageIt, LanguagePtBR, LanguageNl, LanguageJa,
+		LanguageZhCN, LanguageZhTW, LanguageKo, LanguageRu, LanguageSv, LanguagePl}
 }
 
 // ResolveLanguage returns l, DefaultLanguage for the zero value, or an error
@@ -640,9 +666,12 @@ func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
 // annotation status (VoiceOverImageAnnotation), by Chrome's language
 // (Language): German's "Grafik ohne Label", Spanish's "Gráfico sin
 // descripción", Italian's "Immagine senza etichetta" and Brazilian
-// Portuguese's "Elemento gráfico sem etiqueta" differ from the Mac's
-// (voiceover_de.go, voiceover_es.go, voiceover_it.go, voiceover_pt_br.go),
-// French's, Dutch's and Japanese's are the same. US and UK English, and any
+// Portuguese's "Elemento gráfico sem etiqueta", Korean's "라벨이 없는 그래픽",
+// Russian's "Графическое изображение без описания" and Polish's "Grafika
+// bez etykiety" differ from the Mac's (voiceover_de.go, voiceover_es.go,
+// voiceover_it.go, voiceover_pt_br.go, voiceover_ko.go, voiceover_ru.go,
+// voiceover_pl.go), French's, Dutch's, Japanese's, both Chinese ones and
+// Swedish's are the same. US and UK English, and any
 // language not here, have voUnlabeledImageWords.role, the .grd's Windows
 // string.
 var nvdaUnlabeledImageRoles = map[Language]string{
@@ -653,6 +682,12 @@ var nvdaUnlabeledImageRoles = map[Language]string{
 	LanguagePtBR: "Elemento gráfico sem etiqueta",
 	LanguageNl:   "Ongelabelde afbeelding",
 	LanguageJa:   "ラベルのない画像",
+	LanguageZhCN: "未加标签的图片",
+	LanguageZhTW: "未標示的圖片",
+	LanguageKo:   "라벨이 없는 그래픽",
+	LanguageRu:   "Графическое изображение без описания",
+	LanguageSv:   "Bild utan etikett",
+	LanguagePl:   "Grafika bez etykiety",
 }
 
 // NVDAUnlabeledImageRoleIn is the role description Chrome on Windows gives
@@ -734,6 +769,12 @@ var wordings = map[Language]wording{
 	LanguagePtBR: portugueseWording(),
 	LanguageNl:   dutchWording(),
 	LanguageJa:   japaneseWording(),
+	LanguageZhCN: chineseSimplifiedWording(),
+	LanguageZhTW: chineseTraditionalWording(),
+	LanguageKo:   koreanWording(),
+	LanguageRu:   russianWording(),
+	LanguageSv:   swedishWording(),
+	LanguagePl:   polishWording(),
 }
 
 // englishWording is an English variant's wording: Chromium's English words
@@ -2912,11 +2953,13 @@ var voSelectMenuWords = struct {
 }{
 	menu:    "menu",
 	closing: "Closing menu",
-	// German, French, Spanish, Italian, Brazilian Portuguese, Dutch and
-	// Japanese keep the English word: VoiceOver's own,
-	// which Apple doesn't publish (low confidence).
+	// German, French, Spanish, Italian, Brazilian Portuguese, Dutch,
+	// Japanese, Simplified and Traditional Chinese, Korean, Russian, Swedish
+	// and Polish keep the English word: VoiceOver's own, which Apple
+	// doesn't publish (low confidence).
 	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark", LanguageFr: "checkmark", LanguageEs: "checkmark",
-		LanguageIt: "checkmark", LanguagePtBR: "checkmark", LanguageNl: "checkmark", LanguageJa: "checkmark"},
+		LanguageIt: "checkmark", LanguagePtBR: "checkmark", LanguageNl: "checkmark", LanguageJa: "checkmark",
+		LanguageZhCN: "checkmark", LanguageZhTW: "checkmark", LanguageKo: "checkmark", LanguageRu: "checkmark", LanguageSv: "checkmark", LanguagePl: "checkmark"},
 	dimmed: "dimmed",
 }
 

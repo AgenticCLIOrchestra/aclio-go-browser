@@ -5026,3 +5026,105 @@ func TestE2EVoiceOverRoleDescriptionsJapanese(t *testing.T) {
 		imagePrompt: "画像の説明がない場合に取得するには、コンテキスト メニューを開きます。", imageRole: "ラベルのない画像",
 	})
 }
+
+// With Preset.Language "zh-CN" VoiceOver says Chrome's Simplified Chinese
+// role descriptions (ax_strings_zh-CN.xtb), as Spanish: "标题 2", "复选框",
+// "HTML 内容"; its own voice is Chinese.
+func TestE2EVoiceOverRoleDescriptionsChineseSimplified(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageZhCN, voice: "Chinese",
+		email: "邮箱", tel: "电话号码", url: "网址", date: "日期选择器", week: "星期选择器",
+		tooltip: "提示", treegrid: "树状网格", search: "搜索文本字段",
+		button: "按钮", radio: "单选按钮", deletion: "删除", status: "状态", webArea: "HTML 内容",
+		pageLang: "zh-CN", title: "设置", home: "首页", send: "发送", settings: "设置", agree: "同意",
+		heading: "标题 2", checkbox: "复选框",
+		toggle:      "切换按钮",
+		imagePrompt: "要获取缺失的图片说明，请打开上下文菜单。", imageRole: "未加标签的图片",
+	})
+}
+
+// With Preset.Language "zh-TW" VoiceOver says Chrome's Traditional Chinese
+// role descriptions (ax_strings_zh-TW.xtb), as Spanish: "標題 2", "核取方塊",
+// "HTML 內容"; its own voice is Chinese.
+func TestE2EVoiceOverRoleDescriptionsChineseTraditional(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageZhTW, voice: "Chinese",
+		email: "電子郵件", tel: "電話", url: "網址", date: "日期選擇器", week: "週挑選器",
+		tooltip: "工具提示", treegrid: "樹狀目錄網格", search: "搜尋文字欄位",
+		button: "按鈕", radio: "圓形按鈕", deletion: "刪除", status: "狀態", webArea: "HTML 內容",
+		pageLang: "zh-TW", title: "設定", home: "首頁", send: "傳送", settings: "設定", agree: "同意",
+		heading: "標題 2", checkbox: "核取方塊",
+		toggle:      "切換鈕",
+		imagePrompt: "如要為缺少說明的圖片取得說明，請開啟內容選單。", imageRole: "未標示的圖片",
+	})
+}
+
+// With Preset.Language "ko" VoiceOver says Chrome's Korean role
+// descriptions (ax_strings_ko.xtb), as Spanish: "제목 2" (though a heading
+// alone is "항목"), "체크박스", "HTML 콘텐츠".
+func TestE2EVoiceOverRoleDescriptionsKorean(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageKo, voice: "Korean",
+		email: "이메일", tel: "전화번호", url: "URL", date: "날짜 선택기", week: "주 선택도구",
+		tooltip: "도움말", treegrid: "트리 격자", search: "검색어 입력란",
+		button: "버튼", radio: "라디오 버튼", deletion: "삭제", status: "상태", webArea: "HTML 콘텐츠",
+		pageLang: "ko", title: "설정", home: "홈", send: "보내기", settings: "설정", agree: "동의",
+		heading: "제목 2", checkbox: "체크박스",
+		toggle:      "전환 버튼",
+		imagePrompt: "누락된 이미지 설명을 확인하려면 컨텍스트 메뉴를 여세요.", imageRole: "라벨이 없는 이미지",
+	})
+}
+
+// With Preset.Language "ru" VoiceOver says Chrome's Russian role
+// descriptions (ax_strings_ru.xtb), as Spanish: "заголовок 2", "флажок",
+// "HTML-содержание".
+func TestE2EVoiceOverRoleDescriptionsRussian(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageRu, voice: "Russian",
+		email: "электронная почта", tel: "телефон", url: "url", date: "окно выбора даты", week: "выбор недели",
+		tooltip: "подсказка", treegrid: "сетка в виде дерева", search: "поле поиска",
+		button: "кнопка", radio: "переключатель", deletion: "удаление", status: "статус", webArea: "HTML-содержание",
+		pageLang: "ru", title: "Настройки", home: "Главная", send: "Отправить", settings: "Настройки", agree: "Согласен",
+		heading: "заголовок 2", checkbox: "флажок",
+		toggle:      "кнопка-переключатель",
+		imagePrompt: "Чтобы получить недостающие описания изображений, откройте контекстное меню.", imageRole: "Изображение без описания",
+	})
+}
+
+// With Preset.Language "sv" VoiceOver says Chrome's Swedish role
+// descriptions (ax_strings_sv.xtb), as Spanish: "rubrik 2", "kryssruta",
+// "HTML-innehåll".
+func TestE2EVoiceOverRoleDescriptionsSwedish(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguageSv, voice: "Swedish",
+		email: "e-post", tel: "telefon", url: "webbadress", date: "datumväljare", week: "veckoväljare",
+		tooltip: "beskrivning", treegrid: "träddiagram", search: "fält för söktext",
+		button: "knapp", radio: "alternativknapp", deletion: "borttagning", status: "status", webArea: "HTML-innehåll",
+		pageLang: "sv", title: "Inställningar", home: "Hem", send: "Skicka", settings: "Inställningar", agree: "Godkänn",
+		heading: "rubrik 2", checkbox: "kryssruta",
+		toggle:      "växlingsknapp",
+		imagePrompt: "Öppna snabbmenyn om du vill hämta en bildbeskrivning när en sådan saknas.", imageRole: "Bild utan etikett",
+	})
+}
+
+// With Preset.Language "pl" VoiceOver says Chrome's Polish role
+// descriptions (ax_strings_pl.xtb), as Spanish: "nagłówek 2", "pole
+// wyboru", "Treść HTML".
+func TestE2EVoiceOverRoleDescriptionsPolish(t *testing.T) {
+	e2e(t)
+	voRoleDescriptionsIn(t, voLanguageRoleWords{
+		lang: preset.LanguagePl, voice: "Polish",
+		email: "e-mail", tel: "telefon", url: "url", date: "selektor daty", week: "selektor tygodnia",
+		tooltip: "etykietka", treegrid: "siatka drzewa", search: "pole tekstowe wyszukiwania",
+		button: "przycisk", radio: "przycisk opcji", deletion: "usunięcie", status: "stan", webArea: "Treść HTML",
+		pageLang: "pl", title: "Ustawienia", home: "Strona główna", send: "Wyślij", settings: "Ustawienia", agree: "Zgadzam się",
+		heading: "nagłówek 2", checkbox: "pole wyboru",
+		toggle:      "przycisk przełączania",
+		imagePrompt: "Aby uzyskać brakujące opisy obrazów, otwórz menu kontekstowe.", imageRole: "Obraz bez etykiety",
+	})
+}

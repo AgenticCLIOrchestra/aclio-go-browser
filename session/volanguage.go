@@ -26,7 +26,9 @@ import (
 // language). Languages compare by their root ("fr" for "fr-CA"), against
 // VoiceOver's own, Preset.Language's ("en", "de" for German, "fr" for French, "es" for
 // Spanish, "it" for Italian, "pt" for Brazilian Portuguese, "nl" for Dutch,
-// "ja" for Japanese). The emulation follows AXLanguage
+// "ja" for Japanese, "zh" for both Simplified and Traditional Chinese, so
+// neither marks the other's text, "ko" for Korean, "ru" for Russian, "sv"
+// for Swedish, "pl" for Polish). The emulation follows AXLanguage
 // alone: French text with no lang is read in VoiceOver's voice, with no
 // marker. That is an assumption (low confidence): Apple says "recognizes the
 // language of the text", which may also mean recognizing it from the text
@@ -40,8 +42,10 @@ import (
 // switches back to its own (English; "(voice: German)" for a German
 // VoiceOver, Preset.Language "de", and "(voice: French)" for a French one,
 // "fr", and "(voice: Spanish)" for a Spanish one, "es", and likewise "(voice:
-// Italian)", "(voice: Portuguese)" for pt-BR, "(voice: Dutch)" and "(voice:
-// Japanese)", which mark English text instead). The marker is low confidence. Like the
+// Italian)", "(voice: Portuguese)" for pt-BR, "(voice: Dutch)", "(voice:
+// Japanese)", "(voice: Chinese)" for zh-CN and zh-TW, "(voice: Korean)",
+// "(voice: Russian)", "(voice: Swedish)" and "(voice: Polish)", which mark
+// English text instead). The marker is low confidence. Like the
 // "(sound: …)" items it isn't speech: VO+Z doesn't repeat it, VO+Shift+C
 // doesn't copy it (rememberVoiceOverSpeech), VoiceOver's punctuation leaves
 // it as it is (speakVoiceOverSymbols), cutting VoiceOver off doesn't cut it
@@ -88,7 +92,8 @@ func voDetectsLanguages(a *announcer) bool {
 }
 
 // voOwnVoice is the language root of VoiceOver's own voice, its language's
-// (Preset.Language: "en", "de", "fr", "es", "it", "pt" for pt-BR, "nl", "ja").
+// (Preset.Language: "en", "de", "fr", "es", "it", "pt" for pt-BR, "nl", "ja",
+// "zh" for zh-CN and zh-TW, "ko", "ru", "sv", "pl").
 func voOwnVoice(a *announcer) string {
 	return langRoot(string(langOf(a)))
 }
