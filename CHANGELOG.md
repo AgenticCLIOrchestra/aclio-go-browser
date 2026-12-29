@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Links is `ui::IsLink`: links and `doc-backlink`, `doc-biblioref`, `doc-glossref` and `doc-noteref`. Visited and Non-Visited Links still test plain links alone
   - Headings is `ui::IsHeading`: headings and `doc-subtitle`s. A `doc-subtitle` has no level, so the heading levels don't find it; on Headings, "Heading not found" counts it as a heading
   - NVDA's Elements List and quick navigation are unchanged
-- Tests: `TestE2EVoiceOverRotor` and `TestE2EVoiceOverWebRotor` have a page with an article, an unnamed form, a role="application", an unnamed `<section>`, a `<summary>`, a `<div tabindex=0>`, a tab, a colour input and a doc-noteref, through VO+U, VO+Command+ArrowUp / ArrowDown, single-key C and W and VO+Shift+I. `TestVoRotorEnabled` checks each list's matcher. README and `agent/SCREEN_READER.md` describe what each list holds
+- Tests: `TestE2EVoiceOverRotor` and `TestE2EVoiceOverWebRotor` have a page with an article, an unnamed form, a role="application", an unnamed `<section>`, a `<summary>`, a `<div tabindex=0>`, a tab, a colour input and a doc-noteref, through VO+U, VO+Command+ArrowUp / ArrowDown, single-key C and W and VO+Shift+I. `TestE2EVoiceOverFindChromiumLists` runs VO+Command+J, L and H over the same page. `TestVoRotorEnabled` checks each list's matcher. README and `agent/SCREEN_READER.md` describe what each list holds
 
 ## [0.451.0] - 2026-12-29
 
