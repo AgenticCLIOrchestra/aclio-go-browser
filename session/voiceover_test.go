@@ -2355,6 +2355,35 @@ func TestVoRotorEnabled(t *testing.T) {
 			t.Errorf("Form Controls lists %+v (focusable %v): %v, want %v", buf.nodes[n].field, axBool(buf.nodes[n].ax, "focusable"), got, want)
 		}
 	}
+	// Lists and Images, which VO+Command+X and G match with, are Chromium's
+	// IsList and IsImageOrVideo; single-key B is the Buttons list's test
+	// (AccessibilityButtonPredicate), a switch included.
+	chrome := func(role, chromeRole string) preset.BrowseField {
+		return preset.BrowseField{Role: role, ChromeRole: chromeRole}
+	}
+	lists := voRotorLists[preset.VoiceOverRotorLists].match
+	for _, f := range []preset.BrowseField{field("list", ""), field("listbox", ""), field("doc-bibliography", ""), chrome("", "DescriptionList")} {
+		if !lists(f) || !voIsList(f) {
+			t.Errorf("Lists doesn't list %+v", f)
+		}
+	}
+	if lists(field("listitem", "")) {
+		t.Error("Lists lists a list item")
+	}
+	for _, f := range []preset.BrowseField{field("image", ""), chrome("generic", "Video"), chrome("generic", "Canvas"), chrome("", voSvgRole)} {
+		if !voGraphic(f) || !voRotorLists[preset.VoiceOverRotorImages].match(f) {
+			t.Errorf("Images doesn't list %+v", f)
+		}
+	}
+	buttons := voRotorLists[preset.VoiceOverRotorButtons].match
+	for _, r := range []string{"button", "switch"} {
+		if !voSingleKeys["b"].match(field(r, "")) || !buttons(field(r, "")) {
+			t.Errorf("single-key B or Buttons doesn't find a %s", r)
+		}
+	}
+	if voSingleKeys["b"].match(field("checkbox", "")) {
+		t.Error("single-key B finds a checkbox")
+	}
 	for _, l := range []preset.VoiceOverRotorList{preset.VoiceOverRotorNonVisitedLinks, preset.VoiceOverRotorAutoWebSpots, preset.VoiceOverRotorLines} {
 		if slices.Contains(preset.VoiceOverRotorDefault(), l) {
 			t.Errorf("%q is on by default", l)

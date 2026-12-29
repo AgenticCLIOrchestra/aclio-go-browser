@@ -4741,4 +4741,78 @@ func TestE2EVoiceOverFindChromiumLists(t *testing.T) {
 			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
 		}
 	}
+
+	// VO+Command+X, G and W and single-key X, G and B find what Chrome's
+	// list, graphic, blockquote and button predicates do: a <dl> and a list
+	// box, a named <video> and <canvas>, any blockquote whatever its depth
+	// (Chrome hands the same-level key the plain blockquote predicate), and a
+	// switch. NVDA says nothing for the keys themselves, only the focus
+	// changes the cursor makes, as before.
+	wav := silenceWAV()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/silence.wav" {
+			w.Header().Set("Content-Type", "audio/wav")
+			w.Write(wav) //nolint:errcheck // the test page's media
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, chromiumFindPage)
+	}))
+	t.Cleanup(srv.Close)
+	b = openAnnouncing(t, srv, "/")
+	if _, err := b.active.Evaluate(`() => new Promise((ok) => { const v = document.querySelector('video'); if (v.readyState >= 1) ok(); else v.addEventListener('loadedmetadata', ok, { once: true }); })`); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	listBox := []string{"Fruit", "list box", "You are currently on a list box.", "To enter this list box, press Control-Option-Shift-Down Arrow."}
+	save := []string{"Save", "button", "You are currently on a button.", "To click this button, press Control-Option-Space."}
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"VO+Command+X", []string{"Term Meaning"}, nil},
+		{"VO+Command+X", listBox, nil},
+		{"VO+Command+X", []string{voSoundNotFound}, nil},
+		{"VO+Command+Shift+X", []string{"Term Meaning"}, nil},
+		// The video takes focus, so NVDA says the focus change, as it does
+		// for any item VoiceOver's cursor moves focus onto.
+		{"VO+Command+G", []string{"Intro", "group", "You are currently on a group."}, []string{"Intro", "grouping"}},
+		{"VO+Command+G", []string{"Chart"}, nil},
+		{"VO+Command+G", []string{voSoundNotFound}, nil},
+		{"VO+Command+Shift+G", []string{"Intro"}, nil},
+		{"VO+Home", []string{"Opening text"}, nil},
+		{"VO+Command+P", []string{"Term"}, nil}, // outside any blockquote
+		{"VO+Command+W", []string{"Outer quote Inner quote"}, nil},
+		{"VO+Command+W", []string{"Inner quote"}, nil}, // one level deeper
+		{"VO+Command+W", []string{voSoundNotFound}, nil},
+		{"VO+Command+Shift+W", []string{voSoundNotFound}, nil}, // the cursor is in the outer one
+		{"VO+Q", []string{"Single-Key Quick Nav on"}, nil},
+		{"VO+Home", []string{"Opening text"}, nil},
+		{"x", []string{"Term Meaning"}, nil},
+		{"x", listBox, nil},
+		{"g", []string{"Intro"}, nil},
+		{"g", []string{"Chart"}, nil},
+		{"b", save, []string{"Save", "button"}},
+		{"b", []string{"Dark mode", "off", "switch", "You are currently on a switch.", "To select or deselect this checkbox, press Control-Option-Space."}, []string{"Dark mode", "switch", "off"}},
+		{"Shift+B", save, []string{"Save", "button"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.vo) || len(nvda)+len(c.nvda) > 0 && !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("%s: VoiceOver %q NVDA %q, want VoiceOver %q NVDA %q", c.key, vo, nvda, c.vo, c.nvda)
+		}
+	}
 }
+
+// chromiumFindPage has what Chromium's list, graphic, blockquote and button
+// search predicates find beyond plain lists, images, same-level blockquotes
+// and buttons: a <dl>, a list box, a named <video> and <canvas>, two
+// blockquotes at different depths and a switch.
+const chromiumFindPage = `<!doctype html><title>Find keys</title>
+<p>Opening text</p>
+<dl><dt>Term</dt><dd>Meaning</dd></dl>
+<div role="listbox" aria-label="Fruit"><div role="option" aria-selected="false">Apple</div></div>
+<video controls aria-label="Intro" src="/silence.wav" width="300" height="150"></video>
+<canvas aria-label="Chart" width="10" height="10"></canvas>
+<blockquote><p>Outer quote</p><blockquote><p>Inner quote</p></blockquote></blockquote>
+<button>Save</button>
+<div role="switch" aria-checked="false" tabindex="0" aria-label="Dark mode"></div>`
