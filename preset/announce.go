@@ -643,8 +643,8 @@ func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
 // Portuguese's "Elemento gráfico sem etiqueta" differ from the Mac's
 // (voiceover_de.go, voiceover_es.go, voiceover_it.go, voiceover_pt_br.go),
 // French's, Dutch's and Japanese's are the same. US and UK English, and any
-// language not here, have
-// voUnlabeledImageWords.role, the .grd's Windows string.
+// language not here, have voUnlabeledImageWords.role, the .grd's Windows
+// string.
 var nvdaUnlabeledImageRoles = map[Language]string{
 	LanguageDe:   "Grafik ohne Label",
 	LanguageFr:   "Image sans libellé",
