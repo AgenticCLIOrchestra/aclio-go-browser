@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.452.3] - 2026-12-29
+
+### Fixed
+- VoiceOver's Find field (VO+F then Return, VO+G / VO+Shift+G) now also finds an item by its description or its control's value, as Chrome answers VoiceOver's `AXSearchText` (`InitializeAccessibilityTreeSearch` maps `NSAccessibilitySearchTextKey` to `SetSearchText` in Chromium's `ui/accessibility/platform/browser_accessibility_cocoa.mm`; `OneShotAccessibilityTreeSearch::Matches` in `one_shot_accessibility_tree_search.cc` lowercases the query and each of `GetNodeStrings()`, the name, the description and `GetValueForControl()`, and tests `contains`). Before, it matched an item's text or name only. A text field holding "two" is found by "two", a button described as "Deletes the draft" by "draft", each said as the cursor says it. High confidence on what Chrome matches; medium-low that VO+F's field goes through `AXSearchText` (Apple's guide doesn't say)
+  - The match stays case-insensitive from the VoiceOver cursor, skips containers, and keeps the find history, the field's echo and "(sound: not found)"
+  - NVDA's Find (NVDA+Control+F) is unchanged
+- Tests: `TestE2EVoiceOverFindCommands` finds a filled text field by its value and a described button by its description. README describes what VO+F searches
+
 ## [0.452.2] - 2026-12-29
 
 ### Fixed
@@ -6396,6 +6404,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.452.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.2...v0.452.3
 [0.452.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.1...v0.452.2
 [0.452.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.0...v0.452.1
 [0.452.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.451.0...v0.452.0

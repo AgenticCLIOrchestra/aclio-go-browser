@@ -838,6 +838,41 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+P", []string{"end"}},
 		{"VO+Command+O", []string{voSoundNotFound}},
 	})
+
+	// VO+F finds an item by its description or its control's value too, as
+	// Chrome answers VoiceOver's AXSearchText (GetNodeStrings: the name, the
+	// description and GetValueForControl), said as the cursor says it.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Values</title>
+<p>Start</p><label for="t">Title</label><input id="t" value="two">
+<button aria-describedby="d">Delete</button><span id="d" hidden>Deletes the draft</span><p>Last</p>`), "/")
+	TakeAnnouncements(b)
+	_, field, _ := browseStep(t, b, press("VO+Command+J"))
+	_, button, _ := browseStep(t, b, press("VO+Command+J"))
+	if want := []string{"Title", "two", "edit text", onPage("edit text"), fieldHint}; !reflect.DeepEqual(field, want) {
+		t.Errorf("VO+Command+J to the field: VoiceOver %q, want %q", field, want)
+	}
+	if want := []string{"Delete", "button", "Deletes the draft", onPage("button"), buttonHint}; !reflect.DeepEqual(button, want) {
+		t.Errorf("VO+Command+J to the button: VoiceOver %q, want %q", button, want)
+	}
+	// Back to the start: the field, its label, Start.
+	do(t, b, press("VO+Command+Shift+P"), press("VO+Command+Shift+P"), press("VO+Command+Shift+P"))
+	TakeAnnouncements(b)
+	if _, vo, _ := browseStep(t, b, press("VO+Command+Shift+P")); !reflect.DeepEqual(vo, []string{voSoundNotFound}) {
+		t.Fatalf("back to the start: VoiceOver %q", vo)
+	}
+	for _, c := range []struct {
+		find string
+		want []string
+	}{{"TWO", field}, {"draft", button}} {
+		browseStep(t, b, press("VO+F"), typeKeys(c.find))
+		if _, vo, _ := browseStep(t, b, press("Enter")); len(c.want) == 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("finding %q: VoiceOver %q, want %q", c.find, vo, c.want)
+		}
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+G", []string{voSoundNotFound}},
+		{"VO+Shift+G", []string{voSoundNotFound}}, // the one found is the cursor's
+	})
 }
 
 // VO+Q turns single-key Quick Nav on: letters outside text fields jump
