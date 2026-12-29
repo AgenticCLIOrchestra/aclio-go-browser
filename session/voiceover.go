@@ -516,8 +516,9 @@ func muteVoiceOverSounds(items []preset.Announcement) []preset.Announcement {
 // in, Articles menu."). match is given a buffer node's field; text
 // lists the page's runs of text instead (Static Text). spots adds the web
 // spots the user created to the items match finds (voRotor). node, when
-// set, matches buffer nodes in match's place, each listed as item says it
-// (Live Regions).
+// set, matches buffer nodes in match's place (Form Controls, which needs
+// the node's focusable state), each listed as item says it when item is
+// set (Live Regions), else as match's are.
 type voRotorList struct {
 	name  preset.VoiceOverRotorList
 	match func(preset.BrowseField) bool
@@ -557,7 +558,10 @@ func voAutoWebSpot(f preset.BrowseField) bool {
 // AXTextFieldSearchKey, AXCheckBoxSearchKey, AXRadioGroupSearchKey and
 // AXListSearchKey do, with their predicates' roles (switches, menu item
 // checkboxes, list boxes, description lists; medium confidence), Static Text as
-// AXStaticTextSearchKey, each run of text. Web Spots and Window Spots hold
+// AXStaticTextSearchKey, each run of text. Headings, Links, Form Controls
+// and Landmarks match as Chromium's AXHeadingSearchKey, AXLinkSearchKey,
+// AXControlSearchKey and AXLandmarkSearchKey do (voRotorHeading, voIsLink,
+// voFormControlNode, voRotorLandmark). Web Spots and Window Spots hold
 // the auto web spots (voAutoWebSpot) and the web spots the user created
 // (voRotorSpots); Auto Web Spots holds the auto web spots alone (whether
 // VoiceOver then drops them from Web Spots is unknown: Web Spots keeps
@@ -567,11 +571,11 @@ func voAutoWebSpot(f preset.BrowseField) bool {
 // no line search key, so its items come from the page's layout, as VO-L's
 // line does (low confidence on what each item says).
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
-	preset.VoiceOverRotorHeadings:        {name: preset.VoiceOverRotorHeadings, match: roleIn("heading")},
-	preset.VoiceOverRotorLinks:           {name: preset.VoiceOverRotorLinks, match: roleIn("link")},
-	preset.VoiceOverRotorFormControls:    {name: preset.VoiceOverRotorFormControls, match: voFormControl},
+	preset.VoiceOverRotorHeadings:        {name: preset.VoiceOverRotorHeadings, match: voRotorHeading},
+	preset.VoiceOverRotorLinks:           {name: preset.VoiceOverRotorLinks, match: voIsLink},
+	preset.VoiceOverRotorFormControls:    {name: preset.VoiceOverRotorFormControls, node: voFormControlNode},
 	preset.VoiceOverRotorTables:          {name: preset.VoiceOverRotorTables, match: roleIn("table", "grid", "treegrid")},
-	preset.VoiceOverRotorLandmarks:       {name: preset.VoiceOverRotorLandmarks, match: voLandmark},
+	preset.VoiceOverRotorLandmarks:       {name: preset.VoiceOverRotorLandmarks, match: voRotorLandmark},
 	preset.VoiceOverRotorWindowSpots:     {name: preset.VoiceOverRotorWindowSpots, match: voAutoWebSpot, spots: voSpotsInOrder},
 	preset.VoiceOverRotorWebSpots:        {name: preset.VoiceOverRotorWebSpots, match: voAutoWebSpot, spots: voSpotsFirst},
 	preset.VoiceOverRotorArticles:        {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
@@ -667,21 +671,96 @@ func voEmbedded(chromeRole string) bool {
 	return chromeRole == "EmbeddedObject" || chromeRole == "PluginObject"
 }
 
-// voFormControl matches Chromium's form control search key: the controls a
-// user operates.
-func voFormControl(f preset.BrowseField) bool {
-	switch f.Role {
-	case "button", "checkbox", "radio", "switch", "combobox", "textbox", "searchbox",
-		"listbox", "slider", "spinbutton", "menuitemcheckbox", "menuitemradio":
+// voIsControlRoles are the buffer's roles for Chromium's ui::IsControl
+// (ax_role_properties.cc): kButton, kCheckBox, kComboBoxMenuButton,
+// kComboBoxSelect, kListBox, kMenuItem, kMenuItemCheckBox, kMenuItemRadio,
+// kRadioButton, kScrollBar, kSearchBox, kSlider, kSpinButton, kSwitch, kTab,
+// kTextField, kTextFieldWithComboBox, kTree, kTreeGrid and kTreeItem.
+// kColorWell, kDisclosureTriangle (a <summary>), kPopUpButton and
+// kToggleButton are "button" here, kDate, kDateTime and kInputTime
+// "textbox"; voIsControlChromeRoles has them by their Chromium role too.
+var voIsControlRoles = map[string]bool{
+	"button": true, "checkbox": true, "combobox": true, "listbox": true,
+	"menuitem": true, "menuitemcheckbox": true, "menuitemradio": true,
+	"radio": true, "scrollbar": true, "searchbox": true, "slider": true,
+	"spinbutton": true, "switch": true, "tab": true, "textbox": true,
+	"tree": true, "treegrid": true, "treeitem": true,
+}
+
+// voIsControlChromeRoles are the roles of ui::IsControl the buffer has by
+// their Chromium role (ChromeRole) alone: kColorWell, kDate, kDateTime,
+// kDisclosureTriangle(Grouped), kInputTime, kMenuListOption, kPopUpButton
+// and kToggleButton.
+var voIsControlChromeRoles = map[string]bool{
+	"ColorWell": true, "Date": true, "DateTime": true, "DisclosureTriangle": true,
+	"DisclosureTriangleGrouped": true, "InputTime": true, "MenuListOption": true,
+	"PopUpButton": true, "ToggleButton": true,
+}
+
+// voLinkRoles are Chromium's ui::IsLink (ax_role_properties.cc): kLink and
+// the DPUB link roles kDocBackLink, kDocBiblioRef, kDocGlossRef and
+// kDocNoteRef.
+var voLinkRoles = map[string]bool{
+	"link": true, "doc-backlink": true, "doc-biblioref": true, "doc-glossref": true, "doc-noteref": true,
+}
+
+// voFormControlNode matches the rotor's Form Controls list (and single-key
+// Quick Nav's C) at buffer node n. VoiceOver has no form control search key
+// of its own, so this is NSAccessibilityControlSearchKey, Chromium's
+// AccessibilityControlPredicate (one_shot_accessibility_tree_search.cc): a
+// control (ui::IsControl: voIsControlRoles, voIsControlChromeRoles; an editable
+// element is Chromium's text field), or a focusable node that isn't an
+// iframe, a link (ui::IsLink) or the platform document (kRootWebArea,
+// kPdfRoot): a <div tabindex=0>, a focusable heading or cell, a
+// keyboard-focusable scroller. Medium confidence that VoiceOver's list uses
+// AXControlSearchKey.
+func voFormControlNode(buf *vbuf, n int) bool {
+	f := buf.nodes[n].field
+	if voIsControlRoles[f.Role] || voIsControlChromeRoles[f.ChromeRole] || f.Editable {
 		return true
 	}
-	return f.Editable
+	return axBool(buf.nodes[n].ax, "focusable") && f.Role != "iframe" && f.ChromeRole != "IframePresentational" &&
+		!voLinkRoles[f.Role] && f.Role != "RootWebArea" && f.ChromeRole != "RootWebArea" && f.ChromeRole != "PdfRoot"
 }
 
 // voLandmark matches a landmark (preset.VoiceOverLandmark: a form or region
-// only with a name).
+// only with a name), as VoiceOver's cursor reads through them and its auto
+// web spots hold them. The rotor's Landmarks list is voRotorLandmark's.
 func voLandmark(f preset.BrowseField) bool {
 	return preset.VoiceOverLandmark(f.Role, f.Name)
+}
+
+// voRotorLandmark matches the rotor's Landmarks list (and single-key Quick
+// Nav's W): NSAccessibilityLandmarkSearchKey, Chromium's
+// AccessibilityLandmarkPredicate (one_shot_accessibility_tree_search.cc):
+// kApplication, kArticle, kBanner, kComplementary, kContentInfo, kFooter,
+// kForm, kHeader, kMain, kNavigation, kRegion, kSearch and kSection. An
+// article, a role="application" and a form are listed named or not; a
+// <section> or role="region" without a name is Chromium's
+// kSectionWithoutName, which isn't, nor is a <header> / <footer> inside a
+// section (kSectionHeader / kSectionFooter). Medium confidence that
+// VoiceOver's list uses AXLandmarkSearchKey.
+func voRotorLandmark(f preset.BrowseField) bool {
+	switch f.Role {
+	case "application", "article", "form":
+		return true
+	}
+	return voLandmark(f)
+}
+
+// voRotorHeading matches the rotor's Headings list: Chromium's
+// AccessibilityHeadingPredicate, ui::IsHeading (kHeading and kDocSubtitle;
+// a <summary> only behind a feature flag, so not here). A doc-subtitle has
+// no level (kHierarchicalLevel), so heading levels 1-6 don't find it.
+func voRotorHeading(f preset.BrowseField) bool {
+	return f.Role == "heading" || f.Role == "doc-subtitle"
+}
+
+// voIsLink matches the rotor's Links list: Chromium's
+// AccessibilityLinkPredicate, ui::IsLink (voLinkRoles). Visited Links and
+// Non-Visited Links keep Chromium's own predicates, which test kLink alone.
+func voIsLink(f preset.BrowseField) bool {
+	return voLinkRoles[f.Role]
 }
 
 // voList is a list of items as a menu shows them.
@@ -1873,16 +1952,16 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 			}
 			continue
 		}
-		if def.node != nil {
+		if def.node != nil && def.item != nil {
 			if def.node(buf, n) {
 				l.items = append(l.items, def.item(a, buf, n))
 			}
 			continue
 		}
-		f := buf.nodes[n].field
-		if def.match == nil || !def.match(f) {
+		if !voRotorMatches(buf, n, def) {
 			continue
 		}
+		f := buf.nodes[n].field
 		it := voItem{node: n, text: preset.VoiceOverItemWith(a.lang, f, voOptions(a)), name: voName(f)}
 		if f.Role == "heading" && f.Level != nil {
 			it.level = *f.Level
@@ -1890,6 +1969,15 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 		l.items = append(l.items, it)
 	}
 	return l
+}
+
+// voRotorMatches reports whether buffer node n is an item of the rotor's
+// list def by its test: node's, given the node, else match's.
+func voRotorMatches(buf *vbuf, n int, def voRotorList) bool {
+	if def.node != nil {
+		return def.node(buf, n)
+	}
+	return def.match != nil && def.match(buf.nodes[n].field)
 }
 
 // voRotorIndex is the rotor's chosen list in lists (the first when it
@@ -2510,7 +2598,7 @@ func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
 		// Headings says "Heading not found" with the cursor on no heading,
 		// as VO-Command-H does (voFindNone), by analogy: Mozilla bug
 		// 1790435 quotes no words for the rotor (lower confidence).
-		if l.name == string(preset.VoiceOverRotorHeadings) && voOnItem(buf, voCursorNode(a, buf), func(n int) bool { return buf.nodes[n].field.Role == "heading" }) < 0 {
+		if l.name == string(preset.VoiceOverRotorHeadings) && voOnItem(buf, voCursorNode(a, buf), func(n int) bool { return voRotorHeading(buf.nodes[n].field) }) < 0 {
 			return fmt.Sprintf("Its rotor is on %s. %s", l.name, voSayNone(a, down, "heading")), nil
 		}
 		if notFound {
@@ -2602,7 +2690,7 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 				if l.text {
 					return buf.nodes[n].internal == "StaticText" && voStop(buf, n)
 				}
-				return l.match != nil && l.match(buf.nodes[n].field)
+				return voRotorMatches(buf, n, l)
 			}
 		}
 		ok, msg, err := voJumpWith(a, buf, voCursorNode(a, buf), forward, match)

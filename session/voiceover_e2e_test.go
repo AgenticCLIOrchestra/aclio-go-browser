@@ -231,6 +231,89 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
 	}
+
+	// Headings, Links, Form Controls and Landmarks hold what Chromium's
+	// heading, link, control and landmark search predicates find: an
+	// article, an unnamed form and a role="application" are landmarks, an
+	// unnamed <section> isn't; a <summary>, a focusable <div>, a tab and a
+	// colour input are form controls; a doc-noteref is a link.
+	// VO+Command+ArrowDown and single-key Quick Nav's c and w go through
+	// them. NVDA says nothing of VoiceOver's keys, only the focus changes
+	// they make, as it says them anywhere.
+	b = openAnnouncing(t, pageServer(t, chromiumRotorPage), "/")
+	a = b.announcer
+	for _, c := range []struct {
+		key  string
+		want []string
+		list string
+		all  []string
+	}{
+		{"VO+U", []string{"Headings menu", "Start heading level 1"}, "Landmarks", []string{"Story text article", "Signup text form", "Editor application"}},
+		{"ArrowRight", []string{"Links menu", "1 note reference"}, "Form Controls", []string{"More summary", "Card", "First tab tab", "Colour color well"}},
+		{"ArrowRight", []string{"Window Spots menu", "Start heading level 1"}, "Links", []string{"1 note reference"}}, // the auto web spots keep the cursor's landmarks
+		{"Escape", nil, "", nil},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.want) || len(nvda) != 0 {
+			t.Errorf("Chromium's lists, %s: VoiceOver %q (NVDA %q), want %q", c.key, vo, nvda, c.want)
+		}
+		if c.list != "" {
+			if got := menuItems(c.list); !reflect.DeepEqual(got, c.all) {
+				t.Errorf("Chromium's lists, %s: the rotor's %s %q, want %q", c.key, c.list, got, c.all)
+			}
+		}
+	}
+	summary := []string{"More", "collapsed", "summary", "group", "You are currently on a summary, inside of a group.", "To expand or collapse this disclosure triangle, press Control-Option-Space."}
+	colour := []string{"Colour", "number sign 000000", "color well", onPage("color well"), "To click this button, press Control-Option-Space."}
+	tabHint := []string{"You are currently on a tab, inside of a tab group.", "To select this tab, press Control-Option-Space."}
+	nvdaSummary := []string{"More", "button", "collapsed", "1 of 1"}
+	nvdaCard := []string{"Card", "section"}
+	nvdaColour := []string{"Colour", "color chooser", "0 percent red 0 percent green 0 percent blue"}
+	steps := []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"VO+Command+ArrowRight", []string{"Form Controls"}, nil}, // from Window Spots, where the menu was left
+		{"VO+Command+ArrowDown", summary, nvdaSummary},
+		{"VO+Command+ArrowDown", []string{"Card"}, nvdaCard},
+		{"VO+Command+ArrowDown", append([]string{"First tab tab"}, tabHint...), nil},
+		{"VO+Command+ArrowDown", colour, nvdaColour},
+		{"VO+Command+ArrowDown", nil, nil}, // the last one
+		{"VO+Command+ArrowRight", []string{"Tables"}, nil},
+		{"VO+Command+ArrowRight", []string{"Landmarks"}, nil},
+		{"VO+Command+ArrowUp", []string{"Editor application", onPage("application"), "To enter this application, press Control-Option-Shift-Down Arrow."}, nil},
+		{"VO+Command+ArrowUp", []string{"Signup text form", onPage("form"), "To enter this form, press Control-Option-Shift-Down Arrow."}, nil},
+		{"VO+Command+ArrowUp", []string{"Story text article", onPage("article"), "To enter this article, press Control-Option-Shift-Down Arrow."}, nil},
+		{"VO+Command+ArrowUp", nil, nil},
+	}
+	for _, c := range steps {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.vo) || !sameSpeech(nvda, c.nvda) {
+			t.Errorf("Chromium's lists, %s: VoiceOver %q, NVDA %q; want %q, %q", c.key, vo, nvda, c.vo, c.nvda)
+		}
+	}
+	b = openAnnouncing(t, pageServer(t, chromiumRotorPage), "/")
+	steps = []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"VO+Q", []string{"Single-Key Quick Nav on"}, nil},
+		{"w", []string{"article", onPage("article"), "To enter this article, press Control-Option-Shift-Down Arrow."}, nil},
+		{"w", []string{"form", onPage("form"), "To enter this form, press Control-Option-Shift-Down Arrow."}, nil},
+		{"w", []string{"Editor", "application", onPage("application"), "To enter this application, press Control-Option-Shift-Down Arrow."}, nil},
+		{"w", []string{voSoundNotFound}, nil}, // not the unnamed <section>
+		{"c", summary, nvdaSummary},
+		{"c", []string{"Card"}, nvdaCard},
+		{"c", append([]string{"First tab", "selected", "tab"}, tabHint...), nil},
+		{"c", colour, nvdaColour},
+		{"c", []string{voSoundNotFound}, nil},
+	}
+	for _, c := range steps {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.vo) || !sameSpeech(nvda, c.nvda) {
+			t.Errorf("Chromium's lists, single-key %s: VoiceOver %q, NVDA %q; want %q, %q", c.key, vo, nvda, c.vo, c.nvda)
+		}
+	}
 }
 
 // In the Headings list, a digit narrows it to headings of that level, typed
@@ -4617,3 +4700,21 @@ func voCursorNbsp(t *testing.T) {
 		t.Errorf("NVDA's lines %q, want %q", nvdaLines, want)
 	}
 }
+
+// chromiumRotorPage has what Chromium's landmark, control and link search
+// predicates find beyond the ARIA landmarks, form fields and links: an
+// article, an unnamed form, a role="application", a <summary>, a focusable
+// <div>, a tab, a colour input and a doc-noteref; and an unnamed <section>,
+// which isn't a landmark (kSectionWithoutName).
+const chromiumRotorPage = `<!doctype html><title>Search keys</title>
+<h1>Start</h1>
+<article><p>Story text</p></article>
+<form><p>Signup text</p></form>
+<div role="application" aria-label="Editor"><p>Canvas text</p></div>
+<section><p>Plain text</p></section>
+<details><summary>More</summary><p>Hidden text</p></details>
+<div tabindex="0">Card</div>
+<div role="tablist"><div role="tab" aria-selected="true">First tab</div></div>
+<input type="color" aria-label="Colour">
+<p>See the note<a role="doc-noteref" href="#n1">1</a>.</p>
+<p id="n1">The note.</p>`

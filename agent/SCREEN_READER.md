@@ -169,7 +169,21 @@ and Articles, each even when the page has none of its items; no Images or Visite
 preset changes them, when you are told below which lists it has, in order
 (it may add, among others, Non-Visited Links: the links not visited; Auto
 Web Spots: VoiceOver's automatic web spots alone, the headings and
-landmarks; and Lines: each drawn line of the page's plain text);
+landmarks; and Lines: each drawn line of the page's plain text).
+Headings, Links, Form Controls and Landmarks hold what Chrome answers to
+VoiceOver's search keys (Chromium's one_shot_accessibility_tree_search.cc
+predicates, with ax_role_properties.cc's role sets; high confidence on
+Chrome's side): Headings the headings and doc-subtitles (no level); Links
+the links and DPUB links (a doc-noteref: "1 note reference"; Visited and
+Non-Visited Links test plain links alone); Form Controls every control
+(menu items, tabs, scroll bars, trees and tree items, colour, date and time
+inputs, a <summary> among them) and any focusable element that isn't a link,
+an iframe or the page (a <div tabindex=0>; medium confidence that VoiceOver
+uses this search key); Landmarks the ARIA landmarks plus articles,
+role="application" and forms named or not, a <section> or region only with
+a name (medium confidence). Single-key Quick Nav's C and W find the same;
+the cursor's landmark speech and the auto web spots keep a form only with a
+name and no article or application. NVDA's Elements List is unchanged.
 VO+Shift+I and the page load summary count the items of every list it has
 ("The <title> page has 3 headers 12 links …", the address without a title),
 in its order, leaving out a list with none.
