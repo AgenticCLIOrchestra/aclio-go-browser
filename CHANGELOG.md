@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.448.0] - 2026-12-29
+
+### Added
+- VoiceOver's NumPad Commander: Command+Numpad1 / Command+Numpad2 now read the previous / next character, as Apple's NumPad Commander chart (https://help.apple.com/voiceover/vo/en/VONumPad.html) assigns them. Before, the result said they weren't simulated. No VO key does this: Apple's text commands (https://support.apple.com/guide/voiceover/text-commands-cpvokys06/mac) have only VO-C, the character under the cursor. So the keys are NumPad Commander's own (`voNumPadReadChar`)
+  - In a text field VoiceOver interacts with, they move VoiceOver's position in its text by one character, whatever the rotor is on. They use the unit the rotor's Characters list moves by and say the character as VO+C words it ("(higher pitch)", "H" for a capital). Past either end VoiceOver plays its boundary sound and its position stays. Right after VO+Shift+ArrowDown, the first Command+Numpad2 says the first character, as the Characters list does
+  - On a text field VoiceOver doesn't interact with, or on a static text or paragraph, they step through the item's text from where VO+C reads, keeping a position of their own until the cursor leaves the item. Low confidence: Apple doesn't say what these keys do there. On any other item they still aren't simulated. With VoiceOver's menu, Find field, label field or scroll mode open they do nothing
+  - The result starts "NumPad Commander, Command+Numpad2 (Read next character): ". The Commands menu's "NumPad Commander" category runs them too
+  - The caret never moves, so NVDA hears nothing, and the keys don't reach the page. Wording each character as VO+C does is medium confidence, because Apple prints no wording for these keys
+- The README's NumPad Commander section describes the two keys
+- Tests: `TestVONumPadCommands` checks that Command+Numpad1 / Numpad2 are the character command. `TestE2EVoiceOverNumPadCommander` steps through "Hi there" in a textarea VoiceOver interacts with, back and forward, and checks the boundary sound at both ends, the result's label, that NVDA hears nothing, that the page gets no keys and that the caret stays. It also steps through the field without interacting. Shift+Numpad9 replaces Command+Numpad1 as its example of a command the session lacks
+
 ## [0.447.0] - 2026-12-28
 
 ### Added

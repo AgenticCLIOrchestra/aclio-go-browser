@@ -49,6 +49,7 @@ const (
 	voNumPadTable                            // a table command's VO key, on a table cell only
 	voNumPadEscape                           // Escape
 	voNumPadNotSimulated                     // Apple's command, which the session has no key for
+	voNumPadChar                             // read the previous / next character (no VO key: voNumPadReadChar)
 )
 
 // voNumPadCommand is the command a keypad key is: its kind, the VO key it
@@ -120,8 +121,8 @@ var voNumPadCommands = map[string]map[string]voNumPadCommand{
 		"Numpad5":        {voNumPadKey, "VO+ArrowDown", "Read next line"},
 		"Numpad6":        {voNumPadKey, "VO+Command+Shift+B", "Find previous bold text"},
 		"NumpadAdd":      {voNumPadKey, "VO+Command+B", "Find next bold text"},
-		"Numpad1":        {voNumPadNotSimulated, "", "Read previous character"},
-		"Numpad2":        {voNumPadNotSimulated, "", "Read next character"},
+		"Numpad1":        {voNumPadChar, "", "Read previous character"},
+		"Numpad2":        {voNumPadChar, "", "Read next character"},
 		"Numpad3":        {voNumPadKey, "VO+F", "Find"},
 		"NumpadEnter":    {voNumPadKey, "VO+Shift+A", "Select text in VoiceOver cursor"},
 		"NumpadDecimal":  {voNumPadKey, "VO+T", "Read text attributes"},
@@ -355,6 +356,8 @@ func voNumPadRun(a *announcer, s string) (*string, error) {
 	switch cmd.kind {
 	case voNumPadNotSimulated:
 		return msg(voNumPadNotDone(s, cmd))
+	case voNumPadChar:
+		return voNumPadReadChar(a, s, cmd, base == "Numpad2")
 	case voNumPadEscape:
 		return voEscapeToPage(a, voNumPadLabel(s, cmd), "key")
 	case voNumPadTable:
@@ -367,4 +370,70 @@ func voNumPadRun(a *announcer, s string) (*string, error) {
 		return res, err
 	}
 	return msg(voNumPadLabel(s, cmd) + *res)
+}
+
+// voClearCharPos forgets the item Command-Keypad 1 / 2 stepped through and
+// VoiceOver's position in its text (voCursor.charItem).
+func voClearCharPos(cur *voCursor) {
+	cur.charItem, cur.charText = "", voTextPos{}
+}
+
+// voNumPadReadChar is Command-Keypad 1 / 2 (cmd, run by keypad key s): read
+// the previous or next (forward) character. Apple's chart assigns them, but
+// there is no VO key for them (cpvokys06 has only VO-C, the character under
+// the cursor), so they move VoiceOver's position in the text by one
+// character and say it as VO-C does (voGranStep's "c", the unit the rotor's
+// Characters list moves by), the boundary sound past either end: in the
+// text field VoiceOver interacts with, its position there (voCursor.text),
+// whatever the rotor is on; otherwise, on a text field it doesn't interact
+// with or a text element (voGranularityText), a position of its own in the
+// item's text (voCursor.charItem), from where VO-C reads (a focused
+// field's caret, else the start of the field's text; a static text's own
+// start in its paragraph). That last is low confidence: Apple doesn't say
+// what these keys do outside text VoiceOver interacts with. On any other
+// item nothing happens, as for a command the session lacks. The caret
+// never moves, so NVDA hears nothing.
+func voNumPadReadChar(a *announcer, s string, cmd voNumPadCommand, forward bool) (*string, error) {
+	label := voNumPadLabel(s, cmd)
+	out := func(res *string) (*string, error) {
+		r := label + *res
+		return &r, nil
+	}
+	cur := voCursorOf(a)
+	const by = "with NumPad Commander"
+	if t, el, ok := voInteractedTextField(a); ok {
+		ft := voFieldTextOf(a, t, el, &cur.text)
+		res, _, _ := voGranStep(a, ft, &cur.text, "c", 0, forward, false, by)
+		return out(res)
+	}
+	t, n, err := voCursorItem(a)
+	if err != nil {
+		return nil, err
+	}
+	field, ok := false, false
+	if n >= 0 {
+		field, ok = voGranularityText(a, t, n)
+	}
+	if !ok {
+		r := voNumPadNotDone(s, cmd)
+		return &r, nil
+	}
+	if id := t.nodes[n].id; cur.charItem != id {
+		cur.charItem, cur.charText = id, voTextPos{}
+	}
+	p := &cur.charText
+	if field {
+		el := voElementOf(t, n)
+		focused := t.nodes[el].backend != 0 && t.nodes[el].backend == voFocusID(a)
+		ft := voFieldTextRead(a, t, el, p, focused)
+		start := 0
+		if focused {
+			start = ft.caret
+		}
+		res, _, _ := voGranStep(a, ft, p, "c", start, forward, false, by)
+		return out(res)
+	}
+	ft, start := voParagraphText(a, t, n, false)
+	res, _, _ := voGranStep(a, ft, p, "c", start, forward, true, by)
+	return out(res)
 }

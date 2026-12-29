@@ -22,7 +22,7 @@ func TestVONumPadCommands(t *testing.T) {
 				t.Errorf("%s+%s: no description", mod, base)
 			}
 			switch c.kind {
-			case voNumPadNotSimulated:
+			case voNumPadNotSimulated, voNumPadChar:
 				if c.key != "" {
 					t.Errorf("%s+%s: key %q, want none", mod, base, c.key)
 				}
@@ -71,6 +71,13 @@ func TestVONumPadCommands(t *testing.T) {
 	} {
 		if got := voNumPadCommands[voNumPadCmd][base].what; got != want {
 			t.Errorf("Command+%s: %q, want %q", base, got, want)
+		}
+	}
+	// 1 / 2 read the previous / next character: no VO key does, so they are
+	// NumPad Commander's own, simulated (voNumPadReadChar).
+	for _, base := range []string{"Numpad1", "Numpad2"} {
+		if c := voNumPadCommands[voNumPadCmd][base]; c.kind != voNumPadChar || c.key != "" {
+			t.Errorf("Command+%s: %+v, want the character command with no VO key", base, c)
 		}
 	}
 	if _, ok := voNumPadCommands[voNumPadCmd]["Numpad0"]; ok {
