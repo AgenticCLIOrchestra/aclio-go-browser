@@ -3,7 +3,6 @@ package preset
 import (
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -355,6 +354,9 @@ func TestAnnounceLanguages(t *testing.T) {
 	// Chromium's role descriptions are the same in both English variants.
 	email := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 2, AXState: AXState{InputType: "email"}}
 	date := &FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 3}
+	if got := VoiceOverWebAreaIn(nil); got != "web content" {
+		t.Errorf("web area = %q, want %q", got, "web content")
+	}
 	for _, lang := range []Language{LanguageEnUS, LanguageEnGB} {
 		if got, want := Announce(email, nil, lang), []string{"Email", "email"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s email field = %q, want %q", lang, got, want)
@@ -362,304 +364,6 @@ func TestAnnounceLanguages(t *testing.T) {
 		if got, want := Announce(date, nil, lang), []string{"Born", "date picker"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s date field = %q, want %q", lang, got, want)
 		}
-		if got := VoiceOverWebAreaIn(lang); got != "web content" {
-			t.Errorf("%s web area = %q, want %q", lang, got, "web content")
-		}
-	}
-
-	// German: Chromium's ax_strings_de.xtb for the words Chrome hands
-	// VoiceOver, English for VoiceOver's own ("unchecked", "required",
-	// "invalid data").
-	de := func(fe *FocusedElement) []string { return Announce(fe, nil, LanguageDe) }
-	if got, want := de(cb), []string{"Agree", "unchecked", "required", "invalid data", "Kästchen", "You must agree"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("de checkbox = %q, want %q", got, want)
-	}
-	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Einstellungen"), NodeID: 4, AXState: AXState{Level: ptr(2)}}
-	if got, want := de(heading), []string{"Einstellungen", "Überschrift 2"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("de heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
-	}
-	if got, want := de(email), []string{"Email", "E-Mail"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("de email field = %q, want %q", got, want) // IDS_AX_ROLE_EMAIL
-	}
-	if got, want := de(date), []string{"Born", "Datumsauswahl"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("de date field = %q, want %q", got, want)
-	}
-	if got := VoiceOverWebAreaIn(LanguageDe); got != "HTML-Inhalte" {
-		t.Errorf("de web area = %q, want %q", got, "HTML-Inhalte") // IDS_AX_ROLE_WEB_AREA
-	}
-	for _, c := range []struct {
-		name string
-		fe   *FocusedElement
-		want string
-	}{
-		{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Suche"), NodeID: 5}, "Feld für den Suchtext"},
-		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Senden"), NodeID: 6}, "Button"},
-		{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tel"), NodeID: 7, AXState: AXState{InputType: "tel"}}, "Telefonnummer"},
-		{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Woche"), NodeID: 8, AXState: AXState{InputType: "week"}}, "Wochenauswahl"},
-		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Fett"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, "Ein-/Aus-Button"},
-		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Gespeichert"), NodeID: 10}, "Status"},
-		// AppKit's words stay English (low confidence).
-		{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
-		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Name"), NodeID: 12}, "edit text"},
-	} {
-		if got := VoiceOverRoleWords(c.fe, LanguageDe, VoiceOverOptions{}); !slices.Contains(got, c.want) {
-			t.Errorf("de %s role words = %q, want %q among them", c.name, got, c.want)
-		}
-	}
-
-	// French: Chromium's ax_strings_fr.xtb, the same way, with VoiceOver's
-	// own words in English.
-	fr := func(fe *FocusedElement) []string { return Announce(fe, nil, LanguageFr) }
-	if got, want := fr(cb), []string{"Agree", "unchecked", "required", "invalid data", "case à cocher", "You must agree"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("fr checkbox = %q, want %q", got, want)
-	}
-	// The role gate on "required" / "invalid data" is the same in every
-	// language: a <select> says "invalid data" alone, a radio group
-	// "required" alone, a link neither.
-	sel := &FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("M"), NodeID: 20,
-		AXState: AXState{SelectElement: true, Required: true, Invalid: ptr("true")}}
-	group := &FocusedElement{Role: ptr("radiogroup"), Name: ptr("Size"), NodeID: 21, AXState: AXState{Required: true, Invalid: ptr("true")}}
-	link := &FocusedElement{Role: ptr("link"), Name: ptr("Terms"), NodeID: 22, AXState: AXState{Required: true, Invalid: ptr("true")}}
-	for _, lang := range []Language{LanguageEnUS, LanguageDe, LanguageFr, LanguageEs} {
-		if got := Announce(sel, nil, lang); slices.Contains(got, "required") || !slices.Contains(got, "invalid data") {
-			t.Errorf("%s select = %q, want \"invalid data\" without \"required\"", lang, got)
-		}
-		if got := Announce(group, nil, lang); !slices.Contains(got, "required") || slices.Contains(got, "invalid data") {
-			t.Errorf("%s radio group = %q, want \"required\" without \"invalid data\"", lang, got)
-		}
-		if got := Announce(link, nil, lang); slices.Contains(got, "required") || slices.Contains(got, "invalid data") {
-			t.Errorf("%s link = %q, want neither \"required\" nor \"invalid data\"", lang, got)
-		}
-	}
-	if got, want := fr(heading), []string{"Einstellungen", "titre 2"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("fr heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
-	}
-	if got, want := fr(email), []string{"Email", "e-mail"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("fr email field = %q, want %q", got, want) // IDS_AX_ROLE_EMAIL
-	}
-	if got, want := fr(date), []string{"Born", "sélecteur de date"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("fr date field = %q, want %q", got, want)
-	}
-	if got := VoiceOverWebAreaIn(LanguageFr); got != "Contenu HTML" {
-		t.Errorf("fr web area = %q, want %q", got, "Contenu HTML") // IDS_AX_ROLE_WEB_AREA
-	}
-	for _, c := range []struct {
-		name string
-		fe   *FocusedElement
-		want string
-	}{
-		{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Recherche"), NodeID: 5}, "champ de recherche de texte"},
-		{"spin button", &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Quantité"), NodeID: 13}, "curseur"},
-		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Envoyer"), NodeID: 6}, "bouton"},
-		{"link", &FocusedElement{Role: ptr("link"), Name: ptr("Accueil"), NodeID: 14}, "Lien"},
-		{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tél"), NodeID: 7, AXState: AXState{InputType: "tel"}}, "téléphone"},
-		{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Semaine"), NodeID: 8, AXState: AXState{InputType: "week"}}, "sélecteur de semaine"},
-		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Gras"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, "bouton d'activation/de désactivation"},
-		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Enregistré"), NodeID: 10}, "état"},
-		// AppKit's words stay English (low confidence).
-		{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
-		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Nom"), NodeID: 12}, "edit text"},
-	} {
-		if got := VoiceOverRoleWords(c.fe, LanguageFr, VoiceOverOptions{}); !slices.Contains(got, c.want) {
-			t.Errorf("fr %s role words = %q, want %q among them", c.name, got, c.want)
-		}
-	}
-	// Every DPUB role has its French word from the xtb (none falls back to
-	// roleWords' English; some, "index" or "errata", are spelt the same).
-	for role := range roleWords {
-		if _, ok := voFrenchRoleWords[role]; strings.HasPrefix(role, "doc-") && !ok {
-			t.Errorf("fr %s keeps the English %q", role, roleWords[role])
-		}
-	}
-	if got, want := wordings[LanguageFr].menuChecked, "checkmark"; got != want {
-		t.Errorf("fr menuChecked = %q, want %q", got, want)
-	}
-
-	// Spanish: Chromium's ax_strings_es.xtb, the same way, with VoiceOver's
-	// own words in English.
-	es := func(fe *FocusedElement) []string { return Announce(fe, nil, LanguageEs) }
-	if got, want := es(cb), []string{"Agree", "unchecked", "required", "invalid data", "casilla de verificación", "You must agree"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("es checkbox = %q, want %q", got, want)
-	}
-	if got, want := es(heading), []string{"Einstellungen", "encabezado 2"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("es heading = %q, want %q", got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
-	}
-	if got, want := es(email), []string{"Email", "correo electrónico"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("es email field = %q, want %q", got, want) // IDS_AX_ROLE_EMAIL
-	}
-	if got, want := es(date), []string{"Born", "selector de fecha"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("es date field = %q, want %q", got, want)
-	}
-	if got := VoiceOverWebAreaIn(LanguageEs); got != "Contenido HTML" {
-		t.Errorf("es web area = %q, want %q", got, "Contenido HTML") // IDS_AX_ROLE_WEB_AREA
-	}
-	for _, c := range []struct {
-		name string
-		fe   *FocusedElement
-		want string
-	}{
-		{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Búsqueda"), NodeID: 5}, "campo para buscar texto"},
-		{"spin button", &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Cantidad"), NodeID: 13}, "secuenciador"},
-		{"slider", &FocusedElement{Role: ptr("slider"), Name: ptr("Volumen"), NodeID: 15}, "control deslizante"},
-		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Enviar"), NodeID: 6}, "botón"},
-		{"link", &FocusedElement{Role: ptr("link"), Name: ptr("Inicio"), NodeID: 14}, "enlace"},
-		{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tel"), NodeID: 7, AXState: AXState{InputType: "tel"}}, "teléfono"},
-		{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Semana"), NodeID: 8, AXState: AXState{InputType: "week"}}, "selector de semana"},
-		{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("Negrita"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, "botón de activación"},
-		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Guardado"), NodeID: 10}, "estado"},
-		// AppKit's words stay English (low confidence).
-		{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
-		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Nombre"), NodeID: 12}, "edit text"},
-	} {
-		if got := VoiceOverRoleWords(c.fe, LanguageEs, VoiceOverOptions{}); !slices.Contains(got, c.want) {
-			t.Errorf("es %s role words = %q, want %q among them", c.name, got, c.want)
-		}
-	}
-	// Every DPUB role has its Spanish word from the xtb.
-	for role := range roleWords {
-		if _, ok := voSpanishRoleWords[role]; strings.HasPrefix(role, "doc-") && !ok {
-			t.Errorf("es %s keeps the English %q", role, roleWords[role])
-		}
-	}
-	if got, want := wordings[LanguageEs].menuChecked, "checkmark"; got != want {
-		t.Errorf("es menuChecked = %q, want %q", got, want)
-	}
-	// Italian, Brazilian Portuguese, Dutch, Japanese, Simplified and
-	// Traditional Chinese, Korean, Russian, Swedish and Polish: Chromium's
-	// ax_strings_<locale>.xtb, the same way, with VoiceOver's own words in
-	// English.
-	for _, c := range []struct {
-		lang                                     Language
-		dpub                                     map[string]string
-		checkbox, heading, email, date, webArea  string
-		search, spin, button, link, tel, week    string
-		toggle, status, popUp, prompt, imageRole string
-	}{
-		{LanguageIt, voItalianRoleWords, "casella di controllo", "intestazione 2", "email", "selettore di data", "Contenuti HTML",
-			"campo di testo della ricerca", "stepper", "pulsante", "link", "telefono", "selettore della settimana",
-			"pulsante di attivazione o disattivazione", "stato", "pulsante popup",
-			"Per accedere alle descrizioni mancanti delle immagini, apri il menu contestuale.", "immagine senza etichetta"},
-		{LanguagePtBR, voPortugueseRoleWords, "caixa de seleção", "cabeçalho 2", "e-mail", "seletor de data", "Conteúdo HTML",
-			"campo de texto da pesquisa", "stepper", "botão", "link", "telefone", "seletor de semana",
-			`botão "alternar"`, "status", "botão pop-up",
-			"Para acessar descrições ausentes de imagens, abra o menu de contexto.", "Imagem sem etiqueta"},
-		{LanguageNl, voDutchRoleWords, "selectievakje", "koptekst 2", "e-mail", "datumkiezer", "HTML-content",
-			"zoektekstveld", "stappenregelaar", "knop", "link", "telefoon", "weekkiezer",
-			"schakelknop", "status", "pop-upknop",
-			"Als je ontbrekende afbeeldingsbeschrijvingen wilt ophalen, open je het contextmenu.", "Ongelabelde afbeelding"},
-		{LanguageJa, voJapaneseRoleWords, "チェックボックス", "見出し 2", "メール", "日付選択ツール", "HTML コンテンツ",
-			"検索テキスト欄", "ステッパー", "ボタン", "リンク", "電話", "週選択ツール",
-			"切り替えボタン", "ステータス", "ポップアップ ボタン",
-			"画像の説明がない場合に取得するには、コンテキスト メニューを開きます。", "ラベルのない画像"},
-		// Simplified and Traditional Chinese, Korean, Russian, Swedish and
-		// Polish, the same way.
-		{LanguageZhCN, voChineseSimplifiedRoleWords, "复选框", "标题 2", "邮箱", "日期选择器", "HTML 内容",
-			"搜索文本字段", "步进器", "按钮", "链接", "电话号码", "星期选择器",
-			"切换按钮", "状态", "弹出式按钮",
-			"要获取缺失的图片说明，请打开上下文菜单。", "未加标签的图片"},
-		{LanguageZhTW, voChineseTraditionalRoleWords, "核取方塊", "標題 2", "電子郵件", "日期選擇器", "HTML 內容",
-			"搜尋文字欄位", "步進器", "按鈕", "連結", "電話", "週挑選器",
-			"切換鈕", "狀態", "彈出式按鈕",
-			"如要為缺少說明的圖片取得說明，請開啟內容選單。", "未標示的圖片"},
-		{LanguageKo, voKoreanRoleWords, "체크박스", "제목 2", "이메일", "날짜 선택기", "HTML 콘텐츠",
-			"검색어 입력란", "증감자", "버튼", "링크", "전화번호", "주 선택도구",
-			"전환 버튼", "상태", "팝업 버튼",
-			"누락된 이미지 설명을 확인하려면 컨텍스트 메뉴를 여세요.", "라벨이 없는 이미지"},
-		{LanguageRu, voRussianRoleWords, "флажок", "заголовок 2", "электронная почта", "окно выбора даты", "HTML-содержание",
-			"поле поиска", "счетчик", "кнопка", "ссылка", "телефон", "выбор недели",
-			"кнопка-переключатель", "статус", "всплывающая кнопка",
-			"Чтобы получить недостающие описания изображений, откройте контекстное меню.", "Изображение без описания"},
-		{LanguageSv, voSwedishRoleWords, "kryssruta", "rubrik 2", "e-post", "datumväljare", "HTML-innehåll",
-			"fält för söktext", "knappreglage", "knapp", "länk", "telefon", "veckoväljare",
-			"växlingsknapp", "status", "popup-knapp",
-			"Öppna snabbmenyn om du vill hämta en bildbeskrivning när en sådan saknas.", "Bild utan etikett"},
-		{LanguagePl, voPolishRoleWords, "pole wyboru", "nagłówek 2", "e-mail", "selektor daty", "Treść HTML",
-			"pole tekstowe wyszukiwania", "element kroczący", "przycisk", "link", "telefon", "selektor tygodnia",
-			"przycisk przełączania", "stan", "przycisk wyskakującego okienka",
-			"Aby uzyskać brakujące opisy obrazów, otwórz menu kontekstowe.", "Obraz bez etykiety"},
-	} {
-		say := func(fe *FocusedElement) []string { return Announce(fe, nil, c.lang) }
-		if got, want := say(cb), []string{"Agree", "unchecked", "required", "invalid data", c.checkbox, "You must agree"}; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s checkbox = %q, want %q", c.lang, got, want) // IDS_AX_ROLE_CHECK_BOX
-		}
-		cbOn := &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, AXState: AXState{Checked: ptr("true")}}
-		if got, want := say(cbOn), []string{"Agree", "checked", c.checkbox}; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s ticked checkbox = %q, want %q", c.lang, got, want)
-		}
-		if got, want := say(heading), []string{"Einstellungen", c.heading}; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s heading = %q, want %q", c.lang, got, want) // IDS_AX_ROLE_HEADING_WITH_LEVEL
-		}
-		if got, want := say(email), []string{"Email", c.email}; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s email field = %q, want %q", c.lang, got, want) // IDS_AX_ROLE_EMAIL
-		}
-		if got, want := say(date), []string{"Born", c.date}; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s date field = %q, want %q", c.lang, got, want) // IDS_AX_ROLE_DATE
-		}
-		if got := VoiceOverWebAreaIn(c.lang); got != c.webArea {
-			t.Errorf("%s web area = %q, want %q", c.lang, got, c.webArea) // IDS_AX_ROLE_WEB_AREA
-		}
-		if got, want := VoiceOverImageNameIn(c.lang, "", VoiceOverImageEligible), c.prompt; got != want {
-			t.Errorf("%s unlabeled image prompt = %q, want %q", c.lang, got, want)
-		}
-		if got := wordings[c.lang].unlabeledImage.role; got != c.imageRole {
-			t.Errorf("%s unlabeled image role = %q, want %q", c.lang, got, c.imageRole)
-		}
-		if got := wordings[c.lang].popUpButton; got != c.popUp {
-			t.Errorf("%s pop-up button = %q, want %q", c.lang, got, c.popUp)
-		}
-		for _, r := range []struct {
-			name string
-			fe   *FocusedElement
-			want string
-		}{
-			{"search field", &FocusedElement{Role: ptr("searchbox"), Name: ptr("Q"), NodeID: 5}, c.search},
-			{"spin button", &FocusedElement{Role: ptr("spinbutton"), Name: ptr("N"), NodeID: 13}, c.spin},
-			{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 6}, c.button},
-			{"link", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 14}, c.link},
-			{"telephone", &FocusedElement{Role: ptr("textbox"), Name: ptr("Tel"), NodeID: 7, AXState: AXState{InputType: "tel"}}, c.tel},
-			{"week", &FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("W"), NodeID: 8, AXState: AXState{InputType: "week"}}, c.week},
-			{"toggle button", &FocusedElement{Role: ptr("button"), Name: ptr("B"), NodeID: 9, AXState: AXState{Pressed: ptr("false")}}, c.toggle},
-			{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("OK"), NodeID: 10}, c.status},
-			// AppKit's words stay English (low confidence).
-			{"tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), NodeID: 11}, "outline row"},
-			{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Name"), NodeID: 12}, "edit text"},
-		} {
-			if got := VoiceOverRoleWords(r.fe, c.lang, VoiceOverOptions{}); !slices.Contains(got, r.want) {
-				t.Errorf("%s %s role words = %q, want %q among them", c.lang, r.name, got, r.want)
-			}
-		}
-		// Every DPUB and graphics role has its word from the xtb.
-		for role := range roleWords {
-			if _, ok := c.dpub[role]; (strings.HasPrefix(role, "doc-") || strings.HasPrefix(role, "graphics-")) && !ok {
-				t.Errorf("%s %s keeps the English %q", c.lang, role, roleWords[role])
-			}
-		}
-		if got, want := wordings[c.lang].menuChecked, "checkmark"; got != want {
-			t.Errorf("%s menuChecked = %q, want %q", c.lang, got, want)
-		}
-	}
-	// Language words VoiceOver alone: NVDA's feed for the same element is
-	// byte-identical whatever it is.
-	nvdaFeed := func(fe *FocusedElement, lang Language) string {
-		var b strings.Builder
-		for _, a := range AnnounceAll(fe, nil, lang, nil, nil) {
-			if a.NVDA {
-				b.WriteString(strconv.Quote(a.Text) + "\n")
-			}
-		}
-		return b.String()
-	}
-	for _, fe := range []*FocusedElement{cb, heading, email, date} {
-		want := nvdaFeed(fe, LanguageEnUS)
-		for _, lang := range Languages() {
-			if got := nvdaFeed(fe, lang); got != want {
-				t.Errorf("NVDA's feed with Language %s = %s, want %s as with en-US", lang, got, want)
-			}
-		}
-	}
-	// The rotor's word for a <select>.
-	if got, want := VoiceOverItem(LanguageDe, BrowseField{Role: "combobox", Name: "Größe", AXState: AXState{SelectElement: true}}), "Größe Pop-up-Button"; got != want {
-		t.Errorf("de VoiceOverItem(select) = %q, want %q", got, want)
 	}
 }
 
@@ -899,17 +603,8 @@ func TestAnnounceRoles(t *testing.T) {
 	// The word VoiceOver says before a run's text: its role description, a
 	// highlight's voHighlightWord; none for another role.
 	for role, want := range map[string]string{"deletion": "deletion", "insertion": "insertion", "comment": "comment", "suggestion": "suggestion", "mark": voHighlightWord, "blockquote": "", "link": "", "": ""} {
-		for _, lang := range []Language{LanguageEnUS, LanguageEnGB, ""} {
-			if got := VoiceOverRunWord(lang, role); got != want {
-				t.Errorf("VoiceOverRunWord(%q, %q) = %q, want %q", lang, role, got, want)
-			}
-		}
-	}
-	// In German, Chromium's German role descriptions (ax_strings_de.xtb); a
-	// highlight's word is VoiceOver's, English.
-	for role, want := range map[string]string{"deletion": "Löschen", "insertion": "Einfügen", "comment": "Kommentar", "suggestion": "Vorschlag", "mark": voHighlightWord, "link": ""} {
-		if got := VoiceOverRunWord(LanguageDe, role); got != want {
-			t.Errorf("VoiceOverRunWord(de, %q) = %q, want %q", role, got, want)
+		if got := VoiceOverRunWord(nil, role); got != want {
+			t.Errorf("VoiceOverRunWord(nil, %q) = %q, want %q", role, got, want)
 		}
 	}
 	// Focus entering one says no word for it.
@@ -1824,48 +1519,20 @@ func TestResolveLanguage(t *testing.T) {
 	if l, err := ResolveLanguage(LanguageEnGB); err != nil || l != LanguageEnGB {
 		t.Errorf("en-GB = %q, %v", l, err)
 	}
-	if l, err := ResolveLanguage("de"); err != nil || l != LanguageDe {
-		t.Errorf("de = %q, %v", l, err)
-	}
-	if l, err := ResolveLanguage("fr"); err != nil || l != LanguageFr {
-		t.Errorf("fr = %q, %v", l, err)
-	}
-	if l, err := ResolveLanguage("es"); err != nil || l != LanguageEs {
-		t.Errorf("es = %q, %v", l, err)
-	}
-	for _, l := range []Language{"it", "pt-BR", "nl", "ja", "zh-CN", "zh-TW", "ko", "ru", "sv", "pl"} {
-		if got, err := ResolveLanguage(l); err != nil || got != l {
-			t.Errorf("%s = %q, %v", l, got, err)
-		}
-	}
-	if _, err := ResolveLanguage("de-DE"); err == nil {
-		t.Error("de-DE should be refused")
-	} else if !strings.Contains(err.Error(), "de") || !strings.Contains(err.Error(), "en-GB") || !strings.Contains(err.Error(), "fr") || !strings.Contains(err.Error(), "es") {
+	// Another language is a locale (Preset.VoiceOverLocale), not a Language.
+	if _, err := ResolveLanguage("de"); err == nil {
+		t.Error("de should be refused")
+	} else if !strings.Contains(err.Error(), "en-US") || !strings.Contains(err.Error(), "en-GB") {
 		t.Errorf("error %q should list the supported languages", err)
 	}
-	if _, err := ResolveLanguage("fr-FR"); err == nil {
-		t.Error("fr-FR should be refused")
-	}
-	if _, err := ResolveLanguage("pt"); err == nil {
-		t.Error("pt should be refused: only Brazilian Portuguese, pt-BR, is supported")
-	}
-	if _, err := ResolveLanguage("zh"); err == nil {
-		t.Error("zh should be refused: only zh-CN and zh-TW are supported")
-	}
 	p := Blind()
-	p.Language = "fr"
-	if err := Validate(p); err != nil {
-		t.Errorf("Validate should accept French: %v", err)
-	}
-	for _, l := range []Language{LanguageIt, LanguagePtBR, LanguageNl, LanguageJa, LanguageZhCN, LanguageZhTW, LanguageKo, LanguageRu, LanguageSv, LanguagePl} {
-		p.Language = l
-		if err := Validate(p); err != nil {
-			t.Errorf("Validate should accept %s: %v", l, err)
-		}
-	}
-	p.Language = "fi"
+	p.Language = "de"
 	if err := Validate(p); err == nil {
 		t.Error("Validate should refuse an unsupported language")
+	}
+	p.Language, p.VoiceOverLocale = LanguageEnGB, testVoiceOverLocale(t, "de")
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate should accept a locale: %v", err)
 	}
 }
 
@@ -2311,18 +1978,13 @@ func TestVoiceOverUnlabeledImage(t *testing.T) {
 	// prompt in the name and, on Windows, the role description
 	// "Unlabeled graphic" (an IA2 roledescription, kept as it is), which
 	// NVDA speaks as the role text; the Windows string by Chrome's language.
-	for lang, want := range map[Language]string{
-		LanguageEnUS: "Unlabeled graphic", LanguageEnGB: "Unlabeled graphic", "": "Unlabeled graphic",
-		LanguageDe: "Grafik ohne Label", LanguageFr: "Image sans libellé", LanguageEs: "Gráfico sin descripción",
-		LanguageIt: "Immagine senza etichetta", LanguagePtBR: "Elemento gráfico sem etiqueta", LanguageNl: "Ongelabelde afbeelding",
-		LanguageJa: "ラベルのない画像", LanguageZhCN: "未加标签的图片", LanguageZhTW: "未標示的圖片", LanguageKo: "라벨이 없는 그래픽",
-		LanguageRu: "Графическое изображение без описания", LanguageSv: "Bild utan etikett", LanguagePl: "Grafika bez etykiety",
-	} {
-		if got := NVDAUnlabeledImageRoleIn(lang); got != want {
-			t.Errorf("NVDAUnlabeledImageRoleIn(%q) = %q, want %q", lang, got, want)
-		}
+	if got, want := NVDAUnlabeledImageRoleIn(testVoiceOverLocale(t, "de")), "WINDOWS IMAGE"; got != want {
+		t.Errorf("NVDAUnlabeledImageRoleIn(de) = %q, want %q", got, want)
 	}
-	role := NVDAUnlabeledImageRoleIn(LanguageEnUS)
+	role := NVDAUnlabeledImageRoleIn(nil)
+	if role != "Unlabeled graphic" {
+		t.Errorf("NVDAUnlabeledImageRoleIn(nil) = %q", role)
+	}
 	nvda := &FocusedElement{Role: ptr("image"), Name: ptr(prompt), NodeID: 3, AXState: AXState{RoleDescription: &role}, VoiceOverImageAnnotation: VoiceOverImageEligible}
 	if got, want := AnnounceNVDA(nil, nil, nvda, nil), []string{prompt, "Unlabeled graphic"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA, eligible image = %q, want %q", got, want)

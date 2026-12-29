@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 )
 
 // Chrome's image annotation, as VoiceOver hears it. With a screen reader
@@ -505,7 +506,7 @@ func voAnnotateTree(a *announcer, t *voTree) {
 	}
 	for i, st := range voImageAnnotationsOf(t, func(ids []int) map[int]voImageFacts { return voImageFactsMany(a, ids) }, voImageSlots(a)) {
 		t.nodes[i].image = st
-		t.nodes[i].name = preset.VoiceOverImageNameIn(langOf(a), t.nodes[i].name, st)
+		t.nodes[i].name = preset.VoiceOverImageNameIn(voLocaleOf(a), t.nodes[i].name, st)
 	}
 }
 
@@ -523,7 +524,7 @@ func voAnnotateBuf(a *announcer, buf *vbuf) {
 	for i, st := range voImageAnnotationsOf(t, func(ids []int) map[int]voImageFacts { return voImageFactsMany(a, ids) }, voImageSlots(a)) {
 		f := &buf.nodes[i].field
 		f.VoiceOverImageAnnotation = st
-		f.Name = preset.VoiceOverImageNameIn(langOf(a), f.Name, st)
+		f.Name = preset.VoiceOverImageNameIn(voLocaleOf(a), f.Name, st)
 	}
 }
 
@@ -531,18 +532,18 @@ func voAnnotateBuf(a *announcer, buf *vbuf) {
 // VoiceOver: a copy with n's image annotation status and, eligible, its
 // name with Chrome's prompt; fe itself when n has none.
 func voImageOf(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
-	return voImageOfIn(preset.DefaultLanguage, t, n, fe)
+	return voImageOfIn(nil, t, n, fe)
 }
 
-// voImageOfIn is voImageOf with Chrome's prompt in lang.
-func voImageOfIn(lang preset.Language, t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
+// voImageOfIn is voImageOf with Chrome's prompt in loc.
+func voImageOfIn(loc *voiceoverlocale.Locale, t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
 	if fe == nil || n < 0 || t.nodes[n].image == preset.VoiceOverImageNone || fe.VoiceOverImageAnnotation != preset.VoiceOverImageNone {
 		return fe
 	}
 	c := *fe
 	st := t.nodes[n].image
 	c.VoiceOverImageAnnotation = st
-	name := preset.VoiceOverImageNameIn(lang, derefString(fe.Name), st)
+	name := preset.VoiceOverImageNameIn(loc, derefString(fe.Name), st)
 	c.Name = &name
 	return &c
 }
@@ -583,7 +584,7 @@ func voImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElem
 	if derefString(fe.Role) != "link" || voCallBackendInto(a, fe.NodeID, "function () { return !!this.querySelector('img, svg, [role=img], [role=graphics-document], [role=graphics-symbol]'); }", &has) != nil || has {
 		if t, err := buildVoTree(a); err == nil {
 			if n, ok := t.byBackend[fe.NodeID]; ok {
-				out = voImageOfIn(langOf(a), t, n, fe)
+				out = voImageOfIn(voLocaleOf(a), t, n, fe)
 			}
 		}
 	}
@@ -621,7 +622,7 @@ func nvdaImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedEl
 	c := *fe
 	c.VoiceOverImageAnnotation, c.Name = got.VoiceOverImageAnnotation, got.Name
 	if nvdaImageRole(derefString(c.Role), c.ChromeRole != "") {
-		role := preset.NVDAUnlabeledImageRoleIn(langOf(a))
+		role := preset.NVDAUnlabeledImageRoleIn(voLocaleOf(a))
 		c.RoleDescription = &role
 	}
 	return &c
@@ -647,7 +648,7 @@ func nvdaImages(a *announcer) func([]cdpAXNode) {
 func nvdaAnnotateNodes(a *announcer, nodes []cdpAXNode) {
 	// NVDA builds its buffer on every key press, so only the candidate images
 	// are read, by one call on their elements, not a snapshot of the page.
-	nvdaAnnotateNodesWith(langOf(a), nodes, func(ids []int) map[int]voImageFacts {
+	nvdaAnnotateNodesWith(voLocaleOf(a), nodes, func(ids []int) map[int]voImageFacts {
 		if a == nil || a.cdp == nil {
 			return map[int]voImageFacts{}
 		}
@@ -655,9 +656,9 @@ func nvdaAnnotateNodes(a *announcer, nodes []cdpAXNode) {
 	}, voImageSlots(a))
 }
 
-// nvdaAnnotateNodesWith is nvdaAnnotateNodes in Chrome's language lang,
+// nvdaAnnotateNodesWith is nvdaAnnotateNodes in Chrome's language, loc's,
 // facts and slots as voImageAnnotationsOf takes them.
-func nvdaAnnotateNodesWith(lang preset.Language, nodes []cdpAXNode, facts func(backends []int) map[int]voImageFacts, slots map[int]int) {
+func nvdaAnnotateNodesWith(loc *voiceoverlocale.Locale, nodes []cdpAXNode, facts func(backends []int) map[int]voImageFacts, slots map[int]int) {
 	if len(nodes) == 0 {
 		return
 	}
@@ -670,11 +671,11 @@ func nvdaAnnotateNodesWith(lang preset.Language, nodes []cdpAXNode, facts func(b
 			if n.Name != nil {
 				name = *n.Name
 			}
-			name.Value = preset.VoiceOverImageNameIn(lang, name.Value, st)
+			name.Value = preset.VoiceOverImageNameIn(loc, name.Value, st)
 			n.Name = &name
 		}
 		if n.Role != nil && nvdaImageRole(n.Role.Value, n.Role.Type == "internalRole") {
-			n.imageRole = preset.NVDAUnlabeledImageRoleIn(lang)
+			n.imageRole = preset.NVDAUnlabeledImageRoleIn(loc)
 		}
 	}
 }

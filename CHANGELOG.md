@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.451.0] - 2026-12-29
+
+### Added
+- VoiceOver speaks in any of Chromium's locales: `Preset.VoiceOverLocale` (and `session.SetVoiceOverLocale` / `session.VoiceOverLocale`), as the Mac's system language; nil is English. It works as `Preset.NVDALocale` does for NVDA, which stays separate
+- `voiceoverlocale`, which loads a locale from Chromium's own files for it, handed over by the caller (`voiceoverlocale.Load`, falling back through the files given, then to English). This library no longer carries Chromium's translations: [aclio-go-browser-voiceover-locales](https://github.com/AgenticCLIOrchestra/aclio-go-browser-voiceover-locales), BSD-licensed as Chromium, has all 81 locales' files, where 13 were built in before
+- `preset.VoiceOverOptions.Locale`, the locale for `AnnounceWith`, `VoiceOverItemWith` and the others that take the options
+- Detect Languages knows the languages Chromium's locales name otherwise than a page does: a Hebrew (`"iw"`) VoiceOver reads `lang="he"` text, and a Norwegian (`"no"`) one `lang="nb"` text, in its own voice
+
+### Changed
+- **Breaking:** `Preset.Language` is US or British English alone. `ResolveLanguage`, `preset.Validate` and `session.StartAnnouncing` refuse `"de"`, `"fr"` and the other languages: load the locale and set `Preset.VoiceOverLocale`
+- **Breaking:** `preset.VoiceOverWebAreaIn`, `VoiceOverRunWord`, `VoiceOverImageNameIn` and `NVDAUnlabeledImageRoleIn` take a `*voiceoverlocale.Locale` (nil for English) in place of a `Language`
+- The agent prompt has one note for a VoiceOver in another language, naming the language and quoting the locale's own words, in place of a note for each language
+- The words VoiceOver says in the 13 languages built in before are the same as in 0.450.0
+
+### Removed
+- **Breaking:** `preset.LanguageDe`, `LanguageFr`, `LanguageEs`, `LanguageIt`, `LanguagePtBR`, `LanguageNl`, `LanguageJa`, `LanguageZhCN`, `LanguageZhTW`, `LanguageKo`, `LanguageRu`, `LanguageSv` and `LanguagePl`, and their built-in translations (`preset/voiceover_de.go` and the other 12 files)
+
 ## [0.450.0] - 2026-12-29
 
 ### Added
@@ -6346,6 +6363,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.451.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.450.0...v0.451.0
 [0.450.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.449.0...v0.450.0
 [0.449.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.448.0...v0.449.0
 [0.448.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.447.0...v0.448.0

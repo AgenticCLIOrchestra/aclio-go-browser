@@ -3,6 +3,8 @@ package preset
 import (
 	"fmt"
 	"slices"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 )
 
 // VoiceOver Utility's Web > Navigation settings
@@ -173,6 +175,9 @@ type VoiceOverOptions struct {
 	// HeadingRoleFirst says a heading's role words ("heading level 1")
 	// before its name, as real VoiceOver does for "Last heading".
 	HeadingRoleFirst bool
+	// Locale is the locale Chrome's words for VoiceOver are in (Preset's
+	// VoiceOverLocale); nil is English.
+	Locale *voiceoverlocale.Locale
 }
 
 // VoiceOverRotorList is one of the lists of VoiceOver Utility's Web > Web

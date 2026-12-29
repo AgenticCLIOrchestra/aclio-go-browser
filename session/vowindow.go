@@ -115,7 +115,7 @@ func voPartWord(a *announcer, p voWinPart) string {
 	case voWinToolbar:
 		return chromeUIWords.voToolbar
 	}
-	return preset.VoiceOverWebAreaIn(langOf(a))
+	return preset.VoiceOverWebAreaIn(voLocaleOf(a))
 }
 
 // voExitWebArea takes VoiceOver's cursor out of the page to the window level
@@ -131,7 +131,7 @@ func voExitWebArea(a *announcer, cur *voCursor, all bool) (*string, error) {
 	w.back, w.forward = voHistoryEnds(a)
 	cur.window = w
 	sayVO(a, voSoundStopInteracting)
-	sayVOOwn(a, "out of "+preset.VoiceOverWebAreaIn(langOf(a)))
+	sayVOOwn(a, "out of "+preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	if err := voWindowSay(a, w); err != nil {
 		return nil, err
 	}
@@ -234,7 +234,7 @@ func intPtr(i int) *int { return &i }
 func voWindowSay(a *announcer, w *voWindow) error {
 	fe := voWindowElement(a, w)
 	if fe == nil {
-		items, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
+		items, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 		if err != nil {
 			return err
 		}
@@ -502,7 +502,7 @@ func voWindowInteract(a *announcer, cur *voCursor, w *voWindow) (string, error) 
 		return "", err
 	}
 	if n < 0 {
-		items, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
+		items, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 		if err != nil {
 			return "", err
 		}

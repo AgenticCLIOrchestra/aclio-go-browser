@@ -8,83 +8,25 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 )
 
-// Language is the language and spelling VoiceOver's announcement is worded
-// in: the Mac's system language, which Chrome's own role descriptions follow
-// too. NVDA's wording is NVDALocale's, apart from it, but for the words
-// Chrome itself gives NVDA for an unlabeled image (its prompt,
-// VoiceOverImageNameIn, and Windows' role, NVDAUnlabeledImageRoleIn), which
-// follow Chrome's language too. The zero value means DefaultLanguage.
+// Language is the English VoiceOver's announcement is worded in, US or
+// British. Another language is a locale (Preset.VoiceOverLocale), over it:
+// the words a locale doesn't translate stay Language's. NVDA's wording is
+// NVDALocale's. The zero value means DefaultLanguage.
 type Language string
 
 const (
 	LanguageEnUS Language = "en-US" // US English: "checkbox", "checked"
 	LanguageEnGB Language = "en-GB" // British English: "tick box", "ticked"
-	// LanguageDe is German: Chrome's role descriptions in German
-	// ("Kästchen", "Überschrift 2", "HTML-Inhalte"; voiceover_de.go), the
-	// words AppKit and VoiceOver supply still in English (low confidence:
-	// Apple doesn't publish them).
-	LanguageDe Language = "de"
-	// LanguageFr is French: Chrome's role descriptions in French ("case à
-	// cocher", "titre 2", "Contenu HTML"; voiceover_fr.go), the words AppKit
-	// and VoiceOver supply still in English, as for German.
-	LanguageFr Language = "fr"
-	// LanguageEs is Spanish: Chrome's role descriptions in Spanish
-	// ("casilla de verificación", "encabezado 2", "Contenido HTML";
-	// voiceover_es.go), the words AppKit and VoiceOver supply still in
-	// English, as for German and French.
-	LanguageEs Language = "es"
-	// LanguageIt is Italian: Chrome's role descriptions in Italian ("casella
-	// di controllo", "intestazione 2", "Contenuti HTML"; voiceover_it.go), the
-	// words AppKit and VoiceOver supply still in English, as for German.
-	LanguageIt Language = "it"
-	// LanguagePtBR is Brazilian Portuguese: Chrome's role descriptions in
-	// Brazilian Portuguese ("caixa de seleção", "cabeçalho 2", "Conteúdo
-	// HTML"; voiceover_pt_br.go), the words AppKit and VoiceOver supply still
-	// in English, as for German.
-	LanguagePtBR Language = "pt-BR"
-	// LanguageNl is Dutch: Chrome's role descriptions in Dutch
-	// ("selectievakje", "koptekst 2", "HTML-content"; voiceover_nl.go), the
-	// words AppKit and VoiceOver supply still in English, as for German.
-	LanguageNl Language = "nl"
-	// LanguageJa is Japanese: Chrome's role descriptions in Japanese
-	// ("チェックボックス", "見出し 2", "HTML コンテンツ"; voiceover_ja.go), the
-	// words AppKit and VoiceOver supply still in English, as for German.
-	LanguageJa Language = "ja"
-	// LanguageZhCN is Simplified Chinese: Chrome's role descriptions in
-	// Simplified Chinese ("复选框", "标题 2", "HTML 内容"; voiceover_zh_cn.go),
-	// the words AppKit and VoiceOver supply still in English, as for German.
-	LanguageZhCN Language = "zh-CN"
-	// LanguageZhTW is Traditional Chinese: Chrome's role descriptions in
-	// Traditional Chinese ("核取方塊", "標題 2", "HTML 內容";
-	// voiceover_zh_tw.go), the words AppKit and VoiceOver supply still in
-	// English, as for German.
-	LanguageZhTW Language = "zh-TW"
-	// LanguageKo is Korean: Chrome's role descriptions in Korean ("체크박스",
-	// "제목 2", "HTML 콘텐츠"; voiceover_ko.go), the words AppKit and
-	// VoiceOver supply still in English, as for German.
-	LanguageKo Language = "ko"
-	// LanguageRu is Russian: Chrome's role descriptions in Russian
-	// ("флажок", "заголовок 2", "HTML-содержание"; voiceover_ru.go), the words
-	// AppKit and VoiceOver supply still in English, as for German.
-	LanguageRu Language = "ru"
-	// LanguageSv is Swedish: Chrome's role descriptions in Swedish
-	// ("kryssruta", "rubrik 2", "HTML-innehåll"; voiceover_sv.go), the words
-	// AppKit and VoiceOver supply still in English, as for German.
-	LanguageSv Language = "sv"
-	// LanguagePl is Polish: Chrome's role descriptions in Polish ("pole
-	// wyboru", "nagłówek 2", "Treść HTML"; voiceover_pl.go), the words AppKit
-	// and VoiceOver supply still in English, as for German.
-	LanguagePl Language = "pl"
 
 	DefaultLanguage = LanguageEnUS
 )
 
 // Languages returns every supported Language.
 func Languages() []Language {
-	return []Language{LanguageEnUS, LanguageEnGB, LanguageDe, LanguageFr, LanguageEs, LanguageIt, LanguagePtBR, LanguageNl, LanguageJa,
-		LanguageZhCN, LanguageZhTW, LanguageKo, LanguageRu, LanguageSv, LanguagePl}
+	return []Language{LanguageEnUS, LanguageEnGB}
 }
 
 // ResolveLanguage returns l, DefaultLanguage for the zero value, or an error
@@ -105,8 +47,8 @@ type wording struct {
 	roles     map[string]string // ARIA role -> spoken role; "" or missing: not spoken
 	checked   string            // a ticked checkbox
 	unchecked string            // an unticked one
-	// The other words Chromium hands VoiceOver as role descriptions, in the
-	// language's ax_strings_<locale>.xtb (roleWords' comment):
+	// The other words Chromium hands VoiceOver as role descriptions, a
+	// locale's from its ax_strings_<locale>.xtb (voiceover_locale.go):
 	chromeRoles  map[string]string // by Chromium's internal role (voChromeRoleWords)
 	textFields   map[string]string // a text field's, by input type (textFieldWords)
 	dateTimes    map[string]string // a DateTime's, by input type, "" any other (dateTimeWords)
@@ -156,7 +98,7 @@ type wording struct {
 }
 
 // roleWords are the spoken roles in English (en-GB's checkbox aside; another
-// language replaces the words Chromium supplies, voiceover_de.go). A role that
+// language replaces the words Chromium supplies, voiceover_locale.go). A role that
 // isn't here, or maps to "", isn't spoken (generic, paragraph, listitem, …).
 // A grid is "table": Chromium's Mac mapping gives it AXTable, as a table. A
 // cell's place is spoken instead of a role (see table_voiceover.go).
@@ -365,27 +307,22 @@ const (
 // AXIsSuggestedInsertion; addTextAnnotationsIn:to:).
 var voRunRoles = map[string]bool{"deletion": true, "insertion": true, "mark": true, "comment": true, "suggestion": true}
 
-// VoiceOverRunWord is what VoiceOver says, in lang (the zero value meaning
-// DefaultLanguage), before the text of a run of role role (a CDP role:
-// "deletion" for <del>, "insertion" for <ins>, "mark", "comment",
-// "suggestion"): its role description ("deletion", "insertion", "comment",
-// "suggestion"), voHighlightWord for a highlight; "" for any other role.
-// TetraLogical heard "deletion" and "insertion" with a <del>'s and an
-// <ins>'s text (macOS 15.5, Chrome 139; medium confidence); a comment and a
-// suggestion are taken to be said the same way (low confidence), and the
-// word before the text (low confidence).
-func VoiceOverRunWord(lang Language, role string) string {
+// VoiceOverRunWord is what VoiceOver says, in loc (nil: English), before the
+// text of a run of role role (a CDP role: "deletion" for <del>, "insertion"
+// for <ins>, "mark", "comment", "suggestion"): its role description
+// ("deletion", "insertion", "comment", "suggestion"), voHighlightWord for a
+// highlight; "" for any other role. TetraLogical heard "deletion" and
+// "insertion" with a <del>'s and an <ins>'s text (macOS 15.5, Chrome 139;
+// medium confidence); a comment and a suggestion are taken to be said the same
+// way (low confidence), and the word before the text (low confidence).
+func VoiceOverRunWord(loc *voiceoverlocale.Locale, role string) string {
 	if !voRunRoles[role] {
 		return ""
 	}
 	if role == "mark" {
 		return voHighlightWord
 	}
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
-	return w.roles[role]
+	return localeWording(DefaultLanguage, loc).roles[role]
 }
 
 // voPopupWords are the states VoiceOver says, before the role word, for a
@@ -659,77 +596,43 @@ var voUnlabeledImageWords = struct{ prompt, role string }{
 // an image annotation status ("Unlabeled graphic").
 func VoiceOverUnlabeledImageRole() string { return voUnlabeledImageWords.role }
 
-// nvdaUnlabeledImageRoles are IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION's
-// Windows variant (ui/strings/auto_image_annotation_strings.grd's is_win
-// message, 7533959249147584474 in auto_image_annotation_strings_*.xtb), the
-// role description Chrome on Windows gives NVDA for an image with an image
-// annotation status (VoiceOverImageAnnotation), by Chrome's language
-// (Language): German's "Grafik ohne Label", Spanish's "Gráfico sin
-// descripción", Italian's "Immagine senza etichetta" and Brazilian
-// Portuguese's "Elemento gráfico sem etiqueta", Korean's "라벨이 없는 그래픽",
-// Russian's "Графическое изображение без описания" and Polish's "Grafika
-// bez etykiety" differ from the Mac's (voiceover_de.go, voiceover_es.go,
-// voiceover_it.go, voiceover_pt_br.go, voiceover_ko.go, voiceover_ru.go,
-// voiceover_pl.go), French's, Dutch's, Japanese's, both Chinese ones and
-// Swedish's are the same. US and UK English, and any
-// language not here, have voUnlabeledImageWords.role, the .grd's Windows
-// string.
-var nvdaUnlabeledImageRoles = map[Language]string{
-	LanguageDe:   "Grafik ohne Label",
-	LanguageFr:   "Image sans libellé",
-	LanguageEs:   "Gráfico sin descripción",
-	LanguageIt:   "Immagine senza etichetta",
-	LanguagePtBR: "Elemento gráfico sem etiqueta",
-	LanguageNl:   "Ongelabelde afbeelding",
-	LanguageJa:   "ラベルのない画像",
-	LanguageZhCN: "未加标签的图片",
-	LanguageZhTW: "未標示的圖片",
-	LanguageKo:   "라벨이 없는 그래픽",
-	LanguageRu:   "Графическое изображение без описания",
-	LanguageSv:   "Bild utan etikett",
-	LanguagePl:   "Grafika bez etykiety",
-}
-
 // NVDAUnlabeledImageRoleIn is the role description Chrome on Windows gives
 // NVDA for an image (Chromium's kImage alone) with an image annotation
-// status, eligible or silently eligible, in Chrome's language lang:
+// status, eligible or silently eligible, in Chrome's language, loc's (nil:
+// English): IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION's Windows variant
+// (ui/strings/auto_image_annotation_strings.grd's is_win message), which some
+// locales word otherwise than the Mac's, from
 // GetRoleDescriptionFromImageAnnotationStatusOrFromAttribute
 // (ax_platform_node_base.cc), over an aria-roledescription, handed to NVDA
 // as the IA2 roledescription attribute and get_localizedExtendedRole.
 // NVDA speaks it as the role text as it is (Ia2Web._get_roleText), not
-// lowercased: "Unlabeled graphic" in English, "Grafik ohne Label" in German.
+// lowercased: "Unlabeled graphic" in English.
 // The session sets it as the element's AXState.RoleDescription, which NVDA's
 // wording reads as any aria-roledescription. Chrome's prompt in the name is
 // VoiceOverImageNameIn's, the same on Windows.
-func NVDAUnlabeledImageRoleIn(lang Language) string {
-	if r, ok := nvdaUnlabeledImageRoles[lang]; ok {
-		return r
-	}
-	return voUnlabeledImageWords.role
+func NVDAUnlabeledImageRoleIn(loc *voiceoverlocale.Locale) string {
+	return localeWord(loc, nvdaUnlabeledImageRoleMessage, voUnlabeledImageWords.role)
 }
 
-// VoiceOverImageName is VoiceOverImageNameIn in the default language.
+// VoiceOverImageName is VoiceOverImageNameIn in English.
 func VoiceOverImageName(name string, st VoiceOverImageAnnotation) string {
-	return VoiceOverImageNameIn(DefaultLanguage, name, st)
+	return VoiceOverImageNameIn(nil, name, st)
 }
 
-// VoiceOverImageNameIn is the name Chrome gives VoiceOver for an element
-// named name with image annotation status st: for VoiceOverImageEligible,
-// Chrome's prompt in lang after the name, joined by ". " (alt="the" is "the.
-// To get missing image descriptions, open the context menu." in English), or
-// alone for a blank one; name as it is otherwise.
-func VoiceOverImageNameIn(lang Language, name string, st VoiceOverImageAnnotation) string {
+// VoiceOverImageNameIn is the name Chrome gives VoiceOver for an element named
+// name with image annotation status st: for VoiceOverImageEligible, Chrome's
+// prompt in loc (nil: English) after the name, joined by ". " (alt="the" is
+// "the. To get missing image descriptions, open the context menu." in
+// English), or alone for a blank one; name as it is otherwise.
+func VoiceOverImageNameIn(loc *voiceoverlocale.Locale, name string, st VoiceOverImageAnnotation) string {
 	if st != VoiceOverImageEligible {
 		return name
 	}
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
+	prompt := localeWording(DefaultLanguage, loc).unlabeledImage.prompt
 	if strings.TrimSpace(name) == "" {
-		return w.unlabeledImage.prompt
+		return prompt
 	}
-	return name + ". " + w.unlabeledImage.prompt
+	return name + ". " + prompt
 }
 
 // dateTimeWords are Chromium's words for its DateTime role (an <input> of
@@ -762,19 +665,6 @@ var textFieldWords = map[string]string{"email": "email", "tel": "telephone", "ur
 var wordings = map[Language]wording{
 	LanguageEnUS: englishWording(LanguageEnUS, "checkbox", "checked", "unchecked"),
 	LanguageEnGB: englishWording(LanguageEnGB, "tick box", "ticked", "unticked"),
-	LanguageDe:   germanWording(),
-	LanguageFr:   frenchWording(),
-	LanguageEs:   spanishWording(),
-	LanguageIt:   italianWording(),
-	LanguagePtBR: portugueseWording(),
-	LanguageNl:   dutchWording(),
-	LanguageJa:   japaneseWording(),
-	LanguageZhCN: chineseSimplifiedWording(),
-	LanguageZhTW: chineseTraditionalWording(),
-	LanguageKo:   koreanWording(),
-	LanguageRu:   russianWording(),
-	LanguageSv:   swedishWording(),
-	LanguagePl:   polishWording(),
 }
 
 // englishWording is an English variant's wording: Chromium's English words
@@ -813,19 +703,14 @@ func withRoles(m, words map[string]string) map[string]string {
 	return out
 }
 
-// VoiceOverWebAreaIn is Chrome's web area as VoiceOver says it in lang (the
-// zero value meaning DefaultLanguage): VoiceOver's own word in English,
-// "web content" (VoiceOverWebArea), not Chrome's AXRoleDescription "HTML
-// content"; in German that AXRoleDescription, IDS_AX_ROLE_WEB_AREA's
-// "HTML-Inhalte", low confidence, as VoiceOver's own German word for it
-// isn't published. A hint, which stays English (voiceover_de.go), has
-// VoiceOverWebArea.
-func VoiceOverWebAreaIn(lang Language) string {
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
-	return w.webArea
+// VoiceOverWebAreaIn is Chrome's web area as VoiceOver says it in loc (nil:
+// English): VoiceOver's own word in English, "web content"
+// (VoiceOverWebArea), not Chrome's AXRoleDescription "HTML content"; in
+// another locale that AXRoleDescription, IDS_AX_ROLE_WEB_AREA's, low
+// confidence, as VoiceOver's own word for it isn't published. A hint, which
+// stays English (voiceover_locale.go), has VoiceOverWebArea.
+func VoiceOverWebAreaIn(loc *voiceoverlocale.Locale) string {
+	return localeWording(DefaultLanguage, loc).webArea
 }
 
 // setRoles are the roles VoiceOver gives a position in ("2 of 5"); NVDA
@@ -1047,12 +932,10 @@ func voFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
 	return in, &was
 }
 
-// voWording is the wording for lang with VoiceOver's settings o.
+// voWording is the wording for lang with VoiceOver's settings o, its locale
+// among them.
 func voWording(lang Language, o VoiceOverOptions) wording {
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
+	w := localeWording(lang, o.Locale)
 	w.noCellNumbers = o.RowColumnNumbersOff
 	w.noRowHeader = o.TableRowHeaderOff
 	w.controls = o.Controls
@@ -2953,14 +2836,10 @@ var voSelectMenuWords = struct {
 }{
 	menu:    "menu",
 	closing: "Closing menu",
-	// German, French, Spanish, Italian, Brazilian Portuguese, Dutch,
-	// Japanese, Simplified and Traditional Chinese, Korean, Russian, Swedish
-	// and Polish keep the English word: VoiceOver's own, which Apple
-	// doesn't publish (low confidence).
-	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick", LanguageDe: "checkmark", LanguageFr: "checkmark", LanguageEs: "checkmark",
-		LanguageIt: "checkmark", LanguagePtBR: "checkmark", LanguageNl: "checkmark", LanguageJa: "checkmark",
-		LanguageZhCN: "checkmark", LanguageZhTW: "checkmark", LanguageKo: "checkmark", LanguageRu: "checkmark", LanguageSv: "checkmark", LanguagePl: "checkmark"},
-	dimmed: "dimmed",
+	// A locale keeps the English word: VoiceOver's own, which Apple doesn't
+	// publish (low confidence).
+	checkmark: map[Language]string{LanguageEnUS: "checkmark", LanguageEnGB: "tick"},
+	dimmed:    "dimmed",
 }
 
 // voSelectMenu is what VoiceOver says when focus stays on a native <select>

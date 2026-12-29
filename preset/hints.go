@@ -190,7 +190,7 @@ const voiceOverLocation = "You are currently on <a> <role><position><inside>."
 // interacting with HTML content'. Now, it's just 'out of web content'"; the
 // Safari transcripts above have "inside of web content" and "You are
 // currently on web content." too. Medium-high confidence: only the focus
-// move was recorded with Chrome. A German VoiceOver's word is
+// move was recorded with Chrome. A VoiceOver in another locale's word is
 // VoiceOverWebAreaIn's.
 const VoiceOverWebArea = "web content"
 

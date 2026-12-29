@@ -517,6 +517,7 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	}
 	// From here on, everything a screen reader says is recorded as it
 	// happens, and each snapshot takes what was said since the last.
+	session.SetVoiceOverLocale(b, p.VoiceOverLocale) // first: what is focused is announced as it starts
 	if err := session.StartAnnouncing(b, p.Language); err != nil {
 		return err
 	}

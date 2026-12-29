@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/rivo/uniseg"
 )
@@ -3292,9 +3293,9 @@ type voTree struct {
 	root      int
 	kinds     map[int]voKindOf
 	itemsOf   map[int][]int
-	// lang is the language VoiceOver speaks the tree's words in (voRunWord;
-	// the zero value preset.DefaultLanguage).
-	lang preset.Language
+	// locale is the locale VoiceOver speaks the tree's words in (voRunWord;
+	// nil for English).
+	locale *voiceoverlocale.Locale
 	// noLinkWord is set when VoiceOver says no "link" before a link's text
 	// (its Links verbosity isn't Speak; see voverbosity.go).
 	noLinkWord bool
@@ -3405,7 +3406,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 	}
 	voAnnotateTree(a, t) // Chrome's unlabeled images (voimage.go)
 	voLabelTree(a, t)    // VoiceOver's custom labels (volabel.go)
-	t.lang = langOf(a)
+	t.locale = voLocaleOf(a)
 	t.noLinkWord, t.linkTone, t.linkPitch = voLinksSilent(a.voText), voLinkTonePlayed(a.voText), voLinkPitched(a.voText)
 	t.images = a.voWeb.images
 	t.grouping = a.voWeb.navigateBy == preset.VoiceOverNavigateGrouping
@@ -3728,7 +3729,7 @@ func voRunWord(t *voTree, i int) string {
 	if n.ignored {
 		return ""
 	}
-	return preset.VoiceOverRunWord(t.lang, n.role)
+	return preset.VoiceOverRunWord(t.locale, n.role)
 }
 
 // voHeardNamed reports whether n is a named <output> or status, a titled
@@ -5230,7 +5231,7 @@ func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *pre
 	}
 	// Chrome's image annotation (voimage.go), then VoiceOver's custom label
 	// (volabel.go).
-	fe = voLabelOnly(a, voImageOfIn(langOf(a), t, n, fe))
+	fe = voLabelOnly(a, voImageOfIn(voLocaleOf(a), t, n, fe))
 	if with != nil {
 		with(obj, fe)
 	}
@@ -5608,7 +5609,7 @@ func voCallBackendInto(a *announcer, id int, fn string, into any, args ...any) e
 // reads in it), else n alone; nil when it can't be read.
 func voItemElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 	if f := voFocused(a); f != nil && f.NodeID != 0 && f.NodeID == t.nodes[n].backend {
-		return voLabelOnly(a, voImageOfIn(langOf(a), t, n, f)) // a copy when changed: NVDA reads f
+		return voLabelOnly(a, voImageOfIn(voLocaleOf(a), t, n, f)) // a copy when changed: NVDA reads f
 	}
 	return voElement(a, t, n)
 }
@@ -7667,7 +7668,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 		}
 	}
 	if fe == nil {
-		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
+		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	}
 	item := *voImageFocused(a, fe) // Chrome's image annotation (voimage.go)
 	item.Context = nil
@@ -8184,9 +8185,9 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err e
 // (a child frame's: its title, then preset.VoiceOverWebAreaIn), the page's for -1.
 func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
 	if area < 0 {
-		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
+		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	}
-	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebAreaIn(langOf(a))}, nil
+	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebAreaIn(voLocaleOf(a))}, nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text
@@ -8325,7 +8326,8 @@ func voFocusRoleWord(a *announcer) string {
 	return strings.Join(preset.VoiceOverRoleWords(&preset.FocusedElement{Role: &textbox}, a.lang, voOptions(a)), " ")
 }
 
-// langOf is the language a's VoiceOver speaks in, US English with no a.
+// langOf is the English a's VoiceOver is worded in, US English with no a; its
+// locale (voLocaleOf) is over it.
 func langOf(a *announcer) preset.Language {
 	if a == nil || a.lang == "" {
 		return preset.LanguageEnUS

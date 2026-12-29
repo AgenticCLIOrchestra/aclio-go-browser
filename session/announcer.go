@@ -10,6 +10,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 	"github.com/mxschmitt/playwright-go"
 )
 
@@ -141,6 +142,9 @@ type announcer struct {
 	// voMuteSounds is the preset's VoiceOverMuteSounds, VoiceOver Utility's
 	// "Mute sound effects" (SetVoiceOverMuteSounds, muteVoiceOverSounds).
 	voMuteSounds bool
+	// voLocale is the preset's VoiceOverLocale, the language VoiceOver speaks
+	// in, nil for English (SetVoiceOverLocale, volanguage.go).
+	voLocale *voiceoverlocale.Locale
 	// voDetectLangsOff is the preset's VoiceOverDetectLanguagesOff,
 	// VoiceOver Utility's Speech > Voices > "Detect Languages" turned off
 	// (SetVoiceOverDetectLanguages, volanguage.go).
@@ -1835,7 +1839,8 @@ const announcerGroup = "aclio-announcer"
 // the live regions (aria-live, alert, status, log) announce, in the active
 // tab and its iframes, including what the page's own scripts do. Take what was said
 // with TakeAnnouncements. The element focused when it starts is announced
-// first. Calling it again only changes the language. It needs Chromium, like
+// first. Calling it again only changes lang. SetVoiceOverLocale, before it,
+// has VoiceOver speak another language than English from the start. It needs Chromium, like
 // Focused.
 func StartAnnouncing(b *Browser, lang preset.Language) error {
 	if err := checkOpen(b); err != nil {
@@ -1854,7 +1859,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		a.mu.Unlock()
 		return nil
 	}
-	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
+	a := &announcer{lang: lang, voLocale: b.voiceOverLocale, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, brailleOut: b.voiceOverBraille, brailleLayout: b.voiceOverBrailleLayout, nvdaBrailleOut: b.nvdaBraille, nvdaBrailleCells: b.nvdaBrailleCells,
 		instructionsOff: b.voiceOverInstructionsOff, helpTags: b.voiceOverHelpTags, customActions: b.voiceOverCustomActions, moreContent: b.voiceOverMoreContent, voMuteSounds: b.voiceOverMuteSounds, voDetectLangsOff: b.voiceOverDetectLangsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voCommands: b.voiceOverCommands, voActivities: b.voiceOverActivities, voNav: b.voiceOverNav, voQuickNav: b.voiceOverQuickNav, voTrackpad: b.voiceOverTrackpad, gate: newDialogGate(), artifactsDir: b.artifactsDir}
