@@ -6147,8 +6147,10 @@ separate program). Everything below is spoken by VoiceOver alone.
       buttons, toggle and pop-up buttons, checkboxes, radio buttons, switches, text and search fields, combo boxes,
       `<select>`s, list boxes, sliders, spin buttons, scroll bars, menu items (plain, checkbox and radio), tabs, trees,
       tree grids and tree items, colour, date and time inputs, and a `<summary>`), or any focusable element that isn't a
-      link, an iframe or the page itself: a `<div tabindex=0>` ("Card"), a focusable heading or cell, a
-      keyboard-focusable scroller. Single-key Quick Nav's C finds the same.
+      link, an iframe or the page itself: a `<div tabindex=0>` ("Card"), a focusable heading or cell. A
+      scroller reached only by Tab isn't listed: Chrome flags it focusable only while a screen reader is running.
+      Single-key Quick Nav's C and VO+Command+J find the same; VO+Command+H and VO+Command+L follow the Headings and
+      Links lists too.
     - **Landmarks** (`AXLandmarkSearchKey`, `AccessibilityLandmarkPredicate`; medium confidence that VoiceOver's list
       uses it): banner, complementary, content information, main, navigation and search, and an article, a
       role="application" and a form, named or not ("Story text article", "Signup text form", "Editor application"); a

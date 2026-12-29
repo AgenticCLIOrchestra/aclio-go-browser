@@ -711,8 +711,9 @@ var voLinkRoles = map[string]bool{
 // control (ui::IsControl: voIsControlRoles, voIsControlChromeRoles; an editable
 // element is Chromium's text field), or a focusable node that isn't an
 // iframe, a link (ui::IsLink) or the platform document (kRootWebArea,
-// kPdfRoot): a <div tabindex=0>, a focusable heading or cell, a
-// keyboard-focusable scroller. Medium confidence that VoiceOver's list uses
+// kPdfRoot): a <div tabindex=0>, a focusable heading or cell (a
+// scroller reached only by Tab isn't: Chrome flags it focusable only while a
+// screen reader runs). Medium confidence that VoiceOver's list uses
 // AXControlSearchKey.
 func voFormControlNode(buf *vbuf, n int) bool {
 	f := buf.nodes[n].field
@@ -2865,10 +2866,6 @@ var voFindKeys = map[string]voFindKey{
 	"c": {"style change", true}, "k": {"colour change", true}, "o": {"font change", true},
 }
 
-// voFindControlRoles are the roles VoiceOver's "control" find command finds.
-var voFindControlRoles = []string{"button", "checkbox", "radio", "switch", "combobox", "textbox", "searchbox",
-	"listbox", "slider", "spinbutton", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "scrollbar"}
-
 // voFind runs find command name from the VoiceOver cursor.
 func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 	buf, err := voFindBuf(a, voFindKeys[name].format)
@@ -2889,14 +2886,14 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		match = role("table", "grid", "treegrid")
 	case "j":
 		match = func(n int) bool {
-			return voStop(buf, n) && (slices.Contains(voFindControlRoles, f(n).Role) || f(n).Editable)
+			return voStop(buf, n) && voFormControlNode(buf, n)
 		}
 	case "g":
 		match = func(n int) bool { return voStop(buf, n) && (voIsImage(f(n).Role) || f(n).ChromeRole == voSvgRole) }
 	case "h":
-		match = role("heading")
+		match = func(n int) bool { return voStop(buf, n) && voRotorHeading(f(n)) }
 	case "l":
-		match = role("link")
+		match = func(n int) bool { return voStop(buf, n) && voIsLink(f(n)) }
 	case "v":
 		match = func(n int) bool { return role("link")(n) && f(n).Visited }
 	case "q":
