@@ -141,6 +141,7 @@ func voOptions(a *announcer) preset.VoiceOverOptions {
 		o.Controls = a.voControls
 		o.SpeechVerbosity = voSpeechVerbosity(a.voText)
 		o.Cursor = a.voByCursor
+		o.Locale = a.voLocale
 		if a.voBraille {
 			o = voBrailleOptions(o)
 		}

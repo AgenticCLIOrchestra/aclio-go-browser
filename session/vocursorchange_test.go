@@ -81,7 +81,7 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		// The progress settings are for progress bars alone.
 		{"checkbox, progress off", off, box("true"), box("false"), []string{"checked", "Agree", "checkbox"}},
 	} {
-		if got := voCursorStateSpeech(preset.LanguageEnUS, c.s, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+		if got := voCursorStateSpeech(preset.LanguageEnUS, nil, c.s, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}

@@ -3291,7 +3291,7 @@ func TestNVDAImageAnnotations(t *testing.T) {
 	}
 	prompt := preset.VoiceOverImageName("", preset.VoiceOverImageEligible)
 	nodes := page()
-	nvdaAnnotateNodesWith(preset.LanguageEnUS, nodes, facts, map[int]int{})
+	nvdaAnnotateNodesWith(nil, nodes, facts, map[int]int{})
 	e, s := preset.VoiceOverImageEligible, preset.VoiceOverImageSilentlyEligible
 	for _, c := range []struct {
 		i    int
@@ -3329,11 +3329,11 @@ func TestNVDAImageAnnotations(t *testing.T) {
 	if got, want := preset.NVDABrowseEnter(nil, nil, buf.nodes[3].field, preset.BrowseQuickNav), []string{"the", "Unlabeled graphic", "button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("button by quick navigation = %q, want %q", got, want)
 	}
-	// Chrome's language: Windows' German role and Chrome's German prompt.
+	// Chrome's language: its Windows role and its prompt.
 	nodes = page()
-	nvdaAnnotateNodesWith(preset.LanguageDe, nodes, facts, map[int]int{})
-	if got, want := nodes[2].Name.Value, preset.VoiceOverImageNameIn(preset.LanguageDe, "", e); got != want || nodes[2].imageRole != "Grafik ohne Label" {
-		t.Errorf("German image = %q %q, want %q Grafik ohne Label", got, nodes[2].imageRole, want)
+	nvdaAnnotateNodesWith(testVoiceOverLocale(t, "de"), nodes, facts, map[int]int{})
+	if got := nodes[2].Name.Value; got != "OPEN THE MENU" || nodes[2].imageRole != "WINDOWS IMAGE" {
+		t.Errorf("image in a locale = %q %q, want OPEN THE MENU, WINDOWS IMAGE", got, nodes[2].imageRole)
 	}
 }
 

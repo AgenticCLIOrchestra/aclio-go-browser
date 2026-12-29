@@ -12,6 +12,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
 	"github.com/agenticcliorchestra/aclio-go/jsonschema"
@@ -1090,87 +1091,48 @@ func TestVoiceOverDetectLanguagesInPrompt(t *testing.T) {
 	}
 }
 
-// The prompt says which language VoiceOver speaks (Preset.Language): only
-// German gets its own note; English is the guide's own.
-func TestVoiceOverLanguageInPrompt(t *testing.T) {
-	const note = "VoiceOver speaks German here"
-	p := preset.Blind()
-	got, err := RenderInitial(initial(t, p))
+// The prompt says which language VoiceOver speaks (Preset.VoiceOverLocale), in
+// the locale's own words; English, British included, gets no note.
+func TestVoiceOverLocaleInPrompt(t *testing.T) {
+	load := func(code string) *voiceoverlocale.Locale {
+		t.Helper()
+		l, err := voiceoverlocale.Load(voiceoverlocale.Files{Code: code, Strings: []byte(`<translationbundle lang="` + code + `">
+<translation id="3557673793733683882">TITLE <ph name="HEADING_LEVEL" /></translation>
+<translation id="3040011195152428237">LINK</translation>
+<translation id="7740050170769002709">PAGE</translation>
+</translationbundle>`)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	nvda, err := nvdalocale.Load(nvdalocale.Files{Code: "fr"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, note) {
-		t.Error("an English VoiceOver's prompt says it speaks German")
-	}
-	p.Language = preset.LanguageDe
-	p.VoiceOverDetectLanguagesOff = true
-	if got, err = RenderInitial(initial(t, p)); err != nil {
-		t.Fatal(err)
-	}
-	for _, w := range []string{note, `"Überschrift 2"`, `"HTML-Inhalte"`, `"(voice: English)"`, "in its own\n(German) voice"} {
-		if !strings.Contains(got, w) {
-			t.Errorf("German VoiceOver's prompt lacks %q", w)
+	for _, c := range []struct{ code, name, voice string }{
+		{"de", "German", "German"}, {"pt-BR", "Brazilian Portuguese", "Portuguese"}, {"iw", "Hebrew", "Hebrew"},
+		{"zh-CN", "Simplified Chinese", "Chinese"}, {"zh-TW", "Traditional Chinese", "Chinese"}, {"sr-Latn", "Serbian (Latin)", "Serbian"},
+	} {
+		p := preset.Blind()
+		p.VoiceOverLocale, p.NVDALocale, p.VoiceOverDetectLanguagesOff = load(c.code), nvda, true
+		got, err := RenderInitial(initial(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range []string{"VoiceOver speaks " + c.name + " here", `(Chrome's "` + c.code + `" locale)`, `"TITLE 2" for a heading level 2`, `"LINK" for a link`,
+			`"button" for a button`, `"PAGE" for the page`, `"(voice: ` + c.voice + `)" marks it`, "(" + c.name + ") voice", "VoiceOver speaks " + c.name + ". The page's own text"} {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s VoiceOver's prompt lacks %q", c.code, w)
+			}
 		}
 	}
-	loc, err := nvdalocale.Load(nvdalocale.Files{Code: "fr"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.NVDALocale = loc
-	if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks German. The page's own text") {
-		t.Errorf("a French NVDA's note should say VoiceOver speaks German (err %v)", err)
-	}
-
-	// French, as German.
-	const frNote = "VoiceOver speaks French here"
-	p = preset.Blind()
-	p.Language = preset.LanguageFr
-	p.VoiceOverDetectLanguagesOff = true
-	if got, err = RenderInitial(initial(t, p)); err != nil {
-		t.Fatal(err)
-	}
-	for _, w := range []string{frNote, `"titre 2"`, `"case à cocher"`, `"Contenu HTML"`, `"(voice: English)"`, `"(voice: French)"`, "in its own\n(French) voice"} {
-		if !strings.Contains(got, w) {
-			t.Errorf("French VoiceOver's prompt lacks %q", w)
+	for _, loc := range []*voiceoverlocale.Locale{nil, load("en-GB")} {
+		p := preset.Blind()
+		p.VoiceOverLocale = loc
+		if got, err := RenderInitial(initial(t, p)); err != nil || strings.Contains(got, "as on a Mac set to it") {
+			t.Errorf("an English VoiceOver's prompt has a language note (err %v)", err)
 		}
-	}
-	if strings.Contains(got, note) {
-		t.Error("a French VoiceOver's prompt says it speaks German")
-	}
-	loc, err = nvdalocale.Load(nvdalocale.Files{Code: "de"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.NVDALocale = loc
-	if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks French. The page's own text") {
-		t.Errorf("a German NVDA's note should say VoiceOver speaks French (err %v)", err)
-	}
-	if got, err = RenderInitial(initial(t, preset.Blind())); err != nil || strings.Contains(got, frNote) {
-		t.Errorf("an English VoiceOver's prompt says it speaks French (err %v)", err)
-	}
-
-	// Spanish, as French.
-	const esNote = "VoiceOver speaks Spanish here"
-	p = preset.Blind()
-	p.Language = preset.LanguageEs
-	p.VoiceOverDetectLanguagesOff = true
-	if got, err = RenderInitial(initial(t, p)); err != nil {
-		t.Fatal(err)
-	}
-	for _, w := range []string{esNote, `"encabezado 2"`, `"casilla de verificación"`, `"Contenido HTML"`, `"(voice: English)"`, `"(voice: Spanish)"`, "in its own\n(Spanish) voice"} {
-		if !strings.Contains(got, w) {
-			t.Errorf("Spanish VoiceOver's prompt lacks %q", w)
-		}
-	}
-	if strings.Contains(got, note) || strings.Contains(got, frNote) {
-		t.Error("a Spanish VoiceOver's prompt says it speaks German or French")
-	}
-	p.NVDALocale = loc
-	if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks Spanish. The page's own text") {
-		t.Errorf("a German NVDA's note should say VoiceOver speaks Spanish (err %v)", err)
-	}
-	if got, err = RenderInitial(initial(t, preset.Blind())); err != nil || strings.Contains(got, esNote) {
-		t.Errorf("an English VoiceOver's prompt says it speaks Spanish (err %v)", err)
 	}
 }
 
@@ -1675,80 +1637,5 @@ func TestNVDABrailleGuide(t *testing.T) {
 	p.NVDABraille = false
 	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "Speak when navigating") || strings.Contains(got, "Interrupt speech") || strings.Contains(got, "Read by paragraph") || strings.Contains(got, "Show cursor") {
 		t.Errorf("display off, the braille settings said: %q", got)
-	}
-}
-
-// Italian, Brazilian Portuguese, Dutch, Japanese, Simplified and Traditional
-// Chinese, Korean, Russian, Swedish and Polish VoiceOver each get their own
-// note in the prompt, as Spanish does, and the NVDA-locale and Detect
-// Languages notes name the language.
-func TestVoiceOverNewLanguagesInPrompt(t *testing.T) {
-	loc, err := nvdalocale.Load(nvdalocale.Files{Code: "de"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	notes := map[preset.Language]string{
-		preset.LanguageIt:   "VoiceOver speaks Italian here",
-		preset.LanguagePtBR: "VoiceOver speaks Brazilian Portuguese here",
-		preset.LanguageNl:   "VoiceOver speaks Dutch here",
-		preset.LanguageJa:   "VoiceOver speaks Japanese here",
-		preset.LanguageZhCN: "VoiceOver speaks Simplified Chinese here",
-		preset.LanguageZhTW: "VoiceOver speaks Traditional Chinese here",
-		preset.LanguageKo:   "VoiceOver speaks Korean here",
-		preset.LanguageRu:   "VoiceOver speaks Russian here",
-		preset.LanguageSv:   "VoiceOver speaks Swedish here",
-		preset.LanguagePl:   "VoiceOver speaks Polish here",
-	}
-	for _, c := range []struct {
-		lang        preset.Language
-		name, voice string
-		words       []string
-	}{
-		{preset.LanguageIt, "Italian", "Italian", []string{`"intestazione 2"`, `"casella di controllo"`, `"Contenuti HTML"`}},
-		{preset.LanguagePtBR, "Brazilian Portuguese", "Portuguese", []string{`"cabeçalho 2"`, `"caixa de seleção"`, `"Conteúdo HTML"`}},
-		{preset.LanguageNl, "Dutch", "Dutch", []string{`"koptekst 2"`, `"selectievakje"`, `"HTML-content"`}},
-		{preset.LanguageJa, "Japanese", "Japanese", []string{`"見出し 2"`, `"チェックボックス"`, `"HTML コンテンツ"`}},
-		{preset.LanguageZhCN, "Simplified Chinese", "Chinese", []string{`"标题 2"`, `"复选框"`, `"HTML 内容"`}},
-		{preset.LanguageZhTW, "Traditional Chinese", "Chinese", []string{`"標題 2"`, `"核取方塊"`, `"HTML 內容"`}},
-		{preset.LanguageKo, "Korean", "Korean", []string{`"제목 2"`, `"체크박스"`, `"HTML 콘텐츠"`}},
-		{preset.LanguageRu, "Russian", "Russian", []string{`"заголовок 2"`, `"флажок"`, `"HTML-содержание"`}},
-		{preset.LanguageSv, "Swedish", "Swedish", []string{`"rubrik 2"`, `"kryssruta"`, `"HTML-innehåll"`}},
-		{preset.LanguagePl, "Polish", "Polish", []string{`"nagłówek 2"`, `"pole wyboru"`, `"Treść HTML"`}},
-	} {
-		p := preset.Blind()
-		p.Language = c.lang
-		p.VoiceOverDetectLanguagesOff = true
-		got, err := RenderInitial(initial(t, p))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, w := range append(c.words, notes[c.lang], `"(voice: English)"`, `"(voice: `+c.voice+`)"`, "("+c.name+") voice") {
-			if !strings.Contains(got, w) {
-				t.Errorf("%s VoiceOver's prompt lacks %q", c.name, w)
-			}
-		}
-		for lang, note := range notes {
-			if lang != c.lang && strings.Contains(got, note) {
-				t.Errorf("%s VoiceOver's prompt says %q", c.name, note)
-			}
-		}
-		for _, other := range []string{"VoiceOver speaks German here", "VoiceOver speaks French here", "VoiceOver speaks Spanish here"} {
-			if strings.Contains(got, other) {
-				t.Errorf("%s VoiceOver's prompt says %q", c.name, other)
-			}
-		}
-		p.NVDALocale = loc
-		if got, err = RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "VoiceOver speaks "+c.name+". The page's own text") {
-			t.Errorf("a German NVDA's note should say VoiceOver speaks %s (err %v)", c.name, err)
-		}
-	}
-	got, err := RenderInitial(initial(t, preset.Blind()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, note := range notes {
-		if strings.Contains(got, note) {
-			t.Errorf("an English VoiceOver's prompt says %q", note)
-		}
 	}
 }

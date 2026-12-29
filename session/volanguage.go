@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 )
 
 // VoiceOver Utility's Speech > Voices > "Detect Languages"
@@ -24,11 +25,9 @@ import (
 // counts, not xml:lang: the nearest lang, else its document's own language (doclang.go: its
 // content-language meta, its Content-Language header, the browser's accept
 // language). Languages compare by their root ("fr" for "fr-CA"), against
-// VoiceOver's own, Preset.Language's ("en", "de" for German, "fr" for French, "es" for
-// Spanish, "it" for Italian, "pt" for Brazilian Portuguese, "nl" for Dutch,
-// "ja" for Japanese, "zh" for both Simplified and Traditional Chinese, so
-// neither marks the other's text, "ko" for Korean, "ru" for Russian, "sv"
-// for Swedish, "pl" for Polish). The emulation follows AXLanguage
+// VoiceOver's own, Preset.VoiceOverLocale's ("en" with none, "pt" for
+// "pt-BR", "zh" for both "zh-CN" and "zh-TW", so neither marks the other's
+// text; Chromium's "iw" and "no" are "he" and "nb" too, voSameVoice). The emulation follows AXLanguage
 // alone: French text with no lang is read in VoiceOver's voice, with no
 // marker. That is an assumption (low confidence): Apple says "recognizes the
 // language of the text", which may also mean recognizing it from the text
@@ -39,13 +38,9 @@ import (
 // Apple prints no words for the switch: you hear another voice. The feed
 // marks it, before the text, as "(voice: French)" (voWords' voiceChange,
 // the language's English name), and "(voice: English)" as VoiceOver
-// switches back to its own (English; "(voice: German)" for a German
-// VoiceOver, Preset.Language "de", and "(voice: French)" for a French one,
-// "fr", and "(voice: Spanish)" for a Spanish one, "es", and likewise "(voice:
-// Italian)", "(voice: Portuguese)" for pt-BR, "(voice: Dutch)", "(voice:
-// Japanese)", "(voice: Chinese)" for zh-CN and zh-TW, "(voice: Korean)",
-// "(voice: Russian)", "(voice: Swedish)" and "(voice: Polish)", which mark
-// English text instead). The marker is low confidence. Like the
+// switches back to its own (English; the locale's language for a VoiceOver
+// in another, "(voice: German)" for "de", where English text is marked
+// instead). The marker is low confidence. Like the
 // "(sound: …)" items it isn't speech: VO+Z doesn't repeat it, VO+Shift+C
 // doesn't copy it (rememberVoiceOverSpeech), VoiceOver's punctuation leaves
 // it as it is (speakVoiceOverSymbols), cutting VoiceOver off doesn't cut it
@@ -91,11 +86,58 @@ func voDetectsLanguages(a *announcer) bool {
 	return a != nil && !a.voDetectLangsOff
 }
 
-// voOwnVoice is the language root of VoiceOver's own voice, its language's
-// (Preset.Language: "en", "de", "fr", "es", "it", "pt" for pt-BR, "nl", "ja",
-// "zh" for zh-CN and zh-TW, "ko", "ru", "sv", "pl").
+// SetVoiceOverLocale sets the language b's simulated VoiceOver speaks in (nil:
+// English), as the Mac's system language: Chrome's words for it, and
+// VoiceOver's own voice. Set it before StartAnnouncing for what is announced
+// as that starts.
+func SetVoiceOverLocale(b *Browser, l *voiceoverlocale.Locale) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.voLocale = l
+		if a.vo != nil {
+			a.vo.voice = "" // its own voice, the new language's
+		}
+	}
+	b.voiceOverLocale = l
+}
+
+// VoiceOverLocale is the language b's simulated VoiceOver speaks in, nil for
+// English.
+func VoiceOverLocale(b *Browser) *voiceoverlocale.Locale {
+	if b == nil {
+		return nil
+	}
+	return b.voiceOverLocale
+}
+
+// voLocaleOf is the locale a's VoiceOver speaks in, nil for English or no a.
+func voLocaleOf(a *announcer) *voiceoverlocale.Locale {
+	if a == nil {
+		return nil
+	}
+	return a.voLocale
+}
+
+// voOwnVoice is the language root of VoiceOver's own voice, its locale's:
+// "en" with none, "pt" for "pt-BR", "zh" for "zh-CN" and "zh-TW".
 func voOwnVoice(a *announcer) string {
-	return langRoot(string(langOf(a)))
+	return langRoot(voiceoverlocale.Code(voLocaleOf(a)))
+}
+
+// voLangAliases are the languages Chromium's locales name otherwise than a
+// page's lang does.
+var voLangAliases = map[string]string{"he": "iw", "nb": "no", "tl": "fil"}
+
+// voSameVoice reports whether language roots a and b are one language's.
+func voSameVoice(a, b string) bool {
+	canon := func(r string) string {
+		if c, ok := voLangAliases[r]; ok {
+			return c
+		}
+		return r
+	}
+	return canon(a) == canon(b)
 }
 
 // voVoiceOf is the voice a's VoiceOver reads item it in: "" for its own
@@ -103,7 +145,7 @@ func voOwnVoice(a *announcer) string {
 // text language's root.
 func voVoiceOf(a *announcer, it preset.Announcement) string {
 	code := langRoot(it.VoiceOverLang)
-	if code == "" || code == voOwnVoice(a) {
+	if code == "" || voSameVoice(code, voOwnVoice(a)) {
 		return ""
 	}
 	return code

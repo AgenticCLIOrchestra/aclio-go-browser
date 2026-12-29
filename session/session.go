@@ -21,6 +21,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 	"github.com/mxschmitt/playwright-go"
 )
 
@@ -178,6 +179,9 @@ type Browser struct {
 	// voiceOverMuteSounds is VoiceOver's "Mute sound effects"
 	// (SetVoiceOverMuteSounds).
 	voiceOverMuteSounds bool
+	// voiceOverLocale is the language VoiceOver speaks in, nil for English
+	// (SetVoiceOverLocale).
+	voiceOverLocale *voiceoverlocale.Locale
 	// voiceOverDetectLangsOff turns VoiceOver's "Detect Languages" off
 	// (SetVoiceOverDetectLanguages).
 	voiceOverDetectLangsOff bool

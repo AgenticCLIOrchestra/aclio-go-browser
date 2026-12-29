@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
-	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA hears Chrome's unlabeled-image annotation as Chrome on Windows gives
@@ -52,9 +51,9 @@ func TestE2ENVDAUnlabeledImage(t *testing.T) {
 			t.Errorf("%v %+v: NVDA %q, want %q (%q)", c.do.Type, c.do.Data, nvda, c.want, results)
 		}
 	}
-	de := openAnnouncingIn(t, srv, "/", preset.LanguageDe)
-	want := []string{preset.VoiceOverImageNameIn(preset.LanguageDe, "", preset.VoiceOverImageEligible), "Grafik ohne Label"}
+	de := openAnnouncingIn(t, srv, "/", testVoiceOverLocale(t, "de"))
+	want := []string{"OPEN THE MENU", "WINDOWS IMAGE"}
 	if nvda, _, _ := browseStep(t, de, press("Tab")); !reflect.DeepEqual(nvda, want) {
-		t.Errorf("German: NVDA %q, want %q", nvda, want)
+		t.Errorf("in a locale: NVDA %q, want %q", nvda, want)
 	}
 }

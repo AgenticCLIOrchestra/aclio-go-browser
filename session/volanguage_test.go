@@ -27,27 +27,6 @@ func TestVoiceOverDetectLanguagesMarkers(t *testing.T) {
 		t.Errorf("NVDA %q, want nothing", got)
 	}
 
-	// A French VoiceOver (Preset.Language "fr"): French is its own voice,
-	// English text is marked, as for German.
-	fr := &announcer{lang: preset.LanguageFr}
-	sayVO(fr, langItem("fr-CA"), "Bonjour", langItem(""), "titre 1")
-	sayVO(fr, langItem("en"), "Hello", langItem(""), "Lien")
-	sayVOOwn(fr, "caps lock on")
-	if got, want := preset.VoiceOverSaid(fr.said), []string{"Bonjour", "titre 1",
-		"(voice: English)", "Hello", "(voice: French)", "Lien", "caps lock on"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("fr: VoiceOver %q, want %q", got, want)
-	}
-
-	// A Spanish VoiceOver (Preset.Language "es"), as French.
-	es := &announcer{lang: preset.LanguageEs}
-	sayVO(es, langItem("es-MX"), "Hola", langItem(""), "encabezado 1")
-	sayVO(es, langItem("en"), "Hello", langItem(""), "enlace")
-	sayVOOwn(es, "caps lock on")
-	if got, want := preset.VoiceOverSaid(es.said), []string{"Hola", "encabezado 1",
-		"(voice: English)", "Hello", "(voice: Spanish)", "enlace", "caps lock on"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("es: VoiceOver %q, want %q", got, want)
-	}
-
 	// An English VoiceOver names the voices of Korean, Russian, Swedish,
 	// Polish and Chinese text by the language's English name, Chinese
 	// whether Simplified or Traditional (their root "zh").
@@ -130,37 +109,49 @@ func TestVoiceOverLanguageMarks(t *testing.T) {
 	}
 }
 
-// An Italian, Brazilian Portuguese, Dutch, Japanese, Simplified or
-// Traditional Chinese, Korean, Russian, Swedish or Polish VoiceOver, as
-// Spanish: its language (pt-BR's root "pt", zh-CN's and zh-TW's "zh") is
-// its own voice, English text is marked.
-func TestVoiceOverDetectLanguagesMarkersNewLanguages(t *testing.T) {
-	for _, c := range []struct {
-		lang                          preset.Language
-		textLang, text, heading, link string
-		voice                         string
-	}{
-		{preset.LanguageIt, "it-CH", "Ciao", "intestazione 1", "link", "(voice: Italian)"},
-		{preset.LanguagePtBR, "pt", "Olá", "cabeçalho 1", "link", "(voice: Portuguese)"},
-		{preset.LanguageNl, "nl-BE", "Hallo", "koptekst 1", "link", "(voice: Dutch)"},
-		{preset.LanguageJa, "ja-JP", "こんにちは", "見出し 1", "リンク", "(voice: Japanese)"},
+// A VoiceOver in a locale: its language, by its root, is its own voice, a
+// page's code for it included where Chromium's differs, and English text is
+// marked.
+func TestVoiceOverDetectLanguagesMarkersLocale(t *testing.T) {
+	for _, c := range []struct{ code, textLang, voice string }{
+		{"de", "de-CH", "(voice: German)"},
+		{"pt-BR", "pt", "(voice: Portuguese)"},
 		// zh-CN and zh-TW share the root "zh": a Simplified Chinese VoiceOver
-		// reads Traditional Chinese text in its own voice, and the other way
-		// round, with no voice change (low confidence).
-		{preset.LanguageZhCN, "zh-TW", "您好", "标题 1", "链接", "(voice: Chinese)"},
-		{preset.LanguageZhTW, "zh-CN", "你好", "標題 1", "連結", "(voice: Chinese)"},
-		{preset.LanguageKo, "ko-KR", "안녕하세요", "제목 1", "링크", "(voice: Korean)"},
-		{preset.LanguageRu, "ru", "Привет", "заголовок 1", "ссылка", "(voice: Russian)"},
-		{preset.LanguageSv, "sv-FI", "Hej", "rubrik 1", "länk", "(voice: Swedish)"},
-		{preset.LanguagePl, "pl-PL", "Cześć", "nagłówek 1", "link", "(voice: Polish)"},
+		// reads Traditional Chinese text in its own voice, with no voice
+		// change (low confidence).
+		{"zh-CN", "zh-TW", "(voice: Chinese)"},
+		{"iw", "he", "(voice: Hebrew)"},
+		{"no", "nb-NO", "(voice: Norwegian Bokmål)"},
 	} {
-		a := &announcer{lang: c.lang}
-		sayVO(a, langItem(c.textLang), c.text, langItem(""), c.heading)
-		sayVO(a, langItem("en"), "Hello", langItem(""), c.link)
+		a := &announcer{voLocale: testVoiceOverLocale(t, c.code)}
+		sayVO(a, langItem(c.textLang), "own", langItem(""), "TITLE 1")
+		sayVO(a, langItem("en"), "Hello", langItem(""), "LINK")
 		sayVOOwn(a, "caps lock on")
-		if got, want := preset.VoiceOverSaid(a.said), []string{c.text, c.heading,
-			"(voice: English)", "Hello", c.voice, c.link, "caps lock on"}; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: VoiceOver %q, want %q", c.lang, got, want)
+		if got, want := preset.VoiceOverSaid(a.said), []string{"own", "TITLE 1",
+			"(voice: English)", "Hello", c.voice, "LINK", "caps lock on"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.code, got, want)
 		}
+	}
+}
+
+// SetVoiceOverLocale sets it before announcing starts and while it runs.
+func TestSetVoiceOverLocale(t *testing.T) {
+	loc := testVoiceOverLocale(t, "de")
+	b := &Browser{}
+	if VoiceOverLocale(nil) != nil || VoiceOverLocale(b) != nil {
+		t.Error("VoiceOver isn't English to start with")
+	}
+	SetVoiceOverLocale(b, loc)
+	if VoiceOverLocale(b) != loc {
+		t.Error("the locale isn't kept for StartAnnouncing")
+	}
+	b.announcer = &announcer{}
+	SetVoiceOverLocale(b, loc)
+	if voLocaleOf(b.announcer) != loc || voOptions(b.announcer).Locale != loc {
+		t.Error("the announcer doesn't speak it")
+	}
+	SetVoiceOverLocale(b, nil)
+	if VoiceOverLocale(b) != nil || voLocaleOf(b.announcer) != nil {
+		t.Error("nil doesn't put English back")
 	}
 }

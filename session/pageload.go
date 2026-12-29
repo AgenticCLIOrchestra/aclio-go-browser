@@ -650,7 +650,7 @@ func voPageLoad(a *announcer, js string) {
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return
 	}
-	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebAreaIn(langOf(a)))
+	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	if a.voLoad.summary {
 		if buf, err := voBuf(a); err == nil {
 			// The title as spoken, else the address as VO-Fn-F2 says it.
@@ -737,7 +737,7 @@ func voTabEntered(a *announcer) {
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url, cur.context = "", 0, "", a.page.URL(), nil
 	cur.focus = 0
-	if said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a))); err == nil {
+	if said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a))); err == nil {
 		sayVO(a, said...)
 	}
 	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)
@@ -752,7 +752,7 @@ func voTabEntered(a *announcer) {
 // VoiceOver speaks as any new focus: the page's title, then
 // preset.VoiceOverWebAreaIn ("Case 47 — Screen reader comparison lab web
 // content", recorded with real VoiceOver and Chrome on macOS 26.7.3 and
-// 27.2.1; a German VoiceOver's "HTML-Inhalte", as everywhere else); an
+// 27.2.1; in a locale Chrome's word, as everywhere else); an
 // untitled page's is the word alone (not measured). The cursor, when it
 // was on the element that lost focus (lostID, its backendDOMNodeId:
 // cur.backend, or cur.focus when focus moved there and no VO key has read
@@ -769,7 +769,7 @@ func focusLostVO(a *announcer, lostID int) {
 	if a.cdp == nil || a.page == nil {
 		return
 	}
-	said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(langOf(a)))
+	said, err := voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	if err != nil {
 		return
 	}

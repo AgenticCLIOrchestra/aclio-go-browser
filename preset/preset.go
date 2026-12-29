@@ -22,6 +22,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 	"github.com/agenticcliorchestra/aclio-go/jsonschema"
 )
 
@@ -40,14 +41,20 @@ type Preset struct {
 	// Describe renders the captured State as the text the agent is given
 	// about the page each turn.
 	Describe func(State) string
-	// Language is what VoiceOver's announcement (State.Announcement) is
-	// worded in, for a preset that perceives the focused element: "en-US",
-	// "en-GB", "de", "fr", "es", "it", "pt-BR", "nl", "ja", "zh-CN", "zh-TW", "ko", "ru", "sv" or "pl" (Languages). NVDA's is NVDALocale's, but
-	// for the words Chrome gives NVDA for an unlabeled image (its prompt and
-	// Windows' role "Unlabeled graphic", NVDAUnlabeledImageRoleIn), which follow
-	// it as Chrome's language. The zero value means DefaultLanguage (US
-	// English).
+	// Language is the English VoiceOver's announcement (State.Announcement)
+	// is worded in, for a preset that perceives the focused element: "en-US"
+	// or "en-GB" (Languages). Another language is VoiceOverLocale; NVDA's is
+	// NVDALocale. The zero value means DefaultLanguage (US English).
 	Language Language
+	// VoiceOverLocale is the language the simulated VoiceOver speaks in, for a
+	// preset that perceives the focused element, as the Mac's system
+	// language: the words Chrome hands it, from Chromium's own files for it
+	// (see voiceoverlocale.Load). nil is English. The words macOS and
+	// VoiceOver supply themselves stay Language's. The words Chrome gives NVDA
+	// for an unlabeled image (its prompt and Windows' role "Unlabeled
+	// graphic", NVDAUnlabeledImageRoleIn) follow it too, as Chrome's
+	// language; the rest of NVDA's are NVDALocale's.
+	VoiceOverLocale *voiceoverlocale.Locale
 	// VoiceOverHintsOff turns VoiceOver's hints off, for a preset that
 	// perceives the focused element: VoiceOver Utility's Verbosity > Hints
 	// with "Speak instructions for using the item in the VoiceOver cursor"
@@ -748,7 +755,7 @@ type Preset struct {
 	// that perceives the focused element, as NVDA's language setting: its
 	// wording, symbol names and character descriptions from NVDA's own
 	// files for it (see nvdalocale.Load). nil is NVDA's own English. It is
-	// separate from Language, which words VoiceOver.
+	// separate from VoiceOverLocale, which words VoiceOver.
 	NVDALocale *nvdalocale.Locale
 	// NVDATextLocales are the locales NVDA reads text in another language
 	// with (a page's lang attribute), by NVDA's language code ("de", "fr"):

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/agenticcliorchestra/aclio-go-browser/voiceoverlocale"
 )
 
 // Changes to the item under the VoiceOver cursor. Chromium on macOS posts
@@ -284,7 +285,7 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 		if voFocusedNode(a, fe.NodeID) {
 			return // focus speech says it
 		}
-		sayVO(a, voCursorStateSpeech(a.lang, a.voAnnounce, w.snap, prev)...)
+		sayVO(a, voCursorStateSpeech(a.lang, a.voLocale, a.voAnnounce, w.snap, prev)...)
 	}
 }
 
@@ -305,7 +306,7 @@ func voCursorMovedOff(a *announcer) bool {
 // changes from prev to cur: a progress bar's new value (voProgressSpeech),
 // else what focus speech says for the same change (preset.Announce).
 // Nothing when prev isn't known, or is another element.
-func voCursorStateSpeech(lang preset.Language, s voAnnounceSettings, cur, prev *preset.FocusedElement) []string {
+func voCursorStateSpeech(lang preset.Language, loc *voiceoverlocale.Locale, s voAnnounceSettings, cur, prev *preset.FocusedElement) []string {
 	if cur == nil || prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
 		return nil
 	}
@@ -315,7 +316,7 @@ func voCursorStateSpeech(lang preset.Language, s voAnnounceSettings, cur, prev *
 		}
 		return voProgressSpeech(s, v)
 	}
-	return preset.Announce(cur, prev, lang)
+	return preset.AnnounceWith(cur, prev, lang, preset.VoiceOverOptions{Locale: loc})
 }
 
 // voProgressSpeech is what VoiceOver says as the progress bar under its
