@@ -112,7 +112,7 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 	}
 	// Unassigned keys, and a command the session lacks, do nothing and reach
 	// no one: no digit is typed.
-	for _, k := range []string{"Numpad3", "Numpad0", "NumpadEnter", "Command+Numpad1", "Option+Numpad7", "Command+Shift+Numpad4"} {
+	for _, k := range []string{"Numpad3", "Numpad0", "NumpadEnter", "Shift+Numpad9", "Option+Numpad7", "Command+Shift+Numpad4"} {
 		if nvda, vo, results := browseStep(t, pad, press(k)); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "reached neither NVDA nor the page") {
 			t.Errorf("%s: VoiceOver %q, NVDA %q, results %q; want nothing done", k, vo, nvda, results)
 		}
@@ -142,6 +142,55 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 
 	// A page's modal dialog closing on Escape closes from keypad `.`.
 	voEscapeDialogCase(t, srv, "VO+Clear", "NumpadDecimal", "NumPad Commander, NumpadDecimal (Escape): ")
+
+	// Command+Numpad2 / Command+Numpad1 read the next / previous character
+	// of the text field VoiceOver interacts with, as VO+C words it, whatever
+	// the rotor is on, the boundary sound past either end. No VO key does
+	// this; NVDA hears nothing (the caret doesn't move), nor does the page.
+	b := openAnnouncing(t, pageServer(t, votextSelectPage), "/")
+	SetVoiceOverTabInteract(b, false)
+	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(0, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, press("VO+Clear"))
+	browseStep(t, b, press("VO+Shift+ArrowDown"))
+	takePageKeys(t, b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Command+Numpad2", []string{"(higher pitch)", "H"}},
+		{"Command+Numpad2", []string{"i"}},
+		{"Command+Numpad1", []string{"(higher pitch)", "H"}},
+		{"Command+Numpad1", []string{voSoundBoundary}},
+		{"VO+End", []string{"End"}},
+		{"Command+Numpad2", []string{"n"}},
+		{"Command+Numpad2", []string{"d"}},
+		{"Command+Numpad2", []string{voSoundBoundary}},
+		{"Command+Numpad1", []string{"n"}},
+		// Not interacting (low confidence): a position of its own in the
+		// item's text, from where VO+C reads (the focused field's caret).
+		{"VO+Shift+ArrowUp", nil}, // unchecked
+		{"Command+Numpad2", []string{"(higher pitch)", "H"}},
+		{"Command+Numpad2", []string{"i"}},
+		{"Command+Numpad1", []string{"(higher pitch)", "H"}},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if c.want != nil && (!reflect.DeepEqual(vo, c.want) || len(nvda) != 0) {
+			t.Errorf("%s in the text field: VoiceOver %q, NVDA %q, results %q; want VoiceOver %q", c.key, vo, nvda, results, c.want)
+		}
+		what := map[string]string{"Command+Numpad2": "Read next character", "Command+Numpad1": "Read previous character"}[c.key]
+		if what != "" && (len(results) == 0 || !strings.HasPrefix(results[len(results)-1], "NumPad Commander, "+c.key+" ("+what+"): ")) {
+			t.Errorf("%s: results %q, want them to name the key and its command", c.key, results)
+		}
+	}
+	if ks := takePageKeys(t, b); len(ks) != 0 {
+		t.Errorf("Command+Numpad1 / Command+Numpad2: the page got keydowns %v", ks)
+	}
+	if v, err := b.active.Evaluate(`() => document.getElementById('n').selectionStart`); err != nil || v != 0 {
+		t.Errorf("Command+Numpad1 / Command+Numpad2 moved the caret to %v (%v), want it at 0", v, err)
+	}
 }
 
 // braillePage is voicePage with a search form at its end, counting the

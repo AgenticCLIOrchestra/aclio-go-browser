@@ -363,6 +363,14 @@ type voCursor struct {
 	gran     int
 	granItem string
 	granText voTextPos
+	// charItem is the accessibility node id of the item, a text field
+	// VoiceOver doesn't interact with or a text element, whose text
+	// NumPad Commander's Command-Keypad 1 / 2 stepped through by
+	// character, "" for none; charText is VoiceOver's position in that text
+	// (vonumpad.go). The cursor moving to another item, or a new document,
+	// clears them (voClearCharPos).
+	charItem string
+	charText voTextPos
 	// groupTables is VO-Command-Equals's per-table override of Group items
 	// within (web tables), by the page's URL and the table's index among its
 	// tables (voTableGroupKey), so it is remembered for that table across reloads,
@@ -951,6 +959,17 @@ func voiceOverKeyTaken(b *Browser, key string) (taken bool, result *string, err 
 		case np.kind == voNumPadNotSimulated:
 			voTakeKey(a)
 			return handled(voNumPadNotDone(npKey, np))
+		case np.kind == voNumPadChar:
+			// No VO key reads the previous / next character: it is
+			// NumPad Commander's own (voNumPadReadChar), in the page's
+			// text; with VoiceOver's menu or a window of its open, nothing
+			// happens.
+			voTakeKey(a)
+			if open || a.vo.findOpen || a.vo.labelOpen || a.vo.scrolling {
+				return handled(voNumPadLabel(npKey, np) + "VoiceOver's menu, Find field, label field or scroll mode is open, not the page's text: nothing happened, and the key reached neither NVDA nor the page.")
+			}
+			msg, err := voNumPadReadChar(a, npKey, np, npBase == "Numpad2")
+			return true, msg, err
 		case np.kind == voNumPadTable && !open && !voCursorOnCell(a):
 			voTakeKey(a)
 			return handled(voNumPadOffTable(npKey, np))
@@ -4158,6 +4177,9 @@ func voSetItem(cur *voCursor, t *voTree, n int) {
 	}
 	if cur.granItem != "" && cur.granItem != cur.item {
 		voClearGran(cur) // off its item, the cursor moves by item again
+	}
+	if cur.charItem != "" && cur.charItem != cur.item {
+		voClearCharPos(cur) // off its item, its text is read from its start again
 	}
 }
 

@@ -657,9 +657,9 @@ func voGranStep(a *announcer, ft voFieldText, p *voTextPos, cmd string, start in
 	switch {
 	case cmd == "w":
 		said = voiceOverWordText(voSpeechOf(a), ft.text[s[0]:s[1]])
-	case para:
+	case para && cmd != "c":
 		said = voSplitTones(strings.TrimSpace(string(ft.text[s[0]:s[1]])))
-	default:
+	default: // a character is said as VO-C says it, a text element's too
 		said = voFieldTextUnit(a, ft, s[0], cmd, 0, false)
 	}
 	if len(said) == 0 {
@@ -1047,30 +1047,44 @@ func voTextRotorField(a *announcer) (*voTree, int, string, bool) {
 		return nil, -1, "", false
 	}
 	unit := voTextRotorUnit(a.vo.rotor)
-	cur := voCursorOf(a)
-	if unit == "" || cur.control == "" || !cur.text.field {
+	if unit == "" {
 		return nil, -1, "", false
+	}
+	t, el, ok := voInteractedTextField(a)
+	return t, el, unit, ok
+}
+
+// voInteractedTextField is the text field VoiceOver interacts with,
+// whatever the rotor is on: its tree, element and true. The cursor must
+// still be on it (focus moved elsewhere takes it off).
+func voInteractedTextField(a *announcer) (*voTree, int, bool) {
+	if a.vo == nil || a.page == nil {
+		return nil, -1, false
+	}
+	cur := voCursorOf(a)
+	if cur.control == "" || !cur.text.field {
+		return nil, -1, false
 	}
 	t, err := buildVoTree(a)
 	if err != nil || t.root < 0 {
-		return nil, -1, "", false
+		return nil, -1, false
 	}
 	n, ok := t.byID[cur.control]
 	if !ok {
-		return nil, -1, "", false
+		return nil, -1, false
 	}
 	if cur.focus != 0 {
 		if f, ok := t.byBackend[cur.focus]; ok {
 			if it, _ := voLocate(t, f); it >= 0 && t.nodes[it].id != cur.control {
-				return nil, -1, "", false // focus took the cursor off the field
+				return nil, -1, false // focus took the cursor off the field
 			}
 		}
 	}
 	el := voElementOf(t, n)
 	if voInteractKindOf(a, t, el) != voTextControl {
-		return nil, -1, "", false
+		return nil, -1, false
 	}
-	return t, el, unit, true
+	return t, el, true
 }
 
 // voTextRotorStep is VO-Command-Down / Up, or arrow-key Quick Nav's Down /

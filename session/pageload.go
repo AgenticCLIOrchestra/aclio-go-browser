@@ -625,6 +625,7 @@ func voPageLoad(a *announcer, js string) {
 	voLeaveAlert(a)  // and off a notification alert, which stays shown (voalert.go)
 	voStopControl(cur)
 	voClearGran(cur)       // the granularity Command-drag set went with its item
+	voClearCharPos(cur)    // and NumPad Commander's character position (vonumpad.go)
 	voStopMultiSelect(cur) // its list went with the old document
 	cur.mark = 0           // and the item marked for drag and drop (vodragdrop.go)
 	a.vo.dropHotSpot = false

@@ -1849,7 +1849,17 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     / next word and 4 / 5 the previous / next line (the Text table's VO+ArrowLeft / ArrowRight and VO+ArrowUp /
     ArrowDown), `/` and `*` the previous / next underline, 9 and `−` italic, 6 and `+` bold (the find commands,
     VO+Command+Shift+U / VO+Command+U, I, B), 3 Find (VO+F), Enter select the text in the VoiceOver cursor
-    (VO+Shift+A), `.` text attributes (VO+T); 1 / 2, the previous / next character, aren't simulated; 0 is unassigned.
+    (VO+Shift+A), `.` text attributes (VO+T); 0 is unassigned. 1 / 2 read the previous / next character. No VO key
+    does that (Apple's text commands have only VO+C, the character under the cursor), so these keys move VoiceOver's
+    own position in the text by one character and say it as VO+C words it ("(higher pitch)", "H" for a capital).
+    They step by the same character unit as the rotor's Characters list, whatever the rotor is on. Past either end
+    VoiceOver plays its boundary sound and its position stays. In a text field VoiceOver interacts with, they start
+    from VoiceOver's position there: right after VO+Shift+ArrowDown, the first Command+Numpad2 says the first
+    character. On a text field VoiceOver doesn't interact with, or on a static text or paragraph, they step through
+    the item's text from where VO+C reads (the caret of a focused field, the start of the field's text, or the static
+    text's own start in its paragraph). That case is low confidence, because Apple doesn't say what these keys do
+    there. On any other item they aren't simulated. Saying each character as VO+C does is medium confidence, because
+    Apple prints no wording for these keys. The caret never moves, so NVDA hears nothing.
   - Option, positioning: 1–9 move to a spot of a 3×3 grid on the screen, not simulated (the session has no screen);
     Clear and `=` resize the item or window (VO+Command+~, VO+~), `/` and `*` move it (VO+Command+`` ` ``, VO+`` ` ``),
     `−` and `+` report the item's size and position (VO+Fn+Command+F3, VO+Fn+Command+F3+F3) (medium confidence in
