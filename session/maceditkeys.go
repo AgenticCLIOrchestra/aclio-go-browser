@@ -122,18 +122,49 @@ func macLineArrival(k key) bool {
 
 // optionAsAlt is key s with the Mac's Option modifier (Option, Opt) named
 // Alt, the same physical key, a name Playwright knows; Option pressed alone
-// is Alt too.
+// is Alt too. A side's Option or Alt (RightOption, LeftOpt, AltRight,
+// RightAlt) is Playwright's AltRight (code AltRight, location 2) or AltLeft
+// (location 1); a bare Alt or Option stays Alt, Playwright's left key.
 func optionAsAlt(s string) string {
 	if strings.EqualFold(s, "option") || strings.EqualFold(s, "opt") {
 		return "Alt"
+	}
+	if side := optionSide(s); side != "" {
+		return side
 	}
 	parts := splitKeyParts(s)
 	for i, m := range parts[:len(parts)-1] {
 		if strings.EqualFold(m, "option") || strings.EqualFold(m, "opt") {
 			parts[i] = "Alt"
+		} else if side := altSide(m); side != "" {
+			parts[i] = side
 		}
 	}
 	return strings.Join(parts, "+")
+}
+
+// altSide is modifier m's side as Playwright's key name, "AltRight" for the
+// right Option or Alt key (RightOption, RightOpt, OptionRight, AltRight,
+// RightAlt), "AltLeft" for the left one's names, "" for any other key (a
+// bare Alt or Option included).
+func altSide(m string) string {
+	switch strings.ToLower(m) {
+	case "rightoption", "rightopt", "optionright", "altright", "rightalt":
+		return "AltRight"
+	case "leftoption", "leftopt", "optionleft", "altleft", "leftalt":
+		return "AltLeft"
+	}
+	return ""
+}
+
+// optionSide is altSide for a side's Option key by its Option name
+// (RightOption, LeftOpt), "" for its Alt names and any other key: pressed
+// alone, an Alt name is the key Playwright names, as before.
+func optionSide(s string) string {
+	if strings.Contains(strings.ToLower(s), "opt") {
+		return altSide(s)
+	}
+	return ""
 }
 
 // pressOnPage presses key on page: a Mac editing key in an editable element
@@ -196,9 +227,10 @@ type keyEventInfo struct {
 }
 
 var macModifierKeys = map[string]keyEventInfo{
-	"alt":   {"Alt", "AltLeft", 18, 1},
-	"meta":  {"Meta", "MetaLeft", 91, 4},
-	"shift": {"Shift", "ShiftLeft", 16, 8},
+	"alt":      {"Alt", "AltLeft", 18, 1},
+	"altright": {"Alt", "AltRight", 18, 1},
+	"meta":     {"Meta", "MetaLeft", 91, 4},
+	"shift":    {"Shift", "ShiftLeft", 16, 8},
 }
 
 var macEditingKeys = map[string]keyEventInfo{
@@ -233,6 +265,12 @@ func pressWithCommand(page playwright.Page, key string, cmds []string) error {
 		case "command", "cmd":
 			name = "meta"
 		}
+		switch altSide(m) {
+		case "AltRight":
+			name = "altright"
+		case "AltLeft":
+			name = "alt"
+		}
 		if info, ok := macModifierKeys[name]; ok {
 			mods = append(mods, info)
 		}
@@ -253,6 +291,9 @@ func pressWithCommand(page playwright.Page, key string, cmds []string) error {
 		}
 		if k.bit != 0 {
 			params["location"] = 1 // the left one, as Playwright's
+			if k.code == "AltRight" {
+				params["location"] = 2 // RightOption+, AltRight+
+			}
 		}
 		if len(commands) > 0 {
 			params["commands"] = commands

@@ -336,7 +336,7 @@ func voReadAttrsAll(a *announcer, t *voTree, items []int, say func(n int)) {
 // first text), and keeps now as that text's.
 func voAttrsChanged(a *announcer, now voAttrs) {
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	was := a.vo.attrs
 	a.vo.attrs = &now
@@ -399,7 +399,7 @@ func voSeedAttrs(a *announcer) {
 	}
 	if now := voAttrsAt(a, t, n); now != nil {
 		if a.vo == nil {
-			a.vo = &voState{}
+			a.vo = newVOState(a)
 		}
 		a.vo.attrs = now
 	}

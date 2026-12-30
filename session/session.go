@@ -224,6 +224,10 @@ type Browser struct {
 	// (SetVoiceOverTrackpadScrollContent and the others; see
 	// votrackpadoptions.go).
 	voiceOverTrackpad voTrackpadSettings
+	// voiceOverCommander are VoiceOver's Commands > "Also control VoiceOver
+	// with" and "Which option key" (SetVoiceOverOptionKeyCommands and the
+	// others; see vocommandscategory.go).
+	voiceOverCommander voCommanderSettings
 	// closedTabs are the addresses of the tabs closed (closeTab), the last
 	// closed last, which Control+Shift+T reopens (see browserkeys.go).
 	closedTabs []string

@@ -90,7 +90,7 @@ func voLeaveAlert(a *announcer) {
 func voShowAlert(a *announcer, n toastNote, frame playwright.Frame) []string {
 	processLocked(a)
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	id := n.ID
 	if id == "" {

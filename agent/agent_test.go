@@ -1503,7 +1503,7 @@ func TestVoiceOverCommandsInPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"VoiceOver uses its User command set", `the Quick Nav key y runs "Find the next heading"`,
-		`the Option-key command Option+R runs "Open the VoiceOver rotor" while VO+Shift+K has turned Option-key commands on`, "neither the page nor NVDA"} {
+		`the Option-key command Option+R runs "Open the VoiceOver rotor" while Option-key commands are on (off until VO+Shift+K turns them on), pressed with the right Option key`, "a bare Option+ or Alt+ is the left key", "neither the page nor NVDA"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt lacks %q", want)
 		}
@@ -1672,5 +1672,49 @@ func TestNVDABrailleGuide(t *testing.T) {
 	p.NVDABraille = false
 	if got := nvdaSettingsDiffGuide(p); strings.Contains(got, "Speak when navigating") || strings.Contains(got, "Interrupt speech") || strings.Contains(got, "Read by paragraph") || strings.Contains(got, "Show cursor") {
 		t.Errorf("display off, the braille settings said: %q", got)
+	}
+}
+
+// The prompt says which of VoiceOver Utility's Commands > "Also control
+// VoiceOver with" switches a preset turns on, and the Option key "Which
+// option key" picks, nothing for the defaults.
+func TestVoiceOverCommanderInPrompt(t *testing.T) {
+	const head = `"Also control VoiceOver with" is set here`
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, head) {
+		t.Error("prompt names Commands switches for the defaults")
+	}
+	for _, c := range []struct {
+		set  func(*preset.Preset)
+		want []string
+	}{
+		{func(p *preset.Preset) { p.VoiceOverNumPadCommander = true }, []string{head, "NumPad Commander is on from the start", "VO+Clear, which turns it off and on"}},
+		{func(p *preset.Preset) { p.VoiceOverTrackpadCommander = true }, []string{head, "Trackpad Commander is on from the start"}},
+		{func(p *preset.Preset) { p.VoiceOverOptionKeyCommands = true }, []string{head, "Option-key commands are on from the start", "the right Option key", "RightOption+J"}},
+		{func(p *preset.Preset) {
+			p.VoiceOverOptionKeyCommands = true
+			p.VoiceOverWhichOptionKey = preset.VoiceOverOptionKeyLeft
+		}, []string{"the left Option key", `"Which option key" is left`}},
+		{func(p *preset.Preset) {
+			p.VoiceOverOptionKeyCommands = true
+			p.VoiceOverWhichOptionKey = preset.VoiceOverOptionKeyEither
+			p.VoiceOverCommands = []preset.VoiceOverCommandAssignment{{Command: "Open the VoiceOver rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+R"}}
+		}, []string{"either Option key", "while Option-key commands are on (on from the start here"}},
+	} {
+		p := preset.Blind()
+		c.set(&p)
+		got, err := RenderInitial(initial(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(got, w) {
+				t.Errorf("prompt lacks %q", w)
+			}
+		}
 	}
 }

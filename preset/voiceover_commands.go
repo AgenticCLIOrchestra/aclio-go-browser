@@ -686,8 +686,8 @@ func VoiceOverQuickNavLeftRightSettings() []VoiceOverQuickNavLeftRight {
 }
 
 // validateVoiceOverTrackpadOptions reports a VoiceOver Utility Commands >
-// Trackpad Options switch turned on in a preset that doesn't allow the
-// voGesture action: no gesture there would use it.
+// Trackpad Options switch, or Trackpad Commander, turned on in a preset that
+// doesn't allow the voGesture action: no gesture there would use it.
 func validateVoiceOverTrackpadOptions(p Preset) []error {
 	if Allows(p, action.TypeVOGesture) {
 		return nil
@@ -705,18 +705,56 @@ func validateVoiceOverTrackpadOptions(p Preset) []error {
 			errs = append(errs, fmt.Errorf("%s needs the %s action: without Trackpad Commander's gestures it has nothing to change", o.name, action.TypeVOGesture))
 		}
 	}
+	if p.VoiceOverTrackpadCommander {
+		errs = append(errs, fmt.Errorf("VoiceOverTrackpadCommander needs the %s action: without it there is no gesture for Trackpad Commander to take", action.TypeVOGesture))
+	}
 	return errs
+}
+
+// VoiceOverWhichOptionKey is VoiceOver Utility's Commands > "Which option
+// key" (https://support.apple.com/guide/voiceover/vo2681/mac): the Option
+// key whose Option-key commands run while they are on. Apple: "By default,
+// use the right Option key. To use the left Option key or either Option
+// key, click the 'Which option key' pop-up menu, then choose an option."
+// "" is VoiceOverOptionKeyRight.
+type VoiceOverWhichOptionKey string
+
+const (
+	VoiceOverOptionKeyRight  VoiceOverWhichOptionKey = "right" // Apple's default
+	VoiceOverOptionKeyLeft   VoiceOverWhichOptionKey = "left"
+	VoiceOverOptionKeyEither VoiceOverWhichOptionKey = "either"
+)
+
+// VoiceOverWhichOptionKeySettings returns every VoiceOverWhichOptionKey.
+func VoiceOverWhichOptionKeySettings() []VoiceOverWhichOptionKey {
+	return []VoiceOverWhichOptionKey{VoiceOverOptionKeyRight, VoiceOverOptionKeyLeft, VoiceOverOptionKeyEither}
+}
+
+// Takes reports whether an Option key on the right (right) or the left
+// (!right) side is the one VoiceOver's Option-key commands use under w.
+func (w VoiceOverWhichOptionKey) Takes(right bool) bool {
+	switch w {
+	case VoiceOverOptionKeyEither:
+		return true
+	case VoiceOverOptionKeyLeft:
+		return !right
+	}
+	return right // "right" and "", Apple's default
 }
 
 // validateVoiceOverCommands reports what is wrong with p's
 // VoiceOverCommands: an unknown command, input, key or gesture, a standard
 // gesture reassigned, an input given twice; an unknown
-// VoiceOverQuickNavLeftRight; and a Trackpad Option on without the voGesture
-// action (validateVoiceOverTrackpadOptions).
+// VoiceOverQuickNavLeftRight or VoiceOverWhichOptionKey; and a Trackpad
+// Option or Trackpad Commander on without the voGesture action
+// (validateVoiceOverTrackpadOptions).
 func validateVoiceOverCommands(p Preset) []error {
 	errs := validateVoiceOverTrackpadOptions(p)
 	if v := p.VoiceOverQuickNavLeftRight; v != "" && !slices.Contains(VoiceOverQuickNavLeftRightSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverQuickNavLeftRight: unknown setting %q", v))
+	}
+	if v := p.VoiceOverWhichOptionKey; v != "" && !slices.Contains(VoiceOverWhichOptionKeySettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverWhichOptionKey: unknown setting %q", v))
 	}
 	names := VoiceOverCommandNames()
 	seen := map[string]int{}

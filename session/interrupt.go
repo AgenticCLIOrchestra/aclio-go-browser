@@ -337,7 +337,7 @@ func voBeforePauseTap(a *announcer) voPauseTap {
 // Call it with a.mu held.
 func pauseVO(a *announcer, t voPauseTap) bool {
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	if p := a.vo.paused; p != nil && t.resume {
 		for _, i := range p.marked {

@@ -615,6 +615,40 @@ type Preset struct {
 	// Apple states no default; the zero value is off (low confidence). NVDA
 	// is unaffected.
 	VoiceOverTrackpadPauseSpeech bool
+	// VoiceOverOptionKeyCommands turns on VoiceOver Utility's Commands >
+	// "Also control VoiceOver with" Option Key ("Use an Option key to
+	// control VoiceOver"), for a preset that perceives the focused element:
+	// the session starts with Option-key commands on, as VO+Shift+K turns
+	// them on (and VO+Shift+K still turns them off and on again). Apple
+	// states no default; the zero value is off, today's behaviour.
+	// VoiceOverWhichOptionKey picks the side. NVDA is unaffected: it hears
+	// every Option key VoiceOver doesn't take, as before.
+	VoiceOverOptionKeyCommands bool
+	// VoiceOverWhichOptionKey is VoiceOver Utility's Commands > "Which
+	// option key": the Option key whose assigned Option-key commands run
+	// while they are on. Apple: "By default, use the right Option key"; ""
+	// is "right" too, "left" and "either" the others. The other side's
+	// Option keys stay typed keys, reaching the page and NVDA (Left
+	// Option+E still types under "right"). A bare Alt+ or Option+ is the
+	// left key (RightOption+ or AltRight+ the right).
+	VoiceOverWhichOptionKey VoiceOverWhichOptionKey
+	// VoiceOverNumPadCommander turns on VoiceOver Utility's Commands > "Also
+	// control VoiceOver with" NumPad ("Use NumPad keys to control
+	// VoiceOver"), for a preset that perceives the focused element: the
+	// session starts with NumPad Commander on, as VO+Clear turns it on (and
+	// VO+Clear still turns it off and on again). Apple states no default;
+	// the zero value is off, today's behaviour. While on, the keypad's keys
+	// are VoiceOver's and reach neither NVDA nor the page, as after
+	// VO+Clear.
+	VoiceOverNumPadCommander bool
+	// VoiceOverTrackpadCommander turns on VoiceOver Utility's Commands >
+	// "Also control VoiceOver with" Trackpad ("Use trackpad gestures to
+	// control VoiceOver"), for a preset that allows the voGesture action:
+	// the session starts with Trackpad Commander on, as VO with a two-finger
+	// rotate clockwise turns it on (and the VO rotations still turn it off
+	// and on). Apple states no default; the zero value is off, today's
+	// behaviour. NVDA is unaffected: gestures never reach it.
+	VoiceOverTrackpadCommander bool
 	// VoiceOverInitialPosition is VoiceOver Utility's Navigation > "Initial
 	// position of VoiceOver cursor", for a preset that perceives the focused
 	// element: the zero value is "keyboard focused item" (taken as the

@@ -120,6 +120,36 @@ func TestParseKeyVoiceOver(t *testing.T) {
 	if parseKey("VO+A").plain() || parseKey("VO+A").isChar() {
 		t.Error("a VO key is neither plain nor a typed character")
 	}
+	// The Option (Alt) key's side, for "Which option key": a bare Alt+ or
+	// Option+ is the left key; RightOption+ and AltRight+ the right.
+	for in, want := range map[string]key{
+		"Option+J":         {base: "j", alt: true, option: true},
+		"Alt+J":            {base: "j", alt: true},
+		"LeftOption+J":     {base: "j", alt: true, option: true},
+		"AltLeft+J":        {base: "j", alt: true},
+		"RightOption+J":    {base: "j", alt: true, option: true, rightAlt: true},
+		"RightOpt+Shift+J": {base: "j", shift: true, alt: true, option: true, rightAlt: true},
+		"OptionRight+J":    {base: "j", alt: true, option: true, rightAlt: true},
+		"AltRight+J":       {base: "j", alt: true, rightAlt: true},
+		"RightAlt+J":       {base: "j", alt: true, rightAlt: true},
+		"RightOption":      {base: "Alt", option: true, rightAlt: true},
+		"LeftOption":       {base: "Alt", option: true},
+	} {
+		if got := parseKey(in); got != want {
+			t.Errorf("parseKey(%q) = %+v, want %+v", in, got, want)
+		}
+	}
+	// Pressed, each is Playwright's key: AltRight (code AltRight, location
+	// 2) for the right, Alt / AltLeft (location 1) for the left.
+	for in, want := range map[string]string{
+		"Option+J": "Alt+J", "Alt+J": "Alt+J", "LeftOption+J": "AltLeft+J", "AltLeft+J": "AltLeft+J",
+		"RightOption+J": "AltRight+J", "rightopt+Shift+j": "AltRight+Shift+j", "AltRight+J": "AltRight+J", "RightAlt+J": "AltRight+J",
+		"RightOption": "AltRight", "LeftOption": "AltLeft", "Option": "Alt", "AltRight": "AltRight",
+	} {
+		if got := optionAsAlt(in); got != want {
+			t.Errorf("optionAsAlt(%q) = %q, want %q", in, got, want)
+		}
+	}
 	// With Caps Lock VoiceOver's modifier (General > "VoiceOver modifier"
 	// "caps lock" or "caps lock or control option", CapsLockNVDAKey off),
 	// perform reads CapsLock+ as VO+ (capsLockAsVO) before parsing it.
