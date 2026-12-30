@@ -257,6 +257,11 @@ type pageDOM struct {
 	// gesturenav.go). Chromium gives it only for an explicit role (and
 	// landmarks), not a native element's, as an <article>.
 	xmlRoles map[int]string
+	// gridCell is set for each element whose role attribute, as written
+	// (NVDA's check is case-sensitive), has gridcell among its words; hasID
+	// for each with an id attribute.
+	gridCell map[int]bool
+	hasID    map[int]bool
 	// clickable is set for each node Blink says responds to mouse clicks
 	// (DOMSnapshot's isClickable, WillRespondToMouseClickEvents: a mouse
 	// button listener, contenteditable, a link or form control).
@@ -375,7 +380,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{}, valueText: map[int]string{}, brailleRole: map[int]string{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, gridCell: map[int]bool{}, hasID: map[int]bool{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{}, valueText: map[int]string{}, brailleRole: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}, canvasFallback: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -471,7 +476,12 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				case (name == "lang" || name == "xml:lang") && strings.TrimSpace(value) != "":
 					// An empty one is none: the language is inherited.
 					dom.lang[id] = normalizeLang(value) // compared by root or dialect, see langKey
+				case name == "id" && value != "":
+					dom.hasID[id] = true
 				case name == "role":
+					if slices.Contains(strings.Fields(value), "gridcell") {
+						dom.gridCell[id] = true
+					}
 					if r := strings.ToLower(strings.TrimSpace(value)); r != "" {
 						dom.xmlRoles[id] = r
 					}
@@ -2226,7 +2236,30 @@ func ariaImg(b *vbuf, i int) bool {
 // its words (Chromium's xml-roles), which ia2Web makes FOCUSABLE whatever
 // Chromium says (Ia2Web._get_states).
 func xmlGridCell(b *vbuf, i int) bool {
-	return slices.Contains(strings.Fields(b.dom.xmlRoles[b.nodes[i].ax.BackendNodeID]), "gridcell")
+	return b.dom.gridCell[b.nodes[i].ax.BackendNodeID]
+}
+
+// activeDescendantTarget reports whether Chromium's IsLikelyARIAActiveDescendant
+// would hold for node i: an option, tree item, row or cell with an explicit
+// role and an id, inside an ancestor with aria-activedescendant.
+func activeDescendantTarget(b *vbuf, i int) bool {
+	id := b.nodes[i].ax.BackendNodeID
+	if !b.dom.hasID[id] || b.dom.xmlRoles[id] == "" {
+		return false
+	}
+	switch b.nodes[i].field.Role {
+	case "option", "treeitem", "row", "cell", "gridcell", "columnheader", "rowheader":
+	default:
+		return false
+	}
+	for p := b.nodes[i].parent; p >= 0 && p < len(b.nodes); p = b.nodes[p].parent {
+		for _, pr := range b.nodes[p].ax.Properties {
+			if pr.Name == "activedescendant" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // rendersChildrenNVDA reports whether NVDA's buffer lays out a field's

@@ -588,7 +588,7 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			case name == "role":
 				// Chromium's xml-roles: ia2Web makes a gridcell FOCUSABLE
 				// whatever Chromium says (Ia2Web._get_states).
-				if slices.Contains(strings.Fields(strings.ToLower(desc.Node.Attributes[j+1])), "gridcell") {
+				if slices.Contains(strings.Fields(desc.Node.Attributes[j+1]), "gridcell") {
 					ctx[i].Focusable = true
 				}
 			}

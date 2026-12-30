@@ -1053,7 +1053,7 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	// NVDA's FOCUSABLE: Chromium's focusable state, or ia2Web's for an
 	// xml-roles gridcell. Without it NVDA never says "not selected" for it
 	// (a grid row, or a mail list's, with aria-selected but no tabindex).
-	fe.Unfocusable = !isFocusable(buf, n) && !xmlGridCell(buf, n)
+	fe.Unfocusable = !isFocusable(buf, n) && !xmlGridCell(buf, n) && !activeDescendantTarget(buf, n)
 	// Chrome's image annotation, which both readers' buffers have (voimage.go);
 	// in NVDA's, an image's role description is in its AXState already.
 	fe.VoiceOverImageAnnotation = f.VoiceOverImageAnnotation
