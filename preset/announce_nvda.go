@@ -752,8 +752,13 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 			sp.said = append(sp.said, items)
 		}
 	}
-	// enter is NVDA's focusEntered event on each of ctx, outermost first.
+	// enter is NVDA's focusEntered event on each of ctx, outermost first:
+	// none on a refocus, the focus difference level past the ancestors
+	// (api.setFocusObject).
 	enter := func(ctx []ContextItem) {
+		if cur.Refocus {
+			return
+		}
 		for _, c := range ctx {
 			items, cancel := focusEnteredNVDA(loc, s, c, &sp.cell)
 			if cancel {

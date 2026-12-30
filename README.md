@@ -1220,8 +1220,13 @@ except its live regions: in Chrome NVDA speaks those from its in-process hook (`
 `nvdaControllerInternal_reportLiveRegion`), which NVDA+Shift+S's sleep mode (`True`, not `"full"`) doesn't stop, so an
 `aria-live` polite or assertive region's change (or a status, log or alert's) is spoken as awake, by the same rules, in the
 speech mode, and kept for NVDA+X; not with dynamic content changes off (NVDA+5). Every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
-command NVDA allows in sleep mode. It (or `nvdaChangeMode`) wakes NVDA: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
-while asleep), and NVDA is back in the mode it was in. If the active tab's page loaded while asleep (`goTo`, a link, a
+command NVDA allows in sleep mode. It (or `nvdaChangeMode`) wakes NVDA: "Sleep mode off", then NVDA's `gainFocus` on the focused element
+(wherever keys moved focus while asleep), and NVDA is back in the mode it was in. NVDA's focus followed the page while asleep
+(`doPreGainFocus` calls `api.setFocusObject` before its sleep mode return), so that `gainFocus` enters no ancestor (no
+`focusEntered`): in focus mode NVDA speaks the element alone, no landmark, form or list. In browse mode it reads it as
+text (`speakTextInfo`, its containers against the cursor's) and moves the cursor to it; when the focus is a field browse
+mode passes through, the switch to focus mode cancels speech first, cutting "Sleep mode off" off, then the field alone
+and the focus mode sound. VoiceOver says nothing on NVDA's wake. If the active tab's page loaded while asleep (`goTo`, a link, a
 reload, or a tab entered for the first time), it had no browse mode document (`treeInterceptorHandler.update` makes
 none in sleep mode): waking creates it, and after "Sleep mode off" NVDA does what it does on a page load (see NVDA's
 Page load below), from the mode it was in: the focus spoken, native selection mode with `NativeSelectionMode`, then browse mode

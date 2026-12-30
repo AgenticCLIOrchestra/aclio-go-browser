@@ -1161,18 +1161,52 @@ func TestE2ESleepMode(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, typeKeys("xy")); len(nvda) != 0 || !slices.Contains(vo, "x") || !slices.Contains(vo, "y") {
 		t.Errorf("asleep, type xy: NVDA %q, VoiceOver %q, want NVDA silent, VoiceOver echoing x and y", nvda, vo)
 	}
-	nvda, vo, _ = browseStep(t, b, press("NVDA+Shift+S"))
+	// wakeItems wakes NVDA and returns NVDA's items, "~" marking one cut
+	// off, and VoiceOver's words.
+	wakeItems := func() (nvda, vo []string) {
+		t.Helper()
+		Perform(b, []action.Action{press("NVDA+Shift+S")})
+		time.Sleep(200 * time.Millisecond)
+		said := TakeAnnouncements(b)
+		for _, it := range said {
+			if it.NVDA && it.NVDACutOff {
+				nvda = append(nvda, "~"+it.Text)
+			} else if it.NVDA {
+				nvda = append(nvda, it.Text)
+			}
+		}
+		return nvda, preset.VoiceOverSaid(said)
+	}
+	// Focus moved to the field while asleep: NVDA's focus followed it
+	// (doPreGainFocus), so waking's gainFocus enters no ancestor (no "main
+	// landmark"), and browse mode switching to focus mode cancels speech
+	// first, cutting "Sleep mode off" off: the field alone, then the focus
+	// mode sound.
+	nvda, vo = wakeItems()
 	if len(vo) != 0 {
 		t.Errorf("waking: VoiceOver %q, want silence (it heard the focus asleep)", vo)
 	}
-	if len(nvda) < 2 || nvda[0] != "Sleep mode off" || NVDAMode(b) == action.NVDAModeSleep {
-		t.Errorf("waking: NVDA %q, mode %q, want Sleep mode off and focus announced", nvda, NVDAMode(b))
+	if want := []string{"~Sleep mode off", "Query", "edit", "xy"}; !reflect.DeepEqual(nvda, append(want, "(sound: focus mode)")) || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("waking in browse mode on the field: NVDA %q, mode %q; want %q, the focus mode sound, in focus mode", nvda, NVDAMode(b), want)
 	}
-	// Focus moved while asleep: waking announces the focused field.
-	if !slices.Contains(nvda, "Query") || !slices.Contains(nvda, "xy") {
-		t.Errorf("waking: NVDA %q, want the focused field announced", nvda)
+	// Asleep in focus mode, focus moving to the button inside the main
+	// landmark: waking speaks the button alone, no landmark.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	browseStep(t, b, press("NVDA+Shift+S"))
+	browseStep(t, b, press("Tab"))
+	if nvda, vo := wakeItems(); !reflect.DeepEqual(nvda, []string{"Sleep mode off", "Go", "button"}) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("waking in focus mode on the button: NVDA %q, VoiceOver %q, mode %q; want Sleep mode off, Go, button in focus mode", nvda, vo, NVDAMode(b))
 	}
-	browseStep(t, b, press("Shift+Tab")) // back to the link: the field is announced anew below
+	// Asleep in browse mode, focus moving back to the link inside the
+	// main landmark: waking reads it as browse mode's text (speakTextInfo,
+	// its containers against the cursor's, which is in the landmark
+	// already), no mode change.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, press("NVDA+Shift+S"))
+	browseStep(t, b, press("Shift+Tab"), press("Shift+Tab"))
+	if nvda, vo := wakeItems(); !reflect.DeepEqual(nvda, []string{"Sleep mode off", "terms", "same page", "link"}) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking in browse mode on the link: NVDA %q, VoiceOver %q, mode %q; want Sleep mode off, then the link, in browse mode", nvda, vo, NVDAMode(b))
+	}
 
 	// Live regions: NVDA's in-process hook speaks them asleep too, as awake
 	// (the assertive one, Spri.NEXT, cutting in alike); VoiceOver speaks them

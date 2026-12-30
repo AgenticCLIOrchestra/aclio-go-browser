@@ -266,6 +266,13 @@ type FocusedElement struct {
 	// BrowseField.InTreeGrid): a tree view item to NVDA. A row whose
 	// Context has the treegrid is one without it.
 	InTreeGrid bool `json:"-"`
+	// Refocus is set by the session for NVDA's gainFocus on the object
+	// already its focus, as on waking from sleep mode (doPreGainFocus kept
+	// api.setFocusObject following the page while asleep): the new focus
+	// matches the last entry of the old focus line, so the focus difference
+	// level is past the ancestors and no focusEntered fires. NVDA speaks the
+	// object alone.
+	Refocus bool `json:"-"`
 	// VoiceOverRow is the element's row number as VoiceOver says it when
 	// its aria-expanded changes ("row 4 expanded"), for a tree item in a
 	// tree or treegrid and a row of a treegrid, grid or table: Chromium posts

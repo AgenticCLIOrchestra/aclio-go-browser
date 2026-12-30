@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.452.4] - 2026-12-30
+
+### Fixed
+- NVDA's wake from sleep mode (NVDA+Shift+S or `nvdaChangeMode`) now matches NVDA's `gainFocus` after "Sleep mode off" (`globalCommands.script_toggleCurrentAppSleepMode`). While asleep, `eventHandler.doPreGainFocus` still calls `api.setFocusObject` before its `if sleepMode: return True`, so on waking the focus matches the last entry of the old focus line. No `focusEntered` fires, and `BrowseModeTreeInterceptor._replayFocusEnteredEvents` replays none. Before, the wake entered every container again (landmarks, forms, lists, groupings)
+  - In focus mode, NVDA speaks "Sleep mode off" and then the focused element alone (`FocusedElement.Refocus`: the focus speech with no focus ancestors entered)
+  - In browse mode, when focus moved to a field while asleep, the switch to focus mode cancels speech first (`browseMode.event_gainFocus`, "a focus change should cause page reading to stop"). "Sleep mode off" is marked cut off, then the field alone is spoken, then "(sound: focus mode)", and NVDA is left in focus mode
+  - In browse mode with no switch, NVDA still reads the focus as text (`speakTextInfo`, its containers against the cursor's control field stack) and moves the cursor to it, as before. A page loaded while asleep, a rich editor's line, and NVDA's first focus on starting are unchanged. VoiceOver is unchanged and says nothing on NVDA's wake
+- Tests: `TestE2ESleepMode` checks the exact speech of three wakes: in browse mode onto the field (cut off, field, focus mode sound), in focus mode onto a button inside `main`, and in browse mode onto a link. README's sleep paragraph describes the wake as NVDA does it
+
 ## [0.452.3] - 2026-12-29
 
 ### Fixed
@@ -6404,6 +6413,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.452.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.3...v0.452.4
 [0.452.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.2...v0.452.3
 [0.452.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.1...v0.452.2
 [0.452.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.0...v0.452.1
