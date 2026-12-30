@@ -215,6 +215,17 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	mouse := page.Mouse()
 	keyboard := page.Keyboard()
 	press, isPress := a.Data.(action.Press)
+	if isPress {
+		// With Caps Lock one of VoiceOver's modifier keys, CapsLock+<key>
+		// is VO+<key> from here on (see vokeyannounce.go).
+		if k := capsLockAsVO(b, press.Key); k != press.Key {
+			press.Key = k
+			a.Data = press
+		}
+	}
+	if !isPress || !loneCapsLock(press.Key) {
+		b.voCapsPresses = 0 // another action came between VoiceOver's Caps Lock presses
+	}
 	if !isPress {
 		resetRepeats(b) // a repeated press is the same key with nothing else between
 	}
@@ -328,6 +339,12 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if handled, result, err := nvdaBrailleKey(b, d.Key); handled {
 			return result, err
 		}
+		// Caps Lock alone, VoiceOver's modifier key: nothing, but every
+		// second press in a row, which toggles Caps Lock as below (see
+		// vokeyannounce.go).
+		if kept, result := voCapsLockAlone(b, d.Key); kept {
+			return result, nil
+		}
 		// Chrome's context menu VO+Shift+M opened (the Mac's) has every key:
 		// it reaches neither VoiceOver's other commands, NVDA nor the page
 		// (see chromeui.go). A braille chord (Braille Keyboard Input,
@@ -360,8 +377,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if handled, result, err := voiceOverKey(b, d.Key); handled {
 			return result, err
 		}
-		// CapsLock+ with Caps Lock no NVDA key (NVDA's default): Caps Lock
-		// pressed, then the key (see togglekeys.go).
+		// CapsLock+ with Caps Lock no NVDA key (NVDA's default) nor
+		// VoiceOver's (which made it VO+ above): Caps Lock pressed, then the
+		// key (see togglekeys.go).
 		if rest, ok := splitCapsLock(d.Key); ok && !capsLockNVDAKey(b) {
 			if _, err := perform(b, action.Action{Data: action.Press{Key: "CapsLock"}}); err != nil {
 				return nil, err

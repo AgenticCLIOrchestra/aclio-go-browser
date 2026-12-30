@@ -19,9 +19,11 @@ import "github.com/agenticcliorchestra/aclio-go-browser/preset"
 //
 // Both are VoiceOver's alone, in any of NVDA's modes: NVDA's report of a
 // toggle key (reportToggleKey) is unchanged, and NVDA says nothing for a
-// modifier. Caps Lock here is the keyboard's, never VoiceOver's modifier
-// (VO+ is written apart), so a press always toggles it unless it is one of
-// NVDA's keys (NVDASettings.CapsLockNVDAKey).
+// modifier. By default Caps Lock here is the keyboard's, not VoiceOver's
+// modifier (VO+ is written apart), so a press toggles it unless it is one
+// of NVDA's keys (NVDASettings.CapsLockNVDAKey); with General > "VoiceOver
+// modifier" making it one of VoiceOver's (capsLockVOModifier), only every
+// second lone press does.
 //
 // The tab's "Speak header when navigating across a table row" (Preset's
 // VoiceOverTableRowHeaderOff) is set here too, but is a focus speech option
@@ -151,4 +153,80 @@ func SetVoiceOverTableRowHeader(b *Browser, on bool) {
 // opening says only its focused control (see jsdialog.go).
 func SetVoiceOverDialogText(b *Browser, on bool) {
 	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.dialogTextOff = !on })
+}
+
+// VoiceOver Utility's General > "VoiceOver modifier" (preset.Preset's
+// VoiceOverModifier; SetVoiceOverModifier). Apple: "By default, you can use
+// either Caps Lock or Control-Option as the VoiceOver modifier" (vo2681),
+// and "When you use Caps Lock as the VoiceOver modifier, to type uppercase
+// letters, you must quickly press the Caps Lock key twice" (unac048). With
+// Caps Lock one of VoiceOver's keys (capsLockVOModifier):
+//
+//   - CapsLock+<key> is VO+<key> (capsLockAsVO), from the start of perform
+//     on: VoiceOver's alone, as any VO key, so it reaches neither NVDA nor
+//     the page, counts as a VO repeat (CapsLock+W twice is VO-W-W) and works
+//     in keyboard help (VO+K) and the VO lock (VO+Semicolon), where it is
+//     named and handled as the VO key it is.
+//   - A lone Caps Lock does nothing (voCapsLockAlone): it neither toggles
+//     Caps Lock nor reaches NVDA or the page, and VoiceOver says nothing.
+//   - The second of two lone presses in a row, with no other action between
+//     in one batch (the rule NVDA's own double-pressed Caps Lock follows,
+//     nvdaKey's repeats), is a Caps Lock press as without the setting: it
+//     toggles Caps Lock, VoiceOver says "caps lock on" / "caps lock off"
+//     (voToggleKey, unless VoiceOverCapsLockOff) and NVDA, sharing the
+//     keyboard, reports it as it reports any Caps Lock press. A third press
+//     does nothing again, a fourth toggles.
+//
+// The default here is "control option": Caps Lock stays the keyboard's,
+// as before. NVDASettings.CapsLockNVDAKey on keeps Caps Lock NVDA's
+// whatever this setting says, so NVDA is then unchanged.
+
+// SetVoiceOverModifier sets VoiceOver's General > "VoiceOver modifier" for
+// b (preset.Preset's VoiceOverModifier; "" is "control option", Caps Lock
+// the keyboard's).
+func SetVoiceOverModifier(b *Browser, m preset.VoiceOverModifier) {
+	b.voiceOverModifier, b.voCapsPresses = m, 0
+}
+
+// capsLockVOModifier reports whether b's Caps Lock is one of VoiceOver's
+// modifier keys: with a screen reader listening, VoiceOver's modifier
+// "caps lock" or "caps lock or control option", and Caps Lock no NVDA
+// key (NVDASettings.CapsLockNVDAKey off).
+func capsLockVOModifier(b *Browser) bool {
+	return b.announcer != nil && b.voiceOverModifier.CapsLock() && !nvdaSettingsOf(b.nvda).CapsLockNVDAKey
+}
+
+// capsLockAsVO is press key s as b's keyboard gives it: CapsLock+<key>
+// ("CapsLock+Shift+ArrowDown") is VO+<key> ("VO+Shift+ArrowDown") while
+// Caps Lock is VoiceOver's modifier; any other key is s.
+func capsLockAsVO(b *Browser, s string) string {
+	if !capsLockVOModifier(b) {
+		return s
+	}
+	if rest, ok := splitCapsLock(s); ok {
+		return "VO+" + rest
+	}
+	return s
+}
+
+// loneCapsLock reports whether press key s is Caps Lock alone.
+func loneCapsLock(s string) bool {
+	k := parseKey(s)
+	return k.base == "CapsLock" && k.plain() && !k.cmd && !k.fn
+}
+
+// voCapsLockAlone handles a lone Caps Lock press s while Caps Lock is
+// VoiceOver's modifier, and reports whether VoiceOver kept it (the press
+// then did nothing) and what to report back. Every second press in a row
+// it lets through, as a Caps Lock press that toggles Caps Lock (false).
+func voCapsLockAlone(b *Browser, s string) (bool, *string) {
+	if !loneCapsLock(s) || !capsLockVOModifier(b) {
+		return false, nil
+	}
+	b.voCapsPresses++
+	if b.voCapsPresses%2 == 0 {
+		return false, nil
+	}
+	msg := "Caps Lock is VoiceOver's modifier key here (VoiceOver modifier: " + string(b.voiceOverModifier) + "): pressed alone it did nothing, didn't toggle Caps Lock, and reached neither NVDA nor the page. Pressed again right after, with no other key between, it toggles Caps Lock."
+	return true, &msg
 }

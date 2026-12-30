@@ -411,6 +411,17 @@ type Preset struct {
 	// state the default; it is taken to be off, the zero value. NVDA is
 	// unaffected.
 	VoiceOverModifierKeys bool
+	// VoiceOverModifier is VoiceOver Utility's General > "VoiceOver
+	// modifier": "caps lock or control option", "control option" or "caps
+	// lock" (see VoiceOverModifier). Apple's default is either key, but
+	// the zero value here is "control option", today's keys: Caps Lock is
+	// the keyboard's, toggling it says "caps lock on" in NVDA too, and
+	// NVDA's behaviour mustn't change by default. With Caps Lock one of
+	// VoiceOver's keys and NVDASettings.CapsLockNVDAKey off,
+	// CapsLock+ArrowRight is VO+ArrowRight (reaching neither NVDA nor the
+	// page), a lone Caps Lock does nothing, and two lone presses in a row
+	// toggle Caps Lock. With CapsLockNVDAKey on, Caps Lock stays NVDA's.
+	VoiceOverModifier VoiceOverModifier
 	// VoiceOverTableRowHeaderOff turns off Verbosity > Announcements >
 	// "Speak header when navigating across a table row" ("Hear header text
 	// in a table row"; taken to be on by default), for a preset that

@@ -569,6 +569,7 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	session.SetVoiceOverSizeUnits(b, p.VoiceOverSizeUnits)
 	session.SetVoiceOverCapsLock(b, !p.VoiceOverCapsLockOff)
 	session.SetVoiceOverModifierKeys(b, p.VoiceOverModifierKeys)
+	session.SetVoiceOverModifier(b, p.VoiceOverModifier)
 	session.SetVoiceOverTableRowHeader(b, !p.VoiceOverTableRowHeaderOff)
 	session.SetVoiceOverDialogText(b, !p.VoiceOverDialogTextOff)
 	session.SetVoiceOverSpeakUnderMouse(b, !p.VoiceOverSpeakUnderMouseOff)

@@ -46,17 +46,31 @@ func TestValidateVoiceOverAnnouncements(t *testing.T) {
 	if got := VoiceOverSizeUnitsSettings(); len(got) != 3 || got[0] != VoiceOverSizeInches || got[1] != VoiceOverSizeMillimeters || got[2] != VoiceOverSizePoints {
 		t.Errorf("size unit settings %q, want VoiceOver Utility's order", got)
 	}
+	for _, s := range VoiceOverModifierSettings() {
+		p.VoiceOverModifier = s
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverModifier %q: %v", s, err)
+		}
+	}
+	// Caps Lock is VoiceOver's under "caps lock" and either; "" (the
+	// default) and "control option" leave it the keyboard's.
+	for m, want := range map[VoiceOverModifier]bool{"": false, VoiceOverModifierControlOption: false, VoiceOverModifierCapsLock: true, VoiceOverModifierEither: true} {
+		if m.CapsLock() != want {
+			t.Errorf("VoiceOverModifier(%q).CapsLock() = %v, want %v", m, !want, want)
+		}
+	}
 	p.VoiceOverStatusChanges = "speak"
 	p.VoiceOverProgressChanges = "Speak Update"
 	p.VoiceOverRowChanges = "beep"
 	p.VoiceOverSizeUnits = "Inches"
+	p.VoiceOverModifier = "Caps Lock"
 	err := Validate(p)
 	if err == nil {
 		t.Fatal("want error for unknown VoiceOver announcement settings")
 	}
 	for _, want := range []string{`VoiceOverStatusChanges: unknown setting "speak"`,
 		`VoiceOverProgressChanges: unknown setting "Speak Update"`, `VoiceOverRowChanges: unknown setting "beep"`,
-		`VoiceOverSizeUnits: unknown setting "Inches"`} {
+		`VoiceOverSizeUnits: unknown setting "Inches"`, `VoiceOverModifier: unknown setting "Caps Lock"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}

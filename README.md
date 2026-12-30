@@ -236,6 +236,7 @@ type Preset struct {
     VoiceOverSizeUnits       preset.VoiceOverSizeUnits       // "Speak size and position in": "inches" (default; medium-low confidence), "millimeters", "points": the unit of VO+Fn+F4 twice, VO+Fn+F5 twice / three times and VO+Fn+Command+F3 / F2
     VoiceOverCapsLockOff bool // "Announce when the Caps Lock key is pressed" off: VoiceOver no longer says "caps lock on" / "caps lock off" (on by default, taken as VoiceOver's)
     VoiceOverModifierKeys bool // "Announce when a modifier key is pressed" on: a lone Shift / Control / Alt / Meta says "shift" / "control" / "option" / "command" (off by default)
+    VoiceOverModifier preset.VoiceOverModifier // General > "VoiceOver modifier": "control option" (default here; "" too), "caps lock or control option" (Apple's default, opt-in so NVDA hears Caps Lock as before), "caps lock": with Caps Lock in it and NVDASettings.CapsLockNVDAKey off, CapsLock+<key> is VO+<key>, a lone Caps Lock does nothing and two in a row toggle it
     VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
     VoiceOverDialogTextOff bool // "Automatically speak text in dialog boxes" off: a dialog opening says only its focused control, not its title, "dialog" or message (on by default; medium-low confidence)
     VoiceOverSpeakUnderMouseOff bool // "Speak text under mouse after delay" off: a hover is silent for VoiceOver unless VoiceOverMousePointer is "moves" (on by default, medium-low confidence: a hover says the item under the pointer as VO+Fn+F5 does, the VoiceOver cursor staying)
@@ -366,11 +367,33 @@ When NVDA said the same, its part is one line, `NVDA said the same.`
 
 **VoiceOver's keys and the VoiceOver cursor** (`session/voiceover.go`; Apple's VoiceOver
 [navigation commands](https://support.apple.com/guide/voiceover/navigation-commands-cpvokys03/mac)). VoiceOver's
-modifier, VO (Control-Option or Caps Lock on a Mac), is written `VO+` in a `press` key: `CapsLock+` and
+modifier, VO (Control-Option or Caps Lock on a Mac), is written `VO+` in a `press` key: by default `CapsLock+` and
 `Control+Alt+arrows` stay NVDA's. A `VO+` key goes to VoiceOver alone: it never reaches the page, and NVDA doesn't hear
 it (it cuts none of NVDA's speech off, counts no repeat, says nothing). What VoiceOver says for it is recorded as VoiceOver's alone,
 so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work whatever NVDA's mode (see below),
 `Browse` and `Sleep` included.
+- **Caps Lock as VO** (VoiceOver Utility's General > "VoiceOver modifier", `Preset.VoiceOverModifier`,
+  `session.SetVoiceOverModifier`; `session/vokeyannounce.go`). Apple: "By default, you can use either Caps Lock or
+  Control-Option as the VoiceOver modifier" ([vo2681](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac)),
+  and "When you use Caps Lock as the VoiceOver modifier, to type uppercase letters, you must quickly press the Caps
+  Lock key twice". The choices are "caps lock or control option" (Apple's default), "control option" and "caps lock";
+  the zero value here is "control option", as before: both screen readers share one keyboard, and with Caps Lock
+  VoiceOver's a lone press would no longer toggle Caps Lock or make NVDA say "caps lock on", so Apple's default is
+  opt-in. With "caps lock" or "caps lock or control option" (the same here, as `VO+` is VoiceOver's under each and
+  `Control+Alt+` stays the keys it is) and `NVDASettings.CapsLockNVDAKey` off:
+  - `CapsLock+<key>` is `VO+<key>` from the start: `CapsLock+ArrowRight` is VO+ArrowRight,
+    `CapsLock+Shift+ArrowDown` VO+Shift+ArrowDown, `CapsLock+W` twice VO-W-W. It reaches neither NVDA nor the page,
+    as any VO key, and works in the VO lock (`CapsLock+Semicolon`) and keyboard help (`CapsLock+K`), which names it
+    as the VO key it is ("Control-Option-Right Arrow"; Apple prints no name for a Caps Lock combination).
+  - A lone `CapsLock` does nothing: Caps Lock doesn't toggle, VoiceOver says nothing, and neither NVDA nor the page
+    gets it.
+  - Two lone presses in a row, with no other action between, in one `Perform` (the rule NVDA's own double-pressed
+    Caps Lock follows), toggle Caps Lock once: the second press is a Caps Lock press as without the setting, so
+    VoiceOver says "caps lock on" / "caps lock off" (unless `VoiceOverCapsLockOff`), and NVDA, which shares the
+    keyboard, reports it too. A third press does nothing again, a fourth toggles.
+
+  With `CapsLockNVDAKey` on, Caps Lock stays NVDA's modifier whatever this setting says, so NVDA is unchanged. With
+  it off, NVDA no longer hears what VoiceOver takes: `CapsLock+<key>` and the first of each pair of lone presses.
 - **The VoiceOver cursor** is VoiceOver's own, one per tab, apart from focus and from NVDA's browse mode cursor. Its
   items come from the page's accessibility tree (iframes included) in DOM order, VoiceOver Utility's default
   ([Web › Navigation](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): static text,
@@ -4887,7 +4910,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`
   or as the key it is, as NVDA's Select NVDA Modifier Keys have them: `Insert+` with `NVDASettings.InsertNVDAKey` and
   `Numpad0+` (Num Lock off) with `NumpadInsertNVDAKey` (both on by default), `CapsLock+` with `CapsLockNVDAKey` (off
-  by default, as in NVDA); with that key no NVDA key, the key is pressed, then the other: `CapsLock+T` is a Caps Lock
+  by default, as in NVDA); with that key no NVDA key, the key is pressed, then the other (but `CapsLock+` is `VO+` when `Preset.VoiceOverModifier` makes Caps Lock VoiceOver's: see Caps Lock as VO): `CapsLock+T` is a Caps Lock
   press, then T, and `Insert+T` an Insert press (which reaches the page), then T, as Windows gets them; VoiceOver hears
   them as any page key, and NVDA as any keys
   (see the toggle keys).
@@ -6145,7 +6168,7 @@ VO+Shift+C copies the raw text. Apple's Customize is simulated as custom punctua
 
 **VoiceOver's rotor and Item Chooser** (Apple's "Use the VoiceOver rotor on Mac" and "Use the Item Chooser"). VoiceOver's
 own keys are written with its `VO+` modifier (`VO+U`, `VO+Command+ArrowDown`, `VO+Shift+U`, `VO+I`); on a Mac VO is
-Control-Option or Caps Lock, but here Caps Lock stays NVDA's (`CapsLock+` is `NVDA+`). A VO key is VoiceOver's alone: it
+Control-Option or Caps Lock, but here Caps Lock stays NVDA's (`CapsLock+` is `NVDA+`) unless `Preset.VoiceOverModifier` makes it VoiceOver's (see Caps Lock as VO above). A VO key is VoiceOver's alone: it
 never reaches NVDA (no cut-off, command or state) or the page, and it works whatever NVDA's mode (VoiceOver is a
 separate program). Everything below is spoken by VoiceOver alone.
 - **The rotor menus** (VO+U): ArrowRight / ArrowLeft go to the next / previous list (round), saying "<Name> menu" and its
