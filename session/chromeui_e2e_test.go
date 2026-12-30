@@ -842,12 +842,7 @@ func TestE2EChromeFindBarFrames(t *testing.T) {
 // root document (a new focus ancestor) before it, as when focus doesn't move.
 func TestE2EChromeFindBarEscapeFocusedLink(t *testing.T) {
 	e2e(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, `<!doctype html><title>Probe</title><p>Intro</p><p><a href="/x">kiwi</a></p>`)
-	}))
-	t.Cleanup(srv.Close)
-	b := openAnnouncing(t, srv, "/")
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Probe</title><p>Intro</p><p><a href="/x">kiwi</a></p>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	browseStep(t, b, press("Control+F"))
 	browseStep(t, b, typeKeys("kiwi"))
