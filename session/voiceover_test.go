@@ -3498,3 +3498,26 @@ func TestVoImageSnapshotDecode(t *testing.T) {
 		t.Fatalf("got %+v, want {11: %+v}", got, want)
 	}
 }
+
+// Sounds Help lists each sound VoiceOver plays once, named and explained,
+// and no NVDA sound.
+func TestVoHelpSoundsList(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range voSoundsHelpSounds {
+		word := voWords[s.word]
+		if !strings.HasPrefix(s.sound, "(sound: ") || seen[s.sound] || !strings.Contains(word, ": ") {
+			t.Errorf("Sounds Help item %q (%q): want a new VoiceOver sound and \"name: what it marks\"", word, s.sound)
+		}
+		seen[s.sound] = true
+	}
+	for _, s := range []string{voSoundNotFound, voSoundBlank, voSoundBoundary, voSoundInteract, voSoundStopInteracting, voSoundSecureCharacter, voSoundAlert, voSoundRotor, voAttributeTone, voProgressTone, voStatusTone, voRowsTone, voLinkTone, voDeleteTone, voCapitalTone, voMisspelledTone, voSpacesTone, voWords["pageLoadingTone"], voWords["quickNavOnTone"], voWords["quickNavOffTone"]} {
+		if !seen[s] {
+			t.Errorf("Sounds Help lacks %q", s)
+		}
+	}
+	for _, s := range []string{"(sound: browse mode)", "(sound: focus mode)", nvdaDefaultBeep} {
+		if seen[s] {
+			t.Errorf("Sounds Help lists NVDA's %q", s)
+		}
+	}
+}

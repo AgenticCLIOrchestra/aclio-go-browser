@@ -779,6 +779,9 @@ type voItem struct {
 	// key is the VoiceOver command a help menu's item runs, as written
 	// ("VO+Command+H"), "" for any other item.
 	key string
+	// sound is the sound a Sounds Help item plays ("(sound: boundary)",
+	// vohelp.go), "" for any other item.
+	sound string
 }
 
 // voMenu is the open rotor menus (lists, the one shown) or Item Chooser
@@ -801,6 +804,10 @@ type voMenu struct {
 	// kind is one of VoiceOver's help menus (vohelp.go), "" for the rotor,
 	// Item Chooser and Actions menu.
 	kind voMenuKind
+	// parent is the menu a submenu (Sounds Help, vohelp.go) was opened
+	// from, which ArrowLeft goes back to (Escape and Fn-Tab close the
+	// whole menu, as Apple says); nil for any other menu.
+	parent *voMenu
 	// actions are the Actions menu's actions (VO-Command-Space), one for
 	// each item of its one list, done to the element with
 	// backendDOMNodeId target; nil for the rotor and Item Chooser.
@@ -1573,6 +1580,10 @@ func voMenuKey(a *announcer, k key) (string, error) {
 	what := voMenuName(m)
 	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo
 	switch {
+	case m.parent != nil && k.base == "ArrowLeft" && !mods && !k.shift:
+		return voCloseSubmenu(a, m, what), nil
+	case m.kind == voHelpMenu && voOnSoundsHelp(m) && (k.base == "Enter" || k.base == "Space" || k.base == "ArrowRight") && !mods && !k.shift:
+		return voOpenSoundsHelp(a, m), nil
 	case (k.base == "Escape" && !mods) || (k.fn && k.base == "Tab"):
 		a.vo.menu = nil
 		return what + " closed without moving.", nil
@@ -6261,6 +6272,41 @@ var voWords = map[string]string{
 	"findCommandsMenu":        "Find Commands",
 	"notificationsMenu":       "Notifications",
 	"labelField":              "Label",
+
+	// The VoiceOver Help menu's items besides Commands and Keyboard Help.
+	// Apple's pages (mchlp2687; the OS X 10.9 guide) mention Keyboard Help,
+	// Commands Help, Sounds Help and a tutorial but list no items: the set,
+	// the order and the names (vohelp.go) are low confidence, as is what
+	// VoiceOver says for them.
+	"onlineHelp":          "Online Help",
+	"soundsHelp":          "Sounds Help",
+	"quickStartTutorial":  "Quick Start Tutorial",
+	"gettingStartedGuide": "Getting Started Guide",
+	// Sounds Help's items (voSoundsHelpSounds, vohelp.go): each sound
+	// VoiceOver plays, by name, and what it marks. Apple publishes neither
+	// the list nor its wording ("Use the arrow keys to navigate the list of
+	// sounds and learn what each sound means"): low confidence.
+	"soundHelpNotFound":    "Not found: VoiceOver found nothing",
+	"soundHelpBlank":       "Blank area: there is no item where you touched the trackpad",
+	"soundHelpBoundary":    "Boundary: there is no more content in that direction",
+	"soundHelpInteract":    "Interact: you started interacting with an item",
+	"soundHelpStopInter":   "Stop interacting: you stopped interacting with an item",
+	"soundHelpSecure":      "Secure character: you typed a character into a password field",
+	"soundHelpAlert":       "Alert: an urgent announcement follows",
+	"soundHelpRotor":       "Rotor click: the trackpad rotor turned to another setting",
+	"soundHelpLink":        "Link tone: a link",
+	"soundHelpCapital":     "Capital tone: a capital letter",
+	"soundHelpDelete":      "Delete tone: text was deleted",
+	"soundHelpAttribute":   "Attribute tone: the text's attributes changed",
+	"soundHelpMisspelled":  "Misspelled tone: a misspelled word",
+	"soundHelpSpaces":      "Spaces tone: repeated spaces",
+	"soundHelpIndent":      "Indent tone: the line's indentation level",
+	"soundHelpProgress":    "Progress tone: a progress indicator changed",
+	"soundHelpStatus":      "Status tone: status text changed",
+	"soundHelpRows":        "Rows tone: the number of rows in a table changed",
+	"soundHelpPageLoading": "Page loading tone: a webpage is loading",
+	"soundHelpQuickNavOn":  "Quick Nav on: Quick Nav turned on",
+	"soundHelpQuickNavOff": "Quick Nav off: Quick Nav turned off",
 
 	// The image recognition menu (VO-Shift-R, macOS 27; vorecognition.go):
 	// AFB names Image Description and Screen Description, AppleVis asking

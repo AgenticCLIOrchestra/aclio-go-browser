@@ -3689,7 +3689,18 @@ kept in one table (`voCommandTable`), medium to low confidence.
   location of the VoiceOver cursor to the bottom of the column"), elsewhere as the character's ("Read the current
   character", "Read the character at the cursor phonetically"); VO+R, VO+R+R, VO+Shift+T and VO+Shift+T+T, which do
   nothing off a table, are always described as the table's. Escape leaves it ("keyboard help off").
-- **VO+H** opens the VoiceOver Help menu ("Help"): Commands and Keyboard Help. VO+H again (VO-H-H; `VO+H+H` as one key)
+- **VO+H** opens the VoiceOver Help menu ("Help"), its six items (set and order low confidence; Apple's [VoiceOver Help
+  menu](https://support.apple.com/guide/voiceover/mchlp2687/mac) page lists none): Online Help, Commands (Apple's "Commands Help"),
+  Keyboard Help, Sounds Help, Quick Start Tutorial and Getting Started Guide. Online Help, Quick Start Tutorial (as
+  VO+Fn+Command+F8) and Getting Started Guide (as VO+?) take VoiceOver out of the browser, which isn't simulated:
+  nothing is said, the cursor stays and the result says so. Commands runs VO+H+H, Keyboard Help VO+K. **Sounds Help** is
+  a submenu (Return, Space or ArrowRight opens it, saying "Sounds Help", its item count and the first item; ArrowLeft goes back,
+  Escape or Fn+Tab closes the menu): one item for each sound VoiceOver plays here, its name and what it marks ("Boundary:
+  there is no more content in that direction"; not found, blank area, boundary, interact, stop interacting, secure
+  character, alert, rotor click, then the Play Tone tones for links, capitals, deletions, attributes, misspellings,
+  spaces, indentation, progress, status and rows, the page loading tone and Quick Nav on / off), and Return or Space
+  plays the selected sound ("(sound: boundary)") and closes the menu. Apple publishes neither the sounds' list nor its
+  wording: low confidence. NVDA is unchanged. VO+H again (VO-H-H; `VO+H+H` as one key)
   opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Orientation
   (Apple's [orientation commands](https://support.apple.com/guide/voiceover/cpvokys03/mac), in its order: VO+Fn+F1 and
   F1-F1, VO+Fn+F2 and F2-F2, VO+Fn+Command+F2 and F2-F2, VO+Fn+F3, VO+Fn+Command+F3 and F3-F3, VO+Fn+F4 and F4-F4, VO+Fn+F5, F5-F5 and F5-F5-F5, VO+Fn+F6, VO+A,
