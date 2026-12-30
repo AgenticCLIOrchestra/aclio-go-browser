@@ -1693,7 +1693,7 @@ func TestVoiceOverCommanderInPrompt(t *testing.T) {
 		want []string
 	}{
 		{func(p *preset.Preset) { p.VoiceOverNumPadCommander = true }, []string{head, "NumPad Commander is on from the start", "VO+Clear, which turns it off and on"}},
-		{func(p *preset.Preset) { p.VoiceOverTrackpadCommander = true }, []string{head, "Trackpad Commander is on from the start"}},
+		{func(p *preset.Preset) { p.VoiceOverTrackpadCommander = true }, []string{head, "Trackpad Commander is on from the start", "so gestures work at once"}},
 		{func(p *preset.Preset) { p.VoiceOverOptionKeyCommands = true }, []string{head, "Option-key commands are on from the start", "the right Option key", "RightOption+J"}},
 		{func(p *preset.Preset) {
 			p.VoiceOverOptionKeyCommands = true

@@ -217,7 +217,7 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypeVOGesture) {
-		text += "\n\n" + fmt.Sprintf(voiceOverGestureGuide, action.TypeVOGesture)
+		text += "\n\n" + fmt.Sprintf(voiceOverGestureGuide, action.TypeVOGesture, voiceOverGestureSwitch(p))
 	}
 	if preset.Allows(p, action.TypeNVDATouch) {
 		text += "\n\n" + fmt.Sprintf(nvdaTouchGuide, action.TypeNVDATouch)
@@ -1687,14 +1687,21 @@ number key stands in for the function key (VO+Fn+4), and Fn with ArrowLeft /
 ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown
 (VO+Fn+ArrowRight is VO+End).`
 
+// voiceOverGestureSwitch says how Trackpad Commander is switched, by whether
+// the preset starts it on.
+func voiceOverGestureSwitch(p preset.Preset) string {
+	if p.VoiceOverTrackpadCommander {
+		return `Trackpad Commander is on from the start, so gestures work at once; "voTwoFingerRotateCounterclockwise" (VO with a two-finger rotate counterclockwise) turns it off ("Trackpad Commander off") and "voTwoFingerRotateClockwise" turns it back on.`
+	}
+	return `Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on"); "voTwoFingerRotateCounterclockwise" turns it off.`
+}
+
 // voiceOverGestureGuide explains the voGesture action (its type filled in),
 // for a preset that allows it.
 const voiceOverGestureGuide = `The %s action makes a VoiceOver trackpad gesture (VoiceOver's Trackpad
 Commander), heard by VoiceOver alone while NVDA is in "Focus" mode, as a VO+
 key: it cuts VoiceOver's speech off and reaches neither NVDA nor the page.
-Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger
-rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on");
-"voTwoFingerRotateCounterclockwise" turns it off. Most gestures are a VO key's
+%s Most gestures are a VO key's
 command, said the same (touch, tap and drag speak the cursor's item, and
 "twoFingerFlickUp" reads from the top): "flickRight" / "flickLeft" VO+ArrowRight /
 VO+ArrowLeft, "doubleTap" or "splitTap" VO+Space, "twoFingerFlickRight" /
