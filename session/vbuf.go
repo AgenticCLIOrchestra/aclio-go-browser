@@ -1024,7 +1024,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if ax.Value != nil {
 		f.Value = *ax.Value
 	}
-	if t, ok := b.dom.valueText[n.BackendNodeID]; ok && b.voiceOver && f.ValueText == nil && rangeRoles[f.Role] {
+	if t, ok := b.dom.valueText[n.BackendNodeID]; ok && b.voiceOver && f.ValueText == nil && (rangeRoles[f.Role] || f.Role == "separator" && isFocusable(b, i)) {
 		f.ValueText = &t
 	}
 	if ax.Description != nil {
@@ -2232,5 +2232,6 @@ func rendersChildrenNVDA(f preset.BrowseField) bool {
 }
 
 // rangeRoles are the roles whose value Chromium gives as aria-valuetext when
-// it is set (AXNode::GetTextForRangeValue).
-var rangeRoles = map[string]bool{"slider": true, "spinbutton": true, "scrollbar": true, "progressbar": true, "meter": true, "separator": true}
+// it is set (AXNode::GetTextForRangeValue). A separator is one only when
+// focusable (AXNodeData::IsRangeValueSupported); browseField checks that.
+var rangeRoles = map[string]bool{"slider": true, "spinbutton": true, "scrollbar": true, "progressbar": true, "meter": true}
