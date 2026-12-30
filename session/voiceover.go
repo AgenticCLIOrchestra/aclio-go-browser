@@ -2841,12 +2841,29 @@ func voFindText(a *announcer, forward bool) (bool, *string, error) {
 		if !voStop(buf, n) || buf.nodes[n].cat == preset.BrowseContainer {
 			return false
 		}
-		return strings.Contains(strings.ToLower(voNodeText(buf, n)), want)
+		return voFindMatches(buf, n, want)
 	})
 	if msg != nil && voIsNotFound(*msg) {
 		*msg = fmt.Sprintf("VoiceOver found no more %q from its cursor.", a.vo.find)
 	}
 	return ok, msg, err
+}
+
+// voFindMatches is whether node n holds want (lowercased) for VoiceOver's
+// Find field: its text (voNodeText), its description or its control's
+// value (GetValueForControl: a range's aria-valuetext, else its number; a
+// colour well's percentages), any case. Chrome answers VoiceOver's AXSearchText so
+// (OneShotAccessibilityTreeSearch::Matches in Chromium's
+// one_shot_accessibility_tree_search.cc tests each of GetNodeStrings: the
+// name, the description and GetValueForControl when not empty).
+func voFindMatches(buf *vbuf, n int, want string) bool {
+	f := buf.nodes[n].field
+	for _, s := range []string{voNodeText(buf, n), f.Description, preset.BrowseControlValue(f)} {
+		if s != "" && strings.Contains(strings.ToLower(s), want) {
+			return true
+		}
+	}
+	return false
 }
 
 // voFindKey is a find command: what it finds, and whether it needs the

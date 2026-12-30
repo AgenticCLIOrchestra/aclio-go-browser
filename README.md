@@ -1644,7 +1644,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   `NSAccessibilityBlockquoteSameLevelSearchKey` with the plain blockquote predicate (`// TODO(dmazzoni): implement the
   "same level" part.`; medium-high confidence, taking VoiceOver to filter nothing on top). Single-key Quick Nav's X and
   G match the same. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
-  text go into it, Enter finds it (any case) from the cursor and Escape closes it; VO+G / VO+Shift+G find it again
+  text go into it, Enter finds it (any case) from the cursor, in an item's text or name, its description or its control's value (a text field holding "two" is found by "two", a slider with aria-valuetext "Medium" by "medium" and not by its number, a colour well by "100% red", not its hex value, a button described as "Deletes the draft" by "draft", each said as the cursor says it), as Chrome answers VoiceOver's `AXSearchText` (`InitializeAccessibilityTreeSearch` in Chromium's `ui/accessibility/platform/browser_accessibility_cocoa.mm`; `OneShotAccessibilityTreeSearch::Matches` in `one_shot_accessibility_tree_search.cc` matches the name, the description and `GetValueForControl()`, high confidence; medium-low confidence that VO+F's field goes through `AXSearchText`, which Apple's guide doesn't say), and Escape closes it; VO+G / VO+Shift+G find it again
   forwards / backwards (Escape or an empty field keeps the last search). The field is a native text field, so VoiceOver
   echoes typing in it as in any text field, at the session's typing echo, capitals, punctuation and phonetics settings
   ("t", "w", "o", then "two" when a space finishes the word, by default), and Backspace says the deleted character as

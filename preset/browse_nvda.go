@@ -154,6 +154,16 @@ func browseElement(f BrowseField) element {
 	return e
 }
 
+// BrowseControlValue is f's value as Chromium's GetValueForControl gives it:
+// a range's aria-valuetext when it has one, else its value; a colour well's
+// "100% red 0% green 0% blue", not its hex.
+func BrowseControlValue(f BrowseField) string {
+	if t := deref(f.ValueText); t != "" {
+		return t
+	}
+	return valueNVDA(browseElement(f))
+}
+
 // NVDABrowseRole is the name of NVDA's role for f in its buffer (a
 // controlTypes.Role name: "LINK", "LISTITEM", "LANDMARK", …; "" for none),
 // from how Chromium exposes f's role on Windows: what gecko_ia2's quick
