@@ -744,7 +744,7 @@ func returnToDocument(a *announcer, buf *vbuf) {
 // document, see editabledoc.go).
 func sayRootEnteredNVDA(a *announcer) {
 	st := a.nvda
-	if st == nil || st.noDoc || modeOf(st) != action.NVDAModeFocus {
+	if st == nil || a.cdp == nil || st.noDoc || modeOf(st) != action.NVDAModeFocus {
 		return
 	}
 	var title string
