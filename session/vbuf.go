@@ -2258,6 +2258,45 @@ func activeDescendantTarget(b *vbuf, i int) bool {
 				return true
 			}
 		}
+		if controlledByActiveDescendant(b, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// controlledByActiveDescendant reports whether node p, a listbox, tree, grid
+// or dialog, is controlled (aria-controls) by a text field or combo box with
+// aria-activedescendant: the second branch of IsLikelyARIAActiveDescendant,
+// the editable combo box pattern.
+func controlledByActiveDescendant(b *vbuf, p int) bool {
+	switch b.nodes[p].field.Role {
+	case "listbox", "tree", "grid", "treegrid", "dialog":
+	default:
+		return false
+	}
+	target := b.nodes[p].ax.BackendNodeID
+	for i := range b.nodes {
+		f := b.nodes[i].field
+		if !f.Editable && f.Role != "combobox" && preset.NVDABrowseRole(f) != "COMBOBOX" {
+			continue
+		}
+		active, controls := false, false
+		for _, pr := range b.nodes[i].ax.Properties {
+			switch pr.Name {
+			case "activedescendant":
+				active = true
+			case "controls":
+				for _, r := range pr.Value.RelatedNodes {
+					if r.BackendDOMNodeID == target {
+						controls = true
+					}
+				}
+			}
+		}
+		if active && controls {
+			return true
+		}
 	}
 	return false
 }

@@ -213,6 +213,8 @@ func TestE2ENavigatorSelectable(t *testing.T) {
 		+ '</div>'
 		+ '<div role="listbox" aria-label="Fruit"><div role="option" aria-selected="false">Apple</div><div role="option" tabindex="-1" aria-selected="false">Pear</div></div>'
 		+ '<div role="listbox" aria-label="Veg" tabindex="0" aria-activedescendant="o1"><div role="option" id="o1" aria-selected="false">Leek</div><div role="option" id="o2" aria-selected="false">Kale</div></div>'
+		+ '<input role="combobox" aria-label="Pick" aria-controls="lb" aria-activedescendant="c1">'
+		+ '<div role="listbox" id="lb" aria-label="Pick list"><div role="option" id="c1" aria-selected="false">Fig</div><div role="option" id="c2" aria-selected="false">Plum</div></div>'
 		+ '<span role="GridCell" aria-selected="false">Cy</span>';
 		document.getElementById('start').focus()`))
 	browseStep(t, b)
@@ -235,6 +237,11 @@ func TestE2ENavigatorSelectable(t *testing.T) {
 		{"NVDA+Numpad3", []string{"Leek", "not selected", "1 of 2"}},
 		{"NVDA+Numpad6", []string{"Kale", "not selected", "2 of 2"}},
 		{"NVDA+Numpad8", []string{"Veg", "list"}},
+		{"NVDA+Numpad6", []string{"Pick", "combo box", "editable", "opens list", "blank"}},
+		{"NVDA+Numpad6", []string{"Pick list", "list"}},
+		{"NVDA+Numpad3", []string{"Fig", "not selected", "1 of 2"}},
+		{"NVDA+Numpad6", []string{"Plum", "not selected", "2 of 2"}},
+		{"NVDA+Numpad8", []string{"Pick list", "list"}},
 		{"NVDA+Numpad6", []string{"Cy"}},
 	} {
 		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
