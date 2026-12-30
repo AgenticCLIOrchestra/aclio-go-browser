@@ -1033,6 +1033,16 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	announceFocusWith(a, fe, appendFocus, sayFocusVO)
 }
 
+// processFromForeground is processLocked for a focus move heard as Chrome's
+// window comes back to the front (a menu, the find bar, the toolbar or the
+// address bar closed): in focus mode NVDA speaks the root document before the
+// focus, as returnToDocument does for focus that did not move.
+func processFromForeground(a *announcer) {
+	a.nvda.fromForeground = true
+	processLocked(a)
+	a.nvda.fromForeground = false
+}
+
 // announceFocusWith is announceFocus with say speaking fe as focus moved to
 // it: appendFocus for both screen readers, or sayFocusNVDA for a focus NVDA
 // alone has (menustart.go). The mode switching is the same. sayVO is

@@ -1200,7 +1200,7 @@ func closeFindBar(b *Browser, a *announcer) (string, playwright.Frame, error) {
 		}
 	}
 	if a.cdp != nil && modeOf(st) != action.NVDAModeSleep {
-		processLocked(a)
+		processFromForeground(a)
 		if !r.Focused {
 			if buf, err := vbufFor(a); err == nil {
 				returnToDocument(a, buf)
@@ -1711,7 +1711,7 @@ func closeChromeMenuLocked(a *announcer, speak bool) {
 	if !speak || a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
 		return
 	}
-	processLocked(a)
+	processFromForeground(a)
 	if buf, err := vbufFor(a); err == nil {
 		returnToDocument(a, buf)
 	}
@@ -2539,7 +2539,7 @@ func leaveToolbarToPage(a *announcer) {
 	if a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
 		return
 	}
-	processLocked(a)
+	processFromForeground(a)
 	if buf, err := vbufFor(a); err == nil {
 		returnToDocument(a, buf)
 	}
