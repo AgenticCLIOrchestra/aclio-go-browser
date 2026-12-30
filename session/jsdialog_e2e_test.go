@@ -66,7 +66,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if fe, err := Focused(b); err != nil || fe == nil || fe.Name == nil || *fe.Name != "OK" {
 		t.Errorf("Focused with the alert open: %+v (%v)", fe, err)
 	}
-	if nvda, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Save", "button"}) || len(vo) == 0 || vo[0] != "Save" {
+	if nvda, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Dialogs", "document", "Save", "button"}) || len(vo) == 0 || vo[0] != "Save" {
 		t.Errorf("Enter on the alert: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if dialogOpen(gateOf(b)) {
@@ -92,7 +92,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 			t.Errorf("%s in the alert: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.want)
 		}
 	}
-	if nvda, vo, results := browseStep(t, b, press("VO+Space")); !reflect.DeepEqual(nvda, []string{"Save", "button"}) || !reflect.DeepEqual(vo, []string{"Save", "button"}) || len(results) != 1 || !strings.Contains(results[0], "accepted") {
+	if nvda, vo, results := browseStep(t, b, press("VO+Space")); !reflect.DeepEqual(nvda, []string{"Dialogs", "document", "Save", "button"}) || !reflect.DeepEqual(vo, []string{"Save", "button"}) || len(results) != 1 || !strings.Contains(results[0], "accepted") {
 		t.Errorf("VO+Space on the alert's OK: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	if dialogOpen(gateOf(b)) {

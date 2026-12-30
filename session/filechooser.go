@@ -480,7 +480,11 @@ func closeFileChooser(b *Browser, jd *jsDialog, accept bool) error {
 	a.nvda.jsDialog = nil
 	a.nvda.typedWord = nil // focus left the dialog: the word being typed is forgotten
 	last := a.last
+	// A focus heard now is Chrome's coming back from the dialog: in focus
+	// mode, after the root document (fromForeground), as returnToDocument.
+	a.nvda.fromForeground = true
 	processLocked(a)
+	a.nvda.fromForeground = false
 	syncClipboard(a)
 	if a.cdp != nil && a.last == last {
 		if modeOf(a.nvda) != action.NVDAModeSleep {

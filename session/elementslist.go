@@ -637,6 +637,24 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // (focusAgainNVDA: a field switches to focus mode); the element focused
 // before the window opened, changed or not, is ignored (browseMode's
 // _lastFocusObj), its line saying its state by now.
+//
+// Which of Chrome's objects are spoken on the way back (focus speech and
+// object navigation agree, see chromeWindowTree): the old focus line, NVDA's
+// own window, a JavaScript dialog or the Open dialog, meets Chrome's only at
+// the desktop, so eventHandler.doPreGainFocus fires focusEntered on every
+// one of Chrome's objects down to the focus. Those above the page's
+// document say nothing. oleacc's window object ("<title> - Google Chrome",
+// the root's accParent, OBJID_WINDOW, child 0) is a WindowRoot, whose
+// GenericWindow sets isPresentableFocusAncestor = False, though its
+// presentationType (content, with WS_SYSMENU) lets object navigation stop
+// on it. Chromium gives every object under it ROLE_SYSTEM_PANE or
+// ROLE_SYSTEM_CLIENT (ax_platform_node_win.cc), both Role.PANE in NVDA,
+// which is layout. The document and what is in it go to the browse mode
+// document's event_focusEntered, which drops them, the focus being inside
+// it. So in browse mode NVDA says the document and the line
+// (event_treeInterceptor_gainFocus); in focus mode, event_gainFocus replays
+// every new ancestor (_replayFocusEnteredEvents), the root document first
+// (sayRootEnteredNVDA), then the page's containers, then the focus.
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
 	held, wasHeld := releaseBackgroundFocus(st)
@@ -682,6 +700,7 @@ func returnToDocument(a *announcer, buf *vbuf) {
 			focusAgainNVDA(a)
 			return
 		}
+		sayRootEnteredNVDA(a)
 		sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), a.last, nil)...)
 		return
 	}
@@ -710,6 +729,27 @@ func returnToDocument(a *announcer, buf *vbuf) {
 		items, _ := speakSegs(localeOf(a), buf, buf.lines[st.line].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell)
 		sayNVDA(a, items...)
 	}
+}
+
+// sayRootEnteredNVDA is the page's root document as the focus ancestor
+// browse mode replays in focus mode as Chrome gets the focus back from
+// another foreground window (returnToDocument): _replayFocusEnteredEvents
+// runs NVDAObject.event_focusEntered on each of
+// api.getFocusAncestors()[api.getFocusDifferenceLevel():], the root
+// included, the difference level being 1. The document (Role.DOCUMENT,
+// named by the title, not in silentRolesOnFocus) is presentable, spoken by
+// speakObject(reason=FOCUSENTERED): its name and role, no value, no text.
+// In browse mode nothing is replayed (event_treeInterceptor_gainFocus said
+// the document), nor with no browse mode document (the editable top
+// document, see editabledoc.go).
+func sayRootEnteredNVDA(a *announcer) {
+	st := a.nvda
+	if st == nil || st.noDoc || modeOf(st) != action.NVDAModeFocus {
+		return
+	}
+	var title string
+	_ = evalValue(a, `document.title`, &title)
+	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
 }
 
 // singleChar reports whether k's key is one character (a letter, a digit,

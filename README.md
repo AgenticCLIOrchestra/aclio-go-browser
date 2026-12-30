@@ -2442,7 +2442,14 @@ longer hears them, as with the VO lock; NVDA+ keys stay NVDA's.
     At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". Above the
     document is Chrome's window (see **Outside the page** below): NVDA+Numpad8 from the document goes on to its client
     pane (with simple review mode off; an unnamed pane is layout) and the window ("<title> - Google Chrome", "window"),
-    the top here ("No containing object": the desktop above it isn't simulated). With simple review mode off (`reviewCursor.simpleReviewMode`,
+    the top here ("No containing object": the desktop above it isn't simulated). **Back from another window:** these
+    objects are reachable but never spoken as focus comes back to Chrome (from NVDA's own windows, a JavaScript dialog,
+    the Open dialog, the address or find bar). The window is oleacc's `ROLE_SYSTEM_WINDOW` object, a `WindowRoot`:
+    content for object navigation, but a `GenericWindow`, whose `isPresentableFocusAncestor` is False; Chromium gives
+    its own objects under it `ROLE_SYSTEM_PANE` or `ROLE_SYSTEM_CLIENT`, both `Role.PANE`, layout. So NVDA says, in
+    browse mode, "<title> document" and the line; in focus mode, browse mode's `_replayFocusEnteredEvents` speaks the
+    new focus ancestors, the root document first: "<title> document", the page's containers, then the focus. With
+    simple review mode off (`reviewCursor.simpleReviewMode`,
     the Review Cursor panel's "Simple review mode" check box) they walk the plain tree (`parent`, `firstChild`,
     `previous`, `next`), on the laptop keys too: each layout object is an object of its own, spoken as NVDA speaks any
     object (an unnamed `<p>`, Chrome's IA2_ROLE_PARAGRAPH, says "paragraph"; a `<div>` "section"), and previous / next
@@ -3190,7 +3197,7 @@ anywhere. The page is frozen, so NVDA writes the clipboard itself: NVDA+C and Ch
 page's system clipboard once the dialog closes. The message window opens over the dialog and has the keys (see
 **Browseable messages**); Escape, Alt+F4 or its Close button gives the focus back to the dialog's control, NVDA saying the
 dialog again, then the control ("127.0.0.1:8080 says", "dialog", "Name?", "edit", "selected Ann"), as focus returns. So do the review cursor and object navigation (the numpad keys, NVDA+NumpadEnter, NVDA+NumpadSubtract, NVDA+F9 / F10, NVDA+Shift+F), over the dialog's objects: the dialog, its message as a static text, its controls (see **Outside the page** under the review cursor); NVDA+NumpadEnter on a button presses it. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
-cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
+cursor's line in browse mode, "<title> document" and then the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, in any NVDA mode, reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
 boxes" taken as on (its default; low confidence; `VoiceOverDialogTextOff` turns it off): its title, its role word, its message, then the focused control as its
@@ -5519,7 +5526,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Closing:** Enter presses the default button (Activate for links and buttons, else Move to). Activate activates
     the element. Move to reads it as quick navigation does and moves the cursor there; in focus mode it focuses a
     focusable element instead, or reads it and switches to browse mode. Escape, Alt+F4 or Cancel goes back to the document:
-    "<title> document" and the cursor's line in browse mode, the focused element in focus mode.
+    "<title> document" and the cursor's line in browse mode, "<title> document" and then the focused element in focus mode
+    (see **Back from another window** under NVDA's object navigation).
   - **Speech:** NVDA speaks the controls as it speaks any object ("Elements List dialog tree view level 1 terms;
     same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). F2 in the tree does
     nothing, silently, as NVDA vetoes the rename: only Excel's elements can be renamed, never a web page's.

@@ -292,6 +292,18 @@ func TestE2ENVDAWindowFocusAfterClose(t *testing.T) {
 	if !cut || NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("Escape: want the line cut off and focus mode, got %+v (mode %s)", said, NVDAMode(b))
 	}
+	// After the cut, focus mode's _replayFocusEnteredEvents: the root
+	// document, a new focus ancestor, then the field. Nothing of Chrome's
+	// above the document (its window, its panes) is spoken.
+	var after []string
+	for _, s := range said {
+		if s.NVDA && !s.NVDACutOff && !strings.HasPrefix(s.Text, "(sound:") {
+			after = append(after, s.Text)
+		}
+	}
+	if i := slices.Index(after, "Email"); i < 1 || after[i-1] != "document" || slices.ContainsFunc(after, func(s string) bool { return strings.HasSuffix(s, "Google Chrome") }) {
+		t.Errorf("Escape: want the document entered before the field, got %q", after)
+	}
 
 	// Move to: the field is heard, then cut off by move()'s cancelSpeech, and
 	// the link is reported after it.

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.452.5] - 2026-12-30
+
+### Fixed
+- In focus mode, NVDA now says "<title> document" before the page's focus as focus comes back to Chrome from another foreground window: the Elements List, Find, the NVDA menu, settings and message boxes, browseable messages, the Exit dialog, the screen curtain warning, JavaScript dialogs, the Open dialog, and Chrome's address bar, find bar and menus. `eventHandler.doPreGainFocus` sees a focus difference level of 1, and browse mode's `event_gainFocus` with pass-through on replays every new ancestor (`_replayFocusEnteredEvents`), the root document (`Role.DOCUMENT`, presentable) included, spoken as `speakObject(reason=FOCUSENTERED)`: name and role. Before, only the page's containers and the focus were said
+  - The same holds when focus moved while the window was in front (`focusAgainNVDA`), in focus mode and in browse mode landing on a field that switches to focus mode (after the cut-off document and line), and when a JavaScript or Open dialog froze a focus move that is heard as it closes
+  - Nothing of Chrome's above the document is spoken, which the code and README now document: oleacc's window object ("<title> - Google Chrome", the root's `accParent`) is a `WindowRoot`, a `GenericWindow` with `isPresentableFocusAncestor = False`, though content for object navigation (`WS_SYSMENU`); Chromium gives its own objects `ROLE_SYSTEM_PANE` or `ROLE_SYSTEM_CLIENT` (`ax_platform_node_win.cc`), both `Role.PANE`, layout. Object navigation (NVDA+Numpad8 up to the window) and browse-mode speech are unchanged. VoiceOver is unchanged
+- Tests: `TestE2EJavaScriptDialogs` expects "Dialogs", "document" before the button on both ways of closing an alert; `TestE2ENVDAWindowFocusAfterClose` checks the document is said before the field after the cut-off, and nothing of Chrome's window
+
 ## [0.452.4] - 2026-12-30
 
 ### Fixed

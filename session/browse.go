@@ -26,6 +26,12 @@ import (
 // nvdaState is the simulated NVDA's state.
 type nvdaState struct {
 	mode action.NVDAMode // "" means action.NVDAModeFocus
+	// fromForeground is set while the next focus NVDA hears is Chrome's
+	// focus coming back from another foreground window (NVDA's own, a
+	// JavaScript dialog, the Open dialog): landing in focus mode, the root
+	// document is spoken before it as a new focus ancestor
+	// (sayRootEnteredNVDA). announceFocusWith clears it.
+	fromForeground bool
 	// exited is set once NVDA has exited (the Exit dialog's OK on Exit,
 	// NVDA+Q with askToExit off), until it is started again: mode is then
 	// sleep, and NVDA says and shows nothing at all (see nvdaexit.go).
@@ -1035,6 +1041,22 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 // which VoiceOver isn't told of.
 func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(*announcer, *preset.FocusedElement)) {
 	st := a.nvda
+	if st != nil && st.fromForeground {
+		// Back from another foreground window: landing in focus mode
+		// (pass-through kept, or switched on for a field), browse mode
+		// replays the new focus ancestors before the focus is spoken
+		// (_replayFocusEnteredEvents), the root document first. NVDA's
+		// alone: VoiceOver's speech is unchanged.
+		st.fromForeground = false
+		inner, entered := say, false
+		say = func(a *announcer, fe *preset.FocusedElement) {
+			if !entered {
+				entered = true
+				sayRootEnteredNVDA(a)
+			}
+			inner(a, fe)
+		}
+	}
 	// Focus moving ends math interaction: NVDA's focus leaves its math
 	// object (see math.go).
 	if st != nil && st.math != nil && (a.last == nil || nvdaNodeID(fe) != nvdaNodeID(a.last)) {

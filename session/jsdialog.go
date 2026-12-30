@@ -1560,7 +1560,11 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 		return fmt.Errorf("answering the JavaScript dialog: %w", err)
 	}
 	last := a.last
+	// A focus heard now is Chrome's coming back from the dialog: in focus
+	// mode, after the root document (fromForeground), as returnToDocument.
+	a.nvda.fromForeground = true
 	processLocked(a)
+	a.nvda.fromForeground = false
 	syncClipboard(a)
 	if (accept && jd.kind == "beforeunload") || a.cdp == nil || a.last != last {
 		return nil
