@@ -431,6 +431,16 @@ func TestE2EColorChooser(t *testing.T) {
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ') + window.keydowns`); v != "#ff8000 0" {
 		t.Errorf("Alt+F4: %q", v)
 	}
+	// The page moves focus to a button while the dialog is open: closing
+	// it, NVDA says the document before the button as it does when focus
+	// did not move.
+	browseStep(t, b, click("#c"))
+	if _, err := b.active.Evaluate(`document.getElementById('a').focus()`); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Escape")); !slices.Equal(nvda, []string{"Form", "document", "After", "button"}) {
+		t.Errorf("Escape with focus moved to a button meanwhile: NVDA %q", nvda)
+	}
 	// Command+A, as a Mac sends select all, selects a field's number as it
 	// does in prompt()'s field.
 	browseStep(t, b, click("#c"), press("Tab"), press("Tab"), press("ArrowRight"))

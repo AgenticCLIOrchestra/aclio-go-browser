@@ -2444,7 +2444,7 @@ longer hears them, as with the VO lock; NVDA+ keys stay NVDA's.
     pane (with simple review mode off; an unnamed pane is layout) and the window ("<title> - Google Chrome", "window"),
     the top here ("No containing object": the desktop above it isn't simulated). **Back from another window:** these
     objects are reachable but never spoken as focus comes back to Chrome (from NVDA's own windows, a JavaScript dialog,
-    the Open dialog, the address or find bar). The window is oleacc's `ROLE_SYSTEM_WINDOW` object, a `WindowRoot`:
+    the Open dialog, the Color dialog and the Mac Colors panel, Chrome's download bubble and permission prompt, the address or find bar). The window is oleacc's `ROLE_SYSTEM_WINDOW` object, a `WindowRoot`:
     content for object navigation, but a `GenericWindow`, whose `isPresentableFocusAncestor` is False; Chromium gives
     its own objects under it `ROLE_SYSTEM_PANE` or `ROLE_SYSTEM_CLIENT`, both `Role.PANE`, layout. So NVDA says, in
     browse mode, "<title> document" and the line; in focus mode, browse mode's `_replayFocusEnteredEvents` speaks the

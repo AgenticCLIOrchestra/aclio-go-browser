@@ -974,7 +974,7 @@ func leavePermPromptToPage(b *Browser) {
 	if a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
 		return
 	}
-	processLocked(a)
+	processFromForeground(a)
 	if buf, err := vbufFor(a); err == nil {
 		returnToDocument(a, buf)
 	}
@@ -1046,7 +1046,7 @@ func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, an
 	st.typedWord = nil
 	if back && a.cdp != nil {
 		if modeOf(st) != action.NVDAModeSleep {
-			processLocked(a)
+			processFromForeground(a)
 			if buf, err := vbufFor(a); err == nil {
 				returnToDocument(a, buf)
 			}

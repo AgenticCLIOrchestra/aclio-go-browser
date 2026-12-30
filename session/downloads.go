@@ -840,7 +840,7 @@ func leaveDownloadBubbleToPage(b *Browser) {
 		return
 	}
 	if modeOf(st) != action.NVDAModeSleep {
-		processLocked(a)
+		processFromForeground(a)
 		if buf, err := vbufFor(a); err == nil {
 			returnToDocument(a, buf)
 		}
