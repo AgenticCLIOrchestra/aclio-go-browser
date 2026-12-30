@@ -816,7 +816,11 @@ names the controls a preset sets so.
 
 VO+K starts VoiceOver's keyboard help: each key then says its name and, for a
 VO key, what its command does ("Move the VoiceOver cursor to the right"),
-without doing it, until Escape. VO+H opens VoiceOver's Help menu, VO+H twice
+without doing it, until Escape. VO+H opens VoiceOver's Help menu (Online Help, Commands,
+Keyboard Help, Sounds Help, Quick Start Tutorial, Getting Started Guide:
+Online Help and the last two leave the browser, which isn't simulated; Return,
+Space or ArrowRight on Sounds Help lists the sounds VoiceOver plays, each named
+with what it marks, Return plays one, ArrowLeft or Escape goes back), VO+H twice
 (or VO+H+H) its Commands menu, VO+Shift+F its Find Commands menu (the
 VO+Command+letter find commands) and VO+N its Notifications menu (the
 notification banners still shown and alerts not closed, then recent live announcements, newest

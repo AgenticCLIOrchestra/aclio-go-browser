@@ -43,6 +43,8 @@ const (
 	voCommandsMenu      voMenuKind = "commands"
 	voFindCommandsMenu  voMenuKind = "find"
 	voNotificationsMenu voMenuKind = "notifications"
+	// voSoundsHelpMenu is the Help menu's Sounds Help submenu.
+	voSoundsHelpMenu voMenuKind = "sounds"
 )
 
 // voMenuNames name the help menus in a result.
@@ -51,6 +53,7 @@ var voMenuNames = map[voMenuKind]string{
 	voCommandsMenu:      "VoiceOver's Commands menu",
 	voFindCommandsMenu:  "VoiceOver's Find Commands menu",
 	voNotificationsMenu: "VoiceOver's Notifications menu",
+	voSoundsHelpMenu:    "VoiceOver's Sounds Help menu",
 }
 
 // voNotificationsKept is how many announcements the Notifications menu
@@ -536,7 +539,7 @@ func voDoubleH(s string) bool {
 // voSayMenu says items from menu m: VoiceOver's own wording in its help
 // menus, the page's text in the Notifications menu and the others.
 func voSayMenu(a *announcer, m *voMenu, items ...string) {
-	if m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.activities || m.recognition {
+	if m.kind == voHelpMenu || m.kind == voSoundsHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.activities || m.recognition {
 		sayVOOwn(a, items...)
 		return
 	}
@@ -593,12 +596,87 @@ func voChordName(s string) string {
 	return strings.Join(names, "-")
 }
 
-// voOpenHelp opens the VoiceOver Help menu (VO-H): its Commands menu and
-// keyboard help (low confidence: VoiceOver's has more, not simulated).
+// voOpenHelp opens the VoiceOver Help menu (VO-H), its items in Apple's
+// order (mchlp2687: "Online Help, Commands Help, Keyboard Help, Sounds Help,
+// Quick Start Tutorial and Getting Started Guide"): Online Help, the
+// Quick Start Tutorial (VO-Fn-Command-F8) and the Getting Started Guide
+// (VO-?) leave the browser, as voOSKeys do; Commands opens the Commands menu
+// (VO-H-H), Keyboard Help starts keyboard help (VO-K), and Sounds Help is a
+// submenu (voOpenSoundsHelp). The item names are in voWords (low
+// confidence on what VoiceOver says; Commands keeps the name it had).
 func voOpenHelp(a *announcer) (bool, *string, error) {
-	items := []voItem{{text: "Commands", name: "Commands", key: "VO+H+H"}, {text: "Keyboard Help", name: "Keyboard Help", key: "VO+K"}}
+	items := []voItem{
+		{text: voWords["onlineHelp"], name: voWords["onlineHelp"]},
+		{text: "Commands", name: "Commands", key: "VO+H+H"},
+		{text: "Keyboard Help", name: "Keyboard Help", key: "VO+K"},
+		{text: voWords["soundsHelp"], name: voWords["soundsHelp"]},
+		{text: voWords["quickStartTutorial"], name: voWords["quickStartTutorial"], key: "VO+Fn+Command+F8"},
+		{text: voWords["gettingStartedGuide"], name: voWords["gettingStartedGuide"], key: "VO+?"},
+	}
 	return voOpenMenu(a, voHelpMenu, voWords["helpMenu"], []voList{{name: voWords["helpMenu"], items: items}},
-		"Commands opens the Commands menu (as VO+H again does), Keyboard Help starts keyboard help.")
+		"Online Help, Quick Start Tutorial (as VO+Fn+Command+F8) and Getting Started Guide (as VO+?) leave the browser, which isn't simulated; Commands opens the Commands menu (as VO+H again does), Keyboard Help starts keyboard help, Sounds Help opens its list of sounds (Return, Space or ArrowRight; ArrowLeft or Escape comes back).")
+}
+
+// voSoundsHelpSounds are Sounds Help's items, in its order: each sound
+// VoiceOver plays in the simulation (voSoundEffect's: the voSound…
+// earcons, then the Verbosity "Play Tone" tones, the page loading tone and
+// Quick Nav's tones), with the voWords key of its name and what it marks.
+// The indent tone plays at level 1. NVDA's sounds aren't VoiceOver's and
+// aren't listed.
+var voSoundsHelpSounds = []struct{ word, sound string }{
+	{"soundHelpNotFound", voSoundNotFound},
+	{"soundHelpBlank", voSoundBlank},
+	{"soundHelpBoundary", voSoundBoundary},
+	{"soundHelpInteract", voSoundInteract},
+	{"soundHelpStopInter", voSoundStopInteracting},
+	{"soundHelpSecure", voSoundSecureCharacter},
+	{"soundHelpAlert", voSoundAlert},
+	{"soundHelpRotor", voSoundRotor},
+	{"soundHelpLink", voLinkTone},
+	{"soundHelpCapital", voCapitalTone},
+	{"soundHelpDelete", voDeleteTone},
+	{"soundHelpAttribute", voAttributeTone},
+	{"soundHelpMisspelled", voMisspelledTone},
+	{"soundHelpSpaces", voSpacesTone},
+	{"soundHelpIndent", fmt.Sprintf(voIndentTone, 1)},
+	{"soundHelpProgress", voProgressTone},
+	{"soundHelpStatus", voStatusTone},
+	{"soundHelpRows", voRowsTone},
+	{"soundHelpPageLoading", voWords["pageLoadingTone"]},
+	{"soundHelpQuickNavOn", voWords["quickNavOnTone"]},
+	{"soundHelpQuickNavOff", voWords["quickNavOffTone"]},
+}
+
+// voOnSoundsHelp reports whether Help menu m has Sounds Help selected.
+func voOnSoundsHelp(m *voMenu) bool {
+	return m.sel >= 0 && m.lists[m.list].items[m.shown[m.sel]].name == voWords["soundsHelp"]
+}
+
+// voOpenSoundsHelp opens Help menu m's Sounds Help submenu (Return, Space or
+// ArrowRight on it; Apple: "navigate to the Sounds Help menu, then press the
+// Return key or Space bar. Use the arrow keys to navigate the list of
+// sounds"), saying its name, how many items it has ("when you open a
+// submenu, VoiceOver announces how many items it contains") and the first.
+func voOpenSoundsHelp(a *announcer, m *voMenu) string {
+	var items []voItem
+	for _, s := range voSoundsHelpSounds {
+		items = append(items, voItem{text: voWords[s.word], name: voWords[s.word], sound: s.sound})
+	}
+	name := voWords["soundsHelp"]
+	sub := &voMenu{kind: voSoundsHelpMenu, url: m.url, lists: []voList{{name: name, items: items}}, parent: m}
+	a.vo.menu = sub
+	voFilter(sub)
+	voSayMenu(a, sub, name, voCount(sub), voSelected(sub))
+	return fmt.Sprintf("VoiceOver opened Sounds Help (%s), the sounds it plays and what each marks: ArrowUp / ArrowDown move through it, typing filters it, Return or Space plays the selected sound, ArrowLeft or Escape goes back to the Help menu. Keys go to it, not the page or NVDA.", voCount(sub))
+}
+
+// voCloseSubmenu closes submenu m (ArrowLeft, Escape, Fn-Tab), going back
+// to the menu it was opened from, which says its selected item.
+func voCloseSubmenu(a *announcer, m *voMenu, what string) string {
+	p := m.parent
+	a.vo.menu = p
+	voSayMenu(a, p, voMenuItemSaid(a, p))
+	return fmt.Sprintf("%s closed: back in %s, on %s.", what, voMenuName(p), voSelected(p))
 }
 
 // voCommandsCategories are the Commands menu's categories as it opens:
@@ -728,6 +806,13 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	if m.kind == voNotificationsMenu {
 		sayVO(a, it.text)
 		return what + " closed and VoiceOver read the notification again.", nil
+	}
+	if m.kind == voSoundsHelpMenu {
+		sayVO(a, it.sound) // a sound effect: "Mute sound effects" silences it
+		return fmt.Sprintf("%s closed and VoiceOver played the sound %s (%s).", what, it.sound, it.text), nil
+	}
+	if m.kind == voHelpMenu && it.name == voWords["onlineHelp"] {
+		return fmt.Sprintf("%s closed: %s", what, voLeavesBrowser(it.name, "Open VoiceOver's online help", voOnlineHelpWhere)), nil
 	}
 	if it.key == "" {
 		if s, ok := voRunKeyless(a, it.name); ok {

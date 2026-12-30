@@ -135,9 +135,19 @@ func voOSKey(a *announcer, k key) (string, bool) {
 			}
 			name, where, doc = "VO+M+M", "to the status menus in the menu bar", "Move to the status menus in the menu bar"
 		}
-		return fmt.Sprintf("%s (%q) takes VoiceOver out of the browser, %s, which isn't simulated: VoiceOver said nothing, its cursor stayed, and the key reached neither the page nor NVDA.", name, doc, where), true
+		return voLeavesBrowser(name, doc, where), true
 	}
 	return "", false
+}
+
+// voOnlineHelpWhere is where the VoiceOver Help menu's Online Help item
+// (vohelp.go) takes VoiceOver: Apple's VoiceOver User Guide online.
+const voOnlineHelpWhere = "to Apple's online VoiceOver User Guide"
+
+// voLeavesBrowser reports that name (described as doc) takes VoiceOver out of
+// the browser, where, which isn't simulated.
+func voLeavesBrowser(name, doc, where string) string {
+	return fmt.Sprintf("%s (%q) takes VoiceOver out of the browser, %s, which isn't simulated: VoiceOver said nothing, its cursor stayed, and the key reached neither the page nor NVDA.", name, doc, where)
 }
 
 // voOrientationKey handles VO key k when it is one of the window and app

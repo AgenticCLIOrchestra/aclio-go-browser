@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.453.0] - 2026-12-30
+
+### Added
+- VoiceOver's Help menu (VO+H) now has all of Apple's items, in Apple's order ([mchlp2687](https://support.apple.com/guide/voiceover/mchlp2687/mac)): Online Help, Commands, Keyboard Help, Sounds Help, Quick Start Tutorial and Getting Started Guide. Before, it had only Commands and Keyboard Help
+  - Online Help, Quick Start Tutorial (as VO+Fn+Command+F8) and Getting Started Guide (as VO+?) take VoiceOver out of the browser, which isn't simulated: nothing is said, the cursor stays, and the result says so
+  - Sounds Help is a submenu: Return, Space or ArrowRight opens it, saying "Sounds Help", how many items it has and the first; ArrowLeft, Escape or Fn+Tab goes back to the Help menu. It lists each sound VoiceOver plays in the simulation with what it marks ("Boundary: there is no more content in that direction"), and Return or Space plays the selected sound ("(sound: boundary)"). Apple publishes neither the list nor its wording: low confidence, in `voWords`
+  - NVDA is unchanged: VO keys never reach it
+- Tests: `TestE2EVoiceOverHelpMenus` walks the six items, the browser-leaving ones and Sounds Help; `TestVoHelpSoundsList` checks Sounds Help lists every VoiceOver sound once and no NVDA sound; `TestE2EVoiceOverNumPadCommander` expects the new first item
+
 ## [0.452.5] - 2026-12-30
 
 ### Fixed

@@ -89,7 +89,7 @@ func TestE2EVoiceOverNumPadCommander(t *testing.T) {
 	}
 	// NumpadSubtract opens the VoiceOver Help menu, NumpadDecimal (Escape)
 	// closes it; with nothing open, Escape does nothing.
-	if vo := step("NumpadSubtract", "VO+H"); !reflect.DeepEqual(vo, []string{"Help", "Commands"}) {
+	if vo := step("NumpadSubtract", "VO+H"); !reflect.DeepEqual(vo, []string{"Help", "Online Help"}) {
 		t.Errorf("NumpadSubtract: VoiceOver %q, want the Help menu", vo)
 	}
 	if !voMenuOpen(pad) {
