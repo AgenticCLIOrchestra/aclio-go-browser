@@ -51,6 +51,26 @@ func TestCapsLockAsVO(t *testing.T) {
 	}
 }
 
+// Modes that take every key (VO lock, Find, keyboard help) get Caps Lock
+// presses as before: VoiceOver keeps none and promises no toggle.
+func TestVoiceOverCapsLockSkippedInOwnKeyModes(t *testing.T) {
+	for name, set := range map[string]func(*voState){
+		"vo lock":  func(v *voState) { v.locked = true },
+		"find":     func(v *voState) { v.findOpen = true },
+		"key help": func(v *voState) { v.keyHelp = true },
+	} {
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b), vo: &voState{}}
+		SetVoiceOverModifier(b, preset.VoiceOverModifierEither)
+		set(b.announcer.vo)
+		for i := 0; i < 2; i++ {
+			if kept, msg := voCapsLockAlone(b, "CapsLock"); kept || msg != nil {
+				t.Errorf("%s: press %d kept (%v) or reported %v", name, i+1, kept, msg)
+			}
+		}
+	}
+}
+
 // With Caps Lock VoiceOver's modifier, a lone Caps Lock does nothing; the
 // second of two in a row is a Caps Lock press, which toggles Caps Lock,
 // VoiceOver and NVDA saying so. Another action between, or a new batch

@@ -223,7 +223,7 @@ func voTakesEveryKey(b *Browser) bool {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.vo != nil && (a.vo.keyHelp || a.vo.menu != nil || a.vo.chromeMenu != nil) {
+	if voOwnKeys(a.vo) || (a.vo != nil && (a.vo.menu != nil || a.vo.chromeMenu != nil)) {
 		return true
 	}
 	return permPromptFocused(a.nvda) || downloadBubbleFocused(a.nvda)
