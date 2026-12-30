@@ -6277,7 +6277,7 @@ var voWords = map[string]string{
 	// Apple's pages (mchlp2687; the OS X 10.9 guide) mention Keyboard Help,
 	// Commands Help, Sounds Help and a tutorial but list no items: the set,
 	// the order and the names (vohelp.go) are low confidence, as is what
-	// them: low confidence.
+	// VoiceOver says for them.
 	"onlineHelp":          "Online Help",
 	"soundsHelp":          "Sounds Help",
 	"quickStartTutorial":  "Quick Start Tutorial",
