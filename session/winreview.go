@@ -601,6 +601,15 @@ func messageTree(a *announcer, m *browseableMsg, key string) *winTree {
 // bar's field while it is open, and its client pane with the page's
 // document. Focus is in the address bar, on a toolbar button or in the find
 // bar, or else on the page (none of the tree's own).
+//
+// The window is oleacc's ROLE_SYSTEM_WINDOW object, the accParent of
+// Chromium's root (ax_platform_node_win.cc gives its own objects
+// ROLE_SYSTEM_PANE, never ROLE_SYSTEM_WINDOW): NVDA's WindowRoot, content
+// for object navigation (WS_SYSMENU), but a GenericWindow, never a
+// presentable focus ancestor. The client pane (ROLE_SYSTEM_PANE or
+// ROLE_SYSTEM_CLIENT: Role.PANE) is layout. So neither is spoken as focus
+// comes back to Chrome (see returnToDocument), though NVDA+Numpad8 from
+// the document reaches the window.
 func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 	t := &winTree{key: chromeWindowKey, what: "Chrome's window", focus: -1}
 	title := ""

@@ -836,3 +836,18 @@ func TestE2EChromeFindBarFrames(t *testing.T) {
 		t.Errorf("F3 after goTo: results %q", results)
 	}
 }
+
+// Escape from the find bar when Chrome focuses the link holding the match, in
+// focus mode: focus moves from the bar's field to the link, so NVDA says the
+// root document (a new focus ancestor) before it, as when focus doesn't move.
+func TestE2EChromeFindBarEscapeFocusedLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Probe</title><p>Intro</p><p><a href="/x">kiwi</a></p>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	browseStep(t, b, press("Control+F"))
+	browseStep(t, b, typeKeys("kiwi"))
+	nvda, _, results := browseStep(t, b, press("Escape"))
+	if want := []string{"Probe", "document", "kiwi", "link"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Escape: NVDA %q, want %q (results %q)", nvda, want, results)
+	}
+}

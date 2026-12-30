@@ -156,6 +156,11 @@ func focusAgainNVDA(a *announcer) {
 		return
 	}
 	a.last = nil
+	// Landing in focus mode, the root document is spoken first, a new
+	// focus ancestor (fromForeground).
+	if a.nvda != nil {
+		a.nvda.fromForeground = true
+	}
 	announceFocusWith(a, fe, sayFocusNVDA, nil)
 	a.last = fe
 	initAutoSelect(a) // _postGainFocus

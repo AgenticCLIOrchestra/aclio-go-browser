@@ -363,7 +363,7 @@ func TestE2EColorChooser(t *testing.T) {
 		}
 	}
 	nvda, vo, results = browseStep(t, b, press("Enter"))
-	if want := []string{"main landmark", "Paint", "color chooser", "100 percent red 0 percent green 0 percent blue", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, []string{"Paint", "number sign ff0000", "color well", "number sign ff8000"}) {
+	if want := []string{"Form", "document", "main landmark", "Paint", "color chooser", "100 percent red 0 percent green 0 percent blue", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, []string{"Paint", "number sign ff0000", "color well", "number sign ff8000"}) {
 		t.Errorf("OK: NVDA %q, VoiceOver %q, want %q, the page's focus then the new value", nvda, vo, want)
 	}
 	if len(results) != 1 || results[0] != "Pressed OK: the Color dialog closed, choosing #ff8000." {
@@ -381,7 +381,7 @@ func TestE2EColorChooser(t *testing.T) {
 		t.Errorf("clicking the colour input: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Escape"))
-	if want := []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) {
+	if want := []string{"Form", "document", "main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) {
 		t.Errorf("Escape: NVDA %q, VoiceOver %q, want %q, %q", nvda, vo, want, voBack)
 	}
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ')`); v != "#ff8000 " {
@@ -397,7 +397,7 @@ func TestE2EColorChooser(t *testing.T) {
 		t.Errorf("VO+ArrowRight back onto OK: VoiceOver %q", vo)
 	}
 	nvda, vo, results = browseStep(t, b, press("VO+Space"))
-	if !slices.Equal(nvda, []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || !slices.Equal(vo, voBack) ||
+	if !slices.Equal(nvda, []string{"Form", "document", "main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || !slices.Equal(vo, voBack) ||
 		len(results) != 1 || results[0] != "VoiceOver pressed OK: the Color dialog closed, choosing #ff8000." {
 		t.Errorf("VO+Space on OK: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
@@ -421,7 +421,7 @@ func TestE2EColorChooser(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b, click("#c"), press("Tab"), press("Tab"), typeKeys("9"))
-	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); !slices.Equal(nvda, []string{"main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || !slices.Equal(vo, voBack) ||
+	if nvda, vo, results := browseStep(t, b, press("Alt+F4")); !slices.Equal(nvda, []string{"Form", "document", "main landmark", "Paint", "color chooser", "100 percent red 50 percent green 0 percent blue"}) || !slices.Equal(vo, voBack) ||
 		len(results) != 1 || results[0] != "Alt+F4: the Color dialog closed, and the colour input kept its colour." {
 		t.Errorf("Alt+F4: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
@@ -430,6 +430,16 @@ func TestE2EColorChooser(t *testing.T) {
 	}
 	if v, _ := b.active.Evaluate(`document.getElementById('c').value + ' ' + ev.splice(0).join(', ') + window.keydowns`); v != "#ff8000 0" {
 		t.Errorf("Alt+F4: %q", v)
+	}
+	// The page moves focus to a button while the dialog is open: closing
+	// it, NVDA says the document before the button as it does when focus
+	// did not move.
+	browseStep(t, b, click("#c"))
+	if _, err := b.active.Evaluate(`document.getElementById('a').focus()`); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Escape")); !slices.Equal(nvda, []string{"Form", "document", "After", "button"}) {
+		t.Errorf("Escape with focus moved to a button meanwhile: NVDA %q", nvda)
 	}
 	// Command+A, as a Mac sends select all, selects a field's number as it
 	// does in prompt()'s field.
@@ -697,7 +707,7 @@ func TestE2EVoiceOverMacColorPanel(t *testing.T) {
 	// Command+W closes it: change, once; the page's focus is spoken again.
 	voBack := []string{"Paint", "number sign 00ff80", "color well"}
 	nvda, vo, results, events = step(press("Command+W"))
-	if want := []string{"main landmark", "Paint", "color chooser", "0 percent red 100 percent green 50 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) || events != "change #00ff80" {
+	if want := []string{"Form", "document", "main landmark", "Paint", "color chooser", "0 percent red 100 percent green 50 percent blue"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) || events != "change #00ff80" {
 		t.Errorf("Command+W: NVDA %q, VoiceOver %q, events %q; want %q, %q", nvda, vo, events, want, voBack)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "fired change") {
@@ -721,7 +731,7 @@ func TestE2EVoiceOverMacColorPanel(t *testing.T) {
 		t.Errorf("ArrowRight on Red: events %q", events)
 	}
 	nvda, vo, results, events = step(click("#a"))
-	if want := []string{"main landmark", "Paint", "color chooser", "0 percent red 100 percent green 50 percent blue", "After", "button"}; !slices.Equal(nvda[:min(len(nvda), len(want))], want) ||
+	if want := []string{"Form", "document", "main landmark", "Paint", "color chooser", "0 percent red 100 percent green 50 percent blue", "After", "button"}; !slices.Equal(nvda[:min(len(nvda), len(want))], want) ||
 		!slices.Equal(vo[:min(len(vo), 5)], []string{"Paint", "number sign 01ff80", "color well", "After", "button"}) || events != "change #01ff80" {
 		t.Errorf("a click in the page: NVDA %q, VoiceOver %q, events %q", nvda, vo, events)
 	}

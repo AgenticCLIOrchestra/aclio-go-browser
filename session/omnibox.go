@@ -162,7 +162,7 @@ func leaveOmniboxLocked(a *announcer, speak bool) {
 	if !speak || a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
 		return
 	}
-	processLocked(a)
+	processFromForeground(a)
 	if buf, err := vbufFor(a); err == nil {
 		returnToDocument(a, buf)
 	}

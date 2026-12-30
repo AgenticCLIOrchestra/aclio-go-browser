@@ -323,7 +323,13 @@ func closeColorChooser(b *Browser, jd *jsDialog, accept bool) error {
 		colorPanelSeenFocus(a) // see colorpanel.go
 	}
 	last, said := a.last, len(a.said)
-	processLocked(a)
+	if jd.mac {
+		// The panel gave the input its colour as it was chosen: that value
+		// change is not a focus move, and focus that stayed is spoken below.
+		processLocked(a)
+	} else {
+		processFromForeground(a)
+	}
 	syncClipboard(a)
 	if a.cdp != nil && (a.last == last || (jd.mac && colorPanelFocusStayed(a, last, said))) {
 		if modeOf(a.nvda) != action.NVDAModeSleep {
