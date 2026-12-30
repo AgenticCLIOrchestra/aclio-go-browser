@@ -548,7 +548,7 @@ func voiceOverModifierGuide(p preset.Preset) string {
 	return fmt.Sprintf(`Caps Lock is one of VoiceOver's modifier keys here (VoiceOver Utility's "VoiceOver modifier" is
 %q), as on a Mac: CapsLock+<key> is VO+<key> (CapsLock+ArrowRight moves the VoiceOver cursor as VO+ArrowRight does), so
 it reaches neither NVDA nor the page. Caps Lock pressed alone does nothing; pressed twice in a row in one batch, with no
-other key between, it toggles Caps Lock, and both screen readers say "caps lock on" / "caps lock off".`, p.VoiceOverModifier)
+other key between, it toggles Caps Lock, and NVDA says "caps lock on" / "caps lock off" (VoiceOver too, unless its Caps Lock announcement is off).`, p.VoiceOverModifier)
 }
 
 // voiceOverMuteSoundsGuide is the screen reader guide's note for a preset

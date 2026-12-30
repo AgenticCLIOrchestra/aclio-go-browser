@@ -29,6 +29,7 @@ func TestCapsLockAsVO(t *testing.T) {
 			"VO+ArrowRight":            "VO+ArrowRight",
 			"Control+Alt+ArrowRight":   "Control+Alt+ArrowRight", // NVDA's table keys stay the keys they are
 			"NVDA+ArrowDown":           "NVDA+ArrowDown",
+			"NVDA+CapsLock+T":          "NVDA+CapsLock+T", // NVDA+ keys stay NVDA's
 		} {
 			if got := capsLockAsVO(b, in); got != want {
 				t.Errorf("%q, %q: %q, want %q", m, in, got, want)

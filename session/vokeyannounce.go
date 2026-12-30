@@ -204,9 +204,29 @@ func capsLockAsVO(b *Browser, s string) string {
 		return s
 	}
 	if rest, ok := splitCapsLock(s); ok {
+		// NVDA+ keys stay NVDA's: "NVDA+CapsLock+T" is no VoiceOver key.
+		if parseKey(rest).nvda {
+			return s
+		}
 		return "VO+" + rest
 	}
 	return s
+}
+
+// voTakesEveryKey reports whether a VoiceOver mode that takes every key
+// (keyboard help, the rotor or Item Chooser, Chrome's VO menu, the
+// permission prompt, the download bubble) is active on b.
+func voTakesEveryKey(b *Browser) bool {
+	a := b.announcer
+	if a == nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo != nil && (a.vo.keyHelp || a.vo.menu != nil || a.vo.chromeMenu != nil) {
+		return true
+	}
+	return permPromptFocused(a.nvda) || downloadBubbleFocused(a.nvda)
 }
 
 // loneCapsLock reports whether press key s is Caps Lock alone.
@@ -221,6 +241,10 @@ func loneCapsLock(s string) bool {
 // it lets through, as a Caps Lock press that toggles Caps Lock (false).
 func voCapsLockAlone(b *Browser, s string) (bool, *string) {
 	if !loneCapsLock(s) || !capsLockVOModifier(b) {
+		return false, nil
+	}
+	if voTakesEveryKey(b) {
+		b.voCapsPresses = 0 // that mode gets every press, as before
 		return false, nil
 	}
 	b.voCapsPresses++
