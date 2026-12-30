@@ -1042,8 +1042,12 @@ Chrome's own: NVDA hears the page's events there as before.
 NVDA+B reads every object of the active window, as a say all: in NVDA's own
 windows, a JavaScript dialog or the Open dialog, the window and then its
 controls in order (a message box's text, then its buttons), as a blind user
-reads a whole dialog; on a page, the page's document and its objects in
-order (Chrome's own toolbar buttons and tabs aren't read); in focus mode the
+reads a whole dialog; on a page, Chrome's window first ("<title> - Google
+Chrome", "window"), its tool bar and the tool bar's buttons and address bar
+(Back, Forward, Reload, the address bar with its text, Downloads once there
+are downloads, "Chrome"), the find bar's field and buttons while it is open,
+then the page's document and its objects in order (Chrome's tab strip and
+its extensions and profile buttons aren't simulated, so aren't read); in focus mode the
 document is read with its text, its first line or "selected …" for a
 selection, as when focus comes back to it. It speaks in
 on-demand speech mode too. NVDA's navigator object moves along, so

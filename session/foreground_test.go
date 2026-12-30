@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -75,6 +76,25 @@ func TestSpeakForegroundWindows(t *testing.T) {
 		t.Errorf("NVDA's menu: NVDA %q, result %q", got, msg)
 	}
 	st.nvdaMenu = nil
+
+	// No page: Chrome's window and its tool bar (Back and Forward
+	// unavailable with no history), no document; the navigator object on
+	// the last object read, the app menu button.
+	from = len(a.said)
+	msg, err = speakForegroundKey(a, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = preset.NVDASaid(a.said[from:])
+	if len(got) < 3 || got[1] != "window" || got[2] != "tool bar" || slices.Contains(got, "document") ||
+		!slices.Contains(got, "Back") || !reflect.DeepEqual(got[len(got)-4:len(got)-2], []string{"Chrome", "menu button"}) ||
+		!strings.Contains(msg, "no document") || !strings.Contains(msg, "tab strip") || strings.Contains(msg, "toolbars and tabs") {
+		t.Errorf("no page: NVDA %q, result %q", got, msg)
+	}
+	if st.winNav.window != chromeWindowKey || st.winNav.inPage {
+		t.Errorf("no page: navigator %+v, want on Chrome's app menu button", st.winNav)
+	}
+	st.winNav = winNavState{}
 
 	// The JavaScript dialogs and the Open dialog: their own objects.
 	for _, c := range []struct {
