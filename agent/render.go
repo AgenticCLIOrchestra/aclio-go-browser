@@ -177,6 +177,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverMuteSounds {
 		text += "\n\n" + voiceOverMuteSoundsGuide
 	}
+	if g := voiceOverModifierGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if p.VoiceOverMacSelectKeys {
 		text += "\n\n" + voiceOverMacSelectKeysGuide
 	}
@@ -535,6 +538,19 @@ about once a second, instead of saying how much has loaded.`
 loaded.`
 )
 
+// voiceOverModifierGuide is the screen reader guide's note for a preset
+// whose VoiceOver modifier (General > "VoiceOver modifier") includes Caps
+// Lock, "" otherwise, or when NVDA's CapsLockNVDAKey keeps Caps Lock NVDA's.
+func voiceOverModifierGuide(p preset.Preset) string {
+	if !p.VoiceOverModifier.CapsLock() || (p.NVDASettings != nil && p.NVDASettings.CapsLockNVDAKey) {
+		return ""
+	}
+	return fmt.Sprintf(`Caps Lock is one of VoiceOver's modifier keys here (VoiceOver Utility's "VoiceOver modifier" is
+%q), as on a Mac: CapsLock+<key> is VO+<key> (CapsLock+ArrowRight moves the VoiceOver cursor as VO+ArrowRight does), so
+it reaches neither NVDA nor the page. Caps Lock pressed alone does nothing; pressed twice in a row in one batch, with no
+other key between, it toggles Caps Lock, and NVDA says "caps lock on" / "caps lock off" (VoiceOver too, unless its Caps Lock announcement is off).`, p.VoiceOverModifier)
+}
+
 // voiceOverMuteSoundsGuide is the screen reader guide's note for a preset
 // with VoiceOver Utility's Sound > "Mute sound effects" on.
 const voiceOverMuteSoundsGuide = `VoiceOver's sound effects are muted here (VoiceOver Utility's "Mute sound
@@ -725,7 +741,7 @@ previous occurrence", opens no window and leaves its cursor where it was.`
 // voiceOverRotorGuide explains VoiceOver's rotor and Item Chooser, for a
 // preset that allows pressing keys.
 const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+ modifier (never NVDA+ or
-CapsLock+, which are NVDA's). They work in every NVDA mode, only VoiceOver
+CapsLock+, which are NVDA's, unless you are told Caps Lock is VoiceOver's). They work in every NVDA mode, only VoiceOver
 speaks for them, and they never reach NVDA or the page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
 Headings; then Links, Window Spots (the items
 VO+] / VO+[ walk), Form Controls, Tables, Landmarks, Frames, Web Spots (the web spots you created, the sweet spot first,

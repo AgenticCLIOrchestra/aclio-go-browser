@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.454.0] - 2026-12-30
+
+### Added
+- VoiceOver Utility's General > "VoiceOver modifier" (`Preset.VoiceOverModifier`, `session.SetVoiceOverModifier`): "caps lock or control option" (Apple's default: "By default, you can use either Caps Lock or Control-Option as the VoiceOver modifier", [vo2681](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac)), "control option" or "caps lock". With Caps Lock in it and `NVDASettings.CapsLockNVDAKey` off:
+  - `CapsLock+<key>` is `VO+<key>`: `CapsLock+ArrowRight` moves the VoiceOver cursor as VO+ArrowRight does, `CapsLock+Shift+ArrowDown` is VO+Shift+ArrowDown, `CapsLock+W` twice is VO-W-W. It reaches neither NVDA nor the page, as every VO key, and works in the VO lock (`CapsLock+Semicolon`) and keyboard help (`CapsLock+K`), which names it as the VO key it is ("Control-Option-Right Arrow"; Apple prints no name for a Caps Lock combination)
+  - A lone Caps Lock does nothing: it doesn't toggle Caps Lock, VoiceOver doesn't say "caps lock on", and neither NVDA nor the page gets it
+  - Two lone presses in a row, with no other action between, in one batch (the rule NVDA's own double-pressed Caps Lock key follows), toggle Caps Lock once (Apple: "to type uppercase letters, you must quickly press the Caps Lock key twice"): the second press is a Caps Lock press, so VoiceOver says "caps lock on" / "caps lock off" (unless `VoiceOverCapsLockOff`) and the page gets it
+  - "caps lock" and "caps lock or control option" behave the same: `VO+` is VoiceOver's under every choice, and `Control+Alt+` stays the keys it is
+  - The agent's prompt says Caps Lock is VoiceOver's under such a preset
+- The zero value is "control option", not Apple's default: today's keys, Caps Lock the keyboard's. Both screen readers share one keyboard, and with Caps Lock VoiceOver's a lone press no longer toggles Caps Lock or makes NVDA say "caps lock on", which would change NVDA's behaviour under every preset; Apple's default is opt-in
+- NVDA: with `CapsLockNVDAKey` on, Caps Lock stays NVDA's modifier whatever the setting says, and NVDA is unchanged. With it off and Caps Lock VoiceOver's, NVDA no longer hears what VoiceOver takes, as with every VO key: `CapsLock+<key>` (before, a Caps Lock press, then the key) and the first of each pair of lone Caps Lock presses. The second of a pair is a Caps Lock press NVDA reports as before ("caps lock on")
+- Tests: `TestCapsLockAsVO` and `TestVoiceOverCapsLockDoublePress`; `TestParseKeyVoiceOver` checks `CapsLock+` read as `VO+` under the setting; `TestE2EVoiceOverCapsLockModifier` checks the cursor, VO lock and keyboard help with Caps Lock, NVDA's feed empty, a single press silent, a double press "caps lock on", `CapsLockNVDAKey` and "control option" as before; `TestValidateVoiceOverAnnouncements` and `TestVoiceOverModifierInPrompt`
+
 ## [0.453.2] - 2026-12-30
 
 ### Fixed
@@ -6452,6 +6465,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.454.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.2...v0.454.0
 [0.453.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.1...v0.453.2
 [0.453.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.0...v0.453.1
 [0.453.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.5...v0.453.0

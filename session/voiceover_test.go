@@ -43,7 +43,7 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Command+~", key{base: "~", cmd: true, vo: true}},
 		{"VO+Command+Shift+`", key{base: "`", shift: true, cmd: true, vo: true}},
 		{"NVDA+ArrowDown", key{base: "ArrowDown", nvda: true}},
-		{"CapsLock+A", key{base: "a", nvda: true}}, // still NVDA's
+		{"CapsLock+A", key{base: "a", nvda: true}}, // NVDA's as parsed; VoiceOver's only with its modifier setting (below)
 		// Apple's web commands.
 		{"VO+Command+F", key{base: "f", vo: true, cmd: true}},
 		{"VO+Command+Shift+N", key{base: "n", shift: true, vo: true, cmd: true}},
@@ -119,6 +119,21 @@ func TestParseKeyVoiceOver(t *testing.T) {
 	}
 	if parseKey("VO+A").plain() || parseKey("VO+A").isChar() {
 		t.Error("a VO key is neither plain nor a typed character")
+	}
+	// With Caps Lock VoiceOver's modifier (General > "VoiceOver modifier"
+	// "caps lock" or "caps lock or control option", CapsLockNVDAKey off),
+	// perform reads CapsLock+ as VO+ (capsLockAsVO) before parsing it.
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	SetVoiceOverModifier(b, preset.VoiceOverModifierEither)
+	for in, want := range map[string]key{
+		"CapsLock+A":               {base: "a", vo: true},
+		"CapsLock+ArrowRight":      {base: "ArrowRight", vo: true},
+		"CapsLock+Shift+ArrowDown": {base: "ArrowDown", shift: true, vo: true},
+	} {
+		if got := parseKey(capsLockAsVO(b, in)); got != want {
+			t.Errorf("parseKey(capsLockAsVO(%q)) = %+v, want %+v", in, got, want)
+		}
 	}
 }
 

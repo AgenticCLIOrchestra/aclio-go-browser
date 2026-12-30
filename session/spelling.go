@@ -241,6 +241,7 @@ func spellAtCaretIn(a *announcer, loc *nvdalocale.Locale, text []rune, caret int
 // starts (Perform: the agent's turns are seconds apart, past NVDA's
 // multiPressTimeout).
 func resetRepeats(b *Browser) {
+	b.voCapsPresses = 0 // VoiceOver's double-pressed Caps Lock too (vokeyannounce.go)
 	if b.nvda == nil {
 		return
 	}

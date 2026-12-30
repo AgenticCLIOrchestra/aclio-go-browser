@@ -179,6 +179,12 @@ type Browser struct {
 	// voiceOverMuteSounds is VoiceOver's "Mute sound effects"
 	// (SetVoiceOverMuteSounds).
 	voiceOverMuteSounds bool
+	// voiceOverModifier is VoiceOver's General > "VoiceOver modifier"
+	// (SetVoiceOverModifier; see vokeyannounce.go), and voCapsPresses how
+	// many lone Caps Lock presses VoiceOver has had in a row, with no
+	// other action between, in this batch.
+	voiceOverModifier preset.VoiceOverModifier
+	voCapsPresses     int
 	// voiceOverLocale is the language VoiceOver speaks in, nil for English
 	// (SetVoiceOverLocale).
 	voiceOverLocale *voiceoverlocale.Locale

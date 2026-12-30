@@ -129,5 +129,35 @@ func validateVoiceOverAnnouncements(p Preset) []error {
 	check("VoiceOverProgressChanges", string(p.VoiceOverProgressChanges), slices.Contains(VoiceOverProgressChangesSettings(), p.VoiceOverProgressChanges))
 	check("VoiceOverRowChanges", string(p.VoiceOverRowChanges), slices.Contains(VoiceOverRowChangesSettings(), p.VoiceOverRowChanges))
 	check("VoiceOverSizeUnits", string(p.VoiceOverSizeUnits), slices.Contains(VoiceOverSizeUnitsSettings(), p.VoiceOverSizeUnits))
+	check("VoiceOverModifier", string(p.VoiceOverModifier), slices.Contains(VoiceOverModifierSettings(), p.VoiceOverModifier))
 	return errs
+}
+
+// VoiceOverModifier is VoiceOver Utility's General > "VoiceOver modifier"
+// (https://support.apple.com/guide/voiceover/voiceover-modifier-unac048/mac):
+// the key or keys VO stands for. Apple: "By default, you can use either Caps
+// Lock or Control-Option as the VoiceOver modifier" (vo2681), and "When you
+// use Caps Lock as the VoiceOver modifier, to type uppercase letters, you
+// must quickly press the Caps Lock key twice". A press written VO+ is
+// VoiceOver's under every choice; Control+Alt+ stays the keys it is (NVDA's
+// Control+Alt+arrows), so "caps lock" and "caps lock or control option"
+// behave the same here. The empty string is "control option" (Caps Lock
+// the keyboard's), kept as the default so that NVDA, which shares the
+// keyboard, hears Caps Lock as it always did; Apple's default is opt-in.
+type VoiceOverModifier string
+
+const (
+	VoiceOverModifierEither        VoiceOverModifier = "caps lock or control option" // Apple's default
+	VoiceOverModifierControlOption VoiceOverModifier = "control option"              // the zero value's keys
+	VoiceOverModifierCapsLock      VoiceOverModifier = "caps lock"
+)
+
+// VoiceOverModifierSettings returns every VoiceOverModifier.
+func VoiceOverModifierSettings() []VoiceOverModifier {
+	return []VoiceOverModifier{VoiceOverModifierEither, VoiceOverModifierControlOption, VoiceOverModifierCapsLock}
+}
+
+// CapsLock reports whether Caps Lock is a VoiceOver modifier under m.
+func (m VoiceOverModifier) CapsLock() bool {
+	return m == VoiceOverModifierEither || m == VoiceOverModifierCapsLock
 }

@@ -1019,6 +1019,41 @@ func TestVoiceOverMuteSoundsInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says Caps Lock is a VoiceOver modifier only when a preset's
+// VoiceOverModifier includes it and NVDA's CapsLockNVDAKey doesn't keep it.
+func TestVoiceOverModifierInPrompt(t *testing.T) {
+	const want = `Caps Lock is one of VoiceOver's modifier keys here`
+	for _, c := range []struct {
+		m       preset.VoiceOverModifier
+		nvdaKey bool
+		in      bool
+	}{
+		{"", false, false},
+		{preset.VoiceOverModifierControlOption, false, false},
+		{preset.VoiceOverModifierEither, false, true},
+		{preset.VoiceOverModifierCapsLock, false, true},
+		{preset.VoiceOverModifierEither, true, false},
+	} {
+		p := preset.Blind()
+		p.VoiceOverModifier = c.m
+		if c.nvdaKey {
+			s := preset.NVDADefaults()
+			s.CapsLockNVDAKey = true
+			p.NVDASettings = &s
+		}
+		got, err := RenderInitial(initial(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(got, want) != c.in {
+			t.Errorf("%q, CapsLockNVDAKey %v: prompt says Caps Lock is VoiceOver's %v, want %v", c.m, c.nvdaKey, !c.in, c.in)
+		}
+		if c.in && !strings.Contains(got, "CapsLock+<key> is VO+<key>") {
+			t.Errorf("%q: prompt lacks CapsLock+ as VO+", c.m)
+		}
+	}
+}
+
 // The prompt says native dropdowns take a Mac's keys only when a preset
 // turns on VoiceOverMacSelectKeys.
 func TestVoiceOverMacSelectKeysInPrompt(t *testing.T) {
