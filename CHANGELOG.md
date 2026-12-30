@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.453.0] - 2026-12-30
 
 ### Added
-- VoiceOver's Help menu (VO+H) now has all of Apple's items, in Apple's order ([mchlp2687](https://support.apple.com/guide/voiceover/mchlp2687/mac)): Online Help, Commands, Keyboard Help, Sounds Help, Quick Start Tutorial and Getting Started Guide. Before, it had only Commands and Keyboard Help
+- VoiceOver's Help menu (VO+H) now has six items (set and order low confidence: Apple's [Help menu page](https://support.apple.com/guide/voiceover/mchlp2687/mac) lists none): Online Help, Commands, Keyboard Help, Sounds Help, Quick Start Tutorial and Getting Started Guide. Before, it had only Commands and Keyboard Help
   - Online Help, Quick Start Tutorial (as VO+Fn+Command+F8) and Getting Started Guide (as VO+?) take VoiceOver out of the browser, which isn't simulated: nothing is said, the cursor stays, and the result says so
-  - Sounds Help is a submenu: Return, Space or ArrowRight opens it, saying "Sounds Help", how many items it has and the first; ArrowLeft, Escape or Fn+Tab goes back to the Help menu. It lists each sound VoiceOver plays in the simulation with what it marks ("Boundary: there is no more content in that direction"), and Return or Space plays the selected sound ("(sound: boundary)"). Apple publishes neither the list nor its wording: low confidence, in `voWords`
+  - Sounds Help is a submenu: Return, Space or ArrowRight opens it, saying "Sounds Help", how many items it has and the first; ArrowLeft goes back to the Help menu, Escape or Fn+Tab closes the menu (Apple: "press the Escape key or Fn-Tab" to close it). It lists each sound VoiceOver plays in the simulation with what it marks ("Boundary: there is no more content in that direction"), and Return or Space plays the selected sound ("(sound: boundary)"; with sound effects muted, nothing is heard and the result says so). Apple publishes neither the list nor its wording: low confidence, in `voWords`
   - NVDA is unchanged: VO keys never reach it
 - Tests: `TestE2EVoiceOverHelpMenus` walks the six items, the browser-leaving ones and Sounds Help; `TestVoHelpSoundsList` checks Sounds Help lists every VoiceOver sound once and no NVDA sound; `TestE2EVoiceOverNumPadCommander` expects the new first item
 

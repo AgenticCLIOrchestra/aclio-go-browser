@@ -4328,7 +4328,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("Enter"), nil, "active one already")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("Fn+Tab"), nil, "closed without moving")
-	// The Help menu, in Apple's order (mchlp2687).
+	// The Help menu's six items (item set and order low confidence).
 	step(press("VO+H"), []string{"Help", "Online Help"}, "Help menu (6 items")
 	step(press("ArrowDown"), []string{"Commands"}, "item 2 of 6")
 	step(press("ArrowDown"), []string{"Keyboard Help"}, "item 3 of 6")
@@ -4357,7 +4357,14 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("Space"), []string{"Sounds Help", "21 items", "Not found: VoiceOver found nothing"}, "opened Sounds Help")
 	step(press("ArrowLeft"), []string{"Sounds Help"}, "back in VoiceOver's Help menu")
 	step(press("ArrowRight"), []string{"Sounds Help", "21 items", "Not found: VoiceOver found nothing"}, "opened Sounds Help")
-	step(press("Escape"), []string{"Sounds Help"}, "back in VoiceOver's Help menu")
+	step(press("Escape"), nil, "closed without moving")
+	if voMenuOpen(b) {
+		t.Error("Sounds Help: still open after Escape")
+	}
+	step(press("VO+H"), []string{"Help", "Online Help"}, "Help menu")
+	step(press("ArrowDown"), []string{"Commands"}, "item 2 of 6")
+	step(press("ArrowDown"), []string{"Keyboard Help"}, "item 3 of 6")
+	step(press("ArrowDown"), []string{"Sounds Help"}, "item 4 of 6")
 	step(press("Enter"), []string{"Sounds Help", "21 items", "Not found: VoiceOver found nothing"}, "opened Sounds Help")
 	step(press("ArrowDown"), []string{"Blank area: there is no item where you touched the trackpad"}, "item 2 of 21")
 	step(press("ArrowDown"), []string{"Boundary: there is no more content in that direction"}, "item 3 of 21")

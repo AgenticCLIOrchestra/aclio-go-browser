@@ -596,14 +596,14 @@ func voChordName(s string) string {
 	return strings.Join(names, "-")
 }
 
-// voOpenHelp opens the VoiceOver Help menu (VO-H), its items in Apple's
-// order (mchlp2687: "Online Help, Commands Help, Keyboard Help, Sounds Help,
-// Quick Start Tutorial and Getting Started Guide"): Online Help, the
-// Quick Start Tutorial (VO-Fn-Command-F8) and the Getting Started Guide
-// (VO-?) leave the browser, as voOSKeys do; Commands opens the Commands menu
-// (VO-H-H), Keyboard Help starts keyboard help (VO-K), and Sounds Help is a
-// submenu (voOpenSoundsHelp). The item names are in voWords (low
-// confidence on what VoiceOver says; Commands keeps the name it had).
+// voOpenHelp opens the VoiceOver Help menu (VO-H). Apple's pages (mchlp2687;
+// the OS X 10.9 guide) name Keyboard Help, Commands Help, Sounds Help and a
+// tutorial but give no list: the six items and their order are low
+// confidence. Online Help, the Quick Start Tutorial (VO-Fn-Command-F8) and
+// the Getting Started Guide (VO-?) leave the browser, as voOSKeys do;
+// Commands opens the Commands menu (VO-H-H), Keyboard Help starts keyboard
+// help (VO-K), and Sounds Help is a submenu (voOpenSoundsHelp). The item
+// names are in voWords (low confidence; Commands keeps the name it had).
 func voOpenHelp(a *announcer) (bool, *string, error) {
 	items := []voItem{
 		{text: voWords["onlineHelp"], name: voWords["onlineHelp"]},
@@ -614,7 +614,7 @@ func voOpenHelp(a *announcer) (bool, *string, error) {
 		{text: voWords["gettingStartedGuide"], name: voWords["gettingStartedGuide"], key: "VO+?"},
 	}
 	return voOpenMenu(a, voHelpMenu, voWords["helpMenu"], []voList{{name: voWords["helpMenu"], items: items}},
-		"Online Help, Quick Start Tutorial (as VO+Fn+Command+F8) and Getting Started Guide (as VO+?) leave the browser, which isn't simulated; Commands opens the Commands menu (as VO+H again does), Keyboard Help starts keyboard help, Sounds Help opens its list of sounds (Return, Space or ArrowRight; ArrowLeft or Escape comes back).")
+		"Online Help, Quick Start Tutorial (as VO+Fn+Command+F8) and Getting Started Guide (as VO+?) leave the browser, which isn't simulated; Commands opens the Commands menu (as VO+H again does), Keyboard Help starts keyboard help, Sounds Help opens its list of sounds (Return, Space or ArrowRight; ArrowLeft comes back, Escape closes).")
 }
 
 // voSoundsHelpSounds are Sounds Help's items, in its order: each sound
@@ -667,11 +667,12 @@ func voOpenSoundsHelp(a *announcer, m *voMenu) string {
 	a.vo.menu = sub
 	voFilter(sub)
 	voSayMenu(a, sub, name, voCount(sub), voSelected(sub))
-	return fmt.Sprintf("VoiceOver opened Sounds Help (%s), the sounds it plays and what each marks: ArrowUp / ArrowDown move through it, typing filters it, Return or Space plays the selected sound, ArrowLeft or Escape goes back to the Help menu. Keys go to it, not the page or NVDA.", voCount(sub))
+	return fmt.Sprintf("VoiceOver opened Sounds Help (%s), the sounds it plays and what each marks: ArrowUp / ArrowDown move through it, typing filters it, Return or Space plays the selected sound, ArrowLeft goes back to the Help menu, Escape closes the menu. Keys go to it, not the page or NVDA.", voCount(sub))
 }
 
-// voCloseSubmenu closes submenu m (ArrowLeft, Escape, Fn-Tab), going back
-// to the menu it was opened from, which says its selected item.
+// voCloseSubmenu closes submenu m (ArrowLeft), going back to the menu it
+// was opened from, which says its selected item. Escape and Fn-Tab close the
+// whole menu instead, as Apple says for the Help menu.
 func voCloseSubmenu(a *announcer, m *voMenu, what string) string {
 	p := m.parent
 	a.vo.menu = p
@@ -809,7 +810,9 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	}
 	if m.kind == voSoundsHelpMenu {
 		sayVO(a, it.sound) // a sound effect: "Mute sound effects" silences it
-		return fmt.Sprintf("%s closed and VoiceOver played the sound %s (%s).", what, it.sound, it.text), nil
+		return fmt.Sprintf("%s closed and %s", what, voSoundPhrase(a,
+			fmt.Sprintf("VoiceOver played the sound %s (%s).", it.sound, it.text),
+			fmt.Sprintf("VoiceOver would play the sound %s (%s), but sound effects are muted, so nothing was heard.", it.sound, it.text))), nil
 	}
 	if m.kind == voHelpMenu && it.name == voWords["onlineHelp"] {
 		return fmt.Sprintf("%s closed: %s", what, voLeavesBrowser(it.name, "Open VoiceOver's online help", voOnlineHelpWhere)), nil

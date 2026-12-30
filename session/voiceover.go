@@ -805,8 +805,8 @@ type voMenu struct {
 	// Item Chooser and Actions menu.
 	kind voMenuKind
 	// parent is the menu a submenu (Sounds Help, vohelp.go) was opened
-	// from, which ArrowLeft, Escape and Fn-Tab go back to; nil for any
-	// other menu.
+	// from, which ArrowLeft goes back to (Escape and Fn-Tab close the
+	// whole menu, as Apple says); nil for any other menu.
 	parent *voMenu
 	// actions are the Actions menu's actions (VO-Command-Space), one for
 	// each item of its one list, done to the element with
@@ -1580,7 +1580,7 @@ func voMenuKey(a *announcer, k key) (string, error) {
 	what := voMenuName(m)
 	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo
 	switch {
-	case m.parent != nil && ((k.base == "Escape" && !mods) || (k.fn && k.base == "Tab") || (k.base == "ArrowLeft" && !mods && !k.shift)):
+	case m.parent != nil && k.base == "ArrowLeft" && !mods && !k.shift:
 		return voCloseSubmenu(a, m, what), nil
 	case m.kind == voHelpMenu && voOnSoundsHelp(m) && (k.base == "Enter" || k.base == "Space" || k.base == "ArrowRight") && !mods && !k.shift:
 		return voOpenSoundsHelp(a, m), nil
@@ -6273,10 +6273,10 @@ var voWords = map[string]string{
 	"notificationsMenu":       "Notifications",
 	"labelField":              "Label",
 
-	// The VoiceOver Help menu's items besides Commands and Keyboard Help, in
-	// Apple's order (mchlp2687: "Online Help, Commands Help, Keyboard Help,
-	// Sounds Help, Quick Start Tutorial and Getting Started Guide";
-	// vohelp.go). Apple prints the names but not what VoiceOver says for
+	// The VoiceOver Help menu's items besides Commands and Keyboard Help.
+	// Apple's pages (mchlp2687; the OS X 10.9 guide) mention Keyboard Help,
+	// Commands Help, Sounds Help and a tutorial but list no items: the set,
+	// the order and the names (vohelp.go) are low confidence, as is what
 	// them: low confidence.
 	"onlineHelp":          "Online Help",
 	"soundsHelp":          "Sounds Help",

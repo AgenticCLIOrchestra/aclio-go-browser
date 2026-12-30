@@ -820,7 +820,7 @@ without doing it, until Escape. VO+H opens VoiceOver's Help menu (Online Help, C
 Keyboard Help, Sounds Help, Quick Start Tutorial, Getting Started Guide:
 Online Help and the last two leave the browser, which isn't simulated; Return,
 Space or ArrowRight on Sounds Help lists the sounds VoiceOver plays, each named
-with what it marks, Return plays one, ArrowLeft or Escape goes back), VO+H twice
+with what it marks, Return plays one, ArrowLeft goes back, Escape closes the menu), VO+H twice
 (or VO+H+H) its Commands menu, VO+Shift+F its Find Commands menu (the
 VO+Command+letter find commands) and VO+N its Notifications menu (the
 notification banners still shown and alerts not closed, then recent live announcements, newest

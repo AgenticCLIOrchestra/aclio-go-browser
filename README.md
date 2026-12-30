@@ -3689,13 +3689,13 @@ kept in one table (`voCommandTable`), medium to low confidence.
   location of the VoiceOver cursor to the bottom of the column"), elsewhere as the character's ("Read the current
   character", "Read the character at the cursor phonetically"); VO+R, VO+R+R, VO+Shift+T and VO+Shift+T+T, which do
   nothing off a table, are always described as the table's. Escape leaves it ("keyboard help off").
-- **VO+H** opens the VoiceOver Help menu ("Help"), its items in Apple's order ([VoiceOver Help
-  menu](https://support.apple.com/guide/voiceover/mchlp2687/mac)): Online Help, Commands (Apple's "Commands Help"),
+- **VO+H** opens the VoiceOver Help menu ("Help"), its six items (set and order low confidence; Apple's [VoiceOver Help
+  menu](https://support.apple.com/guide/voiceover/mchlp2687/mac) page lists none): Online Help, Commands (Apple's "Commands Help"),
   Keyboard Help, Sounds Help, Quick Start Tutorial and Getting Started Guide. Online Help, Quick Start Tutorial (as
   VO+Fn+Command+F8) and Getting Started Guide (as VO+?) take VoiceOver out of the browser, which isn't simulated:
   nothing is said, the cursor stays and the result says so. Commands runs VO+H+H, Keyboard Help VO+K. **Sounds Help** is
-  a submenu (Return, Space or ArrowRight opens it, saying "Sounds Help", its item count and the first item; ArrowLeft,
-  Escape or Fn+Tab goes back): one item for each sound VoiceOver plays here, its name and what it marks ("Boundary:
+  a submenu (Return, Space or ArrowRight opens it, saying "Sounds Help", its item count and the first item; ArrowLeft goes back,
+  Escape or Fn+Tab closes the menu): one item for each sound VoiceOver plays here, its name and what it marks ("Boundary:
   there is no more content in that direction"; not found, blank area, boundary, interact, stop interacting, secure
   character, alert, rotor click, then the Play Tone tones for links, capitals, deletions, attributes, misspellings,
   spaces, indentation, progress, status and rows, the page loading tone and Quick Nav on / off), and Return or Space
