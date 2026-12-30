@@ -441,9 +441,11 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 	}
 	// An unnamed row is never spoken as context, so its state cache is
 	// empty: all its current states are said, no lost ones. An unnamed cell
-	// is spoken as focus enters it (its place, with cell coordinates on), so
-	// its lost state is said.
-	if got, want := NVDAUtteranceList(nil, nil, row(false, "true"), row(true, "false")), [][]string{{"not selected"}, {"pressed"}}; !reflect.DeepEqual(got, want) {
+	// is spoken as focus enters it (its place, with cell coordinates on),
+	// but a lost selection isn't said for it either: event_stateChange
+	// speaks a focus ancestor with OutputReason.CHANGE, and it isn't
+	// FOCUSED, which _processNegativeStates needs for "not selected".
+	if got, want := NVDAUtteranceList(nil, nil, row(false, "true"), row(true, "false")), [][]string{{"pressed"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("unselected: %q, want %q", got, want)
 	}
 	if got, want := NVDAUtteranceList(nil, nil, row(true, "false"), row(false, "false")), [][]string{{"selected"}, {"selected"}}; !reflect.DeepEqual(got, want) {
@@ -454,8 +456,50 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 		fe.Context[1].Name = "Row one"
 		return fe
 	}
-	if got, want := NVDAUtteranceList(nil, nil, named(false), named(true)), [][]string{{"not selected"}, {"not selected"}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("named row unselected: %q, want %q", got, want)
+	if got := NVDAUtteranceList(nil, nil, named(false), named(true)); len(got) != 0 {
+		t.Errorf("named row unselected: %q, want nothing", got)
+	}
+	// Focusable ancestors (a row and a cell with tabindex) aren't FOCUSED
+	// either: still nothing.
+	focusable := func(selected bool) *FocusedElement {
+		fe := named(selected)
+		fe.Context[1].Focusable, fe.Context[2].Focusable = true, true
+		return fe
+	}
+	if got := NVDAUtteranceList(nil, nil, focusable(false), focusable(true)); len(got) != 0 {
+		t.Errorf("focusable row unselected: %q, want nothing", got)
+	}
+	// "not checked" likewise (an ancestor check box unchecked), but a lost
+	// half checked state still says it (#6946, whether focused or not).
+	box := func(checked string) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Edit"), NodeID: 7, Context: []ContextItem{
+			{Role: "checkbox", Name: "Done", Focusable: true, State: AXState{Checked: ptr(checked)}}}}
+	}
+	for _, c := range []struct {
+		from, to string
+		want     [][]string
+	}{
+		{"true", "false", nil},
+		{"false", "true", [][]string{{"checked"}}},
+		{"mixed", "false", [][]string{{"not checked"}}},
+	} {
+		if got := NVDAUtteranceList(nil, nil, box(c.to), box(c.from)); !reflect.DeepEqual(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
+			t.Errorf("ancestor check box %s to %s: %q, want %q", c.from, c.to, got, c.want)
+		}
+	}
+	// VoiceOver's feed doesn't depend on whether they can take focus.
+	for _, c := range []struct{ cur, prev *FocusedElement }{
+		{row(false, "true"), row(true, "false")}, {named(false), named(true)}, {box("false"), box("true")},
+	} {
+		want := Announce(c.cur, c.prev, "")
+		for _, fe := range []*FocusedElement{c.cur, c.prev} {
+			for i := range fe.Context {
+				fe.Context[i].Focusable = !fe.Context[i].Focusable
+			}
+		}
+		if got := Announce(c.cur, c.prev, ""); !reflect.DeepEqual(got, want) {
+			t.Errorf("VoiceOver, focusable flipped: %q, want %q", got, want)
+		}
 	}
 	// The first change stores the cache: a layout row's next change compares
 	// with the states it had, so a lost one is said, until focus moves.
@@ -472,10 +516,10 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 		want      [][]string
 	}{
 		{"tracked, selected", row(true, "false"), row(false, "false"), [][]string{{"selected"}, {"selected"}}},
-		{"tracked, unselected", row(false, "false"), row(true, "false"), [][]string{{"not selected"}, {"not selected"}}},
+		{"tracked, unselected", row(false, "false"), row(true, "false"), nil},
 		{"focus moved", func() *FocusedElement { fe := row(true, "false"); fe.NodeID = 5; return fe }(), row(false, "false"), [][]string{{"Star", "toggle button", "not pressed"}}},
 	} {
-		if got := step(c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+		if got := step(c.cur, c.prev); !reflect.DeepEqual(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}

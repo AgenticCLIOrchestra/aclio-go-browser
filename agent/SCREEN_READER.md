@@ -49,7 +49,9 @@ hear the same things, each in its own words and order (e.g. VoiceOver says
 that isn't checked; NVDA says "not
 checked" where VoiceOver says "unchecked"). NVDA also reads content a live
 region re-inserts with the same text as before, and says "not selected" for an
-item in a list, tree or grid that isn't selected. NVDA says no "selected"
+item in a list, tree or grid that isn't selected and can take focus, as focus
+lands on it or it is deselected while focused (not for a row around the focus,
+nor as the mouse enters it). NVDA says no "selected"
 as focus lands on a selected grid cell or header that is the only one selected
 in its grid (VoiceOver does for a header), and says it when two or more
 are; VoiceOver never says it for a focused grid cell, matching real VoiceOver

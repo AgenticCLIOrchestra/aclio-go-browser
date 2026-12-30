@@ -1112,6 +1112,35 @@ func TestE2ENotSelected(t *testing.T) {
 	if want := []string{"Banana", "not selected", "2 of 3", "Cherry", "not selected", "3 of 3"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("on to Cherry (no aria-selected): NVDA %q, want %q", nvda, want)
 	}
+	// A focused row unselected says "not selected" (a change on the focus,
+	// State.FOCUSED); with focus on a button inside it, the row is a focus
+	// ancestor, not FOCUSED: unselected, nothing, selected again,
+	// "selected" (_processNegativeStates). VoiceOver says nothing of the
+	// changes.
+	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="Inbox"><div role="row" id="r" tabindex="-1" aria-selected="true">'
+		+ '<div role="gridcell"><button id="star">Star</button></div></div></div>';
+		document.getElementById('r').focus()`))
+	heardBoth(t, b, "", time.Second)
+	same := func(got, want []string) bool { return reflect.DeepEqual(got, want) || len(got) == 0 && len(want) == 0 }
+	for _, c := range []struct {
+		label, js string
+		nvda, vo  []string
+	}{
+		{"focused row unselected", `document.getElementById('r').setAttribute('aria-selected', 'false')`, []string{"not selected"}, nil},
+		{"focused row selected", `document.getElementById('r').setAttribute('aria-selected', 'true')`, []string{"selected"}, nil},
+		{"star focused", `document.getElementById('star').focus()`, []string{"Star", "row 1", "column 1", "Star", "button"}, []string{"Star", "button", onIn("button", "table"), buttonHint}},
+		{"row around the focus unselected", `document.getElementById('r').setAttribute('aria-selected', 'false')`, nil, nil},
+		{"row around the focus selected", `document.getElementById('r').setAttribute('aria-selected', 'true')`, []string{"selected"}, nil},
+	} {
+		do(t, b, js(c.js))
+		vo, nvda := heardBoth(t, b, "", time.Second)
+		if !same(nvda, c.nvda) {
+			t.Errorf("%s: NVDA %q, want %q", c.label, nvda, c.nvda)
+		}
+		if !same(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.label, vo, c.vo)
+		}
+	}
 }
 
 // Arrowing between ARIA tabs with a roving tabindex, focus and

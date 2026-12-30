@@ -1561,6 +1561,32 @@ func TestNVDAReportAriaDescription(t *testing.T) {
 	if got, want := Announce(same, nil, ""), []string{"Save", "button", "Save"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver, aria-description equal to the name = %q, want %q", got, want)
 	}
+	// The mouse speaks with OutputReason.MOUSE: no "not selected", focusable
+	// or not, though "not checked" still; and the only selected cell keeps
+	// "selected" (speech's rule dropping it is focus's alone). Its
+	// aria-description as before.
+	for _, c := range []struct {
+		label string
+		fe    *FocusedElement
+		want  []string
+	}{
+		{"unselected row", &FocusedElement{Role: ptr("row"), Name: ptr("Ann"), Description: ptr("Unread"), AXState: AXState{Selected: ptr(false), DescriptionFromAria: true}}, []string{"row", "Unread"}},
+		{"unselected focusable cell", &FocusedElement{Role: ptr("gridcell"), Name: ptr("Ann"), AXState: AXState{Selected: ptr(false)}}, []string{"cell"}},
+		{"unselected option", &FocusedElement{Role: ptr("option"), Name: ptr("Ann"), Unfocusable: true}, []string{"list item"}},
+		{"only selected cell", &FocusedElement{Role: ptr("gridcell"), Name: ptr("Ann"), NVDASelectedCells: 1, AXState: AXState{Selected: ptr(true)}}, []string{"cell", "selected"}},
+		{"unchecked check box", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Ann"), AXState: AXState{Checked: ptr("false")}}, []string{"check box", "not checked"}},
+	} {
+		if got := NVDAMouseObject(nil, nil, c.fe); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("mouse, %s = %q, want %q", c.label, got, c.want)
+		}
+		// VoiceOver's speech doesn't depend on whether it can take focus.
+		want := Announce(c.fe, nil, "")
+		flipped := *c.fe
+		flipped.Unfocusable = !flipped.Unfocusable
+		if got := Announce(&flipped, nil, ""); !reflect.DeepEqual(got, want) {
+			t.Errorf("VoiceOver, %s, focusable flipped = %q, want %q", c.label, got, want)
+		}
+	}
 }
 
 // reportSpellingErrors2: entering an error, NVDA's error sound with the

@@ -445,7 +445,9 @@ func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElemen
 	e := elementOf(obj)
 	r := roleOfNVDA(e)
 	out := appendNonEmpty(nil, objectRoleWordNVDA(loc, e, r))
-	out = append(out, stateWordsNVDA(loc, set, e, r, nvdaFocus)...)
+	// Its states for OutputReason.MOUSE: no "not selected", and a selected
+	// cell keeps "selected" though it is its table's only one.
+	out = append(out, stateWordsNVDA(loc, set, e, r, nvdaMouse)...)
 	// The description is left out, but an aria-description is still read
 	// as an annotation (getObjectPropertiesSpeech's descriptionFrom).
 	if set.ReportAriaDescription && e.state.DescriptionFromAria {
@@ -647,6 +649,7 @@ func stateChangeNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element, 
 		return x
 	}
 	se, sb := silent(e), silent(before)
+	sb.focused = e.focused // the state rules of e as it is now
 	heard = !slices.Equal(stateWordsNVDA(loc, s, se, roleOfNVDA(se), nvdaChange), stateWordsNVDA(loc, s, sb, roleOfNVDA(sb), nvdaChange)) ||
 		deref(e.state.Current) != deref(before.state.Current)
 	last := cachedStatesOf(before.state)
@@ -831,6 +834,11 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		sp.ancestors = NVDAAncestorStates{}
 		return sp
 	}
+	// The element has State.FOCUSED unless its active descendant is NVDA's
+	// focus (Chromium's GetFocus gives the descendant), making it a focus
+	// ancestor: no "not selected" or "not checked" on its change.
+	ad := cur.ActiveDescendant
+	now.focused = ad == nil || ad.Missing || ad.Ignored
 	items, c := changedItemsNVDA(loc, s, now, before, cachedAt(cached, 0))
 	anc.Cached = setCachedAt(cached, 0, c)
 	add(append(nameChangeNVDA(now, before), items...))
@@ -858,6 +866,7 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 			add(items)
 		}
 		a, b := descendantNVDA(cur, ad), descendantNVDA(prev, pad)
+		a.focused = true // NVDA's focus, State.FOCUSED to Chromium
 		items, c := changedItemsNVDA(loc, s, a, b, cachedAt(cached, 0))
 		anc.DescendantCached = setCachedAt(cached, 0, c)
 		add(append(nameChangeNVDA(a, b), items...))
@@ -1016,7 +1025,7 @@ func nvdaDescription(e element) string {
 
 // contextElement is ancestor c as an element.
 func contextElement(c ContextItem) element {
-	return element{role: c.Role, name: c.Name, description: c.Description, nvdaDialogText: c.NVDADialogText, state: c.State, cell: c.TableCell}
+	return element{role: c.Role, name: c.Name, description: c.Description, nvdaDialogText: c.NVDADialogText, state: c.State, cell: c.TableCell, focusable: c.Focusable}
 }
 
 // focusEnteredNVDA is what NVDA does as focus enters ancestor c under s
@@ -1027,7 +1036,8 @@ func contextElement(c ContextItem) element {
 // and its keyboard shortcut (but a list's): its name, its role (its
 // aria-roledescription, if any, spoken even for a named cell; otherwise a
 // named cell's role is left unspoken, as on focus),
-// its states, its description (not one equal to its name, which
+// its states (FOCUSENTERED's: no "not selected", which only focus says),
+// its description (not one equal to its name, which
 // getObjectPropertiesSpeech drops), and for a table cell its place (its row's
 // header text and number, its column's, as they changed since the cell
 // NVDA spoke last, cell, which is updated), then aria-current and details,
@@ -1052,7 +1062,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 	if deref(c.State.RoleDescription) != "" || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (c.Name == "" && !numbered) {
 		out = appendNonEmpty(out, objectRoleWordNVDA(loc, e, r))
 	}
-	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocus)...)
+	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocusEntered)...)
 	// An alert with no description of its own: its message text, its
 	// Dialog overlay's description (nvdaDescription).
 	if d := nvdaDescription(e); (s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria)) && d != c.Name {
@@ -1577,7 +1587,10 @@ const (
 	// nvdaFocus: the element gained focus (OutputReason.FOCUS), and the
 	// speech that uses the same rules.
 	nvdaFocus nvdaReason = iota
-	// nvdaChange: the element changed while focused (OutputReason.CHANGE).
+	// nvdaChange: the element changed while focused, or while focus is
+	// inside it (OutputReason.CHANGE; event_stateChange speaks the focus
+	// and its focus ancestors). Only the focus has State.FOCUSED
+	// (element.focused), which "not selected" and "not checked" need.
 	nvdaChange
 	// nvdaQuery: the user asked for it, NVDA+Tab or NVDA+Numpad5
 	// (OutputReason.QUERY).
@@ -1589,6 +1602,15 @@ const (
 	// which only focus (or a change on the focus) says
 	// (_processNegativeStates leaves it out for caret movement).
 	nvdaSayAll
+	// nvdaFocusEntered: focus moved into the element, an ancestor of the
+	// focus (event_focusEntered, OutputReason.FOCUSENTERED): focus's rules,
+	// but no "not selected"; "not checked" is still said.
+	nvdaFocusEntered
+	// nvdaMouse: the mouse entered the element (OutputReason.MOUSE):
+	// focus's rules, but no "not selected", and a selected cell keeps its
+	// "selected" though it is its table's only one (speech's rule for that
+	// is focus's alone).
+	nvdaMouse
 )
 
 // stateWordsNVDA are e's states as NVDA speaks them for reason, ordered by
@@ -1601,9 +1623,11 @@ const (
 // every link), "modal", "off screen" (e.offscreen), "selected" on any role,
 // "read only" on any role (Chromium's restriction, or its read only by
 // default: readOnlyByDefaultNVDA) and a submenu item's expanded or
-// collapsed state. "not selected" is said only for focus (or a change on
-// the focus), never for a query; "not checked", "not pressed" and "off"
-// are.
+// collapsed state. "not selected" is said only for a focusable object
+// (e.focusable) on focus, or on a change to the focus itself (e.focused),
+// never for a query, focus entering it or the mouse
+// (_processNegativeStates); "not checked" on all but a change to an object
+// that isn't the focus; "not pressed" and "off" always.
 func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole, reason nvdaReason) []string {
 	ss := statesNVDA(loc, set, e, r, reason)
 	out := make([]string, len(ss))
@@ -1644,11 +1668,18 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		// isn't selectable in Chromium, so it keeps SELECTED.
 		onlySelected := reason == nvdaFocus && e.nvdaSelectedCells == 1 && !st.Disabled &&
 			slices.Contains([]string{"TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER"}, r.kind)
+		// _processNegativeStates: negative SELECTED only for an object that
+		// is SELECTABLE and FOCUSABLE (Chromium's focusable state: a grid row
+		// with aria-selected but no tabindex isn't), for focus or a change
+		// on the focus itself (State.FOCUSED; a focus ancestor
+		// event_stateChange speaks never has it). Focus entering it, the
+		// mouse, a query and browse mode leave it out.
+		negative := selectable && e.focusable && (reason == nvdaFocus || change && e.focused)
 		switch {
 		case selected && onlySelected:
 		case selected && (change || query || !selectable || !slices.Contains(silentWhenSelected, r.kind)):
 			add(2, "selected")
-		case !selected && selectable && (reason == nvdaFocus || change) && slices.Contains(negativeWhenNot, r.kind):
+		case !selected && negative && slices.Contains(negativeWhenNot, r.kind):
 			add(2, "not selected")
 		}
 	}
@@ -1690,7 +1721,11 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 			case "mixed":
 				add(6, "half checked")
 			default:
-				add(5, "not checked")
+				// _processNegativeStates: not on a change to an object
+				// that isn't the focus (a focus ancestor).
+				if !change || e.focused {
+					add(5, "not checked")
+				}
 			}
 		}
 	}
@@ -1838,6 +1873,7 @@ func hasStateNVDA(ss []nvdaState, order int) bool {
 // button going from mixed to not pressed says "not checked", and from
 // mixed to pressed "pressed not checked".
 func gainedStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, e, was element) []string {
+	was.focused = e.focused // the rules of e as it is now (State.FOCUSED)
 	before := statesNVDA(loc, s, was, roleOfNVDA(was), nvdaChange)
 	now := statesNVDA(loc, s, e, roleOfNVDA(e), nvdaChange)
 	var ss []nvdaState

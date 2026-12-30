@@ -299,6 +299,15 @@ type FocusedElement struct {
 	// Chromium (IsOffscreen: none of it within the viewport or a box
 	// clipping it, or it has no size).
 	Unfocused, Offscreen bool `json:"-"`
+	// Unfocusable is set by the session for an object NVDA speaks that
+	// can't take focus (object navigation, the mouse): Chromium gives it no
+	// STATE_SYSTEM_FOCUSABLE (only for delegate->IsFocusable()) and NVDA's
+	// ia2Web adds no FOCUSABLE (it does for an xml-roles gridcell). NVDA
+	// then never says "not selected" for it (_processNegativeStates needs
+	// SELECTABLE and FOCUSABLE): a grid row or a mail list's row with
+	// aria-selected but no tabindex. Left unset, the element can take focus,
+	// as the focus can. Not part of the JSON.
+	Unfocusable bool `json:"-"`
 	// LastTableCell is the table cell NVDA last spoke (speech's
 	// _speechState, kept across all its speech, browse mode's too), when
 	// TrackTableCell is set (by the session, see NVDATableCellAfter);
@@ -682,7 +691,10 @@ type ContextItem struct {
 	// Focusable is set when it can take focus (Chromium's focusable
 	// property; STATE_SYSTEM_FOCUSABLE on Windows): NVDA switches to focus
 	// mode on a focused list item, read-only by default as it is, when its
-	// list is focusable (#13221). Not part of the JSON.
+	// list is focusable (#13221), and brailles "not selected" for a
+	// selectable ancestor only when it is (_processNegativeStates). The
+	// session sets it too for an xml-roles gridcell, which ia2Web makes
+	// FOCUSABLE. Not part of the JSON.
 	Focusable bool `json:"-"`
 	// HasFigcaption is set for a figure with a <figcaption> among its own
 	// children: VoiceOver reads it as a figure though it has no name

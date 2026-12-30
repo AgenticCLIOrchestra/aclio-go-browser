@@ -1349,6 +1349,14 @@ type element struct {
 	// focused and offscreen are Chromium's focused and off screen states,
 	// which NVDA speaks only for a query (NVDAReportFocus sets them).
 	focused, offscreen bool
+	// focusable is NVDA's FOCUSABLE state: Chromium's focusable state
+	// (STATE_SYSTEM_FOCUSABLE, delegate->IsFocusable()), or ia2Web's for an
+	// xml-roles gridcell. Set for the focus and an active descendant
+	// (IsLikelyARIAActiveDescendant), from FocusedElement.Unfocusable for an
+	// object NVDA reviews or the mouse enters, and from
+	// ContextItem.Focusable for an ancestor. NVDA says "not selected" only
+	// for a focusable object (statesNVDA).
+	focusable bool
 	// group is set when the VoiceOver cursor is on it as a group it hasn't
 	// interacted with (FocusedElement.VoiceOverGroup).
 	group bool
@@ -1426,6 +1434,7 @@ func elementOf(fe *FocusedElement) element {
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, landmark: fe.VoiceOverGroup && fe.VoiceOverLandmark, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
 		voClickable: fe.VoiceOverClickable, voImage: fe.VoiceOverImageAnnotation,
+		focusable: !fe.Unfocusable,
 	}
 }
 
@@ -1452,6 +1461,9 @@ func descendantOf(ad *ActiveDescendant) element {
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
 		nameFromContents: nameFromContents(ad.NameSources), cell: ad.TableCell,
 		voClickable: ad.VoiceOverClickable,
+		// Chromium makes an active descendant focusable
+		// (AXNode::IsLikelyARIAActiveDescendant).
+		focusable: true,
 	}
 }
 

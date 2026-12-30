@@ -196,6 +196,60 @@ func TestE2EReviewEverywhere(t *testing.T) {
 	})
 }
 
+// Object navigation speaks each object with OutputReason.FOCUS, but NVDA
+// says "not selected" only for one that is SELECTABLE and FOCUSABLE
+// (_processNegativeStates): a row or an option with aria-selected and no
+// tabindex can't take focus (Chromium gives it no STATE_SYSTEM_FOCUSABLE),
+// so it gets none; with tabindex it does, and so does an ARIA grid cell
+// without (ia2Web makes an xml-roles gridcell FOCUSABLE). VoiceOver hears
+// none of NVDA's keys.
+func TestE2ENavigatorSelectable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<div role="grid" aria-label="Inbox">'
+		+ '<div role="row" aria-selected="false"><span role="gridcell" aria-selected="false">Ann</span><span role="gridcell" aria-selected="false" tabindex="-1">Hi</span></div>'
+		+ '<div role="row" tabindex="-1" aria-selected="false"><span role="gridcell">Bo</span></div>'
+		+ '</div>'
+		+ '<div role="listbox" aria-label="Fruit"><div role="option" aria-selected="false">Apple</div><div role="option" tabindex="-1" aria-selected="false">Pear</div></div>'
+		+ '<div role="listbox" aria-label="Veg" tabindex="0" aria-activedescendant="o1"><div role="option" id="o1" aria-selected="false">Leek</div><div role="option" id="o2" aria-selected="false">Kale</div></div>'
+		+ '<input role="combobox" aria-label="Pick" aria-controls="lb" aria-activedescendant="c1">'
+		+ '<div role="listbox" id="lb" aria-label="Pick list"><div role="option" id="c1" aria-selected="false">Fig</div><div role="option" id="c2" aria-selected="false">Plum</div></div>'
+		+ '<span role="GridCell" aria-selected="false">Cy</span>';
+		document.getElementById('start').focus()`))
+	browseStep(t, b)
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Numpad6", []string{"Inbox", "table"}},
+		{"NVDA+Numpad3", []string{"Ann Hi", "row"}},
+		{"NVDA+Numpad3", []string{"Ann", "not selected"}},
+		{"NVDA+Numpad6", []string{"Hi", "not selected"}},
+		{"NVDA+Numpad8", []string{"Ann Hi", "row"}},
+		{"NVDA+Numpad6", []string{"Bo", "row", "not selected"}},
+		{"NVDA+Numpad8", []string{"Inbox", "table"}},
+		{"NVDA+Numpad6", []string{"Fruit", "list"}},
+		{"NVDA+Numpad3", []string{"Apple", "1 of 2"}},
+		{"NVDA+Numpad6", []string{"Pear", "not selected", "2 of 2"}},
+		{"NVDA+Numpad8", []string{"Fruit", "list"}},
+		{"NVDA+Numpad6", []string{"Veg", "list"}},
+		{"NVDA+Numpad3", []string{"Leek", "not selected", "1 of 2"}},
+		{"NVDA+Numpad6", []string{"Kale", "not selected", "2 of 2"}},
+		{"NVDA+Numpad8", []string{"Veg", "list"}},
+		{"NVDA+Numpad6", []string{"Pick", "combo box", "editable", "opens list", "blank"}},
+		{"NVDA+Numpad6", []string{"Pick list", "list"}},
+		{"NVDA+Numpad3", []string{"Fig", "not selected", "1 of 2"}},
+		{"NVDA+Numpad6", []string{"Plum", "not selected", "2 of 2"}},
+		{"NVDA+Numpad8", []string{"Pick list", "list"}},
+		{"NVDA+Numpad6", []string{"Cy"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", s.key, nvda, vo, s.want)
+		}
+	}
+}
+
 // NVDA+Numpad5 and NVDA+Shift+NumpadMinus pressed again
 // (navigatorObject_current, navigatorObject_moveFocus): the navigator
 // object spelled, then copied; the caret moved to the review cursor and its
