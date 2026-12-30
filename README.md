@@ -3001,12 +3001,20 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   it was heard, leaves it where it was. In off and beeps speech mode the first object's speech is dropped (beeps: one
   beep) and the walk stalls, nothing moved; NVDA+X still repeats that speech. It speaks in on-demand mode
   (`speakOnDemand`), in every mode NVDA takes keys in. The foreground window is:
-  - **Chrome's**, on a page: the simulation has none of Chrome's own frame (its toolbar's buttons, tabs) for it but the few object
-    navigation has above the document (Chrome's window, see above), so it reads from the page's document root on (browse mode gives the root no text content;
+  - **Chrome's**, on a page: Chrome's window, as object navigation has it above the document (Chrome's window, see
+    above, and Outside the page / Chrome's own UI): the window ("<title> - Google Chrome", "window"), its tool bar
+    ("tool bar") and the tool bar's controls in tree order (Back and Forward, "unavailable" with no page to go to,
+    Reload, the address bar with its text, the Downloads button once there are downloads, the app menu button
+    "Chrome"), the find bar's field and buttons while it is open, then the client pane (layout, skipped) and the page's
+    document from its root on (browse mode gives the root no text content;
     in focus mode, and review mode entered from it, "<title> document" is followed by the root's text, as
     `getObjectSpeech` reads it: "selected …" for a selection, else the line at the caret, the page's first line,
     "blank" when blank, its child objects' embedded object characters unspoken), as
-    NVDA+Numpad2 walks into it (text leaves are objects too); the result says so.
+    NVDA+Numpad2 walks into it (text leaves are objects too). The navigator object moves to the window's objects as to
+    the page's (NVDA+Numpad5 says the last reached); read to the end, it is on the page's last
+    object, as NVDA+Numpad2 from the window leaves it. Chrome's tab strip and its extensions and profile buttons are
+    not simulated; the result says so. With no page, the window and its tool bar alone. In beeps mode the one beep
+    stands for the window's speech, which NVDA+X repeats.
   - **NVDA's own windows** (its settings dialog and the message boxes it opens, its message windows and Log Viewer,
     Elements List, Find dialog and "0 matches" box, Exit dialog, "Factory Defaults Restored" box, screen curtain
     warning) and Windows' **Open** dialog: the window itself, then its

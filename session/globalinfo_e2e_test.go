@@ -116,9 +116,11 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	if want := []string{nvda[0], edgesOf(t, b, "h1")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Shift+NumpadDecimal pressed twice: NVDA %q, want the place and the navigator object's edges, %q", got, want)
 	}
-	// NVDA+B reads the page's objects (say all over objects, see
-	// TestE2ESpeakForeground); VoiceOver hears nothing of it.
-	if nvda, vo, results := browseStep(t, b, press("NVDA+b")); len(nvda) < 2 || nvda[0] != "Doc" || nvda[1] != "document" || len(vo) != 0 ||
+	// NVDA+B reads Chrome's window, its tool bar, then the page's objects
+	// (say all over objects, see TestE2ESpeakForeground); VoiceOver hears
+	// nothing of it.
+	if nvda, vo, results := browseStep(t, b, press("NVDA+b")); len(nvda) < 3 || nvda[0] != "Doc - Google Chrome" || nvda[1] != "window" || nvda[2] != "tool bar" ||
+		!slices.Contains(nvda, "document") || len(vo) != 0 ||
 		len(results) != 1 || !strings.Contains(results[0], "say all over objects") {
 		t.Errorf("NVDA+B: NVDA %q (VoiceOver %q), results %q", nvda, vo, results)
 	}

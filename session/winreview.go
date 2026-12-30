@@ -611,6 +611,13 @@ func messageTree(a *announcer, m *browseableMsg, key string) *winTree {
 // comes back to Chrome (see returnToDocument), though NVDA+Numpad8 from
 // the document reaches the window.
 func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
+	buf, _ := vbufFor(a)
+	return chromeWindowTreeFor(a, st, buf)
+}
+
+// chromeWindowTreeFor is chromeWindowTree over the page's buffer buf the
+// caller has (nil: none), so the buffer isn't built twice.
+func chromeWindowTreeFor(a *announcer, st *nvdaState, buf *vbuf) *winTree {
 	t := &winTree{key: chromeWindowKey, what: "Chrome's window", focus: -1}
 	title := ""
 	if a.cdp != nil {
@@ -691,7 +698,7 @@ func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 	}
 	pane := t.add(0, &preset.FocusedElement{Role: strPtr("pane"), Name: strPtr("")}, true)
 	doc := &preset.FocusedElement{Role: strPtr("document"), Name: strPtr(title)}
-	if buf, err := vbufFor(a); err == nil && len(buf.nodes) > 0 {
+	if buf != nil && len(buf.nodes) > 0 {
 		if root := slices.IndexFunc(buf.nodes, func(n vbufNode) bool { return n.parent < 0 }); root >= 0 {
 			doc = objectElement(buf, root)
 		}

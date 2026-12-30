@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.453.1] - 2026-12-30
+
+### Fixed
+- NVDA+B (`speakForeground`) on a page now starts at Chrome's window, as NVDA's `globalCommands.script_speakForeground` does (`sayAll.SayAllHandler.readObjects(api.getForegroundObject(), startedFromScript=True)`, the foreground object being Chrome's top-level window, not the document). Before, it started at the page's document root, and its result said the simulation had no objects for Chrome's toolbars and tabs, though `chromeWindowTree` has them and NVDA+Numpad8 from the document reaches them
+  - It reads `chromeWindowTree`'s objects through the same simple walk (`_ObjectsReader.walk`: `simpleFirstChild` / `simpleNext`), each with `OutputReason.SAYALL`: the window ("<title> - Google Chrome", "window": `Role.WINDOW` isn't in `silentRolesOnFocus`), "tool bar", Back and Forward ("unavailable" with no page to go to), Reload, the address bar with its text, the Downloads button once there are downloads, the app menu button "Chrome", the find bar's field and buttons while it is open; then the client pane (layout, skipped) and the page's document and its objects as before, the document's text after "<title> document" in focus mode
+  - The navigator object moves to each object as its speech starts, the toolbar objects included: a key in the same batch leaves it where it was, on a toolbar object too (NVDA+Numpad5 says it); read to the end, it is on the page's last object, as NVDA+Numpad2 from the window leaves it. In beeps mode the one beep and NVDA+X's last speech are the window's. With focus in the address bar, on a toolbar button or in the find bar, NVDA+B reads the same window
+  - With no page, NVDA+B reads the window and its tool bar instead of nothing
+  - The result now says Chrome's tab strip and its extensions and profile buttons are not simulated. VoiceOver is unchanged: NVDA+B is NVDA's own key and never reaches the page
+- Tests: `TestE2ESpeakForeground` expects the window and toolbar before the document, checks a cut-off with the navigator object on Back and the find bar's objects; `TestE2ESpeakForegroundAlert` and `TestE2EGlobalInfoCommands` expect the window first; `TestSpeakForegroundWindows` checks the no-page read
+
 ## [0.453.0] - 2026-12-30
 
 ### Added
@@ -6431,6 +6441,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.453.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.0...v0.453.1
 [0.453.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.5...v0.453.0
 [0.452.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.4...v0.452.5
 [0.452.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.452.3...v0.452.4

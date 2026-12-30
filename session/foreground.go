@@ -45,12 +45,21 @@ import (
 //     buttons. In Chrome the dialog is tab-modal, inside the browser window,
 //     which stays the foreground object: the simulation has none of the
 //     window's other objects.
-//   - otherwise Chrome's window. The simulation has none of Chrome's frame
-//     (toolbars, tabs) for it but the few object navigation has above the
-//     document (winreview.go's chromeWindowTree), which it leaves out: the
-//     walk starts at the page's document root (review.go's simple walk over
-//     the buffer); the navigator object moves to each object read. In
-//     browse mode the root's speech, the root of a browse mode document not
+//   - otherwise Chrome's window (its top-level window, the accParent of
+//     Chromium's root), as winreview.go's chromeWindowTree has it: the
+//     window, "<title> - Google Chrome" (Role.WINDOW isn't silent), its
+//     tool bar and the tool bar's controls in tree order (Back and Forward,
+//     unavailable with no page to go to, Reload, the address bar with its
+//     text, Downloads once the session has downloaded, the app menu button
+//     "Chrome"), the find bar's field and buttons while it is open, then
+//     the client pane, layout, which the simple walk skips, and the page's
+//     document from its root on (review.go's simple walk over the buffer).
+//     The simulation has none of Chrome's other objects (the tab strip, the
+//     toolbar's extensions and profile buttons). The navigator object
+//     moves to each object read, in Chrome's window (winreview.go) or on
+//     the page, left on the page as NVDA+Numpad2 from the window leaves it.
+//     With no page, the window and its tool bar alone. In browse mode the
+//     root's speech, the root of a browse mode document not
 //     passing keys through, has no text content. While keys pass through
 //     (focus mode, or review mode entered from it), getObjectSpeech reads
 //     the root's text content after "<title> document", in the same speech
@@ -102,6 +111,12 @@ type foreground struct {
 	// tree is the window's objects outside the page, whose navigator
 	// object moves with the walk (see winreview.go), nil for none.
 	tree *winTree
+	// inTree, for Chrome's window, is the index in tree of each of objs'
+	// first len(inTree) objects, the window's own, before the page's.
+	inTree []int
+	// rootAt is the page's document root's index in objs (whose speech
+	// rootText follows).
+	rootAt int
 }
 
 // speakForegroundKey is NVDA+B: say all over the foreground window's
@@ -115,9 +130,14 @@ func speakForegroundKey(a *announcer, st *nvdaState) (string, error) {
 		fg.tree = focusedWindowTree(a, st)
 	}
 	if !ok {
-		return "NVDA+B reads every object in the foreground window, Chrome's: there is no page, and the simulation has no objects for Chrome's own window (its toolbars and tabs), so NVDA read nothing. The key didn't reach the page.", nil
+		// No page: Chrome's window and its tool bar, no document.
+		return readObjects(a, st, chromeForeground(a, st, nil)) + " There is no page, so there was no document to read." + chromeUnsimulated + " The key didn't reach the page.", nil
 	}
-	return readObjects(a, st, fg) + " The key didn't reach the page.", nil
+	msg := readObjects(a, st, fg)
+	if fg.buf != nil {
+		msg += chromeUnsimulated
+	}
+	return msg + " The key didn't reach the page.", nil
 }
 
 // foregroundObjects is the foreground window's objects, false when there
@@ -155,11 +175,8 @@ func foregroundObjects(a *announcer, st *nvdaState) (foreground, bool, error) {
 	if err != nil {
 		return foreground{}, false, err
 	}
-	fg := foreground{what: "the page's document", objs: pageObjects(buf), buf: buf}
-	for _, o := range fg.objs {
-		withDialogText(a, o.fe) // an alert's or dialog's message text, as its description
-	}
-	if passingThrough(st) && !st.noDoc && len(fg.objs) > 0 && buf.nodes[fg.objs[0].node].internal == "RootWebArea" {
+	fg := chromeForeground(a, st, buf)
+	if passingThrough(st) && !st.noDoc && fg.rootAt >= 0 && buf.nodes[fg.objs[fg.rootAt].node].internal == "RootWebArea" {
 		// getObjectSpeech drops the root's text content only while browse
 		// mode is on.
 		if text, ok := docTextSpeech(a, buf); ok {
@@ -167,6 +184,42 @@ func foregroundObjects(a *announcer, st *nvdaState) (foreground, bool, error) {
 		}
 	}
 	return fg, true, nil
+}
+
+// chromeUnsimulated is what the result says of Chrome's window's objects
+// the simulation doesn't have.
+const chromeUnsimulated = " Chrome's tab strip and its extensions and profile buttons are not simulated, so NVDA+B didn't read them."
+
+// chromeForeground is Chrome's window's objects in say all order (see
+// above): chromeWindowTree's, walked from the window through
+// simpleFirstChild and simpleNext (the layout client pane skipped), and
+// where the walk reaches the document, the page's objects in buf from its
+// document root on; none of the page's with buf nil (no page).
+func chromeForeground(a *announcer, st *nvdaState, buf *vbuf) foreground {
+	t := chromeWindowTreeFor(a, st, buf)
+	fg := foreground{what: "Chrome's window", buf: buf, tree: t, rootAt: -1}
+	var walk func(i int)
+	walk = func(i int) {
+		if t.objs[i].doc {
+			if buf != nil {
+				if page := pageObjects(buf); len(page) > 0 {
+					fg.rootAt = len(fg.objs)
+					fg.objs = append(fg.objs, page...)
+				}
+			}
+			return
+		}
+		fg.objs = append(fg.objs, fgObject{fe: t.objs[i].fe, node: -1})
+		fg.inTree = append(fg.inTree, i)
+		for c := winSimpleEdgeChild(t, i, false); c >= 0; c = winFindSimpleNext(t, c, false, true, false) {
+			walk(c)
+		}
+	}
+	walk(0)
+	for _, o := range fg.objs[len(fg.inTree):] {
+		withDialogText(a, o.fe) // an alert's or dialog's message text, as its description
+	}
+	return fg
 }
 
 // passingThrough reports whether NVDA's browse mode document passes keys
@@ -187,7 +240,7 @@ func passingThrough(st *nvdaState) bool {
 // content when it has some (rootText), in the same utterance.
 func fgObjectSpeech(st *nvdaState, loc *nvdalocale.Locale, set *preset.NVDASettings, fg foreground, i int) []string {
 	items := sayAllObjectSpeech(st, loc, set, fg.objs[i].fe)
-	if i == 0 && fg.rootText != "" && len(items) > 0 {
+	if i == fg.rootAt && fg.rootText != "" && len(items) > 0 {
 		items = append(items, fg.rootText)
 	}
 	return items
@@ -230,10 +283,23 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 			read, last = read+1, i
 		}
 	})
-	if fg.buf != nil && last >= 0 {
+	switch {
+	case last < 0:
+	case last < len(fg.inTree):
+		// One of Chrome's window's own objects.
+		winSync(a, st, fg.tree)
+		nvdaBrailleAutoTether(a, true)
+		winReviewAt(st, fg.tree, fg.inTree[last]) // api.setNavigatorObject
+	case fg.buf != nil:
+		if fg.inTree != nil {
+			// Into the page from Chrome's window, as NVDA+Numpad2 from it
+			// goes (navToDocument).
+			winSync(a, st, fg.tree)
+			st.winNav.inPage = true
+		}
 		nvdaBrailleAutoTether(a, true)
 		reviewAt(a, st, fg.buf, fg.objs[last].node) // api.setNavigatorObject
-	} else if fg.tree != nil && last >= 0 {
+	case fg.tree != nil:
 		// The n-th look-alike of the object read, by position.
 		lf, n := fg.objs[last].fe, 0
 		for _, o := range fg.objs[:last] {
@@ -252,8 +318,12 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		msg += fmt.Sprintf("; it stopped before the %s object, which has nothing NVDA speaks, so say all never got to the next", ordinalWord(read+1))
 	}
 	msg += "."
-	if fg.buf != nil {
-		msg += " NVDA reads Chrome's whole window; the simulation has no objects for Chrome's own toolbars and tabs (as with object navigation), so it read from the page's document on."
+	if fg.inTree != nil {
+		if fg.buf != nil {
+			msg += " NVDA reads Chrome's whole window: the window, its tool bar's controls (and the find bar's while it is open), then the page's document from its root on."
+		} else {
+			msg += " NVDA read Chrome's window and its tool bar's controls."
+		}
 		if last >= 0 {
 			msg += " The navigator object is on the last object read (NVDA+Numpad5 says it)."
 		}

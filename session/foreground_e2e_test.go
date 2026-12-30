@@ -13,10 +13,25 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
+// chromeWindowSpeech is what NVDA+B says of Chrome's window before the
+// page's document (chromeWindowTree's objects, the client pane skipped):
+// the window, the tool bar, Back (the tab came from about:blank), Forward
+// unavailable, Reload, the address bar with srv's URL, the app menu button.
+func chromeWindowSpeech(title string, srv *httptest.Server) []string {
+	return []string{title + " - Google Chrome", "window", "tool bar",
+		"Back", "button", "Press to go back, context menu to see history",
+		"Forward", "button", "unavailable", "Press to go forward, context menu to see history",
+		"Reload", "button", "Reload this page",
+		"Address and search bar", "edit", "http: slash slash " + strings.TrimPrefix(srv.URL, "http://") + " slash",
+		"Chrome", "menu button", "sub Menu", "Customize and control Google Chrome"}
+}
+
 // NVDA+B (speakForeground) reads the foreground window's objects with say
-// all over objects: on a page, the document's objects from its root on
-// (the simple walk), the navigator object left on the last one; a key in
-// the same batch cuts it off, leaving the navigator where it was; off
+// all over objects: on a page, Chrome's window (the window, its tool bar
+// and the tool bar's controls, the find bar's while it is open), then the
+// document's objects from its root on (the simple walk), the navigator
+// object left on the last one; a key in the same batch cuts it off,
+// leaving the navigator where it was, on the page or a toolbar object; off
 // speech mode says nothing and beeps mode beeps once, the walk stalled;
 // on-demand mode speaks it. In NVDA's own windows, a message box and the
 // Open dialog, their own objects. VoiceOver hears none of it.
@@ -49,12 +64,15 @@ func TestE2ESpeakForeground(t *testing.T) {
 		"table", "row", "H", "column header", "row 1", "column 1", "H", "row", "c", "row 2", "c"}, tail, lastObject)
 	objects := slices.Concat(head, []string{"list", "list item", "1 of 2", "level 1", "bullet", "One", "list item", "2 of 2", "level 1", "bullet", "Two",
 		"table", "row", "H", "column header", "row 1", "H", "row", "c", "row 2", "c"}, tail, lastObject)
+	window := chromeWindowSpeech("Shop", srv)
+	first, objects = slices.Concat(window, first), slices.Concat(window, objects)
 
 	nvda, vo, results := browseStep(t, b, press("NVDA+b"))
 	if !reflect.DeepEqual(nvda, first) || len(vo) != 0 {
 		t.Errorf("NVDA+B on the page: NVDA %q (VoiceOver %q), want %q", nvda, vo, first)
 	}
-	if len(results) != 1 || !strings.Contains(results[0], "say all over objects") || !strings.Contains(results[0], "toolbars and tabs") {
+	if len(results) != 1 || !strings.Contains(results[0], "say all over objects") || !strings.Contains(results[0], "Chrome's window") ||
+		!strings.Contains(results[0], "tab strip and its extensions and profile buttons are not simulated") || strings.Contains(results[0], "toolbars and tabs") {
 		t.Errorf("NVDA+B on the page: results %q", results)
 	}
 	// NVDA+X repeats the last object's speech; the navigator object is on
@@ -91,6 +109,38 @@ func TestE2ESpeakForeground(t *testing.T) {
 	}
 	navigatorOnDocument("NVDA+B cut off")
 
+	// Cut off with the navigator object on a toolbar object (NVDA+Numpad8
+	// from the document to the window, into the tool bar to Back): it
+	// stays there.
+	back := []string{"Back", "button", "Press to go back, context menu to see history"}
+	browseStep(t, b, press("NVDA+Numpad8"), press("NVDA+Numpad2"))
+	if got, _, _ := browseStep(t, b, press("NVDA+Numpad2")); !reflect.DeepEqual(got, back) {
+		t.Fatalf("NVDA+Numpad2 into the tool bar: NVDA %q, want %q", got, back)
+	}
+	do(t, b, press("NVDA+b"), press("Control"))
+	cut, whole = 0, 0
+	for _, s := range TakeAnnouncements(b) {
+		if s.NVDA && s.NVDACutOff {
+			cut++
+		} else if s.NVDA {
+			whole++
+		}
+	}
+	if cut != len(objects) || whole != 0 {
+		t.Errorf("NVDA+B, Control on Back: %d items cut off, %d heard whole; want all %d cut off", cut, whole, len(objects))
+	}
+	if got, vo, _ := browseStep(t, b, press("NVDA+Numpad5")); !reflect.DeepEqual(got, back) || len(vo) != 0 {
+		t.Errorf("NVDA+Numpad5 after NVDA+B cut off on Back: NVDA %q (VoiceOver %q), want %q", got, vo, back)
+	}
+	// Heard whole from there, it leaves the navigator object on the page's
+	// last object, NVDA+Numpad8 going up from it on the page.
+	browseStep(t, b, press("NVDA+b"))
+	if got, _, _ := browseStep(t, b, press("NVDA+Numpad5")); !reflect.DeepEqual(got, lastObject) {
+		t.Errorf("NVDA+Numpad5 after NVDA+B from Back: NVDA %q, want %q", got, lastObject)
+	}
+	browseStep(t, b, press("NVDA+NumpadMinus"))
+	navigatorOnDocument("NVDA+NumpadMinus after NVDA+B from Back")
+
 	// Focus mode: the document root is read with its text content too (it
 	// is dropped only in browse mode): its line at the caret, here the
 	// heading's embedded object character alone, which speaks as nothing
@@ -117,14 +167,28 @@ func TestE2ESpeakForeground(t *testing.T) {
 	if nvda, _, results := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, []string{"(beep)"}) || len(results) != 1 || !strings.Contains(results[0], "beeped once") {
 		t.Errorf("NVDA+B in beeps mode: NVDA %q, results %q", nvda, results)
 	}
-	if got := b.nvda.lastSpeech; !reflect.DeepEqual(got, objects[:2]) {
-		t.Errorf("NVDA+B in beeps mode: last speech %q, want %q", got, objects[:2])
+	if got := b.nvda.lastSpeech; !reflect.DeepEqual(got, window[:2]) {
+		t.Errorf("NVDA+B in beeps mode: last speech %q, want the window's %q", got, window[:2])
 	}
 	browseStep(t, b, press("NVDA+s")) // talk
 	if NVDASpeechMode(b) != preset.NVDASpeechTalk {
 		t.Fatalf("speech mode %q, want talk", NVDASpeechMode(b))
 	}
 	navigatorOnDocument("NVDA+B stalled")
+
+	// The find bar open, focused: its field and buttons after the tool bar's
+	// controls, then the document; the navigator object on the page's last
+	// object. The bar keeps focus.
+	browseStep(t, b, press("Control+F"))
+	nvda, vo, _ = browseStep(t, b, press("NVDA+b"))
+	if at := len(window); len(nvda) <= at+2 || !reflect.DeepEqual(nvda[:at], window) || !reflect.DeepEqual(nvda[at:at+2], []string{"Find", "edit"}) ||
+		!reflect.DeepEqual(nvda[len(nvda)-len(objects)+len(window):], objects[len(window):]) || len(vo) != 0 {
+		t.Errorf("NVDA+B in the find bar: NVDA %q (VoiceOver %q), want the window, the find bar, then the document", nvda, vo)
+	}
+	if got, _, _ := browseStep(t, b, press("NVDA+Numpad5")); !reflect.DeepEqual(got, lastObject) || !findBarFocused(b) {
+		t.Errorf("NVDA+Numpad5 after NVDA+B in the find bar: NVDA %q (find bar focused %v), want %q", got, findBarFocused(b), lastObject)
+	}
+	browseStep(t, b, press("Escape"))
 
 	// NVDA's settings dialog: the dialog, then its controls in order.
 	browseStep(t, b, press("NVDA+Control+k"))
@@ -169,13 +233,18 @@ func TestE2ESpeakForeground(t *testing.T) {
 	// caret after "<title> document", or "selected …" with a selection, in
 	// the root's own utterance (cut off with it, NVDA+X's last speech in
 	// beeps mode).
-	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Greet</title>Hello there <h1>Hi</h1><p>Bye</p>`), "/")
+	greetSrv := pageServer(t, `<!doctype html><title>Greet</title>Hello there <h1>Hi</h1><p>Bye</p>`)
+	b = openAnnouncing(t, greetSrv, "/")
+	greetWindow := chromeWindowSpeech("Greet", greetSrv)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	browse, vo, _ := browseStep(t, b, press("NVDA+b"))
-	if want := []string{"Greet", "document", "Hello there", "Hi", "heading", "level 1", "Hi", "Bye"}; !reflect.DeepEqual(browse, want) || len(vo) != 0 {
+	if want := slices.Concat(greetWindow, []string{"Greet", "document", "Hello there", "Hi", "heading", "level 1", "Hi", "Bye"}); !reflect.DeepEqual(browse, want) || len(vo) != 0 {
 		t.Fatalf("NVDA+B in browse mode: NVDA %q (VoiceOver %q), want the root without its text", browse, vo)
 	}
-	withText := func(text string) []string { return slices.Concat(browse[:2], []string{text}, browse[2:]) }
+	withText := func(text string) []string {
+		at := len(greetWindow) + 2 // after "Greet", "document"
+		return slices.Concat(browse[:at], []string{text}, browse[at:])
+	}
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, withText("Hello there")) || len(vo) != 0 {
 		t.Errorf("NVDA+B in focus mode: NVDA %q (VoiceOver %q), want %q", nvda, vo, withText("Hello there"))
@@ -212,12 +281,13 @@ func TestE2ESpeakForeground(t *testing.T) {
 	if want := len(withText("Hello there")); cut != want || whole != 0 {
 		t.Errorf("NVDA+B, Control in focus mode: %d items cut off, %d heard whole; want all %d cut off", cut, whole, want)
 	}
-	// Beeps mode: one beep, the root's speech with its text the last speech.
+	// Beeps mode: one beep, the window's speech, the first object's, the
+	// last speech.
 	browseStep(t, b, press("NVDA+s"), press("NVDA+s"), press("NVDA+s")) // on-demand, off, beeps
 	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, []string{"(beep)"}) {
 		t.Errorf("NVDA+B in focus mode, beeps mode: NVDA %q", nvda)
 	}
-	if got, want := b.nvda.lastSpeech, withText("Hello there")[:3]; !reflect.DeepEqual(got, want) {
+	if got, want := b.nvda.lastSpeech, greetWindow[:2]; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+B in focus mode, beeps mode: last speech %q, want %q", got, want)
 	}
 	browseStep(t, b, press("NVDA+s")) // talk
@@ -238,7 +308,7 @@ func TestE2ESpeakForegroundAlert(t *testing.T) {
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, []string{"Shop", "document", "alert", "Saved", "Saved"}) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, slices.Concat(chromeWindowSpeech("Shop", srv), []string{"Shop", "document", "alert", "Saved", "Saved"})) || len(vo) != 0 {
 		t.Errorf("NVDA+B: NVDA %q (VoiceOver %q), want the alert's text after it", nvda, vo)
 	}
 	browseStep(t, b, press("NVDA+NumpadMinus"))
