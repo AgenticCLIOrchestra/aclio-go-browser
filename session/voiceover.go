@@ -2851,13 +2851,14 @@ func voFindText(a *announcer, forward bool) (bool, *string, error) {
 
 // voFindMatches is whether node n holds want (lowercased) for VoiceOver's
 // Find field: its text (voNodeText), its description or its control's
-// value, any case. Chrome answers VoiceOver's AXSearchText so
+// value (GetValueForControl: a range's aria-valuetext, else its number; a
+// colour well's percentages), any case. Chrome answers VoiceOver's AXSearchText so
 // (OneShotAccessibilityTreeSearch::Matches in Chromium's
 // one_shot_accessibility_tree_search.cc tests each of GetNodeStrings: the
 // name, the description and GetValueForControl when not empty).
 func voFindMatches(buf *vbuf, n int, want string) bool {
 	f := buf.nodes[n].field
-	for _, s := range []string{voNodeText(buf, n), f.Description, f.Value} {
+	for _, s := range []string{voNodeText(buf, n), f.Description, preset.BrowseControlValue(f)} {
 		if s != "" && strings.Contains(strings.ToLower(s), want) {
 			return true
 		}

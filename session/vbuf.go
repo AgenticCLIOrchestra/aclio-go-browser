@@ -268,6 +268,10 @@ type pageDOM struct {
 	// space collapsed, by backendDOMNodeId: the tree doesn't say where a
 	// description came from (see ariaDescribed).
 	ariaDescription map[int]string
+	// valueText is each element's non-empty aria-valuetext, by backendDOMNodeId:
+	// the tree's value is the number, Chromium's GetValueForControl (what
+	// VoiceOver's Find searches) the text for a range (rangeRoles).
+	valueText map[int]string
 	// brailleRole is each element's non-empty aria-brailleroledescription,
 	// as it is, by backendDOMNodeId: Chromium's IA2 attribute
 	// brailleroledescription (ax_platform_node_base.cc), which NVDA's buffer
@@ -371,7 +375,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{}, brailleRole: map[int]string{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readOnly: map[int]readOnlyDOM{}, popover: map[int]bool{}, ariaDescription: map[int]string{}, valueText: map[int]string{}, brailleRole: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}, canvasFallback: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -476,6 +480,10 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				case name == "aria-description":
 					if d := strings.Join(strings.Fields(value), " "); d != "" {
 						dom.ariaDescription[id] = d
+					}
+				case name == "aria-valuetext":
+					if t := strings.Join(strings.Fields(value), " "); t != "" {
+						dom.valueText[id] = t
 					}
 				case name == "aria-brailleroledescription" && value != "":
 					dom.brailleRole[id] = value
@@ -1015,6 +1023,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	f.Clickable = b.dom.clickable[n.BackendNodeID] && clickAction(f, b.nodes[i].internal) && !axEditable(n)
 	if ax.Value != nil {
 		f.Value = *ax.Value
+	}
+	if t, ok := b.dom.valueText[n.BackendNodeID]; ok && b.voiceOver && f.ValueText == nil && rangeRoles[f.Role] {
+		f.ValueText = &t
 	}
 	if ax.Description != nil {
 		f.Description = *ax.Description
@@ -2219,3 +2230,7 @@ func rendersChildrenNVDA(f preset.BrowseField) bool {
 	return !(f.Editable || f.NameExplicit || f.Role == "listbox" || f.Role == "tree" ||
 		preset.NVDABrowseRole(f) == "COMBOBOX")
 }
+
+// rangeRoles are the roles whose value Chromium gives as aria-valuetext when
+// it is set (AXNode::GetTextForRangeValue).
+var rangeRoles = map[string]bool{"slider": true, "spinbutton": true, "scrollbar": true, "progressbar": true, "meter": true, "separator": true}
