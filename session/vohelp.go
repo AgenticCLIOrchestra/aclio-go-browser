@@ -777,7 +777,7 @@ func voRecordBanner(a *announcer, text string) {
 		return
 	}
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	now := time.Now()
 	voShownBanners(a, now) // the banners gone are forgotten
@@ -871,7 +871,7 @@ func voRecordNotification(a *announcer, text string) {
 		return
 	}
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	a.vo.notifications = append(a.vo.notifications, text)
 	if n := len(a.vo.notifications); n > voNotificationsKept {

@@ -165,18 +165,26 @@ func TestVoiceOverUserCommands(t *testing.T) {
 	if !a.vo.optionKeys || !strings.Contains(msg, "on") || !strings.Contains(msg, "assigns 1 of them") || len(a.said) != 1 || a.said[0].Text != "Option key commands on" || !a.said[0].Own {
 		t.Errorf("VO+Shift+K: %q, said %+v", msg, a.said)
 	}
-	for _, s := range []string{"Option+R", "Alt+R", "Opt+r"} {
+	// "Which option key" is right by default: the right Option key runs the
+	// command, a bare Option (the left key) doesn't.
+	if !strings.Contains(msg, "right Option key") {
+		t.Errorf("VO+Shift+K doesn't name the right Option key: %q", msg)
+	}
+	for _, s := range []string{"RightOption+R", "AltRight+R", "RightOpt+r", "OptionRight+R"} {
 		if u, ok := voOptionKeyCommand(a, parseKey(s), ""); !ok || u.Command != "Open the rotor" {
 			t.Errorf("%s with Option-key commands on: %+v, %v", s, u, ok)
 		}
 	}
-	for _, s := range []string{"Option+Shift+R", "Option+T", "VO+R", "r", "Control+R"} {
+	for _, s := range []string{"Option+R", "Alt+R", "Opt+r", "LeftOption+R", "AltLeft+R", "RightOption+Shift+R", "RightOption+T", "VO+R", "r", "Control+R"} {
 		if _, ok := voOptionKeyCommand(a, parseKey(s), ""); ok {
-			t.Errorf("%s matched Option+R", s)
+			t.Errorf("%s matched Option+R on the right Option key", s)
 		}
 	}
-	if got, _ := voUserDoc(a, parseKey("Alt+R"), ""); got != "Open the rotor" {
-		t.Errorf("keyboard help on Option+R: %q", got)
+	if got, _ := voUserDoc(a, parseKey("RightOption+R"), ""); got != "Open the rotor" {
+		t.Errorf("keyboard help on RightOption+R: %q", got)
+	}
+	if got, ok := voUserDoc(a, parseKey("Alt+R"), ""); ok {
+		t.Errorf("keyboard help on the left Option+R: %q", got)
 	}
 	voToggleOptionKeys(a)
 	if a.vo.optionKeys || a.said[len(a.said)-1].Text != "Option key commands off" {
@@ -252,7 +260,113 @@ func TestVoiceOverUserPunctuationNames(t *testing.T) {
 			t.Errorf("VO key %q not matched", k)
 		}
 	}
-	if _, ok := voOptionKeyCommand(a, parseKey("Option+,"), ""); !ok {
-		t.Error("Option+, not matched")
+	if _, ok := voOptionKeyCommand(a, parseKey("RightOption+,"), ""); !ok {
+		t.Error("RightOption+, not matched")
+	}
+}
+
+// TestVoiceOverOptionKeySide checks Commands > "Which option key": while
+// Option-key commands are on, an assigned Option-key command runs only for
+// the side it picks (right by default; a bare Option+ or Alt+ is the left
+// key), the other side's keys left to the page and NVDA.
+func TestVoiceOverOptionKeySide(t *testing.T) {
+	cmds := []preset.VoiceOverCommandAssignment{{Command: "Open the rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+J"}}
+	right := []string{"RightOption+J", "RightOpt+j", "OptionRight+J", "AltRight+J", "RightAlt+J"}
+	left := []string{"Option+J", "Opt+j", "Alt+J", "LeftOption+J", "LeftOpt+j", "AltLeft+J", "LeftAlt+J"}
+	for _, c := range []struct {
+		which       preset.VoiceOverWhichOptionKey
+		right, left bool
+	}{
+		{"", true, false},
+		{preset.VoiceOverOptionKeyRight, true, false},
+		{preset.VoiceOverOptionKeyLeft, false, true},
+		{preset.VoiceOverOptionKeyEither, true, true},
+	} {
+		a := &announcer{vo: &voState{optionKeys: true}, voCommands: cmds, voCommander: voCommanderSettings{whichOption: c.which}}
+		for _, s := range right {
+			if _, ok := voOptionKeyCommand(a, parseKey(s), ""); ok != c.right {
+				t.Errorf("%q: %s runs the command %v, want %v", c.which, s, ok, c.right)
+			}
+		}
+		for _, s := range left {
+			if _, ok := voOptionKeyCommand(a, parseKey(s), ""); ok != c.left {
+				t.Errorf("%q: %s runs the command %v, want %v", c.which, s, ok, c.left)
+			}
+		}
+		a.vo.optionKeys = false
+		for _, s := range append(right, left...) {
+			if _, ok := voOptionKeyCommand(a, parseKey(s), ""); ok {
+				t.Errorf("%q: %s runs the command with Option-key commands off", c.which, s)
+			}
+		}
+	}
+	// The result of VO+Shift+K names the side.
+	for which, want := range map[preset.VoiceOverWhichOptionKey]string{"": "right Option key", preset.VoiceOverOptionKeyLeft: "left Option key", preset.VoiceOverOptionKeyEither: "either Option key"} {
+		a := &announcer{vo: &voState{}, voCommands: cmds, voCommander: voCommanderSettings{whichOption: which}}
+		if msg := voToggleOptionKeys(a); !strings.Contains(msg, want) {
+			t.Errorf("%q: VO+Shift+K says %q, want %q", which, msg, want)
+		}
+	}
+}
+
+// TestVoiceOverCommanderStart checks Commands > "Also control VoiceOver
+// with": each switch the preset turns on starts VoiceOver's state with its
+// toggle on, the toggles still flip it, and the setters reach a running
+// announcer, its state too.
+func TestVoiceOverCommanderStart(t *testing.T) {
+	b := &Browser{}
+	SetVoiceOverOptionKeyCommands(b, true)
+	SetVoiceOverNumPadCommander(b, true)
+	SetVoiceOverTrackpadCommander(b, true)
+	SetVoiceOverWhichOptionKey(b, preset.VoiceOverOptionKeyEither)
+	want := voCommanderSettings{optionKeys: true, numPad: true, trackpad: true, whichOption: preset.VoiceOverOptionKeyEither}
+	if b.voiceOverCommander != want {
+		t.Fatalf("settings %+v, want %+v", b.voiceOverCommander, want)
+	}
+	a := &announcer{voCommander: b.voiceOverCommander}
+	v := newVOState(a)
+	if !v.optionKeys || !v.numPad || !v.trackpad {
+		t.Errorf("state %+v doesn't start with the switches on", v)
+	}
+	a.vo = v
+	voToggleOptionKeys(a)
+	voToggleNumPad(a, parseKey("VO+Clear"))
+	if a.vo.optionKeys || a.vo.numPad {
+		t.Error("VO+Shift+K / VO+Clear don't turn them off")
+	}
+	// The defaults: all off.
+	if v := newVOState(&announcer{}); v.optionKeys || v.numPad || v.trackpad {
+		t.Errorf("default state %+v", v)
+	}
+	// A running announcer: its settings and state follow.
+	b = &Browser{}
+	b.announcer = &announcer{vo: &voState{}}
+	SetVoiceOverNumPadCommander(b, true)
+	SetVoiceOverOptionKeyCommands(b, true)
+	SetVoiceOverTrackpadCommander(b, true)
+	SetVoiceOverWhichOptionKey(b, preset.VoiceOverOptionKeyLeft)
+	if v := b.announcer.vo; !v.numPad || !v.optionKeys || !v.trackpad || b.announcer.voCommander.whichOption != preset.VoiceOverOptionKeyLeft {
+		t.Errorf("running announcer: state %+v, settings %+v", v, b.announcer.voCommander)
+	}
+}
+
+// A preset's switch on reaches an announcer whose VoiceOver hasn't taken a
+// key yet (no state): its state is made with the switch on; off makes none.
+func TestVoiceOverCommanderBeforeFirstKey(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{}
+	SetVoiceOverOptionKeyCommands(b, false)
+	SetVoiceOverWhichOptionKey(b, preset.VoiceOverOptionKeyRight)
+	if b.announcer.vo != nil {
+		t.Error("switches off made VoiceOver's state")
+	}
+	SetVoiceOverNumPadCommander(b, true)
+	if v := b.announcer.vo; v == nil || !v.numPad || v.optionKeys || v.trackpad {
+		t.Errorf("NumPad on before the first key: state %+v", v)
+	}
+	b.announcer.vo = nil
+	SetVoiceOverOptionKeyCommands(b, true)
+	if _, ok := voOptionKeyCommand(&announcer{vo: b.announcer.vo, voCommands: []preset.VoiceOverCommandAssignment{{Command: "Open the rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+J"}}}, parseKey("RightOption+J"), ""); !ok {
+		t.Error("RightOption+J doesn't run with Option Key on before the first key")
 	}
 }

@@ -26,9 +26,13 @@ import (
 //     assignments, and add your own".
 //   - "Option Key", an Option-key command: it runs while VO-Shift-K ("Turn
 //     the option to control VoiceOver with Option keys on or off", cpvokys01)
-//     has turned Option-key commands on for the session; it then reaches
-//     neither the page nor NVDA. Off, Option keys are the page's (and
-//     NVDA's) as ever.
+//     has turned Option-key commands on for the session (or the preset's
+//     Commands > "Also control VoiceOver with" Option Key started it with
+//     them on, vocommandscategory.go), pressed with the Option key "Which
+//     option key" picks (the right one by default: RightOption+J); it then
+//     reaches neither the page nor NVDA. Off, and the other side's Option
+//     keys while on (Option+J, the left key), are the page's (and NVDA's)
+//     as ever.
 //   - "Trackpad", a modifier with a Trackpad Commander gesture (the
 //     voGesture action's modifier; votrackpad.go): the standard gestures
 //     can't be changed.
@@ -211,10 +215,13 @@ func voShiftArrow(k key) bool {
 }
 
 // voOptionKeyCommand is the assignment of a's User command set for Option
-// key k while Option-key commands are on (VO-Shift-K), and whether there is
-// one.
+// key k while Option-key commands are on (VO-Shift-K, or the preset's
+// "Also control VoiceOver with" Option Key), k's Option being on the side
+// "Which option key" picks (right by default, voOptionSideTakes), and
+// whether there is one. The other side's Option keys have none: they reach
+// the page and NVDA as typed keys.
 func voOptionKeyCommand(a *announcer, k key, chord string) (preset.VoiceOverCommandAssignment, bool) {
-	if a == nil || a.vo == nil || !a.vo.optionKeys || k.vo || !k.alt || chord != "" {
+	if a == nil || a.vo == nil || !a.vo.optionKeys || k.vo || !k.alt || chord != "" || !voOptionSideTakes(a, k) {
 		return preset.VoiceOverCommandAssignment{}, false
 	}
 	return voUserCommand(a, preset.VoiceOverInputOptionKey, k, "")
@@ -334,7 +341,7 @@ func voToggleOptionKeys(a *announcer) string {
 	}
 	if a.vo.optionKeys {
 		sayVOOwn(a, voWords["optionKeysOn"])
-		return fmt.Sprintf("VoiceOver turned Option-key commands on (the words are low confidence: Apple prints none): in every NVDA mode, an assigned Option-key command runs its VoiceOver command and reaches neither the page nor NVDA (%s); VO+Shift+K turns them off.", assigned)
+		return fmt.Sprintf("VoiceOver turned Option-key commands on (the words are low confidence: Apple prints none): in every NVDA mode, an assigned Option-key command %s runs its VoiceOver command and reaches neither the page nor NVDA (%s); VO+Shift+K turns them off.", voOptionSideText(a), assigned)
 	}
 	sayVOOwn(a, voWords["optionKeysOff"])
 	return "VoiceOver turned Option-key commands off: Option keys reach the page and NVDA again."

@@ -776,7 +776,7 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 		}
 	}
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	rememberVoiceOverSpeech(a.vo, kept) // for VO-Z and VO-Shift-C
 	// Detect Languages: VoiceOver's voice changes, before the speech
@@ -3423,6 +3423,15 @@ type key struct {
 	// edits text as macOS does in an editable element (maceditkeys.go) and
 	// is none of Chrome's Windows Alt keys (browserKey).
 	option bool
+	// rightAlt is set when the Alt (Option) key held is the right one,
+	// written RightOption+ (RightOpt+, OptionRight+) or AltRight+
+	// (RightAlt+), pressed as CDP's code AltRight, location 2. A bare Alt+
+	// or Option+, as LeftOption+ and AltLeft+, is the left key (code
+	// AltLeft, location 1), as Playwright presses it: on a Mac keyboard a
+	// plain Option press doesn't say which. Only VoiceOver's "Which option
+	// key" (vocommands.go) looks at it; NVDA, whose gestures name no side,
+	// and the page hear an Alt key either way.
+	rightAlt bool
 }
 
 func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo }
@@ -3520,8 +3529,14 @@ func parseKey(s string) key {
 			k.ctrl = true
 		case "alt":
 			k.alt = true
-		case "option", "opt":
+		case "option", "opt", "leftoption", "leftopt", "optionleft":
 			k.alt, k.option = true, true
+		case "rightoption", "rightopt", "optionright":
+			k.alt, k.option, k.rightAlt = true, true, true
+		case "altleft", "leftalt":
+			k.alt = true
+		case "altright", "rightalt":
+			k.alt, k.rightAlt = true, true
 		case "meta":
 			k.meta = true
 		case "nvda", "insert", "capslock":
@@ -3542,6 +3557,10 @@ func parseKey(s string) key {
 	// menu button: browserkeys.go).
 	if len(parts) == 1 && (strings.EqualFold(k.base, "option") || strings.EqualFold(k.base, "opt")) {
 		k.base, k.option = "Alt", true
+	}
+	// A side's Option alone (LeftOption, RightOption) likewise.
+	if side := optionSide(k.base); len(parts) == 1 && side != "" {
+		k.base, k.option, k.rightAlt = "Alt", true, side == "AltRight"
 	}
 	// A capital letter on its own ("H") is typed with Shift. After another
 	// modifier it is just the key's name, as NVDA and Playwright write them

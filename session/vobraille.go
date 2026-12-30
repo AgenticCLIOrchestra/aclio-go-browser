@@ -987,7 +987,7 @@ func voRecordHistory(a *announcer, text string) {
 		return
 	}
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	vo := a.vo
 	vo.history = append(vo.history, text)
@@ -1347,7 +1347,7 @@ func voShowDisplay(a *announcer, d *voBrailleDisplay) {
 		return
 	}
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	a.vo.historyOpen = false // the display shows this line, not the history
 	follow := d.row.From

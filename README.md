@@ -254,6 +254,10 @@ type Preset struct {
     VoiceOverTrackpadScrollContent bool // Commands > Trackpad Options > "Scroll gesture moves content instead of scroll bar" on: each three-finger flick scrolls the opposite way, threeFingerFlickDown scrolling up (off by default; needs voGesture)
     VoiceOverTrackpadAutoSelect bool // Commands > Trackpad Options > "Automatically select items in lists and tables" on: touch, tap or drag on an option, row or cell of a list box, grid or tree selects it as the finger lifts (only when the cursor is on the item itself, not a control inside it) (off by default, low confidence; needs voGesture)
     VoiceOverTrackpadPauseSpeech bool // Commands > Trackpad Options > "Pause speech when not touching the trackpad" on: a drag's speech is paused as its finger lifts, resumed by the next touch, drag (which pauses it again as it lifts) or twoFingerTap (off by default, low confidence; needs voGesture)
+    VoiceOverOptionKeyCommands bool // Commands > "Also control VoiceOver with" Option Key ("Use an Option key to control VoiceOver") on: the session starts with Option-key commands on, as after VO+Shift+K, which still turns them off and on (off by default)
+    VoiceOverWhichOptionKey preset.VoiceOverWhichOptionKey // Commands > "Which option key": "right" (default, "" too: Apple, "By default, use the right Option key"), "left", "either"; the Option key whose assigned Option-key commands run, the other side's typing as ever
+    VoiceOverNumPadCommander bool // Commands > "Also control VoiceOver with" NumPad ("Use NumPad keys to control VoiceOver") on: the session starts with NumPad Commander on, as after VO+Clear, which still turns it off and on (off by default)
+    VoiceOverTrackpadCommander bool // Commands > "Also control VoiceOver with" Trackpad ("Use trackpad gestures to control VoiceOver") on: the session starts with Trackpad Commander on, as after the VO two-finger rotate clockwise; the VO rotations still turn it off and on (off by default; needs voGesture)
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
@@ -3607,6 +3611,29 @@ From Apple's VoiceOver guide (navigation and general commands):
     (Apple prints no words for it: low confidence, kept in `voWords`). While on, an assigned Option key runs its
     command and reaches neither the page nor NVDA; an unassigned one, and every Option key while off, reaches them
     as before. VO+Shift+K used to be one of the keys that leave the browser.
+    VoiceOver Utility's Commands category sets the same from a preset
+    ([vo2681](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac): "click
+    the Commands category, then select Option Key next to 'Also control VoiceOver with'"):
+    `Preset.VoiceOverOptionKeyCommands` (`session.SetVoiceOverOptionKeyCommands`) starts the session with Option-key
+    commands on, VO+Shift+K still turning them off and on. "Which option key" (`Preset.VoiceOverWhichOptionKey`,
+    `session.SetVoiceOverWhichOptionKey`) picks the side: "right" (the default, "" too; Apple: "By default, use the
+    right Option key"), "left" or "either". While Option-key commands are on, an assigned command runs only for
+    the side it picks. The other side's Option keys reach the page and NVDA as typed keys, as with the commands
+    off, so Left Option+E still types under "right". Apple doesn't say what that key does; on a Mac it keeps its
+    Option meaning, so this is inferred (medium confidence). Keys name a side with `RightOption+J` (`RightOpt+`,
+    `OptionRight+`) or `AltRight+J` (`RightAlt+`), sent as CDP `code` AltRight, `location` 2, and `LeftOption+J`
+    or `AltLeft+J` (code AltLeft, location 1). A bare `Option+J` or `Alt+J` is the left key, as Playwright presses
+    it: on a Mac keyboard a plain Option press doesn't say which side it is, and the left key is the one every
+    keyboard has. So under the default "right", an `optionKey` assignment written `Option+J` is pressed as
+    `RightOption+J`; the assignment's key names no side, and "Which option key" decides. The same category's
+    `Preset.VoiceOverNumPadCommander` (`session.SetVoiceOverNumPadCommander`; "select NumPad next to 'Also
+    control VoiceOver with'") and `Preset.VoiceOverTrackpadCommander` (`session.SetVoiceOverTrackpadCommander`,
+    needs `voGesture`) start the session with NumPad Commander or Trackpad Commander on; VO+Clear and the VO
+    two-finger rotations still turn them off and on. Apple states no default for the three switches, and each
+    is off, as before. The agent's prompt says which are on and which Option key is VoiceOver's. They aren't in
+    Activities, whose categories Apple lists without Commands. NVDA is unchanged: it still hears every Option key
+    VoiceOver doesn't take (with NumPad Commander on, the keypad's keys are VoiceOver's, as after VO+Clear), its
+    gestures don't name a side, and its own gestures (`NVDASettings.Gestures`) are separate.
   - `quickNav` ("Quick Nav"): see User Quick Nav keys under Quick Nav above.
   - `trackpad` ("Trackpad"): a modifier (`Command`, `Option`, `Shift` or `Control`) and a gesture,
     `Command+flickRight`, made by the `voGesture` action with that `modifier` while Trackpad Commander is on. The

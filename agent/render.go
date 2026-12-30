@@ -195,6 +195,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverCommandsGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverCommanderGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := voiceOverQuickNavDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -214,7 +217,7 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypeVOGesture) {
-		text += "\n\n" + fmt.Sprintf(voiceOverGestureGuide, action.TypeVOGesture)
+		text += "\n\n" + fmt.Sprintf(voiceOverGestureGuide, action.TypeVOGesture, voiceOverGestureSwitch(p))
 	}
 	if preset.Allows(p, action.TypeNVDATouch) {
 		text += "\n\n" + fmt.Sprintf(nvdaTouchGuide, action.TypeNVDATouch)
@@ -1087,6 +1090,48 @@ func voiceOverTrackpadDiffGuide(p preset.Preset) string {
 	return "VoiceOver's Trackpad Options here differ from its defaults. " + strings.Join(lines, " ")
 }
 
+// voiceOverOptionKeyState says how Option-key commands start under p
+// (Commands > "Also control VoiceOver with" Option Key) and that VO+Shift+K
+// flips them.
+func voiceOverOptionKeyState(p preset.Preset) string {
+	if p.VoiceOverOptionKeyCommands {
+		return "on from the start here, VoiceOver Utility's Option Key being on; VO+Shift+K turns them off and on"
+	}
+	return "off until VO+Shift+K turns them on"
+}
+
+// voiceOverOptionKeySide says which Option key p's "Which option key"
+// picks, with how to write it, as %-safe text.
+func voiceOverOptionKeySide(p preset.Preset) string {
+	switch p.VoiceOverWhichOptionKey {
+	case preset.VoiceOverOptionKeyLeft:
+		return `the left Option key ("Which option key" is left: write Option+J, LeftOption+J or Alt+J; RightOption+ keys reach the page and NVDA as typed keys)`
+	case preset.VoiceOverOptionKeyEither:
+		return `either Option key ("Which option key" is either: Option+J, LeftOption+J or RightOption+J)`
+	}
+	return `the right Option key ("Which option key" is right, Apple's default: write RightOption+J or AltRight+J; a bare Option+ or Alt+ is the left key, which reaches the page and NVDA as a typed key)`
+}
+
+// voiceOverCommanderGuide says which of VoiceOver Utility's Commands > "Also
+// control VoiceOver with" switches p turns on (all off by default), "" when
+// none.
+func voiceOverCommanderGuide(p preset.Preset) string {
+	var lines []string
+	if p.VoiceOverNumPadCommander {
+		lines = append(lines, `NumPad Commander is on from the start (NumPad): the keypad's keys are VoiceOver's commands, in every NVDA mode, reaching neither NVDA (its numpad review keys included) nor the page, as after VO+Clear, which turns it off and on.`)
+	}
+	if p.VoiceOverOptionKeyCommands {
+		lines = append(lines, `Option-key commands are on from the start (Option Key), as after VO+Shift+K, which turns them off and on: an Option-key command the User command set assigns runs, pressed with `+voiceOverOptionKeySide(p)+`, and reaches neither the page nor NVDA; any other Option key reaches them as before.`)
+	}
+	if p.VoiceOverTrackpadCommander {
+		lines = append(lines, `Trackpad Commander is on from the start (Trackpad): the voGesture action's gestures are VoiceOver's commands without first turning it on; the VO two-finger rotations still turn it off and on.`)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return `VoiceOver Utility's Commands > "Also control VoiceOver with" is set here. ` + strings.Join(lines, " ")
+}
+
 // voiceOverCommandsGuide says which inputs p's VoiceOver User command set
 // (VoiceOverCommands) assigns, "" for the Built-in command set.
 func voiceOverCommandsGuide(p preset.Preset) string {
@@ -1098,7 +1143,7 @@ func voiceOverCommandsGuide(p preset.Preset) string {
 	}
 	kinds := map[preset.VoiceOverCommandInput]string{
 		preset.VoiceOverInputKey:       "the VO key %s runs %q",
-		preset.VoiceOverInputOptionKey: "the Option-key command %s runs %q while VO+Shift+K has turned Option-key commands on",
+		preset.VoiceOverInputOptionKey: "the Option-key command %s runs %q while Option-key commands are on (" + voiceOverOptionKeyState(p) + "), pressed with " + voiceOverOptionKeySide(p),
 		preset.VoiceOverInputQuickNav:  "the Quick Nav key %s runs %q while Quick Nav is on (single-key Quick Nav for a character, arrow-key Quick Nav for arrows)",
 		preset.VoiceOverInputTrackpad:  "the trackpad gesture %s (the voGesture action with that modifier, Trackpad Commander on) runs %q",
 	}
@@ -1642,14 +1687,21 @@ number key stands in for the function key (VO+Fn+4), and Fn with ArrowLeft /
 ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown
 (VO+Fn+ArrowRight is VO+End).`
 
+// voiceOverGestureSwitch says how Trackpad Commander is switched, by whether
+// the preset starts it on.
+func voiceOverGestureSwitch(p preset.Preset) string {
+	if p.VoiceOverTrackpadCommander {
+		return `Trackpad Commander is on from the start, so gestures work at once; "voTwoFingerRotateCounterclockwise" (VO with a two-finger rotate counterclockwise) turns it off ("Trackpad Commander off") and "voTwoFingerRotateClockwise" turns it back on.`
+	}
+	return `Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on"); "voTwoFingerRotateCounterclockwise" turns it off.`
+}
+
 // voiceOverGestureGuide explains the voGesture action (its type filled in),
 // for a preset that allows it.
 const voiceOverGestureGuide = `The %s action makes a VoiceOver trackpad gesture (VoiceOver's Trackpad
 Commander), heard by VoiceOver alone while NVDA is in "Focus" mode, as a VO+
 key: it cuts VoiceOver's speech off and reaches neither NVDA nor the page.
-Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger
-rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on");
-"voTwoFingerRotateCounterclockwise" turns it off. Most gestures are a VO key's
+%s Most gestures are a VO key's
 command, said the same (touch, tap and drag speak the cursor's item, and
 "twoFingerFlickUp" reads from the top): "flickRight" / "flickLeft" VO+ArrowRight /
 VO+ArrowLeft, "doubleTap" or "splitTap" VO+Space, "twoFingerFlickRight" /

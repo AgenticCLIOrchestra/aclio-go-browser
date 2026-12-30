@@ -79,7 +79,7 @@ type voSpeechRotor struct {
 // voSpeechRotorOf is a's speech settings, made the first time.
 func voSpeechRotorOf(a *announcer) *voSpeechRotor {
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	s := &a.vo.speech
 	if !s.set {

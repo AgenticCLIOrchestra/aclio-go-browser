@@ -1279,7 +1279,7 @@ func voKeyAgain(a *announcer, k key, presses int) (bool, *string, error) {
 func voTakeKey(a *announcer) {
 	cutOffVO(a, a.batchFrom, len(a.said))
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	// Only a new document starts the cursor over (attachAnnouncer,
 	// voPageLoad): a same-page link or a pushState route keeps it, and a fragment moves it
@@ -4270,7 +4270,7 @@ func voTreeTextWords(t *voTree, i int, words bool) string {
 // at the web area when its document loads).
 func voCursorOf(a *announcer) *voCursor {
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	if a.vo.cursors == nil {
 		a.vo.cursors = map[any]*voCursor{}

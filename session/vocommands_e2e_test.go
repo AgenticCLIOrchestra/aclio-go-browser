@@ -45,21 +45,22 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 		t.Errorf("VO+Shift+Y: results %q", res)
 	}
 
-	// Option+J: the page's until VO+Shift+K, then VoiceOver's.
+	// Option+J: the page's until VO+Shift+K, then VoiceOver's on the right Option key
+	// (RightOption+J, "Which option key" right by default).
 	if _, vo, _ := browseStep(t, b, press("Option+J")); len(vo) != 0 || len(takePageKeys(t, b)) == 0 {
 		t.Errorf("Option+J with Option-key commands off: VoiceOver %q, or the page didn't get it", vo)
 	}
 	voSteps(t, b, []voKeyStep{
 		{"VO+Shift+K", []string{"Option key commands on"}},
-		{"Option+J", []string{"End", "heading level 2", onPage("heading level 2")}},
+		{"RightOption+J", []string{"End", "heading level 2", onPage("heading level 2")}},
 	})
-	nvda, vo, res := browseStep(t, b, press("Alt+Shift+J"))
+	nvda, vo, res := browseStep(t, b, press("RightOption+Shift+J"))
 	if len(vo) != 0 || len(res) > 0 && strings.Contains(res[0], "User command set") {
-		t.Errorf("Alt+Shift+J, unassigned: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+		t.Errorf("RightOption+Shift+J, unassigned: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
 	}
 	takePageKeys(t, b)
-	if _, _, res := browseStep(t, b, press("Option+J")); len(res) != 1 || !strings.Contains(res[0], `Option-key command for "Find the next heading"`) {
-		t.Errorf("Option+J: results %q", res)
+	if _, _, res := browseStep(t, b, press("RightOption+J")); len(res) != 1 || !strings.Contains(res[0], `Option-key command for "Find the next heading"`) {
+		t.Errorf("RightOption+J: results %q", res)
 	}
 	if got := takePageKeys(t, b); len(got) != 0 {
 		t.Errorf("the page got %q, want nothing", got)
@@ -69,7 +70,7 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	voSteps(t, b, []voKeyStep{
 		{"VO+K", []string{"keyboard help on"}},
 		{"VO+Shift+Y", []string{"Control-Option-Shift-Y", "Find the next button"}},
-		{"Option+J", []string{"Option-J", "Find the next heading"}},
+		{"RightOption+J", []string{"Option-J", "Find the next heading"}},
 		{"Escape", []string{"keyboard help off"}},
 		{"VO+Shift+K", []string{"Option key commands off"}},
 	})
@@ -78,14 +79,15 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	}
 
 	// In NVDA's browse mode an assigned Option key is still VoiceOver's:
-	// Alt+J is not one of NVDA's browse mode keys, so it reaches neither.
+	// Alt+J (RightOption+J, "Which option key" right by default) is not one
+	// of NVDA's browse mode keys, so it reaches neither.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	browseStep(t, b, press("VO+Shift+K"))
-	if _, _, res := browseStep(t, b, press("Option+J")); len(res) != 1 || !strings.Contains(res[0], `Option-key command for "Find the next heading"`) {
-		t.Errorf("Option+J in browse mode: results %q", res)
+	if _, _, res := browseStep(t, b, press("RightOption+J")); len(res) != 1 || !strings.Contains(res[0], `Option-key command for "Find the next heading"`) {
+		t.Errorf("RightOption+J in browse mode: results %q", res)
 	}
 	if got := takePageKeys(t, b); len(got) != 0 {
-		t.Errorf("Option+J in browse mode: the page got %q, want nothing", got)
+		t.Errorf("RightOption+J in browse mode: the page got %q, want nothing", got)
 	}
 	browseStep(t, b, press("VO+Shift+K"))
 	takePageKeys(t, b)

@@ -223,3 +223,51 @@ func TestValidateVoiceOverTrackpadOptions(t *testing.T) {
 		t.Errorf("Trackpad Options off without voGesture: %v", err)
 	}
 }
+
+// TestValidateVoiceOverCommandsCategory checks VoiceOver Utility's Commands
+// category's "Also control VoiceOver with" switches and "Which option key":
+// the switches any value (Trackpad needing the voGesture action), the pop-up
+// "" or one of its three choices, "right" (Apple's default) first, and the
+// side rule each choice makes.
+func TestValidateVoiceOverCommandsCategory(t *testing.T) {
+	p := Blind()
+	p.VoiceOverOptionKeyCommands, p.VoiceOverNumPadCommander, p.VoiceOverTrackpadCommander = true, true, true
+	for _, v := range append(VoiceOverWhichOptionKeySettings(), "") {
+		p.VoiceOverWhichOptionKey = v
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverWhichOptionKey %q: %v", v, err)
+		}
+	}
+	if got := VoiceOverWhichOptionKeySettings(); len(got) != 3 || got[0] != VoiceOverOptionKeyRight || got[1] != VoiceOverOptionKeyLeft || got[2] != VoiceOverOptionKeyEither {
+		t.Errorf("Which option key settings %q, want right, left, either", got)
+	}
+	for _, c := range []struct {
+		w           VoiceOverWhichOptionKey
+		right, left bool
+	}{
+		{"", true, false}, {VoiceOverOptionKeyRight, true, false},
+		{VoiceOverOptionKeyLeft, false, true}, {VoiceOverOptionKeyEither, true, true},
+	} {
+		if c.w.Takes(true) != c.right || c.w.Takes(false) != c.left {
+			t.Errorf("%q takes right %v, left %v; want %v, %v", c.w, c.w.Takes(true), c.w.Takes(false), c.right, c.left)
+		}
+	}
+	p.VoiceOverWhichOptionKey = "Right Option"
+	err := Validate(p)
+	if err == nil || !strings.Contains(err.Error(), `VoiceOverWhichOptionKey: unknown setting "Right Option"`) {
+		t.Errorf("error %v, want the unknown Which option key setting", err)
+	}
+	p.VoiceOverWhichOptionKey = ""
+	p.Actions = slices.DeleteFunc(slices.Clone(p.Actions), func(a action.Type) bool { return a == action.TypeVOGesture })
+	err = Validate(p)
+	if want := "VoiceOverTrackpadCommander needs the voGesture action"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("error %v, want %q", err, want)
+	}
+	if err != nil && (strings.Contains(err.Error(), "VoiceOverOptionKeyCommands") || strings.Contains(err.Error(), "VoiceOverNumPadCommander")) {
+		t.Errorf("error %v: Option Key and NumPad need no gesture", err)
+	}
+	p.VoiceOverTrackpadCommander = false
+	if err := Validate(p); err != nil {
+		t.Errorf("Option Key and NumPad on without voGesture: %v", err)
+	}
+}

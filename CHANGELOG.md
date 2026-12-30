@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.455.0] - 2026-12-30
+
+### Added
+- VoiceOver Utility's Commands category ([commands category](https://support.apple.com/guide/voiceover/commands-category-voe7adb19917/mac), [vo2681](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac)):
+  - "Also control VoiceOver with" switches. Each starts the session with its toggle on; the toggles still turn it off and on:
+    - Option Key ("Use an Option key to control VoiceOver"; `Preset.VoiceOverOptionKeyCommands`, `session.SetVoiceOverOptionKeyCommands`): Option-key commands, as after VO+Shift+K
+    - NumPad ("Use NumPad keys to control VoiceOver"; `Preset.VoiceOverNumPadCommander`, `session.SetVoiceOverNumPadCommander`): NumPad Commander, as after VO+Clear
+    - Trackpad ("Use trackpad gestures to control VoiceOver"; `Preset.VoiceOverTrackpadCommander`, `session.SetVoiceOverTrackpadCommander`, needs `voGesture`): Trackpad Commander, as after the VO two-finger rotate clockwise
+  - Apple states no default for the three switches; each is off, as before
+  - "Which option key" (`Preset.VoiceOverWhichOptionKey`, `session.SetVoiceOverWhichOptionKey`): "right" (Apple: "By default, use the right Option key"; "" too), "left" or "either". While Option-key commands are on, an assigned Option-key command runs only for the side it picks. The other side's Option keys reach the page and NVDA as typed keys, so Left Option+E still types under "right" (Apple doesn't say; inferred, medium confidence). VO+Shift+K's result names the side
+  - `preset.Validate` refuses an unknown "Which option key" and Trackpad Commander without `voGesture`
+  - The agent's prompt says which switches are on and which Option key runs the User command set's Option-key commands. Activities don't include them, as Apple lists no Commands category there
+- Keys can name the Option (Alt) key's side: `RightOption+J` (`RightOpt+`, `OptionRight+`) or `AltRight+J` (`RightAlt+`), sent as CDP `code` AltRight, `location` 2; `LeftOption+J` or `AltLeft+J`, code AltLeft, `location` 1. A bare `Option+` / `Alt+` stays the left key, as Playwright presses it: on a Mac keyboard a plain Option press doesn't say which side it is
+- Tests: `TestValidateVoiceOverCommandsCategory`, `TestVoiceOverOptionKeySide`, `TestVoiceOverCommanderStart`, `TestVoiceOverCommanderBeforeFirstKey`, `TestVoiceOverCommanderInPrompt`; `TestParseKeyVoiceOver` checks the side names and the keys pressed; `TestE2EVoiceOverOptionKeySide` checks right Option+J running the command, left Option+J reaching the page with NVDA's feed unchanged, and "left" and "either"; `TestE2EVoiceOverCommandersFromPreset` checks NumPad and Trackpad Commander on from the setting alone
+
+### Changed
+- With Option-key commands on (VO+Shift+K), a bare `Option+J` / `Alt+J` is now the left Option key, so under the default "Which option key" it reaches the page and NVDA instead of running its command. `RightOption+J` runs it. `TestVoiceOverUserCommands` and `TestE2EVoiceOverUserCommands` press `RightOption+`
+- NVDA is unchanged: it still hears every Option key VoiceOver doesn't take, reads a side's Alt key as Alt, and its own gestures (`NVDASettings.Gestures`) are separate
+
 ## [0.454.0] - 2026-12-30
 
 ### Added
@@ -6465,6 +6484,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.455.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.454.0...v0.455.0
 [0.454.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.2...v0.454.0
 [0.453.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.1...v0.453.2
 [0.453.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.0...v0.453.1

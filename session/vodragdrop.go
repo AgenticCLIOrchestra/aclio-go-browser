@@ -238,7 +238,7 @@ func voDropMarked(a *announcer, cur *voCursor, t *voTree, target int, where voDr
 // number key, which the next key gives (voDropHotSpotKey).
 func voAskDropHotSpot(a *announcer) string {
 	if a.vo == nil {
-		a.vo = &voState{}
+		a.vo = newVOState(a)
 	}
 	a.vo.dropHotSpot = true
 	sayVOOwn(a, voWords["dropHotSpot"])
