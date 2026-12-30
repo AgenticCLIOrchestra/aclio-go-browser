@@ -145,7 +145,7 @@ func firstFocusReady(a *announcer) bool {
 func docLoaded(a *announcer, st *nvdaState, wake bool) {
 	var focus func()
 	if wake {
-		focus = func() { wakeFocus(a) }
+		focus = func() { focusAnew(a) }
 	}
 	docFirstGainFocus(a, st, nil, focus)
 }

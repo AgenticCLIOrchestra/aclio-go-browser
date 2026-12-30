@@ -165,7 +165,7 @@ func firstFocusAfterStart(a *announcer, st *nvdaState) {
 		// simulated (see jsdialog.go), so NVDA says nothing yet.
 	case !firstFocusReady(a):
 		// Still loading (its load gives the first focus) or a blank tab.
-		wakeFocus(a)
+		focusAnew(a)
 	default:
 		docLoaded(a, st, true)
 	}
