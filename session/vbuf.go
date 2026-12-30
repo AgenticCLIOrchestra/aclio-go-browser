@@ -2222,6 +2222,13 @@ func ariaImg(b *vbuf, i int) bool {
 	return len(r) > 0 && (r[0] == "img" || r[0] == "image")
 }
 
+// xmlGridCell reports whether node i's role attribute has gridcell among
+// its words (Chromium's xml-roles), which ia2Web makes FOCUSABLE whatever
+// Chromium says (Ia2Web._get_states).
+func xmlGridCell(b *vbuf, i int) bool {
+	return slices.Contains(strings.Fields(b.dom.xmlRoles[b.nodes[i].ax.BackendNodeID]), "gridcell")
+}
+
 // rendersChildrenNVDA reports whether NVDA's buffer lays out a field's
 // children: gecko_ia2's renderChildren (gecko_ia2.cpp:846-855). It does not
 // for an editable field, a list box, a tree, a combo box, or a field with an

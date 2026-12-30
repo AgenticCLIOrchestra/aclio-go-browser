@@ -177,6 +177,22 @@ func TestE2EFocusEnteredTableCell(t *testing.T) {
 			t.Errorf("VoiceOver %q, want %q", vo, s.vo)
 		}
 	}
+	// A grid cell focus enters with aria-selected="false", though it can
+	// take focus: no "not selected", as event_focusEntered speaks it with
+	// OutputReason.FOCUSENTERED, which _processNegativeStates gives none.
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<div role="grid" aria-label="Mail"><div role="row"><div role="gridcell" tabindex="-1" aria-selected="false"><a href="#x">Open</a></div></div></div>';
+		document.getElementById('start').focus()`))
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	do(t, b, press("Tab"))
+	vo, nvda := heardBoth(t, b, "link", 2*time.Second)
+	if want := []string{"Mail", "table", "Open", "row 1", "column 1", "Open", "link"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("unselected cell entered: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Mail", "table", "1 column, 1 row", "link", "Open", onIn("link", "table"), linkHint}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("unselected cell entered: VoiceOver %q, want %q", vo, want)
+	}
 	// NVDA+Tab on a focused grid says its size, which only a query does
 	// (getPropertiesSpeech's rowCount and columnCount).
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="grid" id="g" tabindex="0" aria-label="Scores">'
@@ -266,6 +282,23 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 	}
 	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
+	}
+
+	// A check box focus enters, not checked: FOCUSENTERED still says "not
+	// checked" (_processNegativeStates restricts it only on a change).
+	// VoiceOver says its name and role.
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<div role="checkbox" tabindex="-1" aria-checked="false" aria-label="Agree"><button>Terms</button></div>';
+		document.getElementById('start').focus()`))
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	do(t, b, press("Tab"))
+	vo, nvda = heardBoth(t, b, buttonHint, 2*time.Second)
+	if want := []string{"Agree", "check box", "not checked", "Terms", "button"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("check box entered: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Agree", "checkbox", "Terms", "button", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("check box entered: VoiceOver %q, want %q", vo, want)
 	}
 
 	// The position of an article of a feed (aria-posinset / aria-setsize)

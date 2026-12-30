@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.453.2] - 2026-12-30
+
+### Fixed
+- NVDA now says "not selected" only where `_processNegativeStates` (`controlTypes/processAndLabelStates.py`) allows it: for an object that is `SELECTABLE` and `FOCUSABLE`, with `OutputReason.FOCUS`, or `CHANGE` on the focused object itself (`State.FOCUSED`); and "not checked" on a change only for the focused object. Before, any unselected list item, tree item, row, cell, header or check box said it for focus or a change. Chromium gives `STATE_SYSTEM_FOCUSABLE` only for `delegate->IsFocusable()` (an active descendant included), and `SELECTABLE` to anything with `aria-selected` that isn't disabled, so a mail list's or data grid's row with `aria-selected` but no `tabindex` never says it in NVDA
+  - A focus ancestor whose state changes (`event_stateChange` speaks it with `CHANGE`, and it isn't `FOCUSED`): a row or cell losing `aria-selected` while focus is on a button inside it says nothing, gaining it still says "selected"; an ancestor check box unchecked says nothing (a lost half checked state still says "not checked", #6946). An element whose active descendant is NVDA's focus is such an ancestor too
+  - An ancestor focus enters (`event_focusEntered`, `OutputReason.FOCUSENTERED`) says no "not selected", though still "not checked"
+  - The mouse with `reportObjectRoleOnMouseEnter` (`OutputReason.MOUSE`) says no "not selected", and keeps "selected" on a table's only selected cell (`speech.py`'s rule dropping it is `FOCUS`'s alone)
+  - Object navigation (`FOCUS`) says no "not selected" for an object that can't take focus: a row or option with `aria-selected` and no `tabindex`. An ARIA grid cell still says it, as `Ia2Web._get_states` makes an xml-roles `gridcell` `FOCUSABLE`; braille's "nsel" follows the same rule for the navigator object and focus ancestors
+  - "not pressed", "off", "not sorted" and the positive states are unchanged. VoiceOver is unchanged
+- Tests: `TestAnnounceNVDAAncestorState` and `TestE2EFocusLayoutRowStates` expect nothing for a row or cell deselected around the focus; new cases in `TestAnnounceNVDASilentStates`, `TestNVDAReportAriaDescription`, `TestE2EFocusEnteredTableCell`, `TestE2EFocusEnteredStates`, `TestE2EMouseTracking` and `TestE2ENotSelected`; `TestE2ENavigatorSelectable` checks object navigation over rows, cells and options with and without `tabindex`. Each checks VoiceOver's feed stays the same
+
 ## [0.453.1] - 2026-12-30
 
 ### Fixed

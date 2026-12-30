@@ -207,8 +207,11 @@ func TestE2EFocusGridCells(t *testing.T) {
 
 // An unnamed row is layout to NVDA: its first state change, focus staying
 // on a cell in it, says all its states; after that NVDA compares with the
-// states it had, so the row being unselected again is said. (A row with
-// text is named by it, so the row here has none.)
+// states it had. The row being unselected says nothing: event_stateChange
+// speaks a focus ancestor with OutputReason.CHANGE, and the row isn't
+// FOCUSED, which _processNegativeStates needs for "not selected"; selected
+// again, it says "selected". (A row with text is named by it, so the row
+// here has none.) VoiceOver says nothing of it.
 func TestE2EFocusLayoutRowStates(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -222,12 +225,16 @@ func TestE2EFocusLayoutRowStates(t *testing.T) {
 		want     []string
 	}{
 		{"true", []string{"selected"}},
-		{"false", []string{"not selected"}},
+		{"false", nil},
 		{"true", []string{"selected"}},
 	} {
 		do(t, b, js(`document.getElementById('r').setAttribute('aria-selected', '`+c.selected+`')`))
-		if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, c.want) {
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(nvda, c.want) && (len(nvda) != 0 || len(c.want) != 0) {
 			t.Errorf("aria-selected=%s: NVDA %q, want %q", c.selected, nvda, c.want)
+		}
+		if len(vo) != 0 {
+			t.Errorf("aria-selected=%s: VoiceOver %q, want nothing", c.selected, vo)
 		}
 	}
 }

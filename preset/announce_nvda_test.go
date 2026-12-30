@@ -776,6 +776,59 @@ func TestAnnounceNVDASilentStates(t *testing.T) {
 			t.Errorf("enabled %s, selected %v: %q, want %q", c.role, c.selected != nil && *c.selected, got, c.want)
 		}
 	}
+	// One that can't take focus (an object NVDA reviews: a grid row or an
+	// option with no tabindex) is SELECTABLE but not FOCUSABLE: no "not
+	// selected" (_processNegativeStates needs both), its other states as
+	// before. VoiceOver's speech doesn't depend on it.
+	for _, c := range []struct {
+		role     string
+		selected *bool
+		checked  *string
+		want     []string
+	}{
+		{"option", nil, nil, []string{"Pear"}},
+		{"option", ptr(false), nil, []string{"Pear"}},
+		{"option", ptr(true), nil, []string{"Pear"}},
+		{"treeitem", ptr(false), nil, []string{"Pear"}},
+		{"row", ptr(false), nil, []string{"Pear", "row"}},
+		{"row", ptr(true), nil, []string{"Pear", "row"}},
+		{"gridcell", ptr(false), nil, []string{"Pear"}},
+		{"gridcell", ptr(true), nil, []string{"Pear", "selected"}},
+		{"columnheader", ptr(false), nil, []string{"Pear", "column header"}},
+		{"checkbox", ptr(false), ptr("false"), []string{"Pear", "check box", "not checked"}},
+	} {
+		fe := &FocusedElement{Role: ptr(c.role), Name: ptr("Pear"), NodeID: 32, Unfocusable: true, AXState: AXState{Selected: c.selected, Checked: c.checked}}
+		if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("unfocusable %s, selected %v: %q, want %q", c.role, c.selected != nil && *c.selected, got, c.want)
+		}
+		want := Announce(fe, nil, "")
+		fe.Unfocusable = false
+		if got := Announce(fe, nil, ""); !reflect.DeepEqual(got, want) {
+			t.Errorf("VoiceOver, %s focusable: %q, want %q", c.role, got, want)
+		}
+	}
+	// A change on the focus itself (State.FOCUSED) says "not selected" and
+	// "not checked"; on an element whose active descendant is NVDA's focus,
+	// a focus ancestor then, neither.
+	item := func(selected bool, checked string) *FocusedElement {
+		return &FocusedElement{Role: ptr("treeitem"), Name: ptr("Pear"), NodeID: 33, AXState: AXState{Selected: ptr(selected), Checked: ptr(checked)}}
+	}
+	if got, want := AnnounceNVDA(nil, nil, item(false, "false"), item(true, "true")), []string{"not selected", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focused item unselected: %q, want %q", got, want)
+	}
+	withCell := func(selected, cellSelected bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("row"), Name: ptr("Pear"), NodeID: 34, AXState: AXState{Selected: ptr(selected)},
+			ActiveDescendant: &ActiveDescendant{NodeID: 35, Role: ptr("gridcell"), Name: ptr("Ripe"), AXState: AXState{Selected: ptr(cellSelected)}}}
+	}
+	if got := AnnounceNVDA(nil, nil, withCell(false, true), withCell(true, true)); len(got) != 0 {
+		t.Errorf("row around its active cell unselected: %q, want nothing", got)
+	}
+	if got, want := AnnounceNVDA(nil, nil, withCell(true, true), withCell(false, true)), []string{"selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("row around its active cell selected: %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, withCell(true, false), withCell(true, true)), []string{"not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("active cell unselected: %q, want %q", got, want)
+	}
 }
 
 // Groups around an active descendant (inside the focused element) are

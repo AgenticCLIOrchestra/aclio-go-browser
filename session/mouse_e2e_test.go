@@ -199,6 +199,37 @@ func TestE2EMouseTracking(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, hover("h2")); !reflect.DeepEqual(nvda, []string{"Search"}) {
 		t.Errorf("audio coordinates off: NVDA %q", nvda)
 	}
+
+	// With reportObjectRoleOnMouseEnter, an object the pointer enters is
+	// spoken with OutputReason.MOUSE: no "not selected" for a cell that can
+	// take focus, "selected" kept on its table's only selected cell (the
+	// rule dropping it is focus's alone), "not checked" still. VoiceOver's
+	// words for the same hovers are as before.
+	set.ReportObjectRoleOnMouseEnter = true
+	SetNVDASettings(b, &set)
+	if _, err := b.active.Evaluate(`() => document.body.insertAdjacentHTML('beforeend', '<div role="grid" aria-label="People"><div role="row">'
+		+ '<div role="gridcell" id="mc" tabindex="-1" aria-selected="false">Cy</div><div role="gridcell" id="ms" tabindex="-1" aria-selected="true">Di</div></div></div>'
+		+ '<div role="checkbox" id="mb" tabindex="0" aria-checked="false">Agree</div>')`); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	for _, s := range []struct {
+		sel      string
+		nvda, vo []string
+	}{
+		{"#mc", []string{"cell", "Cy"}, []string{"Cy", "column 1 of 2"}},
+		{"#ms", []string{"cell", "selected", "Di"}, []string{"Di", "selected", "column 2 of 2"}},
+		{"#mb", []string{"check box", "not checked", "Agree"}, []string{"Agree", "unchecked", "checkbox"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, hover(s.sel))
+		if !reflect.DeepEqual(nvda, s.nvda) {
+			t.Errorf("hover %s, role on mouse enter: NVDA %q, want %q", s.sel, nvda, s.nvda)
+		}
+		if !reflect.DeepEqual(vo, s.vo) {
+			t.Errorf("hover %s: VoiceOver %q, want %q", s.sel, vo, s.vo)
+		}
+	}
 }
 
 // audioCoordinatesAt is NVDA's beep for the pointer at the middle of sel
