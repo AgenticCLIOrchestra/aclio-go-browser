@@ -196,7 +196,7 @@ const chromeUnsimulated = " Chrome's tab strip and its extensions and profile bu
 // where the walk reaches the document, the page's objects in buf from its
 // document root on; none of the page's with buf nil (no page).
 func chromeForeground(a *announcer, st *nvdaState, buf *vbuf) foreground {
-	t := chromeWindowTree(a, st)
+	t := chromeWindowTreeFor(a, st, buf)
 	fg := foreground{what: "Chrome's window", buf: buf, tree: t, rootAt: -1}
 	var walk func(i int)
 	walk = func(i int) {
@@ -322,7 +322,7 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		if fg.buf != nil {
 			msg += " NVDA reads Chrome's whole window: the window, its tool bar's controls (and the find bar's while it is open), then the page's document from its root on."
 		} else {
-			msg += " NVDA read Chrome's window and its tool bar's controls (and the find bar's while it is open)."
+			msg += " NVDA read Chrome's window and its tool bar's controls."
 		}
 		if last >= 0 {
 			msg += " The navigator object is on the last object read (NVDA+Numpad5 says it)."
