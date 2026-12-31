@@ -969,8 +969,10 @@ func findSearch(b *Browser, a *announcer, fb *findBar, back bool) error {
 // NSAccessibilityPriorityMedium (ax_platform_node_mac.mm's
 // PostAnnouncementNotification), so it is queued after what VoiceOver is
 // saying (its typing echo), cutting nothing off, and kept for its
-// Notifications menu (voRecordNotification), as ariaNotify's polite
-// announcement is (arianotify.go). With VoiceOver's "Enable Web
+// Notifications menu (voRecordNotification). ariaNotify's normal
+// announcement, at the same priority, is dropped while VoiceOver speaks
+// (arianotify.go); whether VoiceOver drops the count during its typing echo
+// too isn't measured for Chrome's find bar, so it stays queued. With VoiceOver's "Enable Web
 // Announcements" off (VoiceOverWebAnnouncementsOff) it isn't spoken: the
 // label is browser UI, not web content, so that the setting silences it is
 // a choice of low confidence, made so that one setting silences all of

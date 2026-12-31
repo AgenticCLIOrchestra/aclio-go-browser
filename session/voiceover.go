@@ -227,6 +227,10 @@ type voState struct {
 	// notifications are VoiceOver's recent announcements (live regions,
 	// ariaNotify), oldest first, for its Notifications menu (VO-N).
 	notifications []string
+	// dropped are the announcements VoiceOver dropped in the action being
+	// performed, for its result: a normal ariaNotify while it was speaking,
+	// a polite live region during a Read All (voDrop, interrupt.go).
+	dropped []string
 	// banners are the macOS banners of the page's web notifications
 	// (notifications.go), oldest first, each with when it goes away: the
 	// Notifications menu lists those still shown. Alerts are among them

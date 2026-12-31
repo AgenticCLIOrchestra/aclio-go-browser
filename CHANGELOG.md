@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.457.1] - 2026-12-31
+
+### Fixed
+- VoiceOver drops a normal-priority `ariaNotify` (Chrome's `NSAccessibilityPriorityMedium`, `interrupt` alone included) that comes while it still has speech in the batch not cut off: a Read All, focus speech, a hint. It says nothing for it, VO+N doesn't list it (nor its braille history), and the action's result says "VoiceOver dropped …", as nothing on macOS signals the drop. Silent, VoiceOver speaks it as before; `priority: "high"` still cuts off and is spoken. So after Tab, `ariaNotify('x')` is NVDA's alone, and of two normal calls in a row VoiceOver says only the first. Medium confidence: [AccessKit #852](https://github.com/AccessKit/accesskit/issues/852) (macOS 27.0.1): "VoiceOver drops a medium-priority announcement that arrives while it is speaking", a native `NSButton`'s too; macOS has no priority that waits behind current speech
+- VoiceOver drops a polite live region's change during a Read All still being said in the batch (VO+A, VO+B, the page's auto-speak), in the same way. Medium confidence: [Adrian Roselli](http://adrianroselli.com/2026/01/live-region-support.html) found with Safari that "aria-live=\"polite\" is not announced during read-all (Ctrl + Opt + A)"; Chrome hands VoiceOver the same native `kAXLiveRegionChangedNotification`, untested. Assertive regions and alerts still cut off and are spoken, polite live text given with an expanded or collapsed change is still heard, and a polite region outside a Read All still queues
+- Before, both were said as queued, cutting nothing off. The README ("ariaNotify", "VoiceOver's cut-off speech") and the agent prompt say so now. NVDA is unchanged: it speaks every `ariaNotify` and live region by its own rules
+- Tests: `TestAriaNotifyVoiceOverMedium`, `TestVoiceOverLiveDroppedDuringReadAll`; `TestE2EAriaNotify` checks Tab then `ariaNotify('x')` dropped by VoiceOver (with the result saying so and VO+N not listing it) and `priority: 'high'` spoken, cutting the focus speech off; `TestE2EVoiceOverSpeechCutOff` checks VO+A then a polite region update dropped by VoiceOver, NVDA speaking it, and an assertive one still cutting the Read All off
+
 ## [0.457.0] - 2026-12-31
 
 ### Added
@@ -6510,6 +6518,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.457.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.0...v0.457.1
 [0.457.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.1...v0.457.0
 [0.456.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.0...v0.456.1
 [0.456.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.455.1...v0.456.0

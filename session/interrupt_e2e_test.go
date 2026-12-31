@@ -314,6 +314,41 @@ func TestE2EVoiceOverSpeechCutOff(t *testing.T) {
 	vo, _ = heard(js(`document.getElementById('two').focus(); setTimeout(() => document.getElementById('po').textContent = 'Saved', 0)`))
 	expect("polite", vo, nil, []string{"Two", "Saved"})
 
+	// During a Read All (VO+A) of the same batch, VoiceOver drops a polite
+	// region's change: it says nothing for it, and the result says so. NVDA,
+	// which VO+A never reaches, speaks it as before. An assertive one still
+	// cuts the Read All off and is spoken.
+	from()
+	p := Perform(b, []action.Action{press("VO+A"), js(`setTimeout(() => document.getElementById('po').textContent = 'Queued', 0)`)})
+	readAll := TakeAnnouncements(b)
+	vo, nvda = map[string]bool{}, map[string]bool{}
+	for _, a := range readAll {
+		if a.VoiceOver {
+			vo[a.Text] = vo[a.Text] || a.VoiceOverCutOff
+		}
+		if a.NVDA {
+			nvda[a.Text] = nvda[a.Text] || a.NVDACutOff
+		}
+	}
+	if _, ok := vo["Queued"]; ok || len(vo) == 0 {
+		t.Errorf("VO+A, polite: VoiceOver %v, want its Read All without Queued", vo)
+	}
+	for s, c := range vo {
+		if c {
+			t.Errorf("VO+A, polite: VoiceOver's %q cut off (all: %v)", s, vo)
+		}
+	}
+	expect("VO+A, polite: NVDA", nvda, nil, []string{"Queued"})
+	if len(nvda) != 1 {
+		t.Errorf("VO+A, polite: NVDA %v, want Queued alone", nvda)
+	}
+	if r := p[1].Result; r == nil || !strings.Contains(*r, `VoiceOver dropped "Queued"`) {
+		t.Errorf("VO+A, polite: result %v, want it to say VoiceOver dropped Queued", r)
+	}
+	from()
+	vo, _ = heard(press("VO+A"), js(`setTimeout(() => document.getElementById('as').textContent = 'Failed', 0)`))
+	expect("VO+A, assertive", vo, []string{"Start"}, []string{"Failed"})
+
 	// Typing: each key cuts off the echo of the one before.
 	do(t, b, js(`document.getElementById('n').focus()`))
 	TakeAnnouncements(b)

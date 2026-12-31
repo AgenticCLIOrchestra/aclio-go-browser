@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -62,7 +63,16 @@ import (
 //   - Focus landing on another element cuts off all it was still saying.
 //   - An assertive live region (an alert's too) cuts off all it was saying;
 //     a polite one is queued, and cuts nothing off but the speech for an
-//     expanded change it came with (below). This is VoiceOver's own
+//     expanded change it came with (below), except during a Read All still
+//     being said in the batch (VO-A, VO-B, the page's auto-speak:
+//     voStillReading), which VoiceOver doesn't break for it: the polite
+//     region is dropped, unsaid and kept out of VO-N (voDrop). Medium
+//     confidence: Adrian Roselli found "aria-live="polite" is not announced
+//     during read-all (Ctrl + Opt + A)" with Safari
+//     (http://adrianroselli.com/2026/01/live-region-support.html), and
+//     Chrome hands VoiceOver the same native notification WebKit does;
+//     nobody has tested Chrome. Outside a Read All a polite region still
+//     queues. This is VoiceOver's own
 //     reading of the region's AXARIALive, at lower confidence: in an
 //     ordinary Chrome window Chromium posts the native
 //     kAXLiveRegionChangedNotification on the changed node, 20 ms later
@@ -81,9 +91,17 @@ import (
 //     expansion isn't marked.
 //   - An ariaNotify with priority "high" is an announcement at
 //     NSAccessibilityPriorityHigh and cuts off all it was saying; a normal
-//     one (NSAccessibilityPriorityMedium) is queued, and cuts nothing off.
-//     Chromium doesn't read interrupt on macOS, so "all" or "pending" alone
-//     queues.
+//     one (NSAccessibilityPriorityMedium) cuts nothing off, and is dropped
+//     while VoiceOver still has speech in the batch not cut off (a Read
+//     All, focus speech, a hint: voSpeaking), spoken only when VoiceOver is
+//     silent. macOS has no priority that waits behind current speech: "VoiceOver
+//     drops a medium-priority announcement that arrives while it is
+//     speaking", a native NSButton's in exactly the same case, delays not
+//     helping, nothing signalling the drop
+//     (https://github.com/AccessKit/accesskit/issues/852, macOS 27.0.1).
+//     The dropped one is unsaid and kept out of VO-N (voDrop). Medium
+//     confidence. Chromium doesn't read interrupt on macOS, so "all" or
+//     "pending" alone is Medium too.
 //
 // Both are BrowserAccessibilityManagerMac's (FireGeneratedEvent's
 // LIVE_REGION_CHANGED and ALERT, FireAriaNotificationEvent):
@@ -126,6 +144,7 @@ func startBatch(a *announcer) {
 	}
 	if a.vo != nil {
 		a.vo.reading = nil // a Read All before the batch was heard (vosection.go)
+		a.vo.dropped = nil
 	}
 }
 
@@ -843,6 +862,57 @@ func voCutsSpeech(k key) bool {
 // region no priority) comes, VoiceOver listening. Call it with a.mu held.
 func voHighPriority(a *announcer) {
 	cutOffVO(a, a.batchFrom, len(a.said))
+}
+
+// voSpeaking reports whether VoiceOver still has speech in the batch that
+// isn't cut off (voCuttable, not VoiceOverCutOff): a Read All, focus speech,
+// a hint, an echo. An announcement at NSAccessibilityPriorityMedium (a
+// normal ariaNotify) arriving then is dropped: macOS has no priority that
+// waits behind current speech (https://github.com/AccessKit/accesskit/issues/852).
+// Call it with a.mu held.
+func voSpeaking(a *announcer) bool {
+	if !a.batching {
+		return false
+	}
+	for i := len(a.said) - 1; i >= max(a.batchFrom, 0); i-- {
+		if voCuttable(a.said[i]) && !a.said[i].VoiceOverCutOff {
+			return true
+		}
+	}
+	return false
+}
+
+// voDrop records text, an announcement VoiceOver dropped while speaking:
+// it says nothing for it and, never having heard it, keeps it out of its
+// Notifications menu (VO-N) and braille history (Apple says nothing of
+// this: the safe choice). The action's result says so
+// (voDroppedReported). Call it with a.mu held.
+func voDrop(a *announcer, text string) {
+	if a.vo == nil {
+		a.vo = newVOState(a)
+	}
+	a.vo.dropped = append(a.vo.dropped, text)
+}
+
+// voDroppedReported says which announcements VoiceOver dropped in the
+// action just performed, nil for none.
+func voDroppedReported(b *Browser) *string {
+	a := b.announcer
+	if a == nil {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo == nil || len(a.vo.dropped) == 0 {
+		return nil
+	}
+	quoted := make([]string, len(a.vo.dropped))
+	for i, t := range a.vo.dropped {
+		quoted[i] = strconv.Quote(t)
+	}
+	a.vo.dropped = nil
+	msg := "VoiceOver dropped " + strings.Join(quoted, ", ") + ": it came while VoiceOver was still speaking, at a priority that doesn't interrupt (a normal-priority ariaNotify, or a polite live region during Read All), so VoiceOver didn't say it and it isn't in VoiceOver's Notifications menu (VO-N)."
+	return &msg
 }
 
 // noteFocusSpeech records that a.said[from:] is what focus on element node

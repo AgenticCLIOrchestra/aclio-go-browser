@@ -653,3 +653,35 @@ func TestNVDAValidationMessage(t *testing.T) {
 		}
 	})
 }
+
+// A polite live region VoiceOver would say is dropped during a Read All
+// still being said in the batch; not an assertive one, nor one given with an
+// expanded change, nor one outside a Read All or after it was cut off.
+func TestVoiceOverLiveDroppedDuringReadAll(t *testing.T) {
+	reading := func(cut bool) *announcer {
+		a := &announcer{batching: true, said: []preset.Announcement{
+			{Text: "Heading level 1, Welcome", VoiceOver: true},
+			{Text: "Some text", VoiceOver: true, VoiceOverCutOff: cut},
+		}}
+		a.vo = newVOState(a)
+		a.vo.reading = &voReading{from: 0, to: 2, ids: []string{"1", "2"}}
+		return a
+	}
+	for _, c := range []struct {
+		name       string
+		a          *announcer
+		politeness string
+		cutsChange bool
+		want       bool
+	}{
+		{"polite during Read All", reading(false), "polite", false, true},
+		{"assertive during Read All", reading(false), "assertive", false, false},
+		{"polite with an expanded change", reading(false), "polite", true, false},
+		{"polite after the Read All was cut off", reading(true), "polite", false, false},
+		{"polite outside a Read All", &announcer{batching: true, said: []preset.Announcement{{Text: "Save, button", VoiceOver: true}}}, "polite", false, false},
+	} {
+		if got := voDropsLive(c.a, c.politeness, c.cutsChange); got != c.want {
+			t.Errorf("%s: dropped %v, want %v", c.name, got, c.want)
+		}
+	}
+}

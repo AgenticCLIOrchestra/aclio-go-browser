@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,9 @@ import (
 // which goes on; priority "high" goes after the say all's chunk being said,
 // a normal one after the chunks buffered. VoiceOver cuts off for priority
 // "high" only: Chrome on macOS doesn't read interrupt
-// (BrowserAccessibilityManagerMac::FireAriaNotificationEvent).
+// (BrowserAccessibilityManagerMac::FireAriaNotificationEvent); a normal one
+// (NSAccessibilityPriorityMedium) it drops while still speaking
+// (https://github.com/AccessKit/accesskit/issues/852).
 func TestE2EAriaNotify(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
@@ -41,8 +44,9 @@ func TestE2EAriaNotify(t *testing.T) {
 	}
 	// VoiceOver: priority "high" is NSAccessibilityPriorityHigh, which cuts
 	// off what it was saying; otherwise, interrupt alone included, it is
-	// NSAccessibilityPriorityMedium and queues.
-	if len(got) != 2 || got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+	// NSAccessibilityPriorityMedium, dropped while VoiceOver still says the
+	// first.
+	if len(got) != 2 || got[0].VoiceOverCutOff || !reflect.DeepEqual(preset.VoiceOverSaid(got), []string{"First"}) {
 		t.Errorf("interrupt all, VoiceOver: %+v", got)
 	}
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { priority: 'high' })`)
@@ -50,19 +54,19 @@ func TestE2EAriaNotify(t *testing.T) {
 		t.Errorf("priority high: %+v", got)
 	}
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second')`)
-	if len(got) != 2 || got[0].NVDACutOff || got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+	if len(got) != 2 || got[0].NVDACutOff || got[0].VoiceOverCutOff || !reflect.DeepEqual(preset.NVDASaid(got), []string{"First", "Second"}) || !reflect.DeepEqual(preset.VoiceOverSaid(got), []string{"First"}) {
 		t.Errorf("normal: %+v", got)
 	}
 	// Pending with priority high is ImportantMostRecent, as interrupt all:
 	// NVDA cancels its speech. Pending alone (CurrentThenMostRecent) is
-	// queued. VoiceOver cuts off for the first, by its priority, and queues
-	// the second.
+	// queued. VoiceOver cuts off for the first, by its priority, and drops
+	// the second, still saying "First".
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { interrupt: 'pending', priority: 'high' })`)
 	if len(got) != 2 || !got[0].NVDACutOff || got[1].NVDACutOff || !got[0].VoiceOverCutOff || got[1].VoiceOverCutOff || got[1].Text != "Second" {
 		t.Errorf("pending, priority high: %+v", got)
 	}
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { interrupt: 'pending' })`)
-	if len(got) != 2 || got[0].NVDACutOff || got[1].NVDACutOff || got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+	if len(got) != 2 || got[0].NVDACutOff || got[1].NVDACutOff || got[0].VoiceOverCutOff || !reflect.DeepEqual(preset.VoiceOverSaid(got), []string{"First"}) {
 		t.Errorf("pending: %+v", got)
 	}
 	// Priority high (Spri.NEXT) while focus speech is queued: nothing of
@@ -81,6 +85,58 @@ func TestE2EAriaNotify(t *testing.T) {
 		}
 	}
 	t.Run("say all", testAriaNotifySayAll)
+	t.Run("VoiceOver speaking", testAriaNotifyVoiceOverSpeaking)
+}
+
+// testAriaNotifyVoiceOverSpeaking: after Tab, VoiceOver's focus speech not
+// cut off, a normal ariaNotify (NSAccessibilityPriorityMedium) is dropped:
+// VoiceOver says nothing for it, it isn't in VO-N's list, and the result
+// says so; NVDA speaks it. Priority "high" is spoken and cuts the focus
+// speech off.
+func testAriaNotifyVoiceOverSpeaking(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Form</title><button>Save</button><button>Cancel</button>`), "/")
+	if v, err := b.active.Evaluate(`() => typeof document.ariaNotify`); err != nil || v != "function" {
+		t.Skipf("this Chromium has no ariaNotify (%v)", v)
+	}
+	TakeAnnouncements(b)
+	p := Perform(b, []action.Action{press("Tab"), js(`document.ariaNotify('x')`)})
+	got := TakeAnnouncements(b)
+	if nvda := preset.NVDASaid(got); len(nvda) == 0 || nvda[len(nvda)-1] != "x" {
+		t.Errorf("Tab, normal: NVDA %q, want x last", nvda)
+	}
+	vo := preset.VoiceOverSaid(got)
+	if len(vo) == 0 || slices.Contains(vo, "x") {
+		t.Errorf("Tab, normal: VoiceOver %q, want its focus speech and no x", vo)
+	}
+	for _, it := range got {
+		if it.VoiceOver && it.VoiceOverCutOff {
+			t.Errorf("Tab, normal: VoiceOver cut off %+v", it)
+		}
+	}
+	if r := p[1].Result; r == nil || !strings.Contains(*r, `VoiceOver dropped "x"`) {
+		t.Errorf("Tab, normal: result %v, want it to say VoiceOver dropped x", r)
+	}
+	b.announcer.mu.Lock()
+	var notes []string
+	if b.announcer.vo != nil {
+		notes = slices.Clone(b.announcer.vo.notifications)
+	}
+	b.announcer.mu.Unlock()
+	if slices.Contains(notes, "x") {
+		t.Errorf("Tab, normal: VO-N lists %q", notes)
+	}
+
+	Perform(b, []action.Action{press("Tab"), js(`document.ariaNotify('x', {priority: 'high'})`)})
+	got = TakeAnnouncements(b)
+	if n := len(got); n < 2 || got[n-1].Text != "x" || !got[n-1].VoiceOver || got[n-1].VoiceOverCutOff || !got[n-1].NVDA {
+		t.Errorf("Tab, high: %+v, want x last, spoken by both", got)
+	}
+	for _, it := range got[:len(got)-1] {
+		if voCuttable(it) && !it.VoiceOverCutOff {
+			t.Errorf("Tab, high: VoiceOver's focus speech not cut off %+v", got)
+		}
+	}
 }
 
 // testAriaNotifySayAll: ariaNotify during a say all started in the same
