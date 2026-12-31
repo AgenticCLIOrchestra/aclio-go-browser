@@ -445,6 +445,50 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
 	}
+
+	// In the rotor menus, VO+Shift+H speaks the selected item's help tag
+	// and VO+Shift+U its internet address (Apple's mchlp2719); neither moves
+	// the selection or closes the menu, and Return then jumps.
+	if _, err := b.active.Evaluate(`document.querySelector('h1').title = 'Greeting'`); err != nil {
+		t.Fatal(err)
+	}
+	about := "http: slash slash " + strings.TrimPrefix(srvURL, "http://") + " slash about"
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		// The rotor reopens on the list it was left on.
+		{"VO+U", []string{"Form Controls menu", "Query edit text"}, "opened its rotor menus"},
+		{"ArrowLeft", []string{"Window Spots menu", "Site navigation"}, "Window Spots list"},
+		{"ArrowLeft", []string{"Links menu", "Home link"}, "Links list"},
+		{"ArrowLeft", []string{"Headings menu", "Welcome heading level 1"}, "Headings list"},
+		{"VO+Shift+H", []string{"Greeting"}, "help tag"},
+		{"VO+Shift+U", nil, "the selected item isn't a link"},
+		{"ArrowRight", []string{"Links menu", "Home link"}, "Links list"},
+		{"VO+Shift+H", nil, "no help tag"},
+		{"ArrowDown", []string{"About link"}, "item 2 of"},
+		{"VO+Shift+U", []string{about}, "internet address"},
+		{"VO+Shift+U", []string{about}, "menu stays open"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("rotor menus, %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+		if !voMenuOpen(b) {
+			t.Fatalf("rotor menus closed after %s", c.key)
+		}
+	}
+	// Return jumps: focus moves to the link, which NVDA hears as any focus change.
+	if nvda, vo, results := browseStep(t, b, press("Enter")); len(nvda) == 0 || nvda[0] != "Site" || len(results) == 0 || !strings.Contains(results[len(results)-1], "cursor moved to the item") || len(vo) == 0 || vo[0] != "About" {
+		t.Errorf("Return after VO+Shift+U: NVDA (want its focus announcement) %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if voMenuOpen(b) {
+		t.Error("the rotor menus are still open after Return")
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
+	}
 }
 
 // VO+I lists every item in the window, in order; typing narrows it, and

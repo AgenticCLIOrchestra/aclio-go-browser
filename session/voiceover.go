@@ -1638,6 +1638,8 @@ func voMenuKey(a *announcer, k key) (string, error) {
 			return "", err
 		}
 		return *msg, err
+	case voRotorMenus(m) && k.vo && k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda && (strings.EqualFold(k.base, "u") || strings.EqualFold(k.base, "h")):
+		return voMenuItemSpeak(a, m, what, strings.EqualFold(k.base, "u")), nil
 	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods && !k.shift && !m.chooser && m.actions == nil && len(m.lists) > 1:
 		if k.base == "ArrowRight" {
 			m.list = (m.list + 1) % len(m.lists)
@@ -1678,6 +1680,48 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		return voTypeRune(a, m, what, k.base), nil
 	}
 	return what + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it).", nil
+}
+
+// voRotorMenus reports whether m is the rotor menus (VO+U), not the Item
+// Chooser, an Actions menu or another of VoiceOver's menus.
+func voRotorMenus(m *voMenu) bool {
+	return m.kind == "" && !m.chooser && m.actions == nil && !m.verbosity && m.headers == nil &&
+		!m.system && !m.activities && !m.recognition && m.buf != nil
+}
+
+// voMenuItemSpeak handles VO-Shift-U (url) and VO-Shift-H in the rotor
+// menus m (named what): Apple's "Use the VoiceOver rotor on Mac"
+// (mchlp2719) says "To hear an item's internet address, if applicable,
+// press VO-Shift-U" and "To hear an item's help tag, if available, press
+// VO-Shift-H". It speaks the selected item's link address or help tag; the
+// selection and the menu stay.
+func voMenuItemSpeak(a *announcer, m *voMenu, what string, url bool) string {
+	if m.sel < 0 {
+		return what + " has no item selected: VoiceOver said nothing, and the menu stays open."
+	}
+	it := m.lists[m.list].items[m.shown[m.sel]]
+	if url {
+		for n := it.node; n >= 0 && n < len(m.buf.nodes); n = m.buf.nodes[n].parent {
+			if u := axFromNode(m.buf.nodes[n].ax).URL; m.buf.nodes[n].field.Role == "link" && u != "" {
+				sayVO(a, u)
+				return what + ": VoiceOver spoke the selected item's internet address; the menu stays open, its selection unchanged, and the key reached neither the page nor NVDA."
+			}
+		}
+		return what + ": the selected item isn't a link, so it has no internet address to speak: nothing was said, and the menu stays open."
+	}
+	var tag string
+	if it.node >= 0 && it.node < len(m.buf.nodes) && m.buf.nodes[it.node].ax.BackendNodeID != 0 {
+		if t, err := buildVoTree(a); err == nil {
+			if i, ok := t.byBackend[m.buf.nodes[it.node].ax.BackendNodeID]; ok {
+				tag = preset.VoiceOverHelpTag(voItemElement(a, t, i))
+			}
+		}
+	}
+	if tag == "" {
+		return what + ": the selected item has no help tag: VoiceOver said nothing, and the menu stays open."
+	}
+	sayVO(a, tag) // the page's own text, as voHintKey speaks it
+	return what + ": VoiceOver read the selected item's help tag; the menu stays open, its selection unchanged, and the key reached neither the page nor NVDA."
 }
 
 // voMenuName names the open menu m in a result.

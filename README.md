@@ -6207,7 +6207,11 @@ separate program). Everything below is spoken by VoiceOver alone.
   name contains what was typed, ignoring case; in Headings a digit 1–6 narrows it to that heading level. Backspace
   (Delete) shows all items again. A filter selects the first item left, said when the selection moved. Return (Enter) or
   Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
-  menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
+  menus, not the page, while they are open (a `type` action's characters too). They open on the list used last. VO+Shift+U
+  speaks the selected item's internet address (its link's, from a link around it too; nothing on an item that isn't a link) and
+  VO+Shift+H its help tag (a `title`; nothing when it has none), as Apple says of the rotor menus: "To hear an item's
+  internet address, if applicable, press VO-Shift-U." and "To hear an item's help tag, if available, press VO-Shift-H."
+  Neither moves the selection or closes the menus; the Item Chooser and VoiceOver's other menus still ignore them.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
   search keys fill them, in document order: by default Headings, Links, Window Spots, Form Controls, Tables, Landmarks,
   Frames, Web Spots and Articles, each shown even when the page has none of its items (as in the recording above; a page

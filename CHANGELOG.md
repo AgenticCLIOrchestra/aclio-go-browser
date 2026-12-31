@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.456.0] - 2026-12-31
+
+### Added
+- VoiceOver's rotor menus (VO+U): VO+Shift+U speaks the selected item's internet address and VO+Shift+H its help tag, as Apple's [Use the VoiceOver rotor on Mac](https://support.apple.com/guide/voiceover/use-the-voiceover-rotor-mchlp2719/mac) says: "To hear an item's internet address, if applicable, press VO-Shift-U." and "To hear an item's help tag, if available, press VO-Shift-H." The address is that of the link the item is or is in; the help tag is read as VO+Shift+H reads it for the cursor. With no link, no help tag or no item selected, nothing is said and the result says so. Neither key moves the selection, closes the menus or jumps; before, both did nothing there. The Item Chooser, the Actions menu and VoiceOver's other menus are unchanged
+- NVDA is unchanged: VO keys never reach it
+- Tests: `TestVoRotorMenuItemKeys`; `TestE2EVoiceOverRotorKeys` checks VO+Shift+H on a heading with a `title`, VO+Shift+U saying nothing on a heading and the URL on a link in the Links menu, the menus still open and Return then jumping, with NVDA's feed empty for the keys
+
 ## [0.455.1] - 2026-12-31
 
 ### Fixed
@@ -6489,6 +6496,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.456.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.455.1...v0.456.0
 [0.455.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.455.0...v0.455.1
 [0.455.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.454.0...v0.455.0
 [0.454.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.2...v0.454.0

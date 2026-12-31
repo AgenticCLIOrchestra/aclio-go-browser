@@ -2591,6 +2591,85 @@ func TestVoRotorMenuSpeech(t *testing.T) {
 	}
 }
 
+// In the rotor menus, VO-Shift-U speaks the selected item's internet
+// address (Apple's mchlp2719: "To hear an item's internet address, if
+// applicable, press VO-Shift-U"), from a link around it too, and VO-Shift-H
+// its help tag; neither moves the selection or closes the menu, and with
+// no link, no help tag or no item selected nothing is said. The Item
+// Chooser keeps ignoring them.
+func TestVoRotorMenuItemKeys(t *testing.T) {
+	var link cdpAXNode
+	if err := json.Unmarshal([]byte(`{"role":{"value":"link"},"name":{"value":"About"},"properties":[{"name":"url","value":{"value":"http://x.test/about"}}]}`), &link); err != nil {
+		t.Fatal(err)
+	}
+	buf := &vbuf{nodes: []vbufNode{
+		{ax: link, parent: -1, children: []int{1}, field: preset.BrowseField{Role: "link"}},
+		{parent: 0, internal: "StaticText"},
+		{parent: -1, field: preset.BrowseField{Role: "heading"}},
+	}}
+	m := &voMenu{buf: buf, lists: []voList{
+		{name: "Links", items: []voItem{{node: 1, text: "About link"}, {node: 0, text: "About link"}}},
+		{name: "Headings", items: []voItem{{node: 2, text: "Welcome heading level 1"}}},
+		{name: "Articles"},
+	}}
+	a := &announcer{vo: &voState{}}
+	a.vo.menu = m
+	voFilter(m)
+	press := func(k string) string {
+		t.Helper()
+		a.said = nil
+		msg, err := voMenuKey(a, parseKey(k))
+		if err != nil {
+			t.Fatalf("%s: %v", k, err)
+		}
+		if a.vo.menu != m {
+			t.Errorf("%s closed the menu", k)
+		}
+		return msg
+	}
+	said := func() []string {
+		var out []string
+		for _, s := range a.said {
+			out = append(out, s.Text)
+		}
+		return out
+	}
+	for _, sel := range []int{0, 1} {
+		m.sel = sel
+		msg := press("VO+Shift+U")
+		if got := said(); !reflect.DeepEqual(got, []string{"http: slash slash x.test slash about"}) || m.sel != sel || !strings.Contains(msg, "VoiceOver's rotor") || !strings.Contains(msg, "internet address") {
+			t.Errorf("VO+Shift+U on item %d: said %q, selection %d, %q", sel, got, m.sel, msg)
+		}
+	}
+	m.list, m.sel = 1, 0
+	voFilter(m)
+	if msg := press("VO+Shift+U"); len(a.said) != 0 || m.sel != 0 || !strings.Contains(msg, "the selected item isn't a link") {
+		t.Errorf("VO+Shift+U on a heading: said %+v, %q", a.said, msg)
+	}
+	if msg := press("VO+Shift+H"); len(a.said) != 0 || m.sel != 0 || !strings.Contains(msg, "no help tag") {
+		t.Errorf("VO+Shift+H with no help tag: said %+v, %q", a.said, msg)
+	}
+	m.list = 2
+	voFilter(m)
+	for _, k := range []string{"VO+Shift+U", "VO+Shift+H"} {
+		if msg := press(k); len(a.said) != 0 || !strings.Contains(msg, "no item selected") {
+			t.Errorf("%s in an empty list: said %+v, %q", k, a.said, msg)
+		}
+	}
+	// Not VO-Shift-U: Command added, or the Item Chooser.
+	m.list = 0
+	voFilter(m)
+	if msg := press("VO+Shift+Command+U"); len(a.said) != 0 || !strings.Contains(msg, "does nothing there") {
+		t.Errorf("VO+Shift+Command+U: said %+v, %q", a.said, msg)
+	}
+	chooser := &voMenu{chooser: true, buf: buf, lists: []voList{{name: "Item Chooser", items: []voItem{{node: 1, text: "About link"}}}}}
+	a.vo.menu, m = chooser, chooser
+	voFilter(chooser)
+	if msg := press("VO+Shift+U"); len(a.said) != 0 || !strings.Contains(msg, "does nothing there") {
+		t.Errorf("VO+Shift+U in the Item Chooser: said %+v, %q", a.said, msg)
+	}
+}
+
 // A heading search finding nothing off a heading says "Heading not found"
 // (voFindNone); the other kinds, and the heading levels, keep the sound.
 func TestVoNoneWords(t *testing.T) {
