@@ -338,6 +338,16 @@ func TestE2EVoiceOverSpeechCutOff(t *testing.T) {
 			t.Errorf("VO+A, polite: VoiceOver's %q cut off (all: %v)", s, vo)
 		}
 	}
+	b.announcer.mu.Lock()
+	var notes, hist []string
+	if b.announcer.vo != nil {
+		notes = slices.Clone(b.announcer.vo.notifications)
+		hist = slices.Clone(b.announcer.vo.history)
+	}
+	b.announcer.mu.Unlock()
+	if !slices.Contains(hist, "Queued") || slices.Contains(notes, "Queued") {
+		t.Errorf("VO+A, polite: braille history %q, VO+N %q, want Queued in the history alone", hist, notes)
+	}
 	expect("VO+A, polite: NVDA", nvda, nil, []string{"Queued"})
 	if len(nvda) != 1 {
 		t.Errorf("VO+A, polite: NVDA %v, want Queued alone", nvda)

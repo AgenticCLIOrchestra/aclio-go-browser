@@ -118,13 +118,17 @@ func testAriaNotifyVoiceOverSpeaking(t *testing.T) {
 		t.Errorf("Tab, normal: result %v, want it to say VoiceOver dropped x", r)
 	}
 	b.announcer.mu.Lock()
-	var notes []string
+	var notes, hist []string
 	if b.announcer.vo != nil {
 		notes = slices.Clone(b.announcer.vo.notifications)
+		hist = slices.Clone(b.announcer.vo.history)
 	}
 	b.announcer.mu.Unlock()
 	if slices.Contains(notes, "x") {
 		t.Errorf("Tab, normal: VO-N lists %q", notes)
+	}
+	if slices.Contains(hist, "x") {
+		t.Errorf("Tab, normal: braille history has %q", hist)
 	}
 
 	Perform(b, []action.Action{press("Tab"), js(`document.ariaNotify('x', {priority: 'high'})`)})
