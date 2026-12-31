@@ -2130,6 +2130,9 @@ func processLocked(a *announcer) {
 							voHighPriority(a)
 						} else if it.VoiceOver && voDropsLive(a, voPoliteness[i], cutsChange) {
 							voDrop(a, it.Text)
+							// Roselli: a polite region dropped during
+							// read-all "acts assertive in Braille displays".
+							voRecordHistory(a, it.Text)
 							it.VoiceOver, it.VoiceOverText, it.VoiceOverLang = false, false, ""
 							if !it.NVDA {
 								continue

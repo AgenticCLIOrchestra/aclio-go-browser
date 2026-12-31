@@ -66,10 +66,11 @@ import (
 //     expanded change it came with (below), except during a Read All still
 //     being said in the batch (VO-A, VO-B, the page's auto-speak:
 //     voStillReading), which VoiceOver doesn't break for it: the polite
-//     region is dropped, unsaid and kept out of VO-N (voDrop). Medium
+//     region is dropped, unsaid and kept out of VO-N (voDrop), though its
+//     text still reaches the braille history. Medium
 //     confidence: Adrian Roselli found "aria-live="polite" is not announced
 //     during read-all (Ctrl + Opt + A)" with Safari
-//     (http://adrianroselli.com/2026/01/live-region-support.html), and
+//     (https://adrianroselli.com/2026/01/live-region-support.html), and
 //     Chrome hands VoiceOver the same native notification WebKit does;
 //     nobody has tested Chrome. Outside a Read All a polite region still
 //     queues. This is VoiceOver's own
@@ -884,9 +885,13 @@ func voSpeaking(a *announcer) bool {
 
 // voDrop records text, an announcement VoiceOver dropped while speaking:
 // it says nothing for it and, never having heard it, keeps it out of its
-// Notifications menu (VO-N) and braille history (Apple says nothing of
-// this: the safe choice). The action's result says so
-// (voDroppedReported). Call it with a.mu held.
+// Notifications menu (VO-N) (Apple says nothing of this: the safe choice).
+// The braille history is the caller's to keep: a dropped polite live
+// region still reaches it (Roselli found it "acts assertive in Braille
+// displays", so the caller records it with voRecordHistory), while the
+// ariaNotify drop leaves it out (AccessKit #852 says nothing about
+// braille). The action's result says so (voDroppedReported). Call it with
+// a.mu held.
 func voDrop(a *announcer, text string) {
 	if a.vo == nil {
 		a.vo = newVOState(a)

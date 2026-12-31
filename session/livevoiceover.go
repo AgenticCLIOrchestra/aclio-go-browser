@@ -73,7 +73,7 @@ func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
 // a Read All still being said in the batch (VO-A, VO-B, the page's
 // auto-speak: voStillReading). Adrian Roselli, with Safari: "aria-live=
 // "polite" is not announced during read-all (Ctrl + Opt + A)"
-// (http://adrianroselli.com/2026/01/live-region-support.html); Chrome hands
+// (https://adrianroselli.com/2026/01/live-region-support.html); Chrome hands
 // VoiceOver the same kAXLiveRegionChangedNotification WebKit does, untested
 // (medium confidence). An assertive one cuts the Read All off instead
 // (voHighPriority), and one given with the focus expanded or collapsed
