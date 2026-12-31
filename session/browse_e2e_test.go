@@ -1253,6 +1253,30 @@ func TestE2ESleepMode(t *testing.T) {
 		t.Errorf("asleep, live regions: NVDA %+v, VoiceOver %q; want NVDA %+v as awake, VoiceOver Saved, the alert sound, Error", asleep, vo, awake)
 	}
 	live(empty)
+	// With NVDA's braille display on, asleep the polite region's text is
+	// brailled as it is spoken (reportLiveRegion's braille.handler.message,
+	// which doesn't check sleep), while a focus move shows nothing.
+	SetNVDABraille(b, true)
+	brailled := func(code string) (braille, nvda []string) {
+		t.Helper()
+		do(t, b, js(code))
+		time.Sleep(700 * time.Millisecond)
+		said := TakeAnnouncements(b)
+		for _, it := range said {
+			if it.NVDABraille {
+				braille = append(braille, it.Text)
+			}
+		}
+		return braille, preset.NVDASaid(said)
+	}
+	if braille, nvda := brailled(`document.getElementById('po').textContent = 'Saved'`); !reflect.DeepEqual(braille, []string{"Saved"}) || !reflect.DeepEqual(nvda, []string{"Saved"}) {
+		t.Errorf("asleep, braille on, polite live region: NVDA braille %q, NVDA %q; want Saved brailled and spoken", braille, nvda)
+	}
+	if braille, nvda := brailled(`document.querySelector('main button').focus()`); len(braille) != 0 || len(nvda) != 0 {
+		t.Errorf("asleep, braille on, focus move: NVDA braille %q, NVDA %q; want nothing", braille, nvda)
+	}
+	SetNVDABraille(b, false)
+	live(empty)
 	if nvda, vo := live(`document.getElementById('q').focus(); if (document.ariaNotify) document.ariaNotify('Done', { priority: 'high' })`); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Query", "xy", "edit text", "Done"}) {
 		t.Errorf("asleep, focus and ariaNotify: NVDA %+v, VoiceOver %q; want NVDA silent, VoiceOver the field and Done", nvda, vo)
 	}

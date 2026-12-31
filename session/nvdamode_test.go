@@ -780,6 +780,22 @@ func TestSleepMode(t *testing.T) {
 		t.Errorf("asleep, speech off, live region: said %+v", b.announcer.said)
 	}
 	b.nvda.speech = ""
+	// With NVDA's braille display on, asleep a live region's text is
+	// brailled as a message too (reportLiveRegion returns early only for
+	// SLEEP_FULL; braille.handler.message doesn't check sleep), while focus
+	// shows nothing (eventHandler drops gainFocus).
+	SetNVDABraille(b, true)
+	b.announcer.said = nil
+	btnRole, btnName := "button", "Save"
+	nvdaBrailleFocus(b.announcer, &preset.FocusedElement{Role: &btnRole, Name: &btnName})
+	if got := nvdaBrailleShownNow(b.announcer); got != nil {
+		t.Errorf("asleep, focus brailled %q", got)
+	}
+	nvdaBrailleLive(b.announcer, "Saved")
+	if got := nvdaBrailleShownNow(b.announcer); !reflect.DeepEqual(got, []string{"Saved"}) {
+		t.Errorf("asleep, live region brailled %q, want [Saved]", got)
+	}
+	SetNVDABraille(b, false)
 	b.announcer.said = nil
 	if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("waking: handled %v, mode %q, want Browse", handled, NVDAMode(b))
