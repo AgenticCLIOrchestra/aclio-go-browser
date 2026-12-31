@@ -1260,7 +1260,7 @@ moves, typing, alert events, `ariaNotify`, progress bars, page loads, same-page 
 except its live regions: in Chrome NVDA speaks those from its in-process hook (`ia2LiveRegions.cpp`, through
 `nvdaControllerInternal_reportLiveRegion`), which NVDA+Shift+S's sleep mode (`True`, not `"full"`) doesn't stop, so an
 `aria-live` polite or assertive region's change (or a status, log or alert's) is spoken as awake, by the same rules, in the
-speech mode, and kept for NVDA+X; not with dynamic content changes off (NVDA+5). Every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
+speech mode, kept for NVDA+X and, with NVDA's braille display on, shown as a braille message (`braille.handler.message`, which doesn't check sleep); not with dynamic content changes off (NVDA+5). Every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
 command NVDA allows in sleep mode. It (or `nvdaChangeMode`) wakes NVDA: "Sleep mode off", then NVDA's `gainFocus` on the focused element
 (wherever keys moved focus while asleep), and NVDA is back in the mode it was in. NVDA's focus followed the page while asleep
 (`doPreGainFocus` calls `api.setFocusObject` before its sleep mode return), so that `gainFocus` enters no ancestor (no
@@ -2160,7 +2160,8 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     `NVDASettings.Gestures`), "Focus mode" / "Browse mode" with `passThroughAudioIndication` off (with it on, the
     default, only the sound plays: nothing is shown), braille's, the magnifier's and the configuration's keys'
     messages ("Braille tethered to focus", "Configuration saved"). A live region's text is a message too
-    (`nvdaControllerInternal_reportLiveRegion`), not asleep (it returns early in sleep mode);
+    (`nvdaControllerInternal_reportLiveRegion`), asleep too (it returns early only for sleep mode `SLEEP_FULL`, the
+    secure desktop's, while NVDA+Shift+S sets it to `True`, and `braille.handler.message` doesn't check sleep);
     `reportDynamicContentChanges` (NVDA+5) turns it off along with the speech. An `ariaNotify` call's text is one
     (`event_UIA_notification`'s `ui.message`: `document.ariaNotify('Saved')` shows "Saved"), not when NVDA drops
     it with one of its own windows in front. An alert NVDA speaks (IAccessible's `event_alert`: one the page
@@ -2171,7 +2172,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     Notification(...)`, `Notification.event_alert`) shows its title and "wnd" ("New message wnd"), only with
     Report notifications (`ReportHelpBalloons`) on, asleep too (the toast is the shell's, and
     `braille.handler.message` doesn't check sleep). None of these depends on the speech mode: on-demand and off show them too. Object
-    and text speech (focus, a line) isn't a message. Not asleep (a toast aside), nor with the braille mode on speech output.
+    and text speech (focus, a line) isn't a message. Not asleep (a live region's text and a toast aside), nor with the braille mode on speech output.
     `braille.showMessages` (the Braille panel's Show messages, `NVDASettings.BrailleShowMessages`): Disabled shows none, live region text
     included; Use timeout (the default) shows each for `braille.messageTimeout` seconds (Message timeout (sec),
     `BrailleMessageTimeout`, 4, 1 to 20); Show indefinitely keeps it up. Meanwhile what the display gets goes

@@ -377,6 +377,42 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 			t.Errorf("asleep, %s: %q, %+v", key, res, a.said)
 		}
 	}
+	// Asleep a live region's text is still a braille message
+	// (reportLiveRegion stops only for SLEEP_FULL), but not an alert,
+	// ariaNotify or a script's ui.message (Chrome's sleeping appModule's),
+	// nor with the braille mode on speech output, Show messages Disabled or
+	// NVDA exited.
+	a.said = nil
+	alertRole, alertName := "alert", "Saved"
+	nvdaBrailleAlert(a, &preset.FocusedElement{Role: &alertRole, Name: &alertName})
+	nvdaBrailleMessage(a, "Saved")
+	if got := nvdaBrailleShownNow(a); got != nil {
+		t.Errorf("asleep, alert and message brailled %q", got)
+	}
+	nvdaBrailleLive(a, "Saved")
+	if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{"Saved"}) {
+		t.Errorf("asleep, live region brailled %q, want [Saved]", got)
+	}
+	show := a.nvda.settings.BrailleShowMessages
+	for name, set := range map[string]func(on bool){
+		"speech output": func(on bool) { a.nvda.brailleConf.speechOutput = on },
+		"messages disabled": func(on bool) {
+			a.nvda.settings.BrailleShowMessages = show
+			if on {
+				a.nvda.settings.BrailleShowMessages = preset.NVDABrailleMessagesDisabled
+			}
+		},
+		"exited": func(on bool) { a.nvda.exited = on },
+	} {
+		set(true)
+		a.said = nil
+		nvdaBrailleLive(a, "Error")
+		if got := nvdaBrailleShownNow(a); got != nil {
+			t.Errorf("asleep, %s: live region brailled %q", name, got)
+		}
+		set(false)
+	}
+	a.said = nil
 	setNVDAMode(b, action.NVDAModeFocus)
 	// The braille mode on speech output: nothing.
 	a.nvda.brailleConf.speechOutput = true

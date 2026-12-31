@@ -56,7 +56,9 @@ import (
 // not the review cursor, "to review" not focus or the caret. With the
 // braille mode set to speech output (NVDA+Alt+T) the display shows NVDA's
 // speech, already in NVDA's feed, so nothing is added. Asleep (NVDA+Shift+S)
-// NVDA shows nothing, live regions included.
+// NVDA shows nothing but a live region's text and a toast, which
+// braille.handler.message shows asleep too (nvdaBrailleLive,
+// toastBrailleNVDA).
 //
 // The display is a.nvdaBrailleCells cells wide (preset.NVDABrailleCells,
 // NVDA's brailleViewer.defaultCellCount 40 by default): what the main
@@ -452,10 +454,10 @@ func NVDABraille(b *Browser) bool {
 }
 
 // nvdaBrailleShows reports whether a's NVDA braille display shows what NVDA
-// reports now: the display on, NVDA awake (nvdaControllerInternal_reportLiveRegion
-// returns early in sleep mode too; live set: a braille message, a live
-// region's text among them), the braille mode following cursors, and the
-// tether letting it through (review set: the review cursor's).
+// reports now: the display on, NVDA awake (a live region's text and a toast
+// are shown asleep too, through nvdaBrailleShowsAsleep; live set: a braille
+// message), the braille mode following cursors, and the tether letting it
+// through (review set: the review cursor's).
 func nvdaBrailleShows(a *announcer, review, live bool) bool {
 	return nvdaBrailleShowsAsleep(a, review, live, false)
 }
@@ -556,7 +558,8 @@ func nvdaShowWrite(a *announcer, w nvdaBrailleWrite) {
 // nvdaBrailleMessage is braille.handler.message: text, what NVDA says
 // through ui.message (or a live region's text), shown on NVDA's braille
 // display as a message, in place of what it showed. Not with the display
-// off, NVDA asleep, the braille mode on speech output (its speech is
+// off, NVDA asleep (a live region's text and a toast aside:
+// nvdaBrailleMessageAsleep), the braille mode on speech output (its speech is
 // shown, already in NVDA's feed) or braille.showMessages Disabled. The
 // tether doesn't matter. It stays braille.messageTimeout seconds, or with
 // Show indefinitely until the next thing shown after a key dismisses it
@@ -567,8 +570,9 @@ func nvdaBrailleMessage(a *announcer, text string) {
 
 // nvdaBrailleMessageAsleep is nvdaBrailleMessage; with asleepToo it shows
 // the message in sleep mode too, for what NVDA brailles from outside
-// Chrome's sleeping appModule (a toast, the shell's), as
-// braille.handler.message doesn't check sleep.
+// Chrome's sleeping appModule (a toast, the shell's) or past it (a live
+// region's text, from NVDA's in-process hook), as braille.handler.message
+// doesn't check sleep.
 func nvdaBrailleMessageAsleep(a *announcer, text string, asleepToo bool) {
 	text = strings.TrimSpace(text)
 	if text == "" || !nvdaBrailleShowsAsleep(a, false, true, asleepToo) {
@@ -1643,9 +1647,14 @@ func nvdaBrailleAlert(a *announcer, fe *preset.FocusedElement) {
 }
 
 // nvdaBrailleLive shows a live region's text on NVDA's braille display, as
-// a braille message (nvdaBrailleMessage: not with Show messages Disabled).
+// a braille message (not with Show messages Disabled, the braille mode on
+// speech output or NVDA exited), asleep too:
+// nvdaControllerInternal_reportLiveRegion returns early only for
+// sleepMode == SLEEP_FULL (the secure desktop's), while NVDA+Shift+S sets
+// sleepMode to True, so it still calls braille.handler.message, which
+// doesn't check sleep.
 func nvdaBrailleLive(a *announcer, text string) {
-	nvdaBrailleMessage(a, text)
+	nvdaBrailleMessageAsleep(a, text, true)
 }
 
 // focusNodeOf is a's focus's node (0 for none): the field a key is pressed

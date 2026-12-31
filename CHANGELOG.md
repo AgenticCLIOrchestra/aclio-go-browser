@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.457.4] - 2026-12-31
+
+### Fixed
+- Asleep (NVDA+Shift+S), NVDA's braille display (`Preset.NVDABraille`) now shows a live region's text as a braille message, as it is spoken. `nvdaControllerInternal_reportLiveRegion` returns early only with dynamic content changes off or for sleep mode `SLEEP_FULL` (the secure desktop's), while NVDA+Shift+S sets it to `True`, so it still calls `braille.handler.message`, which doesn't check sleep. Before, the display stayed blank. It still shows nothing with Show messages Disabled, the braille mode on speech output or NVDA exited, and asleep focus, browse mode lines, the review cursor, scripts' `ui.message`, alerts and `ariaNotify` still show nothing (Chrome's sleeping app module's). The code comments and README said reportLiveRegion returns early in sleep mode, as did 0.389.0's entry "Live region text is brailled as a message (…; not asleep …)": they no longer do. Toasts were already shown asleep. NVDA's speech and VoiceOver are unchanged
+- Tests: `TestSleepMode` and `TestNVDABrailleWindowKeys` check the live region's braille asleep and its gates, and that focus, an alert and a message stay hidden; `TestE2ESleepMode` checks that, braille on, a polite region's update asleep is brailled and spoken and a focus move shows nothing
+
 ## [0.457.3] - 2026-12-31
 
 ### Fixed
@@ -6535,6 +6541,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.457.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.3...v0.457.4
 [0.457.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.2...v0.457.3
 [0.457.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.1...v0.457.2
 [0.457.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.0...v0.457.1
