@@ -820,7 +820,7 @@ func cutOffVO(a *announcer, from, to int) {
 	if !a.batching {
 		return
 	}
-	voReadingCut(voStillReading(a), max(from, a.batchFrom), to)
+	voReadingCut(a, voStillReading(a), max(from, a.batchFrom), to)
 	if a.vo != nil && a.vo.paused != nil {
 		a.vo.paused.cancelled = true // a two-finger tap can't resume it any more
 	}

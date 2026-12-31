@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -318,6 +319,18 @@ func voUserReadAllSkip(t *testing.T) {
 		t.Errorf("VO+A, Control, VO+ArrowRight: VoiceOver %+v, want Two. last", got)
 	}
 	takePageKeys(t, b) // Control alone reaches the page, as it does in Chrome
+	// The page isn't left scrolled to the last item: the first is on screen.
+	tall := openAnnouncing(t, pageServer(t, `<!doctype html><title>Tall</title>`+strings.Repeat(`<p style="margin:40px">P.</p>`, 60)), "/")
+	do(t, tall, press("VO+Command+Home"))
+	TakeAnnouncements(tall)
+	for _, d := range Perform(tall, []action.Action{press("VO+A"), press("Control")}) {
+		if !d.Succeeded {
+			t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+		}
+	}
+	if y, err := tall.active.Evaluate(`() => window.scrollY`); err != nil || fmt.Sprint(y) != "0" {
+		t.Errorf("VO+A, Control on a tall page: scrollY %v (%v), want 0", y, err)
+	}
 	// VO+A heard in full: the cursor ends on the last item, and VO+ArrowRight
 	// in a later batch finds nothing after it.
 	do(t, b, press("VO+Command+Home"))

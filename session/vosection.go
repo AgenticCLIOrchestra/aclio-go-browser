@@ -87,12 +87,13 @@ func voReadingMoved(a *announcer, cur *voCursor, t *voTree) {
 // on the item the reading left it on; focus stays where it is. Where
 // VoiceOver stops its cursor in a Read All cut off is low confidence:
 // Apple ("Read text", vo2706) doesn't say.
-func voReadingCut(r *voReading, from, to int) {
+func voReadingCut(a *announcer, r *voReading, from, to int) {
 	if r == nil || r.cur == nil || r.tree == nil || from > r.from || to <= r.from || r.cur.item != r.left {
 		return
 	}
 	if n, ok := r.tree.byID[r.ids[0]]; ok && r.ids[0] != "" {
 		voSetItem(r.cur, r.tree, n)
+		voScrollToItem(a, r.tree, n) // the reading scrolled to the last item; the first is on screen
 	}
 }
 
