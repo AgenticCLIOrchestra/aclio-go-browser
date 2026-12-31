@@ -818,7 +818,10 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 		return fmt.Sprintf("%s closed: %s", what, voLeavesBrowser(it.name, "Open VoiceOver's online help", voOnlineHelpWhere)), nil
 	}
 	if it.key == "" {
-		if s, ok := voRunKeyless(a, it.name); ok {
+		if s, ok, err := voRunKeyless(a, it.name); ok {
+			if err != nil {
+				return "", err
+			}
 			return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, s), nil
 		}
 	}

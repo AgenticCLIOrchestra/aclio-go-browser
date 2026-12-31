@@ -45,6 +45,26 @@ func TestVoiceOverCommandNames(t *testing.T) {
 			t.Errorf("voCommandNamed(%q) = %+v, %v; want %+v", old, got, ok, want)
 		}
 	}
+	// The commands with no key Apple says can be assigned: Move to Next /
+	// Previous Section (vo35709) under Navigation, the Read All fast
+	// forward and rewind (vo2706; low-confidence names) under Text.
+	for name, category := range map[string]string{
+		preset.VoiceOverMoveToNextSectionCommand:     "Navigation",
+		preset.VoiceOverMoveToPreviousSectionCommand: "Navigation",
+		preset.VoiceOverFastForwardReadAllCommand:    "Text",
+		preset.VoiceOverRewindReadAllCommand:         "Text",
+	} {
+		if !slices.Contains(names, name) {
+			t.Errorf("preset.VoiceOverCommandNames lacks %q", name)
+		}
+		if got, ok := voCommandNamed(name); !ok || got != (voCommand{"", category, name}) {
+			t.Errorf("voCommandNamed(%q) = %+v, %v; want no key under %s", name, got, ok, category)
+		}
+	}
+	if preset.VoiceOverMoveToNextSectionCommand != "Move to Next Section" || preset.VoiceOverMoveToPreviousSectionCommand != "Move to Previous Section" ||
+		preset.VoiceOverFastForwardReadAllCommand != "Fast forward during Read All" || preset.VoiceOverRewindReadAllCommand != "Rewind during Read All" {
+		t.Error("the section and Read All commands' names changed")
+	}
 	// VO-Y, Braille Keyboard Input (macOS 26): a User command set can name it.
 	if got, ok := voCommandNamed("Turn Braille Keyboard Input on or off"); !ok || got != (voCommand{"VO+Y", "General", "Turn Braille Keyboard Input on or off"}) {
 		t.Errorf("voCommandNamed(Turn Braille Keyboard Input on or off) = %+v, %v; want VO+Y under General", got, ok)
@@ -220,9 +240,85 @@ func TestVoiceOverUserCommands(t *testing.T) {
 	if doc, ok := voUserDoc(d, parseKey("VO+Command+Comma"), ""); !ok || doc != preset.VoiceOverDropMarkedItemCommand {
 		t.Errorf("keyboard help on VO+Command+Comma: %q, %v", doc, ok)
 	}
-	if s, ok := voRunKeyless(d, preset.VoiceOverDropMarkedItemCommand); !ok || !d.vo.dropHotSpot || !voOwnKeys(d.vo) || !strings.Contains(s, "hot spot") ||
+	if s, ok, _ := voRunKeyless(d, preset.VoiceOverDropMarkedItemCommand); !ok || !d.vo.dropHotSpot || !voOwnKeys(d.vo) || !strings.Contains(s, "hot spot") ||
 		len(d.said) != 1 || d.said[0].Text != "Press the number key for the hot spot" {
 		t.Errorf("Drop Marked Item: %q, %v, waiting %v, said %+v", s, ok, d.vo.dropHotSpot, d.said)
+	}
+
+	// Move to Next / Previous Section (vo35709) and the Read All fast
+	// forward and rewind (vo2706), given keys: the keys match them, keyboard
+	// help says them, and the Commands menu lists them under their
+	// categories, with and without the user's keys.
+	sec := &announcer{vo: &voState{}, voCommands: []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverMoveToNextSectionCommand, Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: preset.VoiceOverMoveToPreviousSectionCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+		{Command: preset.VoiceOverFastForwardReadAllCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Fn+F12"},
+		{Command: preset.VoiceOverRewindReadAllCommand, Input: preset.VoiceOverInputQuickNav, Key: "z"},
+	}}
+	for k, want := range map[string]string{
+		"VO+Shift+Y": preset.VoiceOverMoveToNextSectionCommand, "VO+Command+Shift+Y": preset.VoiceOverMoveToPreviousSectionCommand,
+		"VO+Command+Fn+F12": preset.VoiceOverFastForwardReadAllCommand,
+	} {
+		if u, ok := voUserCommand(sec, preset.VoiceOverInputKey, parseKey(k), ""); !ok || u.Command != want {
+			t.Errorf("%s: %+v, %v; want %q", k, u, ok, want)
+		}
+		if doc, ok := voUserDoc(sec, parseKey(k), ""); !ok || doc != want {
+			t.Errorf("keyboard help on %s: %q, %v; want %q", k, doc, ok, want)
+		}
+	}
+	sec.vo.single = true
+	if u, ok := voQuickNavUserCommand(sec, parseKey("z"), ""); !ok || u.Command != preset.VoiceOverRewindReadAllCommand {
+		t.Errorf("Quick Nav z: %+v, %v", u, ok)
+	}
+	if got := voQuickNavDoc(sec, parseKey("z"), ""); got != preset.VoiceOverRewindReadAllCommand {
+		t.Errorf("keyboard help on Quick Nav z: %q", got)
+	}
+	var secMenu []string
+	for _, c := range voAllCommandsFor(sec) {
+		secMenu = append(secMenu, c.category+": "+voCommandItem(c).text)
+	}
+	for _, want := range []string{
+		"Navigation: " + preset.VoiceOverMoveToNextSectionCommand, "Navigation: " + preset.VoiceOverMoveToPreviousSectionCommand,
+		"Text: " + preset.VoiceOverFastForwardReadAllCommand, "Text: " + preset.VoiceOverRewindReadAllCommand,
+		"Navigation: " + preset.VoiceOverMoveToNextSectionCommand + ", Control-Option-Shift-Y",
+		"Text: " + preset.VoiceOverFastForwardReadAllCommand + ", Control-Option-Command-Fn-F12",
+	} {
+		if !slices.Contains(secMenu, want) {
+			t.Errorf("Commands menu lacks %q: %q", want, secMenu)
+		}
+	}
+	// Not reading, fast forward and rewind do nothing and say so.
+	for _, name := range []string{preset.VoiceOverFastForwardReadAllCommand, preset.VoiceOverRewindReadAllCommand} {
+		if s, ok, err := voRunKeyless(sec, name); !ok || err != nil || !strings.Contains(s, "wasn't reading") || len(sec.said) != 0 {
+			t.Errorf("%s not reading: %q, %v, %v, said %+v", name, s, ok, err, sec.said)
+		}
+	}
+	// A Read All still being said in the batch is what a key cuts off; one
+	// before the batch, cut off already, or on another tab isn't.
+	rd := &announcer{batching: true, batchFrom: 1, vo: &voState{}, said: []preset.Announcement{
+		{Text: "Earlier", VoiceOver: true}, {Text: "One", VoiceOver: true}, {Text: "Two", VoiceOver: true},
+	}}
+	rd.vo.reading = &voReading{from: 1, to: 3, ids: []string{"1", "2"}}
+	if voStillReading(rd) != rd.vo.reading {
+		t.Error("a Read All in the batch isn't still being read")
+	}
+	rd.vo.reading.page = "other tab"
+	if voStillReading(rd) != nil {
+		t.Error("a Read All on another tab is still being read")
+	}
+	rd.vo.reading.page = nil
+	rd.vo.reading.from = 0
+	if voStillReading(rd) != nil {
+		t.Error("a Read All from before the batch is still being read")
+	}
+	rd.vo.reading.from = 1
+	cutOffVO(rd, 1, 3)
+	if voStillReading(rd) != nil || !rd.said[1].VoiceOverCutOff {
+		t.Error("a Read All cut off is still being read")
+	}
+	rd.batching = false
+	if voStillReading(rd) != nil {
+		t.Error("a Read All is still being read outside a batch")
 	}
 
 	// The Built-in command set: nothing.

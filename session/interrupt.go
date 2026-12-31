@@ -124,6 +124,9 @@ func startBatch(a *announcer) {
 		a.nvda.objSayAllMark = nil
 		a.nvda.sayAllChunks = nil
 	}
+	if a.vo != nil {
+		a.vo.reading = nil // a Read All before the batch was heard (vosection.go)
+	}
 }
 
 // endBatch ends the batch of actions.

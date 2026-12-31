@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.457.0] - 2026-12-31
+
+### Added
+- VoiceOver's unbound "Move to Next Section" and "Move to Previous Section" (Navigation; `preset.VoiceOverMoveToNextSectionCommand`, `preset.VoiceOverMoveToPreviousSectionCommand`), as Apple's [vo35709](https://support.apple.com/guide/voiceover/by-landmarks-vo35709/mac) says: "You can map the Move to Next Section and Move to Previous Section commands to VoiceOver keys or gestures to move between window spots and landmarks more easily". They move VoiceOver's cursor to the next / previous item of one set, each once, in the page's order: the window spots VO+] / VO+[ walk (web spots and auto web spots) and the rotor's Landmarks (Chromium's `AccessibilityLandmarkPredicate`, as single-key Quick Nav's W finds them). Inside an active `aria-modal` dialog only its items count. The cursor moves as VO+] moves it: focus follows onto a focusable item, the item is said as a rotor jump says it and scrolled into view, and `(sound: not found)` plays with none that way
+- VoiceOver's unbound "Fast forward during Read All" and "Rewind during Read All" (Text; `preset.VoiceOverFastForwardReadAllCommand`, `preset.VoiceOverRewindReadAllCommand`), as Apple's [vo2706](https://support.apple.com/guide/voiceover/read-text-vo2706/mac) says: "You can assign commands to fast forward and rewind during Read All". Apple prints neither the names nor any words for them, so the names are low confidence. Pressed in the same `Perform` after VO+A (or VO+B, or the page's auto-speak), while VoiceOver is still reading, they cut off the reading, marked `VoiceOverCutOff` as any VO key marks it. Reading then goes on from the item after the one being read (fast forward) or the one before it (rewind), to the end as VO+A does. The step is one VoiceOver cursor item (low confidence). Not reading, they do nothing and say nothing, and the result says so
+- All four are in `preset.VoiceOverCommandNames`, so a User command set can give them a `key`, `optionKey`, `quickNav` or `trackpad` input. The Commands menu (VO+H+H) lists and runs them under Navigation and Text; from there fast forward and rewind say nothing, as VoiceOver isn't reading. Keyboard help (VO+K) says a user's key for them
+- NVDA is unchanged: VO keys, Option-key commands, Quick Nav keys and gestures never reach it
+- Tests: `TestVoiceOverCommandNames`, `TestVoiceOverUserCommands`, `TestVOTrackpadCommands` and `TestVoiceOverKeys` cover the new commands. `TestE2EVoiceOverUserCommands` checks that an assigned key steps banner → navigation → main → web spot, then `(sound: not found)`, and back. It also checks that VO+A then an assigned fast-forward key in one batch marks the skipped item cut off and reads on from the next, and that rewind reads on from the item before
+
 ## [0.456.1] - 2026-12-31
 
 ### Fixed

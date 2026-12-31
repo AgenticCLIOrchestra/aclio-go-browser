@@ -1,6 +1,7 @@
 package session
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -170,4 +171,174 @@ func TestE2EVoiceOverUserCommands(t *testing.T) {
 	SetVoiceOverQuickNavTyping(b, true)
 	do(t, b, js(`document.activeElement.blur()`))
 	TakeAnnouncements(b)
+
+	voUserSectionCommands(t)
+	voUserReadAllSkip(t)
+}
+
+// voSectionPage has a banner, a navigation, a main and, after them, a
+// paragraph to make a web spot of; the first paragraph puts the VoiceOver
+// cursor before the banner.
+const voSectionPage = `<!doctype html><title>Sections</title>
+<p>Intro</p>
+<header><p>Site header</p></header>
+<nav aria-label="Site"><p>Nav text</p></nav>
+<main><p>Main text</p></main>
+<p>The end.</p>
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
+
+// voUserSectionCommands: "Move to Next Section" and "Move to Previous
+// Section" (vo35709), assigned keys, step through the window spots and
+// landmarks in the page's order, then play the not found sound; the
+// Commands menu lists them and keyboard help says the user's keys. NVDA
+// hears none of it, and the page gets no key.
+func voUserSectionCommands(t *testing.T) {
+	t.Helper()
+	b := openAnnouncing(t, pageServer(t, voSectionPage), "/")
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverMoveToNextSectionCommand, Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: preset.VoiceOverMoveToPreviousSectionCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+	})
+	TakeAnnouncements(b)
+	// A web spot on the last paragraph, then back to the top.
+	do(t, b, press("VO+Command+End"))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{{"VO+Command+Shift+}", []string{"Web spot created"}}})
+	do(t, b, press("VO+Command+Home"))
+	TakeAnnouncements(b)
+	want := [][]string{
+		{"Site header banner", "You are currently in a banner."},
+		{"Site navigation", "You are currently in a navigation."},
+		{"Main text main", "You are currently in a main."},
+		{"The end."},
+	}
+	var got [][]string
+	for range want {
+		nvda, vo, res := browseStep(t, b, press("VO+Shift+Y"))
+		got = append(got, vo)
+		if len(nvda) != 0 || len(res) != 1 || !strings.Contains(res[0], `VO key for "Move to Next Section"`) || !strings.Contains(res[0], "next section") {
+			t.Errorf("VO+Shift+Y: NVDA %q, results %q", nvda, res)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Move to Next Section from the top: VoiceOver %q, want %q", got, want)
+	}
+	if nvda, vo, res := browseStep(t, b, press("VO+Shift+Y")); len(nvda) != 0 || !slices.Equal(vo, []string{voSoundNotFound}) || len(res) != 1 || !strings.Contains(res[0], "no next section") {
+		t.Errorf("VO+Shift+Y past the last section: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("VO+Command+Shift+Y")); len(nvda) != 0 || !reflect.DeepEqual(vo, want[2]) {
+		t.Errorf("Move to Previous Section from the web spot: NVDA %q, VoiceOver %q, want %q", nvda, vo, want[2])
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+K", []string{"keyboard help on"}},
+		{"VO+Shift+Y", []string{"Control-Option-Shift-Y", preset.VoiceOverMoveToNextSectionCommand}},
+		{"VO+Command+Shift+Y", []string{"Control-Option-Shift-Command-Y", preset.VoiceOverMoveToPreviousSectionCommand}},
+		{"Escape", []string{"keyboard help off"}},
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
+}
+
+// voUserReadAllSkip: "Fast forward during Read All", assigned a key and
+// pressed after VO+A in the same batch, cuts off the item VoiceOver was
+// reading and reads on from the next; "Rewind during Read All" reads on
+// from the item before. Not reading, they do nothing. NVDA hears none of it.
+func voUserReadAllSkip(t *testing.T) {
+	t.Helper()
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
+<p>One.</p><p>Two.</p><p>Three.</p>
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	SetVoiceOverCommands(b, []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverFastForwardReadAllCommand, Input: preset.VoiceOverInputKey, Key: "VO+Shift+Y"},
+		{Command: preset.VoiceOverRewindReadAllCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+	})
+	TakeAnnouncements(b)
+	if nvda, vo, res := browseStep(t, b, press("VO+Shift+Y")); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "wasn't reading") {
+		t.Errorf("fast forward not reading: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	type said struct {
+		text string
+		cut  bool
+	}
+	run := func(keys ...string) ([]said, []string) {
+		t.Helper()
+		var as []action.Action
+		for _, k := range keys {
+			as = append(as, press(k))
+		}
+		var res []string
+		for _, d := range Perform(b, as) {
+			if !d.Succeeded {
+				t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+			}
+			if d.Result != nil {
+				res = append(res, *d.Result)
+			}
+		}
+		var out []said
+		for _, a := range TakeAnnouncements(b) {
+			if a.NVDA {
+				t.Errorf("NVDA said %q", a.Text)
+			}
+			if a.VoiceOver {
+				out = append(out, said{a.Text, a.VoiceOverCutOff})
+			}
+		}
+		return out, res
+	}
+	do(t, b, press("VO+Command+Home"))
+	TakeAnnouncements(b)
+	got, res := run("VO+A", "VO+Shift+Y")
+	want := []said{{"One.", true}, {"Two.", true}, {"Three.", true}, {"Two.", false}, {"Three.", false}}
+	if !reflect.DeepEqual(got, want) || len(res) != 2 || !strings.Contains(res[1], "Fast forward during Read All") || !strings.Contains(res[1], "next item") {
+		t.Errorf("VO+A then fast forward: VoiceOver %+v, want %+v; results %q", got, want, res)
+	}
+	// Fast forward twice: each skips one more item.
+	do(t, b, press("VO+Command+Home"))
+	TakeAnnouncements(b)
+	got, _ = run("VO+A", "VO+Shift+Y", "VO+Shift+Y")
+	if n := len(got); n == 0 || got[n-1] != (said{"Three.", false}) || slices.ContainsFunc(got[:n-1], func(s said) bool { return !s.cut }) {
+		t.Errorf("VO+A then fast forward twice: VoiceOver %+v, want all cut off but the last Three.", got)
+	}
+	// Rewind from Two.: the item before, One., then on to the end.
+	do(t, b, press("VO+Command+Home"), press("VO+ArrowRight"))
+	TakeAnnouncements(b)
+	got, res = run("VO+A", "VO+Command+Shift+Y")
+	want = []said{{"Two.", true}, {"Three.", true}, {"One.", false}, {"Two.", false}, {"Three.", false}}
+	if !reflect.DeepEqual(got, want) || len(res) != 2 || !strings.Contains(res[1], "Rewind during Read All") {
+		t.Errorf("VO+A then rewind: VoiceOver %+v, want %+v; results %q", got, want, res)
+	}
+	// After the batch, VoiceOver finished reading: nothing to fast forward.
+	if nvda, vo, res := browseStep(t, b, press("VO+Shift+Y")); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "wasn't reading") {
+		t.Errorf("fast forward after the batch: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	// The Commands menu lists both pairs.
+	_, vo, _ := browseStep(t, b, press("VO+H+H"))
+	if len(vo) == 0 {
+		t.Fatal("VO+H+H said nothing")
+	}
+	var items []string
+	a := b.announcer
+	a.mu.Lock()
+	if m := a.vo.menu; m != nil {
+		for _, l := range m.lists {
+			for _, it := range l.items {
+				items = append(items, l.name+": "+it.text)
+			}
+		}
+	}
+	a.mu.Unlock()
+	browseStep(t, b, press("Escape"))
+	for _, w := range []string{
+		"Navigation: " + preset.VoiceOverMoveToNextSectionCommand, "Navigation: " + preset.VoiceOverMoveToPreviousSectionCommand,
+		"Text: " + preset.VoiceOverFastForwardReadAllCommand + ", Control-Option-Shift-Y", "Text: " + preset.VoiceOverRewindReadAllCommand + ", Control-Option-Shift-Command-Y",
+	} {
+		if !slices.Contains(items, w) {
+			t.Errorf("the Commands menu lacks %q", w)
+		}
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
 }

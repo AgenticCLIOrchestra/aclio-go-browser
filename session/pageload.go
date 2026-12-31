@@ -686,10 +686,12 @@ func voPageLoad(a *announcer, js string) {
 	}
 	all := voFlat(t, t.root, nil)
 	scroll := voScrollReader(a, t)
+	start := len(a.said)
 	for _, n := range all {
 		voSayItem(a, t, n, voSpeak(a, t, n))
 		scroll(n) // the cursor moves onto each item as it reads it
 	}
+	voNoteReading(a, t, all, start) // fast forward and rewind go on from it (vosection.go)
 	if len(all) > 0 {
 		voSetItem(cur, t, all[len(all)-1])
 	}

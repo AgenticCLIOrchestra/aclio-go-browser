@@ -273,6 +273,37 @@ func TestVOTrackpadCommands(t *testing.T) {
 	if voLiftPause(&announcer{vo: &voState{}, said: said("Top")}, 0) {
 		t.Error("a lift pause outside a batch")
 	}
+
+	// The keyless commands Apple says can be given a gesture (vo35709,
+	// vo2706): a modified gesture assigned them matches, and validates.
+	sections := &announcer{vo: &voState{trackpad: true}, voCommands: []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverMoveToNextSectionCommand, Input: preset.VoiceOverInputTrackpad, Key: "Command+flickDown"},
+		{Command: preset.VoiceOverMoveToPreviousSectionCommand, Input: preset.VoiceOverInputTrackpad, Key: "Command+flickUp"},
+		{Command: preset.VoiceOverFastForwardReadAllCommand, Input: preset.VoiceOverInputTrackpad, Key: "Option+flickRight"},
+		{Command: preset.VoiceOverRewindReadAllCommand, Input: preset.VoiceOverInputTrackpad, Key: "Option+flickLeft"},
+	}}
+	for _, c := range []struct {
+		mod  action.VOGestureModifier
+		g    action.VOGestureName
+		want string
+	}{
+		{action.VOGestureModifierCommand, action.VOGestureFlickDown, preset.VoiceOverMoveToNextSectionCommand},
+		{action.VOGestureModifierCommand, action.VOGestureFlickUp, preset.VoiceOverMoveToPreviousSectionCommand},
+		{action.VOGestureModifierOption, action.VOGestureFlickRight, preset.VoiceOverFastForwardReadAllCommand},
+		{action.VOGestureModifierOption, action.VOGestureFlickLeft, preset.VoiceOverRewindReadAllCommand},
+	} {
+		if u, ok := voUserGesture(sections, c.mod, c.g); !ok || u.Command != c.want {
+			t.Errorf("%s+%s: %+v, %v; want %q", c.mod, c.g, u, ok, c.want)
+		}
+		if cmd, ok := voCommandNamed(c.want); !ok || cmd.key != "" {
+			t.Errorf("voCommandNamed(%q) = %+v, %v; want a command with no key", c.want, cmd, ok)
+		}
+	}
+	p := preset.Blind()
+	p.VoiceOverCommands = sections.voCommands
+	if err := preset.Validate(p); err != nil {
+		t.Errorf("trackpad inputs for the section and Read All commands: %v", err)
+	}
 }
 
 // With no screen reader listening, a gesture does nothing and says so.

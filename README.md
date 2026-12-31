@@ -3592,8 +3592,9 @@ From Apple's VoiceOver guide (navigation and general commands):
   Utility > Commands > "Command set" is "Built-in: Use the default VoiceOver commands" or "User: Use your custom
   VoiceOver commands"). nil is Built-in. Each assignment names a command by its description in the Commands menu
   (`preset.VoiceOverCommandNames`: "Open the VoiceOver rotor", or a find target, "Find the next heading", "Find the
-  next button", "Find the next heading level 2"; "Toggle announcements for web region" and "Toggle Web Navigation DOM or
-  Group", which have no key, can get one)
+  next button", "Find the next heading level 2"; "Toggle announcements for web region", "Toggle Web Navigation DOM or
+  Group", "Drop Marked Item", "Move to Next Section" / "Move to Previous Section" and "Fast forward during Read All" /
+  "Rewind during Read All", which have no key, can get one: see the Web commands below)
   and gives it one input of the Command Assignments browser's four kinds. The descriptions a command had before
   the Commands menu took Apple's current words still name it (`preset.VoiceOverCommandAliases`: "Open the rotor",
   "Move to next item", "Read the link address", "Create a web spot", …): such a set still validates and runs the same
@@ -6325,6 +6326,31 @@ separate program). Everything below is spoken by VoiceOver alone.
     (VO+Command+Shift+{) removes the sweet spot too.
   - **VO+Command+=** turns table item grouping on or off for the table the cursor is on or in, without moving the cursor (see the VoiceOver cursor above).
   - **VO+B** reads from the top of the web page to the cursor's item, as VO+A does onwards; the cursor stays.
+  - **"Move to Next Section" / "Move to Previous Section"** (Navigation; `preset.VoiceOverMoveToNextSectionCommand`,
+    `preset.VoiceOverMoveToPreviousSectionCommand`) have no key: Apple's
+    [vo35709](https://support.apple.com/guide/voiceover/by-landmarks-vo35709/mac): "You can map the Move to Next
+    Section and Move to Previous Section commands to VoiceOver keys or gestures to move between window spots and
+    landmarks more easily". A User command set gives them a VO key, an Option key, a Quick Nav key or a modified
+    gesture, and the Commands menu runs them. They move to the next / previous item of one set, in the page's order,
+    each once: the window spots VO+] / VO+[ walk (the web spots you created and the auto web spots) and the rotor's
+    Landmarks (Chromium's `AccessibilityLandmarkPredicate`, as single-key Quick Nav's W finds them); inside an
+    active `aria-modal` dialog only its own. The cursor moves as VO+] moves it: from VoiceOver's cursor, focus
+    following onto a focusable item, the item said as a rotor jump says it and scrolled into view, "(sound: not
+    found)" with none that way. With a preset assigning "Move to Next Section" to `VO+Shift+Y`, on a page with a
+    banner, a navigation, a main and a web spot after them, VO+Shift+Y from the top goes banner, navigation, main,
+    the web spot, then plays the sound.
+  - **"Fast forward during Read All" / "Rewind during Read All"** (Text; `preset.VoiceOverFastForwardReadAllCommand`,
+    `preset.VoiceOverRewindReadAllCommand`) have no key either (Apple's
+    [vo2706](https://support.apple.com/guide/voiceover/read-text-vo2706/mac): "You can assign commands to fast forward
+    and rewind during Read All"; Apple prints neither their names nor any words for them, so the names are low
+    confidence). Pressed in the same `Perform` after VO+A (or VO+B, or the page's auto-speak), while VoiceOver is still
+    reading, they cut off what it was reading (marked `VoiceOverCutOff`, as any VO key) and read on from the item after
+    the one being read (fast forward) or the one before it (rewind), to the end of the page as VO+A does. The step is
+    one VoiceOver cursor item (low confidence: Apple doesn't say), and with no speech timing the item being read is
+    the reading's first. Not reading, they do nothing and say nothing, and the result says so; from the Commands menu
+    (whose own key cuts any reading off) they say nothing. Keyboard help (VO+K) says a user's key for them, and the
+    Commands menu lists them under Navigation and Text. NVDA is unchanged: VO keys, Option-key commands, Quick Nav
+    keys and gestures never reach it.
   - **VO+Command+PageDown / VO+Command+PageUp** read the next / previous sentence of the cursor's paragraph (split as
     VO+S splits it), then go on to the next / previous item outside that paragraph (its first sentence; going back,
     its last), the cursor moving there.

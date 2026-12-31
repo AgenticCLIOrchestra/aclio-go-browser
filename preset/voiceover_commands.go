@@ -55,6 +55,31 @@ const VoiceOverToggleWebNavigationCommand = "Toggle Web Navigation DOM or Group"
 // runs it too.
 const VoiceOverDropMarkedItemCommand = "Drop Marked Item"
 
+// VoiceOverMoveToNextSectionCommand and VoiceOverMoveToPreviousSectionCommand
+// are the Navigation commands Apple binds no key to (vo35709, "Navigate
+// webpages by landmarks": "You can map the Move to Next Section and Move to
+// Previous Section commands to VoiceOver keys or gestures to move between
+// window spots and landmarks more easily"): a User command set gives them a
+// key, an Option key, a Quick Nav key or a gesture, and the Commands menu
+// runs them. They move the VoiceOver cursor to the next / previous of the
+// window spots (VO-] / VO-[) and landmarks, in the page's order
+// (session/vosection.go).
+const (
+	VoiceOverMoveToNextSectionCommand     = "Move to Next Section"
+	VoiceOverMoveToPreviousSectionCommand = "Move to Previous Section"
+)
+
+// VoiceOverFastForwardReadAllCommand and VoiceOverRewindReadAllCommand are
+// the Text commands Apple binds no key to that move Read All (VO-A) on by an
+// item or back ("Read text", vo2706: "You can assign commands to fast forward
+// and rewind during Read All"). Apple prints neither their exact names nor
+// any words for them: these descriptive names, and the step of one VoiceOver
+// cursor item, are low confidence (session/vosection.go).
+const (
+	VoiceOverFastForwardReadAllCommand = "Fast forward during Read All"
+	VoiceOverRewindReadAllCommand      = "Rewind during Read All"
+)
+
 // VoiceOverCommandTable returns every VO command the simulation performs, by
 // category, in the Commands menu's order; the find commands (VO-Command-letter,
 // VoiceOverFindTargets) aren't in it. A key doing another command while
@@ -195,6 +220,10 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+[", "Navigation", "Move to the previous window spot (automatically created spots and spots you created)"},
 	{"VO+Command+]", "Navigation", "Move to the next window spot (only spots you created)"},
 	{"VO+Command+[", "Navigation", "Move to the previous window spot (only spots you created)"},
+	// No key: Apple binds none (vo35709); a User command set gives them one,
+	// and the Commands menu runs them (session/vosection.go).
+	{"", "Navigation", VoiceOverMoveToNextSectionCommand},
+	{"", "Navigation", VoiceOverMoveToPreviousSectionCommand},
 }, voiceOverHotSpotCommands(), []VoiceOverCommand{
 	// Interaction (cpvokys07).
 	{"VO+Space", "Interaction", "Perform the default action for the item"},
@@ -279,6 +308,11 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Return", "Text", "Start and stop text selection in a text field"},
 	{"VO+Fn+F3", "Text", "Read the current word and character in the VoiceOver cursor"},
 	{"VO+Fn+F3+F3", "Text", "Read the total number of lines and the number of visible lines"},
+	// No key: Apple binds none (vo2706, vo14096) and prints no names for
+	// them, so these are low confidence; a User command set gives them one
+	// (session/vosection.go).
+	{"", "Text", VoiceOverFastForwardReadAllCommand},
+	{"", "Text", VoiceOverRewindReadAllCommand},
 	// Finding (cpvokys08); the VO-Command-letter ones follow.
 	{"VO+F", "Find", "Find text"},
 	{"VO+G", "Find", "Find the next searched text"},
