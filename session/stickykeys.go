@@ -149,8 +149,13 @@ func chordNVDAKeyName(st *nvdaState, s string) string {
 // plainModifierKey reports whether k is Shift, Control, Alt or Windows
 // (KeyboardInputGesture.NORMAL_MODIFIER_KEYS), which keep the latch.
 func plainModifierKey(k key) bool {
-	switch k.base {
-	case "Shift", "Control", "Alt", "Meta":
+	b := strings.ToLower(k.base)
+	for _, side := range []string{"left", "right"} {
+		b = strings.TrimPrefix(b, side)
+		b = strings.TrimSuffix(b, side)
+	}
+	switch b {
+	case "shift", "control", "ctrl", "alt", "option", "opt", "meta", "command", "cmd", "win", "windows", "super":
 		return true
 	}
 	return false
@@ -277,7 +282,7 @@ func stickyLatchedReport(s preset.NVDASettings, name string) string {
 	} else {
 		msg += "It didn't reach the page. "
 	}
-	msg += "The next key is an NVDA+ gesture without the NVDA key held (" + label + ", then T, is NVDA+T); Shift, Control and Alt keep the latch for the key after them. Pressed again right after, " + label
+	msg += "The next key is an NVDA+ gesture without the NVDA key held (" + label + ", then T, is NVDA+T); Shift, Control, Alt and Windows (Command on a Mac) keep the latch for the key after them. Pressed again right after, " + label
 	if s.StickyKeysLockModifiers {
 		msg += " locks, staying for every key until a third press releases it."
 	} else {

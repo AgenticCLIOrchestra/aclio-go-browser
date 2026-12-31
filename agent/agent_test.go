@@ -579,7 +579,7 @@ func TestNVDAStickyKeysInPrompt(t *testing.T) {
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Windows Sticky Keys is on", "(Insert, then T, is NVDA+T)", "locks, staying for every key", "(sound: sticky NVDA key beep 496 Hz)"} {
+	for _, want := range []string{"Windows Sticky Keys is on", "Alt and Windows (Command on a Mac) keep the latch", "(Insert, then T, is NVDA+T)", "locks, staying for every key", "(sound: sticky NVDA key beep 496 Hz)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt doesn't say %q", want)
 		}

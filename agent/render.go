@@ -1283,7 +1283,7 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 			strings.Join(s.OneCoreVoiceLanguages, ", ")))
 	}
 	if s.StickyKeys {
-		line := "Windows Sticky Keys is on: NVDA's key pressed alone latches, so the next key is an NVDA+ gesture without the NVDA key held (Insert, then T, is NVDA+T); Shift, Control and Alt keep the latch. Pressed again, it "
+		line := "Windows Sticky Keys is on: NVDA's key pressed alone latches, so the next key is an NVDA+ gesture without the NVDA key held (Insert, then T, is NVDA+T); Shift, Control, Alt and Windows (Command on a Mac) keep the latch. Pressed again, it "
 		if s.StickyKeysLockModifiers {
 			line += "locks, staying for every key until a third press releases it."
 		} else {
