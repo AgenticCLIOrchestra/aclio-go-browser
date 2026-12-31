@@ -68,12 +68,13 @@ var nvdaModifierKeyFields = map[string]bool{"CapsLockNVDAKey": true, "NumpadInse
 // nvdaNotProfileFields are NVDASettings' fields a profile can't override:
 // what isn't nvda.ini (the speech dictionaries' .dic files, the user symbols
 // files, gestures.ini, the profiles themselves, the OneCore voices Windows
-// has installed, the touch screen the machine has) and the base-only math
-// and screen curtain sections.
+// has installed, the touch screen the machine has, Windows' Sticky Keys)
+// and the base-only math and screen curtain sections.
 var nvdaNotProfileFields = map[string]bool{
 	"DefaultDictionary": true, "VoiceDictionaries": true, "TemporaryDictionary": true,
 	"UserSymbols": true, "Gestures": true, "Math": true, "Profiles": true, "OneCoreVoiceLanguages": true,
 	"ScreenCurtainWarnOnLoad": true, "ScreenCurtainPlayToggleSounds": true, "TouchScreen": true,
+	"StickyKeys": true, "StickyKeysAudibleFeedback": true, "StickyKeysLockModifiers": true,
 }
 
 // nvdaBaseOnlyInert are the NVDAInertSettings of NVDA's base-only sections

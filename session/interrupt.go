@@ -180,23 +180,30 @@ func cutOffForKey(b *Browser, k string) {
 
 // cutOffForKeyIn is cutOffForKey with a's lock held.
 func cutOffForKeyIn(a *announcer, k string) {
-	if a.batching {
-		a.hint = nil // a key cuts VoiceOver's pause short (hints.go)
+	cutOffForKeysIn(a, k, k)
+}
+
+// cutOffForStickyKey is cutOffForKey for key heard, which NVDA gets as
+// nvdaGets: with its key latched by Sticky Keys, "t" is NVDA+t to NVDA
+// (stickykeys.go), while VoiceOver hears the key pressed.
+func cutOffForStickyKey(b *Browser, heard, nvdaGets string) {
+	a := b.announcer
+	if a == nil {
+		return
 	}
-	pk := parseKey(k)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cutOffForKeysIn(a, heard, nvdaGets)
+}
+
+// cutOffForKeysIn is cutOffForKeyIn for key heard, pressed, which NVDA
+// gets as nvdaGets.
+func cutOffForKeysIn(a *announcer, heard, nvdaGets string) {
+	cutOffForKeyHeard(a, heard)
+	pk := parseKey(nvdaGets)
 	passed := modeOf(a.nvda) == action.NVDAModeOneKeyPass
-	if a.nvda != nil && !passed {
-		// keyboardHandler.keyCounter: every key NVDA gets, asleep too, but
-		// not the one it passes through (_shouldPassKeyThrough returns
-		// first). See nvdaBrailleMessage.
-		a.nvda.keyCount++
-	}
 	if a.nvda != nil && !passed && !loneModifier(a.nvda, pk) {
 		a.nvda.fieldSayAllCut = false // a modifier leaves it to the next key
-	}
-	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
-	if voCutsSpeech(pk) || (voiceOverEditing(a) || chromeFieldFocused(a.nvda)) && voiceOverKeyMoves(pk) {
-		cutOffVO(a, a.batchFrom, len(a.said))
 	}
 	if modeOf(a.nvda) == action.NVDAModeSleep || passed {
 		return
@@ -210,6 +217,35 @@ func cutOffForKeyIn(a *announcer, k string) {
 		return
 	}
 	cancelSpeechNVDA(a)
+}
+
+// cutOffForSwallowedKeyIn is cutOffForKeyIn for a key NVDA's keyboard hook
+// swallows before inputCore.executeGesture (the Sticky Keys lock and
+// release presses of its key, stickykeys.go): NVDA counts it
+// (keyboardHandler.keyCounter) but cuts none of its speech off; VoiceOver
+// hears it as any key.
+func cutOffForSwallowedKeyIn(a *announcer, k string) {
+	cutOffForKeyHeard(a, k)
+}
+
+// cutOffForKeyHeard is what any key does before NVDA runs its gesture:
+// VoiceOver's pause and speech cut short, NVDA's key count.
+func cutOffForKeyHeard(a *announcer, k string) {
+	if a.batching {
+		a.hint = nil // a key cuts VoiceOver's pause short (hints.go)
+	}
+	pk := parseKey(k)
+	passed := modeOf(a.nvda) == action.NVDAModeOneKeyPass
+	if a.nvda != nil && !passed {
+		// keyboardHandler.keyCounter: every key NVDA gets, asleep too, but
+		// not the one it passes through (_shouldPassKeyThrough returns
+		// first). See nvdaBrailleMessage.
+		a.nvda.keyCount++
+	}
+	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
+	if voCutsSpeech(pk) || (voiceOverEditing(a) || chromeFieldFocused(a.nvda)) && voiceOverKeyMoves(pk) {
+		cutOffVO(a, a.batchFrom, len(a.said))
+	}
 }
 
 // cancelSpeechNVDA is speech.cancelSpeech, with a's lock held: what NVDA
@@ -784,9 +820,13 @@ const nvdaDefaultBeep = "(sound: default beep)"
 // only another wave file stops).
 var uncuttableSounds = map[string]bool{
 	nvdaDefaultBeep: true,
-	curtainWarnBeep: true,
-	curtainOnSound:  true,
-	curtainOffSound: true,
+	// Sticky Keys' tones.beep, which cancelSpeech doesn't stop
+	// (stickykeys.go).
+	stickyNVDABeep:        true,
+	stickyNVDAReleaseBeep: true,
+	curtainWarnBeep:       true,
+	curtainOnSound:        true,
+	curtainOffSound:       true,
 }
 
 // cancellable reports whether NVDA's speech cancel or pause can cut off it:

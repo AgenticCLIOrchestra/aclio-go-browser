@@ -561,6 +561,38 @@ func TestNVDAOneCoreVoiceLanguagesInPrompt(t *testing.T) {
 	}
 }
 
+// Windows Sticky Keys on is in the prompt, with its lock and beeps; off (the
+// default), nothing is said of it.
+func TestNVDAStickyKeysInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.Name = "tuned"
+	s := preset.NVDADefaults()
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "Sticky Keys") {
+		t.Errorf("default settings: the prompt names Sticky Keys")
+	}
+	s.StickyKeys = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Windows Sticky Keys is on", "(Insert, then T, is NVDA+T)", "locks, staying for every key", "(sound: sticky NVDA key beep 496 Hz)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+	s.StickyKeysLockModifiers, s.StickyKeysAudibleFeedback = false, false
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "Pressed again, it is released.") || strings.Contains(got, "sticky NVDA key beep") {
+		t.Errorf("no tri-state, no audible feedback: the prompt says otherwise")
+	}
+}
+
 // reportRevisions, reportSpellingErrors2's sound, the line length, lines per page, selection reporting length, the
 // cldr dictionary and simple review mode, off their defaults, are in the prompt; the browse mode guide gives the page
 // size and selection length in effect.

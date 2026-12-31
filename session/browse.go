@@ -118,6 +118,15 @@ type nvdaState struct {
 	// (getLastScriptRepeatCount: 0 for the first press, 1 for the second, …).
 	lastKey string
 	repeats int
+	// stickyNVDA is the NVDA key (Insert, Numpad0, CapsLock) Windows Sticky
+	// Keys latched (keyboardHandler's stickyNVDAModifier), "" for none,
+	// stickyNVDALocked set once it is locked (stickyNVDAModifierLocked), and
+	// stickyAdded set while the key NVDA gets now has the latched key added
+	// to the one pressed, which VoiceOver still hears as pressed (see
+	// stickykeys.go).
+	stickyNVDA       string
+	stickyNVDALocked bool
+	stickyAdded      bool
 	// detailsOrigin is the backendDOMNodeId of the element NVDA+D last
 	// reported the details of, detailsIndex the target it reported (NVDA's
 	// _annotationNav.lastReported).
@@ -2244,6 +2253,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	processLocked(a)
 	st := a.nvda
+	// The NVDA key latched by Sticky Keys was added to the key pressed
+	// (stickyKeysPress): VoiceOver hears the key without it.
+	stickyAdded := st.stickyAdded
+	st.stickyAdded = false
 	pressed := parseKey(key)
 	if !st.touchKey {
 		pressed = numLockKey(st, pressed) // a touch gesture's script has no numpad key
@@ -2296,7 +2309,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// the passed press, as a key of its own ("caps lock", "insert"): NVDA
 	// decides (isNVDAModifierKey = False) before executeGesture runs them.
 	nvdaModifier := nvdaModifierKey(st, pressed)
-	bypass := nvdaModifier && pressed.plain() && repeats%2 == 1 && mode != action.NVDAModeOneKeyPass
+	// With Windows Sticky Keys on, no press is passed through: the NVDA key
+	// latches, locks and is released instead (stickykeys.go).
+	bypass := nvdaModifier && pressed.plain() && repeats%2 == 1 && mode != action.NVDAModeOneKeyPass && !stickyKeysOn(st)
 	capturing := gesturesCapturing(st) && a.cdp != nil
 	skim := st.sayAllCut // the key came during say all
 	if bypass || !loneModifier(st, pressed) {
@@ -2320,6 +2335,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, &msg, nil
 		}
 		msg := "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey): pressed alone it did nothing, and it didn't toggle Caps Lock. Pressed again right after, with no other key between, NVDA passes it through: it toggles Caps Lock."
+		if stickyKeysOn(st) && st.stickyNVDA != "" {
+			msg = "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey). " + stickyLatchedReport(nvdaSettingsOf(st), st.stickyNVDA)
+		}
 		return true, &msg, nil
 	}
 	// The second Caps Lock of a double press toggles Caps Lock and reaches
@@ -2356,6 +2374,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		name := "Insert"
 		if pressed.base == "Numpad0" || pressed.base == "NVDA" && nvdaKeyAlone(st) == "Numpad0" {
 			name = "The numpad's Insert (Numpad0 with Num Lock off)"
+		}
+		if !bypass && stickyKeysOn(st) && st.stickyNVDA != "" {
+			return handled(name + " is NVDA's modifier key. " + stickyLatchedReport(nvdaSettingsOf(st), st.stickyNVDA))
 		}
 		if !bypass {
 			return handled(name + " is NVDA's modifier key: pressed alone it did nothing, and it didn't reach the page. Pressed again right after, with no other key between, NVDA passes it through to the page.")
@@ -2439,7 +2460,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// VoiceOver names a lone modifier key, with "Announce when a modifier
 	// key is pressed" on (vokeyannounce.go).
-	voModifierKey(a, orig)
+	voHeard := orig
+	if stickyAdded {
+		voHeard.nvda = false // the key as pressed, not NVDA's latched gesture
+	}
+	voModifierKey(a, voHeard)
 	// A toggle key toggles and reaches the page; NVDA says its new state
 	// (reportExtra), in any mode, its own dialogs open or not, and
 	// VoiceOver Caps Lock's (vokeyannounce.go).

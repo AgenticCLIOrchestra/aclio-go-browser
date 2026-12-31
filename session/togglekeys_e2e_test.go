@@ -165,4 +165,33 @@ func TestE2EToggleKeys(t *testing.T) {
 	expect("NVDA three times", []string{}, press("NVDA"), press("NVDA"), press("NVDA"))
 	inserts("NVDA three times", 2)
 	value("AbCdaE8+5caBc")
+
+	// Windows Sticky Keys on, Caps Lock an NVDA key: Caps Lock latches
+	// NVDA's key (a 1984 Hz beep) instead of toggling, T after it is
+	// NVDA+T; pressed twice it locks, a third time it is released (496 Hz),
+	// Caps Lock never toggled. Insert pressed twice doesn't reach the page.
+	set = preset.NVDADefaults()
+	set.CapsLockNVDAKey, set.StickyKeys = true, true
+	SetNVDASettings(b, &set)
+	expect("Sticky Keys: Caps Lock", []string{stickyNVDABeep}, press("CapsLock"))
+	expect("Sticky Keys: Caps Lock, t", []string{"Edit - Google Chrome"}, press("t"))
+	expect("Sticky Keys: Caps Lock twice", []string{stickyNVDABeep, stickyNVDABeep}, press("CapsLock"), press("CapsLock"))
+	expect("Sticky Keys: Caps Lock released", []string{stickyNVDAReleaseBeep}, press("CapsLock"))
+	expect("Sticky Keys: d after it", []string{"d"}, press("d"))
+	value("AbCdaE8+5caBcd")
+	// Insert after a latched Caps Lock moves the latch, beeping again.
+	expect("Sticky Keys: Caps Lock, Insert", []string{stickyNVDABeep, stickyNVDABeep}, press("CapsLock"), press("Insert"))
+	expect("Sticky Keys: Insert locks", []string{stickyNVDABeep}, press("Insert"))
+	expect("Sticky Keys: Insert released", []string{stickyNVDAReleaseBeep}, press("Insert"))
+	inserts("Sticky Keys", 2)
+	// A Shift between keeps the latch; VoiceOver hears Shift as Shift.
+	SetVoiceOverModifierKeys(b, true)
+	expectVO("Sticky Keys: Insert, Shift", []string{stickyNVDABeep}, []string{"shift"}, press("Insert"), press("Shift"))
+	expect("Sticky Keys: Insert, Shift, t", []string{"Edit - Google Chrome"}, press("t"))
+	SetVoiceOverModifierKeys(b, false)
+	// Typed text gets the latched key too: Insert, then typing "te", is
+	// NVDA+T, then e typed.
+	expect("Sticky Keys: Insert, typing", []string{stickyNVDABeep, "Edit - Google Chrome", "e"}, press("Insert"), typeText("#t", "te"))
+	value("AbCdaE8+5caBcde")
+	SetNVDASettings(b, nil)
 }

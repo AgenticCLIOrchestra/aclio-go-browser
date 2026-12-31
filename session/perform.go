@@ -325,6 +325,15 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if voTakesTyping(b) {
 			return typeThroughVoiceOverKeys(b, text) // VoiceOver's Find or label field, or single-key Quick Nav
 		}
+		// NVDA's key latched by Sticky Keys: NVDA gets the characters as
+		// keys with it (NVDA+t) while it lasts (see stickykeys.go).
+		rest, stickyResult, pressedSticky, err := typeSticky(b, text, func(ch string) (*string, error) {
+			return perform(b, action.Action{Data: action.Press{Key: ch}})
+		})
+		if pressedSticky && (err != nil || rest == "") {
+			return stickyResult, err
+		}
+		text = rest
 		if chromeTakesKeys(b) {
 			// Chrome's address bar, find bar or context menu has the keys
 			// (omnibox.go, chromeui.go).
@@ -408,7 +417,17 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return perform(b, action.Action{Data: action.Press{Key: rest}})
 		}
 		d.Key = numpadInsertAsNVDA(b, d.Key)
-		cutOffForKey(b, d.Key)
+		// Windows Sticky Keys on, NVDA latches its key: the NVDA key alone
+		// latches, locks or releases it (its lock and release presses go no
+		// further), and a key after it is an NVDA+ gesture, "t" NVDA+t (see
+		// stickykeys.go). VoiceOver still hears the key as pressed.
+		heard := d.Key
+		nvdaGets, stickyResult, swallowed := stickyKeysPress(b, d.Key)
+		if swallowed {
+			return stickyResult, nil
+		}
+		d.Key = nvdaGets
+		cutOffForStickyKey(b, heard, d.Key)
 		// With NVDA exited, no NVDA keeps its key either (nvdaexit.go).
 		passing := NVDAMode(b) == action.NVDAModeOneKeyPass || NVDAExited(b)
 		// NVDA hears the Mac's Command as the Windows key it stands for.

@@ -1282,6 +1282,18 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		lines = append(lines, fmt.Sprintf(`Windows has OneCore voices for %s too, besides English (United States): while NVDA speaks with Windows OneCore voices, text marked in one of their languages (or a dialect of it) switches voice without "(not supported)".`,
 			strings.Join(s.OneCoreVoiceLanguages, ", ")))
 	}
+	if s.StickyKeys {
+		line := "Windows Sticky Keys is on: NVDA's key pressed alone latches, so the next key is an NVDA+ gesture without the NVDA key held (Insert, then T, is NVDA+T); Shift, Control and Alt keep the latch. Pressed again, it "
+		if s.StickyKeysLockModifiers {
+			line += "locks, staying for every key until a third press releases it."
+		} else {
+			line += "is released."
+		}
+		if s.StickyKeysAudibleFeedback {
+			line += " NVDA beeps as it latches or locks (\"(sound: sticky NVDA key beep 1984 Hz)\") and releases (\"(sound: sticky NVDA key beep 496 Hz)\")."
+		}
+		lines = append(lines, line)
+	}
 	if s.ProgressBarOutput != d.ProgressBarOutput {
 		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
 	}
