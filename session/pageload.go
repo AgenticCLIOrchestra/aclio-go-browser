@@ -694,6 +694,7 @@ func voPageLoad(a *announcer, js string) {
 	voNoteReading(a, t, all, start) // fast forward and rewind go on from it (vosection.go)
 	if len(all) > 0 {
 		voSetItem(cur, t, all[len(all)-1])
+		voReadingMoved(a, cur, t) // cut off in the batch, it goes back (vosection.go)
 	}
 }
 

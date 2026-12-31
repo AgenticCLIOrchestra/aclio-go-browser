@@ -41,11 +41,18 @@ import (
 
 // voReading is a Read All VoiceOver said in the batch: on which tab (its
 // playwright.Page), a.said[from:to] its speech, and the node ids
-// (voTreeNode.id) of the items it read, in order.
+// (voTreeNode.id) of the items it read, in order. A Read All that moved
+// the VoiceOver cursor onto each item it read (VO-A, the page's
+// auto-speak, not VO-B) has cur, the cursor, tree, the tree it read, and
+// left, the item it left the cursor on (voReadingMoved): cut off in the
+// batch, the cursor goes back to the item being read (voReadingCut).
 type voReading struct {
 	page     any
 	from, to int
 	ids      []string
+	cur      *voCursor
+	tree     *voTree
+	left     string
 }
 
 // voNoteReading records that VoiceOver read t's items, a.said[from:] being
@@ -60,6 +67,33 @@ func voNoteReading(a *announcer, t *voTree, items []int, from int) {
 		r.ids = append(r.ids, t.nodes[n].id)
 	}
 	a.vo.reading = r
+}
+
+// voReadingMoved records that the Read All voNoteReading just recorded,
+// read from t, moved cur onto each item it read and left it on the last.
+func voReadingMoved(a *announcer, cur *voCursor, t *voTree) {
+	if a.vo == nil || a.vo.reading == nil {
+		return
+	}
+	r := a.vo.reading
+	r.cur, r.tree, r.left = cur, t, cur.item
+}
+
+// voReadingCut puts the VoiceOver cursor back on the item VoiceOver was
+// reading when a.said[from:to] cut off r, the Read All it is still saying
+// in the batch: with no timing model, the reading's first item (the header
+// comment). Only a Read All that moved the cursor (voReadingMoved), only
+// when the cut covers its first item, and only while the cursor is still
+// on the item the reading left it on; focus stays where it is. Where
+// VoiceOver stops its cursor in a Read All cut off is low confidence:
+// Apple ("Read text", vo2706) doesn't say.
+func voReadingCut(r *voReading, from, to int) {
+	if r == nil || r.cur == nil || r.tree == nil || from > r.from || to <= r.from || r.cur.item != r.left {
+		return
+	}
+	if n, ok := r.tree.byID[r.ids[0]]; ok && r.ids[0] != "" {
+		voSetItem(r.cur, r.tree, n)
+	}
 }
 
 // voStillReading is the Read All VoiceOver is still saying in the batch, nil

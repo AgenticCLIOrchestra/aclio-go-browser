@@ -320,6 +320,38 @@ func TestVoiceOverUserCommands(t *testing.T) {
 	if voStillReading(rd) != nil {
 		t.Error("a Read All is still being read outside a batch")
 	}
+	// A Read All that moved the cursor, cut off in the batch, leaves it on
+	// the item being read, the first; VO-B's (not moved), a cut that misses
+	// its first item, or a cursor moved since, stay.
+	tr := &voTree{nodes: []voNode{{id: "1", parent: -1}, {id: "2", parent: -1}}, byID: map[string]int{"1": 0, "2": 1}, root: -1}
+	for _, c := range []struct {
+		name     string
+		moved    bool
+		from     int
+		item     string
+		wantItem string
+	}{
+		{"cut off", true, 1, "2", "1"},
+		{"VO+B", false, 1, "2", "2"},
+		{"cut after its first item", true, 2, "2", "2"},
+		{"cursor moved since", true, 1, "x", "x"},
+	} {
+		rd.batching = true
+		for i := range rd.said {
+			rd.said[i].VoiceOverCutOff = false
+		}
+		cur := &voCursor{item: "2"}
+		rd.vo.reading = &voReading{from: 1, to: 3, ids: []string{"1", "2"}}
+		if c.moved {
+			voReadingMoved(rd, cur, tr)
+		}
+		cur.item = c.item
+		cutOffVO(rd, c.from, 3)
+		if cur.item != c.wantItem {
+			t.Errorf("%s: the cursor is on %q, want %q", c.name, cur.item, c.wantItem)
+		}
+	}
+	rd.batching = false
 
 	// The Built-in command set: nothing.
 	b := &announcer{vo: &voState{single: true, arrows: true, optionKeys: true}}
