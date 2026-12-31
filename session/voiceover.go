@@ -782,6 +782,12 @@ type voItem struct {
 	// sound is the sound a Sounds Help item plays ("(sound: boundary)",
 	// vohelp.go), "" for any other item.
 	sound string
+	// textIssue is set for an issue in the text field VoiceOver interacts
+	// with (the Text Checker's, the rotor menus' Misspelled list;
+	// votextcheck.go): span is it, [at, end) in runes of the field's text,
+	// and node is -1.
+	textIssue bool
+	span      [2]int
 }
 
 // voMenu is the open rotor menus (lists, the one shown) or Item Chooser
@@ -801,6 +807,10 @@ type voMenu struct {
 	// recognition is set for the image recognition menu (VO-Shift-R,
 	// vorecognition.go): its items are voRecognitionItems, by key.
 	recognition bool
+	// checker is set for the Text Checker (Right Option-D, votextcheck.go):
+	// its lists are the Misspelled, Whitespace and Capitalization menus, of
+	// textIssue items.
+	checker bool
 	// kind is one of VoiceOver's help menus (vohelp.go), "" for the rotor,
 	// Item Chooser and Actions menu.
 	kind voMenuKind
@@ -1391,7 +1401,17 @@ func voKeyRun(a *announcer, k key) (bool, *string, error) {
 			return true, nil, err
 		}
 		lists := voRotor(a, buf)
-		m := &voMenu{buf: buf, url: a.page.URL(), lists: lists, list: voRotorIndex(a, lists)}
+		list := voRotorIndex(a, lists)
+		// Interacting with a text field, its misspelled words come first
+		// (votextcheck.go); the rotor on no list of the menus opens them on
+		// the first web list, as without it.
+		if l, ok := voTextRotorMisspelledList(a); ok {
+			lists = append([]voList{l}, lists...)
+			if list = voRotorIndex(a, lists); lists[list].name != a.vo.rotor {
+				list = min(1, len(lists)-1)
+			}
+		}
+		m := &voMenu{buf: buf, url: a.page.URL(), lists: lists, list: list}
 		a.vo.menu = m
 		voFilter(m)
 		sayVO(a, voMenuSpeech(a, m)...)
@@ -1593,6 +1613,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		if m.kind != "" {
 			return voRunMenuItem(a, m, what)
 		}
+		if it := m.lists[m.list].items[m.shown[m.sel]]; it.textIssue {
+			return voGoToTextIssue(a, it, what), nil // votextcheck.go
+		}
 		if m.system {
 			return voSystemChooserKept(m, what), nil
 		}
@@ -1644,7 +1667,7 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		} else {
 			m.list = (m.list - 1 + len(m.lists)) % len(m.lists)
 		}
-		if m.kind == "" {
+		if m.kind == "" && !m.checker {
 			a.vo.rotor = m.lists[m.list].name
 		}
 		m.text, m.level = nil, 0
@@ -1761,6 +1784,8 @@ func voMenuName(m *voMenu) string {
 		return "VoiceOver's Activity Chooser"
 	case m.recognition:
 		return "VoiceOver's image recognition menu"
+	case m.checker:
+		return "VoiceOver's Text Checker"
 	case m.chooser && len(m.lists) == 1 && m.lists[0].name == voWords["hotSpotChooser"]:
 		return "VoiceOver's Hot Spot Chooser"
 	case m.chooser:
@@ -6579,6 +6604,23 @@ var voWords = map[string]string{
 	"rotorCharacters": "Characters",
 	"rotorWords":      "Words",
 	"rotorLines":      "Lines",
+	// The rotor's Misspelled list there (votextcheck.go): Apple's "Find
+	// spelling and text formatting issues" (vo14098) says "press the Left
+	// Arrow or Right Arrow key until you hear 'Misspelled.'"
+	"rotorMisspelled": "Misspelled",
+
+	// VoiceOver's Text Checker (votextcheck.go; vo14098): its menus' names
+	// are Apple's ("switch between the Misspelled, Whitespace, and
+	// Capitalization menus"). Apple prints no spoken words for the issues,
+	// so how each is said is low confidence; a misspelled word is said as
+	// itself.
+	"textCheckerMisspelled":     "Misspelled",
+	"textCheckerWhitespace":     "Whitespace",
+	"textCheckerCapitalization": "Capitalization",
+	"textIssueDoubleSpace":      "double space",
+	"textIssueSpaceBefore":      "space before %s",
+	"textIssueTrailingSpace":    "trailing space",
+	"textIssueCapitalization":   "capitalization: %s",
 
 	// Verbosity > Announcements' "Announce when the Caps Lock key is
 	// pressed" (medium-low confidence: commonly heard, Apple prints no

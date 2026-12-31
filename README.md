@@ -707,7 +707,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     it, with VoiceOver's deletion echo. NVDA doesn't hear the key, but in a focused field in focus mode its auto
     select detection hears the selection change ("… selected"), as it hears a script's `setSelectionRange`.
     Apple prints none of the words: low confidence, in `voWords`. While VoiceOver interacts with a text field, the
-    rotor offers **Characters, Words and Lines** ahead of the web lists: Apple's Select text page lists "the
+    rotor offers **Characters, Words and Lines** ahead of the web lists, then **Misspelled** (see Misspelled
+    words and the Text Checker under VoiceOver in an editable field): Apple's Select text page lists "the
     Characters, Words, Headings, Lines, or Static Text list", and its
     [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac) says VO+Command+ArrowLeft / ArrowRight pick
     modes "such as Links, Window Spots, or Characters", which depend on where the VoiceOver cursor is.
@@ -2887,6 +2888,45 @@ only in NVDA's focus mode.
     spell checker below: the same fields, the same timing, none under `spellcheck="false"` or with the preset's
     `BrowserSpellcheckOff`), in a `<textarea>`'s or `<input>`'s text as in a rich text editor. Chromium hands VoiceOver
     no grammar marker, so VoiceOver hears no grammar errors.
+- **Misspelled words and the Text Checker** (Apple's [Find spelling and text formatting
+  issues](https://support.apple.com/guide/voiceover/vo14098/mac), `session/votextcheck.go`). After Characters, Words
+  and Lines the rotor has a **Misspelled** list ("The rotor lists every misspelled word. Press VO-U, then press the
+  Left Arrow or Right Arrow key until you hear 'Misspelled.'"). Its items are the field's misspelled words, by
+  Chrome's spelling marker, the same detection VO+T and VO+Command+E use (see "When encountering a misspelled
+  word" under The rest of the Text settings above).
+  VO+Command+ArrowDown / ArrowUp, or Quick Nav's ArrowDown / ArrowUp, move VoiceOver's position to the next /
+  previous one and say the word ("teh"), with `(sound: boundary)` past either end. The caret doesn't move. VO+U's
+  rotor menus list them first as "Misspelled menu" ("No items in", "Misspelled menu" when there are none), and
+  Return there moves the caret to the word, as the Text Checker does. **Right Option+D** ("Press Right Option-D
+  (the default) to launch the Text Checker"), while Option-key commands are on (VO+Shift+K or
+  `Preset.VoiceOverOptionKeyCommands`, on the side `Preset.VoiceOverWhichOptionKey` picks), opens the **Text
+  Checker** unless the User command set assigns that key. It is a menu like the rotor's with three lists, in
+  Apple's order:
+  - **Misspelled**: the misspelled words, each said as itself ("teh").
+  - **Whitespace**: a run of two or more spaces ("double space"), a space before `,` `.` `;` `:` `!` or `?`
+    ("space before ,"), and spaces at the end of a line ("trailing space").
+  - **Capitalization**: a sentence starting with a lowercase letter, at the start of the text or after `.` `!` or
+    `?` and white space ("capitalization: the").
+
+  ArrowLeft / ArrowRight switch lists ("Use Left/Right Arrow to switch between the Misspelled, Whitespace, and
+  Capitalization menus"), saying "*Name* menu" and the selected issue. ArrowUp / ArrowDown move through the
+  issues, and typing filters them, as in the rotor menus. **Return** or Space ("Press Return to jump to an issue
+  and fix it") moves the caret and VoiceOver's position to the issue, says it as VO+W would (a white space issue,
+  which has no word, by its name), and closes the menus. Escape or Fn+Tab closes them without moving. The issues
+  are found afresh each time it opens, so fixed ones "drop off the menus". While it is open, keys go to it. It
+  works only while VoiceOver interacts with a text field (VO+Shift+ArrowDown, "interact with an editable text
+  area"): anywhere else, and in a password field, VoiceOver plays `(sound: not found)` and says nothing. **Find
+  Next Text Issue** and **Find Previous Text Issue** ("You can also assign the Find Next Text Issue and Find
+  Previous Text Issue commands to keys or gestures") have no key. A User command set can give them one, and the
+  Commands menu runs them. In a text field VoiceOver interacts with, each moves VoiceOver's position to the next /
+  previous issue of any kind after / before it and says it (a misspelled word that starts a sentence counts once,
+  as misspelled). The caret doesn't move. With none, VoiceOver plays `(sound: not found)`. Keyboard help (VO+K)
+  says Right Option+D's command, "Start the Text Checker", while Option-key commands are on. The Commands menu
+  lists "Start the Text Checker", "Find Next Text Issue" and "Find Previous Text Issue" under Text. Apple prints no
+  spoken words for any of this: how an issue is said is low confidence, in `voWords`. Command+Semicolon and
+  VO+Shift+M's suggestions, on the same page, aren't simulated. NVDA is unchanged: with Option-key commands off (the
+  default), Right Option+D reaches the page and NVDA as a typed key, as before, and NVDA hears none of the menus
+  or commands.
 
   NVDA's echo, its symbol level and its own settings (indentation and spelling error reporting) are separate and don't
   change.
@@ -3592,8 +3632,9 @@ From Apple's VoiceOver guide (navigation and general commands):
   Utility > Commands > "Command set" is "Built-in: Use the default VoiceOver commands" or "User: Use your custom
   VoiceOver commands"). nil is Built-in. Each assignment names a command by its description in the Commands menu
   (`preset.VoiceOverCommandNames`: "Open the VoiceOver rotor", or a find target, "Find the next heading", "Find the
-  next button", "Find the next heading level 2"; "Toggle announcements for web region" and "Toggle Web Navigation DOM or
-  Group", which have no key, can get one)
+  next button", "Find the next heading level 2"; "Toggle announcements for web region", "Toggle Web Navigation DOM or
+  Group", "Drop Marked Item", "Start the Text Checker", "Find Next Text Issue" and "Find Previous Text Issue", which
+  have no VO key, can get one; see Misspelled words and the Text Checker under VoiceOver in an editable field)
   and gives it one input of the Command Assignments browser's four kinds. The descriptions a command had before
   the Commands menu took Apple's current words still name it (`preset.VoiceOverCommandAliases`: "Open the rotor",
   "Move to next item", "Read the link address", "Create a web spot", …): such a set still validates and runs the same
@@ -3610,7 +3651,9 @@ From Apple's VoiceOver guide (navigation and general commands):
     turns Option-key commands on or off for the session, saying "Option key commands on" / "Option key commands off"
     (Apple prints no words for it: low confidence, kept in `voWords`). While on, an assigned Option key runs its
     command and reaches neither the page nor NVDA; an unassigned one, and every Option key while off, reaches them
-    as before. VO+Shift+K used to be one of the keys that leave the browser.
+    as before. One Option key has a built-in command: Option+D (Right Option+D under the default side) starts the
+    Text Checker ("Press Right Option-D (the default) to launch the Text Checker"), unless the set assigns it.
+    VO+Shift+K used to be one of the keys that leave the browser.
     VoiceOver Utility's Commands category sets the same from a preset
     ([vo2681](https://support.apple.com/guide/voiceover/control-your-mac-with-keyboard-commands-vo2681/mac): "click
     the Commands category, then select Option Key next to 'Also control VoiceOver with'"):

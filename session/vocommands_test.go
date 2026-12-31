@@ -309,6 +309,78 @@ func TestVoiceOverOptionKeySide(t *testing.T) {
 	}
 }
 
+// TestVoiceOverTextCheckerCommands checks the Text Checker's commands
+// (vo14098; votextcheck.go): Start the Text Checker, Find Next and Find
+// Previous Text Issue are keyless Text commands a User command set can name;
+// with Option-key commands on, Option-D on the side "Which option key" picks
+// is Start the Text Checker unless the User command set assigns that key; and
+// off a text field each plays the not-found sound and says nothing.
+func TestVoiceOverTextCheckerCommands(t *testing.T) {
+	names := preset.VoiceOverCommandNames()
+	for _, n := range []string{preset.VoiceOverStartTextCheckerCommand, preset.VoiceOverFindNextTextIssueCommand, preset.VoiceOverFindPreviousTextIssueCommand} {
+		if c, ok := voCommandNamed(n); !ok || c != (voCommand{"", "Text", n}) {
+			t.Errorf("voCommandNamed(%q) = %+v, %v; want a keyless Text command", n, c, ok)
+		}
+		if !slices.Contains(names, n) {
+			t.Errorf("preset.VoiceOverCommandNames lacks %q", n)
+		}
+		if it := voCommandItem(voCommand{"", "Text", n}); it.text != n || it.key != "" {
+			t.Errorf("the Commands menu's item for %q: %+v", n, it)
+		}
+	}
+	if preset.VoiceOverStartTextCheckerCommand != "Start the Text Checker" {
+		t.Errorf("Start the Text Checker is %q, not Apple's words", preset.VoiceOverStartTextCheckerCommand)
+	}
+
+	// Right Option-D: the built-in default while Option-key commands are on.
+	a := &announcer{vo: &voState{optionKeys: true}}
+	for _, s := range []string{"RightOption+D", "RightOption+d", "RightAlt+D"} {
+		u, ok := voOptionKeyCommand(a, parseKey(s), "")
+		if !ok || u.Command != preset.VoiceOverStartTextCheckerCommand || !voOptionKeyBuiltIn(u) {
+			t.Errorf("%s: %+v, %v; want the built-in Start the Text Checker", s, u, ok)
+		}
+		if doc, ok := voUserDoc(a, parseKey(s), ""); !ok || doc != preset.VoiceOverStartTextCheckerCommand {
+			t.Errorf("keyboard help on %s: %q, %v", s, doc, ok)
+		}
+	}
+	for _, s := range []string{"Option+D", "LeftOption+D", "RightOption+Shift+D", "RightOption+Command+D", "RightOption+E"} {
+		if u, ok := voOptionKeyCommand(a, parseKey(s), ""); ok {
+			t.Errorf("%s runs %+v", s, u)
+		}
+	}
+	a.voCommander.whichOption = preset.VoiceOverOptionKeyLeft
+	if _, ok := voOptionKeyCommand(a, parseKey("Option+D"), ""); !ok {
+		t.Error("Option+D under left isn't the Text Checker")
+	}
+	if _, ok := voOptionKeyCommand(a, parseKey("RightOption+D"), ""); ok {
+		t.Error("RightOption+D under left is the Text Checker")
+	}
+	a.voCommander.whichOption = ""
+	a.vo.optionKeys = false
+	if _, ok := voOptionKeyCommand(a, parseKey("RightOption+D"), ""); ok {
+		t.Error("RightOption+D is the Text Checker with Option-key commands off")
+	}
+	// A User command set's assignment of Option-D wins.
+	u := &announcer{vo: &voState{optionKeys: true}, voCommands: []preset.VoiceOverCommandAssignment{
+		{Command: "Open the rotor", Input: preset.VoiceOverInputOptionKey, Key: "Option+D"},
+		{Command: preset.VoiceOverFindNextTextIssueCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+E"},
+	}}
+	if got, ok := voOptionKeyCommand(u, parseKey("RightOption+D"), ""); !ok || got.Command != "Open the rotor" || voOptionKeyBuiltIn(got) {
+		t.Errorf("RightOption+D assigned: %+v, %v", got, ok)
+	}
+	if got, ok := voUserCommand(u, preset.VoiceOverInputKey, parseKey("VO+Command+Shift+E"), ""); !ok || got.Command != preset.VoiceOverFindNextTextIssueCommand {
+		t.Errorf("VO+Command+Shift+E: %+v, %v", got, ok)
+	}
+
+	// Off a text field (no page): the not-found sound, nothing said.
+	for _, n := range []string{preset.VoiceOverStartTextCheckerCommand, preset.VoiceOverFindNextTextIssueCommand, preset.VoiceOverFindPreviousTextIssueCommand} {
+		d := &announcer{vo: &voState{}}
+		if s, ok := voRunKeyless(d, n); !ok || len(d.said) != 1 || d.said[0].Text != voSoundNotFound || d.vo.menu != nil || !strings.Contains(s, "text field") {
+			t.Errorf("%s off a text field: %q, %v, said %+v, menu %v", n, s, ok, d.said, d.vo.menu != nil)
+		}
+	}
+}
+
 // TestVoiceOverCommanderStart checks Commands > "Also control VoiceOver
 // with": each switch the preset turns on starts VoiceOver's state with its
 // toggle on, the toggles still flip it, and the setters reach a running

@@ -218,13 +218,38 @@ func voShiftArrow(k key) bool {
 // key k while Option-key commands are on (VO-Shift-K, or the preset's
 // "Also control VoiceOver with" Option Key), k's Option being on the side
 // "Which option key" picks (right by default, voOptionSideTakes), and
-// whether there is one. The other side's Option keys have none: they reach
-// the page and NVDA as typed keys.
+// whether there is one. Option-D with no assignment is the built-in default,
+// "Start the Text Checker" (voOptionKeyDefault). The other side's Option keys
+// have none: they reach the page and NVDA as typed keys.
 func voOptionKeyCommand(a *announcer, k key, chord string) (preset.VoiceOverCommandAssignment, bool) {
 	if a == nil || a.vo == nil || !a.vo.optionKeys || k.vo || !k.alt || chord != "" || !voOptionSideTakes(a, k) {
 		return preset.VoiceOverCommandAssignment{}, false
 	}
-	return voUserCommand(a, preset.VoiceOverInputOptionKey, k, "")
+	if u, ok := voUserCommand(a, preset.VoiceOverInputOptionKey, k, ""); ok {
+		return u, true
+	}
+	if desc := voOptionKeyDefault(k); desc != "" {
+		return preset.VoiceOverCommandAssignment{Command: desc, Input: preset.VoiceOverInputOptionKey}, true
+	}
+	return preset.VoiceOverCommandAssignment{}, false
+}
+
+// voOptionKeyDefault is the built-in command of Option key k, "" for none:
+// Option-D starts the Text Checker (Apple's vo14098: "Press Right Option-D
+// (the default) to launch the Text Checker"; votextcheck.go). Its
+// assignment has no Key (voOptionKeyBuiltIn): a User command set's always
+// has one.
+func voOptionKeyDefault(k key) string {
+	if k.alt && strings.EqualFold(k.base, "d") && !k.shift && !k.ctrl && !k.meta && !k.cmd && !k.fn && !k.nvda && !k.vo {
+		return preset.VoiceOverStartTextCheckerCommand
+	}
+	return ""
+}
+
+// voOptionKeyBuiltIn reports whether assignment u is voOptionKeyCommand's
+// built-in default rather than the User command set's.
+func voOptionKeyBuiltIn(u preset.VoiceOverCommandAssignment) bool {
+	return u.Input == preset.VoiceOverInputOptionKey && u.Key == ""
 }
 
 // voCommandNamed is the built-in command named name (a description of the
@@ -255,7 +280,7 @@ func voRunKeyless(a *announcer, desc string) (string, bool) {
 	case preset.VoiceOverDropMarkedItemCommand:
 		return voAskDropHotSpot(a), true // vodragdrop.go
 	}
-	return "", false
+	return voTextCheckerKeyless(a, desc) // votextcheck.go
 }
 
 // voRunCommand runs built-in command c as its key does (from the Commands
@@ -319,6 +344,10 @@ func voRunUser(a *announcer, u preset.VoiceOverCommandAssignment, pressed string
 	msg, err := voRunCommand(a, c)
 	if err != nil || msg == nil {
 		return true, msg, err
+	}
+	if voOptionKeyBuiltIn(u) {
+		s := fmt.Sprintf("%s is VoiceOver's default Option-key command for %q (it reached neither the page nor NVDA): %s", pressed, u.Command, *msg)
+		return true, &s, nil
 	}
 	s := fmt.Sprintf("%s is the %s for %q in VoiceOver's User command set (it reached neither the page nor NVDA): %s", pressed, voInputNames[u.Input], u.Command, *msg)
 	return true, &s, nil

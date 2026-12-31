@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.457.0] - 2026-12-31
+
+### Added
+- VoiceOver's Text Checker, its Find Next / Previous Text Issue commands and the rotor's Misspelled list in a text field VoiceOver interacts with, as Apple's [Find spelling and text formatting issues](https://support.apple.com/guide/voiceover/find-spelling-and-text-formatting-issues-vo14098/mac) describes them (`session/votextcheck.go`):
+  - The rotor's **Misspelled** list, after Characters, Words and Lines ("The rotor lists every misspelled word. Press VO-U, then press the Left Arrow or Right Arrow key until you hear 'Misspelled.'"). Its items are the field's misspelled words, by Chrome's spelling marker, the same detection VO+T and VO+Command+E use. VO+Command+ArrowDown / ArrowUp and arrow-key Quick Nav's ArrowDown / ArrowUp move VoiceOver's position to the next / previous one and say the word ("teh"), with `(sound: boundary)` past either end. VO+U's rotor menus list them first as "Misspelled menu" ("No items in", "Misspelled menu" with none); Return there moves the caret to the word
+  - **Right Option+D** ("Press Right Option-D (the default) to launch the Text Checker"), while Option-key commands are on (VO+Shift+K or `Preset.VoiceOverOptionKeyCommands`, on the side `Preset.VoiceOverWhichOptionKey` picks), opens the **Text Checker**, unless the User command set assigns that key. It is a menu like the rotor's with Apple's Misspelled, Whitespace (two or more spaces, a space before `, . ; : ! ?`, trailing spaces) and Capitalization (a sentence starting with a lowercase letter) lists. ArrowLeft / ArrowRight switch lists, saying "*Name* menu" and the issue; ArrowUp / ArrowDown move through the issues; typing filters them. Return or Space moves the caret and VoiceOver's position to the issue, says it as VO+W would, and closes the menus; Escape or Fn+Tab closes without moving. The issues are found afresh each time it opens, so fixed ones drop off. Off a text field VoiceOver interacts with, VoiceOver plays `(sound: not found)` and says nothing
+  - "Start the Text Checker", "Find Next Text Issue" and "Find Previous Text Issue" (`preset.VoiceOverStartTextCheckerCommand`, `preset.VoiceOverFindNextTextIssueCommand`, `preset.VoiceOverFindPreviousTextIssueCommand`): keyless Text commands in the Commands menu (VO+H+H), which runs them, and a User command set can bind them. Find Next / Previous Text Issue move VoiceOver's position to the next / previous issue of any kind and say it, with `(sound: not found)` when there is none. Keyboard help (VO+K) says Right Option+D's "Start the Text Checker" while Option-key commands are on
+  - Apple prints no spoken words for any of this: how an issue is said ("teh", "double space", "space before ,", "trailing space", "capitalization: the") is low confidence, kept in `voWords`
+- NVDA is unchanged: with Option-key commands off (the default), Right Option+D reaches the page and NVDA as a typed key, as before, and NVDA hears none of the new menus or commands
+- Tests: `TestVoiceOverTextCheckerCommands`, `TestVoTextIssues`, `TestVoTextCheckerMenu`; `TestE2EVoiceOverTextChecker` (a `<textarea>` holding "teh cat.  the dog"); `TestVoiceOverKeys`, `TestVOTrackpadCommands` and `TestE2EVoiceOverTextSelection` expect the new keyless commands and the rotor's Misspelled list
+
 ## [0.456.1] - 2026-12-31
 
 ### Fixed
@@ -6501,6 +6512,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.457.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.1...v0.457.0
 [0.456.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.0...v0.456.1
 [0.456.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.455.1...v0.456.0
 [0.455.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.455.0...v0.455.1

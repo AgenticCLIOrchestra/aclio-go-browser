@@ -1005,11 +1005,17 @@ const voSelectRangeJS = `function () {
 // "such as Links, Window Spots, or Characters", which "depend on where the
 // VoiceOver cursor is". Each is the voTextUnits command it reads by; its
 // name is voWords[voTextRotorWords[…]] (low confidence on everything but the
-// names: Apple prints no words, nor their order).
-var voTextRotorUnits = []string{"c", "w", "l"}
+// names: Apple prints no words, nor their order). "m" is the Misspelled
+// list after them (Apple's "Find spelling and text formatting issues",
+// vo14098: "The rotor lists every misspelled word"): the field's misspelled
+// words (votextcheck.go), not a unit VO-C, VO-W or VO-L reads by.
+var voTextRotorUnits = []string{"c", "w", "l", voTextRotorMisspelled}
+
+// voTextRotorMisspelled is the Misspelled list's voTextRotorUnits entry.
+const voTextRotorMisspelled = "m"
 
 // voTextRotorWords are the voWords keys of voTextRotorUnits' names.
-var voTextRotorWords = map[string]string{"c": "rotorCharacters", "w": "rotorWords", "l": "rotorLines"}
+var voTextRotorWords = map[string]string{"c": "rotorCharacters", "w": "rotorWords", "l": "rotorLines", voTextRotorMisspelled: "rotorMisspelled"}
 
 // voTextRotorUnit is the unit (a voTextRotorUnits command) the rotor's list
 // name reads by, "" for a web list.
@@ -1091,8 +1097,9 @@ func voInteractedTextField(a *announcer) (*voTree, int, bool) {
 // Up, with the rotor on a text unit while VoiceOver interacts with a text
 // field: VoiceOver's position in its text moves to the next (down) or
 // previous character, word or line, which it says as VO-C, VO-W or VO-L
-// would, the boundary sound past either end. It reports false when the
-// rotor isn't on a text unit there.
+// would, or misspelled word (the Misspelled list, voTextMisspelledStep),
+// the boundary sound past either end. It reports false when the rotor
+// isn't on a text unit there.
 func voTextRotorStep(a *announcer, down bool) (string, bool) {
 	t, el, unit, ok := voTextRotorField(a)
 	if !ok {
@@ -1100,6 +1107,9 @@ func voTextRotorStep(a *announcer, down bool) (string, bool) {
 	}
 	cur := voCursorOf(a)
 	ft := voFieldTextOf(a, t, el, &cur.text)
+	if unit == voTextRotorMisspelled {
+		return voTextMisspelledStep(a, ft, &cur.text, down), true
+	}
 	res, _, _ := voGranStep(a, ft, &cur.text, unit, 0, down, false, "by the rotor's "+a.vo.rotor+" list")
 	return strings.TrimSuffix(*res, " "+voHandled), true // its callers add voHandled where they do
 }

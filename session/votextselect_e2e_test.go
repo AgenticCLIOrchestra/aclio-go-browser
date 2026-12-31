@@ -140,7 +140,10 @@ func TestE2EVoiceOverTextSelection(t *testing.T) {
 		{"VO+Command+ArrowRight", []string{"Links"}, ""},
 		{"VO+Command+ArrowLeft", []string{"Headings"}, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract}, ""},
-		// Interacting: Characters, Words and Lines come first.
+		// Interacting: Characters, Words, Lines and Misspelled (vo14098;
+		// the text has none: the boundary sound) come first.
+		{"VO+Command+ArrowLeft", []string{"Misspelled"}, ""},
+		{"VO+Command+ArrowDown", []string{voSoundBoundary}, ""},
 		{"VO+Command+ArrowLeft", []string{"Lines"}, ""},
 		{"VO+Command+ArrowLeft", []string{"Words"}, ""},
 		{"VO+Command+ArrowLeft", []string{"Characters"}, ""},

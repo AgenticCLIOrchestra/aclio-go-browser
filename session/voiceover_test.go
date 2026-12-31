@@ -1724,8 +1724,10 @@ func TestVoiceOverKeys(t *testing.T) {
 			// (vo27972) or Toggle Web Navigation DOM or Group (vo2711,
 			// vo28035): the Commands menu lists them under Web, by their
 			// descriptions alone, in that order (Drop Marked Item under
-			// Interaction, before them).
-			want := []voCommand{{"", "Interaction", "Drop Marked Item"}, {"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
+			// Interaction, before them). The Text Checker's three (vo14098:
+			// Right Option-D is an Option-key command, Find Next / Previous
+			// Text Issue have none) are under Text, between them.
+			want := []voCommand{{"", "Interaction", "Drop Marked Item"}, {"", "Text", preset.VoiceOverStartTextCheckerCommand}, {"", "Text", preset.VoiceOverFindNextTextIssueCommand}, {"", "Text", preset.VoiceOverFindPreviousTextIssueCommand}, {"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
 			unbound++
 			if unbound > len(want) || c != want[unbound-1] {
 				t.Errorf("unbound command %+v", c)
@@ -1764,8 +1766,8 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: category %q", c.key, c.category)
 		}
 	}
-	if unbound != 3 {
-		t.Errorf("%d commands without a key, want Drop Marked Item, Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
+	if unbound != 6 {
+		t.Errorf("%d commands without a key, want Drop Marked Item, the Text Checker's three, Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
 	}
 	if len(voFindCommands()) != 2*len(voFindKeys) {
 		t.Errorf("the Find Commands menu has %d commands, want %d", len(voFindCommands()), 2*len(voFindKeys))
