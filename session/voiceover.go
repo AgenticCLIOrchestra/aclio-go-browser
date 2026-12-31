@@ -1413,11 +1413,9 @@ func voKeyRun(a *announcer, k key) (bool, *string, error) {
 		if err != nil {
 			return true, nil, err
 		}
-		for n := voCursorNode(a, buf); n >= 0; n = buf.nodes[n].parent {
-			if u := axFromNode(buf.nodes[n].ax).URL; buf.nodes[n].field.Role == "link" && u != "" {
-				sayVO(a, u)
-				return handled("VoiceOver spoke the link's internet address.")
-			}
+		if u := voLinkURL(buf, voCursorNode(a, buf)); u != "" {
+			sayVO(a, u)
+			return handled("VoiceOver spoke the link's internet address.")
 		}
 		return handled("VoiceOver's cursor isn't on a link, so it has no internet address to speak: nothing was said.")
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && (base == "n" || base == "f"):
@@ -1689,6 +1687,33 @@ func voRotorMenus(m *voMenu) bool {
 		!m.system && !m.activities && !m.recognition && m.buf != nil
 }
 
+// voLinkURL is the internet address of the link at buffer node n, or of its
+// nearest link ancestor with one; "" for none.
+func voLinkURL(buf *vbuf, n int) string {
+	for ; n >= 0 && n < len(buf.nodes); n = buf.nodes[n].parent {
+		if u := axFromNode(buf.nodes[n].ax).URL; buf.nodes[n].field.Role == "link" && u != "" {
+			return u
+		}
+	}
+	return ""
+}
+
+// voBackendHelpTag is the help tag of the element with backend node id
+// backend, read as the cursor's VO+Shift+H reads it. It needs no
+// accessibility tree: the help tag comes from the element alone.
+func voBackendHelpTag(a *announcer, backend int) string {
+	obj, err := resolveBackend(a.cdp, backend, voGroupName)
+	if err != nil || obj == "" {
+		return ""
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	fe, err := focusedOf(a.cdp, obj)
+	if err != nil || fe == nil {
+		return ""
+	}
+	return preset.VoiceOverHelpTag(fe)
+}
+
 // voMenuItemSpeak handles VO-Shift-U (url) and VO-Shift-H in the rotor
 // menus m (named what): Apple's "Use the VoiceOver rotor on Mac"
 // (mchlp2719) says "To hear an item's internet address, if applicable,
@@ -1701,21 +1726,15 @@ func voMenuItemSpeak(a *announcer, m *voMenu, what string, url bool) string {
 	}
 	it := m.lists[m.list].items[m.shown[m.sel]]
 	if url {
-		for n := it.node; n >= 0 && n < len(m.buf.nodes); n = m.buf.nodes[n].parent {
-			if u := axFromNode(m.buf.nodes[n].ax).URL; m.buf.nodes[n].field.Role == "link" && u != "" {
-				sayVO(a, u)
-				return what + ": VoiceOver spoke the selected item's internet address; the menu stays open, its selection unchanged, and the key reached neither the page nor NVDA."
-			}
+		if u := voLinkURL(m.buf, it.node); u != "" {
+			sayVO(a, u)
+			return what + ": VoiceOver spoke the selected item's internet address; the menu stays open, its selection unchanged, and the key reached neither the page nor NVDA."
 		}
 		return what + ": the selected item isn't a link, so it has no internet address to speak: nothing was said, and the menu stays open."
 	}
 	var tag string
 	if it.node >= 0 && it.node < len(m.buf.nodes) && m.buf.nodes[it.node].ax.BackendNodeID != 0 {
-		if t, err := buildVoTree(a); err == nil {
-			if i, ok := t.byBackend[m.buf.nodes[it.node].ax.BackendNodeID]; ok {
-				tag = preset.VoiceOverHelpTag(voItemElement(a, t, i))
-			}
-		}
+		tag = voBackendHelpTag(a, m.buf.nodes[it.node].ax.BackendNodeID)
 	}
 	if tag == "" {
 		return what + ": the selected item has no help tag: VoiceOver said nothing, and the menu stays open."
