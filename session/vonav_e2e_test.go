@@ -116,6 +116,56 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		// The field takes focus: Command-letter is the field's again.
 		{"Meta+e", []string{"Email", "edit text"}},
 	})
+	// The key pop-up: "Left Command Key" (the default) or "Right Command
+	// Key"; "the other command key will behave normally", reaching Chrome
+	// (Command+L its address bar) or the page as with fast searching off.
+	for _, c := range []struct {
+		name       string
+		setting    preset.VoiceOverFastSearchKey
+		own, other string // the setting's Command key and the other one
+	}{
+		{"default", "", "Meta", "RightCommand"},
+		{"left", preset.VoiceOverFastSearchLeft, "LeftCommand", "MetaRight"},
+		{"right", preset.VoiceOverFastSearchRight, "RightCommand", "Meta"},
+	} {
+		run("fast searching key "+c.name, func(b *Browser) {
+			SetVoiceOverFastSearching(b, true)
+			SetVoiceOverFastSearchKey(b, c.setting)
+		}, []step{
+			{c.own + "+e", []string{"Email"}},
+			{c.own + "+Shift+t", []string{"bullet", "Two", "2 of 2"}},
+		})
+		t.Run("fast searching key "+c.name+", the other Command key", func(t *testing.T) {
+			b := openAnnouncing(t, srv, "/")
+			SetVoiceOverHints(b, false)
+			SetVoiceOverFastSearching(b, true)
+			SetVoiceOverFastSearchKey(b, c.setting)
+			if _, err := b.active.Evaluate(`() => { window.__keys = []; addEventListener('keydown', e => window.__keys.push(e.code + ' ' + e.location)); }`); err != nil {
+				t.Fatal(err)
+			}
+			// A key Chrome doesn't bind reaches the page, as its own key
+			// (code MetaRight, location 2, for the right one).
+			if _, vo, results := browseStep(t, b, press(c.other+"+e")); len(vo) != 0 || strings.Contains(strings.Join(results, " "), "fast searching") {
+				t.Errorf("%s+e: VoiceOver %q (%q), want the page's key", c.other, vo, results)
+			}
+			code := "MetaLeft 1"
+			if strings.Contains(c.other, "Right") {
+				code = "MetaRight 2"
+			}
+			got, err := b.active.Evaluate(`() => window.__keys`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if keys, _ := got.([]any); len(keys) != 2 || keys[0] != code || keys[1] != "KeyE 0" {
+				t.Errorf("%s+e: the page's keydowns %v, want %q, then KeyE", c.other, got, code)
+			}
+			// Command+L focuses Chrome's address bar.
+			_, _, results := browseStep(t, b, press(c.other+"+l"))
+			if !omniboxFocused(b) || len(results) != 1 || !strings.Contains(results[0], "Chrome focused its address bar") {
+				t.Errorf("%s+l: results %q, want Chrome's address bar focused", c.other, results)
+			}
+		})
+	}
 	t.Run("skip redundant labels leaves NVDA alone", func(t *testing.T) {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverHints(b, false)
@@ -136,6 +186,13 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		// Command+E: a letter Chrome doesn't bind here (Command+T opens a tab).
 		if _, vo, results := browseStep(t, b, press("Meta+e")); len(vo) != 0 || len(results) != 0 {
 			t.Errorf("Meta+e in a text field: VoiceOver %q, results %q, want the key the field's", vo, results)
+		}
+		// So is the right Command key's, with fast searching on it.
+		SetVoiceOverFastSearchKey(b, preset.VoiceOverFastSearchRight)
+		for _, k := range []string{"RightCommand+e", "MetaRight+Shift+e", "Meta+e"} {
+			if _, vo, results := browseStep(t, b, press(k)); len(vo) != 0 || len(results) != 0 {
+				t.Errorf("%s in a text field, the key Right Command: VoiceOver %q, results %q, want the key the field's", k, vo, results)
+			}
 		}
 	})
 	// "Automatically interact when using tab key" is on by default (Apple's

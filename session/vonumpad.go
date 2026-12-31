@@ -215,7 +215,7 @@ func voNumPadKeyOf(s string) (mod, base string, ok bool) {
 		switch strings.ToLower(m) {
 		case "vo", "nvda", "insert", "capslock":
 			return "", "", false
-		case "command", "cmd", "meta":
+		case "command", "cmd", "meta", "metaleft", "metaright", "leftmeta", "rightmeta", "leftcommand", "leftcmd", "commandleft", "rightcommand", "rightcmd", "commandright":
 			mods = append(mods, voNumPadCmd)
 		case "option", "opt", "alt":
 			mods = append(mods, voNumPadOption)

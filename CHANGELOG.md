@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.458.0] - 2026-12-31
+
+### Added
+- VoiceOver's Navigation > "Enable fast searching" key pop-up: `Preset.VoiceOverFastSearchKey` (`session.SetVoiceOverFastSearchKey`), "left" ("Left Command Key", the default, "" too) or "right" ("Right Command Key"). Only that side's Command+letter moves the VoiceOver cursor (with Shift backwards); the other Command key goes on as with fast searching off, to Chrome's shortcut (Command+L the address bar, Command+F, Command+R, Command+T) or the page's key. Before, every Command+letter outside a text field was VoiceOver's, so with fast searching on Chrome's Command shortcuts and the page's Command keys were lost. Apple's [navigation by letters](https://support.apple.com/guide/voiceover/by-letters-text-or-attributes-vo14100/mac): "Press the specified Command key and the letter. For example, press Left Command-S"; AppleVis: "When fast searching is enabled, the other command key will behave normally." Apple states no default: Left, listed first and Apple's example (low confidence). In a text field the key stays the field's. The README's "Enable fast searching" bullet no longer says "Low confidence on the key: Apple names Left or Right Command", and the agent's prompt names the side
+- Keys name the Command key's side: `RightCommand+`, `RightCmd+`, `CommandRight+`, `MetaRight+` and `RightMeta+` are the right key, pressed as code MetaRight, location 2 (Playwright's MetaRight, and in a text field's Mac editing keys the CDP keystroke's); a bare `Meta+` / `Command+`, `LeftCommand+` and `MetaLeft+` the left. Before, `parseKey` ignored those names, so `MetaRight+l` was a bare `l`. NVDA is unchanged: it hears either side as the Windows key, its gestures the same for `Meta+x` and `MetaRight+x`
+- Tests: `TestParseKeyVoiceOver` (the side names, `commandAsMeta`, NVDA's gesture), `TestBrowserKey`'s right-Command cases, `TestValidateVoiceOverNavigation`, `TestVoiceOverNavigationInPrompt`'s side; `TestE2EVoiceOverNavigationSettings`' "fast searching key …" subtests check that each setting's key searches (Shift backwards) and the other one reaches the page as its own key (code MetaRight, location 2 for the right) and Chrome (Command+L focuses the address bar), and "fast searching in a text field" that the right key stays the field's
+
 ## [0.457.4] - 2026-12-31
 
 ### Fixed
@@ -6541,6 +6548,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.458.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.4...v0.458.0
 [0.457.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.3...v0.457.4
 [0.457.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.2...v0.457.3
 [0.457.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.1...v0.457.2

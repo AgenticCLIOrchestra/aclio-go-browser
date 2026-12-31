@@ -3432,6 +3432,15 @@ type key struct {
 	// key" (vocommands.go) looks at it; NVDA, whose gestures name no side,
 	// and the page hear an Alt key either way.
 	rightAlt bool
+	// rightMeta is set when the Command (Meta, Windows) key held is the
+	// right one, written RightCommand+ (RightCmd+, CommandRight+) or
+	// MetaRight+ (RightMeta+), pressed as code MetaRight, location 2; cmd or
+	// meta is set with it as with the bare names. A bare Meta+ or Command+,
+	// as LeftCommand+ and MetaLeft+, is the left key (code MetaLeft,
+	// location 1), Playwright's Meta. Only VoiceOver's "Enable fast
+	// searching" key (vonav.go) looks at it; NVDA, whose gestures name no
+	// side, and the page hear a Meta key either way.
+	rightMeta bool
 }
 
 func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo }
@@ -3537,14 +3546,18 @@ func parseKey(s string) key {
 			k.alt = true
 		case "altright", "rightalt":
 			k.alt, k.rightAlt = true, true
-		case "meta":
+		case "meta", "metaleft", "leftmeta":
 			k.meta = true
+		case "metaright", "rightmeta":
+			k.meta, k.rightMeta = true, true
 		case "nvda", "insert", "capslock":
 			k.nvda = true
 		case "vo":
 			k.vo = true
-		case "command", "cmd":
+		case "command", "cmd", "leftcommand", "leftcmd", "commandleft":
 			k.cmd = true
+		case "rightcommand", "rightcmd", "commandright":
+			k.cmd, k.rightMeta = true, true
 		case "fn":
 			k.fn = true
 		}

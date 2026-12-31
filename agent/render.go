@@ -1036,7 +1036,11 @@ func voiceOverNavDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver doesn't interact automatically when Tab focuses a slider, stepper, splitter or text field: Tab only focuses it (no interact sound), and VO+ArrowRight / VO+ArrowLeft move on to other items; VO+Shift+ArrowDown interacts with it.`)
 	}
 	if p.VoiceOverFastSearching {
-		lines = append(lines, `VoiceOver's fast searching is on: Meta+letter (Command), out of a text field, moves the VoiceOver cursor to the next item starting with that letter (Meta+Shift+letter the previous one), the key reaching neither NVDA nor the page.`)
+		if p.VoiceOverFastSearchKey == preset.VoiceOverFastSearchRight {
+			lines = append(lines, `VoiceOver's fast searching is on, on the right Command key: RightCommand+letter (MetaRight+letter), out of a text field, moves the VoiceOver cursor to the next item starting with that letter (RightCommand+Shift+letter the previous one), the key reaching neither NVDA nor the page; the left Command key (a bare Meta+ or Command+) behaves normally, Chrome's shortcut (Meta+L the address bar) or the page's key.`)
+		} else {
+			lines = append(lines, `VoiceOver's fast searching is on, on the left Command key: Meta+letter (Command, LeftCommand), out of a text field, moves the VoiceOver cursor to the next item starting with that letter (Meta+Shift+letter the previous one), the key reaching neither NVDA nor the page; the right Command key (RightCommand+ or MetaRight+) behaves normally, Chrome's shortcut (RightCommand+L the address bar) or the page's key.`)
+		}
 	}
 	if len(lines) == 0 {
 		return ""

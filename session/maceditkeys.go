@@ -227,10 +227,11 @@ type keyEventInfo struct {
 }
 
 var macModifierKeys = map[string]keyEventInfo{
-	"alt":      {"Alt", "AltLeft", 18, 1},
-	"altright": {"Alt", "AltRight", 18, 1},
-	"meta":     {"Meta", "MetaLeft", 91, 4},
-	"shift":    {"Shift", "ShiftLeft", 16, 8},
+	"alt":       {"Alt", "AltLeft", 18, 1},
+	"altright":  {"Alt", "AltRight", 18, 1},
+	"meta":      {"Meta", "MetaLeft", 91, 4},
+	"metaright": {"Meta", "MetaRight", 92, 4},
+	"shift":     {"Shift", "ShiftLeft", 16, 8},
 }
 
 var macEditingKeys = map[string]keyEventInfo{
@@ -262,7 +263,13 @@ func pressWithCommand(page playwright.Page, key string, cmds []string) error {
 		switch name {
 		case "option", "opt":
 			name = "alt"
-		case "command", "cmd":
+		case "metaleft":
+			name = "meta"
+		}
+		switch metaSide(m) {
+		case "MetaRight":
+			name = "metaright"
+		case "Meta":
 			name = "meta"
 		}
 		switch altSide(m) {
@@ -291,8 +298,8 @@ func pressWithCommand(page playwright.Page, key string, cmds []string) error {
 		}
 		if k.bit != 0 {
 			params["location"] = 1 // the left one, as Playwright's
-			if k.code == "AltRight" {
-				params["location"] = 2 // RightOption+, AltRight+
+			if k.code == "AltRight" || k.code == "MetaRight" {
+				params["location"] = 2 // RightOption+, AltRight+, RightCommand+, MetaRight+
 			}
 		}
 		if len(commands) > 0 {

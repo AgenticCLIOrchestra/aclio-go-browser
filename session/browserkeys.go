@@ -83,7 +83,8 @@ import (
 // right to left, so back and forward aren't swapped (as base::i18n::IsRTL
 // would). VoiceOver binds none of these keys (its own need VO), so they
 // reach Chrome; what VoiceOver keeps comes first (voiceOverKey): every VO
-// key, Command+letter while fast searching is on, and all keys while its
+// key, its Command key's Command+letter while fast searching is on (the
+// other Command key reaches Chrome), and all keys while its
 // Find field, rotor or other windows have them. NVDA binds none either, and
 // with either screen reader what is heard is the load, the tab switch or
 // the focus in Chrome's address bar or find bar that follows (VoiceOver
@@ -355,15 +356,34 @@ func macBrowserKey(k key) (browserKeyCmd, bool) {
 }
 
 // commandAsMeta is key s with the Mac's Command modifier (Command, Cmd)
-// named Meta, the name Playwright knows.
+// named Meta, the name Playwright knows. The right Command key's names
+// (RightCommand, RightCmd, CommandRight, MetaRight, RightMeta) are
+// Playwright's MetaRight (code MetaRight, location 2), the left one's
+// (LeftCommand, LeftCmd, CommandLeft, LeftMeta) its Meta, the left key;
+// MetaLeft stays MetaLeft, a name it knows.
 func commandAsMeta(s string) string {
 	parts := splitKeyParts(s)
 	for i, m := range parts[:len(parts)-1] {
-		if strings.EqualFold(m, "command") || strings.EqualFold(m, "cmd") {
-			parts[i] = "Meta"
+		if side := metaSide(m); side != "" {
+			parts[i] = side
 		}
 	}
 	return strings.Join(parts, "+")
+}
+
+// metaSide is the Playwright name of modifier m when it is a Command or
+// Meta name Playwright doesn't know, "MetaRight" for the right key's
+// (RightCommand, RightCmd, CommandRight, RightMeta, MetaRight), "Meta" for
+// the bare or left key's (Command, Cmd, LeftCommand, LeftCmd, CommandLeft,
+// LeftMeta), "" for any other (Meta and MetaLeft included).
+func metaSide(m string) string {
+	switch strings.ToLower(m) {
+	case "rightcommand", "rightcmd", "commandright", "rightmeta", "metaright":
+		return "MetaRight"
+	case "command", "cmd", "leftcommand", "leftcmd", "commandleft", "leftmeta":
+		return "Meta"
+	}
+	return ""
 }
 
 // pressBrowserKey performs browser key c, pressed as key (echoKey: as NVDA

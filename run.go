@@ -599,6 +599,7 @@ func startScreenReader(b *session.Browser, p preset.Preset) error {
 	session.SetVoiceOverSkipRedundantLabels(b, p.VoiceOverSkipRedundantLabels)
 	session.SetVoiceOverTabInteract(b, !p.VoiceOverTabInteractOff)
 	session.SetVoiceOverFastSearching(b, p.VoiceOverFastSearching)
+	session.SetVoiceOverFastSearchKey(b, p.VoiceOverFastSearchKey)
 	session.SetVoiceOverMuteSounds(b, p.VoiceOverMuteSounds)
 	session.SetVoiceOverDetectLanguages(b, !p.VoiceOverDetectLanguagesOff)
 	session.SetVoiceOverActivities(b, p.VoiceOverActivities) // after the settings it applies over
