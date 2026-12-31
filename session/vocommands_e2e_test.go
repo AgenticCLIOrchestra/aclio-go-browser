@@ -310,24 +310,35 @@ func voUserReadAllSkip(t *testing.T) {
 		t.Errorf("VO+A then rewind: VoiceOver %+v, want %+v; results %q", got, want, res)
 	}
 	// Grouping set to ignore groups: the list is no stop, rewind still works.
-	g := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
-<ul><li>One.</li><li>Two.</li></ul><p>Three.</p>`), "/")
+	gsrv := pageServer(t, `<!doctype html><title>Feed</title>
+<ul><li>One.</li><li>Two.</li></ul><p>Three.</p>`)
+	g := openAnnouncing(t, gsrv, "/")
 	SetVoiceOverGrouping(g, preset.VoiceOverGroupingIgnore)
 	SetVoiceOverCommands(g, []preset.VoiceOverCommandAssignment{
 		{Command: preset.VoiceOverRewindReadAllCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
 	})
-	do(t, g, press("VO+Command+Home"), press("VO+A"))
-	TakeAnnouncements(g)
-	do(t, g, press("VO+Command+Home"))
-	TakeAnnouncements(g)
+	// Auto-speak reads the page on load, flat groups included: rewind in the same batch.
+	SetVoiceOverAutoSpeak(g, true)
 	var gres []string
-	for _, d := range Perform(g, []action.Action{press("VO+A"), press("VO+Command+Shift+Y")}) {
+	for _, d := range Perform(g, []action.Action{goTo(gsrv.URL), press("VO+Command+Shift+Y")}) {
 		if d.Result != nil {
 			gres = append(gres, *d.Result)
 		}
 	}
-	if len(gres) != 2 || strings.Contains(gres[1], "no longer in the page") {
-		t.Errorf("rewind with groups ignored: results %q", gres)
+	SetVoiceOverAutoSpeak(g, false)
+	var gsaid []string
+	for _, a := range TakeAnnouncements(g) {
+		if a.VoiceOver && !a.VoiceOverCutOff {
+			gsaid = append(gsaid, a.Text)
+		}
+	}
+	for _, r := range gres {
+		if strings.Contains(r, "no longer in the page") {
+			t.Errorf("rewind after auto-speak with groups ignored: results %q", gres)
+		}
+	}
+	if i := slices.Index(gsaid, "bullet"); i < 0 || !slices.Contains(gsaid[i:], "One.") || gsaid[len(gsaid)-1] != "Three." {
+		t.Errorf("rewind after auto-speak with groups ignored: speech %q, want bullet, One., 1 of 2, ... Three.", gsaid)
 	}
 	// After the batch, VoiceOver finished reading: nothing to fast forward.
 	if nvda, vo, res := browseStep(t, b, press("VO+Shift+Y")); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "wasn't reading") {
