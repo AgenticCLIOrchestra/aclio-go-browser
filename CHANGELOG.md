@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.455.1] - 2026-12-31
+
+### Fixed
+- README: the NVDA announcement section no longer says NVDA has only one English locale. It now says `Preset.Language` picks VoiceOver's US or British English, `Preset.VoiceOverLocale` gives VoiceOver another language, and `Preset.NVDALocale` (or `session.SetNVDALocale`) gives NVDA another of its locales, pointing to "NVDA's language". The VoiceOver wording paragraph no longer lists the removed `preset.LanguageDe`, `LanguageFr`, `LanguageEs`, `LanguageIt`, `LanguagePtBR`, `LanguageNl` and `LanguageJa`. Documentation only: neither screen reader changes
+
 ## [0.455.0] - 2026-12-30
 
 ### Added
@@ -6484,6 +6489,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.455.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.455.0...v0.455.1
 [0.455.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.454.0...v0.455.0
 [0.454.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.2...v0.454.0
 [0.453.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.453.1...v0.453.2
