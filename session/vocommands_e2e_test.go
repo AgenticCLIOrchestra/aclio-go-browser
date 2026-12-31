@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -308,6 +309,35 @@ func voUserReadAllSkip(t *testing.T) {
 	want = []said{{"Two.", true}, {"Three.", true}, {"One.", false}, {"Two.", false}, {"Three.", false}}
 	if !reflect.DeepEqual(got, want) || len(res) != 2 || !strings.Contains(res[1], "Rewind during Read All") {
 		t.Errorf("VO+A then rewind: VoiceOver %+v, want %+v; results %q", got, want, res)
+	}
+	// VO+A cut off by Control in the same batch leaves the cursor on the item
+	// it was reading, One.: VO+ArrowRight goes on to Two.
+	do(t, b, press("VO+Command+Home"))
+	TakeAnnouncements(b)
+	got, _ = run("VO+A", "Control", "VO+ArrowRight")
+	if n := len(got); n == 0 || got[n-1] != (said{"Two.", false}) {
+		t.Errorf("VO+A, Control, VO+ArrowRight: VoiceOver %+v, want Two. last", got)
+	}
+	takePageKeys(t, b) // Control alone reaches the page, as it does in Chrome
+	// The page isn't left scrolled to the last item: the first is on screen.
+	tall := openAnnouncing(t, pageServer(t, `<!doctype html><title>Tall</title>`+strings.Repeat(`<p style="margin:40px">P.</p>`, 60)), "/")
+	do(t, tall, press("VO+Command+Home"))
+	TakeAnnouncements(tall)
+	for _, d := range Perform(tall, []action.Action{press("VO+A"), press("Control")}) {
+		if !d.Succeeded {
+			t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+		}
+	}
+	if y, err := tall.active.Evaluate(`() => window.scrollY`); err != nil || fmt.Sprint(y) != "0" {
+		t.Errorf("VO+A, Control on a tall page: scrollY %v (%v), want 0", y, err)
+	}
+	// VO+A heard in full: the cursor ends on the last item, and VO+ArrowRight
+	// in a later batch finds nothing after it.
+	do(t, b, press("VO+Command+Home"))
+	TakeAnnouncements(b)
+	run("VO+A")
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !slices.Contains(vo, "(sound: boundary)") {
+		t.Errorf("VO+A then VO+ArrowRight in a later batch: VoiceOver %q, want (sound: boundary)", vo)
 	}
 	// Grouping set to ignore groups: the list is no stop, rewind still works.
 	gsrv := pageServer(t, `<!doctype html><title>Feed</title>

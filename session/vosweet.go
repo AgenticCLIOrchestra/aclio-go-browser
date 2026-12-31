@@ -200,5 +200,6 @@ func voPageLoadSweet(a *announcer, cur *voCursor, t *voTree, n int) bool {
 	}
 	voNoteReading(a, t, all[i:], start) // fast forward and rewind go on from it (vosection.go)
 	voSetItem(cur, t, all[len(all)-1])
+	voReadingMoved(a, cur, t) // cut off in the batch, it goes back (vosection.go)
 	return true
 }

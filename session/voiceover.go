@@ -5010,8 +5010,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		voNoteReading(a, t, read, start) // fast forward and rewind go on from it (vosection.go)
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
+			voReadingMoved(a, cur, t) // cut off in the batch, it goes back (vosection.go)
 		}
-		return msg("VoiceOver read from the VoiceOver cursor to the end; the cursor is on the last item read. " + voHandled)
+		return msg("VoiceOver read from the VoiceOver cursor to the end; the cursor is on the last item read (cut off in the same batch, on the item it was reading). " + voHandled)
 	case plainMods && k.base == "b":
 		// From the beginning of the web page to the cursor's item, which
 		// stays where it is.

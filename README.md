@@ -991,6 +991,12 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     disabled `<select>` is pressed too (Chromium finds it clickable by its role), which does nothing. An editable combo box
     or an ARIA `combobox` isn't a pop-up button and still gets the context menu.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
+  Cut off in the same batch (Control, a VO or Quick Nav key, a typed key, focus moving, an assertive live region or
+  alert, a high-priority `ariaNotify`), the cursor is left on the item VoiceOver was reading, with no timing model the
+  reading's first, as the page's auto-speak leaves it too: `VO+A, Control, VO+ArrowRight` goes on to the item after it,
+  while a VO+A heard in full (the batch ended, or a `wait`) keeps the cursor on the last item. Focus doesn't move.
+  Medium-low confidence: Apple's [Read text](https://support.apple.com/guide/voiceover/vo2706/mac) doesn't say where
+  the cursor stops.
   **VO+B** reads from the top of the document to the cursor's item, the cursor staying (see the rotor's web commands
   below, with the sentence keys VO+Command+PageDown / PageUp).
 - **VO+L / VO+P / VO+S / VO+W / VO+C** read the line (a static text's first drawn line; an element's text), the

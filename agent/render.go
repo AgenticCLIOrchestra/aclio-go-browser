@@ -528,7 +528,9 @@ window spots 1 form control").`
 // "Automatically speak the webpage" what it hears when a page loads.
 const voiceOverAutoSpeakGuide = `VoiceOver automatically speaks the webpage here: when a page loads, after its
 title, VoiceOver reads the page from the top as VO+A does, and its VoiceOver
-cursor ends on the last item read.`
+cursor ends on the last item read. Cut off in the same batch (Control, a key, a
+focus move, an assertive announcement), the cursor stays on the item VoiceOver
+was reading, the first it read.`
 
 // voiceOverPageLoadingToneGuide and voiceOverPageLoadingOffGuide tell an
 // agent whose preset sets VoiceOver's "While a webpage loads" to Play Tone

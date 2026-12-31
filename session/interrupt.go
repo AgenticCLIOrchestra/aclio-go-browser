@@ -813,11 +813,14 @@ func cutOffNVDA(a *announcer, from, to int) {
 }
 
 // cutOffVO marks VoiceOver's items in a.said[from:to] as cut off, in a
-// batch. Its sounds ("(sound: …)") aren't speech, and stay unmarked.
+// batch. Its sounds ("(sound: …)") aren't speech, and stay unmarked. A
+// Read All it cuts off leaves the VoiceOver cursor on the item VoiceOver
+// was reading (voReadingCut), not the last it would have read.
 func cutOffVO(a *announcer, from, to int) {
 	if !a.batching {
 		return
 	}
+	voReadingCut(a, voStillReading(a), max(from, a.batchFrom), to)
 	if a.vo != nil && a.vo.paused != nil {
 		a.vo.paused.cancelled = true // a two-finger tap can't resume it any more
 	}

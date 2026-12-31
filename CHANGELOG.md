@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.457.2] - 2026-12-31
+
+### Fixed
+- A VoiceOver Read All cut off in the same batch (VO+A, the page's auto-speak, the sweet-spot auto-speak) now leaves the VoiceOver cursor on the item VoiceOver was reading (with no timing model, the reading's first, as Fast forward / Rewind take it) and no longer on the page's last item. This covers every cut-off: Control, a VO or Quick Nav key, a typed key, focus moving, an assertive live region or alert, a high-priority `ariaNotify`. So `VO+A, Control, VO+ArrowRight` says the item after it, not `(sound: boundary)`. The page is scrolled back to that item too, so it's on screen, not left at the bottom. Focus doesn't move. A Read All heard in full (the batch ended, or a `wait`) still leaves the cursor on the last item, and VO+B still keeps it. Medium-low confidence: Apple's [Read text](https://support.apple.com/guide/voiceover/vo2706/mac) doesn't say where the cursor stops. The README's VO+A line and the agent prompt's auto-speak guide say so now. NVDA is unchanged
+- Tests: `TestVoiceOverUserCommands` checks that the cut-off moves the cursor back, and not for VO+B, for a cut after the first item, or when the cursor has moved since; `TestE2EVoiceOverUserCommands` checks that `VO+A, Control, VO+ArrowRight` says "Two." and that VO+A, then VO+ArrowRight in a later batch, still plays `(sound: boundary)`, and that `VO+A, Control` on a tall page leaves `scrollY` at 0
+
 ## [0.457.1] - 2026-12-31
 
 ### Fixed
@@ -6518,6 +6524,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.457.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.1...v0.457.2
 [0.457.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.0...v0.457.1
 [0.457.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.1...v0.457.0
 [0.456.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.0...v0.456.1
