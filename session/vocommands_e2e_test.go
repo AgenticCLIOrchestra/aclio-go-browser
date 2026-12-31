@@ -309,6 +309,26 @@ func voUserReadAllSkip(t *testing.T) {
 	if !reflect.DeepEqual(got, want) || len(res) != 2 || !strings.Contains(res[1], "Rewind during Read All") {
 		t.Errorf("VO+A then rewind: VoiceOver %+v, want %+v; results %q", got, want, res)
 	}
+	// Grouping set to ignore groups: the list is no stop, rewind still works.
+	g := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
+<ul><li>One.</li><li>Two.</li></ul><p>Three.</p>`), "/")
+	SetVoiceOverGrouping(g, preset.VoiceOverGroupingIgnore)
+	SetVoiceOverCommands(g, []preset.VoiceOverCommandAssignment{
+		{Command: preset.VoiceOverRewindReadAllCommand, Input: preset.VoiceOverInputKey, Key: "VO+Command+Shift+Y"},
+	})
+	do(t, g, press("VO+Command+Home"), press("VO+A"))
+	TakeAnnouncements(g)
+	do(t, g, press("VO+Command+Home"))
+	TakeAnnouncements(g)
+	var gres []string
+	for _, d := range Perform(g, []action.Action{press("VO+A"), press("VO+Command+Shift+Y")}) {
+		if d.Result != nil {
+			gres = append(gres, *d.Result)
+		}
+	}
+	if len(gres) != 2 || strings.Contains(gres[1], "no longer in the page") {
+		t.Errorf("rewind with groups ignored: results %q", gres)
+	}
 	// After the batch, VoiceOver finished reading: nothing to fast forward.
 	if nvda, vo, res := browseStep(t, b, press("VO+Shift+Y")); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "wasn't reading") {
 		t.Errorf("fast forward after the batch: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)

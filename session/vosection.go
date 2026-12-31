@@ -55,7 +55,8 @@ func voNoteReading(a *announcer, t *voTree, items []int, from int) {
 		return
 	}
 	r := &voReading{page: a.page, from: from, to: len(a.said)}
-	for _, n := range items {
+	// Only the items the cursor stops on: a group it skips isn't one of voReadSkip's.
+	for _, n := range voDropFlatGroups(t, items) {
 		r.ids = append(r.ids, t.nodes[n].id)
 	}
 	a.vo.reading = r
