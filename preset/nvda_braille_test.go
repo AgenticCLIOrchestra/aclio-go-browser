@@ -66,6 +66,32 @@ func TestNVDABrailleRoleLabels(t *testing.T) {
 	}
 }
 
+// getPropertiesBraille(name, role), the braille message of an alert or a
+// toast: the name and the role's label alone.
+func TestNVDABrailleNameRole(t *testing.T) {
+	for _, c := range []struct {
+		role, name string
+		state      AXState
+		desc       string
+		want       string
+	}{
+		{"alert", "Saved", AXState{}, "", "Saved alert"},         // no braille label: the spoken one
+		{"alert", "", AXState{}, "Your file was saved", "alert"}, // the description left out
+		{"window", "Reminder", AXState{}, "", "Reminder wnd"},
+		{"button", "Go", AXState{RoleDescription: ptr("action"), Pressed: ptr("true")}, "", "Go tgbtn"}, // no states or role description: NVDA's toggle button role
+		{"menuitem", "Open", AXState{}, "", "Open"},                                                     // a silent role with a name
+	} {
+		role, name, desc := c.role, c.name, c.desc
+		fe := &FocusedElement{Role: &role, Name: &name, Description: &desc, AXState: c.state}
+		if got := NVDABrailleNameRole(nil, fe); got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.role, c.name, got, c.want)
+		}
+	}
+	if got := NVDABrailleNameRole(nil, nil); got != "" {
+		t.Errorf("nil: %q", got)
+	}
+}
+
 // NVDA's braille state labels are labels.py's positiveStateLabels and
 // negativeStateLabels, in NVDA's state order.
 func TestNVDABrailleStateCells(t *testing.T) {

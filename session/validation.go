@@ -95,4 +95,5 @@ func nvdaValidationMessage(a *announcer, raw string) {
 	role := "alert"
 	fe := preset.FocusedElement{Role: &role, Name: &name}
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), &fe, nil)...)
+	nvdaBrailleAlert(a, &fe)
 }

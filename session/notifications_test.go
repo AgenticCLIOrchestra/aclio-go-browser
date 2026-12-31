@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -100,6 +101,43 @@ func TestToastSpeech(t *testing.T) {
 	}
 	if toastWords.name != "%[1]s" || toastWords.description != "%[2]s" {
 		t.Errorf("toastWords = %+v, want the title as the name, the body as the description", toastWords)
+	}
+	// Notification.event_alert brailles getPropertiesBraille(name, role):
+	// the name and "wnd", the body left out; nothing with Report
+	// notifications off or Show messages Disabled; asleep too. The speech
+	// and VoiceOver's banner are as without NVDA's braille.
+	const raw = `{"id":"1","title":"New  message","body":"Ann: lunch?","origin":"https://chat.example"}`
+	plain := &announcer{nvda: &nvdaState{settings: preset.NVDADefaults()}}
+	toastShown(plain, nil, raw)
+	_, a := nvdaBrailleTestBrowser()
+	toastShown(a, nil, raw)
+	if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{"New message wnd"}) {
+		t.Errorf("toast brailled %q, want [New message wnd]", got)
+	}
+	if got, want := preset.NVDASaid(a.said), preset.NVDASaid(plain.said); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA said %q, want %q", got, want)
+	}
+	if got, want := preset.VoiceOverSaid(a.said), preset.VoiceOverSaid(plain.said); !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver said %q, want %q", got, want)
+	}
+	for name, set := range map[string]func(*nvdaState){
+		"report notifications off": func(st *nvdaState) { st.settings.ReportHelpBalloons = false },
+		"messages disabled":        func(st *nvdaState) { st.settings.BrailleShowMessages = preset.NVDABrailleMessagesDisabled },
+	} {
+		_, a := nvdaBrailleTestBrowser()
+		set(a.nvda)
+		toastShown(a, nil, raw)
+		if got := nvdaBrailleShownNow(a); got != nil {
+			t.Errorf("%s: brailled %q", name, got)
+		}
+	}
+	// The toast is the shell's, not Chrome's sleeping appModule's, and
+	// braille.handler.message doesn't check sleep: asleep it shows too.
+	_, asleep := nvdaBrailleTestBrowser()
+	asleep.nvda.mode = action.NVDAModeSleep
+	toastShown(asleep, nil, raw)
+	if got := nvdaBrailleShownNow(asleep); !reflect.DeepEqual(got, []string{"New message wnd"}) {
+		t.Errorf("asleep: toast brailled %q, want [New message wnd]", got)
 	}
 }
 

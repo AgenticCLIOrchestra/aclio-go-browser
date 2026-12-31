@@ -652,6 +652,42 @@ func TestNVDAValidationMessage(t *testing.T) {
 			t.Errorf("no NVDA: said %+v", a.said)
 		}
 	})
+	t.Run("braille message", func(t *testing.T) {
+		// event_alert's braille.handler.message(getPropertiesBraille(name,
+		// role)): the message and "alert" after the speech, whatever the
+		// speech mode; nothing with Show messages Disabled or the braille
+		// mode on speech output.
+		_, a := nvdaBrailleTestBrowser()
+		a.batching = true
+		a.said = focus()
+		nvdaValidationMessage(a, raw)
+		if got, want := nvdaBrailleShownNow(a), []string{"Please fill out this field. alert"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("brailled %q, want %q", got, want)
+		}
+		if got := preset.NVDASaid(a.said); !slices.Equal(got, []string{"Email", "edit", "Please fill out this field.", "alert"}) {
+			t.Errorf("NVDA said %q", got)
+		}
+		if last := a.said[len(a.said)-1]; !last.NVDABraille || last.NVDA || last.VoiceOver {
+			t.Errorf("last item %+v, want the braille message", last)
+		}
+		_, a = nvdaBrailleTestBrowser()
+		a.nvda.speech = preset.NVDASpeechOff
+		nvdaValidationMessage(a, raw)
+		if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{"Please fill out this field. alert"}) || len(preset.NVDASaid(a.said)) != 0 {
+			t.Errorf("speech off: brailled %q, said %q", got, preset.NVDASaid(a.said))
+		}
+		for name, set := range map[string]func(*nvdaState){
+			"messages disabled": func(st *nvdaState) { st.settings.BrailleShowMessages = preset.NVDABrailleMessagesDisabled },
+			"speech output":     func(st *nvdaState) { st.brailleConf.speechOutput = true },
+		} {
+			_, a := nvdaBrailleTestBrowser()
+			set(a.nvda)
+			nvdaValidationMessage(a, raw)
+			if got := nvdaBrailleShownNow(a); got != nil {
+				t.Errorf("%s: brailled %q", name, got)
+			}
+		}
+	})
 }
 
 // A polite live region VoiceOver would say is dropped during a Read All

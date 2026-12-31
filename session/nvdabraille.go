@@ -38,8 +38,11 @@ import (
 //   - Messages (braille.handler.message, nvdaBrailleMessage):
 //     the ui.messages the simulation shows, which NVDA brailles too ("no next
 //     heading", "Pass next key through", "caps lock on", "Braille
-//     tethered to focus"), and a live region's text
-//     (nvdaControllerInternal_reportLiveRegion's). Not with
+//     tethered to focus"), a live region's text
+//     (nvdaControllerInternal_reportLiveRegion's), an ariaNotify call's
+//     text (event_UIA_notification's ui.message), and an alert's or a
+//     toast's name and role (event_alert's getPropertiesBraille(name,
+//     role): "Saved alert", "Reminder wnd"; nvdaBrailleAlert). Not with
 //     braille.showMessages Disabled. A message stays messageTimeout
 //     seconds (4) or, shown indefinitely, until dismissed; what the
 //     display gets meanwhile goes behind it, and it is dismissed by the
@@ -454,11 +457,17 @@ func NVDABraille(b *Browser) bool {
 // region's text among them), the braille mode following cursors, and the
 // tether letting it through (review set: the review cursor's).
 func nvdaBrailleShows(a *announcer, review, live bool) bool {
+	return nvdaBrailleShowsAsleep(a, review, live, false)
+}
+
+// nvdaBrailleShowsAsleep is nvdaBrailleShows, with asleepToo set not
+// stopping at NVDA's sleep mode (braille.handler.message doesn't check it).
+func nvdaBrailleShowsAsleep(a *announcer, review, live, asleepToo bool) bool {
 	if a == nil || !a.nvdaBrailleOut || a.nvda == nil {
 		return false
 	}
 	st := a.nvda
-	if st.brailleConf.speechOutput || modeOf(st) == action.NVDAModeSleep || st.exited {
+	if st.brailleConf.speechOutput || (!asleepToo && modeOf(st) == action.NVDAModeSleep) || st.exited {
 		return false
 	}
 	if live {
@@ -553,8 +562,16 @@ func nvdaShowWrite(a *announcer, w nvdaBrailleWrite) {
 // Show indefinitely until the next thing shown after a key dismisses it
 // (nvdaShowBraille).
 func nvdaBrailleMessage(a *announcer, text string) {
+	nvdaBrailleMessageAsleep(a, text, false)
+}
+
+// nvdaBrailleMessageAsleep is nvdaBrailleMessage; with asleepToo it shows
+// the message in sleep mode too, for what NVDA brailles from outside
+// Chrome's sleeping appModule (a toast, the shell's), as
+// braille.handler.message doesn't check sleep.
+func nvdaBrailleMessageAsleep(a *announcer, text string, asleepToo bool) {
 	text = strings.TrimSpace(text)
-	if text == "" || !nvdaBrailleShows(a, false, true) {
+	if text == "" || !nvdaBrailleShowsAsleep(a, false, true, asleepToo) {
 		return
 	}
 	set := nvdaSettingsOf(a.nvda)
@@ -1613,6 +1630,16 @@ func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
 	}
 	nvdaShowWrite(a, nvdaBrailleWrite{text: text, cursor: -1, sel: -1,
 		regions: []nvdaBrailleRegion{{start: 0, end: utf8.RuneCountInString(text) + 1, kind: nvdaRegionObject, node: node, acts: acts, review: true}}})
+}
+
+// nvdaBrailleAlert shows fe, an alert NVDA speaks (IAccessible's
+// event_alert) or a toast (Notification.event_alert), on NVDA's braille
+// display as a braille message: getPropertiesBraille(name, role), its name
+// and role alone ("Saved alert", "Reminder wnd";
+// preset.NVDABrailleNameRole). Not asleep (nvdaBrailleMessage); a toast
+// (toastBrailleNVDA) is shown asleep too.
+func nvdaBrailleAlert(a *announcer, fe *preset.FocusedElement) {
+	nvdaBrailleMessage(a, preset.NVDABrailleNameRole(localeOf(a), fe))
 }
 
 // nvdaBrailleLive shows a live region's text on NVDA's braille display, as
