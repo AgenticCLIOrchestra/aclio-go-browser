@@ -881,14 +881,18 @@ func TestValidateNVDASettings(t *testing.T) {
 		t.Errorf("Validate with an unused invalid profile setting: %v", err)
 	}
 	keys := NVDAProfileKeys()
-	for _, k := range []string{"SymbolLevel", "SayAllReadingUnit", "AutoSayAllOnPageLoad"} {
+	for _, k := range []string{"SymbolLevel", "SayAllReadingUnit", "AutoSayAllOnPageLoad",
+		// The Advanced panel's inert settings outside development.
+		"eventRegistration", "allowInMSWord", "braille.reportLiveRegions", "wtStrategy", "debugLog", "playErrorSound"} {
 		if !IsNVDAProfileKey(k) {
 			t.Errorf("IsNVDAProfileKey(%q) = false, want true (%d keys)", k, len(keys))
 		}
 	}
 	for _, k := range []string{"language", "Gestures", "Profiles", "UserSymbols", "DefaultDictionary",
 		// The screen curtain's section, General's and update's are base-only.
-		"ScreenCurtainWarnOnLoad", "ScreenCurtainPlayToggleSounds", "loggingLevel", "allowUsageStats"} {
+		"ScreenCurtainWarnOnLoad", "ScreenCurtainPlayToggleSounds", "loggingLevel", "allowUsageStats",
+		// development (enableScratchpadDir) is base-only too.
+		"enableScratchpadDir"} {
 		if IsNVDAProfileKey(k) {
 			t.Errorf("IsNVDAProfileKey(%q) = true, want false", k)
 		}
@@ -1289,6 +1293,16 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		// cursorBlink on, cursorBlinkRate 500, useChineseWordSegmentation on.
 		NVDABrailleTranslationTable: 0, NVDABrailleInputTable: 0, NVDABrailleExpandAtCursor: 1, NVDABrailleCursorBlink: 1,
 		NVDABrailleCursorBlinkRate: 500, NVDAUseChineseWordSegmentation: 1,
+		// The rest of the Advanced panel: enableScratchpadDir off, UIA
+		// eventRegistration and winConsoleImplementation auto, allowInMSWord
+		// 0, useInMSExcelWhenAvailable off, the feature flags Default,
+		// terminals speakPasswords off, keyboardSupportInLegacy on, diffAlgo
+		// auto, no debug logging category, playErrorSound 0 (Only in NVDA
+		// test versions).
+		NVDAEnableScratchpadDir: 0, NVDAUIAEventRegistration: 0, NVDAAllowUIAInMSWord: 0, NVDAUseUIAInMSExcel: 0,
+		NVDAWinConsoleImplementation: 0, NVDAUIAEnhancedEventProcessing: 0, NVDABrailleReportLiveRegions: 0,
+		NVDATerminalSpeakPasswords: 0, NVDAKeyboardSupportInLegacy: 1, NVDATerminalDiffAlgo: 0, NVDAWindowsTerminalStrategy: 0,
+		NVDAUseWASAPIForSAPI4: 0, NVDADebugLogCategories: 0, NVDAPlayErrorSound: 0,
 	} {
 		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
 			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)

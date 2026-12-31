@@ -78,12 +78,13 @@ var nvdaNotProfileFields = map[string]bool{
 }
 
 // nvdaBaseOnlyInert are the NVDAInertSettings of NVDA's base-only sections
-// (general, update, math).
+// (general, update, math, development).
 var nvdaBaseOnlyInert = map[NVDAInertSetting]bool{
 	NVDALanguage: true, NVDASaveConfigurationOnExit: true, NVDAAskToExit: true, NVDAPlayStartAndExitSounds: true,
 	NVDAAutoCheckForUpdates: true, NVDAUpdateStartupNotify: true, NVDAPreventDisplayTurningOff: true,
 	NVDALoggingLevel: true, NVDAAllowUsageStats: true,
 	NVDAMathDecimalSeparator: true, NVDAMathBrailleCode: true, NVDAMathBrailleNavHighlight: true, NVDAMathUseWordNativeMath: true,
+	NVDAEnableScratchpadDir: true,
 }
 
 // nvdaProfileKeys are NVDAProfileKeys, nvdaProfileKeySet the same as a set.

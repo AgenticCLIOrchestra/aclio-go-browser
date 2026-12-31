@@ -690,9 +690,34 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("Space on the warning box: %q, want %q", got, want)
 	}
 	step(a, "Tab")
-	// The Microsoft UI Automation group's Chromium combo box, its label's
-	// newline spoken as a space, its options NVDA's.
-	if got, want := step(a, "Tab"), []string{"Microsoft UI Automation", "grouping",
+	// The NVDA Development group's scratchpad check box (its Open developer
+	// scratchpad directory button disabled, as the box is unchecked), then
+	// the Microsoft UI Automation group's controls, NVDA's options for each.
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Tab", []string{"NVDA Development", "grouping", "Enable loading custom code from Developer Scratchpad directory", "check box", "not checked"}},
+		{"Tab", []string{"Microsoft UI Automation", "grouping", "Registration for UI Automation events and property changes:", "combo box",
+			"Automatic (prefer selective)", "collapsed", "Alt plus S"}},
+		{"ArrowDown", []string{"Selective"}},
+		{"ArrowDown", []string{"Global"}},
+		{"Tab", []string{"Use UI Automation to access Microsoft Word document controls", "combo box", "Default (Where suitable)", "collapsed", "Alt plus W"}},
+		{"ArrowDown", []string{"Only when necessary"}},
+		{"ArrowDown", []string{"Where suitable"}},
+		{"ArrowDown", []string{"Always"}},
+		{"Tab", []string{"Use UI Automation to access Microsoft Excel spreadsheet controls when available", "check box", "not checked", "Alt plus E"}},
+		{"Tab", []string{"Windows Console support:", "combo box", "Automatic (prefer UIA)", "collapsed", "Alt plus O"}},
+		{"ArrowDown", []string{"UIA when available"}},
+		{"ArrowDown", []string{"Legacy"}},
+	} {
+		if got := step(a, c.key); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Advanced %s: %q, want %q", c.key, got, c.want)
+		}
+	}
+	// The Chromium combo box, its label's newline spoken as a space, its
+	// options NVDA's.
+	if got, want := step(a, "Tab"), []string{
 		"Use UIA with Microsoft Edge and other Chromium based browsers when available:", "combo box", "Default (Only when necessary)", "collapsed", "Alt plus C",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to the UIA with Chromium combo box: %q, want %q", got, want)
@@ -704,6 +729,27 @@ func TestSettingsPanel(t *testing.T) {
 	}
 	for range 3 {
 		step(a, "ArrowUp")
+	}
+	if got, want := step(a, "Tab"), []string{"Use enhanced event processing (requires restart)", "combo box", "Default (Enabled)", "collapsed", "Alt plus H"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to enhanced event processing: %q, want %q", got, want)
+	}
+	for _, want := range []string{"Disabled", "Enabled"} {
+		if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("enhanced event processing ArrowDown: %q, want %q", got, want)
+		}
+	}
+	// Shift+Tab back to the console combo box and the others, set back to
+	// their defaults.
+	d = a.nvda.settingsPanel
+	for _, l := range []string{"Use en&hanced event processing (requires restart)", "Windows C&onsole support:",
+		"Use UI Automation to access Microsoft &Word document controls", "Regi&stration for UI Automation events and property changes:"} {
+		for d.ctls[d.focus].label != l {
+			step(a, "Shift+Tab")
+		}
+		step(a, "Home")
+	}
+	for d.ctls[d.focus].label != "Use en&hanced event processing (requires restart)" {
+		step(a, "Tab")
 	}
 	if got, want := step(a, "Tab"), []string{"Annotations", "grouping", "Report has details' for structured annotations", "check box", "checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to Report 'has details': %q, want %q", got, want)
@@ -749,29 +795,31 @@ func TestSettingsPanel(t *testing.T) {
 	}
 	// A change made, then the warning box unchecked: OK writes nothing of
 	// the panel, and the warning box is never a setting.
-	advanced()
+	d = advanced()
 	step(a, "Tab")
 	step(a, "Space")
-	for range 3 {
+	for d.ctls[d.focus].label != "Report 'has details' for structured annotations" {
 		step(a, "Tab")
 	}
 	step(a, "Space")
-	step(a, "Shift+Tab")
-	step(a, "Shift+Tab")
-	step(a, "Shift+Tab")
+	for d.ctls[d.focus].label != advancedWarningLabel {
+		step(a, "Shift+Tab")
+	}
 	step(a, "Space")
 	saveAndClose(a)
 	if !reflect.DeepEqual(a.nvda.settings, preset.NVDADefaults()) {
 		t.Errorf("Advanced with the warning box unchecked saved: %+v", a.nvda.settings)
 	}
 
-	// After the Annotations group, in NVDA's order: the Speech group's
-	// "Attempt to cancel speech for expired focus events:" and Trim leading
-	// silence and "Use modern regular expression engine for speech dictionary
-	// entries:", the Virtual Buffers group's FeatureFlagCombo, the Editable
-	// Text group's caret movement timeout, the Document Formatting group's
-	// transparent colors, then the text paragraph regular expression's edit
-	// box, its text selected as Tab lands on it.
+	// After the Annotations group, in NVDA's order: the Braille group's
+	// Report live regions, the Terminal programs group, the Speech group's
+	// "Attempt to cancel speech for expired focus events:", Trim leading
+	// silence, the SAPI 4 WASAPI combo box and "Use modern regular expression
+	// engine for speech dictionary entries:", the Virtual Buffers group's
+	// FeatureFlagCombo, the Editable Text group's caret movement timeout, the
+	// Document Formatting group's transparent colors, the Debug logging
+	// group's categories and error sound, then the text paragraph regular
+	// expression's edit box, its text selected as Tab lands on it.
 	d = advanced()
 	step(a, "Tab")
 	step(a, "Space")
@@ -782,10 +830,23 @@ func TestSettingsPanel(t *testing.T) {
 		key  string
 		want []string
 	}{
+		{"Tab", []string{"Braille", "grouping", "Report live regions:", "combo box", "Default (Enabled)", "collapsed"}},
+		{"Tab", []string{"Terminal programs", "grouping", "Speak passwords in all enhanced terminals (may improve performance)", "check box", "not checked", "Alt plus P"}},
+		{"Tab", []string{"Use enhanced typed character support in legacy Windows Console when available", "check box", "checked", "Alt plus Y"}},
+		{"Tab", []string{"Diff algorithm:", "combo box", "Automatic (prefer Diff Match Patch)", "collapsed", "Alt plus D"}},
+		{"ArrowDown", []string{"Diff Match Patch"}},
+		{"ArrowDown", []string{"Difflib"}},
+		{"ArrowUp", []string{"Diff Match Patch"}},
+		{"ArrowUp", []string{"Automatic (prefer Diff Match Patch)"}},
+		{"Tab", []string{"Speak new text in Windows Terminal via:", "combo box", "Default (Diffing)", "collapsed"}},
+		{"ArrowDown", []string{"Diffing"}},
+		{"ArrowDown", []string{"UIA notifications"}},
+		{"Home", []string{"Default (Diffing)"}},
 		{"Tab", []string{"Speech", "grouping", "Attempt to cancel speech for expired focus events:", "combo box", "Default (Yes)", "collapsed"}},
 		{"ArrowDown", []string{"Yes"}},
 		{"ArrowDown", []string{"No"}},
 		{"Tab", []string{"Trim leading silence in speech audio", "check box", "checked"}},
+		{"Tab", []string{"Use WASAPI for SAPI 4 audio output:", "combo box", "Default (Enabled)", "collapsed"}},
 		{"Tab", []string{"Use modern regular expression engine for speech dictionary entries:", "combo box", "Default (Disabled)", "collapsed"}},
 		{"ArrowDown", []string{"Disabled"}},
 		{"ArrowDown", []string{"Enabled"}},
@@ -793,6 +854,16 @@ func TestSettingsPanel(t *testing.T) {
 		{"ArrowDown", []string{"Disabled"}},
 		{"Tab", []string{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"}},
 		{"Tab", []string{"Document Formatting", "grouping", "Report transparent color values", "check box", "not checked"}},
+		// Its first item selected (Select(0)), its raw name spoken as
+		// NVDA's builtin dictionary splits it.
+		{"Tab", []string{"Debug logging", "grouping", "Enabled logging categories", "list", "hw Io", "check box", "not checked"}},
+		{"ArrowDown", []string{"MSAA", "check box", "not checked"}},
+		{"Space", []string{"checked"}},
+		{"End", []string{"magnifier", "check box", "not checked"}},
+		{"Tab", []string{"Play a sound for logged errors:", "combo box", "Only in NVDA test versions", "collapsed", "Alt plus R"}},
+		{"ArrowDown", []string{"Yes"}},
+		{"ArrowDown", []string{"No"}},
+		{"Home", []string{"Only in NVDA test versions"}},
 	} {
 		if got := step(a, c.key); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Advanced %s: %q, want %q", c.key, got, c.want)
@@ -840,6 +911,7 @@ func TestSettingsPanel(t *testing.T) {
 	if want := settingsWith(func(s *preset.NVDASettings) {
 		s.CancelExpiredFocusSpeech, s.LoadChromiumVBufOnBusyState, s.TextParagraphRegex = preset.NVDAExpiredFocusNo, preset.NVDABoolFlagDisabled, "end"
 		s.SpeechDictsUseModernRegex = preset.NVDABoolFlagEnabled
+		preset.SetNVDAInert(s, preset.NVDADebugLogCategories, 1<<1) // MSAA
 	}); !reflect.DeepEqual(a.nvda.settings, *want) {
 		t.Errorf("Advanced after OK: %+v", a.nvda.settings)
 	}
@@ -850,6 +922,7 @@ func TestSettingsPanel(t *testing.T) {
 	step(a, "Space")
 	if valueOf(d, "Attempt to cancel speech for expired focus events:") != 2 || valueOf(d, "Load Chromium virtual buffer when document busy.") != 1 ||
 		valueOf(d, "Use modern regular expression engine for speech dictionary entries:") != 2 ||
+		valueOf(d, "Enabled logging categories") != 1<<1 ||
 		d.texts[ctlIndex(d.ctls, textParagraphRegexLabel)] != "end" {
 		t.Errorf("reopened: values %v, texts %q", d.vals, d.texts)
 	}
@@ -857,6 +930,7 @@ func TestSettingsPanel(t *testing.T) {
 	step(a, "Space")
 	if valueOf(d, "Attempt to cancel speech for expired focus events:") != 0 || valueOf(d, "Load Chromium virtual buffer when document busy.") != 0 ||
 		valueOf(d, "Use modern regular expression engine for speech dictionary entries:") != 0 ||
+		valueOf(d, "Enabled logging categories") != 0 ||
 		d.texts[ctlIndex(d.ctls, textParagraphRegexLabel)] != preset.NVDADefaultTextParagraphRegex || valueOf(d, "Caret movement timeout (in ms)") != 100 {
 		t.Errorf("after Restore defaults: values %v, texts %q", d.vals, d.texts)
 	}
@@ -1341,26 +1415,79 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			t.Errorf("%s: Tab reaches %q, want %q", settingsPanels[kind].title, got, want)
 		}
 	}
-	// The Advanced panel with its warning box checked: AdvancedPanelControls'
-	// simulated ones, in its order (Microsoft UI Automation, Annotations, Speech, Virtual Buffers,
-	// Editable Text, Document Formatting, then the text paragraph regular
-	// expression).
+	// The Advanced panel with its warning box checked: every one of
+	// AdvancedPanelControls, in its order (NVDA Development, Microsoft UI
+	// Automation, Annotations, Braille, Terminal programs, Speech, Virtual
+	// Buffers, Editable Text, Document Formatting, Debug logging, then the
+	// text paragraph regular expression). The Open developer scratchpad
+	// directory button is disabled while the scratchpad box is unchecked.
+	advancedOrder := []string{advancedWarningLabel, "Restore defaults",
+		scratchpadLabel,
+		"Regi&stration for UI Automation events and property changes:", "Use UI Automation to access Microsoft &Word document controls",
+		"Use UI Automation to access Microsoft &Excel spreadsheet controls when available", "Windows C&onsole support:",
+		"Use UIA with Microsoft Edge and other \n&Chromium based browsers when available:", "Use en&hanced event processing (requires restart)",
+		"Report 'has details' for structured annotations", "Report aria-description always",
+		"Report live regions:",
+		"Speak &passwords in all enhanced terminals (may improve performance)",
+		"Use enhanced t&yped character support in legacy Windows Console when available", "&Diff algorithm:", "Speak new text in Windows Terminal via:",
+		"Attempt to cancel speech for expired focus events:", "Trim leading silence in speech audio", "Use WASAPI for SAPI 4 audio output:",
+		"Use modern regular expression engine for speech dictionary entries:",
+		"Load Chromium virtual buffer when document busy.",
+		"Caret movement timeout (in ms)", "Report transparent color values",
+		"Enabled logging categories", "Play a sound for logged e&rrors:",
+		"Regular expression for text paragraph navigation",
+	}
 	a := &announcer{nvda: nvdaOf(&Browser{})}
 	openSettingsPanel(a, panelAdvanced)
 	d := a.nvda.settingsPanel
-	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
-	var got []string
-	for d.focus != panelOK {
-		got = append(got, d.ctls[d.focus].label)
-		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
+	tabs := func() []string {
+		var got []string
+		for d.focus != panelOK {
+			got = append(got, d.ctls[d.focus].label)
+			settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
+		}
+		return got
 	}
-	if want := []string{advancedWarningLabel, "Restore defaults", "Use UIA with Microsoft Edge and other \n&Chromium based browsers when available:",
-		"Report 'has details' for structured annotations", "Report aria-description always",
-		"Attempt to cancel speech for expired focus events:", "Trim leading silence in speech audio", "Use modern regular expression engine for speech dictionary entries:",
-		"Load Chromium virtual buffer when document busy.",
-		"Caret movement timeout (in ms)", "Report transparent color values", "Regular expression for text paragraph navigation",
-	}; !reflect.DeepEqual(got, want) {
-		t.Errorf("Advanced, warning box checked: Tab reaches %q, want %q", got, want)
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	if got := tabs(); !reflect.DeepEqual(got, advancedOrder) {
+		t.Errorf("Advanced, warning box checked: Tab reaches %q, want %q", got, advancedOrder)
+	}
+	// Checking the scratchpad box enables the button after it
+	// (EVT_CHECKBOX); Restore defaults unchecks the box (SetValue, no
+	// event), the button staying enabled; unchecking the box disables it.
+	withButton := slices.Insert(slices.Clone(advancedOrder), 3, "Open developer scratchpad directory")
+	d.focus = ctlIndex(d.ctls, scratchpadLabel)
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	d.focus = ctlIndex(d.ctls, advancedWarningLabel)
+	if got := tabs(); !reflect.DeepEqual(got, withButton) {
+		t.Errorf("scratchpad box checked: Tab reaches %q, want %q", got, withButton)
+	}
+	d.focus = ctlIndex(d.ctls, "Restore defaults")
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	d.focus = ctlIndex(d.ctls, advancedWarningLabel)
+	if got := tabs(); valueOf(d, scratchpadLabel) != 0 || !reflect.DeepEqual(got, withButton) {
+		t.Errorf("after Restore defaults: scratchpad box %d, Tab reaches %q, want unchecked, %q", valueOf(d, scratchpadLabel), got, withButton)
+	}
+	d.focus = ctlIndex(d.ctls, scratchpadLabel)
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	d.focus = ctlIndex(d.ctls, advancedWarningLabel)
+	if got := tabs(); !reflect.DeepEqual(got, advancedOrder) {
+		t.Errorf("scratchpad box unchecked: Tab reaches %q, want %q", got, advancedOrder)
+	}
+	// Made with enableScratchpadDir on, the button is enabled at once,
+	// still disabled with the warning box unchecked.
+	a = &announcer{nvda: nvdaOf(&Browser{})}
+	preset.SetNVDAInert(&a.nvda.settings, preset.NVDAEnableScratchpadDir, 1)
+	openSettingsPanel(a, panelAdvanced)
+	d = a.nvda.settingsPanel
+	if got := tabs(); !reflect.DeepEqual(got, []string{advancedWarningLabel, "Restore defaults"}) {
+		t.Errorf("scratchpad on, the warning box unchecked: Tab reaches %q", got)
+	}
+	d.focus = ctlIndex(d.ctls, advancedWarningLabel)
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Space"))
+	if got := tabs(); !reflect.DeepEqual(got, withButton) {
+		t.Errorf("scratchpad on: Tab reaches %q, want %q", got, withButton)
 	}
 }
 
@@ -1581,7 +1708,10 @@ func TestSettingsPanelInert(t *testing.T) {
 	// other Chromium based browsers when available (Default (Only when
 	// necessary), Alt+C), Trim leading silence in speech audio (on), Caret
 	// movement timeout (100, 0 to 2000) and Report transparent color
-	// values (off). Its Yes isn't simulated: OK says so.
+	// values (off), then the controls that don't touch Chrome (NVDA
+	// Development, the rest of Microsoft UI Automation, Braille, Terminal
+	// programs, SAPI 4 WASAPI, Debug logging). Its Yes isn't simulated: OK
+	// says so.
 	openSettingsPanel(a, panelAdvanced)
 	// Alt+C is the categories list's too ("&Categories:"): with the
 	// warning box unchecked, the combo box is disabled, so it goes there;
@@ -1607,8 +1737,9 @@ func TestSettingsPanelInert(t *testing.T) {
 	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Space on Trim leading silence: %q, want %q", got, want)
 	}
-	step(a, "Tab")
-	step(a, "Tab")
+	for range 3 {
+		step(a, "Tab")
+	}
 	if got, want := step(a, "Tab"), []string{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Tab to the caret movement timeout: %q, want %q", got, want)
 	}
@@ -1619,7 +1750,43 @@ func TestSettingsPanelInert(t *testing.T) {
 		t.Errorf("Tab to transparent colors: %q, want %q", got, want)
 	}
 	step(a, "Space")
+	// The controls that don't touch Chrome, each set away from its default.
+	for _, c := range []struct {
+		label string
+		keys  []string
+	}{
+		{scratchpadLabel, []string{"Space"}},
+		{"Regi&stration for UI Automation events and property changes:", []string{"End"}},
+		{"Use UI Automation to access Microsoft &Word document controls", []string{"End"}},
+		{"Use UI Automation to access Microsoft &Excel spreadsheet controls when available", []string{"Space"}},
+		{"Windows C&onsole support:", []string{"End"}},
+		{"Use en&hanced event processing (requires restart)", []string{"ArrowDown"}},
+		{"Report live regions:", []string{"ArrowDown"}},
+		{"Speak &passwords in all enhanced terminals (may improve performance)", []string{"Space"}},
+		{"Use enhanced t&yped character support in legacy Windows Console when available", []string{"Space"}},
+		{"&Diff algorithm:", []string{"End"}},
+		{"Speak new text in Windows Terminal via:", []string{"End"}},
+		{"Use WASAPI for SAPI 4 audio output:", []string{"End"}},
+		{"Enabled logging categories", []string{"End", "Space"}},
+		{"Play a sound for logged e&rrors:", []string{"ArrowDown"}},
+	} {
+		advancedPanel.focus = ctlIndex(advancedPanel.ctls, c.label)
+		for _, k := range c.keys {
+			step(a, k)
+		}
+	}
 	saveAndClose(a)
+	for k, want := range map[preset.NVDAInertSetting]int{
+		preset.NVDAEnableScratchpadDir: 1, preset.NVDAUIAEventRegistration: 2, preset.NVDAAllowUIAInMSWord: 3, preset.NVDAUseUIAInMSExcel: 1,
+		preset.NVDAWinConsoleImplementation: 2, preset.NVDAUIAEnhancedEventProcessing: 1, preset.NVDABrailleReportLiveRegions: 1,
+		preset.NVDATerminalSpeakPasswords: 1, preset.NVDAKeyboardSupportInLegacy: 0, preset.NVDATerminalDiffAlgo: 2,
+		preset.NVDAWindowsTerminalStrategy: 2, preset.NVDAUseWASAPIForSAPI4: 2, preset.NVDADebugLogCategories: 1 << 18,
+		preset.NVDAPlayErrorSound: 1,
+	} {
+		if got := preset.NVDAInertOf(st.settings, k); got != want {
+			t.Errorf("Advanced after OK: %s %d, want %d", k, got, want)
+		}
+	}
 	for k, want := range map[preset.NVDAInertSetting]int{preset.NVDATrimLeadingSilence: 0, preset.NVDACaretMoveTimeout: 2000,
 		preset.NVDAReportTransparentColor: 1, preset.NVDAAllowUIAInChromium: uiaInChromiumYes} {
 		if got := preset.NVDAInertOf(st.settings, k); got != want {
@@ -1699,7 +1866,9 @@ func TestSettingsPanelInert(t *testing.T) {
 	}
 	resetConfig(st, false)
 	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 || preset.NVDAInertOf(st.settings, preset.NVDACaretMoveTimeout) != 2000 ||
-		preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAAllowUIAInChromium) != uiaInChromiumYes {
+		preset.NVDAInertOf(st.settings, preset.NVDAAllowUsageStats) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAAllowUIAInChromium) != uiaInChromiumYes ||
+		preset.NVDAInertOf(st.settings, preset.NVDAEnableScratchpadDir) != 1 || preset.NVDAInertOf(st.settings, preset.NVDADebugLogCategories) != 1<<18 ||
+		preset.NVDAInertOf(st.settings, preset.NVDAPlayErrorSound) != 1 || preset.NVDAInertOf(st.settings, preset.NVDAWindowsTerminalStrategy) != 2 {
 		t.Error("NVDA+Control+R lost the saved inert settings")
 	}
 	// The speech dictionaries' entries are NVDA's .dic files, not its

@@ -1319,27 +1319,78 @@ var uiaInChromiumCtl = func() panelCtl {
 	return c
 }()
 
+// boolFlagChoices are a BoolFlag FeatureFlagCombo's options, its default
+// behaving as dflt ("Enabled" or "Disabled").
+func boolFlagChoices(dflt string) []panelChoice {
+	return []panelChoice{featureDefault("", dflt), {id: "Disabled"}, {id: "Enabled"}}
+}
+
+// scratchpadLabel is the NVDA Development group's scratchpad check box's
+// label (scratchpadCheckBox).
+const scratchpadLabel = "Enable loading custom code from Developer Scratchpad directory"
+
+// toggleScratchpad is the scratchpad check box's EVT_CHECKBOX, the box of
+// d just toggled: the Open developer scratchpad directory button is
+// enabled as the box is checked (openScratchpadButton.Enable).
+func toggleScratchpad(a *announcer, d *settingsPanel) string {
+	d.pages[d.kind].scratchpadButton = d.vals[d.focus] == 1
+	saySettingsControl(a, d)
+	return settingsPanelName(d) + ": toggled the check box (" + panelApplyNote(d) + ")."
+}
+
+// scratchpadButtonEnabled reports whether the Open developer scratchpad
+// directory button is enabled: the warning box checked (the panel's
+// advancedControls enabled) and the button itself enabled, as it was made
+// (enableScratchpadDir) or as the scratchpad check box was last toggled
+// since. Restore defaults leaves it (SetValue fires no EVT_CHECKBOX).
+func scratchpadButtonEnabled(d *settingsPanel) bool {
+	p := d.pages[panelAdvanced]
+	return advancedWarningChecked(d) && p != nil && p.scratchpadButton
+}
+
+// The scratchpad check box acts as it is toggled (set here:
+// toggleScratchpad speaks through settingsPanels, which holds it).
+func init() {
+	advancedCtls[ctlIndex(advancedCtls, scratchpadLabel)].toggled = toggleScratchpad
+}
+
+// debugLogChoices are the Debug logging group's categories, raw names as
+// NVDA lists them (logCategories).
+var debugLogChoices = func() []panelChoice {
+	var out []panelChoice
+	for _, n := range preset.NVDADebugLogCategoryNames() {
+		out = append(out, panelChoice{id: n, raw: true})
+	}
+	return out
+}()
+
 // advancedCtls are AdvancedPanel's controls: its warning group (a group
 // box with no label, so a grouping NVDA doesn't speak) with the warning
 // check box, not a setting (unchecked whenever the panel is made), and
 // the Restore defaults button (always enabled, outside advancedControls),
-// then AdvancedPanelControls' Microsoft UI Automation group's "Use UIA with
-// Microsoft Edge and other Chromium based browsers when available:" (inert,
-// its Yes not simulated: see uiaInChromiumNote), its Annotations group,
-// its Speech group's "Attempt to cancel speech for expired focus events:"
-// (a wx.Choice), Trim leading silence (inert) and "Use modern regular
-// expression engine for speech dictionary entries:" (a FeatureFlagCombo:
-// the speech dictionaries rewrite all NVDA speaks of the page), its
-// Virtual Buffers group's FeatureFlagCombo, its Editable Text group's caret
-// movement timeout and its Document Formatting group's transparent colors
-// (both inert), and last, outside the groups, the text paragraph regular
-// expression's edit box. Only the UIA combo box has an access key. Left
-// out, in between: the NVDA Development group, the Microsoft UI Automation
-// group's other controls (event registration, Word, Excel, Windows Console
-// support before the combo box, enhanced event processing after it), the
-// Braille, Terminal programs and Debug logging controls, and the Speech
-// group's SAPI 4 WASAPI combo box (before the speech dictionary one),
-// which don't touch Chrome.
+// then every one of AdvancedPanelControls, in its order: the NVDA
+// Development group's scratchpad check box (inert) and its Open developer
+// scratchpad directory button (opening Explorer, not simulated; enabled
+// with the check box, see scratchpadButtonEnabled); the Microsoft UI
+// Automation group's event registration, Word, Excel, Windows Console
+// support, "Use UIA with Microsoft Edge and other Chromium based browsers
+// when available:" (its Yes not simulated: see uiaInChromiumNote) and
+// enhanced event processing (all inert); its Annotations group; its
+// Braille group's Report live regions (inert: see
+// preset.NVDABrailleReportLiveRegions); its Terminal programs group (all
+// inert; typed character support in legacy consoles enabled, as on Windows
+// 10 1607 and later); its Speech group's "Attempt to cancel speech for
+// expired focus events:" (a wx.Choice), Trim leading silence and the SAPI
+// 4 WASAPI combo box (both inert) and "Use modern regular expression
+// engine for speech dictionary entries:" (a FeatureFlagCombo: the speech
+// dictionaries rewrite all NVDA speaks of the page); its Virtual Buffers
+// group's FeatureFlagCombo; its Editable Text group's caret movement
+// timeout and its Document Formatting group's transparent colors (both
+// inert); its Debug logging group's categories (a CustomCheckListBox, its
+// first item selected) and "Play a sound for logged errors:" (both
+// inert); and last, outside the groups, the text paragraph regular
+// expression's edit box. The access keys (S, W, E, O, C, H, P, Y, D, R)
+// are each one control's; C is the categories list's too.
 var advancedCtls = []panelCtl{
 	{kind: ctlCheck, label: advancedWarningLabel,
 		get: func(panelSettings) int { return 0 },
@@ -1348,10 +1399,48 @@ var advancedCtls = []panelCtl{
 		get:   func(panelSettings) int { return 0 },
 		set:   func(*panelSettings, int) {},
 		press: restoreAdvancedDefaults},
+	// development.enableScratchpadDir (inert), its EVT_CHECKBOX enabling
+	// the button after it (toggleScratchpad, set in init).
+	advancedCtl(inertCheck("NVDA Development", scratchpadLabel, preset.NVDAEnableScratchpadDir)),
+	enabledWith(panelButton("NVDA Development", "Open developer scratchpad directory"), scratchpadButtonEnabled),
+	// UIA.eventRegistration (inert): auto, selective, global.
+	advancedCtl(inertCombo("Microsoft UI Automation", "Regi&stration for UI Automation events and property changes:",
+		[]panelChoice{{id: "Automatic (prefer selective)"}, {id: "Selective"}, {id: "Global"}}, preset.NVDAUIAEventRegistration)),
+	// UIA.allowInMSWord (inert): a wx.Choice, the option's index.
+	func() panelCtl {
+		const ctx = "advanced.uiaWithMSWord"
+		c := inertCombo("Microsoft UI Automation", "Use UI Automation to access Microsoft &Word document controls",
+			[]panelChoice{{ctx: ctx, id: "Default (Where suitable)"}, {ctx: ctx, id: "Only when necessary"},
+				{ctx: ctx, id: "Where suitable"}, {ctx: ctx, id: "Always"}}, preset.NVDAAllowUIAInMSWord)
+		c.labelCtx = ctx
+		return advancedCtl(c)
+	}(),
+	advancedCtl(inertCheck("Microsoft UI Automation", "Use UI Automation to access Microsoft &Excel spreadsheet controls when available",
+		preset.NVDAUseUIAInMSExcel)),
+	// UIA.winConsoleImplementation (inert): auto, UIA, legacy.
+	advancedCtl(inertCombo("Microsoft UI Automation", "Windows C&onsole support:",
+		[]panelChoice{{id: "Automatic (prefer UIA)"}, {id: "UIA when available"}, {id: "Legacy"}}, preset.NVDAWinConsoleImplementation)),
 	// UIA.allowInChromium (inert): a wx.Choice, the option's index.
 	advancedCtl(uiaInChromiumCtl),
+	// UIA.enhancedEventProcessing (inert): a BoolFlag FeatureFlagCombo
+	// whose default behaviour is enabled.
+	advancedCtl(inertCombo("Microsoft UI Automation", "Use en&hanced event processing (requires restart)",
+		boolFlagChoices("Enabled"), preset.NVDAUIAEnhancedEventProcessing)),
 	advancedCtl(check("Annotations", "Report 'has details' for structured annotations", func(s *preset.NVDASettings) *bool { return &s.ReportDetails })),
 	advancedCtl(check("Annotations", "Report aria-description always", func(s *preset.NVDASettings) *bool { return &s.ReportAriaDescription })),
+	// braille.reportLiveRegions (inert): a BoolFlag FeatureFlagCombo.
+	advancedCtl(inertCombo("Braille", "Report live regions:", boolFlagChoices("Enabled"), preset.NVDABrailleReportLiveRegions)),
+	advancedCtl(inertCheck("Terminal programs", "Speak &passwords in all enhanced terminals (may improve performance)",
+		preset.NVDATerminalSpeakPasswords)),
+	advancedCtl(inertCheck("Terminal programs", "Use enhanced t&yped character support in legacy Windows Console when available",
+		preset.NVDAKeyboardSupportInLegacy)),
+	// terminals.diffAlgo (inert): auto, dmp, difflib.
+	advancedCtl(inertCombo("Terminal programs", "&Diff algorithm:",
+		[]panelChoice{{id: "Automatic (prefer Diff Match Patch)"}, {id: "Diff Match Patch"}, {id: "Difflib"}}, preset.NVDATerminalDiffAlgo)),
+	// terminals.wtStrategy (inert): a WindowsTerminalStrategyFlag
+	// FeatureFlagCombo whose default behaviour is diffing.
+	advancedCtl(inertCombo("Terminal programs", "Speak new text in Windows Terminal via:",
+		[]panelChoice{featureDefault("", "Diffing"), {id: "Diffing"}, {id: "UIA notifications"}}, preset.NVDAWindowsTerminalStrategy)),
 	// featureFlag.cancelExpiredFocusSpeech: the option's index.
 	advancedCtl(panelCtl{kind: ctlCombo, group: "Speech", label: "Attempt to cancel speech for expired focus events:",
 		choices: []panelChoice{{id: "Default (Yes)"}, {id: "Yes"}, {id: "No"}},
@@ -1360,10 +1449,13 @@ var advancedCtls = []panelCtl{
 		},
 		set: func(s *panelSettings, v int) { s.CancelExpiredFocusSpeech = preset.NVDAExpiredFocusSpeech(v) }}),
 	advancedCtl(inertCheck("Speech", "Trim leading silence in speech audio", preset.NVDATrimLeadingSilence)),
+	// speech.useWASAPIForSAPI4 (inert): a BoolFlag FeatureFlagCombo whose
+	// default behaviour is enabled.
+	advancedCtl(inertCombo("Speech", "Use WASAPI for SAPI 4 audio output:", boolFlagChoices("Enabled"), preset.NVDAUseWASAPIForSAPI4)),
 	// featureFlag.speechDictsUseModernRegex: a FeatureFlagCombo whose
 	// default behaviour is disabled.
 	advancedCtl(panelCtl{kind: ctlCombo, group: "Speech", label: "Use modern regular expression engine for speech dictionary entries:",
-		choices: []panelChoice{featureDefault("", "Disabled"), {id: "Disabled"}, {id: "Enabled"}},
+		choices: boolFlagChoices("Disabled"),
 		get: func(s panelSettings) int {
 			return cycleIndex(nvdaBoolFlagCycle, s.SpeechDictsUseModernRegex, preset.NVDABoolFlagDefault)
 		},
@@ -1371,7 +1463,7 @@ var advancedCtls = []panelCtl{
 	// A FeatureFlagCombo whose default behaviour is enabled: BoolFlag's
 	// Default, Disabled and Enabled.
 	advancedCtl(panelCtl{kind: ctlCombo, group: "Virtual Buffers", label: "Load Chromium virtual buffer when document busy.",
-		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
+		choices: boolFlagChoices("Enabled"),
 		get: func(s panelSettings) int {
 			return cycleIndex(nvdaBoolFlagCycle, s.LoadChromiumVBufOnBusyState, preset.NVDABoolFlagDefault)
 		},
@@ -1379,6 +1471,17 @@ var advancedCtls = []panelCtl{
 	// A SelectOnFocusSpinCtrl, 0 to 2000.
 	advancedCtl(inertSpin("Editable Text", "Caret movement timeout (in ms)", 0, 2000, preset.NVDACaretMoveTimeout)),
 	advancedCtl(inertCheck("Document Formatting", "Report transparent color values", preset.NVDAReportTransparentColor)),
+	// [debugLog] (inert): a CustomCheckListBox, a bit for each category.
+	func() panelCtl {
+		c := inert(ctlCheckList, "Debug logging", "Enabled logging categories", preset.NVDADebugLogCategories)
+		c.choices = debugLogChoices
+		return advancedCtl(c)
+	}(),
+	// featureFlag.playErrorSound (inert): a wx.Choice of PlayErrorSound's
+	// display strings, the option's index.
+	advancedCtl(inertCombo("Debug logging", "Play a sound for logged e&rrors:",
+		[]panelChoice{{ctx: "advanced.playErrorSound", id: "Only in NVDA test versions"}, {ctx: "advanced.playErrorSound", id: "Yes"},
+			{ctx: "advanced.playErrorSound", id: "No"}}, preset.NVDAPlayErrorSound)),
 	// A wx.TextCtrl: virtualBuffers.textParagraphRegex, which isValid
 	// compiles (advancedInvalid).
 	advancedCtl(panelCtl{kind: ctlEdit, label: textParagraphRegexLabel,
@@ -1565,6 +1668,9 @@ type settingsPage struct {
 	texts    []string
 	sel      []int
 	restored bool
+	// scratchpadButton: the Advanced panel's Open developer scratchpad
+	// directory button is enabled in itself (see scratchpadButtonEnabled).
+	scratchpadButton bool
 }
 
 // panelMessage is a message box over the dialog (gui.messageBox): its
@@ -1752,6 +1858,9 @@ func showPanel(d *settingsPanel, kind settingsPanelKind) {
 		d.shown = append(d.shown, kind)
 		if kind == panelPrivacy {
 			makePrivacyPage(d, p)
+		}
+		if kind == panelAdvanced {
+			p.scratchpadButton = p.vals[ctlIndex(p.ctls, scratchpadLabel)] == 1
 		}
 	}
 	d.kind, d.ctls, d.vals, d.texts, d.sel = kind, p.ctls, p.vals, p.texts, p.sel

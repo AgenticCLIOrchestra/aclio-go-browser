@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.460.0] - 2026-12-31
+
+### Added
+- NVDA's Advanced panel now has every control of NVDA's `AdvancedPanelControls`, in its order and with its labels and options (settingsDialogs.py). After the warning check box and Restore defaults come:
+  - the NVDA Development group's "Enable loading custom code from Developer Scratchpad directory" and its "Open developer scratchpad directory" button. The button is enabled as the box is checked (EVT_CHECKBOX) or was when the panel was made. Restore defaults leaves the button as it was, since `SetValue` fires no event. The button would open Explorer, which isn't simulated;
+  - the Microsoft UI Automation group's "Registration for UI Automation events and property changes:" (Automatic (prefer selective) / Selective / Global), "Use UI Automation to access Microsoft Word document controls" (Default (Where suitable) / Only when necessary / Where suitable / Always, context `advanced.uiaWithMSWord`), "Use UI Automation to access Microsoft Excel spreadsheet controls when available", "Windows Console support:" (Automatic (prefer UIA) / UIA when available / Legacy), then the existing Chromium combo box, then "Use enhanced event processing (requires restart)" (Default (Enabled) / Disabled / Enabled);
+  - the Braille group's "Report live regions:" (Default (Enabled) / Disabled / Enabled), after the Annotations group;
+  - the Terminal programs group's "Speak passwords in all enhanced terminals (may improve performance)", "Use enhanced typed character support in legacy Windows Console when available" (on), "Diff algorithm:" (Automatic (prefer Diff Match Patch) / Diff Match Patch / Difflib) and "Speak new text in Windows Terminal via:" (Default (Diffing) / Diffing / UIA notifications);
+  - the Speech group's "Use WASAPI for SAPI 4 audio output:" (Default (Enabled) / Disabled / Enabled), between Trim leading silence and the speech dictionary regular expression combo box;
+  - the Debug logging group's "Enabled logging categories" (a check list of NVDA's 19 raw names, hwIo to magnifier, none checked, the first selected) and "Play a sound for logged errors:" (Only in NVDA test versions / Yes / No, context `advanced.playErrorSound`), before the text paragraph regular expression's edit box.
+- Their access keys are NVDA's: S, W, E, O, H, P, Y, D and R. None clashes with C, which the Chromium combo box and the categories list share.
+- None of them touches Chrome, so they are new `preset.NVDAInertSetting`s with configSpec's defaults: `NVDAEnableScratchpadDir`, `NVDAUIAEventRegistration`, `NVDAAllowUIAInMSWord`, `NVDAUseUIAInMSExcel`, `NVDAWinConsoleImplementation`, `NVDAUIAEnhancedEventProcessing`, `NVDABrailleReportLiveRegions`, `NVDATerminalSpeakPasswords`, `NVDAKeyboardSupportInLegacy` (default 1), `NVDATerminalDiffAlgo`, `NVDAWindowsTerminalStrategy`, `NVDAUseWASAPIForSAPI4`, `NVDADebugLogCategories` (a bit for each category, in `preset.NVDADebugLogCategoryNames()`' order, so a configuration profile overrides them all together, where NVDA keeps a key for each) and `NVDAPlayErrorSound`. Each is disabled until the warning box is checked, reset by Restore defaults, saved by OK (under `AdvancedPanel.onSave`'s rule), NVDA+Control+C and configuration profiles, and reverted by NVDA+Control+R. `enableScratchpadDir` is in the base-only `development` section, so a profile can't override it.
+- Braille "Report live regions" is inert because NVDA reads it only in `nvdaController_brailleMessage`, not in `nvdaControllerInternal_reportLiveRegion`, which handles a page's live regions. "Diff algorithm" stays unsimulated, as the README's Windows OCR note says: the character diff is used whatever it is.
+- The README's Advanced panel description lists them, and no longer says the panel leaves controls out. VoiceOver is unchanged.
+- Tests: `TestSettingsPanel` (the full Tab sequence with labels, groups, options and values, the debug log check list, a category saved and reset by Restore defaults), `TestSettingsPanelTabOrder` (NVDA's full order, and the scratchpad button enabled with its box and kept by Restore defaults), `TestSettingsPanelInert` (each new control saved, then kept by NVDA+Control+R), `TestNVDADefaultsConfigSpec` and `TestValidateNVDASettings` (the new profile keys, `enableScratchpadDir` not one), and `TestE2ENVDASettingsPanels` (the Advanced panel's full Tab sequence and the scratchpad button). The Tab counts to the Advanced panel's controls are updated in `TestE2ENVDAConfigurationRevert`, `TestE2EReportDetails` and `TestE2EReportAriaDescription`.
+
 ## [0.459.0] - 2026-12-31
 
 ### Added
@@ -6555,6 +6571,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.460.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.459.0...v0.460.0
 [0.459.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.458.0...v0.459.0
 [0.458.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.4...v0.458.0
 [0.457.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.3...v0.457.4
