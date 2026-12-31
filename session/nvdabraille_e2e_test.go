@@ -169,6 +169,41 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	step(press("NVDA+Space"), nil)
 	step(press("NVDA+Space"), nil)
 
+	// An alert the page inserts (event_alert), an ariaNotify call
+	// (event_UIA_notification's ui.message) and a toast
+	// (Notification.event_alert), each a braille message: the alert's name
+	// and "alert" (no braille label; its text, the description, left out),
+	// the announcement's text, the toast's title and "wnd".
+	for _, b := range []*Browser{off, on} {
+		SetNVDASettings(b, nil)
+		rememberPermission(b, srv.URL, []string{permNotifications}, permGranted)
+	}
+	step(js(`const al = document.createElement('div'); al.setAttribute('role', 'alert'); al.setAttribute('aria-label', 'Upload failed'); al.textContent = 'Try again'; document.body.append(al)`), []string{"Upload failed alert"})
+	step(js(`const al = document.createElement('div'); al.setAttribute('role', 'alert'); al.textContent = 'Saved'; document.body.append(al)`), []string{"alert"})
+	step(js(`document.ariaNotify('Saved')`), []string{"Saved"})
+	step(js(`void new Notification('New message', { body: 'Ann: lunch?' })`), []string{"New message wnd"})
+	// Report notifications off: the toast neither spoken nor brailled.
+	noToasts := preset.NVDADefaults()
+	noToasts.ReportHelpBalloons = false
+	for _, b := range []*Browser{off, on} {
+		SetNVDASettings(b, &noToasts)
+	}
+	step(js(`void new Notification('Muted', { body: 'x' })`), nil)
+	// Speech off: the braille message all the same.
+	for _, b := range []*Browser{off, on} {
+		SetNVDASettings(b, nil)
+		SetNVDASpeechModes(b, []preset.NVDASpeechMode{preset.NVDASpeechTalk, preset.NVDASpeechOff})
+	}
+	both(press("NVDA+s"))
+	if NVDASpeechMode(on) != preset.NVDASpeechOff {
+		t.Fatalf("speech mode %q, want off", NVDASpeechMode(on))
+	}
+	step(js(`document.ariaNotify('Quiet')`), []string{"Quiet"})
+	both(press("NVDA+s"))
+	for _, b := range []*Browser{off, on} {
+		SetNVDASpeechModes(b, nil)
+	}
+
 	// A text field in focus mode (handleCaretMove): typing, the caret keys
 	// and selecting show its region again, the line at the caret, with
 	// the cursor's dots 7-8 (cursorShapeFocus) under the caret's cell, or

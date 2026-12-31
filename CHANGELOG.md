@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.457.3] - 2026-12-31
+
+### Fixed
+- NVDA's braille display (`Preset.NVDABraille`) now shows alerts, `ariaNotify` announcements and Windows toasts as braille messages (`braille.handler.message`), as NVDA does. Before, NVDA only spoke them
+  - An alert NVDA speaks (IAccessible's `event_alert`: one the page inserts or reveals, Chrome's form validation bubble, the download bubble's "This dialog is not currently focused…") shows `getPropertiesBraille(name, role)`: its name and "alert", as Role.ALERT has no braille label in `braille/labels.py`. Its text, spoken as the description, is left out, so an unnamed `<div role=alert>Saved</div>` shows "alert" alone and one with `aria-label="Upload failed"` "Upload failed alert"
+  - A toast (`new Notification(...)`, `Notification.event_alert`) shows its title and Role.WINDOW's "wnd" ("New message wnd"), only with Report notifications (`ReportHelpBalloons`) on. NVDA speaks a toast asleep too, but the display, blank asleep, shows nothing of it then
+  - `ariaNotify`'s text (`event_UIA_notification`'s `ui.message`), not when NVDA drops it with one of its own windows in front
+  - Show messages Disabled shows none of them, and with the braille mode on speech output nothing is added. The speech mode doesn't matter: on-demand and off show them too. `preset.NVDABrailleNameRole` gives the text
+- NVDA's speech and VoiceOver's speech and braille are unchanged. The README ("Messages (`braille.handler.message`)") says so now
+- Tests: `TestNVDABrailleNameRole`; `TestNVDAValidationMessage`, `TestAriaNotifyVoiceOverMedium` and `TestToastSpeech` check the braille messages and their gates; `TestE2ENVDABrailleOutput` checks a named and an unnamed inserted alert, `document.ariaNotify('Saved')`, an allowed notification, one with Report notifications off and `ariaNotify` with speech off
+
 ## [0.457.2] - 2026-12-31
 
 ### Fixed
@@ -6524,6 +6535,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.457.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.2...v0.457.3
 [0.457.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.1...v0.457.2
 [0.457.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.0...v0.457.1
 [0.457.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.456.1...v0.457.0

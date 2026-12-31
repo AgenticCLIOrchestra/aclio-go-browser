@@ -507,6 +507,15 @@ func toastSpeech(s *preset.NVDASettings, role, title, body, origin string) []str
 	return items
 }
 
+// toastObject is the toast for a notification titled title with body body
+// from origin, its name and role alone: what NVDA's braille display shows
+// of it (Notification.event_alert's getPropertiesBraille(name, role),
+// nvdaBrailleAlert: "Reminder wnd").
+func toastObject(title, body, origin string) *preset.FocusedElement {
+	name := strings.Join(strings.Fields(fmt.Sprintf(toastWords.name, title, body, permissionSite(origin))), " ")
+	return &preset.FocusedElement{Role: strPtr("window"), Name: &name}
+}
+
 // permPromptOf is NVDA's state's permission prompts, nil before any.
 func permPromptOf(st *nvdaState) *permPrompt {
 	if st == nil || st.perm == nil {
@@ -1246,6 +1255,7 @@ func toastShown(a *announcer, src *playwright.BindingSource, raw string) {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
 		}
 		a.said = speakUtterances(a, 1, said...)
+		toastBrailleNVDA(a, n)
 		a.hint = voAlertHint(a) // after the speech, which drops a pending hint
 		return
 	}
@@ -1255,6 +1265,18 @@ func toastShown(a *announcer, src *playwright.BindingSource, raw string) {
 		said = append(said, preset.Announcement{Text: t, VoiceOver: true})
 	}
 	a.said = speakUtterances(a, 1, said...)
+	toastBrailleNVDA(a, n)
+}
+
+// toastBrailleNVDA shows the toast for n on NVDA's braille display as
+// Notification.event_alert does after speaking it: with Report
+// notifications on, its name and role as a braille message
+// (nvdaBrailleAlert), under no speech mode. Asleep the display shows
+// nothing, as for any braille message, though the toast is spoken.
+func toastBrailleNVDA(a *announcer, n toastNote) {
+	if a.nvda.settings.ReportHelpBalloons {
+		nvdaBrailleAlert(a, toastObject(n.Title, n.Body, n.Origin))
+	}
 }
 
 // notificationsJS installs the page side (see the file comment). The

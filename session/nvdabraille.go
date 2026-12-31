@@ -38,8 +38,11 @@ import (
 //   - Messages (braille.handler.message, nvdaBrailleMessage):
 //     the ui.messages the simulation shows, which NVDA brailles too ("no next
 //     heading", "Pass next key through", "caps lock on", "Braille
-//     tethered to focus"), and a live region's text
-//     (nvdaControllerInternal_reportLiveRegion's). Not with
+//     tethered to focus"), a live region's text
+//     (nvdaControllerInternal_reportLiveRegion's), an ariaNotify call's
+//     text (event_UIA_notification's ui.message), and an alert's or a
+//     toast's name and role (event_alert's getPropertiesBraille(name,
+//     role): "Saved alert", "Reminder wnd"; nvdaBrailleAlert). Not with
 //     braille.showMessages Disabled. A message stays messageTimeout
 //     seconds (4) or, shown indefinitely, until dismissed; what the
 //     display gets meanwhile goes behind it, and it is dismissed by the
@@ -1613,6 +1616,16 @@ func nvdaBrailleNavigator(a *announcer, fe *preset.FocusedElement) {
 	}
 	nvdaShowWrite(a, nvdaBrailleWrite{text: text, cursor: -1, sel: -1,
 		regions: []nvdaBrailleRegion{{start: 0, end: utf8.RuneCountInString(text) + 1, kind: nvdaRegionObject, node: node, acts: acts, review: true}}})
+}
+
+// nvdaBrailleAlert shows fe, an alert NVDA speaks (IAccessible's
+// event_alert) or a toast (Notification.event_alert), on NVDA's braille
+// display as a braille message: getPropertiesBraille(name, role), its name
+// and role alone ("Saved alert", "Reminder wnd";
+// preset.NVDABrailleNameRole). Not asleep (nvdaBrailleMessage), a toast
+// included, though NVDA speaks a toast asleep.
+func nvdaBrailleAlert(a *announcer, fe *preset.FocusedElement) {
+	nvdaBrailleMessage(a, preset.NVDABrailleNameRole(localeOf(a), fe))
 }
 
 // nvdaBrailleLive shows a live region's text on NVDA's braille display, as

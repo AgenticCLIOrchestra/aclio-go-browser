@@ -553,7 +553,13 @@ func dlElement(ds *dlState, i int, now time.Time) *preset.FocusedElement {
 // dlAnnouncement is what NVDA says of Chrome's announcement as the bubble
 // shows inactive: the alert object, spoken on focus alone.
 func dlAnnouncement(a *announcer) []string {
-	return preset.AnnounceNVDA(localeOf(a), settingsOf(a), &preset.FocusedElement{Role: strPtr("alert"), Name: strPtr(downloadWords.inactive)}, nil)
+	return preset.AnnounceNVDA(localeOf(a), settingsOf(a), dlAlert(), nil)
+}
+
+// dlAlert is Chrome's announcement as the bubble shows inactive: an alert
+// named downloadWords.inactive.
+func dlAlert() *preset.FocusedElement {
+	return &preset.FocusedElement{Role: strPtr("alert"), Name: strPtr(downloadWords.inactive)}
 }
 
 // downloadBubbleFocused reports whether Chrome's download bubble has focus.
@@ -711,6 +717,7 @@ func downloadBegan(a *announcer, guid, name, url string) {
 	}
 	if modeOf(a.nvda) != action.NVDAModeSleep {
 		sayNVDA(a, dlAnnouncement(a)...)
+		nvdaBrailleAlert(a, dlAlert())
 	}
 	if voWebAnnouncements(a) {
 		voHighPriority(a) // NSAccessibilityPriorityHigh: what VoiceOver was saying is cut off

@@ -2161,9 +2161,18 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     default, only the sound plays: nothing is shown), braille's, the magnifier's and the configuration's keys'
     messages ("Braille tethered to focus", "Configuration saved"). A live region's text is a message too
     (`nvdaControllerInternal_reportLiveRegion`), not asleep (it returns early in sleep mode);
-    `reportDynamicContentChanges` (NVDA+5) turns it off along with the speech. Object and text speech (focus, a
-    line) isn't a message. Not asleep, nor with the braille mode on speech output. `braille.showMessages` (the
-    Braille panel's Show messages, `NVDASettings.BrailleShowMessages`): Disabled shows none, live region text
+    `reportDynamicContentChanges` (NVDA+5) turns it off along with the speech. An `ariaNotify` call's text is one
+    (`event_UIA_notification`'s `ui.message`: `document.ariaNotify('Saved')` shows "Saved"), not when NVDA drops
+    it with one of its own windows in front. An alert NVDA speaks (IAccessible's `event_alert`: one the page
+    inserts or reveals, Chrome's form validation bubble, the download bubble's "This dialog is not currently
+    focused…") shows `getPropertiesBraille(name, role)`: its name and "alert" (Role.ALERT has no braille label),
+    its text, which NVDA speaks as the description, left out, so an unnamed `<div role=alert>Saved</div>` shows
+    "alert" alone and one with `aria-label="Upload failed"` "Upload failed alert". A toast (`new
+    Notification(...)`, `Notification.event_alert`) shows its title and "wnd" ("New message wnd"), only with
+    Report notifications (`ReportHelpBalloons`) on; NVDA speaks a toast asleep, but the display, blank asleep,
+    shows nothing of it then. None of these depends on the speech mode: on-demand and off show them too. Object
+    and text speech (focus, a line) isn't a message. Not asleep, nor with the braille mode on speech output.
+    `braille.showMessages` (the Braille panel's Show messages, `NVDASettings.BrailleShowMessages`): Disabled shows none, live region text
     included; Use timeout (the default) shows each for `braille.messageTimeout` seconds (Message timeout (sec),
     `BrailleMessageTimeout`, 4, 1 to 20); Show indefinitely keeps it up. Meanwhile what the display gets goes
     behind the message, not shown, unless NVDA got a key since the message came: then the next thing shown (the

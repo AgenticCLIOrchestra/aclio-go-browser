@@ -438,6 +438,26 @@ func NVDABrailleObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElem
 	return nvdaBrailleObject(loc, settingsOrDefaults(s), e, roleOfNVDA(e))
 }
 
+// NVDABrailleNameRole is getPropertiesBraille(name=obj.name,
+// role=obj.role), in loc: the braille message NVDA shows for an alert
+// (IAccessible's event_alert) or a toast (Notification.event_alert). Only
+// obj's name and role: no states, description or role description. The
+// role is its braille label (roleLabels: Role.WINDOW's "wnd"), else its
+// spoken label (Role.ALERT has none: "alert"); a named object of a role
+// among silentRolesOnFocus shows its name alone. "" for nil.
+func NVDABrailleNameRole(loc *nvdalocale.Locale, obj *FocusedElement) string {
+	if obj == nil {
+		return ""
+	}
+	e := elementOf(obj)
+	r := roleOfNVDA(e)
+	out := appendNonEmpty(nil, e.name)
+	if e.name == "" || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) {
+		out = appendNonEmpty(out, nvdaBrailleRole(loc, r))
+	}
+	return strings.Join(out, " ")
+}
+
 // The braille display's cursor and selection (config.conf["braille"],
 // NVDASettings' BrailleShowCursor, BrailleCursorShapeFocus,
 // BrailleCursorShapeReview and BrailleShowSelection;

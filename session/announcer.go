@@ -2557,7 +2557,9 @@ func setModal(a *announcer, doc string, modal int) {
 // reads after: with that description, the focusable ones alone; without,
 // headings, lists, list items and a paragraph's text too. Each is its own
 // utterance. The alert and its parts are read from the accessibility tree
-// by their ids in src's document, while they are there.
+// by their ids in src's document, while they are there. Between the alert
+// and its parts NVDA's braille display shows the alert's name and role as a
+// message (nvdaBrailleAlert).
 func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 	// asObject is what NVDA says speaking fe as an object on focus, alone:
 	// without the ancestors focus would enter.
@@ -2582,6 +2584,7 @@ func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 	}
 	described := alert.Description != nil && *alert.Description != ""
 	sayNVDA(a, asObject(alert)...)
+	nvdaBrailleAlert(a, alert) // its name and role alone, not the description filled in
 	for _, p := range al.parts {
 		if described && p.kind != 'f' {
 			continue

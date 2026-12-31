@@ -140,13 +140,19 @@ func ariaNotify(a *announcer, raw string) {
 	item := preset.Announcement{Text: text, NVDA: nvda, VoiceOver: vo}
 	if !inSayAll {
 		a.said = appendSaid(a, item)
-		return
+	} else {
+		// NVDA speaks it within the say all; VoiceOver, not reading the
+		// page, at once.
+		if vo {
+			a.said = appendSaid(a, preset.Announcement{Text: text, VoiceOver: true})
+		}
+		item.VoiceOver = false
+		insertSaid(a, pos, item)
 	}
-	// NVDA speaks it within the say all; VoiceOver, not reading the page,
-	// at once.
-	if vo {
-		a.said = appendSaid(a, preset.Announcement{Text: text, VoiceOver: true})
+	if nvda {
+		// event_UIA_notification's ui.message(displayString) shows the text
+		// on NVDA's braille display as a message too, whatever the speech
+		// mode.
+		nvdaBrailleMessage(a, text)
 	}
-	item.VoiceOver = false
-	insertSaid(a, pos, item)
 }

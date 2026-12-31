@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -84,6 +85,38 @@ func TestAriaNotifyVoiceOverMedium(t *testing.T) {
 		}
 		if again := voDroppedReported(b); again != nil {
 			t.Errorf("reported again: %q", *again)
+		}
+	})
+	t.Run("NVDA's braille message", func(t *testing.T) {
+		// event_UIA_notification's ui.message: the text brailled too, after
+		// the speech, whatever the speech mode; VoiceOver's items as
+		// without NVDA's braille.
+		plain := &announcer{batching: true, said: []preset.Announcement{focus}, nvda: &nvdaState{}}
+		ariaNotify(plain, normal)
+		_, a := nvdaBrailleTestBrowser()
+		a.batching, a.said = true, []preset.Announcement{focus}
+		ariaNotify(a, normal)
+		if got := nvdaBrailleShownNow(a); !slices.Equal(got, []string{"Saved"}) {
+			t.Errorf("brailled %q, want [Saved]", got)
+		}
+		if got, want := preset.VoiceOverSaid(a.said), preset.VoiceOverSaid(plain.said); !slices.Equal(got, want) {
+			t.Errorf("VoiceOver said %q, want %q", got, want)
+		}
+		if got := preset.NVDASaid(a.said); !slices.Equal(got, []string{"Save, button", "Saved"}) {
+			t.Errorf("NVDA said %q", got)
+		}
+		_, a = nvdaBrailleTestBrowser()
+		a.nvda.speech = preset.NVDASpeechOff
+		ariaNotify(a, normal)
+		if got := nvdaBrailleShownNow(a); !slices.Equal(got, []string{"Saved"}) {
+			t.Errorf("speech off: brailled %q, want [Saved]", got)
+		}
+		// Dropped with one of NVDA's own windows in front: nothing brailled.
+		_, a = nvdaBrailleTestBrowser()
+		a.nvda.message = &browseableMsg{}
+		ariaNotify(a, normal)
+		if got := nvdaBrailleShownNow(a); got != nil {
+			t.Errorf("NVDA's window in front: brailled %q", got)
 		}
 	})
 }
