@@ -228,6 +228,28 @@ func TestNVDAKeyDoublePress(t *testing.T) {
 	if press(b, "Insert") || press(b, "Numpad0") {
 		t.Error("Caps Lock the only NVDA key: an Insert key kept")
 	}
+
+	// Windows Sticky Keys on: no press is passed through (the latch, lock
+	// and release take its place, stickykeys.go). Caps Lock twice doesn't
+	// toggle; Insert twice never reaches the page.
+	b = newBrowser()
+	b.nvda.settings.StickyKeys = true
+	for i := range 4 {
+		if _, k := stickyPressKey(t, b, "CapsLock"); !k || b.nvda.keys.capsLock {
+			t.Errorf("Sticky Keys, CapsLock press %d: passed, or caps lock %v", i+1, b.nvda.keys.capsLock)
+		}
+	}
+	for i := range 3 {
+		if _, k := stickyPressKey(t, b, "Insert"); !k {
+			t.Errorf("Sticky Keys, Insert press %d: passed to the page", i+1)
+		}
+	}
+	// nvdaKey alone (no latch) doesn't pass the second press either.
+	b = newBrowser()
+	b.nvda.settings.StickyKeys = true
+	if !press(b, "Insert") || !press(b, "Insert") {
+		t.Error("Sticky Keys, Insert twice through nvdaKey: passed")
+	}
 }
 
 // Insert+ and Numpad0+ are the key, then the rest, when that key is no NVDA
@@ -260,5 +282,25 @@ func TestSplitPlainModifier(t *testing.T) {
 	}
 	if got := numpadInsertAsNVDA(b, "Numpad0+t"); got != "Numpad0+t" {
 		t.Errorf("Num Lock on: numpadInsertAsNVDA(Numpad0+t) = %q", got)
+	}
+	// Sticky Keys on: a split key that is no NVDA key (Insert with
+	// InsertNVDAKey off, Numpad0 with Num Lock on) latches nothing, and the
+	// key after it is no NVDA+ gesture.
+	b.nvda.settings.StickyKeys = true
+	for _, k := range []string{"Insert", "Numpad0"} {
+		if got, _, swallowed := stickyKeysPress(b, k); got != k || swallowed || b.nvda.stickyNVDA != "" {
+			t.Errorf("Sticky Keys, %s no NVDA key: got %q, swallowed %v, latch %q", k, got, swallowed, b.nvda.stickyNVDA)
+		}
+		if got, _, _ := stickyKeysPress(b, "t"); got != "t" {
+			t.Errorf("Sticky Keys, %s then t: got %q", k, got)
+		}
+	}
+	// Num Lock off, the numpad's Insert is one: it latches by its own name.
+	flipToggle(&b.nvda.keys, "NumLock")
+	if stickyKeysPress(b, "Numpad0"); b.nvda.stickyNVDA != "Numpad0" {
+		t.Errorf("Sticky Keys, Numpad0: latch %q", b.nvda.stickyNVDA)
+	}
+	if got, _, _ := stickyKeysPress(b, "t"); got != "NVDA+t" {
+		t.Errorf("Sticky Keys, Numpad0, t: got %q", got)
 	}
 }

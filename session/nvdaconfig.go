@@ -64,7 +64,8 @@ import (
 // reloads it as it is (inputCore.manager.loadUserGestureMap), so
 // NVDA+Control+R and factory defaults keep them. So do they the languages
 // of the OneCore voices installed (NVDASettings.OneCoreVoiceLanguages),
-// which are Windows', not NVDA's configuration.
+// which are Windows', not NVDA's configuration, and Windows' Sticky Keys
+// (NVDASettings.StickyKeys and its two flags).
 //
 // The configuration profiles (NVDASettings.Profiles; see profiles.go) stack
 // over the normal configuration: what NVDA+Control+C saves as nvda.ini is
@@ -144,6 +145,10 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 	st.settings.Gestures = entries.Gestures       // gestures.ini, which loadUserGestureMap reloads as it is
 	// The OneCore voices Windows has installed, not nvda.ini.
 	st.settings.OneCoreVoiceLanguages = entries.OneCoreVoiceLanguages
+	// Windows' Sticky Keys flags (stickykeys.go), not nvda.ini either.
+	st.settings.StickyKeys = entries.StickyKeys
+	st.settings.StickyKeysAudibleFeedback = entries.StickyKeysAudibleFeedback
+	st.settings.StickyKeysLockModifiers = entries.StickyKeysLockModifiers
 	st.ring, st.synth, st.audio, st.curtainConf = c.ring, c.synth, c.audio, c.curtain
 	st.magnifierConf, st.brailleConf = c.magnifier, c.braille
 	resetProfiles(st) // the stack emptied, the profiles' unsaved changes dropped

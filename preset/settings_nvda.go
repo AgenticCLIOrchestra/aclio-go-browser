@@ -246,6 +246,29 @@ type NVDASettings struct {
 	// NVDA+Control+Alt+T says "Touch interaction not supported". It is the
 	// machine, not nvda.ini: configuration profiles don't hold it.
 	TouchScreen bool
+	// StickyKeys: Windows' Sticky Keys is on (Settings > Accessibility >
+	// Keyboard, SystemParametersInfo's STICKYKEYS SKF_STICKYKEYSON), off by
+	// default. NVDA's keyboardHandler reads its flags on every key-down
+	// (winUser.getSystemStickyKeys) and latches its own key as Windows
+	// latches Shift, Control and Alt (_handleNVDAModifierKey): the NVDA key
+	// pressed alone stays held for the next key, so Insert, then T, is
+	// NVDA+T; pressed again it locks (StickyKeysLockModifiers) or releases.
+	// While it is on, NVDA's key pressed twice is no longer passed through.
+	// Windows' own latching of Shift, Control and Alt isn't simulated. It
+	// is the machine, not nvda.ini: configuration profiles don't hold it,
+	// and NVDA+Control+R and factory defaults keep it, as they keep the
+	// two below.
+	StickyKeys bool
+	// StickyKeysAudibleFeedback: Sticky Keys' "Play a sound when modifier
+	// keys are pressed and released" (SKF_AUDIBLEFEEDBACK, on by default
+	// in Windows): NVDA beeps as it latches or locks its key
+	// (tones.beep(1984, 60)) and as it releases it (tones.beep(496, 60)).
+	StickyKeysAudibleFeedback bool
+	// StickyKeysLockModifiers: Sticky Keys' "Lock modifier keys when pressed
+	// twice in a row" (SKF_TRISTATE, on by default in Windows): the latched
+	// NVDA key pressed again locks, so it stays for every key until a third
+	// press releases it. Off, the second press releases it.
+	StickyKeysLockModifiers bool
 	// TouchEnabled: NVDA's touch interaction support is on (touch.enabled,
 	// on by default; NVDA+Control+Alt+T toggles it, and the Touch
 	// Interaction panel's "Enable touch interaction support"). Only with
@@ -2364,6 +2387,10 @@ func NVDADefaults() NVDASettings {
 		Math:                                   NVDAMathDefaults(),
 		ScreenCurtainWarnOnLoad:                true,
 		ScreenCurtainPlayToggleSounds:          true,
+		// Windows' Sticky Keys flags (SKF_AUDIBLEFEEDBACK, SKF_TRISTATE, on
+		// in its defaults); Sticky Keys itself is off.
+		StickyKeysAudibleFeedback: true,
+		StickyKeysLockModifiers:   true,
 
 		// [inputComposition]
 		AutoReportAllCandidates:                               true,

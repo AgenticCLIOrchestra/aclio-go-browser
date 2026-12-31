@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -117,4 +118,64 @@ func TestE2ENVDAModifierKeys(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	takePageKeys(t, b)
 	expect("Insert+t after the refusal", "Insert+t", []string{title}, nil, nil)
+
+	// Windows Sticky Keys on (NVDASettings.StickyKeys, stickykeys.go):
+	// Insert latches NVDA's key, beeping at 1984 Hz, and T after it is
+	// NVDA+T; the latch is gone after it. Insert+T, the key held, beeps
+	// too (Insert's key-down latches). Tri-state (on by default): a second
+	// Insert locks the key, so T and B are both NVDA's, and a third releases
+	// it at 496 Hz. No Insert reaches the page; VoiceOver hears the page's
+	// keys as before.
+	SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) { s.StickyKeys = true }))
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	takePageKeys(t, b)
+	beep, release := []string{stickyNVDABeep}, []string{stickyNVDAReleaseBeep}
+	expect("Sticky Keys: Insert", "Insert", beep, nil, nil)
+	expect("Sticky Keys: Insert, t", "t", []string{title}, nil, nil)
+	expect("Sticky Keys: t after the latch", "t", nil, []string{"t"}, nil)
+	expect("Sticky Keys: Insert+t", "Insert+t", []string{stickyNVDABeep, title}, nil, nil)
+	expect("Sticky Keys: Insert to latch", "Insert", beep, nil, nil)
+	expect("Sticky Keys: Insert to lock", "Insert", beep, nil, nil)
+	expect("Sticky Keys: locked, t", "t", []string{title}, nil, nil)
+	if nvda, _, results := browseStep(t, b, press("b")); len(nvda) == 0 || slices.Contains(nvda, "b") {
+		t.Errorf("Sticky Keys: locked, b (NVDA+B): NVDA %q (%q), want the window read", nvda, results)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("Sticky Keys: locked, b: the page got %q", got)
+	}
+	expect("Sticky Keys: Insert to release", "Insert", release, nil, nil)
+	expect("Sticky Keys: t after the release", "t", nil, []string{"t"}, nil)
+	// Insert twice in one batch is no longer passed through: latched, then
+	// locked; a third press releases.
+	if nvda, _, _ := browseStep(t, b, press("Insert"), press("Insert")); !reflect.DeepEqual(nvda, []string{stickyNVDABeep, stickyNVDABeep}) {
+		t.Errorf("Sticky Keys: Insert twice: NVDA %q", nvda)
+	}
+	expect("Sticky Keys: Insert a third time", "Insert", release, nil, nil)
+	// Asleep the beeps still play, and the latched NVDA+T reaches the page
+	// as T; Insert, then Shift+S, wakes NVDA (NVDA+Shift+S).
+	browseStep(t, b, press("NVDA+Shift+s"))
+	if NVDAMode(b) != action.NVDAModeSleep {
+		t.Fatalf("NVDA+Shift+s: mode %q, want sleep", NVDAMode(b))
+	}
+	takePageKeys(t, b)
+	expect("Sticky Keys asleep: Insert", "Insert", beep, nil, nil)
+	expect("Sticky Keys asleep: Insert, t", "t", nil, []string{"t"}, nil)
+	browseStep(t, b, press("Insert"), press("Shift+S"))
+	if NVDAMode(b) == action.NVDAModeSleep {
+		t.Errorf("Sticky Keys asleep: Insert, Shift+S didn't wake NVDA")
+	}
+	takePageKeys(t, b)
+	// Sticky Keys off again: Insert, then T is no gesture, and Insert twice
+	// passes the second press to the page.
+	SetNVDASettings(b, nil)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	takePageKeys(t, b)
+	expect("Sticky Keys off: Insert", "Insert", nil, nil, nil)
+	expect("Sticky Keys off: t", "t", nil, []string{"t"}, nil)
+	if nvda, _, _ := browseStep(t, b, press("Insert"), press("Insert")); len(nvda) != 0 {
+		t.Errorf("Sticky Keys off: Insert twice: NVDA %q", nvda)
+	}
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"Insert"}) {
+		t.Errorf("Sticky Keys off: Insert twice: the page got %q, want Insert", got)
+	}
 }

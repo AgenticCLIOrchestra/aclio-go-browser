@@ -654,6 +654,34 @@ func TestE2EInputHelp(t *testing.T) {
 	if keys() != "" {
 		t.Errorf("keys reached the page: %q", keys())
 	}
+
+	// Windows Sticky Keys on (stickykeys.go): input help names the press
+	// that latches NVDA's key, after its beep, and describes the latched
+	// gesture (Insert, then T, is NVDA+T); the lock and release presses
+	// never reach it, only their beeps are heard.
+	SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) { s.StickyKeys = true }))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Insert", []string{stickyNVDABeep, "NVDA"}},
+		{"t", []string{"NVDA plus t", "Reports the title of the current application or foreground window. If pressed twice, spells the title. If pressed three times, copies the title to the clipboard"}},
+		{"h", []string{"h", "moves to the next heading"}},
+		{"Insert", []string{stickyNVDABeep, "NVDA"}},
+		{"Insert", []string{stickyNVDABeep}},
+		{"h", []string{"NVDA plus h"}},
+		{"Insert", []string{stickyNVDAReleaseBeep}},
+		{"h", []string{"h", "moves to the next heading"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("Sticky Keys input help, %s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("NVDA+1"))
+	if NVDAMode(b) != action.NVDAModeBrowse || keys() != "" {
+		t.Errorf("Sticky Keys input help off: mode %q, keys reached the page: %q", NVDAMode(b), keys())
+	}
 }
 
 // Review mode reads with NVDA's review cursor and its numpad keys, without

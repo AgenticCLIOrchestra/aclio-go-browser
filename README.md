@@ -4675,6 +4675,31 @@ the defaults. `session.NVDASettings` reads them as they are now.
   Insert NVDA's keys; off, the key is a plain one (`Insert` reaches the page, and `Insert+T` is Insert, then T, NVDA
   saying nothing for either but what it says for T). `preset.Validate` refuses settings with none of the three, as
   the Keyboard panel does.
+- **Windows Sticky Keys:** `StickyKeys` (Windows' Sticky Keys, `SKF_STICKYKEYSON`, off by default),
+  `StickyKeysAudibleFeedback` ("Play a sound when modifier keys are pressed and released", `SKF_AUDIBLEFEEDBACK`) and
+  `StickyKeysLockModifiers` ("Lock modifier keys when pressed twice in a row", `SKF_TRISTATE`), both on by default as
+  in Windows. They are the machine's, not nvda.ini: a configuration profile can't override them, and NVDA+Control+R
+  and factory defaults keep them. NVDA's keyboardHandler reads them on every key and, with Sticky Keys on, latches
+  its own key (`_handleNVDAModifierKey`): an NVDA key pressed (Insert, the numpad's Insert, Caps Lock when it is one)
+  latches, beeping "(sound: sticky NVDA key beep 1984 Hz)" (`tones.beep(1984, 60)`), and the next key is an NVDA+
+  gesture without the NVDA key held: `Insert`, then `t`, says the window title (NVDA+T), and the latch is gone after
+  it. Shift, Control, Alt and Windows pressed alone keep it (`Insert`, `Shift`, `T` is NVDA+Shift+T). The latched key
+  pressed again locks it, with the same beep, so every key is NVDA's (`t`, then `b`, are NVDA+T and NVDA+B) until a
+  third press releases it, "(sound: sticky NVDA key beep 496 Hz)"; without `StickyKeysLockModifiers` the second
+  press releases it. The lock and release presses run nothing: input help doesn't hear them, they cut no speech
+  off and don't reach the page; only the beep is heard. Another NVDA key moves the latch to itself (Caps Lock, then
+  Insert, beeps twice). `Insert+T`, the key held, is Insert's press, then T's: it beeps, and with Insert latched it
+  releases (or locks) it. Typed text (`type`) gets the latched key too, a character at a time. The beeps are tones:
+  every speech mode plays them, asleep too. With Sticky Keys on, NVDA's key pressed twice is no longer passed
+  through (no Insert reaches the page, Caps Lock as an NVDA key never toggles): the latch and lock take its place.
+  Input help names the latching press ("NVDA") and describes the latched gesture ("NVDA plus t"). Asleep NVDA
+  keeps its key as before (it latches, beeps), and a latched gesture goes through sleep's handling: the page gets
+  `t` without the NVDA key, and `Insert`, then `Shift+S`, wakes NVDA. One-key pass-through (NVDA+F2) passes the key
+  first, neither latched nor given the latch. Turning Sticky Keys off clears the latch at the next key. Windows' own
+  latching of Shift, Control and Alt is outside NVDA and isn't simulated: those keys reach NVDA and the page as
+  pressed, each on its own. VoiceOver is unaffected: Sticky Keys is Windows', VoiceOver hears every key as pressed
+  (a Shift after a latched Insert is still "shift" with "Announce when a modifier key is pressed"), and its own
+  keys are unchanged.
 - **Line indentation:** `ReportLineIndentation` (NVDA's `reportLineIndentation`: `off`, the default, `speech`, `tones`
   or `both`) has a line moved to in a text field in focus mode say its indentation first when it differs from the last
   line read there: "4 space", "tab", "no indent" back at none, or a tone a quarter tone above 220 Hz for each space

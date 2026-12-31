@@ -926,11 +926,18 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		// [touch] enabled = boolean(default=true); [virtualBuffers]
 		// browseModeTouchNavigationElements = string_list(default=list("heading", "link", "formField", "list", "table")).
 		// The touch screen is the machine's: none by default.
-		"TouchEnabled":             {d.TouchEnabled, true},
-		"TouchTyping":              {d.TouchTyping, false},  // touchTyping = boolean(default=False)
-		"EdgeGestures":             {d.EdgeGestures, false}, // edgeGestures = boolean(default=False)
-		"TouchScreen":              {d.TouchScreen, false},
-		"touch navigation default": {slices.Equal(NVDATouchNavigationElementsOf(d), []string{"heading", "link", "formField", "list", "table"}), true},
+		"TouchEnabled": {d.TouchEnabled, true},
+		"TouchTyping":  {d.TouchTyping, false},  // touchTyping = boolean(default=False)
+		"EdgeGestures": {d.EdgeGestures, false}, // edgeGestures = boolean(default=False)
+		"TouchScreen":  {d.TouchScreen, false},
+		// Windows' Sticky Keys, the machine's: off, its "Play a sound" and
+		// "Lock modifier keys when pressed twice in a row" on, as Windows
+		// has them (SKF_AUDIBLEFEEDBACK, SKF_TRISTATE). No profile key.
+		"StickyKeys":                {d.StickyKeys, false},
+		"StickyKeysAudibleFeedback": {d.StickyKeysAudibleFeedback, true},
+		"StickyKeysLockModifiers":   {d.StickyKeysLockModifiers, true},
+		"StickyKeys no profile key": {IsNVDAProfileKey("StickyKeys") || IsNVDAProfileKey("StickyKeysAudibleFeedback") || IsNVDAProfileKey("StickyKeysLockModifiers"), false},
+		"touch navigation default":  {slices.Equal(NVDATouchNavigationElementsOf(d), []string{"heading", "link", "formField", "list", "table"}), true},
 		// speechDictionaries = string_list(default=list("default", "voice")); the
 		// user dictionaries are empty (no .dic files).
 		"UseDefaultDictionary":  {d.UseDefaultDictionary, true},
