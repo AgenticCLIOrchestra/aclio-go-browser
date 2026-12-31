@@ -185,15 +185,16 @@ func TestVOTrackpadCommands(t *testing.T) {
 		t.Errorf("c spans: %s", got)
 	}
 	// The rotor's text unit lists, by Apple's names, in the order its
-	// "Select text" page gives them.
+	// "Select text" page gives them, then Misspelled (vo14098), which isn't
+	// a unit VO-C, VO-W or VO-L reads by.
 	var names []string
 	for _, u := range voTextRotorUnits {
 		names = append(names, voWords[voTextRotorWords[u]])
-		if voTextRotorUnit(voWords[voTextRotorWords[u]]) != u || voTextUnits[u] == "" {
+		if voTextRotorUnit(voWords[voTextRotorWords[u]]) != u || (voTextUnits[u] == "") != (u == voTextRotorMisspelled) {
 			t.Errorf("text rotor unit %q: not found back by its name", u)
 		}
 	}
-	if fmt.Sprint(names) != "[Characters Words Lines]" {
+	if fmt.Sprint(names) != "[Characters Words Lines Misspelled]" {
 		t.Errorf("the rotor's text units: %q", names)
 	}
 	if voTextRotorUnit("Headings") != "" || voTextRotorUnit("") != "" {

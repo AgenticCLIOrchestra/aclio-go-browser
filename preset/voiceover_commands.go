@@ -55,6 +55,23 @@ const VoiceOverToggleWebNavigationCommand = "Toggle Web Navigation DOM or Group"
 // runs it too.
 const VoiceOverDropMarkedItemCommand = "Drop Marked Item"
 
+// VoiceOverStartTextCheckerCommand, VoiceOverFindNextTextIssueCommand and
+// VoiceOverFindPreviousTextIssueCommand are the Text commands of Apple's
+// "Find spelling and text formatting issues" (vo14098; session's
+// votextcheck.go), in Apple's words. "Start the Text Checker" is Right
+// Option-D by default while Option-key commands are on (VoiceOver Utility's
+// Commands > Option Key: "Press Right Option-D (the default) to launch the
+// Text Checker"); the table lists it with no key, as that key is an
+// Option-key command's, not a VO key's. Apple binds no key to Find Next /
+// Previous Text Issue ("You can also assign the Find Next Text Issue and
+// Find Previous Text Issue commands to keys or gestures"): a User command
+// set gives them one, and the Commands menu runs all three.
+const (
+	VoiceOverStartTextCheckerCommand      = "Start the Text Checker"
+	VoiceOverFindNextTextIssueCommand     = "Find Next Text Issue"
+	VoiceOverFindPreviousTextIssueCommand = "Find Previous Text Issue"
+)
+
 // VoiceOverCommandTable returns every VO command the simulation performs, by
 // category, in the Commands menu's order; the find commands (VO-Command-letter,
 // VoiceOverFindTargets) aren't in it. A key doing another command while
@@ -279,6 +296,11 @@ var voiceOverCommandTable = slices.Concat([]VoiceOverCommand{
 	{"VO+Return", "Text", "Start and stop text selection in a text field"},
 	{"VO+Fn+F3", "Text", "Read the current word and character in the VoiceOver cursor"},
 	{"VO+Fn+F3+F3", "Text", "Read the total number of lines and the number of visible lines"},
+	// The Text Checker (vo14098; session/votextcheck.go): keyless here, see
+	// VoiceOverStartTextCheckerCommand.
+	{"", "Text", VoiceOverStartTextCheckerCommand},
+	{"", "Text", VoiceOverFindNextTextIssueCommand},
+	{"", "Text", VoiceOverFindPreviousTextIssueCommand},
 	// Finding (cpvokys08); the VO-Command-letter ones follow.
 	{"VO+F", "Find", "Find text"},
 	{"VO+G", "Find", "Find the next searched text"},

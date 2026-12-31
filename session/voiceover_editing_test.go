@@ -393,3 +393,162 @@ func TestVoSpellingRunsChrome(t *testing.T) {
 		t.Errorf("voSpellingRuns: %v, want %v", got, want)
 	}
 }
+
+// The Text Checker's issues (votextcheck.go, vo14098): the misspelled words
+// by Chrome's spelling marker (the runs VO-T and VO-Command-E use), runs of
+// two or more spaces, a space before punctuation and trailing spaces, and
+// sentences starting with a lowercase letter; Find Next / Previous Text
+// Issue and the rotor's Misspelled list step through them from VoiceOver's
+// position.
+func TestVoTextIssues(t *testing.T) {
+	text := []rune("teh cat.  the dog")
+	ft := voFieldText{text: text, lines: fieldLines(text, nil), ok: true, misspelled: spellRuns(text, -1)}
+	said := func(issues []voTextIssue) []string {
+		var out []string
+		for _, is := range issues {
+			out = append(out, is.said)
+		}
+		return out
+	}
+	got := voTextIssuesOf(ft)
+	for i, want := range [][]string{{"teh"}, {"double space"}, {"capitalization: teh", "capitalization: the"}} {
+		if !reflect.DeepEqual(said(got[i]), want) {
+			t.Errorf("%s: %q, want %q", voWords[voTextCheckerKinds[i]], said(got[i]), want)
+		}
+	}
+	if is := got[1][0]; is.at != 8 || is.end != 10 {
+		t.Errorf("double space at [%d, %d), want [8, 10)", is.at, is.end)
+	}
+	if is := got[2][1]; is.at != 10 || is.end != 13 {
+		t.Errorf("capitalization: the at [%d, %d), want [10, 13)", is.at, is.end)
+	}
+	if names := []string{voWords[voTextCheckerKinds[0]], voWords[voTextCheckerKinds[1]], voWords[voTextCheckerKinds[2]]}; !reflect.DeepEqual(names, []string{"Misspelled", "Whitespace", "Capitalization"}) {
+		t.Errorf("the Text Checker's menus: %q", names)
+	}
+
+	// White space: trailing (at a line's end), a space before , . ; : ! ?,
+	// none for a line of spaces or indentation; capitals after ! and ?, not
+	// after a comma or within a sentence.
+	for in, want := range map[string][]string{
+		"Hi there  \nYes":   {"trailing space"},
+		"Hi , there ; ok?":  {"space before ,", "space before ;"},
+		"  Indented\n   \n": nil,
+		"A b.  C":           {"double space"},
+	} {
+		if got := said(voTextWhitespace([]rune(in))); !reflect.DeepEqual(got, want) {
+			t.Errorf("whitespace of %q: %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string][]string{
+		"Hi! yes? no. Ok": {"capitalization: yes", "capitalization: no"},
+		"Hi, there. e.g":  {"capitalization: e"},
+		"  lower start":   {"capitalization: lower"},
+		"Fine.\nnext":     {"capitalization: next"},
+		"A.b":             nil,
+	} {
+		if got := said(voTextCapitalization([]rune(in))); !reflect.DeepEqual(got, want) {
+			t.Errorf("capitalization of %q: %q, want %q", in, got, want)
+		}
+	}
+
+	// Every kind in the text's order, a span once (teh is misspelled and
+	// starts a sentence: said as misspelled).
+	all := voAllTextIssues(ft)
+	if !reflect.DeepEqual(said(all), []string{"teh", "double space", "capitalization: the"}) {
+		t.Errorf("all issues: %q", said(all))
+	}
+	var p voTextPos
+	if is, ok := voNextTextIssue(all, p, false); ok {
+		t.Errorf("before any read, the previous issue is %q", is.said)
+	}
+	var steps []string
+	for {
+		is, ok := voNextTextIssue(all, p, true)
+		if !ok {
+			break
+		}
+		steps = append(steps, is.said)
+		p.read, p.at, p.end = true, is.at, is.end
+	}
+	if !reflect.DeepEqual(steps, []string{"teh", "double space", "capitalization: the"}) {
+		t.Errorf("Find Next Text Issue: %q", steps)
+	}
+	if is, ok := voNextTextIssue(all, p, false); !ok || is.said != "double space" {
+		t.Errorf("Find Previous Text Issue from the last: %q, %v", is.said, ok)
+	}
+	// From a word between issues ("cat"), the next is after it.
+	if is, ok := voNextTextIssue(all, voTextPos{read: true, at: 4, end: 7}, true); !ok || is.said != "double space" {
+		t.Errorf("next from cat: %q, %v", is.said, ok)
+	}
+	if is, ok := voNextTextIssue(all, voTextPos{read: true, at: 4, end: 7}, false); !ok || is.said != "teh" {
+		t.Errorf("previous from cat: %q, %v", is.said, ok)
+	}
+	// A password field's or an unread field's text has no issues to list.
+	if got := voTextIssueItems(nil); got != nil {
+		t.Errorf("no issues as items: %+v", got)
+	}
+	if it := voTextIssueItems(all[:1]); len(it) != 1 || !it[0].textIssue || it[0].span != [2]int{0, 3} || it[0].node != -1 || it[0].text != "teh" {
+		t.Errorf("an issue as an item: %+v", it)
+	}
+}
+
+// The Text Checker's menus (votextcheck.go): Left / Right switch them,
+// saying "<Name> menu" and the issue, without turning the rotor; Up / Down
+// move through the issues; typing filters; Escape closes without moving.
+func TestVoTextCheckerMenu(t *testing.T) {
+	text := []rune("teh cat.  the dog")
+	ft := voFieldText{text: text, lines: fieldLines(text, nil), ok: true, misspelled: spellRuns(text, -1)}
+	var lists []voList
+	for i, issues := range voTextIssuesOf(ft) {
+		lists = append(lists, voList{name: voWords[voTextCheckerKinds[i]], items: voTextIssueItems(issues)})
+	}
+	a := &announcer{vo: &voState{rotor: "Words"}}
+	m := &voMenu{checker: true, lists: lists}
+	a.vo.menu = m
+	voFilter(m)
+	if got := voMenuSpeech(a, m); !reflect.DeepEqual(got, []string{"Misspelled menu", "teh"}) {
+		t.Errorf("opening: %q", got)
+	}
+	if voMenuName(m) != "VoiceOver's Text Checker" || voRotorMenus(m) {
+		t.Errorf("named %q, rotor menus %v", voMenuName(m), voRotorMenus(m))
+	}
+	steps := []struct {
+		key  string
+		said []string
+	}{
+		{"ArrowRight", []string{"Whitespace menu", "double space"}},
+		{"ArrowRight", []string{"Capitalization menu", "capitalization: teh"}},
+		{"ArrowDown", []string{"capitalization: the"}},
+		{"ArrowUp", []string{"capitalization: teh"}},
+		{"ArrowLeft", []string{"Whitespace menu", "double space"}},
+		{"ArrowLeft", []string{"Misspelled menu", "teh"}},
+		{"ArrowLeft", []string{"Capitalization menu", "capitalization: teh"}},
+		{"t", nil},
+		{"h", []string{"capitalization: the"}},
+	}
+	for _, s := range steps {
+		from := len(a.said)
+		if _, err := voMenuKey(a, parseKey(s.key)); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, x := range a.said[from:] {
+			got = append(got, x.Text)
+		}
+		if !reflect.DeepEqual(got, s.said) {
+			t.Errorf("%s: said %q, want %q", s.key, got, s.said)
+		}
+	}
+	if a.vo.rotor != "Words" {
+		t.Errorf("the Text Checker turned the rotor to %q", a.vo.rotor)
+	}
+	if msg, _ := voMenuKey(a, parseKey("Escape")); a.vo.menu != nil || msg != "VoiceOver's Text Checker closed without moving." {
+		t.Errorf("Escape: %q, open %v", msg, a.vo.menu != nil)
+	}
+	// An empty menu: "No items in", "<Name> menu".
+	e := &voMenu{checker: true, lists: []voList{{name: "Misspelled"}}}
+	voFilter(e)
+	if got := voMenuSpeech(a, e); !reflect.DeepEqual(got, []string{"No items in", "Misspelled menu"}) {
+		t.Errorf("empty: %q", got)
+	}
+}
