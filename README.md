@@ -266,6 +266,7 @@ type Preset struct {
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
     VoiceOverTabInteractOff bool // "Automatically interact when using tab key" off: Tab to a slider, stepper, splitter or text field only focuses it, with no interaction (on by default, as Apple's vo2753 says)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
+    VoiceOverFastSearchKey preset.VoiceOverFastSearchKey // "Enable fast searching"'s key: "left" ("Left Command Key", the default, "" too, low confidence) or "right" ("Right Command Key"); the other Command key behaves normally
     VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one (VoiceOver says its name as a site switches to it, but at Low verbosity); VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
     BrowserSpellcheckOff bool // Chrome's own spell checker off: neither NVDA nor VoiceOver hears spelling errors in editable fields but the page's own (on by default, as in Chrome)
 }
@@ -680,7 +681,18 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   - **Enable fast searching** (`Preset.VoiceOverFastSearching`, off by default): Command+letter (`Meta+s`) out of a
     text field moves the VoiceOver cursor to the next item whose text (its name, or a group's own name) starts with
     the letter, with Shift the previous one; with none, `(sound: not found)`. In a text field the key is the field's.
-    Low confidence on the key: Apple names Left or Right Command.
+    Apple's [Navigation category](https://support.apple.com/guide/voiceover/navigation-category-cpvounav/mac): "Quickly
+    search for the next or previous element on the screen that begins with a specified letter". Its key pop-up
+    (`Preset.VoiceOverFastSearchKey`, `session.SetVoiceOverFastSearchKey`) picks "Left Command Key" (`"left"`) or
+    "Right Command Key" (`"right"`); Apple's [navigate by letters](https://support.apple.com/guide/voiceover/by-letters-text-or-attributes-vo14100/mac)
+    page: "Press the specified Command key and the letter. For example, press Left Command-S", and with Shift
+    ("Left Command-Shift-S") the previous item. Only that side's Command+letter searches: AppleVis's
+    [Deep Dive into VoiceOver Utility](https://www.applevis.com/guides/deep-dive-voiceover-utility-mac) says "When
+    fast searching is enabled, the other command key will behave normally", so the other side's goes on as with
+    fast searching off, to Chrome's shortcut (Command+L the address bar, Command+F find, Command+R reload, Command+T
+    a new tab) or the page's key. Apple states no default; it is Left (`""` too), listed first and Apple's example
+    (low confidence). A bare `Meta+s` or `Command+S` is the left key, `RightCommand+S` or `MetaRight+s` the right
+    (key syntax below). NVDA is unchanged: it hears either Command key as the Windows key.
 - **Interacting with a control** (`session/vocontrol.go`; Apple's
   [sliders, steppers and splitters](https://support.apple.com/guide/voiceover/mchlp2700/mac): "Start interacting with
   the control (press VO-Shift-Down Arrow …)", "Then increase or decrease the setting (use the VO and arrow keys …)",
@@ -1319,7 +1331,7 @@ below). Command+W and the tab
 keys (and Command+T, Command+Shift+T) are reserved; back, forward, the reloads, Command+1 … 9, Command+L, Command+F and Command+G can be
 cancelled by the page, as on Windows. Chrome's
 interface is English, so back and forward aren't swapped as in a right-to-left locale. What VoiceOver keeps comes
-first: every VO key (VO+Command+[ and so on), Command+letter while fast searching is on and the cursor is out of a text
+first: every VO key (VO+Command+[ and so on), Command+letter on fast searching's Command key while it is on and the cursor is out of a text
 field, and every key while its rotor, Find field (Command+Backspace there), label field, keyboard help, VO lock or
 scroll mode has them; Command+A is not taken by press (it stays the page's select-all). What is heard is
 the same as for the Windows keys: VoiceOver's page load ("<title>", "web content") or tab switch, and NVDA's page load
@@ -1365,7 +1377,7 @@ help these keys are only named; passed through (NVDA+F2) and asleep they reach C
 usual. On the Mac, Chrome's Command+L (`Meta+l`) focuses the address bar as Control+L does (the page can cancel it),
 Command+T (`Meta+t`) opens a new tab as Control+T does and Command+Shift+T (`Meta+Shift+t`) reopens the tab closed last as Control+Shift+T does (both reserved), Chrome's documented Mac shortcuts
 ([support.google.com/chrome/answer/157179](https://support.google.com/chrome/answer/157179)); VoiceOver's own keys
-still come first (fast searching's Command+letter outside a text field, the rotor, its Find field, keyboard help, the
+still come first (fast searching's Command+letter outside a text field on its own Command key (the other Command key's still reaches Chrome), the rotor, its Find field, keyboard help, the
 VO lock). VoiceOver, in any NVDA mode, hears the address bar as macOS hands it Chrome's views Textfield
 (`ax_platform_node_cocoa.mm`), as it does the JavaScript `prompt()` field: focus landing there says its name, its text
 and its role, then its echo of the selection, "Address and search bar", the address, "edit text", the address,
@@ -3650,7 +3662,11 @@ From Apple's VoiceOver guide (navigation and general commands):
     or `AltLeft+J` (code AltLeft, location 1). A bare `Option+J` or `Alt+J` is the left key, as Playwright presses
     it: on a Mac keyboard a plain Option press doesn't say which side it is, and the left key is the one every
     keyboard has. So under the default "right", an `optionKey` assignment written `Option+J` is pressed as
-    `RightOption+J`; the assignment's key names no side, and "Which option key" decides. The same category's
+    `RightOption+J`; the assignment's key names no side, and "Which option key" decides. The Command key names
+    its side likewise, for fast searching's key (`Preset.VoiceOverFastSearchKey`): `RightCommand+L` (`RightCmd+`,
+    `CommandRight+`) or `MetaRight+l` (`RightMeta+`) is the right key, sent as code MetaRight, location 2, and a
+    bare `Meta+l` or `Command+L`, as `LeftCommand+L` and `MetaLeft+l`, the left (code MetaLeft, location 1,
+    Playwright's Meta); Chrome's shortcuts take either, and NVDA hears either as the Windows key. The same category's
     `Preset.VoiceOverNumPadCommander` (`session.SetVoiceOverNumPadCommander`; "select NumPad next to 'Also
     control VoiceOver with'") and `Preset.VoiceOverTrackpadCommander` (`session.SetVoiceOverTrackpadCommander`,
     needs `voGesture`) start the session with NumPad Commander or Trackpad Commander on; VO+Clear and the VO

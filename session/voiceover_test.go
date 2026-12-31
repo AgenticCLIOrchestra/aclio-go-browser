@@ -150,6 +150,49 @@ func TestParseKeyVoiceOver(t *testing.T) {
 			t.Errorf("optionAsAlt(%q) = %q, want %q", in, got, want)
 		}
 	}
+	// The Command (Meta) key's side, for "Enable fast searching"'s key: a
+	// bare Meta+ or Command+, LeftCommand+ and MetaLeft+, is the left key;
+	// RightCommand+, RightCmd+, CommandRight+, MetaRight+ and RightMeta+ the
+	// right.
+	for in, want := range map[string]key{
+		"Meta+e":               {base: "e", meta: true},
+		"MetaLeft+e":           {base: "e", meta: true},
+		"LeftMeta+e":           {base: "e", meta: true},
+		"Command+e":            {base: "e", cmd: true},
+		"Cmd+e":                {base: "e", cmd: true},
+		"LeftCommand+e":        {base: "e", cmd: true},
+		"LeftCmd+e":            {base: "e", cmd: true},
+		"CommandLeft+e":        {base: "e", cmd: true},
+		"RightCommand+l":       {base: "l", cmd: true, rightMeta: true},
+		"RightCmd+Shift+E":     {base: "e", shift: true, cmd: true, rightMeta: true},
+		"CommandRight+l":       {base: "l", cmd: true, rightMeta: true},
+		"MetaRight+l":          {base: "l", meta: true, rightMeta: true},
+		"RightMeta+L":          {base: "l", meta: true, rightMeta: true},
+		"rightcommand+ArrowUp": {base: "ArrowUp", cmd: true, rightMeta: true},
+	} {
+		if got := parseKey(in); got != want {
+			t.Errorf("parseKey(%q) = %+v, want %+v", in, got, want)
+		}
+	}
+	// Pressed, each is Playwright's key: MetaRight (code MetaRight, location
+	// 2) for the right, Meta / MetaLeft (location 1) for the left.
+	for in, want := range map[string]string{
+		"Meta+e": "Meta+e", "MetaLeft+e": "MetaLeft+e", "LeftMeta+e": "Meta+e", "Command+e": "Meta+e", "Cmd+e": "Meta+e",
+		"LeftCommand+e": "Meta+e", "CommandLeft+e": "Meta+e",
+		"RightCommand+l": "MetaRight+l", "RightCmd+Shift+e": "MetaRight+Shift+e", "CommandRight+l": "MetaRight+l",
+		"MetaRight+l": "MetaRight+l", "RightMeta+l": "MetaRight+l", "Meta": "Meta",
+	} {
+		if got := commandAsMeta(in); got != want {
+			t.Errorf("commandAsMeta(%q) = %q, want %q", in, got, want)
+		}
+	}
+	// NVDA, whose gestures name no side, hears either Command key as the
+	// Windows key: the same gesture.
+	for _, in := range []string{"MetaRight+x", "RightCommand+x", "MetaLeft+x", "LeftCommand+x", "Command+x"} {
+		if got, want := gestureID(parseKey(commandAsMeta(in))), gestureID(parseKey("Meta+x")); got != want || want != "windows+x" {
+			t.Errorf("NVDA's gesture for %q = %q, want %q (windows+x)", in, got, want)
+		}
+	}
 	// With Caps Lock VoiceOver's modifier (General > "VoiceOver modifier"
 	// "caps lock" or "caps lock or control option", CapsLockNVDAKey off),
 	// perform reads CapsLock+ as VO+ (capsLockAsVO) before parsing it.

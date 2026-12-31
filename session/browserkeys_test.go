@@ -117,6 +117,10 @@ func TestBrowserKey(t *testing.T) {
 		{"Command+L", browserKeyCmd{cmd: cmdFocusLocation}, false},
 		{"Cmd+l", browserKeyCmd{cmd: cmdFocusLocation}, false},
 		{"Meta+KeyL", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		// Either Command key (RightCommand+, MetaRight+ the right one's).
+		{"RightCommand+l", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		{"MetaRight+l", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		{"LeftCommand+l", browserKeyCmd{cmd: cmdFocusLocation}, false},
 		{"Meta+t", browserKeyCmd{cmd: cmdNewTab}, true},
 		{"Command+T", browserKeyCmd{cmd: cmdNewTab}, true},
 		{"Meta+Shift+t", browserKeyCmd{cmd: cmdRestoreTab}, true},

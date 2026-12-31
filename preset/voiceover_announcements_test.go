@@ -148,6 +148,30 @@ func TestValidateVoiceOverNavigation(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Navigation switches on: %v", err)
 	}
+	// "Enable fast searching"'s key: "", "left" or "right", Left Command
+	// first (and the default), as the pop-up lists them.
+	for _, v := range append(VoiceOverFastSearchKeySettings(), "") {
+		p.VoiceOverFastSearchKey = v
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverFastSearchKey %q: %v", v, err)
+		}
+	}
+	if got := VoiceOverFastSearchKeySettings(); len(got) != 2 || got[0] != VoiceOverFastSearchLeft || got[1] != VoiceOverFastSearchRight {
+		t.Errorf("fast search key settings %q, want left, right", got)
+	}
+	for _, c := range []struct {
+		k           VoiceOverFastSearchKey
+		right, left bool
+	}{{"", false, true}, {VoiceOverFastSearchLeft, false, true}, {VoiceOverFastSearchRight, true, false}} {
+		if c.k.Takes(true) != c.right || c.k.Takes(false) != c.left {
+			t.Errorf("%q takes right %v, left %v; want %v, %v", c.k, c.k.Takes(true), c.k.Takes(false), c.right, c.left)
+		}
+	}
+	p.VoiceOverFastSearchKey = "Right Command Key"
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), `VoiceOverFastSearchKey: unknown setting "Right Command Key"`) {
+		t.Errorf("error %v, want the unknown fast search key setting", err)
+	}
+	p.VoiceOverFastSearchKey = ""
 	if got := VoiceOverGroupingSettings(); len(got) != 4 || got[0] != VoiceOverGroupingStandard || got[1] != VoiceOverGroupingBookend ||
 		got[2] != VoiceOverGroupingAnnounce || got[3] != VoiceOverGroupingIgnore {
 		t.Errorf("grouping settings %q, want VoiceOver Utility's order", got)

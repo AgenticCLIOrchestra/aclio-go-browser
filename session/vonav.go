@@ -64,7 +64,12 @@ import (
 //     starts interacting with it, with the interact sound (voTabInteract).
 //   - Enable fast searching: Command+letter, out of a text field, moves the
 //     cursor to the next item whose text starts with the letter, with Shift
-//     the previous (voFastSearch); not found, the not-found sound.
+//     the previous (voFastSearch); not found, the not-found sound. Its key
+//     pop-up picks the Command key, "Left Command Key" (taken as the
+//     default, low confidence: Apple's example, "press Left Command-S") or
+//     "Right Command Key" (preset.Preset's VoiceOverFastSearchKey); "the
+//     other command key will behave normally" (AppleVis), going on to
+//     Chrome's shortcut or the page as with fast searching off.
 //
 // NVDA hears none of it, and the keys VoiceOver takes reach neither NVDA nor
 // the page.
@@ -80,6 +85,7 @@ type voNavSettings struct {
 	skipLabels     bool
 	tabInteractOff bool
 	fastSearches   bool
+	fastSearchKey  preset.VoiceOverFastSearchKey
 }
 
 // voNavOf is a's VoiceOver's Navigation settings, the defaults for no
@@ -157,6 +163,14 @@ func SetVoiceOverTabInteract(b *Browser, on bool) {
 // default).
 func SetVoiceOverFastSearching(b *Browser, on bool) {
 	setVoiceOverNav(b, func(s *voNavSettings) { s.fastSearches = on })
+}
+
+// SetVoiceOverFastSearchKey sets VoiceOver's Navigation > "Enable fast
+// searching" key, the Command key it takes, for b (preset.Preset's
+// VoiceOverFastSearchKey; "" is "left", the default taken, low
+// confidence). The other Command key behaves normally.
+func SetVoiceOverFastSearchKey(b *Browser, k preset.VoiceOverFastSearchKey) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.fastSearchKey = k })
 }
 
 // voFlatGroups reports whether a's VoiceOver steps over no group (Grouping
@@ -472,11 +486,14 @@ func voSkipRedundantSaid(a *announcer, name string, items []preset.Announcement)
 }
 
 // voFastSearchKey reports whether k is fast searching's key for a's
-// VoiceOver: Command (Meta) and a letter, with Shift or not, fast searching
-// on, out of a text field (where Command-letter edits).
+// VoiceOver: Command (Meta) on the side its key pop-up picks (key.rightMeta;
+// the left by default) and a letter, with Shift or not, fast searching on,
+// out of a text field (where Command-letter edits). The other side's
+// Command-letter isn't: it goes on as with fast searching off.
 func voFastSearchKey(a *announcer, k key) bool {
-	return voNavOf(a).fastSearches && !k.vo && !k.nvda && !k.ctrl && !k.alt && !k.fn &&
-		(k.meta || k.cmd) && isLetterKey(k) && a.page != nil && !inTextField(a)
+	nav := voNavOf(a)
+	return nav.fastSearches && !k.vo && !k.nvda && !k.ctrl && !k.alt && !k.fn &&
+		(k.meta || k.cmd) && nav.fastSearchKey.Takes(k.rightMeta) && isLetterKey(k) && a.page != nil && !inTextField(a)
 }
 
 // voFastSearch moves a's VoiceOver cursor, with t its page and all the

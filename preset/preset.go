@@ -714,10 +714,21 @@ type Preset struct {
 	// VoiceOverFastSearching turns on VoiceOver Utility's Navigation >
 	// "Enable fast searching" (taken to be off by default), for a preset
 	// that perceives the focused element: Command+letter (Meta+letter) out
-	// of a text field moves the VoiceOver cursor to the next item whose
-	// text starts with that letter, with Shift the previous one; the key
-	// reaches neither NVDA nor the page. Low confidence.
+	// of a text field, on the Command key VoiceOverFastSearchKey picks,
+	// moves the VoiceOver cursor to the next item whose text starts with
+	// that letter, with Shift the previous one; the key reaches neither
+	// NVDA nor the page. The other Command key behaves normally. Low
+	// confidence.
 	VoiceOverFastSearching bool
+	// VoiceOverFastSearchKey is "Enable fast searching"'s key pop-up, "Left
+	// Command Key" or "Right Command Key": "left" (the default, "" too; low
+	// confidence, Apple states none) or "right". Only that side's
+	// Command+letter searches; the other side's goes on as with fast
+	// searching off, to Chrome's shortcut (Command+L the address bar) or the
+	// page. A bare Meta+ or Command+ (LeftCommand+, MetaLeft+) is the left
+	// key, RightCommand+ (RightCmd+, CommandRight+, MetaRight+, RightMeta+)
+	// the right. NVDA is unaffected.
+	VoiceOverFastSearchKey VoiceOverFastSearchKey
 	// VoiceOverMuteSounds turns on VoiceOver Utility's Sound > "Mute sound
 	// effects" ("Turn off VoiceOver sound effects. This option doesn't
 	// affect VoiceOver speech or the audio of other apps"; off by default),

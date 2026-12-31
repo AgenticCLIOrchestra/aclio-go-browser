@@ -77,13 +77,14 @@ func VoiceOverPageLoadingSettings() []VoiceOverPageLoading {
 // (https://support.apple.com/guide/voiceover/cpvounav/mac), as Preset's
 // VoiceOverInitialPosition, VoiceOverGrouping, VoiceOverCursorTrackingOff,
 // VoiceOverMousePointer, VoiceOverCursorWrapping,
-// VoiceOverSkipRedundantLabels, VoiceOverTabInteractOff and
-// VoiceOverFastSearching set them. Apple states a default for Mouse pointer
-// (Ignores VoiceOver cursor), and its Tab key page
-// (https://support.apple.com/guide/voiceover/vo2753/mac) has "Automatically
-// interact when using tab key" on; the others are taken as the behaviour
-// simulated before they were (Keyboard focused item, Standard, synchronised,
-// the rest off): low confidence. The zero value of each is that default.
+// VoiceOverSkipRedundantLabels, VoiceOverTabInteractOff,
+// VoiceOverFastSearching and VoiceOverFastSearchKey set them. Apple states
+// a default for Mouse pointer (Ignores VoiceOver cursor), and its Tab key
+// page (https://support.apple.com/guide/voiceover/vo2753/mac) has
+// "Automatically interact when using tab key" on; the others are taken as
+// the behaviour simulated before they were (Keyboard focused item,
+// Standard, synchronised, the rest off) and fast searching's key as Left
+// Command: low confidence. The zero value of each is that default.
 
 // VoiceOverInitialPosition is VoiceOver's "Initial position of VoiceOver
 // cursor" setting: where its cursor starts in a page.
@@ -136,6 +137,40 @@ const (
 // VoiceOver Utility's order.
 func VoiceOverMousePointerSettings() []VoiceOverMousePointer {
 	return []VoiceOverMousePointer{VoiceOverPointerIgnores, VoiceOverPointerFollows, VoiceOverPointerMoves}
+}
+
+// VoiceOverFastSearchKey is VoiceOver Utility's Navigation > "Enable fast
+// searching" key pop-up ("Quickly search for the next or previous element
+// on the screen that begins with a specified letter"), its choices "Left
+// Command Key" and "Right Command Key": the Command key fast searching
+// takes. Apple's navigate by letters page
+// (https://support.apple.com/guide/voiceover/vo14100/mac): "Press the
+// specified Command key and the letter. For example, press Left
+// Command-S", with Shift for the previous item ("Left Command-Shift-S").
+// AppleVis's Deep Dive into VoiceOver Utility: "When fast searching is
+// enabled, the other command key will behave normally." Apple states no
+// default; "" is VoiceOverFastSearchLeft, listed first and Apple's example
+// (low confidence).
+type VoiceOverFastSearchKey string
+
+const (
+	VoiceOverFastSearchLeft  VoiceOverFastSearchKey = "left" // the default (low confidence)
+	VoiceOverFastSearchRight VoiceOverFastSearchKey = "right"
+)
+
+// VoiceOverFastSearchKeySettings returns every VoiceOverFastSearchKey, in
+// VoiceOver Utility's order.
+func VoiceOverFastSearchKeySettings() []VoiceOverFastSearchKey {
+	return []VoiceOverFastSearchKey{VoiceOverFastSearchLeft, VoiceOverFastSearchRight}
+}
+
+// Takes reports whether a Command key on the right (right) or the left
+// (!right) side is fast searching's under k.
+func (k VoiceOverFastSearchKey) Takes(right bool) bool {
+	if k == VoiceOverFastSearchRight {
+		return right
+	}
+	return !right // "left" and "", the default
 }
 
 // VoiceOverOptions are the VoiceOver settings that change its focus speech
@@ -291,6 +326,9 @@ func validateVoiceOverWeb(p Preset) []error {
 	}
 	if v := p.VoiceOverMousePointer; v != "" && !slices.Contains(VoiceOverMousePointerSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverMousePointer: unknown setting %q", v))
+	}
+	if v := p.VoiceOverFastSearchKey; v != "" && !slices.Contains(VoiceOverFastSearchKeySettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverFastSearchKey: unknown setting %q", v))
 	}
 	if v := p.VoiceOverPageLoading; v != "" && !slices.Contains(VoiceOverPageLoadingSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverPageLoading: unknown setting %q", v))

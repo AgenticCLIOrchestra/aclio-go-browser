@@ -1251,7 +1251,10 @@ func TestVoiceOverNavigationInPrompt(t *testing.T) {
 		{func(p *preset.Preset) { p.VoiceOverCursorWrapping = true }, "cursor wrapping is on"},
 		{func(p *preset.Preset) { p.VoiceOverSkipRedundantLabels = true }, "skips redundant labels"},
 		{func(p *preset.Preset) { p.VoiceOverTabInteractOff = true }, "doesn't interact automatically when Tab focuses"},
-		{func(p *preset.Preset) { p.VoiceOverFastSearching = true }, "fast searching is on"},
+		{func(p *preset.Preset) { p.VoiceOverFastSearching = true }, "fast searching is on, on the left Command key"},
+		{func(p *preset.Preset) {
+			p.VoiceOverFastSearching, p.VoiceOverFastSearchKey = true, preset.VoiceOverFastSearchRight
+		}, "fast searching is on, on the right Command key"},
 	} {
 		p := preset.Blind()
 		c.set(&p)
