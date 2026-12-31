@@ -4509,7 +4509,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     2000). The Document Formatting group's Report transparent color values (inert, off: `colors.RGB.fromString`
     drops the alpha of Chromium's CSS `rgba()`, so no color in a page is transparent to NVDA). The Debug logging
     group's "Enabled logging categories" (inert, a check list of NVDA's 19 raw category names, hwIo, MSAA, UIA, …,
-    magnifier, none checked, the first selected; `[debugLog]`, one bit for each, `preset.NVDADebugLogCategories`)
+    magnifier, none checked, the first selected; `[debugLog]`, one bit for each, `preset.NVDADebugLogCategories`, so a configuration profile overrides them all together, where NVDA keeps a key for each)
     and "Play a sound for logged errors:" (inert, Alt+R; Only in NVDA test versions, Yes, No;
     `featureFlag.playErrorSound`). And last the "Regular expression for text paragraph navigation"
     edit box (`TextParagraphRegex`, NVDA's default shown), its text selected as Tab lands on it ("selected …"),
