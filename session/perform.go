@@ -138,6 +138,17 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 			}
 		}
 		processAnnouncements(b.announcer)
+		// Announcements VoiceOver dropped, speaking (see interrupt.go's
+		// voDrop): nothing signals the drop, so the result says so.
+		if err == nil {
+			if msg := voDroppedReported(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		// NVDA's content recognition result, automatically refreshed,
 		// recognised again as the action's time goes by (see recog.go).
 		recogAutoRefresh(b.announcer)

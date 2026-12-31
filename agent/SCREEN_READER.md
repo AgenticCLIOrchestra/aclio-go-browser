@@ -987,6 +987,10 @@ own the same way: VoiceOver cuts itself off when it gets a key (a VO key, a
 typed character) or its cursor or focus lands on another item, and when an
 urgent announcement (an assertive live region or alert, or an `ariaNotify`
 with priority "high") comes. `interrupt` alone doesn't cut VoiceOver off.
+VoiceOver drops a normal-priority `ariaNotify` that comes while it is still
+speaking in the batch, and a polite live region's change during its Read All
+(VO+A): it says nothing for them, VO+N doesn't list them, and the action's
+result says "VoiceOver dropped". NVDA still speaks them.
 
 The keyboard has Caps Lock, Num Lock and Scroll Lock, all off to start with.
 Pressing one toggles it, and NVDA says its new state ("caps lock on", "num

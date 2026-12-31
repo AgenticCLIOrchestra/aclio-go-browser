@@ -33,9 +33,16 @@ import (
 // On macOS, Chrome posts it to VoiceOver as an announcement
 // (PostAnnouncementNotification), which VoiceOver speaks: priority "high"
 // as NSAccessibilityPriorityHigh, which cuts off what VoiceOver was saying
-// first, else NSAccessibilityPriorityMedium, queued. Chrome doesn't read
-// interrupt on macOS, so "all" or "pending" alone is Medium: queued,
-// cutting nothing off (BrowserAccessibilityManagerMac::
+// first, else NSAccessibilityPriorityMedium, which cuts nothing off and is
+// dropped while VoiceOver is still speaking in the batch (voSpeaking: a
+// Read All, focus speech, a hint not cut off), spoken only when VoiceOver
+// is silent. macOS has no priority that waits behind current speech
+// (https://github.com/AccessKit/accesskit/issues/852, measured on macOS
+// 27.0.1: "VoiceOver drops a medium-priority announcement that arrives
+// while it is speaking"; nothing signals the drop). A dropped one isn't
+// said, isn't in VO-N's list, and the action's result says so (voDrop).
+// Medium confidence. Chrome doesn't read interrupt on macOS, so "all" or
+// "pending" alone is Medium too (BrowserAccessibilityManagerMac::
 // FireAriaNotificationEvent, https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm;
 // see interrupt.go). Unlike a live region, which Chrome posts to VoiceOver
 // natively (kAXLiveRegionChangedNotification), this is an announcement.
@@ -119,6 +126,10 @@ func ariaNotify(a *announcer, raw string) {
 	vo := voVoiceOverNotifies(a)
 	if vo && n.Priority == "high" { // NSAccessibilityPriorityHigh; interrupt isn't read on macOS
 		voHighPriority(a)
+	} else if vo && voSpeaking(a) {
+		// NSAccessibilityPriorityMedium while VoiceOver speaks: dropped.
+		voDrop(a, text)
+		vo = false
 	}
 	if vo {
 		voRecordNotification(a, text) // for VoiceOver's Notifications menu (vohelp.go)

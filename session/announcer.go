@@ -2122,9 +2122,21 @@ func processLocked(a *announcer) {
 						// Chromium posts kAXLiveRegionChangedNotification with
 						// no priority; VoiceOver reads AXARIALive itself, an
 						// assertive region cutting off what it was saying
-						// (interrupt.go) and a polite one queued.
+						// (interrupt.go) and a polite one queued, except
+						// during a Read All still being said: VoiceOver
+						// drops it (voDrop), unless it came with an
+						// expanded change, which it cuts off (below).
 						if it.VoiceOver && voPoliteness[i] == "assertive" {
 							voHighPriority(a)
+						} else if it.VoiceOver && voDropsLive(a, voPoliteness[i], cutsChange) {
+							voDrop(a, it.Text)
+							// Roselli: a polite region dropped during
+							// read-all "acts assertive in Braille displays".
+							voRecordHistory(a, it.Text)
+							it.VoiceOver, it.VoiceOverText, it.VoiceOverLang = false, false, ""
+							if !it.NVDA {
+								continue
+							}
 						}
 						if it.VoiceOver && cutsChange {
 							cutOffVO(a, a.voChange.from, a.voChange.to)

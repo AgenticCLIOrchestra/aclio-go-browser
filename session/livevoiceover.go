@@ -68,6 +68,21 @@ func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
 	return out, busy
 }
 
+// voDropsLive reports whether VoiceOver drops a live region's speech it
+// would say, of politeness ("assertive" or "polite"): a polite one during
+// a Read All still being said in the batch (VO-A, VO-B, the page's
+// auto-speak: voStillReading). Adrian Roselli, with Safari: "aria-live=
+// "polite" is not announced during read-all (Ctrl + Opt + A)"
+// (https://adrianroselli.com/2026/01/live-region-support.html); Chrome hands
+// VoiceOver the same kAXLiveRegionChangedNotification WebKit does, untested
+// (medium confidence). An assertive one cuts the Read All off instead
+// (voHighPriority), and one given with the focus expanded or collapsed
+// (cutsChange, liveCutsChangeVO) is heard, as measured. Outside a Read All a
+// polite one queues. Call it with a.mu held.
+func voDropsLive(a *announcer, politeness string, cutsChange bool) bool {
+	return politeness != "assertive" && !cutsChange && voStillReading(a) != nil
+}
+
 // voiceOverLiveRegions is voiceOverLiveSpoken with, entry for entry, where
 // it comes from, for VoiceOver's per-region silence (voweb.go) and its
 // memory of a region's text; and the atomic regions inserted (or revealed)
