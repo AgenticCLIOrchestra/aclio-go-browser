@@ -2169,9 +2169,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     its text, which NVDA speaks as the description, left out, so an unnamed `<div role=alert>Saved</div>` shows
     "alert" alone and one with `aria-label="Upload failed"` "Upload failed alert". A toast (`new
     Notification(...)`, `Notification.event_alert`) shows its title and "wnd" ("New message wnd"), only with
-    Report notifications (`ReportHelpBalloons`) on; NVDA speaks a toast asleep, but the display, blank asleep,
-    shows nothing of it then. None of these depends on the speech mode: on-demand and off show them too. Object
-    and text speech (focus, a line) isn't a message. Not asleep, nor with the braille mode on speech output.
+    Report notifications (`ReportHelpBalloons`) on, asleep too (the toast is the shell's, and
+    `braille.handler.message` doesn't check sleep). None of these depends on the speech mode: on-demand and off show them too. Object
+    and text speech (focus, a line) isn't a message. Not asleep (a toast aside), nor with the braille mode on speech output.
     `braille.showMessages` (the Braille panel's Show messages, `NVDASettings.BrailleShowMessages`): Disabled shows none, live region text
     included; Use timeout (the default) shows each for `braille.messageTimeout` seconds (Message timeout (sec),
     `BrailleMessageTimeout`, 4, 1 to 20); Show indefinitely keeps it up. Meanwhile what the display gets goes

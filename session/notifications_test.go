@@ -104,7 +104,7 @@ func TestToastSpeech(t *testing.T) {
 	}
 	// Notification.event_alert brailles getPropertiesBraille(name, role):
 	// the name and "wnd", the body left out; nothing with Report
-	// notifications off, Show messages Disabled or NVDA asleep. The speech
+	// notifications off or Show messages Disabled; asleep too. The speech
 	// and VoiceOver's banner are as without NVDA's braille.
 	const raw = `{"id":"1","title":"New  message","body":"Ann: lunch?","origin":"https://chat.example"}`
 	plain := &announcer{nvda: &nvdaState{settings: preset.NVDADefaults()}}
@@ -123,7 +123,6 @@ func TestToastSpeech(t *testing.T) {
 	for name, set := range map[string]func(*nvdaState){
 		"report notifications off": func(st *nvdaState) { st.settings.ReportHelpBalloons = false },
 		"messages disabled":        func(st *nvdaState) { st.settings.BrailleShowMessages = preset.NVDABrailleMessagesDisabled },
-		"asleep":                   func(st *nvdaState) { st.mode = action.NVDAModeSleep },
 	} {
 		_, a := nvdaBrailleTestBrowser()
 		set(a.nvda)
@@ -131,6 +130,14 @@ func TestToastSpeech(t *testing.T) {
 		if got := nvdaBrailleShownNow(a); got != nil {
 			t.Errorf("%s: brailled %q", name, got)
 		}
+	}
+	// The toast is the shell's, not Chrome's sleeping appModule's, and
+	// braille.handler.message doesn't check sleep: asleep it shows too.
+	_, asleep := nvdaBrailleTestBrowser()
+	asleep.nvda.mode = action.NVDAModeSleep
+	toastShown(asleep, nil, raw)
+	if got := nvdaBrailleShownNow(asleep); !reflect.DeepEqual(got, []string{"New message wnd"}) {
+		t.Errorf("asleep: toast brailled %q, want [New message wnd]", got)
 	}
 }
 

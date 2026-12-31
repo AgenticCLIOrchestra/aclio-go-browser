@@ -1271,11 +1271,11 @@ func toastShown(a *announcer, src *playwright.BindingSource, raw string) {
 // toastBrailleNVDA shows the toast for n on NVDA's braille display as
 // Notification.event_alert does after speaking it: with Report
 // notifications on, its name and role as a braille message
-// (nvdaBrailleAlert), under no speech mode. Asleep the display shows
-// nothing, as for any braille message, though the toast is spoken.
+// (nvdaBrailleMessageAsleep), under no speech mode, asleep too: the toast
+// is the shell's, and braille.handler.message doesn't check sleep.
 func toastBrailleNVDA(a *announcer, n toastNote) {
 	if a.nvda.settings.ReportHelpBalloons {
-		nvdaBrailleAlert(a, toastObject(n.Title, n.Body, n.Origin))
+		nvdaBrailleMessageAsleep(a, preset.NVDABrailleNameRole(localeOf(a), toastObject(n.Title, n.Body, n.Origin)), true)
 	}
 }
 
