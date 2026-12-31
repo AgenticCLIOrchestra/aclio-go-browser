@@ -929,7 +929,46 @@ const (
 	NVDATrimLeadingSilence     NVDAInertSetting = "trimLeadingSilence"
 	NVDACaretMoveTimeout       NVDAInertSetting = "caretMoveTimeoutMs"
 	NVDAReportTransparentColor NVDAInertSetting = "reportTransparentColor"
+	// The rest of AdvancedPanelControls, none of which touches Chrome:
+	// development.enableScratchpadDir (base-only: loading code from the
+	// scratchpad directory, which has none here); [UIA] eventRegistration,
+	// allowInMSWord, useInMSExcelWhenAvailable, winConsoleImplementation
+	// (UI Automation, which the simulation's Chrome isn't read with, and
+	// Word, Excel and the Windows Console) and enhancedEventProcessing (UIA
+	// events); braille.reportLiveRegions (read only by
+	// nvdaController_brailleMessage, another program's message through
+	// NVDA's controller client: a page's live regions are
+	// nvdaControllerInternal_reportLiveRegion's, which doesn't read it);
+	// [terminals] speakPasswords, keyboardSupportInLegacy, diffAlgo (also
+	// read by Windows OCR's auto refresh, a LiveText: its default, auto, is
+	// the character diff the simulation uses, Difflib's line diff isn't
+	// simulated) and wtStrategy (Windows Terminal); speech.useWASAPIForSAPI4
+	// (SAPI 4 voices); [debugLog]'s categories (what NVDA writes to its log)
+	// and featureFlag.playErrorSound (a sound for an error NVDA logs).
+	NVDAEnableScratchpadDir        NVDAInertSetting = "enableScratchpadDir"
+	NVDAUIAEventRegistration       NVDAInertSetting = "eventRegistration" // 0 Automatic (prefer selective), 1 Selective, 2 Global
+	NVDAAllowUIAInMSWord           NVDAInertSetting = "allowInMSWord"     // 0 Default (Where suitable), 1 Only when necessary, 2 Where suitable, 3 Always
+	NVDAUseUIAInMSExcel            NVDAInertSetting = "useInMSExcelWhenAvailable"
+	NVDAWinConsoleImplementation   NVDAInertSetting = "winConsoleImplementation"  // 0 Automatic (prefer UIA), 1 UIA when available, 2 Legacy
+	NVDAUIAEnhancedEventProcessing NVDAInertSetting = "enhancedEventProcessing"   // BoolFlag: 0 Default (Enabled), 1 Disabled, 2 Enabled
+	NVDABrailleReportLiveRegions   NVDAInertSetting = "braille.reportLiveRegions" // BoolFlag: 0 Default (Enabled), 1 Disabled, 2 Enabled
+	NVDATerminalSpeakPasswords     NVDAInertSetting = "speakPasswords"
+	NVDAKeyboardSupportInLegacy    NVDAInertSetting = "keyboardSupportInLegacy"
+	NVDATerminalDiffAlgo           NVDAInertSetting = "diffAlgo"          // 0 Automatic (prefer Diff Match Patch), 1 Diff Match Patch, 2 Difflib
+	NVDAWindowsTerminalStrategy    NVDAInertSetting = "wtStrategy"        // WindowsTerminalStrategyFlag: 0 Default (Diffing), 1 Diffing, 2 UIA notifications
+	NVDAUseWASAPIForSAPI4          NVDAInertSetting = "useWASAPIForSAPI4" // BoolFlag: 0 Default (Enabled), 1 Disabled, 2 Enabled
+	NVDADebugLogCategories         NVDAInertSetting = "debugLog"          // a bit for each category on, in NVDADebugLogCategoryNames' order
+	NVDAPlayErrorSound             NVDAInertSetting = "playErrorSound"    // PlayErrorSound: 0 Only in NVDA test versions, 1 Yes, 2 No
 )
+
+// NVDADebugLogCategoryNames are the Advanced panel's debug logging categories
+// ([debugLog], in AdvancedPanelControls.logCategories' order), each a bit
+// of NVDADebugLogCategories' value, the first the lowest.
+func NVDADebugLogCategoryNames() []string {
+	return []string{"hwIo", "MSAA", "UIA", "audioDucking", "gui", "louis", "timeSinceInput", "vision", "speech",
+		"speechManager", "synthDriver", "nvwave", "annotations", "events", "garbageHandler", "remoteClient",
+		"externalPythonDependencies", "bdDetect", "magnifier"}
+}
 
 // nvdaInertSettings are the NVDAInertSettings with NVDA's defaults
 // (config/configSpec.py).
@@ -965,6 +1004,23 @@ var nvdaInertSettings = [...]struct {
 	// max=2000, default=100), reportTransparentColor =
 	// boolean(default=False).
 	{NVDAAllowUIAInChromium, 0}, {NVDATrimLeadingSilence, 1}, {NVDACaretMoveTimeout, 100}, {NVDAReportTransparentColor, 0},
+	// [development] enableScratchpadDir = boolean(default=false); [UIA]
+	// eventRegistration = option(…, default="auto"), allowInMSWord =
+	// integer(0, 3, default=0), useInMSExcelWhenAvailable =
+	// boolean(default=false), winConsoleImplementation = option(…,
+	// default="auto"), enhancedEventProcessing = featureFlag(BoolFlag,
+	// behaviorOfDefault="enabled"); [braille] reportLiveRegions =
+	// featureFlag(BoolFlag, "enabled"); [terminals] speakPasswords =
+	// boolean(default=false), keyboardSupportInLegacy =
+	// boolean(default=True), diffAlgo = option(…, default="auto"),
+	// wtStrategy = featureFlag(WindowsTerminalStrategyFlag, "diffing");
+	// [speech] useWASAPIForSAPI4 = featureFlag(BoolFlag, "enabled");
+	// [debugLog] every category boolean(default=false); [featureFlag]
+	// playErrorSound = integer(0, 2, default=0).
+	{NVDAEnableScratchpadDir, 0}, {NVDAUIAEventRegistration, 0}, {NVDAAllowUIAInMSWord, 0}, {NVDAUseUIAInMSExcel, 0},
+	{NVDAWinConsoleImplementation, 0}, {NVDAUIAEnhancedEventProcessing, 0}, {NVDABrailleReportLiveRegions, 0},
+	{NVDATerminalSpeakPasswords, 0}, {NVDAKeyboardSupportInLegacy, 1}, {NVDATerminalDiffAlgo, 0},
+	{NVDAWindowsTerminalStrategy, 0}, {NVDAUseWASAPIForSAPI4, 0}, {NVDADebugLogCategories, 0}, {NVDAPlayErrorSound, 0},
 }
 
 // nvdaInertCount is how many NVDAInertSettings there are.

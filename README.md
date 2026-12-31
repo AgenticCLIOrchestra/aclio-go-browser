@@ -2625,7 +2625,9 @@ longer hears them, as with the VO lock; NVDA+ keys stay NVDA's.
     `session/chardiff.go`), and only the inserted text is spoken, line by line, lines empty or only spaces left out.
     A line changed in part speaks the inserted part ("busy" for "Status: idle" becoming "Status: busy"), a new line
     the whole line, and a single inserted line of one character nothing ("Items: 4" becoming "Items: 5"). NVDA's
-    `terminals.diffAlgo` setting (Advanced panel) isn't simulated: its default, auto, is the character diff. As the
+    `terminals.diffAlgo` setting (the Advanced panel's "Diff algorithm:" combo box, which keeps and saves it) isn't
+    simulated: the character diff is used whatever it is (its default, auto, is the character diff; Difflib would
+    diff by line). As the
     text comes from Chromium's text boxes (below), automatic
     refresh follows the page's text changing inside the rectangle (a chat's new message, a status), not text drawn
     in a canvas or an image. The rectangle stays the one NVDA+R captured: a box that grows has its new lines past it
@@ -4474,21 +4476,42 @@ the defaults. `session.NVDASettings` reads them as they are now.
     described by its warning, "Warning!" then "The following settings are for advanced users. …"): the check box
     "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting: unchecked
     whenever the panel is made), the Restore defaults button (Space or Enter; it sets the panel's other controls back
-    to `preset.NVDADefaults()`, focus staying on it, nothing said), then, in NVDA's order: the Microsoft UI Automation
-    group's "Use UIA with Microsoft Edge and other Chromium based browsers when available:" (its label split in half
-    by a newline, as NVDA's is; Alt+C, which the categories list's "&Categories:" shares; `[UIA] allowInChromium`,
-    inert: Default (Only when necessary), Only when necessary, Yes, No; Default, Only when necessary and No have
-    NVDA read Chrome through IAccessible2, as the simulation does, while Yes would have it use UI Automation, which
-    isn't simulated: OK's result says so); the Annotations group's Report 'has details' for structured annotations
-    (`ReportDetails`) and Report aria-description always (`ReportAriaDescription`); the Speech group's "Attempt
-    to cancel speech for expired focus events:" (Default (Yes), Yes, No; `CancelExpiredFocusSpeech`), Trim leading
-    silence in speech audio (inert, on) and "Use modern regular expression engine for speech dictionary entries:"
-    (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`, which picks the engine of regular expression
-    speech dictionary entries: see NVDA's speech dictionaries); the Virtual Buffers group's "Load Chromium virtual
-    buffer when document busy." (Default (Enabled), Disabled, Enabled; `LoadChromiumVBufOnBusyState`); the Editable
-    Text group's Caret movement timeout (in ms) (inert, 100, 0 to 2000); the Document Formatting group's Report
-    transparent color values (inert, off: `colors.RGB.fromString` drops the alpha of Chromium's CSS `rgba()`, so
-    no color in a page is transparent to NVDA); and last the "Regular expression for text paragraph navigation"
+    to `preset.NVDADefaults()`, focus staying on it, nothing said), then every one of `AdvancedPanelControls`, in
+    NVDA's order. The NVDA Development group: "Enable loading custom code from Developer Scratchpad directory"
+    (inert, off; `[development] enableScratchpadDir`, base-only: a profile can't override it) and the "Open developer
+    scratchpad directory" button (it would open Explorer, not simulated), enabled as the box is checked
+    (EVT_CHECKBOX) or was when the panel was made; Restore defaults unchecks the box without the event, so the
+    button stays as it was. The Microsoft UI Automation group (all inert): "Registration for UI Automation events
+    and property changes:" (Alt+S; Automatic (prefer selective), Selective, Global), "Use UI Automation to access
+    Microsoft Word document controls" (Alt+W; Default (Where suitable), Only when necessary, Where suitable, Always),
+    "Use UI Automation to access Microsoft Excel spreadsheet controls when available" (Alt+E, off), "Windows
+    Console support:" (Alt+O; Automatic (prefer UIA), UIA when available, Legacy), "Use UIA with Microsoft Edge and
+    other Chromium based browsers when available:" (its label split in half by a newline, as NVDA's is; Alt+C,
+    which the categories list's "&Categories:" shares; `[UIA] allowInChromium`: Default (Only when necessary), Only
+    when necessary, Yes, No; Default, Only when necessary and No have NVDA read Chrome through IAccessible2, as the
+    simulation does, while Yes would have it use UI Automation, which isn't simulated: OK's result says so) and
+    "Use enhanced event processing (requires restart)" (Alt+H; Default (Enabled), Disabled, Enabled). The
+    Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report
+    aria-description always (`ReportAriaDescription`). The Braille group's "Report live regions:" (inert; Default
+    (Enabled), Disabled, Enabled: NVDA reads it only for a message another program sends through its controller
+    client, `nvdaController_brailleMessage`, not for a page's live regions). The Terminal programs group (all
+    inert): "Speak passwords in all enhanced terminals (may improve performance)" (Alt+P, off), "Use enhanced
+    typed character support in legacy Windows Console when available" (Alt+Y, on, enabled as on Windows 10 1607
+    and later), "Diff algorithm:" (Alt+D; Automatic (prefer Diff Match Patch), Diff Match Patch, Difflib; see
+    Windows OCR's automatic refresh) and "Speak new text in Windows Terminal via:" (Default (Diffing), Diffing,
+    UIA notifications). The Speech group's "Attempt to cancel speech for expired focus events:" (Default (Yes),
+    Yes, No; `CancelExpiredFocusSpeech`), Trim leading silence in speech audio (inert, on), "Use WASAPI for SAPI
+    4 audio output:" (inert; Default (Enabled), Disabled, Enabled) and "Use modern regular expression engine for
+    speech dictionary entries:" (Default (Disabled), Disabled, Enabled; `SpeechDictsUseModernRegex`, which picks the
+    engine of regular expression speech dictionary entries: see NVDA's speech dictionaries). The Virtual Buffers
+    group's "Load Chromium virtual buffer when document busy." (Default (Enabled), Disabled, Enabled;
+    `LoadChromiumVBufOnBusyState`). The Editable Text group's Caret movement timeout (in ms) (inert, 100, 0 to
+    2000). The Document Formatting group's Report transparent color values (inert, off: `colors.RGB.fromString`
+    drops the alpha of Chromium's CSS `rgba()`, so no color in a page is transparent to NVDA). The Debug logging
+    group's "Enabled logging categories" (inert, a check list of NVDA's 19 raw category names, hwIo, MSAA, UIA, …,
+    magnifier, none checked, the first selected; `[debugLog]`, one bit for each, `preset.NVDADebugLogCategories`)
+    and "Play a sound for logged errors:" (inert, Alt+R; Only in NVDA test versions, Yes, No;
+    `featureFlag.playErrorSound`). And last the "Regular expression for text paragraph navigation"
     edit box (`TextParagraphRegex`, NVDA's default shown), its text selected as Tab lands on it ("selected …"),
     typing replacing it, Backspace deleting it (spelling its last character, as NVDA's `_backspaceScriptHelper`
     does), Up and Down arrow reading it. All are disabled (Tab skips them) until the warning box is checked. OK
@@ -4497,8 +4520,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     expression for text paragraph navigation") and keeps the dialog open. As `AdvancedPanel.onSave` has it, OK
     applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with
-    the warning box unchecked. Left out: the Advanced panel's other controls (NVDA Development, the Microsoft
-    UI Automation group's other controls, braille, terminals, SAPI 4 WASAPI, logging, …), and every control of the other categories (Vision, Magnifier, Remote Access, Add-on
+    the warning box unchecked. Left out: every control of the other categories (Vision, Magnifier, Remote Access, Add-on
     Store), which the categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and

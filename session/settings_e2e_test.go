@@ -596,21 +596,56 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		}
 	}
 	browseStep(t, b, press("Shift+Tab"), press("Shift+Tab"), press("Space"), press("Tab"))
-	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Microsoft UI Automation", "grouping",
-		"Use UIA with Microsoft Edge and other Chromium based browsers when available:", "combo box", "Default (Only when necessary)", "collapsed", "Alt plus C"}) {
-		t.Errorf("Tab with the warning box checked: NVDA %q, want the Microsoft UI Automation group's Chromium combo box", nvda)
+	// Every one of AdvancedPanelControls, in NVDA's order, with its labels:
+	// the NVDA Development group (its button disabled, the box unchecked),
+	// the Microsoft UI Automation group, then the Annotations group.
+	for _, want := range [][]string{
+		{"NVDA Development", "grouping", "Enable loading custom code from Developer Scratchpad directory", "check box", "not checked"},
+		{"Microsoft UI Automation", "grouping", "Registration for UI Automation events and property changes:", "combo box",
+			"Automatic (prefer selective)", "collapsed", "Alt plus S"},
+		{"Use UI Automation to access Microsoft Word document controls", "combo box", "Default (Where suitable)", "collapsed", "Alt plus W"},
+		{"Use UI Automation to access Microsoft Excel spreadsheet controls when available", "check box", "not checked", "Alt plus E"},
+		{"Windows Console support:", "combo box", "Automatic (prefer UIA)", "collapsed", "Alt plus O"},
+		{"Use UIA with Microsoft Edge and other Chromium based browsers when available:", "combo box", "Default (Only when necessary)", "collapsed", "Alt plus C"},
+		{"Use enhanced event processing (requires restart)", "combo box", "Default (Enabled)", "collapsed", "Alt plus H"},
+		{"Annotations", "grouping", "Report has details' for structured annotations", "check box", "checked"},
+		{"Report aria-description always", "check box", "checked"},
+		{"Braille", "grouping", "Report live regions:", "combo box", "Default (Enabled)", "collapsed"},
+		{"Terminal programs", "grouping", "Speak passwords in all enhanced terminals (may improve performance)", "check box", "not checked", "Alt plus P"},
+		{"Use enhanced typed character support in legacy Windows Console when available", "check box", "checked", "Alt plus Y"},
+		{"Diff algorithm:", "combo box", "Automatic (prefer Diff Match Patch)", "collapsed", "Alt plus D"},
+		{"Speak new text in Windows Terminal via:", "combo box", "Default (Diffing)", "collapsed"},
+		{"Speech", "grouping", "Attempt to cancel speech for expired focus events:", "combo box", "Default (Yes)", "collapsed"},
+		{"Trim leading silence in speech audio", "check box", "checked"},
+		{"Use WASAPI for SAPI 4 audio output:", "combo box", "Default (Enabled)", "collapsed"},
+		{"Use modern regular expression engine for speech dictionary entries:", "combo box", "Default (Disabled)", "collapsed"},
+		{"Virtual Buffers", "grouping", "Load Chromium virtual buffer when document busy.", "combo box", "Default (Enabled)", "collapsed"},
+		{"Editable Text", "grouping", "Caret movement timeout (in ms)", "spin button", "100"},
+		{"Document Formatting", "grouping", "Report transparent color values", "check box", "not checked"},
+		{"Debug logging", "grouping", "Enabled logging categories", "list", "hw Io", "check box", "not checked"},
+		{"Play a sound for logged errors:", "combo box", "Only in NVDA test versions", "collapsed", "Alt plus R"},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+			t.Errorf("Tab with the warning box checked: NVDA %q (VoiceOver %q), want %q", nvda, vo, want)
+		}
 	}
-	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"Annotations", "grouping"}) {
-		t.Errorf("Tab with the warning box checked: NVDA %q, want the Annotations grouping", nvda)
+	// Checking the scratchpad box enables the Open developer scratchpad
+	// directory button after it.
+	tabTo("NVDA Development")
+	browseStep(t, b, press("Space"))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Open developer scratchpad directory", "button"}) {
+		t.Errorf("Tab with the scratchpad box checked: NVDA %q, want the Open developer scratchpad directory button", nvda)
 	}
+	tabTo("Report has details' for structured annotations") // the opening quote unspoken at symbol level some
 	browseStep(t, b, press("Space"), press("Escape"))
-	if !NVDASettings(b).ReportDetails {
+	if !NVDASettings(b).ReportDetails || preset.NVDAInertOf(NVDASettings(b), preset.NVDAEnableScratchpadDir) != 0 {
 		t.Error("Escape saved the Advanced panel")
 	}
 	// Its Chromium combo box's Yes (UI Automation) is saved, OK's result
 	// saying the simulation doesn't have it; Restore defaults and OK put it back.
 	browseStep(t, b, press("NVDA+Control+V"), press("Shift+Tab"), press("End"), press("Tab"), press("Space"))
-	if nvda, _, _ := browseStep(t, b, press("Tab"), press("Tab"), press("ArrowDown")); len(nvda) == 0 || nvda[len(nvda)-1] != "Only when necessary" {
+	tabTo("Use UIA with Microsoft Edge and other Chromium based browsers when available:")
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 || nvda[len(nvda)-1] != "Only when necessary" {
 		t.Errorf("ArrowDown on the Chromium combo box: NVDA %q, want Only when necessary last", nvda)
 	}
 	if _, _, results := browseStep(t, b, press("ArrowDown"), press("Enter")); len(results) == 0 ||
@@ -636,7 +671,7 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("End")); !reflect.DeepEqual(nvda, []string{"No"}) {
 		t.Errorf("End on expired focus speech: NVDA %q, want No", nvda)
 	}
-	nvda, _, _ = browseStep(t, b, press("Tab"), press("Tab"))
+	nvda, _, _ = browseStep(t, b, press("Tab"), press("Tab"), press("Tab"))
 	if want := []string{"Use modern regular expression engine for speech dictionary entries:", "combo box", "Default (Disabled)", "collapsed"}; len(nvda) < len(want) || !reflect.DeepEqual(nvda[len(nvda)-len(want):], want) {
 		t.Errorf("Tab to the speech dictionary regular expression engine: NVDA %q, want %q last", nvda, want)
 	}
