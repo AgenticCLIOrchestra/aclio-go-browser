@@ -166,6 +166,7 @@ func TestStickyKeysPress(t *testing.T) {
 	}
 	if got, _ := stickyPressKey(t, b, "T"); got != "NVDA+Shift+T" {
 		t.Errorf("Insert, Shift, T: NVDA got %q", got)
+	}
 
 	// Any modifier name keeps the latch, the Mac's and the sided ones too.
 	for _, m := range []string{"Command", "ShiftLeft", "AltRight", "Option", "Meta", "Control"} {
@@ -175,7 +176,6 @@ func TestStickyKeysPress(t *testing.T) {
 		if got, _ := stickyPressKey(t, b, "t"); got != "NVDA+t" {
 			t.Errorf("Insert, %s, t: NVDA got %q, want NVDA+t", m, got)
 		}
-	}
 	}
 
 	// Caps Lock as an NVDA key: latched, then locked, never toggled.
