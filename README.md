@@ -1114,7 +1114,7 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     any is (an item that can't: nothing happens, said in the result). Both work with tracking on or off.
   - **VO+Shift+Fn+F5** ("Move the VoiceOver cursor to the mouse pointer") moves the cursor to the item under the
     pointer (where the last `hover`, NVDA's mouse keys or VoiceOver's own pointer moves left it), saying it, or
-    focusing it when it can take focus, as any cursor move; with no item there, to the web area ("<title>", "HTML
+    focusing it when it can take focus, as any cursor move; with no item there, to the web area ("<title>", "web
     content"). **VO+Fn+Command+F5** ("Move the mouse pointer to the VoiceOver cursor") moves the real pointer to the
     centre of the cursor's item, scrolled into view, without clicking: the page gets mouseover / mouseenter, so a menu
     or tooltip that opens on hover opens, heard as any change. VoiceOver says nothing for the move, and NVDA's mouse
