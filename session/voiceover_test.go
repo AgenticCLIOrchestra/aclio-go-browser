@@ -1719,13 +1719,15 @@ func TestVoiceOverKeys(t *testing.T) {
 	unbound := 0
 	for _, c := range voAllCommands() {
 		if c.key == "" {
-			// Apple binds no key to Drop Marked Item (vo14056, under
-			// Interaction), Toggle announcements for web region
+			// Apple binds no key to Move to Next / Previous Section
+			// (vo35709, under Navigation), Drop Marked Item (vo14056,
+			// under Interaction), the Read All fast forward and rewind
+			// (vo2706, under Text), Toggle announcements for web region
 			// (vo27972) or Toggle Web Navigation DOM or Group (vo2711,
-			// vo28035): the Commands menu lists them under Web, by their
-			// descriptions alone, in that order (Drop Marked Item under
-			// Interaction, before them).
-			want := []voCommand{{"", "Interaction", "Drop Marked Item"}, {"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
+			// vo28035; under Web): the Commands menu lists them under
+			// their categories, by their descriptions alone, in that order.
+			want := []voCommand{{"", "Navigation", "Move to Next Section"}, {"", "Navigation", "Move to Previous Section"}, {"", "Interaction", "Drop Marked Item"},
+				{"", "Text", "Fast forward during Read All"}, {"", "Text", "Rewind during Read All"}, {"", "Web", "Toggle announcements for web region"}, {"", "Web", "Toggle Web Navigation DOM or Group"}}
 			unbound++
 			if unbound > len(want) || c != want[unbound-1] {
 				t.Errorf("unbound command %+v", c)
@@ -1764,8 +1766,8 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: category %q", c.key, c.category)
 		}
 	}
-	if unbound != 3 {
-		t.Errorf("%d commands without a key, want Drop Marked Item, Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
+	if unbound != 7 {
+		t.Errorf("%d commands without a key, want Move to Next / Previous Section, Drop Marked Item, Fast forward / Rewind during Read All, Toggle announcements for web region and Toggle Web Navigation DOM or Group alone", unbound)
 	}
 	if len(voFindCommands()) != 2*len(voFindKeys) {
 		t.Errorf("the Find Commands menu has %d commands, want %d", len(voFindCommands()), 2*len(voFindKeys))

@@ -4336,7 +4336,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
 	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (41 items")
-	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (19 items")
+	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (21 items")
 	// Web (vo27972) has the column commands and VO+Q (under General too),
 	// in Apple's words.
 	step(press("ArrowRight"), []string{"Find", "Find text, Control-Option-F"}, "Find list")

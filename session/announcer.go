@@ -1923,6 +1923,9 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	}
 	a.said = nil
 	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
+	if a.vo != nil {
+		a.vo.reading = nil // nor a Read All in it fast-forwarded (vosection.go)
+	}
 	a.nvdaChange, a.voChange = nil, nil
 	a.voEcho = nil
 	if a.nvda != nil {

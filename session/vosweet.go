@@ -193,10 +193,12 @@ func voPageLoadSweet(a *announcer, cur *voCursor, t *voTree, n int) bool {
 		scroll(n)
 		return true
 	}
+	start := len(a.said)
 	for _, it := range all[i:] {
 		voSayItem(a, t, it, voSpeak(a, t, it))
 		scroll(it) // the cursor moves onto each item as it reads it
 	}
+	voNoteReading(a, t, all[i:], start) // fast forward and rewind go on from it (vosection.go)
 	voSetItem(cur, t, all[len(all)-1])
 	return true
 }

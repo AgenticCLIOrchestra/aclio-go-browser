@@ -126,6 +126,11 @@ type voState struct {
 	// textCommand is set while a User command runs a Text row (VO+C, VO+C+C
 	// as the character): the table commands of those keys stand aside.
 	textCommand bool
+	// reading is the Read All (VO-A, VO-B, a page's auto-speak) VoiceOver
+	// said last in the batch, nil for none; cutReading is the one the key
+	// being handled cut off, which fast forward and rewind during Read All
+	// go on from (vosection.go).
+	reading, cutReading *voReading
 	// cursors are the VoiceOver cursors, one per tab (by its
 	// playwright.Page).
 	cursors map[any]*voCursor
@@ -1277,10 +1282,12 @@ func voKeyAgain(a *announcer, k key, presses int) (bool, *string, error) {
 // with a's lock held: what it was still saying in the batch is cut off
 // (interrupt.go), and its cursor catches up with the page's URL.
 func voTakeKey(a *announcer) {
+	reading := voStillReading(a) // the Read All the key cuts off (vosection.go)
 	cutOffVO(a, a.batchFrom, len(a.said))
 	if a.vo == nil {
 		a.vo = newVOState(a)
 	}
+	a.vo.reading, a.vo.cutReading = nil, reading
 	// Only a new document starts the cursor over (attachAnnouncer,
 	// voPageLoad): a same-page link or a pushState route keeps it, and a fragment moves it
 	// to the element it names, as VoiceOver follows a link into the page.
@@ -4991,10 +4998,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			from = max(slices.Index(all, item), 0)
 		}
 		scroll := voScrollReader(a, t)
-		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) {
+		start, read := len(a.said), voReadOnce(t, all[from:])
+		voReadAttrsAll(a, t, read, func(n int) {
 			voSayItem(a, t, n, voSpeak(a, t, n))
 			scroll(n) // the cursor moves onto each item as it reads it
 		})
+		voNoteReading(a, t, read, start) // fast forward and rewind go on from it (vosection.go)
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
 		}
@@ -5006,9 +5015,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 || to < 0 {
 			return msg("The VoiceOver cursor is at the top of the web page: there is nothing before it to read. " + voHandled)
 		}
-		for _, n := range voReadOnce(t, all[:to+1]) {
+		start, read := len(a.said), voReadOnce(t, all[:to+1])
+		for _, n := range read {
 			voSayItem(a, t, n, voSpeak(a, t, n))
 		}
+		voNoteReading(a, t, read, start) // fast forward and rewind go on from it (vosection.go)
 		return msg("VoiceOver read from the top of the web page to the VoiceOver cursor, which stayed where it was. " + voHandled)
 	case cmdOnly && (k.base == "PageDown" || k.base == "PageUp"):
 		forward := k.base == "PageDown"

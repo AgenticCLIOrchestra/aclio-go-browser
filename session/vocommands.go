@@ -40,8 +40,9 @@ import (
 // A command runs as its own key does where the VoiceOver cursor is (its
 // wording and sounds the key's): a find target ("Find the next button") as
 // single-key Quick Nav's letter does, a command with no key (Toggle
-// announcements for web region, Toggle Web Navigation DOM or Group) as the
-// Commands menu runs it. Keyboard help
+// announcements for web region, Toggle Web Navigation DOM or Group, Drop
+// Marked Item, Move to Next / Previous Section, Fast forward / Rewind during
+// Read All: vosection.go) as the Commands menu runs it. Keyboard help
 // (VO-K) and the Commands menu (VO-H-H, its Quick Nav category too) describe
 // the user's inputs (voKeyHelpKey, voOpenCommands). Apple prints no words for
 // VO-Shift-K: "Option key commands on" / "off" are an approximation (voWords,
@@ -246,16 +247,24 @@ func voCommandNamed(name string) (voCommand, bool) {
 
 // voRunKeyless runs the keyless command described by desc and reports what
 // happened; false when desc is not one.
-func voRunKeyless(a *announcer, desc string) (string, bool) {
+func voRunKeyless(a *announcer, desc string) (string, bool, error) {
+	var s string
+	var err error
 	switch desc {
 	case voToggleRegionDesc:
-		return voToggleWebRegion(a), true
+		s = voToggleWebRegion(a)
 	case voToggleWebNavDesc:
-		return voToggleWebNavigation(a), true
+		s = voToggleWebNavigation(a)
 	case preset.VoiceOverDropMarkedItemCommand:
-		return voAskDropHotSpot(a), true // vodragdrop.go
+		s = voAskDropHotSpot(a) // vodragdrop.go
+	case preset.VoiceOverMoveToNextSectionCommand, preset.VoiceOverMoveToPreviousSectionCommand:
+		s, err = voMoveSection(a, desc == preset.VoiceOverMoveToNextSectionCommand) // vosection.go
+	case preset.VoiceOverFastForwardReadAllCommand, preset.VoiceOverRewindReadAllCommand:
+		s, err = voReadSkip(a, desc == preset.VoiceOverFastForwardReadAllCommand) // vosection.go
+	default:
+		return "", false, nil
 	}
-	return "", false
+	return s, true, err
 }
 
 // voRunCommand runs built-in command c as its key does (from the Commands
@@ -265,7 +274,10 @@ func voRunKeyless(a *announcer, desc string) (string, bool) {
 // with no key as the Commands menu runs them.
 func voRunCommand(a *announcer, c voCommand) (*string, error) {
 	if c.key == "" {
-		if s, ok := voRunKeyless(a, c.desc); ok {
+		if s, ok, err := voRunKeyless(a, c.desc); ok {
+			if err != nil {
+				return nil, err
+			}
 			return &s, nil
 		}
 		return nil, nil
