@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.465.1] - 2027-01-01
+
+### Changed
+- Docs: the README's "## preset" `Preset` listing now has the four VoiceOver fields it left out, in preset.go's order after `VoiceOverFastSearchKey`: `VoiceOverMuteSounds` (Sound > "Mute sound effects"), `VoiceOverMacSelectKeys` (Chrome's macOS keys for a closed `<select>`), `VoiceOverMacColorPanel` (AppKit's "Colors" window for `<input type="color">`) and `VoiceOverDetectLanguagesOff` (Speech > Voices > "Detect Languages" off). Before, they were described only in the long prose. No behaviour changes for VoiceOver or NVDA.
+
 ## [0.465.0] - 2027-01-01
 
 ### Added
@@ -6686,6 +6691,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.465.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.465.0...v0.465.1
 [0.465.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.464.0...v0.465.0
 [0.464.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.1...v0.464.0
 [0.463.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.0...v0.463.1
