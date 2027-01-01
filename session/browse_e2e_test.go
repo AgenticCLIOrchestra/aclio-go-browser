@@ -708,7 +708,8 @@ func TestE2EInputHelp(t *testing.T) {
 	// load: its sound, title and say all, input help staying on.
 	browseStep(t, b, js(`document.activeElement.blur()`), nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
 	nvda, _, _ = browseStep(t, b, js(`setTimeout(() => { location.href = '/spaces' }, 50)`), wait)
-	if want := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}; !reflect.DeepEqual(nvda, want) {
+	want := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}
+	if !reflect.DeepEqual(nvda, want) {
 		t.Errorf("page navigating in input help: NVDA %q, want %q", nvda, want)
 	}
 	if NVDAMode(b) != action.NVDAModeInputHelp || b.nvda.before != action.NVDAModeBrowse {
@@ -722,9 +723,9 @@ func TestE2EInputHelp(t *testing.T) {
 	// page load's say all is read as well.
 	b.nvda.speech = preset.NVDASpeechOnDemand
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
-	nvda, _, _ = browseStep(t, b, js(`setTimeout(() => { location.href = '/doc' }, 50)`), wait)
-	if len(nvda) < 2 {
-		t.Errorf("on demand, page navigating in input help: NVDA %q, want the title and say all lines", nvda)
+	nvda, _, _ = browseStep(t, b, js(`setTimeout(() => { location.href = '/spaces' }, 50)`), wait)
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("on demand, page navigating in input help: NVDA %q, want %q", nvda, want)
 	}
 }
 
