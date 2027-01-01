@@ -79,7 +79,7 @@ func sayShortcutKey(a *announcer) {
 		sayNVDA(a, preset.NVDAKeyboardShortcuts(localeOf(a), settingsOf(a), *fe.KeyShortcuts))
 		return
 	}
-	sayNVDA(a, tr(a, "No shortcut key"))
+	messageNVDA(a, tr(a, "No shortcut key"))
 }
 
 // screenRect is an element's box in screen pixels, and the screen's size,
@@ -182,7 +182,7 @@ func sayCaretLocation(a *announcer, browse bool) error {
 		return err
 	}
 	if !r.OK {
-		sayNVDA(a, tr(a, "No location information"))
+		messageNVDA(a, tr(a, "No location information"))
 		return nil
 	}
 	sayNVDA(a, positionedAt(localeOf(a), r))
@@ -202,7 +202,7 @@ func sayReviewLocation(a *announcer, st *nvdaState) error {
 		n = full.nodes[n].parent
 	}
 	if n < 0 {
-		sayNVDA(a, tr(a, "No location information"))
+		messageNVDA(a, tr(a, "No location information"))
 		return nil
 	}
 	id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup)
@@ -215,7 +215,7 @@ func sayReviewLocation(a *announcer, st *nvdaState) error {
 	}
 	switch {
 	case !r.OK:
-		sayNVDA(a, tr(a, "No location information"))
+		messageNVDA(a, tr(a, "No location information"))
 	case reviewModeOf(st) == reviewObject:
 		sayNVDA(a, objectEdges(localeOf(a), r))
 	default:

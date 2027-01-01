@@ -2177,7 +2177,20 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     setting toggles' messages (NVDA+5 "report dynamic content changes off", those bound with
     `NVDASettings.Gestures`), "Focus mode" / "Browse mode" with `passThroughAudioIndication` off (with it on, the
     default, only the sound plays: nothing is shown), braille's, the magnifier's and the configuration's keys'
-    messages ("Braille tethered to focus", "Configuration saved"). A live region's text is a message too
+    messages ("Braille tethered to focus", "Configuration saved"), and NVDA's other messages: "Single letter
+    navigation off/on", "Native app selection mode enabled/disabled", "Not in a container", "No next paragraph",
+    "input help on…" / "input help off", "speak command keys on/off", "Symbol level …", "Speak typed characters/words
+    …", "Nothing to copy", "Refreshed", "No selection", "No location information", "No shortcut key", "No caret",
+    "No formatting information", "Not in a table cell", "Edge of table", "Configuration profile triggers
+    enabled/disabled", the content recognition's, the math's, the mouse keys', the screen curtain's and the synth
+    settings ring's messages, "Move focus", "Activate", the review copy's ("Start marked", "No text to copy", …).
+    A copy says "Copied to clipboard: …" (from 1024 characters on, their number) but shows "Copied: …" with the
+    whole text (`ui.reportTextCopiedToClipboard`'s `brailleText`); "Unable to copy" is a message too. Review's and
+    object navigation's messages (`ui.reviewMessage`: "Top", "Bottom", "Left", "Right", "No next", "No previous",
+    "No containing object", "No objects inside", "Movement by page not supported", "No next review mode", the review
+    mode's name, "No start marker set" moving to the mark) are shown only while braille isn't tethered to focus
+    (tethered to review, or automatically). "Move to focus" (`speech.speakMessage`) and "selection removed" stay
+    speech alone. A live region's text is a message too
     (`nvdaControllerInternal_reportLiveRegion`), asleep too (it returns early only for sleep mode `SLEEP_FULL`, the
     secure desktop's, while NVDA+Shift+S sets it to `True`, and `braille.handler.message` doesn't check sleep);
     `reportDynamicContentChanges` (NVDA+5) turns it off along with the speech. An `ariaNotify` call's text is one

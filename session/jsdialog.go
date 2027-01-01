@@ -1019,7 +1019,7 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 			}
 			switch {
 			case len(text) == 0:
-				sayNVDA(a, tr(a, "No selection"))
+				messageNVDA(a, tr(a, "No selection"))
 			case repeats == 3:
 				// ui.browseableMessage with its default title, over the dialog.
 				openBrowseable(a, tr(a, "NVDA Message"), string(text))

@@ -400,7 +400,7 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 	case showGui && modalBoxOpen(st):
 		// blockAction.when(MODAL_DIALOG_OPEN): ui.delayedMessage, the box
 		// keeping its focus.
-		sayNVDA(a, tr(a, modalBlocked))
+		messageNVDA(a, tr(a, modalBlocked))
 		return "NVDA did nothing: one of its message boxes waits for an answer first (Enter or Escape closes it). The key didn't reach the page.", true, nil
 	case quit && modalBoxOpen(st) && preset.NVDAInertOf(st.settings, preset.NVDAAskToExit) != 0:
 		// script_quit has no blockAction: NVDA would open the modeless Exit
@@ -570,12 +570,12 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 		where := returnFocus(a, buf)
 		resetConfig(st, false)
 		applyResetConfig(a, st)
-		sayNVDA(a, tr(a, "Configuration applied"))
+		messageNVDA(a, tr(a, "Configuration applied"))
 		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille), and its speech mode to talk."
 	case menuSave:
 		where := returnFocus(a, buf)
 		saveConfig(st)
-		sayNVDA(a, tr(a, "Configuration saved"))
+		messageNVDA(a, tr(a, "Configuration saved"))
 		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split, screen curtain, magnifier and braille): NVDA+Control+R now goes back to it."
 	case menuFactoryDefaults:
 		resetConfig(st, true)
@@ -813,7 +813,7 @@ func factoryUndoKey(a *announcer, buf *vbuf, k key) string {
 		// _handleUndo: core.resetConfiguration, then the message.
 		resetConfig(st, false)
 		applyResetConfig(a, st)
-		sayNVDA(a, tr(a, "Factory reset undone. Previous configuration restored."))
+		messageNVDA(a, tr(a, "Factory reset undone. Previous configuration restored."))
 		return "NVDA closed its \"Factory Defaults Restored\" message box (Undo), back in " + where + ", and went back to its saved configuration."
 	}
 	switch {

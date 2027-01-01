@@ -124,7 +124,7 @@ func caretToReview(a *announcer, st *nvdaState, full *vbuf) (string, error) {
 	const noCaret = "NVDA said there is no caret to move to its review cursor: nothing moved."
 	mode := reviewModeOf(st)
 	if mode == reviewScreen {
-		sayNVDA(a, tr(a, "No caret"))
+		messageNVDA(a, tr(a, "No caret"))
 		return noCaret, nil
 	}
 	nav := navNode(a, st, full)
@@ -135,7 +135,7 @@ func caretToReview(a *announcer, st *nvdaState, full *vbuf) (string, error) {
 	}
 	l, off, ok := reviewInBuffer(a, st, full)
 	if !ok {
-		sayNVDA(a, tr(a, "No caret"))
+		messageNVDA(a, tr(a, "No caret"))
 		return noCaret, nil
 	}
 	speakLine(a, full, l)

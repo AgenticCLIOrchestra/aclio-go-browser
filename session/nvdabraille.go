@@ -739,8 +739,28 @@ func nvdaBrailleMessageEnded(a *announcer) {
 // on, shows it as a braille message (nvdaBrailleMessage). Object and text
 // speech (sayNVDA) isn't a message.
 func messageNVDA(a *announcer, text string) {
+	messageBrailleNVDA(a, text, text)
+}
+
+// messageBrailleNVDA is ui.message with its brailleText: NVDA says text,
+// and its braille display shows brailleText instead (as
+// ui.reportTextCopiedToClipboard's "Copied: …" for "Copied to clipboard:
+// …").
+func messageBrailleNVDA(a *announcer, text, brailleText string) {
 	sayNVDA(a, text)
-	nvdaBrailleMessage(a, text)
+	nvdaBrailleMessage(a, brailleText)
+}
+
+// reviewMessageNVDA is ui.reviewMessage, a message of review or object
+// navigation: NVDA says text, and its braille display shows it as a
+// message only while braille isn't tethered to focus (the tether set to
+// review, or to automatic: braille.handler.shouldAutoTether, whichever
+// way it points now).
+func reviewMessageNVDA(a *announcer, text string) {
+	sayNVDA(a, text)
+	if a != nil && a.nvda != nil && a.nvda.brailleConf.tether != tetherFocus {
+		nvdaBrailleMessage(a, text)
+	}
 }
 
 // nvdaBrailleFocus shows fe, focused now (or changed) after a.last, on

@@ -2558,7 +2558,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// boxes waits (blockAction.when(MODAL_DIALOG_OPEN)), the box keeping
 	// its focus (see synthdialog.go).
 	if gestureID(k) == gestureID(parseKey("NVDA+control+s")) && a.cdp != nil && modalBoxOpen(st) {
-		sayNVDA(a, tr(a, modalBlocked))
+		messageNVDA(a, tr(a, modalBlocked))
 		return handled("NVDA did nothing: one of its message boxes waits for an answer first (Enter or Escape closes it). The key didn't reach the page.")
 	}
 	if msg, ok, err := nvdaGuiKey(a, k); err != nil {
@@ -2733,22 +2733,22 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 				}
 			}
 			st.settings.SymbolLevel = preset.NVDASymbolLevel(name)
-			sayNVDA(a, nvdalocale.TF(localeOf(a), "", "Symbol level %s", nvdalocale.T(localeOf(a), "symbolLevel", name)))
+			messageNVDA(a, nvdalocale.TF(localeOf(a), "", "Symbol level %s", nvdalocale.T(localeOf(a), "symbolLevel", name)))
 			return handled("NVDA changed which symbols it speaks.")
 		case "2":
 			st.settings.SpeakTypedCharacters = nextEcho(preset.NVDATypedCharactersOf(st.settings))
-			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed characters {mode}", map[string]string{"mode": tr(a, echoLabel(st.settings.SpeakTypedCharacters))}))
+			messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed characters {mode}", map[string]string{"mode": tr(a, echoLabel(st.settings.SpeakTypedCharacters))}))
 			return handled("NVDA changed whether it speaks typed characters.")
 		case "3":
 			st.settings.SpeakTypedWords = nextEcho(preset.NVDATypedWordsOf(st.settings))
-			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed words {mode}", map[string]string{"mode": tr(a, echoLabel(st.settings.SpeakTypedWords))}))
+			messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed words {mode}", map[string]string{"mode": tr(a, echoLabel(st.settings.SpeakTypedWords))}))
 			return handled("NVDA changed whether it speaks typed words.")
 		case "4":
 			st.settings.SpeakCommandKeys = !st.settings.SpeakCommandKeys
 			if st.settings.SpeakCommandKeys {
-				sayNVDA(a, tr(a, "speak command keys on"))
+				messageNVDA(a, tr(a, "speak command keys on"))
 			} else {
-				sayNVDA(a, tr(a, "speak command keys off"))
+				messageNVDA(a, tr(a, "speak command keys off"))
 			}
 			return handled("NVDA changed whether it speaks command keys.")
 		case "5", "6", "7", "u", "U", "m", "M":
@@ -2806,13 +2806,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// The global information commands (see globalinfo.go).
 	switch gestureID(k) {
 	case gestureID(parseKey("NVDA+end")):
-		onDemand(st, func() { sayNVDA(a, tr(a, "No status line found")) })
+		onDemand(st, func() { messageNVDA(a, tr(a, "No status line found")) })
 		return handled("NVDA found no status bar in the browser window; the key didn't reach the page.")
 	case gestureID(parseKey("NVDA+f12")):
 		onDemand(st, func() { sayDateTime(a, repeats) })
 		return handled("NVDA said the time (pressed again, the date); the key didn't reach the page.")
 	case gestureID(parseKey("NVDA+shift+b")):
-		onDemand(st, func() { sayNVDA(a, tr(a, "No system battery")) })
+		onDemand(st, func() { messageNVDA(a, tr(a, "No system battery")) })
 		return handled("NVDA reported the battery status: the machine is a desktop, with no battery. The key didn't reach the page.")
 	case gestureID(parseKey("NVDA+control+f1")):
 		onDemand(st, func() { sayNVDA(a, appModuleInfo(localeOf(a), st.message != nil || nvdaWindowOpen(st))) })
@@ -2949,7 +2949,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// its pieces joined by two spaces (speech's CHUNK_SEPARATOR).
 	if k.nvda && k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "x") {
 		if st.lastSpeech == nil {
-			sayNVDA(a, tr(a, "Nothing to copy"))
+			messageNVDA(a, tr(a, "Nothing to copy"))
 		} else if err := copyText(a, strings.Join(speechStrings(st.lastSpeech), "  ")); err != nil {
 			return true, nil, err
 		}
@@ -2970,10 +2970,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		// browse mode command: off, character keys reach the page.
 		st.letterNavOff = !st.letterNavOff
 		if st.letterNavOff {
-			sayNVDA(a, tr(a, "Single letter navigation off"))
+			messageNVDA(a, tr(a, "Single letter navigation off"))
 			return handled("NVDA turned single letter navigation off: in browse mode, character keys (letters, digits, punctuation, Space) now reach the page.")
 		}
-		sayNVDA(a, tr(a, "Single letter navigation on"))
+		messageNVDA(a, tr(a, "Single letter navigation on"))
 		return handled("NVDA turned single letter navigation on: in browse mode, letters jump to elements again.")
 	case k.nvda && k.ctrl && !k.shift && !k.alt && k.base == "Space":
 		// NVDA+Control+Space (moveToParentTreeInterceptor), see embedded.go.
@@ -3144,7 +3144,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.nvda && !k.ctrl && !k.alt && !k.shift && strings.EqualFold(k.base, "v"):
 		return handled(toggleSetting(a, st, "v"))
 	case k.nvda && !k.ctrl && !k.alt && !k.shift && k.base == "F5":
-		sayNVDA(a, tr(a, "Refreshed"))
+		messageNVDA(a, tr(a, "Refreshed"))
 		// The same document: only the cursor starts over.
 		st.line, st.offset, st.anchor, st.stack, st.sel, st.format = 0, 0, 0, nil, nil, formatCache{}
 		if len(buf.lines) > 0 {

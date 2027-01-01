@@ -498,8 +498,15 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:routing1+routing3")); !reflect.DeepEqual(nvda, []string{"llo unselected"}) {
 		t.Errorf("selectRange He: NVDA %q", nvda)
 	}
-	// In native selection mode the page's selection is NVDA's.
-	nvdaBrailleStep(t, on, press("NVDA+Shift+F10"))
+	// In native selection mode the page's selection is NVDA's. Its
+	// "Native app selection mode enabled" is a braille message too
+	// (ui.message), which a routing key dismisses first.
+	if _, shown, _, nvda, _ := nvdaBrailleStep(t, on, press("NVDA+Shift+F10")); !reflect.DeepEqual(nvda, []string{"Native app selection mode enabled"}) || !reflect.DeepEqual(shown, []string{"Native app selection mode enabled"}) {
+		t.Errorf("NVDA+Shift+F10: NVDA %q, braille %q", nvda, shown)
+	}
+	if _, _, _, nvda, results := nvdaBrailleStep(t, on, press("braille:routing1")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "dismissed the braille message") {
+		t.Errorf("a routing key on the message: NVDA %q, results %q", nvda, results)
+	}
 	if _, _, _, nvda, _ := nvdaBrailleStep(t, on, press("braille:routing7+routing11")); !reflect.DeepEqual(nvda, []string{"bold selected", "He unselected"}) {
 		t.Errorf("selectRange bold: NVDA %q", nvda)
 	}

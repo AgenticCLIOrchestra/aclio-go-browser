@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.462.1] - 2027-01-01
+
+### Fixed
+- With NVDA's braille display on (`Preset.NVDABraille`), NVDA's other `ui.message`s are now braille messages too, as `ui.message` always sends its text to `braille.handler.message` (`ui.py`). Before, NVDA only spoke them, so no "NVDA braille" message line came, and the display wasn't redrawn when the message timeout ended. They are: "Single letter navigation on/off", "Native app selection mode enabled/disabled", "Not in a container" (and "Bottom" past a container that ends the document), "No next/previous paragraph", "input help on…" / "input help off", "speak command keys on/off", "Symbol level …", "Speak typed characters/words …", "Nothing to copy", "Refreshed", "No status line found", "No system battery", "Configuration saved/applied" from NVDA's menu, "Factory reset undone…", "Configuration profile triggers enabled/disabled", "… configuration profile active", "No selection", "No location information", "No shortcut key", "No symbol replacement", "No caret", "No formatting information", "No additional details", "Not a link." / "Link has no apparent destination", "There is no text on the clipboard" and its large-text count, "Not in a table cell" / "Edge of table", "Move focus", "Activate", "Start marked", review copy's "No start marker set", "Press twice to copy or reset the start marker", "No text to copy" and "Can't select text, press twice to copy", the mouse keys' ("Left click", "Left mouse button lock", "Object has no location", "Move navigator object to mouse", …), the content recognition's, the math's ("Not math", "copy as …", MathCAT's errors), the screen curtain's, the synth settings ring's and "Action unavailable while a dialog requires a response"
+- A copy (`copyText`, as `ui.reportTextCopiedToClipboard`) still says "Copied to clipboard: …" but now shows "Copied: …" with the whole text (its `brailleText`); from 1024 characters on its spoken count is NVDA's `ngettext("%d character", "%d characters")`, no longer a hard-coded English "%d characters". "Unable to copy" and the message window's "Copied to clipboard" are messages too. `messageBrailleNVDA` is `ui.message` with a braille text
+- Review's and object navigation's messages (`ui.reviewMessage`: "Top", "Bottom", "Left", "Right", "No next", "No previous", "No containing object", "No objects inside", "Movement by page not supported", "No next/previous review mode", the review mode's name, "No start marker set" moving to the mark) are braille messages only while braille isn't tethered to focus (tethered to review, or automatically: `shouldAutoTether`), as `reviewMessage` does (`reviewMessageNVDA`)
+- Speech is unchanged, and so is everything with the braille display off. What NVDA speaks with `speech.speak*` stays speech alone: "Move to focus" (`speech.speakMessage`), "selection removed", "blank", object and selection speech, the braille keyboard's "{modifier} released". Input help's key descriptions aren't brailled yet either, though NVDA brailles them (`inputCore.py` `_handleInputHelp`). VoiceOver is unchanged. The README's "Messages (`braille.handler.message`)" lists them
+- Tests: the new `TestNVDABrailleUIMessages` (input help's toggles, profile triggers, a copy's "Copied: …", a long copy's count, `reviewMessage` under each tether, display off); `TestE2ENVDABrailleOutput` now expects NVDA+Shift+F10's message on the display, dismissed by a routing key before the selection by routing keys
+
 ## [0.462.0] - 2027-01-01
 
 ### Added
@@ -6599,6 +6608,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.462.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.0...v0.462.1
 [0.462.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.461.0...v0.462.0
 [0.461.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.460.0...v0.461.0
 [0.460.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.459.0...v0.460.0

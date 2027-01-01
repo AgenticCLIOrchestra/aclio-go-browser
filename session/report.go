@@ -395,7 +395,7 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 	}
 	switch {
 	case len(text) == 0:
-		sayNVDA(a, tr(a, "No selection"))
+		messageNVDA(a, tr(a, "No selection"))
 	case repeats == 3:
 		openBrowseable(a, tr(a, "NVDA Message"), spoken) // ui.browseableMessage's default title
 		return true, nil
@@ -579,9 +579,9 @@ func reportLinkDestination(a *announcer, browse bool, repeats int) (shown bool, 
 	}
 	switch {
 	case link == nil:
-		sayNVDA(a, tr(a, "Not a link."))
+		messageNVDA(a, tr(a, "Not a link."))
 	case *link == "":
-		sayNVDA(a, tr(a, "Link has no apparent destination"))
+		messageNVDA(a, tr(a, "Link has no apparent destination"))
 	case repeats == 0:
 		sayNVDA(a, *link)
 	case repeats == 1:
@@ -632,7 +632,7 @@ func reportOrShowFormatting(a *announcer, id string, repeats int, paraIndent, sp
 	f, err := formatAt(a, id, paraIndent, spelling)
 	if err != nil || f == nil {
 		if err == nil {
-			sayNVDA(a, tr(a, "No formatting information"))
+			messageNVDA(a, tr(a, "No formatting information"))
 		}
 		return false, err
 	}
@@ -660,7 +660,7 @@ func sayFormatting(a *announcer, id string, paraIndent, spelling bool) error {
 		return err
 	}
 	if f == nil {
-		sayNVDA(a, tr(a, "No formatting information"))
+		messageNVDA(a, tr(a, "No formatting information"))
 		return nil
 	}
 	sayNVDA(a, preset.NVDAFormatting(localeOf(a), *f))
@@ -759,7 +759,7 @@ func reportDetailsSummary(a *announcer, browse bool) error {
 	}
 	st := a.nvda
 	if len(targets) == 0 {
-		sayNVDA(a, tr(a, "No additional details"))
+		messageNVDA(a, tr(a, "No additional details"))
 		return nil
 	}
 	next := 0
@@ -890,9 +890,9 @@ func reportClipboardText(a *announcer, repeats int) {
 	text := a.nvda.clipboard
 	switch n := utf8.RuneCountInString(text); {
 	case strings.TrimSpace(text) == "":
-		sayNVDA(a, tr(a, "There is no text on the clipboard"))
+		messageNVDA(a, tr(a, "There is no text on the clipboard"))
 	case n >= 1024:
-		sayNVDA(a, nvdalocale.TN(localeOf(a), "", "The clipboard contains a large amount of text. It is %s character long",
+		messageNVDA(a, nvdalocale.TN(localeOf(a), "", "The clipboard contains a large amount of text. It is %s character long",
 			"The clipboard contains a large amount of text. It is %s characters long", n, strconv.Itoa(n)))
 	case repeats > 0: // spelled, a third time with character descriptions
 		saySpelling(a, text, repeats > 1)

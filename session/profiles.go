@@ -508,14 +508,14 @@ func setTrigger(st *nvdaState, t preset.NVDAProfileTrigger, name string) {
 func toggleProfileTriggers(a *announcer, st *nvdaState) string {
 	if !st.profiles.disabled {
 		disableTriggers(st)
-		sayNVDA(a, tr(a, "Configuration profile triggers disabled"))
+		messageNVDA(a, tr(a, "Configuration profile triggers disabled"))
 		return "NVDA ran toggleConfigProfileTriggers, the script NVDASettings.Gestures binds this key to: it disabled its configuration profile triggers (until it restarts), so no triggered profile is active, and none will be until they are enabled again (" + activeProfileNote(st) + "). The key didn't reach the page."
 	}
 	st.profiles.disabled = false
 	if !nvdaWindowOpen(st) && !nvdaGuiOpen(st) && st.message == nil {
 		triggerEnter(st, preset.NVDATriggerChrome)
 	}
-	sayNVDA(a, tr(a, "Configuration profile triggers enabled"))
+	messageNVDA(a, tr(a, "Configuration profile triggers enabled"))
 	return "NVDA ran toggleConfigProfileTriggers, the script NVDASettings.Gestures binds this key to: it enabled its configuration profile triggers again, Chrome's entered anew (" + activeProfileNote(st) + "). The key didn't reach the page."
 }
 

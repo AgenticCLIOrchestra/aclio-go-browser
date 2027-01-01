@@ -149,14 +149,14 @@ func toggleScreenCurtain(a *announcer, repeats int) string {
 		return "NVDA's screen curtain warning dialog is already open: NVDA read it again, and as a second press Yes now enables the screen curtain until it is disabled (No doesn't). The key didn't reach the page."
 	}
 	if repeats >= 2 && c.msg != "" {
-		sayNVDA(a, c.msg)
+		messageNVDA(a, c.msg)
 		return "NVDA said the screen curtain's last outcome again (a third press and later only repeat it); nothing changed, and the key didn't reach the page."
 	}
 	if running && repeats == 0 {
 		disableCurtain(a, st)
 		st.curtainConf.enabled = false // disable(persist=True)
 		c.msg = tr(a, curtainDisabled)
-		sayNVDA(a, c.msg)
+		messageNVDA(a, c.msg)
 		return "NVDA turned its screen curtain off (the screen would show again; nothing on the page changes). The key didn't reach the page."
 	}
 	if repeats > 1 {
@@ -194,7 +194,7 @@ func enableCurtain(a *announcer, running bool) string {
 		}
 	}
 	c.msg = tr(a, msg)
-	sayNVDA(a, c.msg)
+	messageNVDA(a, c.msg)
 	return "NVDA turned its screen curtain " + what + "; the screen would be black, but nothing on the page changes. The key didn't reach the page."
 }
 
@@ -243,11 +243,11 @@ func reportScreenCurtainState(a *announcer) {
 	st := a.nvda
 	switch {
 	case st.curtain.running && !st.curtainConf.enabled:
-		sayNVDA(a, tr(a, curtainTemporary))
+		messageNVDA(a, tr(a, curtainTemporary))
 	case st.curtain.running:
-		sayNVDA(a, tr(a, curtainEnabled))
+		messageNVDA(a, tr(a, curtainEnabled))
 	default:
-		sayNVDA(a, tr(a, curtainDisabled))
+		messageNVDA(a, tr(a, curtainDisabled))
 	}
 }
 

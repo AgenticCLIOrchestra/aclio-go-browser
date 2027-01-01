@@ -277,11 +277,11 @@ func tableMoveKey(a *announcer, buf *vbuf, move tableMove, axis tableAxis) strin
 	st := a.nvda
 	found, _, sel, edge, ok := findCell(buf, st, move, axis)
 	if !ok {
-		sayNVDA(a, tr(a, "Not in a table cell"))
+		messageNVDA(a, tr(a, "Not in a table cell"))
 		return "The reading cursor isn't in a table cell: nothing moved."
 	}
 	if edge {
-		sayNVDA(a, tr(a, "Edge of table"))
+		messageNVDA(a, tr(a, "Edge of table"))
 		if found.table == 0 {
 			return "NVDA is at the edge of the table and couldn't find the cell it started from: nothing moved."
 		}
@@ -308,11 +308,11 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 	}
 	cell, _, _, edge, ok := findCell(buf, st, move, axis)
 	if !ok {
-		sayNVDA(a, tr(a, "Not in a table cell"))
+		messageNVDA(a, tr(a, "Not in a table cell"))
 		return "The reading cursor isn't in a table cell: nothing was read."
 	}
 	if edge {
-		sayNVDA(a, tr(a, "Edge of table"))
+		messageNVDA(a, tr(a, "Edge of table"))
 		if cell.table == 0 {
 			return "NVDA couldn't find the cell to start from: nothing was read."
 		}

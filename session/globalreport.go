@@ -75,9 +75,9 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	if script == "reportActiveConfigurationProfile" {
 		// config.conf.profiles[-1].name: the profile being edited.
 		if name := editedProfileName(st); name != "" {
-			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "{profileName} configuration profile active", map[string]string{"profileName": name}))
+			messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "{profileName} configuration profile active", map[string]string{"profileName": name}))
 		} else {
-			sayNVDA(a, tr(a, "normal configuration profile active"))
+			messageNVDA(a, tr(a, "normal configuration profile active"))
 		}
 		return reported, nil
 	}
@@ -167,7 +167,7 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	case "activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog":
 		if modalBoxOpen(st) {
 			// blockAction.when(MODAL_DIALOG_OPEN).
-			sayNVDA(a, tr(a, modalBlocked))
+			messageNVDA(a, tr(a, modalBlocked))
 			return "NVDA did nothing: one of its message boxes waits for an answer first. The key didn't reach the page.", nil
 		}
 		buf, err := vbufFor(a)
@@ -178,7 +178,7 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	case "activateSpeechSymbolsDialog":
 		if modalBoxOpen(st) {
 			// blockAction.when(MODAL_DIALOG_OPEN).
-			sayNVDA(a, tr(a, modalBlocked))
+			messageNVDA(a, tr(a, modalBlocked))
 			return "NVDA did nothing: one of its message boxes waits for an answer first. The key didn't reach the page.", nil
 		}
 		buf, err := vbufFor(a)
@@ -189,7 +189,7 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	case "activateInputGesturesDialog":
 		if modalBoxOpen(st) {
 			// blockAction.when(MODAL_DIALOG_OPEN).
-			sayNVDA(a, tr(a, modalBlocked))
+			messageNVDA(a, tr(a, modalBlocked))
 			return "NVDA did nothing: one of its message boxes waits for an answer first. The key didn't reach the page.", nil
 		}
 		buf, err := vbufFor(a)
@@ -226,7 +226,7 @@ func sayObjectLocation(a *announcer, id string) error {
 		return err
 	}
 	if !r.OK {
-		sayNVDA(a, tr(a, "No location information"))
+		messageNVDA(a, tr(a, "No location information"))
 		return nil
 	}
 	sayNVDA(a, objectEdges(localeOf(a), r))
@@ -248,7 +248,7 @@ func sayNavigatorLocation(a *announcer, st *nvdaState) error {
 		n = full.nodes[n].parent
 	}
 	if n < 0 {
-		sayNVDA(a, tr(a, "No location information"))
+		messageNVDA(a, tr(a, "No location information"))
 		return nil
 	}
 	id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup)
@@ -268,7 +268,7 @@ func sayFocusLocation(a *announcer) error {
 			return err
 		}
 		if !r.OK {
-			sayNVDA(a, tr(a, "No location information"))
+			messageNVDA(a, tr(a, "No location information"))
 			return nil
 		}
 		sayNVDA(a, objectEdges(localeOf(a), r))
@@ -309,7 +309,7 @@ func symbolReplacement(a *announcer, char, code string, repeats int) (shown bool
 	replacement := spellName(symLoc, settingsOf(a), char)
 	loc := localeOf(a)
 	if replacement == char {
-		sayNVDA(a, tr(a, "No symbol replacement"))
+		messageNVDA(a, tr(a, "No symbol replacement"))
 		return false
 	}
 	if repeats == 0 {
