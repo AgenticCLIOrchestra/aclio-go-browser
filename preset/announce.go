@@ -1052,7 +1052,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 		}
 		var prevCtx []ContextItem
 		if prev != nil {
-			prevCtx = voFocusContext(prev)
+			prevCtx = voWithDescriptionLists(voFocusContext(prev), voOwnDescriptionList(prev))
 		}
 		// A menu's or list box's active descendant is VoiceOver's focus,
 		// the menu or list box a container entered (voDescendantFocus).
@@ -1068,6 +1068,9 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 			// VoiceOver says nothing of the tree or of anything in it as
 			// focus moves to one of its items.
 			ctx = ctx[:tree]
+			ctx = voWithDescriptionLists(ctx, nil)
+		} else {
+			ctx = voWithDescriptionLists(ctx, voOwnDescriptionList(cur))
 		}
 		entered := enteredContext(ctx, prevCtx)
 		// Of the groups entered, only the innermost is said
@@ -1107,7 +1110,7 @@ func announce(cur, prev *FocusedElement, cursor []ContextItem, w wording) []stri
 				trail = append(appendNonEmpty(nil, c.Name, word), trail...)
 			default:
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
-					listSizeVoiceOver(c.Role, c.ListItems), sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
+					listSizeVoiceOver(c), sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
 			}
 		}
 		trail = append(trail, voLandmarkWords(cur.Context, cursor, w)...)
@@ -1266,7 +1269,7 @@ func voControlledPopupWords(p *ContextItem, w wording) []string {
 	if word == "" {
 		return nil
 	}
-	return appendNonEmpty(nil, word, p.Name, listSizeVoiceOver(p.Role, p.ListItems))
+	return appendNonEmpty(nil, word, p.Name, listSizeVoiceOver(*p))
 }
 
 // voSelectedChildWords is what VoiceOver says of e, an editable combo box's
@@ -2542,12 +2545,18 @@ func isSplitterControl(e element) bool {
 // medium-low confidence. A list box says its count of options the same way
 // when it is known: the session gives it only for the list box of a popup
 // Chrome draws (a datalist's suggestions, a time picker's column; see
-// voPopupRow), low confidence.
-func listSizeVoiceOver(role string, items int) string {
-	if (role != "list" && role != "listbox") || items < 1 {
+// voPopupRow), low confidence. A description list (a <dl>, Chromium's
+// DescriptionList with no ARIA role) says its count of terms and
+// definitions after "definition list": TetraLogical records it "with X
+// items", worded here as a list's count ("definition list", "4 items");
+// the session counts every item, not its terms alone (the session's
+// voListItemCount), low confidence.
+func listSizeVoiceOver(c ContextItem) string {
+	dl := c.Role == "" && c.ChromeRole == "DescriptionList"
+	if (c.Role != "list" && c.Role != "listbox" && !dl) || c.ListItems < 1 {
 		return ""
 	}
-	return plural(items, "item", "items")
+	return plural(c.ListItems, "item", "items")
 }
 
 // voDescendantFocus reports whether VoiceOver's focus, fe focused, is fe's
@@ -2608,6 +2617,47 @@ func voFocusContext(fe *FocusedElement) []ContextItem {
 		return ctx
 	}
 	return append(ctx, ad.Context...)
+}
+
+// voWithDescriptionLists is ctx, VoiceOver's focus context, with the <dl>s
+// its items are right inside (ContextItem.VoiceOverDescriptionList) put
+// before them, and own, the <dl> right around the focus itself, last: a
+// <dl> has no ARIA role, so the session's context leaves it out, but
+// Chromium gives it to VoiceOver as an AXList (with the role description
+// "definition list"), a container focus enters, said with its count as a
+// list is ("definition list", "4 items"; listSizeVoiceOver). ctx itself is
+// left as it is.
+func voWithDescriptionLists(ctx []ContextItem, own *ContextItem) []ContextItem {
+	n := 0
+	for _, c := range ctx {
+		if c.VoiceOverDescriptionList != nil {
+			n++
+		}
+	}
+	if n == 0 && own == nil {
+		return ctx
+	}
+	out := make([]ContextItem, 0, len(ctx)+n+1)
+	for _, c := range ctx {
+		if d := c.VoiceOverDescriptionList; d != nil {
+			out = append(out, *d)
+		}
+		out = append(out, c)
+	}
+	if own != nil {
+		out = append(out, *own)
+	}
+	return out
+}
+
+// voOwnDescriptionList is the <dl> right around fe, VoiceOver's focus
+// (FocusedElement.VoiceOverDescriptionList), nil when there is none or
+// VoiceOver's focus is fe's active descendant (voDescendantFocus).
+func voOwnDescriptionList(fe *FocusedElement) *ContextItem {
+	if fe == nil || voDescendantFocus(fe) {
+		return nil
+	}
+	return fe.VoiceOverDescriptionList
 }
 
 // voMenuAfterItem are the roles of the containers VoiceOver with Chrome
@@ -2917,6 +2967,11 @@ func contextRoleWord(c ContextItem, w wording) string {
 	if voRunRoles[c.Role] && c.Role != "mark" {
 		return ""
 	}
+	if c.Role == "" && c.ChromeRole == "DescriptionList" {
+		// A <dl> focus enters (voWithDescriptionLists): Chromium's word,
+		// as the VoiceOver cursor says it.
+		return w.chromeRoles[c.ChromeRole]
+	}
 	if word, ok := heardRoleWord(c.Role, c.ChromeRole, VoiceOverHeardName(c.ChromeRole, c.Name, c.NameFrom, c.State.DescriptionFrom)); ok {
 		return w.heardWord(word)
 	}
@@ -3000,8 +3055,13 @@ func enteredContext(cur, prev []ContextItem) []ContextItem {
 }
 
 // sameContext reports whether a and b have the same role, name and
-// description.
+// description, and for a <dl> (ChromeRole DescriptionList, no role) the same
+// NodeID: each <dl> is its own list to VoiceOver.
 func sameContext(a, b ContextItem) bool {
+	if a.Role == "" && b.Role == "" && a.ChromeRole == "DescriptionList" && b.ChromeRole == "DescriptionList" && a.NodeID != b.NodeID {
+		// Each <dl> is its own list to VoiceOver.
+		return false
+	}
 	return a.Role == b.Role && a.Name == b.Name && a.Description == b.Description
 }
 

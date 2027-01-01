@@ -3991,16 +3991,28 @@ func voImageSkipped(t *voTree, n voNode) bool {
 }
 
 // voListItemCount is how many list items list n has, its nested lists'
-// apart.
+// apart. A description list (a <dl>, Chromium's DescriptionList) counts its
+// terms (<dt>, role term) and definitions (<dd>, role definition), those in
+// a <div> wrapper too: the items the cursor steps through in it.
+// TetraLogical's VoiceOver with Chrome results say a <dl> "with X items"
+// but not whether X counts its terms alone or every item
+// (https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html,
+// macOS 15.5, Chrome 139). Chromium gives VoiceOver a <dl> as an AXList
+// whose children are its <dt>s and <dd>s, so every item is counted. Low
+// confidence: the alternative is its terms alone (TetraLogical's dt row
+// numbers a term "out of the overall number of dt elements").
 func voListItemCount(t *voTree, n int) int {
+	dl := t.nodes[n].role == "DescriptionList"
 	count := 0
 	var walk func(int)
 	walk = func(i int) {
 		for _, c := range t.nodes[i].children {
 			switch nd := t.nodes[c]; {
-			case nd.role == "listitem" && !nd.ignored:
+			case nd.ignored:
+				walk(c)
+			case dl && (nd.role == "term" || nd.role == "definition"), !dl && nd.role == "listitem":
 				count++
-			case nd.role == "list" && !nd.ignored:
+			case nd.role == "list" || nd.role == "DescriptionList":
 			default:
 				walk(c)
 			}
@@ -4010,10 +4022,11 @@ func voListItemCount(t *voTree, n int) int {
 	return count
 }
 
-// listSizes gives each list in ctx (with backendDOMNodeIds ids) its count of
-// list items (voListItemCount, as the VoiceOver cursor counts a list
-// group's), which VoiceOver says as focus enters it
-// (preset.ContextItem.ListItems); left 0 when it can't be read.
+// listSizes gives each list in ctx (with backendDOMNodeIds ids), and each
+// <dl> its items are in (descriptionListSize), its count of list items
+// (voListItemCount, as the VoiceOver cursor counts a list group's), which
+// VoiceOver says as focus enters it (preset.ContextItem.ListItems); left 0
+// when it can't be read.
 func listSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	if len(ids) != len(ctx) {
 		return
@@ -4022,6 +4035,17 @@ func listSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 		if ctx[i].Role == "list" && ids[i] != 0 {
 			ctx[i].ListItems = listItemCountOf(s, ids[i])
 		}
+		descriptionListSize(s, ctx[i].VoiceOverDescriptionList)
+	}
+}
+
+// descriptionListSize gives dl, a <dl> VoiceOver's focus is inside
+// (preset.ContextItem.VoiceOverDescriptionList), its count of terms and
+// definitions (voListItemCount), which VoiceOver says after "definition
+// list" as focus enters it; left 0 when it can't be read.
+func descriptionListSize(s playwright.CDPSession, dl *preset.ContextItem) {
+	if dl != nil && dl.NodeID != 0 {
+		dl.ListItems = listItemCountOf(s, dl.NodeID)
 	}
 }
 
@@ -4081,7 +4105,7 @@ const listChangedJS = `function() {
   // Whether any item's rendering changed since the last call (an item not
   // seen before counts), keeping each item's now.
   let toggled = false;
-  for (const r of t.querySelectorAll('li, [role=listitem]')) {
+  for (const r of t.querySelectorAll('` + listItemSelector + `')) {
     const shown = r.getClientRects().length > 0 && getComputedStyle(r).visibility === 'visible';
     if (t.__aclioListRendered.get(r) !== shown) toggled = true;
     t.__aclioListRendered.set(r, shown);
@@ -4091,10 +4115,14 @@ const listChangedJS = `function() {
   return changed;
 }`
 
+// listItemSelector is the items listChangedJS watches: a list's items, and
+// a description list's terms and definitions (voListItemCount).
+const listItemSelector = "li, [role=listitem], dt, dd, [role=term], [role=definition]"
+
 // dialogChangedJS is listChangedJS for a dialog: any element inside it
 // being shown or hidden counts, under its own property names.
 var dialogChangedJS = strings.NewReplacer(
-	"li, [role=listitem]", "*",
+	listItemSelector, "*",
 	"__aclioList", "__aclioDialog",
 ).Replace(listChangedJS)
 
@@ -5435,7 +5463,7 @@ func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *pre
 	if with != nil {
 		with(obj, fe)
 	}
-	fe.Context, fe.ActiveDescendant = nil, nil
+	fe.Context, fe.ActiveDescendant, fe.VoiceOverDescriptionList = nil, nil, nil
 	return fe
 }
 
@@ -5528,7 +5556,7 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	if before != nil {
 		words = voCursorAnnounce(a, fe, &preset.FocusedElement{TableCell: before})
 	}
-	if node.role == "list" && voTreeKind(t, n) == voGroup {
+	if (node.role == "list" || node.role == "DescriptionList") && voTreeKind(t, n) == voGroup {
 		words = append(words, voItemCount(voListItemCount(t, n)))
 	}
 	if node.role == "Iframe" && (fe.Name == nil || strings.TrimSpace(*fe.Name) == "") {
@@ -7906,7 +7934,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	}
 	item := *voImageFocused(a, fe) // Chrome's image annotation (voimage.go)
-	item.Context = nil
+	item.Context, item.VoiceOverDescriptionList = nil, nil
 	return voAnnounce(a, &item, nil), nil
 }
 

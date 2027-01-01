@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.462.0] - 2027-01-01
+
+### Added
+- VoiceOver says a description list's (`<dl>`'s) count of items after "definition list", worded as a list's ("1 item", "4 items"): TetraLogical's VoiceOver results (https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html, macOS 15.5, Chrome 139) have it "definition list" in Chrome, "with X items".
+  - The VoiceOver cursor landing on it as a group says "definition list", "4 items".
+  - Focus entering it (Tab to a link in a `<dd>`, or to a focusable `<dt>`) says "definition list", "4 items" before what it holds, once. Before, VoiceOver said nothing of the `<dl>` on focus entry: it has no ARIA role, so it isn't in the focus context. The session now hangs it on the context item inside it (`ContextItem.VoiceOverDescriptionList`, or `FocusedElement.VoiceOverDescriptionList` when nothing is between), neither in the JSON, and only VoiceOver's focus speech reads it.
+- The count is its terms (`dt`, role term) and definitions (`dd`, role definition), those wrapped in a `<div>` too, not a nested list's: the items the cursor steps through in it (`voListItemCount`). Confidence is low. TetraLogical doesn't say whether X counts the terms alone or every item, and its `dt` row numbers a term "out of the overall number of `dt` elements". Chromium gives VoiceOver a `<dl>` as an AXList whose children are its `dt`s and `dd`s, so every item is counted; the alternative is the terms alone. "with" isn't said, as for a list (low confidence).
+- The count is cached as a list's is, and `listChangedJS` now also watches a `<dl>`'s `dt`, `dd`, `[role=term]` and `[role=definition]` items for being shown or hidden (the dialog and tree watches built from it are unchanged).
+- Terms keep their "1 of 2", definitions no position. NVDA is unchanged: its speech reads neither the new `<dl>` nor its count.
+- The README's VoiceOver cursor and Focus moved sections describe it.
+- Tests: `TestAnnounceRoles` and `TestAnnounceContextDiff` (focus entering a `<dl>`, within it, from a term to a definition, a named one, a focused `<dt>`, NVDA unchanged), `TestAXContext` (the `<dl>` on the item inside it, or the node's own), the `voListItemCount` cases in `session/voiceover_test.go`, and the new `TestE2EVoiceOverDescriptionListFocus` (Tab into a `<dl>`, within it, back after a term is hidden by CSS). `TestE2EVoiceOverListMarkers` now expects "definition list", "4 items" at its `<dl>`.
+
 ## [0.461.0] - 2027-01-01
 
 ### Added
@@ -6587,6 +6599,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.462.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.461.0...v0.462.0
 [0.461.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.460.0...v0.461.0
 [0.460.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.459.0...v0.460.0
 [0.459.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.458.0...v0.459.0

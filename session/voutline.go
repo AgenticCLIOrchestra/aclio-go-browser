@@ -105,7 +105,7 @@ var treeRowCache = struct {
 // rows (role treeitem or row, a <tr>) for being shown or hidden, under its
 // own property names.
 var treeChangedJS = strings.NewReplacer(
-	"li, [role=listitem]", "[role=treeitem], [role=row], tr",
+	listItemSelector, "[role=treeitem], [role=row], tr",
 	"__aclioList", "__aclioTree",
 ).Replace(listChangedJS)
 

@@ -2148,10 +2148,11 @@ func TestE2EVoiceOverListMarkers(t *testing.T) {
 		{"VO+ArrowRight", []string{"2.", "Peel", "2 of 2"}},
 		{"VO+ArrowRight", []string{"vertical splitter", onPage("vertical splitter")}},
 		{"VO+ArrowRight", []string{"End"}},
-		// A <dl>'s terms say their number among its terms (TetraLogical:
-		// "the current dt list item number out of the overall number of dt
-		// elements is also announced"); its definitions don't.
-		{"VO+ArrowRight", []string{"definition list", onPage("definition list"), dlHint}},
+		// A <dl> says its count of terms and definitions (TetraLogical:
+		// "with X items"); its terms say their number among its terms
+		// ("the current dt list item number out of the overall number of
+		// dt elements is also announced"); its definitions don't.
+		{"VO+ArrowRight", []string{"definition list", "4 items", onPage("definition list"), dlHint}},
 		{"VO+Shift+ArrowDown", []string{"(sound: interact)", "Apple", "term", "1 of 2", onIn("term", "definition list")}},
 		{"VO+ArrowRight", []string{"Red", "definition", onIn("definition", "definition list")}},
 		{"VO+ArrowRight", []string{"Pear", "term", "2 of 2", onIn("term", "definition list")}},
@@ -2173,6 +2174,42 @@ func TestE2EVoiceOverListMarkers(t *testing.T) {
 	a.mu.Unlock()
 	if want := []string{"bullet Apples", "bullet Pears", "1. Wash", "2. Peel", "End", "Apple", "Red", "Pear", "Green"}; !reflect.DeepEqual(items, want) {
 		t.Errorf("Item Chooser %q, want %q", items, want)
+	}
+}
+
+// Focus entering a <dl> says "definition list" and its count of terms and
+// definitions (those in a <div> too, not a nested list's) before what it
+// enters, once: moving on within it says neither. An item hidden by CSS
+// leaves the count. NVDA's speech has no such count.
+func TestE2EVoiceOverDescriptionListFocus(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Fruit</title>
+<style>.gone { display: none }</style>
+<button>Before</button>
+<dl><dt id="apple">Apple</dt><dd><a href="/red">Red</a></dd>
+<div><dt>Pear</dt><dd><a href="/green">Green</a><dl><dt>Kind</dt><dd>Conference</dd></dl></dd></div></dl>
+<button>After</button>`), "/")
+	browseStep(t, b, js(`document.querySelector('button').focus()`))
+	for _, c := range []struct {
+		step action.Action
+		want []string
+	}{
+		{press("Tab"), []string{"definition list", "4 items", "definition", "link", "Red"}},
+		{press("Tab"), []string{"link", "Green"}},
+		{press("Tab"), []string{"After", "button"}},
+		{js(`document.getElementById('apple').className = 'gone'`), nil},
+		{press("Shift+Tab"), []string{"definition list", "3 items", "definition", "link", "Green"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, c.step)
+		if c.want == nil {
+			continue
+		}
+		if vo = withoutVOHint(vo); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%v: VoiceOver %q, want %q", c.step.Data, vo, c.want)
+		}
+		if slices.Contains(nvda, "4 items") || slices.Contains(nvda, "3 items") {
+			t.Errorf("%v: NVDA %q has VoiceOver's count", c.step.Data, nvda)
+		}
 	}
 }
 
