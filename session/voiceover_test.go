@@ -11,6 +11,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 func TestParseKeyVoiceOver(t *testing.T) {
@@ -3688,5 +3689,96 @@ func TestVoHelpSoundsList(t *testing.T) {
 		if seen[s] {
 			t.Errorf("Sounds Help lists NVDA's %q", s)
 		}
+	}
+}
+
+// menuOpenedCDP answers, for voMenuOpened, the reads of the one element it
+// has: a menu named Actions (backendDOMNodeId 20); any other read gives
+// nothing.
+type menuOpenedCDP struct{ playwright.CDPSession }
+
+func (menuOpenedCDP) Send(method string, params map[string]any) (any, error) {
+	switch method {
+	case "DOM.resolveNode":
+		if params["backendNodeId"] == 20 {
+			return map[string]any{"object": map[string]any{"objectId": "menu"}}, nil
+		}
+	case "Runtime.callFunctionOn":
+		if params["objectId"] == "menu" && params["functionDeclaration"] == focusedElementJS {
+			return map[string]any{"result": map[string]any{"value": map[string]any{"role": "menu", "name": "Actions"}}}, nil
+		}
+	case "Accessibility.getPartialAXTree":
+		if params["objectId"] == "menu" && params["fetchRelatives"] == false {
+			return map[string]any{"nodes": []any{map[string]any{
+				"nodeId": "3", "backendDOMNodeId": 20,
+				"role": map[string]any{"type": "role", "value": "menu"},
+				"name": map[string]any{"value": "Actions"},
+			}}}, nil
+		}
+	}
+	return map[string]any{}, nil // nothing more to read
+}
+
+// AXMenuOpened (a menu shown without focus, menustart.go) moves the
+// VoiceOver cursor onto the menu and says it as the cursor says a menu, in
+// VoiceOver's feed alone, its hint waiting for the pause, cutting off what
+// VoiceOver was still saying in the batch; focus stays as it was. A menu the
+// tree doesn't reach (pruned around an aria-modal dialog) gives nothing.
+func TestVoMenuOpened(t *testing.T) {
+	menuTree := func() *voTree {
+		menu := voAXNode("3", "menu", false, "Actions", "4", "5")
+		menu.BackendNodeID = 20
+		button := voAXNode("2", "button", false, "Open", "2t")
+		button.BackendNodeID = 10
+		first := voAXNode("4", "menuitem", false, "Copy", "4t")
+		first.BackendNodeID = 21
+		return voTreeOf([]cdpAXNode{
+			voAXNode("1", "RootWebArea", true, "Menus", "2", "3"),
+			button, menu, first,
+			voAXNode("5", "menuitem", false, "Paste", "5t"),
+			voAXNode("2t", "StaticText", true, "Open"),
+			voAXNode("4t", "StaticText", true, "Copy"),
+			voAXNode("5t", "StaticText", true, "Paste"),
+		})
+	}
+	focused := &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Open"), NodeID: 10}
+	a := &announcer{vo: &voState{}, cdp: menuOpenedCDP{}, last: focused, batching: true}
+	a.said = []preset.Announcement{{Text: "Open", VoiceOver: true, NVDA: true}, {Text: "button", VoiceOver: true}}
+	cur := voCursorOf(a)
+	cur.item, cur.backend, cur.focus = "2", 10, 10
+	tr := menuTree()
+	tr.locale = voLocaleOf(a) // as buildVoTree sets it
+	voMenuOpened(a, tr, 20)
+	if cur.item != "3" || cur.backend != 20 || cur.focus != 0 {
+		t.Errorf("cursor item %q backend %d focus %d, want the menu (3, 20) and no focus to follow", cur.item, cur.backend, cur.focus)
+	}
+	if got, want := preset.VoiceOverSaid(a.said[2:]), []string{"Actions", "menu"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver said %q, want %q", got, want)
+	}
+	if got := preset.NVDASaid(a.said[2:]); len(got) != 0 {
+		t.Errorf("NVDA said %q, want nothing", got)
+	}
+	for i, it := range a.said {
+		if want := i < 2; it.VoiceOverCutOff != want {
+			t.Errorf("%q: VoiceOver cut off %v, want %v", it.Text, it.VoiceOverCutOff, want)
+		}
+	}
+	if want := []string{"You are currently on a menu.", "To enter this menu, press Control-Option-Shift-Down Arrow."}; !reflect.DeepEqual(a.hint, want) {
+		t.Errorf("hint %q, want %q", a.hint, want)
+	}
+	if a.last != focused || voFocused(a) != focused {
+		t.Errorf("focus moved: last %+v", a.last)
+	}
+
+	// The menu pruned from VoiceOver's tree (outside the active aria-modal
+	// dialog, here the button): nothing said, the cursor where it was.
+	b := &announcer{vo: &voState{}, cdp: menuOpenedCDP{}, batching: true}
+	bc := voCursorOf(b)
+	bc.item, bc.backend = "2", 10
+	pruned := menuTree()
+	voConfineTree(pruned, pruned.byBackend[10])
+	voMenuOpened(b, pruned, 20)
+	if len(b.said) != 0 || b.hint != nil || bc.item != "2" {
+		t.Errorf("menu outside the modal dialog: said %+v, hint %q, cursor on %q", b.said, b.hint, bc.item)
 	}
 }

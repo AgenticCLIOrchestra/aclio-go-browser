@@ -37,10 +37,34 @@ import (
 // button back while NVDA's focus is still on the menu, and says nothing
 // otherwise.
 //
-// Asleep, NVDA says and does nothing for a menuStart. VoiceOver hears none
-// of it: its focus stays the page's (voFocused), as it last heard of it
-// (a.voLast), and changes to that element while NVDA's focus is on the
-// menu are VoiceOver's alone (voChangeHeld).
+// Asleep, NVDA says and does nothing for a menuStart.
+//
+// VoiceOver: Chromium on macOS posts menu-popup-start as
+// kAXMenuOpenedNotification on the menu, and menu-popup-end as
+// kAXMenuClosedNotification on the root document, as WebKit does
+// (BrowserAccessibilityManagerMac::FireGeneratedEvent,
+// https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm).
+// Apple documents nothing of what VoiceOver does with them. A developer
+// report with Safari, whose WebKit posts the same notification
+// (AXObjectCache::handleMenuOpened), says "VoiceOver reacts by moving into
+// the menu" ("You are currently in a menu",
+// https://github.com/ramanacr/star-ng/pull/277), and Electron's fix for a
+// menu created shown (https://github.com/electron/electron/pull/50377,
+// Chromium issue 40794596) treats the notification as what screen readers
+// rely on; nobody recorded it with Chrome. So, medium-low confidence on the
+// cursor move, low on the wording (menuStartVO): on AXMenuOpened, under the
+// rule NVDA's menuStart follows (no focus event of its batch went to a menu
+// or menu item), VoiceOver's cursor moves onto the menu and says it as the
+// cursor says a menu (its name, "menu"), cutting off what VoiceOver was
+// still saying, as any item the cursor lands on, with the item's hint after
+// the pause. Keyboard focus stays where it was, and VoiceOver's focus is the
+// page's (voFocused), as it last heard of it (a.voLast); changes to that
+// element while NVDA's focus is on the menu are VoiceOver's alone
+// (voChangeHeld). It doesn't depend on NVDA (absent, asleep, or behind one
+// of its windows). A menu behind the active aria-modal dialog is pruned from
+// what Chromium on macOS gives VoiceOver (livemodal.go): nothing. On
+// AXMenuClosed VoiceOver says nothing: the cursor keeps to its rules for
+// content removed under it.
 
 // menuEntry is a menu entry from the page (announcerJS): the menu (its id
 // in the page's batches) shown or hidden, whether focus moved in the same
@@ -87,6 +111,9 @@ func menuChanged(a *announcer, src queueSource, data string, inFrame func(*prese
 		return
 	}
 	if m.Shown {
+		// VoiceOver first: the focus of the batch (a.last) as NVDA's check
+		// has it, before menuStartNVDA makes the menu NVDA's focus.
+		menuStartVO(a, src, m)
 		menuStartNVDA(a, src, m, inFrame)
 	} else {
 		menuEndNVDA(a, src, m, inFrame)
@@ -119,6 +146,57 @@ func menuStartNVDA(a *announcer, src queueSource, m menuEntry, inFrame func(*pre
 	inFrame(fe)
 	focusNVDA(a, fe)
 	a.nvdaMenu = fe
+}
+
+// menuStartVO is VoiceOver's AXMenuOpened for menu m, shown: its cursor
+// moves onto the menu and says it (see above; medium-low confidence).
+func menuStartVO(a *announcer, src queueSource, m menuEntry) {
+	if a.page == nil || a.cdp == nil {
+		return
+	}
+	// Focus went to a menu or menu item in the batch: the same rule as
+	// NVDA's (Chromium fires the event either way; VoiceOver is taken to
+	// stay with the focus speech, as NVDA does).
+	if m.Moved && a.last != nil && preset.NVDAMenuFocus(a.last) {
+		return
+	}
+	obj := liveNodeObject(a, src, m.ID)
+	if obj == "" {
+		return
+	}
+	fe, err := focusedOf(a.cdp, obj)
+	if err != nil || fe == nil || fe.NodeID == 0 || !preset.NVDAMenuPopup(fe) {
+		return // gone, or hidden again, by now
+	}
+	t, err := buildVoTree(a) // pruned to the active aria-modal dialog
+	if err != nil || t.root < 0 {
+		return
+	}
+	voMenuOpened(a, t, fe.NodeID)
+}
+
+// voMenuOpened moves a's VoiceOver cursor onto the menu of backendDOMNodeId
+// id in t and says it, as the cursor says an item it lands on, cutting off
+// what VoiceOver was still saying in the batch, its hint waiting for the
+// pause. Focus is left as it is. Nothing when the menu is no item of t
+// (pruned around an aria-modal dialog, or inside an item read as one).
+func voMenuOpened(a *announcer, t *voTree, id int) {
+	n, ok := t.byBackend[id]
+	if !ok {
+		return
+	}
+	if item, _ := voLocate(t, n); item != n {
+		return
+	}
+	cur := voCursorOf(a)
+	cutOffVO(a, a.batchFrom, len(a.said)) // the cursor landing on another item
+	cur.window = nil                      // back into the page from Chrome's window (vowindow.go)
+	voLeaveAlert(a)                       // and from a notification alert (voalert.go)
+	voSetItem(cur, t, n)
+	cur.focus = 0 // the menu, not the element focus moved to earlier in the batch
+	cur.cell = voCellPlace(a, t, n)
+	voSayItem(a, t, n, voSpeak(a, t, n))
+	noteItemHint(a, voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, voElement(a, t, n))))
 }
 
 // menuEndNVDA is processFakeFocusWinEvent and _fakeFocus for a menu hidden:
