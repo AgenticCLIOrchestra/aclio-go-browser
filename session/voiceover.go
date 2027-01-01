@@ -4718,6 +4718,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if !t.flatGroups && voLandmarkNode(t, n) {
 			return "The VoiceOver cursor is on a landmark, which VoiceOver reads through without interacting: VO+ArrowRight goes on into its items, then stops on its end (\"end of …\") after the last; VO+Shift+ArrowRight steps over it. "
 		}
+		if !t.flatGroups && voListEndNode(t, n) {
+			return "The VoiceOver cursor is on a list, which VoiceOver reads through without interacting: VO+ArrowRight goes on into its items, then stops on its end (\"end of list\") after the last; VO+Shift+ArrowRight steps over it. "
+		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
 	if plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && len(stack) > 0 && voMathInteracting(t, stack[len(stack)-1]) {

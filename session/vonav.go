@@ -300,7 +300,7 @@ func voWalkStops(t *voTree, all []int) []voWalkStop {
 			continue
 		}
 		for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
-			if walked[p] && voGroupEndNode(t, p) && (i+1 == len(all) || !voUnder(t, all[i+1], p)) {
+			if walked[p] && (i+1 == len(all) || !voUnder(t, all[i+1], p)) && voGroupEndNode(t, p) {
 				out = append(out, voWalkStop{n: p, end: true})
 			}
 		}
