@@ -114,7 +114,7 @@ func sayAllDropped(st *nvdaState, fromScript bool) bool {
 	case preset.NVDASpeechOff, preset.NVDASpeechBeeps:
 		return true
 	case preset.NVDASpeechOnDemand:
-		return !fromScript
+		return !fromScript && modeOf(st) != action.NVDAModeInputHelp && !st.underInputHelp
 	}
 	return false
 }

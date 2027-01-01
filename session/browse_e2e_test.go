@@ -717,6 +717,15 @@ func TestE2EInputHelp(t *testing.T) {
 	if browseStep(t, b, press("NVDA+1")); NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+1 after the load: mode %q, want browse", NVDAMode(b))
 	}
+
+	// With speech on demand input help lets everything through too: the
+	// page load's say all is read as well.
+	b.nvda.speech = preset.NVDASpeechOnDemand
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
+	nvda, _, _ = browseStep(t, b, js(`setTimeout(() => { location.href = '/doc' }, 50)`), wait)
+	if len(nvda) < 2 {
+		t.Errorf("on demand, page navigating in input help: NVDA %q, want the title and say all lines", nvda)
+	}
 }
 
 // Review mode reads with NVDA's review cursor and its numpad keys, without
