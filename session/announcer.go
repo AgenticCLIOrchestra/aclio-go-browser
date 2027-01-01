@@ -2230,6 +2230,8 @@ func processLocked(a *announcer) {
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
 				if background {
 					holdBackgroundFocus(a) // NVDA doesn't hear the document gain focus (see nvdawindow.go)
+				} else if a.voTabOff {
+					tabOffNVDA(a) // the address bar, not the document (TakeFocus)
 				} else {
 					lineRead = focusLostNVDA(a)
 				}

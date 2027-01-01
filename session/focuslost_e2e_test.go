@@ -241,12 +241,13 @@ func TestE2EFocusLostDialogClosed(t *testing.T) {
 // presses key, which runs off the page's end. VoiceOver says Chrome's address
 // bar, which Chromium's TakeFocus moves focus to (tabOffVO): "Address and
 // search bar", the address, "edit text", the address, "selected", not the
-// web area. NVDA's feed is as before VoiceOver said it: nothing in browse
-// mode, "<title> document" in focus mode. Only the speech is simulated (the
-// cursor stays, focus stays in the page); the next key press (key
-// again) goes back into the page, to the control next (again), as Chrome's
-// Tab from the address bar does.
-func tabOffPage(t *testing.T, page, title, key, again string) {
+// web area. NVDA says the address bar too, as on Control+L (tabOffNVDA):
+// "Address and search bar", "edit", "selected <address>", in browse mode and
+// focus mode alike, not "<title> document". Only the speech is simulated (the
+// cursor stays, focus stays in the page, NVDA's mode too); the next key press
+// (key again) goes back into the page, to the control next (again), as
+// Chrome's Tab from the address bar does.
+func tabOffPage(t *testing.T, page, key, again string) {
 	t.Helper()
 	for _, mode := range []action.NVDAMode{action.NVDAModeBrowse, action.NVDAModeFocus} {
 		srv := pageServer(t, page)
@@ -259,14 +260,7 @@ func tabOffPage(t *testing.T, page, title, key, again string) {
 		if want := []string{"Address and search bar", url, "edit text", url, "selected"}; !reflect.DeepEqual(vo, want) {
 			t.Errorf("%s mode, %s off the page: VoiceOver %q, want %q", mode, key, vo, want)
 		}
-		var want []string
-		if mode == action.NVDAModeFocus {
-			want = []string{title, "document"}
-		}
-		if len(nvda) == 0 && len(want) == 0 {
-			nvda = nil
-		}
-		if !reflect.DeepEqual(nvda, want) {
+		if want := []string{"Address and search bar", "edit", "selected " + url}; !reflect.DeepEqual(nvda, want) {
 			t.Errorf("%s mode, %s off the page: NVDA %q, want %q", mode, key, nvda, want)
 		}
 		if got := NVDAMode(b); got != mode {
@@ -285,14 +279,14 @@ func tabOffPage(t *testing.T, page, title, key, again string) {
 // Tab off the page's last control hands focus to Chrome's address bar.
 func TestE2EFocusLostTabOffEnd(t *testing.T) {
 	e2e(t)
-	tabOffPage(t, `<!doctype html><html lang="en"><head><title>Tab end</title></head><body><h1>Top</h1><button>A</button></body></html>`, "Tab end", "Tab", "A")
+	tabOffPage(t, `<!doctype html><html lang="en"><head><title>Tab end</title></head><body><h1>Top</h1><button>A</button></body></html>`, "Tab", "A")
 }
 
 // A button in a disabled fieldset can't take focus, so Tab from the last real
 // control still runs off the page's end.
 func TestE2EFocusLostTabOffEndFieldset(t *testing.T) {
 	e2e(t)
-	tabOffPage(t, `<!doctype html><html lang="en"><head><title>FS</title></head><body><h1>Top</h1><button id="a">A</button><fieldset disabled><button>Off</button></fieldset></body></html>`, "FS", "Tab", "A")
+	tabOffPage(t, `<!doctype html><html lang="en"><head><title>FS</title></head><body><h1>Top</h1><button id="a">A</button><fieldset disabled><button>Off</button></fieldset></body></html>`, "Tab", "A")
 }
 
 // Shift+Tab off the page's first control hands focus to Chrome's address bar
@@ -300,7 +294,7 @@ func TestE2EFocusLostTabOffEndFieldset(t *testing.T) {
 // control.
 func TestE2EFocusLostShiftTabOffStart(t *testing.T) {
 	e2e(t)
-	tabOffPage(t, `<!doctype html><html lang="en"><head><title>Tab start</title></head><body><h1>Top</h1><button>A</button><p>Mid</p><button>B</button></body></html>`, "Tab start", "Shift+Tab", "B")
+	tabOffPage(t, `<!doctype html><html lang="en"><head><title>Tab start</title></head><body><h1>Top</h1><button>A</button><p>Mid</p><button>B</button></body></html>`, "Shift+Tab", "B")
 }
 
 // A Tab onto a control that removes itself later stays in the page: the web

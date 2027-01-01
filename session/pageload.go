@@ -811,8 +811,8 @@ func focusLostVO(a *announcer, lostID int) {
 // (sayChromeFieldVO): "Address and search bar", the address, "edit text",
 // then the address and "selected". Read from Chromium's source, not
 // recorded: medium confidence. The web area's speech (focusLostVO) isn't
-// said. Only VoiceOver's speech is simulated: focus stays in the page
-// (st.omnibox unset), so NVDA's feed and key routing stay as they were.
+// said; NVDA's side is tabOffNVDA. Only the speech is simulated: focus
+// stays in the page (st.omnibox unset), so key routing stays as it was.
 // Typing, Enter, Command+L and Escape after it still act on the page, and
 // VoiceOver's cursor stays where it was (not moved into Chrome's window,
 // vowindow.go); only the next Tab reaches the page's first element, as
@@ -824,6 +824,36 @@ func tabOffVO(a *announcer) {
 	jd := &jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL())), focus: jsField}
 	jsSelectAll(jd, true)
 	sayChromeFieldVO(a, jd) // a throwaway field: Chrome's address bar isn't focused in the simulation
+}
+
+// tabOffNVDA is NVDA on the same Tab (Shift+Tab) off the page's end
+// (tabOffVO): on Windows too the view FocusManager::AdvanceFocus reaches is
+// the address bar, the toolbar buttons taking focus only by Alt+Shift+T or
+// F6, all of it selected. Its gainFocus leaves the browse mode document, so
+// NVDA says the address bar as a focus change, in browse mode and in focus
+// mode alike, as focusOmnibox has it (sayJSDialogControl): "Address and
+// search bar", "edit", "selected <address>"; not the document
+// (focusLostNVDA). Asleep it says nothing; awake, the focus event forgets
+// the control Alt+ArrowDown expanded. Only the speech is simulated: focus
+// stays in the page (st.omnibox unset), NVDA's mode unchanged, so the next
+// Tab reaches the page's first element, as Chrome's Tab from the address
+// bar does.
+func tabOffNVDA(a *announcer) {
+	if a.nvda == nil || a.cdp == nil || a.page == nil {
+		return
+	}
+	if modeOf(a.nvda) != action.NVDAModeSleep {
+		a.nvda.expandedControl = 0
+	}
+	from := len(a.said)
+	jd := &jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL())), focus: jsField}
+	jsSelectAll(jd, true)
+	sayJSDialogControl(a, jd) // a throwaway field: Chrome's address bar isn't focused in the simulation
+	if !a.batching || len(a.said) == from {
+		return
+	}
+	cutExpiredFocusNVDA(a, nil) // every element focus left
+	a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: -1})
 }
 
 // voPageSummary is VoiceOver's webpage summary of the page titled title

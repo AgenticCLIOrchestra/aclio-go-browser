@@ -730,10 +730,12 @@ Tab on the page's last control (or Shift+Tab on its first) runs off the
 page: in Chrome focus moves to its address bar, all of it selected, and VoiceOver
 says it, as on Command+L: "Address and search bar", the
 page's address, "edit text", then the address and "selected", not the page
-(read from Chromium's source, not recorded: medium confidence). Only that speech is
-simulated: focus stays in the page and VoiceOver's cursor stays where it was, so typing, Enter, Command+L and
-Escape after it still act on the page, not on an address bar. NVDA's speech for this case is unchanged ("<title>
-document" in focus mode, nothing in browse mode), and the next Tab (Shift+Tab)
+(read from Chromium's source, not recorded: medium confidence). NVDA says the
+address bar too, as on Control+L, in browse mode and focus mode alike:
+"Address and search bar", "edit", then "selected" and the address. This is
+not "<title> document": focus was not lost, and it is no finding. Only that speech is
+simulated: focus stays in the page, NVDA's mode doesn't change and VoiceOver's cursor stays where it was, so typing, Enter, Command+L and
+Escape after it still act on the page, not on an address bar. The next Tab (Shift+Tab)
 goes back into the page, to its first (last) control, as from Chrome's
 address bar.
 
