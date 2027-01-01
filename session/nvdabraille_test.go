@@ -340,19 +340,47 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	}
 	// Input help: described, the scroll keys still scrolling.
 	nvdaKey(b, "NVDA+1")
+	// Each is brailled as a message first (_handleInputHelp): the
+	// gesture's displayName (BrailleDisplayGesture's id and cells, a
+	// braille keyboard gesture's dots), two tabs, the description.
 	if res := press("braille:routing2"); !strings.Contains(res, "described") || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"Routes the cursor to or activates the object under this braille cell"}) {
 		t.Errorf("input help, routing: %q, NVDA %q", res, preset.NVDASaid(a.said))
+	}
+	if got, want := nvdaBrailleShownNow(a), []string{"routing2\t\tRoutes the cursor to or"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("input help, routing: shown %q, want %q", got, want)
 	}
 	if press("braille:dots1+2"); !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"dot 1 2", "Inputs braille dots via the braille keyboard"}) {
 		t.Errorf("input help, dots: NVDA %q", preset.NVDASaid(a.said))
 	}
+	if got, want := nvdaBrailleShownNow(a), []string{"dot 1 2\t\tInputs braille dots via the"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("input help, dots: shown %q, want %q", got, want)
+	}
+	// The simulation's stand-ins for bk:dot7, bk:dot8 and both, and a
+	// zero-padded cell number, are named as NVDA names them.
+	for key, prefix := range map[string]string{
+		"braille:enter":                "dot 8\t\t",
+		"braille:eraseLastCell":        "dot 7\t\t",
+		"braille:translate":            "dot 7 8\t\t",
+		"braille:routing02+routing005": "multiRouting2+5\t\t",
+	} {
+		press(key)
+		if got := nvdaBrailleShownNow(a); len(got) != 1 || !strings.HasPrefix(got[0], prefix) {
+			t.Errorf("input help, %s: shown %q, want prefix %q", key, got, prefix)
+		}
+	}
 	if res := press("braille:scrollBack"); strings.Contains(res, "described") {
 		t.Errorf("input help, scrollBack (bypassInputHelp): %q", res)
 	}
-	for key, doc := range map[string]string{"braille:reportFormatting2": "Reports formatting info for the text under this braille cell",
-		"braille:routing2+routing5": "Selects the text from the first up to the last braille cell"} {
-		if res := press(key); !strings.Contains(res, "described") || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{doc}) {
+	for key, want := range map[string][2]string{
+		"braille:reportFormatting2": {"Reports formatting info for the text under this braille cell", "reportFormatting2\t\tReports formatting"},
+		"braille:routing2+routing5": {"Selects the text from the first up to the last braille cell", "multiRouting2+5\t\tSelects the text from"},
+		"braille:nextLine":          {"Moves the braille display to the next line", "nextLine\t\tMoves the braille display to"},
+	} {
+		if res := press(key); !strings.Contains(res, "described") || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{want[0]}) {
 			t.Errorf("input help, %s: %q, NVDA %q", key, res, preset.NVDASaid(a.said))
+		}
+		if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, []string{want[1]}) {
+			t.Errorf("input help, %s: shown %q, want %q", key, got, []string{want[1]})
 		}
 	}
 	// The toggles still run (bypassInputHelp).
@@ -1073,6 +1101,17 @@ func TestNVDABrailleUIMessages(t *testing.T) {
 	check("input help on", func() { enterInputHelp(a, st) },
 		// Spoken with speech's "plus"; the display's first window.
 		[]string{"input help on. Press NVDA plus 1 again to turn it off."}, []string{"input help on. Press NVDA+1 again to"})
+	// Input help's key descriptions (_handleInputHelp): the display name,
+	// the character when it is reported and the description, joined with
+	// two tabs, brailled before the speech.
+	st.before, st.noDoc = action.NVDAModeBrowse, false
+	check("input help, h", func() { inputHelpKey(a, st, key{base: "h"}, key{base: "h"}, false, false) },
+		[]string{"h", "moves to the next heading"}, []string{"h\t\tmoves to the next heading"})
+	st.before = action.NVDAModeFocus
+	check("input help, shift+1", func() { inputHelpKey(a, st, key{base: "!"}, key{base: "!"}, false, false) },
+		[]string{"shift plus 1", "bang"}, []string{"shift+1\t\t!"}) // braille has the raw texts
+	check("input help, NVDA+1", func() { inputHelpKey(a, st, key{base: "1", nvda: true}, key{base: "1", nvda: true}, false, false) },
+		[]string{"NVDA plus 1", "input help off"}, []string{"NVDA+1", "input help off"}) // the key name, then the script's message replacing it
 	check("input help off", func() { leaveInputHelp(a, st) }, []string{"input help off"}, []string{"input help off"})
 	check("triggers disabled", func() { toggleProfileTriggers(a, st) },
 		[]string{"Configuration profile triggers disabled"}, []string{"Configuration profile triggers disabled"})
@@ -1096,4 +1135,39 @@ func TestNVDABrailleUIMessages(t *testing.T) {
 	check("display off", func() { leaveInputHelp(a, st) }, []string{"input help off"}, nil)
 	check("display off, copy", func() { messageBrailleNVDA(a, "Copied to clipboard: abc", "Copied: abc") }, []string{"Copied to clipboard: abc"}, nil)
 	check("display off, review", func() { reviewMessageNVDA(a, "Bottom") }, []string{"Bottom"}, nil)
+	st.before = action.NVDAModeBrowse
+	check("display off, input help", func() { inputHelpKey(a, st, key{base: "h"}, key{base: "h"}, false, false) },
+		[]string{"h", "moves to the next heading"}, nil)
+}
+
+// Input help brails a touch gesture as it does a key (_handleInputHelp):
+// the gesture's displayName, two tabs, its script's description, before
+// the speech, which is unchanged. A hover is only logged: nothing shown.
+func TestNVDABrailleInputHelpTouch(t *testing.T) {
+	b, a := nvdaBrailleTestBrowser()
+	a.nvda.settings.TouchScreen, a.nvda.settings.TouchEnabled = true, true
+	if err := setNVDAMode(b, action.NVDAModeFocus); err != nil {
+		t.Fatal(err)
+	}
+	if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeInputHelp {
+		t.Fatalf("NVDA+1: handled %v, mode %q", handled, NVDAMode(b))
+	}
+	a.said = nil
+	res, err := nvdaTouchGesture(b, action.NVDATouchFlickRight, nil, "")
+	if err != nil || res == nil || !strings.Contains(*res, "described this touch gesture") {
+		t.Fatalf("flick right: %v, %v", res, err)
+	}
+	if got, want := preset.NVDASaid(a.said), []string{"flick right", "Moves to the next object in a flattened view of the object navigation hierarchy"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("flick right: NVDA said %q, want %q", got, want)
+	}
+	if got, want := nvdaBrailleShownNow(a), []string{"flick right\t\tMoves to the next object in"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("flick right: shown %q, want %q", got, want)
+	}
+	a.said = nil
+	if res, err := nvdaTouchGesture(b, action.NVDATouchHover, &action.Point{X: 1, Y: 1}, ""); err != nil || res == nil {
+		t.Fatalf("hover: %v, %v", res, err)
+	}
+	if len(a.said) != 0 {
+		t.Errorf("hover: said %+v, want nothing", a.said)
+	}
 }

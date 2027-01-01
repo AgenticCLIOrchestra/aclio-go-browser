@@ -465,6 +465,42 @@ func TestInputHelp(t *testing.T) {
 		t.Errorf("input help changed settings: %+v", s)
 	}
 	b.nvda.settings.Gestures = nil
+	// With the braille display on, each key is brailled first as a message
+	// (_handleInputHelp's brailleItems): its raw display name, the
+	// character when it is spoken, the description, joined with two tabs;
+	// the speech is unchanged. NVDA+1 brailles its name, which "input help
+	// off" replaces.
+	SetNVDABraille(b, true)
+	for _, c := range []struct {
+		key         string
+		said, shown []string
+	}{
+		{"Shift+1", []string{"shift plus 1", "bang"}, []string{"shift+1\t\t!"}},
+		{"Shift+H", []string{"shift plus h", "(higher pitch)", "H"}, []string{"shift+h\t\tH"}},
+		{"[", []string{"left bracket"}, []string{"["}}, // the character sounds as the name: not brailled either
+		{"NVDA+F7", []string{"NVDA plus f 7", "Lists various types of elements in this document"}, []string{"NVDA+f7\t\tLists various types of elements"}},
+		{"NVDA+1", []string{"NVDA plus 1", "input help off"}, []string{"NVDA+1", "input help off"}},
+	} {
+		b.announcer.said = nil
+		b.nvda.keyCount++
+		nvdaKey(b, c.key)
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, c.said) {
+			t.Errorf("%s with braille: NVDA said %q, want %q", c.key, got, c.said)
+		}
+		if got := nvdaBrailleShownNow(b.announcer); !reflect.DeepEqual(got, c.shown) {
+			t.Errorf("%s with braille: shown %q, want %q", c.key, got, c.shown)
+		}
+	}
+	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+		t.Fatal(err)
+	}
+	nvdaKey(b, "NVDA+1")
+	b.announcer.said = nil
+	nvdaKey(b, "h")
+	if got, want := nvdaBrailleShownNow(b.announcer), []string{"h\t\tmoves to the next heading"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("h with braille: shown %q, want %q", got, want)
+	}
+	SetNVDABraille(b, false)
 	// Setting another mode turns it off.
 	b.announcer.said = nil
 	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil || NVDAMode(b) != action.NVDAModeBrowse {
@@ -521,6 +557,19 @@ func TestInputHelpFocus(t *testing.T) {
 		if NVDAMode(b) != action.NVDAModeInputHelp || b.nvda.before != c.under {
 			t.Errorf("%s: mode %q over %q, want input help over %q", c.name, NVDAMode(b), b.nvda.before, c.under)
 		}
+		// A key then is described, and brailled, in the mode under input
+		// help: h is a quick navigation key in browse mode alone.
+		SetNVDABraille(b, true)
+		b.announcer.said = nil
+		nvdaKey(b, "h")
+		wantShown := []string{"h"}
+		if c.under == action.NVDAModeBrowse {
+			wantShown = []string{"h\t\tmoves to the next heading"}
+		}
+		if got := nvdaBrailleShownNow(b.announcer); !reflect.DeepEqual(got, wantShown) {
+			t.Errorf("%s: h in input help: shown %q, want %q", c.name, got, wantShown)
+		}
+		SetNVDABraille(b, false)
 		if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != c.after {
 			t.Errorf("%s: NVDA+1 again: handled %v, mode %q, want %q", c.name, handled, NVDAMode(b), c.after)
 		}
@@ -1003,5 +1052,16 @@ func TestInputHelpFocusOnDemand(t *testing.T) {
 	}
 	if b.nvda.underInputHelp || NVDAMode(b) != action.NVDAModeInputHelp {
 		t.Errorf("mode %q, underInputHelp %v", NVDAMode(b), b.nvda.underInputHelp)
+	}
+	// Speech on demand doesn't keep input help's braille message off the
+	// display, nor its speech.
+	SetNVDABraille(b, true)
+	b.announcer.said = nil
+	nvdaKey(b, "h")
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"h", "moves to the next heading"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on demand, h in input help: NVDA said %q, want %q", got, want)
+	}
+	if got, want := nvdaBrailleShownNow(b.announcer), []string{"h\t\tmoves to the next heading"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on demand, h in input help: shown %q, want %q", got, want)
 	}
 }

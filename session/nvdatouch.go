@@ -521,8 +521,12 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 			return msg("NVDA's input help doesn't report a hover: nothing happened.")
 		}
 		onDemand(st, func() {
+			doc := nvdaTouchDoc(localeOf(a), script)
+			// _handleInputHelp's braille message before its speech: the
+			// gesture's displayName, then its script's description.
+			nvdaBrailleMessage(a, inputHelpBraille(name, "", doc))
 			sayNVDASymbolsAll(a, name)
-			if doc := nvdaTouchDoc(localeOf(a), script); doc != "" {
+			if doc != "" {
 				sayNVDA(a, doc)
 			}
 		})

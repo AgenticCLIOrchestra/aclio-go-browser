@@ -1256,7 +1256,7 @@ keys have none there, so only their name). It covers all of NVDA's keyboard comm
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
 the simulation doesn't perform (NVDA's other settings dialogs, such as its braille display selection, NVDA+Control+A, ...). In the laptop layout it
 describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("num Lock numpad 8", its label "numLock numpad 8" through the builtin dictionary, then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
-`nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. Input help catches keys alone (NVDA reads `inputCore.manager.isInputHelpActive` only for keys and speech): a focus change or a page load the page makes is handled in the mode under it, as without input help (browse mode's wording and its switch to focus mode for a field; a load's sound, title and say all), and NVDA+1 then goes back to the mode that left. `Review` puts the review cursor (see
+`nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. With NVDA's braille display on (`Preset.NVDABraille`), each key input help describes is first shown as a braille message (`_handleInputHelp`'s `braille.handler.message`, before the speech, timed out and dismissed as any message): its name, the character when it is spoken and the description, as they are (not as speech processes symbols), joined with two tabs: H in browse mode shows "h\t\tmoves to the next heading", "!" in focus mode "shift+1\t\t!", Shift+Z in browse mode "shift+z" alone. NVDA+1 to leave shows its name ("NVDA+1"), which its "input help off" then replaces. NVDA's "Input help: gesture …" log line (`log.info`) isn't written to the simulated log. Input help catches keys alone (NVDA reads `inputCore.manager.isInputHelpActive` only for keys and speech): a focus change or a page load the page makes is handled in the mode under it, as without input help (browse mode's wording and its switch to focus mode for a field; a load's sound, title and say all), and NVDA+1 then goes back to the mode that left. `Review` puts the review cursor (see
 below) in document review (NVDA says "Document review"; VoiceOver is unaffected); other keys do what they did in the mode
 NVDA was in (browse mode's quick navigation, say, or keys reaching the page). Setting another mode leaves it, the
 review cursor staying in document review. `Native selection` is browse mode with NVDA's
@@ -2179,7 +2179,9 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     default, only the sound plays: nothing is shown), braille's, the magnifier's and the configuration's keys'
     messages ("Braille tethered to focus", "Configuration saved"), and NVDA's other messages: "Single letter
     navigation off/on", "Native app selection mode enabled/disabled", "Not in a container", "No next paragraph",
-    "input help on…" / "input help off", "speak command keys on/off", "Symbol level …", "Speak typed characters/words
+    "input help on…" / "input help off", input help's key descriptions (each key's name, the character when it is
+    spoken and the description, joined with two tabs, before the speech: "h\t\tmoves to the next heading"; NVDA+1's name
+    before "input help off"; braille display keys' and touch gestures' too, `_handleInputHelp`), "speak command keys on/off", "Symbol level …", "Speak typed characters/words
     …", "Nothing to copy", "Refreshed", "No selection", "No location information", "No shortcut key", "No caret",
     "No formatting information", "Not in a table cell", "Edge of table", "Configuration profile triggers
     enabled/disabled", the content recognition's, the math's, the mouse keys', the screen curtain's and the synth
@@ -2288,7 +2290,10 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     (`DisplayModelTextInfo.updateSelection` raises `NotImplementedError`): "Unable to
     select text in this control" (each a message, `ui.message`). A rich text editor's selection by routing keys isn't
     simulated. In input help
-    (NVDA+1) each says its `globalCommands` description, the scroll keys still scrolling (`bypassInputHelp`). Asleep
+    (NVDA+1) each says its `globalCommands` description, first showing it as a message after the gesture's name and two
+    tabs (`BrailleDisplayGesture.displayName`, its id and its cells: "routing2\t\tRoutes the cursor to or activates …",
+    "multiRouting2+5", "reportFormatting2", "nextLine"; a braille keyboard gesture's "dot 1 2" or "space"), the scroll
+    keys still scrolling (`bypassInputHelp`). Asleep
     they do nothing; braille gestures aren't counted as keys for messages (`keyboardHandler.keyCounter`).
   - The braille keyboard's modifier toggles (`SCRCAT_KBEMU`, "Emulated system keyboard keys"): `braille:toggleShift`,
     `braille:toggleControl`, `braille:toggleAlt`, `braille:toggleWindows` (the left Windows key),
@@ -5980,7 +5985,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 
   A gesture nothing binds in the mode does nothing. Input help says the gesture's name ("3 finger tap", "2 finger
   flick right", "double tap", "flick right then left", "left edge flick right") and its script's description, and
-  runs nothing; hovering isn't reported. With Speak command keys on, the name is said before the script runs. A
+  runs nothing, showing both first on NVDA's braille display as a message, joined with two tabs ("flick right\t\tMoves
+  to the next object in …", as keys are); hovering isn't reported. With Speak command keys on, the name is said before the script runs. A
   gesture cuts NVDA's speech off, hovers excepted; sleep mode drops every gesture. With `TouchScreen` on the Browse
   Mode panel's Touch navigation elements list is enabled and the settings dialog lists the **Touch Interaction**
   category after the Add-on Store (`TouchInteractionPanel`; 21 categories, "Touch Interaction 19 of 21"): "Enable

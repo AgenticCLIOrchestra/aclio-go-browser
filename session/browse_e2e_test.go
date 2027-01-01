@@ -650,7 +650,23 @@ func TestE2EInputHelp(t *testing.T) {
 			t.Errorf("focus mode input help, %s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
 	}
-	browseStep(t, b, press("NVDA+1"))
+	// With NVDA's braille display on, each is brailled first, as a message
+	// (_handleInputHelp's brailleItems), the speech unchanged; NVDA+1
+	// brailles its name, then "input help off".
+	SetNVDABraille(b, true)
+	for _, c := range []struct {
+		key         string
+		said, shown []string
+	}{
+		{"!", []string{"shift plus 1", "bang"}, []string{"shift+1\t\t!"}},
+		{"Shift+H", []string{"shift plus h", "(higher pitch)", "H"}, []string{"shift+h\t\tH"}},
+		{"NVDA+1", []string{"NVDA plus 1", "input help off"}, []string{"NVDA+1", "input help off"}},
+	} {
+		if _, shown, _, nvda, _ := nvdaBrailleStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.said) || !reflect.DeepEqual(shown, c.shown) {
+			t.Errorf("focus mode input help with braille, %s: NVDA %q, braille %q; want %q, %q", c.key, nvda, shown, c.said, c.shown)
+		}
+	}
+	SetNVDABraille(b, false)
 	if keys() != "" {
 		t.Errorf("keys reached the page: %q", keys())
 	}

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.462.4] - 2027-01-01
+
+### Fixed
+- With NVDA's braille display on (`Preset.NVDABraille`), input help (NVDA+1) now brailles each key it describes, as `inputCore.py`'s `_handleInputHelp` does. Before the speech, `braille.handler.message` gets the key's display name, then the character it would type when input help speaks it (the same case-folded test), then the script's description when there is one, joined with two tabs. The texts are raw, not symbol-processed: H in browse mode shows "h\t\tmoves to the next heading", and "!" (Shift+1) in focus mode with no command shows "shift+1\t\t!". The message times out and is dismissed (by a routing key, or by the next thing shown after a key) as any other `ui.message`. Before, input help only spoke, and the display kept the old line.
+- NVDA+1 leaving input help now brailles its name ("NVDA+1") first, and its "input help off" replaces it, as `toggleInputHelp` runs after `_handleInputHelp`'s message.
+- Braille display keys described in input help get a message too, with the gesture's `displayName`: `BrailleDisplayGesture`'s id and cells ("routing2\t\tRoutes the cursor to or activates the object under this braille cell", "multiRouting2+5", "reportFormatting2", "nextLine") or a braille keyboard gesture's "dot 1 2" / "space". So do touch gestures ("flick right\t\tMoves to the next object in a flattened view of the object navigation hierarchy"). A hover still shows nothing.
+- `sayInputHelpCharacter` is now `inputHelpCharacterOf`, which reports whether the character is reported, and `sayInputHelpChar`.
+- Input help now names `braille:enter`, `braille:eraseLastCell` and `braille:translate` "dot 8", "dot 7" and "dot 7 8" instead of "space", as `BrailleInputGesture._makeDisplayText` does (`braille/input/gesture.py:63-76`), in speech as well as braille, with the display on or off.
+- Unchanged, except for those three key names: speech, VoiceOver (its braille included), and everything with the display off. NVDA's "Input help: gesture …" `log.info` line still isn't written to the simulated log (the Log Viewer / View log), because the simulation has no table of NVDA's script names and locations to word it from.
+- README: the input help paragraph under "NVDA's mode", the braille "Messages (`braille.handler.message`)" list, the braille display keys' and the touch gestures' input help describe it.
+- Tests: `TestNVDABrailleUIMessages` (H, Shift+1, NVDA+1, display off), `TestNVDABrailleWindowKeys` (the display keys' messages), the new `TestNVDABrailleInputHelpTouch`, `TestInputHelp`, `TestInputHelpFocus` and `TestInputHelpFocusOnDemand` (the message in the mode under input help, with speech on demand too), `TestE2EInputHelp` and `TestE2ENVDABrailleOutput` (the messages in both modes, NVDA+1, a routing key dismissing one)
+
 ## [0.462.3] - 2027-01-01
 
 ### Fixed
@@ -6623,6 +6635,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.462.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.3...v0.462.4
 [0.462.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.2...v0.462.3
 [0.462.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.1...v0.462.2
 [0.462.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.0...v0.462.1
