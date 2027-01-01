@@ -158,6 +158,22 @@ func TestE2ENVDABrailleOutput(t *testing.T) {
 	}
 	step(press("NVDA+Space"), []string{"Focus mode"})
 	step(press("NVDA+Space"), []string{"Browse mode"})
+	// Input help (NVDA+1) brailles each key it describes as a message
+	// before speaking it (_handleInputHelp's brailleItems): the key's
+	// name, the character when it is spoken and the description, joined
+	// with two tabs. NVDA+1 to leave brailles its name, which "input help
+	// off" replaces; a routing key dismisses it as any message.
+	step(press("NVDA+1"), []string{"input help on. Press NVDA+1 again to"})
+	step(press("h"), []string{"h\t\tmoves to the next heading"})
+	step(press("NVDA+1"), []string{"NVDA+1", "input help off"})
+	step(press("NVDA+Space"), []string{"Focus mode"})
+	step(press("NVDA+1"), []string{"input help on. Press NVDA+1 again to"})
+	step(press("Shift+1"), []string{"shift+1\t\t!"})
+	step(press("NVDA+1"), []string{"NVDA+1", "input help off"})
+	if _, _, _, nvda, results := nvdaBrailleStep(t, on, press("braille:routing1")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "dismissed the braille message") {
+		t.Errorf("a routing key on input help's message: NVDA %q, results %q", nvda, results)
+	}
+	step(press("NVDA+Space"), []string{"Browse mode"})
 	// Show messages Disabled: none is shown, NVDA saying them all the same.
 	quiet.BrailleShowMessages = preset.NVDABrailleMessagesDisabled
 	for _, b := range []*Browser{off, on} {

@@ -278,15 +278,15 @@ func nvdaBrailleKey(b *Browser, s string) (bool, *string, error) {
 		return msg("NVDA's braille mode is speech output (NVDA+Alt+T): its display shows NVDA's speech, which isn't simulated, so " + s + " did nothing.")
 	case mode == action.NVDAModeInputHelp && !nvdaBrailleBypassesInputHelp(script):
 		onDemand(st, func() {
+			doc := tr(a, nvdaBrailleScriptDocs[script])
+			// _handleInputHelp's braille message before its speech: the
+			// gesture's displayName, then its script's description.
+			nvdaBrailleMessage(a, inputHelpBraille(nvdaBrailleGestureName(a, s, script, arg), "", doc))
 			switch script {
 			case nvdaBrailleDots, nvdaBrailleEraseLastCell, nvdaBrailleEnter, nvdaBrailleTranslate:
-				name := tr(a, "space")
-				if arg != 0 {
-					name = tr(a, "dot") + " " + nvdaBrailleDotNumbers(arg)
-				}
-				sayNVDA(a, name) // the braille keyboard gesture's displayName
+				sayNVDA(a, nvdaBrailleGestureName(a, s, script, arg)) // the braille keyboard gesture's displayName
 			}
-			sayNVDA(a, tr(a, nvdaBrailleScriptDocs[script]))
+			sayNVDA(a, doc)
 		})
 		a.mu.Unlock()
 		return msg("NVDA input help described this braille display key instead of performing it: nothing happened.")
@@ -1164,4 +1164,45 @@ func nvdaBrailleToFocusKey(a *announcer) (string, error) {
 		nvdaBrailleFocusFrom(a, a.last, nil)
 	}
 	return "NVDA's braille display went back to the focus: it shows " + nvdaBrailleShown(a) + ". Nothing was said.", nil
+}
+
+// nvdaBrailleDisplayGestureIDs are the display's gesture ids (written after
+// "braille:" in any case), by their lower-case name: how the
+// simulated display's driver names its keys.
+var nvdaBrailleDisplayGestureIDs = map[string]string{
+	"scrollback": "scrollBack", "scrollforward": "scrollForward",
+	"previousline": "previousLine", "nextline": "nextLine", "tofocus": "toFocus",
+}
+
+// nvdaBrailleGestureName is the displayName of display key s (its script
+// and arg as nvdaBrailleKeyOf gives them), as input help names it: a
+// braille keyboard gesture's "space" or "dot 1 2"
+// (BrailleInputGesture._makeDisplayText); else the display gesture's id,
+// with its cells' numbers after it for a cell-addressed one
+// (BrailleDisplayGesture._get_displayName: "routing5", "multiRouting3+9",
+// "reportFormatting5").
+func nvdaBrailleGestureName(a *announcer, s string, script nvdaBrailleScript, arg int) string {
+	name := strings.ToLower(strings.TrimSpace(s[len(nvdaBrailleKeyPrefix):]))
+	switch script {
+	case nvdaBrailleDots, nvdaBrailleEraseLastCell, nvdaBrailleEnter, nvdaBrailleTranslate:
+		if arg == 0 {
+			return tr(a, "space")
+		}
+		return tr(a, "dot") + " " + nvdaBrailleDotNumbers(arg)
+	case nvdaBrailleRouteTo:
+		return "routing" + strconv.Itoa(arg)
+	case nvdaBrailleReportFormatting:
+		return "reportFormatting" + strconv.Itoa(arg)
+	case nvdaBrailleSelectRange:
+		// multiRouting's cellIndexes, in the order pressed.
+		var cells []string
+		for _, part := range strings.Split(name, "+") {
+			cells = append(cells, strings.TrimPrefix(part, "routing"))
+		}
+		return "multiRouting" + strings.Join(cells, "+")
+	}
+	if id, ok := nvdaBrailleDisplayGestureIDs[name]; ok {
+		return id
+	}
+	return name
 }

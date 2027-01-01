@@ -47,8 +47,10 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 // "shift plus comma"), then the character it would type, if the key has no
 // script and the character sounds different from the name, then the
 // description of the command bound to it in the mode NVDA was in, if any,
-// at the user's level (speakMessage). Nothing else happens, except for
-// NVDA+1, which turns input help off.
+// at the user's level (speakMessage). Before the speech, the name, the
+// character when it is spoken and the description are brailled as a
+// message (inputHelpBraille). Nothing else happens, except for NVDA+1,
+// which turns input help off.
 //
 // pressed is the key as pressed, k as its keyboard layout reads it (the
 // desktop key of a laptop key's command); unbound is set for a key the
@@ -64,18 +66,27 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound, passed b
 		}
 		name = nvdalocale.T(localeOf(a), "", keyLabels[pressed.base])
 	}
-	sayNVDASymbolsAll(a, name)
 	if k.nvda && k.base == "1" && !unbound { // "None" (unbound) leaves NVDA+1 no script
+		// toggleInputHelp: no description; the key's name is brailled and
+		// spoken, then the script runs, and its "input help off" message
+		// replaces the name on the display.
+		nvdaBrailleMessage(a, name)
+		sayNVDASymbolsAll(a, name)
 		leaveInputHelp(a, st)
 		return "NVDA turned input help off."
 	}
 	doc, script := inputHelpDoc(a, st, pressed, k, unbound)
+	var c inputHelpChar
 	if !script {
 		// KeyboardInputGesture._get_inputHelpCharacter: none for a key with
 		// a script (its command's behaviour is kept) or an NVDA modifier
 		// (inputHelpCharacter has none for one).
-		sayInputHelpCharacter(a, name, inputHelpCharacter(pressed))
+		c = inputHelpCharacterOf(a, name, inputHelpCharacter(pressed))
 	}
+	// braille.handler.message before any speech, with the raw texts.
+	nvdaBrailleMessage(a, inputHelpBraille(name, c.c, doc))
+	sayNVDASymbolsAll(a, name)
+	c.say(a)
 	if doc != "" {
 		sayNVDA(a, doc)
 	}
@@ -136,14 +147,41 @@ func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (st
 	return "", trapped
 }
 
-// sayInputHelpCharacter says character c (none for "") after key name name,
-// as _handleInputHelp does: only when the two, as spoken and case-folded,
-// sound different; spelled (speakSpelling, so a capital is "cap H" with
-// SayCapForCapitals) when it is whitespace or one upper-case letter
-// (_shouldSpellInputHelpCharacter), else spoken at symbol level all.
-func sayInputHelpCharacter(a *announcer, name, c string) {
+// inputHelpBraille is the braille message input help shows for a gesture
+// before speaking it (_handleInputHelp's brailleItems): its display name,
+// then the character it would type when that is reported (c, "" for none)
+// and its script's description (doc, "" for none), joined with two tabs.
+// They are the raw texts, not speech's symbol-processed ones.
+func inputHelpBraille(name, c, doc string) string {
+	items := []string{name}
+	if c != "" {
+		items = append(items, c)
+	}
+	if doc != "" {
+		items = append(items, doc)
+	}
+	return strings.Join(items, "\t\t")
+}
+
+// inputHelpChar is the character input help reports after a key's name
+// (_handleInputHelp's reportInputHelpCharacter): c ("" when none is
+// reported), spoken spelled (spelled, speakSpelling's speech) or at symbol
+// level all.
+type inputHelpChar struct {
+	c       string
+	spell   bool
+	spelled []string
+}
+
+// inputHelpCharacterOf is character c (none for "") as input help reports
+// it after key name name, as _handleInputHelp does: only when the two, as
+// spoken and case-folded, sound different; spelled (speakSpelling, so a
+// capital is "cap H" with SayCapForCapitals) when it is whitespace or one
+// upper-case letter (_shouldSpellInputHelpCharacter), else spoken at
+// symbol level all. It is the zero inputHelpChar when none is reported.
+func inputHelpCharacterOf(a *announcer, name, c string) inputHelpChar {
 	if c == "" {
-		return
+		return inputHelpChar{}
 	}
 	r, _ := utf8.DecodeRuneInString(c)
 	spell := strings.TrimSpace(c) == "" || utf8.RuneCountInString(c) == 1 && unicode.IsLetter(r) && unicode.IsUpper(r)
@@ -162,12 +200,19 @@ func sayInputHelpCharacter(a *announcer, name, c string) {
 		said = inputHelpSpeech(a, c, symbolAll)
 	}
 	if inputHelpSpeech(a, name, symbolAll) == said {
-		return
+		return inputHelpChar{}
 	}
-	if spell {
-		sayNVDA(a, spelled...)
-	} else {
-		sayNVDASymbolsAll(a, c)
+	return inputHelpChar{c: c, spell: spell, spelled: spelled}
+}
+
+// say speaks the character, when it is reported.
+func (h inputHelpChar) say(a *announcer) {
+	switch {
+	case h.c == "":
+	case h.spell:
+		sayNVDA(a, h.spelled...)
+	default:
+		sayNVDASymbolsAll(a, h.c)
 	}
 }
 
