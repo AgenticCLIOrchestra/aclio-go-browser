@@ -307,7 +307,8 @@ type voCursor struct {
 	// endOf is the accessibility node id of the landmark, list or table
 	// whose end the cursor is on ("end of <name> <role>", "end of list",
 	// "end of table": VO-Right's stop after its last item with Grouping
-	// behavior Standard; vonav.go), item being that group; any other move of item (voSetItem) clears it.
+	// behavior Standard; vonav.go), item being that group; any other move of
+	// item (voSetItem) clears it.
 	endOf string
 	// context is the containers of the item under it, outermost first, the
 	// item itself last when it is one (its role and name only): set as the

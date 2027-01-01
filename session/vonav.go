@@ -360,7 +360,8 @@ func voGroupEndWords(a *announcer, t *voTree, n int) string {
 }
 
 // voSayGroupEnd puts cur on the end of group n of t (a landmark, a list or a
-// table) and says it, with Mouse pointer Follows taking the pointer to the group.
+// table) and says it, with Mouse pointer Follows taking the pointer to the
+// group.
 // Focus stays where it is, and the end has no hint or help tag (VO+Shift+N
 // and VO+Shift+H say nothing there, see voHintKey).
 func voSayGroupEnd(a *announcer, cur *voCursor, t *voTree, n int) error {

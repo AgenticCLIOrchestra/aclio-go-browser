@@ -677,8 +677,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     ([AppleVis](https://www.applevis.com/comment/165131)): medium-low confidence that Chrome gets the stop (the real
     VoiceOver and Chrome recording of a table, `TestE2EVoiceOverCursorCaptionedTable`, never leaves it), medium for
     the words (`voWords["tableStopEnd"]`). Interacting with a table (VO+Shift+ArrowDown) keeps its boundary sound at
-    its edge. A one-item list has none (not measured), nor have list boxes, menus and trees; navigating by grouping items keeps its own "end of list" inside a list it interacts
-    with. "bookend groups"
+    its edge. A one-item list has none (not measured), nor have list boxes, menus and trees;
+    navigating by grouping items keeps its own "end of list" inside a list it interacts with. "bookend groups"
     ("VoiceOver marks where an area or group starts and ends"), "announce groups" ("announces when you enter or leave
     an area or group") and "ignore groups" ("doesn't identify or announce areas or groups") never stop on a group:
     VO+ArrowRight / VO+ArrowLeft (and VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Home / VO+End) go straight to its
