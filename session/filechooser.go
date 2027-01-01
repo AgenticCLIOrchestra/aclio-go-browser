@@ -166,7 +166,7 @@ func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 		return
 	}
 	g.mu.Lock()
-	if g.page == nil || fc.Page() != g.page || g.dialog != nil || g.chooser != nil || g.color {
+	if g.page == nil || fc.Page() != g.page || g.held() {
 		g.mu.Unlock()
 		dismissFileChooser(fc)
 		return
@@ -560,6 +560,8 @@ func dialogWhat(jd *jsDialog) string {
 			return "the Colors panel" // see colorpanel.go
 		}
 		return "the Color dialog" // see colorchooser.go
+	case printPreviewKind:
+		return "Chrome's print preview" // see printpreview.go
 	}
 	return "the JavaScript dialog"
 }
