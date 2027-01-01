@@ -566,13 +566,22 @@ func jsVOTitle(jd *jsDialog) (title, role string) {
 // jsDialogVOElement is jd's focused control as VoiceOver sees it: as NVDA
 // does (jsDialogElement), but for AppKit's "Go to the folder:" field open
 // over the file chooser (fileChooserGoToElement), which NVDA's Windows
-// dialog hasn't got.
+// dialog hasn't got, and the print preview's Destination box, a native
+// <select> to VoiceOver.
 func jsDialogVOElement(jd *jsDialog) *preset.FocusedElement {
 	var fe *preset.FocusedElement
 	if jd.kind == fileChooserKind && jd.goTo {
 		fe = fileChooserGoToElement(jd)
 	} else {
 		fe = jsDialogElement(jd)
+	}
+	if jd.kind == printPreviewKind && jd.focus == printDestination {
+		// Chrome's print preview (printpreview.go): its Destination box is a
+		// native <select>, which VoiceOver words as a pop-up button. NVDA's
+		// copy leaves the flag off, as NVDA reads it too.
+		c := *fe
+		c.SelectElement = true
+		return &c
 	}
 	if jd.kind != fileChooserKind && jd.kind != colorChooserKind {
 		return fe
@@ -627,12 +636,9 @@ func voiceOverTracks(a *announcer) bool {
 // folder:" field as VoiceOver alone sees it (jsDialogVOElement); and so is
 // the Color dialog (colorchooser.go), as AppKit's "Colors" window, once
 // jd.focus is its control again (not jsField, which isn't among its
-// jsVOItems). Chrome's print preview (printpreview.go) is Windows' alone:
-// VoiceOver says nothing of it.
+// jsVOItems). Chrome's print preview (printpreview.go) is said as a
+// JavaScript dialog is: "Print", "dialog", then its focused control.
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
-	if jd.kind == printPreviewKind {
-		return
-	}
 	cur := jsDialogVOElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
 		jd.voCursor = jsVOFocusItem(jd)
@@ -1093,16 +1099,15 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 // (fileChooserOpen), and on the "File not found" message box's OK closes
 // the box. In the Color dialog (colorchooser.go), focus moving onto a field
 // selects its number (colorFocus), VO+Space on a field focuses it, and OK
-// chooses the colour its fields make.
+// chooses the colour its fields make. In Chrome's print preview
+// (printpreview.go), VO+Space on Print or Cancel closes it, and on
+// Destination focuses it.
 func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
-	if jd.kind == printPreviewKind {
-		// Windows' alone (printpreview.go): VoiceOver says nothing.
-		return "Chrome's print preview is open over the tab and has the keys; VoiceOver hears nothing of it, so the VO key did nothing (VoiceOver said nothing), and it didn't reach the page. Close the print preview first (Escape).", false, false
-	}
 	what := "the JavaScript dialog"
 	chooser := jd.kind == fileChooserKind
 	color := jd.kind == colorChooserKind
-	if chooser || color {
+	preview := jd.kind == printPreviewKind
+	if chooser || color || preview {
 		what = dialogWhat(jd)
 	}
 	a.hint = nil
@@ -1169,6 +1174,17 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			return "VoiceOver pressed Cancel: the Color dialog closed, and the colour input kept its colour.", false, true
 		case color:
 			return fmt.Sprintf("VoiceOver pressed OK: the Color dialog closed, choosing %s.", colorChooserHex(jd)), true, true
+		case preview && it.control == printDestination:
+			if jd.focus != printDestination {
+				jd.focus = printDestination
+				sayJSDialogControl(a, jd)
+				sayJSDialogVO(a, jd)
+			}
+			return fmt.Sprintf("VoiceOver focused the print preview's %s pop-up button (%q); its other options aren't simulated.", printPreviewWords.destination, printPreviewWords.printer), false, false
+		case preview && it.control == jsCancel:
+			return "VoiceOver pressed Cancel: Chrome closed its print preview without printing, and focus went back to the page.", false, true
+		case preview:
+			return "VoiceOver pressed Print: Chrome would print the page now, which isn't simulated (nothing was printed); its print preview closed, and focus went back to the page.", true, true
 		case chooser && jd.goTo:
 			return "VoiceOver's cursor is on the \"Go to the folder:\" field, which has focus: type an artifact's name and press Return to go to it.", false, false
 		case it.control == jsField:

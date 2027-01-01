@@ -71,7 +71,8 @@ import (
 // tab, reserved as Control+T is), Command+Shift+T (the tab closed last again,
 // reserved as Control+Shift+T is), Command+F (the find bar, as Control+F)
 // and Command+G / Command+Shift+G (its next / previous match, as F3 /
-// Shift+F3: chromeui.go), Chrome's documented Mac shortcuts
+// Shift+F3: chromeui.go), Command+P (the print preview, as Control+P:
+// printpreview.go), Chrome's documented Mac shortcuts
 // (support.google.com/chrome/answer/157179), which the page may cancel as
 // it may their Windows keys (not Command+T or Command+Shift+T); and
 // Command+ArrowLeft / ArrowRight (back / forward), its delayed shortcuts,
@@ -122,7 +123,7 @@ const (
 	cmdFocusToolbar                                 // IDC_FOCUS_TOOLBAR: Shift+Alt+T
 	cmdFocusInactivePopup                           // IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY: the Mac's Command+Shift+Option+A
 	cmdCloseWindow                                  // Alt+F4: Windows closes Chrome's window (WM_CLOSE), not simulated
-	cmdPrint                                        // IDC_PRINT: Control+P, Chrome's print preview (printpreview.go)
+	cmdPrint                                        // IDC_PRINT: Control+P, the Mac's Command+P, Chrome's print preview (printpreview.go)
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -348,6 +349,8 @@ func macBrowserKey(k key) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdFind}, true
 		case "g", "keyg":
 			return browserKeyCmd{cmd: cmdFindNext}, true
+		case "p", "keyp":
+			return browserKeyCmd{cmd: cmdPrint}, true
 		}
 		digit := strings.TrimPrefix(strings.TrimPrefix(base, "digit"), "numpad")
 		if len(digit) == 1 && digit[0] >= '1' && digit[0] <= '9' {
@@ -572,7 +575,11 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 	case cmdShowAppMenu:
 		return openAppMenu(b, "Alt+F or Alt+E")
 	case cmdPrint:
-		return requestPrintPreview(b), nil // its print preview, once the action is done (printpreview.go)
+		how := "Control+P"
+		if c.mac {
+			how = "Command+P"
+		}
+		return requestPrintPreview(b, how), nil // its print preview, once the action is done (printpreview.go)
 	case cmdFocusInactivePopup:
 		// The page has had the key (pressBrowserKey; Chrome runs this in
 		// postPerformKeyEquivalent, after the renderer) and didn't cancel

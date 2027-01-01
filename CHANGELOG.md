@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.465.0] - 2027-01-01
+
+### Added
+- VoiceOver: Chrome's print preview. VoiceOver now reads it when `window.print()`, Control+P, Command+P or the menu bar's File > Print… opens it, as Chrome on macOS opens the same tab-modal print preview (PrintPreviewDialogController's constrained dialog showing chrome://print). Before, VoiceOver heard nothing of it and its VO keys did nothing. So a VoiceOver user who pressed a "Print invoice" button heard silence and then found the page frozen, a false "nothing happened" finding. VoiceOver reads it as it reads a JavaScript dialog, the Colors panel and the open sheet (`sayJSDialogVO`, `jsDialogVOKey`):
+  - As it opens, the dialog's title and role word, then its focused control: "Print", "dialog", "Print", "button", then the button's hint after the pause ("You are currently on a button, inside of a dialog." …). The dialog has no message, so VoiceOver's dialog rule gives no "with N items". With `VoiceOverDialogTextOff`, "Print", "button" alone.
+  - Tab and Shift+Tab are said as focus changes. The Destination box is worded as the native `<select>` it is: "Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed", "button". `SelectElement` is set on VoiceOver's copy alone (`jsDialogVOElement`), as NVDA reads that flag too. Print and Cancel are "button".
+  - VO+ArrowRight / VO+ArrowLeft go over the title and the three controls (`jsVOItems`), keyboard focus following the cursor onto a control, with the boundary sound at either end. VO+Space presses Print or Cancel, closing the dialog, and on Destination focuses it.
+  - Closing it by any key (Enter or Space on Print or Cancel, Escape, VO+Space), VoiceOver says the page's focus again (`voDescribeFocus`), as after a JavaScript dialog or the Color dialog.
+- Command+P (`Meta+p`), Chrome's macOS `IDC_PRINT` (⌘P, https://support.google.com/chrome/answer/157179), opens the print preview as Control+P does: the page gets the keydown first and can cancel it, as for Command+L and Command+F. File > "Print…" in VO+M's menu bar opens it too, with no key reaching the page; before, it said it wasn't simulated. Results name the key that asked ("Command+P: Chrome opened its print preview"); before, `requestPrintPreview` always said Control+P.
+- Button order: Chromium's `button_strip.html.ts` puts Cancel before Print on a Mac (`<if expr="not is_win">`). The dialog is shared with NVDA and keyboard focus is shared, so VoiceOver's tab order and VO+ArrowRight walk keep Windows' order, Print before Cancel. The difference is documented, not simulated, as the Colors dialog keeps Windows' words. That the Mac's order differs is high confidence. The "Microsoft Print to PDF" destination is Windows' printer, low confidence on a Mac. The exact utterance is low confidence (no recording exists); the strings are high confidence.
+- NVDA: one change, which can't be avoided. Command+P and File > Print… now open the dialog both readers share, so NVDA says "Print", "dialog", "Print", "button" after them as after Control+P; before, Command+P did nothing. VoiceOver's VO+ArrowRight / VO+ArrowLeft moving focus onto a control is heard by NVDA as a focus change, as in a JavaScript dialog. Unchanged: what NVDA says for Control+P and `window.print()`, and its speech, order and cut-offs for Tab, NVDA+T, object navigation and NVDA+B in the dialog.
+- Code: `openPrintPreview`, `printPreviewKeyLocked` and `closePrintPreview` now call VoiceOver's speech. `sayJSDialogVO` and `jsDialogVOKey` no longer leave out `printPreviewKind`. `macBrowserKey` maps Command+P to `cmdPrint`, `requestPrintPreview` takes how it was asked, and the menu bar's Print… is `macCmd(…, cmdPrint, …)`.
+- Docs: the README's "Chrome's print preview" paragraph, its Command+L and VO+M paragraphs, `printpreview.go`'s file comment, and agent/SCREEN_READER.md.
+- Tests: `TestPrintPreview` now checks VoiceOver's opening (with dialog text off too), its Tab order, VO+ArrowRight / VO+ArrowLeft and VO+Space, Command+P, and that NVDA's feed is unchanged. `TestVoiceOverMenuBarItems` checks that Print… runs `cmdPrint`. `TestE2EPrintDialog` checks VoiceOver's feed for `window.print()`, Tab, the VO keys, closing, Command+P (opened, then VO+Space on Cancel, and cancelled by the page). `TestE2EVoiceOverMenuBar` checks File > Print….
+
 ## [0.464.0] - 2027-01-01
 
 ### Added
@@ -6671,6 +6686,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.465.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.464.0...v0.465.0
 [0.464.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.1...v0.464.0
 [0.463.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.0...v0.463.1
 [0.463.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.4...v0.463.0

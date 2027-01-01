@@ -59,8 +59,9 @@ import (
 // Choosing an item closes the bar and runs Chrome's command as its key
 // does, the page getting no key: New Tab, Reopen Closed Tab and a recently
 // closed tab in History, Open Location… (Command+L's address bar), Close Tab,
-// Find…, Find Next and Find Previous, Reload This Page, Home, Back, Forward,
-// Select Next Tab and Select Previous Tab. The other items aren't simulated:
+// Find…, Find Next and Find Previous, Print… (Command+P's print preview,
+// opened once the action is done: printpreview.go), Reload This Page, Home,
+// Back, Forward, Select Next Tab and Select Previous Tab. The other items aren't simulated:
 // the result says what Chrome (or macOS) would do. Every key goes to the bar
 // (voChromeMenuKey, as for the context menu), reaching neither NVDA nor the
 // page; NVDA hears only what a chosen command does.
@@ -141,7 +142,7 @@ func macMenuBarItems(closed []string) []chromeMenuItem {
 			macCmd("Close Tab", "⌘W", cmdCloseTab, needsNothing),
 			macItem("Save Page As…", "⌘S", "open its Save As dialog for the page"),
 			macSub("Share", "list the ways to share the page"),
-			macItem("Print…", "⌘P", "open its print preview"),
+			macCmd("Print…", "⌘P", cmdPrint, needsNothing),
 		),
 		macSub("Edit", "",
 			macItem("Undo", "⌘Z", "undo the last edit"),
@@ -528,6 +529,9 @@ func chooseMacMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu) (
 	switch {
 	case it.act == appRestoreTab:
 		msg, err = restoreTabAt(b, it.tab)
+	case it.cmd == cmdPrint:
+		// The print preview opens once the action is done (printpreview.go).
+		msg = requestPrintPreview(b, printMenuItem)
 	case it.cmd != 0:
 		msg, err = runBrowserCommand(b, browserKeyCmd{cmd: it.cmd, mac: true})
 	default:
@@ -540,5 +544,5 @@ func chooseMacMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu) (
 	if err != nil {
 		return true, nil, err
 	}
-	return report(fmt.Sprintf("Chrome's menu bar: chose %s. %s", path, msg))
+	return report(strings.TrimSpace(fmt.Sprintf("Chrome's menu bar: chose %s. %s", path, msg)))
 }
