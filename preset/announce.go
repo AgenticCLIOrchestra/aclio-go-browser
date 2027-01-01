@@ -3055,7 +3055,8 @@ func enteredContext(cur, prev []ContextItem) []ContextItem {
 }
 
 // sameContext reports whether a and b have the same role, name and
-// description.
+// description, and for a <dl> (ChromeRole DescriptionList, no role) the same
+// NodeID: each <dl> is its own list to VoiceOver.
 func sameContext(a, b ContextItem) bool {
 	if a.Role == "" && b.Role == "" && a.ChromeRole == "DescriptionList" && b.ChromeRole == "DescriptionList" && a.NodeID != b.NodeID {
 		// Each <dl> is its own list to VoiceOver.
