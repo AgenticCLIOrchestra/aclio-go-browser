@@ -1256,7 +1256,7 @@ keys have none there, so only their name). It covers all of NVDA's keyboard comm
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
 the simulation doesn't perform (NVDA's other settings dialogs, such as its braille display selection, NVDA+Control+A, ...). In the laptop layout it
 describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("num Lock numpad 8", its label "numLock numpad 8" through the builtin dictionary, then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
-`nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
+`nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. Input help catches keys alone (NVDA reads `inputCore.manager.isInputHelpActive` only for keys and speech): a focus change or a page load the page makes is handled in the mode under it, as without input help (browse mode's wording and its switch to focus mode for a field; a load's sound, title and say all), and NVDA+1 then goes back to the mode that left. `Review` puts the review cursor (see
 below) in document review (NVDA says "Document review"; VoiceOver is unaffected); other keys do what they did in the mode
 NVDA was in (browse mode's quick navigation, say, or keys reaching the page). Setting another mode leaves it, the
 review cursor staying in document review. `Native selection` is browse mode with NVDA's

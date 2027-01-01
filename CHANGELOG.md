@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.462.2] - 2027-01-01
+
+### Fixed
+- NVDA's input help (NVDA+1) now catches key presses and nothing else, as in NVDA. NVDA reads `inputCore.manager.isInputHelpActive` only in `inputCore.py`, in `keyboardHandler.py` and in `speech.py`, so focus events and page loads are handled as they are without it. A focus change the page makes while input help is on (a timer's `focus()`, a dialog opening) is now handled in the mode under input help (`inInputHelpMode`, following the Review wrapper). It gets browse mode's wording and cursor move, and the switch to focus mode for a field ("(sound: focus mode)"). Input help stays on over the new mode, so NVDA+1 then leaves NVDA in focus mode. Before, the focus was spoken in focus mode's words with no switch, and NVDA+1 went back to browse mode.
+- A page that loads or navigates by itself during input help now has NVDA's first focus right away (`docFirstGainFocus`): its sound, title and say all, or focus mode on a focused field. Before, it got no handling at all. `StartPageFirstFocus` and the first activation of a tab get the same treatment.
+- The speech filter counts input help as on while that handling runs (`underInputHelp`), so with speech on demand the focus change and the page load (its title and its say all, which `sayAllDropped` no longer drops under input help) are still spoken, as NVDA's `speech.py` lets everything through under input help. A tab that loaded while NVDA was asleep gets its page load on first activation under input help too.
+- Keys are still only described. Sleep mode is unchanged, and so is VoiceOver's speech.
+- Tests: the new `TestInputHelpFocus` and `TestInputHelpFocusOnDemand`; `TestE2EInputHelp` now has a timer focusing a field and a page that navigates by itself, also with speech on demand
+
 ## [0.462.1] - 2027-01-01
 
 ### Fixed
@@ -6608,6 +6617,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.462.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.1...v0.462.2
 [0.462.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.0...v0.462.1
 [0.462.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.461.0...v0.462.0
 [0.461.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.460.0...v0.461.0

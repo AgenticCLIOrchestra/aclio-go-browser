@@ -40,7 +40,9 @@ import (
 // Only a top document that loads while the screen readers are announcing
 // does this, in the active tab (a tab that loaded in the background does it
 // when it becomes active), when NVDA is in focus, browse or native
-// selection mode and its modes include browse mode. One that loads while
+// selection mode (or in input help turned on from one of them: it is had
+// in that mode, input help staying on) and its modes include browse mode.
+// One that loads while
 // NVDA is asleep does it when NVDA wakes, after "Sleep mode off" (see
 // leaveSleep), from the mode NVDA was in before sleeping. The page already
 // loaded as announcing starts (Run's start page) does it when
@@ -115,7 +117,7 @@ func StartPageFirstFocus(b *Browser) {
 	if !firstFocusReady(a) {
 		return
 	}
-	docLoaded(a, st, false) // nothing in sleep, review or input help mode
+	docLoaded(a, st, false) // nothing in sleep or review mode; in input help, in the mode under it
 }
 
 // firstFocusReady reports whether the active tab's document can have NVDA's
@@ -158,10 +160,16 @@ func docLoaded(a *announcer, st *nvdaState, wake bool) {
 // the focus. The top document is spoken by its title, root by its own name
 // and states.
 func docFirstGainFocus(a *announcer, st *nvdaState, root *preset.FocusedElement, focus func()) {
+	// Input help catches keys alone: the document's first focus is had in
+	// the mode under it (sound, title and say all, or focus mode on a
+	// focused field), and input help stays on over the mode that leaves.
+	if inInputHelpMode(st, func() { docFirstGainFocus(a, st, root, focus) }) {
+		return
+	}
 	switch modeOf(st) {
 	case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
 	default:
-		return // asleep, reviewing, input help, a key passing through
+		return // asleep, reviewing, a key passing through
 	}
 	if !modeAllowed(st, action.NVDAModeBrowse) {
 		if focus != nil {

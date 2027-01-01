@@ -2696,6 +2696,17 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 				back = false
 			}
 			docFirstFocus(a, st) // a tab NVDA hasn't been in yet
+		case action.NVDAModeInputHelp:
+			// Input help catches keys alone: in the mode under it, with
+			// the same sleep-load handling.
+			loadedAsleep = st.sleepLoads[p]
+			if inInputHelpMode(st, func() { docFirstFocus(a, st) }) {
+				if loadedAsleep {
+					back = false
+				}
+			} else {
+				loadedAsleep = false // input help from review mode: as before
+			}
 		}
 	}
 	if a.nvda != nil {
@@ -2705,7 +2716,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
 		}
 		if loadedAsleep {
-			docLoaded(a, a.nvda, false)
+			if !inInputHelpMode(a.nvda, func() { docLoaded(a, a.nvda, false) }) {
+				docLoaded(a, a.nvda, false)
+			}
 		}
 	}
 	voSyncActivity(a)   // the tab's site's activity (voactivity.go)

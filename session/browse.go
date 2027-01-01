@@ -405,6 +405,9 @@ type nvdaState struct {
 	speech      preset.NVDASpeechMode
 	speechCycle []preset.NVDASpeechMode
 	onDemand    bool
+	// underInputHelp is set while inInputHelpMode runs a handler in the mode
+	// under input help: speech still passes as with input help on.
+	underInputHelp bool
 	// logon is whether NVDA starts after sign-in and during sign-in, as the
 	// General panel's check boxes set them (config.setStartAfterLogon and
 	// setStartOnLogonScreen: Windows' registry, not NVDA's configuration,
@@ -1096,6 +1099,14 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		st.mode = st.before
 		announceFocusWith(a, fe, say, sayVO)
 		st.before, st.mode = modeOf(st), action.NVDAModeReview
+		a.last = fe
+		return
+	}
+	// Input help catches keys alone: a focus change the page makes is
+	// handled in the mode under it (browse mode's wording and its switch to
+	// focus mode for a field), and input help stays on over the mode that
+	// leaves.
+	if inInputHelpMode(st, func() { announceFocusWith(a, fe, say, sayVO) }) {
 		a.last = fe
 		return
 	}
