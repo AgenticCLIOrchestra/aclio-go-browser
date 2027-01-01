@@ -190,6 +190,8 @@ func voMenuOpened(a *announcer, t *voTree, id int) {
 	}
 	cur := voCursorOf(a)
 	cutOffVO(a, a.batchFrom, len(a.said)) // the cursor landing on another item
+	cur.window = nil                      // back into the page from Chrome's window (vowindow.go)
+	voLeaveAlert(a)                       // and from a notification alert (voalert.go)
 	voSetItem(cur, t, n)
 	cur.focus = 0 // the menu, not the element focus moved to earlier in the batch
 	cur.cell = voCellPlace(a, t, n)

@@ -38,15 +38,17 @@ func menuActive(t *testing.T, b *Browser) string {
 // menu. document.activeElement stays the button. VoiceOver (Chromium's
 // kAXMenuOpenedNotification) moves its cursor onto the menu and says it,
 // "Actions", "menu", then the menu's hint, whatever NVDA's mode (asleep
-// too), cutting off what it was saying; hiding the menu says nothing to it,
-// and a menu created gives it nothing either. Hiding the menu again (menuEnd) brings the button back (_fakeFocus,
-// 50 ms later), browse mode switching back; with NVDA's focus on the button
-// already it says nothing. Every way of hiding an element that Chrome keeps
-// in its tree as ignored counts (visibility, aria-hidden, display:none, the
-// hidden attribute, a class, on the menu or an ancestor); a menu created
-// doesn't. A menu shown with its item focused in the same batch says only
-// the item; one shown as another button is focused takes NVDA's focus after
-// it. Asleep, nothing happens; NVDA's speech modes apply as usual.
+// too), cutting off what it was saying, and leaving Chrome's window level
+// (VO+Shift+Escape) for the page; hiding the menu says nothing to it, and a
+// menu created gives it nothing either. Hiding the menu again (menuEnd)
+// brings the button back (_fakeFocus, 50 ms later), browse mode switching
+// back; with NVDA's focus on the button already it says nothing. Every way
+// of hiding an element that Chrome keeps in its tree as ignored counts
+// (visibility, aria-hidden, display:none, the hidden attribute, a class, on
+// the menu or an ancestor); a menu created doesn't. A menu shown with its
+// item focused in the same batch says only the item; one shown as another
+// button is focused takes NVDA's focus after it. Asleep, nothing happens;
+// NVDA's speech modes apply as usual.
 func TestE2EMenuStartFocus(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, menuStartPage), "/")
@@ -239,6 +241,15 @@ func TestE2EMenuStartFocus(t *testing.T) {
 	_, vo, _ = browseStep(t, b, press("VO+ArrowRight"))
 	if len(vo) == 0 || vo[0] != "Copy" {
 		t.Errorf("VO+ArrowRight after the menu was revealed: VoiceOver %q, want its first item, Copy", vo)
+	}
+	// VoiceOver's cursor at Chrome's window level: the menu brings it back
+	// into the page, onto the menu, so VO+ArrowRight reads the first item.
+	browseStep(t, b, js(`document.getElementById('acts').hidden = true`), press("VO+Shift+Escape"))
+	_, vo, _ = browseStep(t, b, js(`document.getElementById('acts').hidden = false`))
+	check("menu shown from the window level", nil, vo, nil, menuVO("Actions"))
+	_, vo, _ = browseStep(t, b, press("VO+ArrowRight"))
+	if len(vo) == 0 || vo[0] != "Copy" {
+		t.Errorf("VO+ArrowRight after the menu from the window level: VoiceOver %q, want Copy", vo)
 	}
 	browseStep(t, b, js(`document.getElementById('acts').hidden = true; document.getElementById('open').setAttribute('onclick', "document.getElementById('acts').hidden = false; document.getElementById('first').focus()"); document.getElementById('open').focus()`))
 	_, vo, _ = browseStep(t, b, press("Enter"))
