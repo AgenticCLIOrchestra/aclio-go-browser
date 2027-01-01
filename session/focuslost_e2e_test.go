@@ -355,3 +355,37 @@ func TestE2EFocusLostWrappedInlineBoxes(t *testing.T) {
 		})
 	}
 }
+
+// Focus that comes back to the document some other way after Tab ran off its
+// end (the address bar and Escape, F6, a reload) leaves the next Tab an
+// ordinary move inside the document: NVDA says only the control.
+func TestE2EFocusLostTabOffThenReturnOtherWay(t *testing.T) {
+	e2e(t)
+	page := `<!doctype html><html lang="en"><head><title>Tab back</title></head><body><h1>Top</h1><button>A</button><p>Mid</p><button>B</button></body></html>`
+	for _, mode := range []action.NVDAMode{action.NVDAModeBrowse, action.NVDAModeFocus} {
+		for _, c := range []struct {
+			name  string
+			keys  []string
+			wantB bool
+		}{
+			{"Control+L, Escape, Escape", []string{"Control+L", "Escape", "Escape"}, false},
+			{"F6, F6", []string{"F6", "F6"}, false},
+			{"F5", []string{"F5"}, false},
+		} {
+			b := openAnnouncing(t, pageServer(t, page), "/")
+			browseStep(t, b, press("Tab"))
+			browseStep(t, b, press("Tab"))
+			do(t, b, nvdaMode(mode))
+			heardBoth(t, b, "", 300*time.Millisecond)
+			browseStep(t, b, press("Tab")) // off the page
+			for _, k := range c.keys {
+				browseStep(t, b, press(k))
+			}
+			heardBoth(t, b, "", 500*time.Millisecond)
+			nvda, _, _ := browseStep(t, b, press("Tab"))
+			if !reflect.DeepEqual(nvda, []string{"A", "button"}) {
+				t.Errorf("%s mode, Tab off, %s, Tab: NVDA %q, want only the control", mode, c.name, nvda)
+			}
+		}
+	}
+}

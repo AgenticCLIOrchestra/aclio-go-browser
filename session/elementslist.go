@@ -657,6 +657,7 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // (sayRootEnteredNVDA), then the page's containers, then the focus.
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
+	clearTabOff(st) // focus is back in the document: the next Tab is an ordinary move
 	held, wasHeld := releaseBackgroundFocus(st)
 	movedAway := wasHeld && backgroundFocusMoved(held, a.last)
 	// Chrome has the focus again: its trigger exits and enters anew, the

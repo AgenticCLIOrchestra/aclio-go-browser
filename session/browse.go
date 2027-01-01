@@ -497,7 +497,16 @@ func passThroughDone(st *nvdaState) {
 	st.before = ""
 }
 
+// clearTabOff forgets that Tab left the page (tabOffNVDA): NVDA's focus is in
+// the document again (or elsewhere), so the next Tab is an ordinary move.
+func clearTabOff(st *nvdaState) {
+	if st != nil {
+		st.tabbedOff, st.tabbedFrom = false, 0
+	}
+}
+
 func resetCursor(st *nvdaState) {
+	clearTabOff(st) // another document: focus is in it
 	st.line, st.offset, st.anchor, st.url, st.stack, st.path = 0, 0, 0, "", nil, nil
 	st.sel, st.format, st.browseIndent = nil, formatCache{}, ""
 	st.braille.docFormat = preset.NVDABrailleFormatCache{} // the new document's braille format field cache

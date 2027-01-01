@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The new `tabOffNVDA` says it with `sayJSDialogControl` on a throwaway address bar field, as `tabOffVO` builds it. It is recorded as a focus span when batching. The focus event still forgets the control Alt+ArrowDown expanded.
   - Asleep it says nothing. With one of NVDA's windows in front NVDA hears nothing (`holdBackgroundFocus`).
   - Unchanged: only the speech is simulated. Focus stays in the page, the simulated address bar doesn't get focus (`st.omnibox` unset) and NVDA's mode stays the same, so the next Tab (Shift+Tab) goes back into the page's first (last) control. Focus lost in any other way (a control removed, hidden or blurred) still says "<title> document". VoiceOver's speech, cursor and key routing don't change.
-  - The next Tab (Shift+Tab) is heard by NVDA as focus coming back from the address bar (`tabbedOff`): in browse mode the document and the line at its cursor, then the control unless focus left from it; in focus mode the root document, then the control.
+  - The next Tab (Shift+Tab) is heard by NVDA as focus coming back from the address bar (`tabbedOff`): in browse mode the document and the line at its cursor, then the control unless focus left from it; in focus mode the root document, then the control. If focus comes back to the document another way first (Control+L then Escape, F6, a reload, a new document, a browser command), that is forgotten (`clearTabOff`) and the next Tab says only the control.
 - Docs: agent/SCREEN_READER.md's "Tab on the page's last control" paragraph and the README's "Tab off the page's end" describe it.
-- Tests: `tabOffPage` (`TestE2EFocusLostTabOffEnd`, `TestE2EFocusLostTabOffEndFieldset`, `TestE2EFocusLostShiftTabOffStart`) now expects NVDA's address bar speech in both modes.
+- Tests: `tabOffPage` (`TestE2EFocusLostTabOffEnd`, `TestE2EFocusLostTabOffEndFieldset`, `TestE2EFocusLostShiftTabOffStart`) now expects NVDA's address bar speech in both modes; `TestE2EFocusLostTabOffThenReturnOtherWay` covers Control+L/Escape, F6 and F5 before the next Tab.
 
 ## [0.463.0] - 2027-01-01
 
