@@ -405,6 +405,9 @@ type nvdaState struct {
 	speech      preset.NVDASpeechMode
 	speechCycle []preset.NVDASpeechMode
 	onDemand    bool
+	// underInputHelp is set while inInputHelpMode runs a handler in the mode
+	// under input help: speech still passes as with input help on.
+	underInputHelp bool
 	// logon is whether NVDA starts after sign-in and during sign-in, as the
 	// General panel's check boxes set them (config.setStartAfterLogon and
 	// setStartOnLogonScreen: Windows' registry, not NVDA's configuration,

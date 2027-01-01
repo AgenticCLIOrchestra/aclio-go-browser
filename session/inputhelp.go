@@ -335,8 +335,9 @@ func inInputHelpMode(st *nvdaState, f func()) bool {
 	default:
 		return false // from another mode (review), handled as before
 	}
-	st.mode = st.before
+	st.mode, st.underInputHelp = st.before, true
 	f()
+	st.underInputHelp = false
 	st.before, st.mode = modeOf(st), action.NVDAModeInputHelp
 	return true
 }

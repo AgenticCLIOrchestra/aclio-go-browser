@@ -168,7 +168,7 @@ func stalledResult(st *nvdaState, what string) string {
 // NVDA's sounds (the browse / focus mode sounds) play in any speech mode.
 func speechFilter(st *nvdaState, items []preset.Announcement, utterances int) []preset.Announcement {
 	mode := speechOf(st)
-	if mode == preset.NVDASpeechTalk || (mode == preset.NVDASpeechOnDemand && (st.onDemand || modeOf(st) == action.NVDAModeInputHelp)) {
+	if mode == preset.NVDASpeechTalk || (mode == preset.NVDASpeechOnDemand && (st.onDemand || modeOf(st) == action.NVDAModeInputHelp || st.underInputHelp)) {
 		return items
 	}
 	out := make([]preset.Announcement, 0, len(items))

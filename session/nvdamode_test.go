@@ -982,3 +982,26 @@ func TestQuickNavRoleSets(t *testing.T) {
 		}
 	}
 }
+
+// A focus change under input help is spoken with speech on demand too: input
+// help is on (speech.py's isInputHelpActive), though it runs in the mode under.
+func TestInputHelpFocusOnDemand(t *testing.T) {
+	button := &preset.FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 7}
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+		t.Fatal(err)
+	}
+	if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled {
+		t.Fatal("NVDA+1 not handled")
+	}
+	b.nvda.speech = preset.NVDASpeechOnDemand
+	b.announcer.said = nil
+	announceFocus(b.announcer, button)
+	if len(preset.NVDASaid(b.announcer.said)) == 0 {
+		t.Errorf("on demand, in input help, NVDA said nothing for a focus change")
+	}
+	if b.nvda.underInputHelp || NVDAMode(b) != action.NVDAModeInputHelp {
+		t.Errorf("mode %q, underInputHelp %v", NVDAMode(b), b.nvda.underInputHelp)
+	}
+}
