@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.462.3] - 2027-01-01
+
+### Fixed
+- README: the radio group example under "Screen reader announcement" (Tab into "Ascending", then the down arrow to "Descending") now shows what VoiceOver and NVDA each say, in `DescribeAnnouncement`'s "VoiceOver said" / "NVDA said" format. The old `·`-joined lines matched neither reader: VoiceOver says the group and the form after the radio and leaves "main" out, and NVDA says "main landmark", "grouping" and "checked". Docs only: neither reader's speech changes.
+- Tests: `TestAnnounceContextDiff` and `TestAnnounceNVDAContext` now also check the down arrow's checked "Descending" ("selected" in VoiceOver's wording, "checked" in NVDA's)
+
 ## [0.462.2] - 2027-01-01
 
 ### Fixed
@@ -6617,6 +6623,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.462.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.2...v0.462.3
 [0.462.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.1...v0.462.2
 [0.462.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.0...v0.462.1
 [0.462.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.461.0...v0.462.0

@@ -254,6 +254,11 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, nil, next, prev), []string{"Descending", "radio button", "not checked", "2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same group = %q, want %q", got, want)
 	}
+	// The down arrow checks the radio it moves to (README's example).
+	next.Checked = ptr("true")
+	if got, want := AnnounceNVDA(nil, nil, next, prev), []string{"Descending", "radio button", "checked", "2 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrow down = %q, want %q", got, want)
+	}
 
 	nav := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 9,
 		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "group"}, {Role: "list"}, {Role: "listitem"}}}
