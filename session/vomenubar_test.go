@@ -45,6 +45,7 @@ func TestVoiceOverMenuBarItems(t *testing.T) {
 		{"File", "Reopen Closed Tab", "⇧⌘T", cmdRestoreTab},
 		{"File", "Open Location…", "⌘L", cmdFocusLocation},
 		{"File", "Close Tab", "⌘W", cmdCloseTab},
+		{"File", "Print…", "⌘P", cmdPrint},
 		{"View", "Reload This Page", "⌘R", cmdReload},
 		{"History", "Home", "⇧⌘H", cmdHome},
 		{"History", "Back", "⌘[", cmdBack},

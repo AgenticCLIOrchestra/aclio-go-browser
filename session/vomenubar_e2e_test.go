@@ -173,4 +173,23 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 		t.Errorf("Find…: find bar %v, VoiceOver %q, results %q", findBarFocused(b), vo, results)
 	}
 	browseStep(t, b, press("Escape"))
+
+	// File > Print…: Chrome's print preview, as Command+P opens it; the page
+	// gets no key. VoiceOver and NVDA read the dialog, VoiceOver the Print
+	// button's hint after the pause; Escape closes it.
+	logKeys()
+	browseStep(t, b, press("VO+M"), press("ArrowRight"), press("ArrowRight"), press("ArrowDown"), press("ArrowUp"))
+	nvda, vo, results := browseStep(t, b, press("Enter"))
+	if !dialogOpen(gateOf(b)) || len(results) != 1 || !strings.Contains(results[0], "chose File > Print…. Chrome opened its print preview") ||
+		strings.Join(vo, "|") != "Print|dialog|Print|button|You are currently on a button, inside of a dialog.|To click this button, press Control-Option-Space." ||
+		strings.Join(nvda, "|") != "Print|dialog|Print|button" {
+		t.Errorf("Print…: open %v, NVDA %q, VoiceOver %q, results %q", dialogOpen(gateOf(b)), nvda, vo, results)
+	}
+	if keys := takePageKeys(t, b); len(keys) != 0 {
+		t.Errorf("Print…: the page got keys %v", keys)
+	}
+	browseStep(t, b, press("Escape"))
+	if dialogOpen(gateOf(b)) {
+		t.Error("Escape didn't close the print preview")
+	}
 }

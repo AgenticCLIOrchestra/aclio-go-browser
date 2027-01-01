@@ -10,7 +10,8 @@ import (
 	"github.com/mxschmitt/playwright-go"
 )
 
-// Chrome's print preview on Windows, as NVDA hears it: a page's
+// Chrome's print preview on Windows, as NVDA hears it (and on a Mac, as
+// VoiceOver hears it: see below): a page's
 // window.print() (a "Print invoice" button), or Control+P (IDC_PRINT, which
 // NVDA binds in no mode: its only kb:control+p is a Papenmeier braille
 // display's, so it reaches Chrome in browse and focus mode alike), opens the
@@ -62,10 +63,41 @@ import (
 // NVDA reads the dialog and the focused control, as in a JavaScript dialog,
 // and Tab onto the combo box says no "Focus mode".
 //
-// VoiceOver's feed is unchanged: this is Chrome's Windows print preview, and
-// VoiceOver hears none of it, as it hears none of Chrome's Windows toolbar
-// and app menu (chromeui.go). It says nothing as the dialog opens, moves or
-// closes; its VO keys do nothing while it is open (the page is frozen).
+// VoiceOver meets the same dialog on macOS: Chrome on a Mac opens the same
+// tab-modal print preview (PrintPreviewDialogController's constrained
+// dialog showing chrome://print), which ax_platform_node_cocoa.mm hands to
+// VoiceOver as it does the JavaScript dialogs (jsdialog.go). VoiceOver reads it
+// as it reads them (sayJSDialogVO): as the dialog opens, with "Automatically speak
+// text in dialog boxes" on, its title and role word ("Print", "dialog"; it
+// has no message), then the focused control as VoiceOver's focus speech
+// words it ("Print", "button"), its hint after the pause; with
+// VoiceOverDialogTextOff, the control alone. Tab and Shift+Tab are spoken as
+// any focus change, the Destination box as the native <select> it is
+// ("Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed",
+// "button": jsDialogVOElement gives VoiceOver's copy SelectElement, which
+// NVDA's copy doesn't have, as NVDA reads that flag too). VO+ArrowRight /
+// VO+ArrowLeft go over the title and the controls (jsVOItems, keyboard focus
+// following the cursor onto a control, the focus change heard by both
+// readers, as in a JavaScript dialog), and VO+Space presses Print or Cancel
+// (on Destination it would open the pop-up menu, which isn't simulated: nothing is said). Closing, VoiceOver speaks the page's focus
+// again (voDescribeFocus), as after a JavaScript dialog or the Color dialog.
+// Command+P, Chrome's macOS IDC_PRINT (⌘P, macBrowserKey in browserkeys.go),
+// opens it as Control+P does, the page getting the keydown first; so does
+// File > "Print…" in the VO+M menu bar (vomenubar.go), the page getting no
+// key. Both readers share one dialog, so NVDA hears it opened either way too
+// (after Command+P, where before NVDA heard nothing of the key).
+//
+// The dialog is shared with NVDA, so VoiceOver hears Windows' version of
+// it: the destination ("Microsoft Print to PDF", Windows' own printer: low
+// confidence on a Mac, where it would be the Mac's default printer or "Save
+// as PDF") and the button strip's order, Print before Cancel, which is
+// Windows' (button_strip.html.ts has Cancel before Print under
+// <if expr="not is_win">). VoiceOver's VO+ArrowRight walk keeps the shared
+// tab order rather than the Mac's, as keyboard focus (shared) follows it. That a Mac's
+// order differs is high confidence; it is documented rather than
+// simulated, as the Color dialog keeps Windows' controls. The exact
+// utterance is low confidence (no recording of VoiceOver in Chrome's print
+// preview exists); the strings are high confidence.
 
 // printPreviewKind is the print preview's jsDialog kind.
 const printPreviewKind = "printpreview"
@@ -101,7 +133,9 @@ var printPreviewControls = []jsControl{printDestination, jsOK, jsCancel}
 // The NodeIDs of the print preview's simulated controls.
 const printPreviewNode = 490
 
-// printPreviewElement is the print preview's focused control as NVDA sees it.
+// printPreviewElement is the print preview's focused control as NVDA sees it
+// (VoiceOver's copy, jsDialogVOElement's, has the Destination box a native
+// <select>).
 func printPreviewElement(jd *jsDialog) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
 	dialog := []preset.ContextItem{{Role: "dialog", Name: printPreviewWords.title}}
@@ -162,22 +196,28 @@ func installPrintPreview(b *Browser) error {
 	return nil
 }
 
-// requestPrintPreview is IDC_PRINT (Control+P), the page having let the key
-// through: the print preview opens once the action is done
-// (printPreviewOpened). Focus leaves Chrome's address bar, find bar, menus or
-// toolbar for it.
-func requestPrintPreview(b *Browser) string {
+// requestPrintPreview is IDC_PRINT, asked for by how: "Control+P" or
+// "Command+P" (the page having let the key through), or printMenuItem (the
+// VO+M menu bar's File > Print…). The print preview opens once the action is
+// done (printPreviewOpened). Focus leaves Chrome's address bar, find bar,
+// menus or toolbar for it.
+func requestPrintPreview(b *Browser, how string) string {
 	a := b.announcer
 	if !b.printPreview || a == nil || a.gate == nil || a.nvda == nil {
-		return "Chrome would open its print preview (Control+P), which is simulated only in Chromium with a screen reader listening: nothing happened."
+		return fmt.Sprintf("Chrome would open its print preview (%s), which is simulated only in Chromium with a screen reader listening: nothing happened.", how)
 	}
 	leaveOmnibox(b, false)
-	b.printAsked = "Control+P"
+	b.printAsked = how
 	return ""
 }
 
+// printMenuItem is how the menu bar's File > Print… asks for the print
+// preview (requestPrintPreview).
+const printMenuItem = "File > Print…"
+
 // printPreviewOpened opens the print preview when the action just done
-// asked for it (the page's window.print(), or Control+P), and reports it:
+// asked for it (the page's window.print(), Control+P, Command+P or the menu
+// bar's File > Print…), and reports it:
 // nil when nothing asked, a dialog is open already or no screen reader
 // listens.
 func printPreviewOpened(b *Browser) *string {
@@ -212,33 +252,34 @@ func printPreviewOpened(b *Browser) *string {
 }
 
 // openPrintPreview makes the print preview NVDA's to handle, focus on Print,
-// and NVDA says it. VoiceOver says nothing.
+// and says it as focus lands in it: NVDA's speech, then VoiceOver's.
 func openPrintPreview(a *announcer) *jsDialog {
 	jd := &jsDialog{kind: printPreviewKind, title: printPreviewWords.title, focus: jsOK}
 	a.nvda.jsDialog = jd
 	a.hint = nil // VoiceOver's pending hint is for the page, frozen now
 	sayJSDialogControl(a, jd)
+	sayJSDialogVO(a, jd)
 	return jd
 }
 
 // printPreviewResult is what an action that opened the print preview
-// reports, how it was asked for ("window.print()", "Control+P"; "" for
-// neither).
+// reports, how it was asked for ("window.print()", "Control+P",
+// "Command+P", printMenuItem; "" for none of them).
 func printPreviewResult(jd *jsDialog, how string) string {
 	by := "Chrome opened its print preview"
 	switch how {
 	case "window.print()":
 		by = "The page called window.print(), and Chrome opened its print preview"
-	case "Control+P":
-		by = "Control+P: Chrome opened its print preview"
+	case "Control+P", "Command+P":
+		by = how + ": Chrome opened its print preview"
 	}
-	return fmt.Sprintf("%s, a modal %q dialog over the tab, which NVDA read: it is open, and keys go to it until it closes (the page gets none). Focus is on its %s button; Tab and Shift+Tab go round its %s combo box (%q), %s and %s buttons (its other settings and the preview aren't simulated). Enter or Space on %s or %s, or Escape, closes it. Printing itself isn't simulated: %s prints nothing. VoiceOver heard nothing of it (Chrome's Windows print preview isn't in VoiceOver's feed).",
+	return fmt.Sprintf("%s, a modal %q dialog over the tab, which NVDA and VoiceOver read: it is open, and keys go to it until it closes (the page gets none). Focus is on its %s button; Tab and Shift+Tab go round its %s combo box (%q), %s and %s buttons (its other settings and the preview aren't simulated). Enter or Space on %s or %s, or Escape, closes it; VO+ArrowRight / VO+ArrowLeft go over its title and controls, and VO+Space presses the button VoiceOver's cursor is on. Printing itself isn't simulated: %s prints nothing. Both readers hear Windows' version of the dialog (Print before Cancel, a Windows printer); on a Mac its Cancel button comes before Print.",
 		by, jd.title, printPreviewWords.print, printPreviewWords.destination, printPreviewWords.printer, printPreviewWords.print, printPreviewWords.cancel, printPreviewWords.print, printPreviewWords.cancel, printPreviewWords.print)
 }
 
 // printPreviewKeyLocked handles k in the print preview jd with a.mu held
 // (the report commands done): what to report back, and whether it closes
-// the dialog. VoiceOver hears nothing.
+// the dialog. VoiceOver hears Tab's focus change as any (sayJSDialogVO).
 func printPreviewKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
 	ctrls := printPreviewControls
@@ -259,6 +300,7 @@ func printPreviewKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accep
 		}
 		jd.focus = ctrls[i]
 		sayJSDialogControl(a, jd)
+		sayJSDialogVO(a, jd)
 		return fmt.Sprintf("Chrome's print preview: focus moved to %s.", printPreviewControlName(jd.focus)), false, false
 	case bare && (k.base == "Enter" || (k.base == "Space" && k.plain())) && jd.focus == jsCancel:
 		return "Pressed Cancel: Chrome closed its print preview without printing, and focus went back to the page.", false, true
@@ -285,8 +327,8 @@ func printPreviewControlName(c jsControl) string {
 }
 
 // closePrintPreview closes the print preview jd. Focus back in the page,
-// NVDA speaks the page's focus again (returnToDocument), as after the Color
-// dialog; VoiceOver, which heard nothing of the dialog, says nothing.
+// NVDA speaks the page's focus again (returnToDocument), and VoiceOver too,
+// whatever NVDA's mode (voDescribeFocus), as after the Color dialog.
 func closePrintPreview(b *Browser, jd *jsDialog) error {
 	a := b.announcer
 	if pending := releaseDialog(a.gate); pending != nil {
@@ -304,11 +346,16 @@ func closePrintPreview(b *Browser, jd *jsDialog) error {
 	// heard now as Chrome's coming back from the dialog.
 	processFromForeground(a)
 	syncClipboard(a)
-	if a.cdp == nil || a.last != last || modeOf(a.nvda) == action.NVDAModeSleep {
+	if a.cdp == nil || a.last != last {
 		return nil
 	}
-	if buf, err := vbufFor(a); err == nil {
-		returnToDocument(a, buf)
+	if modeOf(a.nvda) != action.NVDAModeSleep {
+		if buf, err := vbufFor(a); err == nil {
+			returnToDocument(a, buf)
+		}
+	}
+	if items, err := voDescribeFocus(a); err == nil {
+		sayVO(a, items...)
 	}
 	return nil
 }

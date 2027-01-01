@@ -1397,7 +1397,7 @@ page** under the review cursor). In input
 help these keys are only named; passed through (NVDA+F2) and asleep they reach Chrome as its other keys. A click,
 `goTo`, the tab actions and Chrome's history and tab keys leave the address bar silently, what they do being heard as
 usual. On the Mac, Chrome's Command+L (`Meta+l`) focuses the address bar as Control+L does (the page can cancel it),
-Command+T (`Meta+t`) opens a new tab as Control+T does and Command+Shift+T (`Meta+Shift+t`) reopens the tab closed last as Control+Shift+T does (both reserved), Chrome's documented Mac shortcuts
+Command+T (`Meta+t`) opens a new tab as Control+T does and Command+Shift+T (`Meta+Shift+t`) reopens the tab closed last as Control+Shift+T does (both reserved), Command+P (`Meta+p`) opens Chrome's print preview as Control+P does (the page can cancel it), Chrome's documented Mac shortcuts
 ([support.google.com/chrome/answer/157179](https://support.google.com/chrome/answer/157179)); VoiceOver's own keys
 still come first (fast searching's Command+letter outside a text field on its own Command key (the other Command key's still reaches Chrome), the rotor, its Find field, keyboard help, the
 VO lock). VoiceOver, in any NVDA mode, hears the address bar as macOS hands it Chrome's views Textfield
@@ -1510,7 +1510,7 @@ reaches with VO+M (see VoiceOver's keys). VoiceOver's feed is unchanged for thes
 runs (Find..., New tab) is heard as its key's. VoiceOver reads and presses the toolbar with its own keys, from Chrome's
 window (VO+Shift+ArrowUp out of the web area: see VoiceOver's keys).
 
-**Chrome's print preview** (`session/printpreview.go`), as NVDA hears it on Windows. A page's `window.print()` (a "Print
+**Chrome's print preview** (`session/printpreview.go`), as NVDA hears it on Windows and VoiceOver on a Mac. A page's `window.print()` (a "Print
 invoice" button: Enter or Space on it, a click, or the `javascript` action), or Control+P (`IDC_PRINT`, in browse and
 focus mode alike: NVDA binds no Control+P, its only `kb:control+p` being a Papenmeier braille display's; the page gets
 the keydown first and can cancel it with `preventDefault`, as for Chrome's other keys it doesn't reserve; from the
@@ -1539,9 +1539,27 @@ confidence (it is the user's default printer; "Save as PDF" would make the butto
 ancestors is medium-low confidence: the preview is a web document (chrome://print, titled "Print preview dialog") that
 NVDA would give its own browse mode, with a say all as it loads depending on when Chrome focuses Print, and "Focus mode"
 on the combo box; none of that is simulated, and NVDA reads the dialog and the focused control as in a JavaScript
-dialog. VoiceOver's feed is unchanged: this is Chrome's Windows print preview, and VoiceOver hears none of it, as for
-Chrome's toolbar and app menu: nothing as it opens, as focus moves in it or as it closes; its VO keys do nothing while
-it is open (the page is frozen), and Command+P is no print key here.
+dialog.
+
+VoiceOver reads the same dialog, as Chrome on macOS opens the same tab-modal print preview, and in the same way as a
+JavaScript dialog, the Colors panel or the file chooser's open sheet: as it opens, the dialog's title and role word,
+then its focused control as a focus change: "Print", "dialog", "Print", "button" (it has no message), then the button's
+hint after the pause ("You are currently on a button, inside of a dialog." …). With `VoiceOverDialogTextOff` it says
+"Print", "button" alone. Tab and Shift+Tab are said as focus changes, the Destination box as the native `<select>` it
+is ("Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed", "button"), Print and Cancel as "button".
+VO+ArrowRight / VO+ArrowLeft go over the title and the three controls, keyboard focus following the cursor onto a
+control (NVDA hears that focus change too), with the boundary sound at either end. VO+Space presses Print or Cancel,
+closing the dialog, and on Destination would open its pop-up menu of printers, which is not simulated (nothing is said). Closing it by any key, VoiceOver says the page's focus again, as after a
+JavaScript dialog. On the Mac, Command+P (`Meta+p`, Chrome's macOS `IDC_PRINT`, ⌘P) opens it as Control+P does. The
+page gets the keydown first and can cancel it, as for Command+L and Command+F. File > "Print…" in VO+M's menu bar opens
+it too, with no key reaching the page. The one change to NVDA's feed: after Command+P, or File > Print…, NVDA says the
+dialog as after Control+P, since both readers share it; before, Command+P did nothing. What NVDA says for Control+P and
+inside the dialog is unchanged. Both readers hear Windows' version of the dialog: Chromium's `button_strip.html.ts`
+puts Cancel before Print on a Mac (`<if expr="not is_win">`), but the simulation keeps the shared order, Print before
+Cancel, for VoiceOver's tab order and VO+ArrowRight walk too, since keyboard focus is shared. That a Mac's order differs
+is high confidence; it is documented rather than simulated, as the Colors dialog keeps Windows' words. The "Microsoft
+Print to PDF" destination is Windows' printer, low confidence on a Mac. The exact utterance is low confidence (no
+recording of VoiceOver in Chrome's print preview exists); the strings are high confidence.
 
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and
@@ -3664,7 +3682,8 @@ From Apple's VoiceOver guide (navigation and general commands):
   ArrowLeft on another item open the next / previous menu, saying its title and first item. Escape closes a menu,
   VoiceOver back on its title in the bar; Escape there leaves the bar, saying nothing more. Return, Space or VO+Space
   chooses an item, the bar closing: New Tab, Reopen Closed Tab and History's recently closed tabs (by address),
-  Open Location… (the address bar, as Command+L), Close Tab, Find… / Find Next / Find Previous, Reload This Page,
+  Open Location… (the address bar, as Command+L), Close Tab, Print… (Chrome's print preview, as Command+P), Find… /
+  Find Next / Find Previous, Reload This Page,
   Home, Back, Forward, Select Next Tab and Select Previous Tab run Chrome's commands as their keys do; the other items
   aren't simulated, and the result says what Chrome (or macOS, for the Apple menu) would do. VO+M again right after
   VO+M is VO-M-M (the status menus, below); later it goes back to the Apple menu. Every key goes to the bar, reaching

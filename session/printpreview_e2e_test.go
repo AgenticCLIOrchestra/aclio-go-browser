@@ -12,11 +12,13 @@ import (
 )
 
 // Chrome's print preview (printpreview.go): a page's window.print() from a
-// button, and Control+P in browse and focus mode, open it; NVDA says the
-// dialog and its focused Print button, Tab and Shift+Tab go round
-// Destination, Print and Cancel, Escape or Enter on Cancel or Print close
-// it, and NVDA says focus coming back to the document. VoiceOver hears
-// nothing of it. A page cancelling Control+P's keydown keeps it closed.
+// button, Control+P in browse and focus mode, and the Mac's Command+P open
+// it; NVDA and VoiceOver say the dialog and its focused Print button, Tab
+// and Shift+Tab go round Destination, Print and Cancel (VoiceOver saying the
+// Destination box as a pop-up button), VO+ArrowLeft / VO+ArrowRight go over
+// it, Escape or Enter on Cancel or Print close it, and both readers say focus
+// coming back to the page. A page cancelling Control+P's or Command+P's
+// keydown keeps it closed.
 func TestE2EPrintDialog(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -26,17 +28,19 @@ func TestE2EPrintDialog(t *testing.T) {
 <button id="p" onclick="window.printed = (window.printed || 0) + 1; window.print(); window.after = true">Print invoice</button>
 <button id="o">Other</button>
 </main>
-<script>addEventListener('keydown', (e) => { if (window.block && e.ctrlKey && e.key.toLowerCase() === 'p') e.preventDefault(); });</script>`)
+<script>addEventListener('keydown', (e) => { if (window.block && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') e.preventDefault(); });</script>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverHints(b, false) // a hint would follow the speech after the pause
 	opened := []string{"Print", "dialog", "Print", "button"}
 	destination := []string{"Destination", "combo box", "Microsoft Print to PDF", "collapsed"}
+	destinationVO := []string{"Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed", "button"}
 	open := func(what string, as ...action.Action) {
 		t.Helper()
 		nvda, vo, results := browseStep(t, b, as...)
-		if !slices.Equal(nvda, opened) || len(vo) != 0 {
-			t.Errorf("%s: NVDA %q, VoiceOver %q; want NVDA %q, VoiceOver nothing", what, nvda, vo, opened)
+		if !slices.Equal(nvda, opened) || !slices.Equal(vo, opened) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q; want both %q", what, nvda, vo, opened)
 		}
 		if len(results) == 0 || !strings.Contains(results[len(results)-1], "print preview") || !strings.Contains(results[len(results)-1], "Printing itself isn't simulated") {
 			t.Errorf("%s: results %q", what, results)
@@ -52,8 +56,10 @@ func TestE2EPrintDialog(t *testing.T) {
 		}
 	}
 
-	// In browse mode, NVDA says the document, then the line at its cursor.
+	// In browse mode, NVDA says the document, then the line at its cursor;
+	// VoiceOver says the focused button.
 	browseBack := []string{"Invoice", "document", "button", "Print invoice", "button", "Other"}
+	voBack := []string{"Print invoice", "button"}
 
 	// window.print() from a button, in browse mode: Enter on it.
 	browseStep(t, b, js(`document.getElementById('p').focus()`), nvdaMode(action.NVDAModeBrowse))
@@ -65,30 +71,45 @@ func TestE2EPrintDialog(t *testing.T) {
 		t.Errorf("a click with the print preview open: %+v", d[0])
 	}
 	for _, s := range []struct {
-		key  string
-		nvda []string
+		key      string
+		nvda, vo []string
 	}{
-		{"Tab", []string{"Cancel", "button"}},
-		{"Tab", destination},
-		{"Tab", []string{"Print", "button"}},
-		{"Shift+Tab", destination},
-		{"Shift+Tab", []string{"Cancel", "button"}},
-		{"NVDA+t", []string{"Print"}},
-		{"a", nil},
+		{"Tab", []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+		{"Tab", destination, destinationVO},
+		{"Tab", []string{"Print", "button"}, []string{"Print", "button"}},
+		{"Shift+Tab", destination, destinationVO},
+		{"Shift+Tab", []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+		{"NVDA+t", []string{"Print"}, nil},
+		{"a", nil, nil},
 	} {
-		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || len(vo) != 0 {
-			t.Errorf("%s in the print preview: NVDA %q, VoiceOver %q, want %q, nothing", s.key, nvda, vo, s.nvda)
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || !slices.Equal(vo, s.vo) {
+			t.Errorf("%s in the print preview: NVDA %q, VoiceOver %q, want %q, %q", s.key, nvda, vo, s.nvda, s.vo)
 		}
 	}
-	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || len(vo) != 0 || !dialogOpen(gateOf(b)) {
-		t.Errorf("VO+ArrowRight in the print preview: NVDA %q, VoiceOver %q", nvda, vo)
+	// VoiceOver's cursor, on Cancel with focus: VO+ArrowRight is at the end;
+	// VO+ArrowLeft moves to Print, focus following (NVDA hears it too), then
+	// to Destination and the dialog's title.
+	for _, s := range []struct {
+		key      string
+		nvda, vo []string
+	}{
+		{"VO+ArrowRight", nil, []string{voSoundBoundary}},
+		{"VO+ArrowLeft", []string{"Print", "button"}, []string{"Print", "button"}},
+		{"VO+ArrowLeft", destination, destinationVO},
+		{"VO+ArrowLeft", nil, []string{"Print"}},
+		{"VO+ArrowRight", nil, destinationVO},
+		{"VO+ArrowRight", []string{"Print", "button"}, []string{"Print", "button"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || !slices.Equal(vo, s.vo) || !dialogOpen(gateOf(b)) {
+			t.Errorf("%s in the print preview: NVDA %q, VoiceOver %q, want %q, %q", s.key, nvda, vo, s.nvda, s.vo)
+		}
 	}
 	// Escape: focus back in the document, in browse mode the document then
-	// the line at the cursor; VoiceOver says nothing.
+	// the line at the cursor; VoiceOver says the page's focus.
 	nvda, vo, results := browseStep(t, b, press("Escape"))
 	closed("Escape")
-	if want := browseBack; !slices.Equal(nvda, want) || len(vo) != 0 {
-		t.Errorf("Escape: NVDA %q, VoiceOver %q, want %q, nothing", nvda, vo, want)
+	if !slices.Equal(nvda, browseBack) || !slices.Equal(vo, voBack) {
+		t.Errorf("Escape: NVDA %q, VoiceOver %q, want %q, %q", nvda, vo, browseBack, voBack)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "without printing") {
 		t.Errorf("Escape: results %q", results)
@@ -99,27 +120,46 @@ func TestE2EPrintDialog(t *testing.T) {
 	browseStep(t, b, press("Tab"))
 	nvda, vo, results = browseStep(t, b, press("Enter"))
 	closed("Cancel")
-	if want := browseBack; !slices.Equal(nvda, want) || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "Pressed Cancel") {
+	if !slices.Equal(nvda, browseBack) || !slices.Equal(vo, voBack) || len(results) != 1 || !strings.Contains(results[0], "Pressed Cancel") {
 		t.Errorf("Cancel: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
+
+	// Command+P, Chrome's Mac key, as Control+P; VO+Space on Cancel (the
+	// VoiceOver cursor moved onto it) closes it.
+	_, _, results = browseStep(t, b, press("Meta+p"))
+	if len(results) == 0 || !strings.Contains(results[len(results)-1], "Command+P: Chrome opened its print preview") || !dialogOpen(gateOf(b)) {
+		t.Fatalf("Command+P: results %q", results)
+	}
+	browseStep(t, b, press("VO+ArrowRight"))
+	nvda, vo, results = browseStep(t, b, press("VO+Space"))
+	closed("VO+Space on Cancel")
+	if !slices.Equal(nvda, browseBack) || !slices.Equal(vo, voBack) || len(results) != 1 || !strings.Contains(results[0], "VoiceOver pressed Cancel") {
+		t.Errorf("VO+Space on Cancel: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	open("Command+P", press("Command+P"))
+	browseStep(t, b, press("Escape"))
+	closed("Escape after Command+P")
 
 	// Control+P in focus mode; Enter on Print closes it, printing nothing.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	open("Control+P in focus mode", press("Control+P"))
 	nvda, vo, results = browseStep(t, b, press("Enter"))
 	closed("Print")
-	if want := []string{"Invoice", "document", "main landmark", "Print invoice", "button"}; !slices.Equal(nvda, want) || len(vo) != 0 {
-		t.Errorf("Print in focus mode: NVDA %q, VoiceOver %q, want %q, nothing", nvda, vo, want)
+	if want := []string{"Invoice", "document", "main landmark", "Print invoice", "button"}; !slices.Equal(nvda, want) || !slices.Equal(vo, voBack) {
+		t.Errorf("Print in focus mode: NVDA %q, VoiceOver %q, want %q, %q", nvda, vo, want, voBack)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "Pressed Print") || !strings.Contains(results[0], "isn't simulated") {
 		t.Errorf("Print: results %q", results)
 	}
 
-	// The page cancels Control+P's keydown: Chrome opens nothing.
+	// The page cancels Control+P's and Command+P's keydown: Chrome opens
+	// nothing.
 	browseStep(t, b, js(`window.block = true`))
-	nvda, vo, results = browseStep(t, b, press("Control+P"))
-	if dialogOpen(gateOf(b)) || len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "cancelled") {
-		t.Errorf("Control+P cancelled: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	for _, k := range []string{"Control+P", "Command+P"} {
+		nvda, vo, results = browseStep(t, b, press(k))
+		if dialogOpen(gateOf(b)) || len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "cancelled") {
+			t.Errorf("%s cancelled: NVDA %q, VoiceOver %q, results %q", k, nvda, vo, results)
+		}
 	}
 
 	// A click opens it too; VoiceOver's hint for the frozen page is dropped.

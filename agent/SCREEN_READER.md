@@ -594,7 +594,8 @@ a field as before.
 
 A page's print button (one calling window.print()), or Control+P (NVDA
 passes it to Chrome in browse mode as in focus mode; the page can cancel
-it), opens Chrome's print preview, a modal dialog over the tab: NVDA says
+it), or on a Mac Command+P (the page can cancel it too) or File > Print…
+in VO+M's menu bar, opens Chrome's print preview, a modal dialog over the tab: NVDA says
 "Print", "dialog", then "Print", "button", where focus starts, and the
 result says the print preview opened. Every key goes to it until it closes,
 and actions on the page fail meanwhile. Tab and Shift+Tab go round its
@@ -603,7 +604,14 @@ printer, "collapsed"); its other settings and the preview aren't simulated.
 Enter or Space on Print or Cancel, or Escape, closes it, and NVDA reads
 focus coming back to the document. Printing itself isn't simulated: Print
 prints nothing. NVDA+T, NVDA+B and object navigation work in it as in other
-dialogs. This is Chrome's Windows dialog: VoiceOver says nothing of it.
+dialogs. VoiceOver reads it as it reads a JavaScript dialog: "Print",
+"dialog", "Print", "button", then the button's hint; Tab says each control
+("Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed",
+"button" for the Destination box), VO+ArrowRight / VO+ArrowLeft go over
+the title and controls (focus follows onto a control), VO+Space presses
+Print or Cancel (on Destination it would open the pop-up menu, not simulated), and closing it VoiceOver says the page's focus again.
+Both readers hear the Windows layout (Print before Cancel; on a real Mac
+Cancel comes first, and the printer would be the Mac's).
 
 On a Mac Chrome has a menu bar instead: VO+M moves VoiceOver to it, on the
 Apple menu ("menu bar", "Apple", "menu bar item"). ArrowLeft / ArrowRight
@@ -614,7 +622,7 @@ for an item that opens one). ArrowUp / ArrowDown move through the items
 (dimmed ones are skipped), letters typed pick an item, ArrowRight or Return
 opens a submenu and ArrowLeft closes it, Return, Space or VO+Space chooses,
 Escape closes the menu and Escape again leaves the menu bar. New Tab, Reopen
-Closed Tab, Open Location…, Close Tab, Find…, Find Next, Find Previous,
+Closed Tab, Open Location…, Close Tab, Print…, Find…, Find Next, Find Previous,
 Reload This Page, Home, Back, Forward, Select Next Tab and Select Previous
 Tab work as their keys do; the other items say they aren't simulated. NVDA
 and the page get none of the keys while the menu bar is open. VO+M pressed
