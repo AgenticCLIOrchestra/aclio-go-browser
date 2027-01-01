@@ -713,6 +713,17 @@ func TestAnnounceContextDiff(t *testing.T) {
 	if got, want := Announce(dt2, dt, ""), []string{"Pear", "term", "2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("next focused term = %q, want %q", got, want)
 	}
+	// Another <dl> is another list: focus entering it says it and its count.
+	inA := &FocusedElement{Role: ptr("link"), Name: ptr("Green"), NodeID: 40, Context: []ContextItem{{Role: "definition", VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", NodeID: 1, ListItems: 2}}}}
+	inB := &FocusedElement{Role: ptr("link"), Name: ptr("Brown"), NodeID: 41, Context: []ContextItem{{Role: "definition", VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", NodeID: 2, ListItems: 2}}}}
+	if got, want := Announce(inB, inA, ""), []string{"definition list", "2 items", "definition", "link", "Brown"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into the next definition list = %q, want %q", got, want)
+	}
+	dtC := &FocusedElement{Role: ptr("term"), Name: ptr("Plum"), NodeID: 42, PosInSet: ptr(1), SetSize: ptr(2),
+		VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", NodeID: 3, ListItems: 4}}
+	if got, want := Announce(dtC, inB, ""), []string{"definition list", "4 items", "Plum", "term", "1 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into a focusable term of the next definition list = %q, want %q", got, want)
+	}
 	// NVDA's speech doesn't use the <dl> VoiceOver enters, nor its count.
 	for _, fe := range []*FocusedElement{def, dt} {
 		bare := *fe
