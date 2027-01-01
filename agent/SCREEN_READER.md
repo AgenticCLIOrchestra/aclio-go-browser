@@ -737,7 +737,7 @@ not "<title> document": focus was not lost, and it is no finding. Only that spee
 simulated: focus stays in the page, NVDA's mode doesn't change and VoiceOver's cursor stays where it was, so typing, Enter, Command+L and
 Escape after it still act on the page, not on an address bar. The next Tab (Shift+Tab)
 goes back into the page, to its first (last) control, as from Chrome's
-address bar.
+address bar; NVDA hears that as focus coming back from outside the document: in browse mode "<title> document" and the line at its cursor, then the control unless focus left from it, in focus mode "<title> document", then the control.
 
 NVDA says nothing when the page's script changes `document.title` (a
 single-page app's route change, an unread count): Chromium sends NVDA no

@@ -837,13 +837,21 @@ func tabOffVO(a *announcer) {
 // the control Alt+ArrowDown expanded. Only the speech is simulated: focus
 // stays in the page (st.omnibox unset), NVDA's mode unchanged, so the next
 // Tab reaches the page's first element, as Chrome's Tab from the address
-// bar does.
+// bar does; NVDA hears it as focus coming back from outside the document
+// (tabbedOff): in browse mode the document and the cursor's line first, in
+// focus mode the root document, before the control.
 func tabOffNVDA(a *announcer) {
 	if a.nvda == nil || a.cdp == nil || a.page == nil {
 		return
 	}
 	if modeOf(a.nvda) != action.NVDAModeSleep {
 		a.nvda.expandedControl = 0
+		// NVDA's focus is outside the document now: the next focus in the
+		// page is heard as coming back (announceFocusWith).
+		a.nvda.tabbedOff, a.nvda.tabbedFrom = true, 0
+		if a.last != nil {
+			a.nvda.tabbedFrom = nvdaNodeID(a.last)
+		}
 	}
 	from := len(a.said)
 	jd := &jsDialog{kind: omniboxKind, text: []rune(omniboxText(a.page.URL())), focus: jsField}

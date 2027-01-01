@@ -718,6 +718,14 @@ func returnToDocument(a *announcer, buf *vbuf) {
 			}
 		}()
 	}
+	sayDocumentLine(a, buf)
+}
+
+// sayDocumentLine says the document as the tree interceptor gaining focus
+// does (event_treeInterceptor_gainFocus): its title and role, then in focus
+// mode its text, in browse mode the line at the cursor.
+func sayDocumentLine(a *announcer, buf *vbuf) {
+	st := a.nvda
 	var title string
 	_ = evalValue(a, `document.title`, &title)
 	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
