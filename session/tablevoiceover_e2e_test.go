@@ -182,8 +182,9 @@ const voTablePage = `<!doctype html><title>Scores</title>
 </table>`
 
 // VO-Right walking into a table (VoiceOver entering the page's groups on its
-// own, not interacting) walks on cell by cell, stopping on no row, and out
-// after the last cell, each cell said with the row and header that changed;
+// own, not interacting) walks on cell by cell, stopping on no row, then on
+// "end of table" after the last cell and out (VO-Left comes back onto that
+// end first), each cell said with the row and header that changed;
 // VO-Down still moves down the column, and VO-Right then walks on from
 // there.
 func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
@@ -208,12 +209,17 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 		{"VO+ArrowDown", []string{"row 3 of 3", "Bob", onIn("row header", "table")}},
 		{"VO+ArrowDown", []string{voSoundBoundary}}, // the bottom of the column: boundary
 		{"VO+ArrowRight", []string{"Age", "70", "column 2 of 2"}},
+		{"VO+ArrowRight", []string{"end of table"}}, // a stop of its own after the last cell
 		{"VO+ArrowRight", []string{"After"}},
-		{"VO+ArrowLeft", []string{"Age", "70", "column 2 of 2"}}, // back into the table: no row, as entering it
+		{"VO+ArrowLeft", []string{"end of table"}},               // back onto the table's end first
+		{"VO+ArrowLeft", []string{"Age", "70", "column 2 of 2"}}, // then into the table: no row, as entering it
 	} {
-		_, vo, results := browseStep(t, b, press(c.key))
+		nvda, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) && !(len(vo) == 0 && len(c.want) == 0) {
 			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA %q, want nothing (VO keys never reach it)", c.key, nvda)
 		}
 		if c.want == nil && len(results) == 1 && strings.Contains(results[0], "boundary") && c.key == "VO+ArrowRight" {
 			t.Errorf("%s: stopped at a boundary: %q", c.key, results)

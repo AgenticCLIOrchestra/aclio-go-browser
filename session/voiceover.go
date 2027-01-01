@@ -304,10 +304,10 @@ type voCursor struct {
 	// are the item's (see voLocate).
 	item    string
 	backend int
-	// endOf is the accessibility node id of the landmark or list whose end
-	// the cursor is on ("end of <name> <role>", "end of list": VO-Right's
-	// stop after its last item with Grouping behavior Standard; vonav.go),
-	// item being that group; any other move of item (voSetItem) clears it.
+	// endOf is the accessibility node id of the landmark, list or table
+	// whose end the cursor is on ("end of <name> <role>", "end of list",
+	// "end of table": VO-Right's stop after its last item with Grouping
+	// behavior Standard; vonav.go), item being that group; any other move of item (voSetItem) clears it.
 	endOf string
 	// context is the containers of the item under it, outermost first, the
 	// item itself last when it is one (its role and name only): set as the
@@ -4721,6 +4721,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if !t.flatGroups && voListEndNode(t, n) {
 			return "The VoiceOver cursor is on a list, which VoiceOver reads through without interacting: VO+ArrowRight goes on into its items, then stops on its end (\"end of list\") after the last; VO+Shift+ArrowRight steps over it. "
 		}
+		if !t.flatGroups && voTableEndNode(t, n) {
+			return "The VoiceOver cursor is on a table, which VO+ArrowRight walks through cell by cell without interacting, then stops on its end (\"end of table\") after the last cell; VO+Shift+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its cells. "
+		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
 	if plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && len(stack) > 0 && voMathInteracting(t, stack[len(stack)-1]) {
@@ -4798,8 +4801,8 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				}
 			}
 		}
-		// The stops: all, with Grouping behavior Standard each landmark's
-		// and each list's end after its last item (vonav.go).
+		// The stops: all, with Grouping behavior Standard each landmark's,
+		// each list's and each table's end after its last item (vonav.go).
 		stops := voWalkStops(t, all)
 		if at >= 0 {
 			at = slices.Index(stops, voWalkStop{n: all[at]})
@@ -4832,6 +4835,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if s := stops[next]; s.end {
 			if err := voSayGroupEnd(a, cur, t, s.n); err != nil {
 				return nil, err
+			}
+			if voTableEndNode(t, s.n) {
+				return msg(wrapped + "The VoiceOver cursor is on the end of a table, a stop of its own after the table's last cell: VO+ArrowRight goes on past it, VO+ArrowLeft back into the table. " + voHandled)
 			}
 			if !voLandmarkNode(t, s.n) {
 				return msg(wrapped + "The VoiceOver cursor is on the end of a list, a stop of its own after the list's last item: VO+ArrowRight goes on past it, VO+ArrowLeft back into the list. " + voHandled)
@@ -6369,13 +6375,19 @@ var voWords = map[string]string{
 	// list" for a <dl>. a11ysupport.io recorded VoiceOver with Safari
 	// saying "end of list" and "end of description list"; not recorded
 	// with Chrome (medium-high confidence for "end of list", low for
-	// "definition list", Chrome's role description).
+	// "definition list", Chrome's role description). Its stop after a
+	// table's last cell walked in DOM order (vonav.go's voTableEndNode),
+	// tableStopEnd, never has the table's name: VoiceOver with Safari said
+	// "end of table" (vocaro/EPUBLib's harness logs), and a VoiceOver user
+	// with Chrome reported it (AppleVis); not recorded with Chrome here
+	// (medium-low confidence for the stop, medium for the words).
 	"groupBookendStart":       "%s",
 	"groupBookendEnd":         "end of %s",
 	"groupAnnounceEnter":      "%s",
 	"groupAnnounceLeave":      "out of %s",
 	"landmarkEnd":             "end of %s",
 	"listStopEnd":             "end of %s",
+	"tableStopEnd":            "end of table",
 	string(voPressAction):     "Press",
 	string(voDecrementAction): "Decrement",
 	string(voIncrementAction): "Increment",
